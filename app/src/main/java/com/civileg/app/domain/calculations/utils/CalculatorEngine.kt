@@ -7,6 +7,7 @@ import com.civileg.app.utils.SteelTables
 import android.os.Parcelable
 import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.fsT
 import com.civileg.app.domain.calculations.SlendernessClassifier
 import com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
@@ -377,6 +378,11 @@ class CalculatorEngine @Inject constructor(
         val steelWeight: Double,
         val utilizationRatio: Double,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(),
+        /** The engine's own notes for this design: a substituted reaction, a thickness search that ran out, a flexure
+         *  depth too small. Printed beside the checks so a row that did not run has a reason on the sheet. */
+        val warnings: List<String> = emptyList(),
+        /** English twin of [warnings], one string per warning at the same position. Null when the row predates the field. */
+        val warningsEn: List<String>? = emptyList(),
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         /** Echoed from the engine so the drawing shows what was computed; 0 = not recorded (no sheet drawn). */
         val coverMm: Double = 0.0,
@@ -3141,16 +3147,47 @@ class CalculatorEngine @Inject constructor(
 
         val q1 = res.soilPressure1
         val q2 = res.soilPressure2
+        // A check the engine could not decide keeps its row and states why, the way the isolated footing path does
+        // (the engine flags it, the row carries notAssessed and the reason, and the card prints the reason).
+        val reactionReason = fsT(
+            "ردّ فعل القاعدة لم يُحسب: الهندسة لا تحلّ ذراع العزم، فاستُبدل ردّ فعل بقيمة افتراضية، ولم يُقيَّم ضغط التربة",
+            "The footing reaction was not computed: the geometry does not resolve the moment arm, so a value was substituted and the soil pressure was not assessed"
+        )
+        val thicknessReason = fsT(
+            "لم يوجد سمك حتى 2000 مم يحقق قص الاختراق: السمك المعروض هو سقف البحث لا متطلبًا",
+            "No depth up to the 2000 mm search ceiling satisfies punching: the thickness shown is the search ceiling, not a requirement"
+        )
+        val depthReason = fsT(
+            "العمق غير كافٍ: المقطع لا يستوعب العزم (K > K_bal)، فلم تُحسب مساحة التسليح المطلوبة",
+            "The depth is too small: the section cannot take the moment (K > K_bal), so the required steel area was not computed"
+        )
+        fun depthTooSmall(label: String) = res.flexureDepthTooSmall.contains(label)
         val safetyChecks = listOf(
-            DesignSafetyCheck("Soil Bearing - Footing 1", q1, soil, "kPa", q1 <= soil * 1.001),
-            DesignSafetyCheck("Soil Bearing - Footing 2", q2, soil, "kPa", q2 <= soil * 1.001),
-            DesignSafetyCheck("Punching Shear - Footing 1", res.punchingShear1, res.punchingCapacity1, "kN", res.punchingShear1 <= res.punchingCapacity1),
-            DesignSafetyCheck("Punching Shear - Footing 2", res.punchingShear2, res.punchingCapacity2, "kN", res.punchingShear2 <= res.punchingCapacity2),
-            DesignSafetyCheck("Strap Beam Flexure (As)", res.strapAsRequired, res.strapAsProvided, "mm²", res.strapAsRequired <= res.strapAsProvided),
+            DesignSafetyCheck("Soil Bearing - Footing 1", q1, soil, "kPa",
+                isSafe = res.reactionsComputed && q1 <= soil * 1.001,
+                notAssessed = !res.reactionsComputed, reason = if (res.reactionsComputed) null else reactionReason),
+            DesignSafetyCheck("Soil Bearing - Footing 2", q2, soil, "kPa",
+                isSafe = res.reactionsComputed && q2 <= soil * 1.001,
+                notAssessed = !res.reactionsComputed, reason = if (res.reactionsComputed) null else reactionReason),
+            DesignSafetyCheck("Punching Shear - Footing 1", res.punchingShear1, res.punchingCapacity1, "kN",
+                isSafe = res.footing1ThicknessSatisfied && res.punchingShear1 <= res.punchingCapacity1,
+                notAssessed = !res.footing1ThicknessSatisfied, reason = if (res.footing1ThicknessSatisfied) null else thicknessReason),
+            DesignSafetyCheck("Punching Shear - Footing 2", res.punchingShear2, res.punchingCapacity2, "kN",
+                isSafe = res.footing2ThicknessSatisfied && res.punchingShear2 <= res.punchingCapacity2,
+                notAssessed = !res.footing2ThicknessSatisfied, reason = if (res.footing2ThicknessSatisfied) null else thicknessReason),
+            DesignSafetyCheck("Strap Beam Flexure (As)", res.strapAsRequired, res.strapAsProvided, "mm²",
+                isSafe = !depthTooSmall("Strap beam") && res.strapAsRequired <= res.strapAsProvided,
+                notAssessed = depthTooSmall("Strap beam"), reason = if (depthTooSmall("Strap beam")) depthReason else null),
             DesignSafetyCheck("Strap Beam Shear", res.strapShear, res.strapShearCapacity, "kN", res.strapShear <= res.strapShearCapacity),
             // Footing flexure steel is judged by the engine (reinforcement.isSafe); it was missing from this verdict.
-            DesignSafetyCheck("Flexure Steel - Footing 1", res.footing1.reinforcement.areaProvided, res.footing1.reinforcement.areaRequired, "mm²", res.footing1.reinforcement.isSafe, direction = CheckDirection.MINIMUM),
-            DesignSafetyCheck("Flexure Steel - Footing 2", res.footing2.reinforcement.areaProvided, res.footing2.reinforcement.areaRequired, "mm²", res.footing2.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
+            DesignSafetyCheck("Flexure Steel - Footing 1", res.footing1.reinforcement.areaProvided, res.footing1.reinforcement.areaRequired, "mm²",
+                isSafe = !depthTooSmall("Footing 1") && res.footing1.reinforcement.isSafe,
+                notAssessed = depthTooSmall("Footing 1"), reason = if (depthTooSmall("Footing 1")) depthReason else null,
+                direction = CheckDirection.MINIMUM),
+            DesignSafetyCheck("Flexure Steel - Footing 2", res.footing2.reinforcement.areaProvided, res.footing2.reinforcement.areaRequired, "mm²",
+                isSafe = !depthTooSmall("Footing 2") && res.footing2.reinforcement.isSafe,
+                notAssessed = depthTooSmall("Footing 2"), reason = if (depthTooSmall("Footing 2")) depthReason else null,
+                direction = CheckDirection.MINIMUM)
         )
         val isSafe = safetyChecks.all { it.isSafe } && res.isSafe
         val utilization = maxOf(
@@ -3161,8 +3198,10 @@ class CalculatorEngine @Inject constructor(
             if (res.strapShearCapacity > 0) res.strapShear / res.strapShearCapacity else 0.0
         ).coerceAtLeast(0.0) // not capped: a ratio above 1.0 is a failure and is shown as computed
 
-        val footing1Safe = q1 <= soil * 1.001 && res.punchingShear1 <= res.punchingCapacity1
-        val footing2Safe = q2 <= soil * 1.001 && res.punchingShear2 <= res.punchingCapacity2
+        // The same two flags the rows carry: a footing whose reaction was substituted, or whose thickness never
+        // satisfied punching, does not read safe on the strength of the substituted numbers.
+        val footing1Safe = res.reactionsComputed && res.footing1ThicknessSatisfied && q1 <= soil * 1.001 && res.punchingShear1 <= res.punchingCapacity1
+        val footing2Safe = res.reactionsComputed && res.footing2ThicknessSatisfied && q2 <= soil * 1.001 && res.punchingShear2 <= res.punchingCapacity2
 
         return StrapFootingResult(
             code = code,
@@ -3214,6 +3253,8 @@ class CalculatorEngine @Inject constructor(
             ),
             reactions = res.reactions,
             isSafe = isSafe,
+            warnings = res.warnings,
+            warningsEn = res.warningsEn,
             concreteVolume = totalConcreteVol,
             steelWeight = totalSteelW,
             utilizationRatio = utilization,
@@ -3758,7 +3799,10 @@ class CalculatorEngine @Inject constructor(
                 DesignSafetyCheck(it.name, stemProvided, it.limit, checkUnit(it.name), stemProvided + 1e-6 >= it.limit, direction = CheckDirection.MINIMUM)
             else DesignSafetyCheck(it.name, it.value, it.limit, checkUnit(it.name), it.isSafe, direction = it.direction)
         }.toMutableList()
-        val stemBarsOk = checks.firstOrNull { it.name == "Stem Flexure" }?.isSafe ?: true
+        // The row's own comparison, not a lookup that can miss: requiredStem above is the requirement the row carries
+        // (the engine's Stem Flexure limit, or the engine's own area when that row is absent), so the verdict cannot
+        // default to a pass on a row that was never built.
+        val stemBarsOk = stemProvided + 1e-6 >= requiredStem
 
         // ECP 203-2025 4-2-5-1: development length of the stem tension bars into the base, Eq 4-66 with
         // alpha = 0.75 (90-degree hook, Table 4-7), beta = 0.75 (ribbed bars in tension, Table 4-8), eta = 1.0
@@ -3786,21 +3830,23 @@ class CalculatorEngine @Inject constructor(
             anchorRequired = 0.0
             anchorAvailable = 0.0
         }
-        val stemAnchorOk = checks.firstOrNull { it.name == "Stem Anchorage" }?.isSafe ?: true
+        // ECP only, as the row above: for ACI/SBC this page does not compute step 7, so the verdict neither carries a
+        // row that was never built nor turns its absence into a failure.
+        val stemAnchorOk = if (code == DesignCode.ECP) anchorAvailable + 1e-6 >= anchorRequired else true
 
         // Heel top steel: the engine designs it (cantilever under the soil over the heel) and the schedule
         // (BBS row 05) and the DXF sheet draw the same bars, so the row values the scheduled bars against the
         // engine's required area, exactly like the Stem Flexure row.
         val heelProvided = heelBar.area.takeIf { it > 0.0 } ?: 0.0
         checks += DesignSafetyCheck("Heel Flexure", heelProvided, res.heelAs, checkUnit("Heel Flexure"), heelProvided + 1e-6 >= res.heelAs, direction = CheckDirection.MINIMUM)
-        val heelBarsOk = checks.firstOrNull { it.name == "Heel Flexure" }?.isSafe ?: true
+        val heelBarsOk = heelProvided + 1e-6 >= res.heelAs
 
         // Toe bottom steel: the engine designs it from the bearing pressure under the toe and the schedule
         // (BBS row 03) and the DXF sheet draw the same bars, so the row values the scheduled bars against the
         // engine's required area, exactly like the Stem and Heel Flexure rows.
         val toeProvided = baseBar.area
         checks += DesignSafetyCheck("Toe Flexure", toeProvided, res.toeAs, checkUnit("Toe Flexure"), toeProvided + 1e-6 >= res.toeAs, direction = CheckDirection.MINIMUM)
-        val toeBarsOk = checks.firstOrNull { it.name == "Toe Flexure" }?.isSafe ?: true
+        val toeBarsOk = toeProvided + 1e-6 >= res.toeAs
 
         // Utilisation = demand / capacity of the governing check, from the rows above (nothing new is assumed):
         // FS rows: target / FS; bearing and shear: value / limit; flexure: required / provided. Above 1.0 means a check fails.
