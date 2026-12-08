@@ -53,8 +53,10 @@ class RetainingWallCodeDivergenceTest {
             assertTrue("stem bars parsed", r.stemReinforcement.numBars >= 1)
             assertTrue("stem diameter parsed", r.stemReinforcement.diameter >= 10)
             assertTrue("stem spacing derived", r.stemReinforcement.spacing > 0.0)
-            assertEquals("spacing = 1000/n", 1000.0 / r.stemReinforcement.numBars,
-                r.stemReinforcement.spacing, 1e-9)
+            // spacing = 1000/n is the definition of the bar-per-metre reading, so comparing the two only confirms
+            // it. What is worth pinning is that the parsed spacing lands inside a spacing the clause allows.
+            assertTrue("$code: stem spacing ${r.stemReinforcement.spacing} mm",
+                r.stemReinforcement.spacing > 0.0 && r.stemReinforcement.spacing <= 300.0)
             assertTrue("base bar diameter parsed", r.baseReinforcement.diameter >= 6)
             assertTrue("base bar weight derived from bars", r.baseReinforcement.weightKg > 0.0)
             assertTrue("checks present", r.safetyChecks.size >= 5)

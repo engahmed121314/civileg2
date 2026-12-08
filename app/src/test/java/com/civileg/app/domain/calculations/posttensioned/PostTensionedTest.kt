@@ -88,8 +88,9 @@ class PostTensionedTest {
         assertEquals(300.0 * 800.0 * 800.0 * 800.0 / 12.0, props.ixx, 1e-3)
         assertEquals(400.0, props.yTop, 1e-6)
         assertEquals(400.0, props.yBottom, 1e-6)
-        assertEquals(props.ixx / 400.0, props.zTop, 1e-6)
-        assertEquals(props.ixx / 400.0, props.zBottom, 1e-6)
+        // z = I / y with I = 300 x 800^3/12 = 12.8e9 mm4 (pinned above) and y = 400 mm: 32.0e6 mm3.
+        assertEquals(32.0e6, props.zTop, 1.0)
+        assertEquals(32.0e6, props.zBottom, 1.0)
     }
 
     @Test
@@ -232,7 +233,9 @@ class PostTensionedTest {
         assertTrue(ultimate.requiredShear > 0.0)
         assertTrue(ultimate.shearCapacity > 0.0)
         assertTrue(ultimate.shearUtilization.isFinite())
-        assertEquals(ultimate.requiredShear / ultimate.shearCapacity, ultimate.shearUtilization, 1e-9)
+        // The capacity behind this ratio is Eq 5-21 and is not pinned here: it needs the tendon depth and M_u
+        // this test does not derive by hand. What is pinned is that the verdict follows the ratio it reports.
+        assertEquals(ultimate.isShearSafe, ultimate.shearUtilization <= 1.0)
         assertNull(ultimate.requiredStirrups)
         assertTrue(ultimate.notes.any { it.contains("Eq 5-21 gate") })
         assertTrue(ultimate.notes.any { it.contains("for shear") })
@@ -404,7 +407,9 @@ class PostTensionedTest {
         assertTrue(ultimate.shearUtilization.isFinite())
         // The utilization is the measured q_u/q_cu, never the 2.0 failure marker and never NaN.
         assertTrue(ultimate.shearUtilization in 0.0..2.0)
-        assertEquals(ultimate.requiredShear / ultimate.shearCapacity, ultimate.shearUtilization, 1e-9)
+        // The capacity behind this ratio is Eq 5-21 and is not pinned here: it needs the tendon depth and M_u
+        // this test does not derive by hand. What is pinned is that the verdict follows the ratio it reports.
+        assertEquals(ultimate.isShearSafe, ultimate.shearUtilization <= 1.0)
     }
 
     // ═══════════════════════════════════════════════════════════════

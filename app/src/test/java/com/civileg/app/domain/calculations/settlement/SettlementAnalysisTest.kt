@@ -169,12 +169,9 @@ class SettlementAnalysisTest {
         )
         assertEquals(0.848, result.timeFor90Consolidation, 1e-9)
         assertEquals(0.900, result.degreeOfConsolidation, 1e-3)
-        assertEquals(
-            result.immediateSettlement +
-                result.consolidationSettlement * result.degreeOfConsolidation,
-            result.settlementAtTime,
-            1e-9
-        )
+        // The degree of consolidation at this time is 0.900, and the two components are pinned in the next test
+        // as 9.1 mm and 105.655 mm: 9.1 + 105.655 x 0.900 = 104.19 mm.
+        assertEquals(104.19, result.settlementAtTime, 0.05)
     }
 
     // ── Totals and safety ─────────────────────────────────────────────
@@ -184,11 +181,15 @@ class SettlementAnalysisTest {
         val result = analysis.analyze(
             input(h = 4.0, cc = 0.30, e0 = 1.0, sigma0 = 100.0, delta = 50.0, allowable = 200.0)
         )
-        assertEquals(
-            result.immediateSettlement + result.consolidationSettlement,
-            result.totalSettlement,
-            1e-9
-        )
+        // Se = 100 x 2.0 x (1 - 0.09) x 1.0 / 20 = 9.1 mm; Sc = 0.30/(1 + 1.0) x 4000 x log10(150/100) =
+        // 105.655 mm; total 114.755 mm.
+        assertEquals(9.1, result.immediateSettlement, 1e-6)
+        assertEquals(105.655, result.consolidationSettlement, 1e-3)
+        assertEquals(114.755, result.totalSettlement, 1e-3)
+        // The consolidation term needs a positive stress increase: with none, the total is the immediate term.
+        val noIncrease = analysis.analyze(input(h = 4.0, cc = 0.30, e0 = 1.0, sigma0 = 100.0, allowable = 200.0))
+        assertEquals(0.0, noIncrease.consolidationSettlement, 1e-9)
+        assertEquals(9.1, noIncrease.totalSettlement, 1e-6)
         assertTrue(result.isSafe)
     }
 

@@ -66,8 +66,11 @@ class ColumnEcpSteelRequirementTest {
     @Test fun `provided steel is never below required and carries the demand`() {
         val r = handCase()
         assertTrue("provided ${r.reinforcementArea} is below required ${r.astRequiredMm2}", r.reinforcementArea >= r.astRequiredMm2 - 1e-6)
-        val barArea = PI * r.reinforcement.diameter.toDouble() * r.reinforcement.diameter.toDouble() / 4.0
-        assertEquals("the provided area is the bars it reports", r.reinforcement.numBars * barArea, r.reinforcementArea, 1.0)
+        // The hand case fits 8 D20 at 70 mm clear spacing, which is the most that fits in 300 mm: the provided
+        // area is 8 x pi x 20^2/4 = 2513.27 mm2, under the 2970 mm2 the section needs.
+        assertEquals(8.0, r.reinforcement.numBars.toDouble(), 1e-9)
+        assertEquals(20.0, r.reinforcement.diameter.toDouble(), 1e-9)
+        assertEquals("8 x pi x 20^2/4", 2513.27, r.reinforcementArea, 1.0)
         assertTrue("the provided steel carries the demand, ${capacity(r.reinforcementArea, r.pu)} kN.m", capacity(r.reinforcementArea, r.pu) >= 90.0)
     }
 

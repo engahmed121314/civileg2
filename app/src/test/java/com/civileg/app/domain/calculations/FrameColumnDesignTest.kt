@@ -206,7 +206,13 @@ class FrameColumnDesignTest {
         assertEquals(0.0, short.maddKnM, 1e-9)
         // Madd = Pu lambda^2 t / 2000 (Eq 6-36 with Eq 6-37): 800 x 20^2 x 300 / 2000 = 48.0 kN.m
         assertEquals(48.0, slender.maddKnM, 0.5)
-        assertEquals(40.0 + slender.maddKnM, slender.designMomentKnM, 1e-6)
+        // Design moment = first-order 40.0 + Madd 48.0 = 88.0 kN.m. The first-order moment is the combination's
+        // m = 40.0 entered above and Madd is the hand value pinned on the line before, so neither side is the
+        // engine's own designMoment.
+        assertEquals(88.0, slender.designMomentKnM, 0.5)
+        // The other side of the Eq 6-36 gate: below the Table 6-7 short limit there is no Madd, so the design
+        // moment is the first-order moment untouched.
+        assertEquals(40.0, short.designMomentKnM, 1e-9)
         assertTrue(slender.asProvidedMm2 >= short.asProvidedMm2)
         assertTrue("the basis must name the effective-length clause", slender.slendernessBasis.contains("6-33"))
         assertTrue(slender.codeNotes.any { it.contains("6-36") })
@@ -383,7 +389,14 @@ class FrameColumnDesignTest {
         assertEquals(2898.8, c1.hoMm, 0.2)
         assertEquals(300.0, c1.tMm, 1e-9)
         // lambda = He / t with He = K Ho, and the limits are the shared ones.
-        assertEquals(c1.heMm / 300.0, c1.lambda, 1e-9)
+        // lambda = He / t = 2898.8 / 300 = 9.663, from the Ho pinned two assertions up, not from the reported heMm.
+        assertEquals(9.663, c1.lambda, 1e-3)
+        // The Table 6-7 gate either side of its braced rectangular limit of 15: at the limit it is short, one step
+        // past it is slender. classifyStandalone takes He and t directly, so this does not depend on the frame path.
+        assertEquals(SlendernessClass.Short,
+            SlendernessClassifier.classifyStandalone(hoMm = 2898.8, heMm = 4500.0, tMm = 300.0, braced = true).slendernessClass)
+        assertEquals(SlendernessClass.Slender,
+            SlendernessClassifier.classifyStandalone(hoMm = 2898.8, heMm = 4500.6, tMm = 300.0, braced = true).slendernessClass)
         assertEquals(15.0, c1.shortLimit, 1e-9)
         assertEquals(30.0, c1.maxLimit, 1e-9)
         assertNotNull(c1.slendernessClass)
