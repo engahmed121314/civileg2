@@ -102,10 +102,12 @@ import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.ValidationNotes
 
 /**
- * The three chips on this page name the steel editions the page computes, from the one function the steel reports
- * read, so a chip and the report behind it cannot say two different things. Index-aligned with DesignCode.entries.
+ * The three chips on this page name the steel codes the page computes, from the steel surface's own source, so a chip
+ * and the report behind it cannot name two different codes. The chip carries the short name and the report carries the
+ * hedged one: a chip that hedged would not fit, and a chip that names a code without a year claims nothing that needs
+ * hedging. Index-aligned with DesignCode.entries.
  */
-private val steelCodeChipLabels: List<String> = DesignCode.entries.map { SteelCodeEdition.of(it) }
+private val steelCodeChipLabels: List<String> = DesignCode.entries.map { SteelCodeEdition.chipLabel(it) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
