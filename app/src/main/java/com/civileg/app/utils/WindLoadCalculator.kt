@@ -55,6 +55,7 @@ data class WindLoadResult(
     val designWindPressure: Double,          // pz at top (kN/m²)
     val exposureLabel: String,               // SBC 301 exposure the Kz values come from, e.g. "Exposure B"
     val kzAtTop: Double,                     // Kz used at the building height (Table 27-2 note 1)
+    val kzBasis: String,                     // the Kz with its substitution filled in, so a reader can check it
     val gustFactor: Double,                  // Gf
     val gustFactorBasis: String,             // which basis produced Gf: rigid G = 0.85 or flexible Eq 26-12..26-18
     val cpBasis: String,                     // the shape basis the Cp values assume (rectangular enclosed building)
@@ -168,6 +169,15 @@ class WindLoadCalculator {
         else "Rigid: G = 0.85 (SBC 301 26.9.1)"
 
         val kzAtTop = SbcWind301.kz(exposure, h)
+        // Printed with the substitution filled in: a stated number with nothing beside it cannot be checked,
+        // and the numbers come from the exposure constants the enum already carries (Table 26-2). The line ends
+        // at the precision the Kz column and the PDF row print, so the sheet never shows two unexplained values
+        // for the same Kz.
+        val kzBasis = java.lang.String.format(
+            java.util.Locale.US,
+            "Kz = 2.01 (%.1f/%.0f)^(2/%.1f) = %.4f, %.2f to two places, exposure %s (SBC 301 Table 26-2; Table 27-2 note 1)",
+            SbcWind301.kzHeight(exposure, h), exposure.zg, exposure.alpha, kzAtTop, kzAtTop, exposure.label
+        )
         val qh = SbcWind301.qzFromKz(kzAtTop, v, kzt)
         val cpLee = SbcWind301.cpLeeward(lAlong / bAcross)
         val cpRoof = SbcWind301.cpRoofMostNegative(if (input.roofType == RoofType.FLAT) 0.0 else input.roofSlope, h / lAlong)
@@ -204,6 +214,7 @@ class WindLoadCalculator {
             designWindPressure = qh,
             exposureLabel = "Exposure ${exposure.label} (SBC 301 Table 26-2)",
             kzAtTop = kzAtTop,
+            kzBasis = kzBasis,
             gustFactor = gustFactor,
             gustFactorBasis = gustFactorBasis,
             cpBasis = SbcWind301.CP_BASIS,

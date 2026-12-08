@@ -60,6 +60,18 @@ class SbcWind301Test {
         assertEquals(0.18 * 0.834, r.internalPressure, 0.002)
     }
 
+    @Test fun `Kz basis prints the substitution a reader can check`() {
+        val r = WindLoadCalculator().calculate(WindLoadInput(basicWindSpeed = 30.0, terrainCategory = TerrainCategory.SUBURBAN,
+            buildingHeight = 20.0, buildingWidth = 15.0, buildingDepth = 10.0, numberOfFloors = 5,
+            topographyFactor = 1.0, openingsInWindward = false, naturalFrequency = 1.0, dampingRatio = 0.02))
+        // 2.01 (20.0/365)^(2/7.0) = 0.8767, and the line also states 0.88 to two places, which is the precision
+        // the Kz column and the PDF row print, so the sheet never shows two unexplained values for one Kz.
+        assertEquals(
+            "Kz = 2.01 (20.0/365)^(2/7.0) = 0.8767, 0.88 to two places, exposure B (SBC 301 Table 26-2; Table 27-2 note 1)",
+            r.kzBasis
+        )
+    }
+
     @Test fun `flexible gust factor is larger than the rigid value`() {
         val gf = SbcWind301.gustFlexible(SbcExposure.B, 40.0, 100.0, 30.0, 30.0, 0.3, 0.02)
         assertTrue("Gf=$gf", gf > 0.85 && gf < 3.0)

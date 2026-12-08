@@ -40,9 +40,12 @@ object SbcWind301 {
 
     /** Kz per Table 27-2 note 1: 2.01 (z/zg)^(2/alpha) for 5 m <= z <= zg, 5 m value below 5 m (table row 0-5 m: B 0.59, C 0.86, D 1.04). */
     fun kz(exposure: SbcExposure, z: Double): Double {
-        val zz = z.coerceAtLeast(5.0).coerceAtMost(exposure.zg)
+        val zz = kzHeight(exposure, z)
         return 2.01 * (zz / exposure.zg).pow(2.0 / exposure.alpha)
     }
+
+    /** The height Kz is evaluated at: the 5 m value below 5 m, and the zg value above zg (Table 27-2 note 1). */
+    fun kzHeight(exposure: SbcExposure, z: Double): Double = z.coerceAtLeast(5.0).coerceAtMost(exposure.zg)
 
     /** Eq 27-1 in kN/m2. */
     fun qz(exposure: SbcExposure, z: Double, v: Double, kzt: Double = 1.0, kd: Double = KD_BUILDING_MWFRS): Double =

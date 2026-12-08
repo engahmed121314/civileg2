@@ -447,10 +447,7 @@ private fun BasisCard(result: WindLoadResult) {
         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             AppText(result.gustFactorBasis, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))
             AppText(result.exposureLabel, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))
-            AppText(
-                "Kz at H = %.2f (SBC 301 Table 27-2)".format(result.kzAtTop),
-                style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace)
-            )
+            AppText(result.kzBasis, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))
             AppText(result.cpBasis, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))
         }
     }
