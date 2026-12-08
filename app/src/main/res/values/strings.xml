@@ -1847,7 +1847,7 @@
     <string name="frame_member_end_i">  I: N=%1$.1f kN, V=%2$.1f kN, M=%3$.1f kN.m</string>
     <string name="frame_member_end_j">  J: N=%1$.1f kN, V=%2$.1f kN, M=%3$.1f kN.m</string>
     <string name="frame_result_member_id">%1$s (#%2$d)</string>
-    <string name="frame_concrete_section_info">Section: %1$s×%2$s mm | f\'c=%3$s MPa</string>
+    <string name="frame_concrete_section_info">Section: %1$s×%2$s mm | f\'cu=%3$s MPa</string>
     <string name="frame_max_forces">Max M=%1$.1f kN.m | Max V=%2$.1f kN | N=%3$.1f kN</string>
     <string name="frame_reinforcement_required">As required: %.0f mm²</string>
     <string name="frame_reinforcement_bottom">Bottom: %1$dØ%2$d (As=%3$.0f mm²)</string>

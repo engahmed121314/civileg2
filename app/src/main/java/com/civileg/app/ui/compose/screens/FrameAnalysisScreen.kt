@@ -1081,7 +1081,7 @@ private fun MembersTab(
                             )
                             if (member.materialType == FrameMaterialType.Concrete && member.concreteSection != null) {
                                 AppText(
-                                    "b=${member.concreteSection!!.width} h=${member.concreteSection!!.depth} f'c=${member.concreteSection!!.fcu}",
+                                    "b=${member.concreteSection!!.width} h=${member.concreteSection!!.depth} f'cu=${member.concreteSection!!.fcu}",
                                     fontSize = 10.sp, color = Color(0xFF1565C0)
                                 )
                             } else if (member.materialType == FrameMaterialType.Steel) {
