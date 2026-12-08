@@ -12,7 +12,7 @@ import org.junit.Test
  * The stirrup steel weight of designBeam is the schedule line the sheet prints: both read one takeoff, so
  * the results card, the schedule total and the BOQ cannot come from two different arithmetics.
  * ECP, b = 600, h = 600: a 4-leg stirrup must weigh more than the outer closed stirrup alone, because the
- * takeoff schedules the (legs - 2) internal legs as mark 4.
+ * takeoff schedules the (legs - 2) internal legs as mark 5.
  */
 class BeamStirrupLegsWeightTest {
     private val engine = CalculatorEngine(mockk(relaxed = true))
@@ -31,8 +31,8 @@ class BeamStirrupLegsWeightTest {
             supportSpacingMm = r.stirrups.spacing, midSpacingMm = r.stirrups.spacing, supportZoneMm = 0.0,
             code = r.code.name, fyMpa = 360.0, fcuMpa = 25.0
         )
-        assertEquals(takeoff.kg("3") + takeoff.kg("4"), r.stirrups.weightKg, 1e-6)
-        assertTrue(takeoff.kg("4") > 0.0)
+        assertEquals(takeoff.kg("3") + takeoff.kg("5"), r.stirrups.weightKg, 1e-6)
+        assertTrue(takeoff.kg("5") > 0.0)
         assertEquals(takeoff.totalKg, r.steelWeight, 1e-6)
     }
 }
