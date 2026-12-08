@@ -74,7 +74,7 @@ object RcDevelopmentLength {
             formulaLength = formula,
             length = max(formula, minimum),
             minimum = minimum,
-            basis = "ECP 203/2025 Eq. 4-66: alpha=$alpha, beta=$beta (" +
+            basis = "ECP 203 Eq. 4-66: alpha=$alpha, beta=$beta (" +
                 (if (plain) "plain bar" else "ribbed bar") + "), eta=$eta, " +
                 "fbu=0.30*sqrt(fcu/1.5); minimum " +
                 (if (plain) "max(35 phi, 400 mm)" else "max(40 phi, 300 mm)")
@@ -108,7 +108,7 @@ object RcDevelopmentLength {
             formulaLength = formula,
             length = max(formula, minimum),
             minimum = minimum,
-            basis = "ECP 203/2025 Eq. 4-66 with the Table 4-8 compression coefficient: beta=$beta (" +
+            basis = "ECP 203 Eq. 4-66 with the Table 4-8 compression coefficient: beta=$beta (" +
                 (if (plain) "plain bar, compression" else "ribbed bar, compression") +
                 "), fbu=0.30*sqrt(fcu/1.5); minimum " +
                 (if (plain) "max(35 phi, 400 mm)" else "max(40 phi, 300 mm)")
@@ -163,11 +163,42 @@ object RcDevelopmentLength {
             formulaLength = formula,
             length = max(formula, minimum),
             minimum = minimum,
-            basis = "SBC 304-CR-2018 / ACI 318M-14 25.4.2: k=$k, psi_t=$psiT, psi_e=$psiE, lambda=1; no separate psi_s (size effect is in k); minimum 300 mm"
+            basis = "SBC 304 / ACI 318 25.4.2: k=$k, psi_t=$psiT, psi_e=$psiE, lambda=1; no separate psi_s (size effect is in k); minimum 300 mm"
         )
     }
 
     /** SBC 304-CR-2018 Table 25.5.2.1 tension lap: Class A = 1.0 ld, Class B = 1.3 ld, both not less than 300 mm. */
+    /**
+     * Compression development length, SBC 304-CR-2018 / ACI 318M-14 25.4.9.1 and 25.4.9.2: the greater of
+     * 0.24 fy psi_r / (lambda sqrt(fc')) db and 0.043 fy psi_r db, and never less than 200 mm.
+     *
+     * This is the length the doubly reinforced path needs for the compression bars it chooses. The fuller
+     * treatment of psi_r (the 25.4.9.3 confining cases) and the 8.3 MPa cap on sqrt(fc') are the development
+     * length row's; this helper is the same function and must not be duplicated when that row lands.
+     */
+    fun aciSbcCompression(
+        fcPrimeMpa: Double, fyMpa: Double, dbMm: Double,
+        confiningFactor: Double = 1.0
+    ): Result {
+        require(fcPrimeMpa > 0 && fyMpa > 0 && dbMm > 0) { "fc', fy and db must be positive" }
+        require(confiningFactor > 0.0) { "the confining factor must be positive" }
+        val sqrtFc = min(sqrt(fcPrimeMpa), 8.3)
+        val a = 0.24 * fyMpa * confiningFactor / sqrtFc * dbMm
+        val b = 0.043 * fyMpa * confiningFactor * dbMm
+        val formula = max(a, b)
+        val minimum = 200.0
+        return Result(
+            formulaLength = formula,
+            length = max(formula, minimum),
+            minimum = minimum,
+            basis = "SBC 304 / ACI 318 25.4.9.2 in compression: greater of " +
+                "0.24 fy psi_r/(lambda sqrt(fc')) db = ${kotlin.math.round(a * 10.0) / 10.0} mm and " +
+                "0.043 fy psi_r db = ${kotlin.math.round(b * 10.0) / 10.0} mm, " +
+                "psi_r=${if (confiningFactor == 1.0) "1.0 (not shown confined)" else confiningFactor.toString()}, " +
+                "lambda=1; 25.4.9.1(b) minimum 200 mm"
+        )
+    }
+
     fun aciSbcTensionLap(ld: Double, classB: Boolean = true): Double =
         max(if (classB) 1.3 * ld else ld, 300.0)
 

@@ -2,6 +2,8 @@ package com.civileg.app.domain.calculations.aci
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.beam.BeamBarLayout
+import com.civileg.app.domain.calculations.beam.DoublyReinforcedResultMapping
+import com.civileg.app.domain.calculations.beam.RcDevelopmentLength
 import com.civileg.app.domain.calculations.beam.BeamRowFit
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
@@ -45,8 +47,12 @@ class ACIBeam : BeamDesign {
         
         // Calculate reinforcement ratio ρ
         val m = if (fc > 0) fy / (0.85 * fc) else 0.0
-        val rho = if (m > 0 && (1 - 2 * m * Rn / fy) >= 0) {
-            (1 - sqrt(1 - 2 * m * Rn / fy)) / m
+        // 1 - 2 m Rn / fy below zero means no tension steel ratio satisfies the section: there is no singly
+        // reinforced design for this moment, and the ratio below then falls back to 0, i.e. minimum steel, which
+        // is not a design. That case and the tension-controlled case both need compression steel.
+        val rhoDiscriminant = 1 - 2 * m * Rn / fy
+        val rho = if (m > 0 && rhoDiscriminant >= 0) {
+            (1 - sqrt(rhoDiscriminant)) / m
         } else {
             0.0
         }
@@ -58,7 +64,18 @@ class ACIBeam : BeamDesign {
         val rhoMaxTc = 0.85 * beta1 * (fc / fy) * 0.375
         if (rho > rhoMaxTc) {
             warnings.add("Section exceeds tension-controlled limit (ρ > ρmax_tc) - εt < 0.005")
+        }
+        if ((m > 0 && rhoDiscriminant < 0) || rho > rhoMaxTc) {
             codeNotes.add(CodeReference.ACI.BEAM_REINFORCEMENT_MAX)
+            // ACI 318: past the tension-controlled limit the section is not designed on tension steel alone. The
+            // doubly reinforced design carries the excess moment in compression steel, and the page is given that
+            // result instead of the minimum-steel answer the fallback above would have produced.
+            val doubly = calculateDoublyReinforcedBeam(designMoment, width, totalDepth, fcu, fy)
+            val compressionDia = DoublyReinforcedResultMapping.compressionDiameterMm(doubly)
+            // SBC 304-CR-2018 / ACI 318M-14 25.4.9 in compression for the bars the design chose, on f'c = 0.8 fcu.
+            val compressionLd = if (compressionDia > 0)
+                RcDevelopmentLength.aciSbcCompression(fc, fy, compressionDia).length else 0.0
+            return DoublyReinforcedResultMapping.toReinforcementResult(doubly, compressionLd, warnings, codeNotes)
         }
         
         // Required reinforcement area

@@ -1260,6 +1260,7 @@
     <string name="result_unvalidated">No consistency check ran</string>
     <string name="code_notes">Code Notes</string>
     <string name="beam_bottom_reinforcement">Bottom Reinforcement</string>
+    <string name="beam_compression_reinforcement">Compression steel (%1$s)</string>
     <string name="beam_top_reinforcement">Top Reinforcement</string>
     <string name="beam_max_moment">Max Moment (Mu)</string>
     <string name="beam_max_shear">Max Shear (Vu)</string>

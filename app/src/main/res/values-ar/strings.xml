@@ -1256,6 +1256,7 @@
     <string name="result_unvalidated">لم يُجرَ فحص اتساق</string>
     <string name="code_notes">ملاحظات الكود</string>
     <string name="beam_bottom_reinforcement">التسليح السفلي</string>
+    <string name="beam_compression_reinforcement">حديد الضغط (%1$s)</string>
     <string name="beam_top_reinforcement">التسليح العلوي</string>
     <string name="beam_max_moment">أقصى عزم (Mu)</string>
     <string name="beam_max_shear">أقصى قص (Vu)</string>
