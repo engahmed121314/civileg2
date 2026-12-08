@@ -35,13 +35,13 @@ class FlatSlabWarningExportTest {
 
     @Test
     fun ecpFlatSlabExportsItsWarningsInEnglish() {
-        val res = ECPFlatSlab().design(FlatSlabInput(fcu = 15.0))
+        val res = ECPFlatSlab().design(FlatSlabInput(fcu = 15.0)).designed
         assertExportsEnglish(res.warnings, res.warningsEn.orEmpty(), "fcu >= 20 MPa recommended")
     }
 
     @Test
     fun sbcFlatSlabExportsItsWarningsInEnglish() {
-        val res = SBCFlatSlab().design(FlatSlabInput(fy = 600.0))
+        val res = SBCFlatSlab().design(FlatSlabInput(fy = 600.0)).designed
         assertExportsEnglish(res.warnings, res.warningsEn.orEmpty(), "fy should be within 240-550 MPa")
     }
 }

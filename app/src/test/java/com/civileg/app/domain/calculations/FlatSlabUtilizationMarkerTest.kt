@@ -23,7 +23,7 @@ class FlatSlabUtilizationMarkerTest {
 
     @Test
     fun theAciGateResultCarriesAMarkerAndNamesTheGate() {
-        val res = SBCFlatSlab().design(blockedPanel())
+        val res = SBCFlatSlab().design(blockedPanel()).designed
         assertTrue("the gate must be marked, or the page prints 200%", res.utilizationIsFailureMarker)
         assertEquals("the engine value stays untouched for other consumers", 2.0, res.utilizationRatio, 0.0)
         assertNull("nothing was computed, so there is no ratio to show", UtilizationDisplay.displayRatio(res))
@@ -35,7 +35,7 @@ class FlatSlabUtilizationMarkerTest {
 
     @Test
     fun theEcpGateResultCarriesAMarkerAndNamesTheGate() {
-        val res = ECPFlatSlab().design(blockedPanel())
+        val res = ECPFlatSlab().design(blockedPanel()).designed
         assertTrue("the gate must be marked, or the page prints 200%", res.utilizationIsFailureMarker)
         assertEquals("the engine value stays untouched for other consumers", 2.0, res.utilizationRatio, 0.0)
         assertNull("nothing was computed, so there is no ratio to show", UtilizationDisplay.displayRatio(res))
@@ -47,7 +47,7 @@ class FlatSlabUtilizationMarkerTest {
 
     @Test
     fun aDesignedPanelIsNotAMarker() {
-        val res = SBCFlatSlab().design(FlatSlabInput())
+        val res = SBCFlatSlab().design(FlatSlabInput()).designed
         assertFalse("a panel that was designed carries a measured ratio", res.utilizationIsFailureMarker)
         assertNotNull("a designed panel has a ratio to print", UtilizationDisplay.displayRatio(res))
     }

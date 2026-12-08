@@ -27,7 +27,7 @@ class FlatSlabDxfSheetTest {
     @Test
     fun ecpDefaultSheetContainsFixedCallouts() {
         val input = defaultInput()
-        val res = CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input)
+        val res = CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input).designed
         val dxf = DxfExporter().renderToString(
             FlatSlabDxfSheet.typicalPanelSheet(input, res, "ECP 203-2025", "fcu = 30.0 MPa (cube)")
         )
@@ -67,7 +67,7 @@ class FlatSlabDxfSheetTest {
     @Test
     fun aNotAssessedReasonIsPrintedOnTheSheetWithItsClause() {
         val input = defaultInput()
-        val res = CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input)
+        val res = CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input).designed
         val reason = "the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed"
         val dxf = DxfExporter().renderToString(
             FlatSlabDxfSheet.typicalPanelSheet(
@@ -89,7 +89,7 @@ class FlatSlabDxfSheetTest {
     @Test
     fun scheduleIsDrawnOnTheSheetOnceWhenEntriesAreGiven() {
         val input = defaultInput()
-        val res = CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input)
+        val res = CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input).designed
         val entries = BbsGenerator.generateFlatSlabBbs(
             "FS1", res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth,
             input.dropThickness > 0.0, sourceSupported = true

@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.DesignMethod
 import com.civileg.app.domain.FlatSlabInput
+import com.civileg.app.domain.FlatSlabOutcome
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PanelType
 import com.civileg.app.domain.RebarResult
@@ -408,7 +409,10 @@ internal class FlatSlab318Core(
     // Entry point
     // ══════════════════════════════════════════════════════════════
 
-    fun design(input: FlatSlabInput): FlatSlabResult {
+    /** The 318 method returns a design for every panel it accepts; the wrapper is the same shape as the ECP engine's. */
+    fun design(input: FlatSlabInput): FlatSlabOutcome = FlatSlabOutcome.Designed(designResult(input))
+
+    private fun designResult(input: FlatSlabInput): FlatSlabResult {
         InputGuard.notNull("input", input)
         InputGuard.positive("fcu", input.fcu)
         InputGuard.positive("fy", input.fy)

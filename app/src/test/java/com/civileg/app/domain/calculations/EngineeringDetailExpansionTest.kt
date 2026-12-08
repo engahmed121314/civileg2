@@ -101,7 +101,7 @@ class EngineeringDetailExpansionTest {
 
     @Test
     fun `flat slab overall safety includes flexural checks`() {
-        val r = ECPFlatSlab().design(FlatSlabInput())
+        val r = ECPFlatSlab().design(FlatSlabInput()).designed
         assertTrue(
             "ECP flat slab must expose flexure checks",
             r.safetyChecks.any { it.name.contains("Col-strip top") }
@@ -122,9 +122,9 @@ class EngineeringDetailExpansionTest {
         // The strip areas are totals in mm2 over each strip width; mm2 x mm = mm3; / 1e9 = m3; x 7850 kg/m3.
         val input = FlatSlabInput(lx = 6000.0, ly = 6000.0, columnWidth = 400.0, columnDepth = 400.0)
         val results = listOf(
-            "ECP" to ECPFlatSlab().design(input),
-            "ACI" to ACIFlatSlab().design(input),
-            "SBC" to com.civileg.app.domain.calculations.sbc.SBCFlatSlab().design(input)
+            "ECP" to ECPFlatSlab().design(input).designed,
+            "ACI" to ACIFlatSlab().design(input).designed,
+            "SBC" to com.civileg.app.domain.calculations.sbc.SBCFlatSlab().design(input).designed
         )
         for ((name, r) in results) {
             val asX = r.columnStripTopRebar.providedArea + r.columnStripBotRebar.providedArea +
@@ -142,14 +142,14 @@ class EngineeringDetailExpansionTest {
 
     @Test
     fun `flat slab ACI exposes flexure checks`() {
-        val r = ACIFlatSlab().design(FlatSlabInput())
+        val r = ACIFlatSlab().design(FlatSlabInput()).designed
         assertTrue(r.safetyChecks.any { it.name.contains("Col-strip top") })
     }
 
     @Test
     fun `flat slab engines publish calculation steps`() {
-        val ecp = ECPFlatSlab().design(FlatSlabInput())
-        val aci = ACIFlatSlab().design(FlatSlabInput())
+        val ecp = ECPFlatSlab().design(FlatSlabInput()).designed
+        val aci = ACIFlatSlab().design(FlatSlabInput()).designed
         // ACI and ECP: six steps each. ECP includes the deflection step (ECP 203-2025 4-3-1, printed pp.4-60..4-66).
         assertEquals("ACI: six traceable steps", 6, aci.calculationSteps.size)
         assertEquals("ECP: six traceable steps (with deflection step)", 6, ecp.calculationSteps.size)

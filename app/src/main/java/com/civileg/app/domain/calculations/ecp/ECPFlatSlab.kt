@@ -115,7 +115,7 @@ class ECPFlatSlab : FlatSlabDesign {
     // MAIN ENTRY POINT
     // ══════════════════════════════════════════════════════════════
 
-    override fun design(input: FlatSlabInput): FlatSlabResult {
+    override fun design(input: FlatSlabInput): FlatSlabOutcome {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("fcu", input.fcu)
@@ -199,19 +199,25 @@ class ECPFlatSlab : FlatSlabDesign {
         val lMax = max(input.lx, input.ly)
         codeNotes.add(String.format(fsT("البحور الصافية: lnX = %.0f mm, lnY = %.0f mm", "Clear spans: lnX = %.0f mm, lnY = %.0f mm"), lnX, lnY))
 
-        var applicable = true
-        val notApplicableReasons = mutableListOf<String>()
-        val notApplicableReasonsEn = mutableListOf<String>()
+        // The method's own limits (ECP 203 6-2-5-5-a, printed 6-16). A panel that fails one is not designed by this
+        // method: the gate below returns before the strip arithmetic, so there is no moment, bar or deflection for a
+        // surface to print. The two limits checked here are the ones the page's inputs can measure; the three-rows
+        // and 10 % span-regularity conditions cannot, and the note below says they are assumed by the user.
+        val refusals = mutableListOf<FlatSlabRefusal>()
         if (lMax / lMin > 1.3) {
-            applicable = false
-            notApplicableReasons.add(fsT("نسبة الأبعاد > 1.3", "aspect ratio > 1.3"))
-            notApplicableReasonsEn.add("aspect ratio > 1.3")
+            refusals.add(FlatSlabRefusal(
+                limitAr = "نسبة الأبعاد %.2f > 1.3".format(lMax / lMin),
+                limitEn = "aspect ratio %.2f > 1.3".format(lMax / lMin),
+                clause = "ECP 203 6-2-5-5-a"
+            ))
             warnFmt(warnList, "الطريقة التجريبية غير قابلة للتطبيق: نسبة الأبعاد %.2f > 1.3 (ECP 203-2025 6-2-5-5-a). لا تُحسب العزوم بهذه الطريقة.", "Empirical method not applicable: aspect ratio %.2f > 1.3 (ECP 203-2025 6-2-5-5-a). Moments are not computed by this method.", lMax / lMin)
         }
         if (input.liveLoad > 2.0 * totalDeadLoad) {
-            applicable = false
-            notApplicableReasons.add(fsT("الحمل الحي > 2 × الحمل الميت", "live load > 2 x dead load"))
-            notApplicableReasonsEn.add("live load > 2 x dead load")
+            refusals.add(FlatSlabRefusal(
+                limitAr = "الحمل الحي %.2f > 2 × الحمل الميت %.2f".format(input.liveLoad, 2.0 * totalDeadLoad),
+                limitEn = "live load %.2f > 2 x dead load %.2f".format(input.liveLoad, 2.0 * totalDeadLoad),
+                clause = "ECP 203 6-2-5-5-a"
+            ))
             warn(warnList, "الطريقة التجريبية غير قابلة للتطبيق: الحمل الحي > 2 × الحمل الميت (6-2-5-5-a).", "Empirical method not applicable: live load > 2 x dead load (6-2-5-5-a).")
         }
         codeNotes.add(fsT("تتطلب قابلية التطبيق أيضًا ٣ صفوف من الألواح على الأقل وبحورًا متجاورة لا تختلف عن 10 % (6-2-5-5-a)؛ ليست مدخلًا، وتُفترض محققة من المستخدم", "Applicability also needs >= 3 rows of panels and adjacent spans within 10 % (6-2-5-5-a); not an input, assumed by the user"))
@@ -240,6 +246,18 @@ class ECPFlatSlab : FlatSlabDesign {
         val dNeg = if (dropOk) dSlab + input.dropThickness else dSlab
         val dPos = dSlab
         codeNotes.add(String.format(fsT("d (الموجب) = %.0f mm، d (السالب لشريط العمود) = %.0f mm", "d (positive) = %.0f mm, d (negative column strip) = %.0f mm"), dPos, dNeg))
+
+        // ── THE GATE ────────────────────────────────────────────────
+        // Past this line the empirical method's output exists. A panel that fails one of its limits stops here with
+        // the limits and their clause, so no strip moment, flexure or deflection is computed for it at all.
+        if (refusals.isNotEmpty()) {
+            return FlatSlabOutcome.OutOfScope(
+                refusals = refusals,
+                codeNotes = codeNotes,
+                warnings = warnList.map { it.display },
+                warningsEn = warnList.map { it.en }
+            )
+        }
 
         // ── 6. Total moments, Eq 6-18 ─────────────────────────────
         val m0X = totalMomentEq618(wu, lxM, lyM, input.columnWidth / 1000.0)
@@ -512,17 +530,15 @@ class ECPFlatSlab : FlatSlabDesign {
         val punchMarkerGoverns = punchingResult.utilizationIsFailureMarker && governingUtil.first == "punching shear"
         // Failures that do not depend on the empirical method (punching, minimum thickness) are always known failures.
         // Strip moments, flexure and deflection are only meaningful when the empirical method applies.
-        val knownFail = !punchingResult.isSafe || !outerOk || !minThkOk || (applicable && (!flexureOk || !deflOk))
+        val knownFail = !punchingResult.isSafe || !outerOk || !minThkOk || !flexureOk || !deflOk
         // Item 3-b (section d/2 beyond the reinforced zone, Fig 4-14) is not implemented: with studs the verdict stays INCOMPLETE, never SAFE.
         val item3bOpen = studsDesigned && !outerSectionPassed
-        val overallSafe = !knownFail && applicable && !item3bOpen
+        val overallSafe = !knownFail && !item3bOpen
         val naParts = mutableListOf<String>()
-        if (!applicable) naParts.add(fsT("الطريقة التجريبية (ECP 203-2025 6-2-5-5-a) غير قابلة للتطبيق (", "the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (") + notApplicableReasons.joinToString(", ") + fsT("); لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "); strip moments, flexure and deflection are not computed"))
         if (item3bOpen) naParts.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14) غير مُقيَّم (البند 3-ب)", "the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed"))
         val notAssessedReason = if (!knownFail && naParts.isNotEmpty()) fsT("غير مُقيَّم: ", "Not assessed: ") + naParts.joinToString("; ") else null
         // English mirror for the English-only PDF report (the string above follows the device locale).
         val naPartsEn = mutableListOf<String>()
-        if (!applicable) naPartsEn.add("the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (" + notApplicableReasonsEn.joinToString(", ") + "); strip moments, flexure and deflection are not computed")
         if (item3bOpen) naPartsEn.add("the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed")
         val notAssessedReasonEn = if (!knownFail && naPartsEn.isNotEmpty()) "Not assessed: " + naPartsEn.joinToString("; ") else null
         // Wording: the basis names the member that governs, the same string on the screen and in the report.
@@ -559,7 +575,7 @@ class ECPFlatSlab : FlatSlabDesign {
             )
         } else null
 
-        return FlatSlabResult(
+        return FlatSlabOutcome.Designed(FlatSlabResult(
             isSafe = overallSafe,
             utilizationRatio = maxUtil,
             utilizationBasis = utilizationBasis,
@@ -617,7 +633,7 @@ class ECPFlatSlab : FlatSlabDesign {
             deflectionAssessed = true,
             notAssessedReason = notAssessedReason,
             notAssessedReasonEn = notAssessedReasonEn
-        )
+        ))
     }
 
     private data class DirResult(

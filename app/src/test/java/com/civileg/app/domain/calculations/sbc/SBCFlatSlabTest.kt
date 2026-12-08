@@ -53,7 +53,7 @@ class SBCFlatSlabTest {
 
     @Test
     fun `design - typical inputs produce valid result`() {
-        val result = engine.design(typicalInput())
+        val result = engine.design(typicalInput()).designed
         assertNotNull(result)
         assertTrue("Total factored load should be positive", result.totalFactoredLoad > 0)
         assertTrue("Panel moment X should be positive", result.panelMomentX > 0)
@@ -62,7 +62,7 @@ class SBCFlatSlabTest {
 
     @Test
     fun `design - typical result has strip moments`() {
-        val result = engine.design(typicalInput())
+        val result = engine.design(typicalInput()).designed
         assertTrue("Column strip positive moment should be positive",
             result.columnStripMomentPos > 0)
         assertTrue("Column strip negative moment should be positive",
@@ -71,13 +71,13 @@ class SBCFlatSlabTest {
 
     @Test
     fun `design - typical result has code notes`() {
-        val result = engine.design(typicalInput())
+        val result = engine.design(typicalInput()).designed
         assertTrue("Should have code notes", result.codeNotes.isNotEmpty())
     }
 
     @Test
     fun `design - interior panel produces valid widths`() {
-        val result = engine.design(typicalInput())
+        val result = engine.design(typicalInput()).designed
         assertTrue("Column strip width X should be positive", result.columnStripWidthX > 0)
         assertTrue("Column strip width Y should be positive", result.columnStripWidthY > 0)
     }
@@ -93,7 +93,7 @@ class SBCFlatSlabTest {
             lx = 6000.0, ly = 7500.0, slabThickness = 250.0,
             fcu = 30.0, fy = 400.0, liveLoad = 3.0
         )
-        val result = engine.design(input)
+        val result = engine.design(input).designed
         assertTrue("Should have positive factored load", result.totalFactoredLoad > 0)
     }
 
@@ -104,7 +104,7 @@ class SBCFlatSlabTest {
             lx = 6000.0, ly = 7500.0, slabThickness = 250.0,
             fcu = 30.0, fy = 400.0, liveLoad = 3.0
         )
-        val result = engine.design(input)
+        val result = engine.design(input).designed
         assertTrue("Should have positive factored load", result.totalFactoredLoad > 0)
     }
 
@@ -303,7 +303,7 @@ class SBCFlatSlabTest {
                 lx = 6000.0, ly = 7500.0, slabThickness = 250.0,
                 fcu = 0.0, fy = 400.0
             )
-            engine.design(input)
+            engine.design(input).designed
             fail("Should have thrown IllegalArgumentException")
         } catch (e: IllegalArgumentException) {
             // Expected
@@ -317,7 +317,7 @@ class SBCFlatSlabTest {
                 lx = 6000.0, ly = 7500.0, slabThickness = 0.0,
                 fcu = 30.0, fy = 400.0
             )
-            engine.design(input)
+            engine.design(input).designed
             fail("Should have thrown IllegalArgumentException")
         } catch (e: IllegalArgumentException) {
             // Expected
@@ -330,7 +330,7 @@ class SBCFlatSlabTest {
             lx = 300.0, ly = 7500.0, slabThickness = 250.0,
             columnWidth = 400.0, fcu = 30.0, fy = 400.0
         )
-        val result = engine.design(input)
+        val result = engine.design(input).designed
         assertFalse("Should be unsafe when column wider than span", result.isSafe)
     }
 }

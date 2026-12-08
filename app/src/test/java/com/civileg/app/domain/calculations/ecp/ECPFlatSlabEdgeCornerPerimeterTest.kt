@@ -25,7 +25,7 @@ class ECPFlatSlabEdgeCornerPerimeterTest {
     private val engine = ECPFlatSlab()
 
     private fun design(panelType: PanelType) =
-        engine.design(FlatSlabInput(panelType = panelType, lx = 6000.0, ly = 7500.0))
+        engine.design(FlatSlabInput(panelType = panelType, lx = 6000.0, ly = 7500.0)).designed
 
     @Test
     fun `interior perimeter is the four sided one at d over 2`() {

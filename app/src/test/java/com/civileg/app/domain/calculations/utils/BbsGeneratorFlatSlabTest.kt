@@ -15,7 +15,7 @@ import org.junit.Test
  */
 class BbsGeneratorFlatSlabTest {
     private val input = FlatSlabInput()
-    private val res = ECPFlatSlab().design(input)
+    private val res = ECPFlatSlab().design(input).designed
 
     private fun rows(drop: Boolean = false) =
         BbsGenerator.generateFlatSlabBbs("FS1", res, 6000.0, 7500.0, 25.0, 400.0, 400.0, drop)
@@ -75,12 +75,12 @@ class BbsGeneratorFlatSlabTest {
     /** Input change: span 7000 (Ln = 6600): bottom 7000 + 150 = 7150; column strip top d: 400 + 2 x 0.30 x 6600 = 4360. Column 500: Ln = 5500, d: 500 + 2 x 1650 = 3800. */
     @Test
     fun inputChange_spanAndColumn_changeTheLengths() {
-        val r2 = ECPFlatSlab().design(FlatSlabInput(lx = 7000.0))
+        val r2 = ECPFlatSlab().design(FlatSlabInput(lx = 7000.0)).designed
         val e2 = BbsGenerator.generateFlatSlabBbs("FS1", r2, 7000.0, 7500.0, 25.0, 400.0, 400.0)
         assertTrue(e2.any { Math.abs(it.lengthA - 7150.0) < 0.5 })
         assertTrue(e2.any { Math.abs(it.lengthA - 4360.0) < 0.5 })
         assertTrue(e2.none { Math.abs(it.lengthA - 6150.0) < 0.5 })
-        val r3 = ECPFlatSlab().design(FlatSlabInput(columnWidth = 500.0))
+        val r3 = ECPFlatSlab().design(FlatSlabInput(columnWidth = 500.0)).designed
         val e3 = BbsGenerator.generateFlatSlabBbs("FS1", r3, 6000.0, 7500.0, 25.0, 500.0, 400.0)
         assertTrue(e3.any { Math.abs(it.lengthA - 3800.0) < 0.5 })
         assertTrue(e3.none { Math.abs(it.lengthA - 3760.0) < 0.5 })
@@ -99,12 +99,14 @@ class BbsGeneratorFlatSlabTest {
     @Test
     fun bottomBarOverStock_isCutInTwoWithLap() {
         val ctx = FlatSlabDetailing.codeContext(DesignCode.ECP, 30.0, 400.0, 250.0)!!
-        val longRes = ECPFlatSlab().design(FlatSlabInput(lx = 13000.0))
-        val layout = FlatSlabDetailing.layout(longRes, 13000.0, 7500.0, 25.0, 400.0, 400.0, ctx)
+        // 13000 x 13000: a 13 m by 7.5 m panel is 1.73 in aspect and the empirical method refuses it (6-2-5-5-a), so
+        // the long span this test needs is carried by a square panel instead.
+        val longRes = ECPFlatSlab().design(FlatSlabInput(lx = 13000.0, ly = 13000.0)).designed
+        val layout = FlatSlabDetailing.layout(longRes, 13000.0, 13000.0, 25.0, 400.0, 400.0, ctx)
         val marks = layout.bars.filter { !it.top && Math.abs(it.lengthMm - 13150.0) < 0.5 }.map { it.mark }
         assertTrue(marks.isNotEmpty())
         val rows = BbsGenerator.generateFlatSlabBbs(
-            "FS1", longRes, 13000.0, 7500.0, 25.0, 400.0, 400.0, lapContext = ctx
+            "FS1", longRes, 13000.0, 13000.0, 25.0, 400.0, 400.0, lapContext = ctx
         )
         marks.forEach { m ->
             val markRows = rows.filter { it.barMark == m }
@@ -119,7 +121,7 @@ class BbsGeneratorFlatSlabTest {
             assertEquals(markRows[0].count, markRows[1].count)
         }
         assertTrue("no row may exceed one stock bar", rows.all { it.lengthA <= 12000.0 })
-        val kg = FlatSlabDetailing.scheduleSteelKg(longRes, 13000.0, 7500.0, 25.0, 400.0, 400.0, ctx)!!
+        val kg = FlatSlabDetailing.scheduleSteelKg(longRes, 13000.0, 13000.0, 25.0, 400.0, 400.0, ctx)!!
         assertEquals(rows.sumOf { it.totalWeightKg }, kg, 1e-6)
     }
 
@@ -139,7 +141,7 @@ class BbsGeneratorFlatSlabTest {
 class FlatSlabBoqGateTest {
     @Test
     fun steelRow_withSchedule_isTheScheduleTotal_notTheEngineUpperBound() {
-        val res = ECPFlatSlab().design(FlatSlabInput())
+        val res = ECPFlatSlab().design(FlatSlabInput()).designed
         val kg = FlatSlabDetailing.scheduleSteelKg(res, 6000.0, 7500.0, 25.0, 400.0, 400.0)!!
         val sum = BbsGenerator.generateFlatSlabBbs("FS1", res, 6000.0, 7500.0, 25.0, 400.0, 400.0).sumOf { it.totalWeightKg }
         assertEquals(sum, kg, 1e-9)
@@ -150,13 +152,13 @@ class FlatSlabBoqGateTest {
 
     @Test
     fun scheduleSteel_isNullWithoutColumnSize() {
-        val res = ECPFlatSlab().design(FlatSlabInput())
+        val res = ECPFlatSlab().design(FlatSlabInput()).designed
         assertNull(FlatSlabDetailing.scheduleSteelKg(res, 6000.0, 7500.0, 25.0, 0.0, 0.0))
     }
 
     @Test
     fun steelRow_isUnavailable_notTheEngineUpperBound() {
-        val res = ECPFlatSlab().design(FlatSlabInput())
+        val res = ECPFlatSlab().design(FlatSlabInput()).designed
         val rows = BoqEstimator.flatSlabRows(res, 6.0, 7.5, "FS1")
         val steel = rows.first { it.description.contains("Reinforcement steel") }
         assertEquals(0.0, steel.quantity, 0.0)
@@ -166,7 +168,7 @@ class FlatSlabBoqGateTest {
 
     @Test
     fun bbsRows_areStraightLengths_noHooks() {
-        val res = ECPFlatSlab().design(FlatSlabInput())
+        val res = ECPFlatSlab().design(FlatSlabInput()).designed
         val e = BbsGenerator.generateFlatSlabBbs("FS1", res, 6000.0, 7500.0, 25.0, 400.0, 400.0, false)
         assertTrue(e.all { Math.abs(it.totalLengthPerBar - it.lengthA) < 1e-6 })
         assertTrue(BbsGenerator.flatSlabBbsWithheld(false, true).any { it.contains("hook") })

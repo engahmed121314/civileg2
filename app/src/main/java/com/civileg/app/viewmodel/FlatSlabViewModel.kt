@@ -22,8 +22,8 @@ class FlatSlabViewModel @Inject constructor(
     private val repository: DesignRepository
 ) : ViewModel() {
 
-    private val _result = MutableLiveData<FlatSlabResult?>()
-    val result: LiveData<FlatSlabResult?> = _result
+    private val _result = MutableLiveData<FlatSlabOutcome?>()
+    val result: LiveData<FlatSlabOutcome?> = _result
 
     private val _isLoading = MutableLiveData(false)
     val isLoading: LiveData<Boolean> = _isLoading
@@ -39,6 +39,13 @@ class FlatSlabViewModel @Inject constructor(
 
     // Store last input for PDF export
     private var lastInput: FlatSlabInput? = null
+
+    /**
+     * The design to print, export or save. Null unless the engine produced one: a panel with no design has no numbers,
+     * and every export path below stops here rather than printing a refusal as a design.
+     */
+    private val designedResult: com.civileg.app.domain.FlatSlabResult?
+        get() = (_result.value as? FlatSlabOutcome.Designed)?.result
     /** Unit prices typed by the user (null = not entered). There is no built-in rate. */
     private var unitPriceConcrete: Double? = null
     private var unitPriceSteel: Double? = null
@@ -141,7 +148,7 @@ class FlatSlabViewModel @Inject constructor(
      */
     /** Standalone DXF sheet for the current flat slab design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
-        val res = _result.value ?: return null
+        val res = designedResult ?: return null
         val input = lastInput ?: return null
         return buildDxfDrawing(flatSlabBbsEntries(res, input))
     }
@@ -150,7 +157,7 @@ class FlatSlabViewModel @Inject constructor(
     private fun buildDxfDrawing(
         bbsEntries: List<com.civileg.app.domain.calculations.utils.BbsEntry>
     ): com.civileg.app.utils.DxfDrawable? {
-        val res = _result.value ?: return null
+        val res = designedResult ?: return null
         val input = lastInput ?: return null
         return com.civileg.app.utils.FlatSlabDxfSheet.typicalPanelSheet(
             input = input,
@@ -208,7 +215,7 @@ class FlatSlabViewModel @Inject constructor(
         context: android.content.Context,
         onComplete: (java.io.File?) -> Unit
     ) {
-        val res = _result.value ?: return
+        val res = designedResult ?: return
         val input = lastInput ?: return
         viewModelScope.launch(Dispatchers.IO) {
             kotlinx.coroutines.withContext(Dispatchers.Main) { _isExporting.value = true }
@@ -358,7 +365,7 @@ class FlatSlabViewModel @Inject constructor(
     }
 
     fun saveDesign(projectId: Long, name: String) {
-        val res = _result.value ?: return
+        val res = designedResult ?: return
         viewModelScope.launch {
             try {
                 val li = lastInput

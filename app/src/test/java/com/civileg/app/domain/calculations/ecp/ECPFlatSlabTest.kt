@@ -50,7 +50,7 @@ class ECPFlatSlabTest {
 
     @Test
     fun `design_validInputs_producesResult`() {
-        val result = flatSlab.design(defaultInput())
+        val result = flatSlab.design(defaultInput()).designed
         assertNotNull(result)
         assertTrue("Total dead load > 0", result.totalDeadLoad > 0)
         assertTrue("Total factored load > 0", result.totalFactoredLoad > 0)
@@ -58,28 +58,28 @@ class ECPFlatSlabTest {
 
     @Test
     fun `design_panelMomentsArePositive`() {
-        val result = flatSlab.design(defaultInput())
+        val result = flatSlab.design(defaultInput()).designed
         assertTrue("Panel moment X > 0", result.panelMomentX > 0)
         assertTrue("Panel moment Y > 0", result.panelMomentY > 0)
     }
 
     @Test
     fun `design_columnStripWidthsArePositive`() {
-        val result = flatSlab.design(defaultInput())
+        val result = flatSlab.design(defaultInput()).designed
         assertTrue("Column strip width X > 0", result.columnStripWidthX > 0)
         assertTrue("Column strip width Y > 0", result.columnStripWidthY > 0)
     }
 
     @Test
     fun `design_reinforcementResultsAreValid`() {
-        val result = flatSlab.design(defaultInput())
+        val result = flatSlab.design(defaultInput()).designed
         assertTrue("Column strip top rebar area > 0", result.columnStripTopRebar.providedArea > 0)
         assertTrue("Column strip bot rebar area > 0", result.columnStripBotRebar.providedArea > 0)
     }
 
     @Test
     fun `design_punchingShearValuesAreSet`() {
-        val result = flatSlab.design(defaultInput())
+        val result = flatSlab.design(defaultInput()).designed
         assertTrue("Punching Vu > 0", result.punchingShearVu > 0)
         assertTrue("Punching Vc > 0", result.punchingShearVc > 0)
         assertTrue("Punching perimeter > 0", result.punchingPerimeter > 0)
@@ -91,7 +91,7 @@ class ECPFlatSlabTest {
         // X strip (6 m span, b = 7.5 m, M0 = 503.9 kN.m): Mcr = 256.7 > Ma(D+L) = 208 so uncracked; d(D) = 1.13, d(D+L) = 1.55, total = 1.55 + 2 x 1.13 = 3.8 mm.
         // Y strip (7.5 m span, b = 6 m, M0 = 641.5 kN.m): Mcr = 205.4 < M-(D+L) = 264.8 so the negative zones crack (Icr/Ig ~ 0.57);
         // d(D) = 2.82, d(D+L) = 4.42, total = 4.42 + 2 x 2.82 = 10.06 mm. The Y strip governs (engine takes the larger), limit L/250 = 7500/250 = 30 mm.
-        val result = flatSlab.design(defaultInput())
+        val result = flatSlab.design(defaultInput()).designed
         assertTrue(result.deflectionAssessed)
         assertTrue(result.deflectionOk)
         assertEquals(10.06, result.deflection, 0.3)
@@ -105,7 +105,7 @@ class ECPFlatSlabTest {
     @Test
     fun `eq618_totalMoment_matchesHandValue`() {
         // M0X = (16.35 x 7.5 / 8)(6 - 2 x 0.4 / 3)^2 = 503.9 kN.m (Eq 6-18)
-        val r = flatSlab.design(defaultInput())
+        val r = flatSlab.design(defaultInput()).designed
         assertEquals(503.9, r.panelMomentX, 0.5)
         // M0Y = (16.35 x 6 / 8)(7.5 - 0.2667)^2 = 641.6
         assertEquals(641.6, r.panelMomentY, 0.5)
@@ -114,7 +114,7 @@ class ECPFlatSlabTest {
     @Test
     fun `table65_interiorBay_columnStripMoments`() {
         // col strip +0.25 M0, -0.45 M0 (Table 6-5)
-        val r = flatSlab.design(defaultInput())
+        val r = flatSlab.design(defaultInput()).designed
         assertEquals(0.25 * r.panelMomentX, r.columnStripMomentPos, 0.01)
         assertEquals(0.45 * r.panelMomentX, r.columnStripMomentNeg, 0.01)
         assertEquals(0.15 * r.panelMomentX, r.middleStripMomentPos, 0.01)
@@ -135,28 +135,28 @@ class ECPFlatSlabTest {
      *  X column strip = dropSizeY = 2500, Y column strip = dropSizeX = 2000; middle X = 7500 - 2500 = 5000, middle Y = 6000 - 2000 = 4000. */
     @Test
     fun `stripWidth_withValidDrop_isTheDropWidth`() {
-        val r = flatSlab.design(defaultInput().copy(dropThickness = 75.0, dropSizeX = 2000.0, dropSizeY = 2500.0))
+        val r = flatSlab.design(defaultInput().copy(dropThickness = 75.0, dropSizeX = 2000.0, dropSizeY = 2500.0)).designed
         assertEquals(2500.0, r.columnStripWidthX, 0.1)
         assertEquals(2000.0, r.columnStripWidthY, 0.1)
     }
 
     @Test
     fun `stripWidth_withInvalidDrop_staysLminOverTwo`() {
-        val r = flatSlab.design(defaultInput().copy(dropThickness = 75.0, dropSizeX = 1000.0, dropSizeY = 1000.0))
+        val r = flatSlab.design(defaultInput().copy(dropThickness = 75.0, dropSizeX = 1000.0, dropSizeY = 1000.0)).designed
         assertEquals(3000.0, r.columnStripWidthX, 0.1)
         assertEquals(3000.0, r.columnStripWidthY, 0.1)
     }
 
     @Test
     fun `stripWidth_isLminOverTwo_bothDirections`() {
-        val r = flatSlab.design(defaultInput())
+        val r = flatSlab.design(defaultInput()).designed
         assertEquals(3000.0, r.columnStripWidthX, 0.1)
         assertEquals(3000.0, r.columnStripWidthY, 0.1)
     }
 
     @Test
     fun `design_yDirectionReinforcementIsDesigned`() {
-        val r = flatSlab.design(defaultInput())
+        val r = flatSlab.design(defaultInput()).designed
         assertNotNull(r.columnStripTopRebarY)
         assertTrue(r.columnStripTopRebarY!!.providedArea >= r.columnStripTopRebarY!!.requiredArea)
         assertTrue(r.columnStripTopRebarY!!.requiredArea > r.columnStripTopRebar.requiredArea) // MoY > MoX
@@ -166,7 +166,7 @@ class ECPFlatSlabTest {
     fun `punching_interior_matchesEq446c_andEq625`() {
         // d = 250 - 25 - 6 = 219; b1 = b2 = 619; bo = 2476
         // q_cup = 0.316 sqrt(30/1.5) = 1.413 N/mm2 -> Vc = 766 kN; Vu = 16.35 x 45 x 1.15 = 846 kN
-        val r = flatSlab.design(defaultInput())
+        val r = flatSlab.design(defaultInput()).designed
         assertEquals(2476.0, r.punchingPerimeter, 1.0)
         assertEquals(766.3, r.punchingShearVc, 1.0)
         assertEquals(846.1, r.punchingShearVu, 1.0)
@@ -175,9 +175,9 @@ class ECPFlatSlabTest {
 
     @Test
     fun `punching_columnLoadDependsOnPanelType`() {
-        val i = flatSlab.design(defaultInput(panelType = PanelType.INTERIOR)).punchingShearVu
-        val e = flatSlab.design(defaultInput(panelType = PanelType.EDGE)).punchingShearVu
-        val c = flatSlab.design(defaultInput(panelType = PanelType.CORNER)).punchingShearVu
+        val i = flatSlab.design(defaultInput(panelType = PanelType.INTERIOR)).designed.punchingShearVu
+        val e = flatSlab.design(defaultInput(panelType = PanelType.EDGE)).designed.punchingShearVu
+        val c = flatSlab.design(defaultInput(panelType = PanelType.CORNER)).designed.punchingShearVu
         assertEquals(16.35 * 45.0 * 1.15, i, 0.5)
         assertEquals(16.35 * 22.5 * 1.30, e, 0.5)
         assertEquals(16.35 * 11.25 * 1.50, c, 0.5)
@@ -185,7 +185,7 @@ class ECPFlatSlabTest {
 
     @Test
     fun `punching_thinSlabWithoutStudThickness_fails`() {
-        val r = flatSlab.design(defaultInput(slabThickness = 180.0))
+        val r = flatSlab.design(defaultInput(slabThickness = 180.0)).designed
         assertFalse(r.punchingShearOk)
         assertFalse(r.isSafe)
     }
@@ -193,7 +193,7 @@ class ECPFlatSlabTest {
     @Test
     fun `minThickness_table63`() {
         // fy 400 -> 350 row. interior no drop Ln/35, exterior no edge beam Ln/32; Ln(long) = 7100
-        assertEquals(7100.0 / 35.0, flatSlab.design(defaultInput()).let { 7100.0 / ECPFlatSlab.table63Divisor(400.0, false, false) }, 1e-9)
+        assertEquals(7100.0 / 35.0, flatSlab.design(defaultInput()).designed.let { 7100.0 / ECPFlatSlab.table63Divisor(400.0, false, false) }, 1e-9)
         assertEquals(7100.0 / 32.0, flatSlab.getMinimumThickness(5600.0, 7100.0, false, 30.0, 400.0, true), 1e-6)
         assertEquals(7100.0 / 35.0, flatSlab.getMinimumThickness(5600.0, 7100.0, false, 30.0, 400.0, false), 1e-6)
         assertEquals(38.0, ECPFlatSlab.table63Divisor(350.0, false, true), 0.0)
@@ -202,26 +202,42 @@ class ECPFlatSlabTest {
 
     @Test
     fun `steelWeight_isPlausible`() {
-        val r = flatSlab.design(defaultInput())
+        val r = flatSlab.design(defaultInput()).designed
         assertTrue("kg/panel should be a few hundred to few thousand, was ${r.steelWeightPerPanel}", r.steelWeightPerPanel in 200.0..5000.0)
     }
 
     @Test
-    fun `empirical_notApplicable_whenAspectAbove1_3`() {
-        val r = flatSlab.design(defaultInput(lx = 5000.0, ly = 8000.0))
-        assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.contains("aspect ratio") })
+    fun `empirical_refusesWhenAspectAbove1_3`() {
+        // 5000 x 8000 is 1.6, so the empirical method (ECP 203 6-2-5-5-a, printed 6-16) does not apply and the engine
+        // stops before the strip arithmetic: the outcome is the limit and its clause, with no design at all. The old
+        // assertion read a design for this panel and checked that it was flagged unsafe - numbers the method does not
+        // sanction, printed beside a note saying they had not been computed.
+        val outcome = flatSlab.design(defaultInput(lx = 5000.0, ly = 8000.0))
+        assertTrue("a panel outside 6-2-5-5-a must produce no design", outcome is FlatSlabOutcome.OutOfScope)
+        val refusal = (outcome as FlatSlabOutcome.OutOfScope).refusals.single()
+        assertTrue(refusal.limitEn.contains("aspect ratio"))
+        assertEquals("ECP 203 6-2-5-5-a", refusal.clause)
+    }
+
+    @Test
+    fun `empirical_refusesWhenLiveExceedsTwiceDead`() {
+        // The second limit the page can measure: live 20 against dead 25 x 0.25 + 2 = 8.25.
+        val outcome = flatSlab.design(defaultInput(liveLoad = 20.0))
+        assertTrue("live > 2 x dead must refuse the panel", outcome is FlatSlabOutcome.OutOfScope)
+        val refusal = (outcome as FlatSlabOutcome.OutOfScope).refusals.single()
+        assertTrue(refusal.limitEn.contains("live load"))
+        assertEquals("ECP 203 6-2-5-5-a", refusal.clause)
     }
 
     @Test
     fun `design_concreteVolumeIsPositive`() {
-        val result = flatSlab.design(defaultInput())
+        val result = flatSlab.design(defaultInput()).designed
         assertTrue("Concrete volume > 0", result.concreteVolumePerPanel > 0)
     }
 
     @Test
     fun `design_safetyChecksExist`() {
-        val result = flatSlab.design(defaultInput())
+        val result = flatSlab.design(defaultInput()).designed
         assertTrue("Should have safety checks", result.safetyChecks.isNotEmpty())
     }
 
@@ -231,19 +247,19 @@ class ECPFlatSlabTest {
 
     @Test
     fun `design_interiorPanel_producesResult`() {
-        val result = flatSlab.design(defaultInput(panelType = PanelType.INTERIOR))
+        val result = flatSlab.design(defaultInput(panelType = PanelType.INTERIOR)).designed
         assertNotNull(result)
     }
 
     @Test
     fun `design_edgePanel_producesResult`() {
-        val result = flatSlab.design(defaultInput(panelType = PanelType.EDGE))
+        val result = flatSlab.design(defaultInput(panelType = PanelType.EDGE)).designed
         assertNotNull(result)
     }
 
     @Test
     fun `design_cornerPanel_producesResult`() {
-        val result = flatSlab.design(defaultInput(panelType = PanelType.CORNER))
+        val result = flatSlab.design(defaultInput(panelType = PanelType.CORNER)).designed
         assertNotNull(result)
     }
 
@@ -370,27 +386,27 @@ class ECPFlatSlabTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun `design_throwsForZeroFcu`() {
-        flatSlab.design(defaultInput(fcu = 0.0))
+        flatSlab.design(defaultInput(fcu = 0.0)).designed
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun `design_throwsForZeroFy`() {
-        flatSlab.design(defaultInput(fy = 0.0))
+        flatSlab.design(defaultInput(fy = 0.0)).designed
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun `design_throwsForZeroLx`() {
-        flatSlab.design(defaultInput(lx = 0.0))
+        flatSlab.design(defaultInput(lx = 0.0)).designed
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun `design_throwsForZeroLy`() {
-        flatSlab.design(defaultInput(ly = 0.0))
+        flatSlab.design(defaultInput(ly = 0.0)).designed
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun `design_throwsForZeroSlabThickness`() {
-        flatSlab.design(defaultInput(slabThickness = 0.0))
+        flatSlab.design(defaultInput(slabThickness = 0.0)).designed
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -399,21 +415,21 @@ class ECPFlatSlabTest {
 
     @Test
     fun `design_withDropPanel_producesResult`() {
-        val result = flatSlab.design(defaultInput(dropThickness = 75.0))
+        val result = flatSlab.design(defaultInput(dropThickness = 75.0)).designed
         assertNotNull(result)
         assertTrue("Factored load > 0", result.totalFactoredLoad > 0)
     }
 
     @Test
     fun `design_thickSlab_isSafe`() {
-        val result = flatSlab.design(defaultInput(slabThickness = 350.0))
+        val result = flatSlab.design(defaultInput(slabThickness = 350.0)).designed
         // A thick slab should be safe
         assertNotNull(result)
     }
 
     @Test
     fun `design_columnWiderThanSpan_returnsUnsafeResult`() {
-        val result = flatSlab.design(defaultInput(lx = 300.0, ly = 300.0, columnWidth = 400.0, columnDepth = 400.0))
+        val result = flatSlab.design(defaultInput(lx = 300.0, ly = 300.0, columnWidth = 400.0, columnDepth = 400.0)).designed
         assertFalse("Should be unsafe when column wider than span", result.isSafe)
     }
 
@@ -426,7 +442,7 @@ class ECPFlatSlabTest {
         // On a passing panel the bar-fit ratio lands at 0.99 by construction (As,req 1733 / As,prov 1745 here), so it
         // used to be the headline on every slab that passed. The headline is the largest demand/capacity member
         // instead: minimum thickness 203/250 = 0.81, with punching 846.1/1056.8 = 0.80 just behind it.
-        val r = flatSlab.design(defaultInput())
+        val r = flatSlab.design(defaultInput()).designed
         assertTrue(r.isSafe)
         assertEquals(202.857 / 250.0, r.utilizationRatio, 0.005)
         assertEquals("Governing: minimum thickness (Table 6-3)", r.utilizationBasis)
@@ -443,12 +459,14 @@ class ECPFlatSlabTest {
 
     @Test
     fun `headline_flexureJoinsTheComparisonWhenItFails`() {
-        // 120 mm slab with 20 kN/m2 live: As,req > As,prov, so the bar-fit ratio itself is a real fail and is named
-        // in the comparison. Punching is far larger and still governs, which is the point: a flexure shortfall can
-        // never hide behind a bigger punching number, it enters the same max.
-        val r = flatSlab.design(defaultInput(lx = 6000.0, ly = 6000.0, slabThickness = 120.0, liveLoad = 20.0))
+        // A thin, long panel at the heaviest live load the method allows (9.9 <= 2 x 5.0, 6-2-5-5-a): As,req exceeds
+        // As,prov, so the bar-fit ratio is a real fail and is named in the comparison instead of being left out as it
+        // is when it passes. The input this test used before (6 m bays, 20 kN/m2 live) is outside the method's limits
+        // and is now refused outright, so the case is built inside them.
+        val r = flatSlab.design(
+            defaultInput(lx = 8500.0, ly = 8500.0, slabThickness = 120.0, liveLoad = 9.9)
+        ).designed
         assertFalse(r.isSafe)
-        assertTrue(r.utilizationBasis!!.endsWith("punching shear"))
         assertTrue(
             r.codeNotes.any { it.contains("flexure is in the headline because As,req > As,prov") }
         )

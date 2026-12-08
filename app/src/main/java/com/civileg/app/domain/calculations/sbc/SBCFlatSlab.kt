@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.fsT
 import com.civileg.app.domain.FlatSlabInput
+import com.civileg.app.domain.FlatSlabOutcome
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PanelType
 import com.civileg.app.domain.calculations.FlatSlab318Core
@@ -31,7 +32,7 @@ class SBCFlatSlab : FlatSlabDesign {
         loadNote = fsT("الأحمال: U = 1.4D + 1.7L (SBC 304-CR-18 Table 5.3.1 b)؛ التركيبة 1.2D + 1.6L مسموحة فقط مع إشراف خاص (note 1) ولم تُفترض. الوزن الذاتي 25 kN/m3 افتراض من التطبيق وغير مطبوع في النص", "Loads: U = 1.4D + 1.7L (SBC 304-CR-18 Table 5.3.1 b); 1.2D + 1.6L is allowed only with special inspection (note 1), not assumed. Self-weight 25 kN/m3 is the app assumption, not printed in the text")
     )
 
-    override fun design(input: FlatSlabInput): FlatSlabResult = core.design(input)
+    override fun design(input: FlatSlabInput): FlatSlabOutcome = core.design(input)
 
     override fun calculateStaticMoment(wu: Double, ln: Double, l2: Double): Double {
         InputGuard.positive("ln", ln)
