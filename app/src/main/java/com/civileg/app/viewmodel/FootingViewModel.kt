@@ -363,7 +363,7 @@ class FootingViewModel @Inject constructor(
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم قاعدة - ${res.type.displayName}",
                     // The report's findings, in English, in the section the screen's card mirrors.
-                    inputWarnings = _validationReport.value?.warningsEn.orEmpty() + res.sheetIncomplete,
+                    inputWarnings = _validationReport.value?.warningsEn.orEmpty(),
 
                     titleEn = "Footing Design Report — ${res.type.displayNameEn}",
                     subtitle = "Code: $codeName  •  ${res.width}×${res.length}×${res.thickness}mm",
