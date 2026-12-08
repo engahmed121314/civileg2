@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.englishWarnings
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.slab.SbcSolidSlab
 import com.civileg.app.domain.calculations.sbc.SBCSlabCommon.f
@@ -51,7 +52,7 @@ internal object SBCTwoWaySlab {
             val noteAr = "ly/lx = ${f(ly / lx, 2)} > 2: تعمل البلاطة باتجاه واحد على البحر القصير وقد صُممت كشريط باتجاه واحد (الاتجاه الطويل يحمل As,min فقط)"
             // The note joins the pair list on both sides, so the two projections stay index-parallel and the English sheet
             // does not fall back to the Arabic side of the list it was appended to.
-            val oneEn = one.warningsEn.orEmpty().takeIf { it.size == one.warnings.size } ?: one.warnings
+            val oneEn = englishWarnings(one.warnings, one.warningsEn)
             return one.copy(
                 slabType = slab,
                 warnings = one.warnings + noteAr,
