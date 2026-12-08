@@ -3032,7 +3032,7 @@ class CalculatorEngine @Inject constructor(
             DesignSafetyCheck("Flexure Steel", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
         )
 
-        val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (footing: Eq 4-29 shear, Eq 4-44/4-46 punching on net force, Table 4-1 K limit; plan size and bearing not compared)" else codeNoteRef(domainCode)
+        val ref = if (domainCode == DesignCode.ECP) "ECP 203 Eq 4-29 (one-way shear), Eq 4-44/4-46 (punching on net force), Table 4-1 (K limit)" else codeNoteRef(domainCode)
         val pService: Double = ps
         val steps = listOf(
             CalculationStep(
