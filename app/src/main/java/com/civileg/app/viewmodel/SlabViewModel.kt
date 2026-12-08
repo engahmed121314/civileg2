@@ -316,6 +316,12 @@ class SlabViewModel @Inject constructor(
                 if (res.punchingStressAtDrop > 0.0) {
                     resultsMap["Punching Stress at Drop"] = "${String.format("%.2f", res.punchingStressAtDrop)} MPa"
                 }
+                // A refused case computed nothing: the 0.0 ratio is not a utilization, so the report states the
+                // engine's refusal sentence in that row instead of a percentage nobody measured.
+                res.refusalReason?.let { reason ->
+                    resultsMap.remove("Utilization")
+                    resultsMap["Not designed"] = reason
+                }
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(
                         name = chk.name,

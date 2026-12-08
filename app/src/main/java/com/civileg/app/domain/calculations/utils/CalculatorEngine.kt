@@ -440,7 +440,11 @@ class CalculatorEngine @Inject constructor(
         /** The user answer used for the ECP deflection-exemption conditions (4-3-1-3-1); false = not confirmed. Kept so a saved result shows what it was computed with. */
         val deflectionConditionsConfirmed: Boolean = false,
         /** Structured assessed-failure flag from the hordi engine (see SlabDesignResult.assessedFailure). NULL = not reported. */
-        val assessedFailure: Boolean? = null
+        val assessedFailure: Boolean? = null,
+        /** The engine's own refusal sentence, when it declined the case. A refused result computed nothing, so
+         *  [utilizationRatio] is 0.0 because there is no number, not because the demand is zero: no surface may
+         *  print that 0.0 as a percentage, a gauge or a verdict. It prints this sentence instead. */
+        val refusalReason: String? = null
     ) : Parcelable {
         /** Engineering acceptance: numeric aggregate AND every qualification
          * dimension. Derived, never persisted — it cannot drift from its
@@ -2581,6 +2585,9 @@ class CalculatorEngine @Inject constructor(
                     steelWeight = steelW,
                     cost = costVal,
                     serviceabilityAssessed = false,
+                    // The engine refuses some cases with a sentence of its own and a 0.0 ratio. Dropping the sentence
+                    // left the page printing "0.0%" beside NOT SAFE, which reads as a computed zero.
+                    refusalReason = waffleResult.refusalReason,
                     warnings = waffleResult.warnings,
                     safetyChecks = waffleResult.safetyChecks.map {
                         DesignSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, direction = it.direction)

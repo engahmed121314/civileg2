@@ -1089,8 +1089,11 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
+                    // A refused result has no utilization: the engine computed nothing, so the card names the
+                    // refusal and prints the engine's own sentence below, and no ratio or gauge is drawn.
+                    val refused = res.refusalReason
                     AppText(
-                        stringResource(R.string.consultant_ratio),
+                        stringResource(if (refused == null) R.string.consultant_ratio else R.string.slab_not_designed),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1098,18 +1101,19 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                     // deflection check has run too. A hollow-block result carries no verdict word at all.
                     val hollow = res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK
                     val verdictText: String? = when {
-                        hollow -> null
+                        hollow || refused != null -> null
                         !res.isSafe -> stringResource(R.string.slab_unsafe)
                         !res.serviceabilityAssessed -> null
                         else -> stringResource(R.string.slab_verdict_safe)
                     }
                     val verdictDetail: String? = when {
-                        hollow -> null
+                        hollow || refused != null -> null
                         !res.isSafe -> null
                         !res.serviceabilityAssessed -> null
                         else -> "SAFE - all checks pass (simply supported edges)"
                     }
                     val verdictColor = when {
+                        refused != null -> Color(0xFFE65100)
                         hollow -> if (res.engineeringAcceptance) Color(0xFFE65100) else Color.Red
                         !res.isSafe -> Color.Red
                         !res.serviceabilityAssessed -> Color(0xFFE65100)
@@ -1138,7 +1142,7 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                     }
                 }
 
-                Box(contentAlignment = Alignment.Center) {
+                if (refused == null) Box(contentAlignment = Alignment.Center) {
                     val animatedRatio by animateFloatAsState(
                         targetValue = com.civileg.app.utils.DesignNumberFormat.progress(res.utilizationRatio),
                         animationSpec = tween(1000), label = ""
@@ -1156,6 +1160,10 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
+            }
+
+            if (refused != null) {
+                AppText(refused, style = MaterialTheme.typography.bodySmall, color = Color(0xFFE65100))
             }
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
