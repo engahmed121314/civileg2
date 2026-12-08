@@ -1,5 +1,6 @@
 package com.civileg.app.domain.plan2d
 
+import com.civileg.app.domain.calculations.column.ColumnCover
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
@@ -34,8 +35,11 @@ class PlanQuantitiesTest {
     @Test fun `steel equals the BbsGenerator weight of the engine result`() {
         val r = engine.designColumn(width = 300.0, depth = 600.0, pu = 1200.0, fcu = 30.0, fy = 400.0,
             code = DesignCode.ECP, clearHeight = 3000.0)
-        // The plan passes the strengths its column type carries, so the lap is issued here too.
-        val expected = BbsGenerator.generateColumnBbs("C1", r, 3000.0, fcuMpa = col.fcuMpa, fyMpa = col.fyMpa)
+        // The plan passes the strengths its column type carries, so the lap is issued here too, and the cover the
+        // design ran on, so the ties are cut between the right cover lines.
+        val expected = BbsGenerator.generateColumnBbs(
+            "C1", r, 3000.0, fcuMpa = col.fcuMpa, fyMpa = col.fyMpa, coverMm = ColumnCover.mm(r.code)
+        )
             .sumOf { it.totalWeightKg }
         assertEquals(expected, q.compute(state(0 to 0)).totalBbsSteelKg, 1e-9)
     }

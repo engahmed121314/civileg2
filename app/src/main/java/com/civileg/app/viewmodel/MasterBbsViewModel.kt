@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.column.ColumnCover
 import com.civileg.app.domain.calculations.utils.BbsEntry
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
@@ -41,6 +42,17 @@ class MasterBbsViewModel @Inject constructor(
     private val _columnsWithoutLap = MutableLiveData(0)
     val columnsWithoutLap: LiveData<Int> = _columnsWithoutLap
 
+    /**
+     * Saved columns and footings whose bar schedule is issued without a cover-derived allowance.
+     *
+     * A bar is cut between the cover lines. A column design states its cover through its code, so its ties are cut at
+     * that cover. A saved footing record carries its own cover, and a record that does not carry one cannot be cut at a
+     * cover nobody chose: [BbsGenerator.generateFootingBbs] issues no schedule for it, and this count is what the screen
+     * reports. No cover is ever defaulted here.
+     */
+    private val _designsWithoutCover = MutableLiveData(0)
+    val designsWithoutCover: LiveData<Int> = _designsWithoutCover
+
     /** Saved designs of any kind in the project. */
     private val _designCount = MutableLiveData(0)
     val designCount: LiveData<Int> = _designCount
@@ -66,6 +78,7 @@ class MasterBbsViewModel @Inject constructor(
                 }
                 val allEntries = mutableListOf<List<BbsEntry>>()
                 var columnsWithoutLap = 0
+                var designsWithoutCover = 0
                 
                 designs.forEach { design ->
                     try {
@@ -80,10 +93,16 @@ class MasterBbsViewModel @Inject constructor(
                                 // not a constant. A row that does not carry them issues no lap and is counted below.
                                 val (fcu, fy) = savedStrengths(design.inputData)
                                 if (!BbsGenerator.columnLapIssued(fcu, fy)) columnsWithoutLap++
-                                BbsGenerator.generateColumnBbs(design.name, res, fcuMpa = fcu, fyMpa = fy)
+                                // The cover the column was designed with, from the code it was designed under: every
+                                // column lane designs at ColumnCover.mm(code), so the schedule and the design read one
+                                // value. No cover is defaulted here.
+                                val cover = runCatching { ColumnCover.mm(res.code) }.getOrNull()
+                                if (!BbsGenerator.columnTieCoverIssued(cover)) designsWithoutCover++
+                                BbsGenerator.generateColumnBbs(design.name, res, fcuMpa = fcu, fyMpa = fy, coverMm = cover)
                             }
                             DesignType.FOOTING -> {
                                 val res = gson.fromJson(design.results, CalculatorEngine.FootingResult::class.java)
+                                if (res.coverMm <= 0.0) designsWithoutCover++
                                 BbsGenerator.generateFootingBbs(design.name, res)
                             }
                             else -> emptyList()
@@ -99,6 +118,7 @@ class MasterBbsViewModel @Inject constructor(
                 withContext(Dispatchers.Main) {
                     _bbsEntries.value = combined
                     _columnsWithoutLap.value = columnsWithoutLap
+                    _designsWithoutCover.value = designsWithoutCover
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {

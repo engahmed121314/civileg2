@@ -30,9 +30,17 @@ class SBCColumn : ColumnDesign {
         /** SBC 304-CR-18 18.7.5.1: lo is at least the greatest of the column depth, one-sixth of the clear span, and 450 mm. */
         internal fun confinedLengthLo(depthMm: Double, clearSpanMm: Double): Double =
             maxOf(depthMm, clearSpanMm / 6.0, 450.0)
+
+        /**
+         * The clear cover this class designs SBC columns at, mm: the value its strain-compatibility path passes to
+         * ACIColumn and the value ColumnCover.mm(SBC) reports to every sheet and schedule. It used to be written three
+         * times - 50 here, 50 in ColumnCover, and 40 in [getMinCover] and the shear default - so the class designed at
+         * one cover and reported another. One constant, so the report cannot disagree with the design again.
+         */
+        const val SBC_COLUMN_COVER_MM = 50.0
     }
     
-    private val sbcPath = com.civileg.app.domain.calculations.aci.ACIColumn(coverMm = 50.0, sbc = true)
+    private val sbcPath = com.civileg.app.domain.calculations.aci.ACIColumn(coverMm = SBC_COLUMN_COVER_MM, sbc = true)
     
     override fun calculateAxialCapacity(
         fcu: Double,
@@ -101,7 +109,7 @@ class SBCColumn : ColumnDesign {
     override fun getMaxReinforcementRatio(): Double = 0.08 // SBC 304-CR-18 10.6.1.1: not over 0.08 Ag (0.06 Ag in a special moment frame column, 18.7.4.1)
     override fun getMinSpacing(): Double = 40.0
     override fun getMaxSpacing(): Double = 300.0
-    override fun getMinCover(): Double = 40.0
+    override fun getMinCover(): Double = SBC_COLUMN_COVER_MM
 
     // ── Shear Design per SBC 304 (ACI-based with SBC f'c) ───────────────────
 
@@ -113,7 +121,7 @@ class SBCColumn : ColumnDesign {
      * @param depth  column depth h (mm)
      * @param fcu    concrete cube strength (MPa)
      * @param fy     steel yield strength (MPa)
-     * @param cover  concrete cover (mm), default 40
+     * @param cover  concrete cover (mm), default [SBC_COLUMN_COVER_MM], the cover this class designs at
      */
     fun calculateShearDesign(
         Vu: Double,
@@ -121,7 +129,7 @@ class SBCColumn : ColumnDesign {
         depth: Double,
         fcu: Double,
         fy: Double,
-        cover: Double = 40.0,
+        cover: Double = SBC_COLUMN_COVER_MM,
         longitudinalBarDia: Double = 20.0,
         hxMm: Double? = null
     ): ColumnShearDesignResult {

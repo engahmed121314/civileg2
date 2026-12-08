@@ -110,7 +110,10 @@ class BbsGeneratorTest {
         cost = 5000.0,
         barsX = 10,
         barsY = 10,
-        barDiameter = 16
+        barDiameter = 16,
+        // The cover the design ran on, as an input. The schedule cuts between those cover lines; it no longer assumes
+        // one when the record does not carry it.
+        coverMm = 50.0
     )
 
     // ─── generateBeamBbs ─────────────────────────────────────────────────
@@ -153,7 +156,7 @@ class BbsGeneratorTest {
 
     @Test
     fun `generateColumnBbs should produce entries for valid input`() {
-        val entries = BbsGenerator.generateColumnBbs("C1", validColumnResult())
+        val entries = BbsGenerator.generateColumnBbs("C1", validColumnResult(), coverMm = 50.0)
         assertTrue("Should produce at least 2 entries (main + ties)", entries.size >= 2)
         assertEquals("First entry memberMark should be C1", "C1", entries[0].memberMark)
         assertEquals("Main bar mark should be 01", "01", entries[0].barMark)
@@ -163,13 +166,13 @@ class BbsGeneratorTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun `generateColumnBbs should throw for blank mark`() {
-        BbsGenerator.generateColumnBbs("", validColumnResult())
+        BbsGenerator.generateColumnBbs("", validColumnResult(), coverMm = 50.0)
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun `generateColumnBbs should throw for zero width`() {
         val badCol = validColumnResult().copy(width = 0.0)
-        BbsGenerator.generateColumnBbs("C1", badCol)
+        BbsGenerator.generateColumnBbs("C1", badCol, coverMm = 50.0)
     }
 
     @Test
@@ -177,7 +180,7 @@ class BbsGeneratorTest {
         val col = validColumnResult()
         val ctx = SlabBarDetailing.CodeContext(SlabBarDetailing.Code.ECP, 30.0, 400.0)
         val lap = SlabBarDetailing.lapLengthMm(ctx, col.reinforcement.diameter.toInt(), SlabBarDetailing.Role.BOTTOM)
-        val entries = BbsGenerator.generateColumnBbs("C1", col, 3000.0, fcuMpa = 30.0, fyMpa = 400.0)
+        val entries = BbsGenerator.generateColumnBbs("C1", col, 3000.0, fcuMpa = 30.0, fyMpa = 400.0, coverMm = 50.0)
         assertEquals("Main bar length is the story height plus the lap-length function's lap",
             3000.0 + lap, entries[0].totalLengthPerBar, 1e-6)
         assertTrue("A lap was issued, so nothing is withheld", BbsGenerator.columnBbsWithheld(true).isEmpty())
@@ -186,7 +189,7 @@ class BbsGeneratorTest {
     @Test
     fun `generateColumnBbs issues no lap and says so when the strengths are missing`() {
         val col = validColumnResult()
-        val entries = BbsGenerator.generateColumnBbs("C1", col, 3000.0)
+        val entries = BbsGenerator.generateColumnBbs("C1", col, 3000.0, coverMm = 50.0)
         assertEquals("Without fcu and fy the main bar is one story height",
             3000.0, entries[0].totalLengthPerBar, 1e-6)
         assertFalse("No lap is issued", BbsGenerator.columnLapIssued(null, null))
@@ -292,7 +295,7 @@ class BbsGeneratorTest {
     fun `combineProjectBbs should combine multiple element lists`() {
         val beamEntries = BbsGenerator.generateBeamBbs("B1", validBeamResult())
         assertTrue("Beam BBS is not issued", beamEntries.isEmpty())
-        val colEntries = BbsGenerator.generateColumnBbs("C1", validColumnResult())
+        val colEntries = BbsGenerator.generateColumnBbs("C1", validColumnResult(), coverMm = 50.0)
         val combined = BbsGenerator.combineProjectBbs(listOf(beamEntries, colEntries))
         assertTrue("Combined list should have the column entries", combined.isNotEmpty())
         assertTrue("Should have at least 2 column entries", combined.size >= 2)
@@ -300,8 +303,8 @@ class BbsGeneratorTest {
 
     @Test
     fun `combineProjectBbs should deduplicate identical entries`() {
-        val col1 = BbsGenerator.generateColumnBbs("C1", validColumnResult())
-        val col2 = BbsGenerator.generateColumnBbs("C2", validColumnResult())
+        val col1 = BbsGenerator.generateColumnBbs("C1", validColumnResult(), coverMm = 50.0)
+        val col2 = BbsGenerator.generateColumnBbs("C2", validColumnResult(), coverMm = 50.0)
         val combined = BbsGenerator.combineProjectBbs(listOf(col1, col2))
         assertTrue("Combined should have entries", combined.isNotEmpty())
         // Identical geometry merges, so the total can only shrink

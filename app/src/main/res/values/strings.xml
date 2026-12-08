@@ -1222,6 +1222,8 @@
     <string name="mbbs_no_schedule_rows">None of the saved designs in this project produces a bar schedule.</string>
     <string name="beam_bbs_unavailable_title">Bar bending schedule not issued</string>
     <string name="beam_bbs_unavailable_body">Cutting lengths depend on hook, anchorage, lap and bend rules of the selected code edition. Those rules are not verified yet, so no cutting lengths or bar weights are shown, and the drawing and PDF omit the schedule. Bar counts, diameters and stirrup spacing above are unaffected.</string>
+    <string name="bbs_cover_not_recorded_title">Bar schedules: no cover recorded</string>
+    <string name="bbs_cover_not_recorded_body">A bar is cut between the cover lines, and a saved design that does not record the cover it was designed with cannot be cut. Those bars are left out of this schedule rather than cut at a cover nobody chose. Re-open the design and save it again to record the cover.</string>
     <string name="column_bbs_lap_not_issued_title">Column bars: no lap splice issued</string>
     <string name="column_bbs_lap_not_issued_body">A lap length is a function of the concrete and steel strengths, and a saved column design does not record the strengths it was designed with. The main bars in this schedule are one story height each, so the steel is short of one lap per bar. The bar count, diameters and ties are unaffected.</string>
     <string name="beam_section_unsafe">Section is Unsafe</string>
