@@ -244,6 +244,24 @@ class CalculatorEngine @Inject constructor(
         val slendernessClass: SlendernessClass? = null,
         /** He actually used, mm: Eq 6-33 / 6-34 from the entered inputs, or Ho when the row was not assessed. */
         val slendernessEffectiveLengthMm: Double = 0.0,
+        /**
+         * The OTHER direction. False means it was not checked: the declared length (or, under ECP, the minor-axis
+         * bracing) was not entered, and [outOfPlaneNotAssessedInputs] carries the KEYS so the screen names the missing
+         * field in the user's language. [lambdaOutOfPlane] and [outOfPlaneClass] are only a verdict when this is true.
+         */
+        val outOfPlaneAssessed: Boolean = false, val outOfPlaneNotAssessedInputs: String = "",
+        /** He_b as declared, mm. 0 when it was not entered. */
+        val outOfPlaneEffectiveLengthMm: Double = 0.0,
+        /** lambda_b = He_b/b under ECP, He_b/(b/root12) under ACI and SBC. */
+        val lambdaOutOfPlane: Double = 0.0,
+        /** The limit lambda_b was compared with: the Table 6-7 entry under ECP, 22 under ACI and SBC. */
+        val outOfPlaneShortLimit: Double = 0.0,
+        /** The ceiling above which the code has no method: the Table 6-8 entry under ECP, 22 under ACI and SBC. */
+        val outOfPlaneMaxLimit: Double = 0.0,
+        /** True when the declared second direction is above its limit, which the design here does not cover. */
+        val outOfPlaneSlender: Boolean = false,
+        /** Short / Slender / NotPermitted for the second direction. Null when it was not checked. */
+        val outOfPlaneClass: SlendernessClass? = null,
         /** Inclination from vertical, degrees. 0 is a vertical column and every inclined field below is unused. */
         val inclinationDeg: Double = 0.0,
         /** Member length along its own axis, mm: the vertical clear height divided by cos(theta). 0 when vertical. */
@@ -1246,7 +1264,18 @@ class CalculatorEngine @Inject constructor(
          * takes s·H·sin(theta) off the axial force. 0 leaves a vertical column exactly as it was, where the entered
          * horizontal force is simply the shear on the section.
          */
-        horizontalKn: Double = 0.0
+        horizontalKn: Double = 0.0,
+        /**
+         * The effective buckling length of the OTHER direction, mm, declared by the engineer. A plane design cannot
+         * produce it and it is never derived here. Blank means the out-of-plane direction was not checked, and the
+         * result then says which input is missing instead of passing on the designed axis.
+         */
+        outOfPlaneHeMm: Double? = null,
+        /**
+         * The minor-axis bracing condition, which picks the ECP Table 6-7 / 6-8 pair for the other direction. ACI and
+         * SBC compare with 22 whatever it is. Null under ECP leaves the out-of-plane row unassessed.
+         */
+        outOfPlaneBracing: ColumnBracing? = null
     ): ColumnResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -1299,11 +1328,15 @@ class CalculatorEngine @Inject constructor(
 
         // ── Slenderness (ECP 203-2025 6-4-4 / 6-4-5) ──
         // ACI 318 §6.2.5 / SBC 304 keep their own limit, 22, and their own k = 1.0 assumption (see the magnifier below).
-        val minDimension = if (isCircular) width else min(width, depth)
-        // ECP is compared on the code's own definitions (6-4-4): lambda_t = He/t with t the SMALLER side of
-        // a rectangular section (the weaker axis governs), lambda_D = He/D for a circular one. lambda_i (He/i, general
-        // sections) is not used and nothing is converted between definitions.
-        val radiusOfGyration = if (domainCode == DesignCode.ECP) minDimension else minDimension / sqrt(12.0)
+        // The least section dimension: the tie-spacing rule below is the only thing that needs it.
+        val leastDimension = if (isCircular) width else min(width, depth)
+        // The side of the direction THIS design is in: the depth, the dimension the P-M diagram bends about
+        // (ECPColumn.calculateReinforcement takes t as the depth of the diagram). The other side is the width, and its
+        // direction is checked separately below from a declared He_b. One side for both directions is not one of the
+        // code's definitions: ECP 6-4-4 takes He in the direction under consideration, and ACI 318-14 6.2.5.1(b) /
+        // SBC 304-CR-18 6.2.5.1(b) take r as 0.30 times the dimension in the direction stability is being considered.
+        val inPlaneSideMm = if (isCircular) width else depth
+        val radiusOfGyration = if (domainCode == DesignCode.ECP) inPlaneSideMm else inPlaneSideMm / sqrt(12.0)
         // ECP 6-4-1 (ج): a member whose factored axial load does not exceed 0.04 fcu Ac is not subject to the Table 6-7 / 6-8 limits.
         val ecpLowAxial = domainCode == DesignCode.ECP && puDesign * 1000.0 <= 0.04 * fcu * grossArea
         // The two ECP inputs, and what is missing when the row cannot be assessed. Decided from what the ENGINE was given,
@@ -1328,7 +1361,7 @@ class CalculatorEngine @Inject constructor(
         val ecpCheck = if (domainCode == DesignCode.ECP)
             SlendernessClassifier.classifyStandalone(
                 hoMm = memberLengthMm, heMm = effectiveLengthMm,
-                tMm = if (isCircular) width else min(width, depth),
+                tMm = inPlaneSideMm,
                 braced = bracedAssumed, exemptSmallAxial = ecpLowAxial, circular = isCircular
             ) else null
         val slenderness = if (ecpCheck != null) ecpCheck.lambda else effectiveLengthMm / radiusOfGyration.coerceAtLeast(1.0)
@@ -1346,6 +1379,35 @@ class CalculatorEngine @Inject constructor(
             domainCode != DesignCode.ECP -> ""
             slendernessAssessed -> "He = ${"%.0f".format(effectiveLengthMm)} mm from Eq ${if (bracedAssumed) "6-33" else "6-34"} with Ho = ${"%.0f".format(memberLengthMm)} mm the clear length (6-4-5-1) and alpha1 = ${"%.2f".format(alpha1 ?: 0.0)}, alpha2 = ${"%.2f".format(alpha2 ?: 0.0)} (Eq 6-35, clamped 1 to 10)"
             else -> "He is taken as Ho = ${"%.0f".format(memberLengthMm)} mm, braced with alpha not applied: the length this engine used before the bracing condition and the end condition were inputs"
+        }
+
+        // ── The other direction (out of plane) ──
+        // The design above is one direction. The second is checked against a buckling length the engineer DECLARES: the
+        // plane's effective length belongs to the plane, and reusing it on the other side prints a ratio that is neither
+        // direction's. While it is blank the direction is not checked, and the result names the missing input instead
+        // of passing on the designed axis.
+        val outOfPlaneSideMm = width
+        val outOfPlaneMissingKeys = ColumnSlendernessInputs.outOfPlaneMissingKeys(
+            domainCode, outOfPlaneHeMm, outOfPlaneBracing
+        )
+        val outOfPlaneAssessed = outOfPlaneMissingKeys.isEmpty()
+        val outRule = com.civileg.app.domain.calculations.column.OutOfPlaneSlenderness.evaluate(
+            code = domainCode,
+            declaredHeMm = outOfPlaneHeMm,
+            sideMm = outOfPlaneSideMm,
+            braced = outOfPlaneBracing != ColumnBracing.Unbraced,
+            circular = isCircular
+        )
+        // ECP 6-4-1 (ج) exempts the member from Tables 6-7 and 6-8 altogether, so under it this direction is reported
+        // and holds no verdict, the same state the in-plane row is in. Everywhere else a slender second direction means
+        // the design issued here does not cover it, and the result carries no pass.
+        val outOfPlaneSlender = !ecpLowAxial && outRule.slender
+        val outOfPlaneNotPermitted = !ecpLowAxial && outRule.notPermitted
+        val outOfPlaneHoldsVerdict = ecpLowAxial || (outOfPlaneAssessed && !outOfPlaneSlender)
+        val outOfPlaneClass = when {
+            ecpLowAxial -> SlendernessClass.Short
+            !outOfPlaneAssessed -> null
+            else -> outRule.band
         }
 
         // Entered bars: their area is the steel used by every check below, including the second-order magnifier.
@@ -1455,7 +1517,7 @@ class CalculatorEngine @Inject constructor(
                 manualTieSpacing = min(com.civileg.app.domain.calculations.ecp.EcpColumnRules.tieMaxSpacing(barD), engine.getMaxSpacing())
             } else {
                 manualTieDia = if (barD <= 32.0) 10.0 else 12.0
-                manualTieSpacing = minOf(16.0 * barD, 48.0 * manualTieDia, minDimension, 300.0)
+                manualTieSpacing = minOf(16.0 * barD, 48.0 * manualTieDia, leastDimension, 300.0)
                     .coerceIn(engine.getMinSpacing(), engine.getMaxSpacing())
             }
             res = res.copy(
@@ -1668,6 +1730,24 @@ class CalculatorEngine @Inject constructor(
             if (domainCode == DesignCode.ECP && !slendernessAssessed) add("The " + slendernessMissingKeys.joinToString(" and ") { if (it == ColumnSlendernessInputs.KEY_BRACING) "bracing condition (braced / unbraced)" else "end condition (alpha1 and alpha2 of Eq 6-35)" } + " was not entered, so this column is checked as braced with alpha not applied and the slenderness row is computed on that basis. " + heBasis + ".")
             if (inclined) add("Inclined column: theta = ${"%.2f".format(inclinationDeg)} deg from vertical, leaning ${if (leanAgainstH) "against" else "with"} the horizontal direction. ECP 203-2025 6-4-5 defines Ho between the restraining members of a VERTICAL column and does not define it for an inclined axis, so the member length is taken along the axis: ${"%.1f".format(memberLengthMm)} mm against ${"%.1f".format(clearHeight)} mm for the same vertical clear height, ${"%.1f".format(memberLengthMm - clearHeight)} mm longer. The entered axial force is vertical, so the design force is N = Nv cos(theta) = ${"%.1f".format(axialOnAxisKn)} kN and the vertical load alone puts V = Nv sin(theta) = ${"%.1f".format(abs(shearOnAxisKn))} kN of shear on the section.")
             if (ecpLowAxial) add("ECP 203-2025 6-4-1 (ج): Pu = ${"%.0f".format(puDesign)} kN does not exceed 0.04 fcu Ac = ${"%.0f".format(0.04 * fcu * grossArea / 1000.0)} kN, so Tables 6-7 and 6-8 do not apply to this column and no slenderness effect is added. λ = ${"%.1f".format(slenderness)} is shown for information only.")
+            // The second direction, in the same words as the in-plane row: the missing input is named, not the state.
+            if (!outOfPlaneAssessed) add(
+                "The out-of-plane direction was not checked: " +
+                    outOfPlaneMissingKeys.joinToString(" and ") {
+                        if (it == ColumnSlendernessInputs.KEY_OUT_OF_PLANE_HE) "He_b, the out-of-plane effective length, was not entered"
+                        else "the minor-axis bracing condition was not entered"
+                    } +
+                    ". The design above is the in-plane direction only."
+            ) else if (outOfPlaneSlender) add(
+                "out-of-plane: He_b = ${"%.0f".format(outRule.effectiveLengthMm)} mm declared, lambda_b = ${"%.1f".format(outRule.lambda)} " +
+                    (if (domainCode == DesignCode.ECP) "against the Table 6-7 limit of ${"%.0f".format(outRule.shortLimit)}"
+                    else "against 22") +
+                    ": this design covers the in-plane direction only, so the out-of-plane direction is not designed here."
+            ) else if (outRule.evaluated) add(
+                "out-of-plane: He_b = ${"%.0f".format(outRule.effectiveLengthMm)} mm declared, lambda_b = ${"%.1f".format(outRule.lambda)} with b = ${"%.0f".format(outRule.sideMm)} mm" +
+                    (if (domainCode == DesignCode.ECP) "; Table 6-7 short limit ${"%.0f".format(outRule.shortLimit)}, Table 6-8 limit ${"%.0f".format(outRule.maxLimit)}"
+                    else " against 22") + "."
+            )
             if (!withinEcpMaxSlenderness) add("FAIL: slenderness λ = ${"%.1f".format(slenderness)} exceeds the Table 6-8 upper limit of ${"%.0f".format(ecpMaxSlenderness)} for a ${if (bracedAssumed) "braced" else "unbraced"} ${if (isCircular) "circular" else "rectangular"} column (ECP 203-2025 6-4-5). Above that limit the code gives no method for the column, so it is not permitted. Not applied here: the Table 6-9-a relaxation, which needs first-order moments from external loads only, a moment not increased for the slenderness effect, an e/t not above 0.05 and an axial-load ratio limit. Increase the section.")
             if (manualBars != null) add("Entered bars (${manualBars} \u00D8${preferredDiameter}) are used for every check; ties (\u00D8${"%.0f".format(res.tiesDiameter)} @ ${"%.0f".format(res.tiesSpacing ?: 0.0)} mm) are sized from the entered bar diameter.")
             // Plain statement of the sourced limit and of what the page did: no "NOT ASSESSED" wording, no instruction.
@@ -1696,7 +1776,8 @@ class CalculatorEngine @Inject constructor(
         val warnings = warnDistinct.map { it.display }
         val warningsEn = warnDistinct.map { it.en }
 
-        val isSafe = res.isSafe && axialSafe && momentSafe && ratioSafe && secondOrderWithinLimit
+        val isSafe = res.isSafe && axialSafe && momentSafe && ratioSafe && secondOrderWithinLimit &&
+            outOfPlaneHoldsVerdict
 
         return ColumnResult(
             width = width, depth = depth, pu = puDesign, mx = designMx, my = designMy,
@@ -1719,6 +1800,17 @@ class CalculatorEngine @Inject constructor(
                 // was not entered the row is computed as braced with He = the clear length, and the warning says so in
                 // plain words. A row that vanished would leave the reader unable to see what the column was checked against.
                 DesignSafetyCheck("Slenderness", slenderness, slendernessLimit, "", !isSlender),
+                // The second direction on its own row, with its own limit and its own band. One governing number is how a
+                // ratio built from one direction's length and the other direction's side came to be printed as the answer
+                // for both. Only when the direction was checked: a check row is a verdict, and this one has none to give
+                // while He_b is blank - the card prints the missing input in its place.
+                if (outOfPlaneAssessed)
+                    DesignSafetyCheck("Slenderness out of plane", outRule.lambda, outRule.shortLimit, "", !outOfPlaneSlender) else null,
+                if (outOfPlaneAssessed && outOfPlaneSlender && domainCode == DesignCode.ECP)
+                    DesignSafetyCheck(
+                        "Slender upper limit out of plane (Table 6-8); 6-9-a relaxation not applied (external first-order moments only, no slenderness moment increase, e/t not above 0.05, axial-ratio limit)",
+                        outRule.lambda, outRule.maxLimit, "", !outOfPlaneNotPermitted
+                    ) else null,
                 // Code limit 6.2.6 (ACI/SBC): a failing row, not a note. Unstable columns already fail the verdict.
                 if (isSlender && domainCode != DesignCode.ECP && anyFiniteDelta)
                     DesignSafetyCheck("Second-order moment (6.2.6)", finiteDelta, 1.4, "x", withinSecondOrderLimit) else null,
@@ -1743,6 +1835,14 @@ class CalculatorEngine @Inject constructor(
             slendernessNotAssessedInputs = ColumnSlendernessInputs.encode(slendernessMissingKeys),
             slendernessClass = slendernessClass,
             slendernessEffectiveLengthMm = effectiveLengthMm,
+            outOfPlaneAssessed = outOfPlaneAssessed,
+            outOfPlaneNotAssessedInputs = ColumnSlendernessInputs.encode(outOfPlaneMissingKeys),
+            outOfPlaneEffectiveLengthMm = outRule.effectiveLengthMm,
+            lambdaOutOfPlane = outRule.lambda,
+            outOfPlaneShortLimit = outRule.shortLimit,
+            outOfPlaneMaxLimit = outRule.maxLimit,
+            outOfPlaneSlender = outOfPlaneSlender,
+            outOfPlaneClass = outOfPlaneClass,
             inclinationDeg = inclinationDeg,
             axisLengthMm = if (inclined) memberLengthMm else 0.0,
             shearOnAxisKn = if (inclined || horizontalKn > 0.0) abs(shearOnAxisKn) else 0.0,

@@ -1269,7 +1269,7 @@
     <string name="column_load_combo_dead_only">Dead Load Only</string>
     <string name="column_load_combo_dead_live">Dead + Live</string>
     <string name="column_section_props">Section Properties</string>
-    <string name="column_width_t_mm">Width (t) mm</string>
+    <string name="column_width_t_mm">Width (b) mm</string>
     <string name="column_depth_t_mm">Depth (t) mm</string>
     <string name="column_fcu_label">Concrete fcu (MPa)</string>
     <string name="column_fy_label">Steel fy (MPa)</string>
@@ -2642,6 +2642,15 @@
     <string name="column_end_fixed_pinned">Fixed - Pinned</string>
     <string name="column_end_pinned_pinned">Pinned - Pinned</string>
     <string name="column_slenderness_alpha_note">alpha from Eq 6-35: 1 at a fixed end, 10 at a pinned end. The effective length comes from Eq 6-33 / 6-34 in EcpColumnRules.</string>
+    <!-- The second direction of the column: a declared out-of-plane effective length, checked per code. -->
+    <string name="column_out_of_plane_title">Out-of-plane direction (the second direction)</string>
+    <string name="column_out_of_plane_required">Declared, not derived: no plane analysis can give this length. Left blank, the direction is not checked and the design covers the in-plane direction only</string>
+    <string name="column_out_of_plane_he">He_b, effective length out of plane (mm)</string>
+    <string name="column_out_of_plane_bracing">Minor-axis bracing (Table 6-7 / Table 6-8)</string>
+    <string name="column_out_of_plane_row">Slenderness out of plane</string>
+    <string name="column_out_of_plane_not_checked_he">He_b was not entered, so the out-of-plane direction was not checked</string>
+    <string name="column_out_of_plane_not_checked_both">He_b and the minor-axis bracing condition were not entered, so the out-of-plane direction was not checked</string>
+    <string name="column_out_of_plane_not_checked_bracing">The minor-axis bracing condition was not entered, so the out-of-plane direction was not checked</string>
     <string name="column_slenderness_not_assessed">Not assessed</string>
     <string name="column_slenderness_missing_prefix">Not assessed: </string>
     <string name="column_slenderness_missing_suffix"> not entered.</string>

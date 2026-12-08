@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.aci.ACIColumn
 import com.civileg.app.domain.calculations.column.EcpColumnShear
+import com.civileg.app.domain.calculations.column.OutOfPlaneSlenderness
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import com.civileg.app.domain.calculations.sbc.SBCColumn
 import com.civileg.app.domain.entities.*
@@ -175,26 +176,21 @@ object FrameColumnDesigner {
         // axis would present a guess as a declaration. While it is blank the direction is not evaluated, and a column with
         // an unevaluated direction carries no verdict - the in-plane design is still issued, with the reason printed.
         val outSide = b
-        val declaredHeOutMm = member.outOfPlaneHeMm
-        val outEvaluated = outSide > 0.0 && declaredHeOutMm != null && declaredHeOutMm > 0.0
-        val heOutMm = if (outEvaluated) declaredHeOutMm!! else 0.0
-        val lambdaOut = when {
-            !outEvaluated -> 0.0
-            ecp -> heOutMm / outSide
-            else -> heOutMm / (outSide / sqrt(12.0))
-        }
-        val outShortLimit: Double
-        val outMaxLimit: Double
-        if (ecp) {
-            val lim = EcpColumnRules.slendernessLimits(bracingMinor == ColumnBracing.Braced)
-            outShortLimit = lim.shortLimit
-            outMaxLimit = lim.maxLimit
-        } else {
-            outShortLimit = 22.0
-            outMaxLimit = 22.0
-        }
-        val outSlender = outEvaluated && lambdaOut > outShortLimit + 1e-9
-        val outNotPermitted = outEvaluated && lambdaOut > outMaxLimit + 1e-9
+        // The rule is shared with the standalone columns page (OutOfPlaneSlenderness): the two pages cannot drift on
+        // lambda_b, on which Table 6-7 / 6-8 pair applies, or on what counts as above the ceiling.
+        val outRule = OutOfPlaneSlenderness.evaluate(
+            code = code,
+            declaredHeMm = member.outOfPlaneHeMm,
+            sideMm = outSide,
+            braced = bracingMinor == ColumnBracing.Braced
+        )
+        val outEvaluated = outRule.evaluated
+        val heOutMm = outRule.effectiveLengthMm
+        val lambdaOut = outRule.lambda
+        val outShortLimit = outRule.shortLimit
+        val outMaxLimit = outRule.maxLimit
+        val outSlender = outRule.slender
+        val outNotPermitted = outRule.notPermitted
         val outNote = when {
             !outEvaluated ->
                 "out-of-plane: not evaluated - the out-of-plane effective length He_b is not entered for this member"

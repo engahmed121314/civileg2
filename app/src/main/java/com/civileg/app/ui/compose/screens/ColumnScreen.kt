@@ -112,7 +112,10 @@ fun ColumnScreen(
     val fieldItemIndex = mapOf(
         "width" to 2, "depth" to 2, "fcu" to 3, "fy" to 3,
         "deadLoad" to 5, "liveLoad" to 5, "height" to 6, "mxD" to 7, "mxL" to 7, "myD" to 8, "myL" to 8,
-        "manualNumBars" to 15, "preferredDiameter" to 15
+        "manualNumBars" to 15, "preferredDiameter" to 15,
+        // The slenderness card item: the in-plane inputs and the declared out-of-plane length share it, so the entry
+        // sits at that item's index. The map's other entries are the separate row they are, not a fix here.
+        "outOfPlaneHe" to 11
     )
     // The custom-rebar card sits after the conditional BBS / BOQ / biaxial items; the list builder
     // below records its real index each time it runs.
@@ -315,9 +318,11 @@ fun ColumnScreen(
             }
 
             item {
-                // ECP slenderness inputs. No default on purpose: a default bracing condition or end restraint would be a
-                // design decision taken for the engineer. Blank means the slenderness row reads not assessed and says so;
-                // every other check on the page still runs.
+                // Two cards in one item: the in-plane inputs (ECP only: they feed Eq 6-33 / 6-34) and the OTHER
+                // direction, which every code needs. No default on either: a default bracing condition, end restraint or
+                // out-of-plane length would be a design decision taken for the engineer. Blank leaves the row unassessed
+                // and names the field; every other check on the page still runs.
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (uiState.designCode == DesignCode.ECP) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -360,6 +365,42 @@ fun ColumnScreen(
                             AppText(stringResource(R.string.column_slenderness_alpha_note), style = MaterialTheme.typography.labelSmall)
                         }
                     }
+                }
+                // The second direction. No plane analysis can give this length: the frame's end-stiffness ratios belong
+                // to the plane, so it is DECLARED and never taken from the in-plane length. While it is blank the
+                // direction is not checked and the result row names this field.
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        AppText(stringResource(R.string.column_out_of_plane_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        AppText(stringResource(R.string.column_out_of_plane_required), style = MaterialTheme.typography.labelSmall)
+                        Spacer(Modifier.height(8.dp))
+                        ValidatedNumberField(
+                            form, "outOfPlaneHe", uiState.outOfPlaneHe,
+                            stringResource(R.string.column_out_of_plane_he),
+                            { form.clear("outOfPlaneHe"); viewModel.updateOutOfPlaneHe(it) }
+                        )
+                        if (uiState.designCode == DesignCode.ECP) {
+                            Spacer(Modifier.height(8.dp))
+                            AppText(stringResource(R.string.column_out_of_plane_bracing), style = MaterialTheme.typography.labelMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                                FilterChip(
+                                    selected = uiState.outOfPlaneBracing == "BRACED",
+                                    onClick = { viewModel.updateOutOfPlaneBracing(if (uiState.outOfPlaneBracing == "BRACED") "" else "BRACED") },
+                                    label = { AppText(stringResource(R.string.column_bracing_braced), fontSize = AppFontSize.Caption) }
+                                )
+                                FilterChip(
+                                    selected = uiState.outOfPlaneBracing == "UNBRACED",
+                                    onClick = { viewModel.updateOutOfPlaneBracing(if (uiState.outOfPlaneBracing == "UNBRACED") "" else "UNBRACED") },
+                                    label = { AppText(stringResource(R.string.column_bracing_unbraced), fontSize = AppFontSize.Caption) }
+                                )
+                            }
+                        }
+                    }
+                }
                 }
             }
 
@@ -885,6 +926,31 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                     null -> if (result.isSlender) stringResource(R.string.column_slender_tag) else stringResource(R.string.column_short_tag)
                 }
                 ResultDataRow(stringResource(R.string.column_slenderness), "${String.format("%.1f", result.slenderness)} ($band)")
+            }
+            // The second direction on its own row, with its own band. When it was never entered the row names the field
+            // that is missing rather than printing a band: the design above covers the in-plane direction only, and a
+            // reader who is not told which input to fill cannot tell the two states apart.
+            run {
+                val label = stringResource(R.string.column_out_of_plane_row)
+                if (result.outOfPlaneAssessed) {
+                    val band = when (result.outOfPlaneClass) {
+                        com.civileg.app.domain.entities.SlendernessClass.NotPermitted -> stringResource(R.string.column_not_permitted_tag)
+                        com.civileg.app.domain.entities.SlendernessClass.Slender -> stringResource(R.string.column_slender_tag)
+                        com.civileg.app.domain.entities.SlendernessClass.Short -> stringResource(R.string.column_short_tag)
+                        null -> if (result.outOfPlaneSlender) stringResource(R.string.column_slender_tag) else stringResource(R.string.column_short_tag)
+                    }
+                    ResultDataRow(label, "${String.format("%.1f", result.lambdaOutOfPlane)} ($band)")
+                } else {
+                    val inputs = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
+                    val keys = inputs.decode(result.outOfPlaneNotAssessedInputs)
+                    val heMissing = inputs.KEY_OUT_OF_PLANE_HE in keys
+                    val bracingMissing = inputs.KEY_OUT_OF_PLANE_BRACING in keys
+                    ResultDataRow(label, when {
+                        heMissing && bracingMissing -> stringResource(R.string.column_out_of_plane_not_checked_both)
+                        heMissing -> stringResource(R.string.column_out_of_plane_not_checked_he)
+                        else -> stringResource(R.string.column_out_of_plane_not_checked_bracing)
+                    })
+                }
             }
             if (result.inclinationDeg > 0.0) {
                 ResultDataRow(stringResource(R.string.column_inclination_row), "${String.format("%.2f", result.inclinationDeg)}\u00B0")
