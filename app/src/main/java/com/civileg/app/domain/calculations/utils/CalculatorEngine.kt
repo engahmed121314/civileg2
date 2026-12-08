@@ -25,8 +25,6 @@ import com.civileg.app.domain.calculations.base.SeismicDesign
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.ShearWallInput
 import com.civileg.app.domain.ShearWallResult
-import com.civileg.app.domain.FlatSlabInput
-import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PileInput
 import com.civileg.app.domain.PileDesignResult
 import com.civileg.app.domain.calculations.ecp.ECPSlab
@@ -36,7 +34,6 @@ import com.civileg.app.domain.calculations.ecp.SteelDesignEngine
 import com.civileg.app.domain.calculations.sbc.SBCSteelDesignEngine
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.entities.CodeReference
-import com.civileg.app.domain.calculations.base.FootingDesignResult
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.core.engineering.StrapFootingDesignEngine
 import kotlinx.parcelize.Parcelize
@@ -4281,74 +4278,6 @@ class CalculatorEngine @Inject constructor(
             ))
         }
         return steps.mapIndexed { index, step -> step.copy(stepNumber = index + 1) }
-    }
-
-    /**
-     * Flat Slab Design — delegates to code-specific engine via CalculationFactory.
-     * Covers: DDM/EFM, moment distribution, punching shear, deflection, drop panels.
-     */
-    fun designFlatSlab(input: FlatSlabInput, code: DesignCode = DesignCode.ECP): FlatSlabResult {
-        InputGuard.positive("lx", input.lx)
-        InputGuard.positive("ly", input.ly)
-        InputGuard.positive("slabThickness", input.slabThickness)
-        InputGuard.positive("fcu", input.fcu)
-        InputGuard.positive("fy", input.fy)
-
-        val domainCode = code
-        val engine = CalculationFactory.getFlatSlabDesign(domainCode)
-        return engine.design(input)
-    }
-
-    /**
-     * Combined Footing Design — delegates to code-specific engine via CalculationFactory.
-     * Covers: two-column combined footing with soil pressure, flexure, and shear checks.
-     */
-    fun designCombinedFooting(
-        fcu: Double, fy: Double,
-        axialLoad1: Double, axialLoad2: Double,
-        distanceBetweenColumns: Double,
-        soilBearingCapacity: Double,
-        footingDepth: Double,
-        code: DesignCode = DesignCode.ECP,
-        columnWidth: Double = 400.0,
-        columnDepth: Double = 400.0,
-        col2Width: Double = 400.0,
-        col2Depth: Double = 400.0
-    ): FootingDesignResult {
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("axialLoad1", axialLoad1)
-        InputGuard.positive("axialLoad2", axialLoad2)
-        InputGuard.positive("distanceBetweenColumns", distanceBetweenColumns)
-        InputGuard.positive("soilBearingCapacity", soilBearingCapacity)
-
-        val domainCode = code
-        val footingEngine = CalculationFactory.getFootingDesign(domainCode)
-        return footingEngine.designCombinedFooting(
-            fcu = fcu, fy = fy,
-            axialLoad1 = axialLoad1, axialLoad2 = axialLoad2,
-            distanceBetweenColumns = distanceBetweenColumns,
-            soilBearingCapacity = soilBearingCapacity,
-            footingDepth = footingDepth,
-            loadCombination = LoadCombination.DEAD_LIVE,
-            columnWidth = columnWidth, columnDepth = columnDepth,
-            col2Width = col2Width, col2Depth = col2Depth
-        )
-    }
-
-    /**
-     * Waffle Slab Design — delegates to code-specific engine via CalculationFactory.
-     * Covers: rib flexure/shear, solid head design, punching shear, deflection.
-     */
-    fun designWaffleSlab(input: WaffleSlabDesign.WaffleSlabInput, code: DesignCode = DesignCode.ECP): WaffleSlabDesign.WaffleSlabResult {
-        InputGuard.positive("lx", input.lx)
-        InputGuard.positive("ly", input.ly)
-        InputGuard.positive("fcu", input.fcu)
-        InputGuard.positive("fy", input.fy)
-
-        val domainCode = code
-        val engine = CalculationFactory.getWaffleSlabDesign(domainCode)
-        return engine.design(input)
     }
 
     private fun t(ar: String, en: String): String = if (LocaleHelper.isArabic()) ar else en
