@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -77,14 +78,16 @@ class SBCCombinedFootingHandCheckTest {
         // width 800: both side margins 200 < d/2: no verified method -> assessed = false, reason given (neither PASS nor FAIL)
         f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1500.0, 276.85, 750.0, 800.0).let {
             assertEquals(false, it.assessed)
-            // isSafe is not pinned: SBC footing punching answers isSafe = true for a case it declined to check, which is an open row
-            // in its own right, and a test that pins today's answer would break the moment that row is settled.
+            // A check that did not run is never a pass: isSafe is false here so a consumer that ignores `assessed` cannot print
+            // a passing punching check for a section the engine refused to form.
+            assertFalse(it.isSafe)
             val reason = it.notAssessedReason.orEmpty()
             assertTrue(reason.isNotBlank() && reason.contains("SBC 304 22.6.5.3"))
         }
         // end overhang 150 on that narrow strip: also unsupported
         f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 800.0).let {
             assertEquals(false, it.assessed)
+            assertFalse(it.isSafe)
             // same reason as above: the wording is page copy, the clause number is the load-bearing part.
             assertTrue(it.notAssessedReason.orEmpty().contains("SBC 304 22.6.5.3"))
         }
@@ -109,5 +112,23 @@ class SBCCombinedFootingHandCheckTest {
         f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 750.0, 800.0).let { assertEquals(false, it.assessed) }
         // the hand case design has one cut at col 2 only and nothing unassessed
         assertEquals(emptyList<String>(), r.assessmentIncomplete)
+    }
+
+    // The declined branch is reachable from the page's own inputs, not only from the helper above: the width the bearing
+    // check asks for can come out narrower than the column plus d. 400 kN at each of two 400x400 columns 3.0 m apart on
+    // 300 kPa soil, 600 deep: working load 571.4 kN, xR 1.5 m, overhangs 350, L 3700 mm, A req 1.905 m2, and the width
+    // ceil(1904762/3700/50)*50 = 550 mm (hand arithmetic from the engine's own expressions, not a run). d = 515, so each
+    // column's side margins are 75 mm and its end overhang 150 mm, all under d/2: three cut edges, which 22.6.5.3 does not
+    // cover, so the engine declines both columns.
+    @Test fun aColumnTheEngineCannotCheckIsNotCountedInTheVerdict() {
+        val n = SBCFooting().designCombinedFooting(30.0, 400.0, 400.0, 400.0, 3000.0, 300.0, 600.0,
+            LoadCombination.DEAD_ONLY, 400.0, 400.0, 400.0, 400.0)
+        assertEquals(550.0, n.requiredWidth, 0.1)
+        // Declined, so neither a pass nor a fail: the check object says so in both fields.
+        assertFalse(n.punchingShearCheck.assessed)
+        assertFalse(n.punchingShearCheck.isSafe)
+        // One reason per column travels with the result, and each names the clause.
+        assertEquals(2, n.assessmentIncomplete.size)
+        assertTrue(n.assessmentIncomplete.all { it.contains("SBC 304 22.6.5.3") })
     }
 }

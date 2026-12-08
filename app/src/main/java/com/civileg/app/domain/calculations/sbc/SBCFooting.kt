@@ -258,9 +258,11 @@ class SBCFooting : FootingDesign {
         if (cuts >= 2) {
             // The sentence is the reason the page prints for the check that did not run, so it opens with the condition rather than
             // with a verdict, and names the clause: 22.6.5.3 tabulates the interior (40) and edge (30) cases only.
+            // isSafe is false here and that is not a failure verdict: a check that did not run is never a pass, and this flag is
+            // what a consumer that ignores `assessed` reads. `assessed` and `notAssessedReason` are what say it did not run.
             val reason = "this column's own critical perimeter is cut by more than one footing edge (end edge plus side edge, or both side edges); SBC 304 22.6.5.3 tabulates the interior (alpha_s = 40) and edge (alpha_s = 30) cases only, so no verified critical section covers this column - increase the footing width or length"
             return ShearCheckResult(
-                appliedShear = 0.0, shearCapacity = 0.0, isSafe = true, utilizationRatio = 0.0, criticalPerimeter = bo,
+                appliedShear = 0.0, shearCapacity = 0.0, isSafe = false, utilizationRatio = 0.0, criticalPerimeter = bo,
                 warnings = listOf(reason), assessed = false, notAssessedReason = reason
             )
         }
@@ -532,14 +534,17 @@ class SBCFooting : FootingDesign {
         val punching2 = checkPunchingAtFootingEnd(fcu, col2Depth, col2Width, effectiveDepth, axialLoad2, qu,
             (lengthM - a2) * 1000.0 - col2Depth / 2.0, footingWidth)
 
-        // Unassessed punching (assessed = false) is not a failure and not a pass: isSafe covers computed checks only and the
-        // reasons travel in assessmentIncomplete. A computed punching failure at the other column still gives isSafe = false.
+        // A punching check the engine declined to form is not a failure and not a pass: it is left out of the verdict, which
+        // then covers only the checks that ran, and its reason travels in assessmentIncomplete so the sheet can state which
+        // column was not checked. Counting it as satisfied is what the verdict used to do.
+        val punchingChecks = listOf(punching1, punching2)
+        val punchingCounted = punchingChecks.filter { it.assessed }
         val incomplete = listOfNotNull(punching1.notAssessedReason?.let { "Column 1: $it" }, punching2.notAssessedReason?.let { "Column 2: $it" })
-        val shownPunching = listOf(punching1, punching2).let { l ->
+        val shownPunching = punchingChecks.let { l ->
             l.firstOrNull { it.assessed && !it.isSafe } ?: l.firstOrNull { !it.assessed } ?: l.maxByOrNull { it.utilizationRatio }!!
         }
         val isSafe = maxSoilPressure <= soilBearingCapacity * 1.05 &&  // allow 5% over for rounding
-                     punching1.isSafe && punching2.isSafe &&
+                     punchingCounted.all { it.isSafe } &&
                      isOneWayShearSafe &&
                      bottomReinf.isSafe &&
                      (topReinf?.isSafe ?: true)
