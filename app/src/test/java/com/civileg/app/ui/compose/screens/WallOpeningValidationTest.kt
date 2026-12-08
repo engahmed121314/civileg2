@@ -4,6 +4,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import com.civileg.app.domain.calculations.base.WallOpeningDesign
+import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.shared.state.InputSnapshot
+import com.civileg.app.shared.state.blocksResult
+import com.civileg.app.viewmodel.WallOpeningRunInputs
 import org.junit.Test
 
 /**
@@ -119,49 +124,50 @@ class WallOpeningValidationTest {
 
     // ── Stale-result invalidation (the input-change rule) ─────────────────
 
-    private val snapshot = WallOpeningInputSnapshot(
-        wallHeightMm = "3000", wallThicknessMm = "250", openingWidthMm = "1000",
-        openingHeightMm = "2000", openingFromBaseMm = "800", wallLengthMm = "5000",
-        fcu = "25", fy = "360", loadAboveOpeningKNm = "20",
-        openingOffsetLeftMm = "", coverMm = "25",
-        codeName = "ECP", loadBasisConfirmed = true
+    private val base = WallOpeningDesign.Inputs(
+        wallHeightMm = 3000.0, wallThicknessMm = 250.0, openingWidthMm = 1000.0,
+        openingHeightMm = 2000.0, openingFromBaseMm = 800.0, wallLengthMm = 5000.0,
+        fcu = 25.0, fy = 360.0, loadAboveOpeningKNm = 20.0,
+        openingOffsetFromLeftMm = null, coverMm = 25.0,
+        loadBasisConfirmed = true, stressState = WallOpeningDesign.WallStressState.UNSTATED
     )
+    private val snapshot = WallOpeningRunInputs(inputs = base, code = DesignCode.ECP)
 
     @Test
     fun `unchanged inputs keep the result`() {
-        assertFalse(shouldInvalidateWallOpeningResult(true, snapshot, snapshot.copy()))
+        assertFalse(InputSnapshot.of(snapshot).blocksResult(snapshot.copy(inputs = base.copy())))
     }
 
     @Test
     fun `editing any input invalidates the result`() {
         val edits = listOf(
-            snapshot.copy(wallHeightMm = "3100"),
-            snapshot.copy(wallThicknessMm = "300"),
-            snapshot.copy(openingWidthMm = "1200"),
-            snapshot.copy(openingHeightMm = "1800"),
-            snapshot.copy(openingFromBaseMm = "900"),
-            snapshot.copy(wallLengthMm = "4500"),
-            snapshot.copy(fcu = "30"),
-            snapshot.copy(fy = "400"),
-            snapshot.copy(loadAboveOpeningKNm = "50"),
-            snapshot.copy(openingOffsetLeftMm = "100"),
-            snapshot.copy(coverMm = "30"),
-            snapshot.copy(codeName = "ACI"),
-            snapshot.copy(loadBasisConfirmed = false)
+            snapshot.copy(inputs = base.copy(wallHeightMm = 3100.0)),
+            snapshot.copy(inputs = base.copy(wallThicknessMm = 300.0)),
+            snapshot.copy(inputs = base.copy(openingWidthMm = 1200.0)),
+            snapshot.copy(inputs = base.copy(openingHeightMm = 1800.0)),
+            snapshot.copy(inputs = base.copy(openingFromBaseMm = 900.0)),
+            snapshot.copy(inputs = base.copy(wallLengthMm = 4500.0)),
+            snapshot.copy(inputs = base.copy(fcu = 30.0)),
+            snapshot.copy(inputs = base.copy(fy = 400.0)),
+            snapshot.copy(inputs = base.copy(loadAboveOpeningKNm = 50.0)),
+            snapshot.copy(inputs = base.copy(openingOffsetFromLeftMm = 100.0)),
+            snapshot.copy(inputs = base.copy(coverMm = 30.0)),
+            snapshot.copy(inputs = base.copy(loadBasisConfirmed = false)),
+            // The row that decides which table line governs the design was never in the old form-level snapshot,
+            // so a run could outlive a change to it. It is part of the inputs, so it is part of the comparison.
+            snapshot.copy(inputs = base.copy(stressState = WallOpeningDesign.WallStressState.WHOLLY_IN_COMPRESSION)),
+            // The code picks the engine and is not a field of WallOpeningDesign.Inputs, so it is carried beside them.
+            snapshot.copy(code = DesignCode.ACI)
         )
         edits.forEach { edited ->
             assertTrue("edit must invalidate: $edited",
-                shouldInvalidateWallOpeningResult(true, snapshot, edited))
+                InputSnapshot.of(snapshot).blocksResult(edited))
         }
     }
 
     @Test
-    fun `no result means nothing to invalidate`() {
-        assertFalse(shouldInvalidateWallOpeningResult(false, snapshot, snapshot.copy(fcu = "30")))
-    }
-
-    @Test
-    fun `result without a recorded snapshot is left alone`() {
-        assertFalse(shouldInvalidateWallOpeningResult(true, null, snapshot.copy(fcu = "30")))
+    fun `a result with no recorded snapshot cannot be shown to belong to these inputs`() {
+        val none: InputSnapshot<WallOpeningRunInputs>? = null
+        assertTrue(none.blocksResult(snapshot.copy(inputs = base.copy(fcu = 30.0))))
     }
 }

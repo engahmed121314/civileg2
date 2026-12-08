@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.livedata.observeAsState
+import com.civileg.app.shared.state.blocksResult
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -65,6 +66,7 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.viewmodel.WallOpeningRunInputs
 import com.civileg.app.viewmodel.WallOpeningViewModel
 
 /**
@@ -104,21 +106,35 @@ fun WallOpeningScreen(
     // صف جدول 6-14 يُختار من حالة الإجهاد. الافتراضي UNSTATED = الصف الحاكم، ويُسمّى على اللوحة.
     var wallStressState by rememberSaveable { mutableStateOf(WallOpeningDesign.WallStressState.UNSTATED) }
 
-    // Stale-result invalidation: the shown result is only valid for the exact
-    // inputs it was calculated from. Any later edit clears it (same rule as BeamScreen.touch).
-    var calculatedInputs by remember { mutableStateOf<WallOpeningInputSnapshot?>(null) }
-    val currentInputs = WallOpeningInputSnapshot(
-        wallHeightMm = wallHeightMm, wallThicknessMm = wallThicknessMm,
-        openingWidthMm = openingWidthMm, openingHeightMm = openingHeightMm,
-        openingFromBaseMm = openingFromBaseMm, wallLengthMm = wallLengthMm,
-        fcu = fcu, fy = fy, loadAboveOpeningKNm = loadAboveOpeningKNm,
-        openingOffsetLeftMm = openingOffsetLeftMm, coverMm = coverMm,
-        codeName = selectedCode.name, loadBasisConfirmed = loadBasisConfirmed
-    )
-    LaunchedEffect(currentInputs) {
-        if (shouldInvalidateWallOpeningResult(viewModel.result.value != null, calculatedInputs, currentInputs)) {
+    // The run the form would start right now: the engine inputs it would send and the code that picks the engine,
+    // or null while a field is not a number. The run and the comparison read this one object, so a field cannot be
+    // covered in one place and missed in the other.
+    val runOnScreen: WallOpeningRunInputs? = run {
+        val inputs = WallOpeningDesign.Inputs(
+            wallHeightMm = wallHeightMm.toDoubleOrNull() ?: return@run null,
+            wallThicknessMm = wallThicknessMm.toDoubleOrNull() ?: return@run null,
+            openingWidthMm = openingWidthMm.toDoubleOrNull() ?: return@run null,
+            openingHeightMm = openingHeightMm.toDoubleOrNull() ?: return@run null,
+            openingFromBaseMm = openingFromBaseMm.toDoubleOrNull() ?: return@run null,
+            wallLengthMm = wallLengthMm.toDoubleOrNull() ?: return@run null,
+            fcu = fcu.toDoubleOrNull() ?: return@run null,
+            fy = fy.toDoubleOrNull() ?: return@run null,
+            loadAboveOpeningKNm = loadAboveOpeningKNm.toDoubleOrNull() ?: return@run null,
+            openingOffsetFromLeftMm = openingOffsetLeftMm.trim().toDoubleOrNull(),
+            coverMm = coverMm.toDoubleOrNull() ?: return@run null,
+            loadBasisConfirmed = loadBasisConfirmed,
+            stressState = wallStressState
+        )
+        WallOpeningRunInputs(inputs = inputs, code = selectedCode)
+    }
+    // The result is only valid for the run it came from, and the view model now keeps that run beside the result.
+    // That closes three holes the form-level record left open: it died on a rotation while the result survived, a
+    // run that landed after an edit was never compared again, and the stress-state row was never in it at all.
+    val snapshot by viewModel.snapshot.observeAsState()
+    LaunchedEffect(runOnScreen, snapshot, uiState) {
+        val current = runOnScreen
+        if (uiState != null && (current == null || snapshot.blocksResult(current))) {
             viewModel.reset()
-            calculatedInputs = null
         }
     }
 
@@ -351,23 +367,8 @@ fun WallOpeningScreen(
                     AppButton(
                         label = stringResource(R.string.wo_calculate),
                         onClick = {
-                            viewModel.calculate(
-                                wallHeightMm = wallHeightMm.toDoubleOrNull() ?: return@AppButton,
-                                wallThicknessMm = wallThicknessMm.toDoubleOrNull() ?: return@AppButton,
-                                openingWidthMm = openingWidthMm.toDoubleOrNull() ?: return@AppButton,
-                                openingHeightMm = openingHeightMm.toDoubleOrNull() ?: return@AppButton,
-                                openingFromBaseMm = openingFromBaseMm.toDoubleOrNull() ?: return@AppButton,
-                                wallLengthMm = wallLengthMm.toDoubleOrNull() ?: return@AppButton,
-                                fcu = fcu.toDoubleOrNull() ?: return@AppButton,
-                                fy = fy.toDoubleOrNull() ?: return@AppButton,
-                                loadAboveOpeningKNm = loadAboveOpeningKNm.toDoubleOrNull() ?: return@AppButton,
-                                code = selectedCode,
-                                openingOffsetFromLeftMm = openingOffsetLeftMm.trim().toDoubleOrNull(),
-                                coverMm = coverMm.toDoubleOrNull() ?: return@AppButton,
-                                loadBasisConfirmed = loadBasisConfirmed,
-                                stressState = wallStressState
-                            )
-                            calculatedInputs = currentInputs
+                            val run = runOnScreen ?: return@AppButton
+                            viewModel.calculate(run)
                         },
                         modifier = Modifier.weight(1f),
                         enabled = validation.isValid && !isLoading,
@@ -735,33 +736,3 @@ private fun WallOpeningDesign.Result.steelUtilization(): Double {
     } ?: 0.0
 }
 
-// ═══════════════════════════════════════════════════════════════════════
-// Stale-result invalidation
-// ═══════════════════════════════════════════════════════════════════════
-
-internal data class WallOpeningInputSnapshot(
-    val wallHeightMm: String,
-    val wallThicknessMm: String,
-    val openingWidthMm: String,
-    val openingHeightMm: String,
-    val openingFromBaseMm: String,
-    val wallLengthMm: String,
-    val fcu: String,
-    val fy: String,
-    val loadAboveOpeningKNm: String,
-    val openingOffsetLeftMm: String,
-    val coverMm: String,
-    val codeName: String,
-    val loadBasisConfirmed: Boolean
-)
-
-/**
- * A displayed result is valid only for the exact inputs it was calculated from.
- * Any later edit (dimensions, materials, load, offset, cover, code, load-basis
- * confirmation) must clear it so a stale verdict never survives an input change.
- */
-internal fun shouldInvalidateWallOpeningResult(
-    hasResult: Boolean,
-    calculatedInputs: WallOpeningInputSnapshot?,
-    currentInputs: WallOpeningInputSnapshot
-): Boolean = hasResult && calculatedInputs != null && calculatedInputs != currentInputs
