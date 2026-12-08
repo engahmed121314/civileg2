@@ -49,6 +49,7 @@ class PageArtifactTest {
         k.step("page $page") {
             when (page) {
                 "stair" -> stair(k)
+                "footing" -> footing(k)
                 else -> throw AssertionError(
                     "no artifact case is wired for page '$page': add it to page() in PageArtifactTest " +
                         "and to the matrix in .github/workflows/page-artifacts.yml"
@@ -123,6 +124,77 @@ class PageArtifactTest {
             k.shot("07-input-change")
             if (changed.isEmpty()) {
                 k.failures += "input change: span 4.0 -> 5.0 left every visible line of the page unchanged"
+            }
+        }
+    }
+
+    /**
+     * Isolated footings. The page reported for a notes block drawn on top of itself and a schedule
+     * total row overlapping a bar row, in both the DXF and the PDF. These artifacts are the evidence;
+     * reading them is check-sheet-overlaps.py's job, not this case's.
+     */
+    private fun footing(k: SampleKit) {
+        k.open("home_footing")
+        for ((id, value) in listOf(
+            "colLength" to "400", "colWidth" to "400", "fcu" to "25", "fy" to "360",
+            "axialLoad" to "1500", "soilCapacity" to "150", "axialServiceLoad" to "1100"
+        )) setTaggedField(id, value)
+        k.hideKeyboard()
+        val beforeDesign = k.screenTexts()
+        k.tap(k.R_("footing_design_now"))
+        k.waitTextChanged(beforeDesign, 60000)
+        k.dump("01-page")
+        k.shot("01-page")
+
+        k.step("pdf") {
+            val pdf = k.export("02-report", k.R_("pdf_report"))
+            if (pdf != null) {
+                val pages = pdfPageCount(pdf)
+                val readable = pdf.length() > 1000 && pages > 0
+                File(k.out, "02-report.txt").writeText(
+                    "file=" + pdf.name + "\nbytes=" + pdf.length() + "\npdf_pages=" + pages +
+                        "\nreadable=" + readable + "\n"
+                )
+                if (!readable) k.failures += "PDF: not a readable PDF (bytes=" + pdf.length() + ", pages=" + pages + ")"
+            }
+        }
+
+        k.step("dxf") {
+            val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
+            if (dxf == null) {
+                k.failures += "DXF: no .dxf file appeared in the app documents folder"
+            } else {
+                val s = DxfSummary.parse(dxf)
+                File(k.out, "03-drawing.txt").writeText(
+                    "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + s.entities +
+                        "\ntypes=" + s.types.entries.joinToString("|") { it.key + "=" + it.value } +
+                        "\nlayers=" + s.layers.joinToString("|") +
+                        "\nparse_error=" + (s.parseError ?: "none") + "\n"
+                )
+                if (s.parseError != null || s.entities <= 0) {
+                    k.failures += "DXF: the drawing has no readable entities (" + (s.parseError ?: "0 entities") + ")"
+                }
+            }
+        }
+
+        k.step("input change") {
+            val before = k.dump("04-before-input-change")
+            val beforeLines = before.lines().filter { it.isNotBlank() }.toSet()
+            setTaggedField("axialLoad", "1800")
+            k.hideKeyboard()
+            val beforeDesign = k.screenTexts()
+            k.tap(k.R_("footing_design_now"))
+            k.waitTextChanged(beforeDesign, 60000)
+            val after = k.dump("05-after-input-change")
+            val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
+            File(k.out, "06-input-change.txt").writeText(
+                "field=axialLoad\nfrom=1500\nto=1800\nlines_before=" + beforeLines.size +
+                    "\nlines_changed=" + changed.size + "\nresponded=" + changed.isNotEmpty() +
+                    "\n\n" + changed.joinToString("\n")
+            )
+            k.shot("07-input-change")
+            if (changed.isEmpty()) {
+                k.failures += "input change: axialLoad 1500 -> 1800 left every visible line of the page unchanged"
             }
         }
     }
