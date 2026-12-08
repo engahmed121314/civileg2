@@ -137,8 +137,6 @@ object BbsGenerator {
         InputGuard.positive("reinforcement.numBars", result.reinforcement.numBars)
         InputGuard.positive("stirrups.diameter", result.stirrups.diameter)
 
-        val entries = mutableListOf<BbsEntry>()
-
         // Height derivation: storyHeight or estimate from concreteVolume
         val h = if (storyHeight_mm > 0.0) storyHeight_mm else {
             val crossAreaMm2 = result.width * result.depth
@@ -146,68 +144,45 @@ object BbsGenerator {
         }
         InputGuard.inRange("columnHeight", h, 500.0, 30000.0)  // mm
 
-        // Longitudinal Bars — one story height plus one lap per bar, when the strengths that give the lap are known.
-        val lapMm = columnLapMm(result, fcuMpa, fyMpa)
-        val mainLen = h + lapMm
-        entries.add(BbsEntry(
-            memberMark = mark, barMark = "01",
-            diameter = result.reinforcement.diameter,
-            shapeCode = 0, count = result.reinforcement.numBars,
-            lengthA = mainLen, totalLengthPerBar = mainLen,
-            totalWeightKg = result.reinforcement.numBars * mainLen / 1000.0 * (result.reinforcement.diameter.toDouble().pow(2)/162.0)
-        ))
-
-        // Ties: perimeter between the cover lines of the selected code plus two hooks. The hook tail is the app's
-        // sourced rule (CombinedTopBar.HOOK_TAIL_FACTOR, 12 phi, ECP 203-2025 Table 4-7) applied to both ends of the
-        // closed tie. The flat 200 mm this replaced was the same shape of unsourced constant the beam schedule was
-        // withheld for. The cover is ColumnCover.mm, the one the sheet draws the ties to, so a code with a 50 mm
-        // cover (SBC) no longer schedules ties that are 20 mm wider and deeper than its cover allows.
-        val coverMm = com.civileg.app.domain.calculations.column.ColumnCover.mm(result.code)
-        val a = result.width - 2.0 * coverMm
-        val b = result.depth - 2.0 * coverMm
-        InputGuard.require(a > 0.0, "Tie clear width must be positive (width=${result.width} > ${2.0 * coverMm}mm)")
-        InputGuard.require(b > 0.0, "Tie clear depth must be positive (depth=${result.depth} > ${2.0 * coverMm}mm)")
-        val tieHookMm = 2 * CombinedTopBar.HOOK_TAIL_FACTOR * result.stirrups.diameter
-        val tieLen = 2 * (a + b) + tieHookMm
-        var tieCount = 0
-        result.stirrups.zones.forEach { zone ->
-            val zoneLen = zone.endLocation - zone.startLocation
-            if (zoneLen > 0 && zone.spacing > 0) {
-                tieCount += (zoneLen / zone.spacing).toInt() + 1
-            }
+        // The rows are the takeoff's lines, not a second schedule: ColumnSteelTakeoff owns the cut lengths, the lap and
+        // the tie count, so this table, the column sheet, the results card and the BOQ print one quantity for the bars.
+        val takeoff = ColumnSteelTakeoff.of(
+            widthMm = result.width,
+            depthMm = result.depth,
+            clearHeightMm = h,
+            code = result.code,
+            mainDiaMm = result.reinforcement.diameter.toDouble(),
+            mainCount = result.reinforcement.numBars,
+            tieDiaMm = result.stirrups.diameter.toDouble(),
+            tieSpacingMm = result.stirrups.spacing,
+            zones = result.stirrups.zones,
+            fcuMpa = fcuMpa ?: 0.0,
+            fyMpa = fyMpa ?: 0.0
+        )
+        val coverMm = takeoff.coverMm
+        val entries = mutableListOf<BbsEntry>()
+        takeoff.line("1")?.let { l ->
+            entries += BbsEntry(
+                memberMark = mark, barMark = "01", diameter = l.diameterMm.toInt(), shapeCode = 0,
+                count = l.count, lengthA = l.cutMm, totalLengthPerBar = l.cutMm, totalWeightKg = l.kg
+            )
         }
-        if (tieCount == 0) tieCount = 1  // Minimum 1 tie
-        entries.add(BbsEntry(
-            memberMark = mark, barMark = "02",
-            diameter = result.stirrups.diameter,
-            shapeCode = 51, count = tieCount,
-            lengthA = a, lengthB = b, totalLengthPerBar = tieLen,
-            totalWeightKg = tieCount * tieLen / 1000.0 * (result.stirrups.diameter.toDouble().pow(2)/162.0)
-        ))
+        takeoff.line("2")?.let { l ->
+            entries += BbsEntry(
+                memberMark = mark, barMark = "02", diameter = l.diameterMm.toInt(), shapeCode = 51,
+                count = l.count, lengthA = result.width - 2.0 * coverMm, lengthB = result.depth - 2.0 * coverMm,
+                totalLengthPerBar = l.cutMm, totalWeightKg = l.kg
+            )
+        }
+        takeoff.line("3")?.let { l ->
+            entries += BbsEntry(
+                memberMark = mark, barMark = "03", diameter = l.diameterMm.toInt(), shapeCode = 51,
+                count = l.count, lengthA = l.cutMm, totalLengthPerBar = l.cutMm, totalWeightKg = l.kg
+            )
+        }
         return entries
     }
 
-    /**
-     * One lap length for a column main bar, mm, from the app's lap-length function: 1.3 lb under ECP and Class B under
-     * SBC 304 / ACI 318, the same rule the slab and flat slab schedules use. Zero when the caller has no strengths, which
-     * is the withheld state [columnBbsWithheld] reports in words.
-     *
-     * A column bar is vertical, so the top-bar factor does not apply: it needs more than 300 mm of fresh concrete below
-     * the bar, which a column bar never has. Role.BOTTOM is how that is said here.
-     */
-    private fun columnLapMm(result: ColumnResult, fcuMpa: Double?, fyMpa: Double?): Double {
-        if (!columnLapIssued(fcuMpa, fyMpa)) return 0.0
-        val ctx = SlabBarDetailing.CodeContext(
-            code = when (result.code) {
-                DesignCode.ECP -> SlabBarDetailing.Code.ECP
-                DesignCode.SBC -> SlabBarDetailing.Code.SBC
-                DesignCode.ACI -> SlabBarDetailing.Code.ACI
-            },
-            fcuMpa = fcuMpa!!,
-            fyMpa = fyMpa!!
-        )
-        return SlabBarDetailing.lapLengthMm(ctx, result.reinforcement.diameter.toInt(), SlabBarDetailing.Role.BOTTOM)
-    }
 
     /**
      * Comparison note only, not detailing: net straight bar lengths between the cover lines (no bends, hooks, anchorage or laps),
