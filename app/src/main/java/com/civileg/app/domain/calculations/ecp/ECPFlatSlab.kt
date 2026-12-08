@@ -319,6 +319,23 @@ class ECPFlatSlab : FlatSlabDesign {
         // The stud zone is sized by capacity alone, so it can run into the row cap. When it does, "increase the stud
         // rows" is advice the engine has already refused to take, so the row says the cap was reached instead.
         val studRowsCapped = studsDesigned && punchingResult.studRows >= MAX_STUD_ROWS && !outerSectionPassed
+        // 4-2-2-3 item 6 puts both bounds on the column axes: at least L_larger/6 and at most L_shorter/4. The floor
+        // is applied in outerSectionRows; the cap is enforced here, on the extent the rows actually reach. The arm
+        // moves in steps of s, so a design that would need a row past the cap is refused at the row below it - it is
+        // never trimmed down to the cap, because a trimmed zone is an extent the punching check never examined.
+        val studZoneCeiling = studZoneQuarterSpan(
+            punchingResult.studRows, punchingResult.studSpacing,
+            input.columnWidth, input.columnDepth, input.lx, input.ly
+        )
+        val studZonePastCeiling = studsDesigned && studZoneCeiling.pastCap
+        // Printed here and not only on the outer-section row, because the cap can stop the rows on a panel whose
+        // outer section is never formed, and there the reader would otherwise be told the 60-row cap did it.
+        if (studZonePastCeiling) {
+            codeNotes.add(String.format(
+                fsT("حد امتداد منطقة المسامير (ECP 203-2025 البند 4-2-2-3/6): الامتداد المطلوب %.0f mm من محور العمود يتجاوز ربع البحر الأقصر، %.0f mm من %.0f mm، والعدد لا يُقصّ إلى الحد: زِد سماكة البلاطة أو أبعاد العمود أو أضف لوحة سقوط",
+                    "Stud-zone extent cap (ECP 203-2025 4-2-2-3 item 6): the zone needs %.0f mm from the column axis, past the quarter of the shorter span, %.0f mm of %.0f mm; the rows are not trimmed to the cap, so increase the slab thickness, enlarge the column, or add a drop panel"),
+                studZoneCeiling.neededMm, studZoneCeiling.capMm, studZoneCeiling.shortSpanMm))
+        }
         if (studsDesigned) {
             // Concrete alone fails (Vu > Vc, Eq 4-46) and the studs below are designed to rescue it, so the comparison is an informational row, never a verdict: the with-studs row is the verdict.
             safetyChecks.add(SafetyCheckItem("Punching, concrete only (Eq 4-46): studs required", punchingResult.vu, punchingResult.vc, "kN", passed = false, informational = true))
@@ -328,6 +345,9 @@ class ECPFlatSlab : FlatSlabDesign {
                 // taken it; no part of the load inside that outline is deducted.
                 safetyChecks.add(SafetyCheckItem("Punching d/2 beyond the studs (Eq 4-46)", punchingResult.vu, outerVc, "kN", outerSectionPassed))
                 val outerStatus = when {
+                    studZonePastCeiling -> fsT(
+                        "مرفوض (حد الربع في البند 4-2-2-3/6، والأرقام في الملاحظة أعلاه)",
+                        "REFUSED (quarter-span cap, 4-2-2-3 item 6; the numbers are in the note above)")
                     outerSectionPassed -> "OK"
                     studRowsCapped -> String.format(
                         fsT("FAIL (توقف عدد الصفوف عند الحد الأقصى %d صفًا، وزيادة الصفوف ليست الحل: زِد سماكة البلاطة أو أبعاد العمود أو أضف لوحة سقوط)",
@@ -774,6 +794,24 @@ class ECPFlatSlab : FlatSlabDesign {
      * distance was not entered is built with the outline on the column face, which is the smallest outline and so
      * the most rows.
      */
+    /** 4-2-2-3 item 6, the cap above the floor: the extent may not pass L_shorter/4 from the column axis. */
+    internal data class StudZoneCeiling(
+        val pastCap: Boolean,
+        val neededMm: Double,   // c/2 + rows x s, measured from the column axis
+        val capMm: Double,      // L_shorter / 4, on the same datum
+        val shortSpanMm: Double
+    )
+
+    internal fun studZoneQuarterSpan(
+        studRows: Int, studSpacing: Double,
+        columnWidth: Double, columnDepth: Double, lx: Double, ly: Double
+    ): StudZoneCeiling {
+        val needed = min(columnWidth, columnDepth) / 2.0 + studRows * studSpacing
+        val shortSpan = min(lx, ly)
+        val cap = shortSpan / 4.0
+        return StudZoneCeiling(needed > cap, needed, cap, shortSpan)
+    }
+
     internal fun outerSectionRows(
         vu: Double, d: Double, s: Double, cx: Double, cy: Double,
         lambdaS: Double, rootF: Double, aSide: Double, bSide: Double,
