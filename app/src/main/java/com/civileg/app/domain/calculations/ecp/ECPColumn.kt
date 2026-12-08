@@ -195,7 +195,7 @@ class ECPColumn : ColumnDesign {
         val barsForArea = ceil(requiredSteelArea / barArea).toInt().coerceAtLeast(minBars)
         val numberOfBars = evenCount(barDiameter)
         if (numberOfBars != barsForArea) {
-            codeNotes.add("Bar count rounded from $barsForArea to $numberOfBars: the design reference requires an even number of bars, symmetric about the C.G.")
+            codeNotes.add("Bar count rounded from $barsForArea to $numberOfBars: the bar count must be even and symmetric about the C.G.")
         }
         val barsFit = fitting != null
         if (!barsFit) {

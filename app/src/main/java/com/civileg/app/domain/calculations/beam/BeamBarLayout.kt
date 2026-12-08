@@ -94,9 +94,9 @@ object BeamBarLayout {
         else if (n < MIN_BARS_PER_ROW) problem = "At least two bars per row are needed to form a designable section. " +
             "This is an app rule, not a code one: the SBC clear-spacing clauses set spacing and layer contact, " +
             "not a minimum bar count. Widen the rib or reduce the cover."
-        else if (ecp && total < MIN_BARS_PER_ROW) problem = "At least $MIN_BARS_PER_ROW bars are required in a row (the design reference)."
-        else if (ecp && rows.size > MAX_ROWS) problem = "$total bars of dia $dia mm need ${rows.size} rows at $n per row; at most $MAX_ROWS rows are allowed (the design reference). Use fewer, larger bars or widen the section."
-        else if (ecp && rows.size > 1 && rows.last() < MIN_BARS_PER_ROW) problem = "The upper row would hold ${rows.last()} bar; at least $MIN_BARS_PER_ROW per row (the design reference)."
+        else if (ecp && total < MIN_BARS_PER_ROW) problem = "At least $MIN_BARS_PER_ROW bars are required in a row."
+        else if (ecp && rows.size > MAX_ROWS) problem = "$total bars of dia $dia mm need ${rows.size} rows at $n per row; at most $MAX_ROWS rows are allowed. Use fewer, larger bars or widen the section."
+        else if (ecp && rows.size > 1 && rows.last() < MIN_BARS_PER_ROW) problem = "The upper row would hold ${rows.last()} bar; at least $MIN_BARS_PER_ROW per row."
         val sym = isSymmetric(rows)
         val text = if (problem != null) problem else {
             val split = if (rows.size == 1) "one row of ${rows[0]}" else rows.joinToString(" + ")

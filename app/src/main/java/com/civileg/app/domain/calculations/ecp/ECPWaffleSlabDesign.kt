@@ -71,7 +71,7 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         require(input.supportWidthMm < input.lx) { "Support width must be smaller than the span it supports" }
         if (input.supportCase == WaffleSlabDesign.SupportCase.UNSPECIFIED) return WaffleSlabDesign.refused("Select the support case explicitly: beams or columns")
         if (input.supportCase != WaffleSlabDesign.SupportCase.ON_BEAMS) {
-            return WaffleSlabDesign.refused("slab carried directly on columns: the design reference needs a drop panel and a flat-slab analysis, which this page does not implement, so a waffle result for this case would not describe a system the reference covers")
+            return WaffleSlabDesign.refused("slab carried directly on columns: this case needs a drop panel and a flat-slab analysis, which this page does not implement, so a waffle result here would not describe a system this page can design")
         }
         return com.civileg.app.domain.calculations.base.WaffleBeamDesign.run(
             this, input
