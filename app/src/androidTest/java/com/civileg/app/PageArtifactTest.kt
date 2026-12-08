@@ -53,10 +53,7 @@ class PageArtifactTest {
                 "stairs" -> stairs(k)
                 "footing" -> footing(k)
                 "seismic" -> seismic(k)
-                else -> throw AssertionError(
-                    "no artifact case is wired for page '$page': add it to page() in PageArtifactTest " +
-                        "and to the matrix in .github/workflows/page-artifacts.yml"
-                )
+                else -> pageCase(k, specFor(page))
             }
         }
         k.step("manifest") { manifest(k) }
@@ -496,6 +493,205 @@ class PageArtifactTest {
     }
 
     /** Types into a form field by its test tag, the way the page's own sample test does. */
+    // ---------------------------------------------------------------------------------------------
+    // The batch: one case per page, in the shape the stairs and footing cases established. Same step
+    // names, so every page's artifacts land in the same files and the same gate reads them.
+    //
+    // A page is declared here by what the case needs to drive it, and nothing is filled in to make a
+    // page look finished: where the form exposes no tagged input and no existing test drives it by
+    // label, the case says so and the input-change step is red, which is the finding rather than a
+    // reason to leave the step out.
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * How one page is driven. [tagged] are the field_<id> tags a FormValidationUi form exposes;
+     * [labels] are the visible labels of a page that predates that form; [rows] are the repeated
+     * column rows on the strip and raft pages, addressed by label and index. [changeTag] or
+     * [changeLabel] names the single input this case changes for the before/after pair.
+     */
+    private class PageSpec(
+        val open: String,
+        val design: String? = null,
+        val tagged: List<Pair<String, String>> = emptyList(),
+        val labels: List<Pair<String, String>> = emptyList(),
+        val rows: List<Triple<String, Int, String>> = emptyList(),
+        val changeTag: String? = null,
+        val changeLabel: String? = null,
+        val changeFrom: String = "",
+        val changeTo: String = ""
+    )
+
+    /** The page ids of this batch, each with the recipe its case runs. */
+    private fun specFor(id: String): PageSpec = when (id) {
+        // Tagged forms (ValidatedNumberField): the same tags the footing and stairs cases use.
+        "beam" -> PageSpec(
+            open = "home_beam", design = "beam_design_now",
+            tagged = listOf(
+                "span" to "6.0", "width" to "300", "height" to "500", "deadLoad" to "15",
+                "liveLoad" to "10", "fcu" to "30", "fy" to "420", "barDiameter" to "16"
+            ),
+            changeTag = "span", changeFrom = "6.0", changeTo = "6.5"
+        )
+        "column" -> PageSpec(
+            open = "home_column_biaxial", design = "column_design_now",
+            tagged = listOf(
+                "width" to "300", "depth" to "300", "height" to "3.0", "deadLoad" to "350",
+                "liveLoad" to "350", "fcu" to "30", "fy" to "420"
+            ),
+            changeTag = "deadLoad", changeFrom = "350", changeTo = "450"
+        )
+        "slab" -> PageSpec(
+            open = "home_slab", design = "slab_design_now",
+            tagged = listOf(
+                "shortSpan" to "4.0", "longSpan" to "5.0", "thickness" to "150", "deadLoad" to "6.0",
+                "liveLoad" to "3.0", "fcu" to "30", "fy" to "420"
+            ),
+            changeTag = "shortSpan", changeFrom = "4.0", changeTo = "4.5"
+        )
+        // Label-driven forms: the labels and values StripSampleUiTest, RaftSampleUiTest, TankSampleUiTest
+        // and FlatSlabSampleUiTest already drive on a device, reused here rather than guessed.
+        "strip" -> PageSpec(
+            open = "strip_title", design = "calculate",
+            labels = listOf(
+                "Width B (mm, across)" to "1000", "Thickness (mm)" to "700",
+                "Allowable soil (kPa)" to "250", "fcu (MPa)" to "30", "fy (MPa)" to "400",
+                "Cover (optional)" to "50"
+            ),
+            changeLabel = "Thickness (mm)", changeFrom = "700", changeTo = "800"
+        )
+        "raft" -> PageSpec(
+            open = "raft_title", design = "calculate",
+            labels = listOf("Length L (mm, y)" to "3000", "Cover (optional)" to "50"),
+            rows = listOf(
+                Triple("x (mm)", 0, "1000"), Triple("x (mm)", 1, "5000"),
+                Triple("y (mm)", 0, "1500"), Triple("y (mm)", 1, "1500"),
+                Triple("Pu (kN)", 0, "1200"), Triple("Pu (kN)", 1, "1200"),
+                Triple("Ps (kN)", 0, "800"), Triple("Ps (kN)", 1, "800")
+            ),
+            changeLabel = "Length L (mm, y)", changeFrom = "3000", changeTo = "3600"
+        )
+        "tank" -> PageSpec(
+            open = "home_tank", design = "tank_start_design",
+            labels = listOf("Height (m)" to "3.5", "Steel fy (MPa)" to "400"),
+            changeLabel = "Height (m)", changeFrom = "3.5", changeTo = "4.0"
+        )
+        "flat_slab" -> PageSpec(
+            open = "home_flat_slab", design = "fs_design_button",
+            labels = listOf("Slab Thk (mm)" to "250"),
+            changeLabel = "Slab Thk (mm)", changeFrom = "250", changeTo = "200"
+        )
+        // Pages whose form exposes no tagged input and which no existing test drives by label. The case
+        // opens the page, asks it to design and takes the artifacts; the input-change step is red and
+        // says why, because that recipe is written from the page's own dump and nothing here is invented.
+        "strap_footing" -> PageSpec(open = "home_strap_footing", design = "calculate")
+        "pile" -> PageSpec(open = "home_pile", design = "pile_design_button")
+        "retaining_wall" -> PageSpec(open = "home_retaining_wall", design = "rw_analyze")
+        "shear_wall" -> PageSpec(open = "home_shear_wall", design = "sw_design_button")
+        "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse")
+        "hordi_slab" -> PageSpec(open = "home_hordi_slab", design = "hordi_slab_design_button")
+        "waffle_slab" -> PageSpec(open = "home_waffle_slab", design = "waffle_slab_design_button")
+        "post_tensioned" -> PageSpec(open = "home_post_tensioned")
+        else -> throw AssertionError(
+            "no artifact case is wired for page '" + id + "': add it to specFor() in PageArtifactTest " +
+                "and to the matrix in .github/workflows/page-artifacts.yml"
+        )
+    }
+
+    /** One page, one artifact set, in the shape the stairs and footing cases established. */
+    private fun pageCase(k: SampleKit, s: PageSpec) {
+        k.open(s.open)
+        for ((id, value) in s.tagged) setTaggedField(id, value)
+        for ((label, value) in s.labels) k.setField(label, value)
+        for ((label, index, value) in s.rows) setFieldAt(k, label, index, value)
+        k.hideKeyboard()
+
+        val beforeDesign = k.screenTexts()
+        if (s.design != null) {
+            k.tap(k.R_(s.design))
+            val moved = runCatching { k.waitTextChanged(beforeDesign, 120000) }.isSuccess
+            if (!moved) {
+                k.failures += "DESIGN " + s.design + ": the page showed the same text after the design tap within 120s"
+            }
+        } else {
+            k.failures += "DESIGN: no design control is declared for this page, so the case could not ask it to design"
+        }
+        k.dump("01-page")
+        k.shot("01-page")
+
+        k.step("drawing frame") {
+            // The drawing card sits below the form on every one of these pages, and its own export
+            // control is the one text on the card rather than on the form above it.
+            k.shotCard("08-drawing", k.RD("drawing_export_dxf_desc"))
+        }
+
+        k.step("pdf") { pdfStep(k, "02-report") }
+
+        k.step("dxf") {
+            val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
+            if (dxf == null) {
+                k.failures += "DXF: no .dxf file appeared in the app documents folder"
+            } else {
+                val st = DxfSummary.parse(dxf)
+                File(k.out, "03-drawing.txt").writeText(
+                    "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + st.entities +
+                        "\ntypes=" + st.types.entries.joinToString("|") { it.key + "=" + it.value } +
+                        "\nlayers=" + st.layers.joinToString("|") +
+                        "\nparse_error=" + (st.parseError ?: "none") + "\n"
+                )
+                if (st.parseError != null || st.entities <= 0) {
+                    k.failures += "DXF: the drawing has no readable entities (" + (st.parseError ?: "0 entities") + ")"
+                }
+            }
+        }
+
+        k.step("input change") {
+            val tag = s.changeTag
+            val label = s.changeLabel
+            if (s.design == null || (tag == null && label == null)) {
+                k.failures += "INPUT CHANGE: no driven input is declared for this page yet, so the " +
+                    "before/after pair was not run. The page's own 01-page dump is what that recipe is " +
+                    "written from; leaving the step out would score the page as if it had one."
+                return@step
+            }
+            val beforeDump = k.dump("04-before-input-change")
+            val beforeLines = beforeDump.lines().filter { it.isNotBlank() }.toSet()
+            if (tag != null) setTaggedField(tag, s.changeTo) else k.setField(label!!, s.changeTo)
+            k.hideKeyboard()
+            k.tap(k.R_(s.design))
+            runCatching { k.waitTextChanged(beforeLines, 120000) }
+            val after = k.dump("05-after-input-change")
+            val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
+            val field = tag ?: label ?: ""
+            File(k.out, "06-input-change.txt").writeText(
+                "field=" + field + "\nfrom=" + s.changeFrom + "\nto=" + s.changeTo +
+                    "\nlines_before=" + beforeLines.size + "\nlines_changed=" + changed.size +
+                    "\nresponded=" + changed.isNotEmpty() + "\n\n" + changed.joinToString("\n")
+            )
+            k.shot("07-input-change")
+            if (changed.isEmpty()) {
+                k.failures += "INPUT CHANGE: " + field + " " + s.changeFrom + " -> " + s.changeTo +
+                    " left every visible line of the page unchanged"
+            }
+        }
+    }
+
+    /** The nth field carrying [label], for the repeated column rows on the strip and raft pages. */
+    private fun setFieldAt(k: SampleKit, label: String, index: Int, value: String) {
+        val m = (k.L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(k.L(label)))
+        var tries = 0
+        while (rule.onAllNodes(m).fetchSemanticsNodes().size <= index && tries++ < 40) {
+            k.smallUp()
+            rule.waitForIdle()
+        }
+        k.scrollTo(m)
+        if (rule.onAllNodes(m).fetchSemanticsNodes().size <= index) {
+            k.failures += "FIELD " + label + "[" + index + "]: not enough matches"
+            return
+        }
+        rule.onAllNodes(m)[index].performTextReplacement(value)
+        rule.waitForIdle()
+    }
+
     private fun setTaggedField(id: String, value: String) {
         val tag = hasTestTag("field_" + id)
         rule.waitUntil(20000) {
