@@ -96,7 +96,7 @@ class ECPColumn : ColumnDesign {
         val warn = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
-        // تصميم العزم المحوري — ECP 203-2025 البند 6-4 (الأعمدة، مطبوع ص.6-41)
+        // تصميم العزم المحوري — ECP 203-2025 البند 6-4 (الأعمدة)
         // Use P-M interaction diagram for proper combined axial-flexural check
         // Apply minimum eccentricity per ECP 203-2025 Eq 4-11: e_min = max(0.05 t, 20 mm),
         // t being the dimension in the bending direction (b/20 and h/20 below are that 0.05 t).
