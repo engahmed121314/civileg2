@@ -17,7 +17,7 @@ import org.junit.Test
  * Footing 1 (edge column, 3-sided perimeter): the thickness is the smallest d (10 mm steps) with phi*vc*bo*d >= Pu - qu*A_in, rounded up to 25 mm after +75.
  *  ECP (Eq 4-46, alpha 3, interior 4): d = 300, bo = 2(500+150) + 600 = 1900, vu = 800 - 239.03*0.39 = 706.8 kN, qcup = min(2.20, 2.80, 0.316*sqrt(25/1.5) = 1.29) -> 735 kN. h = 375.
  *  ACI (engine legacy: 0.33*sqrt(fcu), no phi, full perimeter): d = 225 holds (928 >= 709 kN); h = 300 (floor 300).
- *  SBC (Table 22.6.5.2, f'c = 20, phi 0.75, alpha_s 30 edge): h = 425.
+ *  SBC (Table 22.6.5.2, f'c = 25 as entered, phi 0.75, alpha_s 30 edge): h = 400 (d = 325), phiVc = 1.2375*1950*325/1000 = 784.3 kN against Vu 744.8; at d = 300 phiVc 705.4 against Vu 751.0, so it does not hold.
  * Footing 2: all three give the 300 mm floor.
  * Bars on footing 1 (phi 16): ECP K = 151.26e6/(25*1000*300^2) = 0.0672, z = 275.4, As = 151.26e6/(360/1.15*275.4) = 1754.5 mm2/m x 2.55 m = 4474 mm2 -> 23 bars (110.9 mm);
  *  ACI 2268.7 mm2/m x 2.55 m = 5785 mm2 -> 29 bars, which is 87.9 mm centre spacing, BELOW the 100 mm minimum: the selection keeps the 29 bars it
@@ -52,9 +52,9 @@ class StrapFootingPerCodeHandValuesTest {
 
     @Test fun sbc() {
         val r = SBCStrapFooting().design(inputs)
-        assertEquals(425.0, r.footing1.thickness, 1e-9)
+        assertEquals(400.0, r.footing1.thickness, 1e-9)
         assertEquals(300.0, r.footing2.thickness, 1e-9)
-        assertEquals(19, r.footing1.reinforcement.numberOfBars)  // SBC factor 1.7 (Table 5.3.1b): Mu1 = 160.71, As = 1483.8 mm2/m x 2.55 m = 3783.8 mm2 / 201.06 -> 19 (was 18 at 1.6)
+        assertEquals(21, r.footing1.reinforcement.numberOfBars)  // SBC factor 1.7 (Table 5.3.1b): Mu1 = 160.71 at d = 325, Rn 1.6906, rho 0.004898, As = 1591.9 mm2/m x 2.55 m = 4059.3 mm2 / 201.06 -> 21
         assertEquals(8, r.footing2.reinforcement.numberOfBars)
     }
 
