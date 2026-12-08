@@ -61,7 +61,6 @@ class WindLoadViewModel @Inject constructor(
     val buildingShape = MutableLiveData(BuildingShape.RECTANGULAR)
     val roofType = MutableLiveData(RoofType.FLAT)
     val roofSlope = MutableLiveData("0.0")
-    val importanceFactor = MutableLiveData("1.0")
     val topographyFactor = MutableLiveData("1.0")
     val numberOfFloors = MutableLiveData("5")
     val openingsInWindward = MutableLiveData(false)
@@ -91,9 +90,6 @@ class WindLoadViewModel @Inject constructor(
         val depth = InputGuard.positive(
             "buildingDepth", buildingDepth.value?.toDoubleOrNull() ?: Double.NaN
         )
-        val importance = InputGuard.positive(
-            "importanceFactor", importanceFactor.value?.toDoubleOrNull() ?: Double.NaN
-        )
         val topography = InputGuard.positive(
             "topographyFactor", topographyFactor.value?.toDoubleOrNull() ?: Double.NaN
         )
@@ -122,7 +118,6 @@ class WindLoadViewModel @Inject constructor(
             buildingShape      = buildingShape.value ?: BuildingShape.RECTANGULAR,
             roofType           = roofType.value ?: RoofType.FLAT,
             roofSlope          = slope,
-            importanceFactor   = importance,
             topographyFactor   = topography,
             numberOfFloors     = floors,
             openingsInWindward = openingsInWindward.value ?: false,
@@ -208,7 +203,6 @@ class WindLoadViewModel @Inject constructor(
         buildingShape.postValue(BuildingShape.RECTANGULAR)
         roofType.postValue(RoofType.FLAT)
         roofSlope.postValue("0.0")
-        importanceFactor.postValue("1.0")
         topographyFactor.postValue("1.0")
         numberOfFloors.postValue("5")
         openingsInWindward.postValue(false)
@@ -258,7 +252,6 @@ class WindLoadViewModel @Inject constructor(
                 buildingShape.postValue(BuildingShape.RECTANGULAR)
                 roofType.postValue(RoofType.GABLED)
                 roofSlope.postValue("15.0")
-                importanceFactor.postValue("1.0")
                 topographyFactor.postValue("1.0")
                 numberOfFloors.postValue("3")
                 openingsInWindward.postValue(false)
@@ -273,7 +266,6 @@ class WindLoadViewModel @Inject constructor(
                 buildingShape.postValue(BuildingShape.RECTANGULAR)
                 roofType.postValue(RoofType.FLAT)
                 roofSlope.postValue("0.0")
-                importanceFactor.postValue("1.0")
                 topographyFactor.postValue("1.0")
                 numberOfFloors.postValue("15")
                 openingsInWindward.postValue(false)
@@ -290,7 +282,6 @@ class WindLoadViewModel @Inject constructor(
                 buildingShape.postValue(BuildingShape.RECTANGULAR)
                 roofType.postValue(RoofType.GABLED)
                 roofSlope.postValue("10.0")
-                importanceFactor.postValue("0.9")
                 topographyFactor.postValue("1.0")
                 numberOfFloors.postValue("1")
                 openingsInWindward.postValue(true)
@@ -305,7 +296,6 @@ class WindLoadViewModel @Inject constructor(
                 buildingShape.postValue(BuildingShape.CIRCULAR)
                 roofType.postValue(RoofType.FLAT)
                 roofSlope.postValue("0.0")
-                importanceFactor.postValue("1.15")
                 topographyFactor.postValue("1.1")
                 numberOfFloors.postValue("25")
                 openingsInWindward.postValue(false)
@@ -340,7 +330,6 @@ class WindLoadViewModel @Inject constructor(
                     "Building Width (B)" to "${input.buildingWidth} m",
                     "Building Depth (L)" to "${input.buildingDepth} m",
                     "Terrain Category" to input.terrainCategory.name,
-                    "Importance Factor (I)" to "${input.importanceFactor}"
                 )
 
                 val resultsMap = mapOf(

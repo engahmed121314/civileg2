@@ -1741,7 +1741,6 @@
     <string name="wind_height">ارتفاع المبنى (م)</string>
     <string name="wind_width">عرض المبنى (م)</string>
     <string name="wind_depth">عمق المبنى (م)</string>
-    <string name="wind_importance">معامل الأهمية (I)</string>
     <string name="wind_roof_type">نوع السقف</string>
     <string name="wind_roof_slope">ميل السقف (°)</string>
     <string name="column_drawing_subtitle">قطاع عرضي للتسليح</string>
