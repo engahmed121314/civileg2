@@ -496,6 +496,9 @@ string keeps.
 | PL-33 | ECP 203-2025 6-4-5-ب, the short-column e/t limit, and Tables 6-9-أ / 6-9-ب; `EcpColumnRules` | 6-43, CO-06 says 6-44 | Carried by the comments. Chapter 6 runs one printed page per PDF page from PDF 192 at printed 6-1, so the two candidates are PDF 234 and PDF 235. The read is requested; it settles this row, and until it lands the row says the page is unknown rather than that two records disagree |
 | PL-34 | ECP 203-2025 4-2-2-1-6 item (هـ), the 420 N/mm2 cap on the shear-steel yield strength; `ECPShearWall` | 4-23 | Carried by the comments |
 | PL-35 | ECP 203-2025 6-8-1-3 (و) and 6-8-2-2-6 (أ), seismic detailing of a column's ends; `InclinedColumnDetailing` | 6-80, 6-84 | Already recorded as CO-07 and CO-08, so nothing new is claimed here |
+| PL-36 | ECP 203-2025 4-2-3, torsion: Eq 4-27 and 4-28, Eq 4-57, 4-58, 4-60, 4-62, 4-63-a and 4-63-b, and the stirrup spacing limit; `ECPTorsion` | 4-18, 4-19, 4-43 to 4-47 | Carried by the header. Eq 4-27 and 4-28 on 4-18 with Table 4-4 on 4-19, Eq 4-57 on 4-43, 4-58 on 4-44, 4-60 on 4-45, 4-62 with the spacing limit and 4-63-a on 4-46, 4-63-b on 4-47 |
+| PL-37 | ECP 203-2025 Eq 4-11 minimum eccentricity, 6-4-4 with Table 6-7 slenderness, Table 6-12-c magnification, 4-2-1-2-4 stress block; `ECPColumn` | 4-11, 6-42, 6-43, 6-53 and 6-54, 4-4 to 4-6 | Carried by the comments |
+| PL-38 | SBC 304-CR-18 Table 7.6.1.1, Table 24.4.3.2, 24.4.3.3; `SBCStaircase` | 48, 197, 194 | Carried by the comments and the KDoc |
 
 The ECP pages in this section are the pages the code carried, not pages re-read
 while the locator came out: the ECP scan they were read from, named in
