@@ -176,23 +176,30 @@ class ECPFooting : FootingDesign {
         val Mu_x_per_m = Mu_x / (L / 1000.0)
         val Mu_y_per_m = Mu_y / (B / 1000.0)
 
-        // 8. Effective depth from the bar diameter actually selected. The layout applies one diameter both ways, with the
-        // short-direction layer lower: d_x = t - cover - dia/2, d_y = t - cover - dia - dia/2. Shear and punching use the mean.
-        // (Layer order is an engine convention, not a verified clause. Earlier code assumed a fixed 10 mm allowance.)
+        // 8. Effective depth from the bar diameter actually selected in each direction. The layout puts the short
+        // direction in the lower layer and the long direction above it, so d_x = t - cover - phi_x/2 and
+        // d_y = t - cover - phi_x - phi_y/2. Shear and punching use the mean of the two, (d_x + d_y)/2, which with one
+        // diameter both ways is t - cover - phi: the mean deduction is phi. The previous 0.75 phi deduction came from
+        // averaging the two depths as if the upper layer sat phi/2 lower rather than phi, so it overstated d by phi/4,
+        // and both the one-way and the punching capacity grow with d. (Layer order is an engine convention, not a
+        // verified clause.)
         val cover = getMinCover()
-        var barDia = 12.0
-        var reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - barDia / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
-        var reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - 1.5 * barDia).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
+        var phiX = 12.0
+        var phiY = 12.0
+        var reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
+        var reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX - phiY / 2.0).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
         var stable = false
         for (iter in 0 until 5) {
-            val selected = max(reinfX.barDiameter, reinfY.barDiameter)
-            if (selected == barDia) { stable = true; break }
-            barDia = selected
-            reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - barDia / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
-            reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - 1.5 * barDia).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
+            if (reinfX.barDiameter == phiX && reinfY.barDiameter == phiY) { stable = true; break }
+            phiX = reinfX.barDiameter
+            phiY = reinfY.barDiameter
+            reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
+            reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX - phiY / 2.0).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
         }
         if (!stable) warnings.add("Bar diameter did not settle with the effective depth; flexure result is not consistent with the layout")
-        val d = footingDepth - cover - 0.75 * barDia
+        val dX = footingDepth - cover - phiX / 2.0
+        val dY = footingDepth - cover - phiX - phiY / 2.0
+        val d = (dX + dY) / 2.0
         if (d <= 0) {
             warnings.add("Effective depth ≤ 0 — increase footing thickness")
         }
