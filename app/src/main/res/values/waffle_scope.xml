@@ -30,6 +30,7 @@
     <string name="wfs_support_width">Support width each side (mm), used for a clear span</string>
     <string name="wfs_ly">Ly (mm)</string>
     <string name="wfs_fail">FAIL: a calculated check failed; full design incomplete</string>
+    <string name="wfs_check_not_calculated" formatted="false">Not calculated: no check was computed for this rib, so there is no verdict. The reason is in the warnings</string>
     <string name="wfs_pass">PASS, scoped check only</string>
     <string name="wfs_incomplete">Listed checks passed: simply supported internal ribs and topping thickness only</string>
     <string name="wfs_x">Internal ribs along X</string>

@@ -310,7 +310,7 @@ fun WaffleSlabScreen(
                                 stringResource(R.string.wfs_x),
                                 ribRows(rib),
                                 icon = Icons.Default.ViewColumn,
-                                accentColor = if (rib.isSafe) Color(0xFF546E7A) else Color(0xFFE53935)
+                                accentColor = if (!rib.checkComputed || rib.isSafe) Color(0xFF546E7A) else Color(0xFFE53935)
                             )
                         }
                     }
@@ -320,7 +320,7 @@ fun WaffleSlabScreen(
                     }
 
                     res.ribDesignY?.let { rib -> item {
-                        ResultDataCard(stringResource(R.string.wfs_y), ribRows(rib), icon = Icons.Default.ViewColumn, accentColor = if (rib.isSafe) Color(0xFF546E7A) else Color(0xFFE53935))
+                        ResultDataCard(stringResource(R.string.wfs_y), ribRows(rib), icon = Icons.Default.ViewColumn, accentColor = if (!rib.checkComputed || rib.isSafe) Color(0xFF546E7A) else Color(0xFFE53935))
                     } }
                     // Safety Checks List
                     if (res.safetyChecks.isNotEmpty()) {
@@ -434,5 +434,9 @@ private fun ribRows(rib: WaffleSlabDesign.RibDesignResult): List<Pair<String, St
     stringResource(R.string.wfs_shear) to if (rib.shearReinforcement.concreteShearCapacity.isFinite()) String.format("Vc = %.1f kN", rib.shearReinforcement.concreteShearCapacity) else stringResource(R.string.wfs_shear_not_assessed),
     stringResource(R.string.wfs_util) to String.format("%.1f%%", rib.utilizationRatio * 100) +
         if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " " + stringResource(R.string.wfs_util_flexure_only),
-    stringResource(R.string.wfs_check) to if (rib.isSafe) stringResource(R.string.wfs_pass) else stringResource(R.string.wfs_fail)
+    stringResource(R.string.wfs_check) to when {
+        !rib.checkComputed -> stringResource(R.string.wfs_check_not_calculated)
+        rib.isSafe -> stringResource(R.string.wfs_pass)
+        else -> stringResource(R.string.wfs_fail)
+    }
 )

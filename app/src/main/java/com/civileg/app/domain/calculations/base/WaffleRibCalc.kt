@@ -168,7 +168,9 @@ object WaffleRibCalc {
             ShearReinforcementResult(concreteShearCapacity = vc, isSafe = ok, utilizationRatio = util, warnings = w, codeNotes = listOf("Concrete-only rib shear: ${shear.source}; Vc = ${f(vc)} kN, phi = ${shear.phi}, Vu = ${f(vuS)} kN${if (shear.atD) " at d from the support (Mu ${f(muS)} kN.m)" else ""}"))
         } else {
             warnings.add(shearNotComputedNote)
-            ShearReinforcementResult(isSafe = false, utilizationRatio = 2.0, warnings = listOf(shearNotComputedNote))
+            // No ratio is invented for a shear check that never ran: NaN says the ratio does not exist, and the
+            // marker above tells the page not to print it as one.
+            ShearReinforcementResult(isSafe = false, utilizationRatio = Double.NaN, warnings = listOf(shearNotComputedNote))
         }
 
         val shearDemandKn = if (shear != null && shear.inadmissible == null) {
@@ -194,7 +196,10 @@ object WaffleRibCalc {
                 !combinedUtil.isFinite() -> "the combined utilization is not a finite number"
                 else -> null
             },
-            flexureUtilization = flexUtil, flexureIsSafe = flexOk, momentKnM = mu, momentLimitKnM = maxM ?: Double.NaN
+            flexureUtilization = flexUtil, flexureIsSafe = flexOk, momentKnM = mu, momentLimitKnM = maxM ?: Double.NaN,
+            // The check row is a verdict only when the shear check ran. Without a sourced capacity, or where the
+            // code forbids concrete-only design, nothing was computed that could pass or fail.
+            checkComputed = shear != null && shear.inadmissible == null
         )
     }
 
@@ -231,7 +236,9 @@ object WaffleRibCalc {
             flexureUtilization = Double.POSITIVE_INFINITY,
             flexureIsSafe = false,
             momentKnM = muKnM,
-            momentLimitKnM = maxMKnM ?: Double.NaN
+            momentLimitKnM = maxMKnM ?: Double.NaN,
+            // Refused: no bars, no depth, no capacity, so no check ran and the row carries the reason only.
+            checkComputed = false
         )
     }
 

@@ -161,7 +161,9 @@ interface WaffleSlabDesign {
         /** Mu at the designed section, kN.m. NaN when the rib was not designed. */
         val momentKnM: Double = Double.NaN,
         /** Single-reinforcement ceiling of Eq 4-4 at the designed depth, kN.m. NaN when the code gives no ceiling. */
-        val momentLimitKnM: Double = Double.NaN
+        val momentLimitKnM: Double = Double.NaN,
+        /** True when the check row is a verdict on a check that ran. False when the rib was refused or its shear check was never computed: the row then carries the reason, not FAIL. */
+        val checkComputed: Boolean = true
     ) : UtilizationBearing
 
     data class SolidHeadDesignResult(
