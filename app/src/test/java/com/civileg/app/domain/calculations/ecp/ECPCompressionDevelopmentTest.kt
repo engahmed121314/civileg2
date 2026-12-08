@@ -9,9 +9,9 @@ import kotlin.math.sqrt
 /**
  * ECP 203/2025 compression development length.
  *
- * The print has no separate compression equation: Table 4-8 (printed 4-53) gives the compression surface coefficient,
+ * The print has no separate compression equation: Table 4-8 gives the compression surface coefficient,
  * 0.45 ribbed and 0.70 plain, and Eq [4-66] with that coefficient is the compression length, under the item (ج)
- * minimum of printed 4-51. Table 4-9 (printed 4-53) tabulates the same rule in multiples of the bar diameter and is the
+ * minimum. Table 4-9 tabulates the same rule in multiples of the bar diameter and is the
  * independent check used here: at fcu 25 it prints 40 phi for fy 500 and for fy 400/420, and 35 phi for the plain
  * grade.
  *

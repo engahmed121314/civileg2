@@ -9,9 +9,9 @@ import kotlin.math.sqrt
 /**
  * ECP 203/2025 plain-bar development length.
  *
- * Table 4-8 (printed 4-53) gives beta 1.00 for a plain bar in tension against 0.75 for a ribbed one, and item (ج)
- * (printed 4-51) gives the plain minimum as max(35 phi, 400 mm) against max(40 phi, 300 mm) for a ribbed bar. Footnote
- * *** under Table 4-9 (printed 4-53) says a plain bar without a hook is not permitted, so the default end shape for a
+ * Table 4-8 gives beta 1.00 for a plain bar in tension against 0.75 for a ribbed one, and item (ج)
+ * gives the plain minimum as max(35 phi, 400 mm) against max(40 phi, 300 mm) for a ribbed bar. Footnote
+ * *** under Table 4-9 says a plain bar without a hook is not permitted, so the default end shape for a
  * plain bar is the Table 4-7 hook value 0.75.
  *
  * This is a labelling and completeness fix, not a safety fix: at the plain grade the mandatory hook cancels the higher

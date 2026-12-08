@@ -14,8 +14,8 @@ import kotlin.math.sqrt
 /**
  * Frame beam stirrups: the yield the design may use, per code family.
  *
- * ACI and SBC cap the stirrup yield at 420 MPa (SBC 304-CR-18 Table 20.2.2.4a, printed 162) and take their safety
- * from phi = 0.75 on both Vc and Vs (Table 21.2.1 row (b) Shear, printed 168). ECP caps at 420 and then divides by
+ * ACI and SBC cap the stirrup yield at 420 MPa (SBC 304-CR-18 Table 20.2.2.4a) and take their safety
+ * from phi = 0.75 on both Vc and Vs (Table 21.2.1 row (b) Shear). ECP caps at 420 and then divides by
  * gamma_s = 1.15, and applies no phi. The two are not the same expression with a different cap, so raising the
  * entered yield above 420 must change nothing under ACI or SBC, and ECP must keep its /1.15.
  */

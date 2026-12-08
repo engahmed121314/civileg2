@@ -406,8 +406,8 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         } else {
             vcN = 0.17 * LAMBDA * sqrt(fc) * b * d      // 22.5.5.1 (ACI)
         }
-        // Yield used for the shear reinforcement, capped at 420 MPa: SBC 304-CR-18 22.5.3.3 (printed 174) sends the
-        // fy and fyt used to calculate Vs to the limits in 20.2.2.4, and Table 20.2.2.4a (printed 162) gives 420 for
+        // Yield used for the shear reinforcement, capped at 420 MPa: SBC 304-CR-18 22.5.3.3 sends the
+        // fy and fyt used to calculate Vs to the limits in 20.2.2.4, and Table 20.2.2.4a gives 420 for
         // a deformed bar under Shear - the 550 there is welded wire reinforcement only, and the table has no row for
         // bent bars. The flexural steel above keeps the entered fy; only the Vs and Av,min terms take the cap.
         val fyt = minOf(fy, 420.0)

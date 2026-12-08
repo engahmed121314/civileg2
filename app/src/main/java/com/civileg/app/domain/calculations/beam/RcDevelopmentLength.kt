@@ -8,7 +8,7 @@ import kotlin.math.sqrt
  * Tension development and lap lengths of deformed bars, transcribed from the primary code texts.
  *
  * Sources (checked against page images / text, not recall):
- *  - ECP 203-2020 (5th update) section 4-2-5-1, Eq. [4-66], printed 4-50, Tables 4-7, 4-8, 4-9 (consistency),
+ *  - ECP 203-2020 (5th update) section 4-2-5-1, Eq. [4-66], Tables 4-7, 4-8, 4-9 (consistency),
  *    item (c) minimum length, and the lap splice rules.
  *  - SBC 304-CR-2018 (text) 25.4.2.1, Table 25.4.2.2, Table 25.4.2.4, 25.4.1.4, 25.4.3.1, Table 25.5.2.1.
  *  - ACI 318M-14: the supplied bilingual volume 4 shows the same 25.4.2.1 (300 mm) and the same Table 25.4.2.2
@@ -21,12 +21,12 @@ import kotlin.math.sqrt
  */
 object RcDevelopmentLength {
 
-    /** ECP 203-2020 material factors used by the development-length equation, section 4-2-5-1 printed 4-50. */
+    /** ECP 203-2020 material factors used by the development-length equation, section 4-2-5-1. */
     const val ECP_GAMMA_S = 1.15
     const val ECP_GAMMA_C = 1.5
 
     /**
-     * Bar surface. Table 4-8 (printed 4-53) gives beta by surface for both directions: tension 0.75 ribbed and
+     * Bar surface. Table 4-8 gives beta by surface for both directions: tension 0.75 ribbed and
      * 1.00 plain; compression 0.45 ribbed and 0.70 plain.
      */
     enum class BarSurface { DEFORMED, PLAIN }
@@ -43,15 +43,15 @@ object RcDevelopmentLength {
     )
 
     /**
-     * ECP 203-2020 Eq. [4-66], section 4-2-5-1, printed 4-50: Ld = alpha*beta*eta*(fy/gammaS) / (4*fbu) * phi, with the companion equation
+     * ECP 203-2020 Eq. [4-66], section 4-2-5-1: Ld = alpha*beta*eta*(fy/gammaS) / (4*fbu) * phi, with the companion equation
      * fbu = 0.30*sqrt(fcu/gammaC).
      *  alpha: Table 4-7, 1.0 for a straight end (0.75 for the hook/bend shapes, tension).
      *  beta: Table 4-8 in tension, 1.00 plain bar, 0.75 deformed bar.
      *  eta: 1.30 for horizontal tension bars with more than 300 mm of concrete cast below them, else 1.00.
-     * Minimum (item ج, printed 4-51, written for tension or compression): 40 phi or 300 mm, whichever is larger, for a
+     * Minimum (item ج, written for tension or compression): 40 phi or 300 mm, whichever is larger, for a
      * ribbed bar; 35 phi or 400 mm for a plain bar.
      *
-     * A plain bar is not permitted without a hook (footnote *** under Table 4-9, printed 4-53), so [endShapeAlpha]
+     * A plain bar is not permitted without a hook (footnote *** under Table 4-9), so [endShapeAlpha]
      * defaults to the Table 4-7 hook value 0.75 for a plain bar and to 1.0 (straight end) for a ribbed one. Note that
      * at the plain grade the mandatory hook cancels the higher beta: 1.00 * 0.75 equals 0.75 * 1.00, so the formula
      * length is the same as a straight ribbed bar and only the minimum differs.
@@ -82,15 +82,15 @@ object RcDevelopmentLength {
     }
 
     /**
-     * ECP 203/2025 compression development length, section 4-2-5-1 (printed 4-50).
+     * ECP 203/2025 compression development length, section 4-2-5-1.
      *
-     * The print has no separate compression equation. Table 4-8 (printed 4-53) gives the compression surface
+     * The print has no separate compression equation. Table 4-8 gives the compression surface
      * coefficient, 0.45 for a ribbed bar and 0.70 for a plain one, and Eq [4-66] with that coefficient and Eq [4-67]
-     * for fbu is the compression length. The item (ج) minimum of printed 4-51 is written for tension or compression:
-     * max(40 phi, 300 mm) ribbed, max(35 phi, 400 mm) plain. 4-2-5-2 (printed 4-53) anchors compression steel by this
+     * for fbu is the compression length. The item (ج) minimum is written for tension or compression:
+     * max(40 phi, 300 mm) ribbed, max(35 phi, 400 mm) plain. 4-2-5-2 anchors compression steel by this
      * length. Eta is defined for horizontal bars in tension only, so it does not enter here.
      *
-     * Table 4-9 (printed 4-53) tabulates the same rule and is what fixes the coefficient: at fcu 25 it prints 40 phi
+     * Table 4-9 tabulates the same rule and is what fixes the coefficient: at fcu 25 it prints 40 phi
      * for fy 500, which is 0.45*(500/1.15)/(4*1.2247) = 39.9 phi, and 40 phi for fy 400/420, where the formula gives
      * 33.5 phi and the 40 phi minimum is what governs; the plain grade prints 35 phi, which is its minimum.
      */
@@ -133,7 +133,7 @@ object RcDevelopmentLength {
      *  ld = (fy * psi_t * psi_e * psi_s / (k * lambda * sqrt(fc'))) * db, not less than 300 mm (25.4.2.1),
      *  with sqrt(fc') not more than 8.3 MPa (25.4.1.4) and psi_t*psi_e not more than 1.7.
      * Table 25.4.2.2: [spacingAndCoverMet] true gives k = 2.1 (small bars) / 1.7 (large bars), false ("Other cases")
-     * gives 1.4 / 1.1. The size effect is in these k values, so there is no separate psi_s (SBC 25.4.2.3a, printed p.202, carries psi_s 0.8 for Dia 20 and smaller / 1.0 for Dia 22 and larger; the Table 25.4.2.2 rows do not). Read on the SBC scan.
+     * gives 1.4 / 1.1. The size effect is in these k values, so there is no separate psi_s (SBC 25.4.2.3a carries psi_s 0.8 for Dia 20 and smaller / 1.0 for Dia 22 and larger; the Table 25.4.2.2 rows do not). Read on the SBC scan.
      * SBC sizes: the k boundary is Dia 20 / Dia 22 (a Dia 22 bar takes 1.7 / 1.1).
      * Small bars: SBC "Dia 20 and smaller"; ACI 318M-14 "No. 19 and smaller". [smallBarLimitMm] is 20.0 for SBC
      * and 19.0 for ACI. psi_t = 1.3 for more than 300 mm of fresh concrete
@@ -172,7 +172,7 @@ object RcDevelopmentLength {
         max(if (classB) 1.3 * ld else ld, 300.0)
 
     /**
-     * SBC 304-CR-2018 25.4.3.1 standard hook, tension (printed p.202; Table 25.4.3.2 printed p.214; read on the scan; matches this formula): the greatest of (0.24 fy psi_e psi_c psi_r /(lambda sqrt(fc'))) db,
+     * SBC 304-CR-2018 25.4.3.1 standard hook, tension (Table 25.4.3.2; read on the scan; matches this formula): the greatest of (0.24 fy psi_e psi_c psi_r /(lambda sqrt(fc'))) db,
      * 8 db and 150 mm, taking psi_e = psi_c = psi_r = lambda = 1.0 (uncoated, normalweight; psi_c and psi_r may
      * be taken as 1.0 per 25.4.3.2). Epoxy hooks would take psi_e 1.2 (Table 25.4.3.2); this helper is for uncoated bars, so do not call it for epoxy bars.
      */

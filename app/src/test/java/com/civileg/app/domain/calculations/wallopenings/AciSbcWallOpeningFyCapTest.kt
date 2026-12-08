@@ -12,8 +12,8 @@ import kotlin.math.sqrt
 /**
  * Lintel stirrups over a wall opening are credited at no more than 420 MPa.
  *
- * SBC 304-CR-18 22.5.3.3 (printed 174) sends the fy and fyt used to calculate Vs to the limits in 20.2.2.4, and
- * Table 20.2.2.4a (printed 162) gives 420 for a deformed bar under Shear. So the minimum Av/s the table asks for has
+ * SBC 304-CR-18 22.5.3.3 sends the fy and fyt used to calculate Vs to the limits in 20.2.2.4, and
+ * Table 20.2.2.4a gives 420 for a deformed bar under Shear. So the minimum Av/s the table asks for has
  * to be computed at 420 whatever grade is entered, and the spacing it allows must never come out wider than that.
  *
  * The geometry is chosen so the minimum-steel term governs the spacing rather than the d/2 cap, at both 420 and 500:

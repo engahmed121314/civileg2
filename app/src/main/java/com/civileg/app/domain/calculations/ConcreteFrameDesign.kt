@@ -335,7 +335,7 @@ object ConcreteFrameDesign {
     ): ShearDesign {
         if (Vu <= 0) return ShearDesign(0.0, 0.0, 0.0, 0)
 
-        // عدد فروع الكانة: ECP 203-2025 البند 4-2-2-1-6 (ب) مطبوع ص 4-23 — إذا كان عرض الكمرة
+        // عدد فروع الكانة: ECP 203-2025 البند 4-2-2-1-6 (ب) — إذا كان عرض الكمرة
         // 400 مم أو أكثر أو كان عرضها أكبر من عمقها الكلي: 4 فروع على الأقل والمسافة بين الفروع
         // لا تزيد عن 250 مم. لا يوجد بند مماثل في ACI 318 / SBC 304، فيبقى فرعان في فرعيهما.
         val legs = stirrupLegs(code, b, h, cover)
@@ -357,11 +357,11 @@ object ConcreteFrameDesign {
         val vcUncracked = if (ecp) 0.16 * root * b * d / 1000.0 else CodeProvisions.concreteShearCapacity(code, b, d, fcu) // kN
         val vcWithStirrups = if (ecp) 0.12 * root * b * d / 1000.0 else vcUncracked // kN
         // Stirrup yield: one expression per code family, because the two families buy their safety differently.
-        // ECP: fy is capped at 420 MPa and then divided by γs = 1.15 (4-2-2-1-6 (هـ), printed 4-23); the concrete
+        // ECP: fy is capped at 420 MPa and then divided by γs = 1.15 (4-2-2-1-6 (هـ)); the concrete
         // share already carries γc, and the ECP branch applies no φ.
-        // ACI and SBC: fy is capped at 420 MPa (SBC 304-CR-18 Table 20.2.2.4a on printed 162, the stirrups, ties,
+        // ACI and SBC: fy is capped at 420 MPa (SBC 304-CR-18 Table 20.2.2.4a, the stirrups, ties,
         // hoops row for a deformed bar) and is NOT divided by γs. Their safety is φ = 0.75 on both Vc and Vs
-        // (Table 21.2.1 row (b) Shear, printed 168), and p.phiShear is 0.75 for ACI and SBC against 1.0 for ECP.
+        // (Table 21.2.1 row (b) Shear), and p.phiShear is 0.75 for ACI and SBC against 1.0 for ECP.
         // Dividing fy here as well would stack a material factor on top of φ and tighten the stirrups 15 per cent
         // below what the code asks for, so γs stays on the ECP branch only.
         val fyStirrup = if (ecp) min(fy, 420.0) / 1.15 else min(fy, 420.0)
@@ -414,7 +414,7 @@ object ConcreteFrameDesign {
     }
 
     /**
-     * Stirrup legs. ECP 203-2025 §4-2-2-1-6 (ب), printed p.4-23: b >= 400 mm or b > h
+     * Stirrup legs. ECP 203-2025 §4-2-2-1-6 (ب): b >= 400 mm or b > h
      * -> at least 4 legs, leg spacing <= 250 mm: legs = max(4, ceil(innerWidth/250) + 1),
      * innerWidth = b - 2·cover. ACI/SBC have no equivalent item: 2 legs.
      */

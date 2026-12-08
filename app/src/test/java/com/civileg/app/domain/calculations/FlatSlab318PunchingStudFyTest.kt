@@ -9,8 +9,8 @@ import org.junit.Test
 /**
  * Punching shear reinforcement in an ACI/SBC flat slab is credited at no more than 420 MPa.
  *
- * 22.6.3.2 (SBC 304-CR-18, printed 177) sends the fyt used to calculate vs to the limits in 20.2.2.4, and Table
- * 20.2.2.4a (printed 162) prints no row for headed studs; the deformed-bar Shear row is 420 MPa. So raising the
+ * 22.6.3.2 (SBC 304-CR-18) sends the fyt used to calculate vs to the limits in 20.2.2.4, and Table
+ * 20.2.2.4a prints no row for headed studs; the deformed-bar Shear row is 420 MPa. So raising the
  * entered yield above 420 must not buy a smaller stud or a wider spacing, and before this it did.
  *
  * The case: a 500 mm square interior column, d = 200 mm, fcu 30 MPa, 840 kN of column shear with no transferred

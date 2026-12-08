@@ -380,9 +380,9 @@ class ACIShearWall : ShearWallDesign {
      */
     override fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double> {
         val fc = input.fcu * CUBE_TO_CYLINDER
-        // The yield used to calculate Vs is capped at 420 MPa. SBC 304-CR-18 22.5.3.3 (printed 174) sends the fy and
+        // The yield used to calculate Vs is capped at 420 MPa. SBC 304-CR-18 22.5.3.3 sends the fy and
         // fyt used to calculate Vs to the limits in 20.2.2.4, which sends nonprestressed deformed reinforcement to
-        // Table 20.2.2.4a (printed 162). The only Shear row for a deformed bar in that table is the stirrups, ties,
+        // Table 20.2.2.4a. The only Shear row for a deformed bar in that table is the stirrups, ties,
         // hoops row at 420 MPa; the 550 printed in the same usage belongs to welded wire reinforcement, with deformed
         // bars not permitted in that row. The table has no row naming bent or diagonal bars. Uncapped before, which
         // credited 19 per cent more Vs than the table allows at fyv 500.
