@@ -219,7 +219,8 @@ class ECPStaircase : StaircaseDesign {
                     // No support condition declared: the wL²/8 numbers are conservative, not a
                     // verified model of a restraint nobody declared.
                     analysisStatus = StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED
-                    caseModelReason = "Implemented analysis model for this stair case"
+                    caseModelReason = "No support condition is declared: the flight is analysed simply supported " +
+                        "(M = wL²/8) and no restraint is credited, so this is the conservative design for the span moment"
                     codeNotes.add("Case model: single flight analyzed simply supported (M = wL²/8); declared support ${input.supportCondition} is not used in the analysis")
                 }
             }
@@ -233,7 +234,8 @@ class ECPStaircase : StaircaseDesign {
                     // No restraint credited: each flight is analysed on its own as a
                     // simply-supported strip, whatever the landing supplies.
                     analysisStatus = StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED
-                    caseModelReason = "Implemented analysis model for this stair case"
+                    caseModelReason = "No restraint is credited: each flight is analysed simply supported " +
+                        "(M = wL²/8) and the landing slab is designed on its own"
                     codeNotes.add("Case model: double flight — no restraint credited; each flight analyzed simply supported, M = wL²/8")
                 }
             }

@@ -178,7 +178,11 @@ class SBCStaircase : StaircaseDesign {
         val caseModelReason = when {
             continuityRefused -> STAIR_CONTINUITY_REFUSAL
             !caseSupported -> "No implemented analysis model for ${input.stairType}"
-            else -> "Analysis model available for this stair case (see status for verification level)"
+            analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> "Implemented analysis model for this stair case"
+            input.stairType == StairType.DOG_LEG -> "No restraint is credited: each flight is analysed simply " +
+                "supported (M = wL²/8); the landing slab is not designed in this lane"
+            else -> "No support condition is declared: the flight is analysed simply supported (M = wL²/8) " +
+                "and no restraint is credited, so this is the conservative design for the span moment"
         }
         when {
             continuityRefused -> codeNotes.add(STAIR_CONTINUITY_REFUSAL)
