@@ -121,15 +121,19 @@ class SBCAdvancedSlab {
         InputGuard.nonNegative("liveLoad", liveLoad)
         InputGuard.notNull("slabType", slabType)
 
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.SBC)
+        // SBC 304 Table 5.3.1 per load, not one averaged factor: (dead + live) x 1.55 was neither Eq 5.3.1a
+        // nor 5.3.1b, it was over on a dead-heavy slab and under on a live-heavy one, because the right
+        // combined factor depends on the D/L ratio. The same row the six kinds print is prepended to the notes.
+        val ld = SBCSlabCommon.loads(deadLoad, liveLoad, loadCombination)
+        val totalLoad = ld.wu
         val exposure = if (isCorrosiveEnvironment) ExposureClass.COASTAL else ExposureClass.NORMAL
 
         val defaultSupports = SlabSupportConditions(EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED)
 
         return when (slabType) {
-            is SlabType.FlatPlate -> designFlatPlate(fcu, fy, slabType.thickness, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor)
-            is SlabType.FlatSlab -> designFlatSlabWithDropPanels(fcu, fy, slabType.thickness, slabType.dropPanelThickness, slabType.dropPanelSize, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure)
-            is SlabType.Hordi -> designOneWayHordiSlab(fcu, fy, slabType.totalThickness, slabType.ribWidth, slabType.ribSpacing, slabType.blockWidth, slabType.blockHeight, slabType.span * 1000.0, slabType.supportConditions, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor)
+            is SlabType.FlatPlate -> designFlatPlate(fcu, fy, slabType.thickness, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor).withLoadRow(ld.text)
+            is SlabType.FlatSlab -> designFlatSlabWithDropPanels(fcu, fy, slabType.thickness, slabType.dropPanelThickness, slabType.dropPanelSize, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure).withLoadRow(ld.text)
+            is SlabType.Hordi -> designOneWayHordiSlab(fcu, fy, slabType.totalThickness, slabType.ribWidth, slabType.ribSpacing, slabType.blockWidth, slabType.blockHeight, slabType.span * 1000.0, slabType.supportConditions, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor).withLoadRow(ld.text)
             is SlabType.Waffle -> com.civileg.app.domain.calculations.base.SBCWaffleReview.advanced(slabType, fcu, fy, false)
             is SlabType.Solid -> SBCSolidSlabKind.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
             // One-way: the engine reads only the entered inputs. fcu is the f'c cylinder strength for this kind (no cube conversion), as on the solid slab page.
@@ -139,6 +143,10 @@ class SBCAdvancedSlab {
             is SlabType.Precast -> SBCPrecastSlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
         }
     }
+
+    /** The factored-load row, first in the notes: the same sentence the six kinds print. */
+    private fun AdvancedSlabResult.withLoadRow(row: String): AdvancedSlabResult =
+        copy(codeNotes = listOf(row) + codeNotes)
 
     /**
      * Cantilever slab kind of the advanced page (there is no SlabType for it, so it has its own entry point). fcu is the f'c cylinder strength as entered.
