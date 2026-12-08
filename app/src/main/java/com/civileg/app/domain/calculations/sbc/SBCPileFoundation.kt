@@ -489,9 +489,12 @@ class SBCPileFoundation : PileFoundationDesign {
             asReqY = fy.first; asMinY = fy.second
             overReinforced = fx.third || fy.third
 
-            if ((punchOk && beamOk && pileOk && !overReinforced) || capThickness >= maxCapThickness) break
+            // A refused pile punching cannot be cleared by thickness, so the loop ends where the refusal starts instead of
+            // spending the rest of the search on an answer that does not exist and reporting the last number it tried.
+            if ((punchOk && beamOk && pileOk && !overReinforced) || pilePunch?.refusal != null || capThickness >= maxCapThickness) break
             capThickness += 50.0
         }
+        pilePunch?.refusal?.let { notes.add(it) }
 
         // Select bars: first diameter whose required count lands a spacing within 100..300 mm
         fun selectBars(asReq: Double, asMin: Double, b: Double): RebarDetail {
@@ -560,6 +563,7 @@ class SBCPileFoundation : PileFoundationDesign {
             pilePunchingOk = pilePunch?.ok ?: true,
             pilePunchingStress = pilePunch?.stressMpa ?: 0.0,
             pilePunchingCapacity = pilePunch?.capacityMpa ?: 0.0,
+            pilePunchingRefusal = pilePunch?.refusal,
             flexureOverReinforced = overReinforced
         )
     }

@@ -228,15 +228,21 @@ object PileCapStatics {
             // Three or four cut sides, or nothing of the section inside the cap: no closed perimeter exists, so the check is
             // refused with the geometry that is missing and with no stress, no capacity and no ratio behind it. An invented
             // number here would be printed as a check result, and a pass would be a green on a check that never ran.
-            if (sides > 2 || bo <= 0.0) return PilePunch(
-                i, sides, 0.0, vu, 0.0, 0.0,
-                refusal = ("Pile punching at pile %d is not assessed: the critical section at d/2 from its faces is %.0f mm square "
-                    + "(equivalent pile side %.0f mm + d %.0f mm) in a cap %.0f x %.0f mm, and it leaves the cap on %s, so what is "
-                    + "left is not a closed perimeter. %s draws a closed section for an interior, an edge and a corner load only, so "
-                    + "no capacity can be stated for this pile: widen the cap, reduce the pile diameter, or move the pile inboard.")
-                    .format(i + 1, 2 * half, 2 * half - d, d, capW, capL,
-                        if (bo <= 0.0) "every side" else "$sides of its four sides", cite)
-            )
+            if (sides > 2 || bo <= 0.0) {
+                // The section at d/2 reaches past the cap outline on the sides it leaves, and that overhang is measured here, so the
+                // refusal states a distance the app computed rather than what a code's figure is drawn to show. It holds in any
+                // code, and no capacity can be stated without a closed perimeter in any of them.
+                val overhang = maxOf(-(x0 + hx), x1 - hx, -(y0 + hy), y1 - hy)
+                return PilePunch(
+                    i, sides, 0.0, vu, 0.0, 0.0,
+                    refusal = ("Pile punching at pile %d is not assessed: the critical section at d/2 from its faces is %.0f mm square "
+                        + "(equivalent pile side %.0f mm + d %.0f mm) in a cap %.0f x %.0f mm, and it leaves the cap on %s, reaching "
+                        + "%.0f mm past the cap outline on its widest side, so what is left is not a closed perimeter. No capacity "
+                        + "can be stated for this pile under %s: widen the cap, reduce the pile diameter, or move the pile inboard.")
+                        .format(i + 1, 2 * half, 2 * half - d, d, capW, capL,
+                            if (bo <= 0.0) "every side" else "$sides of its four sides", overhang, cite)
+                )
+            }
             val pp = PilePunch(i, sides, bo, vu, vu * 1000.0 / (bo * d), capacity(bo, sides))
             if (best == null || pp.ratio > best.ratio) best = pp
         }
