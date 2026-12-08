@@ -696,8 +696,8 @@ class ColumnViewModel @Inject constructor(
                         resultsMap["Tie Distribution Zone ${i+1}"] = "${zone.name}: ${zone.description} [${String.format("%.1f", (zone.endLocation-zone.startLocation)/1000.0)}m]"
                     }
                 }
-                if (!res.assessmentComplete) {
-                    resultsMap["Assessment status"] = "PRELIMINARY - NOT FULLY CHECKED: the moment capacity is not confirmed for this column; the moment capacity basis line gives the reason."
+                com.civileg.app.domain.calculations.column.ColumnOutputModel.assessmentStatusRow(res)?.let {
+                    resultsMap["Assessment status"] = it
                 }
                 res.shearDesign?.let {
                     resultsMap["Shear design basis"] = "ECP 203/2025 4-2-2-1 as written: q_u [4-24], q_umax [4-27], q_cu [4-30] raised by the axial factor \u03b4c of [4-31], q_su [4-33], A_st/s [4-34], \u03bc_min [4-40]. 4-2-2-1 is written for beams, and the two components of the section shear are combined on the section because the code is silent on an inclined column, not because it says so."

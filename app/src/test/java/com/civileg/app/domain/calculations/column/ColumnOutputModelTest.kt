@@ -7,6 +7,8 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine.StirrupReinfor
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -99,5 +101,26 @@ class ColumnOutputModelTest {
             assertEquals(expected, ColumnOutputModel.from(r).status)
             assertEquals(expected, ColumnStatus.of(r))
         }
+    }
+
+    @Test fun aFailedCheckSuppressesTheAssessmentRowSoOnlyOneVerdictPrints() {
+        // A check that ran and failed does not become less true because the moment model was never confirmed. With
+        // both printed the reader has no way to tell which line is the verdict, so the assessment row stays out.
+        val failing = result(
+            checks = listOf(DesignSafetyCheck("Biaxial Moment", 120.0, 100.0, "%", false)),
+            isSafe = false, complete = false
+        )
+        assertEquals(ColumnStatus.FAIL, ColumnStatus.of(failing))
+        assertNull(ColumnOutputModel.assessmentStatusRow(failing))
+    }
+
+    @Test fun theAssessmentRowPrintsOnlyWhileSomethingIsPendingAndNothingFailed() {
+        assertNull(ColumnOutputModel.assessmentStatusRow(result()))
+        assertNull(ColumnOutputModel.assessmentStatusRow(result(isSafe = false, complete = true)))
+        val pending = ColumnOutputModel.assessmentStatusRow(result(isSafe = true, complete = false))
+        assertNotNull(pending)
+        assertTrue(pending!!.startsWith("PRELIMINARY - NOT FULLY CHECKED"))
+        // A pending result whose axial value is outside the formula's domain has nothing failed: the row prints.
+        assertNotNull(ColumnOutputModel.assessmentStatusRow(result(isSafe = false, complete = false, axialAssessed = false)))
     }
 }

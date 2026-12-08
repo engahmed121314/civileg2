@@ -79,5 +79,19 @@ data class ColumnOutputModel(
             "Bar bending schedule: the drawing lists cut lengths with the foot hook, lap and 135 deg tie hooks per SBC 304-CR Table 25.3.1, Table 25.3.2. " +
                 "Table 25.3.1 carries the standard hook geometry and minimum inside bend diameter for the main bars; Table 25.3.2 carries the same for stirrups, ties and hoops. " +
                 "This card's steel quantity " + f("%.1f", r.steelWeight) + " kg is net (main bars and ties over the clear height, no laps or hooks)."
+
+        /**
+         * The assessment row the sheet and the PDF print under the status, or null when it must not print.
+         *
+         * Null when the result is complete, because there is nothing pending to say. Null when the status is FAIL:
+         * a check that ran and failed does not become less true because the moment model was never confirmed, and a
+         * paragraph about the unconfirmed model one line under the status row leaves the reader unable to tell which
+         * of the two is the verdict.
+         */
+        fun assessmentStatusRow(r: ColumnResult): String? {
+            if (ColumnStatus.of(r) == ColumnStatus.FAIL) return null
+            if (r.assessmentComplete) return null
+            return "PRELIMINARY - NOT FULLY CHECKED: the moment capacity is not confirmed for this column; the moment capacity basis line gives the reason."
+        }
     }
 }
