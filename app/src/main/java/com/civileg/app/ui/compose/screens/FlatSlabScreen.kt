@@ -472,7 +472,6 @@ item {
                                 fy = nFy!!,
                                 liveLoad = nLive!!,
                                 floorFinish = nFin!!,
-                                numberOfFloors = 10, clearCover = nCover!!,
                                 storyHeight = 3.0, designCode = designCode, edgeOffsetMm = nEdge,
                                 spansX = nSpansX ?: 3, spansY = nSpansY ?: 3,
                                 prevSpanX = nPrevX, nextSpanX = nNextX,
