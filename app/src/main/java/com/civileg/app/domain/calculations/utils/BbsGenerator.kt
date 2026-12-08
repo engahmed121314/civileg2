@@ -146,18 +146,8 @@ object BbsGenerator {
 
         // The rows are the takeoff's lines, not a second schedule: ColumnSteelTakeoff owns the cut lengths, the lap and
         // the tie count, so this table, the column sheet, the results card and the BOQ print one quantity for the bars.
-        val takeoff = ColumnSteelTakeoff.of(
-            widthMm = result.width,
-            depthMm = result.depth,
-            clearHeightMm = h,
-            code = result.code,
-            mainDiaMm = result.reinforcement.diameter.toDouble(),
-            mainCount = result.reinforcement.numBars,
-            tieDiaMm = result.stirrups.diameter.toDouble(),
-            tieSpacingMm = result.stirrups.spacing,
-            zones = result.stirrups.zones,
-            fcuMpa = fcuMpa ?: 0.0,
-            fyMpa = fyMpa ?: 0.0
+        val takeoff = ColumnSteelTakeoff.ofResult(
+            result = result, clearHeightMm = h, fcuMpa = fcuMpa ?: 0.0, fyMpa = fyMpa ?: 0.0
         )
         val coverMm = takeoff.coverMm
         val entries = mutableListOf<BbsEntry>()

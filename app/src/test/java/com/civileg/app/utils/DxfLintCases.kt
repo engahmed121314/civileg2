@@ -31,7 +31,7 @@ object DxfLintCases {
     private val column = listOf(
         LintCase("column section 300x500") { ElementDxfDrawings.columnSection("COLUMN C1", 300.0, 500.0, 40.0, 16.0, 8, 8.0, 200.0) },
         LintCase("column section circular D400") { ElementDxfDrawings.columnSectionCircular("COLUMN C2", 400.0, 40.0, 16.0, 8, 8.0, 200.0) },
-        LintCase("column sheet 300x500 H 3.0 m with warnings") { ElementDxfDrawings.columnSheet("COLUMN C1", 300.0, 500.0, 3000.0, 40.0, 16.0, 8, 8.0, 200.0, 400.0, warnings = listOf("Slenderness ratio 42 exceeds the 34 limit: second-order effects are not computed on this sheet", "Tie volume 0.21% of the concrete volume is below the 0.25% minimum")) }
+        LintCase("column sheet 300x500 H 3.0 m with warnings") { ElementDxfDrawings.columnSheet("COLUMN C1", 300.0, 500.0, 3000.0, 40.0, 16.0, 8, 8.0, 200.0, 400.0, takeoff = com.civileg.app.domain.calculations.utils.ColumnSteelTakeoff.of(widthMm = 300.0, depthMm = 500.0, clearHeightMm = 3000.0, code = com.civileg.app.domain.entities.DesignCode.ECP, mainDiaMm = 16.0, mainCount = 8, tieDiaMm = 8.0, tieSpacingMm = 200.0, fcuMpa = 30.0, fyMpa = 400.0), warnings = listOf("Slenderness ratio 42 exceeds the 34 limit: second-order effects are not computed on this sheet", "Tie volume 0.21% of the concrete volume is below the 0.25% minimum")) }
     )
 
     // ---- Slab ----

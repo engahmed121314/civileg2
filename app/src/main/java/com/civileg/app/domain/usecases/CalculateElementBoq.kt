@@ -29,7 +29,13 @@ class CalculateElementBoq @Inject constructor() {
         depth: Double,      // mm
         height: Double,     // mm
         reinforcementResult: ReinforcementResult,
-        prices: MaterialPrices
+        prices: MaterialPrices,
+        /**
+         * The column's one takeoff, when the caller can build it from the saved design. When it is given, the two steel
+         * rows are its marks 1 and 2+3, weighed on the bars that are cut; when it is not (a saved design with no code to
+         * take a cover from), the area x height estimate below stands and the row says which one it is.
+         */
+        takeoff: com.civileg.app.domain.calculations.utils.ColumnSteelTakeoff.Takeoff? = null
     ): List<BoqItem> {
         // ── InputGuard: حراس المدخلات ──
         InputGuard.positive("width", width)          // mm
@@ -48,13 +54,15 @@ class CalculateElementBoq @Inject constructor() {
         // 2. حديد التسليح الرئيسي: W = As × L × 7850 / 1e12  (tons)
         // [PRECISION]: Include standard 7% lap & waste factor for professional site estimates
         val wasteFactor = 1.07
-        val steelWeight = reinforcementResult.astProvided * height * 7850.0 / 1e12 * wasteFactor
+        val steelWeight = (takeoff?.kg("1")?.div(1000.0)
+            ?: (reinforcementResult.astProvided * height * 7850.0 / 1e9 / 1000.0)) * wasteFactor
         if (reinforcementResult.numberOfBars > 0) {
             items += steelItem("COL_REINF_001", "Column rebar ${reinforcementResult.numberOfBars}Ø${reinforcementResult.barDiameter.toInt()}mm (Incl. 7% lap/waste)", steelWeight, prices.steelPerTon)
         }
 
         // 3. الكانات
-        val tiesWeight = calculateTiesWeight(width, depth, reinforcementResult.zones) * wasteFactor
+        val tiesWeight = (takeoff?.let { it.kg("2") + it.kg("3") }?.div(1000.0)
+            ?: calculateTiesWeight(width, depth, reinforcementResult.zones)) * wasteFactor
         items += steelItem("COL_TIES_001", "Ties Detailed Distribution (Incl. confinement & 7% waste)", tiesWeight, prices.steelPerTon)
 
         // 4. الشدة الخشبية (2 × عرض + 2 × عمق) × ارتفاع

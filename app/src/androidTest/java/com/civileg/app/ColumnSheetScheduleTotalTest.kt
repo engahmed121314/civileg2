@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.civileg.app.db.AppDatabase
 import com.civileg.app.db.DesignRepository
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.utils.ColumnSteelTakeoff
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.utils.DxfExporter
 import com.civileg.app.utils.DxfLayoutLint
@@ -28,13 +29,10 @@ import kotlin.math.abs
  * test pins: every row's printed weight is the weight of the geometry printed beside it, and the printed total is the
  * sum of the rows.
  *
- * This is NOT an endorsement of the schedule as the column's steel quantity. The app issues a second number for the
- * same bars: BbsGenerator.generateColumnBbs, which MasterBbsViewModel and PlanQuantities read. Its main bar is the
- * story height plus a lap from fcu and fy with no foot hook and no bend deduction, where this sheet's is the hook plus
- * the clear height plus a lap from fy alone through the app's cut-length rules; its tie count comes from the result's
- * stirrup zones where this sheet steps one spacing over the height. The two arithmetics have to become one takeoff,
- * the way BeamSteelTakeoff feeds the beam sheet, the card, the BBS and the BOQ, and until they do the divergence is
- * named here rather than tested as agreement.
+ * The sheet's total is the column's steel quantity. The sheet, the results card, the bar bending schedule and the BOQ
+ * all read one takeoff, ColumnSteelTakeoff, so the printed total here is the card's steelWeight and the schedule's sum
+ * of rows, and the last assertions in this test say so. The sheet draws the takeoff's cut lengths and tie count; it no
+ * longer carries an arithmetic of its own.
  *
  * Device test: it needs the Android runtime (Room, StateFlow on the main looper), so CI's unit-test job does not run
  * it. Until it runs on a device, this assertion has never been executed.
@@ -130,9 +128,20 @@ class ColumnSheetScheduleTotalTest {
             counted++
         }
         assertTrue("no row of the schedule carried a weight", counted > 0)
+        // The same takeoff the page built for the sheet, rebuilt here from the result: the sheet's printed total, the
+        // card's steel weight and this takeoff's total are one number for the same bars.
+        val snap = state.snapshot ?: error("no snapshot on the state the page built its sheet from")
+        val takeoff = ColumnSteelTakeoff.ofResult(
+            result = res, clearHeightMm = snap.heightM * 1000.0, fcuMpa = snap.fcu, fyMpa = snap.fy
+        )
+        assertEquals("the card's steel weight is the takeoff", takeoff.totalKg, res.steelWeight, 1e-6)
         assertEquals(
             "the printed total $printedTotal is not the sum of the printed rows ($rowSum)",
             rowSum, printedTotal, 0.05 * (counted + 1) + 1e-9
+        )
+        assertEquals(
+            "the sheet's printed total is not the column's takeoff total ${takeoff.totalKg} kg",
+            takeoff.totalKg, printedTotal, 0.05 * (counted + 1) + 1e-9
         )
     }
 

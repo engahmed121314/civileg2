@@ -411,6 +411,11 @@ object ElementDxfDrawings {
         tieDiaMm: Double,
         tieSpacingMm: Double,
         fyMpa: Double,
+        /**
+         * The column's one takeoff: the lap, the tie count and the cut lengths that the results card weighs and the
+         * bar bending schedule prints. The sheet draws these numbers, it does not compute a second set.
+         */
+        takeoff: com.civileg.app.domain.calculations.utils.ColumnSteelTakeoff.Takeoff,
         reviewNotes: List<String> = emptyList(),
         /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
         warnings: List<String> = emptyList(),
@@ -423,7 +428,12 @@ object ElementDxfDrawings {
         val r = (widthMm / 5.0).coerceIn(60.0, 120.0)
         val sT = tieSpacingMm.coerceAtLeast(50.0)
         val f = 3.0
-        val lap = if (fyMpa > 0.0) maxOf(if (fyMpa <= 420.0) 0.071 * fyMpa * barDiaMm else (0.13 * fyMpa - 24.0) * barDiaMm, 300.0) else 0.0
+        // The lap and every cut length on this sheet are the column's takeoff's, so the drawn bar, the scheduled bar and
+        // the weighed bar are one bar. The hook is still the drawn geometry of the 90 degree foot bend.
+        val lap = takeoff.lapMm
+        val mainLine = takeoff.line("1")
+        val tieLine = takeoff.line("2")
+        val mark3 = takeoff.line("3")
         val hook = 12.0 * barDiaMm
         val elevX = 1400.0
         val secX = elevX + widthMm + 1800.0
@@ -432,9 +442,8 @@ object ElementDxfDrawings {
         // Section: width = depth direction shown horizontally
         val H = heightMm + 900.0
         if (part == 0) ex.sheetFrame(secX + sw + 3000.0, H)
-        // Tie count is needed by the schedule whichever part is drawn
-        var nTies = 0
-        run { var yy = coverMm; while (yy <= heightMm - coverMm) { nTies++; yy += sT } }
+        // Tie count is needed by the schedule whichever part is drawn, and it is the design's own distribution.
+        val nTies = tieLine?.count ?: 0
         if (drawElev) {
         // Elevation
         ex.addText(elevX, heightMm + 250.0, "ELEVATION", r * 0.9, "TEXT")
@@ -498,8 +507,11 @@ object ElementDxfDrawings {
         val gapDown = ((y1 - y0) / f) / (b + 1) - barDiaMm
         val crossAcross = gapAcross > 150.0 && a > 0
         val crossDown = gapDown > 150.0 && b > 0
+        // Whether mark 3 exists, and whether it is a crosstie or the inner closed stirrup, is the takeoff's decision: it
+        // comes from the same placement rule that put the bars above, so the section and the schedule cannot disagree.
+        val useDiamond = mark3 != null &&
+            mark3.shape == com.civileg.app.domain.calculations.utils.ColumnSteelTakeoff.Shape.DIAMOND
         var nCrossSets = 0
-        val useDiamond = (crossAcross || crossDown) && a > 0 && b > 0
         if (useDiamond) {
             // the design reference printed: intermediate ties are extra closed stirrups overlapped with the outer one.
             // Here a closed diamond stirrup through the four mid-face bars, so every bar is held by a tie corner.
@@ -507,7 +519,7 @@ object ElementDxfDrawings {
             if (drawSec) ex.addPolyline(listOf(x0 to my, mx to y1, x1 to my, mx to y0), "0_REBAR_STIRRUP", closed = true)
             nCrossSets = 1
             if (drawSec) callout(ex, "3", secX + sw * 0.28, secH + r * 2.4, (x0 + mx) / 2.0, (my + y1) / 2.0, r * 0.8)
-        } else {
+        } else if (mark3 != null) {
             val crossAcrossL = crossAcross
             if (crossAcrossL) { for (k in 1..a) { val xx = x0 + k * (x1 - x0) / (a + 1); if (drawSec) ex.addLine2D(xx, y0, xx, y1, "0_REBAR_STIRRUP") }; nCrossSets += a }
             if (crossDown) { for (k in 1..b) { val yy = y0 + k * (y1 - y0) / (b + 1); if (drawSec) ex.addLine2D(x0, yy, x1, yy, "0_REBAR_STIRRUP") }; nCrossSets += b }
@@ -532,44 +544,43 @@ object ElementDxfDrawings {
         // Shapes and schedule
         val barLen = heightMm - coverMm
         val shapePath = listOf(-hook to 0.0, 0.0 to 0.0, 0.0 to barLen, 0.0 to barLen + lap)
-        // Bar: 90 degree hook at the foot, clear height, compression lap at the head.
-        val cutL = Detailing.cutLength(listOf(hook to 0.0, 0.0 to 0.0, 0.0 to barLen + lap), barDiaMm)
+        // Bar: 90 degree hook at the foot, clear height, lap at the head. The cut length is the takeoff's, so the shape
+        // drawn and the length scheduled are one number.
+        val cutL = mainLine?.cutMm ?: error("the column takeoff carries no main bar line")
         val shapes = ArrayList<BarShape>()
         shapes += BarShape("1", shapePath, barDiaMm, 0.0, barCount, cutMm = cutL, labels = mapOf(0 to fmt(hook), 2 to "${fmt(lap)} lap"),
             drawPath = listOf(-900.0 to 0.0, 0.0 to 0.0, 0.0 to 1700.0, 0.0 to 2100.0),
-            basis = listOf("${fmt(hook)} (90deg hook) + ${fmt(barLen)} + ${fmt(lap)} lap = ${fmt(hook + barLen + lap)}", "less 90deg bend ${fmt(hook + barLen + lap - cutL)} = ${fmt(cutL)}"))
+            basis = mainLine.basis)
         run {
             val p2 = closedStirrupPath(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, Detailing.stirrupExt(tieDiaMm))
             val hookIdx = (0 until p2.size - 1).filter { k -> kotlin.math.abs(kotlin.math.hypot(p2[k + 1].first - p2[k].first, p2[k + 1].second - p2[k].second) - Detailing.stirrupExt(tieDiaMm)) < 1.0 }
-            val c2 = Detailing.stirrupCut(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, tieDiaMm)
+            val c2 = tieLine?.cutMm ?: error("the column takeoff carries no tie line")
             shapes += BarShape("2", p2, tieDiaMm, sT, nTies, closedStirrupNoLabel, c2,
                 labels = hookIdx.associateWith { fmt(Detailing.stirrupExt(tieDiaMm)) },
-                basis = listOf("two 135deg hooks, ext ${fmt(Detailing.stirrupExt(tieDiaMm))}; 2x(${fmt(depthMm - 2.0 * coverMm)}+${fmt(widthMm - 2.0 * coverMm)}) centreline, 4 corners", "cut ${fmt(c2)}, $nTies ties = 3000 / ${fmt(sT)}"))
+                basis = tieLine.basis)
         }
         if (nCrossSets > 0 && useDiamond) {
             val ext = Detailing.stirrupExt(tieDiaMm)
             val rc = Detailing.stirrupBendDia(tieDiaMm) / 2.0 + tieDiaMm / 2.0
             val dx = (x1 - x0) / f; val dy = (y1 - y0) / f
             val side = Math.hypot(dx / 2.0, dy / 2.0)
-            val per = 4.0 * side
-            val cutD = Math.ceil((per + 2.0 * ((135.0 / 180.0) * Math.PI * rc + ext)) / 10.0) * 10.0
+            val cutD = mark3?.cutMm ?: error("the column takeoff carries no mark 3 line")
             // Diamond through the four mid-face bars (bar axes) with the 75 mm tail of the 135 deg hook.
             val ax = 0.0; val ay = dy / 2.0
             val ux = dx / 2.0 / side; val uy = -dy / 2.0 / side // direction D->A reversed: A->D
             val ang = Math.toRadians(135.0)
             val tx = ux * Math.cos(ang) - uy * Math.sin(ang); val ty = ux * Math.sin(ang) + uy * Math.cos(ang)
             val pD = listOf(ax to ay, (dx / 2.0) to dy, dx to ay, (dx / 2.0) to 0.0, ax to ay, (ax + ext * tx) to (ay + ext * ty))
-            shapes += BarShape("3", pD, tieDiaMm, sT, nTies, setOf(1, 2, 3, 4), cutD, labels = mapOf(0 to "${fmt(side)} x4", 5 to fmt(ext)),
-                basis = listOf("closed stirrup through the 4 mid-face bars: 4 x ${fmt(side)} = ${fmt(per)} (bar axes)", "+ two 135deg hooks 2 x (47.1 + ${fmt(ext)}) = ${fmt(cutD)}; PRELIMINARY"))
+            shapes += BarShape("3", pD, tieDiaMm, sT, mark3!!.count, setOf(1, 2, 3, 4), cutD, labels = mapOf(0 to "${fmt(side)} x4", 5 to fmt(ext)),
+                basis = mark3!!.basis)
         } else if (nCrossSets > 0) {
             val spanOut = (if (crossAcross) widthMm else depthMm) - 2.0 * coverMm
-            val rc = Detailing.stirrupBendDia(tieDiaMm) / 2.0 + tieDiaMm / 2.0
             val ext = Detailing.stirrupExt(tieDiaMm)
-            val cutX = Math.ceil(((spanOut - tieDiaMm) + (135.0 / 180.0) * Math.PI * rc + ext + 0.5 * Math.PI * rc + ext) / 10.0) * 10.0
+            val cutX = mark3!!.cutMm
             val a135 = Math.toRadians(135.0)
             val pX = listOf(0.0 to ext, 0.0 to 0.0, spanOut to 0.0, (spanOut + ext * Math.cos(a135)) to ext * Math.sin(a135))
-            shapes += BarShape("3", pX, tieDiaMm, sT, nTies * nCrossSets, cutMm = cutX, labels = mapOf(0 to "${fmt(ext)} 90deg", 2 to "${fmt(ext)} 135deg"),
-                basis = listOf("${fmt(spanOut - tieDiaMm)} centreline + 135deg arc + ${fmt(ext)} + 90deg arc + ${fmt(ext)}", "= ${String.format(java.util.Locale.US, "%.1f", (spanOut - tieDiaMm) + (135.0 / 180.0) * Math.PI * rc + ext + 0.5 * Math.PI * rc + ext)} up to ${fmt(cutX)}, one per tie level"))
+            shapes += BarShape("3", pX, tieDiaMm, sT, mark3!!.count, cutMm = cutX, labels = mapOf(0 to "${fmt(ext)} 90deg", 2 to "${fmt(ext)} 135deg"),
+                basis = mark3!!.basis)
         }
         val panelLeft = secX + sw + 1800.0
         val panelW = 2600.0
@@ -580,13 +591,16 @@ object ElementDxfDrawings {
         val minDia = maxOf(8.0, 0.25 * barDiaMm)
         tieNotes += "Tie spacing ${fmt(sT)} mm: limit ${fmt(maxTie)} mm (SBC 304-CR-2018 25.7.2.1(b)) " + (if (sT <= maxTie) "OK" else "NOT SATISFIED") + "; limit ${fmt(elMax)} mm (the design reference, ECP 203-2025 6-4-7 g) " + if (sT <= elMax) "OK" else "NOT SATISFIED"
         tieNotes += "Tie dia Ø${fmt(tieDiaMm)}: SBC 25.7.2.2(a) min Ø10 up to Ø32 bars " + (if (tieDiaMm >= 10.0 || barDiaMm > 32.0) "OK" else "BELOW") + "; min ${fmt(minDia)} mm (the design reference, ECP 6-4-7 g) " + if (tieDiaMm >= minDia) "OK" else "BELOW"
-        tieNotes += "Lateral support of bars (25.7.2.3(b): no bar more than 150 mm clear from a supported bar): clear gaps ${fmt(gapAcross)} mm (along ${fmt(depthMm)} face) and ${fmt(gapDown)} mm (along ${fmt(widthMm)} face): " + if (crossAcross || crossDown) if (useDiamond) "bars more than 150 mm apart must be tied (the design reference): mark 3, an inner closed stirrup with 135 deg hooks through the mid-face bars, drawn at every tie level" else "CROSSTIES REQUIRED: mark 3 drawn at every tie level, one 135 deg and one 90 deg hook (25.7.2.3.1, Tables 25.3.1-2)" else "OK with the perimeter tie"
-        tieNotes += "Cut length basis (outside dimensions as drawn): mark 1 = ${fmt(hook)} hook + ${fmt(barLen + lap)} (${fmt(barLen)} height less cover + ${fmt(lap)} lap) = ${fmt(hook + barLen + lap)} less 90 deg bend deduction = ${fmt(cutL)}; marks 2 and 3 = centreline length plus hook arcs and straight extensions"
+        tieNotes += "Lateral support of bars (25.7.2.3(b): no bar more than 150 mm clear from a supported bar): clear gaps ${fmt(gapAcross)} mm (along ${fmt(depthMm)} face) and ${fmt(gapDown)} mm (along ${fmt(widthMm)} face): " + if (mark3 != null) if (useDiamond) "bars more than 150 mm apart must be tied (the design reference): mark 3, an inner closed stirrup with 135 deg hooks through the mid-face bars, drawn at every tie level" else "CROSSTIES REQUIRED: mark 3 drawn at every tie level, one 135 deg and one 90 deg hook (25.7.2.3.1, Tables 25.3.1-2)" else "OK with the perimeter tie"
+        tieNotes += "Cut length basis, from the column's takeoff: mark 1 " + (mainLine?.basis?.joinToString("; ") ?: "") +
+            ". Mark 2 " + (tieLine?.basis?.joinToString("; ") ?: "") + "." +
+            (mark3?.let { " Mark 3 " + it.basis.joinToString("; ") + "." } ?: "")
+        tieNotes += "Lap: " + takeoff.lapBasis
         run {
             // ECP 203-2025 printed clause 6-4-7 item (h): tie volume at least 0.25% of the concrete volume.
             val perM = 1000.0 / sT
             var lenSum = Detailing.stirrupCut(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, tieDiaMm)
-            if (nCrossSets > 0) lenSum += shapes.last().cutMm
+            mark3?.let { lenSum += it.cutMm }
             val tieVol = perM * lenSum * Math.PI * tieDiaMm * tieDiaMm / 4.0
             val pct = tieVol / (widthMm * depthMm * 1000.0) * 100.0
             tieNotes += "ECP 203-2025 (6-4-7 h): tie volume per metre ${String.format(java.util.Locale.US, "%.2f", pct)}% of the concrete volume, at least 0.25%: " + if (pct >= 0.25) "OK" else "NOT SATISFIED"

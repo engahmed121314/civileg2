@@ -37,6 +37,9 @@ object ColumnSteelTakeoff {
     /** A takeoff refused because an input it needs is missing or impossible. */
     class TakeoffInputException(val reason: Reason) : IllegalArgumentException(reason.message)
 
+    /** What a line is drawn as, so the section and the schedule take the same decision about mark 3. */
+    enum class Shape { MAIN, TIE, DIAMOND, CROSSTIE }
+
     /** One scheduled line: a mark, its bar, the length that is cut and how many of it. */
     data class Line(
         val mark: String,
@@ -46,7 +49,9 @@ object ColumnSteelTakeoff {
         val count: Int,
         val spacingMm: Double = 0.0,
         /** What the cut length is made of, printed beside the schedule so a reader can check it. */
-        val basis: List<String> = emptyList()
+        val basis: List<String> = emptyList(),
+        /** The shape the section draws for this line; mark 3 is a closed diamond or a crosstie, never both. */
+        val shape: Shape = Shape.MAIN
     ) {
         val lengthM: Double get() = cutMm / 1000.0 * count
         val kg: Double get() = Detailing.kgPerM(diameterMm) * lengthM
@@ -112,7 +117,7 @@ object ColumnSteelTakeoff {
         val mainCutMm = Detailing.cutLength(listOf(hookMm to 0.0, 0.0 to 0.0, 0.0 to clearBarMm + lap.lengthMm), mainDiaMm)
         val lines = ArrayList<Line>()
         lines += Line(
-            mark = "1", diameterMm = mainDiaMm, cutMm = mainCutMm, count = mainCount,
+            mark = "1", diameterMm = mainDiaMm, cutMm = mainCutMm, count = mainCount, shape = Shape.MAIN,
             basis = listOf(
                 "12 db foot hook ${fmt(hookMm)} + clear height ${fmt(clearBarMm)} + lap ${fmt(lap.lengthMm)} = " +
                     "${fmt(hookMm + clearBarMm + lap.lengthMm)}",
@@ -130,7 +135,7 @@ object ColumnSteelTakeoff {
             Detailing.stirrupCut(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, tieDiaMm)
         }
         lines += Line(
-            mark = "2", diameterMm = tieDiaMm, cutMm = tieCutMm, count = tieCount, spacingMm = tieSpacingMm,
+            mark = "2", diameterMm = tieDiaMm, cutMm = tieCutMm, count = tieCount, spacingMm = tieSpacingMm, shape = Shape.TIE,
             basis = listOf(
                 if (zones.any { it.spacing > 0.0 })
                     "${zones.count { it.spacing > 0.0 }} tie zone(s): the count is the design's own distribution"
@@ -143,6 +148,32 @@ object ColumnSteelTakeoff {
 
         return Takeoff(lines = lines, lapMm = lap.lengthMm, lapBasis = lap.basis, coverMm = coverMm)
     }
+
+    /**
+     * The takeoff of a designed column, from the design record itself: one construction, so the card, the sheet, the
+     * schedule and the BOQ cannot be built from different readings of the same result.
+     */
+    fun ofResult(
+        result: CalculatorEngine.ColumnResult,
+        clearHeightMm: Double,
+        fcuMpa: Double,
+        fyMpa: Double,
+        seismic: Boolean = false
+    ): Takeoff = of(
+        widthMm = result.width,
+        depthMm = result.depth,
+        clearHeightMm = clearHeightMm,
+        code = result.code,
+        mainDiaMm = result.reinforcement.diameter.toDouble(),
+        mainCount = result.reinforcement.numBars,
+        tieDiaMm = result.stirrups.diameter.toDouble(),
+        tieSpacingMm = result.stirrups.spacing,
+        zones = result.stirrups.zones,
+        fcuMpa = fcuMpa,
+        fyMpa = fyMpa,
+        isCircular = result.columnType.contains("CIRCULAR", ignoreCase = true),
+        seismic = seismic
+    )
 
     /** The design's tie count: the zones when it has them, otherwise one spacing stepped from cover to cover. */
     private fun tieCountOf(clearHeightMm: Double, coverMm: Double, tieSpacingMm: Double, zones: List<StirrupZone>): Int {
@@ -194,7 +225,7 @@ object ColumnSteelTakeoff {
             val side = hypot((x1 - x0) / 2.0, (y1 - y0) / 2.0)
             val cut = ceil((4.0 * side + 2.0 * (hookArc + ext)) / 10.0) * 10.0
             Line(
-                mark = "3", diameterMm = tieDiaMm, cutMm = cut, count = tieCount,
+                mark = "3", diameterMm = tieDiaMm, cutMm = cut, count = tieCount, shape = Shape.DIAMOND,
                 basis = listOf(
                     "closed stirrup through the four mid-face bars: 4 x ${fmt(side)} = ${fmt(4.0 * side)}",
                     "+ two 135 deg hooks 2 x (${fmt(hookArc)} + ${fmt(ext)}) = ${fmt(cut)}"
@@ -208,7 +239,7 @@ object ColumnSteelTakeoff {
                 ((spanOut - tieDiaMm) + hookArc + ext + 0.5 * PI * rc + ext) / 10.0
             ) * 10.0
             Line(
-                mark = "3", diameterMm = tieDiaMm, cutMm = cut, count = tieCount * sets,
+                mark = "3", diameterMm = tieDiaMm, cutMm = cut, count = tieCount * sets, shape = Shape.CROSSTIE,
                 basis = listOf(
                     "crosstie across ${fmt(spanOut)} mm, ${sets} per tie level",
                     "${fmt(spanOut - tieDiaMm)} centreline + a 135 deg arc + ${fmt(ext)} + a 90 deg arc + ${fmt(ext)} = ${fmt(cut)}"
