@@ -20,13 +20,15 @@ import java.io.File
 import javax.inject.Inject
 
 data class SeismicUiState(
-    // Building parameters
-    val totalWeight: String = "50000",            // kN
-    val seismicZone: String = "ZONE_3",           // SeismicZone enum name
-    val soilType: String = "C",                   // SoilType enum name
-    val importanceFactor: String = "1.0",         // I
-    val responseModFactor: String = "5.0",        // R
-    val buildingHeight: String = "30.0",          // m
+    // No input that decides the base shear carries a default. The page refuses the zone, the soil
+    // class, the importance factor and R until the engineer enters them (SeismicRequiredInputs), and
+    // this state follows the same rule so a path wired up later cannot produce a design nobody entered.
+    val totalWeight: String = "",                 // kN
+    val seismicZone: String = "",                 // SeismicZone enum name
+    val soilType: String = "",                    // SoilType enum name
+    val importanceFactor: String = "",            // I
+    val responseModFactor: String = "",           // R
+    val buildingHeight: String = "",              // m
     // Floor data
     val floorWeights: List<Double> = emptyList(), // kN per floor
     val floorHeights: List<Double> = emptyList(), // m per floor from base
@@ -85,76 +87,6 @@ class SeismicViewModel @Inject constructor(
         _uiState.update { it.copy(floorWeights = floorWeights, floorHeights = floorHeights) }
     }
 
-    fun calculate() {
-        val state = _uiState.value
-        val totalWt = state.totalWeight.toDoubleOrNull() ?: return
-        val impFactor = state.importanceFactor.toDoubleOrNull() ?: 1.0
-        val respMod = state.responseModFactor.toDoubleOrNull() ?: 5.0
-        val bldgH = state.buildingHeight.toDoubleOrNull() ?: 0.0
-
-        val zone = try { SeismicZone.valueOf(state.seismicZone) } catch (_: Exception) { SeismicZone.ZONE_3 }
-        val soil = try { SoilType.valueOf(state.soilType) } catch (_: Exception) { SoilType.C }
-
-        InputGuard.positive("totalWeight", totalWt)
-        InputGuard.positive("importanceFactor", impFactor)
-        InputGuard.positive("responseModFactor", respMod)
-        InputGuard.positive("buildingHeight", bldgH)
-
-        viewModelScope.launch {
-            pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
-            _uiState.update { it.copy(isLoading = true) }
-            try {
-                val designer: SeismicDesign = CalculationFactory.getSeismicDesign(
-                    DesignCode.valueOf(state.designCode)
-                )
-
-                // Base shear
-                val baseShearResult = designer.calculateBaseShear(
-                    totalWeight = totalWt,
-                    seismicZone = zone,
-                    soilType = soil,
-                    importanceFactor = impFactor,
-                    responseModificationFactor = respMod,
-                    buildingHeight = bldgH
-                )
-
-                // Response spectrum for multiple periods (0.1s to 2.0s)
-                val spectrum = (1..20).map { i ->
-                    val period = i * 0.1
-                    designer.getResponseSpectrum(
-                        period = period,
-                        dampingRatio = 0.05,
-                        soilType = soil,
-                        importanceFactor = impFactor
-                    )
-                }
-
-                // Force distribution (if floor data provided)
-                val forces = if (state.floorWeights.isNotEmpty() && state.floorHeights.isNotEmpty()) {
-                    designer.distributeSeismicForces(
-                        baseShear = baseShearResult.baseShear,
-                        floorWeights = state.floorWeights,
-                        floorHeights = state.floorHeights,
-                        fundamentalPeriod = baseShearResult.fundamentalPeriod.takeIf { it > 0.0 }
-                    )
-                } else {
-                    emptyList()
-                }
-
-                _uiState.update {
-                    it.copy(
-                        result = baseShearResult,
-                        spectrumValues = spectrum,
-                        forceDistribution = forces,
-                        isLoading = false,
-                        errors = emptyList()
-                    )
-                }
-            } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, errors = listOf(e.message ?: "Error")) }
-            }
-        }
-    }
 
     /** No sheet: a base-shear result has no geometry to draw. The old sheet was a 600 x 400 mm rectangle with invented W/H dimensions. */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? = null
