@@ -172,18 +172,18 @@ class ACIFootingTest {
         val result = footing.checkPunchingShear(
             FCU, COL_W, COL_D, 440.0, 100.0, LoadCombination.DEAD_LIVE
         )
-        // Hand check from the engine's own formula, ACI 22.6.5.2, f'c = 0.8 x 25 = 20 MPa,
+        // Hand check from the engine's own formula, ACI 22.6.5.2, f'c = 25 MPa as entered,
         // b0 = 2(300 + 300) + 4 x 440 = 2960 mm, beta = 1:
-        //   vc1 = 0.33 sqrt(20) = 1.4758, vc2 = 0.17 (1 + 2) sqrt(20) = 2.2808,
-        //   vc3 = 0.083 (2 + 40 x 440 / 2960) sqrt(20) = 2.9495, so vn = 1.4758 MPa and
-        //   phi Vn = 0.75 x 1.4758 x 2960 x 440 / 1000 = 1441.6 kN.
+        //   vc1 = 0.33 sqrt(25) = 1.65, vc2 = 0.17 (1 + 2) sqrt(25) = 2.55,
+        //   vc3 = 0.083 (2 + 40 x 440 / 2960) sqrt(25) = 3.2976, so vn = 1.65 MPa and
+        //   phi Vn = 0.75 x 1.65 x 2960 x 440 / 1000 = 1611.7 kN.
         // The capacity is pinned, not only the verdict: a capacity a thousand times too large still
         // makes this case safe, so "isSafe" alone cannot tell a right capacity from a wrong one.
         assertEquals(2960.0, result.criticalPerimeter, 1e-6)
-        assertEquals(1441.6, result.shearCapacity, 0.5)
+        assertEquals(1611.7, result.shearCapacity, 0.5)
         assertEquals(100.0, result.appliedShear, 1e-9)
-        assertEquals(0.0694, result.utilizationRatio, 1e-3)
-        assertTrue("100 kN against 1441.6 kN must be safe", result.isSafe)
+        assertEquals(0.0620, result.utilizationRatio, 1e-3)
+        assertTrue("100 kN against 1611.7 kN must be safe", result.isSafe)
     }
 
     @Test
@@ -192,12 +192,12 @@ class ACIFootingTest {
             FCU, COL_W, COL_D, 440.0, 5000.0, LoadCombination.DEAD_LIVE
         )
         // The same section and the same capacity as the low-force case: only the demand moves, so the
-        // pair pins the capacity from both sides. 5000 / 1441.6 = 3.468. A capacity a thousand times
+        // pair pins the capacity from both sides. 5000 / 1611.7 = 3.102. A capacity a thousand times
         // too small would still make this case unsafe, which is why the number is asserted here too.
-        assertEquals(1441.6, result.shearCapacity, 0.5)
+        assertEquals(1611.7, result.shearCapacity, 0.5)
         assertEquals(5000.0, result.appliedShear, 1e-9)
-        assertEquals(3.468, result.utilizationRatio, 1e-3)
-        assertFalse("5000 kN against 1441.6 kN must be unsafe", result.isSafe)
+        assertEquals(3.102, result.utilizationRatio, 1e-3)
+        assertFalse("5000 kN against 1611.7 kN must be unsafe", result.isSafe)
     }
 
     @Test
@@ -272,9 +272,9 @@ class ACIFootingTest {
      * A-05/F-01. P = 1500 kN factored, 400×400 column, qa = 200 kPa, h = 600 mm
      * (d = 515), DEAD_LIVE (factor 1.4): P_serv = 1071.43, netSBC = 185,
      * A = 5.79 m² → B = L = 2450 mm, q = 178.50 kPa, qf = 249.90,
-     * Mu = 321.62 kN·m (131.27 kN·m/m) → strength 719.9 < min →
-     * As = 0.0020×1000×600 = 1200 mm²/m; Vu = 469.9 ≤ φVc = 719.4 kN;
-     * punching φVn = 2086.3 kN.
+     * Mu = 321.62 kN·m (131.27 kN·m/m) → Rn 0.5499, strength 717.4 < min →
+     * As = 0.0020×1000×600 = 1200 mm²/m; Vu = 469.9 ≤ φVc = 804.3 kN;
+     * punching φVn = 2332.6 kN.
      */
     @Test
     fun designIsolatedFooting_goldenVector_squareNoMoment() {
@@ -286,7 +286,7 @@ class ACIFootingTest {
         assertEquals(2450.0, result.requiredLength, 1.0)
         assertEquals(178.50, result.soilPressure, 0.01)
         assertEquals(1200.0, result.reinforcement.astRequired, 0.5)
-        assertEquals(2086.3, result.punchingShearCheck.shearCapacity, 1.0)
+        assertEquals(2332.6, result.punchingShearCheck.shearCapacity, 1.0)
         assertTrue(result.punchingShearCheck.isSafe)
         assertTrue(result.isSafe)
     }
@@ -329,13 +329,14 @@ class ACIFootingTest {
         // Hogging exists (overhang cantilever) → top steel at the minimum
         assertNotNull(result.topReinforcement)
         assertEquals(1400.0, result.topReinforcement!!.astRequired, 0.5)
-        // Two transverse strips, strength-governed: ρ = 0.002610 → 1604.9 mm²/m
+        // Two transverse strips, strength-governed: Rn 1.017 → ρ = 0.002596 → 1596.4 mm²/m
         assertEquals(2, result.transverseReinforcement.size)
-        assertEquals(1604.9, result.transverseReinforcement[0].astRequired, 1.0)
-        assertEquals(1604.9, result.transverseReinforcement[1].astRequired, 1.0)
-        // One-way shear: Vu = 518.4 kN ≤ φVc = 1056.4 kN; punching φVn = 3027.5 kN
+        assertEquals(1596.4, result.transverseReinforcement[0].astRequired, 1.0)
+        assertEquals(1596.4, result.transverseReinforcement[1].astRequired, 1.0)
+        // One-way shear: Vu = 518.4 kN ≤ φVc = 1181.0 kN; punching φVn = 3384.8 kN
+        // (vc = 0.33 sqrt(30) = 1.8075 MPa at b0 = 4060 mm, d = 615 mm)
         assertTrue(result.punchingShearCheck.isSafe)
-        assertEquals(3027.5, result.punchingShearCheck.shearCapacity, 1.0)
+        assertEquals(3384.8, result.punchingShearCheck.shearCapacity, 1.0)
         assertTrue(result.isSafe)
     }
 
