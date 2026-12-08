@@ -358,7 +358,11 @@ class CalculatorEngine @Inject constructor(
         /** Entered unfactored column load (kN) the bearing check used. Null on a record saved before this input existed: the basis is unknown, not reinterpreted. */
         val serviceLoadKn: Double? = null,
         /** Checks the engine could not compute (unsupported geometry). Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
-        val assessmentIncomplete: List<String> = emptyList()
+        val assessmentIncomplete: List<String> = emptyList(),
+        /** The page's own list, never the engine's: details the drawing needs that the page left undefined (column
+         *  starter bars, ties, height). They are not design checks, so this never moves [assessmentIncomplete] and
+         *  never changes the verdict. */
+        val sheetIncomplete: List<String> = emptyList()
     ) : Parcelable
 
     @Parcelize
