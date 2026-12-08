@@ -154,8 +154,8 @@ class ACIShearWallTest {
     fun calculateShearStrength_ordinaryWallReturnsNull() {
         // No ACI 318 print is held. The ordinary-wall in-plane row the page reports is evaluated from the
         // SBC 304-CR-18 text by sbcWallShear; this helper's own expression has no held print behind it, so
-        // it reports null rather than a capacity nothing sources. The 1840.55 kN it used to return here
-        // is pinned below on a special wall, where the helper still answers.
+        // it reports null rather than a capacity nothing sources. The capacity it returns is pinned below
+        // on a special wall, where the helper still answers.
         assertNull(
             "an ordinary ACI wall has no sourced value in this helper",
             wall.calculateShearStrength(defaultInput())
@@ -167,13 +167,18 @@ class ACIShearWallTest {
         val shear = wall.calculateShearStrength(defaultInput(wallType = WallType.SPECIAL))
             ?: fail("a special wall still returns the engine's own form")
         // Hand check from ACIShearWall.calculateShearStrength, ACI 18.10.4.1 form as the engine writes it,
-        // f'c = 0.8 x 30 = 24 MPa, Lw = 4000 mm, bw = 300 mm, d = 0.8 Lw = 3200 mm, Nu = 5000 kN:
+        // f'c = the entered 30 MPa, with no cube-to-cylinder conversion, Lw = 4000 mm, bw = 300 mm,
+        // d = 0.8 Lw = 3200 mm, Nu = 5000 kN:
         //   Acv = 300 x 3200 = 960,000 mm2, axialFactor = 1 + 5,000,000 / (4 x 960,000) = 2.30208,
-        //   Vc = 0.17 x sqrt(24) x 960,000 x 2.30208 / 1000 = 1840.55 kN, and phiVc = 1380.41 kN.
+        //   Vc = 0.17 x sqrt(30) x 960,000 x 2.30208 / 1000 = 2057.79 kN, and phiVc = 1543.35 kN.
+        // This read 1840.55 kN (phiVc 1380.41) while the helper converted the entered strength to 24 MPa
+        // first. Capacity rises by 1/sqrt(0.8) = 1.118 because the conversion sat inside the square root:
+        // more capacity on the same demand is the safe direction, and the entered strength is the one the
+        // field label promises.
         // The wall type does not enter the expression, so the special wall carries the number the ordinary
         // wall used to return. The assertions used to be Vc >= 0 and Vs >= 0, which a capacity of zero
         // passes, and a zero shear capacity is the failure this test exists to catch.
-        assertEquals(1840.55, shear.first, 0.5)
+        assertEquals(2057.79, shear.first, 0.5)
 
         // phiVc alone covers the demand of 800 kN, so the wall needs no shear steel for strength and the
         // bars the engine selects are the minimum ratio. Pinning that relation is what makes the two

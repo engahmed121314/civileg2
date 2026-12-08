@@ -29,8 +29,8 @@ import kotlin.math.*
  *  - Shear: Vn = Acv × (αc × √fc' + ρt × fy) for special walls
  *  - Boundary elements: when c ≥ hw/6 or c ≥ 400mm (compression-controlled)
  *  - Coupling beam: 18.10.7 is not implemented; no coupling beam result is produced
- *  - The entered strength is labelled f'c cylinder on this screen, and this file multiplies it by 0.8
- *    and uses the result as f'c, so every capacity here is computed on 0.8 x the entered value
+ *  - The entered strength is labelled f'c cylinder on this screen and is used as f'c throughout this
+ *    file: no cube-to-cylinder conversion is applied
  */
 class ACIShearWall : ShearWallDesign {
 
@@ -55,9 +55,6 @@ class ACIShearWall : ShearWallDesign {
         // Available bars
         private val BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
         private val SMALL_BAR_DIAMETERS = listOf(8.0, 10.0, 12.0, 14.0, 16.0)
-
-        // Cube to cylinder conversion
-        private const val CUBE_TO_CYLINDER = 0.8
     }
 
     // ══════════════════════════════════════════════════════════════════
@@ -83,8 +80,8 @@ class ACIShearWall : ShearWallDesign {
         codeNotes.add("Wall Type: ${input.wallType.displayName}")
         codeNotes.add("φ_flex = $PHI_FLEXURE, φ_comp = $PHI_COMPRESSION, φ_shear = $PHI_SHEAR")
 
-        // Convert fcu (cube) to f'c (cylinder)
-        val fc = input.fcu * CUBE_TO_CYLINDER
+        // The entered value is f'c: no cube-to-cylinder conversion (see the class note).
+        val fc = input.fcu
         val fy = input.fy
         val fyv = input.fyv
 
@@ -112,12 +109,10 @@ class ACIShearWall : ShearWallDesign {
             warnings.add("ACI 18.10.1.1: Special wall min thickness = 150mm (seismic)")
         }
 
-        // The field is labelled f'c cylinder on this screen, and the terms below multiply it by 0.8 as
-        // though it were a cube strength. The note states which number the capacities were computed on,
-        // so a reader checking them against the entered strength is not misled by a factor of 1.25.
+        // The field is labelled f'c cylinder on this screen and the entered value is used as f'c here:
+        // no cube-to-cylinder conversion is applied anywhere in this file.
         codeNotes.add(String.format(
-            "f'c entered = %.1f MPa; the capacity terms on this page are computed on 0.8 x that = %.1f MPa",
-            input.fcu, input.fcu * CUBE_TO_CYLINDER))
+            "f'c = the entered value = %.1f MPa; no cube-to-cylinder conversion is applied", input.fcu))
         codeNotes.add(String.format("Lw = %.0f mm, bw = %.0f mm, Hw = %.0f mm (%d stories)",
             Lw, bw, Hw, input.numberOfStories))
 
@@ -297,7 +292,7 @@ class ACIShearWall : ShearWallDesign {
      * @return Pair<Mn_kN_m, Pn_kN>
      */
     override fun calculateFlexuralStrength(input: ShearWallInput): Pair<Double, Double> {
-        val fc = input.fcu * CUBE_TO_CYLINDER
+        val fc = input.fcu
         val fy = input.fy
         val Lw = input.wallLength
         val bw = input.wallThickness
@@ -396,7 +391,7 @@ class ACIShearWall : ShearWallDesign {
         // No sourced ordinary-wall value: see the note above the function.
         if (input.wallType == WallType.ORDINARY) return null
 
-        val fc = input.fcu * CUBE_TO_CYLINDER
+        val fc = input.fcu
         val fyv = input.fyv
         val Lw = input.wallLength
         val bw = input.wallThickness
@@ -484,7 +479,7 @@ class ACIShearWall : ShearWallDesign {
      *  - Tie spacing: min(hc/4, 6db, 100mm) for special
      */
     override fun designBoundaryElements(input: ShearWallInput): Pair<BoundaryElementType, RebarResult?> {
-        val fc = input.fcu * CUBE_TO_CYLINDER
+        val fc = input.fcu
         val fy = input.fy
         val Lw = input.wallLength
         val bw = input.wallThickness
@@ -604,7 +599,7 @@ class ACIShearWall : ShearWallDesign {
         if (input.wallType != WallType.COUPLED) return null
         if (input.couplingBeamLength <= 0 || input.couplingBeamHeight <= 0) return null
 
-        val fc = input.fcu * CUBE_TO_CYLINDER
+        val fc = input.fcu
         val fy = input.fy
         val Lb = input.couplingBeamClearSpan.let { if (it > 0) it else input.couplingBeamLength }
         val hb = input.couplingBeamHeight
@@ -689,7 +684,7 @@ class ACIShearWall : ShearWallDesign {
     // ══════════════════════════════════════════════════════════════════
 
     private fun calculateNeutralAxisDepth(input: ShearWallInput): Double {
-        val fc = input.fcu * CUBE_TO_CYLINDER
+        val fc = input.fcu
         val fy = input.fy
         val Lw = input.wallLength
         val bw = input.wallThickness
