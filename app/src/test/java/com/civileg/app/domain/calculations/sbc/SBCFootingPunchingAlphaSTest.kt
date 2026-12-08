@@ -22,7 +22,7 @@ class SBCFootingPunchingAlphaSTest {
 
     @Test
     fun punchingAlphaSIs40ForInteriorColumn() {
-        val r = footing.checkPunchingShear(25.0, 300.0, 600.0, 700.0, 1000.0, LoadCombination.DEAD_LIVE)
+        val r = footing.checkPunchingShear(20.0, 300.0, 600.0, 700.0, 1000.0, LoadCombination.DEAD_LIVE)
         assertEquals(0.75 * 0.33 * sqrt(20.0), r.shearCapacity, 1e-4)
     }
 }
