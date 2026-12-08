@@ -37,6 +37,9 @@ internal object SBCSlabCommon {
      * live or rain input, so the last term is zero. The reduced 1.2D + 1.6L of note [1] to (5.3.1b) may be used
      * only when a special inspection professional is employed and approved by the authority having jurisdiction,
      * and the page records nothing about that condition, so it is off unless a caller asks for it by name.
+     * There is no screen checkbox for it, deliberately: whether a special inspection professional is employed
+     * and approved by the authority having jurisdiction is a fact about the project that this app cannot verify.
+     * If it ever gets a UI, it has to be an input that records who approved it, not a tick box.
      * Other combinations are refused, never averaged.
      */
     fun loads(dead: Double, live: Double, combo: LoadCombination, specialInspection: Boolean = false): Loads = when (combo) {
