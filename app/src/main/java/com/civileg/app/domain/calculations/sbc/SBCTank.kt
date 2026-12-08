@@ -26,6 +26,13 @@ class SBCTank : TankDesign {
         private const val PHI_SHEAR = 0.75
         private const val GAMMA_W = 9.81
         private const val CONCRETE_DENSITY = 25.0
+        // The app's cover for a liquid-retaining section, not a table value.
+        //
+        // SBC 304-CR-18 Table 20.6.1.3.1 (printed 165) has no liquid-retaining row at all. 50 mm is that table's
+        // exposed-to-weather cover for Dia 18 through Dia 50 bars; 75 mm is its cast-against-and-permanently-in-
+        // contact-with-ground cover. Which one a tank wall or base needs depends on whether the base is cast
+        // against the ground or on blinding, and the app does not ask. The number is unchanged here; the choice
+        // needs its own change with that input.
         private const val MIN_COVER = 50.0
         private const val MIN_WALL_THICKNESS = 200.0
         private const val MIN_BASE_THICKNESS = 250.0
