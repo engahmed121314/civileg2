@@ -184,7 +184,7 @@ class ECPAdvancedSlab {
             minThickness = slab.totalThickness,
             shearCapacity = 0.0,
             isSafe = K <= K_bal,
-            utilizationRatio = K / K_bal,
+            utilizationRatio = RatioSeams.blockDepthAgainstBalanced(K, K_bal),
             warnings = warnings,
             codeNotes = codeNotes
         )
@@ -237,7 +237,7 @@ class ECPAdvancedSlab {
             minThickness = slab.totalThickness,
             shearCapacity = 0.0,
             isSafe = K <= K_bal,
-            utilizationRatio = K / K_bal,
+            utilizationRatio = RatioSeams.blockDepthAgainstBalanced(K, K_bal),
             warnings = warnings,
             codeNotes = codeNotes
         )
@@ -616,7 +616,7 @@ class ECPAdvancedSlab {
             minThickness = totalThickness,
             shearCapacity = shearCapacity,
             isSafe = K <= K_bal && Vu <= shearCapacity,
-            utilizationRatio = K / K_bal,
+            utilizationRatio = RatioSeams.blockDepthAgainstBalanced(K, K_bal),
             warnings = warnings,
             codeNotes = codeNotes
         )

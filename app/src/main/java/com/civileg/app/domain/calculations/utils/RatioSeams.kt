@@ -39,23 +39,40 @@ object RatioSeams {
      * Flexural demand over flexural capacity: M / phi Mn. 1.0 is the limit and nothing above it is
      * capped, so a beam at 220 per cent reads 2.2.
      */
-    fun momentUtilization(demand: Double, capacity: Double): Double = demand / capacityFloor(capacity)
+    fun momentUtilization(demand: Double, capacity: Double): Double = demand / divisorFloor(capacity)
 
     /**
      * Shear demand over shear capacity: Vu / (phi Vc + phi Vs). A name of its own on purpose: a beam that
      * fails in shear fails for a different reason than one that fails in flexure, and the name is what a
      * reader chasing a red value sees before the line number.
      */
-    fun shearUtilization(demand: Double, capacity: Double): Double = demand / capacityFloor(capacity)
+    fun shearUtilization(demand: Double, capacity: Double): Double = demand / divisorFloor(capacity)
 
     /**
-     * The divisor floor the beam ratios carried, in one place and unchanged.
+     * The depth of the stress block against the balanced depth.
+     *
+     * The engines reach this quantity by two routes and it is one quantity: K over K_bal in the ECP
+     * coefficient method (K = M / (fcu b d^2)), and Rn over Rn,bal in the ACI index method
+     * (Rn = M / (phi b d^2)). Both say how far the section has gone toward the balanced block depth.
+     * 1.0 is the limit; above it the block has passed the balanced depth and the section needs
+     * compression steel or a deeper section. Nothing here caps the ratio, so a section at 1.4 reads 1.4.
+     *
+     * Named for the quantity rather than as a generic ratio on purpose: a reader chasing a red value
+     * needs to know it is the block depth against the balanced depth before the line number.
+     */
+    fun blockDepthAgainstBalanced(applied: Double, balanced: Double): Double = applied / divisorFloor(balanced)
+
+    /**
+     * The divisor floor the beam ratios carried, in one place and unchanged, now shared by every ratio
+     * that divides by a computed quantity.
      *
      * There is no clause behind 1e-9. It is a division guard, so that a capacity of zero gives a finite
      * and enormous ratio instead of an infinity. It is not a limit on the ratio - nothing here caps one -
-     * and it stays at exactly 1e-9 so that no number this engine reports moves.
+     * and it stays at exactly 1e-9 so that no number this engine reports moves. For
+     * [blockDepthAgainstBalanced] it is inert: the balanced coefficient is 0.186 on the ECP slab path
+     * and a computed positive coefficient on the beam paths.
      */
-    private fun capacityFloor(capacity: Double): Double = max(capacity, 1e-9)
+    private fun divisorFloor(capacity: Double): Double = max(capacity, 1e-9)
 
     /**
      * Wall and base steel of a tank: As,req / As,prov, with the 1e-9 divisor floor the tank engine carried.

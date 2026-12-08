@@ -561,7 +561,7 @@ class ECPBeam : BeamDesign {
                 leverArm = leverArm,
                 neutralAxisDepth = neutralAxisDepth,
                 isSafe = true,
-                utilizationRatio = K / kBal,
+                utilizationRatio = RatioSeams.blockDepthAgainstBalanced(K, kBal),
                 codeNotes = notes.joinToString("\n")
             )
         }

@@ -443,7 +443,7 @@ class ACIBeam : BeamDesign {
                 leverArm = leverArm,
                 neutralAxisDepth = neutralAxisDepth,
                 isSafe = true,
-                utilizationRatio = Rn / RnBal,
+                utilizationRatio = RatioSeams.blockDepthAgainstBalanced(Rn, RnBal),
                 codeNotes = notes.joinToString("\n")
             )
         }

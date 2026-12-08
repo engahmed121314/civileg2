@@ -150,4 +150,45 @@ class RatioSeamsTest {
     fun `no candidates gives no governing ratio`() {
         assertEquals(null, RatioSeams.governing(emptyList()))
     }
+
+    // ── stress block depth against the balanced depth: K / K_bal, Rn / Rn,bal ──
+
+    @Test
+    fun `block depth at the balanced depth is exactly the limit`() {
+        assertEquals(1.0, RatioSeams.blockDepthAgainstBalanced(0.186, 0.186), 0.0)
+    }
+
+    @Test
+    fun `block depth one step past the balanced depth is above the limit`() {
+        // 0.186 x 1.4 = 0.2604. The section needs compression steel or a deeper section.
+        assertEquals(1.4, RatioSeams.blockDepthAgainstBalanced(0.2604, 0.186), 1e-12)
+        assertTrue(
+            "past the balanced depth the ratio must read above 1.0",
+            RatioSeams.blockDepthAgainstBalanced(0.2604, 0.186) > 1.0
+        )
+    }
+
+    @Test
+    fun `block depth below the balanced depth is below the limit`() {
+        assertEquals(0.5, RatioSeams.blockDepthAgainstBalanced(0.093, 0.186), 1e-12)
+    }
+
+    @Test
+    fun `block depth at twice the balanced depth reads 2 and is not banded`() {
+        // 0.186 x 2 = 0.372. A 0.0..1.5 band would have printed this as 150 per cent.
+        assertEquals(2.0, RatioSeams.blockDepthAgainstBalanced(0.372, 0.186), 1e-12)
+    }
+
+    @Test
+    fun `the aci index form is the same quantity under the same name`() {
+        // Rn / Rn,bal = 3.5 / 2.5 = 1.4, the same 1.4 the ECP coefficient route gives.
+        assertEquals(1.4, RatioSeams.blockDepthAgainstBalanced(3.5, 2.5), 1e-12)
+    }
+
+    @Test
+    fun `a zero balanced depth gives a finite ratio that cannot read as passing`() {
+        val r = RatioSeams.blockDepthAgainstBalanced(0.186, 0.0)
+        assertTrue("finite: $r", r.isFinite())
+        assertTrue("above the limit: $r", r > 1.0)
+    }
 }
