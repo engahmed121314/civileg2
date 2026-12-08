@@ -90,6 +90,13 @@ class SBCAdvancedBeam {
         supportC1Mm: Double? = null,  // supporting column dimension parallel to the beam (mm), null = beam width
         supportC2Mm: Double? = null   // supporting column dimension perpendicular to the beam (mm), null = beam width
     ): AdvancedBeamResult {
+        // The engine designs one shape. Refusing the others by name is the point: echoing the
+        // requested type into the result would stamp a T-Section on a rectangular design.
+        require(sectionType == BeamSectionType.RECTANGULAR) {
+            "The app does not design a ${sectionType.displayName} on this page: the advanced beam designs a rectangular section only / " +
+                "لا يصمم التطبيق مقطع ${sectionType.displayName} في هذه الصفحة: تصميم الكمرة المتقدم لمقطع مستطيل فقط"
+        }
+
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.notNull("beamType", beamType)
         InputGuard.notNull("sectionType", sectionType)
@@ -304,6 +311,11 @@ class SBCAdvancedBeam {
      * @param inventory مخزون حديد التسليح (اختياري)
      * @param loadCombination مجموعة التحميل
      * @return AdvancedBeamResult مع ملاحظات مقطع تي
+     *
+     * Unreachable from the app: [designBeam] refuses every section type but RECTANGULAR, and no page
+     * collects a flange width or thickness, so the only caller is this function's own row-fit recursion.
+     * Kept because it is complete and tested; wiring it needs inputs the page does not have, which is a
+     * product decision rather than a repair.
      */
     fun designTBeam(
         flangeWidth: Double,
@@ -621,6 +633,11 @@ class SBCAdvancedBeam {
      * @param liveLoad الحمل الحي الموزع (kN/m)
      * @param loadCombination مجموعة التحميل
      * @return AdvancedBeamResult نتيجة تصميم الكمرة العميقة
+     *
+     * Unreachable from the app: [designBeam] refuses every section type but RECTANGULAR, and no page
+     * collects a flange width or thickness, so the only caller is this function's own row-fit recursion.
+     * Kept because it is complete and tested; wiring it needs inputs the page does not have, which is a
+     * product decision rather than a repair.
      */
     fun designDeepBeam(
         span: Double,
