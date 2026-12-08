@@ -54,7 +54,13 @@ class ECPSeismic(
     private data class SoilParameters(val s: Double, val tb: Double, val tc: Double, val td: Double)
 
     companion object {
-        // عجلة الأرض التصميمية ag (بنسبة من g) — ECP 201 Table 8-1 (المذكرة)
+        /**
+         * Top of the height range the approximate period formula is stated for: ECP 201-2012 Annex 8-B, Eq (B-1),
+         * T1 = Ct H^(3/4) for structures up to 60.0 m. Above it the code's route is a dynamic analysis (8-4-3).
+         */
+        private const val PERIOD_FORMULA_MAX_HEIGHT_M = 60.0
+
+        // عجلة الأرض التصميمية ag (بنسبة من g) — ECP 201 Table 8-1
         private val ZONE_FACTORS = mapOf(
             SeismicZone.ZONE_1 to 0.10,
             SeismicZone.ZONE_2 to 0.125,
@@ -64,7 +70,7 @@ class ECPSeismic(
             SeismicZone.ZONE_5B to 0.30
         )
 
-        // معاملات التربة — طيف النوع (1) Table 8-3 (المذكرة)
+        // معاملات التربة — طيف النوع (1) Table 8-3
         private val SOIL_PARAMS = mapOf(
             SoilType.A to SoilParameters(1.0, 0.05, 0.25, 1.2),
             SoilType.B to SoilParameters(1.35, 0.05, 0.25, 1.2),
@@ -113,8 +119,23 @@ class ECPSeismic(
         val ag = ZONE_FACTORS[seismicZone] ?: 0.15
         val params = soilParams(soilType)
 
-        // T1 = Ct × H^0.75 — المذكرة (Ct حسب النظام الإنشائي الممرر من الشاشة)
+        // T1 = Ct H^(3/4): ECP 201-2012 Annex 8-B, Eq (B-1), with the three Ct values of that annex passed in from
+        // the screen by structural system. The annex states the formula for structures up to 60.0 m. Above that height
+        // the code's route is a dynamic analysis, which this page does not run, so the height is flagged rather than
+        // refused: an extrapolated period is still a number worth reporting, provided the extrapolation is stated.
         val period = ct * h.pow(0.75)
+        if (h > PERIOD_FORMULA_MAX_HEIGHT_M) {
+            governing += Warn(
+                "ارتفاع المبنى ${"%.1f".format(h)} متر يزيد عن 60.0 متر، وهو حد تطبيق معادلة الدور التقريبية " +
+                    "T1 = Ct H^(3/4) (الملحق 8-ب، Eq. B-1) من الكود المصري للأحمال 201-2012. الدور المستخدم " +
+                    "${"%.3f".format(period)} ثانية ناتج عن استقراء خارج نطاق المعادلة، والكود يتطلب لهذا الارتفاع " +
+                    "تحليلاً ديناميكياً (البند 8-4-3) لم يُجرَ هنا.",
+                "Building height ${"%.1f".format(h)} m is above the 60.0 m range of the approximate period formula " +
+                    "T1 = Ct H^(3/4) (ECP 201-2012 Annex 8-B, Eq B-1). The period used, ${"%.3f".format(period)} s, is an " +
+                    "extrapolation outside the formula's stated range, and the code's route at this height is a dynamic " +
+                    "analysis (clause 8-4-3), which is not run here."
+            )
+        }
 
         // ECP 203-2025 clause 6-8-2-1: where the limited-ductility detailing of 6-8-2-2 is not met, the
         // seismic loads are computed with 85% of the R value for limited-ductility frames from ECP 201.
