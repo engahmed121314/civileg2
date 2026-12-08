@@ -197,7 +197,7 @@ class ECPShearWall : ShearWallDesign {
         }
         if (input.wallType != WallType.ORDINARY) {
             unassessed.add("Minimum flexural strength (6-8-3-4 c): the required strength is not computed on this page")
-            unassessed.add("End-zone tie diameter: not defined, so the 24 x tie diameter term of s0 is not applied (6-8-3-3-3 d)")
+            unassessed.add("End-zone tie diameter: not defined, so the 24 x tie diameter term of s0 in 6-8-2-3-2 is not applied (6-8-3-3-3 d)")
         }
         if (input.wallType == WallType.ORDINARY) {
             // ECP 203-2025 6-5-1-1 / 6-5-3: wall thickness >= 120 mm.
@@ -522,11 +522,14 @@ class ECPShearWall : ShearWallDesign {
         }
         val provAsBe = beBarCount * PI * beBarDia * beBarDia / 4
 
-        // Ties: 6-8-3-3-3 (d) refers to the column-tie rule of 6-8-2-2-3 (item أ):
+        // Ties: 6-8-3-3-3 (d) is a pure referral. It states no tie spacing of its own: the concentrated
+        // vertical bars are tied with ties meeting 6-8-2-3-2, and the whole spacing rule lives in that
+        // clause, item (ي):
         // s0 = min(bar-dia term, 24 x tie dia, half the smaller section dimension, 150 mm).
-        // The clause gives the bar-dia term as 8 x the smallest bar dia for 420 steel and 6 x for 500 steel,
-        // and states nothing between the two grades. The next-higher grade is used, as elsewhere in this
-        // package: 8 up to and including 420, 6 above it. The 6 branch is the smaller, tighter spacing.
+        // The referred column rule gives the bar-dia term as 8 x the smallest bar dia, flat, with no
+        // grade condition. The 8 at 420 steel / 6 at 500 steel split is the beam clause's (6-8-2-3-1 e),
+        // not this one: the app applies it here as its own conservative choice, since a spacing tighter
+        // than the clause demands is always permitted. The 6 branch is the smaller, tighter spacing.
         // The tie-diameter rule below is the app's: UNVERIFIED, listed in the patch notes.
         // The 24 x tie-diameter term is in the clause and is not applied because the tie diameter is not an
         // input: the value is an upper bound on s0.
