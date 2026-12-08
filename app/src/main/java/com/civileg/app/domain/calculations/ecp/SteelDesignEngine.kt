@@ -15,14 +15,14 @@ class SteelDesignEngine {
 
     companion object {
         // معاملات المقاومة مقروءة من نص ECP 205 LRFD (الطبعة الأولى 2008، قرار 359/2007)، لا من مرجع ثانوي:
-        //   انحناء 0.85 — §5.1.2، الصفحة المطبوعة 5-2 ("shall be taken for all limit states as phi_b = 0.85")
-        //   ضغط 0.80  — §4.2.1، الصفحة المطبوعة 4-1 ("Where phi_c = 0.80")
-        //   قص 0.85    — §5.2.2، الصفحة المطبوعة 5-7 ("phi_v = 0.85" للجذوع غير المقواة)
-        //   شد 0.85 خضوع / 0.70 تمزق — §3.1.1، الصفحة المطبوعة 3-1
-        private const val PHI_BENDING = 0.85      // معامل المقاومة للانحناء - ECP 205 §5.1.2، ص 5-2
+        //   انحناء 0.85 — §5.1.2 ("shall be taken for all limit states as phi_b = 0.85")
+        //   ضغط 0.80  — §4.2.1 ("Where phi_c = 0.80")
+        //   قص 0.85    — §5.2.2 ("phi_v = 0.85" للجذوع غير المقواة)
+        //   شد 0.85 خضوع / 0.70 تمزق — §3.1.1
+        private const val PHI_BENDING = 0.85      // معامل المقاومة للانحناء - ECP 205 §5.1.2
         // معامل الضغط ومنحنى الانبعاج كلاهما من §4.2.1: المعامل 0.80، والمنحنى معادلتا 4.2 و4.3 — لا 0.658^λc² ولا 0.877Fe
-        private const val PHI_COMPRESSION = 0.80  // معامل المقاومة للضغط - ECP 205 §4.2.1، ص 4-1
-        private const val PHI_SHEAR = 0.85        // معامل المقاومة للقص - ECP 205 §5.2.2، ص 5-7
+        private const val PHI_COMPRESSION = 0.80  // معامل المقاومة للضغط - ECP 205 §4.2.1
+        private const val PHI_SHEAR = 0.85        // معامل المقاومة للقص - ECP 205 §5.2.2
         /**
          * E and G as ECP 205 LRFD section 1.3.2 prints them: E = 2100 t/cm2 and G = 810 t/cm2, at 98.0665 MPa per t/cm2, which is
          * 205,939.65 and 79,433.87 MPa; taken as 205,939 and 79,434. This is the code's number. It is not 200000 or 77000, and nobody should
@@ -172,7 +172,7 @@ class SteelDesignEngine {
 
     /**
      * فحص قدرة القص
-     * Vn = 0.6 × Fy × Aw (Aw = d × tw) — ECP 205 §5.2.1 و §5.2.2، الصفحة المطبوعة 5-7
+     * Vn = 0.6 × Fy × Aw (Aw = d × tw) — ECP 205 §5.2.1 و §5.2.2
      */
     fun checkBeamShear(
         Vu: Double,           // kN - القوة القصية التصميمية
@@ -182,7 +182,7 @@ class SteelDesignEngine {
         // ── InputGuard (ADR-010) — ECP 205 ──
         InputGuard.notNull("section", section)
         InputGuard.notNull("grade", grade)
-        // ECP 205 §5.2.1 (printed 5-7): "The web area Aw shall be taken as the overall depth d times the
+        // ECP 205 §5.2.1 : "The web area Aw shall be taken as the overall depth d times the
         // web thickness tw". The clear depth between flanges is a different quantity, used for the web
         // slenderness h/tw that selects the Cv band, and it must not be used for the area.
         val hw = (section.h - 2 * section.tf).coerceAtLeast(0.001) // clear web depth, for h/tw only
@@ -199,7 +199,7 @@ class SteelDesignEngine {
             else -> 1.51 * kShear * E_STEEL / (hOverTw * hOverTw * fyOf(section, grade))
         }
         val Vn = 0.6 * fyOf(section, grade) * Aw * Cv / 1000.0 // kN
-        // ECP 205 §5.2.2 (printed 5-7): design shear strength of unstiffened webs is phi_v Vn, phi_v = 0.85.
+        // ECP 205 §5.2.2 : design shear strength of unstiffened webs is phi_v Vn, phi_v = 0.85.
         val phiVn = PHI_SHEAR * Vn
         val ratio = Vu / phiVn
 
@@ -582,7 +582,7 @@ class SteelDesignEngine {
     }
 
     /**
-     * حساب إجهاد الانبعاج الحرج — ECP 205 LRFD §4.2.1، الصفحة المطبوعة 4-1
+     * حساب إجهاد الانبعاج الحرج — ECP 205 LRFD §4.2.1
      *
      * Eqs. 4.2 and 4.3 as printed:
      *   lambda_c <= 1.1  ->  Fcr = Fy (1 - 0.384 lambda_c^2)      (4.2)

@@ -66,15 +66,15 @@ object SteelFrameDesign {
             warnings.add("لم تُطبَّق توافيق أحمال: القوى غير مُعامَلة (حل أساسي) / No load combination applied: forces are unfactored (base solve)")
         }
         // Basis of the capacities below, stated so the page does not imply more than the file knows:
-        //  - ECP phi values are read off the code text: phi_b = 0.85 (ECP 205 LRFD, §5.1.2, printed 5-2),
-        //    phi_c = 0.80 (§4.2.1, printed 4-1), phi_v = 0.85 (§5.2.2, printed 5-7), phi_t = 0.85 yield /
-        //    0.70 fracture (§3.1.1, printed 3-1).
-        //  - KL = 3 m is an assumed default, not a clause value. Shear is Vn = 0.6 Fyw Aw per §5.2.2, printed 5-7.
+        //  - ECP phi values are read off the code text: phi_b = 0.85 (ECP 205 LRFD, §5.1.2,),
+        //    phi_c = 0.80 (§4.2.1,), phi_v = 0.85 (§5.2.2,), phi_t = 0.85 yield /
+        //    0.70 fracture (§3.1.1,).
+        //  - KL = 3 m is an assumed default, not a clause value. Shear is Vn = 0.6 Fyw Aw per §5.2.2,.
         warnings.add(
-            (if (code == DesignCode.ECP) "معاملات φ لكود ECP مقروءة من نص الكود: انحناء 0.85 (§5.1.2، ص 5-2)، ضغط 0.80 (§4.2.1، ص 4-1)، قص 0.85 (§5.2.2، ص 5-7)؛ " else "") +
-                "طول التحنيب KL=3 م قيمة افتراضية؛ والقص Vn = 0.6 Fyw Aw حسب §5.2.2، ص 5-7 / " +
-                (if (code == DesignCode.ECP) "ECP phi values are read off the code text (printed 5-2, 4-1, 5-7); " else "") +
-                "KL = 3 m is an assumed default; shear is Vn = 0.6 Fyw Aw per §5.2.2 printed 5-7"
+            (if (code == DesignCode.ECP) "معاملات φ لكود ECP مقروءة من نص الكود: انحناء 0.85 (§5.1.2)، ضغط 0.80 (§4.2.1)، قص 0.85 (§5.2.2)؛ " else "") +
+                "طول التحنيب KL=3 م قيمة افتراضية؛ والقص Vn = 0.6 Fyw Aw حسب §5.2.2 / " +
+                (if (code == DesignCode.ECP) "ECP phi values are read off the code text (§5.1.2, §4.2.1, §5.2.2); " else "") +
+                "KL = 3 m is an assumed default; shear is Vn = 0.6 Fyw Aw per §5.2.2"
         )
         val codeNotes = mutableListOf<String>()
         codeNotes.add(CodeReference.getReference(code, "STEEL_BEAM_FLEXURE"))
@@ -214,7 +214,7 @@ object SteelFrameDesign {
         code: DesignCode, fy: Double,
         warnings: MutableList<String>
     ): SteelTables.SectionProperties? {
-        // معاملات المقاومة حسب الكود: AISC/SBC 0.90 - ECP 205-LRFD: انحناء 0.85 (§5.1.2، ص 5-2) / ضغط 0.80 (§4.2.1، ص 4-1) / قص 0.85 (§5.2.2، ص 5-7)
+        // معاملات المقاومة حسب الكود: AISC/SBC 0.90 - ECP 205-LRFD: انحناء 0.85 (§5.1.2) / ضغط 0.80 (§4.2.1) / قص 0.85 (§5.2.2)
         val phiB = if (code == DesignCode.ECP) 0.85 else 0.9
         val phiV = if (code == DesignCode.ECP) 0.85 else 0.9
         val phiC = if (code == DesignCode.ECP) 0.80 else 0.9
