@@ -157,6 +157,7 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                     // A failed bearing/no-tension check prints UNSAFE; otherwise the banner says "not confirmed", never SAFE.
                     assessmentPending = res.bearingChecksPass,
                     drawingBitmap = drawingBitmap,
+                    calculationNotes = res.calculationSteps,
                     outputPath = file.absolutePath,
                     openPdfOnComplete = true
                 )

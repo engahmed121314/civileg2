@@ -312,11 +312,14 @@ object ProfessionalEnglishPdfReporter {
                                           reportType: ReportType,
                                           steps: List<CalculationStep>,
                                           allowDefaultSteps: Boolean = true,
+                                          /** Steps an engine wrote as text lines. Printed as text: splitting a line into a
+                                           *  formula and a value would be a guess about which half is which. */
+                                          notes: List<String> = emptyList(),
                                           heading: String = "2. Calculation Methodology & Verification") {
         // A report whose engine ran none of the default steps gets no methodology section at all,
         // rather than an empty heading or a list of steps that were never executed.
         val defaults = if (steps.isEmpty() && allowDefaultSteps) getDefaultCalculationSteps(reportType, designCode) else emptyList()
-        if (steps.isEmpty() && defaults.isEmpty()) return
+        if (steps.isEmpty() && notes.isEmpty() && defaults.isEmpty()) return
         document.add(sectionTitle(heading))
         document.add(separator())
         document.add(Paragraph().add(text("Applicable design basis: $designCode", createPdfFont(), 10f, SECONDARY)))
@@ -326,6 +329,15 @@ object ProfessionalEnglishPdfReporter {
             // Use provided custom steps
             for (step in steps) {
                 addCalculationStep(document, step)
+            }
+        } else if (notes.isNotEmpty()) {
+            // The engine's own lines, verbatim. No step table, because there is no formula/value
+            // split to put in it that the engine did not state.
+            val font = createPdfFont()
+            for (line in notes) {
+                if (line.isBlank()) continue
+                document.add(Paragraph().add(text(line, font, 10f)))
+                document.add(emptyLine())
             }
         } else {
             for (step in defaults) {
@@ -1009,6 +1021,9 @@ object ProfessionalEnglishPdfReporter {
         /** FALSE for a review-only report whose engine runs none of the default slab steps, so the PDF
          *  prints no calculation methodology rather than a generic list the engine never executed. */
         defaultCalculationSteps: Boolean = true,
+        /** Steps the engine wrote as text lines, printed under the methodology heading as text. Distinct
+         *  from [calculationSteps] on purpose: a text line has no formula/value split to fill a step row. */
+        calculationNotes: List<String> = emptyList(),
         bbsRows: List<BbsRow> = emptyList(),
         boqRows: List<BoqRow> = emptyList(),
         config: ReportConfig = ReportConfig(),
@@ -1034,7 +1049,8 @@ object ProfessionalEnglishPdfReporter {
                 document.add(Paragraph("Legacy engine results are not verified to the selected reference edition. No design compliance or construction detailing is issued."))
             } else {
                 addCalculationMethodology(document, designCode, reportType, calculationSteps,
-                    defaultCalculationSteps, sections.label("Calculation Methodology & Verification"))
+                    defaultCalculationSteps, calculationNotes,
+                    sections.label("Calculation Methodology & Verification"))
             }
 
             // Results
