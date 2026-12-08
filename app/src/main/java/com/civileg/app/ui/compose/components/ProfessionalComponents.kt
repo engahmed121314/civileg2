@@ -465,7 +465,23 @@ fun ResultDataCard(
 // SAFETY CHECK LIST WITH PREMIUM GEOMETRIC BORDERS
 // ============================================================================
 
-data class SafetyCheckRow(val name: String, val detail: String, val isSafe: Boolean, val informational: Boolean = false)
+/** The third state's colour: a check that did not run is a warning, not a failure. Matches the results cards. */
+private val DID_NOT_RUN = Color(0xFFEF6C00)
+
+/**
+ * One row of a check list.
+ *
+ * Three states, the same three the results cards use: a check that ran and passed, a check that ran and failed, and
+ * a check that did not run. [notAssessed] is that third state: it is neither a pass nor a failure, so it never borrows
+ * FAIL, and [detail] carries the reason the check did not run (what is missing, or which clause could not be read).
+ */
+data class SafetyCheckRow(
+    val name: String,
+    val detail: String,
+    val isSafe: Boolean,
+    val informational: Boolean = false,
+    val notAssessed: Boolean = false
+)
 
 @Composable
 fun SafetyCheckList(
@@ -494,47 +510,80 @@ fun SafetyCheckListRows(
             )
             Spacer(modifier = Modifier.height(8.dp))
 
-            checks.forEach { row ->
-                // Informational rows report a comparison the design rescues (e.g. concrete-only punching when the studs carry the verdict): secondary colour, INFO label, never FAIL.
-                val accent = if (row.informational) PremiumColorsLight.onSurfaceVariant else if (row.isSafe) PremiumColorsLight.safe else PremiumColorsLight.unsafe
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .border(
-                            width = 1.dp,
-                            color = accent,
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        .padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        if (row.informational) Icons.Default.Info else if (row.isSafe) Icons.Default.CheckCircle else Icons.Default.Cancel,
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier.size(22.dp)
+            SafetyCheckRows(checks)
+        }
+    }
+}
+
+/**
+ * The rows of a check list, without the card, for a page that already has one.
+ *
+ * The same three states as [SafetyCheckListRows], so a list that sits inside another card cannot drift from one
+ * that does not: a check that did not run takes its own colour, its own mark and its own word.
+ */
+@Composable
+fun SafetyCheckRows(
+    checks: List<SafetyCheckRow>,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        checks.forEach { row ->
+            // Informational rows report a comparison the design rescues (e.g. concrete-only punching when the studs carry the verdict): secondary colour, INFO label, never FAIL.
+            val accent = when {
+                row.informational -> PremiumColorsLight.onSurfaceVariant
+                row.notAssessed -> DID_NOT_RUN
+                row.isSafe -> PremiumColorsLight.safe
+                else -> PremiumColorsLight.unsafe
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp)
+                    .border(
+                        width = 1.dp,
+                        color = accent,
+                        shape = RoundedCornerShape(8.dp)
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        AppText(
-                            row.name,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 13.sp
-                        )
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    when {
+                        row.informational -> Icons.Default.Info
+                        row.notAssessed -> Icons.Default.RemoveCircleOutline
+                        row.isSafe -> Icons.Default.CheckCircle
+                        else -> Icons.Default.Cancel
+                    },
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    AppText(
+                        row.name,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp
+                    )
+                    if (row.detail.isNotBlank()) {
                         AppText(
                             row.detail,
                             fontSize = 11.sp,
                             color = PremiumColorsLight.onSurfaceVariant
                         )
                     }
-                    AppText(
-                        if (row.informational) "INFO" else if (row.isSafe) "PASS ✓" else "FAIL ✗",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        color = accent
-                    )
                 }
+                AppText(
+                    when {
+                        row.informational -> "INFO"
+                        row.notAssessed -> "DID NOT RUN"
+                        row.isSafe -> "PASS ✓"
+                        else -> "FAIL ✗"
+                    },
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    color = accent
+                )
             }
         }
     }

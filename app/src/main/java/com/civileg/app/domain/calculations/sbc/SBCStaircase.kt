@@ -290,6 +290,15 @@ class SBCStaircase : StaircaseDesign {
             isSafe = shearSafe,
             description = "SBC 304-CR-18 22.5.1.2: upper limit on the section size, Vu <= phi(Vc + 0.66 sqrt(fc') b d). It is not the shear strength check; see the next row"
         ))
+        // The yield strength used for shear reinforcement is capped at 420 MPa. SBC 304-CR-18 22.5.3.3, printed
+        // page 174: the values of fy and fyt used to calculate Vs shall not exceed the limits in 20.2.2.4, and
+        // Table 20.2.2.4a, printed page 162, permits 420 MPa for stirrups, ties and hoops in deformed bars; its
+        // 550 MPa row is marked Not permitted in the deformed-bar column and is the welded deformed wire value.
+        // The flexural steel above keeps the entered fy, which that table allows up to 550 for ordinary members.
+        val fyt = minOf(input.fy, 420.0)
+        if (input.fy > 420.0) {
+            codeNotes.add("Shear reinforcement designed with fyt = 420 MPa: the entered fy = ${input.fy.toInt()} MPa is above the 420 MPa that SBC 304-CR-18 Table 20.2.2.4a permits for stirrups (22.5.3.3)")
+        }
         val requiredStirrups: String
         val stirrupDiameter: Double
         val stirrupSpacing: Double
@@ -301,8 +310,8 @@ class SBCStaircase : StaircaseDesign {
             codeNotes.add("φVc = ${String.format("%.2f", phiVc)} kN/m ≥ Vu = ${String.format("%.2f", adjustedShear)} kN/m")
         } else {
             val minAvs = max(
-                0.062 * sqrt(fc) * b / input.fy,
-                0.35 * b / input.fy
+                0.062 * sqrt(fc) * b / fyt,
+                0.35 * b / fyt
             ) * 1000.0
 
             if ((Vu / 1000.0) <= phiVc) {
@@ -314,7 +323,7 @@ class SBCStaircase : StaircaseDesign {
                 codeNotes.add("Minimum shear reinforcement per SBC 304")
             } else {
                 val Vs = ((Vu / 1000.0) - phiVc) / PHI_SHEAR
-                val asvRequired = Vs * 1000.0 / (input.fy * d) * 1000.0
+                val asvRequired = Vs * 1000.0 / (fyt * d) * 1000.0
                 val asvFinal = max(asvRequired, minAvs)
 
                 stirrupDiameter = 10.0
@@ -328,7 +337,7 @@ class SBCStaircase : StaircaseDesign {
         // SBC 304-CR-18 22.5.1.1: phi Vn >= Vu with Vn = Vc + Vs (22.5.10.5.3: Vs = Av fyt d / s). The check uses the
         // stirrups that were designed above; with none provided Vs = 0, so it reduces to Vu <= phi Vc.
         val vsProvided = if (stirrupDiameter > 0.0 && stirrupSpacing > 0.0) {
-            (2 * PI * stirrupDiameter * stirrupDiameter / 4.0) / stirrupSpacing * input.fy * d / 1000.0   // kN/m
+            (2 * PI * stirrupDiameter * stirrupDiameter / 4.0) / stirrupSpacing * fyt * d / 1000.0   // kN/m
         } else 0.0
         val phiVn = phiVc + PHI_SHEAR * vsProvided
         safetyChecks.add(StairSafetyCheck(

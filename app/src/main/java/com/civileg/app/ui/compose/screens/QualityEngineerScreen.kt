@@ -2230,7 +2230,9 @@ private fun QualityReportsTab(
 
     var searchText by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
-    var selectedPassFilter by remember { mutableStateOf<Boolean?>(null) }
+    // Null means every state. Otherwise one of QualityRecord.ALL_STATUSES, so a record with no
+    // result is findable on its own instead of being swept into the failed filter.
+    var selectedStatusFilter by remember { mutableStateOf<String?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf<Long?>(null) }
     var detailRecordId by remember { mutableStateOf<Long?>(null) }
@@ -2256,7 +2258,7 @@ private fun QualityReportsTab(
             record.elementId.contains(searchText, ignoreCase = true) ||
             record.summary.contains(searchText, ignoreCase = true)) &&
         (selectedCategory == null || record.category == selectedCategory) &&
-        (selectedPassFilter == null || record.passed == selectedPassFilter)
+        (selectedStatusFilter == null || record.status == selectedStatusFilter)
     }
 
     Column(
@@ -2274,6 +2276,7 @@ private fun QualityReportsTab(
                 ResultRow(stringResource(R.string.qc_reports_total_inspections), "${uiState.totalInspections}")
                 ResultRow(stringResource(R.string.qc_reports_passed), "${uiState.passedInspections}")
                 ResultRow(stringResource(R.string.qc_reports_failed), "${uiState.failedInspections}")
+                ResultRow(stringResource(R.string.qc_reports_awaiting_result), "${uiState.noResultInspections}")
                 ResultRow(
                     stringResource(R.string.qc_reports_success_rate),
                     "${String.format("%.1f", uiState.successRate)}%"
@@ -2399,10 +2402,11 @@ private fun QualityReportsTab(
                         modifier = Modifier.weight(1f)
                     ) {
                         OutlinedTextField(
-                            value = when (selectedPassFilter) {
-                                true -> stringResource(R.string.qc_reports_passed_only)
-                                false -> stringResource(R.string.qc_reports_failed_only)
-                                null -> stringResource(R.string.qc_reports_all_statuses)
+                            value = when (selectedStatusFilter) {
+                                QualityRecord.STATUS_PASSED -> stringResource(R.string.qc_reports_passed_only)
+                                QualityRecord.STATUS_FAILED -> stringResource(R.string.qc_reports_failed_only)
+                                QualityRecord.STATUS_NO_RESULT -> stringResource(R.string.qc_reports_no_result_only)
+                                else -> stringResource(R.string.qc_reports_all_statuses)
                             },
                             onValueChange = {},
                             readOnly = true,
@@ -2415,15 +2419,19 @@ private fun QualityReportsTab(
                         ExposedDropdownMenu(expanded = statusExpanded, onDismissRequest = { statusExpanded = false }) {
                             DropdownMenuItem(
                                 text = { AppText(stringResource(R.string.qc_reports_all_statuses)) },
-                                onClick = { selectedPassFilter = null; statusExpanded = false }
+                                onClick = { selectedStatusFilter = null; statusExpanded = false }
                             )
                             DropdownMenuItem(
                                 text = { AppText(stringResource(R.string.qc_reports_passed_only)) },
-                                onClick = { selectedPassFilter = true; statusExpanded = false }
+                                onClick = { selectedStatusFilter = QualityRecord.STATUS_PASSED; statusExpanded = false }
                             )
                             DropdownMenuItem(
                                 text = { AppText(stringResource(R.string.qc_reports_failed_only)) },
-                                onClick = { selectedPassFilter = false; statusExpanded = false }
+                                onClick = { selectedStatusFilter = QualityRecord.STATUS_FAILED; statusExpanded = false }
+                            )
+                            DropdownMenuItem(
+                                text = { AppText(stringResource(R.string.qc_reports_no_result_only)) },
+                                onClick = { selectedStatusFilter = QualityRecord.STATUS_NO_RESULT; statusExpanded = false }
                             )
                         }
 }
@@ -2494,10 +2502,27 @@ private fun QualityReportsTab(
                                 .padding(vertical = 6.dp, horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            // Three states, three icons: a record that holds no result is not a
+                            // failed check and must not borrow the red cross.
+                            val noResult = record.status == QualityRecord.STATUS_NO_RESULT
                             Icon(
-                                if (record.passed) Icons.Default.CheckCircle else Icons.Default.Cancel,
-                                contentDescription = null,
-                                tint = if (record.passed) Color(0xFF4CAF50) else Color(0xFFF44336),
+                                when {
+                                    noResult -> Icons.Default.Schedule
+                                    record.passed -> Icons.Default.CheckCircle
+                                    else -> Icons.Default.Cancel
+                                },
+                                contentDescription = stringResource(
+                                    when {
+                                        noResult -> R.string.qc_reports_status_no_result
+                                        record.passed -> R.string.qc_reports_status_passed
+                                        else -> R.string.qc_reports_status_failed
+                                    }
+                                ),
+                                tint = when {
+                                    noResult -> Color(0xFF9E9E9E)
+                                    record.passed -> Color(0xFF4CAF50)
+                                    else -> Color(0xFFF44336)
+                                },
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -2511,6 +2536,13 @@ private fun QualityReportsTab(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Color.Gray
                                 )
+                                if (record.status == QualityRecord.STATUS_NO_RESULT) {
+                                    AppText(
+                                        stringResource(R.string.qc_reports_status_no_result),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFF757575)
+                                    )
+                                }
                                 val photoCount = parsePhotoPaths(record.photoPathsJson).size
                                 if (record.inspectorName.isNotBlank() || photoCount > 0) {
                                     AppText(
@@ -2851,6 +2883,15 @@ private fun InspectionDetailDialog(
                     color = Color.Gray
                 )
 
+                if (record.status == QualityRecord.STATUS_NO_RESULT) {
+                    // The reason, in the detail view rather than as a label on the row: this record
+                    // was imported with no verdict, so no check has been run for it.
+                    AppText(
+                        stringResource(R.string.qc_reports_no_result_reason),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 OutlinedTextField(
                     value = inspectorName,
                     onValueChange = { inspectorName = it },

@@ -3706,8 +3706,7 @@ object PdfDrawingGenerator {
         depth: Double,
         qzMax: Double,
         baseShear: Double,
-        buildingShape: String,
-        isSafe: Boolean
+        buildingShape: String
     ): Bitmap {
         val W = 800; val H = 800
         val (bitmap, canvas) = createCanvas(W, H)
@@ -3870,8 +3869,7 @@ object PdfDrawingGenerator {
         fineAgg: Double,
         coarseAgg: Double,
         wcRatio: Double,
-        slump: Double,
-        isSafe: Boolean
+        slump: Double
     ): Bitmap {
         val W = 800; val H = 800
         val (bitmap, canvas) = createCanvas(W, H)
@@ -3929,8 +3927,7 @@ object PdfDrawingGenerator {
         devLength: Double,
         lapLength: Double,
         weightPerM: Double,
-        codeName: String,
-        isSafe: Boolean
+        codeName: String
     ): Bitmap {
         val W = 800; val H = 800
         val (bitmap, canvas) = createCanvas(W, H)

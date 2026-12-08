@@ -309,6 +309,8 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         return SlabDesignResult(
             requiredReinforcement = asRequired,
             providedReinforcement = asProvided,
+            // the mesh as designed: the bar area over the spacing actually adopted, per metre of width
+            toppingMeshAreaPerMetre = toppingBarArea * 1000.0 / toppingSpacing,
             barDiameter = barDiameter,
             barSpacing = if (numBars > 1) ribWidth / (numBars - 1) else ribWidth,
             minThickness = totalThickness,

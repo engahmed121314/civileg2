@@ -1221,6 +1221,8 @@
     <string name="mbbs_no_schedule_rows">None of the saved designs in this project produces a bar schedule.</string>
     <string name="beam_bbs_unavailable_title">Bar bending schedule not issued</string>
     <string name="beam_bbs_unavailable_body">Cutting lengths depend on hook, anchorage, lap and bend rules of the selected code edition. Those rules are not verified yet, so no cutting lengths or bar weights are shown, and the drawing and PDF omit the schedule. Bar counts, diameters and stirrup spacing above are unaffected.</string>
+    <string name="column_bbs_lap_not_issued_title">Column bars: no lap splice issued</string>
+    <string name="column_bbs_lap_not_issued_body">A lap length is a function of the concrete and steel strengths, and a saved column design does not record the strengths it was designed with. The main bars in this schedule are one story height each, so the steel is short of one lap per bar. The bar count, diameters and ties are unaffected.</string>
     <string name="beam_section_unsafe">Section is Unsafe</string>
     <string name="section_high_utilization">Utilization above 90%</string>
     <string name="beam_section_ideal">Ideal Section</string>
@@ -1453,6 +1455,7 @@
     <string name="frame_no_nodal_loads">No nodal loads</string>
     <string name="frame_member_loads">Member Loads</string>
     <string name="frame_no_member_loads">No member loads</string>
+    <string name="frame_combination_base">Base solve (unfactored)</string>
     <string name="frame_result_displacements">Displacements</string>
     <string name="frame_result_reactions">Reactions</string>
     <string name="frame_result_concrete_design">Concrete Design</string>
@@ -2300,6 +2303,10 @@
     <string name="qc_reports_all_categories">All Categories</string>
     <string name="qc_reports_status">Status</string>
     <string name="qc_reports_all_statuses">All Statuses</string>
+    <string name="qc_reports_no_result_only">Awaiting Result</string>
+    <string name="qc_reports_awaiting_result">Awaiting result</string>
+    <string name="qc_reports_status_no_result">Imported · awaiting result</string>
+    <string name="qc_reports_no_result_reason">This record was imported without a result. No check has been run for it yet, so it is neither a pass nor a failure.</string>
     <string name="qc_reports_passed_only">Passed Only</string>
     <string name="qc_reports_failed_only">Failed Only</string>
     <string name="qc_reports_export_csv">Export CSV</string>
@@ -2716,6 +2723,12 @@
     <string name="check_wall_reinf_ratio">Wall Reinforcement Ratio</string>
     <string name="check_wall_shear">Wall Shear</string>
     <string name="check_code_scope">Code scope</string>
+    <string name="chk_tank_cantilever_scope">Cantilever Wall Scope (h &lt;= 3.0 m)</string>
+    <string name="chk_tank_crack_grade">Crack-Control Table Grade (fy 240/350/420)</string>
+    <string name="chk_tank_floor_model">Floor Model (floor on wall supports)</string>
+    <string name="chk_tank_floor_support">Floor Support Confirmation</string>
+    <string name="chk_tank_circular">Circular Tank Method</string>
+    <string name="chk_tank_uplift_info">Uplift Safety Factor (informational)</string>
     <string name="check_crack_width">Crack Width</string>
     <string name="check_crack_control">Crack Control (fs)</string>
     <string name="design_code_ecp">Egyptian Code</string>
@@ -2781,6 +2794,31 @@
     <string name="note_col_rho_min_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)</string>
     <string name="note_col_rho_max_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)</string>
     <string name="note_col_ties_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (g, h): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)</string>
+    <string name="beam_steel_basis" formatted="false">designed bars x span plus stirrups at one spacing with two hook tails per stirrup, each max(6db, 75 mm) (SBC 304-CR Table 25.3.2), not a take-off from the bar schedule (no beam bar schedule is issued; no anchorage, laps or bends; full-span top steel)</string>
+    <string name="column_steel_basis" formatted="false">designed bars x clear height plus ties, no laps or hooks, not a take-off from the bar schedule (the column bar schedule is issued separately and is a different figure)</string>
+    <string name="agg_steel_footing" formatted="false">Footing steel from the design engine: bar count from the plan size and the spacing, over the plan dimensions, with no cover deduction and no laps; the footing bar schedule is issued separately and is a different figure.</string>
+    <string name="agg_steel_column" formatted="false">Column steel from the design engine: bar area x clear height plus the ties at their designed spacing and perimeter, with no laps or hooks; the column bar schedule is issued separately and is a different figure.</string>
+    <string name="agg_steel_beam" formatted="false">Beam steel from the design engine: top, bottom and stirrup bar weights from the designed bars over the span, with no laps, hooks or anchorage; no beam bar schedule is issued.</string>
+    <string name="agg_steel_slab" formatted="false">Slab steel from the design engine: provided steel per square metre x the panel area for the main, secondary and top mesh bars, with no laps, cranks or hooks.</string>
+    <string name="agg_steel_other" formatted="false">Steel as the design engine stored it for this member: designed bars over the member\'s own dimensions, with no laps or hooks added here, and not a take-off from a bar schedule. The member\'s own page states its basis.</string>
+    <string name="stair_steel_basis" formatted="false">net flight bars only (main along the slope, distribution across the width), not a take-off from the bar schedule (no stair bar schedule is issued)</string>
+    <string name="rw_steel_basis_schedule" formatted="false">bar schedule total for the whole wall (designed bars from that schedule), not a designed-bar area product</string>
+    <string name="rw_steel_basis_estimate" formatted="false">stem main bars per metre run x wall length, not the bar schedule total (no schedule could be built for this wall)</string>
+    <string name="tank_steel_basis" formatted="false">indicative ratio of 120 kg/m3 of concrete volume, not designed bars and not a take-off from a bar schedule</string>
+    <string name="hordi_steel_partial_panel" formatted="false">bottom straight bars of ONE PARTIAL PANEL at their developed lengths, from that partial panel schedule; no other steel is included, and the concrete row is a 1 m periodic strip on a different basis</string>
+    <string name="hordi_steel_one_rib" formatted="false">main straight bar bodies of ONE RIB ONLY (no distribution, topping or other steel): an incomplete steel take-off, not a panel or member quantity, and the concrete row is a 1 m periodic strip on a different basis</string>
+    <string name="hordi_steel_none" formatted="false">no steel quantity is issued (no bar schedule for this design); the concrete row is a 1 m periodic strip on a different basis</string>
+    <string name="hordi_steel_strip" formatted="false">steel per 1 m width of the strip, not a panel or member total (the concrete row is the same strip)</string>
+    <string name="strap_steel_basis" formatted="false">both pads cover to cover, straight, plus the strap bars straight between the pads, no bend-up, no end anchorage and no laps; this is the strap footing bar schedule total, computed the same way as the schedule, so it is not an independent check of it</string>
+    <string name="combined_footing_steel_basis" formatted="false">designed bars cover to cover (length or width less 2 x 75 mm cover) plus one 12 phi hook on each top bar, no laps or anchorage, not the bar schedule total (the schedule excludes the bend arc)</string>
+    <string name="footing_steel_basis" formatted="false">designed bars x plan length (cover not deducted, no hooks, bends or laps), not a bar schedule total (this page prints net straight bar lengths beside it as a comparison only)</string>
+    <string name="pile_steel_basis" formatted="false">net pile longitudinal bars plus the cap mesh weighed at the largest cap bar diameter, not the bar schedule total (the schedule adds the ties and 40d anchorage)</string>
+    <string name="pile_cap_steel_basis" formatted="false">cap mesh weighed at the largest cap bar diameter, not the bar schedule total (the schedule adds the ties and 40d anchorage)</string>
+    <string name="slab_steel_basis" formatted="false">designed bars x panel area at the designed spacing, not the bar schedule total (no cover deduction, laps or trims)</string>
+    <string name="slab_steel_basis_none" formatted="false">no steel quantity is issued (the waffle engine computes no steel weight)</string>
+    <string name="fs_steel_not_issued" formatted="false">not issued</string>
+    <string name="fs_steel_basis" formatted="false">bar schedule total (ECP 203-2025 Figure 7-4-b lengths; bars over 12 m stock spliced with lap = 1.3 lb; no hooks or edge anchorage)</string>
+    <string name="fs_steel_basis_none" formatted="false">no bar schedule for this code or input; no steel quantity is issued (the engine upper bound is not used)</string>
     <string name="bx_steel_rough" formatted="false">Reinforcement steel (rough estimate, not for procurement: no hooks, anchorage, laps or bends; uniform stirrups; full-span top steel)</string>
     <string name="bx_steel" formatted="false">Reinforcement steel</string>
     <string name="bx_blinding" formatted="false">Blinding concrete</string>
@@ -2975,7 +3013,7 @@
     <string name="sta_s7_title">Landing steel</string>
     <string name="sta_s7_body">%1$s</string>
     <string name="sta_s8_title">Checks</string>
-    <string name="sta_s8_body">Passed %1$d, failed %2$d.</string>
+    <string name="sta_s8_body">Passed %1$d, failed %2$d, %3$s %4$d.</string>
     <string name="st_dwg_main" formatted="false">Main: %1$d bars, dia %2$s, net length %3$d mm</string>
     <string name="st_dwg_dist" formatted="false">Distribution: %1$d bars, dia %2$s, net length %3$d mm</string>
     <string name="st_dwg_not_bars" formatted="false">End hooks 90 deg, extension 10 dia (main %1$d mm, distribution %2$d mm, ECP 203-2025). Excludes bend arcs, laps, links</string>
@@ -3335,7 +3373,7 @@
     <string name="beam_cut_support">Section 1-1 (support zone)</string>
     <string name="beam_cut_mid">Section 2-2 (mid-span)</string>
     <string name="beam_cut_same_bars">The bars are the same at both sections (one bar set); only the stirrup spacing differs.</string>
-    <string name="beam_cut_bent_bars">The bent-up bars (mark 4) leave the bottom layer between the support and mid-span, so the support section shows fewer bottom bars and the bent bars on top.</string>
+    <string name="beam_cut_bent_bars">The bent-up bars (mark 5) leave the bottom layer between the support and mid-span, so the support section shows fewer bottom bars and the bent bars on top.</string>
     <string name="beam_bent_title">Bent-up bars</string>
     <string name="beam_bent_bars_format">%1$d × Ø%2$d at %3$d°</string>
     <string name="beam_bent_crossing_format">Crosses mid-depth %1$s mm from the support axis</string>
@@ -3345,7 +3383,7 @@
     <string name="beam_bent_cap_note">The code ceiling on bent-bar shear governs this value.</string>
     <string name="beam_bent_anchorage_label">Anchorage still needed past the support axis</string>
     <string name="beam_bent_anchorage_format">%1$d mm</string>
-    <string name="beam_bent_stirrups_note">Stirrups are not reduced for the bent bars. The 45° angle is a choice made by this app; the code allows 30° or more.</string>
+    <string name="beam_bent_stirrups_note">The stirrups are designed for the shear the bent bars leave. The 45° angle is a choice made by this app; the code allows 30° or more.</string>
     <string name="beam_bent_none">No bar is bent: under the code rules no bottom bar is free to bend (one third and at least two stay straight, the bars left must carry the moment, spacing not above d).</string>
     <string name="column_view_all">All</string>
     <string name="column_view_side">Side view</string>
@@ -3551,7 +3589,7 @@
     <string name="raft_cover_optional">Cover (optional)</string>
     <string name="raft_esoil_optional">Soil modulus Esoil (MPa, optional)</string>
     <string name="raft_subgrade_optional">Subgrade modulus K (kN/m3, optional)</string>
-    <string name="raft_rigidity_not_rigid">Not rigid: 6-7-3-2 conditions are not met</string>
+    <string name="raft_rigidity_not_rigid">Not rigid: 6-7-5-2 conditions are not met</string>
     <string name="raft_rigidity_enter_esoil">Enter the soil modulus Esoil to complete the rigidity check</string>
     <string name="raft_rigidity_enter_k">Enter the subgrade modulus K to complete the rigidity check</string>
     <string name="raft_rigidity_enter_esoil_k">Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check</string>
@@ -3584,9 +3622,9 @@
     <string name="strip_wall_hint">Wall on the whole length (leave all three blank for none): line loads in kN per metre</string>
     <string name="strip_esoil">Soil modulus Esoil (MPa, optional)</string>
     <string name="strip_k_subgrade">Subgrade modulus K (kN/m3, optional)</string>
-    <string name="strip_rigidity">Rigid-method check (6-7-3-2)</string>
+    <string name="strip_rigidity">Rigid-method check (6-7-5-2)</string>
     <string name="strip_rigidity_rigid">Rigid</string>
-    <string name="strip_rigidity_not_rigid">Not rigid: 6-7-3-2 conditions are not met; the strip is flexible and needs an elastic-foundation analysis (6-7-3-3)</string>
+    <string name="strip_rigidity_not_rigid">Not rigid: 6-7-5-2 conditions are not met; the strip is flexible and needs an elastic-foundation analysis (6-7-5-3)</string>
     <string name="strip_rigidity_enter_esoil">Enter the soil modulus Esoil to complete the rigidity check</string>
     <string name="strip_rigidity_enter_k">Enter the subgrade modulus K to complete the rigidity check</string>
     <string name="strip_rigidity_enter_esoil_k">Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check</string>
@@ -3783,6 +3821,11 @@
     <string name="qt_group_design_title">Design quick tools</string>
     <string name="qt_group_site_title">Site and quantity tools</string>
 
+    <!-- Safety card: a check that did not run states its reason (what is missing or which clause could not be read), never a bare verdict. -->
+    <string name="check_did_not_run">Did not run:</string>
+    <string name="seismic_not_assessed">Not assessed by this page</string>
+    <string name="check_not_assessed">Not assessed</string>
+    <string name="check_no_reason">no reason is recorded for this check, and no clause of the selected code is cited for it</string>
     <!-- Quantities page: the imported price table and the priced estimate -->
     <string name="boqws_import_price">Import price table</string>
     <string name="boqws_import_items">Import item prices</string>

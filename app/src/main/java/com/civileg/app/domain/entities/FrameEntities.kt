@@ -456,6 +456,22 @@ data class SteelMemberDesignResult(
 ) : Parcelable
 
 /**
+ * One load combination's own solve, kept beside the envelope so the page can show and design each combination
+ * separately instead of only the worst of them.
+ *
+ * These are the same numbers the envelope is built from (maxMoment, minMoment, maxShear, minShear, maxAxial, minAxial
+ * per member, and the concurrent end sets). The envelope is a summary of this list, never a source of new values.
+ * Held in memory only: the saved record does not read a result back (loadFrameDesign re-solves), so a save strips it.
+ */
+@Parcelize
+data class CombinationSolve(
+    val combination: String,
+    val nodeResults: List<NodeResult> = emptyList(),
+    val memberEndForces: List<MemberEndForces> = emptyList(),
+    val memberDiagrams: List<MemberDiagram> = emptyList()
+) : Parcelable
+
+/**
  * نتيجة التحليل الكاملة
  */
 @Parcelize
@@ -474,8 +490,26 @@ data class FrameAnalysisResult(
     val equilibriumFy: Double = 0.0,
     val equilibriumMz: Double = 0.0,
     // ── المرحلة الثانية (C9): مغلف القوى عبر توافيق الأحمال ──
-    val loadEnvelopes: List<MemberForceEnvelope> = emptyList()
+    val loadEnvelopes: List<MemberForceEnvelope> = emptyList(),
+    // Each combination's own solve, in the order the settings list them. Empty when no combination was defined, in
+    // which case the base solve above is the only result there is.
+    val combinationSolves: List<CombinationSolve> = emptyList()
 ) : Parcelable {
+    /**
+     * The same result with one combination's own solve standing in for the base solve, so every surface that reads
+     * nodeResults, memberEndForces or memberDiagrams shows that combination. The design results are the ones already
+     * computed and are not re-run here. A name that is not in [combinationSolves] returns the result unchanged.
+     */
+    fun forCombination(name: String?): FrameAnalysisResult {
+        if (name == null) return this
+        val chosen = combinationSolves.firstOrNull { it.combination == name } ?: return this
+        return copy(
+            nodeResults = chosen.nodeResults,
+            memberEndForces = chosen.memberEndForces,
+            memberDiagrams = chosen.memberDiagrams
+        )
+    }
+
     val hasResults: Boolean get() = isSolved && errorMessage == null
 
     /**

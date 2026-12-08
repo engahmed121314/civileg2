@@ -173,13 +173,25 @@ class BbsGeneratorTest {
     }
 
     @Test
-    fun `generateColumnBbs main bar includes lap splice`() {
+    fun `generateColumnBbs main bar carries the app's lap when the strengths are given`() {
         val col = validColumnResult()
-        val entries = BbsGenerator.generateColumnBbs("C1", col, storyHeight_mm = 3000.0)
-        // h = 3000.0, mainLen = h + 60 * diameter = 3000 + 60*20 = 4200.0
-        val expectedMainLen = 3000.0 + 60 * col.reinforcement.diameter
-        assertEquals("Main bar length should include 60φ lap splice",
-            expectedMainLen, entries[0].totalLengthPerBar, 1e-6)
+        val ctx = SlabBarDetailing.CodeContext(SlabBarDetailing.Code.ECP, 30.0, 400.0)
+        val lap = SlabBarDetailing.lapLengthMm(ctx, col.reinforcement.diameter.toInt(), SlabBarDetailing.Role.BOTTOM)
+        val entries = BbsGenerator.generateColumnBbs("C1", col, 3000.0, fcuMpa = 30.0, fyMpa = 400.0)
+        assertEquals("Main bar length is the story height plus the lap-length function's lap",
+            3000.0 + lap, entries[0].totalLengthPerBar, 1e-6)
+        assertTrue("A lap was issued, so nothing is withheld", BbsGenerator.columnBbsWithheld(true).isEmpty())
+    }
+
+    @Test
+    fun `generateColumnBbs issues no lap and says so when the strengths are missing`() {
+        val col = validColumnResult()
+        val entries = BbsGenerator.generateColumnBbs("C1", col, 3000.0)
+        assertEquals("Without fcu and fy the main bar is one story height",
+            3000.0, entries[0].totalLengthPerBar, 1e-6)
+        assertFalse("No lap is issued", BbsGenerator.columnLapIssued(null, null))
+        assertTrue("The withheld state names the missing inputs",
+            BbsGenerator.columnBbsWithheld(false).single().contains("fcu"))
     }
 
     // ─── generateFootingBbs ──────────────────────────────────────────────
@@ -191,7 +203,8 @@ class BbsGeneratorTest {
         assertEquals("First entry memberMark should be F1", "F1", entries[0].memberMark)
         assertEquals("X bar mark should be 01", "01", entries[0].barMark)
         assertEquals("Y bar mark should be 02", "02", entries[1].barMark)
-        assertEquals("Footing bars use shape code 21", 21, entries[0].shapeCode)
+        // Shape code 0: straight bar as placed. The schedule used to say 21 for the bend-up, which it no longer adds.
+        assertEquals("Footing bars are straight, shape code 0", 0, entries[0].shapeCode)
         assertTrue("X bar totalWeightKg should be positive", entries[0].totalWeightKg > 0)
         assertTrue("Y bar totalWeightKg should be positive", entries[1].totalWeightKg > 0)
     }
@@ -741,7 +754,8 @@ class BbsGeneratorTest {
         assertEquals(2, entries.count { it.memberMark == "SF1-F2" })
         assertEquals(2, entries.count { it.memberMark == "SF1" })
         val strapBar = entries.first { it.memberMark == "SF1" && it.barMark == "01" }
-        assertEquals((5000.0 + 2 * 40 * 16).toInt(), strapBar.totalLengthPerBar.toInt())
+        // The strap bar spans the distance between the pads. The 2 x 40d end anchorage the schedule used to add is gone.
+        assertEquals(5000, strapBar.totalLengthPerBar.toInt())
         assertEquals(4, strapBar.count)
     }
 
@@ -780,6 +794,11 @@ class BbsGeneratorTest {
             centroidFromCol1 = 2.6, longBottomAs = 18.0, longTopAs = 12.0,
             longBottomBars = "8Ø16", longTopBars = "6Ø16",
             transBottomAs = 14.0, transBottomBars = "12Ø16",
+            // The schedule reads the bars from the design, never out of the designation strings above,
+            // so the fixture has to carry the counts and diameters the design holds.
+            longBottomBarCount = 8, longBottomBarDia = 16,
+            longTopBarCount = 6, longTopBarDia = 16,
+            transBottomBarCount = 12, transBottomBarDia = 16,
             oneWayShearVu = 300.0, oneWayShearVc = 450.0,
             oneWayShearSafe = true, punchingCol1Safe = true, punchingCol2Safe = true,
             concreteVolume = 7.5, steelWeight = 380.0, isSafe = true,
@@ -815,11 +834,12 @@ class BbsGeneratorFootingCoverTest {
     )
 
     @org.junit.Test fun scheduleUsesTheCoverTheDesignRanOn() {
-        // ECP isolated footing designed on 50 mm: bottom X run = 2400 - 2 x 50 = 2300, bend-up = 500 - 50 = 450
+        // ECP isolated footing designed on 50 mm: bottom X run = 2400 - 2 x 50 = 2300, cover to cover, and no
+        // bend-up: the 2 x (t - cover) allowance this test used to assert is removed until a clause is behind it.
         val e = BbsGenerator.generateFootingBbs("F1", footing(50.0))
         org.junit.Assert.assertEquals(2300.0, e[0].lengthA, 1e-9)
-        org.junit.Assert.assertEquals(450.0, e[0].lengthB, 1e-9)
-        org.junit.Assert.assertEquals(2300.0 + 2 * 450.0, e[0].totalLengthPerBar, 1e-9)
+        org.junit.Assert.assertEquals(0.0, e[0].lengthB, 1e-9)
+        org.junit.Assert.assertEquals(2300.0, e[0].totalLengthPerBar, 1e-9)
         // Y: 2000 - 100 = 1900
         org.junit.Assert.assertEquals(1900.0, e[1].lengthA, 1e-9)
     }

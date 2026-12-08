@@ -1217,6 +1217,8 @@
     <string name="mbbs_no_schedule_rows">لا يوجد تصميم محفوظ في هذا المشروع يُنتج جدول تفريد حديد.</string>
     <string name="beam_bbs_unavailable_title">جدول تفريد الحديد غير مُصدَر</string>
     <string name="beam_bbs_unavailable_body">أطوال القطع تعتمد على اشتراطات الخطاطيف والتثبيت والوصلات والتكسيح في إصدار الكود المختار، وهذه الاشتراطات لم يتم التحقق منها بعد، لذلك لا تُعرض أطوال قطع ولا أوزان حديد، ويخلو الرسم وملف PDF من الجدول. أعداد الأسياخ وأقطارها وتباعد الكانات أعلاه لا تتأثر.</string>
+    <string name="column_bbs_lap_not_issued_title">حديد الأعمدة: لا يوجد وصلة تراكب</string>
+    <string name="column_bbs_lap_not_issued_body">طول وصلة التراكب دالة في مقاومة الخرسانة والحديد، والتصميم المحفوظ للعمود لا يسجل المقاومة التي صُمم بها. الأسياخ الرئيسية في هذا الجدول بطول دور واحد لكل سيخ، أي أن الحديد أقل بمقدار وصلة تراكب واحدة لكل سيخ. عدد الأسياخ وأقطارها والكانات لا تتأثر.</string>
     <string name="beam_section_unsafe">القطاع غير آمن</string>
     <string name="section_high_utilization">استغلال أعلى من 90%</string>
     <string name="beam_section_ideal">قطاع مثالي</string>
@@ -1448,6 +1450,7 @@
     <string name="frame_no_nodal_loads">لا توجد أحمال عقد</string>
     <string name="frame_member_loads">أحمال الأعضاء</string>
     <string name="frame_no_member_loads">لا توجد أحمال أعضاء</string>
+    <string name="frame_combination_base">الحل الأساسي (غير مُعامَل)</string>
     <string name="frame_result_displacements">الإزاحات</string>
     <string name="frame_result_reactions">ردود الأفعال</string>
     <string name="frame_result_concrete_design">تصميم الخرسانة</string>
@@ -2304,6 +2307,10 @@
     <string name="qc_reports_all_categories">كل الفئات</string>
     <string name="qc_reports_status">الحالة</string>
     <string name="qc_reports_all_statuses">كل الحالات</string>
+    <string name="qc_reports_no_result_only">بانتظار النتيجة</string>
+    <string name="qc_reports_awaiting_result">بانتظار النتيجة</string>
+    <string name="qc_reports_status_no_result">مستورد · بانتظار النتيجة</string>
+    <string name="qc_reports_no_result_reason">هذا السجل مستورد بدون نتيجة. لم يتم تشغيل أي فحص له بعد، لذلك ليس ناجحاً ولا فاشلاً.</string>
     <string name="qc_reports_passed_only">ناجح فقط</string>
     <string name="qc_reports_failed_only">فاشل فقط</string>
     <string name="qc_reports_export_csv">تصدير CSV</string>
@@ -2719,6 +2726,12 @@
     <string name="check_wall_reinf_ratio">نسبة تسليح الجدار</string>
     <string name="check_wall_shear">قص الجدار</string>
     <string name="check_code_scope">نطاق الكود</string>
+    <string name="chk_tank_cantilever_scope">نطاق الحائط الكابولي (h &lt;= 3.0 م)</string>
+    <string name="chk_tank_crack_grade">رتبة الحديد لجدول التحكم في الشروخ (fy 240/350/420)</string>
+    <string name="chk_tank_floor_model">نموذج القاع (قاع مسنود على الحوائط)</string>
+    <string name="chk_tank_floor_support">تأكيد استناد القاع</string>
+    <string name="chk_tank_circular">طريقة الخزان الدائري</string>
+    <string name="chk_tank_uplift_info">عامل أمان الطفو (استرشادي)</string>
     <string name="check_crack_width">عرض الشرخ</string>
     <string name="check_crack_control">التحكم في الشروخ (fs)</string>
     <string name="design_code_ecp">الكود المصري</string>
@@ -2784,6 +2797,31 @@
     <string name="note_col_rho_min_ref" formatted="false">‏‎ECP 203-2025‎ البند ‎6-4-7‎ (أ)، ص ‎6-55‎: ‎ρmin‎ = ‎0.80%‎ من المساحة المطلوبة وليس أقل من ‎0.60%‎ من المساحة الفعلية (تُطبَّق على المساحة الكلية)</string>
     <string name="note_col_rho_max_ref" formatted="false">‏‎ECP 203-2025‎ البند ‎6-4-7‎ (ب)، ص ‎6-55‎: ‎ρmax‎ = ‎4%‎ للأعمدة الوسطية و‎5%‎ للطرفية و‎6%‎ للركنية (‎8%‎ عند الوصلات فقط)</string>
     <string name="note_col_ties_ref" formatted="false">‏‎ECP 203-2025‎ البند ‎6-4-7‎ (ز، ح)، ص ‎6-55‎: تباعد الكانات ≤ أقل من (15 × أصغر قطر سيخ، 200 مم)، وقطر الكانة ≥ أكبر من (8 مم، ربع أكبر قطر سيخ)</string>
+    <string name="beam_steel_basis" formatted="false">أسياخ مصممة × البحر مع الكانات على تباعد واحد بذيلَي خطاف لكل كانة، طول كل ذيل أكبر من (6 أقطار، 75 مم) (SBC 304-CR جدول 25.3.2)، وليست حصرًا من جدول التسليح (لا يصدر جدول تسليح للكمرة؛ بدون تثبيت أو وصلات أو ثنيات، وحديد علوي بطول البحر)</string>
+    <string name="column_steel_basis" formatted="false">أسياخ مصممة × الارتفاع الصافي مع الكانات، بدون وصلات أو خطاطيف، وليست حصرًا من جدول التسليح (جدول تسليح العمود يُصدَر منفصلًا وهو رقم آخر)</string>
+    <string name="agg_steel_footing" formatted="false">حديد القاعدة من محرك التصميم: عدد الأسياخ من مقاس القاعدة والتباعد، على أبعاد المخطط، دون خصم الغطاء ودون وصلات تراكب؛ وجدول تفريد حديد القاعدة يُصدَر منفصلًا وهو رقم آخر.</string>
+    <string name="agg_steel_column" formatted="false">حديد العمود من محرك التصميم: مساحة الحديد × الارتفاع الصافي مع الكانات بتباعدها ومحيطها المصممين، دون وصلات تراكب أو خطاطيف؛ وجدول تفريد حديد العمود يُصدَر منفصلًا وهو رقم آخر.</string>
+    <string name="agg_steel_beam" formatted="false">حديد الكمرة من محرك التصميم: أوزان حديد الأعلى والأسفل والكانات من الأسياخ المصممة على بحر الكمرة، دون وصلات تراكب أو خطاطيف أو تثبيت؛ ولا يُصدَر جدول تفريد حديد للكمرات.</string>
+    <string name="agg_steel_slab" formatted="false">حديد البلاطة من محرك التصميم: الحديد المتوفر لكل متر مربع × مساحة البلاطة للحديد الرئيسي والثانوي وشبكة الأعلى، دون وصلات تراكب أو تكسيح أو خطاطيف.</string>
+    <string name="agg_steel_other" formatted="false">الحديد كما خزّنه محرك التصميم لهذا العنصر: أسياخ مصممة على أبعاد العنصر نفسه، دون إضافة وصلات تراكب أو خطاطيف هنا، وليس حصرًا من جدول تفريد. صفحة العنصر نفسها تذكر أساسه.</string>
+    <string name="stair_steel_basis" formatted="false">حديد الدرجة الصافي فقط (الأساسي بطول الميل والتوزيع بعرض الدرجة)، وليس حصرًا من جدول التسليح (لا يصدر جدول تسليح للسلم)</string>
+    <string name="rw_steel_basis_schedule" formatted="false">إجمالي جدول التسليح للحائط بالكامل (أسياخ مصممة من ذلك الجدول)، وليس حاصل ضرب مساحة أسياخ مصممة</string>
+    <string name="rw_steel_basis_estimate" formatted="false">أسياخ الحائط الرئيسية لكل متر طول × طول الحائط، وليست إجمالي جدول التسليح (تعذر إنشاء جدول لهذا الحائط)</string>
+    <string name="tank_steel_basis" formatted="false">نسبة تقريبية 120 كجم/م3 من حجم الخرسانة، وليست أسياخًا مصممة وليست حصرًا من جدول تسليح</string>
+    <string name="hordi_steel_partial_panel" formatted="false">أسياخ سفلية مستقيمة للوح جزئي واحد بأطوال تطويرها، من جدول ذلك اللوح الجزئي؛ ولا يُدرج أي حديد آخر، وسطر الخرسانة شريط دوري بعرض 1 م على أساس مختلف</string>
+    <string name="hordi_steel_one_rib" formatted="false">أجسام الأسياخ المستقيمة لضلع واحد فقط (بدون توزيع أو تغطية أو حديد آخر): حصر حديد غير مكتمل، وليس كمية لوح أو عنصر، وسطر الخرسانة شريط دوري بعرض 1 م على أساس مختلف</string>
+    <string name="hordi_steel_none" formatted="false">لا تُصدر كمية حديد (لا يوجد جدول تسليح لهذا التصميم)؛ وسطر الخرسانة شريط دوري بعرض 1 م على أساس مختلف</string>
+    <string name="hordi_steel_strip" formatted="false">حديد لكل 1 م عرض من الشريط، وليس إجمالي لوح أو عنصر (وسطر الخرسانة هو نفس الشريط)</string>
+    <string name="strap_steel_basis" formatted="false">القاعدتان من الغطاء إلى الغطاء، مستقيمة، وأسياخ الشريط مستقيمة بين القاعدتين، بدون ثنية وبدون تثبيت طرفي وبدون وصلات؛ وهذه القيمة هي إجمالي جدول تسليح القاعدة الشريطية، محسوبة بنفس طريقة الجدول، فهي ليست تحققاً مستقلاً عنه</string>
+    <string name="combined_footing_steel_basis" formatted="false">أسياخ مصممة من الغطاء إلى الغطاء (الطول أو العرض ناقص 2 × 75 مم غطاء) مع خطاف واحد 12φ لكل سياخ علوي، وبدون وصلات أو تثبيت، وليست إجمالي جدول التسليح (الجدول لا يدرج انحناء الخطاف)</string>
+    <string name="footing_steel_basis" formatted="false">أسياخ مصممة × الطول من المسقط (بدون خصم الغطاء، وبدون خطاطيف أو ثنيات أو وصلات)، وليست إجمالي جدول التسليح (تعرض الصفحة أطوال الأسياخ الصافية بجوارها للمقارنة فقط)</string>
+    <string name="pile_steel_basis" formatted="false">أسياخ الخوازيق الطولية الصافية مع شبكة قاعدة الخوازيق محسوبة على أكبر قطر، وليست إجمالي جدول التسليح (الجدول يضيف الكانات وتثبيت 40d)</string>
+    <string name="pile_cap_steel_basis" formatted="false">شبكة قاعدة الخوازيق محسوبة على أكبر قطر، وليست إجمالي جدول التسليح (الجدول يضيف الكانات وتثبيت 40d)</string>
+    <string name="slab_steel_basis" formatted="false">أسياخ مصممة × مساحة البلاطة على التباعد المصمم، وليست إجمالي جدول التسليح (بدون خصم الغطاء أو وصلات أو تقصيص)</string>
+    <string name="slab_steel_basis_none" formatted="false">لا يُصدر حصر حديد (محرك الوافل لا يحسب وزن حديد)</string>
+    <string name="fs_steel_not_issued" formatted="false">غير مُصدر</string>
+    <string name="fs_steel_basis" formatted="false">إجمالي جدول التسليح (أطوال شكل 7-4 من ECP 203-2025؛ القضيب الأطول من 12 م يُوصل بوصلة 1.3 lb؛ بدون خطاطيف أو تثبيت حافة)</string>
+    <string name="fs_steel_basis_none" formatted="false">لا يوجد جدول تسليح لهذا الكود أو هذه المدخلات؛ لا يُصدر حصر حديد (الحد الأعلى للمحرك غير مستخدم)</string>
     <string name="bx_steel_rough" formatted="false">حديد التسليح (تقدير تقريبي وليس للشراء: بدون خطاطيف أو تثبيت أو وصلات أو ثنيات، كانات منتظمة، حديد علوي بطول البحر)</string>
     <string name="bx_steel" formatted="false">حديد التسليح</string>
     <string name="bx_blinding" formatted="false">خرسانة النظافة</string>
@@ -2978,7 +3016,7 @@
     <string name="sta_s7_title">حديد البسطة</string>
     <string name="sta_s7_body">‏%1$s</string>
     <string name="sta_s8_title">الفحوصات</string>
-    <string name="sta_s8_body">نجح %1$d، فشل %2$d.</string>
+    <string name="sta_s8_body">نجح %1$d، فشل %2$d، %3$s %4$d.</string>
     <string name="st_dwg_main" formatted="false">الرئيسي: %1$d سيخ بقطر %2$s، الطول الصافي %3$d مم</string>
     <string name="st_dwg_dist" formatted="false">التوزيع: %1$d سيخ بقطر %2$s، الطول الصافي %3$d مم</string>
     <string name="st_dwg_not_bars" formatted="false">خطاف النهاية 90 درجة بطول 10 أقطار (الرئيسي %1$d مم، التوزيع %2$d مم، ECP 203-2025). لا تشمل أقواس الثني والوصلات والكانات</string>
@@ -3554,7 +3592,7 @@
     <string name="raft_cover_optional">الغطاء (اختياري)</string>
     <string name="raft_esoil_optional">معامل مرونة التربة Esoil (MPa، اختياري)</string>
     <string name="raft_subgrade_optional">معامل رد فعل التربة K (kN/m3، اختياري)</string>
-    <string name="raft_rigidity_not_rigid">غير جاسئة: شرطا 6-7-3-2 غير متحققين</string>
+    <string name="raft_rigidity_not_rigid">غير جاسئة: شرطا 6-7-5-2 غير متحققين</string>
     <string name="raft_rigidity_enter_esoil">أدخل معامل التربة Esoil لاستكمال فحص الجساءة</string>
     <string name="raft_rigidity_enter_k">أدخل معامل الرد K لاستكمال فحص الجساءة</string>
     <string name="raft_rigidity_enter_esoil_k">أدخل معامل التربة Esoil ومعامل الرد K لاستكمال فحص الجساءة</string>
@@ -3587,9 +3625,9 @@
     <string name="strip_wall_hint">حائط على كامل الطول (اترك الثلاثة فارغة إن لم يوجد): أحمال خطية kN/م</string>
     <string name="strip_esoil">معامل مرونة التربة Esoil (MPa، اختياري)</string>
     <string name="strip_k_subgrade">معامل رد فعل التربة K (kN/m3، اختياري)</string>
-    <string name="strip_rigidity">فحص الجساءة (6-7-3-2)</string>
+    <string name="strip_rigidity">فحص الجساءة (6-7-5-2)</string>
     <string name="strip_rigidity_rigid">جاسئة</string>
-    <string name="strip_rigidity_not_rigid">غير جاسئة: اشتراطات 6-7-3-2 غير متحققة؛ القاعدة مرنة وتحتاج تحليلًا على أساس مرن (6-7-3-3)</string>
+    <string name="strip_rigidity_not_rigid">غير جاسئة: اشتراطات 6-7-5-2 غير متحققة؛ القاعدة مرنة وتحتاج تحليلًا على أساس مرن (6-7-5-3)</string>
     <string name="strip_rigidity_enter_esoil">أدخل معامل التربة Esoil لاستكمال فحص الجساءة</string>
     <string name="strip_rigidity_enter_k">أدخل معامل الرد K لاستكمال فحص الجساءة</string>
     <string name="strip_rigidity_enter_esoil_k">أدخل معامل التربة Esoil ومعامل الرد K لاستكمال فحص الجساءة</string>
@@ -3790,6 +3828,11 @@
     <string name="qt_group_design_title">حاسبات التصميم السريع</string>
     <string name="qt_group_site_title">حاسبات الموقع والكميات</string>
 
+    <!-- بطاقة الأمان: الفحص الذي لم يُحسب يذكر سببه (ما ينقص أو أي بند لم يُقرأ)، ولا يُطبع حكم مجرد. -->
+    <string name="check_did_not_run">لم يُحسب:</string>
+    <string name="seismic_not_assessed">لم تُقيَّم في هذه الصفحة</string>
+    <string name="check_not_assessed">غير مُقيَّم</string>
+    <string name="check_no_reason">لم يُسجَّل سبب لهذا الفحص، ولا يُذكر له بند من الكود المختار</string>
     <!-- Quantities page: the imported price table and the priced estimate -->
     <string name="boqws_import_price">استيراد جدول الأسعار</string>
     <string name="boqws_import_items">استيراد أسعار البنود</string>

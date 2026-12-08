@@ -238,12 +238,15 @@ class TankViewModel @Inject constructor(
                     "Status" to res.safetyCheck,
                     "Utilization" to String.format("%.2f", res.utilizationRatio),
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
-                    "Steel (indicative ratio, not designed bars)" to "${String.format("%.1f", res.steelWeight)} kg"
+                    "Steel (indicative ratio, not designed bars)" to "${String.format("%.1f", res.steelWeight)} kg - ${com.civileg.app.domain.calculations.base.TankSteelBasis.NOTE}"
                 )
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(
                         name = chk.name, calculated = chk.value,
                         limit = chk.limit, unit = chk.unit, passed = chk.isSafe, notAssessed = chk.notAssessed,
+                        // The engine's own sentence, printed as the row's reason in the report. The tank engine's
+                        // wording is the tank lane's to change; the report strips its leading verdict phrase at render time.
+                        reason = chk.reason,
                         direction = chk.direction
                     )
                 }

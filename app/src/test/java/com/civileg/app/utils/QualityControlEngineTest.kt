@@ -148,9 +148,9 @@ class QualityControlEngineTest {
     @Test
     fun steelQcDetailed_convertsSteelTableUnitsAndUsesSelectedCodeBasis() {
         val expectedBases = mapOf(
-            DesignCode.ECP to "ECP 205-2007 (steel)",
-            DesignCode.ACI to "AISC 360-22 (US steel; ACI 318 is concrete)",
-            DesignCode.SBC to "SBC 306-2018 (steel)"
+            DesignCode.ECP to "ECP 205 (steel)",
+            DesignCode.ACI to "AISC 360 (US steel; ACI 318 is concrete)",
+            DesignCode.SBC to "SBC 306 (steel)"
         )
 
         expectedBases.forEach { (code, basis) ->

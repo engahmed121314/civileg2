@@ -311,7 +311,7 @@ class SlabViewModel @Inject constructor(
                     "Punching Safe" to if (res.punchingSafe) "PASS" else "FAIL",
                     "Utilization" to com.civileg.app.utils.DesignNumberFormat.percent(res.utilizationRatio),
                     "Concrete Volume" to "${String.format("%.2f", res.concreteVolume)} m³",
-                    "Steel Weight" to "${String.format("%.1f", res.steelWeight)} kg"
+                    "Steel Weight (${if (res.type == com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabType.WAFFLE) com.civileg.app.domain.calculations.base.SlabSteelBasis.NOTE_NONE else com.civileg.app.domain.calculations.base.SlabSteelBasis.NOTE})" to "${String.format("%.1f", res.steelWeight)} kg"
                 )
                 if (res.punchingStressAtDrop > 0.0) {
                     resultsMap["Punching Stress at Drop"] = "${String.format("%.2f", res.punchingStressAtDrop)} MPa"
@@ -324,6 +324,7 @@ class SlabViewModel @Inject constructor(
                         unit = chk.unit,
                         passed = chk.isSafe,
                         notAssessed = chk.notAssessed,  // a not-assessed row is not a failure: the PDF banner must say PRELIMINARY, not UNSAFE
+                        reason = chk.reason,
                         direction = chk.direction
                     )
                 }

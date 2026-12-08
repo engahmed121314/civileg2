@@ -35,7 +35,12 @@ class SettingsManager internal constructor(private val prefs: SharedPreferences)
         set(value) = prefs.edit().putString(KEY_USER_NAME, value).apply()
 
     var defaultDesignCode: DesignCode
-        get() = DesignCode.valueOf(prefs.getString(KEY_DESIGN_CODE, DesignCode.ECP.name) ?: DesignCode.ECP.name)
+        // Read through the same guard DesignCodeStore.load uses, so there is one way this setting is read and both
+        // readers survive a stored name the enum no longer knows. This getter is called inside ViewModel init blocks,
+        // where a throw takes the page down on open rather than at the point of use.
+        get() = runCatching {
+            DesignCode.valueOf(prefs.getString(KEY_DESIGN_CODE, DesignCode.ECP.name) ?: DesignCode.ECP.name)
+        }.getOrDefault(DesignCode.ECP)
         set(value) = prefs.edit().putString(KEY_DESIGN_CODE, value.name).apply()
 
     var steelPrice: Double

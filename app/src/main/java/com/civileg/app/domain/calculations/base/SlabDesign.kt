@@ -79,3 +79,18 @@ data class ThicknessCheckResult(
     val deflectionRatio: Double,
     val recommendation: String
 )
+
+/**
+ * The slab steel quantity this app issues. A solid or hordi panel is priced on the provided area per metre x the
+ * panel area at the designed spacing, which is a take-off from the designed bars but not the bar schedule total:
+ * the panel figure deducts no cover and carries no laps or trims, and the schedule on this page cuts the bars to
+ * the panel less the cover. A waffle result carries no steel weight at all, so it is priced on nothing and the row
+ * says so.
+ */
+object SlabSteelBasis {
+    /** Solid and hordi panels. */
+    val NOTE: String = "designed bars x panel area at the designed spacing, not the bar schedule total " +
+        "(no cover deduction, laps or trims)"
+    /** Waffle: the engine computes no steel weight, so no number is printed. */
+    val NOTE_NONE: String = "no steel quantity is issued (the waffle engine computes no steel weight)"
+}

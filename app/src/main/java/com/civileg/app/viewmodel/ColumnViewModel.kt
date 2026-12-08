@@ -805,6 +805,13 @@ class ColumnViewModel @Inject constructor(
     }
 
     fun reset() {
-        _uiState.value = ColumnUiState()
+        // The page opens on the user's default code (init), so a reset returns to that code and to a combination the
+        // code offers, instead of ColumnUiState's own hardcoded ECP. A reset that silently changed the code would be
+        // worse than a wrong seed, because it looks deliberate.
+        val code = settingsManager.defaultDesignCode
+        val fresh = ColumnUiState(designCode = code)
+        val offered = LoadCombination.getByCode(code)
+        _uiState.value = if (fresh.loadCombination in offered) fresh
+        else fresh.copy(loadCombination = offered.first())
     }
 }

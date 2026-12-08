@@ -14,7 +14,7 @@ import kotlin.math.*
  *
  * يشمل:
  * - تحقيق النحافة (Slenderness) بمعاملات K معدلة للبناء السعودي
- * - متطلبات الأعمدة الزلزالية (SBC Section 21)
+ * - متطلبات الأعمدة الزلزالية (SBC 304-CR-18 الباب 18)
  * - منحنى التفاعل (P-M Interaction Diagram)
  * - الانحناء الثنائي المحور (Biaxial Bending)
  * - الاعتبارات البيئية (غطاء corrosive للمناطق الساحلية)
@@ -114,6 +114,11 @@ class SBCAdvancedColumn : ColumnDesign {
         // ===== 2. حساب النحافة والتأثيرات من الدرجة الثانية =====
         val phi = if (isSpiral) PHI_SPIRAL else PHI_TIED
         val slendernessLimit = if (isSpiral) NS_LIMIT_SPIRAL else NS_LIMIT
+        // Cover. Table 20.6.1.3.1 of SBC 304-CR-18 sets it by exposure and bar size and never by seismicity: 40 mm for
+        // the primary reinforcement, stirrups, ties, spirals and hoops of a column not exposed to weather, 50 mm for a
+        // member exposed to weather carrying Dia 18 through Dia 50 bars, 75 mm cast against and permanently in contact
+        // with ground. This app applies the 50 mm of the exposed row to a column in a seismic zone and the 40 mm
+        // otherwise; that is the app's choice, because the code keys cover on exposure and not on the seismic category.
         val cover = if (isSeismicZone) SBC_COVER_CORROSIVE else SBC_COVER_NORMAL
 
         val kFactor = getSBCEffectiveLengthFactor(endConditions)
@@ -275,7 +280,7 @@ class SBCAdvancedColumn : ColumnDesign {
         codeNotes.add("φ = $phi (${if (isSpiral) "حلزوني" else "مربوط"})")
         codeNotes.add("الغطاء الخرساني = ${String.format("%.0f", cover)} mm")
         if (isSeismicZone) {
-            codeNotes.add("SBC 304 Section 21: متطلبات المنطقة الزلزالية مُطبقة")
+            codeNotes.add("SBC 304-CR-18 الباب 18: متطلبات العمود في المناطق الزلزالية مُطبقة")
         }
         codeNotes.add("السقف المتصل: ${connectedSlab.displayName}")
         if (hasCap) codeNotes.add("رأس عمود مُقدم — مقاومة قص اختراق محسنة")
@@ -323,11 +328,11 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     // =========================================================================
-    // 2. متطلبات الأعمدة الزلزالية (SBC 304 Section 21)
+    // 2. متطلبات الأعمدة الزلزالية (SBC 304-CR-18 الباب 18)
     // =========================================================================
 
     /**
-     * فحص متطلبات العمود في المناطق الزلزالية حسب SBC 304 Section 21
+     * فحص متطلبات العمود في المناطق الزلزالية حسب SBC 304-CR-18 الباب 18
      * - أقل بُعد للعمود: 300mm
      * - Pu above 0.30 Ag fc' is a detailing trigger (18.7.5.2(f)), not a limit
      * - قيود وصل التراكب في مناطق المفصل اللدن
@@ -362,6 +367,25 @@ class SBCAdvancedColumn : ColumnDesign {
             codeNotes.add("SBC 304-CR-18 18.7.2.1(a): البُعد الأقل = ${String.format("%.0f", minDim)} mm ≥ ${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm ✓")
         }
 
+        // 18.7.2.1(b): the ratio of the shortest cross-sectional dimension to the perpendicular one is at least 0.4.
+        // The ratio is only defined where the section has two dimensions; a circular or tubular section has 1.0 by
+        // geometry, and an L or T section needs a read of which dimensions the clause means, so neither is checked.
+        val perpendicularDim = when (columnType) {
+            is ColumnType.Rectangular -> maxOf(columnType.width, columnType.depth)
+            is ColumnType.Composite -> maxOf(columnType.concreteWidth, columnType.concreteDepth)
+            is ColumnType.Circular -> columnType.diameter
+            else -> 0.0
+        }
+        if (perpendicularDim > 0.0) {
+            val dimRatio = minDim / perpendicularDim
+            if (dimRatio < 0.4) {
+                warnings.add("⚠️ نسبة البُعد الأقل (${String.format("%.0f", minDim)} mm) إلى البُعد العمودي " +
+                        "(${String.format("%.0f", perpendicularDim)} mm) = ${String.format("%.2f", dimRatio)} أقل من 0.4 — SBC 304-CR-18 18.7.2.1(b)")
+            } else {
+                codeNotes.add("SBC 304-CR-18 18.7.2.1(b): ${String.format("%.2f", dimRatio)} ≥ 0.4 ✓")
+            }
+        }
+
         // Pu > 0.3 Ag fc' is not a limit the column fails. In 18.7.5.2(f) and Table 18.7.5.4 it is the point where
         // every perimeter bar needs hoop or seismic-hook support with hx not over 200 mm (rectilinear hoops) and where
         // the Table 18.7.5.4 rows that carry Pu apply. The number stays 0.30; only the wording changes.
@@ -375,7 +399,7 @@ class SBCAdvancedColumn : ColumnDesign {
         }
 
         // فح: نسبة التسليح الدنيا في المناطق الزلزالية
-        val minReinforcementRatio = 0.01 // 1% per SBC 21
+        val minReinforcementRatio = 0.01 // 1% per SBC 304-CR-18 18.7.4.1
         val minAst = minReinforcementRatio * Ag
         codeNotes.add("SBC 304-CR-18 18.7.4.1: longitudinal steel is at least 0.01 Ag (As >= ${String.format("%.0f", minAst)} mm2)")
 
@@ -393,7 +417,7 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     /**
-     * تصميم حصر التسليح العرضي في المناطق الزلزالية حسب SBC 304 Section 21
+     * تصميم حصر التسليح العرضي في المناطق الزلزالية حسب SBC 304-CR-18 الباب 18
      *
      * - spacing in lo: 18.7.5.3; amount: Table 18.7.5.4; lo: 18.7.5.1; beyond lo: 18.7.5.5 (SBC 304-CR-18)
      *
@@ -856,9 +880,9 @@ class SBCAdvancedColumn : ColumnDesign {
         val isSafe = interactionFactor <= 1.0
 
         val formula = if (alpha < 1.3) {
-            "طريقة Bresler التبادلية (SBC 304/ACI 318 H1.1): (Mux/Mnx)^α + (Muy/Mny)^α ≤ 1.0"
+            "طريقة Bresler التبادلية: (Mux/Mnx)^α + (Muy/Mny)^α ≤ 1.0"
         } else {
-            String.format("طريقة كفاف الحمل (SBC 304/ACI 318 H1.2): α = %.2f", alpha)
+            String.format("طريقة كفاف الحمل: α = %.2f", alpha)
         }
 
         return BiaxialCheckResult(
@@ -868,28 +892,6 @@ class SBCAdvancedColumn : ColumnDesign {
             isSafe = isSafe,
             formula = formula
         )
-    }
-
-    // =========================================================================
-    // 6. الاعتبارات البيئية (SBC Environmental Considerations)
-    // =========================================================================
-
-    /**
-     * تحديد الغطاء الخرساني حسب البيئة المحيطة (SBC 304 Section 7.7)
-     *
-     * - البيئة العادية (الرياض، القصيم، إلخ): 40mm
-     * - البيئة المسببة للتآكل (جدة، الدمام، الخليج العربي): 50mm
-     * - البيئة شديدة التآكل (منشآت بحرية مباشرة): 65mm
-     *
-     * @param environment نوع البيئة
-     * @return الغطاء الخرساني (mm)
-     */
-    fun getSBCSpecificCover(environment: SBSEnvironment = SBSEnvironment.NORMAL): Double {
-        return when (environment) {
-            SBSEnvironment.NORMAL -> SBC_COVER_NORMAL               // 40mm
-            SBSEnvironment.CORROSIVE -> SBC_COVER_CORROSIVE         // 50mm (جدة، الدمام)
-            SBSEnvironment.SEVERE_CORROSIVE -> 65.0                 // 65mm (منشآت بحرية)
-        }
     }
 
     /**
@@ -1330,7 +1332,7 @@ class SBCAdvancedColumn : ColumnDesign {
 
         val ld = max(ldBasic, ldMin)
 
-        // في المناطق الزلزالية: SBC 21.7.5 / ACI 18.8.5.1
+        // في المناطق الزلزالية: SBC 304-CR-18 18.7.4.3
         // ld_seismic = 1.25 × ld (للأسياخ في الضغط في مناطق المفصل اللدن)
         return if (isSeismic) {
             max(ld * 1.25, 16.0 * barDiameter)
@@ -1415,15 +1417,6 @@ class SBCAdvancedColumn : ColumnDesign {
 // =========================================================================
 // أنواع بيانات إضافية خاصة بـ SBC
 // =========================================================================
-
-/**
- * أنواع البيئة حسب SBC 304 Section 7.7
- */
-enum class SBSEnvironment(val displayName: String, val coverMm: Double) {
-    NORMAL("بيئة عادية (الرياض، القصيم)", 40.0),
-    CORROSIVE("بيئة مسببة للتآكل (جدة، الدمام، ينبع)", 50.0),
-    SEVERE_CORROSIVE("بيئة شديدة التآكل (منشآت بحرية مباشرة)", 65.0)
-}
 
 /**
  * نتيجة فحص المتطلبات الزلزالية

@@ -35,6 +35,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.BoqTableCard
+import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
@@ -339,6 +340,10 @@ fun RetainingWallScreen(
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
                             if (scheduleSteelKg != null) ResultRow(stringResource(R.string.rw_steel_schedule), "${"%.2f".format(scheduleSteelKg)} kg")
                             else ResultRow(stringResource(R.string.rw_steel_per_m), "${"%.1f".format(res.steelWeight)} kg")
+                            SteelBasisNote(
+                                com.civileg.app.domain.calculations.base.RetainingWallSteelBasis.note(scheduleSteelKg),
+                                if (scheduleSteelKg != null) R.string.rw_steel_basis_schedule else R.string.rw_steel_basis_estimate
+                            )
                         }
                     }
                 }

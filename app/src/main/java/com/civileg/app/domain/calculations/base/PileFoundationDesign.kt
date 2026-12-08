@@ -192,3 +192,18 @@ data class LateralLoadResult(
     /** PILE-02: false for rock sockets, which have no lateral row. */
     val computed: Boolean = true
 )
+
+/**
+ * The pile steel quantity this app issues. The BOQ row is the net pile longitudinal bars plus the cap mesh, and
+ * the cap card shows the cap mesh alone. Neither is the bar schedule total: a schedule is issued on this page, and
+ * it adds the ties and the 40d anchorage, and it weighs the cap bars at their own diameters while the cap figure
+ * uses the largest of them for every cap bar.
+ */
+object PileSteelBasis {
+    /** The group figure the BOQ row prints. */
+    val NOTE: String = "net pile longitudinal bars plus the cap mesh weighed at the largest cap bar diameter, not the " +
+        "bar schedule total (the schedule adds the ties and 40d anchorage)"
+    /** The cap-only figure the cap card prints. */
+    val CAP_NOTE: String = "cap mesh weighed at the largest cap bar diameter, not the bar schedule total " +
+        "(the schedule adds the ties and 40d anchorage)"
+}

@@ -64,14 +64,26 @@ data class CombinedFootingResult(
     val topBarLength: Double = 0.0,
     /** Tail of the single 90 deg hook per top bar, mm (12 phi). 0 = no hook included. */
     val topBarHookLength: Double = 0.0,
-    val topLengthSource: String = ""
+    val topLengthSource: String = "",
+    /**
+     * The bars the design selected, as count and diameter (mm). The designation strings above are generated from these
+     * and nothing may read a bar back out of them: a wording change there must never change a quantity. 0 = the design
+     * holds no bars for this group (a record saved before these fields existed also reads 0, and the schedule says so
+     * rather than dropping the row).
+     */
+    val longBottomBarCount: Int = 0,
+    val longBottomBarDia: Int = 0,
+    val longTopBarCount: Int = 0,
+    val longTopBarDia: Int = 0,
+    val transBottomBarCount: Int = 0,
+    val transBottomBarDia: Int = 0
 )
 
 class ECPCombinedFooting {
 
     companion object {
-        /** ECP 203-2025 printed: 6-7-3-1 forbids slab/beam-analysis of combined footings (the strip statics used here is a rigid-footing, linear-pressure model); 6-7-3-2 allows linear pressure only if Kr = Ec*Ib/(Esoil*b^3) >= 0.5 or the average column spacing < 1.75/beta (Eq 6-60a, 6-60b); otherwise 6-7-3-3 requires an elastic-foundation analysis. Both tests need the soil modulus, which is not an input. */
-        const val RIGIDITY_NOT_ASSESSED = "Rigid-footing condition not verified (ECP 203-2025 6-7-3-2, printed: relative rigidity Kr >= 0.5 or column spacing < 1.75/beta needs the soil modulus, not entered). Moments and shears assume linear soil pressure; if the footing is flexible, 6-7-3-3 needs an elastic-foundation analysis."
+        /** ECP 203-2025 printed: 6-7-5-1 forbids slab/beam-analysis of combined footings (the strip statics used here is a rigid-footing, linear-pressure model); 6-7-5-2 allows linear pressure only if Kr = Ec*Ib/(Esoil*b^3) >= 0.5 or the average column spacing < 1.75/beta (Eq 6-60a, 6-60b); otherwise 6-7-5-3 requires an elastic-foundation analysis. Both tests need the soil modulus, which is not an input. */
+        const val RIGIDITY_NOT_ASSESSED = "Rigid-footing condition not verified (ECP 203-2025 6-7-5-2, printed: relative rigidity Kr >= 0.5 or column spacing < 1.75/beta needs the soil modulus, not entered). Moments and shears assume linear soil pressure; if the footing is flexible, 6-7-5-3 needs an elastic-foundation analysis."
         const val GAMMA_C = 1.5       // ECP 203 concrete safety factor
         const val GAMMA_S = 1.15      // ECP 203 steel safety factor
         const val GAMMA_CONCRETE = 25.0  // kN/m^3 - unit weight of concrete
@@ -422,9 +434,15 @@ class ECPCombinedFooting {
             longBottomAs = longBottomAsMm2 / 100.0,      // mm^2 -> cm^2
             longTopAs = longTopAsMm2 / 100.0,
             longBottomBars = longBottomBarResult.second,
+            longBottomBarCount = longBottomBarResult.first,
+            longBottomBarDia = longBottomBarResult.third,
             longTopBars = longTopBarResult.second,
+            longTopBarCount = longTopBarResult.first,
+            longTopBarDia = longTopBarResult.third,
             transBottomAs = transBottomAsMm2 / 100.0,
             transBottomBars = transBottomBarResult.second,
+            transBottomBarCount = transBottomBarResult.first,
+            transBottomBarDia = transBottomBarResult.third,
             oneWayShearVu = vuMax,
             oneWayShearVc = vc,
             oneWayShearSafe = oneWayShearSafe,

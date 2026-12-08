@@ -33,6 +33,8 @@ import com.civileg.app.R
 import com.civileg.app.domain.*
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.common.BbsTableCard
+import com.civileg.app.ui.compose.components.common.SteelBasisNote
+import com.civileg.app.domain.calculations.base.PileSteelBasis
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
@@ -865,6 +867,7 @@ fun PileFoundationScreen(
                         ResultRow(stringResource(R.string.pile_cap_size), "${cap.capWidth.toInt()} × ${cap.capLength.toInt()} × ${cap.capThickness.toInt()} mm")
                         ResultRow(stringResource(R.string.fs_concrete), "${"%.3f".format(cap.concreteVolume)} m³")
                         ResultRow(stringResource(R.string.fs_steel), "${"%.1f".format(cap.steelWeight)} kg")
+                        SteelBasisNote(PileSteelBasis.CAP_NOTE, R.string.pile_cap_steel_basis)
 
                         HorizontalDivider(Modifier.padding(vertical = 4.dp))
                         AppText(stringResource(R.string.pile_shear_checks), style = MaterialTheme.typography.labelMedium,

@@ -13,8 +13,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The migration proved by Room itself: a database at version 15 is opened at 17 with nothing but
- * [Migrations.MIGRATION_15_17] to carry it, and Room's own schema validation is the assertion. If
+ * The migration proved by Room itself: a database at version 15 is opened at the build's current
+ * version with the migrations that carry it, and Room's own schema validation is the assertion. If
  * the SQL and the entities ever disagree, this fails here instead of throwing on a phone.
  *
  * It starts at 15 because that is where master sits: this branch adds the three BOQ tables and
@@ -85,13 +85,25 @@ class BoqMigrationTest {
     }
 
     @Test
-    fun aVersion15DatabaseMigratesTo17AndRoomAcceptsIt() {
-        val name = "boq-migration-15-17.db"
+    fun aVersion15DatabaseMigratesTo18AndRoomAcceptsIt() {
+        val name = "boq-migration-15-18.db"
         createVersion15(name)
-        // Only MIGRATION_15_17 is registered, so Room has no other route from 15 to 17. Opening the
-        // database runs it and then validates the result against the entities of the current build.
+        // Two rows as the version 15 build wrote them. The table could then say only passed or failed,
+        // so the migration has to read the old column to fill the new one.
+        context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { db ->
+            for (passed in listOf(1, 0)) {
+                db.execSQL(
+                    "INSERT INTO quality_records (projectId, category, elementId, designCode, passed, " +
+                        "utilizationRatio, summary, dataJson, notes, createdAt, inspectorName, location, " +
+                        "weatherConditions, complianceStandard, inspectionType, photoPathsJson) " +
+                        "VALUES (0, 'concrete', '', 'ECP', " + passed + ", 0.0, '', '{}', '', 0, '', '', '', '', 'routine', '[]')"
+                )
+            }
+        }
+        // Both migrations are registered because the build is now at 18: Room walks 15 to 17 to 18,
+        // and a route it cannot find is an exception here rather than a wipe on a phone.
         val room = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(Migrations.MIGRATION_15_17)
+            .addMigrations(Migrations.MIGRATION_15_17, Migrations.MIGRATION_17_18)
             .allowMainThreadQueries()
             .build()
         try {
@@ -101,6 +113,14 @@ class BoqMigrationTest {
                 buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
             }
             assertEquals(listOf("boq_imports", "boq_lines", "boq_projects"), tables)
+            // The migration's own promise: a row that passed comes back passed, a row that failed comes
+            // back failed, and neither is left in the state the new column defaults to.
+            val statuses = room.openHelper.readableDatabase.query(
+                "SELECT passed, status FROM quality_records ORDER BY passed DESC"
+            ).use { cursor ->
+                buildList { while (cursor.moveToNext()) add(cursor.getInt(0) to cursor.getString(1)) }
+            }
+            assertEquals(listOf(1 to "passed", 0 to "failed"), statuses)
         } finally {
             room.close()
         }

@@ -84,6 +84,32 @@ object BbsGenerator {
         return emptyList()
     }
 
+    /**
+     * What the column schedule's allowances are, for any surface that prints it beside the table. The tie hooks are
+     * sourced (CombinedTopBar.HOOK_TAIL_FACTOR, 12 phi, ECP 203-2025 Table 4-7). The longitudinal lap is the app's own
+     * lap-length function when the caller passes the strengths the column was designed with, and no lap at all when it
+     * does not: a 60 phi constant is not a substitute for a length the code gives.
+     */
+    fun columnBbsAllowances(lapIssued: Boolean): String = if (lapIssued)
+        "Ties: two 12 phi hooks per tie (ECP 203-2025 Table 4-7). Longitudinal bars: one lap per bar, from the app's " +
+            "lap-length function at the strengths this column was designed with."
+    else
+        "Ties: two 12 phi hooks per tie (ECP 203-2025 Table 4-7). Longitudinal bars: no lap splice is issued, so each " +
+            "main bar is one story height."
+
+    /**
+     * What the column schedule does not cover, shown next to the table. A non-empty list is a withheld allowance, not a
+     * quantity: the bars are real and their count is right, and the steel is short by one lap per bar.
+     */
+    fun columnBbsWithheld(lapIssued: Boolean): List<String> = if (lapIssued) emptyList() else listOf(
+        "Longitudinal lap not issued: a lap length needs fcu and fy, and this design record carries neither. Each main " +
+            "bar is one story height, so the steel shown is short of one lap per bar."
+    )
+
+    /** Whether a lap can be issued for these strengths. False is the state [columnBbsWithheld] explains in words. */
+    fun columnLapIssued(fcuMpa: Double?, fyMpa: Double?): Boolean =
+        fcuMpa != null && fyMpa != null && fcuMpa > 0.0 && fyMpa > 0.0
+
     /** Why [generateBeamBbs] returns no schedule; shown to the user next to the missing table. */
     const val BEAM_BBS_UNAVAILABLE_REASON =
         "Beam bar bending schedule not issued: cutting lengths (hooks, anchorage, laps, bends) have no verified code basis yet."
@@ -91,8 +117,18 @@ object BbsGenerator {
     /**
      * Generates a Bar Bending Schedule for a designed Column.
      * @param storyHeight_mm Column story height in mm (default 3000mm = 3m)
+     * @param fcuMpa concrete strength the column was designed with, MPa. With [fyMpa] this gives the main bar's lap
+     *   from the app's lap-length function. Null means the lap is not issued: the schedule says so rather than carrying
+     *   a constant, because a lap length is a function of these two strengths and nothing else.
+     * @param fyMpa steel yield strength the column was designed with, MPa.
      */
-    fun generateColumnBbs(mark: String, result: ColumnResult, storyHeight_mm: Double = 3000.0): List<BbsEntry> {
+    fun generateColumnBbs(
+        mark: String,
+        result: ColumnResult,
+        storyHeight_mm: Double = 3000.0,
+        fcuMpa: Double? = null,
+        fyMpa: Double? = null
+    ): List<BbsEntry> {
         // ── InputGuard: حراس المدخلات — لا حساب على مدخلات غير صالحة ──
         InputGuard.notBlank("memberMark", mark)
         InputGuard.positive("width", result.width)               // mm
@@ -110,8 +146,9 @@ object BbsGenerator {
         }
         InputGuard.inRange("columnHeight", h, 500.0, 30000.0)  // mm
 
-        // Longitudinal Bars — full height + 60φ lap splice
-        val mainLen = h + 60 * result.reinforcement.diameter
+        // Longitudinal Bars — one story height plus one lap per bar, when the strengths that give the lap are known.
+        val lapMm = columnLapMm(result, fcuMpa, fyMpa)
+        val mainLen = h + lapMm
         entries.add(BbsEntry(
             memberMark = mark, barMark = "01",
             diameter = result.reinforcement.diameter,
@@ -120,12 +157,15 @@ object BbsGenerator {
             totalWeightKg = result.reinforcement.numBars * mainLen / 1000.0 * (result.reinforcement.diameter.toDouble().pow(2)/162.0)
         ))
 
-        // Ties
+        // Ties: perimeter between the 40 mm cover lines plus two hooks. The hook tail is the app's sourced rule
+        // (CombinedTopBar.HOOK_TAIL_FACTOR, 12 phi, ECP 203-2025 Table 4-7) applied to both ends of the closed tie.
+        // The flat 200 mm this replaced was the same shape of unsourced constant the beam schedule was withheld for.
         val a = result.width - 80.0
         val b = result.depth - 80.0
         InputGuard.require(a > 0.0, "Tie clear width must be positive (width=${result.width} > 80mm)")
         InputGuard.require(b > 0.0, "Tie clear depth must be positive (depth=${result.depth} > 80mm)")
-        val tieLen = 2 * (a + b) + 200.0
+        val tieHookMm = 2 * CombinedTopBar.HOOK_TAIL_FACTOR * result.stirrups.diameter
+        val tieLen = 2 * (a + b) + tieHookMm
         var tieCount = 0
         result.stirrups.zones.forEach { zone ->
             val zoneLen = zone.endLocation - zone.startLocation
@@ -145,8 +185,31 @@ object BbsGenerator {
     }
 
     /**
+     * One lap length for a column main bar, mm, from the app's lap-length function: 1.3 lb under ECP and Class B under
+     * SBC 304 / ACI 318, the same rule the slab and flat slab schedules use. Zero when the caller has no strengths, which
+     * is the withheld state [columnBbsWithheld] reports in words.
+     *
+     * A column bar is vertical, so the top-bar factor does not apply: it needs more than 300 mm of fresh concrete below
+     * the bar, which a column bar never has. Role.BOTTOM is how that is said here.
+     */
+    private fun columnLapMm(result: ColumnResult, fcuMpa: Double?, fyMpa: Double?): Double {
+        if (!columnLapIssued(fcuMpa, fyMpa)) return 0.0
+        val ctx = SlabBarDetailing.CodeContext(
+            code = when (result.code) {
+                DesignCode.ECP -> SlabBarDetailing.Code.ECP
+                DesignCode.SBC -> SlabBarDetailing.Code.SBC
+                DesignCode.ACI -> SlabBarDetailing.Code.ACI
+            },
+            fcuMpa = fcuMpa!!,
+            fyMpa = fyMpa!!
+        )
+        return SlabBarDetailing.lapLengthMm(ctx, result.reinforcement.diameter.toInt(), SlabBarDetailing.Role.BOTTOM)
+    }
+
+    /**
      * Comparison note only, not detailing: net straight bar lengths between the cover lines (no bends, hooks, anchorage or laps),
-     * with the cover the design used. The footing bar bending schedule itself is NOT ISSUED because those allowances have no verified basis.
+     * with the cover the design used. The footing bar schedule is issued separately by [generateFootingBbs] and carries its own
+     * allowances, so this figure is not that schedule and the two are not expected to match.
      */
     fun footingNetLengthNote(result: FootingResult): String {
         val c = result.coverMm
@@ -155,7 +218,7 @@ object BbsGenerator {
         val kg = (result.barsX * netX + result.barsY * netY) / 1000.0 * (result.barDiameter.toDouble().pow(2) / 162.0)
         return "Net straight lengths only (comparison, not a cutting schedule): X ${result.barsX} x ${"%.0f".format(netX)} mm, " +
             "Y ${result.barsY} x ${"%.0f".format(netY)} mm, cover ${"%.0f".format(c)} mm; net steel ${"%.1f".format(kg)} kg. " +
-            "The quantity table steel uses the plan dimensions without cover, bends, hooks or laps, so the two figures are not expected to match."
+            "The quantity table steel runs the same bars over the plan dimensions without deducting the cover, so it is the larger of the two."
     }
 
     /**
@@ -174,31 +237,32 @@ object BbsGenerator {
         val entries = mutableListOf<BbsEntry>()
         val lx = result.length
         val ly = result.width
-        val t = result.thickness
 
-        // Bottom X (Shape Code 21 - L bar): bar length = lx - 2×cover + 2×(t - cover) bend-up
-        // The cover the design ran on (FootingResult.coverMm), so the schedule agrees with the design and the sheet. 75 mm only when a
-        // result carries none.
+        // Bottom bars, both directions: cover to cover, straight. The cover is the one the design ran on
+        // (FootingResult.coverMm), so the schedule agrees with the design and the sheet; 75 mm only when a result
+        // carries none.
+        //
+        // The bend-up this schedule used to add - 2 x (t - cover) on every bar - is removed until a clause is behind it.
+        // It was an unsourced allowance that made the schedule 35 per cent heavier than the quantity table on a
+        // 2000 x 2000 x 500 footing. The bent-up-bar row brings it back from a sourced rule; an under-stated schedule
+        // is honest, an invented allowance is not.
         val coverMm = if (result.coverMm > 0.0) result.coverMm else 75.0
-        val bendUpLen = t - coverMm
-        InputGuard.require(bendUpLen > 0, "Footing bend-up length must be positive (thickness > cover)")
-        val lenX = (lx - 2 * coverMm) + 2 * bendUpLen
+        val lenX = (lx - 2 * coverMm).coerceAtLeast(0.0)
+        val lenY = (ly - 2 * coverMm).coerceAtLeast(0.0)
+        InputGuard.require(lenX > 0.0 && lenY > 0.0, "Footing bar length must be positive (plan dimension > 2 x cover)")
         entries.add(BbsEntry(
             memberMark = mark, barMark = "01",
             diameter = result.barDiameter,
-            shapeCode = 21, count = result.barsX,
-            lengthA = lx - 2 * coverMm, lengthB = bendUpLen,
+            shapeCode = 0, count = result.barsX,
+            lengthA = lenX,
             totalLengthPerBar = lenX,
             totalWeightKg = result.barsX * lenX / 1000.0 * (result.barDiameter.toDouble().pow(2)/162.0)
         ))
-
-        // Bottom Y
-        val lenY = (ly - 2 * coverMm) + 2 * bendUpLen
         entries.add(BbsEntry(
             memberMark = mark, barMark = "02",
             diameter = result.barDiameter,
-            shapeCode = 21, count = result.barsY,
-            lengthA = ly - 2 * coverMm, lengthB = bendUpLen,
+            shapeCode = 0, count = result.barsY,
+            lengthA = lenY,
             totalLengthPerBar = lenY,
             totalWeightKg = result.barsY * lenY / 1000.0 * (result.barDiameter.toDouble().pow(2)/162.0)
         ))
@@ -937,8 +1001,11 @@ object BbsGenerator {
         entries.addAll(generateFootingBbs("$mark-F1", result.footing1).mapIndexed { i, e -> e.copy(barMark = "1${i + 1}") })
         entries.addAll(generateFootingBbs("$mark-F2", result.footing2).mapIndexed { i, e -> e.copy(barMark = "2${i + 1}") })
 
-        val strapLength = distanceMm +
-            2 * 40 * result.strapBottomReinforcement.diameter
+        // Strap bars span the distance between the pads, straight. The 2 x 40d end anchorage this schedule used to add
+        // is removed with the footing bend-up: a number with no clause behind it. The priced figure this app stores
+        // (CalculatorEngine.padSteelKg and strapBarsKg) measures these same bars, so the strap basis sentence printed
+        // beside that figure - that it is this schedule's total - is true.
+        val strapLength = distanceMm
         val bottom = result.strapBottomReinforcement
         if (bottom.numBars > 0) {
             entries.add(
@@ -953,7 +1020,7 @@ object BbsGenerator {
             )
         }
         val top = result.strapTopReinforcement
-        val topLength = distanceMm + 2 * 40 * top.diameter
+        val topLength = distanceMm
         if (top.numBars > 0) {
             entries.add(
                 BbsEntry(
@@ -1104,47 +1171,55 @@ object BbsGenerator {
         val entries = mutableListOf<BbsEntry>()
         var barMark = 1
 
-        fun addRow(designation: String, barLengthMm: Double) {
-            val match = Regex("(\\d+)\\s*[ØOΦφ]?\\s*(\\d+)").find(designation) ?: return
-            val count = match.groupValues[1].toIntOrNull() ?: return
-            val dia = match.groupValues[2].toIntOrNull() ?: return
-            if (count <= 0 || dia <= 0 || barLengthMm <= 0.0) return
-            val total = barLengthMm  // straight bar as placed (L or B minus 2 cover); no hook: the design reference draws these bars without one
+        // The bars come from the design (count and diameter), never out of the designation string: that string is a
+        // display artefact this app writes, and reading a quantity back out of it meant a wording change could drop a
+        // row and print a smaller total with no warning. A group the design holds no bars for is reported by
+        // [combinedFootingBbsWithheld], never dropped in silence.
+        fun addRow(count: Int, dia: Int, barLengthMm: Double, hookMm: Double = 0.0) {
+            if (count <= 0 || dia <= 0) return
+            val total = barLengthMm + hookMm
+            if (total <= 0.0) return
             entries.add(
                 BbsEntry(
                     memberMark = mark,
                     barMark = String.format(java.util.Locale.US, "%02d", barMark++),
                     diameter = dia, shapeCode = 0, count = count,
-                    lengthA = barLengthMm,
+                    lengthA = barLengthMm, lengthB = hookMm,
                     totalLengthPerBar = total,
                     totalWeightKg = count * total / 1000.0 * (dia.toDouble().pow(2) / 162.0)
                 )
             )
         }
 
-        addRow(result.longBottomBars, CombinedTopBar.straightMm(lengthMm, coverMm))
-        run {
-            val match = Regex("(\\d+)\\s*[ØOΦφ]?\\s*(\\d+)").find(result.longTopBars) ?: return@run
-            val count = match.groupValues[1].toIntOrNull() ?: return@run
-            val dia = match.groupValues[2].toIntOrNull() ?: return@run
-            if (count <= 0 || dia <= 0) return@run
-            val straight = CombinedTopBar.straightMm(lengthMm, coverMm)
-            val hook = CombinedTopBar.hookMm(dia.toDouble(), result.footingThickness, coverMm)
-            if (straight <= 0.0) return@run
-            val total = straight + hook
-            entries.add(
-                BbsEntry(
-                    memberMark = mark,
-                    barMark = String.format(java.util.Locale.US, "%02d", barMark++),
-                    diameter = dia, shapeCode = 0, count = count,
-                    lengthA = straight, lengthB = hook,
-                    totalLengthPerBar = total,
-                    totalWeightKg = count * total / 1000.0 * (dia.toDouble().pow(2) / 162.0)
-                )
+        // Bottom longitudinal: cover to cover, straight (the design reference draws these bars without a hook).
+        addRow(result.longBottomBarCount, result.longBottomBarDia, CombinedTopBar.straightMm(lengthMm, coverMm))
+        // Top (hogging): cover to cover plus one 90 deg hook per bar when it fits between the cover layers.
+        val topDia = result.longTopBarDia
+        if (result.longTopBarCount > 0 && topDia > 0) {
+            addRow(
+                result.longTopBarCount, topDia,
+                CombinedTopBar.straightMm(lengthMm, coverMm),
+                CombinedTopBar.hookMm(topDia.toDouble(), result.footingThickness, coverMm)
             )
         }
-        addRow(result.transBottomBars, CombinedTopBar.straightMm(widthMm, coverMm))
+        // Transverse bottom: cover to cover across the width, straight.
+        addRow(result.transBottomBarCount, result.transBottomBarDia, CombinedTopBar.straightMm(widthMm, coverMm))
         return entries
+    }
+
+    /**
+     * Bar groups the design holds no count and diameter for, so the combined footing schedule cannot issue that row.
+     * The caller prints these where the schedule is shown: a missing group must read as missing, never as a shorter
+     * total. A top mat the design does not require (longTopAs = 0) is not a missing group and is not reported.
+     */
+    fun combinedFootingBbsWithheld(result: CombinedFootingResult): List<String> = buildList {
+        val partial = "the schedule total is partial"
+        if (result.longBottomAs > 0.0 && (result.longBottomBarCount <= 0 || result.longBottomBarDia <= 0))
+            add("Combined footing bottom longitudinal bars: the design holds no bar count or diameter for this group, so the row is not issued ($partial)")
+        if (result.longTopAs > 0.0 && (result.longTopBarCount <= 0 || result.longTopBarDia <= 0))
+            add("Combined footing top bars: the design holds no bar count or diameter for this group, so the row is not issued ($partial)")
+        if (result.transBottomAs > 0.0 && (result.transBottomBarCount <= 0 || result.transBottomBarDia <= 0))
+            add("Combined footing transverse bottom bars: the design holds no bar count or diameter for this group, so the row is not issued ($partial)")
     }
 
     /**

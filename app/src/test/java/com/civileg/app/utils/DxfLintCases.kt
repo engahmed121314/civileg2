@@ -71,6 +71,26 @@ object DxfLintCases {
         LintCase("footing sheet 2.0 x 2.0 m") {
             ElementDxfDrawings.footingSheet("FOOTING SQ", 2000.0, 2000.0, 500.0, 75.0, 16.0, 200.0, 300.0, 500.0, fyMpa = 400.0, fcuMpa = 30.0)
         },
+        // The sheet from the field report: the 2.0 x 2.0 m footing as the app draws it when the review notes are on
+        // it. The notes are the ones FootingViewModel passes on the real export path, not text written to look like
+        // the screenshot, and the schedule total row is drawn by footingSheet itself, so this case draws the same
+        // sheet that was photographed rather than the same element with an empty notes block.
+        LintCase("footing sheet 2.0 x 2.0 m with the review notes") {
+            ElementDxfDrawings.footingSheet(
+                title = "FOOTING ISOLATED",
+                widthMm = 2000.0, lengthMm = 2000.0, thicknessMm = 500.0,
+                coverMm = 75.0, barDiaMm = 16.0, barSpacingMm = 200.0,
+                columnWidthMm = 300.0, columnDepthMm = 500.0,
+                fyMpa = 400.0, fcuMpa = 30.0,
+                reviewNotes = listOf(
+                    "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                    "Cover 75 mm from the calc",
+                    "Bar values: SBC 304-CR-2018 Table 25.3.1 (90 deg hook 12 db, bend 6 db)",
+                    "Same bars both directions (the calc gives one spacing)",
+                    "Pile and footing calcs, bearing and punching are assessed on the result page, not by this drawing. Cut lengths PRELIMINARY; steel cost NOT ISSUED"
+                )
+            )
+        },
         LintCase("footing sheet 1.8 x 2.6 m") {
             ElementDxfDrawings.footingSheet("FOOTING RECT", 1800.0, 2600.0, 600.0, 75.0, 16.0, 200.0, 300.0, 500.0, fyMpa = 400.0, fcuMpa = 30.0)
         },

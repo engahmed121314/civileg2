@@ -57,6 +57,8 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.ColumnViewModel
 import com.civileg.app.ui.compose.components.common.BbsTableCard
+import com.civileg.app.ui.compose.components.common.SteelBasisNote
+import com.civileg.app.domain.calculations.base.ColumnSteelBasis
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.drawings.columnDrawingSummary
@@ -327,7 +329,7 @@ fun ColumnScreen(
                             AppText(stringResource(R.string.column_slenderness_required), style = MaterialTheme.typography.labelSmall)
                             Spacer(Modifier.height(8.dp))
                             AppText(stringResource(R.string.column_bracing), style = MaterialTheme.typography.labelMedium)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                            ChipRow {
                                 FilterChip(
                                     selected = uiState.bracing == "BRACED",
                                     onClick = { viewModel.updateBracing(if (uiState.bracing == "BRACED") "" else "BRACED") },
@@ -341,7 +343,7 @@ fun ColumnScreen(
                             }
                             Spacer(Modifier.height(8.dp))
                             AppText(stringResource(R.string.column_end_condition), style = MaterialTheme.typography.labelMedium)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                            ChipRow {
                                 listOf(
                                     "FIXED_FIXED" to R.string.column_end_fixed_fixed,
                                     "FIXED_PINNED" to R.string.column_end_fixed_pinned,
@@ -1022,6 +1024,7 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
             AppText(stringResource(R.string.column_quantities), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ResultDataRow(stringResource(R.string.column_concrete_vol), String.format("%.3f m³", result.concreteVolume))
             ResultDataRow(stringResource(R.string.column_steel_weight), String.format("%.2f kg", result.steelWeight))
+            SteelBasisNote(ColumnSteelBasis.NOTE, R.string.column_steel_basis)
             ResultDataRow(stringResource(R.string.column_estimated_cost), stringResource(R.string.column_cost_unavailable))
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f))
@@ -1215,7 +1218,7 @@ private fun loadComboLabel(combo: LoadCombination): String {
 @Composable
 private fun LoadCombinationSelector(selected: LoadCombination, code: com.civileg.app.domain.entities.DesignCode, onSelected: (LoadCombination) -> Unit) {
     AppText(stringResource(R.string.column_load_combo), style = MaterialTheme.typography.labelMedium)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+    ChipRow {
         LoadCombination.getByCode(code).forEach { combo ->
             FilterChip(
                 selected = combo == selected,
@@ -1226,6 +1229,22 @@ private fun LoadCombinationSelector(selected: LoadCombination, code: com.civileg
             )
         }
     }
+}
+
+/**
+ * A row of chips that WRAPS instead of scrolling. The three chip rows on this page used to sit in a horizontally
+ * scrollable Row, so a chip that did not fit stayed past the visible edge and the reader saw a label cut in the middle
+ * of its text - a broken string at the top of the page, with the full text repeated underneath it. A wrapping row puts
+ * the chip on the next line instead, and a label wider than the card wraps inside its own chip, so nothing is cut.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChipRow(content: @Composable () -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) { content() }
 }
 
 private fun generateBarPositions(width: Double, depth: Double, numBars: Int, diameter: Double, isCircular: Boolean = false, cover: Double = 40.0): List<BarInfo> {

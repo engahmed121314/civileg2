@@ -1,7 +1,8 @@
 package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.layout.fillMaxSize
-import com.civileg.app.ui.compose.components.localizedCheckName
+import com.civileg.app.ui.compose.components.SafetyChecksCard
+import com.civileg.app.ui.compose.components.cardRow
 import com.civileg.app.ui.responsive.dimens
 
 import com.civileg.app.domain.entities.DesignCode
@@ -37,6 +38,8 @@ import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.viewmodel.FootingViewModel
 import com.civileg.app.ui.compose.components.common.BbsTableCard
+import com.civileg.app.ui.compose.components.common.SteelBasisNote
+import com.civileg.app.domain.calculations.base.FootingSteelBasis
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.drawings.footingDrawingSummary
@@ -527,6 +530,7 @@ fun FootingScreen(
                             ResultRow(stringResource(R.string.footing_thickness_label2), "${res.thickness.toInt()} mm")
                             ResultRow(stringResource(R.string.column_concrete_vol), "${"%.2f".format(res.concreteVolume)} m³")
                             ResultRow(stringResource(R.string.column_steel_weight), "${"%.2f".format(res.steelWeight)} kg")
+                            SteelBasisNote(FootingSteelBasis.NOTE, R.string.footing_steel_basis)
                             ResultRow(stringResource(R.string.footing_allowable_pressure), "${"%.1f".format(res.allowablePressure)} kN/m²")
                             ResultRow(stringResource(R.string.column_estimated_cost), "Unavailable (no price basis)")
                             if (selectedType == CalculatorEngine.FootingType.COMBINED) {
@@ -593,53 +597,19 @@ fun FootingScreen(
 
                 if (res.safetyChecks.isNotEmpty()) {
                     item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                AppText(
-                                    stringResource(R.string.safety_checks),
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        AppText(
-                                            if (check.isSafe) "✓" else if (check.notAssessed) "?" else "✗",
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else if (check.notAssessed) Color(0xFFEF6C00) else Color(0xFFC62828),
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp
-                                        )
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                                            AppText(localizedCheckName(check.name), fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontWeight = FontWeight.Medium)
-                                            AppText(
-                                                if (check.notAssessed) "غير مقيّم / Not assessed" else "\u2066${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}\u2069",
-                                                fontSize = 11.sp,
-                                                color = if (check.notAssessed) Color(0xFFEF6C00) else MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            if (check.notAssessed) {
-                                                res.assessmentIncomplete.orEmpty().forEach { reason ->
-                                                    AppText(reason, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = Color(0xFFEF6C00))
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                // Nov 29 rule: not-computed checks get a plain note, no row.
-                                res.assessmentIncomplete.orEmpty().forEach { reason ->
-                                    AppText(reason, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
+                        SafetyChecksCard(
+                            title = stringResource(R.string.safety_checks),
+                            // Every check the engine produced, in its order. A check that did not run keeps its row and states
+                            // its reason; the filter that dropped those rows made the page read as if everything had been checked.
+                            rows = res.safetyChecks.map { it.cardRow() },
+                            // The combined footing repeats each column's punching reason in assessmentIncomplete with a "Column 1:"
+                            // tag. That reason is already on the Punching Shear row, so the tagged copy is not printed twice; a
+                            // result-level reason no check carries (the ECP rigid-footing condition, 6-7-3-2) stays.
+                            notes = res.assessmentIncomplete.orEmpty().filterNot { note ->
+                                val body = note.substringAfter(": ", note)
+                                res.safetyChecks.any { it.notAssessed && body == it.reason.orEmpty() && body.isNotBlank() }
                             }
-                        }
+                        )
                     }
                 }
 

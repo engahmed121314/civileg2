@@ -155,6 +155,8 @@ data class ReportsQCState(
     val totalInspections: Int = 0,
     val passedInspections: Int = 0,
     val failedInspections: Int = 0,
+    /** Records that hold no result yet. Counted separately so neither of the two above absorbs them. */
+    val noResultInspections: Int = 0,
     val successRate: Double = 0.0,
     val records: List<QualityRecord> = emptyList(),
     val categorySummary: List<CategorySummary> = emptyList(),
@@ -211,16 +213,22 @@ class QualityEngineerViewModel @Inject constructor(
         viewModelScope.launch {
             combine(
                 qualityDao.getAllRecords(),
-                qualityDao.countAll(),
-                qualityDao.countPassed(),
                 qualityDao.getCategorySummary(),
                 qualityDao.getDailyTrend()
-            ) { records, total, passed, summary, trend ->
+            ) { records, summary, trend ->
+                // Counted from the records themselves so the three states are never derived from
+                // each other: a record with no result is neither a pass nor a failure, and
+                // "total - passed" would silently make it a failure again.
+                val passed = records.count { it.status == QualityRecord.STATUS_PASSED }
+                val failed = records.count { it.status == QualityRecord.STATUS_FAILED }
+                val noResult = records.count { it.status == QualityRecord.STATUS_NO_RESULT }
+                val decided = passed + failed
                 ReportsQCState(
-                    totalInspections = total,
+                    totalInspections = records.size,
                     passedInspections = passed,
-                    failedInspections = total - passed,
-                    successRate = if (total > 0) passed * 100.0 / total else 0.0,
+                    failedInspections = failed,
+                    noResultInspections = noResult,
+                    successRate = if (decided > 0) passed * 100.0 / decided else 0.0,
                     records = records,
                     categorySummary = summary,
                     dailyTrend = trend
@@ -766,6 +774,7 @@ class QualityEngineerViewModel @Inject constructor(
                 elementId = elementId,
                 designCode = QualityControlEngine.codeName(code),
                 passed = outcome.passed,
+                status = if (outcome.passed) QualityRecord.STATUS_PASSED else QualityRecord.STATUS_FAILED,
                 utilizationRatio = outcome.utilizationRatio,
                 summary = outcome.summary,
                 dataJson = gson.toJson(
@@ -993,7 +1002,7 @@ class QualityEngineerViewModel @Inject constructor(
                 val records = qualityDao.getAllRecords().first()
                 val backup = mapOf(
                     "exportedAt" to System.currentTimeMillis(),
-                    "version" to 1,
+                    "version" to 2,
                     "records" to records.map { r ->
                         mapOf(
                             "id" to r.id,
@@ -1002,6 +1011,7 @@ class QualityEngineerViewModel @Inject constructor(
                             "elementId" to r.elementId,
                             "designCode" to r.designCode,
                             "passed" to r.passed,
+                            "status" to r.status,
                             "utilizationRatio" to r.utilizationRatio,
                             "summary" to r.summary,
                             "dataJson" to r.dataJson,
@@ -1053,6 +1063,7 @@ class QualityEngineerViewModel @Inject constructor(
                         elementId = m.get("elementId")?.asString ?: "",
                         designCode = m.get("designCode")?.asString ?: "ECP",
                         passed = m.get("passed")?.asBoolean ?: false,
+                        status = importedStatus(m),
                         utilizationRatio = m.get("utilizationRatio")?.asDouble ?: 0.0,
                         summary = m.get("summary")?.asString ?: "",
                         dataJson = m.get("dataJson")?.asString ?: "{}",
@@ -1130,6 +1141,22 @@ class QualityEngineerViewModel @Inject constructor(
         runCatching { gson.fromJson(json, Array<String>::class.java)?.toList() }
             .getOrNull() ?: emptyList()
 
+    /**
+     * The verdict a backup record carries.
+     *
+     * A backup that says nothing about the outcome imports as [QualityRecord.STATUS_NO_RESULT],
+     * never as a failure: the record was imported, but no check has been run for it. Backups
+     * written before the status field existed carry only `passed`, and those are read as the
+     * pass or failure they always meant.
+     */
+    private fun importedStatus(m: com.google.gson.JsonObject): String {
+        val declared = m.get("status")?.takeIf { !it.isJsonNull }?.asString
+        if (declared != null && declared in QualityRecord.ALL_STATUSES) return declared
+        val passed = m.get("passed")?.takeIf { !it.isJsonNull }?.asBoolean
+            ?: return QualityRecord.STATUS_NO_RESULT
+        return if (passed) QualityRecord.STATUS_PASSED else QualityRecord.STATUS_FAILED
+    }
+
     fun importQualityBackupUri(
         context: Context,
         uri: Uri,
@@ -1145,12 +1172,13 @@ class QualityEngineerViewModel @Inject constructor(
                 recordsJson.forEach { element ->
                     val m = element.asJsonObject
                     val record = QualityRecord(
-                        id = 0,
+                        id = m.get("id")?.asLong?.toLong() ?: 0,
                         projectId = m.get("projectId")?.asLong?.toLong() ?: 0,
                         category = m.get("category")?.asString ?: "",
                         elementId = m.get("elementId")?.asString ?: "",
                         designCode = m.get("designCode")?.asString ?: "ECP",
                         passed = m.get("passed")?.asBoolean ?: false,
+                        status = importedStatus(m),
                         utilizationRatio = m.get("utilizationRatio")?.asDouble ?: 0.0,
                         summary = m.get("summary")?.asString ?: "",
                         dataJson = m.get("dataJson")?.asString ?: "{}",
@@ -1255,6 +1283,7 @@ class QualityEngineerViewModel @Inject constructor(
                 resultMap["Session · Total records"] = stats.totalInspections.toString()
                 resultMap["Session · Passed"] = stats.passedInspections.toString()
                 resultMap["Session · Failed"] = stats.failedInspections.toString()
+                resultMap["Session · Awaiting result"] = stats.noResultInspections.toString()
                 resultMap["Session · Success rate"] = "%.1f %%".format(stats.successRate)
                 resultMap["ITP · Total items"] = stats.itpItems.size.toString()
                 resultMap["ITP · Passed"] = stats.itpItems.count { it.status == "passed" }.toString()
@@ -1268,8 +1297,10 @@ class QualityEngineerViewModel @Inject constructor(
                     return@launch
                 }
 
+                // A record with no result keeps the report off SAFE: nothing has been checked for
+                // it, so the report cannot claim the session passed.
                 val isSafe = safetyChecks.all { it.passed } && stats.failedInspections == 0 &&
-                    stats.openNcrCount == 0
+                    stats.noResultInspections == 0 && stats.openNcrCount == 0
                 val photos = loadRecordPhotos(stats.records)
                 val generated = ProfessionalEnglishPdfReporter.generateReport(
                     reportType = ProfessionalEnglishPdfReporter.ReportType.GENERIC,

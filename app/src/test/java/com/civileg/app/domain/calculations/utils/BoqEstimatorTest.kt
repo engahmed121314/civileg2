@@ -168,7 +168,7 @@ class BoqEstimatorTest {
 
     @Test
     fun `hordi slab boq is reported per metre width`() {
-        val rows = BoqEstimator.hordiSlabRows(6.0, 0.35, 42.5, "H1")
+        val rows = BoqEstimator.hordiSlabRows(6.0, 0.35, 42.5, "H1", com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.STRIP_NOTE)
 
         assertEquals(3, rows.size)
         assertEquals(listOf("m3", "kg", "m2"), rows.map { it.unit })
