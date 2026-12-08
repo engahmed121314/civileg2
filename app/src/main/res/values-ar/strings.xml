@@ -2368,6 +2368,7 @@
     <string name="qc_reports_engineer_name">اسم المهندس</string>
     <string name="qc_reports_company_name">اسم الشركة</string>
     <string name="qc_reports_discipline_drawing_preview">معاينة رسم التخصص</string>
+    <string name="qc_preview_illustrative_reinforcement">معاينة توضيحية: التسليح الظاهر في الرسم ثابت وليس تصميماً</string>
     <string name="qc_reports_exporting">جارٍ التصدير...</string>
     <string name="qc_reports_export_pdf_btn">تصدير PDF</string>
     <string name="qc_reports_ncr_export_success">تم تصدير تقرير NCR</string>
