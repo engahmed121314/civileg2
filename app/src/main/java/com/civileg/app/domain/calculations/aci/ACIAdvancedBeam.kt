@@ -68,6 +68,13 @@ class ACIAdvancedBeam {
         inventory: RebarInventory?,
         loadCombination: LoadCombination
     ): AdvancedBeamResult {
+        // The engine designs one shape. Refusing the others by name is the point: echoing the
+        // requested type into the result would stamp a T-Section on a rectangular design.
+        require(sectionType == BeamSectionType.RECTANGULAR) {
+            "The app does not design a ${sectionType.displayName} on this page: the advanced beam designs a rectangular section only / " +
+                "لا يصمم التطبيق مقطع ${sectionType.displayName} في هذه الصفحة: تصميم الكمرة المتقدم لمقطع مستطيل فقط"
+        }
+
         // ── InputGuard: loud failures, no silent zeros (ADR-010) ──
         InputGuard.notNull("beamType", beamType)
         InputGuard.notNull("sectionType", sectionType)

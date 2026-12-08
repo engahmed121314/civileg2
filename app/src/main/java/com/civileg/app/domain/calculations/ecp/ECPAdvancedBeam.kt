@@ -51,7 +51,12 @@ class ECPAdvancedBeam {
     )
 
     /**
-     * تصميم متقدم للكمرات بجميع أنواعها حسب الكود المصري ECP 203
+     * تصميم متقدم للكمرة المستطيلة حسب الكود المصري ECP 203.
+     *
+     * Refuses every section type but RECTANGULAR. The T and L bodies below are complete and tested but
+     * unreachable: no page collects a flange width or thickness, so nothing calls them except their own
+     * row-fit recursion. Wiring them is a product decision, not a repair, so until then the requested
+     * type is refused by name rather than echoed into a rectangular design.
      */
     fun designBeam(
         beamType: BeamType,
@@ -65,6 +70,13 @@ class ECPAdvancedBeam {
         inventory: RebarInventory?,
         loadCombination: LoadCombination
     ): AdvancedBeamResult {
+        // The engine designs one shape. Refusing the others by name is the point: echoing the
+        // requested type into the result would stamp a T-Section on a rectangular design.
+        require(sectionType == BeamSectionType.RECTANGULAR) {
+            "The app does not design a ${sectionType.displayName} on this page: the advanced beam designs a rectangular section only / " +
+                "لا يصمم التطبيق مقطع ${sectionType.displayName} في هذه الصفحة: تصميم الكمرة المتقدم لمقطع مستطيل فقط"
+        }
+
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -221,6 +233,11 @@ class ECPAdvancedBeam {
      * @param inventory مخزون الحديد
      * @param loadCombination مجموعة التحميل
      * @return AdvancedBeamResult مع sectionType = T_SECTION
+     *
+     * Unreachable from the app: [designBeam] refuses every section type but RECTANGULAR, and no page
+     * collects a flange width or thickness, so the only caller is this function's own row-fit recursion.
+     * Kept because it is complete and tested; wiring it needs inputs the page does not have, which is a
+     * product decision rather than a repair.
      */
     fun designTBeam(
         beamType: BeamType,
@@ -450,6 +467,11 @@ class ECPAdvancedBeam {
      * @param inventory مخزون الحديد
      * @param loadCombination مجموعة التحميل
      * @return AdvancedBeamResult مع sectionType = L_SECTION
+     *
+     * Unreachable from the app: [designBeam] refuses every section type but RECTANGULAR, and no page
+     * collects a flange width or thickness, so the only caller is this function's own row-fit recursion.
+     * Kept because it is complete and tested; wiring it needs inputs the page does not have, which is a
+     * product decision rather than a repair.
      */
     fun designLBeam(
         beamType: BeamType,
@@ -655,6 +677,11 @@ class ECPAdvancedBeam {
      * @param liveLoad kN/m
      * @param loadCombination مجموعة التحميل
      * @return AdvancedBeamResult (يستخدم RECTANGULAR لأن DEEP_BEAM غير موجود في الـ enum)
+     *
+     * Unreachable from the app: [designBeam] refuses every section type but RECTANGULAR, and no page
+     * collects a flange width or thickness, so the only caller is this function's own row-fit recursion.
+     * Kept because it is complete and tested; wiring it needs inputs the page does not have, which is a
+     * product decision rather than a repair.
      */
     fun designDeepBeam(
         span: Double,
