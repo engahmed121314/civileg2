@@ -47,3 +47,6 @@ jobs:
         run: python tools/guards/no_page_citations.py
       - name: Run resource strings compile guard
         run: python tools/guards/resource_strings_compile.py
+
+      - name: Run leading-operator guard (no Kotlin line may begin with an operator)
+        run: python tools/guards/leading_operator_continuations.py
