@@ -1,8 +1,7 @@
-package com.civileg.app.viewmodel
+package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.base.FootingDesign
-import com.civileg.app.domain.calculations.ecp.CombinedFootingResult
 import com.civileg.app.domain.calculations.ecp.ECPCombinedFooting
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
@@ -11,12 +10,14 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for CombinedFootingViewModel calculation flow.
+ * Engine tests for the combined footing design path.
  *
- * Tests the ECP combined footing specialized engine and the FootingDesign
- * interface (ACI/SBC) directly via CalculationFactory.
+ * These exercise the ECP combined footing specialised engine and the FootingDesign
+ * interface (ACI/SBC) through CalculationFactory. They do not go through a screen or
+ * a view model: the combined footing page reaches this same engine from
+ * CalculatorEngine.calculateFooting with FootingType.COMBINED.
  */
-class CombinedFootingViewModelTest {
+class CombinedFootingEngineTest {
 
     private lateinit var ecpCombinedFooting: ECPCombinedFooting
     private lateinit var aciFootingDesign: FootingDesign
@@ -263,20 +264,6 @@ class CombinedFootingViewModelTest {
         assertTrue("One-way shear check should be a valid boolean", oneWaySafe || !oneWaySafe)
         assertTrue("Punching col1 check should be a valid boolean", punch1Safe || !punch1Safe)
         assertTrue("Punching col2 check should be a valid boolean", punch2Safe || !punch2Safe)
-    }
-
-    @Test
-    fun `initial CombinedFootingUiState has default values`() {
-        val initial = CombinedFootingUiState()
-        assertEquals("1500", initial.p1)
-        assertEquals("2000", initial.p2)
-        assertEquals("400", initial.col1Width)
-        assertEquals("5000", initial.distanceBetweenColumns)
-        assertEquals("200", initial.soilBearingCapacity)
-        assertEquals("ECP", initial.designCode)
-        assertNull(initial.result)
-        assertFalse(initial.isLoading)
-        assertTrue(initial.errors.isEmpty())
     }
 
     @Test(expected = IllegalArgumentException::class)
