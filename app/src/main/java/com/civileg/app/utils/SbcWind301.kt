@@ -40,13 +40,20 @@ object SbcWind301 {
 
     /** Kz per Table 27-2 note 1: 2.01 (z/zg)^(2/alpha) for 5 m <= z <= zg, 5 m value below 5 m (table row 0-5 m: B 0.59, C 0.86, D 1.04). */
     fun kz(exposure: SbcExposure, z: Double): Double {
-        val zz = z.coerceAtLeast(5.0).coerceAtMost(exposure.zg)
+        val zz = kzHeight(exposure, z)
         return 2.01 * (zz / exposure.zg).pow(2.0 / exposure.alpha)
     }
 
+    /** The height Kz is evaluated at: the 5 m value below 5 m, and the zg value above zg (Table 27-2 note 1). */
+    fun kzHeight(exposure: SbcExposure, z: Double): Double = z.coerceAtLeast(5.0).coerceAtMost(exposure.zg)
+
     /** Eq 27-1 in kN/m2. */
     fun qz(exposure: SbcExposure, z: Double, v: Double, kzt: Double = 1.0, kd: Double = KD_BUILDING_MWFRS): Double =
-        0.613 * kz(exposure, z) * kzt * kd * v * v / 1000.0
+        qzFromKz(kz(exposure, z), v, kzt, kd)
+
+    /** Eq 27-1 in kN/m2 from an already computed Kz, so one Kz value drives both Vz and qz. */
+    fun qzFromKz(kz: Double, v: Double, kzt: Double = 1.0, kd: Double = KD_BUILDING_MWFRS): Double =
+        0.613 * kz * kzt * kd * v * v / 1000.0
 
     /** Leeward wall Cp, Figure 27-2: L/B 0-1 -> -0.5, 2 -> -0.3, >=4 -> -0.2, linear between. */
     fun cpLeeward(lOverB: Double): Double = when {
@@ -57,6 +64,9 @@ object SbcWind301 {
     }
     const val CP_WINDWARD = 0.8
     const val CP_SIDE = -0.7
+    /** The shape basis the Cp values assume; printed on the result sheet so a non-rectangular building is not
+     *  silently analysed as a rectangular one. */
+    const val CP_BASIS = "Cp: rectangular enclosed building, SBC 301 Figure 27-2 (windward +0.8, side -0.7, leeward by L/B, roof most negative)"
 
     /**
      * Most negative roof Cp of Figure 27-2 (use with qh). theta < 10 deg: h/L <= 0.5 gives -0.9 (0 to h/2, windward edge), h/L >= 1 gives -1.3 (0 to h/2),
