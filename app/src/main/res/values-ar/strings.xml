@@ -3893,7 +3893,7 @@
     <string name="steel_anchor_bolt_dia">قطر البرغي (mm)</string>
     <string name="steel_anchor_hole_dia">قطر الخرم (mm)</string>
 
-    <string name="column_cover_inputs_title">الغطاء الخرساني: جدول 4-13 وجدول 2-21 من الكود المصري 203-2025</string>
+    <string name="column_cover_inputs_title">الغطاء الخرساني: جدول 4-13 وجدول 2-21</string>
     <string name="column_cover_class_question">قسم تعرض سطح الشد، جدول 4-11. يحدد الغطاء من جدول 4-13 بالقسم وfcu، وأقصى عرض شرخ من جدول 4-12.</string>
     <string name="column_cover_condition_question">الظروف البيئية المحيطة، جدول 2-21. تحدد حد الديمومة بالبند 2-4-3-2-7 الذي يُقارن به غطاء جدول 4-13، والأكبر منهما هو الغطاء.</string>
     <string name="column_cover_class_missing">لا تصميم بعد: قسم تعرض سطح الشد غير مختار. يحدد الغطاء من جدول 4-13 بالقسم وfcu، وأقصى عرض شرخ من جدول 4-12، وهي 0.30 و0.20 و0.15 و0.10 مم للأقسام من 1 إلى 4. اختره أعلاه ليُجرى التصميم.</string>

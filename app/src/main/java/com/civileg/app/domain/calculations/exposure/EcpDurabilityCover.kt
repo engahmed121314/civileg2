@@ -1,7 +1,7 @@
 package com.civileg.app.domain.calculations.exposure
 
 /**
- * ECP 203-2025 Table 2-21, «متطلبات الخرسانة المسلحة والخرسانة سابقة الإجهاد التي تتعرض للصدأ الناتج من الكربنة»:
+ * ECP 203 Table 2-21, «متطلبات الخرسانة المسلحة والخرسانة سابقة الإجهاد التي تتعرض للصدأ الناتج من الكربنة»:
  * the minimum cover against carbonation-induced corrosion, keyed on the environmental condition of the element.
  *
  * This is not the axis Table 4-11 uses. Table 4-11 classes an element by what protects its tension surface and gives
@@ -9,7 +9,7 @@ package com.civileg.app.domain.calculations.exposure
  * clause 2-4-3-2-7 makes the larger of the two govern. No exposure class can produce a row here, which is why the page
  * asks both questions.
  *
- * Read from the print, PDF 60, printed page 32-2. The cover column prints a plain value and a bracketed one, and the
+ * Read from the print. The cover column prints a plain value and a bracketed one, and the
  * table's footnote ** says the bracketed value is for prestressed concrete, so a reinforced column takes the plain
  * one: 20, 25, 35, 35 and 40 mm.
  *

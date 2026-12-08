@@ -74,7 +74,7 @@ sealed class CoverOutcome {
  * ACI 318 carries the same table; the app evaluates the ACI path from the SBC 304-CR-18 text, so both codes read
  * the same rows here and the row string says so.
  *
- * ECP reads the general group of ECP 203-2025 Table 4-13, the group for all elements except walls and solid
+ * ECP reads the general group of ECP 203 Table 4-13, the group for all elements except walls and solid
  * slabs, keyed on the exposure class of the tension surface and on fcu. That read lives in EcpColumnCover; this
  * function refuses unless the caller supplies EcpColumnInputs, and the ECP page keeps the cover path it had
  * before this rule until it is wired.
@@ -111,11 +111,11 @@ object ColumnCoverRule {
         // that rule is written down, and EcpColumnCover takes that greater against Table 4-13.
         DesignCode.ECP -> if (ecp == null) {
             CoverOutcome.Refused(
-                reasonEn = "No cover is given here: ECP 203-2025 gives a column its cover in Table 4-13, in the " +
+                reasonEn = "No cover is given here: ECP 203 gives a column its cover in Table 4-13, in the " +
                     "group for all elements except walls and solid slabs, read from the exposure class of the " +
                     "tension surface and from fcu. This screen does not collect that class, so no row is read " +
                     "and no cover is guessed.",
-                reasonAr = "لا يُعطى غطاء هنا: الكود المصري 203-2025 يعطي العمود غطاءه من جدول 4-13، في مجموعة " +
+                reasonAr = "لا يُعطى غطاء هنا: الكود المصري يعطي العمود غطاءه من جدول 4-13، في مجموعة " +
                     "كل العناصر عدا الحوائط والبلاطات المصمتة، مقروءاً من قسم تعرض سطح الشد ومن fcu. هذه الشاشة " +
                     "لا تجمع ذلك القسم، فلا يُقرأ صف ولا يُخمَّن غطاء."
             )

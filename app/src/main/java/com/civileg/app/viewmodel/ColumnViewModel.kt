@@ -70,13 +70,13 @@ data class ColumnUiState(
     val designCode: DesignCode = DesignCode.ECP,
     val loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
     /**
-     * ECP 203-2025 Table 4-11 exposure class of the tension surface, 1 to 4. Null means the page has not been
+     * ECP 203 Table 4-11 exposure class of the tension surface, 1 to 4. Null means the page has not been
      * answered: there is no default, because a cover read from a class nobody chose is a fabricated input, and on a
      * cover it stays silent because 40 mm looks plausible.
      */
     val exposureClass: EcpExposureClass? = null,
     /**
-     * ECP 203-2025 Table 2-21 environmental condition: the durability floor of clause 2-4-3-2-7, which the Table 4-13
+     * ECP 203 Table 2-21 environmental condition: the durability floor of clause 2-4-3-2-7, which the Table 4-13
      * cover is compared against. Null means the page has not been answered.
      */
     val durabilityCondition: EcpCarbonationCondition? = null,
@@ -896,9 +896,9 @@ class ColumnViewModel @Inject constructor(
  * language, because a refusal that lives only in a log is a refusal the engineer never sees.
  */
 sealed class CoverRefusal {
-    /** The exposure class of the tension surface (ECP 203-2025 Table 4-11) is not chosen. */
+    /** The exposure class of the tension surface (ECP 203 Table 4-11) is not chosen. */
     object ExposureClassMissing : CoverRefusal()
-    /** The environmental condition (ECP 203-2025 Table 2-21) is not chosen. */
+    /** The environmental condition (ECP 203 Table 2-21) is not chosen. */
     object DurabilityConditionMissing : CoverRefusal()
     /** The cover rule itself refused and carries its own reason in both languages. */
     data class RuleRefused(val reasonEn: String, val reasonAr: String) : CoverRefusal()

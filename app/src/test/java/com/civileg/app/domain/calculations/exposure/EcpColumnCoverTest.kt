@@ -7,7 +7,7 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 /**
- * ECP 203-2025 Table 4-13, the general group for all elements except walls and solid slabs, which is the group a
+ * ECP 203 Table 4-13, the general group for all elements except walls and solid slabs, which is the group a
  * column reads: fcu above 25 gives 20, 25, 30, 40 mm for exposure classes 1 to 4, fcu at or below 25 gives
  * 25, 30, 35, 45. The footnote raises the cover to the largest bar diameter, and clause 2-4-3-2-7 lets the
  * durability tables govern when they are larger. Table 4-12's Wkmax is keyed on the same four classes.

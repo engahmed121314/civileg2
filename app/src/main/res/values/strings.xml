@@ -3886,7 +3886,7 @@
     <string name="steel_anchor_bolt_dia">Bolt diameter (mm)</string>
     <string name="steel_anchor_hole_dia">Hole diameter (mm)</string>
 
-    <string name="column_cover_inputs_title">Concrete cover: ECP 203-2025 Table 4-13 and Table 2-21</string>
+    <string name="column_cover_inputs_title">Concrete cover: Table 4-13 and Table 2-21</string>
     <string name="column_cover_class_question">Exposure class of the tension surface, Table 4-11. It decides the cover from Table 4-13, by class and fcu, and the maximum crack width from Table 4-12.</string>
     <string name="column_cover_condition_question">Environmental condition, Table 2-21. It sets the durability floor of clause 2-4-3-2-7 that the Table 4-13 cover is compared against, and the larger governs.</string>
     <string name="column_cover_class_missing">No design yet: the exposure class of the tension surface is not chosen. It decides the cover from Table 4-13, by class and fcu, and the maximum crack width from Table 4-12, 0.30, 0.20, 0.15 and 0.10 mm for classes 1 to 4. Choose it above and the design runs.</string>

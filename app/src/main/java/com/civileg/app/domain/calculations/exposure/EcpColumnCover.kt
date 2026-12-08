@@ -1,7 +1,7 @@
 package com.civileg.app.domain.calculations.exposure
 
 /**
- * ECP 203-2025 exposure classes of the tension surface, Table 4-11.
+ * ECP 203 exposure classes of the tension surface, Table 4-11.
  *
  * Table 4-11 classes an element by what protects its tension surface: first, surfaces protected (interior
  * elements, elements permanently buried or permanently dry, well insulated roofs); second, unprotected surfaces
@@ -20,7 +20,7 @@ enum class EcpExposureClass(val number: Int, val labelEn: String, val labelAr: S
     FOURTH(4, "fourth", "الرابع");
 
     /**
-     * ECP 203-2025 Table 4-12: the maximum crack width Wkmax this class allows, 0.30, 0.20, 0.15 and 0.10 mm for
+     * ECP 203 Table 4-12: the maximum crack width Wkmax this class allows, 0.30, 0.20, 0.15 and 0.10 mm for
      * classes 1 to 4. The cover path and the crack-width path read this one class, so a page cannot end up with a
      * cover class and a crack class that disagree.
      */
@@ -40,7 +40,7 @@ enum class EcpExposureClass(val number: Int, val labelEn: String, val labelAr: S
 }
 
 /**
- * The durability cover a caller supplies from ECP 203-2025 Tables 2-21 to 2-23, with the table and row it came
+ * The durability cover a caller supplies from ECP 203 Tables 2-21 to 2-23, with the table and row it came
  * from. Clause 2-4-3-2-7 makes cover not less than those values, so the larger of this and Table 4-13 governs.
  * The row string travels with the number so the sheet can print which rule won.
  */
@@ -57,7 +57,7 @@ data class EcpColumnInputs(
 )
 
 /**
- * The cover of a cast-in-place column under ECP 203-2025 Table 4-13, «الحد الأدنى لسمك الغطاء الخرساني».
+ * The cover of a cast-in-place column under ECP 203 Table 4-13, «الحد الأدنى لسمك الغطاء الخرساني».
  *
  * Rows are the exposure class of the tension surface. The cover columns split into the general group for all
  * elements except walls and solid slabs and the group for walls and solid slabs, each split again at fcu above
@@ -71,8 +71,8 @@ data class EcpColumnInputs(
  * table and row that won, because a reader who sees 40 mm and no row cannot tell whether the app chose it or the
  * code did.
  *
- * Not read here: the clause the crack-control section points to for a required increase in cover, printed 8-9.
- * Until it is read this function cannot claim to be the last word on an ECP column's cover.
+ * Not read here: the required increase in cover is not applied here, so this function cannot claim to be the last
+ * word on an ECP column's cover.
  */
 object EcpColumnCover {
 
