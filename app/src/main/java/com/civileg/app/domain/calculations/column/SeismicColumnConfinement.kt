@@ -1,0 +1,51 @@
+package com.civileg.app.domain.calculations.column
+
+import com.civileg.app.domain.calculations.sbc.SBCColumn
+
+/**
+ * The confinement zone of a column of a special moment frame, and the tie spacing inside it.
+ *
+ * SBC 304-CR-18 18.7.5.1: transverse reinforcement is required over a length lo from each joint face and on both sides
+ * of any section where flexural yielding is likely, and lo is at least the greatest of the column depth, one-sixth of
+ * the clear span, and 450 mm.
+ *
+ * SBC 304-CR-18 18.7.5.3: the spacing inside lo is not over the least of one-fourth of the minimum column dimension,
+ * six times the diameter of the smallest longitudinal bar, and so = 100 + (350 - hx)/3, with so not over 150 mm and not
+ * taken under 100 mm.
+ *
+ * The two numbers are computed here once, from the code's own text, so the page, the drawing and the schedule read the
+ * same pair. No other code's confined length is held: ACI's print in hand is the inch edition, so 450 mm there would be
+ * a conversion rather than a printed value, and the ECP confined length has not been read off the print. Those codes get
+ * no zone from this object and the page says why.
+ */
+object SeismicColumnConfinement {
+
+    /** The confined length and the tie spacing inside it, both in mm. */
+    data class Zone(val confinedLengthMm: Double, val tieSpacingMm: Double) {
+        val holds: Boolean get() = confinedLengthMm > 0.0 && tieSpacingMm > 0.0
+    }
+
+    /**
+     * @param depthMm the column depth at the joint face, in the direction the zone is measured along
+     * @param minimumDimensionMm the smaller cross-sectional dimension, which is the 18.7.5.3 (a) limit
+     * @param clearSpanMm the clear span of the column, the 18.7.5.1 (b) limit
+     * @param smallestLongitudinalBarMm the smallest longitudinal bar diameter, the 18.7.5.3 (b) limit
+     * @param hxMm spacing of longitudinal bars supported by a crosstie or a hoop leg, or null when the layout does not
+     *   record it, in which case so is taken at its 100 mm floor, which is never above the so a known hx would give
+     */
+    fun sbc(
+        depthMm: Double,
+        minimumDimensionMm: Double,
+        clearSpanMm: Double,
+        smallestLongitudinalBarMm: Double,
+        hxMm: Double? = null
+    ): Zone {
+        if (depthMm <= 0.0 || minimumDimensionMm <= 0.0 || clearSpanMm <= 0.0 || smallestLongitudinalBarMm <= 0.0) {
+            return Zone(0.0, 0.0)
+        }
+        return Zone(
+            confinedLengthMm = SBCColumn.confinedLengthLo(depthMm, clearSpanMm),
+            tieSpacingMm = SBCColumn.hoopSpacingLimit(minimumDimensionMm, smallestLongitudinalBarMm, hxMm)
+        )
+    }
+}
