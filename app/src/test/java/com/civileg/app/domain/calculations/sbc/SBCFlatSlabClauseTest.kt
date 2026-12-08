@@ -48,14 +48,14 @@ class SBCFlatSlabClauseTest {
     fun edgeAndCorner_punching_notAssessed_numbersAsInformation() {
         // Edge column, edge section: walls 506.5 + 613 + 506.5 = 1626 mm, alpha_s = 30:
         // vc = min(1.807, 2.793, 0.083 (2 + 30 x 213/1626) x 5.477 = 2.696) = 1.807; phi Vc = 0.75 x 1.807 x 1626 x 213 = 469.4 kN (information only).
-        // The moment-transfer sign convention is not fixed in the supplied text (0.3 Mo in absolute value): NOT ASSESSED, never a conservative FAIL.
+        // The moment-transfer sign convention is not fixed in the supplied text (0.3 Mo in absolute value): NOT CALCULATED, never a conservative FAIL.
         for (pt in listOf(PanelType.EDGE, PanelType.CORNER)) {
             val r = engine.design(FlatSlabInput(panelType = pt))
             assertTrue(r.safetyChecks.none { it.name.startsWith("Punching") })
             assertFalse(r.isSafe)
             assertNotNull(r.notAssessedReason)
             assertTrue(r.notAssessedReason!!.contains("edge/corner"))
-            assertTrue(r.codeNotes.any { it.contains("NOT ASSESSED") && it.contains("Information only") })
+            assertTrue(r.codeNotes.any { it.contains("NOT CALCULATED") && it.contains("Information only") })
         }
         val e = engine.design(FlatSlabInput(panelType = PanelType.EDGE))
         assertTrue(e.codeNotes.any { it.contains("phi Vc(concrete only)=469.") })
@@ -81,9 +81,30 @@ class SBCFlatSlabClauseTest {
 
     @Test
     fun ratioAbove2_knownFailure_outranksNotAssessed() {
-        // same panel, h = 250 < 257 mm minimum thickness: a known failure, so no "not assessed"
+        // same panel, h = 250 < 257 mm minimum thickness: a known failure, so no "not calculated"
         val r = engine.design(FlatSlabInput(lx = 4000.0, ly = 9000.0, slabThickness = 250.0))
         assertFalse(check(r, "Min. Thickness").passed)
         assertNull(r.notAssessedReason)
+    }
+
+    @Test
+    fun ddmIsRefusedWhenAn8102LimitIsViolated() {
+        // 8.10.2.1: two continuous spans in X. Before this, the page designed the panel and said the condition was assumed.
+        val two = engine.design(FlatSlabInput(spansX = 2))
+        assertFalse(two.isSafe)
+        assertTrue(two.notAssessedReason!!.contains("8.10.2.1"))
+        // 8.10.2.2: this panel 6.0 m, the span next door 9.5 m. They differ by 3.5 m, more than one third of the longer.
+        val uneven = engine.design(FlatSlabInput(nextSpanX = 9500.0))
+        assertFalse(uneven.isSafe)
+        assertTrue(uneven.notAssessedReason!!.contains("8.10.2.2"))
+        // 8.10.2.4: a 700 mm offset on a 6.0 m span, where the limit is 600 mm.
+        val offset = engine.design(FlatSlabInput(columnOffsetX = 700.0))
+        assertFalse(offset.isSafe)
+        assertTrue(offset.notAssessedReason!!.contains("8.10.2.4"))
+        // Inside every limit the panel is still designed: 6.0 m against 6.5 m differs by 0.5 m, under one third of 6.5 m,
+        // and a 300 mm offset is inside 10 percent of the 6.0 m span.
+        val ok = engine.design(FlatSlabInput(prevSpanX = 6000.0, nextSpanX = 6500.0,
+            prevSpanY = 7500.0, nextSpanY = 7000.0, columnOffsetX = 300.0))
+        assertNull(ok.notAssessedReason)
     }
 }

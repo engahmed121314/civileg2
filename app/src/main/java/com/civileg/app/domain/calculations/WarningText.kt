@@ -56,23 +56,57 @@ internal fun warnEn(list: MutableList<Warn>, en: String) {
 }
 
 /**
- * The warnings an export prints.
+ * The English projection of a result's warnings, one line per warning on the page.
  *
- * - both empty: the page has no warnings (not an unmigrated page), print nothing;
- * - null: the row was saved before the field existed and Gson leaves a missing field null on restore, so
- *   nothing was migrated; print what the page printed before, the same as a size mismatch;
- * - sizes match: the page is migrated, print the English list;
- * - otherwise: the page is not migrated, print what it printed before. A missing warning is worse than an
- *   Arabic one, because the Arabic one is visible and the missing one is not.
+ * An English projection never silently becomes another language. Three cases, and the reader can tell which
+ * one they are in from the line itself:
  *
- * No not-migrated marker: a marker is noise to the person holding the sheet and would print on every page
- * that has nothing to migrate.
+ * - the source has an English twin for the entry: that is the line;
+ * - the source has the warning but no English twin: the warning itself prints, behind [notEnglishMarker], so
+ *   the reader gets the text and its language in the same glance. A labelled line is not a fallback - a
+ *   fallback is a substitution that hides itself, and this one announces itself. It also keeps a warning the
+ *   page can read from turning into a line saying there is a warning the reader cannot read;
+ * - there is no warning text at all for the entry: [englishWarningAbsent], which names that state.
  */
-internal fun exportWarnings(warnings: List<String>, warningsEn: List<String>?): List<String> = when {
-    warnings.isEmpty() && warningsEn.isNullOrEmpty() -> emptyList()
-    warningsEn != null && warningsEn.size == warnings.size -> warningsEn.map { sheetAscii(it) }
-    else -> warnings
+internal fun englishWarnings(warnings: List<String>, warningsEn: List<String>?): List<String> {
+    val en = warningsEn.orEmpty()
+    return warnings.indices.map { i ->
+        when {
+            en.getOrNull(i) != null -> en[i]
+            warnings[i].isBlank() -> englishWarningAbsent
+            else -> notEnglishLine(warnings[i])
+        }
+    }
 }
+
+/**
+ * The marker a line carries when the warning has no English text of its own.
+ *
+ * It names the language and the state in one glance, and it sits on the line rather than beside it: the row
+ * is still where the warning would have been, and there is still one row per warning.
+ */
+internal const val notEnglishMarker = "[ARABIC, no English text] "
+
+/** A warning printed in its own language, marked so the reader knows which language they are reading. */
+internal fun notEnglishLine(text: String): String = notEnglishMarker + text
+
+/**
+ * What an export prints where a warning has no text at all: no English twin and no display line to fall back
+ * on. It names the state, and it is neither a blank nor another language's line wearing this one's heading.
+ */
+internal const val englishWarningAbsent =
+    "No English text was written for this warning, and the page carries no text for it either."
+
+/**
+ * The warnings an export prints: one line per warning on the page.
+ *
+ * A page with no warnings prints nothing. Every other page prints its English projection, which labels any
+ * line that is not English (see [englishWarnings]) so that no reader is handed another language with nothing
+ * saying so.
+ */
+internal fun exportWarnings(warnings: List<String>, warningsEn: List<String>?): List<String> =
+    if (warnings.isEmpty() && warningsEn.isNullOrEmpty()) emptyList()
+    else englishWarnings(warnings, warningsEn).map { sheetAscii(it) }
 
 /**
  * The sheets are drawn in plain ASCII, so the few math symbols an English warning may carry are spelled

@@ -68,6 +68,6 @@ class ACIAdvancedSlabDropPunchingTest {
     fun aSectionThatDoesNotFitThePanelRefusesInsteadOfPassing() {
         val p = design(SlabType.FlatSlab(200.0, 150.0, 2000.0, 0.5, 0.5, 400.0)).punchingShearCheck!!
         assertFalse(p.isSafe)
-        assertTrue(p.warnings.any { it.contains("NOT ASSESSED") })
+        assertTrue(p.warnings.any { it.contains("NOT CALCULATED") })
     }
 }

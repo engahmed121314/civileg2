@@ -61,7 +61,23 @@ data class FlatSlabInput(
      *  (ECP 203-2025 4-2-2-3 item 3-b, Fig 4-14). Null when it was not entered: the outline is then taken on the
      *  column face, the smallest outline and so the most stud rows. Last in the constructor so existing positional
      *  callers keep their meaning. */
-    val edgeOffsetMm: Double? = null
+    val edgeOffsetMm: Double? = null,
+    /** Continuous spans in each direction, counted through this panel (SBC 304 8.10.2.1, ACI 318 8.10.2.1): the
+     *  direct design method needs at least three in each direction. The default keeps every existing caller inside
+     *  the limit, so nothing that used to design silently becomes a refusal. */
+    val spansX: Int = 3,
+    val spansY: Int = 3,
+    /** Centre-to-centre length in mm of the span next to this panel on each side, or null when the panel ends the
+     *  run on that side. Null is an answer, not a zero: there is no adjacent span to compare (8.10.2.2), and a zero
+     *  here would compare against zero and pass every panel. */
+    val prevSpanX: Double? = null,
+    val nextSpanX: Double? = null,
+    val prevSpanY: Double? = null,
+    val nextSpanY: Double? = null,
+    /** Column offset in mm from either axis of the panel centreline (8.10.2.4). The limit is 10 percent of the span
+     *  in the direction of offset. */
+    val columnOffsetX: Double = 0.0,
+    val columnOffsetY: Double = 0.0
 )
 
 // ══════════════════════════════════════════════════════════════════

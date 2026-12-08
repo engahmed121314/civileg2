@@ -780,6 +780,15 @@
     <string name="fs_floor_finish">التشطيب (kN/m²)</string>
     <string name="fs_clear_cover">الغطاء الخرساني (مم)</string>
     <string name="fs_edge_offset">المسافة إلى الحد الحر (مم)</string>
+    <string name="fs_spans_x">عدد البحور في X</string>
+    <string name="fs_spans_y">عدد البحور في Y</string>
+    <string name="fs_prev_span_x">البحر المجاور يساراً X (م)</string>
+    <string name="fs_next_span_x">البحر المجاور يميناً X (م)</string>
+    <string name="fs_prev_span_y">البحر المجاور يساراً Y (م)</string>
+    <string name="fs_next_span_y">البحر المجاور يميناً Y (م)</string>
+    <string name="fs_col_offset_x">إزاحة العمود X (مم)</string>
+    <string name="fs_col_offset_y">إزاحة العمود Y (مم)</string>
+    <string name="fs_ddm_limits_note">طريقة التصميم المباشر تُطبَّق فقط داخل حدود 8.10.2: ثلاثة بحور متصلة على الأقل في كل اتجاه، والبحور المتتالية لا تزيد عن ثلث الأطول، وإزاحة العمود لا تزيد عن 10% من البحر. اترك البحر المجاور فارغاً إذا كان اللوح ينتهي عنده.</string>
     <string name="fs_edge_offset_note">للأعمدة الطرفية والركنية: المسافة الصافية من وجه العمود إلى الحد الحر. اتركها فارغة ليُبنى مقطع الثقب الخارجي على وجه العمود، ويذكر السطر ذلك.</string>
     <string name="fs_design_button">تصميم بلاطة مسطحة</string>
     <string name="fs_load_summary">ملخص الأحمال</string>
