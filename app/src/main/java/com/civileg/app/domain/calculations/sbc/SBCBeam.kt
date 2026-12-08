@@ -48,6 +48,14 @@ class SBCBeam : BeamDesign {
         private const val SBC_SEISMIC_MAX_STIRRUP_SPACING_MM = 100.0   // mm
 
         /**
+         * The diameters this engine may detail a beam with. Every entry is a RebarCatalog commercial diameter and
+         * appears in the app catalog, so a bar the schedule prints can be bought. 19 and 29 mm were in this list
+         * and are not commercial: they are gone, and 18 and 28 mm take their places. 14 and 20 mm are commercial
+         * but are left out here so that a beam that is detailed correctly today keeps the diameter it has.
+         */
+        private val BEAM_MAIN_BAR_DIAMETERS = listOf(12, 16, 18, 22, 25, 28, 32)
+
+        /**
          * SBC 304-CR-18 18.6.4.4, the most a hoop may be spaced inside a confinement zone: the least of
          * (a) d/4, (b) six times the diameter of the smallest primary flexural bar, and (c) 150 mm. The app
          * keeps its own 100 mm in place of the clause's 150, which is stricter and leaves the clause's other
@@ -172,8 +180,8 @@ class SBCBeam : BeamDesign {
             codeNotes.add("SBC 304 §9.6.1.2: التسليح الأدنى مطبق — ρ_min = max(0.25√f'c/fy, 1.4/fy)")
         }
 
-        // ── اختيار الأسياخ (مقاسات السوق السعودي) ──
-        val availableBars = listOf(12.0, 16.0, 19.0, 22.0, 25.0, 29.0, 32.0)
+        // ── اختيار الأسياخ (المقاسات التجارية) ──
+        val availableBars: List<Double> = BEAM_MAIN_BAR_DIAMETERS.map { it.toDouble() }
         // Bar choice and layout by width: SBC 304-CR 2018 25.2.1 and 25.2.2 via BeamBarLayout; d moves to the steel centroid.
         val BL = com.civileg.app.domain.calculations.beam.BeamBarLayout
         fun candidate(dia: Double) = BL.candidate(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, width, dia, astRequired, effectiveDepth, getMinCover(), 10.0, designMoment) { d, ast ->
@@ -830,7 +838,7 @@ class SBCBeam : BeamDesign {
     private fun selectSBCBars(requiredArea: Double, width: Double, firstCentreMm: Double, preferredDia: Double? = null): String {
         // Available bar sizes (app list), NOT a code value. Bars go by the section width in rows (BeamBarLayout), no count cap;
         // when nothing fits in 3 rows the fewest-bar choice is returned and the caller's layout check fails it ("section too small").
-        val dias: List<Int> = preferredDia?.let { listOf(it.toInt()) } ?: listOf(12, 16, 19, 22, 25, 29, 32)
+        val dias: List<Int> = preferredDia?.let { listOf(it.toInt()) } ?: BEAM_MAIN_BAR_DIAMETERS
         val pick = BeamRowFit.select(BeamBarLayout.Code.SBC_ACI, width, requiredArea, 0.0, dias, 6, firstCentreMm)
         return "${pick.count}Ø${pick.dia}"
     }
