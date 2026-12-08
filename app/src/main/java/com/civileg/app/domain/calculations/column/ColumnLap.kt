@@ -90,10 +90,15 @@ object ColumnLap {
         conditionBasis: String = "",
         ldBasis: String = ""
     ): Result {
-        require(barDiameterMm > 0.0) { "Bar diameter must be positive." }
-        require(fyMpa > 0.0) { "fy must be positive." }
-        require(fcuMpa > 0.0) { "fcu must be positive." }
+        // The tension branch reads the development length and the class only; the bar, the grade and the
+        // concrete enter the compression branch, which states the length from them. Each branch is validated
+        // on the terms it uses, so a caller that has only the development length can ask for a tension lap.
         require(ldMm > 0.0) { "The development length must be positive." }
+        if (branch == Branch.COMPRESSION) {
+            require(barDiameterMm > 0.0) { "Bar diameter must be positive." }
+            require(fyMpa > 0.0) { "fy must be positive." }
+            require(fcuMpa > 0.0) { "fcu must be positive." }
+        }
 
         // Class B by default: the percentage of bars spliced at one section is not an input on this page,
         // so 100 % is assumed and the row says so (SBC 304-CR-18 Table 25.5.2.1). Class A is the shorter

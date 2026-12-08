@@ -1,5 +1,8 @@
 package com.civileg.app.domain.calculations.beam
 
+import com.civileg.app.domain.calculations.column.ColumnLap
+import com.civileg.app.domain.calculations.column.SpliceCondition
+import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -69,11 +72,22 @@ object RcDevelopmentLength {
      * otherwise 1.3 Ld. [asProvidedOverRequired] is null when the required area at the splice is not known,
      * which takes the 1.3 Ld case.
      */
-    fun ecpTensionLap(ld: Double, asProvidedOverRequired: Double?, fractionLapped: Double?): Double {
-        val relaxed = asProvidedOverRequired != null && fractionLapped != null &&
-            asProvidedOverRequired >= 2.0 && fractionLapped <= 0.50
-        return if (relaxed) ld else 1.3 * ld
-    }
+    fun ecpTensionLap(ld: Double, asProvidedOverRequired: Double?, fractionLapped: Double?): Double =
+        ColumnLap.design(
+            code = DesignCode.ECP,
+            branch = ColumnLap.Branch.TENSION,
+            // The tension branch of the rule reads the development length and the class only: the bar, the
+            // grade and the concrete belong to the compression branch, which states the length from them.
+            barDiameterMm = 0.0, fyMpa = 0.0, fcuMpa = 0.0,
+            ldMm = ld,
+            spliceClass = SpliceCondition.tensionClass(
+                SpliceCondition.Inputs(
+                    asProvidedMm2 = asProvidedOverRequired,
+                    asRequiredMm2 = if (asProvidedOverRequired == null) null else 1.0,
+                    percentSpliced = (fractionLapped ?: 1.0) * 100.0
+                )
+            ).spliceClass
+        ).lengthMm
 
     /**
      * SBC 304-CR-2018 25.4.2 / ACI 318M-14 25.4.2 deformed bars in tension, normalweight concrete (lambda = 1),
@@ -115,9 +129,20 @@ object RcDevelopmentLength {
         )
     }
 
-    /** SBC 304-CR-2018 Table 25.5.2.1 tension lap: Class A = 1.0 ld, Class B = 1.3 ld, both not less than 300 mm. */
+    /**
+     * SBC 304-CR-2018 Table 25.5.2.1 tension lap, through the app's one lap rule: Class A = 1.0 ld, Class B =
+     * 1.3 ld, both not less than 300 mm. The class is passed rather than derived because the table's two
+     * conditions are not available to every caller; where they are, SpliceCondition decides and ColumnLap
+     * prints them.
+     */
     fun aciSbcTensionLap(ld: Double, classB: Boolean = true): Double =
-        max(if (classB) 1.3 * ld else ld, 300.0)
+        ColumnLap.design(
+            code = DesignCode.SBC,
+            branch = ColumnLap.Branch.TENSION,
+            barDiameterMm = 0.0, fyMpa = 0.0, fcuMpa = 0.0,
+            ldMm = ld,
+            spliceClass = if (classB) SpliceCondition.CLASS_B else SpliceCondition.CLASS_A
+        ).lengthMm
 
     /**
      * SBC 304-CR-2018 25.4.3.1 standard hook, tension (printed p.202; Table 25.4.3.2 printed p.214; read on the scan; matches this formula): the greatest of (0.24 fy psi_e psi_c psi_r /(lambda sqrt(fc'))) db,
