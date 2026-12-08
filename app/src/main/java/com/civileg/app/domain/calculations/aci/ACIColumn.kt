@@ -115,7 +115,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         barOrds: List<Pair<Double, Double>>,
         Pu: Double
     ): InteractionCheckResult? {
-        val fc = 0.8 * fcu
+        val fc = fcu
         val Es = 200000.0
         val epsTy = fy / Es
         val b1 = beta1(fc)
@@ -176,7 +176,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         // حساب إجهاد الانبعاج الحرج Fcr
         // ACI 22.4.2.1: EI = 0.4 × Ec × Ig + Es × As × (h/2 - d')^2
         // Ig = b × h^3 / 12 (moment of inertia of gross concrete section)
-        val fc_prime = 0.8 * fcu
+        val fc_prime = fcu
         val Ig = width * depth.pow(3) / 12.0  // mm^4
         val Ec = 4700.0 * sqrt(fc_prime)      // MPa
         val Es = 200000.0                       // MPa
@@ -206,7 +206,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         
         // ACI 318-22.4.2: Pn = 0.85*fc'*(Ag-Ast) + fy*Ast
         // fc' = 0.8 × fcu (cube to cylinder conversion)
-        val fc_prime = 0.8 * fcu
+        val fc_prime = fcu
         val concreteCapacity = 0.85 * fc_prime * (Ag - Ast)
         val steelCapacity = fy * Ast
         val nominalCapacity = concreteCapacity + steelCapacity
@@ -232,7 +232,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         InputGuard.positive("depth", depth)
         val Ag = width * depth
         val Ast = reinforcementArea.coerceAtMost(Ag * 0.08)
-        val fc_prime = 0.8 * fcu
+        val fc_prime = fcu
         val concreteCapacity = 0.85 * fc_prime * (Ag - Ast)
         val steelCapacity = fy * Ast
         val nominalCapacity = concreteCapacity + steelCapacity
@@ -300,7 +300,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         fcu: Double, fy: Double, width: Double, depth: Double,
         bars: List<Triple<Double, Double, Double>>, theta: Double, c: Double
     ): Triple<Double, Double, Double> {
-        val fc = 0.8 * fcu
+        val fc = fcu
         val nx = cos(theta)
         val ny = sin(theta)
         val a = beta1(fc) * c
@@ -421,7 +421,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
 
         // ACI 318: Simplified reinforcement calculation
         // fc' = 0.8 × fcu (cube to cylinder)
-        val fc_prime = 0.8 * fcu
+        val fc_prime = fcu
         val phi = 0.65
         val alpha = 0.80
         var requiredSteelArea = (Pu / (phi * alpha) - 0.85 * fc_prime * Ag) / (fy - 0.85 * fc_prime)
@@ -590,7 +590,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         InputGuard.positive("cover", cover)
         val b = width
         val d = depth - cover
-        val fc = 0.8 * fcu  // cylinder strength
+        val fc = fcu  // cylinder strength
         val phi = 0.75
         val codeNotes = mutableListOf<String>()
 
