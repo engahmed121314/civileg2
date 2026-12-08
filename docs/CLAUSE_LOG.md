@@ -479,11 +479,18 @@ string keeps.
 | PL-18 | SBC 304-CR-18 25.4.2.3a, psi_s size effect; `RcDevelopmentLength` KDoc | 202 | Read on the SBC scan when the helper was written; not re-read in this batch |
 | PL-19 | SBC 304-CR-18 25.4.3.1 standard hook in tension, and Table 25.4.3.2; `RcDevelopmentLength` KDoc | 202, 214 | Read on the SBC scan when the helper was written; not re-read in this batch |
 
-`tools/guards/no_page_citations.py` counts the shapes it knows. The forms
-"printed 4-19", "printed 6-7 item 7" and "printed..2-34" are outside its five
-patterns, so PL-14, PL-16 and the tank strings are not counted by it. Three of
-the files above did carry baseline entries and are clean now:
-`RcDevelopmentLength.kt` (2), `ECPAdvancedBeam.kt` (5), `ECPBeam.kt` (2). Their
-entries are removed from `page_citations_baseline.json`, 53 files / 110 lines to
-50 / 101; the guard fails on an entry that has been fixed, so the baseline moves
-in the same commit.
+| PL-20 | ECP 203-2025 Tables 4-14/4-15, permitted service steel stress by bar diameter for crack control; `ECPTank` | 4-74 | Carried by the strings and the comments |
+| PL-21 | ECP 203-2025 §3-2-1-1 Eq 3-3 note: for a liquid in a dimensioned container 1.60E is replaced by 1.40E; `ECPTank` | 3-3 | Carried by the strings and the comments |
+| PL-22 | ECP 203-2025 4-3-2-7 item 1, minimum steel 0.80% mild / 0.40% high-grade on the gross area; `ECPTank`, `ECPTankFixAuditCTest` | 6-61 | Carried by the string and the test header. The circular-tank row printed "(printed 6-61)" and now names the clause the code note above it already carried |
+| PL-23 | ECP 203-2025 Eq 4-29, concrete shear qcu = 0.16 sqrt(fcu/gamma_c); `ECPTank`, `ECPTankFixAuditCTest` | 4-19 | Carried by the strings and the comments. `ECPTankFixAuditCTest:31` asserted the page inside the row's own description; it now asserts the clause and asserts that no page is printed |
+
+`tools/guards/no_page_citations.py` counted five shapes when this batch started,
+and the forms "printed 4-19", "printed 6-7 item 7" and "printed..2-34" were
+outside all of them, so PL-14, PL-16 and the tank strings below were not counted
+by it. The guard was widened in its own commit before the tank row, so what it
+reports now is the count of what is left, not a claim that anything here was
+verified by it. Three of the files above carried baseline entries and are clean
+now: `RcDevelopmentLength.kt` (2), `ECPAdvancedBeam.kt` (5), `ECPBeam.kt` (2);
+the tank cut removes `ECPTank.kt` (14) and `ECPTankFixAuditCTest.kt` (3). The
+guard fails on an entry that has been fixed, so the baseline moves in the same
+commit as each removal.
