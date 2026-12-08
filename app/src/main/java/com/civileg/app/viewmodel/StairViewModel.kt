@@ -286,6 +286,53 @@ class StairViewModel @Inject constructor(
         )
     }
 
+    /**
+     * One page recording a refusal, for the case the app declined to design.
+     *
+     * The gate keeps refusing design output for an unsupported case; this is a separate document,
+     * not a way around it. It carries the engine's own reason - the same string the results page
+     * prints - so the engineer can file why the app stopped instead of explaining it from memory.
+     */
+    fun exportRefusalRecord(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
+        val currentResult = _result.value ?: return
+        if (com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) {
+            // A case the page can design has no refusal to record.
+            onComplete(null)
+            return
+        }
+        viewModelScope.launch {
+            val written = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val directory = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)
+                    ?: context.cacheDir
+                directory.mkdirs()
+                val file = java.io.File(directory, "Stair_Refusal_${System.currentTimeMillis()}.pdf")
+                val reason = currentResult.safetyChecks
+                    .firstOrNull { it.name.contains("Case model support") }?.reason?.takeIf { it.isNotBlank() }
+                    ?: "No analysis model covers this stair case, so nothing was designed."
+                com.civileg.app.utils.exporters.StairRefusalRecord.write(
+                    outputPath = file.absolutePath,
+                    title = "Stair design: refusal record",
+                    asked = listOf(
+                        com.civileg.app.utils.exporters.StairRefusalRecord.Entry("Stair type", currentResult.type.displayNameEn),
+                        com.civileg.app.utils.exporters.StairRefusalRecord.Entry("Design code", currentResult.code.name),
+                        com.civileg.app.utils.exporters.StairRefusalRecord.Entry("Span", "${currentResult.span} m"),
+                        com.civileg.app.utils.exporters.StairRefusalRecord.Entry("Riser / tread", "${currentResult.riser} mm / ${currentResult.tread} mm"),
+                        com.civileg.app.utils.exporters.StairRefusalRecord.Entry("Stair width", "${currentResult.stairWidthMm} mm"),
+                        com.civileg.app.utils.exporters.StairRefusalRecord.Entry("fcu", "${currentResult.fcu} MPa"),
+                        com.civileg.app.utils.exporters.StairRefusalRecord.Entry("fy", "${currentResult.fy} MPa"),
+                        com.civileg.app.utils.exporters.StairRefusalRecord.Entry("Factored load wu the engine derived (not a design result)", "${String.format("%.2f", currentResult.wu)} kN/m2")
+                    ),
+                    analysed = listOf(
+                        com.civileg.app.utils.exporters.StairRefusalRecord.Entry("Declared support and analysis model", supportBasisLine(currentResult)),
+                        com.civileg.app.utils.exporters.StairRefusalRecord.Entry("Result", "No design was produced for this case.")
+                    ),
+                    reason = reason
+                )
+            }
+            onComplete(written)
+        }
+    }
+
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
         val currentResult = _result.value ?: return
         if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) {

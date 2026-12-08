@@ -509,6 +509,14 @@ fun StairScreen(
                                     .firstOrNull { it.notAssessed && it.name.contains("Case model support") }
                                     ?.reason?.takeIf { it.isNotBlank() }
                                 AppText(noDesignReason ?: stringResource(R.string.st_no_model))
+                                // The refusal is stated, not silent: the engineer can file the reason
+                                // instead of explaining from memory why the app stopped.
+                                AppButton(
+                                    label = stringResource(R.string.st_refusal_record),
+                                    onClick = { viewModel.exportRefusalRecord(context) { } },
+                                    icon = Icons.Default.PictureAsPdf,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
                         }
                     }
