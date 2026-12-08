@@ -26,9 +26,15 @@ class MasterBbsViewModel @Inject constructor(
     private val _bbsEntries = MutableLiveData<List<BbsEntry>>(emptyList())
     val bbsEntries: LiveData<List<BbsEntry>> = _bbsEntries
 
-    /** Saved beams in the project: their bar schedule is not issued, so they never add rows here. */
-    private val _beamsWithoutSchedule = MutableLiveData(0)
-    val beamsWithoutSchedule: LiveData<Int> = _beamsWithoutSchedule
+    /**
+     * Saved beams in the project whose bar schedule is not issued, by name.
+     *
+     * [BbsGenerator.generateBeamBbs] issues nothing until the cutting lengths have a verified hook, anchorage, lap and
+     * bend basis, so a beam contributes no rows. The name is kept rather than a bare count: a project's schedule has to
+     * say which members it is not scheduling, otherwise a beam with no schedule looks like a beam with no steel.
+     */
+    private val _beamsWithoutSchedule = MutableLiveData<List<String>>(emptyList())
+    val beamsWithoutSchedule: LiveData<List<String>> = _beamsWithoutSchedule
 
     /**
      * Saved column designs whose schedule is issued without a lap splice.
@@ -72,9 +78,9 @@ class MasterBbsViewModel @Inject constructor(
                 val designs = designDao.getDesignsForProjectList(projectId)
                 withContext(Dispatchers.Main) {
                     _designCount.value = designs.size
-                    _beamsWithoutSchedule.value = designs.count { it.type == DesignType.BEAM }
                 }
                 val allEntries = mutableListOf<List<BbsEntry>>()
+                val beamsWithoutSchedule = mutableListOf<String>()
                 var columnsWithoutLap = 0
                 var slabsWithoutSchedule = 0
                 
@@ -83,7 +89,11 @@ class MasterBbsViewModel @Inject constructor(
                         val entries = when (design.type) {
                             DesignType.BEAM -> {
                                 val res = gson.fromJson(design.results, CalculatorEngine.BeamResult::class.java)
-                                BbsGenerator.generateBeamBbs(design.name, res)
+                                // No cutting lengths, so no schedule: the member is named below and the screen
+                                // says why, instead of an empty list that reads as a beam with no steel in it.
+                                val schedule = BbsGenerator.generateBeamBbs(design.name, res)
+                                if (schedule.isEmpty()) beamsWithoutSchedule += design.name
+                                schedule
                             }
                             DesignType.COLUMN -> {
                                 val res = gson.fromJson(design.results, CalculatorEngine.ColumnResult::class.java)
@@ -133,6 +143,7 @@ class MasterBbsViewModel @Inject constructor(
                     _bbsEntries.value = combined
                     _columnsWithoutLap.value = columnsWithoutLap
                     _slabsWithoutSchedule.value = slabsWithoutSchedule
+                    _beamsWithoutSchedule.value = beamsWithoutSchedule
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
