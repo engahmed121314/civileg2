@@ -11,7 +11,8 @@ import com.civileg.app.domain.entities.DesignCode
  * ECP is not wired: this file's ECP branch refuses, and the existing ColumnCover keeps the ECP path it had, so
  * the ECP page behaves as it did. ECP does not give a column its cover on this axis: it gives it in Table 4-13,
  * in the group for all elements except walls and solid slabs, keyed on the exposure class of the tension surface
- * (Table 4-11, classes 1 to 4) and on fcu. This screen does not collect that class, so no row is read here.
+ * (Table 4-11, classes 1 to 4) and on fcu. The page does not collect that class, so the ECP branch refuses
+ * unless the caller supplies it; EcpColumnCover reads the table once it does.
  * A cover function that finds no row on the axis its code uses stops and says which axis it had no row on. It
  * never borrows the nearest row: borrowing is what produced the column cover defects this input replaces.
  */
@@ -73,10 +74,10 @@ sealed class CoverOutcome {
  * ACI 318 carries the same table; the app evaluates the ACI path from the SBC 304-CR-18 text, so both codes read
  * the same rows here and the row string says so.
  *
- * ECP is not wired. A column reads the general group of ECP 203-2025 Table 4-13, the group for all elements
- * except walls and solid slabs, keyed on the exposure class of the tension surface and on fcu. That class is not
- * collected on this screen, so the ECP branch refuses rather than read a row it was not given, and the ECP page
- * keeps the cover path it had before this rule.
+ * ECP reads the general group of ECP 203-2025 Table 4-13, the group for all elements except walls and solid
+ * slabs, keyed on the exposure class of the tension surface and on fcu. That read lives in EcpColumnCover; this
+ * function refuses unless the caller supplies EcpColumnInputs, and the ECP page keeps the cover path it had
+ * before this rule until it is wired.
  */
 object ColumnCoverRule {
 
@@ -92,20 +93,35 @@ object ColumnCoverRule {
         "not exposed to weather or in contact with ground, beams, columns, pedestals and tension ties, " +
             "primary reinforcement, stirrups, ties, spirals and hoops"
 
-    fun cover(code: DesignCode, exposure: Exposure, barDiameterMm: Double): CoverOutcome = when (code) {
+    /**
+     * [ecp] carries the inputs ECP Table 4-13 needs: the exposure class of the tension surface, fcu, and the
+     * durability cover from Tables 2-21 to 2-23. SBC and ACI ignore it. There is no default class and none is
+     * preselected: a cover read from a class nobody chose is a fabricated input, and on a cover it stays silent
+     * because 40 mm looks plausible. A missing class is a refusal.
+     */
+    fun cover(
+        code: DesignCode,
+        exposure: Exposure,
+        barDiameterMm: Double,
+        ecp: EcpColumnInputs? = null
+    ): CoverOutcome = when (code) {
         DesignCode.SBC, DesignCode.ACI -> sbcAciCover(exposure, barDiameterMm)
         // ECP writes its greater-governs rule in clause 2-4-3-2-7: cover shall not be less than the values in
         // Tables 2-21 to 2-23, so all three apply and the largest governs. It is the only place in ECP where
-        // that rule is written down, and this branch takes that greater when ECP is wired.
-        DesignCode.ECP -> CoverOutcome.Refused(
-            reasonEn = "No cover is given here: ECP 203-2025 gives a column its cover in Table 4-13, in the group " +
-                "for all elements except walls and solid slabs, read from the exposure class of the tension " +
-                "surface and from fcu. This screen does not collect that class, so no row is read and no cover " +
-                "is guessed.",
-            reasonAr = "لا يُعطى غطاء هنا: الكود المصري 203-2025 يعطي العمود غطاءه من جدول 4-13، في مجموعة كل " +
-                "العناصر عدا الحوائط والبلاطات المصمتة، مقروءاً من قسم تعرض سطح الشد ومن fcu. هذه الشاشة لا " +
-                "تجمع ذلك القسم، فلا يُقرأ صف ولا يُخمَّن غطاء."
-        )
+        // that rule is written down, and EcpColumnCover takes that greater against Table 4-13.
+        DesignCode.ECP -> if (ecp == null) {
+            CoverOutcome.Refused(
+                reasonEn = "No cover is given here: ECP 203-2025 gives a column its cover in Table 4-13, in the " +
+                    "group for all elements except walls and solid slabs, read from the exposure class of the " +
+                    "tension surface and from fcu. This screen does not collect that class, so no row is read " +
+                    "and no cover is guessed.",
+                reasonAr = "لا يُعطى غطاء هنا: الكود المصري 203-2025 يعطي العمود غطاءه من جدول 4-13، في مجموعة " +
+                    "كل العناصر عدا الحوائط والبلاطات المصمتة، مقروءاً من قسم تعرض سطح الشد ومن fcu. هذه الشاشة " +
+                    "لا تجمع ذلك القسم، فلا يُقرأ صف ولا يُخمَّن غطاء."
+            )
+        } else {
+            EcpColumnCover.cover(ecp.exposureClass, ecp.fcuNmm2, barDiameterMm, ecp.durability)
+        }
     }
 
     private fun sbcAciCover(exposure: Exposure, barDiameterMm: Double): CoverOutcome {
