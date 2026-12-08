@@ -410,6 +410,13 @@ data class ConcreteMemberDesignResult(
     val governingShearCombination: String = "",
     val governingAxialCombination: String = "",
     val forcesFromEnvelope: Boolean = false,
+    // Whether a design was computed for this member at all. False means the forces or the section were not there: the card
+    // prints the reason and no numbers, and it is neither green nor red, because "not computed for this member" is not a
+    // failure of the member. The omission is not a green card either: isSafe below defaults false, so a site that forgets
+    // this flag produces a result with no verdict rather than a passing one.
+    val assessed: Boolean = true,
+    /** Why nothing was designed, when [assessed] is false. Null otherwise. */
+    val reason: String? = null,
     // No verdict by omission: every construction site passes the flag from the checks that ran, and a result built without
     // it is not green. A result that was never asked whether it is safe must not print as safe.
     val isSafe: Boolean = false,

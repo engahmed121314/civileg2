@@ -2341,21 +2341,40 @@ private fun ConcreteBeamResultCard(
                         .fillMaxWidth()
                         .padding(4.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (cr.isSafe) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+                        // Three states, not two: a member nothing was computed for is neither a pass nor a failure, so it
+                        // gets neither the green nor the red. A red card for it would be the same lie pointing the other way.
+                        containerColor = when {
+                            !cr.assessed -> Color(0xFFFFF3E0)
+                            cr.isSafe -> Color(0xFFE8F5E9)
+                            else -> Color(0xFFFFEBEE)
+                        }
                     )
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                if (cr.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                when {
+                                    !cr.assessed -> Icons.Default.Info
+                                    cr.isSafe -> Icons.Default.CheckCircle
+                                    else -> Icons.Default.Warning
+                                },
                                 contentDescription = null,
-                                tint = if (cr.isSafe) Color(0xFF4CAF50) else Color(0xFFF44336),
+                                tint = when {
+                                    !cr.assessed -> Color(0xFFE65100)
+                                    cr.isSafe -> Color(0xFF4CAF50)
+                                    else -> Color(0xFFF44336)
+                                },
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                         AppText(stringResource(R.string.frame_result_member_id, cr.memberName, cr.memberId), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
                         Spacer(Modifier.height(4.dp))
+                        if (!cr.assessed) {
+                            // The check could not run: name the input, print no row and no verdict.
+                            AppText(cr.reason ?: "", fontSize = 12.sp, color = Color(0xFFE65100))
+                            return@Column
+                        }
                         AppText(stringResource(R.string.frame_concrete_section_info, cr.section.width, cr.section.depth, cr.section.fcu), fontSize = 11.sp, color = Color.Gray)
                         Spacer(Modifier.height(2.dp))
                         AppText(stringResource(R.string.frame_max_forces, cr.maxMoment, cr.maxShear, cr.axialForce), fontSize = 11.sp)

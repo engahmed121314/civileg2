@@ -131,6 +131,27 @@ object ConcreteFrameDesign {
         val p = CodeProvisions.forCode(code)
         // A concrete member without a section has nothing to design against: refuse it instead of inventing a default section.
         val section = InputGuard.notNull("concreteSection", member.concreteSection)
+        // ── Nothing computed for this member is not this member passing ──
+        // The three forces below come from envelope -> diagram -> end forces, each falling back to the next, and the chain
+        // ends in 0.0. A member with none of the three is then designed against M = 0, V = 0, N = 0: minimum steel,
+        // utilisations of 0.0, and 0.0 <= 1.0 twice, which reads on the card as a pass. The guard is on THIS member's
+        // forces and not on the force list being empty, because a non-empty list is exactly what makes the case invisible:
+        // a member added after the solve, or any per-member lookup miss, reaches this line with the list full.
+        if (envelope == null && diagram == null && forces == null) {
+            return ConcreteMemberDesignResult(
+                memberId = member.id,
+                memberName = member.name.ifEmpty { "عضو ${member.id}" },
+                memberType = member.memberType,
+                section = section,
+                maxMoment = 0.0,
+                maxShear = 0.0,
+                axialForce = 0.0,
+                assessed = false,
+                reason = "member ${member.id}: no forces were computed for this member - no load combination, no moment " +
+                    "diagram and no end forces - so nothing is designed here and no verdict is given. Re-run the solve " +
+                    "with this member in it."
+            )
+        }
         val b = section.width
         val d = section.effectiveDepth
         val fcu = section.fcu
