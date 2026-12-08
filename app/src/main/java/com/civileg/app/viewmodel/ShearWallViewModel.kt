@@ -21,20 +21,23 @@ data class ShearWallUiState(
     val wallType: WallType = WallType.ORDINARY,
     val wallShape: String = "Rectangular",  // Rectangular, L-shaped, T-shaped
     val designCode: String = "ECP",
-    // Geometry
-    val wallLength: String = "4000",
-    val wallThickness: String = "300",
-    val storyHeight: String = "3.0",
-    val numberOfStories: String = "10",
+    // Geometry. Required inputs start blank: a prefilled field is a number the user did not enter, and
+    // calculate() designs from whatever the field holds. The old prefilled set (4000/300/3.0/10/5000/800/
+    // 3000/30/400/250/25) designed a wall nobody asked for, and its fyv of 250 MPa is not even a grade in
+    // ECP 6-5-2-2-2 (240 or >= 350). A blank field is named by calculate() and produces no design.
+    val wallLength: String = "",
+    val wallThickness: String = "",
+    val storyHeight: String = "",
+    val numberOfStories: String = "",
     // Loads
-    val axialLoad: String = "5000",
-    val shearForce: String = "800",
-    val bendingMoment: String = "3000",
+    val axialLoad: String = "",
+    val shearForce: String = "",
+    val bendingMoment: String = "",
     // Materials
-    val fcu: String = "30",
-    val fy: String = "400",
-    val fyv: String = "250",
-    val clearCover: String = "25",
+    val fcu: String = "",
+    val fy: String = "",
+    val fyv: String = "",
+    val clearCover: String = "",
     // Flange (L/T walls)
     val flangeWidth: String = "0",
     val flangeThickness: String = "0",
