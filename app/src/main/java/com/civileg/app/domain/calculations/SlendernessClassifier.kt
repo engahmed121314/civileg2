@@ -23,7 +23,8 @@ import kotlin.math.sqrt
  *  - Small axial force: 6-4-1 (ج): a member whose maximum compression is not more than 0.04 fcu Ac is not subject to
  *    the limits of Tables 6-7 and 6-8. See MemberTypeClassifier.
  *  - NOT built, on main's instruction: the relief of Tables 6-9a/6-9b, whose 0.30 rows carry no braced or
- *    unbraced label in the print, and Eq 6-48 and 6-49 (slender-column minimum percentages), which read wrong in the print.
+ *    unbraced label in the print. Eq 6-48 and 6-49 (the slender-column minimum percentages) ARE implemented, in
+ *    EcpColumnRules.minSteelArea, after 6-4-4 (أ) and Table 6-7 were read again against the clause.
  *
  * App choices, not code text (all stated on the page):
  *  - Braced or unbraced is a project INPUT. The test in 6-4-2 (Eq 6-31a/b) needs the bracing walls' Ec Ig and the storey
