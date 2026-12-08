@@ -159,7 +159,7 @@ class PageArtifactTest {
     private fun footing(k: SampleKit) {
         k.open("home_footing")
         for ((id, value) in listOf(
-            "colLength" to "400", "colWidth" to "400", "fcu" to "25", "fy" to "360",
+            "colLength" to "600", "colWidth" to "300", "fcu" to "25", "fy" to "360",
             "axialLoad" to "1500", "soilCapacity" to "150", "axialServiceLoad" to "1100"
         )) setTaggedField(id, value)
         k.hideKeyboard()
