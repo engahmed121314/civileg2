@@ -155,8 +155,8 @@ class ECPShearWall : ShearWallDesign {
         }
         // shearOk follows the assessed check only: Eq 6-65 with the entered effective depth. No row ran, no pass.
         val shearOk = ws != null && ws.qu <= ws.qumax + 1e-9
-        codeNotes.add(String.format("Horizontal: %dΦ%d @ %d mm c/c (As = %.0f mm², req = %.0f mm²)",
-            horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
+        codeNotes.add(String.format("Horizontal: %s, both faces (As = %.0f mm², req = %.0f mm²)",
+            BarDensity.label(horzRebar.spacing.toDouble(), horzRebar.diameter.toDouble(), horzRebar.spacingAtMaximum),
             horzRebar.providedArea, horzRebar.requiredArea))
 
         // Minimum-steel ratios are met by construction (see minVerticalRatio / minHorizontalRatio).
@@ -615,14 +615,16 @@ class ECPShearWall : ShearWallDesign {
 
     /** Picks the smallest bar (from [dias], >= minDia) whose area at the maximum permitted spacing gives the
      *  required area per curtain; if none does, the largest bar at a reduced spacing. No spacing is invented. */
-    private fun pickCurtain(areaPerMeterPerCurtain: Double, sMax: Double, minDia: Double, dias: List<Double>): Pair<Double, Double> {
+    private fun pickCurtain(areaPerMeterPerCurtain: Double, sMax: Double, minDia: Double, dias: List<Double>): BarSelection {
         val ok = dias.filter { it >= minDia }
         for (dia in ok) {
-            if (PI * dia * dia / 4.0 * 1000.0 / sMax >= areaPerMeterPerCurtain) return Pair(dia, sMax)
+            // The minimum steel is met at the maximum spacing, so the spacing here is the code maximum and not a
+            // demand: the label says so, because a density printed beside it would otherwise read as a designed layout.
+            if (PI * dia * dia / 4.0 * 1000.0 / sMax >= areaPerMeterPerCurtain) return BarSelection(dia, sMax, true)
         }
         val dia = ok.last()
         val s = Math.floor(PI * dia * dia / 4.0 * 1000.0 / areaPerMeterPerCurtain / 5.0) * 5.0
-        return Pair(dia, s.coerceAtLeast(50.0))
+        return BarSelection(dia, s.coerceAtLeast(50.0), false)
     }
 
     /**
@@ -638,14 +640,17 @@ class ECPShearWall : ShearWallDesign {
         val reqTotal = minVerticalRatio(input) * bw * Lw                       // mm2
         val perCurtainPerM = minVerticalRatio(input) * bw * 1000.0 / 2.0         // mm2/m
         val sMax = if (input.wallType == WallType.ORDINARY) 250.0 else 200.0
-        val (dia, s) = pickCurtain(perCurtainPerM, sMax, 10.0, SMALL_BAR_DIAMETERS)
+        val sel = pickCurtain(perCurtainPerM, sMax, 10.0, SMALL_BAR_DIAMETERS)
+        val dia = sel.diameter
+        val s = sel.spacing
         val perCurtain = Math.floor((Lw - 2 * input.clearCover) / s).toInt() + 1
         val bars = 2 * perCurtain
         val prov = bars * PI * dia * dia / 4.0
         return RebarResult(
             bars = bars, diameter = dia.toInt(), spacing = s.toInt(),
             providedArea = prov, requiredArea = reqTotal,
-            ratio = if (reqTotal > 0) prov / reqTotal else 1.0
+            ratio = if (reqTotal > 0) prov / reqTotal else 1.0,
+            spacingAtMaximum = sel.spacingAtMaximum
         )
     }
 
@@ -687,13 +692,18 @@ class ECPShearWall : ShearWallDesign {
         val minDia = if (ordinary) max(8.0, 0.25 * vert.diameter) else 10.0
         val sMax = if (ordinary) min(15.0 * vert.diameter, 200.0) else 200.0
         val reqPerM = max(minHorizontalRatio(input), shearRatio) * bw * 1000.0   // mm2/m, both faces
-        val (dia, s) = pickCurtain(reqPerM / 2.0, sMax, minDia, listOf(8.0) + SMALL_BAR_DIAMETERS)
-        val perM = 2 * Math.ceil(1000.0 / s).toInt()
+        val sel = pickCurtain(reqPerM / 2.0, sMax, minDia, listOf(8.0) + SMALL_BAR_DIAMETERS)
+        val dia = sel.diameter
+        val s = sel.spacing
+        // Bars per metre of wall height, both faces: the density the layout delivers, not a rounded-up count. The
+        // printed label states it, so a reader cannot divide the wall length by a spacing and get a different number.
+        val perM = 2 * BarDensity.barsThatFit(s)
         val prov = 2.0 * PI * dia * dia / 4.0 * 1000.0 / s
         return RebarResult(
             bars = perM, diameter = dia.toInt(), spacing = s.toInt(),
             providedArea = prov, requiredArea = reqPerM,
-            ratio = if (reqPerM > 0) prov / reqPerM else 1.0
+            ratio = if (reqPerM > 0) prov / reqPerM else 1.0,
+            spacingAtMaximum = sel.spacingAtMaximum
         )
     }
 
