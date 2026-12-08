@@ -23,7 +23,7 @@ class SBCIsolatedFootingHandCheckTest {
     @Test
     fun `isolated footing service and ultimate pressure and punching match the hand calc`() {
         val r = footing.designIsolatedFooting(
-            30.0, 420.0, 400.0, 400.0, 1500.0, 0.0, 0.0, 200.0, 600.0,
+            24.0, 420.0, 400.0, 400.0, 1500.0, 0.0, 0.0, 200.0, 600.0,
             LoadCombination.DEAD_LIVE, serviceAxialLoad = 1000.0
         )
         assertEquals(2450.0, r.requiredWidth, 0.01)
@@ -38,7 +38,7 @@ class SBCIsolatedFootingHandCheckTest {
 
     @Test
     fun `punching capacity uses alpha_s 40`() {
-        val c = footing.checkPunchingShear(30.0, 400.0, 400.0, 515.0, 1290.78, LoadCombination.DEAD_LIVE)
+        val c = footing.checkPunchingShear(24.0, 400.0, 400.0, 515.0, 1290.78, LoadCombination.DEAD_LIVE)
         assertEquals(0.75 * 0.33 * Math.sqrt(24.0), c.shearCapacity, 0.002)
         assertEquals(0.685, c.appliedShear, 0.005)
     }

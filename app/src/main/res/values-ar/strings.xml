@@ -718,6 +718,8 @@
     <string name="pile_shaft_res">مقاومة الاحتكاك</string>
     <string name="pile_end_bearing">مقاومة الارتكاز</string>
     <string name="pile_load_per_pile">الحمل / الخازوق</string>
+    <string name="pile_load_average">متوسط الحمل / الخازوق</string>
+    <string name="pile_load_governing">الحمل الحاكم / الخازوق</string>
     <string name="pile_group_eff_card">كفاءة المجموعة</string>
     <string name="pile_indiv_cap">سعة الخازوق المنفرد</string>
     <string name="pile_group_cap">سعة المجموعة</string>
@@ -1387,7 +1389,9 @@
     <string name="footing_type_label">نوع القاعدة</string>
     <string name="footing_column_length_mm">طول العمود (مم)</string>
     <string name="footing_column_width_mm">عرض العمود (مم)</string>
-    <string name="footing_fcu_label">مقاومة الخرسانة fcu (MPa)</string>
+    <string name="footing_fcu_label">مقاومة الخرسانة (مكعب) fcu (MPa)</string>
+    <string name="footing_fcu_conversion_hint">تحويل للاسترشاد فقط، غير مطبَّق: f\'c = 0.8 × fcu = %1$s ميجاباسكال</string>
+    <string name="footing_fc_conversion_hint">تحويل للاسترشاد فقط، غير مطبَّق: fcu = f\'c ÷ 0.8 = %1$s ميجاباسكال</string>
     <string name="footing_fy_label">مقاومة الحديد fy (MPa)</string>
     <string name="footing_ps_label">حمل الخدمة Ps (kN، غير مضروب)</string>
     <string name="footing_pu1_label">حمل محوري Pu1 (kN)</string>
@@ -2363,6 +2367,7 @@
     <string name="qc_reports_engineer_name">اسم المهندس</string>
     <string name="qc_reports_company_name">اسم الشركة</string>
     <string name="qc_reports_discipline_drawing_preview">معاينة رسم التخصص</string>
+    <string name="qc_preview_illustrative_reinforcement">معاينة توضيحية: التسليح الظاهر في الرسم ثابت وليس تصميماً</string>
     <string name="qc_reports_exporting">جارٍ التصدير...</string>
     <string name="qc_reports_export_pdf_btn">تصدير PDF</string>
     <string name="qc_reports_ncr_export_success">تم تصدير تقرير NCR</string>
@@ -2720,8 +2725,11 @@
     <string name="check_flexure">الانحناء</string>
     <string name="check_shear">القص</string>
     <string name="check_one_way_shear">القص باتجاه واحد</string>
+    <string name="check_min_thickness_floor">السمك الأدنى (ECP 6-7-1-5) - حد 300 مم</string>
+    <string name="check_min_thickness_column">السمك الأدنى (ECP 6-7-1-5) - البُعد الأصغر للعمود</string>
     <string name="check_punching_shear">القص الثاقب</string>
     <string name="check_flexure_steel">حديد الانحناء</string>
+    <string name="check_reinf_provided_vs_required">الحديد المقدم مقابل الحديد المطلوب</string>
     <string name="check_strap_beam_shear">قص كمرة الشد</string>
     <string name="check_hoop_tension">إجهاد الشد الحلقي</string>
     <string name="check_uplift">عامل أمان الطفو</string>
@@ -2940,6 +2948,7 @@
     <string name="stp_with_min" formatted="false">مع الحد الأدنى</string>
     <string name="strap_reactions_label">ردود الأفعال (R1، R2)</string>
     <string name="strap_design_unsafe">⚠ التصميم غير آمن - راجع الأبعاد</string>
+    <string name="strap_partial_checks_notice">هذا التصميم يعرض %1$d من %2$d فحصًا. لم تُجرَ %3$d منها لأن نص الكود الذي تقوم عليه غير متوفر (انظر الملاحظات)؛ والحكم يخص الفحوص التي أُجريت.</string>
     <string name="stp_col_strip_m" formatted="false">عزم شريط العمود</string>
     <string name="stp_col_strip_s" formatted="false">حديد شريط العمود</string>
     <string name="stp_mid_strip_m" formatted="false">عزم الشريط الأوسط</string>
@@ -3320,7 +3329,7 @@
     <string name="slab_status_accepted">مقبول</string>
     <string name="slab_view_detail">تفصيل</string>
     <string name="slab_verdict_safe">آمن</string>
-    <string name="slab_fcu_cleared">تم مسح fcu %1$s لأن الكود المختار يستخدم f\'c (أسطوانة). لا يوجد تحويل بين المكعب والأسطوانة، أدخل f\'c.</string>
+    <string name="slab_fcu_cleared">تم مسح fcu %1$s لأن الكود المختار يعمل على f\'c (أسطوانة). لا يوجد تحويل بين المكعب والأسطوانة، والقيمة التي يعمل عليها هذا الكود هي f\'c.</string>
     <string name="slab_fc_cleared">تم مسح f\'c %1$s لأن الكود المختار يستخدم fcu (مكعب). لا يوجد تحويل بين الأسطوانة والمكعب، أدخل fcu.</string>
     <string name="slab_moment_my">عزم My</string>
     <string name="slab_punching_label">القص الثاقب</string>
@@ -3889,4 +3898,5 @@
     <string name="beam_stirrup_branches">%1$d فرع</string>
     <string name="steel_anchor_bolt_dia">قطر البرغي (mm)</string>
     <string name="steel_anchor_hole_dia">قطر الخرم (mm)</string>
+    <string name="footing_bbs_prelim_app_default">جدول تفريد الحديد: أولي. أطوال القص على الرسم تستخدم خطافاً بزاوية 90 درجة بطول 12 قطراً وانحناءً بقطر 6 أقطار. افتراض تطبيقي وليس اشتراطاً من الكود. غير صالح للتنفيذ.</string>
 </resources>

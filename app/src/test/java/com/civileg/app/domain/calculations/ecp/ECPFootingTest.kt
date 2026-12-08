@@ -153,7 +153,9 @@ class ECPFootingTest {
         // At d=542: asMin = 0.003081*1000*542 = 1669.9 mm2/m, governing over the demand
         // (Mu=100 kN.m/m -> K=0.01133, z=535.0, asReq=537.4).
         // Bar walk: 12 -> 15/m (66 mm < 100 min spacing), 14 -> 11/m (90 < 100),
-        // 16 -> 9/m, spacing floor(1000/9) = 111 >= 100: selected. Bars/m = ceil(1000/111) = 10.
+        // 16 -> 9/m, spacing floor(1000/9) = 111 >= 100: selected. The rounded count is 10 bars/m, but the tenth
+        // bar sits at 1110 mm and does not exist: the provided steel is the density the layout delivers,
+        // 1000/111 = 9.009 bars of 201.06 mm2 = 1811.4 mm2/m, not 10 bars.
         val result = ECPFooting().calculateFootingReinforcement(
             fcu = 30.0, fy = 400.0, footingWidth = 1000.0, footingLength = 1000.0,
             effectiveDepth = 542.0, designMoment = 100.0,
@@ -162,7 +164,7 @@ class ECPFootingTest {
         org.junit.Assert.assertEquals(16.0, result.barDiameter, 0.01)
         org.junit.Assert.assertEquals(111.0, result.spacing, 0.01)
         org.junit.Assert.assertEquals(10, result.numberOfBars)
-        org.junit.Assert.assertEquals(10 * Math.PI * 16 * 16 / 4.0, result.astProvided, 0.5)
+        org.junit.Assert.assertEquals(1000.0 / 111.0 * Math.PI * 16 * 16 / 4.0, result.astProvided, 0.5)
     }
 
 

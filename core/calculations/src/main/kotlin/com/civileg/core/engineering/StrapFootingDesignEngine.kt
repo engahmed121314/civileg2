@@ -32,7 +32,10 @@ object StrapFootingDesignEngine {
         val column2Width: Double,            // mm
         val column2Depth: Double,            // mm
         val soilBearingCapacity: Double,     // kPa (kN/m²)
-        val fcu: Double,                     // MPa
+        /** Concrete strength, MPa, in the basis the selected code works in: the cube strength fcu on ECP, the cylinder
+         *  strength f'c on SBC and ACI. Every hook receives this same number, so an engine that needs the other basis
+         *  states it where it reads the value instead of leaving each consumer to decide. */
+        val fcu: Double,
         val fy: Double,                      // MPa
         val strapBeamWidth: Double = 400.0,  // mm
         val deadLoadFactor: Double = 1.4,
@@ -96,6 +99,9 @@ object StrapFootingDesignEngine {
         /** False when a reaction was substituted for a geometry the equilibrium does not resolve: the bearing checks
          *  compare pressures nobody computed and are reported as not assessed. */
         val reactionsComputed: Boolean = true,
+        /** False when the concrete-strength checks could not be performed because the code text they rest on is not held.
+         *  A check that did not run is not a pass: its row says so and the verdict leaves it out. */
+        val strengthChecksPerformed: Boolean = true,
         /** False when no depth up to the 2000 mm search ceiling satisfied punching under that footing. */
         val footing1ThicknessSatisfied: Boolean = true,
         val footing2ThicknessSatisfied: Boolean = true,

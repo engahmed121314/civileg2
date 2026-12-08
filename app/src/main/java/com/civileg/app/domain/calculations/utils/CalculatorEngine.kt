@@ -174,7 +174,9 @@ class CalculatorEngine @Inject constructor(
          */
         val reason: String? = null,
         /** Which way the row passes against [limit]: MINIMUM when the limit is a floor (provided >= required). */
-        val direction: CheckDirection = CheckDirection.CAPACITY
+        val direction: CheckDirection = CheckDirection.CAPACITY,
+        /** What this row compared, in words and numbers; a clause is named only where one was read. Null on rows that carry none. */
+        val basis: String? = null
     ) : Parcelable
 
     @Parcelize
@@ -1646,10 +1648,13 @@ class CalculatorEngine @Inject constructor(
             2.0 * ((width - 2.0 * cover).coerceAtLeast(50.0) +
                 (depth - 2.0 * cover).coerceAtLeast(50.0))
         }
-        val tieSpacing = (res.tiesSpacing ?: 200.0).toDouble().coerceIn(75.0, 300.0)
-        val tieCount = (memberLengthMm / tieSpacing).toInt() + 1
-        val tieWeight = tieCount * tiePerimeterMm *
-            (PI / 4.0 * res.tiesDiameter * res.tiesDiameter) * 7850.0 / 1e9
+        // No substituted tie spacing: 0 means the engine set none, and then there is no tie count and no tie weight to
+        // report. A 200 mm spacing here was a number nobody designed, printed as the column's tie spacing and used to
+        // weight ties that were never selected.
+        val tieSpacing = res.tiesSpacing?.toDouble()?.coerceIn(75.0, 300.0) ?: 0.0
+        val tieCount = if (tieSpacing > 0.0) (memberLengthMm / tieSpacing).toInt() + 1 else 0
+        val tieWeight = if (tieCount > 0) tieCount * tiePerimeterMm *
+            (PI / 4.0 * res.tiesDiameter * res.tiesDiameter) * 7850.0 / 1e9 else 0.0
         val mainSteelWeight = res.astProvided * memberLengthMm * 7850.0 / 1e9
         val steelWeight = mainSteelWeight + tieWeight
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
@@ -1710,7 +1715,7 @@ class CalculatorEngine @Inject constructor(
             width = width, depth = depth, pu = puDesign, mx = designMx, my = designMy,
             reinforcement = ReinforcementBar(
                 numBars = res.numberOfBars, diameter = res.barDiameter.toInt(),
-                spacing = (res.spacing ?: 200.0).toDouble(), weightKg = mainSteelWeight
+                spacing = (res.spacing ?: 0.0).toDouble(), // 0 = the engine set none; nothing prints a substitute
             ),
             stirrups = StirrupReinforcement(
                 diameter = res.tiesDiameter.toInt(),
@@ -2851,6 +2856,8 @@ class CalculatorEngine @Inject constructor(
 
     fun calculateFooting(
         type: FootingType, p: Double, fcu: Double, fy: Double, soil: Double, colB: Double, colT: Double,
+        // preferredSpacing is still in the signature for callers that pass it, but nothing substitutes it any more: a
+        // spacing the engine did not set is a refusal, not a number to print (see the two require blocks below).
         code: DesignCode, preferredDiameter: Int = 16, preferredSpacing: Double = 150.0, p2: Double = 0.0, distance: Double = 0.0, 
         maxLeft: Double? = null, maxRight: Double? = null, maxTop: Double? = null, maxBottom: Double? = null,
         numPiles: Int = 4, pileDia: Double = 500.0, pileCapacity: Double = 500.0,
@@ -2908,7 +2915,11 @@ class CalculatorEngine @Inject constructor(
             val thickM = combinedRes.requiredThickness / 1000.0
             val concreteVolume = widthM * lengthM * thickM
             val barDia = combinedRes.reinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter
-            val spacing = combinedRes.reinforcement.spacing.takeIf { it > 0 } ?: preferredSpacing
+            // As in the isolated branch: no substituted spacing. An engine that returns none gets a refusal, not a number.
+            val spacing = combinedRes.reinforcement.spacing
+            require(spacing > 0.0) {
+                "The combined footing engine returned no bar spacing, so no bar count, weight or schedule is printed for this footing. The page does not substitute a preferred spacing: a spacing the design never set is an engine defect to fix, not a number to display."
+            }
             // Bar counts come from the engine's own selection. ECP reports whole-width counts (longBottomBars / transBottomBars); ACI and SBC report bars PER METRE
             // of width at the engine's spacing, so the whole-width count is ceil(width / spacing). Only when the engine gave nothing is the preferred spacing used.
             fun acrossWidth(r: com.civileg.app.domain.entities.ReinforcementResult): Int =
@@ -3010,29 +3021,142 @@ class CalculatorEngine @Inject constructor(
         val concreteVolume = widthM * lengthM * thickM
 
         val barDia = res.reinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter
-        val spacing = res.reinforcement.spacing.takeIf { it > 0 } ?: preferredSpacing
+        // A zero spacing from the engine is an engine defect, not a display condition. This used to substitute the page's
+        // preferred spacing, which printed a number nobody designed; the page refuses instead. A blank where the spacing
+        // should be is visibly incomplete and someone stops to ask, while a fabricated 150 mm is invisibly wrong.
+        val spacing = res.reinforcement.spacing
+        require(spacing > 0.0) {
+            "The footing engine returned no bar spacing, so no bar count, weight or schedule is printed for this footing. The page does not substitute a preferred spacing: a spacing the design never set is an engine defect to fix, not a number to display."
+        }
 
-        val numBarsX = max(5, ceil((res.requiredWidth - 100.0) / spacing).toInt())
-        val numBarsY = max(5, ceil((res.requiredLength - 100.0) / spacing).toInt())
+        // Bar count across a span. n bars at the designed spacing deliver n * A / span per metre, and the density the
+        // engine sized is A / spacing per metre, so the count has to be at least span / spacing. Any count below that
+        // is less steel than the design asked for, and less than the 5 phi 12 per metre floor of ECP 203-2025 6-7-1
+        // item 2. The count used to be ceil((span - 100) / spacing), which is short by up to half a bar per metre on
+        // spans that are not a multiple of the spacing: a 1500 mm wide footing at 12 mm @ 200 mm gave 7 bars, 528
+        // mm2/m against the 565.5 mm2/m the engine's own minimum requires. The drawing, the schedule and the weight
+        // all follow this count, so all three were short with it.
+        val coverForCount = footingEngine.getMinCover()
+        val barsAcross = { spanMm: Double -> max(5, ceil(spanMm / spacing).toInt()) }
+        val numBarsX = barsAcross(res.requiredWidth)
+        val numBarsY = barsAcross(res.requiredLength)
+        // A count that cannot be placed at a clear spacing the code allows does not carry the designed steel over the
+        // span it has, and the page refuses rather than printing bars nobody can build. ECP 203-2025 7-3-2-7-1 sets
+        // the minimum clear spacing as the larger of the bar diameter and 1.5 times the maximum aggregate size; the
+        // aggregate size is not an input on this page, so only the first term is enforced here and the message says so.
+        listOf("width" to res.requiredWidth, "length" to res.requiredLength).forEach { (label, spanMm) ->
+            val n = barsAcross(spanMm)
+            val centreMm = (spanMm - 2.0 * coverForCount) / (n - 1).coerceAtLeast(1)
+            val clearMm = centreMm - barDia
+            require(clearMm >= barDia - 1e-9) {
+                "Bar count over the footing $label: $n bars at ${"%.0f".format(centreMm)} mm centres leave ${"%.0f".format(clearMm)} mm clear, below the ${barDia.toInt()} mm bar diameter ECP 203-2025 7-3-2-7-1 requires clear (its other term, 1.5 times the maximum aggregate, is not checked because the aggregate size is not an input here). Increase the bar diameter or the footing $label; no count is printed for a spacing that cannot be built."
+            }
+        }
 
         val barAreaSingle = PI / 4.0 * barDia * barDia
         val totalLengthX = numBarsX * lengthM
         val totalLengthY = numBarsY * widthM
         val steelWeight = (totalLengthX + totalLengthY) * barAreaSingle * 7850.0 / 1e6
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
+        // ECP 203-2025 6-7-1-5: an isolated footing is not less than 300 mm AND not less than the
+        // smaller column dimension. The engine has already raised the requested depth to that minimum
+        // (ECPFooting -> ECP2025FootingRules.sizedThickness), so this row is not where the rule is applied: it is where the
+        // page says WHICH of the two bounds set the thickness, so a 300 is never read as a chosen value, and the placed
+        // thickness is checked against that minimum here.
+        val minThicknessRow = if (code == DesignCode.ECP) {
+            val smallerColumn = min(colB, colT)
+            val minT = com.civileg.app.domain.calculations.ecp.ECP2025FootingRules.minThickness(smallerColumn)
+            listOf(
+                DesignSafetyCheck(
+                    if (smallerColumn > com.civileg.app.domain.calculations.ecp.ECP2025FootingRules.MIN_THICKNESS_MM)
+                        "Minimum Thickness - smaller column dimension"
+                    else "Minimum Thickness - 300 mm floor",
+                    res.requiredThickness, minT, "mm",
+                    res.requiredThickness + 1e-9 >= minT,
+                    direction = CheckDirection.MINIMUM,
+                    // The Reason cell of a row that ran prints this, so the row states the comparison it made and the
+                    // bound behind the number. No page number: a page number in a string is a claim nobody re-checks.
+                    basis = if (smallerColumn > com.civileg.app.domain.calculations.ecp.ECP2025FootingRules.MIN_THICKNESS_MM)
+                        "Placed thickness ${"%.0f".format(res.requiredThickness)} mm against the ${"%.0f".format(minT)} mm set by the smaller column dimension (ECP 203 6-7-1 item 5)"
+                    else
+                        "Placed thickness ${"%.0f".format(res.requiredThickness)} mm against the ${"%.0f".format(minT)} mm floor (ECP 203 6-7-1 item 5)"
+                )
+            )
+        } else emptyList()
+
+        // Maximum bar spacing. ECP 203 chapter 6-7 sets none for footings (read in full), so the ceiling the engine
+        // applied is an app value. The row prints all three terms and names the one that governed, because a limit with
+        // nothing behind it reads as a code requirement: without this row the sheet showed only "Ø16 @ 111 mm", and a
+        // reader could not tell that the spacing had been held under a ceiling at all, let alone which term set it.
+        val spacingRow = listOfNotNull(res.reinforcement.spacingLimit?.let { sl ->
+            val governing = sl.governingMm
+            val which = when {
+                kotlin.math.abs(governing - sl.appLimitMm) < 1e-9 -> "the ${"%.0f".format(sl.appLimitMm)} mm app limit governs"
+                kotlin.math.abs(governing - sl.depthTermMm) < 1e-9 -> "3d = ${"%.1f".format(sl.depthTermMm)} mm governs"
+                else -> "the ${"%.0f".format(sl.absoluteLimitMm)} mm app limit governs"
+            }
+            DesignSafetyCheck(
+                "Maximum Bar Spacing", sl.appliedSpacingMm, governing, "mm",
+                sl.appliedSpacingMm <= governing + 1e-9,
+                direction = CheckDirection.MAXIMUM,
+                basis = "App value, no clause: ECP 203 chapter 6-7 sets no maximum bar spacing for footings. " +
+                    "The three terms are ${"%.0f".format(sl.appLimitMm)} mm, 3d = ${"%.1f".format(sl.depthTermMm)} mm and " +
+                    "${"%.0f".format(sl.absoluteLimitMm)} mm; $which, and the layout uses ${"%.0f".format(sl.appliedSpacingMm)} mm."
+            )
+        })
 
         val safetyChecks = listOf(
-            DesignSafetyCheck("Soil Bearing", res.soilPressure, soil, "kPa", res.soilPressure <= soil),
+            DesignSafetyCheck("Soil Bearing", res.soilPressure, soil, "kPa", res.soilPressure <= soil,
+                basis = "Service pressure ${"%.2f".format(res.soilPressure)} kPa against the entered allowable ${"%.2f".format(soil)} kPa"),
             // A punching geometry the engine could not assess is listed as a check that did not run, with the engine's
             // reason, so the card never shows a tick for a check nothing computed.
             DesignSafetyCheck("Punching Shear", res.punchingShearCheck.appliedShear, res.punchingShearCheck.shearCapacity, if (code == DesignCode.ACI) "kN" else "MPa",
                 isSafe = res.punchingShearCheck.isSafe && res.punchingShearCheck.assessed,
                 notAssessed = !res.punchingShearCheck.assessed,
-                reason = res.punchingShearCheck.notAssessedReason.orEmpty()),
-            DesignSafetyCheck("Flexure Steel", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
-        )
+                reason = res.punchingShearCheck.notAssessedReason.orEmpty(),
+                basis = if (domainCode == DesignCode.ECP)
+                    "ECP 203 Eq 4-44 / 4-46: applied ${"%.2f".format(res.punchingShearCheck.appliedShear)} against capacity ${"%.2f".format(res.punchingShearCheck.shearCapacity)} ${if (code == DesignCode.ACI) "kN" else "MPa"}"
+                else
+                    "Applied ${"%.2f".format(res.punchingShearCheck.appliedShear)} against capacity ${"%.2f".format(res.punchingShearCheck.shearCapacity)} ${if (code == DesignCode.ACI) "kN" else "MPa"}"),
+            // Value is the provided steel and Limit is the requirement, the opposite of the rows above, so the row is
+            // named for the comparison it makes rather than for the check it is: "Flexure Steel" over a
+            // provided-against-required pair read as if the requirement were the value.
+            DesignSafetyCheck("Reinforcement Provided vs Required", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM,
+                basis = res.reinforcement.steelRequirement?.let { sr ->
+                    // Both numbers, always, and which one governs. A reader who sees only the governing limit cannot
+                    // tell a section sized by bending from one sized by the minimum steel, and in the default case the
+                    // minimum is the whole reason the bars are there.
+                    // No clause number in this sentence: the footing rows compare numbers, and the clause for the
+                    // minimum is printed where it belongs, on the drawing note and in the engine's own notes. A rule
+                    // number pasted onto a row that did not apply it is the defect this avoids.
+                    if (sr.minimumGoverns)
+                        "Bending required %.2f mm²/m; the minimum steel required %.2f mm²/m and governs, so the bars are there for the minimum and not for bending. Provided %.2f mm²/m."
+                            .format(sr.bendingMm2, sr.minimumMm2, res.reinforcement.astProvided)
+                    else
+                        "Bending required %.2f mm²/m and governs; the minimum steel required %.2f mm²/m. Provided %.2f mm²/m."
+                            .format(sr.bendingMm2, sr.minimumMm2, res.reinforcement.astProvided)
+                } ?: "Provided steel ${"%.2f".format(res.reinforcement.astProvided)} mm² against required ${"%.2f".format(res.reinforcement.astRequired)} mm²")
+        ) + spacingRow + minThicknessRow
 
-        val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (footing: Eq 4-29 shear, Eq 4-44/4-46 punching on net force, Table 4-1 K limit; plan size and bearing not compared)" else codeNoteRef(domainCode)
+        // Per-step references. An ECP footing used to stamp one string on all five steps, so the plan-area step
+        // cited the shear equation and the bearing step cited the K limit. Each step now carries the reference that
+        // governs it: the plan-area step and the dimension step cite ECP 203 6-7-1 item 1 (the area is set from the
+        // working loads with the soil stress inside the allowable), the punching step names its equations, the
+        // bearing step says what it compared because no clause of chapter 6-7 governs a bearing check, and the
+        // flexural step cites 6-7-2. A blank reference was the one thing a reader could not tell from a step that
+        // used a clause and lost it, so no step is left blank. Other codes keep the code label.
+        val ecp = domainCode == DesignCode.ECP
+        val refOther = if (ecp) "" else codeNoteRef(domainCode)
+        val refBearing = if (ecp) "Service pressure compared with the entered allowable bearing pressure (no code clause applied)" else refOther
+        val refPunching = if (ecp) "ECP 203 Eq 4-44 / 4-46 (punching shear)" else refOther
+        // 6-7-1 item 1: the footing area is determined from the working loads with the stresses on the
+        // soil inside the allowable values, the settlement differences taken per the Egyptian soil-mechanics code.
+        val refPlanArea = if (ecp) "ECP 203 6-7-1 item 1 (plan area from the working loads, soil stress within the allowable)" else refOther
+        // The same item sets the area, not how it is split between the two plan dimensions: the B to L split is the
+        // app's own proportioning, so the step says that instead of borrowing the clause for it.
+        val refProportion = if (ecp) "ECP 203 6-7-1 item 1 sets the area; the B to L split is an app default, not a code requirement" else refOther
+        // 6-7-2: footings and caps are designed for the bending moments, which is what this step sizes.
+        val refFlexure = if (ecp) "ECP 203 6-7-2 (footings and caps designed for bending moments)" else refOther
         val pService: Double = ps
         val steps = listOf(
             CalculationStep(
@@ -3040,21 +3164,21 @@ class CalculatorEngine @Inject constructor(
                 formula = "Plan area A = B x L sized from the entered service load Ps (net of overburden) and q_allow",
                 formulaWithValues = "Ps = ${"%.0f".format(pService)} kN (entered); Pu = ${"%.0f".format(p)} kN (entered); plan area provided = ${"%.2f".format(res.requiredWidth * res.requiredLength / 1e6)} m²",
                 result = "Ps = ${"%.0f".format(pService)} kN, Pu = ${"%.0f".format(p)} kN", unit = "kN",
-                codeReference = ref
+                codeReference = refPlanArea
             ),
             CalculationStep(
                 stepNumber = 2, title = "Footing Dimensions",
                 formula = "B × L ≥ A (proportioned to column)",
                 formulaWithValues = "B × L = ${"%.2f".format(res.requiredWidth / 1000.0)} × ${"%.2f".format(res.requiredLength / 1000.0)} m",
                 result = "${"%.0f".format(res.requiredWidth)} × ${"%.0f".format(res.requiredLength)} mm", unit = "mm",
-                codeReference = ref
+                codeReference = refProportion
             ),
             CalculationStep(
                 stepNumber = 3, title = "Soil Bearing Check",
                 formula = "q = P_service / A ≤ q_allow",
                 formulaWithValues = "q = ${"%.0f".format(pService)} / ${"%.2f".format(res.requiredWidth * res.requiredLength / 1e6)} = ${"%.1f".format(res.soilPressure)} kPa vs ${"%.1f".format(soil)} kPa",
                 result = if (res.soilPressure <= soil) "OK" else "Exceeds allowable", unit = "kPa",
-                codeReference = ref, isPass = res.soilPressure <= soil,
+                codeReference = refBearing, isPass = res.soilPressure <= soil,
                 status = if (res.soilPressure <= soil) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
             CalculationStep(
@@ -3062,15 +3186,18 @@ class CalculatorEngine @Inject constructor(
                 formula = "Vp ≤ Vc (u1 at d/2)",
                 formulaWithValues = "Vp = ${"%.2f".format(res.punchingShearCheck.appliedShear)} ${if (code == DesignCode.ACI) "kN" else "MPa"} vs Vc = ${"%.2f".format(res.punchingShearCheck.shearCapacity)} ${if (code == DesignCode.ACI) "kN" else "MPa"}",
                 result = if (res.punchingShearCheck.isSafe) "OK" else "Increase thickness", unit = if (code == DesignCode.ACI) "kN" else "MPa",
-                codeReference = ref, isPass = res.punchingShearCheck.isSafe,
+                codeReference = refPunching, isPass = res.punchingShearCheck.isSafe,
                 status = if (res.punchingShearCheck.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
             CalculationStep(
                 stepNumber = 5, title = "Flexural Steel",
                 formula = "As = M / (0.87fy·j·d)",
-                formulaWithValues = "As,req = ${"%.0f".format(res.reinforcement.astRequired)} mm² → As,prov = ${"%.0f".format(res.reinforcement.astProvided)} mm²",
+                formulaWithValues = res.reinforcement.steelRequirement?.let { sr ->
+                    "As,bending = %.0f mm² → As,min = %.0f mm² → governing As,req = %.0f mm² → As,prov = %.0f mm²"
+                        .format(sr.bendingMm2, sr.minimumMm2, sr.governingMm2, res.reinforcement.astProvided)
+                } ?: "As,req = ${"%.0f".format(res.reinforcement.astRequired)} mm² → As,prov = ${"%.0f".format(res.reinforcement.astProvided)} mm²",
                 result = "${numBarsX}Ø${barDia} @ ${"%.0f".format(spacing)} mm", unit = "mm²",
-                codeReference = ref, isPass = res.reinforcement.isSafe,
+                codeReference = refFlexure, isPass = res.reinforcement.isSafe,
                 status = if (res.reinforcement.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             )
         )
@@ -3167,6 +3294,13 @@ class CalculatorEngine @Inject constructor(
             "The depth is too small: the section cannot take the moment (K > K_bal), so the required steel area was not computed"
         )
         fun depthTooSmall(label: String) = res.flexureDepthTooSmall.contains(label)
+        // The ACI strap path does not perform the concrete-strength checks: the text they rest on is not held. Those
+        // rows keep their place and say so; they are neither a tick nor a cross, and the verdict leaves them out.
+        val strengthSkipped = !res.strengthChecksPerformed
+        val strengthReason = fsT(
+            "لم يُجرَ الفحص: نص الكود الذي يقوم عليه غير متوفر (انظر الملاحظات)",
+            "Not performed: the code text this check rests on is not held (see notes)"
+        )
         val safetyChecks = listOf(
             DesignSafetyCheck("Soil Bearing - Footing 1", q1, soil, "kPa",
                 isSafe = res.reactionsComputed && q1 <= soil * 1.001,
@@ -3175,26 +3309,36 @@ class CalculatorEngine @Inject constructor(
                 isSafe = res.reactionsComputed && q2 <= soil * 1.001,
                 notAssessed = !res.reactionsComputed, reason = if (res.reactionsComputed) null else reactionReason),
             DesignSafetyCheck("Punching Shear - Footing 1", res.punchingShear1, res.punchingCapacity1, "kN",
-                isSafe = res.footing1ThicknessSatisfied && res.punchingShear1 <= res.punchingCapacity1,
-                notAssessed = !res.footing1ThicknessSatisfied, reason = if (res.footing1ThicknessSatisfied) null else thicknessReason),
+                isSafe = !strengthSkipped && res.footing1ThicknessSatisfied && res.punchingShear1 <= res.punchingCapacity1,
+                notAssessed = strengthSkipped || !res.footing1ThicknessSatisfied,
+                reason = if (strengthSkipped) strengthReason else if (res.footing1ThicknessSatisfied) null else thicknessReason),
             DesignSafetyCheck("Punching Shear - Footing 2", res.punchingShear2, res.punchingCapacity2, "kN",
-                isSafe = res.footing2ThicknessSatisfied && res.punchingShear2 <= res.punchingCapacity2,
-                notAssessed = !res.footing2ThicknessSatisfied, reason = if (res.footing2ThicknessSatisfied) null else thicknessReason),
+                isSafe = !strengthSkipped && res.footing2ThicknessSatisfied && res.punchingShear2 <= res.punchingCapacity2,
+                notAssessed = strengthSkipped || !res.footing2ThicknessSatisfied,
+                reason = if (strengthSkipped) strengthReason else if (res.footing2ThicknessSatisfied) null else thicknessReason),
             DesignSafetyCheck("Strap Beam Flexure (As)", res.strapAsRequired, res.strapAsProvided, "mm²",
-                isSafe = !depthTooSmall("Strap beam") && res.strapAsRequired <= res.strapAsProvided,
-                notAssessed = depthTooSmall("Strap beam"), reason = if (depthTooSmall("Strap beam")) depthReason else null),
-            DesignSafetyCheck("Strap Beam Shear", res.strapShear, res.strapShearCapacity, "kN", res.strapShear <= res.strapShearCapacity),
+                isSafe = !strengthSkipped && !depthTooSmall("Strap beam") && res.strapAsRequired <= res.strapAsProvided,
+                notAssessed = strengthSkipped || depthTooSmall("Strap beam"),
+                reason = if (strengthSkipped) strengthReason else if (depthTooSmall("Strap beam")) depthReason else null),
+            DesignSafetyCheck("Strap Beam Shear", res.strapShear, res.strapShearCapacity, "kN",
+                isSafe = !strengthSkipped && res.strapShear <= res.strapShearCapacity,
+                notAssessed = strengthSkipped, reason = if (strengthSkipped) strengthReason else null),
             // Footing flexure steel is judged by the engine (reinforcement.isSafe); it was missing from this verdict.
             DesignSafetyCheck("Flexure Steel - Footing 1", res.footing1.reinforcement.areaProvided, res.footing1.reinforcement.areaRequired, "mm²",
-                isSafe = !depthTooSmall("Footing 1") && res.footing1.reinforcement.isSafe,
-                notAssessed = depthTooSmall("Footing 1"), reason = if (depthTooSmall("Footing 1")) depthReason else null,
+                isSafe = !strengthSkipped && !depthTooSmall("Footing 1") && res.footing1.reinforcement.isSafe,
+                notAssessed = strengthSkipped || depthTooSmall("Footing 1"),
+                reason = if (strengthSkipped) strengthReason else if (depthTooSmall("Footing 1")) depthReason else null,
                 direction = CheckDirection.MINIMUM),
             DesignSafetyCheck("Flexure Steel - Footing 2", res.footing2.reinforcement.areaProvided, res.footing2.reinforcement.areaRequired, "mm²",
-                isSafe = !depthTooSmall("Footing 2") && res.footing2.reinforcement.isSafe,
-                notAssessed = depthTooSmall("Footing 2"), reason = if (depthTooSmall("Footing 2")) depthReason else null,
+                isSafe = !strengthSkipped && !depthTooSmall("Footing 2") && res.footing2.reinforcement.isSafe,
+                notAssessed = strengthSkipped || depthTooSmall("Footing 2"),
+                reason = if (strengthSkipped) strengthReason else if (depthTooSmall("Footing 2")) depthReason else null,
                 direction = CheckDirection.MINIMUM)
         )
-        val isSafe = safetyChecks.all { it.isSafe } && res.isSafe
+        // A row that did not run is neither a pass nor a failure: the verdict is built from the rows that did run, and
+        // when the concrete-strength checks were not performed the engine's own isSafe flag rests on the same numbers
+        // nobody stands behind, so it is left out rather than read as a failure.
+        val isSafe = safetyChecks.filterNot { it.notAssessed }.all { it.isSafe } && (strengthSkipped || res.isSafe)
         val utilization = maxOf(
             if (soil > 0) maxOf(q1, q2) / soil else 0.0,
             if (res.punchingCapacity1 > 0) res.punchingShear1 / res.punchingCapacity1 else 0.0,
@@ -3610,7 +3754,7 @@ class CalculatorEngine @Inject constructor(
         val wallBar = ReinforcementBar(
             numBars = res.wallReinforcement.numberOfBars,
             diameter = res.wallReinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter,
-            spacing = res.wallReinforcement.spacing.takeIf { it > 0 } ?: 200.0,
+            spacing = res.wallReinforcement.spacing, // 0 = the engine set none, and the drawing shows an absence
             weightKg = res.steelWeight * 0.5
         )
 
@@ -3619,12 +3763,12 @@ class CalculatorEngine @Inject constructor(
         // ReinforcementResult.tiesDiameter/tiesSpacing carry the other wall direction (rectangular: horizontal; circular: vertical)
         val tiesBar = ReinforcementBar(
             diameter = res.wallReinforcement.tiesDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter,
-            spacing = res.wallReinforcement.tiesSpacing.takeIf { it > 0 } ?: 200.0
+            spacing = res.wallReinforcement.tiesSpacing // 0 = the engine set none
         )
         val baseBar = ReinforcementBar(
             numBars = res.baseReinforcement.numberOfBars,
             diameter = res.baseReinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter,
-            spacing = res.baseReinforcement.spacing.takeIf { it > 0 } ?: 200.0,
+            spacing = res.baseReinforcement.spacing, // 0 = the engine set none, and the drawing shows an absence
             weightKg = res.steelWeight * 0.5
         )
 

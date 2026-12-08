@@ -361,7 +361,7 @@ class EngineeringDetailExpansionTest {
                     type = CalculatorEngine.FootingType.ISOLATED, p = p, ps = p / 1.5, fcu = 25.0, fy = 360.0,
                     soil = soil, colB = 300.0, colT = 500.0, code = DesignCode.ECP
                 )
-                val flex = r.safetyChecks.first { it.name == "Flexure Steel" }
+                val flex = r.safetyChecks.first { it.name == "Reinforcement Provided vs Required" }
                 val barArea = Math.PI / 4.0 * r.barDiameter * r.barDiameter
                 val perMetre = 1000.0 / r.reinforcementBottom.spacing * barArea
                 assertTrue("soil=$soil P=$p: row provided ${flex.value} < required ${flex.limit}", flex.value >= flex.limit - 1e-6)

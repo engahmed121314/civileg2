@@ -318,9 +318,11 @@ class CombinedFootingViewModel @Inject constructor(
                         )
                     } else if (fR != null) {
                         val barDia = fR.reinforcement.barDiameter
-                        val barSpacing = fR.reinforcement.spacing.takeIf { it > 0 } ?: 150.0
+                        // The engine's own spacing, never a substituted one: a count computed from a spacing the design
+                        // never set is a number nobody designed. No spacing means no count, and the drawing shows that.
+                        val barSpacing = fR.reinforcement.spacing
                         // ACI/SBC give bars per metre of width at the engine's spacing; the whole-width count is width / spacing (no minimum of 5).
-                        val numBarsLong = kotlin.math.ceil(fR.requiredWidth / barSpacing).toInt().coerceAtLeast(2)
+                        val numBarsLong = if (barSpacing > 0) kotlin.math.ceil(fR.requiredWidth / barSpacing).toInt().coerceAtLeast(2) else 0
                         val topMat = fR.topReinforcement
                         val topCountF = topMat?.let { m -> if (m.spacing > 0.0) kotlin.math.ceil(fR.requiredWidth / m.spacing).toInt() else m.numberOfBars } ?: 0
                         // Same count as CalculatorEngine's combined branch (screen), so PDF, DXF and screen agree.
@@ -328,7 +330,7 @@ class CombinedFootingViewModel @Inject constructor(
                         val stripGovPdf = fR.transverseReinforcement.filter { it.barDiameter > 0.0 && it.spacing > 0.0 }.maxByOrNull { it.astProvided }
                         val transDiaPdf = stripGovPdf?.barDiameter ?: barDia
                         val transSpacingPdf = stripGovPdf?.spacing ?: barSpacing
-                        val numBarsTrans = kotlin.math.max(5, kotlin.math.ceil((fR.requiredLength - 100.0) / transSpacingPdf).toInt())
+                        val numBarsTrans = if (transSpacingPdf > 0) kotlin.math.max(5, kotlin.math.ceil((fR.requiredLength - 100.0) / transSpacingPdf).toInt()) else 0
                         com.civileg.app.shared.reporting.PdfDrawingGenerator.generateCombinedFootingDrawing(
                             footingLength = fR.requiredLength, footingWidth = fR.requiredWidth,
                             footingThickness = fR.requiredThickness,

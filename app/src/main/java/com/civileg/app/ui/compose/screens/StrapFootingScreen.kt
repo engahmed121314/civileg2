@@ -64,11 +64,37 @@ fun StrapFootingScreen(
     viewModel: StrapFootingViewModel = hiltViewModel(),
     onNavigateBack: () -> Unit = {}
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                title = { AppText(stringResource(R.string.home_strap_footing), fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        StrapFootingContent(viewModel, snackbarHostState, padding)
+    }
+}
+
+/** The design body. It carries its own form state and draws inside the padding it is given, so the footing
+ *  page can render it under the one top bar instead of opening a second screen with a second back arrow. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StrapFootingContent(
+    viewModel: StrapFootingViewModel,
+    snackbarHostState: SnackbarHostState,
+    padding: PaddingValues
+) {
     val result by viewModel.result.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val error by viewModel.error.observeAsState()
     val errorMessage by viewModel.errorMessage.observeAsState()
-    val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(errorMessage) {
         errorMessage?.let {
             snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Long)
@@ -110,19 +136,6 @@ fun StrapFootingScreen(
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
     LaunchedEffect(col1Load, col2Load, distance, col1W, col1D, col2W, col2D, soil, fcu, fy, strapWidth, selectedCode, barDia, cover) { viewModel.clearResult() }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = { AppText(stringResource(R.string.home_strap_footing), fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
-            )
-        }
-    ) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -379,7 +392,6 @@ fun StrapFootingScreen(
 
             item { Spacer(Modifier.height(32.dp)) }
         }
-    }
 
     if (isLoading) {
         Box(
@@ -408,7 +420,7 @@ fun StrapFootingScreen(
                 }
             }
         }
-    }
+}
 }
 
 @Composable
@@ -450,7 +462,25 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppText(stringResource(R.string.lbl_design_results), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-            
+
+            // The verdict line is what a man reads first, so a design that covers only part of its checks says so
+            // here and not only row by row: how many it covers, how many did not run, and that the verdict is the
+            // part that did. A row that did not run is neither a pass nor a failure and the sentence must not read
+            // as either.
+            val checksNotPerformed = res.safetyChecks.count { it.notAssessed }
+            if (checksNotPerformed > 0) {
+                AppText(
+                    stringResource(
+                        R.string.strap_partial_checks_notice,
+                        res.safetyChecks.size - checksNotPerformed,
+                        res.safetyChecks.size,
+                        checksNotPerformed
+                    ),
+                    color = MaterialTheme.colorScheme.tertiary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
             HorizontalDivider()
             
             ResultRow(stringResource(R.string.lbl_footing1_edge), "${res.footing1.width.toInt()} x ${res.footing1.length.toInt()} x ${res.footing1.thickness.toInt()} mm")

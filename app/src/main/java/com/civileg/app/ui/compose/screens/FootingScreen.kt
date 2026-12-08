@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,11 +79,7 @@ fun FootingScreen(
     viewModel: FootingViewModel = hiltViewModel(),
     projectViewModel: ProjectViewModel = hiltViewModel(),
     projectId: Long = -1L,
-    onNavigateBack: () -> Unit = {},
-    onNavigateToStrap: () -> Unit = {},
-    onNavigateToPile: () -> Unit = {},
-    onNavigateToRaft: () -> Unit = {},
-    onNavigateToStrip: () -> Unit = {}
+    onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
@@ -115,7 +112,6 @@ fun FootingScreen(
     var designName by remember { mutableStateOf(footingDefaultName) }
 
     var selectedType by remember { mutableStateOf(CalculatorEngine.FootingType.ISOLATED) }
-    var expandedType by remember { mutableStateOf(false) }
     var barDiameter by remember { mutableStateOf("16") }
     var barSpacing by remember { mutableStateOf("150") }
     
@@ -125,6 +121,8 @@ fun FootingScreen(
     var colLength by remember { mutableStateOf("600") }
     var colWidth by remember { mutableStateOf("300") }
     var fcu by remember { mutableStateOf("25") }
+    // Set when the code is changed across the cube/cylinder line: the field is cleared and this says why.
+    var strengthNotice by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     var fy by remember { mutableStateOf("360") }
     
     // Combined Footing and Boundary Parameters
@@ -178,7 +176,14 @@ fun FootingScreen(
         }
     ) { padding ->
         Box(modifier = Modifier.padding(padding)) {
-        LazyColumn(
+        FootingPageShell(
+            selectedType = selectedType,
+            onTypeSelected = { type ->
+                if (selectedType != type) { form.clearAll(); viewModel.clearResult() }
+                selectedType = type
+            },
+            nativeBody = {
+            LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
@@ -189,54 +194,6 @@ fun FootingScreen(
             item { SectionHeader(stringResource(R.string.footing_inputs), R.drawable.ic_footing) }
 
             item {
-                Column {
-                    AppText(stringResource(R.string.footing_type_label), fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
-                    ExposedDropdownMenuBox(
-                        expanded = expandedType,
-                        onExpandedChange = { expandedType = !expandedType }
-                    ) {
-                        OutlinedTextField(
-                            value = selectedType.displayName,
-                            onValueChange = {},
-                            readOnly = true,
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedType) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        ExposedDropdownMenu(
-                            expanded = expandedType,
-                            onDismissRequest = { expandedType = false }
-                        ) {
-                            // Only the types this page can design from its inputs (single or
-                            // two columns). STRAP/STRIP/RAFT/PILE_CAP need inputs this page does
-                            // not collect and have dedicated screens; the engine refuses them.
-                            listOf(
-                                CalculatorEngine.FootingType.ISOLATED,
-                                CalculatorEngine.FootingType.COMBINED
-                            ).forEach { type ->
-                                DropdownMenuItem(
-                                    text = { AppText(type.displayName) },
-                                    onClick = {
-                                        expandedType = false
-                                        when (type) {
-                                            CalculatorEngine.FootingType.STRAP -> onNavigateToStrap()
-                                            CalculatorEngine.FootingType.PILE_CAP -> onNavigateToPile()
-                                            CalculatorEngine.FootingType.RAFT -> onNavigateToRaft()
-                                            CalculatorEngine.FootingType.STRIP -> onNavigateToStrip()
-                                            else -> {
-                                                if (selectedType != type) { form.clearAll(); viewModel.clearResult() }
-                                                selectedType = type
-                                            }
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "colLength", colLength, stringResource(R.string.footing_column_length_mm), { colLength = it; touch("colLength") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "colWidth", colWidth, stringResource(R.string.footing_column_width_mm), { colWidth = it; touch("colWidth") }, Modifier.weight(1f))
@@ -245,7 +202,37 @@ fun FootingScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "fcu", fcu, stringResource(R.string.footing_fcu_label), { fcu = it; touch("fcu") }, Modifier.weight(1f))
+                    Column(modifier = Modifier.weight(1f)) {
+                        // One field, holding the basis the selected code works in: the cube strength for ECP,
+                        // the cylinder strength for SBC and ACI. The label names the basis, and the line under
+                        // it shows the conversion instead of performing it, so a number typed here is never
+                        // converted behind the engineer's back.
+                        ValidatedNumberField(
+                            form, "fcu", fcu,
+                            if (selectedCode == DesignCode.ECP) stringResource(R.string.footing_fcu_label) else stringResource(R.string.slab_fc_cylinder_label),
+                            { fcu = it; touch("fcu"); strengthNotice = null },
+                            Modifier.fillMaxWidth()
+                        )
+                        val enteredStrength = fcu.toDoubleOrNull()
+                        if (enteredStrength != null && enteredStrength > 0.0) {
+                            AppText(
+                                text = if (selectedCode == DesignCode.ECP) {
+                                    stringResource(
+                                        R.string.footing_fcu_conversion_hint,
+                                        String.format(java.util.Locale.US, "%.1f", enteredStrength * 0.8)
+                                    )
+                                } else {
+                                    stringResource(
+                                        R.string.footing_fc_conversion_hint,
+                                        String.format(java.util.Locale.US, "%.1f", enteredStrength / 0.8)
+                                    )
+                                },
+                                fontSize = 10.sp,
+                                color = Color.Gray,
+                                modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+                            )
+                        }
+                    }
                     ValidatedNumberField(form, "fy", fy, stringResource(R.string.footing_fy_label), { fy = it; touch("fy") }, Modifier.weight(1f))
                 }
             }
@@ -312,8 +299,26 @@ fun FootingScreen(
             item {
                 DesignCodeSelectorRow(
                     selectedCode = selectedCode,
-                    onCodeSelected = { if (selectedCode != it) viewModel.clearResult(); selectedCode = it }
+                    onCodeSelected = { code ->
+                        // The field holds the basis the code works in, so a number cannot be carried across
+                        // the cube/cylinder line. It is cleared and the notice says which basis is now asked for.
+                        if ((selectedCode == DesignCode.ECP) != (code == DesignCode.ECP)) {
+                            strengthNotice = Pair(selectedCode == DesignCode.ECP, fcu)
+                            fcu = ""
+                        }
+                        if (selectedCode != code) viewModel.clearResult()
+                        selectedCode = code
+                    }
                 )
+            }
+
+            strengthNotice?.let { notice ->
+                item {
+                    AppText(
+                        stringResource(if (notice.first) R.string.slab_fcu_cleared else R.string.slab_fc_cleared, notice.second.ifBlank { "-" }),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
             }
 
             item {
@@ -570,7 +575,10 @@ fun FootingScreen(
                             if (res.isCombined)
                                 "Bar bending schedule: PRELIMINARY. Bottom bars run the footing length and width less cover at both ends; top bars run the same length plus one 90 degree hook with a 12 phi tail (ECP 203-2025 Table 4-7; the design reference). No bend arc, no lap, no cut-off. Not for fabrication."
                             else
-                                "Bar bending schedule: PRELIMINARY. Cutting lengths on the drawing use the SBC 304-CR-2018 hook, bend and lap tables (Table 25.3.1.5.1). Not for fabrication.",
+                                if (res.code == DesignCode.SBC)
+                                    "Bar bending schedule: PRELIMINARY. Cutting lengths on the drawing use the SBC 304-CR-2018 Table 25.3.1 hook geometry and Table 25.5.2.1 lap splice lengths. Not for fabrication."
+                                else
+                                    stringResource(R.string.footing_bbs_prelim_app_default),
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.error
                         )
                         AppText(
@@ -742,7 +750,29 @@ fun FootingScreen(
                 }
             }
             item { Spacer(modifier = Modifier.height(32.dp)) }
-        }
+            }
+            },
+            // Only the selected type's ViewModel is created, so nothing here can hold or save a
+            // design for a type the man is not looking at. Each embedded body keeps its own
+            // controls and its own save inside itself; this page adds no save for them.
+            embeddedBody = { type ->
+                when (type) {
+                    CalculatorEngine.FootingType.STRAP -> StrapFootingContent(
+                        viewModel = hiltViewModel(), snackbarHostState = snackbarHostState, padding = PaddingValues(0.dp)
+                    )
+                    CalculatorEngine.FootingType.STRIP -> StripFoundationContent(
+                        viewModel = hiltViewModel(), snackbarHostState = snackbarHostState, padding = PaddingValues(0.dp)
+                    )
+                    CalculatorEngine.FootingType.RAFT -> RaftFoundationContent(
+                        viewModel = hiltViewModel(), snackbarHostState = snackbarHostState, padding = PaddingValues(0.dp)
+                    )
+                    CalculatorEngine.FootingType.PILE_CAP -> PileFoundationContent(
+                        viewModel = hiltViewModel(), snackbarHostState = snackbarHostState, padding = PaddingValues(0.dp)
+                    )
+                    else -> Unit
+                }
+            }
+        )
         // PDF drawing capture area (invisible, renders at viewMode=0)
         result?.let { res ->
             val footingTypeEnglish = footingDrawingTypeName(res.type)
@@ -954,4 +984,88 @@ internal fun combinedColumnPositions(
     return Pair(firstColCenter, firstColCenter + distanceM * 1000.0)
 }
 
+/**
+ * The footing page's body container.
+ *
+ * The type selector is pinned above the body instead of scrolling with it. That is not a taste
+ * choice: each body below scrolls, and a scrolling body nested inside another scrolling body
+ * throws at runtime rather than failing to compile, so the bodies are siblings of the selector
+ * inside a weighted box and never items of one another. Pinning also keeps the page's one question
+ * - what kind of footing - on screen while the man works, which is the same reason the pile kind is
+ * not one of these six.
+ */
+@Composable
+internal fun FootingPageShell(
+    selectedType: CalculatorEngine.FootingType,
+    onTypeSelected: (CalculatorEngine.FootingType) -> Unit,
+    nativeBody: @Composable () -> Unit,
+    embeddedBody: @Composable (CalculatorEngine.FootingType) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        FootingTypeSelector(
+            selectedType = selectedType,
+            onTypeSelected = onTypeSelected,
+            modifier = Modifier.padding(
+                start = MaterialTheme.dimens.screenHorizontalPadding,
+                end = MaterialTheme.dimens.screenHorizontalPadding,
+                top = 12.dp,
+                bottom = 4.dp
+            )
+        )
+        Box(modifier = Modifier.weight(1f)) {
+            if (selectedType == CalculatorEngine.FootingType.ISOLATED ||
+                selectedType == CalculatorEngine.FootingType.COMBINED
+            ) {
+                nativeBody()
+            } else {
+                embeddedBody(selectedType)
+            }
+        }
+    }
+}
 
+/**
+ * The page's one question, with six answers: the two this page designs from its own inputs, and the
+ * four whose bodies it renders below the selector with their own controls and their own save.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun FootingTypeSelector(
+    selectedType: CalculatorEngine.FootingType,
+    onTypeSelected: (CalculatorEngine.FootingType) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Column(modifier = modifier) {
+        AppText(stringResource(R.string.footing_type_label), fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
+        ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {
+            OutlinedTextField(
+                value = selectedType.displayName,
+                onValueChange = {},
+                readOnly = true,
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
+                    .testTag("footing_type_selector"),
+                shape = RoundedCornerShape(12.dp)
+            )
+            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                CalculatorEngine.FootingType.values().forEach { type ->
+                    DropdownMenuItem(
+                        text = { AppText(type.displayName) },
+                        modifier = Modifier.testTag("footing_type_option_" + type.name),
+                        onClick = {
+                            expanded = false
+                            onTypeSelected(type)
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
