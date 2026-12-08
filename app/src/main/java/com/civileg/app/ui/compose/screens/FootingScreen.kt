@@ -477,6 +477,7 @@ fun FootingScreen(
                     // isOptimal is an unassessed default, never a verdict; the header follows the real safety checks only.
                     // same rule as the drawing status box: a failing listed check outranks the engine's overall flag
                     val footingFailed = com.civileg.app.ui.compose.components.drawings.footingListedChecksFailed(res)
+                    val footingSheetIncomplete = com.civileg.app.ui.compose.components.drawings.footingSheetIncomplete(res)
                     val ecoColor = if (!footingFailed) Color(0xFFF57C00) else Color(0xFFC62828)
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
@@ -505,6 +506,16 @@ fun FootingScreen(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                    // Conditional on the field, never a standing disclaimer: it prints only when a
+                                    // starter detail is missing, and it names which. It sits under the verdict because
+                                    // it is a scope statement about the sheet, not a result of a check.
+                                    if (footingSheetIncomplete) {
+                                        AppText(
+                                            stringResource(R.string.footing_verdict_scope_starter),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                                 
                                 Box(contentAlignment = Alignment.Center) {

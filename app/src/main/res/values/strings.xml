@@ -1415,6 +1415,7 @@
     <string name="footing_safe_economical">Safe &amp; Economical</string>
     <string name="footing_safe_review">Listed checks passed</string>
     <string name="footing_unsafe_review">UNSAFE - one or more checks failed, review design</string>
+    <string name="footing_verdict_scope_starter">The verdict covers the listed checks only. Column starter details (bars, ties, height) are not defined, so this sheet is not a complete construction drawing.</string>
     <string name="footing_dims">Foundation Dims</string>
     <string name="footing_thickness_label2">Thickness (t) mm</string>
     <string name="footing_drawing_title">Reinforcement Plan</string>

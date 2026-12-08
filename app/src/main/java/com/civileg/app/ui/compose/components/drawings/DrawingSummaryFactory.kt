@@ -56,6 +56,10 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
 fun footingListedChecksFailed(result: CalculatorEngine.FootingResult): Boolean =
     !result.isSafe || result.safetyChecks.any { !it.isSafe && !it.notAssessed }
 
+/** The page knows about details the engine never saw (the column starter data). This is a statement about the sheet, not about the checks. */
+fun footingSheetIncomplete(result: CalculatorEngine.FootingResult): Boolean =
+    result.sheetIncomplete.isNotEmpty()
+
 fun footingDrawingSummary(result: CalculatorEngine.FootingResult): DrawingResultSummary =
     DrawingResultSummary(
         isSafe = result.isSafe && !footingListedChecksFailed(result),
