@@ -256,13 +256,12 @@ fun SeismicScreen(
 
             // ECP: engine carries the selected Ct; the plotted curve is the SAME design
             // spectrum Sd(T) the base shear comes from (ECP 201 Eq. 8-13), so the plot,
-            // the result table and the drawing can never disagree.
+            // the result table and the drawing can never disagree. The R that builds it is the one the
+            // engine reports in the result, never the typed value: the 85% reduction of clause 6-8-2-1
+            // lives in the engine, and a screen-side copy of it is what let the two drift apart.
             val ecpEngine = if (selectedCode == SeismicCodeOption.ECP_201)
                 ECPSeismic(ct = selectedCt, storeys = nFloors, meetsLimitedDuctilityDetailing = detailingMet)
             else null
-            // The plotted curve uses the same R as the base shear: 85% of the entered value unless the
-            // clause 6-8-2-2 detailing is confirmed (ECP 203-2025 clause 6-8-2-1).
-            val ecpDesignR = if (detailingMet) R else 0.85 * R
             val activeDesigner: SeismicDesign = ecpEngine ?: designer
 
             val baseShearResult = activeDesigner.calculateBaseShear(
@@ -283,7 +282,7 @@ fun SeismicScreen(
                 if (ecpEngine != null) {
                     SpectrumValue(
                         spectralAcceleration = ecpEngine.designSpectrumSd(
-                            period, selectedZone, selectedSoil, I, ecpDesignR
+                            period, selectedZone, selectedSoil, I, baseShearResult.responseModification
                         ),
                         period = period,
                         dampingRatio = 0.05,
@@ -308,7 +307,7 @@ fun SeismicScreen(
 
             // Sa at T1 (same spectrum the base shear used)
             val saAtT = if (ecpEngine != null) {
-                ecpEngine.designSpectrumSd(T, selectedZone, selectedSoil, I, R)
+                ecpEngine.designSpectrumSd(T, selectedZone, selectedSoil, I, baseShearResult.responseModification)
             } else {
                 designer.getResponseSpectrum(
                     period = T, dampingRatio = 0.05,
@@ -962,7 +961,7 @@ fun SeismicScreen(
                                     labelHeight to "${"%.1f".format(totalHeight)} m",
                                     labelWeight to "${totalWeight} kN",
                                     labelImportance to (res.sbcElf?.let { "%.2f".format(it.ie) } ?: importanceFactor),
-                                    labelReduction to (res.sbcElf?.let { "${it.r}" } ?: reductionFactor),
+                                    labelReduction to (res.sbcElf?.let { "${it.r}" } ?: res.baseShearResult.responseModification),
                                     labelBaseShear to "${"%.2f".format(res.baseShearResult.baseShear)} kN",
                                     labelPeriod to "${"%.3f".format(res.fundamentalPeriod)} sec",
                                     labelSpectral to "${"%.4f".format(res.spectralAccel)} g",
