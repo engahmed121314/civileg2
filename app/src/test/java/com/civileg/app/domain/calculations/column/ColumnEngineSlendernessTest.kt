@@ -113,7 +113,8 @@ class ColumnEngineSlendernessTest {
 
     @Test
     fun bracedEffectiveLengthIsNotAboveHo() {
-        // alpha 10 and 10: heB = Ho (0.85 + 0.5) = 1.35 Ho, which is above Ho, and Eq 6-33 does not allow that.
+        // alpha 10 and 10: Eq 6-33a gives Ho (0.7 + 0.05 x 20) = 1.70 Ho and 6-33b gives Ho (0.85 + 0.05 x 10) = 1.35 Ho;
+        // the smaller governs and both are above Ho, and Eq 6-33 prints each <= H0 (clause 6-4-5-1), so He is Ho = 10000 mm.
         val r = design(alpha1 = 10.0, alpha2 = 10.0)
         assertEquals(10000.0, r.slendernessEffectiveLengthMm, 1e-6)
         assertEquals(25.0, r.slenderness, 1e-9)

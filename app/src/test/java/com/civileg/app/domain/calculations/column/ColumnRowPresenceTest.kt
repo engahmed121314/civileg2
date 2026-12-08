@@ -22,8 +22,10 @@ class ColumnRowPresenceTest {
 
     @Test
     fun theTable68RowIsPrintedForAColumnAboveTheCeiling() {
-        // Braced, fixed/fixed: alpha 1/1, so Eq 6-33 gives He = 1.35 x 9500 = 12825 mm, the pair that keeps this case on
-        // the Table 6-8 ceiling it was written for. lambda_b = 12825/300 = 42.75 > the braced ceiling of 30.
+        // Braced, pinned/pinned: alpha 10 and 10. Eq 6-33a gives Ho (0.7 + 0.05 x 20) = 1.70 x 9500 = 16150 mm and
+        // 6-33b gives Ho (0.85 + 0.05 x 10) = 1.35 x 9500 = 12825 mm; the smaller governs, and Eq 6-33 prints each
+        // <= H0 (clause 6-4-5-1), so He is capped at Ho = 9500 mm rather than 12825. lambda_b = 9500/300 = 31.667 > the
+        // braced ceiling of 30. The 42.75 this test used to expect is the uncapped 12825/300, which the cap does not allow.
         val r = engine.designColumn(
             width = 300.0, depth = 400.0, pu = 800.0, mx = 50.0, my = 0.0,
             fcu = 30.0, fy = 400.0, code = DesignCode.ECP,
@@ -33,7 +35,7 @@ class ColumnRowPresenceTest {
         )
         val row = r.safetyChecks.firstOrNull { it.name.contains("Table 6-8") }
         assertNotNull("the Table 6-8 row must be printed, not dropped", row)
-        assertEquals(42.75, row!!.value, 0.01)
+        assertEquals(31.666666666666668, row!!.value, 0.01)
         assertEquals(30.0, row.limit, 1e-9)
         assertFalse(row.isSafe)
         assertFalse(r.isSafe)
@@ -47,7 +49,7 @@ class ColumnRowPresenceTest {
         )
         assertTrue(
             "and the basis it was checked on is stated in the same list: the entered pair and the He it produced",
-            r.warnings.any { it.contains("He = 12825 mm") && it.contains("Eq 6-33") }
+            r.warnings.any { it.contains("He = 9500 mm") && it.contains("Eq 6-33") }
         )
     }
 
