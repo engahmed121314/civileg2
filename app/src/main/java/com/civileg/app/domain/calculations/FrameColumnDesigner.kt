@@ -338,8 +338,12 @@ object FrameColumnDesigner {
         val vuKn = shearPair?.let { abs(it.shearKn) } ?: 0.0
         // axialKn is tension-positive (FrameAnalysisEngine C12); Eq 4-31 takes compression positive.
         val shearAxialCompressionKn = -(shearPair?.axialKn ?: 0.0)
-        // Eq 4-32 covers a member in tension and is not implemented here, so a tension pair's shear is named, not computed.
-        val shearOnTensionPair = ecp && shearAxialCompressionKn < 0.0
+        // A shear that acts while the member is in net tension needs the code's tension term in Vc: ECP 203-2025 Eq 4-32
+        // for ECP, and for ACI and SBC the Nu term of the shear table. None of the three is implemented here, so the only
+        // capacity this page could compute for that shear is the zero-axial one, and it is not reported. The refusal is
+        // carried by every code, not only ECP: a green shear beside a pair in net tension states a design the page did not
+        // perform.
+        val shearOnTensionPair = shearAxialCompressionKn < 0.0
         val shearComputed = vuKn > 0.0 && !shearOnTensionPair
         val shear = when {
             ecp -> ecpShear(vuKn, shearAxialCompressionKn, b, h, fcu, fy, cover,
@@ -403,8 +407,13 @@ object FrameColumnDesigner {
                 "Out-of-plane slenderness lambda_b = ${fmt(lambdaOut)} is above 22 and this page magnifies one axis only"
         }
         if (shearComputed && !shear.isSafe) warnings += "V = ${fmt(vuKn)} kN is outside the section's shear capacity"
-        if (shearOnTensionPair) warnings += "The largest shear acts while the member is in net tension; the tension shear " +
-            "factor of Eq 4-32 is not implemented, so shear is not assessed for this member"
+        if (shearOnTensionPair) warnings += "The largest shear (V = ${fmt(vuKn)} kN) acts on combination " +
+            "${shearPair?.combinationName ?: ""}, which puts this member in net tension (N = +" +
+            "${fmt(-shearAxialCompressionKn)} kN). " +
+            (if (ecp) "The tension shear factor of ECP 203-2025 Eq 4-32 is not implemented"
+             else "The tension term of this code's shear capacity is not implemented") +
+            ", so shear is not assessed for this member and it gets no pass: this page designs a compression column and " +
+            "does not design a tension column"
         if (!steelOk) warnings += "Provided steel ${fmt(astProvided)} mm2 is outside the ${fmt(steelMin)} to ${fmt(steelMax)} mm2 limits"
         tensionPair?.let {
             warnings += "Combination ${it.combinationName} puts this member in net tension (N = +${fmt(it.axialKn)} kN); " +
