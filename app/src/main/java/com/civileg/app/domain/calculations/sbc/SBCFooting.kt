@@ -8,6 +8,7 @@ import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.ReinforcementResult
 import com.civileg.app.domain.entities.ShearCheckResult
 import kotlin.math.*
+import com.civileg.app.domain.calculations.utils.RatioSeams
 
 class SBCFooting : FootingDesign {
     
@@ -279,7 +280,7 @@ class SBCFooting : FootingDesign {
             appliedShear = vu * 1000.0 / (bo * d),
             shearCapacity = phi * vc,
             isSafe = vu * 1000.0 / (bo * d) <= phi * vc,
-            utilizationRatio = (vu * 1000.0 / (bo * d)) / (phi * vc),
+            utilizationRatio = RatioSeams.shearUtilization(vu * 1000.0 / (bo * d), phi * vc),
             criticalPerimeter = bo,
             warnings = emptyList()
         )

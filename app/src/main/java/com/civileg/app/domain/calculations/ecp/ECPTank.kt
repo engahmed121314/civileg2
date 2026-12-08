@@ -14,6 +14,7 @@ import com.civileg.app.domain.entities.ReinforcementResult
 import kotlin.math.*
 import kotlin.collections.mutableListOf
 import com.civileg.app.domain.entities.CheckDirection
+import com.civileg.app.domain.calculations.utils.RatioSeams
 
 /**
  * تصميم خزانات المياه حسب الكود المصري ECP 203
@@ -333,7 +334,7 @@ class ECPTank : TankDesign {
             tiesDiameter = hBarDia,
             tiesSpacing = hSpacing,
             isSafe = shearCheck && crackSafe && rho >= des.rhoMin - 1e-9,
-            utilizationRatio = asRequired / asProvided,
+            utilizationRatio = RatioSeams.tankSteelFit(asRequired, asProvided),
             spacing = spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
@@ -431,7 +432,7 @@ class ECPTank : TankDesign {
             tiesDiameter = vertBarDia,
             tiesSpacing = vertSpacing,
             isSafe = isCrackSafe,
-            utilizationRatio = asHoopRequired / asHoopProvided,
+            utilizationRatio = RatioSeams.tankSteelFit(asHoopRequired, asHoopProvided),
             spacing = hoopSpacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
@@ -528,7 +529,7 @@ class ECPTank : TankDesign {
             tiesDiameter = barDiameter, // same both ways
             tiesSpacing = spacing,
             isSafe = asProvided >= asRequired - 1e-6 && baseShearSafe,
-            utilizationRatio = asRequired / asProvided,
+            utilizationRatio = RatioSeams.tankSteelFit(asRequired, asProvided),
             spacing = spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
@@ -652,7 +653,7 @@ class ECPTank : TankDesign {
             tiesDiameter = des.dia,
             tiesSpacing = des.spacing,
             isSafe = des.asProvided >= des.asRequired - 1e-6,
-            utilizationRatio = des.asRequired / des.asProvided,
+            utilizationRatio = RatioSeams.tankSteelFit(des.asRequired, des.asProvided),
             spacing = des.spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,

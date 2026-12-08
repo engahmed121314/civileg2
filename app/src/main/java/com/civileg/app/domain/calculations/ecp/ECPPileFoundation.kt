@@ -8,6 +8,7 @@ import com.civileg.app.domain.SoilType
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import kotlin.math.*
+import com.civileg.app.domain.calculations.utils.RatioSeams
 
 /**
  * Pile foundation design engine per Egyptian Code ECP 203.
@@ -416,7 +417,7 @@ class ECPPileFoundation : PileFoundationDesign {
 
         val ultimateCapacity = shaftResistance + endBearingResistance
         val allowableCapacity = ultimateCapacity / input.effectiveSafetyFactor
-        val utilizationRatio = input.axialLoad / (allowableCapacity * input.numberOfPiles)
+        val utilizationRatio = RatioSeams.soilPressure(input.axialLoad, allowableCapacity * input.numberOfPiles)
 
         return PileCapacityResult(
             ultimateCapacity = ultimateCapacity,

@@ -7,6 +7,7 @@ import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
 import kotlin.math.*
+import com.civileg.app.domain.calculations.utils.RatioSeams
 
 class ECPAdvancedBeam {
     
@@ -809,7 +810,7 @@ class ECPAdvancedBeam {
             stirrupDiameter = stirrupDia_v,
             stirrupSpacing = spacing_v,
             isSafe = isShearSafe,
-            utilizationRatio = Vu / maxVn,
+            utilizationRatio = RatioSeams.shearUtilization(Vu, maxVn),
             codeNotes = listOf("Deep beam shear per ECP 203-2025 6-2-6 (printed pp.6-40, 6-41)")
         )
 
@@ -833,7 +834,7 @@ class ECPAdvancedBeam {
             tiesDiameter = 0.0,
             tiesSpacing = 0.0,
             isSafe = layoutOk,
-            utilizationRatio = astFlexure / astProvided,
+            utilizationRatio = RatioSeams.steelFit(astFlexure, astProvided),
             codeNotes = listOf(
                 "Deep beam flexure per ECP 203 Section 4-2-8",
                 "Horizontal: Ø${stirrupDia_h.toInt()} @ ${spacing_h.toInt()} mm (both faces)",
