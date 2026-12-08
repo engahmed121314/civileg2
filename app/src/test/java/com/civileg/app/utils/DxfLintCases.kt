@@ -85,9 +85,11 @@ object DxfLintCases {
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Cover 75 mm from the calc",
-                    "Bar values: SBC 304-CR-2018 Table 25.3.1 (90 deg hook 12 db, bend 6 db)",
+                    // The real note for an ECP design, not a copy of it: a copy kept asserting a sentence the
+                    // app had stopped printing (an SBC table on an ECP sheet) and would only have been caught by eye.
+                    com.civileg.app.viewmodel.footingBarValuesNote(com.civileg.app.domain.entities.DesignCode.ECP),
                     "Same bars both directions (the calc gives one spacing)",
-                    "Pile and footing calcs, bearing and punching are assessed on the result page, not by this drawing. Cut lengths PRELIMINARY; steel cost NOT ISSUED"
+                    "Pile and footing calcs, bearing and punching are assessed on the result page, not by this drawing. Cut lengths PRELIMINARY"
                 )
             )
         },

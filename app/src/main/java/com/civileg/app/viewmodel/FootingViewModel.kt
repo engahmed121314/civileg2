@@ -191,9 +191,9 @@ class FootingViewModel @Inject constructor(
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Cover ${res.coverMm.toInt()} mm from the calc",
-                    "Bar values: SBC 304-CR-2018 Table 25.3.1 (90 deg hook 12 db, bend 6 db)",
+                    footingBarValuesNote(res.code),
                     "Same bars both directions (the calc gives one spacing)",
-                    "Pile and footing calcs, bearing and punching are assessed on the result page, not by this drawing. Cut lengths PRELIMINARY; steel cost NOT ISSUED"
+                    "Pile and footing calcs, bearing and punching are assessed on the result page, not by this drawing. Cut lengths PRELIMINARY"
                 )
             )
         }
@@ -368,4 +368,17 @@ class FootingViewModel @Inject constructor(
             }
         }
     }
+}
+
+/**
+ * The drawing note that says where the hook and bend values come from. Only an SBC design may cite the SBC table;
+ * on an ECP or ACI design the same 12 db hook and 6 db bend are the app's own default, and the note says so
+ * instead of printing another code's table on a sheet whose cover names this one. No ECP clause is cited here
+ * because none is held for hook geometry.
+ */
+internal fun footingBarValuesNote(code: com.civileg.app.domain.entities.DesignCode): String {
+    if (code == com.civileg.app.domain.entities.DesignCode.SBC) {
+        return "Bar values: SBC 304-CR-2018 Table 25.3.1 (90 deg hook 12 db, bend 6 db)"
+    }
+    return "Bar values: 90 deg hook 12 db, bend 6 db. App assumption, not a code requirement"
 }
