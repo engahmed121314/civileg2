@@ -823,32 +823,50 @@ fun ColumnScreen(
 
 @Composable
 private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
+    // The card reads the same three states the sheet's Status row and the PDF print, and nothing else. It used to read
+    // confirmedSafe (isSafe && assessmentComplete), which is false for every SBC and ACI column because the moment
+    // model is confirmed for ECP only: every one of them was painted red with a warning icon whether it passed or
+    // failed, while the title on the same card printed the sheet's PRELIMINARY. One function decides, so the card
+    // cannot disagree with the sheet it sits above.
+    val status = com.civileg.app.domain.calculations.column.ColumnStatus.of(result)
+    val container = when (status) {
+        com.civileg.app.domain.calculations.column.ColumnStatus.SAFE ->
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+        com.civileg.app.domain.calculations.column.ColumnStatus.FAIL ->
+            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
+        com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY ->
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+    }
+    val tone = when (status) {
+        com.civileg.app.domain.calculations.column.ColumnStatus.SAFE -> MaterialTheme.colorScheme.primary
+        com.civileg.app.domain.calculations.column.ColumnStatus.FAIL -> MaterialTheme.colorScheme.error
+        com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
     Card(
-        colors = CardDefaults.cardColors(
-            containerColor = if (result.confirmedSafe)
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-            else
-                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
-        ),
+        colors = CardDefaults.cardColors(containerColor = container),
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    if (result.confirmedSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                    when (status) {
+                        com.civileg.app.domain.calculations.column.ColumnStatus.SAFE -> Icons.Default.CheckCircle
+                        com.civileg.app.domain.calculations.column.ColumnStatus.FAIL -> Icons.Default.Warning
+                        com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY -> Icons.Default.Info
+                    },
                     contentDescription = null,
-                    tint = if (result.confirmedSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    tint = tone
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 AppText(
-                    when (com.civileg.app.domain.calculations.column.ColumnStatus.of(result)) {
+                    when (status) {
                         com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY -> ""
                         com.civileg.app.domain.calculations.column.ColumnStatus.SAFE -> stringResource(R.string.column_section_safe)
                         com.civileg.app.domain.calculations.column.ColumnStatus.FAIL -> stringResource(R.string.column_section_unsafe_label)
                     },
                     fontWeight = FontWeight.Bold,
-                    color = if (result.confirmedSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    color = tone
                 )
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))

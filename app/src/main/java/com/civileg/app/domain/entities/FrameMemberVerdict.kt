@@ -9,7 +9,13 @@ package com.civileg.app.domain.entities
  * after [assessed], and only an assessed member can come out SAFE or FAIL.
  *
  * The frame summary already applies this order when it counts unsafe members ("(column == null || column.assessed)
- * && !isSafe"); this enum is the same rule where the card can read it.
+ * && !isSafe"); this enum is the same rule where the card can read it, and the column sheet, its PDF and its card
+ * read it through ColumnStatus.of, so the three surfaces cannot disagree.
+ *
+ * [failedCheck] is the one thing that outranks that order, because a check that ran and failed is itself an
+ * assessment of that check: a column whose axial value falls outside the formula's domain can still fail its
+ * reinforcement ratio, and that failure is a verdict, not a gap. A caller with no per-check state leaves it false
+ * and gets the member order unchanged.
  */
 enum class FrameMemberVerdict {
     NOT_ASSESSED,
@@ -17,7 +23,8 @@ enum class FrameMemberVerdict {
     FAIL;
 
     companion object {
-        fun of(assessed: Boolean, isSafe: Boolean): FrameMemberVerdict = when {
+        fun of(assessed: Boolean, isSafe: Boolean, failedCheck: Boolean = false): FrameMemberVerdict = when {
+            failedCheck -> FAIL
             !assessed -> NOT_ASSESSED
             isSafe -> SAFE
             else -> FAIL

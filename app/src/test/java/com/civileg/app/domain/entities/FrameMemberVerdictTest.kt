@@ -47,4 +47,21 @@ class FrameMemberVerdictTest {
         assertEquals(false, d.assessed)
         assertEquals(FrameMemberVerdict.NOT_ASSESSED, FrameMemberVerdict.of(assessed = d.assessed, isSafe = d.isSafe))
     }
+
+    @Test
+    fun `a failed check is a verdict even when the member was not assessed`() {
+        // The column sheet needs this: a column outside the axial formula's domain can still fail its reinforcement
+        // ratio, and that failure is a verdict, not a gap. Pinned here because the column status reads this function.
+        assertEquals(FrameMemberVerdict.FAIL, FrameMemberVerdict.of(assessed = false, isSafe = true, failedCheck = true))
+        assertEquals(FrameMemberVerdict.FAIL, FrameMemberVerdict.of(assessed = false, isSafe = false, failedCheck = true))
+    }
+
+    @Test
+    fun `the frame card keeps the member order because its call site passes no per-check state`() {
+        // FrameAnalysisScreen calls of(assessed, isSafe) and takes the default failedCheck = false.
+        assertEquals(
+            FrameMemberVerdict.NOT_ASSESSED,
+            FrameMemberVerdict.of(assessed = false, isSafe = false, failedCheck = false)
+        )
+    }
 }

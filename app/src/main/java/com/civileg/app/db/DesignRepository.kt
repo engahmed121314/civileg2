@@ -76,6 +76,7 @@ class DesignRepository @Inject constructor(
         projectId: Long, name: String, result: CalculatorEngine.ColumnResult,
         fcu: Double = 25.0, fy: Double = 360.0
     ) {
+        val status = com.civileg.app.domain.calculations.column.ColumnStatus.of(result)
         val inputData = JSONObject().apply {
             put("fcu", fcu)
             put("fy", fy)
@@ -84,8 +85,20 @@ class DesignRepository @Inject constructor(
             put("depth", result.depth)
             put("axialAssessed", result.axialAssessed)
             if (result.axialAssessed) put("axialCapacity", result.axialCapacity)
+            // History status, producer side only, in the same three states the footing row writes: the saved boolean
+            // alone cannot tell a failure from a result that was never fully checked. Nothing reads this key for a
+            // column yet - Design.assessment() returns NOT_TRACKED for this type - so no screen changes with it.
+            put("assessment", when (status) {
+                com.civileg.app.domain.calculations.column.ColumnStatus.FAIL -> "FAIL"
+                com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY -> "INCOMPLETE"
+                com.civileg.app.domain.calculations.column.ColumnStatus.SAFE -> "COMPLETE"
+            })
         }.toString()
-        saveGeneralDesign(projectId, DesignType.COLUMN, name, result.confirmedSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
+        // The flag is the engine's verdict on the checks, the same one the footing, beam and wall rows store. It used
+        // to be result.confirmedSafe (isSafe && assessmentComplete), which is false for every SBC and ACI column, so
+        // every one of them was recorded as not safe on disk. The pending state is the assessment key above, not a
+        // second meaning for this boolean.
+        saveGeneralDesign(projectId, DesignType.COLUMN, name, result.isSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
         
         val column = ColumnEntity(
             projectId = projectId, load = result.pu, fcu = fcu, fy = fy,

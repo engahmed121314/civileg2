@@ -70,7 +70,12 @@ class PlanQuantities(private val engine: CalculatorEngine) {
                         concreteM3 = boq.firstOrNull { it.unit == "m3" }?.quantity ?: r.concreteVolume,
                         formworkM2 = boq.firstOrNull { it.unit == "m2" }?.quantity ?: 0.0,
                         bbsSteelKg = entries.sumOf { it.totalWeightKg },
-                        designConfirmed = r.confirmedSafe
+                        // A confirmed pass is the verdict, decided by the same function the sheet, the PDF and the
+                        // card read. r.confirmedSafe was a second definition of it: it ignored a failed row that
+                        // isSafe does not carry (the ECP slender upper limit) and accepted a result whose rows had
+                        // not all run.
+                        designConfirmed = com.civileg.app.domain.calculations.column.ColumnStatus.of(r) ==
+                            com.civileg.app.domain.calculations.column.ColumnStatus.SAFE
                     )
                 }
                 PlanElementKind.FOOTING -> {

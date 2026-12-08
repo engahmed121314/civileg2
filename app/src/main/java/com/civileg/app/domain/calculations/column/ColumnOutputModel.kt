@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.column
 
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.ColumnResult
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.FrameMemberVerdict
 import java.util.Locale
 
 /**
@@ -21,17 +22,23 @@ enum class ColumnStatus(val label: String) {
     SAFE("SAFE");
 
     companion object {
+        /**
+         * The one place a column's three states are decided. The sheet's Status row, the PDF and the result card all
+         * read this, so they cannot disagree. The order itself is FrameMemberVerdict.of, the same function the frame
+         * card uses: a failure is a verdict, then whether anything was assessed, and isSafe only after that.
+         */
         fun of(r: ColumnResult): ColumnStatus {
             // The slenderness row is informational (a slender column is magnified, not failed).
-            val failed = r.safetyChecks.any { !it.isSafe && !it.notAssessed && it.name != "Slenderness" }
-            return when {
-                failed -> FAIL
+            val failedCheck = r.safetyChecks.any { !it.isSafe && !it.notAssessed && it.name != "Slenderness" }
+            // Every printed row ran and the axial capacity could be derived: only then is there a verdict to give.
+            val assessed = r.axialAssessed && r.safetyChecks.none { it.notAssessed }
+            return when (FrameMemberVerdict.of(assessed = assessed, isSafe = r.isSafe, failedCheck = failedCheck)) {
+                FrameMemberVerdict.FAIL -> FAIL
                 // A row that was not assessed, or an unassessed axial value, cannot be presented as a
                 // pass: the result stays preliminary. No "NOT ASSESSED" status is shown to the user.
-                !r.axialAssessed || r.safetyChecks.any { it.notAssessed } -> PRELIMINARY
-                !r.isSafe -> FAIL
-                !r.assessmentComplete -> PRELIMINARY
-                else -> SAFE
+                FrameMemberVerdict.NOT_ASSESSED -> PRELIMINARY
+                // A pass the code has not confirmed is not a verdict yet either.
+                FrameMemberVerdict.SAFE -> if (r.assessmentComplete) SAFE else PRELIMINARY
             }
         }
     }
