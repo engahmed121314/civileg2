@@ -170,7 +170,15 @@ fun MasterBbsScreen(
                         BbsListItem(entry)
                     }
                 } else {
-                    if (designCount == 0 || beamsWithoutSchedule.isEmpty()) {
+                    // A notice above that already names the members with no rows says everything a "no rows" line
+                    // would say, and printing both is a contradiction: the line reads as an empty project beside a
+                    // card listing the members that produced nothing. One condition, so the line prints only when
+                    // nothing above has explained the absence.
+                    val namedAbove = beamsWithoutSchedule.isNotEmpty() ||
+                        columnsWithoutLap > 0 ||
+                        slabsWithoutSchedule.isNotEmpty() ||
+                        slabsWithoutLap.isNotEmpty()
+                    if (!namedAbove) {
                         item {
                             Box(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
                                 AppText(stringResource(if (designCount == 0) R.string.mbbs_no_data else R.string.mbbs_no_schedule_rows), color = Color.Gray)
