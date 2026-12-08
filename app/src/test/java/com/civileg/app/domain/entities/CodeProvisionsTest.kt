@@ -108,8 +108,9 @@ class CodeProvisionsTest {
         val ecpVc = CodeProvisions.concreteShearCapacity(DesignCode.ECP, b, d, fcu)
         val aciVc = CodeProvisions.concreteShearCapacity(DesignCode.ACI, b, d, fcu)
 
-        // ECP: qcu = 0.24·√(25/1.5) = 0.9798 MPa → 110.2 kN
-        assertEquals(110.23, ecpVc, 0.1)
+        // ECP: qcu = 0.16·√(25/1.5) = 0.65320 MPa → 0.65320 x 250 x 450 / 1000 = 73.48 kN, worked by hand.
+        // The 0.24 that stood here is Eq (4-39), the bent-up-bar share cap, and gave 110.23 kN - 50 percent high.
+        assertEquals(73.48, ecpVc, 0.1)
         // ACI: φ·0.17·√20·b·d = 64.15 kN
         assertEquals(64.15, aciVc, 0.1)
         assertTrue("ECP concrete shear ≠ ACI φVc", kotlin.math.abs(ecpVc - aciVc) > 1.0)

@@ -124,14 +124,15 @@ object CodeProvisions {
 
     /**
      * إجهاد القص الخرساني للمتر المربع (MPa) — قبل معامل الكود:
-     *  - ECP 203 §4-3-1-2: qcu = 0.24·√(fcu/γc) — المعامل الجزئي مضمّن
+     *  - ECP 203-2025 Eq (4-29) under Table 4-4, with clause 4-2-2-2:
+     *    qcu = 0.16·√(fcu/γc) — المعامل الجزئي مضمّن
      *  - ACI 318 §22.5.5.1 / SBC 304 §22.5: Vc = 0.17·√f'c·b·d — تُطبَّق خارجياً φ=0.75
      * الدالة تُرجع السعة الكلية (kN) الجاهزة للمقارنة مع Vu مباشرة:
      * ECP: qcu·b·d (بدون φ إضافي) / ACI,SBC: φ·0.17·√(0.8fcu)·b·d
      */
     fun concreteShearCapacity(code: DesignCode, b: Double, d: Double, fcu: Double): Double {
         return if (code == DesignCode.ECP) {
-            val qcu = 0.24 * sqrt(fcu / 1.5) // MPa — يشمل γc
+            val qcu = 0.16 * sqrt(fcu / 1.5) // MPa — يشمل γc
             qcu * b * d / 1000.0             // kN
         } else {
             val fcPrime = 0.8 * fcu          // أسطوانة
