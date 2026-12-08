@@ -1,6 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
-import com.civileg.app.domain.calculations.sbc.SBCColumn
+import com.civileg.app.domain.calculations.column.SeismicColumnConfinement
 import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.utils.SettingsManager
 import com.civileg.app.utils.SteelTables
@@ -285,6 +285,8 @@ class CalculatorEngine @Inject constructor(
         val utilizationRatio: Double = 0.0,
         val isDuctile: Boolean = true,
         val confinementLength: Double = 0.0,
+        /** Tie spacing inside [confinementLength], SBC 304-CR-18 18.7.5.3; 0.0 when the app holds no zone for the code. */
+        val confinementTieSpacing: Double = 0.0,
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         val warnings: List<String> = emptyList(),
         /** English twin of [warnings], one string per warning at the same position; every export reads this. */
@@ -1706,6 +1708,20 @@ class CalculatorEngine @Inject constructor(
 
         val isSafe = res.isSafe && axialSafe && momentSafe && ratioSafe && secondOrderWithinLimit
 
+        // SBC 304-CR-18 18.7.5.1 gives the confined length and 18.7.5.3 the spacing inside it. Both are computed
+        // once, in SeismicColumnConfinement, so the page, the drawing and the schedule cannot disagree about
+        // either number. hx is not recorded by any layout in this result, so the spacing is taken at so's 100 mm
+        // floor, which is never above the so a known hx would give. ACI and ECP carry no zone: the ACI print in
+        // hand is the inch edition, so its metric limits would be conversions, and the ECP length has not been
+        // read off the print.
+        val seismicZone = if (specialMomentFrameColumn)
+            SeismicColumnConfinement.sbc(
+                depthMm = maxOf(width, depth),
+                minimumDimensionMm = minOf(width, depth),
+                clearSpanMm = memberLengthMm,
+                smallestLongitudinalBarMm = res.barDiameter.toDouble()
+            ) else SeismicColumnConfinement.Zone(0.0, 0.0)
+
         return ColumnResult(
             width = width, depth = depth, pu = puDesign, mx = designMx, my = designMy,
             reinforcement = ReinforcementBar(
@@ -1770,11 +1786,11 @@ class CalculatorEngine @Inject constructor(
             momentCapacity = minOf(mxCapacity, myCapacity),
             utilizationRatio = if (!axialAssessed) biaxialUtilization else maxOf(biaxialUtilization, puDesign / axialCapacity),
             isDuctile = isSafe && ratioSafe,
-            // Seismic: SBC 304-CR-18 18.7.5.1, the greatest of the depth, one-sixth of the clear span and 450 mm.
-            // No other code's value is held, so ACI and ECP leave it at 0.0 (not computed). Nothing reads this field.
-            confinementLength = if (isSeismic) {
-                if (domainCode == DesignCode.SBC) SBCColumn.confinedLengthLo(max(width, depth), memberLengthMm) else 0.0
-            } else max(6.0 * res.barDiameter, 300.0),
+            // SBC 304-CR-18 18.7.5.1 and 18.7.5.3, from SeismicColumnConfinement; 0.0 for ACI and ECP, which the page
+            // states rather than filling with a number the app does not hold. Off the seismic branch the field keeps the
+            // ordinary 6db floor it has always carried.
+            confinementLength = if (isSeismic) seismicZone.confinedLengthMm else max(6.0 * res.barDiameter, 300.0),
+            confinementTieSpacing = if (isSeismic) seismicZone.tieSpacingMm else 0.0,
             warnings = warnings,
             warningsEn = warningsEn,
             axialAssessed = axialAssessed,
