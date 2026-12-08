@@ -17,6 +17,16 @@ after it (p.depth, p.weight) is a variable, not a citation, so the pattern
 needs digits; and a dotted or ranged number is left to the pattern below, so
 this one stops at a single number.
 
+Two more shapes were outside the guard until Dec 8: a page token after the word
+"printed" that is a range or a list (printed 4-19, printed 6-7 item 7,
+printed..2-34, printed 4-18/4-19, printed 6-40, 6-41, printed page 4-51), and a
+bare page number after "printed" (printed 48, printed 636). The tank strings and
+the stair comments carried pages in exactly these shapes, so a burn-down there
+would have been inspection only. The bare form excludes a number followed by a
+unit, a bar designation or a percentage (printed 60 db, printed 200 percent,
+printed 13T16): a page number is never followed by a unit, so those are values
+the app printed, not pages.
+
 Known pre-existing citations live in page_citations_baseline.json and must
 burn down. The guard fails on (a) any citation NOT in the baseline and (b) any
 baseline entry that has been fixed - so the baseline can only shrink.
@@ -32,6 +42,15 @@ BASELINE = Path("tools/guards/page_citations_baseline.json")
 
 PATTERNS = [
     re.compile(r"printed\s+pp?\.\s*\d"),
+    # A page token after "printed" that is a range or a list of pages. The two
+    # lookaheads at the end keep a decimal value out: "printed 0.00 / 0.00" is
+    # a number the app printed, "printed 4-5..4-6" is pages 4-5 to 4-6.
+    re.compile(r"printed\s*\.{0,2}\s*(?:pages?\s+)?(?:pp?\.\s*)?\d{1,3}(?:\.\d+)*"
+               r"\s*(?:[-\u2013/]|\.\.|,|\bto\b)\s*(?:pp?\.\s*)?\d{1,3}(?!\d)(?!\.\d)"),
+    # A bare page number after "printed" (printed 48, printed 636), stopping at a
+    # unit, a bar designation or a percentage, which mark a printed value.
+    re.compile(r"printed\s+(?:pp?\.\s*)?\d{1,3}(?![\d.,_])"
+               r"(?!\s*(?:T\d|db\b|mm\b|m\d?\b|m\u00b2|kN|MPa|%|percent|bars?\b))"),
     re.compile(r"PDF\s+page\s+\d"),
     re.compile(r"footer\s+\d+[-\u2013]\d+"),
     re.compile(r"(?<![\w.])pp?\.\s*\d+(?:\.\d+)*-\d+"),
