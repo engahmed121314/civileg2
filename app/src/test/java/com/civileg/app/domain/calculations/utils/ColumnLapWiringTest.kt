@@ -11,10 +11,10 @@ import org.junit.Test
 /**
  * The lap splice the column sheet now carries, on the live path.
  *
- * The sheet printed 60 db, which no clause gives: not the compression lap of SBC 304-CR-18 25.5.5.1 and not the
- * 1.3 lb tension lap of ECP 203-2025 4-2-5-4-1. The row is ColumnLap's now, on the development length the app's
- * one helper gives for the bar the engine chose. These tests pin the wiring and the rule together: the number
- * follows the chosen bar, and the rule is each code's own.
+ * The sheet printed 60 db, which no clause gives. The row is ColumnLap's now, on the development length the
+ * app's one helper gives for the bar the engine chose. These tests pin the wiring and the rule together: the
+ * number follows the chosen bar, the rule is each code's own, and where the app cannot state the length it
+ * prints the reason and no number instead of the other code's lap.
  */
 class ColumnLapWiringTest {
     private val engine = CalculatorEngine(mockk(relaxed = true))
@@ -31,14 +31,16 @@ class ColumnLapWiringTest {
     )
 
     @Test
-    fun `an ECP column reports the 1_3 lb tension lap of the bar it chose`() {
+    fun `an ECP column reports the reason and no compression lap`() {
         val r = design()
         val lap = requireNotNull(r.columnLap) { "the ECP column result carries no lap row" }
-        assertTrue(lap.assessed)
-        val ld = com.civileg.app.domain.calculations.beam.RcDevelopmentLength
-            .ecpTension(30.0, 400.0, r.reinforcement.diameter.toDouble()).length
-        assertEquals(1.3 * ld, lap.lengthMm, 0.1)
-        assertTrue(lap.clause.contains("4-2-5-4-1"))
+        assertFalse("an ECP column has no compression lap this app can state", lap.assessed)
+        assertEquals(0.0, lap.lengthMm, 0.0)
+        assertTrue(lap.notAssessedReason.contains("ECP 203-2025"))
+        assertTrue(
+            "the reason says why the development-length table cannot supply a lap",
+            lap.notAssessedReason.contains("not a development length")
+        )
     }
 
     @Test

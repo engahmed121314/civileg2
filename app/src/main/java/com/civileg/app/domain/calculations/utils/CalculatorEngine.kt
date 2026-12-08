@@ -1605,7 +1605,11 @@ class CalculatorEngine @Inject constructor(
         // refused there rather than taken from a development-length table: a lap is not a development length.
         // The tie form and the tie effective area are not inputs on this page, so no 10.7.5.2.1 reduction is taken and
         // the note says so; that is the longer, safe side for a tied column and for a spiral one alike.
-        val lapBranch = if (domainCode == DesignCode.ECP || isSeismic)
+        // A special moment frame makes the lap a tension splice (SBC 304-CR-18 18.7.4.3), and every other column
+        // takes the compression lap of 25.5.5.1. ECP is not an exception any more: the app does not hold the ECP
+        // compression lap clause, so ColumnLap refuses that branch with the reason instead of the tension lap
+        // standing in for it.
+        val lapBranch = if (isSeismic)
             com.civileg.app.domain.calculations.column.ColumnLap.Branch.TENSION
         else com.civileg.app.domain.calculations.column.ColumnLap.Branch.COMPRESSION
         val lapBarMm = res.barDiameter.toDouble()
@@ -1621,17 +1625,8 @@ class CalculatorEngine @Inject constructor(
         val columnLap = com.civileg.app.domain.calculations.column.ColumnLap.design(
             code = domainCode, branch = lapBranch, barDiameterMm = lapBarMm, fyMpa = fy, fcuMpa = fcu,
             ldMm = lapDevelopment.length, tiedColumn = true, tieAreaMeetsReduction = false,
-            specialMomentFrame = isSeismic && domainCode != DesignCode.ECP, ldBasis = lapDevelopment.basis
-        ).let { lap ->
-            // ECP holds no compression lap, so the tension lap is what the sheet reports for a column designed as a
-            // compression member. Said on the row itself, because a reader who knows the bar is in compression would
-            // otherwise take the number for the compression lap.
-            if (domainCode == DesignCode.ECP && lap.assessed)
-                lap.copy(note = lap.note + " ECP's compression lap is not held in readable form, so this tension lap is" +
-                    " what the sheet reports for a column designed as a compression member; it is not shorter than a" +
-                    " compression lap would be.")
-            else lap
-        }
+            specialMomentFrame = isSeismic, ldBasis = lapDevelopment.basis
+        )
         val tiePerimeterMm = if (isCircular) {
             PI * (width - 2.0 * cover).coerceAtLeast(50.0)
         } else {

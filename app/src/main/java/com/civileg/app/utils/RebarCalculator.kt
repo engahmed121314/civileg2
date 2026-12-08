@@ -62,7 +62,13 @@ object RebarCalculator {
         val lapType: LapType,
         val basicLd: Double,
         val modifier: Double,
-        val code: DesignCode
+        val code: DesignCode,
+        /** False means no lap length is reported: [lapLength] is 0 and [note] carries the reason. */
+        val assessed: Boolean = true,
+        /** The clause that produced the number. Empty when the branch reports no number. */
+        val clause: String = "",
+        /** What the number means, or why there is none. Always filled. */
+        val note: String = ""
     )
 
     data class SpacingResult(
@@ -345,10 +351,28 @@ object RebarCalculator {
     //  LAP SPLICE LENGTH
     // ══════════════════════════════════════════════════════════════
 
+    /** The tool's code enum to the domain code the lap rule is written against. */
+    private fun domainCode(code: DesignCode): com.civileg.app.domain.entities.DesignCode = when (code) {
+        DesignCode.ECP_203 -> com.civileg.app.domain.entities.DesignCode.ECP
+        DesignCode.ACI_318 -> com.civileg.app.domain.entities.DesignCode.ACI
+        DesignCode.SBC_304 -> com.civileg.app.domain.entities.DesignCode.SBC
+    }
+
     /**
-     * Lap splice length calculation.
-     * Tension: Class A splice = 1.0*Ld, Class B splice = 1.3*Ld
-     * Compression: 1.0*Ld
+     * Lap splice length of a deformed bar, from the clause that gives it, taking the development length as
+     * its input instead of a second copy of it.
+     *
+     * Tension: ACI 318 and SBC 304 Table 25.5.2.1 give Class A as 1.0 ld and Class B as 1.3 ld, neither
+     * less than 300 mm; ECP 203-2025 4-2-5-4-1 gives 1.3 lb, with a relaxation to 1.0 lb. Both codes make the
+     * shorter class conditional on two numbers this form does not ask for, so the class here is the user's
+     * choice and the note says the condition was not checked. Adding those inputs is its own row.
+     *
+     * Compression: the length is ColumnLap's, the app's one implementation of it, so this tool and the
+     * column page cannot report different lengths for the same bar. SBC 304-CR-18 25.5.5.1 states it from
+     * fy, db and f'c, all of which this form has; the 10.7.5.2.1 tie and spiral reductions are not taken,
+     * which is the longer side. ECP's compression lap clause is not held in readable form, so that branch
+     * reports the reason and no number: a lap is not a development length, and this app does not take a
+     * compression lap from another code.
      */
     fun lapSpliceLength(
         diameterMm: Double,
@@ -359,31 +383,61 @@ object RebarCalculator {
         isTopBar: Boolean = false,
         spliceClass: String = "B" // "A" or "B"
     ): LapSpliceResult {
-        val devResult = when (code) {
-            DesignCode.ECP_203 -> developmentLengthECP(diameterMm, fy, fcu, isTopBar)
+        val ld = when (code) {
+            DesignCode.ECP_203 -> developmentLengthECP(diameterMm, fy, fcu, isTopBar).modifiedLd
             DesignCode.ACI_318, DesignCode.SBC_304 ->
-                developmentLengthAciSbc(diameterMm, fy, fcu, code, isTopBar)
+                developmentLengthAciSbc(diameterMm, fy, fcu, code, isTopBar).modifiedLd
         }
+        val classA = spliceClass == "A"
 
-        val modifier = when (lapType) {
+        return when (lapType) {
             LapType.TENSION -> {
-                when (code) {
-                    DesignCode.ECP_203 -> if (spliceClass == "A") 1.0 else 1.3
-                    DesignCode.ACI_318, DesignCode.SBC_304 -> if (spliceClass == "A") 1.0 else 1.3
-                }
+                val tension = com.civileg.app.domain.calculations.column.ColumnLap.design(
+                    code = domainCode(code),
+                    branch = com.civileg.app.domain.calculations.column.ColumnLap.Branch.TENSION,
+                    barDiameterMm = diameterMm,
+                    fyMpa = fy,
+                    fcuMpa = fcu,
+                    ldMm = ld,
+                    spliceClass = spliceClass,
+                    ldBasis = "the development length of the same bar"
+                )
+                LapSpliceResult(
+                    lapLength = tension.lengthMm,
+                    lapType = LapType.TENSION,
+                    basicLd = ld,
+                    modifier = if (classA) 1.0 else 1.3,
+                    code = code,
+                    assessed = tension.assessed,
+                    clause = tension.clause,
+                    note = tension.note
+                )
             }
-            LapType.COMPRESSION -> 1.0
+            LapType.COMPRESSION -> {
+                val compression = com.civileg.app.domain.calculations.column.ColumnLap.design(
+                    code = domainCode(code),
+                    branch = com.civileg.app.domain.calculations.column.ColumnLap.Branch.COMPRESSION,
+                    barDiameterMm = diameterMm,
+                    fyMpa = fy,
+                    fcuMpa = fcu,
+                    ldMm = ld,
+                    tiedColumn = true,
+                    tieAreaMeetsReduction = false,
+                    specialMomentFrame = false,
+                    ldBasis = "the development length of the same bar"
+                )
+                LapSpliceResult(
+                    lapLength = compression.lengthMm,
+                    lapType = LapType.COMPRESSION,
+                    basicLd = ld,
+                    modifier = 1.0,
+                    code = code,
+                    assessed = compression.assessed,
+                    clause = compression.clause,
+                    note = if (compression.assessed) compression.note else compression.notAssessedReason
+                )
+            }
         }
-
-        val lapLength = devResult.modifiedLd * modifier
-
-        return LapSpliceResult(
-            lapLength = lapLength,
-            lapType = lapType,
-            basicLd = devResult.modifiedLd,
-            modifier = modifier,
-            code = code
-        )
     }
 
     // ══════════════════════════════════════════════════════════════
