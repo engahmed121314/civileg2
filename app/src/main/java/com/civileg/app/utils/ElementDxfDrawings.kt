@@ -1217,10 +1217,14 @@ object ElementDxfDrawings {
         // prints, and both numbers come from this path and this cut length, so neither can go stale alone. A stock
         // split adds lap length to the scheduled cut, so the line is printed only when the row is the plain
         // geometric cut; the stock note carries the lap instead.
+        // A bar that splits at the stock gets a line saying WHY the bend reconciliation is missing, so a reader who
+        // finds no bend line is not left to guess that there was no bend. A missing line nobody can account for reads
+        // as an omission, and this is the one case where the line is deliberately absent.
+        val noBendLine = "Bend reconciliation not printed: this cut length includes a lap splice, so the shape's legs do not subtract to it"
         shapes += BarShape("1", pathW, barDiaMm, sp, nW, cutMm = wire1.first?.totalCutMm ?: cutW, stock = wire1.first,
-            basis = listOfNotNull(if (wire1.first == null) Detailing.bendBasisNote(code, pathW, cutW, barDiaMm) else null, wire1.second))
+            basis = listOfNotNull(if (wire1.first == null) Detailing.bendBasisNote(code, pathW, cutW, barDiaMm) else noBendLine, wire1.second))
         shapes += BarShape("2", pathL, barDiaMm, sp, nL, cutMm = wire2.first?.totalCutMm ?: cutL, stock = wire2.first,
-            basis = listOfNotNull(if (wire2.first == null) Detailing.bendBasisNote(code, pathL, cutL, barDiaMm) else null, wire2.second))
+            basis = listOfNotNull(if (wire2.first == null) Detailing.bendBasisNote(code, pathL, cutL, barDiaMm) else noBendLine, wire2.second))
         barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
         val anchorNotes = ArrayList<String>()
         val perM = abar * 1000.0 / sp
