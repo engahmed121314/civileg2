@@ -13,6 +13,13 @@ import kotlin.math.tan
  */
 internal object SoilStructureCommon {
 
+    /**
+     * Unit weight of reinforced concrete, kN/m3. The application's own value, the same one the beam engine states at its
+     * self-weight line; the print that tabulates it (chapter 2 unit weights) is not held, so the calculation step says
+     * "as quoted, not verified" rather than citing a clause for it.
+     */
+    private const val CONCRETE_UNIT_WEIGHT_KNM3 = 25.0
+
     fun run(
         inputs: SoilStructureInteraction.Inputs,
         codeTitle: String,
@@ -27,6 +34,7 @@ internal object SoilStructureCommon {
         InputGuard.positive("fcu", inputs.fcu)
         InputGuard.positive("fy", inputs.fy)
         InputGuard.positive("embedmentDepthMm", inputs.embedmentDepthMm)
+        InputGuard.nonNegative("soilUnitWeightKnm3", inputs.soilUnitWeightKnm3)
         InputGuard.finite("momentKNm", inputs.momentKNm)
         InputGuard.finite("horizontalForceKN", inputs.horizontalForceKN)
 
@@ -41,8 +49,41 @@ internal object SoilStructureCommon {
         val H = abs(inputs.horizontalForceKN)
         val qAllow = inputs.soilBearingCapacityKpa
 
-        val e = M / P
-        val pAvg = P / A
+        // ── the total load on the base: column + the footing's own weight + the soil over it ──
+        // The page's own note prints F = N/A ± 6M/(B L^2), the total-load form. Until this change N was the column load
+        // alone, and foundationThicknessMm, embedmentDepthMm and soilUnitWeightKnm3 were collected and never read.
+        val t = inputs.foundationThicknessMm / 1000.0
+        val footingWeightKN = CONCRETE_UNIT_WEIGHT_KNM3 * L * B * t
+        steps.add(
+            "الوزن الذاتي للأساس = ${"%.0f".format(CONCRETE_UNIT_WEIGHT_KNM3)} × ${"%.2f".format(L)} × " +
+                "${"%.2f".format(B)} × ${"%.2f".format(t)} = ${"%.2f".format(footingWeightKN)} ك.ن " +
+                "(كثافة الخرسانة المسلحة ${"%.0f".format(CONCRETE_UNIT_WEIGHT_KNM3)} ك.ن/م³، قيمة التطبيق ولم تُتحقَّق من الطبع)"
+        )
+        val overburdenDepth = inputs.embedmentDepthMm / 1000.0 - t
+        val overburdenKN: Double
+        if (overburdenDepth > 0.0) {
+            overburdenKN = inputs.soilUnitWeightKnm3 * L * B * overburdenDepth
+            steps.add(
+                "وزن التربة فوق الأساس = ${"%.1f".format(inputs.soilUnitWeightKnm3)} × ${"%.2f".format(L)} × " +
+                    "${"%.2f".format(B)} × ${"%.2f".format(overburdenDepth)} = ${"%.2f".format(overburdenKN)} ك.ن " +
+                    "(عمق الدفن ${"%.2f".format(inputs.embedmentDepthMm / 1000.0)} م ناقص سماكة الأساس ${"%.2f".format(t)} م)"
+            )
+        } else {
+            // The step prints even at zero: a step that disappears when its number is zero reads as forgotten.
+            overburdenKN = 0.0
+            steps.add(
+                "وزن التربة فوق الأساس = 0.00 ك.ن: قمة الأساس عند سطح الأرض أو أعلى منه " +
+                    "(عمق الدفن ${"%.2f".format(inputs.embedmentDepthMm / 1000.0)} م لا يزيد على سماكة الأساس ${"%.2f".format(t)} م)"
+            )
+        }
+        val N = P + footingWeightKN + overburdenKN
+        steps.add(
+            "الحمل الكلي على القاعدة N = ${"%.1f".format(P)} + ${"%.2f".format(footingWeightKN)} + " +
+                "${"%.2f".format(overburdenKN)} = ${"%.2f".format(N)} ك.ن"
+        )
+
+        val e = M / N
+        val pAvg = N / A
         val z = B * L * L / 6.0
         val kern = L / 6.0
         val pMax: Double
@@ -51,15 +92,15 @@ internal object SoilStructureCommon {
             pMax = pAvg + M / z
             pMin = pAvg - M / z
         } else {
-            // Partial contact (triangular): contact length = 3(L/2 - e), qmax = 2P / (B * contact)
+            // Partial contact (triangular): contact length = 3(L/2 - e), qmax = 2N / (B * contact)
             val contact = max(3.0 * (L / 2.0 - e), 0.001)
-            pMax = 2.0 * P / (B * contact)
+            pMax = 2.0 * N / (B * contact)
             pMin = 0.0
         }
 
         steps.add("مساحة الأساس A = ${"%.2f".format(L)} × ${"%.2f".format(B)} = ${"%.2f".format(A)} م²")
-        steps.add("متوسط الضغط = P/A = ${"%.1f".format(pAvg)} ك.ن/م²")
-        steps.add("اللامركزية e = M/P = ${"%.3f".format(e)} م ، حد النواة L/6 = ${"%.3f".format(kern)} م")
+        steps.add("متوسط الضغط = N/A = ${"%.1f".format(pAvg)} ك.ن/م²")
+        steps.add("اللامركزية e = M/N = ${"%.3f".format(e)} م ، حد النواة L/6 = ${"%.3f".format(kern)} م")
         if (e <= kern) {
             steps.add("q = P/A ± M/Z ، Z = B·L²/6 = ${"%.3f".format(z)} م³")
         } else {
@@ -75,14 +116,14 @@ internal object SoilStructureCommon {
             warnings.add("اللامركزية خارج نواة القطاع (e > L/6): جزء من الأساس غير متلامس مع التربة.")
         }
 
-        // Overturning about the toe in the direction of M: P * L/2 / M
-        val overturningFS = if (M > 0) P * (L / 2.0) / M else Double.POSITIVE_INFINITY
-        steps.add("الانقلاب: FS = P·(L/2)/M = " + fsText(overturningFS))
+        // Overturning about the toe in the direction of M: N * L/2 / M
+        val overturningFS = if (M > 0) N * (L / 2.0) / M else Double.POSITIVE_INFINITY
+        steps.add("الانقلاب: FS = N·(L/2)/M = " + fsText(overturningFS))
 
-        // Sliding: only when a horizontal force is entered. Resistance = P * tan(phi).
+        // Sliding: only when a horizontal force is entered. Resistance = N * tan(phi).
         val mu = tan(Math.toRadians(inputs.frictionAngleDeg.coerceIn(0.0, 45.0)))
-        val slidingFS = if (H > 0) P * mu / H else Double.POSITIVE_INFINITY
-        if (H > 0) steps.add("الانزلاق: FS = P·tanφ/H = ${"%.1f".format(P)}×${"%.3f".format(mu)}/${"%.1f".format(H)} = " + fsText(slidingFS))
+        val slidingFS = if (H > 0) N * mu / H else Double.POSITIVE_INFINITY
+        if (H > 0) steps.add("الانزلاق: FS = N·tanφ/H = ${"%.2f".format(N)}×${"%.3f".format(mu)}/${"%.1f".format(H)} = " + fsText(slidingFS))
 
         val bearingFS = qAllow / pMax
 
