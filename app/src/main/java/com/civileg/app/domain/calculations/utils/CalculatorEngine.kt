@@ -3032,7 +3032,14 @@ class CalculatorEngine @Inject constructor(
             DesignSafetyCheck("Flexure Steel", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
         )
 
-        val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (footing: Eq 4-29 shear, Eq 4-44/4-46 punching on net force, Table 4-1 K limit; plan size and bearing not compared)" else codeNoteRef(domainCode)
+        // Per-step references. An ECP footing used to stamp one string on all five steps, so the plan-area step
+        // cited the shear equation and the bearing step cited the K limit. Now each step carries only what it
+        // used: the punching step names its equations, the bearing step says what it compared (no clause is
+        // claimed for it), and the steps that use no clause carry none. Other codes keep the code label.
+        val ecp = domainCode == DesignCode.ECP
+        val refOther = if (ecp) "" else codeNoteRef(domainCode)
+        val refBearing = if (ecp) "Service pressure compared with the entered allowable bearing pressure (no code clause applied)" else refOther
+        val refPunching = if (ecp) "ECP 203 Eq 4-44 / 4-46 (punching shear)" else refOther
         val pService: Double = ps
         val steps = listOf(
             CalculationStep(
@@ -3040,21 +3047,21 @@ class CalculatorEngine @Inject constructor(
                 formula = "Plan area A = B x L sized from the entered service load Ps (net of overburden) and q_allow",
                 formulaWithValues = "Ps = ${"%.0f".format(pService)} kN (entered); Pu = ${"%.0f".format(p)} kN (entered); plan area provided = ${"%.2f".format(res.requiredWidth * res.requiredLength / 1e6)} m²",
                 result = "Ps = ${"%.0f".format(pService)} kN, Pu = ${"%.0f".format(p)} kN", unit = "kN",
-                codeReference = ref
+                codeReference = refOther
             ),
             CalculationStep(
                 stepNumber = 2, title = "Footing Dimensions",
                 formula = "B × L ≥ A (proportioned to column)",
                 formulaWithValues = "B × L = ${"%.2f".format(res.requiredWidth / 1000.0)} × ${"%.2f".format(res.requiredLength / 1000.0)} m",
                 result = "${"%.0f".format(res.requiredWidth)} × ${"%.0f".format(res.requiredLength)} mm", unit = "mm",
-                codeReference = ref
+                codeReference = refOther
             ),
             CalculationStep(
                 stepNumber = 3, title = "Soil Bearing Check",
                 formula = "q = P_service / A ≤ q_allow",
                 formulaWithValues = "q = ${"%.0f".format(pService)} / ${"%.2f".format(res.requiredWidth * res.requiredLength / 1e6)} = ${"%.1f".format(res.soilPressure)} kPa vs ${"%.1f".format(soil)} kPa",
                 result = if (res.soilPressure <= soil) "OK" else "Exceeds allowable", unit = "kPa",
-                codeReference = ref, isPass = res.soilPressure <= soil,
+                codeReference = refBearing, isPass = res.soilPressure <= soil,
                 status = if (res.soilPressure <= soil) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
             CalculationStep(
@@ -3062,7 +3069,7 @@ class CalculatorEngine @Inject constructor(
                 formula = "Vp ≤ Vc (u1 at d/2)",
                 formulaWithValues = "Vp = ${"%.2f".format(res.punchingShearCheck.appliedShear)} ${if (code == DesignCode.ACI) "kN" else "MPa"} vs Vc = ${"%.2f".format(res.punchingShearCheck.shearCapacity)} ${if (code == DesignCode.ACI) "kN" else "MPa"}",
                 result = if (res.punchingShearCheck.isSafe) "OK" else "Increase thickness", unit = if (code == DesignCode.ACI) "kN" else "MPa",
-                codeReference = ref, isPass = res.punchingShearCheck.isSafe,
+                codeReference = refPunching, isPass = res.punchingShearCheck.isSafe,
                 status = if (res.punchingShearCheck.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
             CalculationStep(
@@ -3070,7 +3077,7 @@ class CalculatorEngine @Inject constructor(
                 formula = "As = M / (0.87fy·j·d)",
                 formulaWithValues = "As,req = ${"%.0f".format(res.reinforcement.astRequired)} mm² → As,prov = ${"%.0f".format(res.reinforcement.astProvided)} mm²",
                 result = "${numBarsX}Ø${barDia} @ ${"%.0f".format(spacing)} mm", unit = "mm²",
-                codeReference = ref, isPass = res.reinforcement.isSafe,
+                codeReference = refOther, isPass = res.reinforcement.isSafe,
                 status = if (res.reinforcement.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             )
         )
