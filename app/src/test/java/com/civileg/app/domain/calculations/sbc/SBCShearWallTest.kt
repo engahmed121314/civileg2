@@ -125,15 +125,18 @@ class SBCShearWallTest {
 
     @Test
     fun calculateShearStrength_returnsPositiveValues() {
-        val (Vc, Vs) = wall.calculateShearStrength(defaultInput())
-        assertTrue("Vc >= 0", Vc >= 0)
-        assertTrue("Vs >= 0", Vs >= 0)
+        val shear = wall.calculateShearStrength(defaultInput())
+            ?: fail("SBC 304 11.5.4.6 row (a) is printed for a wall, so the value must be present")
+        assertTrue("Vc >= 0", shear.first >= 0)
+        assertTrue("Vs >= 0", shear.second >= 0)
     }
 
     @Test
     fun calculateShearStrength_thickerWall_higherShearCapacity() {
         val thin = wall.calculateShearStrength(defaultInput(wallThickness = 200.0))
+            ?: fail("SBC 304 11.5.4.6 row (a) is printed for a wall, so the value must be present")
         val thick = wall.calculateShearStrength(defaultInput(wallThickness = 400.0))
+            ?: fail("SBC 304 11.5.4.6 row (a) is printed for a wall, so the value must be present")
         val thinTotal = thin.first + thin.second
         val thickTotal = thick.first + thick.second
         assertTrue("Thicker wall higher shear capacity", thickTotal > thinTotal)

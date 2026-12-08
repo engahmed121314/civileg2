@@ -16,6 +16,19 @@ import com.civileg.app.domain.ShearWallResult
  */
 interface ShearWallDesign {
 
+    companion object {
+        /**
+         * The sentence the page and the sheet print when the horizontal steel was sized without a
+         * concrete shear contribution, which happens when no printed rule covers this wall and the
+         * fallback does the sizing. It is built here once so the code note and the sheet cannot drift
+         * apart: both read this constant. A reader who sees more steel than before is owed the reason,
+         * and a number they cannot trace is a number they cannot trust even when it is conservative.
+         */
+        const val NO_SOURCED_VC_NOTE: String =
+            "Horizontal steel on this wall was sized with no concrete shear contribution: nothing in " +
+                "this result claims a concrete shear capacity for the wall."
+    }
+
     /**
      * Full shear wall design — main entry point.
      * @param input all design parameters
@@ -32,11 +45,17 @@ interface ShearWallDesign {
     fun calculateFlexuralStrength(input: ShearWallInput): Pair<Double, Double>
 
     /**
-     * Calculate shear strength: Vc + Vs components.
+     * Concrete and steel shear capacity of the wall, when the code in force prints one for a wall and
+     * the app can source it.
      *
-     * @return Pair<Vc_kN, Vs_kN>
+     * Returns null when it cannot: the caller reports the shear row as not assessed and names the
+     * reason instead of printing a number nothing supports. null is not zero and not NaN. Zero is a
+     * value a code prints, such as a concrete term the clause neglects; a missing value is not a
+     * capacity, and a caller that adds them up must not be able to confuse the two.
+     *
+     * @return Pair<Vc_kN, Vs_kN>, or null when no sourced value exists for this wall
      */
-    fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double>
+    fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double>?
 
     /**
      * Design boundary elements when compression zone is large.

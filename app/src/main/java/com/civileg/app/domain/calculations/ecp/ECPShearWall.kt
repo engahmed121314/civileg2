@@ -418,15 +418,23 @@ class ECPShearWall : ShearWallDesign {
      *
      * Steel shear: Vs = Asv × (fyv/γs) × d / s
      *
-     * @return Pair<Vc_kN, Vs_kN>
+     * An ordinary wall returns null. ECP 203-2025 prints no in-plane shear strength for one: the
+     * chapter 4 rule is a member rule with stirrups, and its applicability to a wall is unverified, so
+     * the number it gives is not reported. A ductile wall returns the 6-8-3-5 evaluation, which the
+     * print does give.
+     *
+     * @return Pair<Vc_kN, Vs_kN>, or null for an ordinary wall
      */
-    override fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double> {
+    override fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double>? {
         // ── InputGuard (ADR-010) — ECP 203-2025 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("fcu", input.fcu)
         InputGuard.positive("fyv", input.fyv)
         InputGuard.positive("wallLength", input.wallLength)
         InputGuard.positive("wallThickness", input.wallThickness)
+
+        // No sourced value for an ordinary wall: see the note above the function.
+        if (input.wallType == WallType.ORDINARY) return null
 
         val Lw = input.wallLength
         val bw = input.wallThickness
