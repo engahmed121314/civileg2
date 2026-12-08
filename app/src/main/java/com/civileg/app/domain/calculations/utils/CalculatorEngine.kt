@@ -1709,7 +1709,7 @@ class CalculatorEngine @Inject constructor(
         val isSafe = res.isSafe && axialSafe && momentSafe && ratioSafe && secondOrderWithinLimit
 
         // Each code's own text gives the pair: SBC 304-CR-18 18.7.5.1 the confined length and 18.7.5.3 the spacing
-        // inside it, ECP 203-2025 6-8-1-3 (و) the length and 6-8-2-2-6 (أ) the spacing. Both are computed once, in
+        // inside it, ECP 203-2025 6-8-1-3 (و) the length and 6-8-2-2-3 (أ) the spacing. Both are computed once, in
         // SeismicColumnConfinement, so the page, the drawing and the schedule cannot disagree about either number.
         // hx is not recorded by any layout in this result, so the SBC spacing is taken at so's 100 mm floor, which is
         // never above the so a known hx would give. ACI carries no zone: its print in hand is the inch edition, so a
