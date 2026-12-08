@@ -2843,7 +2843,7 @@ class CalculatorEngine @Inject constructor(
                 // No band. The floor at 0.1 made a lightly loaded slab - where the minimum spacing gives far
                 // more steel than the moment needs - print as if it were a tenth of the way to the limit, and
                 // the 1.5 cap hid an overrun the same way. isSafe above is decided on the raw areas.
-                utilizationRatio = mainRequired / max(mainProvided, 1.0),
+                utilizationRatio = RatioSeams.steelFit(mainRequired, mainProvided),
                 concreteVolume = concreteVol,
                 steelWeight = steelW,
                 cost = costVal,
@@ -2999,7 +2999,7 @@ class CalculatorEngine @Inject constructor(
                 isSafe = combinedRes.isSafe, code = combinedRes.code,
                 concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
                 barsX = numBarsX, barsY = numBarsY, barDiameter = barDia, transverseBarDiameter = transDia,
-                utilizationRatio = combinedRes.soilPressure / soil,
+                utilizationRatio = RatioSeams.soilPressure(combinedRes.soilPressure, soil),
                 safetyChecks = safetyChecks,
                 column1Size = Pair(colB, colT),
                 column2Size = Pair(colB, colT),
@@ -3234,7 +3234,7 @@ class CalculatorEngine @Inject constructor(
             isSafe = res.isSafe, code = res.code,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
             barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
-            utilizationRatio = res.soilPressure / soil,
+            utilizationRatio = RatioSeams.soilPressure(res.soilPressure, soil),
             safetyChecks = safetyChecks,
             column1Size = Pair(colB, colT),
             calculationSteps = steps,
@@ -3394,7 +3394,7 @@ class CalculatorEngine @Inject constructor(
                 // No band: the pads are sized so q1 lands at the allowable, and the verdict above already
                 // refuses anything past soil * 1.001, so a 0.0..1.5 clamp could only ever hide the one case
                 // it was written for - a footing the engine could not size down. Print the real ratio.
-                utilizationRatio = if (soil > 0) q1 / soil else 0.0,
+                utilizationRatio = RatioSeams.soilPressure(q1, soil),
                 safetyChecks = safetyChecks
             ),
             footing2 = FootingResult(
@@ -3411,7 +3411,7 @@ class CalculatorEngine @Inject constructor(
                 barsX = res.footing2.reinforcement.numberOfBars,
                 barsY = res.footing2.reinforcement.numberOfBars,
                 barDiameter = res.footing2.reinforcement.barDiameter.toInt(),
-                utilizationRatio = if (soil > 0) q2 / soil else 0.0,
+                utilizationRatio = RatioSeams.soilPressure(q2, soil),
                 safetyChecks = safetyChecks
             ),
             strapBeamWidth = res.strapBeam.width,
