@@ -15,8 +15,12 @@ class ColumnLapTest {
     private fun sbc(
         branch: ColumnLap.Branch = ColumnLap.Branch.COMPRESSION,
         db: Double = 25.0, fy: Double = 420.0, fcu: Double = 30.0, ld: Double = 1000.0,
-        tied: Boolean = true, tieArea: Boolean = false, smf: Boolean = false, cls: String = "B"
-    ) = ColumnLap.design(DesignCode.SBC, branch, db, fy, fcu, ld, tied, tieArea, smf, spliceClass = cls)
+        tied: Boolean = true, tieArea: Boolean = false, smf: Boolean = false, cls: String = "B",
+        spiral: Boolean = true
+    ) = ColumnLap.design(
+        DesignCode.SBC, branch, db, fy, fcu, ld, tied, tieArea, smf,
+        spliceClass = cls, spiralMeets2573 = spiral
+    )
 
     // ── Compression, 25.5.5.1 ──
 
@@ -109,6 +113,21 @@ class ColumnLapTest {
         assertEquals(1000.0, r.lengthMm, 0.1)
         assertEquals("A", r.spliceClass)
         assertTrue(r.note.contains("neither number is entered"))
+    }
+
+    @Test
+    fun `a spiral column takes no 0_75 until 25_7_3 is checked`() {
+        assertEquals(559.1, sbc(tied = false).lengthMm, 0.1)
+        assertEquals(745.5, sbc(tied = false, spiral = false).lengthMm, 0.1)
+    }
+
+    @Test
+    fun `the caller's condition basis is the note`() {
+        val r = ColumnLap.design(
+            DesignCode.SBC, ColumnLap.Branch.TENSION, 25.0, 420.0, 30.0, 1000.0,
+            spliceClass = "A", conditionBasis = "Class A: As provided / As required = 2.50 is not less than 2.0"
+        )
+        assertTrue(r.note.startsWith("Class A: As provided / As required = 2.50"))
     }
 
     @Test

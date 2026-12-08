@@ -9,6 +9,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.utils.RebarCalculator
 import com.civileg.app.utils.RebarCalculator.WeightResult
 import com.civileg.app.utils.RebarCalculator.DevelopmentLengthResult
+import com.civileg.app.domain.calculations.column.SpliceCondition
 import com.civileg.app.utils.RebarCalculator.LapSpliceResult
 import com.civileg.app.utils.RebarCalculator.RebarScheduleResult
 import com.civileg.app.utils.RebarCalculator.CrackWidthResult
@@ -132,7 +133,7 @@ class RebarToolViewModel : ViewModel() {
         lapType: LapType,
         code: DesignCode,
         isTopBar: Boolean,
-        spliceClass: String
+        conditions: SpliceCondition.Inputs = SpliceCondition.Inputs()
     ) {
         _isLoading.value = true
         _errorMessage.value = null
@@ -140,10 +141,8 @@ class RebarToolViewModel : ViewModel() {
             InputGuard.positive("diameter", diameter)
             InputGuard.positive("fy", fy)
             InputGuard.positive("fcu", fcu)
-            InputGuard.notBlank("spliceClass", spliceClass)
-
             val result = RebarCalculator.lapSpliceLength(
-                diameter, fy, fcu, lapType, code, isTopBar, spliceClass
+                diameter, fy, fcu, lapType, code, isTopBar, conditions
             )
             _lapResult.value = result
         } catch (e: IllegalArgumentException) {

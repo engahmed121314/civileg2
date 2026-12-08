@@ -36,6 +36,7 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.domain.calculations.column.SpliceCondition
 import com.civileg.app.utils.RebarCalculator
 import com.civileg.app.utils.RebarCalculator.STANDARD_DIAMETERS
 import com.civileg.app.utils.RebarCalculator.DesignCode
@@ -391,9 +392,28 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
     var fcu by remember { mutableStateOf("25") }
     var lapType by remember { mutableStateOf("Tension") }
     var code by remember { mutableStateOf("ECP 203") }
-    var spliceClass by remember { mutableStateOf("B") }
     var isTopBar by remember { mutableStateOf(false) }
+    var showConditions by remember { mutableStateOf(false) }
+    var asProvided by remember { mutableStateOf("") }
+    var asRequired by remember { mutableStateOf("") }
+    var percentSpliced by remember { mutableStateOf("100") }
+    var sectionForm by remember { mutableStateOf("Tied") }
+    var tieBar by remember { mutableStateOf("") }
+    var tieSpacing by remember { mutableStateOf("") }
+    var hFirst by remember { mutableStateOf("") }
+    var legsFirst by remember { mutableStateOf("") }
+    var hSecond by remember { mutableStateOf("") }
+    var legsSecond by remember { mutableStateOf("") }
     val result by viewModel.lapResult.collectAsState()
+
+    // A direction is read only when both numbers are there and positive. A blank or zero field is not an
+    // entered condition, and the clause's check then stays untaken, which is the longer length.
+    fun directionOf(h: String, legs: String): SpliceCondition.Direction? {
+        val hMm = h.toDoubleOrNull() ?: return null
+        val count = legs.toIntOrNull() ?: return null
+        if (hMm <= 0.0 || count < 1) return null
+        return SpliceCondition.Direction(hMm, count)
+    }
 
     Column(
         modifier = Modifier
@@ -432,18 +452,53 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
                     }
                 }
 
-                if (lapType == "Tension") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppText(stringResource(R.string.rebar_class), modifier = Modifier.align(Alignment.CenterVertically))
-                        listOf("A", "B").forEach { c ->
+                // Class A and the two column reductions are conditions the clauses attach to the shorter
+                // length, so they are read off the numbers below rather than chosen. Closed means not
+                // entered: Class B and no reduction, which is the longer length.
+                Row(
+                    modifier = Modifier.minimumInteractiveComponentSize().toggleable(
+                        value = showConditions, role = Role.Checkbox,
+                        onValueChange = { showConditions = it }
+                    ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = showConditions, onCheckedChange = null)
+                    AppText(stringResource(R.string.rebar_conditions_toggle))
+                }
+                if (showConditions) {
+                    AppText(
+                        stringResource(R.string.rebar_conditions_hint), fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (lapType == "Tension") {
+                        InputField(stringResource(R.string.rebar_as_provided), asProvided, { asProvided = it })
+                        InputField(stringResource(R.string.rebar_as_required), asRequired, { asRequired = it })
+                        InputField(stringResource(R.string.rebar_percent_spliced), percentSpliced, { percentSpliced = it })
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AppText(stringResource(R.string.rebar_section_form), modifier = Modifier.align(Alignment.CenterVertically))
                             FilterChip(
-                                selected = spliceClass == c, onClick = { spliceClass = c },
-                                label = { AppText(stringResource(R.string.rebar_class_format, c)) }
+                                selected = sectionForm == "Tied", onClick = { sectionForm = "Tied" },
+                                label = { AppText(stringResource(R.string.rebar_form_tied)) }
+                            )
+                            FilterChip(
+                                selected = sectionForm == "Spiral", onClick = { sectionForm = "Spiral" },
+                                label = { AppText(stringResource(R.string.rebar_form_spiral)) }
                             )
                         }
+                        if (sectionForm == "Tied") {
+                            InputField(stringResource(R.string.rebar_tie_bar), tieBar, { tieBar = it })
+                            InputField(stringResource(R.string.rebar_tie_spacing), tieSpacing, { tieSpacing = it })
+                            AppText(stringResource(R.string.rebar_dir_first), fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            InputField(stringResource(R.string.rebar_dir_h), hFirst, { hFirst = it })
+                            InputField(stringResource(R.string.rebar_dir_legs), legsFirst, { legsFirst = it })
+                            AppText(stringResource(R.string.rebar_dir_second), fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            InputField(stringResource(R.string.rebar_dir_h), hSecond, { hSecond = it })
+                            InputField(stringResource(R.string.rebar_dir_legs), legsSecond, { legsSecond = it })
+                        }
                     }
-                    AppText(stringResource(R.string.rebar_lap_class_info), fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
                 Row(
@@ -466,7 +521,18 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
                             "SBC 304" -> DesignCode.SBC_304
                             else -> DesignCode.ACI_318
                         }
-                        viewModel.calculateLapSplice(d, f1, f2, lt, c, isTopBar, spliceClass)
+                        val conditions = if (showConditions) SpliceCondition.Inputs(
+                            asProvidedMm2 = asProvided.toDoubleOrNull(),
+                            asRequiredMm2 = asRequired.toDoubleOrNull(),
+                            percentSpliced = percentSpliced.toDoubleOrNull() ?: 100.0,
+                            sectionForm = if (sectionForm == "Spiral")
+                                SpliceCondition.SectionForm.SPIRAL else SpliceCondition.SectionForm.TIED,
+                            tieBarMm = tieBar.toDoubleOrNull(),
+                            tieSpacingMm = tieSpacing.toDoubleOrNull(),
+                            firstDirection = directionOf(hFirst, legsFirst),
+                            secondDirection = directionOf(hSecond, legsSecond)
+                        ) else SpliceCondition.Inputs()
+                        viewModel.calculateLapSplice(d, f1, f2, lt, c, isTopBar, conditions)
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
