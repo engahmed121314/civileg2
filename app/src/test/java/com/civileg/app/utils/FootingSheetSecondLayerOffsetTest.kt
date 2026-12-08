@@ -12,7 +12,17 @@ import org.junit.Test
  *
  * The bars are passed in rather than designed here on purpose: a design that lands on two different diameters sits on
  * a narrow fcu window, and a test on the edge of a window fails on a change of rounding. This asserts the geometry the
- * sheet draws; the engine's own choice of two diameters is a separate question, recorded in the commit that added this.
+ * sheet draws. The design that does separate the two directions is recorded here, because a case is worth keeping
+ * next to the assertion it belongs to. Predicted from the design's own arithmetic, not yet confirmed on a device:
+ *
+ *   colWidth 300, colLength 600, fcu 37, fy 360, soilCapacity 150, axialLoad 1260, axialServiceLoad 840
+ *
+ *   plan 2050 x 3150 mm; mark 1 = 29 bars of dia 18 at 111 mm; mark 2 = 21 bars of dia 16 at 100 mm.
+ *
+ * That case holds from fcu 36.25, where the short direction's spacing steps from 125 to 111, up to fcu 37.84, where
+ * the long direction's minimum steel passes the 100 mm spacing floor and it steps to 18 as well. Below 35.36 both
+ * directions are 16; above 37.84 both are 18 and the two marks differ only in count. The offset asserted below does
+ * not depend on any of that: it is geometry, and it holds for any pair of diameters.
  */
 class FootingSheetSecondLayerOffsetTest {
 
