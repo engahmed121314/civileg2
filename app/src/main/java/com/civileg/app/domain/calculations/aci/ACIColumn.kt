@@ -41,10 +41,15 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
     }
 
     /** φ for a tied column per ACI 318M-14 Table 21.2.2 (εty = fy/Es per 21.2.2.1). */
-    private fun phiTied(epsT: Double, epsTy: Double): Double = when {
-        epsT <= epsTy -> 0.65
-        epsT >= 0.005 -> 0.90
-        else -> 0.65 + 0.25 * (epsT - epsTy) / (0.005 - epsTy)
+    private fun phiTied(epsT: Double, epsTy: Double): Double {
+        // Table 21.2.2: the tension-controlled limit is eps_ty + 0.003, not a fixed 0.005. The two are the same
+        // only at fy = 400; at fy = 420 the limit is 0.00502.
+        val tensionControlled = epsTy + 0.003
+        return when {
+            epsT <= epsTy -> 0.65
+            epsT >= tensionControlled -> 0.90
+            else -> 0.65 + 0.25 * (epsT - epsTy) / (tensionControlled - epsTy)
+        }
     }
 
     /**
