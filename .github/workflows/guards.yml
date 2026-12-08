@@ -37,8 +37,9 @@ jobs:
       - name: Run contrast + theme guard
         run: python -I tools/guards/contrast_check.py .
 
-      - name: Run DXF validator
-        run: python tools/guards/dxf_validate.py tools/
+      # The DXF validator runs where the drawings are: the unit tests write one DXF per sample sheet into
+      # app/build/dxf-samples, and the "Validate the exported DXF sheets" step in android.yml validates that directory.
+      # It used to run here against tools/, which holds no .dxf files, so it examined nothing and exited 0 every run.
 
       - name: Run duplicate-engine guard (Phase 2 single source of truth)
         run: python tools/guards/no_duplicate_engines.py
