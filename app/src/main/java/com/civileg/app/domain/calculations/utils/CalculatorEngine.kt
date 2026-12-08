@@ -1047,6 +1047,11 @@ class CalculatorEngine @Inject constructor(
         val bay = inputs.baySpacing
         val length = inputs.length
 
+        // The portal frame's gravity pair, from CodeProvisions: SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L
+        // (the reduced 1.2D + 1.6L of footnote [1] needs a special inspection professional the app cannot record),
+        // ECP 1.4D + 1.6L, ACI 1.2D + 1.6L. This path had no code branch at all, so every portal frame, an SBC one
+        // included, was sized on 1.2D + 1.6L whichever code the user had selected.
+        val gravity = CodeProvisions.forCode(inputs.code)
         // No default column: none entered means the column is not designed (the former HEA 300 was an unchecked assumption).
         val colSection: SteelSectionType? = inputs.overrideColumnSection
         // Default rafter: the lightest IPE that passes deflection (L/250, service live load) and the flexure and
@@ -1055,7 +1060,7 @@ class CalculatorEngine @Inject constructor(
         val rafSection = inputs.overrideRafterSection ?: run {
             fun ipe(sp: com.civileg.app.utils.SteelTables.SectionProperties) = SteelSectionType.ISection(
                 h = sp.depth, bf = sp.width, tf = sp.tf, tw = sp.tw, grade = SteelGrade.ST37, customName = sp.name)
-            val wuSel = (1.2 * inputs.deadLoad + 1.6 * inputs.liveLoad) * inputs.baySpacing
+            val wuSel = (gravity.loadFactorDead * inputs.deadLoad + gravity.loadFactorLive * inputs.liveLoad) * inputs.baySpacing
             val mSel = wuSel * inputs.span.pow(2) / 8.0
             val vSel = wuSel * inputs.span / 2.0
             val allowSel = inputs.span * 1000.0 / 250.0
@@ -1070,7 +1075,7 @@ class CalculatorEngine @Inject constructor(
         // No default purlin: none entered means purlins are not designed.
         val purlinSection: SteelSectionType? = inputs.overridePurlinSection
 
-        val wu = (1.2 * inputs.deadLoad + 1.6 * inputs.liveLoad) * bay
+        val wu = (gravity.loadFactorDead * inputs.deadLoad + gravity.loadFactorLive * inputs.liveLoad) * bay
         val rafterLen = sqrt((span / 2.0).pow(2) + (ridge - eave).pow(2))
         val maxMoment = wu * span.pow(2) / 8.0
         val maxShear = wu * span / 2.0
