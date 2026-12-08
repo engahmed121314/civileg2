@@ -39,6 +39,8 @@ class SBCWallOpening : WallOpeningDesign {
                 pDeepSpacing = "9.9.4.3, SBC 304-CR-18",
                 pTrim = "11.7.5.1, SBC 304-CR-18",
                 pTwoLayers = "11.7.2.3, SBC 304-CR-18",
+                twoLayerMinThicknessMm = 250.0,   // 11.7.2.3 as printed: h greater than 250 mm
+                twoLayerThresholdText = "250 mm",
                 pWallMin = "Table 11.6.1, SBC 304-CR-18",
                 pWallSpacing = "11.7.2.1 / 11.7.3.1, SBC 304-CR-18",
                 pLambda = "Table 19.2.4.2, SBC 304-CR-18"

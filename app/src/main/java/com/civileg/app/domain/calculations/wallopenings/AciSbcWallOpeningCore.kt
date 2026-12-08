@@ -40,7 +40,7 @@ import kotlin.math.sqrt
  *  - Deep-beam distributed reinforcement 0.0025 each way: 9.9.3.1 ...... ACI / SBC
  *  - Deep-beam spacing <= min(d/5, 300): 9.9.4.3 ....................... ACI / SBC
  *  - Opening trim bars (2 Dia16 two-layer, 1 Dia16 single-layer): 11.7.5.1 ACI / SBC
- *  - Two layers required for walls thicker than 250 mm: 11.7.2.3 ....... ACI / SBC
+ *  - Two layers required for walls thicker than 250 mm: 11.7.2.3 ....... ACI / SBC, as quoted
  *  - Wall minimum ratios: Table 11.6.1 (condition: 11.6.1) ............. ACI / SBC
  *  - Wall bar spacing <= min(3h, 450): 11.7.2.1 / 11.7.3.1 ............. ACI / SBC
  *  - lambda = 1.0 normalweight: Table 19.2.4.2 ......................... ACI / SBC
@@ -86,6 +86,14 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         val pDeepSpacing: String,       // 9.9.4.3
         val pTrim: String,              // 11.7.5.1
         val pTwoLayers: String,         // 11.7.2.3
+        /**
+         * 11.7.2.3 threshold for two layers, held per lane because the clause is printed per edition. Read: SBC
+         * 304-CR-18 says 250 mm. Not read: the ACI metric print, whose lane this is; the ACI inch print says 10 in.
+         * Both lanes therefore carry 250 mm as quoted, not verified, and the printed step says so for the ACI lane.
+         */
+        val twoLayerMinThicknessMm: Double,
+        /** The same threshold written the way the lane's print writes it, for the calculation step. */
+        val twoLayerThresholdText: String,
         val pWallMin: String,           // Table 11.6.1
         val pWallSpacing: String,       // 11.7.2.1 / 11.7.3.1
         val pLambda: String             // Table 19.2.4.2
@@ -244,8 +252,10 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         }
 
         // ── wall mesh rows ────────────────────────────────────────────────
-        val twoLayers = b > 250.0                       // 11.7.2.3
+        val twoLayers = b > lane.twoLayerMinThicknessMm  // 11.7.2.3, the lane's own threshold
         val layers = if (twoLayers) 2 else 1
+        steps.add("Wall reinforcement layers (${lane.pTwoLayers}): h = ${fmt(b)} mm against ${lane.twoLayerThresholdText} -> " +
+            if (twoLayers) "two layers, half of the required area in each face" else "one layer carrying the full required area")
         val rhoV: Double
         val rhoH: Double
         val meshCap: Double
@@ -265,7 +275,8 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         val asHFace = rhoH * b * 1000.0 / layers
         val vSpacing = min(meshCap, floorTo5(area(vDia) * 1000.0 / asVFace))
         val hSpacing = min(meshCap, floorTo5(area(hDia) * 1000.0 / asHFace))
-        steps.add("Wall mesh ($meshRef): vertical ${pct(rhoV)}% = ${fmt(asVFace)} mm2/m per face -> T${vDia.toInt()}@${fmt(vSpacing)}; horizontal ${pct(rhoH)}% = ${fmt(asHFace)} mm2/m per face -> T${hDia.toInt()}@${fmt(hSpacing)}")
+        val faceBasis = if (twoLayers) "per face, 2 layers" else "in the single layer"
+        steps.add("Wall mesh ($meshRef): vertical ${pct(rhoV)}% = ${fmt(asVFace)} mm2/m $faceBasis -> T${vDia.toInt()}@${fmt(vSpacing)}; horizontal ${pct(rhoH)}% = ${fmt(asHFace)} mm2/m $faceBasis -> T${hDia.toInt()}@${fmt(hSpacing)}")
 
         // ── opening trim bars: 11.7.5.1 ───────────────────────────────────
         val trimBars = if (twoLayers) 2 else 1
