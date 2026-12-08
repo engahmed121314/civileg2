@@ -81,6 +81,17 @@ fun WindLoadScreen(
     val selectedShape by viewModel.buildingShape.observeAsState(BuildingShape.RECTANGULAR)
     val selectedRoofType by viewModel.roofType.observeAsState(RoofType.FLAT)
 
+    // The refusal has to reach the reader. The guards in the viewmodel name the field they refused, and this
+    // screen was the one calculator page that did not observe the error channel: a guard that fired dropped
+    // the result and printed nothing at all. Same snackbar idiom as the other calculator screens.
+    val errorMsg by viewModel.error.observeAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(errorMsg) {
+        errorMsg?.let {
+            snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Long)
+        }
+    }
+
     // Local text-field state
     var basicWindSpeed by remember { mutableStateOf(viewModel.basicWindSpeed.value ?: "30.0") }
     var buildingHeight by remember { mutableStateOf(viewModel.buildingHeight.value ?: "20.0") }
@@ -111,6 +122,7 @@ fun WindLoadScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { AppText(stringResource(R.string.wind_title), fontWeight = FontWeight.Bold) },
