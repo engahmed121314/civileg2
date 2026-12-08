@@ -68,17 +68,35 @@ object SbcWind301 {
      *  silently analysed as a rectangular one. */
     const val CP_BASIS = "Cp: rectangular enclosed building, SBC 301 Figure 27-2 (windward +0.8, side -0.7, leeward by L/B, roof most negative)"
 
+    /** The roof Cp with the h/L row it was read at. The figure's rows stop at h/L 0.25 and 1.0, and a building
+     *  outside them is read at the end row; carrying both numbers lets the result sheet state which one produced
+     *  the value instead of leaving a reader to compare the printed h/L with rows the figure does not have. */
+    data class RoofCp(
+        val value: Double,
+        val hOverLUsed: Double,     // the h/L the figure was read at (0.25 to 1.0 when theta >= 10 deg)
+        val hOverLEntered: Double,  // the building's own h/L
+        val hOverLAtLimit: Boolean  // true when the building's h/L is outside the figure's 0.25 to 1.0 rows
+    )
+
     /**
      * Most negative roof Cp of Figure 27-2 (use with qh). theta < 10 deg: h/L <= 0.5 gives -0.9 (0 to h/2, windward edge), h/L >= 1 gives -1.3 (0 to h/2),
      * linear between. The area reduction of the table (to 0.8) is not applied. theta >= 10: windward suction row of the table, interpolated in h/L and theta
      * between the tabulated values of like sign (rows h/L 0.25, 0.5, 1.0; theta 10..45, only windward suction values) versus the leeward value, whichever is more negative.
+     * A slope steeper than the figure's 45 deg top row is refused: the figure has no roof Cp above 45 deg, and its
+     * 45 deg row is not the value for a steeper roof.
      */
-    fun cpRoofMostNegative(thetaDeg: Double, hOverL: Double): Double {
-        if (thetaDeg < 10.0) return when {
-            hOverL <= 0.5 -> -0.9
-            hOverL >= 1.0 -> -1.3
-            else -> -0.9 + (-0.4) * (hOverL - 0.5) / 0.5
+    fun cpRoofMostNegative(thetaDeg: Double, hOverL: Double): RoofCp {
+        require(thetaDeg <= 45.0) {
+            "Roof slope $thetaDeg deg is steeper than SBC 301 Figure 27-2 covers (theta 10 to 45 deg): the figure has no roof Cp for a steeper roof, and its 45 deg row is not the value for one"
         }
+        if (thetaDeg < 10.0) return RoofCp(
+            when {
+                hOverL <= 0.5 -> -0.9
+                hOverL >= 1.0 -> -1.3
+                else -> -0.9 + (-0.4) * (hOverL - 0.5) / 0.5
+            },
+            hOverL, hOverL, false
+        )
         val th = doubleArrayOf(10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 45.0)
         val rows = listOf(
             0.25 to doubleArrayOf(-0.7, -0.5, -0.3, -0.2, -0.2, 0.0, 0.0),
@@ -86,9 +104,9 @@ object SbcWind301 {
             1.0 to doubleArrayOf(-1.3, -1.0, -0.7, -0.5, -0.3, -0.2, 0.0)
         )
         fun at(row: DoubleArray, t: Double): Double {
-            val tt = t.coerceIn(10.0, 45.0)
-            val i = (th.indices).last { th[it] <= tt }.coerceAtMost(th.size - 2)
-            return row[i] + (row[i + 1] - row[i]) * (tt - th[i]) / (th[i + 1] - th[i])
+            // theta is inside 10..45 here (the require above and the theta < 10 branch), so nothing is clamped.
+            val i = (th.indices).last { th[it] <= t }.coerceAtMost(th.size - 2)
+            return row[i] + (row[i + 1] - row[i]) * (t - th[i]) / (th[i + 1] - th[i])
         }
         val h = hOverL.coerceIn(0.25, 1.0)
         val j = if (h <= 0.5) 0 else 1
@@ -103,7 +121,7 @@ object SbcWind301 {
                 if (thetaDeg <= 15.0) l10 + (l15 - l10) * (thetaDeg - 10.0) / 5.0 else l15 + (-0.6 - l15) * (thetaDeg - 15.0) / 5.0
             }
         }
-        return minOf(w, lee)
+        return RoofCp(minOf(w, lee), h, hOverL, hOverL < 0.25 || hOverL > 1.0)
     }
 
     /** Gf for flexible buildings, Eq 26-12 to 26-18. Lengths in m, n1 in Hz, beta as a fraction (0.02 = 2%). */
