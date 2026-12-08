@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.column
 
 import com.civileg.app.domain.calculations.testCalculatorEngine
+import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -16,7 +17,8 @@ class ColumnSelfWeightDeadFactorTest {
     private fun appliedAxial(code: DesignCode, includeSelfWeight: Boolean): Double = engine.designColumn(
         width = 400.0, depth = 400.0, pu = 900.0, mx = 40.0, my = 0.0,
         fcu = 30.0, fy = 420.0, code = code, clearHeight = 3000.0,
-        autoIncludeSelfWeight = includeSelfWeight
+        autoIncludeSelfWeight = includeSelfWeight,
+        bracing = ColumnBracing.Braced, alpha1 = 1.0, alpha2 = 1.0
     ).appliedAxial
 
     // 25 kN/m3 x 0.4 m x 0.4 m x 3.0 m = 12.0 kN

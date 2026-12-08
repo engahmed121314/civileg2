@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.column
 import com.civileg.app.domain.calculations.ecp.ECPColumn
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
@@ -34,7 +35,8 @@ class ColumnEcpSteelRequirementTest {
 
     private fun handCase() = engine.designColumn(
         width = 300.0, depth = 300.0, pu = 1000.0, mx = 90.0, my = 0.0, fcu = 25.0, fy = 420.0,
-        code = DesignCode.ECP, clearHeight = 3000.0, autoIncludeSelfWeight = false
+        code = DesignCode.ECP, clearHeight = 3000.0, autoIncludeSelfWeight = false,
+        bracing = ColumnBracing.Braced, alpha1 = 1.0, alpha2 = 1.0
     )
 
     private fun factors(puKn: Double) = EcpColumnRules.bendingWithAxialFactors(puKn * 1000.0, 90e6, 300.0)

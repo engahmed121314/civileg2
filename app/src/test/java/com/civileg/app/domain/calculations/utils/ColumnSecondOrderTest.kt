@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.*
 import org.junit.Test
@@ -47,7 +48,7 @@ class ColumnSecondOrderTest {
         assertEquals("M2,min about the weak axis", 24.0, r.my, 1e-6)
         assertTrue("weak axis is unstable", r.warnings.any { it.startsWith("UNSTABLE") })
         assertTrue(r.warnings.any { it.startsWith("FAIL: second-order delta") && it.contains("6.2.6") })
-        assertTrue(r.warnings.any { it.contains("braced (nonsway) frame assumed") && it.contains("k = 1.0") })
+        assertTrue(r.warnings.any { it.contains("braced (nonsway) frame") && it.contains("bracing condition entered") && it.contains("k = 1.0") })
     }
 
     @Test fun minimumMomentAppliesWhenNoMomentIsEntered() {
@@ -59,7 +60,8 @@ class ColumnSecondOrderTest {
         val r = engine().designColumn(
             300.0, 400.0, 1000.0, 0.0, 0.0, 30.0, 400.0, DesignCode.SBC,
             clearHeight = 6000.0, autoOptimize = false, manualNumBars = 8, preferredDiameter = 16,
-            autoIncludeSelfWeight = false
+            autoIncludeSelfWeight = false,
+            bracing = ColumnBracing.Braced, alpha1 = 1.0, alpha2 = 1.0
         )
         assertEquals(24.0, r.my, 1e-6)
         assertEquals(93.6, r.mx, 0.3)

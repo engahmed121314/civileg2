@@ -1,5 +1,6 @@
 package com.civileg.app.domain.plan2d
 
+import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 
 /**
@@ -22,7 +23,17 @@ data class ColumnTypeDef(
     val fcuMpa: Double,
     val fyMpa: Double,
     val code: DesignCode,
-    val clearHeightMm: Double = 3000.0
+    val clearHeightMm: Double = 3000.0,
+    /**
+     * The three slenderness inputs the column design takes (bracing, and the two end ratios alpha1 / alpha2 of
+     * Eq 6-35). They are held here because [com.civileg.app.domain.calculations.utils.CalculatorEngine.designColumn]
+     * cannot be called without them, and a null is "not entered" - the engine then refuses the column with the
+     * reason instead of designing it on a default. A bracing condition chosen by the app would decide the
+     * effective length for the engineer, so no value is filled in here.
+     */
+    val bracing: ColumnBracing? = null,
+    val alpha1: Double? = null,
+    val alpha2: Double? = null
 )
 
 data class FootingTypeDef(

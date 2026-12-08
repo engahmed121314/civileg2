@@ -1,4 +1,5 @@
 package com.civileg.app.domain.calculations.utils
+import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.*
 import org.junit.Test
@@ -31,7 +32,7 @@ class ColumnActivePathTest {
  @Test fun manualBarsAreAppliedAsEntered() {
   for(code in DesignCode.values()) {
    val r=engine().designColumn(400.0,400.0,1000.0,10.0,10.0,30.0,400.0,code,
-     clearHeight=1000.0,autoOptimize=false,manualNumBars=8,preferredDiameter=20)
+     clearHeight=1000.0,autoOptimize=false,manualNumBars=8,preferredDiameter=20,bracing=ColumnBracing.Braced,alpha1=1.0,alpha2=1.0)
    assertEquals(8,r.reinforcement.numBars)
    assertEquals(20,r.reinforcement.diameter)
    assertEquals(8*Math.PI*400.0/4.0, 2513.27, 0.01)
@@ -44,26 +45,26 @@ class ColumnActivePathTest {
  // SBC 304-CR-18 25.7.2.1-2: s <= min(16 db, 48 dtie, smallest dimension); phi12: 16*12 = 192 mm, tie dia 10 (bars <= 32).
  @Test fun manualBarsSizeTheTiesFromTheEnteredDiameter() {
   val ecp=engine().designColumn(400.0,400.0,1000.0,10.0,10.0,30.0,400.0,DesignCode.ECP,
-    clearHeight=1000.0,autoOptimize=false,manualNumBars=8,preferredDiameter=12)
+    clearHeight=1000.0,autoOptimize=false,manualNumBars=8,preferredDiameter=12,bracing=ColumnBracing.Braced,alpha1=1.0,alpha2=1.0)
   assertEquals(10,ecp.stirrups.diameter)
   assertEquals(180.0,ecp.stirrups.spacing,0.01)
   val sbc=engine().designColumn(400.0,400.0,1000.0,10.0,10.0,30.0,400.0,DesignCode.SBC,
-    clearHeight=1000.0,autoOptimize=false,manualNumBars=8,preferredDiameter=12)
+    clearHeight=1000.0,autoOptimize=false,manualNumBars=8,preferredDiameter=12,bracing=ColumnBracing.Braced,alpha1=1.0,alpha2=1.0)
   assertEquals(10,sbc.stirrups.diameter)
   assertEquals(192.0,sbc.stirrups.spacing,0.01)
  }
  @Test fun incompleteAssessmentIsNeverConfirmedSafe() {
   for(code in DesignCode.values()) {
-   val r=engine().designColumn(400.0,400.0,500.0,10.0,10.0,30.0,400.0,code,clearHeight=3000.0)
+   val r=engine().designColumn(400.0,400.0,500.0,10.0,10.0,30.0,400.0,code,clearHeight=3000.0,bracing=ColumnBracing.Braced,alpha1=1.0,alpha2=1.0)
    // set by the computation: complete exactly when every bar was placed at its layout position
    assertEquals(code==DesignCode.ECP,r.assessmentComplete) // ECP: bars placed and hand case pinned; ACI/SBC: gated until their hand case is pinned
    if(code!=DesignCode.ECP) assertTrue(r.momentBasisNote!!.contains("not confirmed for"))
    assertEquals(r.isSafe && r.assessmentComplete,r.confirmedSafe)
   }
-  val round=engine().designColumn(400.0,400.0,500.0,10.0,10.0,30.0,400.0,DesignCode.ECP,isCircular=true,clearHeight=3000.0)
+  val round=engine().designColumn(400.0,400.0,500.0,10.0,10.0,30.0,400.0,DesignCode.ECP,isCircular=true,clearHeight=3000.0,bracing=ColumnBracing.Braced,alpha1=1.0,alpha2=1.0)
   assertFalse("a circular section is not placed by the layout rule",round.assessmentComplete)
   assertFalse(round.confirmedSafe)
-  val big=engine().designColumn(300.0,300.0,3000.0,0.0,0.0,25.0,400.0,DesignCode.ECP,clearHeight=3000.0)
+  val big=engine().designColumn(300.0,300.0,3000.0,0.0,0.0,25.0,400.0,DesignCode.ECP,clearHeight=3000.0,bracing=ColumnBracing.Braced,alpha1=1.0,alpha2=1.0)
   assertFalse(big.confirmedSafe)
  }
 }

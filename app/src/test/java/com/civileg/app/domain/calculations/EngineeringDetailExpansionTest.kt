@@ -15,6 +15,7 @@ import com.civileg.app.domain.PileInput
 import com.civileg.app.domain.ShearWallInput
 import com.civileg.app.domain.calculations.base.SoilType
 import com.civileg.app.domain.calculations.base.SeismicZone
+import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.core.engineering.StrapFootingDesignEngine
@@ -216,7 +217,8 @@ class EngineeringDetailExpansionTest {
     fun `column result exposes calculation steps and code notes`() {
         val r = engine.designColumn(
             width = 400.0, depth = 600.0, pu = 1500.0, mx = 120.0, my = 80.0,
-            fcu = 30.0, fy = 420.0, code = DesignCode.ECP
+            fcu = 30.0, fy = 420.0, code = DesignCode.ECP,
+            bracing = ColumnBracing.Braced, alpha1 = 1.0, alpha2 = 1.0
         )
         assertEquals("five traceable design steps expected", 5, r.calculationSteps.size)
         assertTrue("code notes must be surfaced", r.codeNotes.isNotEmpty())
@@ -239,14 +241,16 @@ class EngineeringDetailExpansionTest {
     fun `unstable slender column is never reported safe`() {
         val r = engine.designColumn(
             width = 200.0, depth = 200.0, pu = 3000.0, fcu = 25.0, fy = 360.0,
-            code = DesignCode.ECP, clearHeight = 6000.0
+            code = DesignCode.ECP, clearHeight = 6000.0,
+            bracing = ColumnBracing.Braced, alpha1 = 1.0, alpha2 = 1.0
         )
         assertFalse("Pu above the buckling load must not pass", r.isSafe)
     }
 
     @Test
     fun `unstable column output carries no infinity or NaN`() {
-        val r = engine.designColumn(width = 200.0, depth = 200.0, pu = 3000.0, fcu = 25.0, fy = 360.0, code = DesignCode.ECP, clearHeight = 6000.0)
+        val r = engine.designColumn(width = 200.0, depth = 200.0, pu = 3000.0, fcu = 25.0, fy = 360.0, code = DesignCode.ECP, clearHeight = 6000.0,
+            bracing = ColumnBracing.Braced, alpha1 = 1.0, alpha2 = 1.0)
         val nums = listOf(r.pu, r.mx, r.my, r.axialCapacity, r.mxCapacity, r.myCapacity, r.slenderness, r.utilizationRatio, r.steelWeight, r.cost)
         assertTrue(nums.all { it.isFinite() })
         assertTrue(r.safetyChecks.all { it.value.isFinite() && it.limit.isFinite() })

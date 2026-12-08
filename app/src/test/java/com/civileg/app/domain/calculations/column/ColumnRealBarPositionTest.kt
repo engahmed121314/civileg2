@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.column
 
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
@@ -53,7 +54,8 @@ class ColumnRealBarPositionTest {
         val r = engine.designColumn(
             width = 300.0, depth = 300.0, pu = 500.0, mx = 60.0, my = 0.0, fcu = 25.0, fy = 420.0,
             code = DesignCode.ECP, clearHeight = 3000.0, preferredDiameter = 16, autoOptimize = false,
-            manualNumBars = 8, autoIncludeSelfWeight = false
+            manualNumBars = 8, autoIncludeSelfWeight = false,
+            bracing = ColumnBracing.Braced, alpha1 = 1.0, alpha2 = 1.0
         )
         assertEquals(10, r.stirrups.diameter)
         assertEquals(8, r.reinforcement.numBars)
@@ -65,7 +67,8 @@ class ColumnRealBarPositionTest {
     @Test fun `a circular section is not placed, stays incomplete and the note says why`() {
         val r = engine.designColumn(
             width = 400.0, depth = 400.0, pu = 500.0, mx = 40.0, my = 0.0, fcu = 25.0, fy = 420.0,
-            code = DesignCode.ECP, isCircular = true, clearHeight = 3000.0, autoIncludeSelfWeight = false
+            code = DesignCode.ECP, isCircular = true, clearHeight = 3000.0, autoIncludeSelfWeight = false,
+            bracing = ColumnBracing.Braced, alpha1 = 1.0, alpha2 = 1.0
         )
         assertFalse(r.assessmentComplete)
         assertTrue(r.momentBasisNote!!.contains("circular"))

@@ -76,10 +76,10 @@ class SBCHoopSpacingSharedTest {
     fun confinementLengthFieldCarriesTheClauseValueForSbcOnly() {
         val engine = CalculatorEngine(mockk(relaxed = true))
         val sbc = engine.designColumn(width = 300.0, depth = 600.0, pu = 1000.0, fcu = 30.0, fy = 420.0,
-            code = DesignCode.SBC, clearHeight = 6600.0, isSeismic = true)
+            code = DesignCode.SBC, clearHeight = 6600.0, isSeismic = true, bracing = ColumnBracing.Braced, alpha1 = 1.0, alpha2 = 1.0)
         assertEquals(1100.0, sbc.confinementLength, 1e-9)
         val aci = engine.designColumn(width = 300.0, depth = 600.0, pu = 1000.0, fcu = 30.0, fy = 420.0,
-            code = DesignCode.ACI, clearHeight = 6600.0, isSeismic = true)
+            code = DesignCode.ACI, clearHeight = 6600.0, isSeismic = true, bracing = ColumnBracing.Braced, alpha1 = 1.0, alpha2 = 1.0)
         assertEquals(0.0, aci.confinementLength, 1e-9)
     }
 }
