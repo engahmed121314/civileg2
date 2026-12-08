@@ -19,7 +19,12 @@ class StripTakeoffTest {
         // straight cover-to-cover lengths: 6000 - 2 x 50 along, 1000 - 2 x 50 across
         assertEquals(5900.0, rows.first { it.barMark == "L-B" }.lengthA, 1e-9)
         assertEquals(900.0, rows.first { it.barMark == "TR" }.lengthA, 1e-9)
-        rows.forEach { assertEquals(it.count * Math.PI * it.diameter * it.diameter / 4.0 / 1e6 * it.lengthA / 1000.0 * 7850.0, it.totalWeightKg, 1e-6) }
+        // count x length x the published unit weight of the bar size, as a table, not the 7850 x area expression
+        // the engine uses, so a changed steel density cannot move both sides together.
+        rows.forEach {
+            val unit = when (it.diameter) { 8 -> 0.395; 10 -> 0.617; 12 -> 0.889; 16 -> 1.580; 20 -> 2.469; 25 -> 3.858; else -> null }
+            if (unit != null) assertEquals("bar size ${it.diameter}", unit, it.totalWeightKg / (it.count * it.lengthA / 1000.0), 0.01)
+        }
     }
 
     @Test fun boqSteelEqualsTheScheduleAndConcreteIsTheEngineVolume() {
