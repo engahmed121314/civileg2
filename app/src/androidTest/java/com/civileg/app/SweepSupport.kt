@@ -824,11 +824,16 @@ class SweepKit(
     }
 
     /** Dump first, then the frame: the dump walks the page and leaves it at the top, which is what the frame should show. */
-    fun capture(c: SweepCase) {
-        kit.dump(c.caseId + "-dump")
-        mark("dump", art(c.caseId + "-dump.txt"))
-        kit.shot(c.caseId + "-frame")
-        mark("frame", art(c.caseId + "-frame.png"))
+    /**
+     * Frames the page and dumps it. [suffix] names the artifact apart from the case's main frame, for a page whose
+     * entry screen is worth its own picture: a tile that opens a picker is proved by the picker, and the frame taken
+     * after the generic body has tapped through shows a project, not the tile's screen.
+     */
+    fun capture(c: SweepCase, suffix: String = "") {
+        kit.dump(c.caseId + "-dump" + suffix)
+        mark("dump" + suffix, art(c.caseId + "-dump" + suffix + ".txt"))
+        kit.shot(c.caseId + "-frame" + suffix)
+        mark("frame" + suffix, art(c.caseId + "-frame" + suffix + ".png"))
         val evidence = resultMarkers.firstOrNull { kit.lastDump.contains(it, ignoreCase = true) }
         if (evidence != null) {
             mark("computed", "yes")
@@ -1030,8 +1035,9 @@ class SweepKit(
     }
 
     /** The generic body: open, sub-tab, code, inputs, calculate, dump, frame, safety card, suggestions, PDF, DXF. */
-    fun runGeneric(c: SweepCase) {
-        openPage(c)
+    fun runGeneric(c: SweepCase, open: Boolean = true) {
+        // open = false is for a page whose entry screen the case has already opened and framed itself.
+        if (open) openPage(c)
         selectTab(c)
         selectCode(c)
         applyFields(c)
