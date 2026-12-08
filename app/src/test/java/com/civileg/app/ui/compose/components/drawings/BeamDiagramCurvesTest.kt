@@ -22,8 +22,8 @@ class BeamDiagramCurvesTest {
         curve.first { abs(it.first - xRatio) < 1e-6 }.second.toDouble()
 
     // -wu*L^2/8 * (1 - x)(1 - 4x), written out here rather than read from the component.
-    private fun proppedCantileverMoment(x: Double): Double =
-        -wu * span * span / 8.0 * (1.0 - x) * (1.0 - 4.0 * x)
+    private fun proppedCantileverMoment(x: Double): Double = -
+        wu * span * span / 8.0 * (1.0 - x) * (1.0 - 4.0 * x)
 
     @Test
     fun proppedCantileverMoment_isHoggingAtTheFixedEndAndSaggingAtMidspan() {
