@@ -22,8 +22,8 @@ import kotlin.math.*
  * (longitudinal section with strap beam and soil pressure), strap beam
  * detail (cross-section with reinforcement), and reinforcement table.
  *
- * ECP 203: Chapter 10 — strap (cantilever) footings
- * ACI 318:  Chapter 13 — strap beam design, cantilever action
+ * ECP 203-2020: Chapter 10 — strap (cantilever) footings
+ * ACI 318-19:  Chapter 13 — strap beam design, cantilever action
  */
 @Composable
 fun ProfessionalStrapFootingDrawing(
@@ -68,7 +68,7 @@ fun ProfessionalStrapFootingDrawing(
     InputGuard.positive("cover", cover)
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    val codeLabel = foundationCodeTitle(designCode)  // the code family the foundation engines cite on their steps
+    val codeLabel = foundationCodeTitle(designCode)  // edition the foundation engines cite on their steps
     val codeStatus = foundationCodeStatus(designCode)
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()

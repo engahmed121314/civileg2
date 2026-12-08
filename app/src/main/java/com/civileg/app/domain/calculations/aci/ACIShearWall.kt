@@ -380,13 +380,7 @@ class ACIShearWall : ShearWallDesign {
      */
     override fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double> {
         val fc = input.fcu * CUBE_TO_CYLINDER
-        // The yield used to calculate Vs is capped at 420 MPa. SBC 304-CR-18 22.5.3.3 sends the fy and
-        // fyt used to calculate Vs to the limits in 20.2.2.4, which sends nonprestressed deformed reinforcement to
-        // Table 20.2.2.4a. The only Shear row for a deformed bar in that table is the stirrups, ties,
-        // hoops row at 420 MPa; the 550 printed in the same usage belongs to welded wire reinforcement, with deformed
-        // bars not permitted in that row. The table has no row naming bent or diagonal bars. Uncapped before, which
-        // credited 19 per cent more Vs than the table allows at fyv 500.
-        val fyv = minOf(input.fyv, 420.0)
+        val fyv = input.fyv
         val Lw = input.wallLength
         val bw = input.wallThickness
         val d = 0.8 * Lw
@@ -594,10 +588,7 @@ class ACIShearWall : ShearWallDesign {
         if (input.couplingBeamLength <= 0 || input.couplingBeamHeight <= 0) return null
 
         val fc = input.fcu * CUBE_TO_CYLINDER
-        // Capped at 420 MPa for the same reason as the wall web steel above: the diagonal bars are shear
-        // reinforcement, and 22.5.3.3 sends the yield used to calculate Vs to Table 20.2.2.4a, whose only
-        // deformed-bar Shear row is 420 MPa. No row in that table names diagonal reinforcement.
-        val fy = minOf(input.fy, 420.0)
+        val fy = input.fy
         val Lb = input.couplingBeamClearSpan.let { if (it > 0) it else input.couplingBeamLength }
         val hb = input.couplingBeamHeight
         val bw = input.wallThickness

@@ -438,7 +438,7 @@ class ACIAdvancedSlab {
         val codeNotes = mutableListOf<String>()
 
         val ribSpacing = slab.ribSpacing / 1000.0  // م - المسافة بين محاور الكمريتات
-        val span = slab.span                       // م - البحر، كما يدخله المستخدم في حقل بالأمتار
+        val span = slab.span / 1000.0              // م - البحر
         val bw = slab.ribWidth                      // مم - عرض الكمريتة
         val totalH = slab.totalThickness            // مم - السمك الكلي
         val toppingH = totalH - slab.blockHeight.coerceAtMost(slab.blockHeight)  // تقريبي
@@ -768,19 +768,16 @@ class ACIAdvancedSlab {
         fcPrime: Double,
         totalLoad: Double
     ): ShearCheckResult {
-        // Every span on this page is entered in metres, which is what the field label says and what the flexure
-        // branches use. Dividing by a thousand here made the demand a thousand times low for every slab type, so
-        // the shear row was a pass on a number no panel produces.
         val span = when (slab) {
-            is SlabType.OneWay -> slab.span
-            is SlabType.Solid -> slab.shortSpan
-            is SlabType.TwoWay -> slab.shortSpan
-            is SlabType.FlatPlate -> slab.panelLength
-            is SlabType.FlatSlab -> slab.panelLength
-            is SlabType.Hordi -> slab.span
-            is SlabType.Waffle -> slab.shortSpan
-            is SlabType.PostTensioned -> slab.shortSpan
-            is SlabType.Precast -> slab.length
+            is SlabType.OneWay -> slab.span / 1000.0
+            is SlabType.Solid -> slab.shortSpan / 1000.0
+            is SlabType.TwoWay -> slab.shortSpan / 1000.0
+            is SlabType.FlatPlate -> slab.panelLength / 1000.0
+            is SlabType.FlatSlab -> slab.panelLength / 1000.0
+            is SlabType.Hordi -> slab.span / 1000.0
+            is SlabType.Waffle -> slab.shortSpan / 1000.0
+            is SlabType.PostTensioned -> slab.shortSpan / 1000.0
+            is SlabType.Precast -> slab.length / 1000.0
         }
 
         val thickness = when (slab) {
@@ -1000,13 +997,11 @@ class ACIAdvancedSlab {
         totalLoad: Double,
         loadCombination: LoadCombination
     ): SlabDesignResult {
-        // slab.span is metres, the unit the page enters and labels (Span (m)); the base engine takes millimetres.
-        // The solid branch above does the same conversion for the same reason.
-        val span = slab.span
+        val span = slab.span / 1000.0
         val Mu = totalLoad * span * span / 8.0
         val Vu = totalLoad * span / 2.0
         return baseSlab.designOneWaySlab(
-            fcPrime / 0.8, fy, slab.thickness, slab.span * 1000.0,
+            fcPrime / 0.8, fy, slab.thickness, slab.span,
             Mu, Vu, loadCombination
         )
     }

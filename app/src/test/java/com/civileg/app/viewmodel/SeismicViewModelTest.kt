@@ -181,17 +181,14 @@ class SeismicViewModelTest {
     // 10. reset() → state returns to initial
     // ═══════════════════════════════════════════════════════════════════════
     @Test
-    fun `initial state carries no prefilled input that decides the base shear`() {
-        // The page refuses these until the engineer enters them, so the state cannot open holding a
-        // design nobody entered: zone 3, soil C, I = 1.0, R = 5.0 and a 30 m / 50 000 kN building
-        // were the unsafe prefill.
+    fun `initial state has default values`() {
         val initial = SeismicUiState()
-        assertEquals("", initial.totalWeight)
-        assertEquals("", initial.seismicZone)
-        assertEquals("", initial.soilType)
-        assertEquals("", initial.importanceFactor)
-        assertEquals("", initial.responseModFactor)
-        assertEquals("", initial.buildingHeight)
+        assertEquals("50000", initial.totalWeight)
+        assertEquals("ZONE_3", initial.seismicZone)
+        assertEquals("C", initial.soilType)
+        assertEquals("1.0", initial.importanceFactor)
+        assertEquals("5.0", initial.responseModFactor)
+        assertEquals("30.0", initial.buildingHeight)
         assertEquals("ECP", initial.designCode)
         assertNull(initial.result)
         assertTrue(initial.spectrumValues.isEmpty())

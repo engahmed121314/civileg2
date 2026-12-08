@@ -1744,9 +1744,7 @@ object ElementDxfDrawings {
             BarShape(mark = "3", path = listOf(0.0 to 0.0, transLen to 0.0), diameterMm = transverseBar.diaMm, spacingMm = transverseBar.spacingMm, count = transverseBar.count, cutMm = wire3.first?.totalCutMm ?: 0.0, stock = wire3.first, basis = listOfNotNull(wire3.second))
         ).filter { it.count > 0 && it.diameterMm > 0.0 }
         barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "REINFORCEMENT DETAILING")
-        // The office letter T names the bar type, not its strength, so the yield the design used is printed here.
-        val gradeNotes = if (fyMpa > 0.0) notes + "STEEL fy = ${fmt(fyMpa)} MPa. THE BAR MARK LETTER T IS THE OFFICE'S LETTER FOR A DEFORMED HIGH-GRADE BAR, NOT ITS YIELD." else notes
-        ex.notes(title, sheetW, sheetH, "${fmt(lengthMm)} x ${fmt(widthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", gradeNotes)
+        ex.notes(title, sheetW, sheetH, "${fmt(lengthMm)} x ${fmt(widthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes)
     }
 
     /** Greedy word wrap to [maxChars] per line (a word is never split). */
@@ -1770,19 +1768,8 @@ object ElementDxfDrawings {
     /** Draw at most about 80 bars: dense layers are thinned evenly across the same extent. */
     private fun thinStep(count: Int): Int = if (count <= 80) 1 else (count + 79) / 80
 
-    /**
-     * Bar callout in the office's bar-mark grammar ([BarMarkGrammar]): `<count> <T><dia>-<spacing>`.
-     *
-     * The letter is the office's T for a deformed high-grade bar ([BarMarkGrammar.HIGH_YIELD]); the design yield is
-     * printed in the sheet's notes, not carried by this letter. These callouts sit beside a circled mark number and
-     * carry no mark of their own, so the mark slot is left out rather than filled with a number this sheet does not
-     * own.
-     */
-    private fun barCallout(b: SheetBar): String {
-        val dia = Math.round(b.diaMm).toInt()
-        return if (b.spacingMm > 0.0) BarMarkGrammar.format(null, BarMarkGrammar.HIGH_YIELD, dia, null, fmt(b.spacingMm))
-        else BarMarkGrammar.format(b.count, BarMarkGrammar.HIGH_YIELD, dia, null, null)
-    }
+    private fun barCallout(b: SheetBar): String =
+        if (b.spacingMm > 0.0) "Ø${fmt(b.diaMm)} @ ${fmt(b.spacingMm)}" else "${b.count} Ø${fmt(b.diaMm)}"
 
     /** Pile elevation: shaft outline, vertical bars and ties. */
     fun pileElevation(

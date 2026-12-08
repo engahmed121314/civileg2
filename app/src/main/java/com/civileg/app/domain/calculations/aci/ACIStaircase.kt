@@ -165,33 +165,17 @@ class ACIStaircase : StaircaseDesign {
         // one-way slabs with two or more spans, not a stair flight over a landing). The conservative simply
         // supported wL²/8 is therefore used and the result is marked as an unverified model, never as implemented.
         val caseSupported = input.stairType == StairType.STRAIGHT || input.stairType == StairType.DOG_LEG
-        // Declared continuity is refused, never replaced: this lane has no continuous-flight model,
-        // so designing the flight simply supported and printing the declared continuity beside it
-        // would tell a reader the continuity was used when it was discarded.
-        val continuityRefused = caseSupported &&
-            input.supportCondition == StairSupportCondition.CONTINUOUS_OVER_LANDING
         val analysisStatus = when {
             !caseSupported -> StairAnalysisStatus.UNSUPPORTED_CASE
-            continuityRefused -> StairAnalysisStatus.UNSUPPORTED_CASE
             input.stairType == StairType.STRAIGHT && input.supportCondition == StairSupportCondition.SIMPLY_SUPPORTED ->
                 StairAnalysisStatus.CASE_MODEL_IMPLEMENTED
             else -> StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED
         }
-        val caseModelReason = when {
-            continuityRefused -> STAIR_CONTINUITY_REFUSAL
-            !caseSupported -> "No implemented analysis model for ${input.stairType}"
-            analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> "Implemented analysis model for this stair case"
-            input.stairType == StairType.DOG_LEG -> "No restraint is credited: each flight is analysed simply " +
-                "supported (M = wL²/8); the landing slab is not designed in this lane"
-            else -> "No support condition is declared: the flight is analysed simply supported (M = wL²/8) " +
-                "and no restraint is credited, so this is the conservative design for the span moment"
-        }
-        when {
-            continuityRefused -> codeNotes.add(STAIR_CONTINUITY_REFUSAL)
-            analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> codeNotes.add(
+        when (analysisStatus) {
+            StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> codeNotes.add(
                 "Case model: single flight, simply supported one-way inclined strip, M = wL²/8 on the horizontal projection"
             )
-            analysisStatus == StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED -> codeNotes.add(
+            StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED -> codeNotes.add(
                 "Case model: analyzed simply supported (M = wL²/8). Declared support ${input.supportCondition}" +
                     (if (input.stairType == StairType.DOG_LEG) " and landing continuity" else "") +
                     " is not used in the analysis: the flight is taken simply supported"
@@ -203,7 +187,7 @@ class ACIStaircase : StaircaseDesign {
             value = if (caseSupported) 1.0 else 0.0, limit = 1.0, unit = "",
             isSafe = analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
             notAssessed = analysisStatus != StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
-            description = caseModelReason
+            description = if (caseSupported) "Analysis model available for this stair case (see status for verification level)" else "No implemented analysis model for ${input.stairType}"
         ))
         if (input.stairType == StairType.DOG_LEG) {
             codeNotes.add("The landing slab itself and the top steel over the landing are NOT designed by this engine")
@@ -328,16 +312,6 @@ class ACIStaircase : StaircaseDesign {
             description = "ACI 318M-14 22.5.5.1(a): Vc = 0.17 lambda sqrt(fc') b d, lambda = 1.0; slab flight without stirrups. Fails when stirrups would be needed (not designed for a slab flight)"
         ))
 
-        // The yield strength used for shear reinforcement is capped at 420 MPa. The limit is printed in both code
-        // sources this app carries: SBC 304-CR-18 Table 20.2.2.4a (stirrups, ties and hoops in deformed bars) and
-        // ECP 203-2025 clause 4-2-2-1-6-1 item (هـ). No ACI print is held, so no ACI clause number is cited here;
-        // the cap can only reduce the capacity credited, never increase it. The flexural steel below keeps the
-        // entered fy, which both of those tables allow above 420 for ordinary members.
-        val fyt = minOf(input.fy, 420.0)
-        if (input.fy > 420.0) {
-            codeNotes.add("Shear reinforcement designed with fyt = 420 MPa: the entered fy = ${input.fy.toInt()} MPa is above the 420 MPa limit for shear reinforcement")
-        }
-
         val requiredStirrups: String
         val stirrupDiameter: Double
         val stirrupSpacing: Double
@@ -346,10 +320,10 @@ class ACIStaircase : StaircaseDesign {
             // No stirrups needed for slabs in many cases
             // But ACI requires minimum shear reinforcement when Vu > 0.5φVc
             if ((Vu / 1000.0) > phiVc * 0.5) {
-                // Minimum shear reinforcement per ACI 9.6.3, on fyt capped at 420 MPa
+                // Minimum shear reinforcement per ACI 9.6.3
                 val minAvs = max(
-                    0.062 * sqrt(fc) * b / fyt,
-                    0.35 * b / fyt
+                    0.062 * sqrt(fc) * b / input.fy,
+                    0.35 * b / input.fy
                 ) * 1000.0  // mm²/m
 
                 stirrupDiameter = 10.0
@@ -367,8 +341,8 @@ class ACIStaircase : StaircaseDesign {
         } else {
             // Calculate required stirrups
             val Vs = ((Vu / 1000.0) - phiVc) / PHI_SHEAR  // kN
-            val asvRequired = Vs * 1000.0 / (fyt * d) * 1000.0  // mm²/m
-            val minAvs = max(0.062 * sqrt(fc) * b / fyt, 0.35 * b / fyt) * 1000.0
+            val asvRequired = Vs * 1000.0 / (input.fy * d) * 1000.0  // mm²/m
+            val minAvs = max(0.062 * sqrt(fc) * b / input.fy, 0.35 * b / input.fy) * 1000.0
             val asvFinal = max(asvRequired, minAvs)
 
             stirrupDiameter = 10.0

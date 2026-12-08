@@ -165,9 +165,7 @@ class ProjectViewModel @Inject constructor(
                     // A failed design stays a failure; pending only when nothing failed.
                     assessmentPending = failedCount == 0 && incompleteCount > 0,
                     drawingBitmap = null,
-                    outputPath = file.absolutePath,
-                    // No methodology section rather than a canned one: a project summary computes no calculation steps.
-                    defaultCalculationSteps = false,
+                    outputPath = file.absolutePath
                 ).pdfFile
 
                 withContext(Dispatchers.Main) {

@@ -44,7 +44,7 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         codeNotes = (if (!result.axialAssessed)
-            listOf("AXIAL CAPACITY: e = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} mm > max(0.05t, 20 mm) = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} mm, outside the ECP 203 4-2-1-3, Eq 4-12-a domain - no axial capacity is derived / اللامركزية = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} مم > الحد ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} مم: خارج نطاق المعادلة 4-12-أ، لا تُشتق قدرة محورية")
+            listOf("AXIAL CAPACITY: e = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} mm > max(0.05t, 20 mm) = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} mm, outside the ECP 203-2025 4-2-1-3, Eq 4-12-a domain - no axial capacity is derived / اللامركزية = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} مم > الحد ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} مم: خارج نطاق المعادلة 4-12-أ، لا تُشتق قدرة محورية")
             else emptyList()) + (if (result.isSafe && !result.assessmentComplete)
             listOf("PRELIMINARY - NOT FULLY CHECKED / نتيجة أولية لم يكتمل التحقق منها: the moment capacity is not confirmed for this column, and the moment capacity basis note gives the reason / لم تُعتمد قدرة العزم لهذا العمود، وملاحظة أساس حساب العزم تذكر السبب")
             else emptyList()) + result.codeNotes,
@@ -63,7 +63,7 @@ fun footingDrawingSummary(result: CalculatorEngine.FootingResult): DrawingResult
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
-        designCodeLabel = foundationCodeLabel(result.code),
+        designCodeLabel = ecp2025Label(result.code),
         // The listed footing checks do not make a full assessment (service-load basis, punching demand model, minimum spacing and the
         // BBS/BOQ scope are unverified), so a passing result reads UNVERIFIED on the drawing, as in the PDF. A failed check is carried separately and reads UNSAFE.
         codeAcceptanceComplete = false,
@@ -109,7 +109,7 @@ fun flatSlabDrawingSummary(
         codeAcceptanceComplete = result.notAssessedReason == null && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) },
         punchingShearRatio = if (result.punchingShearVc > 0.0) result.punchingShearVu / result.punchingShearVc else 0.0,
         deflectionRatio = if (result.allowableDeflection > 0.0) result.deflection / result.allowableDeflection else 0.0,
-        designCodeLabel = if (designCode == com.civileg.app.domain.entities.DesignCode.ECP) foundationCodeTitle(designCode) else designCode.version
+        designCodeLabel = if (designCode == com.civileg.app.domain.entities.DesignCode.ECP) "ECP 203-2025" else designCode.version
     )
 
 fun stairDrawingSummary(result: CalculatorEngine.StairResult): DrawingResultSummary =
@@ -162,7 +162,7 @@ fun strapFootingDrawingSummary(result: CalculatorEngine.StrapFootingResult): Dra
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
-        designCodeLabel = foundationCodeLabel(result.footing1.code)
+        designCodeLabel = ecp2025Label(result.footing1.code)
     )
 
 fun waffleSlabDrawingSummary(
@@ -189,24 +189,22 @@ fun hordiSlabDrawingSummary(
     )
 
 /**
- * Foundation engines (footing, combined, strap, pile) cite the Egyptian and Saudi concrete codes clause by clause on
- * their steps; other clauses are not compared. The label names the code family and not the edition, because the
- * header says which code a check came from, not which print of it was read. Other codes keep the shared family label.
+ * Foundation engines (footing, combined, strap, pile) cite ECP 203-2025 and SBC 304-CR-2018 clause by clause on their steps;
+ * other clauses are not compared. Other codes keep the shared family label (no edition claimed).
  */
 fun foundationCodeTitle(code: com.civileg.app.domain.entities.DesignCode): String = when (code) {
-    com.civileg.app.domain.entities.DesignCode.ECP -> "ECP 203"
-    com.civileg.app.domain.entities.DesignCode.SBC -> "SBC 304-CR"
+    com.civileg.app.domain.entities.DesignCode.ECP -> "ECP 203-2025"
+    com.civileg.app.domain.entities.DesignCode.SBC -> "SBC 304-CR-2018"
     else -> code.version
 }
 
-/** Status-box wording: the code family plus the fact that only the clauses named on the steps are checked. */
+/** Status-box wording: the edition plus the fact that only the clauses named on the steps are checked. */
 fun foundationCodeStatus(code: com.civileg.app.domain.entities.DesignCode): String = when (code) {
     com.civileg.app.domain.entities.DesignCode.ECP, com.civileg.app.domain.entities.DesignCode.SBC ->
         foundationCodeTitle(code) + " (partial)"
     else -> code.version
 }
 
-/** The header label for a foundation sheet: the code family, then what the check did and did not compare. */
-private fun foundationCodeLabel(code: com.civileg.app.domain.entities.DesignCode): String =
+private fun ecp2025Label(code: com.civileg.app.domain.entities.DesignCode): String =
     if (code == com.civileg.app.domain.entities.DesignCode.ECP || code == com.civileg.app.domain.entities.DesignCode.SBC)
         foundationCodeTitle(code) + " (partial: clauses on steps)" else code.version

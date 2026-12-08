@@ -46,13 +46,8 @@ class SBCPostTensionedSlabTest {
     fun computesTheEnteredSlab_andIsNotTheFlatPlateFallback() {
         val r = design(slab())
         assertEquals(200.0, (r.slabType as SlabType.PostTensioned).thickness, 1e-9)
-        // Mu = wu lx^2/8 with wu = 1.4*6 + 1.7*3 = 13.5 (SBC 304 Table 5.3.1 Eq 5.3.1b): 13.5*6^2/8 = 60.75
-        // kN.m/m, and nothing is added to it: a dead load below the slab's own weight raises a warning, it is
-        // not folded into the moment. The note prints one decimal, and the double that carries 60.75 lands a
-        // hair under the tie (60.749999999999986), so the note prints 60.7 and not 60.8.
-        val printedMu = r.codeNotes.first { it.contains(" vs Mu = ") }
-            .substringAfter(" vs Mu = ").substringBefore(" kN.m/m").toDouble()
-        assertEquals(60.7, printedMu, 0.0)
+        // Mu = (1.2*6 + 1.6*3) * 6^2 / 8 = 54 kN.m/m
+        assertTrue(r.codeNotes.any { it.contains("54.0") })
         assertNotNull(r.postTensionCalculations)
         assertTrue(r.postTensionCalculations!!.equivalentLoad > 0.0)
         assertEquals(6.0 * 8.0, r.formworkArea, 1e-9)

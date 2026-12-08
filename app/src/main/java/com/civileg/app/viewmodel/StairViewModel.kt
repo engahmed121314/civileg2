@@ -20,7 +20,6 @@ import android.graphics.Bitmap
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
 import javax.inject.Inject
-import com.civileg.app.domain.calculations.base.StairAnalysisStatus
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 
 @HiltViewModel
@@ -173,37 +172,6 @@ class StairViewModel @Inject constructor(
         return m.groupValues[1].toDouble() to m.groupValues[2].toDouble()
     }
 
-    /**
-     * The declared support and the analysis behind it, in words the sheet and the report can print.
-     * A sheet that does not state the assumption does not tell its reader what the design is, and the
-     * enum names it used to print (CONTINUOUS_OVER_LANDING, CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED)
-     * name the state without saying what it means.
-     */
-    private fun supportBasisLine(r: CalculatorEngine.StairResult): String {
-        val declared = when (r.supportCondition) {
-            StairSupportCondition.UNSPECIFIED -> "not declared"
-            StairSupportCondition.SIMPLY_SUPPORTED -> "simply supported"
-            StairSupportCondition.CONTINUOUS_OVER_LANDING -> "continuous over the landing"
-        }
-        val stepModel = r.type == CalculatorEngine.StairType.CANTILEVER ||
-            r.type == CalculatorEngine.StairType.SPIRAL
-        if (stepModel) {
-            // The step models read no support condition. A declaration that arrives with one is shown
-            // with the same qualifier the page uses, never as the basis of this design: the screen
-            // already says "not used by this model", and the sheet must not say it differently.
-            val which = if (r.type == CalculatorEngine.StairType.SPIRAL) "spiral" else "cantilever"
-            return "Declared support: $declared (not used by this model: the $which step model takes no " +
-                "support condition). Analysis model: the $which step model."
-        }
-        val model = when (r.analysisStatus) {
-            StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> "implemented model for the declared case"
-            StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED ->
-                "conservative simply supported flight; the declared support is not credited"
-            StairAnalysisStatus.UNSUPPORTED_CASE -> "no analysis model for this case"
-        }
-        return "Declared support: $declared. Analysis model: $model."
-    }
-
     /** Standalone DXF sheet for the current stair design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val currentResult = _result.value ?: return null
@@ -251,7 +219,6 @@ class StairViewModel @Inject constructor(
             },
             reviewNotes = listOfNotNull(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
-                supportBasisLine(currentResult),
                 currentResult.documentaryBasisLabel,
                 "Detailing layout after the design reference (practice, not a code requirement)",
                 "Top bars: size from ECP 203-2025 Eq. 6-2, extension = larger of L/4 and the ECP 4-2-5-1 development length",
@@ -345,24 +312,14 @@ class StairViewModel @Inject constructor(
                         "fy" to "${currentResult.fy} MPa",
                         "Bar material classification" to currentResult.barMaterialClassification,
                         "Factored Load wu" to "${String.format("%.2f", currentResult.wu)} kN/m²",
-                        "Support condition" to supportBasisLine(currentResult),
+                        "Support condition" to currentResult.supportCondition.name,
                         "Landing length" to (currentResult.landingLengthMm?.let { "$it mm" } ?: "Not declared"),
                         "Landing width" to (currentResult.landingWidthMm?.let { "$it mm" } ?: "Not declared"),
                         "Landing thickness" to (currentResult.landingThicknessMm?.let { "$it mm" } ?: "Not declared"),
                         "Design Code" to codeName
                     )
                     val resultsMap = mapOf(
-                        "Analysis status" to when (currentResult.analysisStatus) {
-                            StairAnalysisStatus.CASE_MODEL_IMPLEMENTED ->
-                                "IMPLEMENTED: the declared case is the case analysed"
-                            StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED ->
-                                "FALLBACK: a conservative simply supported flight was analysed; the declared support was not used"
-                            StairAnalysisStatus.UNSUPPORTED_CASE ->
-                                "REFUSED: no analysis model for this case, so nothing is issued"
-                        },
-                        "Analysis model reason" to (currentResult.safetyChecks
-                            .firstOrNull { it.name.contains("Case model support") && it.notAssessed }?.reason
-                            ?: "The implemented model matches the declared case"),
+                        "Analysis status" to currentResult.analysisStatus.name,
                         "Code acceptance" to if (currentResult.codeAcceptanceComplete)
                             "COMPLETE: every check this page runs passed and nothing was left out"
                         else "INCOMPLETE: a check did not pass, or part of the design was not produced",
@@ -400,9 +357,6 @@ class StairViewModel @Inject constructor(
                         incompleteReview = !currentResult.codeAcceptanceComplete,
                         includeDiagnosticDrawing = hasCapturedScreenDrawing,
                         calculationSteps = currentResult.calculationSteps,
-                        // The stair engine writes its own steps with this run's numbers. There is no
-                        // canned stair derivation to fall back to: a run that wrote none prints none.
-                        defaultCalculationSteps = false,
                         bbsEntries = BbsGenerator.generateStairBbs("ST1", currentResult, currentResult.stairWidthMm,
                             stepBarDiaMm = stepBarDiaMm ?: 0.0, stepBarSpacingMm = stepBarSpacingMm ?: 0.0, cageDiaMm = cageDiaMm ?: 0.0,
                             cageSpacingMm = cageSpacingMm ?: 0.0, cageHeightMm = cageHeightMm ?: 0.0, cageLengthMm = cageLengthMm ?: 0.0),

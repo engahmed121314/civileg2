@@ -38,11 +38,10 @@ class FlatSlabDxfSheetTest {
             "FLAT SLAB - TYPICAL DESIGNED PANEL (INTERIOR PANEL)",
             "COLUMN STRIP X = 3000", "COLUMN STRIP Y = 3000",
             "C1: 400 x 400",
-            // The office's bar-mark grammar: <count> <T><dia>-<spacing>, T their letter for a deformed high-grade bar.
-            "CS-X BOT: 22 T10-135", "MS-X BOT: 34 T8-130",
-            "CS-Y BOT: 30 T10-100", "MS-Y BOT: 28 T8-105",
-            "CS-X TOP: 28 T12-105 (0.30 LN)", "MS-X TOP: 34 T8-130 (0.22 LN)",
-            "CS-Y TOP: 30 T14-100 (0.30 LN)", "MS-Y TOP: 28 T8-105 (0.22 LN)",
+            "CS-X BOT: 22%%c10@135", "MS-X BOT: 34%%c8@130",
+            "CS-Y BOT: 30%%c10@100", "MS-Y BOT: 28%%c8@105",
+            "CS-X TOP: 28%%c12@105 (0.30 LN)", "MS-X TOP: 34%%c8@130 (0.22 LN)",
+            "CS-Y TOP: 30%%c14@100 (0.30 LN)", "MS-Y TOP: 28%%c8@105 (0.22 LN)",
             // Item 6 of 4-2-2-3 sets the stud extension from the column axes: at least one-sixth
             // of the larger bay, at most one-quarter of the smaller. On this panel the larger bay is 7500, so the
             // floor is 7500/6 = 1250 mm from the axis; the stud lines sit at k x 105 from the column face, so the

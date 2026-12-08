@@ -146,8 +146,9 @@ class SBCColumn : ColumnDesign {
 
         val needsStirrups = Vu > phiVc
 
-        // The yield strength used for shear reinforcement is capped at 420 MPa. SBC 304-CR-18 22.5.3.3: the values of fy and fyt used to calculate Vs shall not exceed the limits in 20.2.2.4, and
-        // Table 20.2.2.4a permits 420 MPa for stirrups, ties and hoops in deformed bars. The
+        // The yield strength used for shear reinforcement is capped at 420 MPa. SBC 304-CR-18 22.5.3.3, printed
+        // page 174: the values of fy and fyt used to calculate Vs shall not exceed the limits in 20.2.2.4, and
+        // Table 20.2.2.4a, printed page 162, permits 420 MPa for stirrups, ties and hoops in deformed bars. The
         // longitudinal steel keeps the entered fy, which that table allows up to 550 for ordinary members.
         val fyt = minOf(fy, 420.0)
         if (fy > 420.0) {

@@ -943,16 +943,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
     }
     item { CalculateButton(onCalculate) }
     result?.let { r ->
-        // The crack width is one of the checks on this page, so the banner reads it. A width above the allowable is a
-        // failure; a width that was never produced is an incomplete assessment, not a pass and not a failure.
-        val structuralChecksPassed = r.flexureResult.isSafe && r.shearResult.isSafe && r.deflectionCheck.isSafe
-        val crack = r.crackWidthCheck
-        val crackFails = crack != null && crack.isComputed && !crack.isSafe
-        val crackIncomplete = crack == null || crack.isIncomplete
         item {
             StatusBanner(
-                isSafe = structuralChecksPassed && !crackFails,
-                incomplete = structuralChecksPassed && !crackFails && crackIncomplete
+                isSafe = r.flexureResult.isSafe && r.shearResult.isSafe && r.deflectionCheck.isSafe
             )
         }
         item {
@@ -981,22 +974,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
         r.crackWidthCheck?.let { cw ->
             item {
                 ResultCard("\u2066Crack width / \u2067عرض الشقوق\u2069\u2069") {
-                    val width = cw.calculatedWidth
-                    val reason = cw.notComputed
-                    if (width != null) {
-                        ResultRow("Calculated", "%.3f mm".format(width), bold = true)
-                        ResultRow("Allowable", "%.3f mm".format(cw.allowableWidth))
-                        ResultRow("Check passed?", yesNo(cw.isSafe))
-                    } else {
-                        ResultRow("Calculated", "\u2066Not computed / \u2067لم يُحسب\u2069\u2069", bold = true)
-                        if (reason != null) {
-                            ResultRow(
-                                "Reason",
-                                AdvancedLocale.loc("\u2066${reason.labelEn} / \u2067${reason.labelAr}\u2069\u2069")
-                            )
-                        }
-                    }
-                    if (cw.clause.isNotBlank()) ResultRow("Basis", cw.clause)
+                    ResultRow("Calculated", "%.3f mm".format(cw.calculatedWidth), bold = true)
+                    ResultRow("Allowable", "%.3f mm".format(cw.allowableWidth))
                 }
             }
         }

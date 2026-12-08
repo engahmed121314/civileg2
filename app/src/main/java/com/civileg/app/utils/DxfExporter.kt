@@ -48,38 +48,37 @@ class DxfExporter {
         private const val FIRST_ENTITY_HANDLE = 0x1000
         private const val FIRST_LAYER_HANDLE = 0x100
 
-        /**
-         * The layer every exported file carries, in the order it lists them: the office's own working set, with
-         * the colour, linetype and lineweight the nine ASD templates store (see [OfficeLayers]).
-         */
-        private val OFFICE_LAYERS: List<OfficeLayer> = OfficeLayers.all
-
-        /** Colour of a layer the office templates do not name: white, which is what the app used before. */
-        private const val FALLBACK_LAYER_COLOR = 7
-
-        /** Lineweight written when a layer has none: -3, ByDefault, as the office leaves its annotation layers. */
-        private const val BY_DEFAULT_LINEWEIGHT = "-3"
-
-        /** Handles of the text styles, so a dimension style can point at one (group 340). */
-        private val STYLE_HANDLES = mapOf(
-            "Standard" to "30",
-            "style1" to "31",
-            "style2" to "32",
-            "style3" to "33",
-            "ROMANS" to "34"
+        /** Layer name -> ACI colour used for the standard structural layers. */
+        private val STANDARD_LAYERS = linkedMapOf(
+            "0" to 7,
+            "0_GRID_AXES" to 8,
+            "0_CONCRETE_OUTLINE" to 7,
+            "0_CONCRETE_HIDDEN" to 8,
+            "0_REBAR_BOTTOM" to 1,
+            "0_REBAR_TOP" to 5,
+            "0_REBAR_DISTRIBUTION" to 3,
+            "0_STAIR_CAGE" to 30,
+            "0_STIRRUPS_OUTER" to 2,
+            "0_STIRRUPS_INNER" to 40,
+            "0_DIMENSIONS" to 4,
+            "0_ANNOTATIONS" to 7,
+            "0_BBS_TABLE" to 3,
+            "AXES" to 1,
+            "COLUMNS" to 4,
+            "BEAMS" to 5,
+            "SLABS" to 3,
+            "FOOTINGS" to 3,
+            "WALLS" to 5,
+            "REBAR" to 1,
+            "0_DOWEL" to 30,
+            "STIRRUPS" to 6,
+            "DIMENSIONS" to 2,
+            "TEXT" to 7,
+            "HATCH" to 8,
+            "BBS" to 7,
+            "SHEET" to 7,
+            "TITLE" to 7
         )
-
-        /**
-         * DXF group 370 takes the standard lineweight enum, in hundredths of a millimetre. A stored weight that
-         * is not one of those values is written as the nearest one, which is what AutoCAD plots anyway.
-         */
-        private fun lineweightCode(mm: Double): String {
-            val target = mm * 100.0
-            val allowed = intArrayOf(0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200, 211)
-            return (allowed.minByOrNull { kotlin.math.abs(it - target) } ?: 0).toString()
-        }
-
-        private fun styleHandle(name: String): String = STYLE_HANDLES[name] ?: STYLE_HANDLES.getValue(OfficeTextStyles.WORKING)
 
         private fun fmt(value: Double): String {
             if (!value.isFinite()) return "0.0"
@@ -192,14 +191,10 @@ class DxfExporter {
         }
     }
 
-    /**
-     * Resolves the layer an entity is written to. The drawing code keeps its own keys; the exported file carries
-     * the office's layer name for that key (see [OfficeLayers]). A key the templates do not name keeps its own.
-     */
     private fun layerOf(layer: String): String {
-        val key = layer.trim().ifEmpty { currentLayer }
-        usedLayers.add(key)
-        return OfficeLayers.nameOf(key)
+        val cleaned = layer.trim().ifEmpty { currentLayer }
+        usedLayers.add(cleaned)
+        return cleaned
     }
 
     private fun header(type: String, layer: String): String {
@@ -325,7 +320,7 @@ class DxfExporter {
         entities.append("40\n").append(fmt(height.coerceAtLeast(0.1))).append('\n')
         entities.append("1\n").append(value).append('\n')
         entities.append("50\n").append(fmt(rotation)).append('\n')
-        entities.append("7\n").append(OfficeTextStyles.WORKING).append('\n')
+        entities.append("7\nStandard\n")
         if (kotlin.math.abs(rotation - 90.0) < 1.0) {
             // Vertical text runs upward from (x, y) with its glyph height to the left of x.
             updateBounds(x - height, y)
@@ -350,7 +345,7 @@ class DxfExporter {
         entities.append("71\n1\n")
         entities.append("72\n1\n")
         entities.append("1\n").append(value).append('\n')
-        entities.append("7\n").append(OfficeTextStyles.WORKING).append('\n')
+        entities.append("7\nStandard\n")
         entities.append("50\n0\n")
         updateBounds(x, y)
         updateBounds(x + width, y + height * 2)
@@ -574,124 +569,85 @@ class DxfExporter {
     /** Append a Bar Bending Schedule table below the element drawing on layer `BBS`. */
     fun appendBbsTable(entries: List<BbsEntry>) = appendBbsTableToBuffer(entries)
 
-    /**
-     * The schedule the office draws: its column order, then the subtotal by steel grade and bar diameter with a
-     * final total ([OfficeBbs]). Only the drawing changes here: every number is the entry's own.
-     *
-     * Two columns the office's table has and this app has no value for are printed empty rather than filled with
-     * a guess: the fourth shape dimension D, and the number of elements (the app schedules one element and does
-     * not state how many alike elements the schedule covers).
-     */
     private fun appendBbsTableToBuffer(entries: List<BbsEntry>) {
         if (entries.isEmpty()) return
         val x = 0.0
         val rowHeight = 300.0
-        val textHeight = 130.0
-        val totalWidth = 13600.0
         var y = -2500.0
+        val colWidths = doubleArrayOf(1200.0, 900.0, 900.0, 900.0, 800.0, 1600.0, 1400.0)
+        val totalWidth = colWidths.sum()
 
-        // ── The schedule ──────────────────────────────────────────────────────────────────────────
-        val members = entries.map { it.memberMark }.distinct().filter { it.isNotBlank() }
-        val title = "BAR BENDING SCHEDULE (BBS)" + if (members.isEmpty()) "" else " - " + members.joinToString(", ")
-        addText(x, y, title, 210.0, "0_BBS_TABLE")
-        y -= rowHeight * 0.8
-
-        val rows = entries.map { entry ->
+        // Table Header Banner
+        addPolyline(
             listOf(
+                x to y + rowHeight,
+                x + totalWidth to y + rowHeight,
+                x + totalWidth to y,
+                x to y
+            ),
+            layer = "0_BBS_TABLE",
+            closed = true
+        )
+        addText(x + 50.0, y + rowHeight * 0.25, "BAR BENDING SCHEDULE (BBS)", 210.0, "0_BBS_TABLE")
+        y -= rowHeight
+
+        val headers = listOf("Member", "Bar Mark", "Dia (mm)", "Shape", "Qty", "Length/bar (mm)", "Total (kg)")
+        var currentX = x
+        val colX = DoubleArray(colWidths.size)
+        headers.forEachIndexed { i, h ->
+            colX[i] = currentX
+            addText(currentX + 30.0, y + 60.0, h, 140.0, "0_BBS_TABLE")
+            currentX += colWidths[i]
+        }
+        val headerY = y
+        y -= rowHeight
+
+        val startY = headerY + rowHeight
+        for (entry in entries) {
+            val cells = listOf(
+                entry.memberMark,
                 entry.barMark,
                 "${entry.diameter}",
-                "${entry.shapeCode}",
-                dimensionCell(entry.lengthA),
-                dimensionCell(entry.lengthB),
-                dimensionCell(entry.lengthC),
-                "",                                                     // D: no fourth shape dimension in the app
-                "${entry.count}",                                       // Number in the element
-                "",                                                     // Number of elements: not carried
-                "${entry.count}",                                       // total
+                "Code ${entry.shapeCode}",
+                "${entry.count}",
                 String.format(Locale.US, "%.0f", entry.totalLengthPerBar),
-                OfficeBbs.unitWeightText(entry.diameter),
                 String.format(Locale.US, "%.2f", entry.totalWeightKg)
             )
-        }
-        y = drawTextTable(OfficeBbs.columns, rows, x, y, totalWidth, rowHeight, textHeight, "0_BBS_TABLE")
-
-        // ── Subtotal by steel grade and bar diameter ──────────────────────────────────────────────
-        y -= rowHeight * 0.9
-        addText(x, y, OfficeBbs.SUBTOTAL_TITLE, 180.0, "0_BBS_TABLE")
-        y -= rowHeight * 0.8
-        val grandTotal = entries.sumOf { it.totalWeightKg }
-        val subtotalRows = entries.groupBy { it.diameter }.toSortedMap().map { (diameter, group) ->
-            val totalLength = group.sumOf { it.count * it.totalLengthPerBar }
-            val weight = group.sumOf { it.totalWeightKg }
-            listOf(
-                OfficeBbs.sizeLabel(null, diameter),
-                String.format(Locale.US, "%.0f", totalLength),
-                OfficeBbs.unitWeightText(diameter),
-                String.format(Locale.US, "%.2f", weight),
-                String.format(Locale.US, "%.2f", weight)
-            )
-        } + listOf(
-            listOf(OfficeBbs.TOTAL_LABEL, "", "", "", String.format(Locale.US, "%.2f", grandTotal))
-        )
-        y = drawTextTable(OfficeBbs.subtotalColumns, subtotalRows, x, y, totalWidth, rowHeight, textHeight, "0_BBS_TABLE")
-
-        addText(x, y - rowHeight * 0.8, "TOTAL STEEL WEIGHT = ${String.format(Locale.US, "%.2f", grandTotal)} kg", 180.0, "0_BBS_TABLE")
-    }
-
-    /** A shape dimension: the value when the shape uses that leg, empty when it does not. */
-    private fun dimensionCell(value: Double): String =
-        if (value > 0.0) String.format(Locale.US, "%.0f", value) else ""
-
-    /**
-     * Draws a ruled text table and returns the y of its bottom rule.
-     *
-     * Each column is as wide as its longest cell at [textHeight], scaled so the table is [totalWidth] wide; a
-     * cell whose text would still overflow its column is set smaller, so no cell crosses into the next column.
-     */
-    private fun drawTextTable(
-        headers: List<String>,
-        rows: List<List<String>>,
-        x: Double,
-        topY: Double,
-        totalWidth: Double,
-        rowHeight: Double,
-        textHeight: Double,
-        layer: String
-    ): Double {
-        val glyphWidth = 0.62
-        val natural = DoubleArray(headers.size) { c ->
-            val longest = (listOf(headers[c]) + rows.map { it.getOrElse(c) { "" } }).maxOf { it.length }
-            longest * glyphWidth * textHeight + textHeight * 1.4
-        }
-        val sum = natural.sum().coerceAtLeast(1.0)
-        val widths = DoubleArray(headers.size) { natural[it] * totalWidth / sum }
-        val colX = DoubleArray(headers.size)
-        var cursor = x
-        for (c in headers.indices) {
-            colX[c] = cursor
-            cursor += widths[c]
-        }
-        val bottom = topY - rowHeight * (rows.size + 1)
-        addLine2D(x, topY, x + totalWidth, topY, layer)
-        for (r in 0..rows.size) addLine2D(x, topY - rowHeight * r, x + totalWidth, topY - rowHeight * r, layer)
-        addLine2D(x, topY, x, bottom, layer)
-        addLine2D(x + totalWidth, topY, x + totalWidth, bottom, layer)
-        for (c in 1 until headers.size) addLine2D(colX[c], topY, colX[c], bottom, layer)
-
-        fun fit(value: String, column: Int): Double =
-            minOf(textHeight, (widths[column] - textHeight * 0.6) / (value.length.coerceAtLeast(1) * glyphWidth))
-
-        headers.forEachIndexed { c, header ->
-            addText(colX[c] + textHeight * 0.3, topY - rowHeight * 0.7, header, fit(header, c), layer)
-        }
-        rows.forEachIndexed { r, row ->
-            row.forEachIndexed { c, value ->
-                if (value.isNotEmpty()) {
-                    addText(colX[c] + textHeight * 0.3, topY - rowHeight * (r + 1) - rowHeight * 0.7, value, fit(value, c), layer)
-                }
+            cells.forEachIndexed { i, cell ->
+                addText(colX[i] + 30.0, y + 60.0, cell, 130.0, "0_BBS_TABLE")
             }
+            // Row divider line
+            addLine2D(x, y, x + totalWidth, y, "0_BBS_TABLE")
+            y -= rowHeight
         }
-        return bottom
+
+        // Table outer border and vertical column divider lines
+        val endY = y + rowHeight
+        addPolyline(
+            listOf(
+                x to startY,
+                x + totalWidth to startY,
+                x + totalWidth to endY,
+                x to endY
+            ),
+            layer = "0_BBS_TABLE",
+            closed = true
+        )
+        var divX = x
+        for (w in colWidths) {
+            divX += w
+            addLine2D(divX, startY, divX, endY, "0_BBS_TABLE")
+        }
+
+        // Summary row
+        val totalWeight = entries.sumOf { it.totalWeightKg }
+        addText(
+            x + 50.0,
+            y - rowHeight * 0.3,
+            "TOTAL STEEL WEIGHT = ${String.format(Locale.US, "%.2f", totalWeight)} kg",
+            180.0,
+            "0_BBS_TABLE"
+        )
     }
 
     // ───────────────────────────────────────────────────────────────────────────
@@ -740,9 +696,7 @@ class DxfExporter {
         append("9\n\$INSUNITS\n70\n4\n")        // millimetres
         append("9\n\$MEASUREMENT\n70\n1\n")      // metric
         append("9\n\$LTSCALE\n40\n1.0\n")
-        // The office's working style is style1 (arial_5.ttf, variable height); its own $TEXTSTYLE is style3,
-        // which fixes every height at 100 mm and would override the height each entity here carries.
-        append("9\n\$TEXTSTYLE\n7\n").append(OfficeTextStyles.WORKING).append('\n')
+        append("9\n\$TEXTSTYLE\n7\nStandard\n")
         append("9\n\$CLAYER\n8\n0\n")
         append("9\n\$TEXTSIZE\n40\n2.5\n")
         append("9\n\$TILEMODE\n70\n1\n")
@@ -777,7 +731,7 @@ class DxfExporter {
 
         // ── LTYPE ──────────────────────────────────────────────────────────
         append("0\nTABLE\n2\nLTYPE\n5\n").append(LTYPE_TABLE).append('\n')
-        append("330\n0\n100\nAcDbSymbolTable\n70\n").append(3 + OfficeLinetypes.all.size).append('\n')
+        append("330\n0\n100\nAcDbSymbolTable\n70\n3\n")
         append("0\nLTYPE\n5\n14\n330\n").append(LTYPE_TABLE).append('\n')
         append("100\nAcDbSymbolTableRecord\n100\nAcDbLinetypeTableRecord\n")
         append("2\nCONTINUOUS\n70\n0\n3\nSolid line\n72\n65\n73\n0\n40\n0.0\n")
@@ -787,67 +741,31 @@ class DxfExporter {
         append("0\nLTYPE\n5\n16\n330\n").append(LTYPE_TABLE).append('\n')
         append("100\nAcDbSymbolTableRecord\n100\nAcDbLinetypeTableRecord\n")
         append("2\nDOTTED\n70\n0\n3\nDotted . . .\n72\n65\n73\n2\n40\n3.175\n49\n0.0\n49\n-3.175\n")
-        // The office's own linetypes, patterns exactly as the nine templates store them (OfficeLinetypes).
-        OfficeLinetypes.all.forEachIndexed { i, lt ->
-            append("0\nLTYPE\n5\n").append((0x17 + i).toString(16).uppercase(Locale.US)).append('\n')
-            append("330\n").append(LTYPE_TABLE).append('\n')
-            append("100\nAcDbSymbolTableRecord\n100\nAcDbLinetypeTableRecord\n")
-            append("2\n").append(lt.name).append('\n')
-            append("70\n0\n3\n").append(lt.description).append('\n')
-            append("72\n65\n73\n").append(lt.elementCount).append('\n')
-            append("40\n").append(fmt(lt.totalLength)).append('\n')
-            lt.pattern.forEach { element ->
-                append("49\n").append(fmt(element)).append('\n')
-                append("74\n0\n")
-            }
-        }
         append("0\nENDTAB\n")
 
         // ── LAYER ──────────────────────────────────────────────────────────
-        // The office's working set first, in its own order, then every key the drawing asked for that the
-        // templates do not name. Colour, linetype and lineweight come from the templates, so the exported file
-        // opens in the office's AutoCAD with the layer list their own drawings have.
-        val emitted = LinkedHashMap<String, OfficeLayer>()
-        emitted["0"] = OfficeLayer("0", 7, "CONTINUOUS", null)
-        OFFICE_LAYERS.forEach { emitted[it.name] = it }
-        usedLayers.forEach { key ->
-            val name = OfficeLayers.nameOf(key)
-            emitted.putIfAbsent(name, OfficeLayers.forKey(key) ?: OfficeLayer(name, FALLBACK_LAYER_COLOR, "CONTINUOUS", null))
-        }
+        val layers = LinkedHashMap(STANDARD_LAYERS)
+        usedLayers.forEach { name -> layers.putIfAbsent(name, 7) }
         append("0\nTABLE\n2\nLAYER\n5\n").append(LAYER_TABLE).append('\n')
-        append("330\n0\n100\nAcDbSymbolTable\n70\n").append(emitted.size).append('\n')
-        emitted.values.forEach { layer ->
+        append("330\n0\n100\nAcDbSymbolTable\n70\n").append(layers.size).append('\n')
+        layers.forEach { (name, color) ->
             append("0\nLAYER\n5\n").append(nextLayerHandle()).append('\n')
             append("330\n").append(LAYER_TABLE).append('\n')
             append("100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n")
-            append("2\n").append(ascii(layer.name)).append('\n')
+            append("2\n").append(ascii(name)).append('\n')
             append("70\n0\n")
-            append("62\n").append(layer.color).append('\n')
-            append("6\n").append(layer.linetype).append('\n')
-            append("370\n").append(layer.lineweightMm?.let { lineweightCode(it) } ?: BY_DEFAULT_LINEWEIGHT).append('\n')
+            append("62\n").append(color).append('\n')
+            append("6\nCONTINUOUS\n")
+            append("370\n-3\n")
         }
         append("0\nENDTAB\n")
 
         // ── STYLE ──────────────────────────────────────────────────────────
-        // The office's text styles: arial_5.ttf for the working family, romans.shx for view titles, levels and
-        // section marks (OfficeTextStyles). style1 is the office's working style and carries no fixed height, so
-        // every entity keeps the height it was drawn with.
         append("0\nTABLE\n2\nSTYLE\n5\n").append(STYLE_TABLE).append('\n')
-        append("330\n0\n100\nAcDbSymbolTable\n70\n").append(OfficeTextStyles.all.size).append('\n')
-        OfficeTextStyles.all.forEach { style ->
-            append("0\nSTYLE\n5\n").append(styleHandle(style.name)).append('\n')
-            append("330\n").append(STYLE_TABLE).append('\n')
-            append("100\nAcDbSymbolTableRecord\n100\nAcDbTextStyleTableRecord\n")
-            append("2\n").append(style.name).append('\n')
-            append("70\n0\n")
-            append("40\n").append(fmt(style.height)).append('\n')
-            append("41\n").append(fmt(style.widthFactor)).append('\n')
-            append("50\n0.0\n")
-            append("71\n0\n")
-            append("42\n2.5\n")
-            append("3\n").append(style.fontFile).append('\n')
-            append("4\n\n")
-        }
+        append("330\n0\n100\nAcDbSymbolTable\n70\n1\n")
+        append("0\nSTYLE\n5\n11\n330\n").append(STYLE_TABLE).append('\n')
+        append("100\nAcDbSymbolTableRecord\n100\nAcDbTextStyleTableRecord\n")
+        append("2\nStandard\n70\n0\n40\n0.0\n41\n1.0\n50\n0.0\n71\n0\n42\n2.5\n3\ntxt\n4\n\n")
         append("0\nENDTAB\n")
 
         // ── VIEW / UCS ─────────────────────────────────────────────────────
@@ -864,38 +782,10 @@ class DxfExporter {
         append("0\nENDTAB\n")
 
         // ── DIMSTYLE ───────────────────────────────────────────────────────
-        // One RBCT DIM style per drawing scale: 2.5 mm text on paper at the scale in its name, with the
-        // proportions the nine templates record (arrow = text height, offset from origin = 3x, extension beyond
-        // the line = 0.05x, gap = 0.5x, baseline spacing = 0.14x, centre mark = text height), green dimension and
-        // extension lines and yellow text (RbctDimStyles).
         append("0\nTABLE\n2\nDIMSTYLE\n5\n").append(DIMSTYLE_TABLE).append('\n')
-        append("330\n0\n100\nAcDbSymbolTable\n70\n").append(RbctDimStyles.family.size + 1).append('\n')
-        append("100\nAcDbDimStyleTable\n71\n").append(RbctDimStyles.family.size + 1).append('\n')
-        // Standard stays so a dimension created without a style still resolves.
-        append("0\nDIMSTYLE\n105\n40\n330\n").append(DIMSTYLE_TABLE).append('\n')
+        append("330\n0\n100\nAcDbSymbolTable\n70\n1\n100\nAcDbDimStyleTable\n71\n0\n")
+        append("0\nDIMSTYLE\n105\n13\n330\n").append(DIMSTYLE_TABLE).append('\n')
         append("100\nAcDbSymbolTableRecord\n100\nAcDbDimStyleTableRecord\n2\nStandard\n70\n0\n")
-        RbctDimStyles.family.forEachIndexed { i, dim ->
-            append("0\nDIMSTYLE\n105\n").append((0x41 + i).toString(16).uppercase(Locale.US)).append('\n')
-            append("330\n").append(DIMSTYLE_TABLE).append('\n')
-            append("100\nAcDbSymbolTableRecord\n100\nAcDbDimStyleTableRecord\n")
-            append("2\n").append(dim.name).append('\n')
-            append("70\n0\n")
-            append("40\n0.0\n")                          // DIMSCALE: no overall scale; the values are at the drawing scale
-            append("41\n").append(fmt(dim.arrow)).append('\n')            // DIMASZ
-            append("42\n").append(fmt(dim.extensionBeyond)).append('\n')  // DIMEXE
-            append("43\n").append(fmt(dim.baselineSpacing)).append('\n')  // DIMDLI
-            append("44\n").append(fmt(dim.offsetFromOrigin)).append('\n') // DIMEXO
-            append("45\n0.0\n")                          // DIMRND: rounding off
-            append("140\n").append(fmt(dim.textHeight)).append('\n')      // DIMTXT
-            append("141\n").append(fmt(dim.centreMark)).append('\n')      // DIMCEN
-            append("147\n").append(fmt(dim.gap)).append('\n')             // DIMGAP
-            append("271\n0\n")                           // DIMDEC: no decimal places
-            append("272\n0\n")                           // DIMTDEC
-            append("176\n3\n")                           // DIMCLRD: green dimension line
-            append("177\n3\n")                           // DIMCLRE: green extension line
-            append("178\n2\n")                           // DIMCLRT: yellow text
-            append("340\n").append(styleHandle(OfficeTextStyles.WORKING)).append('\n') // DIMTXSTY
-        }
         append("0\nENDTAB\n")
 
         // ── BLOCK_RECORD ───────────────────────────────────────────────────

@@ -153,10 +153,8 @@ object FlatSlabDxfSheet {
         }
 
         // ── Rebar on plan: representative bar lines + one callout per strip/direction/face ──
-        // The office's bar-mark grammar: <count> <T><dia>-<spacing>, T being their letter for a deformed bar.
         fun barCallout(r: RebarResult?): String? =
-            if (r == null || r.bars <= 0 || r.diameter <= 0) null
-            else BarMarkGrammar.format(r.bars, BarMarkGrammar.HIGH_YIELD, r.diameter, null, r.spacing.toString())
+            if (r == null || r.bars <= 0 || r.diameter <= 0) null else "${r.bars}φ${r.diameter}@${r.spacing}"
 
         fun bottomBarsX(r: RebarResult?, bandCentre: Double, bandHalf: Double, tag: String, callX: Double, callY: Double) {
             val label = barCallout(r) ?: return

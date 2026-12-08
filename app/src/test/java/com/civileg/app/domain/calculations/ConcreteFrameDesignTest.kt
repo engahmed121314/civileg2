@@ -113,7 +113,7 @@ class ConcreteFrameDesignTest {
         val ecpNotes = ecp.codeNotes.joinToString(" | ")
         val sbcNotes = sbc.codeNotes.joinToString(" | ")
         assertTrue("ECP combo 1.4D+1.6L", ecpNotes.contains("1.4D + 1.6L"))
-        assertTrue("SBC combo 1.4D+1.7L", sbcNotes.contains("1.4D + 1.7L"))
+        assertTrue("SBC combo 1.2D+1.6L", sbcNotes.contains("1.2D + 1.6L"))
     }
 
     // ── 4. سعة القص تتبع الكود ──

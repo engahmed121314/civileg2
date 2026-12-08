@@ -25,7 +25,7 @@ class DxfExporterTest {
     @Test
     fun stairSheet_showsStepStirrupCageSizedFromTheStairDesignWithNoInventedSpacing() {
         val on = DxfExporter().renderToString(ElementDxfDrawings.stairSection("STAIR", 3900.0, 150.0, 14, 160.0, 25.0, 12.0, 150.0, treadCount = 13, distBarDiaMm = 10.0, distBarSpacingMm = 200.0, stairWidthMm = 1200.0))
-        assertTrue(on.contains("SD-Stirrups"))
+        assertTrue(on.contains("0_STAIR_CAGE"))
         assertTrue(!on.contains("NOT CALCULATED") && !on.contains("UNVERIFIED") && !on.contains("SITE PRACTICE"))
         // Blank dia and spacing: the row states the size only. Nothing is printed in place of the missing values.
         assertTrue(on.contains("7 = STIRRUP CAGE PER STEP, 110 x 285.4 MM"))

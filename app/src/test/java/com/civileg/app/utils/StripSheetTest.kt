@@ -20,9 +20,9 @@ class StripSheetTest {
         assertTrue(d.contains("SECTION ALONG THE STRIP"))
         assertTrue(d.contains("SECTION A-A"))
         assertTrue(d.contains("REINFORCEMENT DETAILING"))
-        // The callouts are in the office's bar-mark grammar: <count> <T><dia>-<spacing>.
-        assertTrue(d.contains("BOTTOM BARS T16-180"))
-        assertTrue(d.contains("TRANSVERSE BARS T12-193"))
+        // The diameter sign leaves addText as the AutoCAD %%c code.
+        assertTrue(d.contains("BOTTOM BARS %%c16 @ 180"))
+        assertTrue(d.contains("TRANSVERSE BARS %%c12 @ 193"))
         assertTrue(d.contains("WALL 300 MM"))
         // Column chain dimensions above the plan: 0 -> 1000 -> 5000 -> 6000.
         assertTrue(d.contains("1000") && d.contains("4000"))

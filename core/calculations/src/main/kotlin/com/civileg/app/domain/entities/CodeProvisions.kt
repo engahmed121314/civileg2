@@ -32,8 +32,8 @@ object CodeProvisions {
      */
     data class Provisions(
         // ── توليفات الأحمال (D + L) ──
-        val loadFactorDead: Double,          // ECP, SBC 1.4 / ACI 1.2
-        val loadFactorLive: Double,          // ECP, ACI 1.6 / SBC 1.7
+        val loadFactorDead: Double,          // ECP 1.4 / ACI,SBC 1.2
+        val loadFactorLive: Double,          // 1.6 للجميع
         // ── منهجية المقاومة ──
         val flexureApproach: FlexureApproach,
         val gammaC: Double,                  // ECP 1.5 / ACI,SBC 1.0 (لا تُطبق)
@@ -86,8 +86,7 @@ object CodeProvisions {
             refColumnAxial = CodeReference.ACI.COLUMN_AXIAL
         )
         DesignCode.SBC -> Provisions(
-            // SBC 304-CR-18 Table 5.3.1 Eq 5.3.1b: 1.4D + 1.7L. Not ACI's 1.2D + 1.6L, which is footnote [1].
-            loadFactorDead = 1.4, loadFactorLive = 1.7,
+            loadFactorDead = 1.2, loadFactorLive = 1.6,
             flexureApproach = FlexureApproach.PHI_STRENGTH,
             gammaC = 1.0, gammaS = 1.0,
             phiFlexure = 0.9, phiShear = 0.75,

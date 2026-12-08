@@ -290,9 +290,8 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
     var fy by remember { mutableStateOf("360") }
     var fcu by remember { mutableStateOf("25") }
     var isTopBar by remember { mutableStateOf(false) }
+    var isConfined by remember { mutableStateOf(false) }
     var excessRatio by remember { mutableStateOf("1.0") }
-    var clearCover by remember { mutableStateOf("") }
-    var clearSpacing by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("ECP 203") }
     val result by viewModel.devLengthResult.collectAsState()
 
@@ -323,8 +322,6 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
                 InputField(stringResource(R.string.rebar_fy_label), fy, { fy = it })
                 InputField(stringResource(R.string.rebar_fcu_label), fcu, { fcu = it })
                 InputField(stringResource(R.string.rebar_excess_ratio), excessRatio, { excessRatio = it })
-                InputField(stringResource(R.string.rebar_clear_cover), clearCover, { clearCover = it })
-                InputField(stringResource(R.string.rebar_clear_spacing), clearSpacing, { clearSpacing = it })
 
                 Row(
                     modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = isTopBar, role = Role.Checkbox, onValueChange = { isTopBar = it }),
@@ -332,6 +329,13 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
                 ) {
                     Checkbox(checked = isTopBar, onCheckedChange = null)
                     AppText(stringResource(R.string.rebar_top_bar))
+                }
+                Row(
+                    modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = isConfined, role = Role.Checkbox, onValueChange = { isConfined = it }),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = isConfined, onCheckedChange = null)
+                    AppText(stringResource(R.string.rebar_confined))
                 }
 
                 AppButton(
@@ -346,10 +350,7 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
                             "SBC 304" -> DesignCode.SBC_304
                             else -> DesignCode.ACI_318
                         }
-                        viewModel.calculateDevelopmentLength(
-                            d, f1, f2, isTopBar,
-                            clearCover.toDoubleOrNull(), clearSpacing.toDoubleOrNull(), er, c
-                        )
+                        viewModel.calculateDevelopmentLength(d, f1, f2, isTopBar, isConfined, er, c)
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -403,6 +404,7 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
     var code by remember { mutableStateOf("ECP 203") }
     var spliceClass by remember { mutableStateOf("B") }
     var isTopBar by remember { mutableStateOf(false) }
+    var isConfined by remember { mutableStateOf(false) }
     val result by viewModel.lapResult.collectAsState()
 
     Column(
@@ -463,6 +465,13 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
                     Checkbox(checked = isTopBar, onCheckedChange = null)
                     AppText(stringResource(R.string.rebar_top_bar))
                 }
+                Row(
+                    modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = isConfined, role = Role.Checkbox, onValueChange = { isConfined = it }),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = isConfined, onCheckedChange = null)
+                    AppText(stringResource(R.string.rebar_confined))
+                }
 
                 AppButton(
                     label = stringResource(R.string.rebar_calc_button),
@@ -476,7 +485,7 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
                             "SBC 304" -> DesignCode.SBC_304
                             else -> DesignCode.ACI_318
                         }
-                        viewModel.calculateLapSplice(d, f1, f2, lt, c, isTopBar, spliceClass)
+                        viewModel.calculateLapSplice(d, f1, f2, lt, c, isTopBar, isConfined, spliceClass)
                     },
                     modifier = Modifier.fillMaxWidth()
                 )

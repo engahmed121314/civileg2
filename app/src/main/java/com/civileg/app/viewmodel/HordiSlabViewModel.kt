@@ -419,9 +419,7 @@ class HordiSlabViewModel @Inject constructor(
                         params.ribWidth, params.ribSpacing, mainBodiesWeightKg, partialPanelBottom?.schedule?.totalWeightKg
                     ),
                     drawingBitmap = drawingBitmap,
-                    outputPath = file.absolutePath,
-                    // No methodology section rather than a canned one: SlabDesignResult carries no calculation steps.
-                    defaultCalculationSteps = false,
+                    outputPath = file.absolutePath
                 ).pdfFile
 
                 kotlinx.coroutines.withContext(Dispatchers.Main) {

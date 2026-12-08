@@ -2,7 +2,6 @@ package com.civileg.app.ui.compose.components.drawings
 
 import com.civileg.app.ui.components.AppText
 
-import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.DesignCode
 import androidx.compose.foundation.Canvas
@@ -38,19 +37,13 @@ import kotlin.math.sqrt
  * Interactive Moment & Shear Force Diagram for beams.
  * Shows bending moment and shear force diagrams with tap-to-read values.
  *
- * Supports the five members of CalculatorEngine.SupportType: hinged-hinged, roller-hinged, fixed-hinged,
- * fixed-fixed and cantilever. The support is read only when this component computes its own curves; when the
- * caller passes momentValues and shearValues, the caller's curves are drawn as given.
+ * Supports: Simply Supported, Fixed-Fixed, Fixed-Hinged, Cantilever, Continuous beams.
  */
 @Composable
 fun MomentShearForceDiagram(
     // Beam parameters
     span: Double,                    // m
-    // The design's own enum, not a string. A string could name a support this component does not model and
-    // land silently in a default curve; the enum makes that unrepresentable and a new member a compile error.
-    // It is consulted only on the path where this component computes its own curves (see momentData/shearData
-    // below): when the caller supplies both, the support is never read and nothing here raises on its account.
-    supportType: CalculatorEngine.SupportType = CalculatorEngine.SupportType.HINGED_HINGED,
+    supportType: String = "SIMPLY_SUPPORTED", // SS, FF, FH, CANTILEVER, CONTINUOUS
     deadLoad: Double = 0.0,         // kN/m
     liveLoad: Double = 0.0,         // kN/m
     appliedMoment: Double = 0.0,    // kN.m (max moment from design)
@@ -72,11 +65,11 @@ fun MomentShearForceDiagram(
     InputGuard.nonNegative("liveLoad", liveLoad)
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    // ECP 203: γ_f = 1.4D + 1.6L, moment coefficients per ECP
-    // ACI 318:  γ_f = 1.2D + 1.6L, moment coefficients per ACI
-    // SBC 304: γ_f = 1.2D + 1.6L (same as ACI)
+    // ECP 203-2020: γ_f = 1.4D + 1.6L, moment coefficients per ECP
+    // ACI 318-19:  γ_f = 1.2D + 1.6L, moment coefficients per ACI
+    // SBC 304-2018: γ_f = 1.2D + 1.6L (same as ACI)
     // Note: load factors are already applied via designCode.getDeadLoadFactor/getLiveLoadFactor
-    val codeLabel = designCode.version  // e.g. "ECP 203 (edition not verified)"
+    val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
 
     val txtBendingTitle = stringResource(R.string.msf_bending_title)
     val txtShearTitle = stringResource(R.string.msf_shear_title)
@@ -331,17 +324,10 @@ private fun ValueChip(label: String, value: String, color: Color) {
 
 // ==================== Diagram Calculations ====================
 
-internal fun calculateMomentDiagram(
-    span: Double,
-    wu: Double,
-    supportType: CalculatorEngine.SupportType
-): List<Pair<Float, Float>> {
+private fun calculateMomentDiagram(span: Double, wu: Double, supportType: String): List<Pair<Float, Float>> {
     val n = 50
-    // Exhaustive over the enum, with no else arm: a support added later must be given a curve here before this
-    // compiles, instead of falling into a default curve as the string version did.
     return when (supportType) {
-        CalculatorEngine.SupportType.HINGED_HINGED,
-        CalculatorEngine.SupportType.ROLLER_HINGED -> {
+        "SIMPLY_SUPPORTED", "SS" -> {
             // M(x) = wu * x * (L - x) / 2, parabolic
             (0..n).map { i ->
                 val x = i.toFloat() / n
@@ -349,7 +335,7 @@ internal fun calculateMomentDiagram(
                 x to m
             }
         }
-        CalculatorEngine.SupportType.FIXED_FIXED -> {
+        "FIXED_FIXED", "FF" -> {
             // M(x) = wu*L²/12 * (6*x/L * (1-x/L) - 1)
             (0..n).map { i ->
                 val x = i.toFloat() / n
@@ -357,19 +343,17 @@ internal fun calculateMomentDiagram(
                 x to m
             }
         }
-        CalculatorEngine.SupportType.FIXED_HINGED -> {
-            // Propped cantilever, fixed at x = 0 and hinged at x = L, x as a fraction of L:
-            //   M(x) = -wu*L²/8 × (1 - x)(1 - 4x)
-            // Fixed end -wu*L²/8, contraflexure at x = L/4, midspan +wu*L²/16, hinge 0.
-            // The curve this replaces was wu*L²/8 × (1 - x)(1 - 2x), which put +wu*L²/8 at the fixed end, where
-            // the moment is hogging, and zero at midspan, where it is +wu*L²/16.
+        "FIXED_HINGED" -> {
+            // Propped cantilever (fixed at left, hinged at right)
+            // M(x) = wu*L²/8 * [ (1-x/L) * (1 - 2*x/L) ]  -- negative at fixed end, zero at hinge
+            // Fixed end moment = -wu*L²/8
             (0..n).map { i ->
                 val x = i.toFloat() / n
-                val m = (-wu * span * span / 8f * (1 - x) * (1 - 4 * x)).toFloat()
+                val m = (wu * span * span / 8f * (1 - x) * (1 - 2 * x)).toFloat()
                 x to m
             }
         }
-        CalculatorEngine.SupportType.CANTILEVER -> {
+        "CANTILEVER" -> {
             // M(x) = -wu * x² / 2
             (0..n).map { i ->
                 val x = i.toFloat() / n
@@ -377,18 +361,21 @@ internal fun calculateMomentDiagram(
                 x to m
             }
         }
+        else -> {
+            // Default: simply supported
+            (0..n).map { i ->
+                val x = i.toFloat() / n
+                val m = (wu * x * (1 - x) * span * span / 2f).toFloat()
+                x to m
+            }
+        }
     }
 }
 
-internal fun calculateShearDiagram(
-    span: Double,
-    wu: Double,
-    supportType: CalculatorEngine.SupportType
-): List<Pair<Float, Float>> {
+private fun calculateShearDiagram(span: Double, wu: Double, supportType: String): List<Pair<Float, Float>> {
     val n = 50
     return when (supportType) {
-        CalculatorEngine.SupportType.HINGED_HINGED,
-        CalculatorEngine.SupportType.ROLLER_HINGED -> {
+        "SIMPLY_SUPPORTED", "SS" -> {
             // V(x) = wu * (L/2 - x)
             (0..n).map { i ->
                 val x = i.toFloat() / n
@@ -396,7 +383,7 @@ internal fun calculateShearDiagram(
                 x to v
             }
         }
-        CalculatorEngine.SupportType.FIXED_FIXED -> {
+        "FIXED_FIXED", "FF" -> {
             // V(x) = wu * (L/2 - x)
             (0..n).map { i ->
                 val x = i.toFloat() / n
@@ -404,20 +391,28 @@ internal fun calculateShearDiagram(
                 x to v
             }
         }
-        CalculatorEngine.SupportType.FIXED_HINGED -> {
-            // Propped cantilever: V(x) = 5/8 wu*L - wu*x
-            // reaction at the fixed end = 5/8 wu*L, at the hinge = 3/8 wu*L
+        "FIXED_HINGED" -> {
+            // Propped cantilever: V(x) = wu*L/2 - wu*x (at fixed end) = wu*L/2, at hinge = -wu*L/2
+            // Actually: reaction at fixed end = 5/8 wu*L, at hinge = 3/8 wu*L
+            // V(x) = 5/8 wu*L - wu*x
             (0..n).map { i ->
                 val x = i.toFloat() / n
                 val v = (wu * span * 5f / 8f - wu * span * x).toFloat()
                 x to v
             }
         }
-        CalculatorEngine.SupportType.CANTILEVER -> {
+        "CANTILEVER" -> {
             // V(x) = -wu * (L - x)
             (0..n).map { i ->
                 val x = i.toFloat() / n
                 val v = (-wu * span * (1f - x)).toFloat()
+                x to v
+            }
+        }
+        else -> {
+            (0..n).map { i ->
+                val x = i.toFloat() / n
+                val v = (wu * span / 2f * (1f - 2f * x)).toFloat()
                 x to v
             }
         }

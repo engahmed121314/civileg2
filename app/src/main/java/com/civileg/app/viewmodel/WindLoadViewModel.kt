@@ -357,8 +357,6 @@ class WindLoadViewModel @Inject constructor(
                     isSafe = false,
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath,
-                    // No methodology section rather than a canned one: the wind result carries no calculation steps.
-                    defaultCalculationSteps = false,
                     openPdfOnComplete = true
                 )
                 onComplete(bundle.pdfFile)

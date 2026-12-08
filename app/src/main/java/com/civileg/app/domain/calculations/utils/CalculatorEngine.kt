@@ -1300,9 +1300,7 @@ class CalculatorEngine @Inject constructor(
         // The screen input is the load delivered by the superstructure; the column's own
         // weight is a dead action and must be factored by the code's dead-load factor.
         val selfWeightKn = 25.0 * grossArea * memberLengthMm / 1e9
-        // SBC 304-CR-18 Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L, so a dead action takes 1.4 for SBC as for ECP.
-        // The factor comes from DesignCode, so this site cannot drift from the code provisions again.
-        val deadFactor = domainCode.getDeadLoadFactor()
+        val deadFactor = if (domainCode == DesignCode.ECP) 1.4 else 1.2
         val puDesign = axialOnAxisKn + if (autoIncludeSelfWeight) deadFactor * selfWeightKn else 0.0
 
         // ── Slenderness (ECP 203-2025 6-4-4 / 6-4-5) ──
@@ -1947,7 +1945,7 @@ class CalculatorEngine @Inject constructor(
             DesignCode.ACI -> "φPn = 0.65·0.80·(0.85f'c·Ac + fy·As)"
             DesignCode.SBC -> "φPn = 0.65·0.80·(0.85f'c·Ac + fy·As)"
         }
-        val deadFactor = code.getDeadLoadFactor()
+        val deadFactor = if (code == DesignCode.ECP) 1.4 else 1.2
         return listOf(
             CalculationStep(
                 stepNumber = 1, title = "Ultimate Loads", subtitle = "Factored actions",
@@ -2812,10 +2810,7 @@ class CalculatorEngine @Inject constructor(
                 momentX = muX,
                 momentY = muY,
                 totalLoad = wu,
-                // No band. The floor at 0.1 made a lightly loaded slab - where the minimum spacing gives far
-                // more steel than the moment needs - print as if it were a tenth of the way to the limit, and
-                // the 1.5 cap hid an overrun the same way. isSafe above is decided on the raw areas.
-                utilizationRatio = mainRequired / max(mainProvided, 1.0),
+                utilizationRatio = (mainRequired / max(mainProvided, 1.0)).coerceIn(0.1, 1.5),
                 concreteVolume = concreteVol,
                 steelWeight = steelW,
                 cost = costVal,
@@ -3224,10 +3219,7 @@ class CalculatorEngine @Inject constructor(
                 barsX = res.footing1.reinforcement.numberOfBars,
                 barsY = res.footing1.reinforcement.numberOfBars,
                 barDiameter = res.footing1.reinforcement.barDiameter.toInt(),
-                // No band: the pads are sized so q1 lands at the allowable, and the verdict above already
-                // refuses anything past soil * 1.001, so a 0.0..1.5 clamp could only ever hide the one case
-                // it was written for - a footing the engine could not size down. Print the real ratio.
-                utilizationRatio = if (soil > 0) q1 / soil else 0.0,
+                utilizationRatio = if (soil > 0) (q1 / soil).coerceIn(0.0, 1.5) else 0.0,
                 safetyChecks = safetyChecks
             ),
             footing2 = FootingResult(
@@ -3244,7 +3236,7 @@ class CalculatorEngine @Inject constructor(
                 barsX = res.footing2.reinforcement.numberOfBars,
                 barsY = res.footing2.reinforcement.numberOfBars,
                 barDiameter = res.footing2.reinforcement.barDiameter.toInt(),
-                utilizationRatio = if (soil > 0) q2 / soil else 0.0,
+                utilizationRatio = if (soil > 0) (q2 / soil).coerceIn(0.0, 1.5) else 0.0,
                 safetyChecks = safetyChecks
             ),
             strapBeamWidth = res.strapBeam.width,

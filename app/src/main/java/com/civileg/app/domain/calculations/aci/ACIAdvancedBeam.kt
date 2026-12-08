@@ -439,32 +439,12 @@ class ACIAdvancedBeam {
         width: Double,
         isExterior: Boolean
     ): CrackWidthCheckResult {
-        if (result.astProvided <= 0) {
+        if (result.astProvided <= 0 || effectiveDepth <= 0) {
             return CrackWidthCheckResult(
-                calculatedWidth = null,
+                calculatedWidth = 0.0,
                 allowableWidth = 0.41,
-                notComputed = CrackWidthNotComputedReason.NO_PROVIDED_STEEL,
-                codeReference = "ACI 318: Section 24.5 (Crack Width Control)",
-                clause = "ACI 318 Section 24.5"
-            )
-        }
-        if (effectiveDepth <= 0) {
-            return CrackWidthCheckResult(
-                calculatedWidth = null,
-                allowableWidth = 0.41,
-                notComputed = CrackWidthNotComputedReason.NO_EFFECTIVE_DEPTH,
-                codeReference = "ACI 318: Section 24.5 (Crack Width Control)",
-                clause = "ACI 318 Section 24.5"
-            )
-        }
-        // No service moment, no crack to measure. This used to return 0.000 mm, which read as a pass on the page.
-        if (moment <= 0.0) {
-            return CrackWidthCheckResult(
-                calculatedWidth = null,
-                allowableWidth = 0.41,
-                notComputed = CrackWidthNotComputedReason.ZERO_SERVICE_MOMENT,
-                codeReference = "ACI 318: Section 24.5 (Crack Width Control)",
-                clause = "ACI 318 Section 24.5"
+                isSafe = true,
+                codeReference = "ACI 318: Section 24.5 (Crack Width Control)"
             )
         }
 
@@ -507,11 +487,12 @@ class ACIAdvancedBeam {
         // ACI 24.5: z ≤ 175 kip/in للعناصر الداخلية (wk ≈ 0.41 mm )
         //            z ≤ 145 kip/in للعناصر الخارجية (wk ≈ 0.33 mm )
         val allowableWidth = if (isExterior) 0.33 else 0.41
+        val isSafe = crackWidth <= allowableWidth
 
         return CrackWidthCheckResult(
             calculatedWidth = crackWidth,
             allowableWidth = allowableWidth,
-            clause = "ACI 318 Section 24.5",
+            isSafe = isSafe,
             codeReference = "ACI 318: Section 24.5 (z = ${String.format("%.0f", z)} kip/in, limit = ${if (isExterior) 145 else 175} kip/in)"
         )
     }

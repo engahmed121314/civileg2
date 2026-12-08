@@ -50,7 +50,6 @@ import com.civileg.app.domain.calculations.sbc.SbcSeismic301
 import com.civileg.app.domain.calculations.sbc.SbcSeismic301Adapter
 import com.civileg.app.domain.calculations.sbc.SbcSeismicSystems
 import com.civileg.app.domain.calculations.sbc.SbcSiteClass
-import com.civileg.app.domain.calculations.seismic.SeismicRequiredInputs
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
@@ -148,24 +147,20 @@ fun SeismicScreen(
     var selectedCode by remember { mutableStateOf(SeismicCodeOption.ECP_201) }
     var expandedCode by remember { mutableStateOf(false) }
 
-    // Zone, soil class, importance factor, R and the SBC risk category decide the base shear and the
-    // page cannot know any of them, so none of them is prefilled: each is refused until the engineer
-    // enters it (SeismicRequiredInputs). Every value that used to be prefilled here pointed the
-    // unsafe way, so pressing the button without touching them produced a design that was not theirs.
-    var selectedZone by remember { mutableStateOf<SeismicZone?>(null) }
+    var selectedZone by remember { mutableStateOf(SeismicZone.ZONE_3) }
     var expandedZone by remember { mutableStateOf(false) }
 
-    var selectedSoil by remember { mutableStateOf<SoilType?>(null) }
+    var selectedSoil by remember { mutableStateOf(SoilType.C) }
     var expandedSoil by remember { mutableStateOf(false) }
 
     // ── Building parameters ─────────────────────────────────────────────────
-    var numFloors by remember { mutableStateOf("") }
-    var avgFloorHeight by remember { mutableStateOf("") }
-    var totalWeight by remember { mutableStateOf("") }
-    var importanceFactor by remember { mutableStateOf("") }
-    var reductionFactor by remember { mutableStateOf("") }
+    var numFloors by remember { mutableStateOf("5") }
+    var avgFloorHeight by remember { mutableStateOf("3.0") }
+    var totalWeight by remember { mutableStateOf("5000") }
+    var importanceFactor by remember { mutableStateOf("1.0") }
+    var reductionFactor by remember { mutableStateOf("5.0") }
     // Ct of T1 = Ct x H^0.75 (ECP 201; ECP 201-2012) - ECP only
-    var selectedCt by remember { mutableStateOf<Double?>(null) }
+    var selectedCt by remember { mutableDoubleStateOf(0.075) }
     // ECP 203-2025 clause 6-8-2-2 detailing: when it is not confirmed, clause 6-8-2-1 computes the
     // seismic loads with 85% of the R value. Unconfirmed by default.
     var detailingMet by remember { mutableStateOf(false) }
@@ -175,7 +170,7 @@ fun SeismicScreen(
     var s1Text by remember { mutableStateOf("") }
     var tlText by remember { mutableStateOf("") }
     var sbcSite by remember { mutableStateOf(SbcSiteClass.D) }          // 11.4.2.2: Site Class D where soil data are not known
-    var sbcRisk by remember { mutableStateOf<SbcRiskCategory?>(null) }
+    var sbcRisk by remember { mutableStateOf(SbcRiskCategory.II) }
     var sbcSystemCode by remember { mutableStateOf("C4") }
 
     // ── UI state ────────────────────────────────────────────────────────────
@@ -207,47 +202,13 @@ fun SeismicScreen(
         CalculationFactory.getSeismicDesign(selectedCode.designCode)
     }
 
-    val totalHeight = (numFloors.toIntOrNull() ?: 0) * (avgFloorHeight.toDoubleOrNull() ?: 0.0)
-
-    // A code switch can leave a zone or a soil class the new code does not offer. Clear it and let the
-    // engineer choose again instead of substituting a nearby value on their behalf.
-    fun selectCode(code: SeismicCodeOption) {
-        selectedCode = code
-        if (code == SeismicCodeOption.ECP_201 && selectedSoil == SoilType.E) selectedSoil = null
-        if (code != SeismicCodeOption.ECP_201 && selectedZone == SeismicZone.ZONE_5B) selectedZone = null
-        viewModel.updateDesignCode(code.designCode.name)
-    }
+    val totalHeight = (numFloors.toIntOrNull() ?: 5) * (avgFloorHeight.toDoubleOrNull() ?: 3.0)
 
     fun calculate() {
         isCalculating = true
         calcError = null
         try {
             val designer by lazy { getDesigner() }
-
-            if (selectedCode == SeismicCodeOption.ASCE_7) {
-                throw IllegalArgumentException("This page applies SBC 301-CR-2018 seismic. Select SBC 301 to run the check.")
-            }
-
-            // Refused, not prefilled: every input that changes the base shear belongs to the engineer and
-            // the page cannot know any of them. The refusal names every blank field at once, in page
-            // order, so the user is not sent back one field at a time.
-            val missingInputs = if (selectedCode == SeismicCodeOption.SBC_301) {
-                val building = SeismicRequiredInputs.sbcMissing(numFloors, avgFloorHeight, totalWeight)
-                if (sbcRisk == null) building + SeismicRequiredInputs.RISK_CATEGORY else building
-            } else {
-                SeismicRequiredInputs.ecpMissing(
-                    zone = selectedZone,
-                    soil = selectedSoil,
-                    ct = selectedCt,
-                    numFloors = numFloors,
-                    avgFloorHeight = avgFloorHeight,
-                    totalWeight = totalWeight,
-                    importanceFactor = importanceFactor,
-                    responseModificationFactor = reductionFactor
-                )
-            }
-            if (missingInputs.isNotEmpty()) throw IllegalArgumentException(missingInputs.joinToString("\n"))
-
             val nFloors = numFloors.toIntOrNull()?.takeIf { it in 1..50 }
                 ?: throw IllegalArgumentException("Number of floors must be a whole number from 1 to 50 / عدد الأدوار عدد صحيح من 1 إلى 50")
             val floorH = avgFloorHeight.toDoubleOrNull()?.takeIf { it in 2.0..6.0 }
@@ -255,9 +216,11 @@ fun SeismicScreen(
             val w = totalWeight.toDoubleOrNull()?.takeIf { it > 0.0 }
                 ?: throw IllegalArgumentException("Total weight must be a positive number (kN) / الوزن الكلي رقم موجب (kN)")
 
+            if (selectedCode == SeismicCodeOption.ASCE_7) {
+                throw IllegalArgumentException("This page applies SBC 301-CR-2018 seismic. Select SBC 301 to run the check.")
+            }
+
             if (selectedCode == SeismicCodeOption.SBC_301) {
-                // The risk category sets Ie and the page cannot know it: refused, not prefilled.
-                val risk = requireNotNull(sbcRisk)
                 val ss = ssText.toDoubleOrNull()?.takeIf { it > 0.0 }
                     ?: throw IllegalArgumentException("Enter Ss (g) from SBC 301 Figure 22-1 / أدخل Ss من الشكل 22-1")
                 val s1 = s1Text.toDoubleOrNull()?.takeIf { it > 0.0 }
@@ -265,7 +228,7 @@ fun SeismicScreen(
                 val tl = tlText.toDoubleOrNull()?.takeIf { it > 0.0 }
                     ?: throw IllegalArgumentException("Enter TL (s) from SBC 301 Figure 22-4 / أدخل TL من الشكل 22-4")
                 val sbcInput = SbcElfInput(
-                    ss = ss, s1 = s1, tl = tl, siteClass = sbcSite, riskCategory = risk,
+                    ss = ss, s1 = s1, tl = tl, siteClass = sbcSite, riskCategory = sbcRisk,
                     system = SbcSeismicSystems.byCode(sbcSystemCode), hn = nFloors * floorH,
                     storyWeights = List(nFloors) { w / nFloors }, storyHeights = List(nFloors) { (it + 1) * floorH }
                 )
@@ -282,10 +245,6 @@ fun SeismicScreen(
                 return
             }
 
-            val zone = requireNotNull(selectedZone)
-            val soil = requireNotNull(selectedSoil)
-            val ct = requireNotNull(selectedCt)
-
             val I = importanceFactor.toDoubleOrNull()?.takeIf { it in 0.5..2.0 }
                 ?: throw IllegalArgumentException("Importance factor must be a number from 0.5 to 2.0 / معامل الأهمية من 0.5 إلى 2.0")
             val R = reductionFactor.toDoubleOrNull()?.takeIf { it >= 1.0 }
@@ -299,7 +258,7 @@ fun SeismicScreen(
             // spectrum Sd(T) the base shear comes from (ECP 201 Eq. 8-13), so the plot,
             // the result table and the drawing can never disagree.
             val ecpEngine = if (selectedCode == SeismicCodeOption.ECP_201)
-                ECPSeismic(ct = ct, storeys = nFloors, meetsLimitedDuctilityDetailing = detailingMet)
+                ECPSeismic(ct = selectedCt, storeys = nFloors, meetsLimitedDuctilityDetailing = detailingMet)
             else null
             // The plotted curve uses the same R as the base shear: 85% of the entered value unless the
             // clause 6-8-2-2 detailing is confirmed (ECP 203-2025 clause 6-8-2-1).
@@ -308,8 +267,8 @@ fun SeismicScreen(
 
             val baseShearResult = activeDesigner.calculateBaseShear(
                 totalWeight = w,
-                seismicZone = zone,
-                soilType = soil,
+                seismicZone = selectedZone,
+                soilType = selectedSoil,
                 importanceFactor = I,
                 responseModificationFactor = R,
                 buildingHeight = totalHeight
@@ -324,7 +283,7 @@ fun SeismicScreen(
                 if (ecpEngine != null) {
                     SpectrumValue(
                         spectralAcceleration = ecpEngine.designSpectrumSd(
-                            period, zone, soil, I, ecpDesignR
+                            period, selectedZone, selectedSoil, I, ecpDesignR
                         ),
                         period = period,
                         dampingRatio = 0.05,
@@ -334,7 +293,7 @@ fun SeismicScreen(
                     designer.getResponseSpectrum(
                         period = period,
                         dampingRatio = 0.05,
-                        soilType = soil,
+                        soilType = selectedSoil,
                         importanceFactor = I
                     )
                 }
@@ -347,14 +306,13 @@ fun SeismicScreen(
                 fundamentalPeriod = baseShearResult.fundamentalPeriod.takeIf { it > 0.0 }
             )
 
-            // Sa at T1 from the same design spectrum the base shear came from: the same R, reduced to
-            // 85% while the limited-ductility detailing is not confirmed (ECP 203-2025 clause 6-8-2-1).
+            // Sa at T1 (same spectrum the base shear used)
             val saAtT = if (ecpEngine != null) {
-                ecpEngine.designSpectrumSd(T, zone, soil, I, ecpDesignR)
+                ecpEngine.designSpectrumSd(T, selectedZone, selectedSoil, I, R)
             } else {
                 designer.getResponseSpectrum(
                     period = T, dampingRatio = 0.05,
-                    soilType = soil, importanceFactor = I
+                    soilType = selectedSoil, importanceFactor = I
                 ).spectralAcceleration
             }
 
@@ -434,7 +392,16 @@ fun SeismicScreen(
                         FilterChip(
                             selected = code == selectedCode,
                             enabled = code != SeismicCodeOption.ASCE_7,
-                            onClick = { selectCode(code) },
+                            onClick = {
+                                selectedCode = code
+                                if (code == SeismicCodeOption.ECP_201 && selectedSoil == SoilType.E) {
+                                    selectedSoil = SoilType.D
+                                }
+                                if (code != SeismicCodeOption.ECP_201 && selectedZone == SeismicZone.ZONE_5B) {
+                                    selectedZone = SeismicZone.ZONE_5
+                                }
+                                viewModel.updateDesignCode(code.designCode.name)
+                            },
                             label = { AppText(code.displayName, style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.weight(1f)
                         )
@@ -463,7 +430,8 @@ fun SeismicScreen(
                                 text = { AppText(code.displayName) },
                                 enabled = code != SeismicCodeOption.ASCE_7,
                                 onClick = {
-                                    selectCode(code)
+                                    selectedCode = code
+                                    viewModel.updateDesignCode(code.designCode.name)
                                     expandedCode = false
                                 }
                             )
@@ -490,8 +458,7 @@ fun SeismicScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     OutlinedTextField(
-                        value = selectedZone?.let { zoneLabelForCode(selectedCode, it) }
-                            ?: stringResource(R.string.seismic_not_selected),
+                        value = zoneLabelForCode(selectedCode, selectedZone),
                         onValueChange = {},
                         readOnly = true,
                         label = { AppText(stringResource(R.string.seismic_zone)) },
@@ -517,8 +484,7 @@ fun SeismicScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     OutlinedTextField(
-                        value = selectedSoil?.let { soilLabelForCode(selectedCode, it) }
-                            ?: stringResource(R.string.seismic_not_selected),
+                        value = soilLabelForCode(selectedCode, selectedSoil),
                         onValueChange = {},
                         readOnly = true,
                         label = { AppText(stringResource(R.string.seismic_soil_type)) },
@@ -540,8 +506,7 @@ fun SeismicScreen(
             if (selectedCode == SeismicCodeOption.ECP_201) item {
                 SbcSeismicDropdown(
                     stringResource(R.string.seismic_ecp_ct),
-                    selectedCt?.let { ct -> ECP_CT_OPTIONS.first { it.first == ct }.second }
-                        ?: stringResource(R.string.seismic_not_selected),
+                    ECP_CT_OPTIONS.first { it.first == selectedCt }.second,
                     ECP_CT_OPTIONS.map { it.second }
                 ) { selectedCt = ECP_CT_OPTIONS[it].first; result = null }
             }
@@ -586,9 +551,7 @@ fun SeismicScreen(
                 }
                 item {
                     SbcSeismicDropdown(
-                        stringResource(R.string.seismic_sbc_risk),
-                        sbcRisk?.let { "${it.label}  (Ie = ${"%.2f".format(it.ie)})" }
-                            ?: stringResource(R.string.seismic_not_selected),
+                        stringResource(R.string.seismic_sbc_risk), "${sbcRisk.label}  (Ie = ${"%.2f".format(sbcRisk.ie)})",
                         SbcRiskCategory.entries.map { "${it.label}  (Ie = ${"%.2f".format(it.ie)})" }
                     ) { sbcRisk = SbcRiskCategory.entries[it]; result = null }
                 }
@@ -613,43 +576,39 @@ fun SeismicScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SeismicInputField(numFloors, stringResource(R.string.seismic_num_floors), { numFloors = it }, Modifier.weight(1f).testTag("field_numFloors"), KeyboardType.Number)
-                    SeismicInputField(avgFloorHeight, stringResource(R.string.seismic_avg_floor_height), { avgFloorHeight = it }, Modifier.weight(1f).testTag("field_avgFloorHeight"))
+                    SeismicInputField(numFloors, stringResource(R.string.seismic_num_floors), { numFloors = it }, Modifier.weight(1f), KeyboardType.Number)
+                    SeismicInputField(avgFloorHeight, stringResource(R.string.seismic_avg_floor_height), { avgFloorHeight = it }, Modifier.weight(1f))
                 }
             }
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SeismicInputField(totalWeight, stringResource(R.string.seismic_total_weight), { totalWeight = it }, Modifier.weight(1f).testTag("field_totalWeight"))
-                    if (selectedCode != SeismicCodeOption.SBC_301) SeismicInputField(importanceFactor, stringResource(R.string.seismic_importance_factor), { importanceFactor = it }, Modifier.weight(1f).testTag("field_importanceFactor"))
+                    SeismicInputField(totalWeight, stringResource(R.string.seismic_total_weight), { totalWeight = it }, Modifier.weight(1f))
+                    if (selectedCode != SeismicCodeOption.SBC_301) SeismicInputField(importanceFactor, stringResource(R.string.seismic_importance_factor), { importanceFactor = it }, Modifier.weight(1f))
                 }
             }
 
             if (selectedCode != SeismicCodeOption.SBC_301) item {
-                SeismicInputField(reductionFactor, stringResource(R.string.seismic_response_modification), { reductionFactor = it }, Modifier.fillMaxWidth().testTag("field_reductionFactor"))
+                SeismicInputField(reductionFactor, stringResource(R.string.seismic_response_modification), { reductionFactor = it }, Modifier.fillMaxWidth())
             }
 
-            // Total height info chip, shown only once the floors and the storey height are entered.
+            // Total height info chip
             item {
-                val enteredFloors = numFloors.toIntOrNull()
-                val enteredStorey = avgFloorHeight.toDoubleOrNull()
-                if (enteredFloors != null && enteredStorey != null) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.3f)
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.3f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Info, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            AppText(
-                                stringResource(R.string.seismic_est_height, totalHeight, enteredFloors),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Icon(Icons.Default.Info, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        AppText(
+                            stringResource(R.string.seismic_est_height, totalHeight, numFloors.toIntOrNull() ?: 0),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -995,14 +954,10 @@ fun SeismicScreen(
                             onClick = {
                                 if (isExporting) return@AppButton
                                 isExporting = true
-                                val zoneText = res.sbcElf?.let { "Ss=$ssText g, S1=$s1Text g, TL=$tlText s" }
-                                    ?: selectedZone?.let { zoneLabelForCode(selectedCode, it) } ?: ""
-                                val soilText = res.sbcElf?.let { "${sbcSite.label} / SDC ${it.sdc}" }
-                                    ?: selectedSoil?.let { soilLabelForCode(selectedCode, it) } ?: ""
                                 val details = mapOf(
                                     labelPdfCode to selectedCode.displayName,
-                                    labelZone to zoneText,
-                                    labelSoilType to soilText,
+                                    labelZone to (res.sbcElf?.let { "Ss=$ssText g, S1=$s1Text g, TL=$tlText s" } ?: zoneLabelForCode(selectedCode, selectedZone)),
+                                    labelSoilType to (res.sbcElf?.let { "${sbcSite.label} / SDC ${it.sdc}" } ?: soilLabelForCode(selectedCode, selectedSoil)),
                                     labelNumFloors to (numFloors.toIntOrNull() ?: 5).toString(),
                                     labelHeight to "${"%.1f".format(totalHeight)} m",
                                     labelWeight to "${totalWeight} kN",
@@ -1049,7 +1004,7 @@ fun SeismicScreen(
                                         val filePath = PdfExportHelper.exportDesignReportAsync(
                                             context = context,
                                             title = labelTitle,
-                                            subtitle = "${labelPdfCode}: ${selectedCode.displayName}  •  ${labelZone}: ${res.sbcElf?.let { "Ss=$ssText g" } ?: zoneText}",
+                                            subtitle = "${labelPdfCode}: ${selectedCode.displayName}  •  ${labelZone}: ${res.sbcElf?.let { "Ss=$ssText g" } ?: zoneLabelForCode(selectedCode, selectedZone)}",
                                             designType = "Seismic Analysis — ${selectedCode.displayName}",
                                             inputs = details,
                                             results = emptyMap(),
@@ -1078,14 +1033,13 @@ fun SeismicScreen(
                             icon = Icons.Default.PictureAsPdf
                         )
 
-                        // No DXF button: this page has no sheet to export. The old sheet was a 600 x 400 mm
-                        // rectangle with invented W/H dimensions, so it was removed, and the button stayed
-                        // behind offering an export that could only ever write nothing. A page that computes
-                        // and has no geometry is not a defect; a control that can never work is. A seismic
-                        // sheet needs its own row and its own reason, drawn from what is actually on this
-                        // screen: the spectrum curve, the vertical force distribution, the base-shear
-                        // triangle. Until then 03-drawing.dxf stays in the page's contract and this page
-                        // stays red, which is the honest state.
+                        AppButton(
+                            label = "DXF",
+                            onClick = { viewModel.exportToDxf(context) },
+                            modifier = Modifier.weight(1f),
+                            style = AppButtonStyle.Outline,
+                            fontWeight = FontWeight.Bold
+                        )
 
                         AppButton(
                             label = stringResource(R.string.save),

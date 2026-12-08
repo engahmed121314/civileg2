@@ -115,26 +115,17 @@ class ECPBeam : BeamDesign {
         
         // تطبيق حدود التسليح
         val Ag = width * effectiveDepth
-        // ECP 203-2025 4-2-1-2-4-ح item 1: Eq 4-9's ratio is a ratio on b x d - mu is the same
-        // As/(b d) that Eq 4-5 prints - while the percentage floors on the same page are stated as a share of the
-        // actual concrete area Ac, 0.25% for ordinary mild steel and 0.15% to 0.18% for high-grade ribbed steel.
-        // Ac is the gross section b x h, so the two minimums are measured on different areas and the larger governs.
-        val Ac = width * totalDepth
-        val minSteel = max(muMinEq49(fcu, fy) * Ag, muMinFloor(fcu, fy) * Ac)
+        val minSteel = getMinReinforcementRatioDynamic(fcu, fy) * Ag
         val maxSteel = getMaxReinforcementRatioDynamic(fcu, fy) * Ag
         
         if (astRequired < minSteel) {
-            // ECP 203-2025 4-2-1-2-4-ح item 1: when the calculated steel is below the minimum, 1.3 x calculated may be
-            // provided, and that relief may not exceed the Eq 4-9 value; separately the section's reinforcement ratio
-            // may not fall below the percentage floors, which the same page states on Ac and not on b x d.
+            // ECP 203-2025 4-2-1-2-4-c item 1: when the calculated steel is below the minimum, 1.3 x calculated may be provided,
+            // not exceeding the Eq 4-9 minimum and not below the 0.25% (mild) / 0.15-0.18% (high-grade) floors. Ratios taken on b x d.
             // (The former cite, 4-1-2-2-h, does not appear in the 2025 text's minimum-steel clause.)
-            val floorSteel = muMinFloor(fcu, fy) * Ac
+            val floorSteel = muMinFloor(fcu, fy) * Ag
             val relief = max(floorSteel, min(minSteel, 1.3 * astRequired))
             astRequired = relief
-            warnings.add(
-                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-ح item 1: Eq 4-9 on b x d, " +
-                    "the percentage floor on the gross area Ac = b x h"
-            )
+            warnings.add("Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-ح item 1, Eq 4-9 (ratios on b x d)")
         }
         
         // Bar choice and layout: the design reference and
@@ -396,6 +387,11 @@ class ECPBeam : BeamDesign {
         return ceil(Ld / 50) * 50
     }
 
+    // ECP 203-2025 minimum steel: Eq 4-9 with the percentage floors of 4-2-1-2-4-c item 1,
+    // i.e. max(0.225 √fcu/fy, 1.1/fy, floor). The former comment gave an ACI-style 0.26 √fcu/fy with a 0.13% floor,
+    // which is neither the formula this function evaluates nor an ECP value.
+    private fun getMinReinforcementRatioDynamic(fcu: Double, fy: Double): Double =
+        max(muMinEq49(fcu, fy), muMinFloor(fcu, fy))
     // Table 4-1 mu_max (Eq 4-5) is the ceiling the code prints for As/bd (clause 4-2-1-2); the former 4 % app cap was
     // removed because no 4 % figure appears in the flexure clauses and it only bound above fcu 98 for a 420 grade, so it
     // never governed a real design.

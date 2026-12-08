@@ -24,7 +24,7 @@ import kotlin.math.*
 // ============================================================================
 // PROFESSIONAL SOIL-STRUCTURE INTERACTION DRAWING
 // v2.0 — Comprehensive Multi-View Geotechnical & Structural Engineering Drawing
-// Codes: ECP 203 / ECP 202 (Soil & Foundations), ACI 318, ASCE 7-16, SBC 303/304
+// Codes: ECP 203 / ECP 202 (Soil & Foundations), ACI 318-19, ASCE 7-16, SBC 303/304
 // ============================================================================
 
 /**

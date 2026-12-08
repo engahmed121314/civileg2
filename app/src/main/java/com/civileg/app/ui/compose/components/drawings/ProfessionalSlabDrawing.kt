@@ -62,7 +62,7 @@ fun ProfessionalSlabDrawing(
     /** As,req from the calc engine (mm2/m). null = not supplied: the table shows a dash, nothing is re-derived here. */
     mainAsReqFromEngine: Double? = null,
     distAsReqFromEngine: Double? = null,
-    /** Top mesh from the calc engine (ECP 203 6-2-1-2-3 item 9, printed: t > 160 mm). 0 = no top mesh required, no row is drawn. */
+    /** Top mesh from the calc engine (ECP 203-2025 6-2-1-2-3 item 9, printed: t > 160 mm). 0 = no top mesh required, no row is drawn. */
     topMeshDia: Double = 0.0,
     topMeshSpacing: Double = 0.0,
     topMeshAsReqFromEngine: Double? = null
@@ -77,8 +77,8 @@ fun ProfessionalSlabDrawing(
     InputGuard.positive("cover", cover)
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    // ACI 318:  z = 0.9d, min ρ = 0.0018 (grade 40) / 0.0020 (grade 60)
-    // SBC 304: adopts ACI provisions with SBC minimum steel ratios
+    // ACI 318-19:  z = 0.9d, min ρ = 0.0018 (grade 40) / 0.0020 (grade 60)
+    // SBC 304-2018: adopts ACI provisions with SBC minimum steel ratios
     // Drawing text comes from resources (the canvas below is not composable). Everything drawn inside the canvas is English in both locales by rule, so the sheet matches the PDF and DXF.
     val L_detail = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_detail)
     val L_unsafe = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_unsafe)
@@ -105,7 +105,7 @@ fun ProfessionalSlabDrawing(
     val L_top_mesh_y = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_top_mesh_y)
     val L_total_weight = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_total_weight)
     val L_title = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_title)
-    val codeLabel = designCode.version  // e.g. "ECP 203 (edition not verified)"
+    val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 
