@@ -63,8 +63,6 @@ class ECPStaircase : StaircaseDesign {
         fun finitePositive(v: Double?): Boolean = v != null && v.isFinite() && v > 0.0
         val landingSupplied = finitePositive(input.landingLengthMm) &&
             finitePositive(input.landingWidthMm) && finitePositive(input.landingThicknessMm)
-        val continuityDeclared = input.stairType == StairType.DOG_LEG &&
-            input.supportCondition == StairSupportCondition.CONTINUOUS_OVER_LANDING && landingSupplied
         // No landing restraint is credited: no located clause
         // (the contents list no stair/landing heading) grounds a reduced positive-moment
         // coefficient or an L/d for a flight over a landing, and declared continuity plus
@@ -195,17 +193,33 @@ class ECPStaircase : StaircaseDesign {
         val span = if (cantilever) input.stairWidth else analysisSpan
         val caseSupported: Boolean
         val analysisStatus: StairAnalysisStatus
-        when (input.stairType) {
+        val caseModelReason: String
+        // Declared continuity is refused, never replaced. A flight continuous over a landing
+        // carries a hogging moment there, and a simply supported analysis produces no moment at
+        // that support at all, so the top steel the declared condition needs is never designed.
+        // Designing the flight simply supported and printing the declared continuity beside it
+        // tells a reader the continuity was used when it was discarded: the flight is designed
+        // simply supported only when simply supported is what is declared.
+        if (input.supportCondition == StairSupportCondition.CONTINUOUS_OVER_LANDING && !continuousOverLanding &&
+            (input.stairType == StairType.STRAIGHT || input.stairType == StairType.DOG_LEG ||
+                input.stairType == StairType.OPEN_WELL)
+        ) {
+            caseSupported = false
+            analysisStatus = StairAnalysisStatus.UNSUPPORTED_CASE
+            caseModelReason = STAIR_CONTINUITY_REFUSAL
+            codeNotes.add(caseModelReason)
+        } else when (input.stairType) {
             StairType.STRAIGHT -> {
                 caseSupported = true
                 if (input.supportCondition == StairSupportCondition.SIMPLY_SUPPORTED) {
                     analysisStatus = StairAnalysisStatus.CASE_MODEL_IMPLEMENTED
+                    caseModelReason = "Implemented analysis model for this stair case"
                     codeNotes.add("Case model: single flight — one-way inclined slab strip (1 m), simply supported, M = wL²/8, V = wL/2 on the horizontal projection")
                 } else {
-                    // Declared support not modeled (UNSPECIFIED or continuity): the
-                    // wL²/8 numbers are conservative, not a verified model of the
-                    // declared support.
+                    // No support condition declared: the wL²/8 numbers are conservative, not a
+                    // verified model of a restraint nobody declared.
                     analysisStatus = StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED
+                    caseModelReason = "Implemented analysis model for this stair case"
                     codeNotes.add("Case model: single flight analyzed simply supported (M = wL²/8); declared support ${input.supportCondition} is not used in the analysis")
                 }
             }
@@ -213,19 +227,14 @@ class ECPStaircase : StaircaseDesign {
                 caseSupported = true
                 if (continuousOverLanding) {
                     analysisStatus = StairAnalysisStatus.CASE_MODEL_IMPLEMENTED
+                    caseModelReason = "Implemented analysis model for this stair case"
                     codeNotes.add("Case model: double flight — M = wL²/10 per flight, continuity over the supplied landing (${input.landingLengthMm?.toInt()} mm × ${input.landingThicknessMm?.toInt()} mm) restrains the flight (analysis-model adoption, not a code equation)")
                 } else {
-                    // No assumed restraint: support/landing UNSPECIFIED, or
-                    // continuity declared without usable landing dimensions →
-                    // conservative simply-supported per-flight model.
+                    // No restraint credited: each flight is analysed on its own as a
+                    // simply-supported strip, whatever the landing supplies.
                     analysisStatus = StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED
-                    if (continuityDeclared) {
-                        codeNotes.add("Declared CONTINUOUS_OVER_LANDING with landing dimensions is not used in the analysis: per-flight M = wL²/8 and L/d 20 are used")
-                    } else if (input.supportCondition == StairSupportCondition.CONTINUOUS_OVER_LANDING) {
-                        codeNotes.add("WARNING: CONTINUOUS_OVER_LANDING declared but landing dimensions are missing or not finite-positive (L/W/t); per-flight M = wL²/8 is used")
-                    } else {
-                        codeNotes.add("Case model: double flight with UNSPECIFIED support/landing — no restraint assumed; conservative simply-supported per-flight M = wL²/8.")
-                    }
+                    caseModelReason = "Implemented analysis model for this stair case"
+                    codeNotes.add("Case model: double flight — no restraint credited; each flight analyzed simply supported, M = wL²/8")
                 }
             }
             StairType.CANTILEVER -> {
@@ -234,6 +243,7 @@ class ECPStaircase : StaircaseDesign {
                 // same factored area load: M = wu W^2/2, V = wu W.
                 caseSupported = true
                 analysisStatus = StairAnalysisStatus.CASE_MODEL_IMPLEMENTED
+                caseModelReason = "Implemented analysis model for this stair case"
                 codeNotes.add("Case model: cantilever stair — each step projects from the wall or spine over the stair width ${"%.0f".format(input.stairWidth * 1000)} mm; a 1 m wide strip along the flight is a cantilever of span W, M = wu W^2/2 and V = wu W. The wall or spine anchorage, the torsion of the step group and any edge beam are not part of this model")
             }
             StairType.OPEN_WELL -> {
@@ -243,10 +253,8 @@ class ECPStaircase : StaircaseDesign {
                 // per-flight design. The entered rise and run describe one flight.
                 caseSupported = true
                 analysisStatus = StairAnalysisStatus.CASE_MODEL_IMPLEMENTED
+                caseModelReason = "Implemented analysis model for this stair case"
                 codeNotes.add("Case model: open-well (three-flight) stair — each flight is designed as a one-way inclined strip 1 m wide, simply supported between its landings, M = wL²/8, V = wL/2 on the horizontal projection; the entered rise and run describe one flight. The well opening, edge beams, landing beams and any torsional action between flights are not part of this model")
-                if (input.supportCondition == StairSupportCondition.CONTINUOUS_OVER_LANDING) {
-                    codeNotes.add("Declared CONTINUOUS_OVER_LANDING is not used for the open-well case: no located clause grounds a reduced moment coefficient, so every flight is analysed simply supported")
-                }
             }
             StairType.SPIRAL -> {
                 // Spiral stair carried on a central column: each step is a cantilever from the
@@ -255,11 +263,13 @@ class ECPStaircase : StaircaseDesign {
                 // the design strip: M = wu W^2/2, V = wu W.
                 caseSupported = true
                 analysisStatus = StairAnalysisStatus.CASE_MODEL_IMPLEMENTED
+                caseModelReason = "Implemented analysis model for this stair case"
                 codeNotes.add("Case model: spiral stair — each step is a cantilever from the central column over the stair width ${"%.0f".format(input.stairWidth * 1000)} mm, with the going taken at the walk line; a 1 m wide strip along the walk line is designed for M = wu W^2/2 and V = wu W. The column itself, the step-to-column connection, the varying going across the width and any continuous helical waist with its torsion are not part of this model")
             }
             else -> {
                 caseSupported = false
                 analysisStatus = StairAnalysisStatus.UNSUPPORTED_CASE
+                caseModelReason = "No analysis model is implemented for ${input.stairType}"
                 codeNotes.add("WARNING: no analysis model is implemented for ${input.stairType}")
             }
         }
@@ -268,7 +278,7 @@ class ECPStaircase : StaircaseDesign {
             value = if (caseSupported) 1.0 else 0.0, limit = 1.0, unit = "",
             isSafe = analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
             notAssessed = analysisStatus != StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
-            description = if (caseSupported) "Implemented analysis model for this stair case" else "No analysis model is implemented for ${input.stairType}"
+            description = caseModelReason
         ))
         val momentCoefficient = if (cantilever) 1.0 / 2.0 else if (continuousOverLanding) 1.0 / 10.0 else 1.0 / 8.0
         val adjustedMoment = horizontalLoad * span * span * momentCoefficient
