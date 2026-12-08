@@ -8,6 +8,7 @@ import com.civileg.app.domain.entities.SlabDesignResult
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+import com.civileg.app.domain.calculations.utils.RatioSeams
 
 /**
  * Solid slab strength design for the SBC and ACI paths of the solid slab page.
@@ -141,7 +142,7 @@ object SbcSolidSlab {
             minThickness = hMinOneWaySimple(spanMm, fy),
             shearCapacity = cap,
             isSafe = f.ok && shearOk,
-            utilizationRatio = if (cap > 0.0) vuKn / cap else 0.0,
+            utilizationRatio = RatioSeams.shearUtilization(vuKn, cap),
             warnings = warnings.map { it.display },
             warningsEn = warnings.map { it.en },
             codeNotes = notes

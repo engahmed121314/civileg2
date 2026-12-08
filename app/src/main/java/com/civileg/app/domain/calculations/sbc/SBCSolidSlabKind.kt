@@ -9,6 +9,7 @@ import com.civileg.app.domain.calculations.slab.SbcSolidSlab
 import com.civileg.app.domain.entities.*
 import kotlin.math.max
 import kotlin.math.min
+import com.civileg.app.domain.calculations.utils.RatioSeams
 
 /**
  * Solid slab on the SBC advanced page. It used to return designFlatPlate with a fabricated 300 mm column, so the user's
@@ -94,7 +95,7 @@ internal object SBCSolidSlabKind {
                 appliedShear = vu,
                 shearCapacity = main.shearCapacity,
                 isSafe = !shearFail,
-                utilizationRatio = if (main.shearCapacity > 0.0) vu / main.shearCapacity else 0.0,
+                utilizationRatio = RatioSeams.shearUtilization(vu, main.shearCapacity),
                 criticalSection = d,
                 criticalPerimeter = 1000.0
             ),

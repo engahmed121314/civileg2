@@ -10,6 +10,7 @@ import com.civileg.app.domain.entities.SpacingLimitBreakdown
 import com.civileg.app.domain.entities.SteelRequirementBreakdown
 import com.civileg.app.domain.entities.ShearCheckResult
 import kotlin.math.*
+import com.civileg.app.domain.calculations.utils.RatioSeams
 
 /**
  * محرك تصميم القواعد حسب الكود المصري ECP 203
@@ -537,7 +538,7 @@ class ECPFooting : FootingDesign {
                 tiesDiameter = 0.0,
                 tiesSpacing = 0.0,
                 isSafe = prov + 1e-9 >= req,
-                utilizationRatio = if (prov > 0) req / prov else 0.0,
+                utilizationRatio = RatioSeams.steelFit(req, prov),
                 codeNotes = listOf(note)
             )
         }
@@ -595,7 +596,7 @@ class ECPFooting : FootingDesign {
                 appliedShear = r.oneWayShearVu,
                 shearCapacity = r.oneWayShearVc,
                 isSafe = r.oneWayShearSafe,
-                utilizationRatio = if (r.oneWayShearVc > 0.0) r.oneWayShearVu / r.oneWayShearVc else Double.POSITIVE_INFINITY,
+                utilizationRatio = RatioSeams.shearUtilization(r.oneWayShearVu, r.oneWayShearVc),
                 criticalSection = r.effectiveDepth / 2.0,
                 warnings = if (r.oneWayShearSafe) emptyList()
                 else listOf("ECP: one-way shear V_u = ${String.format("%.1f", r.oneWayShearVu)} kN > V_c = ${String.format("%.1f", r.oneWayShearVc)} kN at d/2 from the column face (6-7-2-3-2, printed) - increase the thickness")
