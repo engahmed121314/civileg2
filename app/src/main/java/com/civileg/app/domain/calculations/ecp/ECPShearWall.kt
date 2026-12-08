@@ -188,7 +188,8 @@ class ECPShearWall : ShearWallDesign {
                 ws.muProv, ws.qumax))
         }
         if (input.wallType == WallType.COUPLED) {
-            unassessed.add("Coupling beam (ECP 6-8-3-7): the beam shear demand is not computed for this page")
+            unassessed.add("Coupling beam (ECP 6-8-3-7): the beam shear demand is not computed for this page" +
+                (input.couplingBeamShear?.let { String.format("; a beam shear of %.1f kN was entered but is not used: the clause is not applied on this page", it) } ?: ""))
         }
         if (input.wallType != WallType.ORDINARY) {
             unassessed.add("Minimum flexural strength (6-8-3-4 c): the required strength is not computed on this page")

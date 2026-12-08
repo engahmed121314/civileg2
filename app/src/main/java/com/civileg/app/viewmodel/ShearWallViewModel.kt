@@ -42,6 +42,9 @@ data class ShearWallUiState(
     val couplingBeamLength: String = "0",
     val couplingBeamHeight: String = "0",
     val couplingBeamClearSpan: String = "0",
+    /** Coupling beam shear Vu in kN, from the analysis. Blank = not entered, so no coupling beam check runs. */
+    val couplingBeamShear: String = "",
+    val couplingBeamShearError: Boolean = false,
     /** Clear storey height hu in mm. Blank = not entered, so the bw >= hu/10 check does not run. 0 or negative = invalid. */
     val clearHeight: String = "",
     val clearHeightError: Boolean = false,
@@ -79,6 +82,9 @@ internal fun shearWallPdfInputs(state: ShearWallUiState): Map<String, String> {
         if (state.designCode == "ECP") {
             m["Effective depth d (Eq 6-65)"] = if (state.shearDepth.isBlank()) "not entered" else "${state.shearDepth} mm"
             m["Clear storey height hu"] = if (state.clearHeight.isBlank()) "not entered" else "${state.clearHeight} mm"
+        }
+        if (state.wallType == WallType.COUPLED) {
+            m["Coupling beam shear Vu"] = if (state.couplingBeamShear.isBlank()) "not entered" else "${state.couplingBeamShear} kN"
         }
     }
     return inputsMap
@@ -220,13 +226,15 @@ class ShearWallViewModel @Inject constructor(
     fun updateCoupling(
         couplingBeamLength: String? = null,
         couplingBeamHeight: String? = null,
-        couplingBeamClearSpan: String? = null
+        couplingBeamClearSpan: String? = null,
+        couplingBeamShear: String? = null
     ) {
         _uiState.update {
             it.copy(
                 couplingBeamLength = couplingBeamLength ?: it.couplingBeamLength,
                 couplingBeamHeight = couplingBeamHeight ?: it.couplingBeamHeight,
-                couplingBeamClearSpan = couplingBeamClearSpan ?: it.couplingBeamClearSpan
+                couplingBeamClearSpan = couplingBeamClearSpan ?: it.couplingBeamClearSpan,
+                couplingBeamShear = couplingBeamShear ?: it.couplingBeamShear
             )
         }
     }
@@ -265,6 +273,14 @@ class ShearWallViewModel @Inject constructor(
         val clearH: Double? = if (huText.isEmpty()) null else huText.toDoubleOrNull()
         if (huText.isNotEmpty() && (clearH == null || clearH <= 0.0)) {
             _uiState.update { it.copy(clearHeightError = true, errors = listOf("Clear storey height hu must be greater than 0 mm, or left blank")) }
+            return
+        }
+
+        // Coupling beam shear: blank = not entered (the coupled-wall check then reports itself unassessed).
+        val cbShearText = state.couplingBeamShear.trim()
+        val cbShear: Double? = if (cbShearText.isEmpty()) null else cbShearText.toDoubleOrNull()
+        if (cbShearText.isNotEmpty() && (cbShear == null || cbShear <= 0.0)) {
+            _uiState.update { it.copy(couplingBeamShearError = true, errors = listOf("Coupling beam shear Vu must be greater than 0 kN, or left blank")) }
             return
         }
 
@@ -309,6 +325,7 @@ class ShearWallViewModel @Inject constructor(
                     couplingBeamLength = cbLen,
                     couplingBeamHeight = cbH,
                     couplingBeamClearSpan = cbSpan,
+                    couplingBeamShear = cbShear,
                     clearHeight = clearH,
                     shearDepth = shearD
                 )

@@ -210,7 +210,8 @@ class ACIShearWall : ShearWallDesign {
         }
         val unassessed = mutableListOf(
             "Slenderness: no slenderness limit is applied on this page",
-            "Coupling beam (ACI 318-14 18.10.7): the beam demand is not computed from the wall analysis, so 18.10.7.1 to 18.10.7.3 are not checked")
+            "Coupling beam (ACI 318-14 18.10.7): the beam demand is not computed from the wall analysis, so 18.10.7.1 to 18.10.7.3 are not checked" +
+                (input.couplingBeamShear?.let { String.format("; a beam shear of %.1f kN was entered but is not used: the clause is not applied on this page", it) } ?: ""))
         val basisNotes = mutableListOf(
             "ACI 318-14 evaluated from SBC 304-CR-18 text: the strength entered is used as f'c (no cube conversion in the text)")
         sbcF.reason?.let { unassessed.add("Flexure and axial: $it") }

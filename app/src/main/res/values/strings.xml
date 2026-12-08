@@ -872,6 +872,7 @@
     <string name="sw_cover">Cover (mm)</string>
     <string name="sw_coupling_section">Coupling Beam</string>
     <string name="sw_clear_span">Clear Span (mm)</string>
+    <string name="sw_coupling_shear">Coupling Beam Shear Vu (kN)</string>
     <string name="sw_design_button">Design Shear Wall</string>
     <string name="sw_flexural_design">Flexural Design</string>
     <string name="sw_shear_design">Shear Design</string>
