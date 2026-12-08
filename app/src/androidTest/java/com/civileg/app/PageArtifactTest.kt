@@ -127,12 +127,24 @@ class PageArtifactTest {
         }
     }
 
-    /** Writes what this run is, so an artifact folder says which page, which sha and which device made it. */
+    /**
+     * Writes what this run is, so an artifact folder says which page, which build and which device
+     * made it. Without the build, a screenshot cannot prove anything six months later: the sha is the
+     * one CI passed in, and the version name and code are read from the installed app itself.
+     */
     private fun manifest(k: SampleKit) {
         val files = k.out.listFiles().orEmpty().filter { it.isFile }.sortedBy { it.name }
+        val sha = InstrumentationRegistry.getArguments().getString(SHA_ARG)
+        val info = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+        @Suppress("DEPRECATION")
+        val versionCode = info?.versionCode ?: 0
         val text = StringBuilder()
         text.appendLine("page=" + page)
-        text.appendLine("sha=" + (InstrumentationRegistry.getArguments().getString(SHA_ARG) ?: "unknown"))
+        text.appendLine("sha=" + (sha ?: "unknown"))
+        text.appendLine("sha_source=" + (if (sha != null) "instrumentation argument $SHA_ARG" else "not supplied: CI did not pass GITHUB_SHA"))
+        text.appendLine("version_name=" + (info?.versionName ?: "unknown"))
+        text.appendLine("version_code=" + versionCode)
+        text.appendLine("package=" + context.packageName)
         text.appendLine("device=" + Build.MANUFACTURER + " " + Build.MODEL)
         text.appendLine("sdk=" + Build.VERSION.SDK_INT)
         text.appendLine("locale=" + Locale.getDefault().toLanguageTag())
