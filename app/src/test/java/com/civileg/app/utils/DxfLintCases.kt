@@ -186,6 +186,41 @@ object DxfLintCases {
     )
 
 
+    // ---- Wall opening ----
+    // The page's own path: the engine designs the opening, then the sheet is built from what the
+    // result carries, so the lint sees the design's numbers and not a hand-made Inputs.
+    private fun wallOpeningSheet(
+        wallHeight: Double, thickness: Double, openingW: Double, openingH: Double,
+        fromBase: Double, length: Double, offsetLeft: Double, cover: Double,
+        fcu: Double, fy: Double, load: Double
+    ): DxfDrawable {
+        val inputs = com.civileg.app.domain.calculations.base.WallOpeningDesign.Inputs(
+            wallHeightMm = wallHeight, wallThicknessMm = thickness,
+            openingWidthMm = openingW, openingHeightMm = openingH,
+            openingFromBaseMm = fromBase, wallLengthMm = length,
+            fcu = fcu, fy = fy, loadAboveOpeningKNm = load, loadBasisConfirmed = true,
+            openingOffsetFromLeftMm = offsetLeft, coverMm = cover
+        )
+        val res = com.civileg.app.domain.calculations.wallopenings.ECPWallOpening().design(inputs)
+        return WallOpeningDxfSheet.sheet(
+            inputs = res.inputs ?: error("the result must carry the inputs it ran on"),
+            result = res,
+            codeLabel = com.civileg.app.domain.entities.DesignCode.ECP.version,
+            cubeStrength = true
+        )
+    }
+
+    private val wallOpening = listOf(
+        LintCase("wall opening sheet ECP 6.0 m wall, opening 1200x1800") {
+            wallOpeningSheet(4200.0, 200.0, 1200.0, 1800.0, 900.0, 6000.0, 1500.0, 30.0, 30.0, 420.0, 40.0)
+        },
+        // A short, tall wall with the opening near the left edge: the schedule block sits under a
+        // different outline and the dimension chains are shorter.
+        LintCase("wall opening sheet ECP 3.0 m wall, opening 900x2100") {
+            wallOpeningSheet(3000.0, 250.0, 900.0, 2100.0, 500.0, 3000.0, 300.0, 25.0, 25.0, 360.0, 25.0)
+        }
+    )
+
     // ---- 2D plan ----
     private val plan = listOf(
         LintCase("plan 2d, 3x2 grid, quantities schedule") {
@@ -213,5 +248,5 @@ object DxfLintCases {
         }
     )
 
-    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + plan + other
+    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + wallOpening + plan + other
 }

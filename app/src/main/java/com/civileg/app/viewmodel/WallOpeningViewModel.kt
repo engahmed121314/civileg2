@@ -96,6 +96,35 @@ class WallOpeningViewModel @Inject constructor(
      * a literal fallback per field, so a field cleared at export time was replaced by a default and
      * the report printed a wall the user never designed.
      */
+    /**
+     * Export the wall opening sheet to DXF.
+     *
+     * Same rule as the PDF: the sheet is built from [WallOpeningDesign.Result.inputs], so a record
+     * that does not carry its inputs exports nothing rather than a wall drawn from the screen's
+     * fields. The DXF carries the same marks, spacings and verdict as the Compose sheet.
+     */
+    fun exportToDxf(
+        context: android.content.Context,
+        onComplete: (java.io.File?) -> Unit = {}
+    ) {
+        val res = _result.value ?: return
+        val geom = res.inputs ?: return
+        val code = lastCode
+        com.civileg.app.utils.DxfQuickExport.export(
+            context = context,
+            drawing = com.civileg.app.utils.WallOpeningDxfSheet.sheet(
+                inputs = geom,
+                result = res,
+                codeLabel = code.version,
+                // The input is f'cu (cube) on ECP and f'c (cylinder) on ACI/SBC, as on the PDF.
+                cubeStrength = code == DesignCode.ECP
+            ),
+            baseName = "Wall_Opening",
+            scope = viewModelScope,
+            onComplete = onComplete
+        )
+    }
+
     fun exportToPdf(
         context: android.content.Context,
         onComplete: (java.io.File?) -> Unit = {}

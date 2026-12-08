@@ -521,18 +521,32 @@ fun WallOpeningScreen(
                 }
 
                 item {
-                    AppButton(
-                        label = stringResource(R.string.wo_export_pdf),
-                        onClick = { viewModel.exportToPdf(context = context) },
-                        enabled = geom != null,
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp),
-                        fontWeight = FontWeight.Bold,
-                        icon = Icons.Default.PictureAsPdf,
-                        containerOverride = MaterialTheme.colorScheme.tertiary,
-                        contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary)
-                    )
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AppButton(
+                            label = stringResource(R.string.wo_export_pdf),
+                            onClick = { viewModel.exportToPdf(context = context) },
+                            enabled = geom != null,
+                            modifier = Modifier.weight(1f),
+                            fontWeight = FontWeight.Bold,
+                            icon = Icons.Default.PictureAsPdf,
+                            containerOverride = MaterialTheme.colorScheme.tertiary,
+                            contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary)
+                        )
+                        // Same condition as the PDF: without the design's inputs there is no sheet to draw.
+                        AppButton(
+                            label = stringResource(R.string.drawing_dxf_label),
+                            onClick = { viewModel.exportToDxf(context = context) },
+                            enabled = geom != null,
+                            modifier = Modifier.weight(1f),
+                            style = AppButtonStyle.Outline,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
 
                 item { DesignSectionHeader(title = stringResource(R.string.wo_section_results)) }
