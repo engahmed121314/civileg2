@@ -646,6 +646,7 @@
     <string name="wind_floors">عدد الأدوار</string>
     <string name="wind_tbl_z">z (م)</string>
     <string name="wind_tbl_vz">Vz (م/ث)</string>
+    <string name="wind_result_stale">قديمة: تغيّر أحد المدخلات بعد هذا التشغيل. اضغط احسب للتحديث.</string>
     <string name="wind_topo">الطبوغرافيا</string>
     <string name="wind_roof_openings">السقف والفتحات</string>
     <string name="wind_windward_openings">فتحات في جهة الرياح</string>

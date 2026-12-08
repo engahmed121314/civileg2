@@ -649,6 +649,7 @@
     <string name="wind_floors">No. of Floors</string>
     <string name="wind_tbl_z">z (m)</string>
     <string name="wind_tbl_vz">Vz (m/s)</string>
+    <string name="wind_result_stale">Out of date: an input changed after this run. Press Calculate to update.</string>
     <string name="wind_topo">Topography</string>
     <string name="wind_roof_openings">Roof &amp; Openings</string>
     <string name="wind_windward_openings">Windward Openings</string>
