@@ -56,7 +56,9 @@ class ACIBeam : BeamDesign {
         // ρ_max_tc (tension-controlled): εt ≥ 0.005 → c/d ≤ 0.375
         // ρ_max_tc = 0.85β1(fc'/fy) × 0.375
         val rhoMaxTc = 0.85 * beta1 * (fc / fy) * 0.375
+        var compressionSteelRequired = false
         if (rho > rhoMaxTc) {
+            compressionSteelRequired = true
             warnings.add("Section exceeds tension-controlled limit (ρ > ρmax_tc) - εt < 0.005")
             codeNotes.add(CodeReference.ACI.BEAM_REINFORCEMENT_MAX)
         }
@@ -125,6 +127,7 @@ class ACIBeam : BeamDesign {
             numberOfBars = numberOfBars,
             tiesDiameter = 0.0,
             tiesSpacing = 0.0,
+            compressionSteelRequired = compressionSteelRequired,
             isSafe = utilizationRatio <= 1.0 && rho <= rhoMaxTc && chosen.layout.ok,
             utilizationRatio = utilizationRatio,
             warnings = warnings,

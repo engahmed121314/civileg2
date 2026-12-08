@@ -14,6 +14,10 @@ data class ReinforcementResult(
     val numLegs: Int = 2,           // عدد الفروع
     val zones: List<StirrupZone> = emptyList(), // مناطق التوزيع
     val isSafe: Boolean,            // هل التصميم آمن؟
+    /** TRUE when the section is over the single-reinforcement limit and the design needs compression
+     *  steel: ECP where K > K_bal, SBC and ACI where rho > rho_max,tc. Set where that decision is
+     *  already made, so the page reads it instead of running the same test a second time. */
+    val compressionSteelRequired: Boolean = false,
     val isSeismic: Boolean = false, // تصميم زلزالي
     val lo: Double = 0.0,           // طول منطقة التكثيف
     override val utilizationRatio: Double,   // نسبة الاستغلال

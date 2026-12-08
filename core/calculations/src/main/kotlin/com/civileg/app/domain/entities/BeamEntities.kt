@@ -101,7 +101,10 @@ data class AdvancedBeamResult(
     val crackWidthCheck: CrackWidthCheckResult?,
     val developmentLengthCheck: DevelopmentLengthCheckResult?,
     val warnings: List<String>,
-    val codeNotes: List<String>
+    val codeNotes: List<String>,
+    /** The doubly reinforced design, present only when the section is over the single-reinforcement limit.
+     *  The numbers are the legacy engine's own design (calculateDoublyReinforcedBeam), not a new derivation. */
+    val doublyReinforced: DoublyReinforcedResult? = null
 )
 
 enum class BeamSectionType(val displayName: String) {

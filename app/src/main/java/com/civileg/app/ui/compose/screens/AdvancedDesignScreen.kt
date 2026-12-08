@@ -956,6 +956,26 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
                 ResultRow("Utilization", "%.2f".format(r.flexureResult.utilizationRatio))
             }
         }
+        r.doublyReinforced?.let { d ->
+            item {
+                ResultCard("\u2066Compression steel / \u2067حديد الضغط\u2069\u2069") {
+                    // The section is over the single-reinforcement limit, so the design needs compression steel.
+                    // These are the engine's own doubly reinforced numbers, labelled as compression steel and
+                    // not softened: an engineer who sees compression steel on a card will build it.
+                    if (d.tensionSteelArea <= 0.0) {
+                        ResultRow("\u2066Section / \u2067المقطع\u2069\u2069", "\u2066Too small for this moment, so this is not a design / \u2067صغير على هذا العزم، فهذا ليس تصميمًا\u2069\u2069", bold = true)
+                        ResultRow("\u2066Utilization / \u2067نسبة الاستغلال\u2069\u2069", "%.2f".format(d.utilizationRatio), bold = true)
+                        ResultRow("\u2066Capacity without compression steel / \u2067المقاومة بدون حديد ضغط\u2069\u2069", "%.1f kNm".format(d.balancedMoment))
+                    } else {
+                        ResultRow("\u2066Compression steel As' / \u2067حديد الضغط As'\u2069\u2069", "%.0f mm², %s".format(d.compressionSteelArea, d.compressionBars), bold = true)
+                        ResultRow("\u2066Tension steel As / \u2067حديد الشد As\u2069\u2069", "%.0f mm², %s".format(d.tensionSteelArea, d.tensionBars), bold = true)
+                        ResultRow("\u2066Neutral axis c / \u2067عمق المحور المحايد\u2069\u2069", "%.0f mm".format(d.neutralAxisDepth))
+                        ResultRow("\u2066Utilization / \u2067نسبة الاستغلال\u2069\u2069", "%.2f".format(d.utilizationRatio))
+                    }
+                    if (d.codeNotes.isNotBlank()) AppTextBlock(d.codeNotes, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
         item {
             ResultCard("\u2066Shear / \u2067القص\u2069\u2069") {
                 ResultRow("Stirrups", "Ø${r.shearResult.stirrupDiameter.toInt()} @ ${r.shearResult.stirrupSpacing.toInt()} mm", bold = true)

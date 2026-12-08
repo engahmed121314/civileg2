@@ -87,7 +87,9 @@ class ECPBeam : BeamDesign {
         
         // التحقق من أن المقطع غير مفرط التسليح
         // ECP 203-2025 4-2-1-2-4-د: when K > K_bal, doubly-reinforced design is required
+        var compressionSteelRequired = false
         if (K > K_bal) {
+            compressionSteelRequired = true
             warnings.add("Section is over the single-reinforcement limit (K=${"%.4f".format(K)} > K_max=${"%.4f".format(K_bal)} = Rmax/gamma_c, ECP 203-2025 Table 4-1 and Eq 4-4; fy between table rows interpolated). Compression steel required (Eq 4-6, 4-7) ")
             codeNotes.add(CodeReference.ECP.BEAM_REINFORCEMENT_MAX)
         }
@@ -199,6 +201,7 @@ class ECPBeam : BeamDesign {
             numberOfBars = numberOfBars,
             tiesDiameter = 0.0,  // ليس للكمرات
             tiesSpacing = 0.0,
+            compressionSteelRequired = compressionSteelRequired,
             isSafe = utilizationRatio <= 1.0 && astRequired <= maxSteel && barLayout.ok,
             utilizationRatio = utilizationRatio,
             warnings = warnings,

@@ -163,7 +163,9 @@ class SBCBeam : BeamDesign {
         // وعندها c/dt = 0.375. الحد الأدنى للانفعال في الكمرات هو εt ≥ 0.004 طبقاً للبند 9.3.3.1 (مطبوع ص.67) ──
         val beta1 = calculateBeta1(fc)
         val rhoMaxTc = 0.85 * beta1 * (fc / fy) * 0.375
+        var compressionSteelRequired = false
         if (rho > rhoMaxTc) {
+            compressionSteelRequired = true
             warnings.add("SBC 304 §21.2.2 / جدول 21.2.2: المقطع يتجاوز حد المقاطع المحكومة بالشد εt ≥ 0.005 (ρ > ρmax,tc)")
             codeNotes.add(CodeReference.SBC.BEAM_REINFORCEMENT_MAX)
         }
@@ -265,6 +267,7 @@ class SBCBeam : BeamDesign {
             numberOfBars = numberOfBars,
             tiesDiameter = 0.0,
             tiesSpacing = 0.0,
+            compressionSteelRequired = compressionSteelRequired,
             isSafe = utilizationRatio <= 1.0 && rho <= rhoMaxTc && chosen.layout.ok,
             utilizationRatio = utilizationRatio,
             warnings = warnings,

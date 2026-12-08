@@ -208,7 +208,14 @@ class ACIAdvancedBeam {
         // === إضافة تحذيرات من النتائج الفرعية ===
         warnings.addAll(deflectionCheck.warnings)
 
-        return AdvancedBeamResult(
+                // The section is over the single-reinforcement limit, and that decision was made in the flexure design
+        // above - it is read here, not recomputed. The numbers come from the engine's own doubly reinforced
+        // design, the one SectionTooSmallRatioTest pins, so the page and the test cannot disagree about it.
+        val doublyReinforced = if (flexureResult.compressionSteelRequired) {
+            baseBeam.calculateDoublyReinforcedBeam(maxMoment, width, depth, fcu, fy)
+        } else null
+
+return AdvancedBeamResult(
             beamType = beamType,
             sectionType = sectionType,
             flexureResult = flexureResult,
@@ -218,6 +225,7 @@ class ACIAdvancedBeam {
             shearDiagram = generateShearDiagram(beamType, totalLoad),
             inventoryAnalysis = inventoryAnalysis,
             crackWidthCheck = crackWidth,
+            doublyReinforced = doublyReinforced,
             developmentLengthCheck = devLength,
             warnings = warnings + flexureResult.warnings + shearResult.warnings,
             codeNotes = codeNotes + flexureResult.codeNotes + shearResult.codeNotes
