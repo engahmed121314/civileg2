@@ -373,6 +373,8 @@ class RebarToolViewModel : ViewModel() {
                     isSafe = false,
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath,
+                    // No methodology section rather than a canned one: a bar schedule computes no calculation steps.
+                    defaultCalculationSteps = false,
                     openPdfOnComplete = true
                 )
                 onComplete(bundle.pdfFile)
