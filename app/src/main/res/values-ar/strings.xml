@@ -646,9 +646,12 @@
     <string name="wind_floors">عدد الأدوار</string>
     <string name="wind_tbl_z">z (م)</string>
     <string name="wind_tbl_vz">Vz (م/ث)</string>
-    <string name="wind_topo">الطبوغرافيا</string>
+    <string name="wind_topo">معامل الطبوغرافية Kzt (1.0 = أرض مستوية)</string>
     <string name="wind_roof_openings">السقف والفتحات</string>
     <string name="wind_windward_openings">فتحات في جهة الرياح</string>
+    <string name="wind_openings_enclosed">مغلق، GCpi ±0.18</string>
+    <string name="wind_openings_partial">مغلق جزئياً، GCpi ±0.55</string>
+    <string name="wind_basis_title">الأساس المستخدم</string>
     <string name="wind_flexible">منشأ مرن (Flexible)</string>
     <string name="wind_freq">التردد الطبيعي (Hz)</string>
     <string name="wind_damping">نسبة التخميد</string>

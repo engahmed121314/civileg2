@@ -649,9 +649,12 @@
     <string name="wind_floors">No. of Floors</string>
     <string name="wind_tbl_z">z (m)</string>
     <string name="wind_tbl_vz">Vz (m/s)</string>
-    <string name="wind_topo">Topography</string>
+    <string name="wind_topo">Topography Kzt (1.0 = flat ground)</string>
     <string name="wind_roof_openings">Roof &amp; Openings</string>
     <string name="wind_windward_openings">Windward Openings</string>
+    <string name="wind_openings_enclosed">Enclosed, GCpi ±0.18</string>
+    <string name="wind_openings_partial">Partially enclosed, GCpi ±0.55</string>
+    <string name="wind_basis_title">Basis</string>
     <string name="wind_flexible">Flexible Structure</string>
     <string name="wind_freq">Nat. Frequency (Hz)</string>
     <string name="wind_damping">Damping Ratio</string>
