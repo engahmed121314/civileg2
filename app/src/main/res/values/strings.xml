@@ -891,6 +891,7 @@
     <string name="seismic_site_data">Site &amp; Soil Data</string>
     <string name="seismic_zone">Seismic Zone</string>
     <string name="seismic_soil_type">Soil Category</string>
+    <string name="seismic_not_selected">Select</string>
     <string name="seismic_building_data">Building Parameters</string>
     <string name="seismic_num_floors">Number of Floors</string>
     <string name="seismic_avg_floor_height">Avg Floor Height (m)</string>

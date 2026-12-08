@@ -888,6 +888,7 @@
     <string name="seismic_site_data">بيانات الموقع والتربة</string>
     <string name="seismic_zone">المنطقة الزلزالية</string>
     <string name="seismic_soil_type">فئة التربة</string>
+    <string name="seismic_not_selected">اختر</string>
     <string name="seismic_building_data">بارامترات المنشأ</string>
     <string name="seismic_num_floors">عدد الأدوار</string>
     <string name="seismic_avg_floor_height">متوسط ارتفاع الدور (م)</string>
