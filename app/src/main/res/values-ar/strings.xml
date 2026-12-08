@@ -3327,7 +3327,7 @@
     <string name="slab_status_accepted">مقبول</string>
     <string name="slab_view_detail">تفصيل</string>
     <string name="slab_verdict_safe">آمن</string>
-    <string name="slab_fcu_cleared">تم مسح fcu %1$s لأن الكود المختار يستخدم f\'c (أسطوانة). لا يوجد تحويل بين المكعب والأسطوانة، أدخل f\'c.</string>
+    <string name="slab_fcu_cleared">تم مسح fcu %1$s لأن الكود المختار يعمل على f\'c (أسطوانة). لا يوجد تحويل بين المكعب والأسطوانة، والقيمة التي يعمل عليها هذا الكود هي f\'c.</string>
     <string name="slab_fc_cleared">تم مسح f\'c %1$s لأن الكود المختار يستخدم fcu (مكعب). لا يوجد تحويل بين الأسطوانة والمكعب، أدخل fcu.</string>
     <string name="slab_moment_my">عزم My</string>
     <string name="slab_punching_label">القص الثاقب</string>
