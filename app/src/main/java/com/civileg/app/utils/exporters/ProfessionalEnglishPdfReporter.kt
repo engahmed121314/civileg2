@@ -1169,7 +1169,10 @@ object ProfessionalEnglishPdfReporter {
         includeDiagnosticDrawing: Boolean = false,
         assessmentPending: Boolean = false,
         /** FALSE when the engine behind this report runs none of the default slab calculation steps. */
-        defaultCalculationSteps: Boolean = true
+        defaultCalculationSteps: Boolean = true,
+        /** Steps the engine wrote as text lines, printed under the methodology heading as text. Distinct
+         *  from [calculationSteps] on purpose: a text line has no formula/value split to fill a step row. */
+        calculationNotes: List<String> = emptyList()
     ): File? {
         val convertedChecks = safetyChecks.map {
             SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational, reason = it.reason, direction = it.direction)
@@ -1207,6 +1210,7 @@ object ProfessionalEnglishPdfReporter {
             drawingBitmap = drawingBitmap,
             calculationSteps = calculationSteps,
             defaultCalculationSteps = defaultCalculationSteps,
+            calculationNotes = calculationNotes,
             bbsRows = bbsRows,
             boqRows = boqRows,
             config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes, designWarnings = designWarnings),
