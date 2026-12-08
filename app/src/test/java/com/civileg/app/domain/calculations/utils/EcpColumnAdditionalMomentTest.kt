@@ -33,16 +33,24 @@ class EcpColumnAdditionalMomentTest {
         val r = run(800.0, 50.0, 0.0, 7000.0)
         assertTrue(r.isSlender)
         assertEquals(99.0, r.mx, 0.05)
+        // The weak axis is slender too (lambda_b = 23.33 > 15), so it is designed even though no moment was entered about
+        // it: M2 = Pu e_min = 16 kN.m, delta = 23.33^2 x 300 / 2000 = 81.67 mm, Madd = 65.33, My = 81.33 kN.m. Before this
+        // it stayed 0 and the steel came from the strong axis alone.
+        assertEquals(81.33, r.my, 0.05)
         assertTrue(r.warnings.any { it.contains("additional moment") && it.contains("M1 = M2") })
         assertNull(r.safetyChecks.firstOrNull { it.name.contains("6.2.6") })
     }
 
-    @Test fun noMomentEnteredUsesMinimumEccentricityPlusMaddOnWeakAxis() {
-        // Across the 300 side: lambda_b = 7000/300 = 23.33, delta = 23.33^2 x 300 / 2000 = 81.67 mm, Madd = 65.33.
-        // M2 = Pu e_min = 800 x 0.020 = 16 kN.m, so My = 81.33 kN.m, Mx stays 0.
+    @Test fun noMomentEnteredDesignsBothSlenderAxes() {
+        // No entered moment, so M2 about each axis is Pu e_min = 800 x 0.020 = 16 kN.m (Eq 4-11), and every axis whose
+        // lambda exceeds the Table 6-7 limit of 15 takes its own additional moment:
+        //   across the 400 side: lambda_t = 7000/400 = 17.5, delta = 17.5^2 x 400 / 2000 = 61.25 mm, Madd = 49.0 -> Mx = 65.0
+        //   across the 300 side: lambda_b = 7000/300 = 23.33, delta = 81.67 mm, Madd = 65.33 -> My = 81.33
+        // The rule used to reach only the axis across the smaller dimension, so Mx stayed 0. Clause 6-4-4-a asks for the
+        // ratio in both directions, and the additional moment follows the ratio.
         val r = run(800.0, 0.0, 0.0, 7000.0)
+        assertEquals(65.0, r.mx, 0.05)
         assertEquals(81.33, r.my, 0.05)
-        assertEquals(0.0, r.mx, 1e-9)
     }
 
     @Test fun aboveTable68LimitFailsAsRow() {

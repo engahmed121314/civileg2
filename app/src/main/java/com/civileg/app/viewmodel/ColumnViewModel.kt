@@ -47,6 +47,14 @@ data class ColumnUiState(
     val bracing: String = "",
     val endCondition: String = "",
     /**
+     * The OTHER direction. He_b is the out-of-plane effective length the engineer declares, mm, and blank means it was
+     * not entered: the engine then reports the direction as not checked and names this field, instead of passing on the
+     * designed axis. [outOfPlaneBracing] is the minor-axis bracing condition, which picks the ECP Table 6-7 / 6-8 pair.
+     * Neither is defaulted to the in-plane values: that would present a guess as a declaration.
+     */
+    val outOfPlaneHe: String = "",
+    val outOfPlaneBracing: String = "",
+    /**
      * Inclination of the member from vertical, in degrees. "0" is a vertical column. For an inclined member the axial load
      * on this page is the VERTICAL load and the height is the VERTICAL clear height: the engine resolves both onto the axis
      * and prints what the inclination did.
@@ -100,6 +108,8 @@ data class ColumnCalcSnapshot(
     val isSeismic: Boolean, val isCircular: Boolean,
     /** ECP slenderness inputs the result was computed with; blank means the slenderness row was not assessed. */
     val bracing: String = "", val endCondition: String = "",
+    /** The out-of-plane direction the result was computed with: the declared He_b, mm, or null when it was not entered. */
+    val outOfPlaneHeMm: Double? = null, val outOfPlaneBracing: String = "",
     /** Inclination from vertical the result was computed with, degrees, and the lean direction. */
     val inclinationDeg: Double, val leanAgainstH: Boolean,
     /** Horizontal force at the top the result was computed with, kN. */
@@ -158,13 +168,15 @@ class ColumnViewModel @Inject constructor(
         manualNumBars: String? = null,
         inclinationDeg: String? = null,
         leanAgainstH: Boolean? = null,
-        horizontalKn: String? = null
+        horizontalKn: String? = null,
+        outOfPlaneHe: String? = null
     ) {
         // Rebar-card edits (manualNumBars / preferredDiameter) keep the shown result until the
         // "update rebar" action; every other edit makes the old result stale.
         val invalidates = width != null || depth != null || height != null || fcu != null || fy != null ||
             deadLoad != null || liveLoad != null || mxD != null || mxL != null || myD != null || myL != null || isSeismic != null || isCircular != null ||
-            connectedSlab != null || hasCap != null || inclinationDeg != null || leanAgainstH != null || horizontalKn != null
+            connectedSlab != null || hasCap != null || inclinationDeg != null || leanAgainstH != null || horizontalKn != null ||
+            outOfPlaneHe != null
         _uiState.update { state ->
             val newManualNumBars = manualNumBars ?: state.manualNumBars
             val newPreferredDiameter = preferredDiameter ?: state.preferredDiameter
@@ -191,6 +203,7 @@ class ColumnViewModel @Inject constructor(
                 inclinationDeg = inclinationDeg ?: state.inclinationDeg,
                 leanAgainstH = leanAgainstH ?: state.leanAgainstH,
                 horizontalKn = horizontalKn ?: state.horizontalKn,
+                outOfPlaneHe = outOfPlaneHe ?: state.outOfPlaneHe,
                 preferredDiameter = newPreferredDiameter,
                 manualNumBars = newManualNumBars,
                 autoOptimize = if (shouldDisableAuto) false else state.autoOptimize,
@@ -216,6 +229,18 @@ class ColumnViewModel @Inject constructor(
 
     fun updateEndCondition(endCondition: String) {
         _uiState.update { it.copy(endCondition = endCondition) }
+        calculate()
+    }
+
+    /** The declared out-of-plane effective length, mm, as typed. Blank is allowed: the direction is then not checked. */
+    fun updateOutOfPlaneHe(he: String) {
+        _uiState.update { it.copy(outOfPlaneHe = he) }
+        calculate()
+    }
+
+    /** The minor-axis bracing condition: it picks the ECP Table 6-7 / 6-8 pair for the second direction. */
+    fun updateOutOfPlaneBracing(bracing: String) {
+        _uiState.update { it.copy(outOfPlaneBracing = bracing) }
         calculate()
     }
 
@@ -271,6 +296,11 @@ class ColumnViewModel @Inject constructor(
                 FieldSpec("preferredDiameter", state.preferredDiameter, FieldKind.POSITIVE_INT),
                 // Custom rebar (auto-optimise off): the bar count is required, not guessed.
                 FieldSpec("manualNumBars", state.manualNumBars, FieldKind.POSITIVE_INT, group = "manualRebar")
+            ) + listOfNotNull(
+                // The out-of-plane effective length is OPTIONAL: blank is not an error, it is the state the engine reports
+                // as not checked and names He_b for. Entered, it has to be a positive number like every other length here.
+                if (state.outOfPlaneHe.isBlank()) null
+                else FieldSpec("outOfPlaneHe", state.outOfPlaneHe, FieldKind.POSITIVE)
             ),
             activeGroups = (if (state.autoOptimize) emptySet() else setOf("manualRebar")) +
                 (if (state.loadCombination == LoadCombination.DEAD_ONLY) emptySet() else setOf("live"))
@@ -310,6 +340,11 @@ class ColumnViewModel @Inject constructor(
         // Inclination from vertical. 0 leaves the design exactly as it is for a vertical column.
         val inclinationDegVal = checked.value("inclinationDeg")
         val horizontalKnVal = checked.value("horizontalKn")
+        // The declared out-of-plane effective length, mm. A blank field stays null: the engine then reports the direction
+        // as not checked and names He_b, instead of taking the in-plane length for the other side.
+        val outOfPlaneHeMm = state.outOfPlaneHe.trim().toDoubleOrNull()
+        val outOfPlaneBracing = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
+            .bracingOf(state.outOfPlaneBracing)
         val manualBars = checked.valueOrNull("manualNumBars")?.toInt()
         // Pu from the combination of the selected code (factors and clauses are in LoadCombination.getLoadFactors).
         val adjustedPu = gammaD * deadKn + gammaL * liveKn
@@ -320,6 +355,7 @@ class ColumnViewModel @Inject constructor(
             bracing = state.bracing, endCondition = state.endCondition,
             inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH,
             horizontalKn = horizontalKnVal,
+            outOfPlaneHeMm = outOfPlaneHeMm, outOfPlaneBracing = state.outOfPlaneBracing,
             connectedSlab = state.connectedSlab, hasCap = state.hasCap,
             designCode = state.designCode, loadCombination = state.loadCombination,
             gammaD = gammaD, gammaL = gammaL, adjustedPu = adjustedPu,
@@ -342,7 +378,8 @@ class ColumnViewModel @Inject constructor(
                     hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = dia,
                     autoOptimize = true, manualNumBars = null, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
-                    inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal
+                    inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
+                    outOfPlaneHeMm = outOfPlaneHeMm, outOfPlaneBracing = outOfPlaneBracing
                 )
                 val fitIn = com.civileg.app.domain.calculations.column.ColumnBarFit.Input(
                     code = if (engineCode == DesignCode.ECP) com.civileg.app.domain.calculations.column.ColumnBarFit.Code.ECP
@@ -403,7 +440,8 @@ class ColumnViewModel @Inject constructor(
                     hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = useDia,
                     autoOptimize = false, manualNumBars = useBars, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
-                    inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal
+                    inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
+                    outOfPlaneHeMm = outOfPlaneHeMm, outOfPlaneBracing = outOfPlaneBracing
                 )
                 
                 // Validate consistency & Dead Load (Axial logic)
@@ -666,22 +704,41 @@ class ColumnViewModel @Inject constructor(
                         "${String.format("%.1f", res.shearOnAxisKn)} kN - designed to ECP 203/2025 4-2-2-1: q_u = ${String.format("%.2f", d.qU)} N/mm\u00B2, q_cu = ${String.format("%.2f", d.qCu)} N/mm\u00B2 (Eq [4-30] with the axial factor \u03b4c = ${String.format("%.3f", d.deltaC)} of [4-31]), q_su = ${String.format("%.2f", d.qSu)} N/mm\u00B2, A_st/s = ${String.format("%.3f", d.requiredSteelPerSpacingMm2PerMm)} mm\u00B2/mm, $verdict"
                     }
                 }
+                val inPlaneCheck = res.safetyChecks.firstOrNull { it.name == "Slenderness" }
+                val inPlaneBand = when {
+                    res.slendernessClass != null -> res.slendernessClass.name
+                    res.isSlender -> "Slender"
+                    else -> "Short"
+                }
+                val inPlaneSlendernessRow = String.format("%.1f", res.slenderness) +
+                    (inPlaneCheck?.let { " (limit ${String.format("%.1f", it.limit)})" } ?: "") +
+                    " " + inPlaneBand +
+                    if (res.slendernessAssessed) "" else " (checked as braced: bracing condition and end condition not entered)"
+                // The second direction is printed whether or not it was checked: when He_b was not entered the row names
+                // the missing field, because a row that vanishes leaves the reader unable to see what was not checked.
+                val outOfPlaneSlendernessRow = if (res.outOfPlaneAssessed) {
+                    String.format("%.1f", res.lambdaOutOfPlane) +
+                        " (limit ${String.format("%.1f", res.outOfPlaneShortLimit)}) " +
+                        (res.outOfPlaneClass?.name ?: if (res.outOfPlaneSlender) "Slender" else "Short")
+                } else {
+                    val missing = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
+                        .decode(res.outOfPlaneNotAssessedInputs)
+                        .joinToString(" and ") {
+                            if (it == com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.KEY_OUT_OF_PLANE_HE)
+                                "He_b was not entered" else "the minor-axis bracing condition was not entered"
+                        }
+                    "$missing, so the out-of-plane direction was not checked"
+                }
                 val resultsMap = mutableMapOf(
                     "Status" to out.status.label,
                     "Axial Capacity" to out.axialCapacityText,
                     "Reinforcement" to res.reinforcement.barString,
                     "Stirrups" to if (res.shearOnAxisKn > 0.0) "${res.stirrups.description} (from the column rules, not from the shear above)" else res.stirrups.description,
-                    // The number is always printed: it is computed for every ECP column. When the bracing condition or the
-                    // end condition was not entered the row says so in plain words, because a blank or a "not assessed"
-                    // leaves the reader unable to see what the column was checked against.
-                    "Slenderness Ratio" to String.format("%.1f", res.slenderness) +
-                        if (res.slendernessAssessed) "" else " (checked as braced: bracing condition and end condition not entered)",
-                    "Slenderness Class" to when {
-                        res.slendernessClass != null -> res.slendernessClass.name
-                        else -> "not recorded (saved before the band existed)"
-                    },
-                    "Is Slender" to (if (res.isSlender) "Yes" else "No") +
-                        if (res.slendernessAssessed) "" else " (checked as braced)",
+                    // Both directions, each with its number, its limit and its band. One governing number is how a ratio
+                    // built from one direction's length and the other direction's side came to be printed as the answer
+                    // for both, so neither direction is summarised away here.
+                    "Slenderness in plane" to inPlaneSlendernessRow,
+                    "Slenderness out of plane" to outOfPlaneSlendernessRow,
                     "Inclination from vertical" to if (res.inclinationDeg > 0.0) "${String.format("%.2f", res.inclinationDeg)} deg" else "0 (vertical column)",
                     "Member length along the axis" to if (res.inclinationDeg > 0.0) "${String.format("%.1f", res.axisLengthMm)} mm" else "not applicable (vertical)",
                     "Shear on the section from the vertical load" to shearDesignRow,

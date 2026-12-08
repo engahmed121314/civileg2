@@ -25,6 +25,10 @@ object ColumnSlendernessInputs {
     const val KEY_BRACING = "BRACING"
     const val KEY_END_CONDITION = "END_CONDITION"
 
+    /** The same, for the OTHER direction: the declared effective length He_b, and the minor-axis bracing (ECP only). */
+    const val KEY_OUT_OF_PLANE_HE = "OUT_OF_PLANE_HE"
+    const val KEY_OUT_OF_PLANE_BRACING = "OUT_OF_PLANE_BRACING"
+
     private val BRACING = setOf(BRACED, UNBRACED)
     private val END_CONDITIONS = setOf(FIXED_FIXED, FIXED_PINNED, PINNED_PINNED)
 
@@ -49,6 +53,26 @@ object ColumnSlendernessInputs {
         val missing = ArrayList<String>(2)
         if (bracing == null) missing += KEY_BRACING
         if (alpha1 == null || alpha2 == null) missing += KEY_END_CONDITION
+        return missing
+    }
+
+    /**
+     * The inputs the OUT-OF-PLANE direction needs before it can be checked: the declared effective length He_b in every
+     * code, and the minor-axis bracing condition under ECP, whose Table 6-7 / 6-8 pair is chosen by it. ACI and SBC
+     * compare with 22 whatever the bracing, so the length alone is enough there and the condition is not asked for.
+     *
+     * Decided from what the ENGINE was given, like the in-plane pair above, so the row and the numbers cannot disagree.
+     */
+    fun outOfPlaneMissingKeys(
+        code: com.civileg.app.domain.entities.DesignCode,
+        declaredHeMm: Double?,
+        bracingOut: com.civileg.app.domain.entities.ColumnBracing?
+    ): List<String> {
+        val missing = ArrayList<String>(2)
+        if (declaredHeMm == null || declaredHeMm <= 0.0) missing += KEY_OUT_OF_PLANE_HE
+        if (code == com.civileg.app.domain.entities.DesignCode.ECP && bracingOut == null) {
+            missing += KEY_OUT_OF_PLANE_BRACING
+        }
         return missing
     }
 

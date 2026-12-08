@@ -1264,7 +1264,7 @@
     <string name="column_load_combo_dead_only">أحمال ميتة فقط</string>
     <string name="column_load_combo_dead_live">ميت + حي</string>
     <string name="column_section_props">خصائص القطاع</string>
-    <string name="column_width_t_mm">العرض (t) مم</string>
+    <string name="column_width_t_mm">العرض (b) مم</string>
     <string name="column_depth_t_mm">العمق (t) مم</string>
     <string name="column_fcu_label">مقاومة الخرسانة fcu (MPa)</string>
     <string name="column_fy_label">مقاومة الحديد fy (MPa)</string>
@@ -2645,6 +2645,15 @@
     <string name="column_end_fixed_pinned">مثبت - مفصلي</string>
     <string name="column_end_pinned_pinned">مفصلي - مفصلي</string>
     <string name="column_slenderness_alpha_note">α من معادلة 6-35: 1 للطرف المثبت، 10 للمفصلي. الطول الفعال من معادلات 6-33 / 6-34 في EcpColumnRules.</string>
+    <!-- الاتجاه الثاني للعمود: طول انبعاج خارج المستوى يُدخله المهندس، ويُفحص حسب الكود. -->
+    <string name="column_out_of_plane_title">الاتجاه خارج المستوى (الاتجاه الثاني)</string>
+    <string name="column_out_of_plane_required">مُدخل وليس مشتقًا: لا يمكن لأي تحليل في المستوى أن يعطي هذا الطول. وإذا تُرك فارغًا لا يُفحص الاتجاه ويكون التصميم في المستوى فقط</string>
+    <string name="column_out_of_plane_he">He_b، الطول الفعال خارج المستوى (مم)</string>
+    <string name="column_out_of_plane_bracing">تقيد المحور الأصغر (جدول 6-7 / جدول 6-8)</string>
+    <string name="column_out_of_plane_row">النحافة خارج المستوى</string>
+    <string name="column_out_of_plane_not_checked_he">لم يُدخل He_b، لذلك لم يُفحص الاتجاه خارج المستوى</string>
+    <string name="column_out_of_plane_not_checked_both">لم يُدخل He_b ولا حالة تدعيم المحور الأصغر، لذلك لم يُفحص الاتجاه خارج المستوى</string>
+    <string name="column_out_of_plane_not_checked_bracing">لم تُدخل حالة تدعيم المحور الأصغر، لذلك لم يُفحص الاتجاه خارج المستوى</string>
     <string name="column_slenderness_not_assessed">غير محسوب</string>
     <string name="column_slenderness_missing_prefix">غير محسوب: </string>
     <string name="column_slenderness_missing_suffix"> لم يُدخل.</string>
