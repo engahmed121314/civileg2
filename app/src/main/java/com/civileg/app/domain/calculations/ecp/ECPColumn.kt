@@ -42,7 +42,9 @@ class ECPColumn : ColumnDesign {
         // ECP 203-2025 Eq 4-12-a, tied columns with e <= max(0.05t, 20 mm) (Eq 4-11, same page):
         // Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu(applied).
         // Pure-axial capacity only; it does not cover columns with larger eccentricity.
-        // The fy <= 420 N/mm2 cap applied below is the app's, not stated on that page.
+        // The fy <= 420 N/mm2 cap applied below is the code's, not the app's: the symbol list printed with
+        // Eq 4-12 states that the yield stress of the longitudinal steel shall not exceed 420 N/mm2, and the same
+        // cap for fyp.
         val fyEff = minOf(fy, 420.0)
         val designCapacity = 0.35 * fcu * (Ag - Ast) + 0.67 * fyEff * Ast
         InputGuard.finite("axialCapacity", designCapacity / 1000.0)
