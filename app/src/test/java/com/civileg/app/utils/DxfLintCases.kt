@@ -213,5 +213,22 @@ object DxfLintCases {
         }
     )
 
-    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + plan + other
+    // ---- Seismic ----
+    private val seismic = listOf(
+        // The page's own run: 5 storeys at 3.0 m, W = 5000 kN, zone 3, soil C, R 5.00 with 6-8-2-2 unconfirmed.
+        LintCase("seismic sheet ECP 5 storeys 3.0 m W 5000 kN") {
+            SeismicDxfSheet.build(SeismicSheetFixtures.ecpFiveStoreys())!!
+        },
+        // A taller building: the elevation scale drops and the storey table grows, the layout the lint must hold too.
+        LintCase("seismic sheet ECP 20 storeys 3.0 m W 20000 kN") {
+            SeismicDxfSheet.build(SeismicSheetFixtures.ecp(storeys = 20, storeyHeightM = 3.0, weightKn = 20000.0))!!
+        },
+        // Storeys of different heights: the elevation's levels are uneven and the result table has to say the storey
+        // height varies instead of printing one of them.
+        LintCase("seismic sheet ECP 3 storeys 3.0 4.0 3.0 m W 3000 kN") {
+            SeismicDxfSheet.build(SeismicSheetFixtures.ecpVariedHeights(listOf(3.0, 4.0, 3.0), 3000.0))!!
+        }
+    )
+
+    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + plan + other + seismic
 }
