@@ -462,3 +462,15 @@ Two cells do not reproduce within rounding: fcu 40 / fy 420 computes 44.2 agains
 A modifier in the app that has no page behind it is a finding, but only after the page that would carry it has been read. Twice on the development-length row a factor looked invented on one page and was settled by the next: the excess-As reduction in the rebar tool was absent from printed 4-50 and permitted explicitly by item (ز) on printed 4-51, so the app was right and the reading was incomplete; the confinement factor in the same file was absent from both pages and left with the file it lived in.
 
 The rule: a clause runs until its next heading, and a page break is not a clause boundary. Read forward to the next heading before concluding that a factor, a minimum or an exclusion does not exist.
+
+## SBC 304-CR-18 6.6.5 — redistribution of moments (read 2026-12-08)
+
+Clause **6.6.5**, printed page **38** of SBC 304-CR-18 (PDF page 57 of the held scan; footer "SBC 304-CR-18" and the page number 38). **6.6.4 is slenderness, not redistribution** - the deleted rebar/beam code cited 6.6.4 for redistribution, which is the neighbouring clause.
+
+- 6.6.5.1: redistribution is permitted only for continuous flexural members, and only where the moments were calculated by elastic theory - not where the approximate values of 6.5 are used, not where 6.8 applies, not for two-way slabs with pattern loading under 6.4.3.3 - and only if (a) the members are continuous and (b) epsilon_t is at least 0.0075 at the section where the moment is reduced.
+- 6.6.5.2: for prestressed members the moments include those from factored loads and from reactions induced by prestressing.
+- 6.6.5.3: at the reduced section the redistribution shall not exceed the lesser of 1000 epsilon_t per cent and 20 per cent.
+- 6.6.5.4: the reduced moment is used to calculate redistributed moments at all other sections within the spans, so that static equilibrium is maintained for each loading arrangement.
+- 6.6.5.5: shears and support reactions are calculated from static equilibrium considering the redistributed moments.
+
+**No live consumer.** Nothing in the app redistributes moments now; this entry is for the record and for any future row. A flat percentage with no epsilon_t check, and a reduced support moment with no corresponding increase in the span, is what this clause forbids: 6.6.5.3 caps the amount and 6.6.5.4 requires equilibrium to be restored across the spans.
