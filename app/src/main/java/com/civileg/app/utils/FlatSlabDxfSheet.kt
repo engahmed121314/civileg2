@@ -50,7 +50,13 @@ object FlatSlabDxfSheet {
         concreteLabel: String,
         bbsEntries: List<BbsEntry> = emptyList(),
         /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). */
-        warnings: List<String> = emptyList()
+        warnings: List<String> = emptyList(),
+        /**
+         * The analysis named on the sheet. The caller resolves it per code: ECP 203 has no "Direct Design
+         * Method", so its engine passes the empirical analysis' own name. Defaults to the enum name, which is
+         * what the ACI and SBC sheets have always printed.
+         */
+        methodLabel: String = input.designMethod.displayName
     ): DxfDrawable = DxfDrawable { ex ->
         val lx = input.lx
         val ly = input.ly
@@ -323,7 +329,7 @@ object FlatSlabDxfSheet {
         notes.add("CODE: $codeLabel")
         notes.add("CONCRETE: $concreteLabel; STEEL: fy = %.0f MPa; COVER: %.0f mm".format(input.fy, cover))
         notes.add("SLAB: %.0f mm".format(t) + if (hasDrop) "; DROP PANEL: %.0f mm".format(input.dropThickness) else "")
-        notes.add("METHOD: ${input.designMethod.displayName}; PANEL: ${input.panelType.displayName}; STRIP WIDTHS PER CALC")
+        notes.add("METHOD: $methodLabel; PANEL: ${input.panelType.displayName}; STRIP WIDTHS PER CALC")
         if (res.punchingReinforcement != null && res.punchingReinforcement.bars > 0) {
             notes.add("STUD RING SCHEMATIC - COUNT AND SPACING FROM THE PUNCHING CALC; LAYOUT PER DESIGNER")
         } else if (!res.punchingShearOk) {
