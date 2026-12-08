@@ -14,10 +14,14 @@ import com.civileg.app.domain.entities.StirrupZone
  * six times the diameter of the smallest longitudinal bar, and so = 100 + (350 - hx)/3, with so not over 150 mm and not
  * taken under 100 mm.
  *
- * The two numbers are computed here once, from the code's own text, so the page, the drawing and the schedule read the
- * same pair. No other code's confined length is held: ACI's print in hand is the inch edition, so 450 mm there would be
- * a conversion rather than a printed value, and the ECP confined length has not been read off the print. Those codes get
- * no zone from this object and the page says why.
+ * ECP 203-2025 6-8-1-3 (و) gives the same pair for an Egyptian column: lo is the largest of one-sixth of the clear
+ * height, the larger section dimension and 500 mm, and the spacing inside it is so of 6-8-2-2-6 (أ). Those two rules
+ * live in [InclinedColumnDetailing], which the inclined member already reads; [ecp] takes them from there rather than
+ * writing them again, so a vertical column and an inclined one cannot be given two different zones.
+ *
+ * The numbers are computed here once, so the page, the drawing and the schedule read the same pair. ACI gets no zone
+ * from this object: its print in hand is the inch edition, so a metric limit there would be a conversion rather than a
+ * printed value, and the page says why.
  */
 object SeismicColumnConfinement {
 
@@ -47,6 +51,44 @@ object SeismicColumnConfinement {
         return Zone(
             confinedLengthMm = SBCColumn.confinedLengthLo(depthMm, clearSpanMm),
             tieSpacingMm = SBCColumn.hoopSpacingLimit(minimumDimensionMm, smallestLongitudinalBarMm, hxMm)
+        )
+    }
+
+    /**
+     * The confined length and the tie spacing inside it for an ECP 203-2025 column of a special moment frame.
+     *
+     * 6-8-1-3 (و) gives the length, the largest of Ho/6, the larger section dimension and 500 mm, measured from the
+     * beam-column interface at each end; 6-8-2-2-6 (أ) gives the spacing inside it. Both come from
+     * [InclinedColumnDetailing], so this and the inclined member read one rule, not two.
+     *
+     * @param clearHeightMm Ho, the clear height of the column, in mm
+     * @param largerSectionMm the larger cross-sectional dimension
+     * @param smallerSectionMm the smaller cross-sectional dimension, which the spacing takes half of
+     * @param smallestLongitudinalBarMm the smallest longitudinal bar diameter
+     * @param tieDiameterMm the tie diameter
+     * @param fyMpa the steel yield strength, which selects the 8 db or the 6 db term
+     */
+    fun ecp(
+        clearHeightMm: Double,
+        largerSectionMm: Double,
+        smallerSectionMm: Double,
+        smallestLongitudinalBarMm: Double,
+        tieDiameterMm: Double,
+        fyMpa: Double
+    ): Zone {
+        if (clearHeightMm <= 0.0 || largerSectionMm <= 0.0 || smallerSectionMm <= 0.0 ||
+            smallestLongitudinalBarMm <= 0.0 || tieDiameterMm <= 0.0 || fyMpa <= 0.0
+        ) {
+            return Zone(0.0, 0.0)
+        }
+        return Zone(
+            confinedLengthMm = InclinedColumnDetailing.criticalLength(clearHeightMm, largerSectionMm).second,
+            tieSpacingMm = InclinedColumnDetailing.tieSpacingInsideZone(
+                smallestBarMm = smallestLongitudinalBarMm,
+                tieDiameterMm = tieDiameterMm,
+                smallerSectionMm = smallerSectionMm,
+                fyMpa = fyMpa
+            )
         )
     }
 

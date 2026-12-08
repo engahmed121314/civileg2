@@ -1708,19 +1708,30 @@ class CalculatorEngine @Inject constructor(
 
         val isSafe = res.isSafe && axialSafe && momentSafe && ratioSafe && secondOrderWithinLimit
 
-        // SBC 304-CR-18 18.7.5.1 gives the confined length and 18.7.5.3 the spacing inside it. Both are computed
-        // once, in SeismicColumnConfinement, so the page, the drawing and the schedule cannot disagree about
-        // either number. hx is not recorded by any layout in this result, so the spacing is taken at so's 100 mm
-        // floor, which is never above the so a known hx would give. ACI and ECP carry no zone: the ACI print in
-        // hand is the inch edition, so its metric limits would be conversions, and the ECP length has not been
-        // read off the print.
-        val seismicZone = if (specialMomentFrameColumn)
-            SeismicColumnConfinement.sbc(
+        // Each code's own text gives the pair: SBC 304-CR-18 18.7.5.1 the confined length and 18.7.5.3 the spacing
+        // inside it, ECP 203-2025 6-8-1-3 (و) the length and 6-8-2-2-6 (أ) the spacing. Both are computed once, in
+        // SeismicColumnConfinement, so the page, the drawing and the schedule cannot disagree about either number.
+        // hx is not recorded by any layout in this result, so the SBC spacing is taken at so's 100 mm floor, which is
+        // never above the so a known hx would give. ACI carries no zone: its print in hand is the inch edition, so a
+        // metric limit there would be a conversion rather than a printed value.
+        val seismicZone = when {
+            !isSeismic -> SeismicColumnConfinement.Zone(0.0, 0.0)
+            domainCode == DesignCode.SBC -> SeismicColumnConfinement.sbc(
                 depthMm = maxOf(width, depth),
                 minimumDimensionMm = minOf(width, depth),
                 clearSpanMm = memberLengthMm,
                 smallestLongitudinalBarMm = res.barDiameter.toDouble()
-            ) else SeismicColumnConfinement.Zone(0.0, 0.0)
+            )
+            domainCode == DesignCode.ECP -> SeismicColumnConfinement.ecp(
+                clearHeightMm = memberLengthMm,
+                largerSectionMm = maxOf(width, depth),
+                smallerSectionMm = minOf(width, depth),
+                smallestLongitudinalBarMm = res.barDiameter.toDouble(),
+                tieDiameterMm = res.tiesDiameter,
+                fyMpa = fy
+            )
+            else -> SeismicColumnConfinement.Zone(0.0, 0.0)
+        }
 
         return ColumnResult(
             width = width, depth = depth, pu = puDesign, mx = designMx, my = designMy,

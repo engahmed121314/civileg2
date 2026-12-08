@@ -319,9 +319,15 @@ fun ColumnScreen(
                         if (uiState.isSeismic) {
                             val loMm = uiState.result?.confinementLength ?: 0.0
                             val tieSpacingMm = uiState.result?.confinementTieSpacing ?: 0.0
-                            val zoneText = if (loMm > 0.0 && tieSpacingMm > 0.0)
-                                stringResource(R.string.column_confinement_zone, loMm, tieSpacingMm)
-                            else stringResource(R.string.column_confinement_zone_unheld)
+                            // Each code's row carries that code's own clause numbers. A code whose confined
+                            // length the app does not hold says so instead of printing a number.
+                            val zoneText = when {
+                                loMm <= 0.0 || tieSpacingMm <= 0.0 ->
+                                    stringResource(R.string.column_confinement_zone_unheld)
+                                uiState.designCode == DesignCode.ECP ->
+                                    stringResource(R.string.column_confinement_zone_ecp, loMm, tieSpacingMm)
+                                else -> stringResource(R.string.column_confinement_zone, loMm, tieSpacingMm)
+                            }
                             AppText(
                                 zoneText,
                                 style = MaterialTheme.typography.labelSmall,
