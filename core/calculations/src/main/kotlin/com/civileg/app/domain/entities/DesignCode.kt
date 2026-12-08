@@ -11,15 +11,15 @@ enum class DesignCode(val displayName: String, val version: String) : Parcelable
     ACI("American Code", "ACI 318 (edition not verified)"),
     SBC("Saudi Code", "SBC 304 (edition not verified)");
 
-    fun getDeadLoadFactor(): Double = when(this) {
-        ECP -> 1.4
-        ACI, SBC -> 1.2
-    }
+    /**
+     * SBC 301-CR-2018 Eq 2-1: the combination is 1.4D + 1.7L. The 1.2D + 1.6L pair is Exception 1 and
+     * applies only where a special inspection professional is employed and approved, so it is not the
+     * default. ACI 318 keeps its own 1.2D + 1.6L (5.3.1). The factors live in CodeProvisions, so this
+     * reads them there rather than restating them: two sources for one factor is how they drifted.
+     */
+    fun getDeadLoadFactor(): Double = CodeProvisions.forCode(this).loadFactorDead
 
-    fun getLiveLoadFactor(): Double = when(this) {
-        ECP -> 1.6
-        ACI, SBC -> 1.6
-    }
+    fun getLiveLoadFactor(): Double = CodeProvisions.forCode(this).loadFactorLive
 
     companion object {
         fun fromDisplayName(name: String): DesignCode {

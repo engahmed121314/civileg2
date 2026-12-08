@@ -32,8 +32,8 @@ object CodeProvisions {
      */
     data class Provisions(
         // ── توليفات الأحمال (D + L) ──
-        val loadFactorDead: Double,          // ECP 1.4 / ACI,SBC 1.2
-        val loadFactorLive: Double,          // 1.6 للجميع
+        val loadFactorDead: Double,          // ECP 1.4 / ACI 1.2 / SBC 1.4 (1.2 only under the SBC 301 exception)
+        val loadFactorLive: Double,          // ECP 1.6 / ACI 1.6 / SBC 1.7 (1.6 only under the SBC 301 exception)
         // ── منهجية المقاومة ──
         val flexureApproach: FlexureApproach,
         val gammaC: Double,                  // ECP 1.5 / ACI,SBC 1.0 (لا تُطبق)
@@ -56,7 +56,11 @@ object CodeProvisions {
         val refColumnAxial: String
     )
 
-    fun forCode(code: DesignCode): Provisions = when (code) {
+    /**
+     * @param specialInspection SBC 301-CR-2018 Eq 2-1 Exception 1 (1.2D + 1.6L). Default false, so the
+     *   standard combination applies everywhere; no screen sets it today.
+     */
+    fun forCode(code: DesignCode, specialInspection: Boolean = false): Provisions = when (code) {
         DesignCode.ECP -> Provisions(
             loadFactorDead = 1.4, loadFactorLive = 1.6,
             flexureApproach = FlexureApproach.PARTIAL_FACTORS,
@@ -86,7 +90,11 @@ object CodeProvisions {
             refColumnAxial = CodeReference.ACI.COLUMN_AXIAL
         )
         DesignCode.SBC -> Provisions(
-            loadFactorDead = 1.2, loadFactorLive = 1.6,
+            // SBC 301-CR-2018 Eq 2-1: 1.4D + 1.7L is the combination. The 1.2D + 1.6L pair is Exception 1
+            // and applies only where a special inspection professional is employed and approved, so it is
+            // reachable only through the flag and is never the default.
+            loadFactorDead = if (specialInspection) 1.2 else 1.4,
+            loadFactorLive = if (specialInspection) 1.6 else 1.7,
             flexureApproach = FlexureApproach.PHI_STRENGTH,
             gammaC = 1.0, gammaS = 1.0,
             phiFlexure = 0.9, phiShear = 0.75,

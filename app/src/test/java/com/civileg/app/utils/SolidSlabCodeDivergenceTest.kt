@@ -78,18 +78,18 @@ class SolidSlabCodeDivergenceTest {
 
     @Test
     fun `factored panel load is code specific`() {
-        // ECP 203 2-3-1: 1.4D + 1.6L | SBC 304 5.3: 1.2D + 1.6L
+        // ECP 203 2-3-1: 1.4D + 1.6L | SBC 301-CR-2018 Eq 2-1: 1.4D + 1.7L (1.2D + 1.6L is Exception 1, special inspection only) | ACI 318 5.3.1: 1.2D + 1.6L
         assertEquals("ECP", 1.4 * 6.0 + 1.6 * 3.0, twoWay(DesignCode.ECP).totalLoad, 1e-9)
-        assertEquals("SBC", 1.2 * 6.0 + 1.6 * 3.0, twoWay(DesignCode.SBC).totalLoad, 1e-9)
+        assertEquals("SBC", 1.4 * 6.0 + 1.7 * 3.0, twoWay(DesignCode.SBC).totalLoad, 1e-9)
         assertEquals("ACI", 1.2 * 6.0 + 1.6 * 3.0, twoWay(DesignCode.ACI).totalLoad, 1e-9)
     }
 
     @Test
     fun `two-way display moments follow each engine's own convention`() {
         // ECP: ratio = 1.25 -> ECP 203-2020 6-1-2-6-3 / Table 6-1 / Eq 6-8: alpha = 0.5*1.25 - 0.15 = 0.475, beta = 0.35/1.5625 = 0.224; simply supported span -> d = 8 (Eq 6-7a): short 0.475/8 = 0.059375, long 0.224/8 = 0.028.
-        // SBC: Mx = wu lx^2/8 (strip, 8.2.1), My = 0.
+        // SBC: Mx = wu lx^2/8 (strip, 8.2.1), My = 0. wu = 1.4 x 6 + 1.7 x 3 = 13.5 kN/m2 (SBC 301-CR-2018 Eq 2-1).
         val wuEcp = 1.4 * 6.0 + 1.6 * 3.0
-        val wuSbc = 1.2 * 6.0 + 1.6 * 3.0
+        val wuSbc = 1.4 * 6.0 + 1.7 * 3.0
         assertEquals("ECP Mx", 0.059375 * wuEcp * 16.0, twoWay(DesignCode.ECP).momentX, 1e-9)
         assertEquals("ECP My", 0.028 * wuEcp * 25.0, twoWay(DesignCode.ECP).momentY, 1e-9)
         assertEquals("SBC Mx", wuSbc * 16.0 / 8.0, twoWay(DesignCode.SBC).momentX, 1e-9)
@@ -98,10 +98,10 @@ class SolidSlabCodeDivergenceTest {
 
     @Test
     fun `SBC two-way short strip steel matches the hand calculation`() {
-        // wu = 1.2*6 + 1.6*3 = 12.0 kN/m2, Mx = 12*4^2/8 = 24 kN.m/m, f'c = 24 (entered), d = 150 - 20 - 12/2 = 124 mm.
-        // Rn = 24e6/(0.9*1000*124^2) = 1.7344, rho = 0.85*24/420*(1 - sqrt(1 - 2*1.7344/20.4)) = 0.004321, As = 535.9 mm2/m (strain 0.0257 >= 0.005, phi 0.9).
-        // As,min = 0.0018*1000*150 = 270 (Table 8.6.1.1) is below, so 535.9 governs.
-        assertEquals(535.87, requiredSteel(twoWay(DesignCode.SBC)), 0.05)
+        // wu = 1.4*6 + 1.7*3 = 13.5 kN/m2 (SBC 301-CR-2018 Eq 2-1), Mx = 13.5*4^2/8 = 27 kN.m/m, f'c = 24 (entered), d = 150 - 20 - 12/2 = 124 mm.
+        // Rn = 27e6/(0.9*1000*124^2) = 1.95109, rho = 0.85*24/420*(1 - sqrt(1 - 2*1.95109/20.4)) = 0.0048918, As = 606.58 mm2/m (strain 0.0223 >= 0.005, phi 0.9).
+        // As,min = 0.0018*1000*150 = 270 (Table 8.6.1.1) is below, so 606.58 governs.
+        assertEquals(606.58, requiredSteel(twoWay(DesignCode.SBC)), 0.05)
     }
 
     @Test
@@ -115,7 +115,7 @@ class SolidSlabCodeDivergenceTest {
     fun `too-thin slab is never reported complete`() {
         // 4 m simply supported span: ECP 203-2025 needs >=114.3 mm (a/35): 100 mm FAILS.
         // SBC: Table 7.3.1.1 l/20 = 200 mm is an exemption from the deflection calculation (7.3.1.1), not a pass/fail limit,
-        // so 100 mm is not a numeric failure (strength: d = 74, As = 996 mm2/m, strain 0.0062, phi Vc = 46.2 kN/m vs Vu = 24) but the result is INCOMPLETE (deflection NOT ASSESSED).
+        // so 100 mm is not a numeric failure (strength: wu = 1.4x6 + 1.7x3 = 13.5 kN/m2, d = 74, Mx = 13.5x16/8 = 27 kN.m/m, As ~ 1150 mm2/m at phi ~ 0.90, phi Vc = 46.2 kN/m vs Vu = 27) but the result is INCOMPLETE (deflection NOT ASSESSED).
         for (code in designCodes) {
             val r = twoWay(code, ts = 100.0)
             assertFalse("$code: a 100 mm slab over 4 m is never a complete verdict", r.verdictComplete)
