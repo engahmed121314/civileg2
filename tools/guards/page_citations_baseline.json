@@ -42,7 +42,6 @@
   "app/src/test/java/com/civileg/app/domain/calculations/aci/AISCSteelShearLagTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/base/HordiDeemedToSatisfyDirectionTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/base/SolidSlabDeemedToSatisfyTest.kt": 1,
-  "app/src/test/java/com/civileg/app/domain/calculations/detailing/SlabBarDetailingTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECP2025ConcreteShearTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPAdvancedColumnBiaxialTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPAdvancedColumnPunchingTest.kt": 1,
