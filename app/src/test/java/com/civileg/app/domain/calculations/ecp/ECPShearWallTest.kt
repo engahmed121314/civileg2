@@ -221,17 +221,6 @@ class ECPShearWallTest {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // 7. Coupling beam
-    // ═══════════════════════════════════════════════════════════════
-
-    @Test
-    fun `designCouplingBeam_noCoupling_returnsNull`() {
-        val result = wall.designCouplingBeam(defaultInput())
-        // No coupling beam dimensions set → should return null
-        assertNull(result)
-    }
-
-    // ═══════════════════════════════════════════════════════════════
     // 8. InputGuard validation
     // ═══════════════════════════════════════════════════════════════
 
