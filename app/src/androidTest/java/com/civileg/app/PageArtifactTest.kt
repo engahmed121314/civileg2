@@ -48,7 +48,7 @@ class PageArtifactTest {
         val k = SampleKit(rule, "page/$page")
         k.step("page $page") {
             when (page) {
-                "stair" -> stair(k)
+                "stairs" -> stairs(k)
                 "footing" -> footing(k)
                 else -> throw AssertionError(
                     "no artifact case is wired for page '$page': add it to page() in PageArtifactTest " +
@@ -61,10 +61,11 @@ class PageArtifactTest {
     }
 
     /**
-     * Staircases. The route and the field tags are the ones DrawingSampleUiTest already drives on a
-     * device; this adds the drawing the page exports and the input-change run beside them.
+     * Staircases. The page id is the app's own route ("stairs", Screen.kt) and the sweep's pageId, so a
+     * page closes under one name everywhere. The field tags are the ones DrawingSampleUiTest already
+     * drives on a device; this adds the drawing the page exports and the input-change run beside them.
      */
-    private fun stair(k: SampleKit) {
+    private fun stairs(k: SampleKit) {
         k.open("home_stair")
         for ((id, value) in listOf(
             "span" to "4.0", "riser" to "150", "tread" to "300", "deadLoad" to "5.0",

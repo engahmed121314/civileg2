@@ -42,8 +42,10 @@ jobs:
           REQUESTED: ${{ inputs.page }}
         run: |
           set -eu
-          # One list, one place. A page id here must also have a branch in PageArtifactTest.page().
-          PAGES="stair footing"
+          # One list, one place. A page id here must also have a branch in PageArtifactTest.page(),
+          # and it must be the app's own route (Screen.kt) so the artifact, the sweep's pageId and the
+          # row that closes all carry one name: stairs, footing, beam, column, slab, flat_slab, ...
+          PAGES="stairs footing"
           REQ="${REQUESTED:-all}"
           if [ -z "$REQ" ] || [ "$REQ" = "all" ]; then
             LIST="$PAGES"
@@ -149,6 +151,6 @@ jobs:
           CODE=${CODE:-3}
           cat "$FILE" 2>/dev/null || echo "no result.txt: the page test never wrote anything"
           if [ "$CODE" != "0" ]; then
-            echo "::error::page ${{ matrix.page }} is not complete (exit $CODE): screenshot, PDF and DXF with a green test are required, and on a page whose sheet is a tracked claim, no text stacked on text in the PDF or the DXF"
+            echo "::error::page ${{ matrix.page }} is not complete (exit $CODE): 0 complete, 2 incomplete, 3 nothing came back, 4 text stacked on text on a tracked sheet, 5 the sheet check did not run. See result.txt and 04-overlaps.txt in the artifact."
             exit 1
           fi
