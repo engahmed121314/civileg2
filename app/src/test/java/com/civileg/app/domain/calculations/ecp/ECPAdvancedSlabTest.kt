@@ -163,4 +163,55 @@ class ECPAdvancedSlabTest {
             result.warnings.none { it.contains("Deflection limit exceeded") }
         )
     }
+
+    private fun waffleSlab() = SlabType.Waffle(
+        totalThickness = 350.0,
+        ribWidth = 120.0,
+        ribDepth = 250.0,
+        ribSpacing = 600.0,
+        shortSpan = 5.196,
+        longSpan = 5.196,
+        supportConditions = supportConditions
+    )
+
+    /**
+     * The deflection follows the live load the engineer entered. Before this test the check carried a hard-coded
+     * 5.0 kN/m2 and a hard-coded reinforcement ratio, so the number on the card was the same whatever the page said.
+     */
+    @Test
+    fun deflectionFollowsTheEnteredLiveLoad() {
+        val at5 = engine.designSlab(
+            slabType = waffleSlab(), fcu = 30.0, fy = 400.0, deadLoad = 6.0, liveLoad = 5.0,
+            inventory = null, loadCombination = LoadCombination.DEAD_LIVE
+        )
+        val at10 = engine.designSlab(
+            slabType = waffleSlab(), fcu = 30.0, fy = 400.0, deadLoad = 6.0, liveLoad = 10.0,
+            inventory = null, loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        assertTrue(at5.deflectionAssessed && at10.deflectionAssessed)
+        // Not an exact doubling: rho follows the load through the As the flexure result chooses, so Icr moves with
+        // it wherever the 0.5 Ig floor does not govern. What must hold is that the number responds to the load.
+        assertTrue(
+            "the deflection did not follow the entered live load: 5 kN/m2 -> ${at5.deflectionCheck.calculatedDeflection} mm, " +
+                "10 kN/m2 -> ${at10.deflectionCheck.calculatedDeflection} mm",
+            at10.deflectionCheck.calculatedDeflection > at5.deflectionCheck.calculatedDeflection * 1.5
+        )
+    }
+
+    /**
+     * A live load of zero is not a deflection of zero: the check does not run, and the reason names the live load
+     * with the other three inputs. Nothing falls back to a default.
+     */
+    @Test
+    fun zeroLiveLoadDoesNotProduceAZeroDeflection() {
+        val result = engine.designSlab(
+            slabType = waffleSlab(), fcu = 30.0, fy = 400.0, deadLoad = 6.0, liveLoad = 0.0,
+            inventory = null, loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        assertFalse(result.deflectionAssessed)
+        assertTrue(result.deflectionCheck.message.contains("live load 0.0 kN/m2"))
+        assertTrue(result.warnings.none { it.contains("Deflection limit exceeded") })
+    }
 }

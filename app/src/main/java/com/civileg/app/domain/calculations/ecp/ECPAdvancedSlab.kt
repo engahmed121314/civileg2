@@ -58,13 +58,30 @@ class ECPAdvancedSlab {
         // not run, and the reason names the two inputs that produced that.
         val deflectionSpanM = deflectionSpanMetres(slabType)
         val deflectionThicknessMm = deflectionThicknessMillimetres(slabType)
-        val deflectionAssessed = deflectionSpanM > 0.0 && deflectionThicknessMm > 0.0
+        val deflectionSteelMm2PerM = flexureResult.providedReinforcement
+        val deflectionEffectiveDepthMm = deflectionThicknessMm - 26.0
+        // The check runs only on values the engineer supplied or the flexure result chose: a span, a section with an
+        // effective depth, the steel the section actually got, and the live load the engineer entered. There is no
+        // default for any of them - a missing one means the check does not run, and the reason names all four.
+        val deflectionAssessed = deflectionSpanM > 0.0 &&
+            deflectionEffectiveDepthMm > 0.0 &&
+            deflectionSteelMm2PerM > 0.0 &&
+            liveLoad > 0.0
         val deflectionCheck = if (deflectionAssessed) {
-            checkSlabDeflection(slabType, fy, fcu)
+            checkSlabDeflection(
+                spanM = deflectionSpanM,
+                thicknessMm = deflectionThicknessMm,
+                asProvidedMm2PerM = deflectionSteelMm2PerM,
+                liveLoad = liveLoad,
+                fcu = fcu
+            )
         } else {
             DeflectionCheckResult(
                 isSafe = false,
-                message = "No deflection check: the span is $deflectionSpanM m and the thickness is $deflectionThicknessMm mm; the check needs both greater than zero"
+                message = "No deflection check: span $deflectionSpanM m, thickness $deflectionThicknessMm mm " +
+                    "(effective depth $deflectionEffectiveDepthMm mm), provided steel $deflectionSteelMm2PerM mm2/m, " +
+                    "live load $liveLoad kN/m2; the check needs a positive span, a positive effective depth, " +
+                    "a positive steel area and a live load above zero"
             )
         }
         
@@ -534,15 +551,20 @@ class ECPAdvancedSlab {
         is SlabType.Precast -> slab.thickness
     }
 
-    private fun checkSlabDeflection(slab: SlabType, fy: Double, fcu: Double = 25.0): DeflectionCheckResult {
+    private fun checkSlabDeflection(
+        spanM: Double,
+        thicknessMm: Double,
+        asProvidedMm2PerM: Double,
+        liveLoad: Double,
+        fcu: Double
+    ): DeflectionCheckResult {
         // حساب الانحراف حسب ECP 203 البند 6-3
         // δ = 5 × w × L⁴ / (384 × Ec × I)
         // Ec = 4400 × √(fcu) حسب ECP 203 البند 4-1-1-1
         val Ec = 4400.0 * sqrt(fcu)  // MPa
         
-        val thickness = deflectionThicknessMillimetres(slab)
-        
-        val span = deflectionSpanMetres(slab)
+        val thickness = thicknessMm
+        val span = spanM
         
         // Every span on this page is in metres: calculateConcreteVolume multiplies shortSpan * longSpan to get m²,
         // and checkSlabShear takes Vu = totalLoad * span / 2 in kN/m. So the span arrives in metres and is used as
@@ -553,14 +575,14 @@ class ECPAdvancedSlab {
         val d = thickness - 26.0  // cover + bar/2
         
         // عزم القصور للوحدة العرضية (1m × h)
-        // باستخدام نسبة التسليح التقريبية ρ = 0.005
-        val rho = 0.005
+        // ρ من التسليح الذي اختاره الانحناء فعلاً، لا من قيمة مفترضة
+        val rho = asProvidedMm2PerM / (1000.0 * d)
         val n = 200000.0 / (4400.0 * sqrt(fcu))  // معامل النسبة
         val kd = (2.0 * n * rho + sqrt(4.0 * n * n * rho * rho + 4.0 * n * rho)) / 2.0
         val Icr = (1000.0 * (kd * d).pow(3) / 3.0 + n * rho * 1000.0 * d * (d - kd * d).pow(2)).coerceAtLeast(1000.0 * thickness.pow(3) / 12.0 * 0.5)
         
-        // الحمل الحي التقريبي (5 kN/m²)
-        val w_LL = 5.0  // kN/m²
+        // الحمل الحي الذي أدخله المهندس، لا قيمة مفترضة
+        val w_LL = liveLoad  // kN/m²
         // الانحراف الفوري: δ_i = 5 × w × L⁴ / (384 × Ec × Icr)
         val deltaImmediate = 5.0 * w_LL * span_m.pow(4) * 1e12 / (384.0 * Ec * Icr)  // mm
         
