@@ -255,7 +255,7 @@ fun SeismicScreen(
             val floorHeights = List(nFloors) { (it + 1) * floorH }
 
             // ECP: engine carries the selected Ct; the plotted curve is the SAME design
-            // spectrum Sd(T) the base shear comes from (ECP 201 Eq. 8-13), so the plot,
+            // spectrum Sd(T) the base shear comes from (ECP 201 clause 8-4-2-5, Eqs 8-11 to 8-14), so the plot,
             // the result table and the drawing can never disagree.
             val ecpEngine = if (selectedCode == SeismicCodeOption.ECP_201)
                 ECPSeismic(ct = selectedCt, storeys = nFloors, meetsLimitedDuctilityDetailing = detailingMet)
@@ -527,6 +527,11 @@ fun SeismicScreen(
                             onCheckedChange = { detailingMet = it; result = null }
                         )
                     }
+                    AppText(
+                        stringResource(R.string.seismic_ecp_r_meaning),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     AppText(
                         stringResource(R.string.seismic_ecp_detailing_rule),
                         style = MaterialTheme.typography.bodySmall,

@@ -2630,7 +2630,8 @@
     <string name="seismic_drift_above_reference">The estimate is above this reference. A full structural analysis is needed.</string>
     <string name="seismic_ecp_ct">Ct (structural system, ECP 201)</string>
     <string name="seismic_ecp_detailing_met">The frame meets the limited-ductility detailing of clause 6-8-2-2</string>
-    <string name="seismic_ecp_detailing_rule">When that detailing is not confirmed, R is taken as 85% of the value entered here and the spectrum and base shear are computed with it (clause 6-8-2-1), which allows the reduction only where the structure is analysed, designed and detailed to chapters 3, 4, 6 and 7.</string>
+    <string name="seismic_ecp_detailing_rule">When that detailing is not confirmed, R is taken as 85% of the value entered here and the spectrum and base shear are computed with it (clause 6-8-2-1), which allows the reduction only where the structure is analysed, designed and detailed to chapters 3, 4, 6 and 7. The R the clause reduces is the response modification factor for earthquake-resistant limited-ductility frames given in the Egyptian Code for Loads and Forces (ECP 201), so the 85% is faithful only where the R entered is that value; the page cannot check which frame was designed.</string>
+    <string name="seismic_ecp_r_meaning">R above means the response modification factor for earthquake-resistant limited-ductility frames from ECP 201, the value clause 6-8-2-1 reduces by 15%.</string>
     <string name="seismic_sbc_ss">Ss (g)</string>
     <string name="seismic_sbc_s1">S1 (g)</string>
     <string name="seismic_sbc_tl">TL (s)</string>
