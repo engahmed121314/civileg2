@@ -75,8 +75,8 @@ class SBCFootingColumnTest {
     @Test
     fun `punching shear - capacity increases with higher fcu`() {
         val d = 500.0
-        val result30 = footing.checkPunchingShear(30.0, 400.0, 400.0, d, 1000.0, LoadCombination.DEAD_LIVE)
-        val result40 = footing.checkPunchingShear(40.0, 400.0, 400.0, d, 1000.0, LoadCombination.DEAD_LIVE)
+        val result30 = footing.checkPunchingShear(24.0, 400.0, 400.0, d, 1000.0, LoadCombination.DEAD_LIVE)
+        val result40 = footing.checkPunchingShear(32.0, 400.0, 400.0, d, 1000.0, LoadCombination.DEAD_LIVE)
         assertTrue("Higher fcu → higher capacity", result40.shearCapacity > result30.shearCapacity)
     }
 
@@ -84,18 +84,18 @@ class SBCFootingColumnTest {
     fun `punching shear - isSafe reflects actual comparison`() {
         val d = 500.0
         // Small load → should be safe
-        val safeResult = footing.checkPunchingShear(30.0, 400.0, 400.0, d, 100.0, LoadCombination.DEAD_LIVE)
+        val safeResult = footing.checkPunchingShear(24.0, 400.0, 400.0, d, 100.0, LoadCombination.DEAD_LIVE)
         assertTrue("Small load should be safe", safeResult.isSafe)
 
         // Very large load → likely unsafe
-        val unsafeResult = footing.checkPunchingShear(20.0, 300.0, 300.0, d, 50000.0, LoadCombination.DEAD_LIVE)
+        val unsafeResult = footing.checkPunchingShear(16.0, 300.0, 300.0, d, 50000.0, LoadCombination.DEAD_LIVE)
         assertFalse("Very large load should be unsafe", unsafeResult.isSafe)
     }
 
     @Test
     fun `punching shear - utilization ratio equals vu divided by vc`() {
         val d = 500.0
-        val result = footing.checkPunchingShear(30.0, 400.0, 400.0, d, 1000.0, LoadCombination.DEAD_LIVE)
+        val result = footing.checkPunchingShear(24.0, 400.0, 400.0, d, 1000.0, LoadCombination.DEAD_LIVE)
         if (result.shearCapacity > 0) {
             assertEquals(result.appliedShear / result.shearCapacity, result.utilizationRatio, 0.01)
         }
@@ -108,7 +108,7 @@ class SBCFootingColumnTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun `punching shear - zero effectiveDepth throws`() {
-        footing.checkPunchingShear(30.0, 400.0, 400.0, 0.0, 1000.0, LoadCombination.DEAD_LIVE)
+        footing.checkPunchingShear(24.0, 400.0, 400.0, 0.0, 1000.0, LoadCombination.DEAD_LIVE)
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -192,14 +192,14 @@ class SBCFootingColumnTest {
 
     @Test
     fun `getPunchingShearCapacity - returns positive value`() {
-        val capacity = footing.getPunchingShearCapacity(30.0, 3000.0, 500.0)
+        val capacity = footing.getPunchingShearCapacity(24.0, 3000.0, 500.0)
         assertTrue(capacity > 0)
     }
 
     @Test
     fun `getPunchingShearCapacity - higher fcu gives higher capacity`() {
-        val cap30 = footing.getPunchingShearCapacity(30.0, 3000.0, 500.0)
-        val cap40 = footing.getPunchingShearCapacity(40.0, 3000.0, 500.0)
+        val cap30 = footing.getPunchingShearCapacity(24.0, 3000.0, 500.0)
+        val cap40 = footing.getPunchingShearCapacity(32.0, 3000.0, 500.0)
         assertTrue("Higher fcu → higher capacity", cap40 > cap30)
     }
 
