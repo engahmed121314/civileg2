@@ -142,32 +142,25 @@ class ECPFlatSlab : FlatSlabDesign {
         if (input.fcu < 20) warn(warnList, "ECP 203: يُوصى بأن تكون fcu ≥ 20 MPa للبلاطات المسطحة", "ECP 203: fcu ≥ 20 MPa recommended for flat slabs")
         if (input.fy < 240 || input.fy > 500) warn(warnList, "ECP 203: يجب أن تكون fy بين 240 و500 MPa", "ECP 203: fy should be 240–500 MPa")
         if (input.lx <= input.columnWidth || input.ly <= input.columnDepth) {
-            return FlatSlabResult(
-                isSafe = false, utilizationRatio = 2.0,
-                // The geometry gate: nothing was compared to a limit, so the 2.0 is not a calculation. The check name
-                // repeats the words the warning below already prints on this page.
-                utilizationIsFailureMarker = true,
-                utilizationMarkerCheck = fsT("بحور غير صالحة: عرض العمود أكبر من البحر", "Invalid spans — column wider than span"),
-                utilizationBasis = fsT(
-                    "لم يُجرَ أي حساب: بوابة هندسية (عرض العمود ≥ البحر) رفضت المدخلات",
-                    "nothing was computed: the panel geometry gate (column as wide as the span) rejected the input"),
-                totalDeadLoad = 0.0, totalFactoredLoad = 0.0,
-                panelMomentX = 0.0, panelMomentY = 0.0,
-                columnStripMomentPos = 0.0, columnStripMomentNeg = 0.0,
-                middleStripMomentPos = 0.0, middleStripMomentNeg = 0.0,
-                columnStripWidthX = 0.0, columnStripWidthY = 0.0,
-                columnStripTopRebar = RebarResult(0, 0, 0, 0.0, 0.0, 0.0),
-                columnStripBotRebar = RebarResult(0, 0, 0, 0.0, 0.0, 0.0),
-                middleStripTopRebar = RebarResult(0, 0, 0, 0.0, 0.0, 0.0),
-                middleStripBotRebar = RebarResult(0, 0, 0, 0.0, 0.0, 0.0),
-                punchingShearOk = false, punchingShearVu = 0.0,
-                punchingShearVc = 0.0, punchingPerimeter = 0.0,
-                punchingReinforcement = null,
-                dropRequired = false, dropThickness = 0.0,
-                deflectionOk = false, deflection = 0.0, allowableDeflection = 0.0,
-                concreteVolumePerPanel = 0.0, steelWeightPerPanel = 0.0,
-                warnings = listOf(fsT("بحور غير صالحة: عرض العمود أكبر من البحر", "Invalid spans — column wider than span")), warningsEn = listOf("Invalid spans — column wider than span"),
-                codeNotes = emptyList(), safetyChecks = emptyList()
+            // The geometry gate: a panel with no clear span has no design. It used to return a result filled with
+            // zeros and a failure marker saying nothing was computed - the wrong-number shape the sealed outcome
+            // exists to prevent. No clause is cited because no code limit is involved: the input contradicts itself.
+            val invalid = mutableListOf<FlatSlabRefusal>()
+            if (input.lx <= input.columnWidth) invalid.add(FlatSlabRefusal(
+                limitAr = "البحر %.0f مم لا يزيد عن عرض العمود %.0f مم".format(input.lx, input.columnWidth),
+                limitEn = "the span %.0f mm is not greater than the column width %.0f mm".format(input.lx, input.columnWidth),
+                clause = null
+            ))
+            if (input.ly <= input.columnDepth) invalid.add(FlatSlabRefusal(
+                limitAr = "البحر %.0f مم لا يزيد عن عمق العمود %.0f مم".format(input.ly, input.columnDepth),
+                limitEn = "the span %.0f mm is not greater than the column depth %.0f mm".format(input.ly, input.columnDepth),
+                clause = null
+            ))
+            return FlatSlabOutcome.OutOfScope(
+                refusals = invalid,
+                codeNotes = codeNotes,
+                warnings = warnList.map { it.display },
+                warningsEn = warnList.map { it.en }
             )
         }
 

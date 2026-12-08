@@ -428,9 +428,16 @@ class ECPFlatSlabTest {
     }
 
     @Test
-    fun `design_columnWiderThanSpan_returnsUnsafeResult`() {
-        val result = flatSlab.design(defaultInput(lx = 300.0, ly = 300.0, columnWidth = 400.0, columnDepth = 400.0)).designed
-        assertFalse("Should be unsafe when column wider than span", result.isSafe)
+    fun `design_columnWiderThanSpan_refusesThePanel`() {
+        // A 300 mm panel with a 400 mm column has no clear span, so it has no design. The zeros this used to return,
+        // with a marker saying nothing was computed, are exactly the wrong-number shape the sealed outcome prevents.
+        // No clause is cited: no code limit is involved, the input contradicts itself.
+        val outcome = flatSlab.design(defaultInput(lx = 300.0, ly = 300.0, columnWidth = 400.0, columnDepth = 400.0))
+        assertTrue("an inconsistent geometry must produce no design", outcome is FlatSlabOutcome.OutOfScope)
+        val refusals = (outcome as FlatSlabOutcome.OutOfScope).refusals
+        assertEquals(2, refusals.size)
+        assertTrue(refusals.all { it.clause == null })
+        assertTrue(refusals[0].limitEn.contains("span"))
     }
 
     // ═══════════════════════════════════════════════════════════════

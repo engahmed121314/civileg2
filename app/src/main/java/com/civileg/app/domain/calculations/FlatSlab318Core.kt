@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations
 import com.civileg.app.domain.DesignMethod
 import com.civileg.app.domain.FlatSlabInput
 import com.civileg.app.domain.FlatSlabOutcome
+import com.civileg.app.domain.FlatSlabRefusal
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PanelType
 import com.civileg.app.domain.RebarResult
@@ -410,9 +411,9 @@ internal class FlatSlab318Core(
     // ══════════════════════════════════════════════════════════════
 
     /** The 318 method returns a design for every panel it accepts; the wrapper is the same shape as the ECP engine's. */
-    fun design(input: FlatSlabInput): FlatSlabOutcome = FlatSlabOutcome.Designed(designResult(input))
+    fun design(input: FlatSlabInput): FlatSlabOutcome = designResult(input)
 
-    private fun designResult(input: FlatSlabInput): FlatSlabResult {
+    private fun designResult(input: FlatSlabInput): FlatSlabOutcome {
         InputGuard.notNull("input", input)
         InputGuard.positive("fcu", input.fcu)
         InputGuard.positive("fy", input.fy)
@@ -432,25 +433,25 @@ internal class FlatSlab318Core(
         codeNotes.add(fsT("f'c = ${"%.1f".format(fcPrime(input.fcu))} MPa (مقاومة الأسطوانة تُدخَل مباشرة)؛ phi للانحناء = $PHI_FLEX (Table 21.2.1)، phi للقص = $PHI_SHEAR (Table 21.2.1 b)", "f'c = ${"%.1f".format(fcPrime(input.fcu))} MPa (cylinder strength entered directly); phi flexure = $PHI_FLEX (Table 21.2.1), phi shear = $PHI_SHEAR (Table 21.2.1 b)"))
 
         if (input.lx <= input.columnWidth || input.ly <= input.columnDepth) {
-            return FlatSlabResult(
-                isSafe = false, utilizationRatio = 2.0, totalDeadLoad = 0.0, totalFactoredLoad = 0.0,
-                // The geometry gate: nothing was compared to a limit, so the 2.0 is not a calculation. The check name
-                // repeats the words the warning below already prints on this page, and the basis says what the ratio
-                // stands for, so the n/a on the card cannot read as a comparison that was made.
-                utilizationIsFailureMarker = true,
-                utilizationMarkerCheck = fsT("بحور غير صالحة: عرض العمود أكبر من البحر", "Invalid spans: column wider than span"),
-                utilizationBasis = fsT(
-                    "لم يُجرَ أي حساب: بوابة هندسية (عرض العمود ≥ البحر) رفضت المدخلات",
-                    "nothing was computed: the panel geometry gate (column as wide as the span) rejected the input"),
-                panelMomentX = 0.0, panelMomentY = 0.0, columnStripMomentPos = 0.0, columnStripMomentNeg = 0.0,
-                middleStripMomentPos = 0.0, middleStripMomentNeg = 0.0, columnStripWidthX = 0.0, columnStripWidthY = 0.0,
-                columnStripTopRebar = RebarResult(0, 0, 0, 0.0, 0.0, 0.0), columnStripBotRebar = RebarResult(0, 0, 0, 0.0, 0.0, 0.0),
-                middleStripTopRebar = RebarResult(0, 0, 0, 0.0, 0.0, 0.0), middleStripBotRebar = RebarResult(0, 0, 0, 0.0, 0.0, 0.0),
-                punchingShearOk = false, punchingShearVu = 0.0, punchingShearVc = 0.0, punchingPerimeter = 0.0,
-                punchingReinforcement = null, dropRequired = false, dropThickness = 0.0,
-                deflectionOk = false, deflection = 0.0, allowableDeflection = 0.0,
-                concreteVolumePerPanel = 0.0, steelWeightPerPanel = 0.0,
-                warnings = listOf(fsT("بحور غير صالحة: عرض العمود أكبر من البحر", "Invalid spans: column wider than span")), warningsEn = listOf("Invalid spans: column wider than span"), codeNotes = emptyList(), safetyChecks = emptyList()
+            // The geometry gate: a panel with no clear span has no design. It used to return a result filled with
+            // zeros and a failure marker saying nothing was computed - the wrong-number shape the sealed outcome
+            // exists to prevent. No clause is cited because no code limit is involved: the input contradicts itself.
+            val invalid = mutableListOf<FlatSlabRefusal>()
+            if (input.lx <= input.columnWidth) invalid.add(FlatSlabRefusal(
+                limitAr = "البحر %.0f مم لا يزيد عن عرض العمود %.0f مم".format(input.lx, input.columnWidth),
+                limitEn = "the span %.0f mm is not greater than the column width %.0f mm".format(input.lx, input.columnWidth),
+                clause = null
+            ))
+            if (input.ly <= input.columnDepth) invalid.add(FlatSlabRefusal(
+                limitAr = "البحر %.0f مم لا يزيد عن عمق العمود %.0f مم".format(input.ly, input.columnDepth),
+                limitEn = "the span %.0f mm is not greater than the column depth %.0f mm".format(input.ly, input.columnDepth),
+                clause = null
+            ))
+            return FlatSlabOutcome.OutOfScope(
+                refusals = invalid,
+                codeNotes = codeNotes,
+                warnings = warnList.map { it.display },
+                warningsEn = warnList.map { it.en }
             )
         }
         val h = input.slabThickness
@@ -661,7 +662,7 @@ internal class FlatSlab318Core(
             RebarResult(n * punchRes.studRows, punchRes.studDia.toInt(), punchRes.studSpacing.toInt(), area, area * 0.9, 1.0 / punchUtil)
         } else null
 
-        return FlatSlabResult(
+        return FlatSlabOutcome.Designed(FlatSlabResult(
             isSafe = overallSafe, utilizationRatio = maxUtil, totalDeadLoad = dead, totalFactoredLoad = wu,
             utilizationBasis = headlineBasis,
             utilizationIsFailureMarker = punchMarkerGoverns,
@@ -690,6 +691,6 @@ internal class FlatSlab318Core(
             columnStripTopRebarY = dirY.colTop, columnStripBotRebarY = dirY.colBot,
             middleStripTopRebarY = dirY.midTop, middleStripBotRebarY = dirY.midBot,
             deflectionAssessed = true, notAssessedReason = notAssessed
-        )
+        ))
     }
 }

@@ -303,10 +303,10 @@ class SBCFlatSlabTest {
                 lx = 6000.0, ly = 7500.0, slabThickness = 250.0,
                 fcu = 0.0, fy = 400.0
             )
-            engine.design(input).designed
+            engine.design(input)
             fail("Should have thrown IllegalArgumentException")
         } catch (e: IllegalArgumentException) {
-            // Expected
+            // Expected: the input guard rejects fcu = 0, and without .designed no other throw can satisfy this
         }
     }
 
@@ -317,20 +317,25 @@ class SBCFlatSlabTest {
                 lx = 6000.0, ly = 7500.0, slabThickness = 0.0,
                 fcu = 30.0, fy = 400.0
             )
-            engine.design(input).designed
+            engine.design(input)
             fail("Should have thrown IllegalArgumentException")
         } catch (e: IllegalArgumentException) {
-            // Expected
+            // Expected: the input guard rejects h = 0, and without .designed no other throw can satisfy this
         }
     }
 
     @Test
-    fun `design - invalid span returns unsafe result`() {
+    fun `design - invalid span is refused, not returned as an unsafe result`() {
+        // lx = 300 mm against a 400 mm column: no clear span, so no design exists. This used to assert isSafe = false
+        // on a result filled with zeros and a failure marker, which is the wrong-number shape the sealed outcome
+        // exists to prevent. No clause is cited: the input contradicts itself rather than breaching a code limit.
         val input = FlatSlabInput(
             lx = 300.0, ly = 7500.0, slabThickness = 250.0,
             columnWidth = 400.0, fcu = 30.0, fy = 400.0
         )
-        val result = engine.design(input).designed
-        assertFalse("Should be unsafe when column wider than span", result.isSafe)
+        val out = engine.design(input)
+        assertTrue(out is FlatSlabOutcome.OutOfScope)
+        val refusal = (out as FlatSlabOutcome.OutOfScope).refusals.single()
+        assertNull(refusal.clause)
     }
 }
