@@ -146,6 +146,20 @@ jobs:
           disable-animations: true
           script: bash tools/ci/run-page-artifacts.sh ${{ matrix.page }}
 
+      # A page's closing evidence has to be readable without a credential. The artifact download needs a
+      # token this lane does not hold (run 48076371437 returned CRAWL_HTTP_401), so every run prints the
+      # verdict, the field read-backs and the direction statements into the log where anyone can read
+      # them. Printed after the retry step, so a retry that produced the files is what gets printed.
+      - name: Print the closing evidence
+        if: always()
+        run: |
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          for f in result.txt failures.txt 08-fields.txt 08-direction.txt 06-input-change.txt 04-overlaps.txt 03-drawing.txt 02-report.txt; do
+            echo "::group::page ${{ matrix.page }} $f"
+            if [ -s "$OUT/$f" ]; then cat "$OUT/$f"; else echo "(absent or empty)"; fi
+            echo "::endgroup::"
+          done
+
       # The checker's exit code is a contract: 0 clean, 1 text stacked on text, 2 a file could not be
       # read. Every non-zero code fails this step, because a checker that could not open the file has no
       # verdict to give. Run 48024869052 went green with 04-overlaps.txt reading "cannot read: 'pdftotext'"
@@ -181,6 +195,27 @@ jobs:
               echo "::error::the checker exited $CODE, which is not a verdict"
               exit 1 ;;
           esac
+
+      # The sheet is counted from what it prints, not from the code that drew it, so the exported DXF is
+      # read back here: every TEXT/MTEXT/ATTRIB with the coordinates it sits at, appended to the page's own
+      # 03-drawing.txt rather than replacing what the instrument wrote, plus a raster of the drawing. The
+      # text entities are what let a sheet row be counted; the raster is the only evidence for an overlap
+      # or a block drawn on top of itself, and both have shipped this week.
+      - name: Read the sheet back and draw it
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          if [ ! -s "$OUT/03-drawing.dxf" ]; then
+            echo "no 03-drawing.dxf for ${{ matrix.page }}: nothing to read back"
+            exit 0
+          fi
+          python3 -m pip install --quiet 'ezdxf==1.4.5' 'matplotlib==3.10.9'
+          {
+            echo ""
+            echo "# --- read back from 03-drawing.dxf by tools/ci/dxf-sheet.py ---"
+            python3 tools/ci/dxf-sheet.py "$OUT/03-drawing.dxf" "$OUT/03-drawing.png"
+          } | tee -a "$OUT/03-drawing.txt"
 
       - name: Upload the page artifact
         if: always()
