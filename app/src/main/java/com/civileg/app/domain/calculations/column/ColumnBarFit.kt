@@ -9,7 +9,7 @@ import kotlin.math.max
  * Relationship between bar diameter and bar count for a column section, per selected code.
  *
  * Every limit carries its source (book page, edition). A limit without a source is not in this file.
- *  - ECP 203-2025 6-4-7 (printed 6-55): a longitudinal bar in every corner (ج); not fewer than six bars in a
+ *  - ECP 203-2025 6-4-7: a longitudinal bar in every corner (ج); not fewer than six bars in a
  *    circular section (و); the number of bars, the even count and the symmetry are NOT set by this clause.
  *  - ECP 203-2025 6-4-7 (ب): steel ratio at most 4% for an ordinary column, 5% edge and 6% corner, up to 8% at
  *    lap splices. This file applies the 4% to every column and does not use the 5% and 6% allowances.
