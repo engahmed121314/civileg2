@@ -1542,6 +1542,8 @@
     <string name="slab_name_hint">اسم البلاطة</string>
     <string name="slab_safe">البلاطة آمنة</string>
     <string name="slab_unsafe">البلاطة غير آمنة</string>
+    <string name="slab_not_designed">غير مصمّمة</string>
+    <string name="slab_assumed_topping">افتراض تطبيقي وليس اشتراطاً من الكود: سماكة الطبانة 50 مم في هذه الصفحة ولم يدخلها المستخدم.</string>
     <string name="slab_thickness_label2">السمك (t) مم</string>
     <string name="slab_moment_mx">عزم Mx</string>
     <string name="slab_main_steel_lx">الحديد الرئيسي Lx</string>

@@ -1083,14 +1083,19 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
+            // The refusal, read once where every use below can see it: the label slot, the ratio slot beside
+            // this Column, and the sentence after the Row closes.
+            val refused = res.refusalReason
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
+                    // A refused result has no utilization: the engine computed nothing, so the card names the
+                    // refusal and prints the engine's own sentence below, and no ratio or gauge is drawn.
                     AppText(
-                        stringResource(R.string.consultant_ratio),
+                        stringResource(if (refused == null) R.string.consultant_ratio else R.string.slab_not_designed),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1098,18 +1103,19 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                     // deflection check has run too. A hollow-block result carries no verdict word at all.
                     val hollow = res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK
                     val verdictText: String? = when {
-                        hollow -> null
+                        hollow || refused != null -> null
                         !res.isSafe -> stringResource(R.string.slab_unsafe)
                         !res.serviceabilityAssessed -> null
                         else -> stringResource(R.string.slab_verdict_safe)
                     }
                     val verdictDetail: String? = when {
-                        hollow -> null
+                        hollow || refused != null -> null
                         !res.isSafe -> null
                         !res.serviceabilityAssessed -> null
                         else -> "SAFE - all checks pass (simply supported edges)"
                     }
                     val verdictColor = when {
+                        refused != null -> Color(0xFFE65100)
                         hollow -> if (res.engineeringAcceptance) Color(0xFFE65100) else Color.Red
                         !res.isSafe -> Color.Red
                         !res.serviceabilityAssessed -> Color(0xFFE65100)
@@ -1138,7 +1144,14 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                     }
                 }
 
-                Box(contentAlignment = Alignment.Center) {
+                // A waffle result that carries no refusal and a 0.0 ratio was saved before the refusal field existed:
+                // the engine never designs a waffle with zero demand, so that number was never stored as a ratio.
+                // It is absent, and an absent value prints as one, not as a zero a reader would take for a measurement.
+                val ratioAbsent = refused == null &&
+                    res.type == CalculatorEngine.SlabType.WAFFLE && res.utilizationRatio == 0.0
+                if (refused == null && ratioAbsent) {
+                    AppText("\u2014", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+                } else if (refused == null) Box(contentAlignment = Alignment.Center) {
                     val animatedRatio by animateFloatAsState(
                         targetValue = com.civileg.app.utils.DesignNumberFormat.progress(res.utilizationRatio),
                         animationSpec = tween(1000), label = ""
@@ -1156,6 +1169,10 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
+            }
+
+            if (refused != null) {
+                AppText(refused, style = MaterialTheme.typography.bodySmall, color = Color(0xFFE65100))
             }
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
@@ -1178,6 +1195,13 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                 SteelBasisNote(SlabSteelBasis.NOTE_NONE, R.string.slab_steel_basis_none)
             else
                 SteelBasisNote(SlabSteelBasis.NOTE, R.string.slab_steel_basis)
+            // The topping the engine designed with was not entered by the user: say so on the page.
+            res.assumedToppingMm?.let { mm ->
+                SteelBasisNote(
+                    com.civileg.app.domain.calculations.base.SlabAssumedTopping.en(mm),
+                    R.string.slab_assumed_topping
+                )
+            }
 
             // Cost is the user's own number (their unit prices x the quantities above). Without both prices the design is unpriced.
             ResultItem(stringResource(R.string.slab_cost_label), if (res.unitPriceConcrete != null && res.unitPriceSteel != null) "${"%,.2f".format(java.util.Locale.US, res.cost)}" else stringResource(R.string.slab_cost_enter_prices))

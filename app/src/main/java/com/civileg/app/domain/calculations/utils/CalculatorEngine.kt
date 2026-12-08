@@ -448,7 +448,14 @@ class CalculatorEngine @Inject constructor(
         /** The user answer used for the ECP deflection-exemption conditions (4-3-1-3-1); false = not confirmed. Kept so a saved result shows what it was computed with. */
         val deflectionConditionsConfirmed: Boolean = false,
         /** Structured assessed-failure flag from the hordi engine (see SlabDesignResult.assessedFailure). NULL = not reported. */
-        val assessedFailure: Boolean? = null
+        val assessedFailure: Boolean? = null,
+        /** The engine's own refusal sentence, when it declined the case. A refused result computed nothing, so
+         *  [utilizationRatio] is 0.0 because there is no number, not because the demand is zero: no surface may
+         *  print that 0.0 as a percentage, a gauge or a verdict. It prints this sentence instead. */
+        val refusalReason: String? = null,
+        /** Topping thickness the branch passed to the engine without the user entering it. NULL = every input was
+         *  the user's. Non-null = the page and the sheet must say the assumption out loud. */
+        val assumedToppingMm: Double? = null
     ) : Parcelable {
         /** Engineering acceptance: numeric aggregate AND every qualification
          * dimension. Derived, never persisted — it cannot drift from its
@@ -2528,8 +2535,9 @@ class CalculatorEngine @Inject constructor(
                     momentX = muRib, utilizationRatio = res.utilizationRatio,
                     concreteVolume = concreteVol, steelWeight = steelW, cost = costVal,
                     safetyChecks = listOf(DesignSafetyCheck("Engine aggregate verdict (flexure + shear + adoption + material)", res.requiredReinforcement, res.providedReinforcement, "mm²", res.isSafe)),
+                    // The assumed topping is carried as its own field (assumedToppingMm) so the page can state it in
+                    // the reader's language; as an English line in the Arabic warning list the page could not show it.
                     warnings = res.warnings + buildList {
-                        add("ASSUMED INPUT: topping thickness is fixed at 50 mm on this screen (not entered by the user). The result is not an engineering acceptance. Use the Hordi slab screen with the real topping.")
                         val clearRibSpacing = ribSpacing - ribWidth
                         if (domainCode == DesignCode.ECP) {
                             // ECP 203-2025 6-2-2-1: the same rules the dedicated Hordi screen enforces.
@@ -2545,7 +2553,8 @@ class CalculatorEngine @Inject constructor(
                     barBondClass = res.barBondClass,
                     // Topping is assumed, so no qualification can be complete on this path.
                     serviceabilityAssessed = false,
-                    assessedFailure = if (hordiGeometryFailed) true else res.assessedFailure
+                    assessedFailure = if (hordiGeometryFailed) true else res.assessedFailure,
+                    assumedToppingMm = 50.0
                 )
             }
 
@@ -2594,6 +2603,10 @@ class CalculatorEngine @Inject constructor(
                     steelWeight = steelW,
                     cost = costVal,
                     serviceabilityAssessed = false,
+                    // The engine refuses some cases with a sentence of its own and a 0.0 ratio. Dropping the sentence
+                    // left the page printing "0.0%" beside NOT SAFE, which reads as a computed zero.
+                    refusalReason = waffleResult.refusalReason,
+                    assumedToppingMm = 50.0,
                     warnings = waffleResult.warnings,
                     safetyChecks = waffleResult.safetyChecks.map {
                         DesignSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, direction = it.direction)
