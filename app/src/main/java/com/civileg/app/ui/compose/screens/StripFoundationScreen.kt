@@ -41,7 +41,10 @@ private class StripColumnRow(x: String, w: String, d: String, pu: String, ps: St
 @Composable
 fun StripFoundationScreen(
     viewModel: StripFoundationViewModel = hiltViewModel(),
-    onNavigateBack: () -> Unit = {}
+    onNavigateBack: () -> Unit = {},
+    // True when this screen is drawn inside the single footing page: its own top bar is dropped there,
+    // because that page carries the title and the type selector. Its fields and results do not change.
+    embedded: Boolean = false
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
@@ -85,7 +88,7 @@ fun StripFoundationScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
+            if (!embedded) TopAppBar(
                 title = { AppText(stringResource(R.string.strip_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } }
             )

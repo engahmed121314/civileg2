@@ -61,7 +61,10 @@ import com.civileg.app.ui.theme.onColorFor
 @Composable
 fun PileFoundationScreen(
     viewModel: PileFoundationViewModel = hiltViewModel(),
-    onNavigateBack: () -> Unit = {}
+    onNavigateBack: () -> Unit = {},
+    // True when this screen is drawn inside the single footing page: its own top bar is dropped there,
+    // because that page carries the title and the type selector. Its fields and results do not change.
+    embedded: Boolean = false
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
@@ -203,7 +206,7 @@ fun PileFoundationScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
+            if (!embedded) TopAppBar(
                 title = { AppText(stringResource(R.string.pile_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
