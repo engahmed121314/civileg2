@@ -53,6 +53,17 @@ class ACIStrapFooting : StrapFootingDesign {
         notes.add(CodeReference.ACI.FOOTING_BEARING)
         notes.add(CodeReference.ACI.FOOTING_REINFORCEMENT)
 
-        return result.copy(codeNotes = notes)
+        // The text these checks rest on is not held in this project: ACI 318 22.6.5.2 for two-way shear, 22.5.5.1 for
+        // one-way shear, 22.2 for flexure, and the phi factors of chapter 21. Supplying the hooks would mean placing a
+        // phi nobody here can point at, so the checks are reported as not performed instead of computed on the raw
+        // number with the legacy paths, which use the entered value as a concrete strength and apply no phi.
+        notes.add(
+            "Punching, one-way shear and flexure were not performed on this path: ACI 318 22.6.5.2 (two-way shear), " +
+                "22.5.5.1 (one-way shear), 22.2 (flexure) and the phi factors of chapter 21 are not held in this project. " +
+                "The figures in those rows come from the engine's legacy paths, which read the entered number as a " +
+                "concrete strength and apply no phi; they are shown as not performed, not as results."
+        )
+
+        return result.copy(codeNotes = notes, strengthChecksPerformed = false)
     }
 }
