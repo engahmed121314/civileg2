@@ -493,7 +493,7 @@ string keeps.
 | PL-30 | ECP 203-2025 Eq 4-47-c, punching with reinforcement; `ECP2025ConcreteShear` | 4-29 | Carried by the comment |
 | PL-31 | ECP 203-2025 Eq 3-3, the load combination 1.4D + 1.6L used for the retaining-wall stem, with the soil over the heel taken as dead; `ECPRetainingWall` | 3-3 | Carried by the comment |
 | PL-32 | ECP 203-2025 4-2-2-1, the column shear section; `EcpColumnShear` | 4-17 to 4-21 | Carried by the comment |
-| PL-33 | ECP 203-2025 6-4-5-ب, the short-column e/t limit, and Tables 6-9-أ / 6-9-ب; `EcpColumnRules` | 6-43 | Carried by the comments. CO-06 records Tables 6-9 on printed 6-44; the code carried 6-43. One of the two is wrong and neither was re-read here |
+| PL-33 | ECP 203-2025 6-4-5-ب, the short-column e/t limit, and Tables 6-9-أ / 6-9-ب; `EcpColumnRules` | 6-43, CO-06 says 6-44 | Carried by the comments. Chapter 6 runs one printed page per PDF page from PDF 192 at printed 6-1, so the two candidates are PDF 234 and PDF 235. The read is requested; it settles this row, and until it lands the row says the page is unknown rather than that two records disagree |
 | PL-34 | ECP 203-2025 4-2-2-1-6 item (هـ), the 420 N/mm2 cap on the shear-steel yield strength; `ECPShearWall` | 4-23 | Carried by the comments |
 | PL-35 | ECP 203-2025 6-8-1-3 (و) and 6-8-2-2-6 (أ), seismic detailing of a column's ends; `InclinedColumnDetailing` | 6-80, 6-84 | Already recorded as CO-07 and CO-08, so nothing new is claimed here |
 
@@ -528,10 +528,19 @@ now reads printed 4-65, so the file says one thing instead of two. Its citations
 otherwise stay where they are: they are the argument, not a locator, and the
 argument is right now.
 
-Still open, and not settled by this read: the file's negative about §4-4-9, that
-the number is not on printed 4-65 or 4-66 and that 4-66 carries 4-3-1-1-2 and then
-opens the cracking section. That waits on the 4-66 read and stays as the file
-wrote it until then.
+The negative is verified on both pages now. The read of printed 4-66 reports
+3-4-1-1-4 with Eq 4-82, then the cracking heading 3-4-2 and its three clauses, and
+4-3-1-1-2 not on the page at all. So the file's supporting claim, that 4-66 carries
+4-3-1-1-2, is not supported either, and that clause number is out of the sentence:
+what stands there now is the verified negative and the cracking section opening on
+4-66. Which of the two numbers the page prints is not settled by this record - every
+other ECP cite in the repository is 4-3-1-1-x shaped and the read reports
+3-4-1-1-4 - so the number stays out of the file until a page is read again rather
+than guessed at.
+
+Where §4-4-9 actually lives stays open: printed 4-62 to 4-64 are being read. If it
+is not on those pages either, the number does not exist in that chapter and this
+becomes a correction rather than a locator.
 ### Repair record - `ECP2020JoistRules.kt`, and the shapes the guard cannot see
 
 This file did not still carry pages when it was picked up. An earlier pass had
@@ -544,8 +553,14 @@ rest of the code.
 The guard counted two lines in this file, both `printed..6-15`, and passed the
 other fourteen sites as clean. That is the finding worth keeping: a pattern that
 only looks for a page number reads a mangled comment as no citation at all. The
-shapes found, sixteen sites across thirteen comments, are the candidates for the
-next widening:
+sixteen sites across thirteen comments, sorted into five shapes, are the widening
+row below.
+
+### Widening row - the mangled citation shapes (next change to the guard)
+
+Not done here, and it does not belong in the burn-down: the guard is one change
+across every file and it lands once, after the sweep. What it has to catch, counted
+from the joist repair:
 
 | shape | as it stood | sites |
 | --- | --- | --- |
@@ -555,6 +570,7 @@ next widening:
 | dangling sentence tail | `general notes, printed.`, `max(40φ, 300 mm) on).` | 2 |
 | the word used as if it still located something | `Eq 4-66 printed, Eq 4-67,`, `(printed, Fig 6-4`, `as printed.` | 3 |
 
-A rule for these cannot be "the word printed appears": it is the bracket, the
-double period and the trailing preposition that mark the damage, and each shape
-above needs its own rule about what follows the word.
+The specification for the rules: a rule for these cannot be "the word printed
+appears". It is the bracket, the double period and the trailing preposition that
+mark the damage, so each shape needs its own rule about what follows the word, and
+a file with no page number left in it can still fail every one of them.
