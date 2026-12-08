@@ -149,6 +149,6 @@ jobs:
           CODE=${CODE:-3}
           cat "$FILE" 2>/dev/null || echo "no result.txt: the page test never wrote anything"
           if [ "$CODE" != "0" ]; then
-            echo "::error::page ${{ matrix.page }} is not complete: screenshot, PDF and DXF with a green test are required (exit $CODE)"
+            echo "::error::page ${{ matrix.page }} is not complete (exit $CODE): screenshot, PDF and DXF with a green test are required, and on a page whose sheet is a tracked claim, no text stacked on text in the PDF or the DXF"
             exit 1
           fi
