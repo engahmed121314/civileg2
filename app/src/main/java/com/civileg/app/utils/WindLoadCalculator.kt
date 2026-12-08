@@ -92,7 +92,6 @@ data class WindPressureAtHeight(
  */
 private const val AIR_DENSITY = 1.2            // kg/m³
 private const val DYNAMIC_PRESSURE_COEFF = 0.5 // 0.5 * ρ
-private const val MIN_CALCULATION_HEIGHT = 1.0  // m (minimum z for the turbulence intensity)
 
 // ============================================================
 // WindLoadCalculator
@@ -255,64 +254,6 @@ class WindLoadCalculator {
     }
 
     // ----------------------------------------------------------
-    // Gust factor Gf
-    // ----------------------------------------------------------
-
-    /**
-     * Calculates the gust factor for the design.
-     *
-     * For rigid structures: Gf = 1 + g_f * r * sqrt(B(1 + β_f²))
-     * Simplified approach based on IS 875-3 / ASCE 7:
-     *   - Rigid: Gf = 1 + 0.25 * sqrt(B)   (simplified)
-     *   - Flexible: accounts for dynamic amplification near natural frequency
-     *
-     * Where:
-     *   B = background turbulence factor (depends on terrain and building size)
-     *   g_f = peak factor ≈ 3.5
-     *   r = roughness factor
-     *   β_f = damping ratio
-     */
-    fun calculateGustFactor(input: WindLoadInput): Double {
-        val terrain = input.terrainCategory
-        val h = input.buildingHeight
-        val b = input.buildingWidth
-
-        // Background turbulence factor
-        val backgroundFactor = calculateBackgroundFactor(terrain, h, b)
-
-        return if (input.isFlexibleStructure) {
-            // Dynamic gust factor for flexible structures
-            val gf = 3.5   // peak factor
-            val beta = input.dampingRatio
-            val fn = input.naturalFrequency
-
-            // Size reduction factor
-            val Lz = calculateIntegralLengthScale(terrain, h)
-            val bOverLz = b / Lz
-            val sizeReduction = (1.0 / (1.0 + 18.0 * bOverLz)).coerceIn(0.2, 1.0)
-
-            // Resonant response factor
-            val resonanceFactor = if (fn > 0) {
-                val n0Lz = fn * Lz / h
-                val E = 1.0 / (1.0 + 0.833 * n0Lz.pow(2))
-                val Rn = (7.47 * n0Lz * sqrt(E) / (1.0 + 10.0 * beta)).coerceAtLeast(0.0)
-                sizeReduction + Rn * gf
-            } else {
-                sizeReduction + gf * sqrt(backgroundFactor)
-            }
-
-            1.0 + gf * sqrt(backgroundFactor) * sizeReduction
-        } else {
-            // Simplified gust factor for rigid structures
-            // Gf ≈ 1 + g * r * sqrt(B)
-            val peakFactor = 3.5
-            val turbulenceIntensity = getTurbulenceIntensity(terrain, h)
-            val gfRigid = 1.0 + peakFactor * turbulenceIntensity * sqrt(backgroundFactor)
-            gfRigid.coerceIn(1.5, 3.0)
-        }
-    }
-
-    // ----------------------------------------------------------
     // Base shear calculation
     // ----------------------------------------------------------
 
@@ -353,58 +294,6 @@ class WindLoadCalculator {
             moment += abs(shear) * height
         }
         return moment
-    }
-
-    // ============================================================
-    // Private helpers – Gust factor components
-    // ============================================================
-
-    /**
-     * Background turbulence factor B.
-     * Depends on terrain category, building height, and width.
-     * B ≈ 1 / (1 + 18 * (b + h) / (2 * Lz))
-     */
-    private fun calculateBackgroundFactor(
-        terrain: TerrainCategory,
-        height: Double,
-        width: Double
-    ): Double {
-        val Lz = calculateIntegralLengthScale(terrain, height)
-        val bPlusH = width + height
-        val ratio = bPlusH / (2.0 * Lz)
-        return (1.0 / (1.0 + 18.0 * ratio)).coerceIn(0.1, 1.0)
-    }
-
-    /**
-     * Integral length scale of turbulence Lz.
-     * Lz ≈ 100 * (z / 10)^0.25 for suburban terrain, varies by category.
-     */
-    private fun calculateIntegralLengthScale(terrain: TerrainCategory, height: Double): Double {
-        val z = height.coerceAtLeast(10.0)
-        val baseFactor = when (terrain) {
-            TerrainCategory.SEA_COAST -> 180.0
-            TerrainCategory.OPEN_TERRAIN -> 150.0
-            TerrainCategory.SUBURBAN -> 100.0
-            TerrainCategory.URBAN -> 70.0
-        }
-        return baseFactor * (z / 10.0).pow(0.25)
-    }
-
-    /**
-     * Turbulence intensity I(z) at height z.
-     * I(z) = k_rough / ln(z / z0)
-     * Simplified per terrain category:
-     */
-    private fun getTurbulenceIntensity(terrain: TerrainCategory, height: Double): Double {
-        val z = height.coerceAtLeast(MIN_CALCULATION_HEIGHT)
-        val (z0, kRough) = when (terrain) {
-            TerrainCategory.SEA_COAST -> 0.002 to 0.14
-            TerrainCategory.OPEN_TERRAIN -> 0.03 to 0.17
-            TerrainCategory.SUBURBAN -> 0.3 to 0.22
-            TerrainCategory.URBAN -> 1.0 to 0.30
-        }
-        val lnZz0 = ln(z / z0).coerceAtLeast(0.5)
-        return (kRough / lnZz0).coerceIn(0.05, 0.40)
     }
 
     // ============================================================
