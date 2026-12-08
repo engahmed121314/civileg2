@@ -854,3 +854,36 @@ class BbsGeneratorFootingCoverTest {
         org.junit.Assert.assertEquals(r.footing1.length - 2 * r.coverMm, e[0].lengthA, 1e-9)
     }
 }
+
+/**
+ * The column schedule measures its ties between the cover lines of the selected code, the same cover the sheet draws
+ * them to (ColumnCover.mm). It used a fixed 40 mm cover for every code, so under SBC, whose cover is 50 mm, the
+ * scheduled tie was 20 mm larger in each direction than the cover allows: a tie that does not fit inside the concrete
+ * it is drawn in, with the steel over-measured in the same stroke.
+ */
+class BbsGeneratorColumnCoverTest {
+    private fun column(code: DesignCode) = CalculatorEngine.ColumnResult(
+        width = 300.0, depth = 600.0, pu = 1200.0,
+        reinforcement = CalculatorEngine.ReinforcementBar(numBars = 8, diameter = 16, spacing = 0.0, type = "Main", weightKg = 20.0),
+        stirrups = CalculatorEngine.StirrupReinforcement(
+            diameter = 10, spacing = 200.0,
+            zones = listOf(StirrupZone(name = "Zone1", startLocation = 0.0, endLocation = 3000.0, spacing = 200.0, numLegs = 2, diameter = 10))
+        ),
+        isSafe = true, code = code, concreteVolume = 0.54, steelWeight = 20.0
+    )
+
+    @org.junit.Test
+    fun theTiePerimeterIsMeasuredBetweenTheCoverLinesOfTheSelectedCode() {
+        // SBC: the cover is 50 mm, so a 300 x 600 column's tie runs between 200 across and 500 down.
+        val sbc = BbsGenerator.generateColumnBbs("C1", column(DesignCode.SBC))
+        org.junit.Assert.assertEquals(200.0, sbc[1].lengthA, 1e-9)
+        org.junit.Assert.assertEquals(500.0, sbc[1].lengthB, 1e-9)
+        // ECP: 40 mm, so 220 and 520, the numbers the fixed 40 mm constant produced for every code.
+        val ecp = BbsGenerator.generateColumnBbs("C1", column(DesignCode.ECP))
+        org.junit.Assert.assertEquals(220.0, ecp[1].lengthA, 1e-9)
+        org.junit.Assert.assertEquals(520.0, ecp[1].lengthB, 1e-9)
+        // The cover reaches the cut length, not only the two sides: the perimeter between the cover lines, plus two hooks.
+        val hooks = 2 * CombinedTopBar.HOOK_TAIL_FACTOR * 10.0
+        org.junit.Assert.assertEquals(2 * (200.0 + 500.0) + hooks, sbc[1].totalLengthPerBar, 1e-9)
+    }
+}
