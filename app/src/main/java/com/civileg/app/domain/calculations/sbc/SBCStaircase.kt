@@ -29,9 +29,16 @@ class SBCStaircase : StaircaseDesign {
         private const val PHI_SHEAR = 0.75
         private const val GAMMA_D = 1.4       // SBC 304-CR-2018 Table 5.3.1, Eq 5.3.1b
         private const val GAMMA_L = 1.7       // SBC 304-CR-2018 Table 5.3.1, Eq 5.3.1b
-        private const val COVER_INTERIOR = 40.0   // mm - SBC (أعلى من ACI)
-        private const val COVER_EXTERIOR = 65.0   // mm - بيئة مالحة
-        private const val COVER_COASTAL = 75.0    // mm - مناطق ساحلية
+        // Cover for a staircase waist: the app's choice, not a table value.
+        //
+        // SBC 304-CR-18 Table 20.6.1.3.1 (printed 165) has no staircase row. A waist is a slab-type member, so the
+        // row that applies to it is the not-exposed one: 20 mm for Dia 36 bar and smaller, 40 mm for Dia 40 and
+        // Dia 50. The 40 here is that table's not-exposed value for beams, columns, pedestals and tension ties,
+        // applied to a slab-type member - more cover, less d, more steel, erring the safe way. The app never asks a
+        // staircase about its exposure, so it cannot select the row, and 20 mm is what the print gives an unexposed
+        // waist. Choosing between 20 and 40 is a design decision and needs its own change; this constant states the
+        // condition and the app's choice instead of wearing a clause it did not come from.
+        private const val COVER_INTERIOR = 40.0   // mm - the app's choice for a not-exposed waist, see above
         const val MIN_WAIST = 130.0        // mm (SBC أقل سماكة أعلى)
         // Riser and going: the app's practice default. SBC 304-CR-18 does not contain the word stair
         // anywhere in its 265 printed pages, so these are not SBC numbers; the old 178 and 279 were 7 in
@@ -127,7 +134,7 @@ class SBCStaircase : StaircaseDesign {
             "waistThickness must be a positive thickness in mm (was ${input.waistThickness})"
         }
         val waistThickness = input.waistThickness
-        val cover = COVER_INTERIOR // SBC: 40mm interior
+        val cover = COVER_INTERIOR // the app's choice for a not-exposed waist: see the constant
         val stirrupEstimate = 10.0
         val effectiveDepth = waistThickness - cover - stirrupEstimate / 2 - 6.0
         require(effectiveDepth > 0.0) {
