@@ -2,9 +2,9 @@ package com.civileg.app.domain.calculations.exposure
 
 /** Which of the two ECP cover questions the page still has to ask. */
 sealed class CoverInputMissing {
-    /** The exposure class of the tension surface, ECP 203-2025 Table 4-11. */
+    /** The exposure class of the tension surface, ECP 203 Table 4-11. */
     object ExposureClass : CoverInputMissing()
-    /** The environmental condition, ECP 203-2025 Table 2-21. */
+    /** The environmental condition, ECP 203 Table 2-21. */
     object DurabilityCondition : CoverInputMissing()
 }
 
