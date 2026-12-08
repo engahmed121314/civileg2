@@ -7,9 +7,12 @@
 #   bash tools/ci/run-page-artifacts.sh stair
 #
 # Exit codes, because the workflow retries on 3 only:
-#   0  the test passed and the screenshot, the PDF and the DXF are all in the artifact folder
+#   0  the test passed, the screenshot, the PDF and the DXF are in the artifact folder, and the sheet
+#      questions were answered (04-overlaps.txt)
 #   2  the test ran and wrote files, but the page is not complete: read result.txt and the dumps
 #   3  nothing usable came back: the emulator, the build or the install failed before the test wrote
+#   4  the files are there and the sheet has text stacked on text (a page in SHEET_VERDICT_PAGES)
+#   5  the files are there and the sheet questions never ran: the checker is missing or unreadable
 set -uo pipefail
 
 PAGE="${1:?usage: run-page-artifacts.sh <page>}"
@@ -29,6 +32,8 @@ if [ -f app/build/outputs/apk/free/debug/output-metadata.json ]; then
     adb shell run-as "$PREV" rm -rf "files/drawing-samples/page/$PAGE" >/dev/null 2>&1 || true
   fi
 fi
+
+ATTEMPT_START_MS=$(( $(date +%s) * 1000 - 60000 ))
 
 ./gradlew connectedFreeDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class="$CLASS" \
@@ -55,6 +60,15 @@ if [ -n "$PACKAGE" ]; then
     tar -xf "$OUT/app-documents.tar" -C "$OUT/app-documents" 2>/dev/null
   fi
   rm -f "$OUT/pull.tar" "$OUT/app-documents.tar"
+fi
+
+# The page folder is cleared on the device above, but if that clear could not run the pull would bring
+# back the previous attempt's files and a dead run would read as complete. The manifest carries the
+# time the test wrote them, so anything older than this attempt is dropped rather than counted.
+STAMP=$(sed -n 's/^timestamp_ms=//p' "$OUT/manifest.txt" 2>/dev/null | head -1)
+if [ -n "$STAMP" ] && [ "$STAMP" -lt "$ATTEMPT_START_MS" ]; then
+  echo "::warning::the pulled page files were written before this attempt started ($STAMP < $ATTEMPT_START_MS): treating them as stale"
+  rm -f "$OUT/01-page.png" "$OUT/02-report.pdf" "$OUT/03-drawing.dxf"
 fi
 
 MISSING=""
@@ -87,6 +101,12 @@ fi
 # the claim being checked. The files stay in the artifact; the run is red.
 if [ "$EXIT_CODE" -eq 0 ] && [ "$OVERLAP_EXIT" = "1" ] && [ "${SHEET_VERDICT_PAGES#* $PAGE }" != "$SHEET_VERDICT_PAGES" ]; then
   EXIT_CODE=4
+fi
+# 5: the three files are there but the sheet questions were never asked. That is the wiring being
+# broken, not the sheet being clean, and a green run that silently skipped the check would read as a
+# pass, so it fails instead.
+if [ "$EXIT_CODE" -eq 0 ] && [ "$OVERLAP_EXIT" = "not-run" ]; then
+  EXIT_CODE=5
 fi
 
 {
