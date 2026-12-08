@@ -28,6 +28,10 @@ interface UtilizationBearing {
     val utilizationMeasuredRatio: Double? get() = null
 
     /** With the marker: the failed or not-formed check by name, with its clause or reference, so an
-     *  n/a is never anonymous. Null when the engine could not name one. */
-    val utilizationMarkerCheck: String? get() = null
+     *  n/a is never anonymous. Null when the engine could not name one.
+     *
+     *  Every implementor states this; there is no default here. A default of null let a type mark its ratio as a
+     *  placeholder and name no check, so a surface printed an anonymous n/a and nothing in the type said so. A type
+     *  that cannot name a check now writes `= null` in its own source, where the claim can be read. */
+    val utilizationMarkerCheck: String?
 }
