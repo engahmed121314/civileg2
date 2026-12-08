@@ -513,15 +513,22 @@ the tank cut removes `ECPTank.kt` (14) and `ECPTankFixAuditCTest.kt` (3). The
 guard fails on an entry that has been fixed, so the baseline moves in the same
 commit as each removal.
 
-### Evidence exception - `SlabSupportCondition.kt`
+### Correction record - `SlabSupportCondition.kt`
 
-Its page citations are not locators, so they stay. The KDoc argues from where a
-clause sits: Table 4-10 on printed 4-65, and "§4-4-9 is not on printed 4-65 or
-4-66" as the reason a detailed-deflection clause is cited nowhere in that file.
-Flattening those pages leaves a claim with nothing behind it, and a PL row would
-turn an argument into a label, which is worse than either option. It comes out
-when a page read settles it, not before: the same KDoc records Table 4-10 on
-printed 4-60 at :168 and on printed 4-65 at :38, and one of those is wrong.
-Chapter 4 of that scan runs one printed page per PDF page from PDF 81 at printed
-4-1, so printed 4-60 is PDF 140 and printed 4-65 is PDF 145; the lane that holds
-the scan is reading those two pages.
+This replaces the evidence exception that stood here earlier the same day. The
+page read came back and it settles the disagreement against the file: Table 4-10
+is on printed 4-65, PDF 145 of the scan, and the read reports that printed 4-60,
+PDF 140, holds no table at all. Chapter 4 of that scan runs one printed page per
+PDF page from PDF 81 at printed 4-1, so both pages can be checked by anyone
+holding the scan.
+
+The KDoc put Table 4-10 on printed 4-60 at :168, which implied the solid-slab
+rows sat on a page of their own and 4-65 carried only the ribbed table. That line
+now reads printed 4-65, so the file says one thing instead of two. Its citations
+otherwise stay where they are: they are the argument, not a locator, and the
+argument is right now.
+
+Still open, and not settled by this read: the file's negative about §4-4-9, that
+the number is not on printed 4-65 or 4-66 and that 4-66 carries 4-3-1-1-2 and then
+opens the cracking section. That waits on the 4-66 read and stays as the file
+wrote it until then.

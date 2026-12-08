@@ -165,7 +165,7 @@ object HordiDeemedToSatisfy {
 
 /** Code-grounded deemed-to-satisfy deflection and minimum-thickness values for ONE-WAY SOLID SLABS.
  *
- * Table 4-10 (ECP 203-2025, printed 4-60): clear span / TOTAL depth for solid slabs
+ * Table 4-10 (ECP 203-2025, printed 4-65): clear span / TOTAL depth for solid slabs
  * (البلاطات المصمتة): simply supported 25, continuous one end 28, continuous both ends 31,
  * cantilever 10. Eq [4-81] on the same page: for a steel grade other than fy 420 with
  * fy <= 500 the table values are DIVIDED by (0.40 + fy/700); above fy 500 the table does not
