@@ -156,8 +156,10 @@ object EcpColumnRules {
     fun tieMinDia(largestBarDia: Double): Double = max(8.0, largestBarDia / 4.0)
 
     /**
-     * Table 6-12-c: alpha_n by Pu/Po: <=0.40: 1.20, 0.6: 1.25, 0.8: 1.30, 1.0: 1.40.
-     * ASSUMPTION: linear interpolation between tabulated points (interpolation wording not read).
+     * Table 6-12-ج «قيم المعامل αc»: αc = 1.20 at Pu(applied)/Pu <= 0.40, 1.25 at 0.6, 1.30 at 0.8 and
+     * 1.40 at 1.0, where Pu is the column's axial capacity under compression from Eqs 4-12. The print gives four
+     * points and no interpolation wording, so the straight lines drawn between them are an ASSUMPTION of this app
+     * and not a code value.
      */
     fun alphaN(puOverPo: Double): Double {
         val r = puOverPo.coerceIn(0.0, 1.0)

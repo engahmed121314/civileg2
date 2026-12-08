@@ -333,7 +333,8 @@ class ECPColumn : ColumnDesign {
     /**
      * Moment magnification factor for slender columns: δ = 1 / (1 - Pu/Pcr) with Pcr = π²EI/(KL)².
      * This closed form is the app's (ACI-style) simplification. ECP 203-2025 magnifies through
-     * Eqs 6-46 and 6-47 with αc from Table 6-12-c (printed pp.6-53, 6-54); that form is not implemented here.
+     * Eqs 6-46 and 6-47 with αc from Table 6-12-ج: the load contour is assessed on the column page by
+     * ColumnMomentReview with αc from EcpColumnRules.alphaN, not by this class.
      *
      * @param Pu factored axial load (kN)
      * @param effectiveLength K×L in mm
