@@ -14,7 +14,7 @@ import com.civileg.app.domain.entities.CheckDirection
  * تصميم خزانات المياه حسب SBC 304
  * SBC 304-CR-18 §1.4.8 يستبعد الخزانات والمستودعات المائية من نطاق الكود،
  * لذلك نتائج هذه الصفحة فحوص عناصر عامة وليست تصميم خزان.
- * - f'c = 0.8 × fcu (تحويل مكعب-أسطوانة؛ لا يوجد γc في SBC 304)
+ * - f'c تُدخَل مباشرة (لا تحويل؛ لا يوجد γc في SBC 304)
  * - معاملات φ: 0.90 للانحناء، 0.75 للقص (Table 21.2.1, printed)
  * - معامل تحميل السائل: 1.4F
  * - أقطار حديد مختلفة (14, 16, 20, 25, 32mm شائعة في السوق السعودي)
@@ -68,8 +68,8 @@ class SBCTank : TankDesign {
         val H = height / 1000.0
         val hW = waterDepth / 1000.0
 
-        // SBC 304 follows ACI: f'c = 0.8 x fcu
-        val fcPrime = 0.8 * fcu  // SBC 304 follows ACI: f'c = 0.8 x fcu
+        // f'c as entered: the field asks for the cylinder strength and no cube-to-cylinder conversion is applied
+        val fcPrime = fcu
 
         // 1. السعة
         val capacityM3 = L * B * hW
@@ -255,7 +255,7 @@ class SBCTank : TankDesign {
         ))
 
         codeNotes.add(CodeReference.SBC.TANK_HYDROSTATIC)
-        codeNotes.add(String.format("SBC 304: f'c=%.1f MPa (0.8×fcu)", fcPrime))
+        codeNotes.add(String.format("SBC 304: f'c=%.1f MPa (as entered)", fcPrime))
         codeNotes.add(String.format("Vertical: %dØ%d @ %dmm", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
         codeNotes.add(String.format("Horizontal: %dØ%d @ %dmm", hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()))
 

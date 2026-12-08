@@ -17,7 +17,7 @@ import com.civileg.app.domain.entities.CheckDirection
  * يغطي الخزانات المستطيلة والدائرية (أرضية، مرتفعة، تحت الأرض)
  *
  * الاختلافات عن ECP:
- * - f'c = 0.8 × fcu (تحويل مكعب لأسطوانة)
+ * - f'c تُدخَل مباشرة: الحقل يطلب مقاومة الأسطوانة، ولا تحويل من fcu
  * - φ = 0.90 للانحناء، 0.75 للقص (Table 21.2.1, printed)
  * - φ = 0.75 للقص
  * - طريقة Rn-ρ بدلاً من K-method
@@ -72,8 +72,8 @@ class ACITank : TankDesign {
         val H = height / 1000.0
         val hW = waterDepth / 1000.0
 
-        // f'c = 0.8 × fcu (مكعب → أسطوانة)
-        val fcPrime = 0.8 * fcu
+        // f'c as entered: the field asks for the cylinder strength and no cube-to-cylinder conversion is applied
+        val fcPrime = fcu
 
         // 1. السعة
         val capacityM3 = L * B * hW
@@ -273,7 +273,7 @@ class ACITank : TankDesign {
 
         codeNotes.add(CodeReference.ACI.TANK_HYDROSTATIC)
         codeNotes.add("ACI 318-14 (= SBC 304-CR-18): Water-Retaining Structure")
-        codeNotes.add(String.format("f'c=%.0f MPa (0.8×fcu), φ_flex=%.2f", fcPrime, PHI_FLEXURE))
+        codeNotes.add(String.format("f'c=%.0f MPa (as entered), φ_flex=%.2f", fcPrime, PHI_FLEXURE))
         codeNotes.add(String.format("Fluid load factor: %.1f", FLUID_LOAD_FACTOR))
         codeNotes.add(String.format("Vertical: %dØ%d @ %dmm", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
         codeNotes.add(String.format("Horizontal: %dØ%d @ %dmm", hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()))

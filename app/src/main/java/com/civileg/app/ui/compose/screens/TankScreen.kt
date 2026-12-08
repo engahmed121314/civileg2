@@ -261,7 +261,9 @@ fun TankScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TankInputField(fcu, stringResource(R.string.tank_fcu_mpa), { fcu = it }, Modifier.weight(1f), fcuError)
+                    TankInputField(fcu, stringResource(
+                        if (selectedCode == DesignCode.ECP) R.string.tank_fcu_mpa else R.string.tank_fc_mpa
+                    ), { fcu = it }, Modifier.weight(1f), fcuError)
                     TankInputField(fy, stringResource(R.string.tank_fy_mpa), { fy = it }, Modifier.weight(1f), fyError)
                 }
             }

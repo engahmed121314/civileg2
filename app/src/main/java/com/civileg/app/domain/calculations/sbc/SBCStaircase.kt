@@ -134,11 +134,11 @@ class SBCStaircase : StaircaseDesign {
             "waistThickness ${"%.0f".format(waistThickness)} mm leaves no effective depth after cover and bar allowance"
         }
 
-        // SBC 304 follows ACI 318: f'c = 0.8 × fcu (cube-to-cylinder conversion)
-        val fc = 0.8 * input.fcu
+        // SBC 304 follows ACI 318: f'c as entered; the field asks for the cylinder strength
+        val fc = input.fcu
         val beta1 = calculateBeta1(fc)
 
-        codeNotes.add("f'c = 0.8 × fcu = ${String.format("%.1f", fc)} MPa (SBC/ACI conversion)")
+        codeNotes.add("f'c = ${String.format("%.1f", fc)} MPa (as entered)")
         codeNotes.add("β₁ = ${String.format("%.2f", beta1)}")
 
         safetyChecks.add(StairSafetyCheck(
