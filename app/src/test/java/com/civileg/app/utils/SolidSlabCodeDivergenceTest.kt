@@ -87,9 +87,9 @@ class SolidSlabCodeDivergenceTest {
 
     @Test
     fun `factored panel load is code specific`() {
-        // ECP 203 3-2-1-1 (printed 3-2): Eq [3-1] 1.40D + 1.60L, and Eq [3-2] 1.50(D + L) only where the
+        // ECP 203 3-2-1-1: Eq [3-1] 1.40D + 1.60L, and Eq [3-2] 1.50(D + L) only where the
         // live load is at most 75 per cent of the dead; this page designs on [3-1].
-        // SBC 304-CR-18 Table 5.3.1 (printed 32): 1.4D + 1.7L. Footnote [1] permits the reduced
+        // SBC 304-CR-18 Table 5.3.1: 1.4D + 1.7L. Footnote [1] permits the reduced
         // 1.2D + 1.6L pair only under an approved special inspection professional, which the page
         // does not ask for.
         // ACI 318 5.3.1: 1.2D + 1.6L.

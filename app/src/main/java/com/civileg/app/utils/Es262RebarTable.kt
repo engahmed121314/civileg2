@@ -1,7 +1,7 @@
 package com.civileg.app.utils
 
 /**
- * ES 262-2/2021, clause 5 and Table 2, printed page 8: the nominal diameters of ribbed bars with the
+ * ES 262-2/2021, clause 5 and Table 2: the nominal diameters of ribbed bars with the
  * standard's own printed area and mass for each. Read on two free copies that agree digit for digit, the
  * 2021 edition (technically identical with ISO 6935-2/2019) and the superseded 2015 one (ISO 6935-2/2007).
  *
