@@ -81,7 +81,6 @@ fun WindLoadScreen(
     // No initial value: the exposure opens unselected, so the page cannot run on the lowest Kz by default.
     val selectedTerrain by viewModel.terrainCategory.observeAsState()
     val selectedOpenings by viewModel.openingsInWindward.observeAsState()
-    val selectedShape by viewModel.buildingShape.observeAsState(BuildingShape.RECTANGULAR)
     val selectedRoofType by viewModel.roofType.observeAsState(RoofType.FLAT)
 
     // Local text-field state
@@ -172,21 +171,6 @@ fun WindLoadScreen(
 
             // ---- Building geometry ----
             SectionCard(title = stringResource(R.string.wind_geometry_section)) {
-                AppText(stringResource(R.string.wind_shape), style = MaterialTheme.typography.labelMedium)
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    BuildingShape.entries.forEach { bs ->
-                        FilterChip(
-                            selected = selectedShape == bs,
-                            onClick = { viewModel.onShapeSelected(bs) },
-                            label = { AppText(windShapeLabel(bs), fontSize = 11.sp) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = buildingHeight, onValueChange = { buildingHeight = it; syncToVm() },
@@ -467,6 +451,7 @@ private fun BasisCard(result: WindLoadResult) {
                 "Kz at H = %.2f (SBC 301 Table 27-2)".format(result.kzAtTop),
                 style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace)
             )
+            AppText(result.cpBasis, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))
         }
     }
 }
@@ -734,15 +719,6 @@ private fun windTerrainLabel(tc: TerrainCategory): String = stringResource(
         TerrainCategory.OPEN_TERRAIN -> R.string.wind_terrain_open
         TerrainCategory.SUBURBAN -> R.string.wind_terrain_suburban
         TerrainCategory.URBAN -> R.string.wind_terrain_urban
-    }
-)
-
-@Composable
-private fun windShapeLabel(bs: BuildingShape): String = stringResource(
-    when (bs) {
-        BuildingShape.RECTANGULAR -> R.string.wind_shape_rect
-        BuildingShape.CIRCULAR -> R.string.wind_shape_circ
-        BuildingShape.L_SHAPED -> R.string.wind_shape_l
     }
 )
 
