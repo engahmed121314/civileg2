@@ -237,7 +237,9 @@ class SeismicViewModel @Inject constructor(
                     isSafe = SeismicExportStatus.isSafe(res),
                     assessmentPending = SeismicExportStatus.assessmentPending(res),
                     drawingBitmap = drawingBitmap,
-                    outputPath = file.absolutePath
+                    outputPath = file.absolutePath,
+                    // No methodology section rather than a canned one: SeismicResult carries no calculation steps.
+                    defaultCalculationSteps = false,
                 ).pdfFile
 
                 kotlinx.coroutines.withContext(Dispatchers.Main) {

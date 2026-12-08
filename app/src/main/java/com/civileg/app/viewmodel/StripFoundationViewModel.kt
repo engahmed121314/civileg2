@@ -157,6 +157,8 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                     bbsEntries = StripTakeoff.bbs(inp, res),
                     boqRows = StripTakeoff.boq(inp, res),
                     outputPath = file.absolutePath,
+                    // No methodology section rather than a canned one: the strip result carries no calculation steps.
+                    defaultCalculationSteps = false,
                     // All numeric checks pass but the rigidity check is unmet or still waiting for an input: the banner reads PENDING, not UNSAFE.
                     assessmentPending = res.verdictIncomplete
                 ).pdfFile

@@ -188,6 +188,8 @@ class ConcreteMixViewModel @Inject constructor(
                     isSafe = false,
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath,
+                    // No methodology section rather than a canned one: a mix design here carries no calculation steps.
+                    defaultCalculationSteps = false,
                     openPdfOnComplete = true
                 )
                 onComplete(bundle.pdfFile)

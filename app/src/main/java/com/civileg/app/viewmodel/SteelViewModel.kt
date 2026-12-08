@@ -429,7 +429,9 @@ class SteelViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
                     drawingBitmap = drawingBitmap,
-                    outputPath = file.absolutePath
+                    outputPath = file.absolutePath,
+                    // No methodology section rather than a canned one: the steel member and connection results carry no calculation steps.
+                    defaultCalculationSteps = false,
                     // No assessmentPending here: the steel member result carries no incompleteness
                     // state, so the export flag stays at its default.
                 ).pdfFile
@@ -511,7 +513,9 @@ class SteelViewModel @Inject constructor(
                     isSafe = withheldReason == null && ConnectionExportStatus.isSafe(utilizationRatio, designIsSafe),
                     assessmentPending = withheldReason == null && !ConnectionExportStatus.isAssessed(utilizationRatio, designIsSafe),
                     drawingBitmap = null,
-                    outputPath = file.absolutePath
+                    outputPath = file.absolutePath,
+                    // No methodology section rather than a canned one: the steel member and connection results carry no calculation steps.
+                    defaultCalculationSteps = false,
                 ).pdfFile
 
                 withContext(Dispatchers.Main) {
@@ -552,7 +556,9 @@ class SteelViewModel @Inject constructor(
                     isSafe = ConnectionExportStatus.isSafe(utilizationRatio, designIsSafe),
                     assessmentPending = !ConnectionExportStatus.isAssessed(utilizationRatio, designIsSafe),
                     drawingBitmap = null,
-                    outputPath = file.absolutePath
+                    outputPath = file.absolutePath,
+                    // No methodology section rather than a canned one: the steel member and connection results carry no calculation steps.
+                    defaultCalculationSteps = false,
                 ).pdfFile
 
                 withContext(Dispatchers.Main) {
@@ -618,7 +624,9 @@ class SteelViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = result.isSafe,
                     drawingBitmap = drawing,
-                    outputPath = file.absolutePath
+                    outputPath = file.absolutePath,
+                    // No methodology section rather than a canned one: the steel member and connection results carry no calculation steps.
+                    defaultCalculationSteps = false,
                 ).pdfFile
 
                 withContext(Dispatchers.Main) {

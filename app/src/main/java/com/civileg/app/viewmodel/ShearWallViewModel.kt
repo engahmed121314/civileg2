@@ -417,6 +417,7 @@ class ShearWallViewModel @Inject constructor(
                     isSafe = res.verdict == com.civileg.app.domain.ShearWallVerdict.PASS,
                     assessmentPending = res.verdict == com.civileg.app.domain.ShearWallVerdict.INCOMPLETE,
                     drawingBitmap = pendingDrawingBitmap,
+                    calculationSteps = res.calculationSteps,
                     outputPath = file.absolutePath
                 ).pdfFile
                 pendingDrawingBitmap = null  // consume after use
