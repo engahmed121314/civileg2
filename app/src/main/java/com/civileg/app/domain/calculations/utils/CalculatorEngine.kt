@@ -1355,6 +1355,16 @@ class CalculatorEngine @Inject constructor(
             else -> SlendernessClass.Short
         }
         val isSlender = slendernessClass != SlendernessClass.Short
+        // ECP 203-2025 6-4-7 (أ): the minimum longitudinal steel for this member. The provided section stands in for
+        // the required area the app does not carry, and 6-4-4 (أ) with Table 6-7 picks the branch: 0.80% of the area
+        // short, Eq 6-49 on lambda_b = He over the side in the direction of buckling (the smaller side, the larger of
+        // the two ratios) when slender; a circular section takes Eq 6-48 on lambda_i = He/i with i = 0.25 D (Eq 6-32b).
+        val ecpMinSteelMm2 = if (domainCode == DesignCode.ECP)
+            EcpColumnRules.minSteelAreaFor(
+                areaMm2 = grossArea, slender = isSlender,
+                lambdaB = if (isCircular) 0.0 else slenderness,
+                lambdaI = if (isCircular) effectiveLengthMm / EcpColumnRules.radiusCircular(width) else null
+            ) else 0.0
         // One statement of where He came from, used by the warnings and by the page's basis line.
         val heBasis = when {
             domainCode != DesignCode.ECP -> ""
@@ -1375,7 +1385,8 @@ class CalculatorEngine @Inject constructor(
                 engine.calculateReinforcement(
                     fcu = fcu, fy = fy, width = width, depth = depth,
                     axialLoad = puDesign, momentX = mxKnM, momentY = myKnM,
-                    loadCombination = LoadCombination.DEAD_LIVE, circular = isCircular
+                    loadCombination = LoadCombination.DEAD_LIVE, circular = isCircular,
+                    minSteelAreaMm2 = ecpMinSteelMm2
                 )
             else engine.calculateReinforcement(
                 fcu = fcu, fy = fy, width = width, depth = depth,
@@ -1560,7 +1571,7 @@ class CalculatorEngine @Inject constructor(
 
         val reinforcementRatio = res.astProvided / grossArea            // fraction
         val reinforcementPercent = reinforcementRatio * 100.0            // %
-        val minReinforcement = engine.getMinReinforcementRatio() * grossArea
+        val minReinforcement = if (domainCode == DesignCode.ECP) ecpMinSteelMm2 else engine.getMinReinforcementRatio() * grossArea
         // SBC 304-CR-18 18.7.4.1: a column of a special moment frame carries at most 0.06 Ag; 10.6.1.1 gives 0.08 Ag
         // for every other column. The seismic switch on this page is what selects the special moment frame branch
         // (it already selects 18.7.4.3 for the lap), and only for SBC: the 0.06 Ag text was read in SBC 304-CR-18 alone.
