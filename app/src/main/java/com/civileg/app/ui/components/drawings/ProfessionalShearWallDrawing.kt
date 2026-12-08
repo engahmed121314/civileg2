@@ -22,6 +22,8 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.ui.compose.components.drawings.DrawingColors
 import com.civileg.app.ui.compose.components.drawings.DrawingColorDefaults
 import com.civileg.app.ui.compose.components.drawings.DrawingResultSummary
+import com.civileg.app.ui.compose.components.drawings.drawMeasuredSheetBlock
+import com.civileg.app.ui.compose.components.drawings.drawingDimensionsConfig
 import kotlin.math.*
 
 // ─── Color Palette ───────────────────────────────────────────────
@@ -77,6 +79,11 @@ fun ProfessionalShearWallDrawing(
     InputGuard.positive("totalHeight", totalHeight)
     InputGuard.positive("storyHeight", storyHeight)
 
+    // ── Sheet block metrics ────────────────────────────────────────────────
+    // The measured result strip and title block are sized from this config, and the layout below reserves
+    // the rows it draws so the block sits under the drawing instead of over the section.
+    val cfg = drawingDimensionsConfig()
+
     // ── Code-reference annotation ──────────────────────────────────────────
     // ECP 203-2020: shear wall per ECP Chapter 8, boundary element per ECP
     // ACI 318-19:  Chapter 18 — special structural walls, φ = 0.75 (tension), 0.60 (shear)
@@ -92,6 +99,13 @@ fun ProfessionalShearWallDrawing(
         val pad = 40f
         val ip = 16f  // inner padding
 
+        // The sheet block draws 8 rows with a summary and 3 without, at annotationTextSmall * 1.35 each
+        // (see drawMeasuredSheetBlock). Reserve that band: this layout fills the canvas, so without it the
+        // block would print over the bottom of the section. The row count here has to follow the block's.
+        val sheetRows = if (resultSummary != null) 8f else 3f
+        val sheetReserve = cfg.annotationTextSmall * 1.35f * sheetRows
+        val drawingH = h - 2 * pad - 50f - sheetReserve
+
         // ── Layout: Left half = elevation, Right half = section ──
         val halfW = (w - 3 * pad) / 2f
         val elevationLeft = pad
@@ -99,7 +113,7 @@ fun ProfessionalShearWallDrawing(
 
         drawWallElevation(
             left = elevationLeft, top = pad + 30f,
-            width = halfW, height = h - 2 * pad - 50f,
+            width = halfW, height = drawingH,
             wallLength = wallLength, totalHeight = totalHeight,
             storyHeight = storyHeight, wallThickness = wallThickness,
             axialLoad = axialLoad, shearForce = shearForce,
@@ -108,7 +122,7 @@ fun ProfessionalShearWallDrawing(
 
         drawWallSection(
             left = sectionLeft, top = pad + 30f,
-            width = halfW, height = h - 2 * pad - 50f,
+            width = halfW, height = drawingH,
             wallLength = wallLength, wallThickness = wallThickness,
             verticalRebar = verticalRebar, horizontalRebar = horizontalRebar,
             boundaryElementType = boundaryElementType, boundaryRebar = boundaryRebar,
@@ -120,6 +134,18 @@ fun ProfessionalShearWallDrawing(
             C.White, 18f, center = true, bold = true)
         drawTextAnnotated("SECTION A-A", sectionLeft + halfW / 2f, pad + 16f,
             C.White, 18f, center = true, bold = true)
+
+        // ── Measured result strip and title block, bottom right ────────────
+        // The code line comes from the summary so the sheet and the results screen cannot disagree, and the
+        // text is DesignCode.version, which names the family and claims no edition.
+        drawMeasuredSheetBlock(
+            summary = resultSummary,
+            drawingTitle = "Shear Wall Detail",
+            designCode = resultSummary?.designCodeLabel.orEmpty(),
+            right = w - cfg.margin * 0.3f,
+            bottom = h - cfg.margin * 0.3f,
+            cfg = cfg
+        )
     }
 }
 
