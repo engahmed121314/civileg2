@@ -43,7 +43,7 @@ jobs:
         run: |
           set -eu
           # One list, one place. A page id here must also have a branch in PageArtifactTest.page().
-          PAGES="stair"
+          PAGES="stair footing"
           REQ="${REQUESTED:-all}"
           if [ -z "$REQ" ] || [ "$REQ" = "all" ]; then
             LIST="$PAGES"
