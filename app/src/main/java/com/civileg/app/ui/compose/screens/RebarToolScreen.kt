@@ -495,8 +495,21 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
                     ResultRow(stringResource(R.string.rebar_code_label), r.code.name)
                     ResultRow(stringResource(R.string.rebar_lap_type), r.lapType.name)
                     ResultRow(stringResource(R.string.rebar_based_ld), "${formatLength(r.basicLd)} mm")
-                    ResultRow(stringResource(R.string.rebar_excess_mod), "×${r.modifier}")
-                    ResultRow(stringResource(R.string.rebar_lap_len), "${formatLength(r.lapLength)} mm", bold = true)
+                    if (r.assessed) {
+                        if (r.lapType == LapType.TENSION) {
+                            ResultRow(stringResource(R.string.rebar_excess_mod), "×${r.modifier}")
+                        }
+                        ResultRow(stringResource(R.string.rebar_lap_len), "${formatLength(r.lapLength)} mm", bold = true)
+                        if (r.clause.isNotBlank()) {
+                            AppText(text = "• ${r.clause}", fontSize = 12.sp, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (r.note.isNotBlank()) {
+                            AppText(text = "• ${r.note}", fontSize = 12.sp, style = MaterialTheme.typography.bodySmall)
+                        }
+                    } else {
+                        // No length is reported for this branch: the row carries the reason instead of a number.
+                        AppText(text = "• ${r.note}", fontSize = 12.sp, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }

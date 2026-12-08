@@ -15,8 +15,8 @@ class ColumnLapTest {
     private fun sbc(
         branch: ColumnLap.Branch = ColumnLap.Branch.COMPRESSION,
         db: Double = 25.0, fy: Double = 420.0, fcu: Double = 30.0, ld: Double = 1000.0,
-        tied: Boolean = true, tieArea: Boolean = false, smf: Boolean = false
-    ) = ColumnLap.design(DesignCode.SBC, branch, db, fy, fcu, ld, tied, tieArea, smf)
+        tied: Boolean = true, tieArea: Boolean = false, smf: Boolean = false, cls: String = "B"
+    ) = ColumnLap.design(DesignCode.SBC, branch, db, fy, fcu, ld, tied, tieArea, smf, spliceClass = cls)
 
     // ── Compression, 25.5.5.1 ──
 
@@ -34,6 +34,14 @@ class ColumnLapTest {
     fun `compression lap below 21 MPa concrete is increased by one third`() {
         // 745.5 x 4/3 = 994.0 mm
         assertEquals(994.0, sbc(fcu = 20.0).lengthMm, 0.1)
+    }
+
+    @Test
+    fun `the one third increase follows f_acute_c, not fcu`() {
+        // The clause tests f'c, and f'c = 0.8 fcu is the app's conversion. fcu 25 gives f'c = 20 MPa,
+        // below 21, so 745.5 x 4/3 = 994.0 mm; fcu 26.25 is exactly f'c = 21 MPa, so 745.5 mm.
+        assertEquals(994.0, sbc(fcu = 25.0).lengthMm, 0.1)
+        assertEquals(745.5, sbc(fcu = 26.25).lengthMm, 0.1)
     }
 
     @Test
@@ -73,6 +81,34 @@ class ColumnLapTest {
     @Test
     fun `tension lap is floored at 300 mm`() {
         assertEquals(300.0, sbc(branch = ColumnLap.Branch.TENSION, ld = 200.0).lengthMm, 0.1)
+    }
+
+    @Test
+    fun `Class A tension lap is 1_0 ld and names the condition it was not given`() {
+        val r = sbc(branch = ColumnLap.Branch.TENSION, cls = "A")
+        assertEquals(1000.0, r.lengthMm, 0.1)
+        assertEquals("A", r.spliceClass)
+        assertTrue("the clause is the same table row either way", r.clause.contains("25.5.2.1"))
+        assertTrue(
+            "the note must name the two numbers Class A needs, not assert them",
+            r.note.contains("neither number is entered")
+        )
+    }
+
+    @Test
+    fun `Class A keeps the 300 mm floor`() {
+        assertEquals(300.0, sbc(branch = ColumnLap.Branch.TENSION, ld = 200.0, cls = "A").lengthMm, 0.1)
+    }
+
+    @Test
+    fun `Class A on ECP is 1_0 lb, one implementation for both screens`() {
+        val r = ColumnLap.design(
+            DesignCode.ECP, ColumnLap.Branch.TENSION, 25.0, 420.0, 30.0, 1000.0, spliceClass = "A"
+        )
+        assertTrue(r.assessed)
+        assertEquals(1000.0, r.lengthMm, 0.1)
+        assertEquals("A", r.spliceClass)
+        assertTrue(r.note.contains("neither number is entered"))
     }
 
     @Test
