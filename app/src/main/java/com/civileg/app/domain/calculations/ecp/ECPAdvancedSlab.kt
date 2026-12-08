@@ -458,8 +458,11 @@ class ECPAdvancedSlab {
         val Vu = qu * netArea                               // kN
         val shearStress = (Vu * 1000.0) / (criticalPerimeter * d)  // N/mm² = MPa
 
-        // قدرة قص الاختراق: qp = 0.316 × √(fcu/γc) (ECP 203 البند 4-3-2)
-        val capacity = 0.316 * sqrt(fcu / 1.5)  // MPa
+        // قدرة قص الاختراق: أقل القيم من المعادلة 4-46 (أ) و(ب) و(ج) وبحد أقصى 1.70 ن/مم2.
+        // العمود مربع على هذه الصفحة فالجانبان متساويان، والوضع داخلي لأن موضع العمود ليس مُدخلاً.
+        val capacity = ECP2025ConcreteShear.punchingQcup(
+            fcu = fcu, d = d, b0 = criticalPerimeter, sideA = columnSideMm, sideB = columnSideMm
+        )  // MPa
         val isSafe = shearStress <= capacity
 
         return PunchingShearCheckResult(
