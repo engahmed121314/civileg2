@@ -15,13 +15,13 @@ package com.civileg.app.domain.calculations.cover
  * no edition year.
  *
  * Reading the ECP page numbers: in the scan of that edition the hyphenated groups print with the last
- * group first, so the clause headed "minimum concrete cover" on printed page 2-30 appears there as
+ * group first, so the clause headed "minimum concrete cover" appears there as
  * 7-2-4-3-2. The numbers below are the resolved ones, anchored on page footers and on the table
  * captions, which print in the same reversed form.
  *
  * One thing left unresolved on purpose. The footnotes under Tables 2-21 and 2-22 send the reader to a
  * further clause for the minimum cover thickness. Resolved through the same reversal that clause is
- * 2-4-3-2-4, and printed 2-30 heads 2-4-3-2-4 "maximum cement content". Either the book's
+ * 2-4-3-2-4, which is headed "maximum cement content". Either the book's
  * cross-reference is wrong, or the reversal does not hold on that line. Both readings stand; neither
  * is chosen here, and no value below depends on the answer, because the tables set the minimum.
  */
@@ -34,7 +34,7 @@ data class CoverRequirement(
 )
 
 // ---------------------------------------------------------------------------------------------
-// ECP 203: durability of concrete, minimum cover clause on printed 2-30
+// ECP 203: durability of concrete, minimum cover clause
 // ---------------------------------------------------------------------------------------------
 
 /**
