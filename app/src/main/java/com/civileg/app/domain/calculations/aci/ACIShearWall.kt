@@ -153,14 +153,13 @@ class ACIShearWall : ShearWallDesign {
 
         // ── 4. Shear design ─────────────────────────────────────────
         // No ACI 318 text is held, so no kN shear capacity is reported: the three capacity fields are
-        // not assessed. The helper below is kept for the fallback horizontal-steel sizing only, and the
-        // page's shear row comes from the SBC 304-CR-18 in-plane provisions further down.
-        val (Vc, _) = calculateShearStrength(input)
+        // not assessed, and the page's shear row comes from the SBC 304-CR-18 in-plane provisions below.
 
         // Horizontal reinforcement
         // ACI 318-14 evaluated from the SBC 304-CR-18 text (11.5.4 / 18.10.4); the entered strength is f'c.
+        // sbcWallShear returns its rebar on every path, so there is no fallback sizing here.
         val aciShear = SBCShearWall().sbcWallShear(input, "ACI 318-14 via SBC 304")
-        val horzRebar = aciShear?.rebar ?: designHorizontalReinforcement(input, Vc, d)
+        val horzRebar = aciShear.rebar
         codeNotes.add(String.format("Horizontal: %dΦ%d @ %d mm (As = %.0f, req = %.0f mm²)",
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
             horzRebar.providedArea, horzRebar.requiredArea))
@@ -739,53 +738,6 @@ class ACIShearWall : ShearWallDesign {
             providedArea = provArea,
             requiredArea = AsReq,
             ratio = if (AsReq > 0) provArea / AsReq else 1.0
-        )
-    }
-
-    // ══════════════════════════════════════════════════════════════════
-    // HELPER: HORIZONTAL REINFORCEMENT DESIGN
-    // ══════════════════════════════════════════════════════════════════
-
-    private fun designHorizontalReinforcement(
-        input: ShearWallInput, Vc: Double, d: Double
-    ): RebarResult {
-        val Lw = input.wallLength
-        val bw = input.wallThickness
-        val fyv = input.fyv
-        val Vu = input.shearForce
-        val VnRequired = Vu / PHI_SHEAR
-        val VsRequired = max(0.0, VnRequired - Vc)
-
-        val minAsvPerS = RHO_H_MIN * bw
-        val designAsvPerS = max(
-            if (d > 0 && fyv > 0) VsRequired * 1000.0 / (fyv * d) else 0.0,
-            minAsvPerS
-        )
-        val reqAreaPerMeter = designAsvPerS * 1000.0
-
-        val maxSpacing = minOf(Lw / 5.0, 3 * bw, 450.0)
-        var selDia = 10.0
-        var selSpacing = 200.0
-        var selCount = 5
-
-        for (dia in SMALL_BAR_DIAMETERS) {
-            val barArea = PI * dia * dia / 4
-            val spacing = (barArea / designAsvPerS).coerceIn(75.0, maxSpacing)
-            if (spacing >= 75.0 && spacing <= maxSpacing) {
-                selDia = dia; selSpacing = spacing
-                selCount = (1000.0 / spacing).toInt().coerceAtLeast(2)
-                break
-            }
-        }
-        val provAreaPerMeter = PI * selDia * selDia / 4 * 1000.0 / selSpacing
-
-        return RebarResult(
-            bars = selCount,
-            diameter = selDia.toInt(),
-            spacing = selSpacing.toInt(),
-            providedArea = provAreaPerMeter,
-            requiredArea = reqAreaPerMeter,
-            ratio = if (reqAreaPerMeter > 0) provAreaPerMeter / reqAreaPerMeter else 1.0
         )
     }
 }
