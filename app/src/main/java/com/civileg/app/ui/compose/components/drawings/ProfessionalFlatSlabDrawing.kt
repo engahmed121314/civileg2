@@ -95,18 +95,18 @@ fun ProfessionalFlatSlabDrawing(
     InputGuard.positive("columnWidth", columnWidth)
     InputGuard.positive("columnDepth", columnDepth)
 
-    // Verified-edition label, same convention as DrawingSummaryFactory.flatSlabDrawingSummary:
-    // the flat-slab checks are page-cited against these editions, so the sheet names them.
+    // The sheet names the code family, not the edition: which print of the code was read is not a fact this
+    // header can carry, and the clause pointers below are the same in every print we hold.
     val codeLabel = when (designCode) {
-        DesignCode.ECP -> "ECP 203-2025"
-        DesignCode.SBC -> "SBC 304-CR-2018"
-        DesignCode.ACI -> "ACI 318-14 (from SBC 304-CR-18 text)"
+        DesignCode.ECP -> "ECP 203"
+        DesignCode.SBC -> "SBC 304-CR"
+        DesignCode.ACI -> "ACI 318 (from the SBC concrete code text)"
         else -> designCode.version
     }
     val clauseRef = when (designCode) {
-        DesignCode.SBC -> "SBC 304-CR-18 §8.10"
-        DesignCode.ACI -> "ACI 318-14 §8.10 (evaluated from SBC 304-CR-18 text)"
-        else -> "ECP 203-2025 §6-2-5"
+        DesignCode.SBC -> "SBC 304-CR §8.10"
+        DesignCode.ACI -> "ACI 318 §8.10 (evaluated from the SBC concrete code text)"
+        else -> "ECP 203 §6-2-5"
     }
     val cfg = drawingDimensionsConfig()
 
