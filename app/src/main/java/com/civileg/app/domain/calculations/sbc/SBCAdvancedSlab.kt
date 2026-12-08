@@ -39,10 +39,14 @@ class SBCAdvancedSlab {
         private const val FCU_TO_FC_PRIME_FACTOR = 0.8  // SBC 304 follows ACI 318: f'c = 0.8 x fcu
         private const val GAMMA_C = 1.5
 
-        // SBC 304 Cover requirements (mm) — البند 8.2, Table 8.2
-        private const val COVER_NORMAL = 20.0      // Interior not exposed to weather (SBC 304 §7.7)
-        private const val COVER_COASTAL = 65.0     // Corrosive / coastal zones
-        private const val COVER_SEVERE = 75.0      // Severe / chemical exposure
+        // SBC 304-CR-18 20.6.1.3.1 specified cover
+        private const val COVER_NORMAL = 20.0      // not exposed, slabs/joists/walls, Dia 36 and smaller
+        // 65 and 75 are the app's own values for these two exposures, not table rows: SBC 304-CR-18 20.6.1.4.1
+        // requires the cover to be increased in corrosive environments as deemed necessary and prints no number.
+        // The table (20.6.1.3.1) prints 20, 40, 50 and 75 mm, and 75 mm only for concrete cast against and
+        // permanently in contact with ground.
+        private const val COVER_COASTAL = 65.0     // app choice for corrosive / coastal exposure (20.6.1.4.1)
+        private const val COVER_SEVERE = 75.0      // app choice for severe / chemical exposure (20.6.1.4.1)
 
         // Saudi market bar diameters (mm) — standard in Saudi construction
         val SAUDI_BAR_DIAMETERS = listOf(14.0, 16.0, 20.0, 25.0, 32.0)
@@ -86,8 +90,10 @@ class SBCAdvancedSlab {
     }
 
     /**
-     * Exposure classification for SBC 304 cover determination
-     * تصنيف التعرض لتحديد الغطاء الخرساني حسب SBC 304
+     * Exposure classification the app offers for cover. NORMAL is the table's own value (20.6.1.3.1, not exposed,
+     * slabs, Dia 36 and smaller, 20 mm); the other two are the app's values under 20.6.1.4.1, which requires an
+     * increase for corrosive or severe exposure without printing one.
+     * تصنيف التعرض الذي يعرضه التطبيق للغطاء؛ الطبيعي هو قيمة الجدول 20.6.1.3.1، والآخران قيم التطبيق وفق 20.6.1.4.1
      */
     enum class ExposureClass(val displayNameAr: String, val displayNameEn: String, val cover: Double) {
         NORMAL("عادي", "Normal (Interior)", COVER_NORMAL),
@@ -214,7 +220,11 @@ class SBCAdvancedSlab {
 
         val cover = exposure.cover
         val effectiveDepth = slabThickness - cover - 8.0  // cover + bar radius (estimated)
-        codeNotes.add(String.format("Cover=%.0f mm (%s), d=%.0f mm", cover, exposure.displayNameEn, effectiveDepth))
+        codeNotes.add(String.format(
+            "Cover=%.0f mm (%s%s), d=%.0f mm", cover, exposure.displayNameEn,
+            if (exposure == ExposureClass.NORMAL) "" else "; the app's choice under SBC 304 20.6.1.4.1, which sets no value",
+            effectiveDepth
+        ))
 
         // Panel geometry in meters
         val lx = min(panelLength, panelWidth) / 1000.0

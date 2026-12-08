@@ -123,7 +123,12 @@ class SBCAdvancedBeam {
         // === تحديد الغطاء الخرساني حسب البيئة ===
         // البيئة التآكلية (كما السواحل) معلمة مستقلة عن نوع مجموعة التحميل
         val cover = if (isCorrosiveEnvironment) SBC_COVER_CORROSIVE else SBC_COVER_NORMAL
-        codeNotes.add("Concrete cover: ${cover.toInt()}mm ${if (isCorrosiveEnvironment) "(SBC 304 §7.7 - corrosive/coastal)" else "(SBC 304 §7.7 - normal)"}")
+        codeNotes.add(
+            "Concrete cover: ${cover.toInt()}mm " +
+                if (isCorrosiveEnvironment)
+                    "(app choice for corrosive exposure under SBC 304 20.6.1.4.1, which requires an increase and prints no value)"
+                else "(SBC 304-CR-18 20.6.1.3.1)"
+        )
 
         // === حساب معاملات التحميل حسب SBC 304 (يتبع ACI 5.3) ===
         val totalFactor = loadCombination.getFactorForCode(DesignCode.SBC)
