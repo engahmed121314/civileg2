@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.entities.*
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -129,6 +130,37 @@ class ECPAdvancedSlabTest {
             deflection.calculatedDeflection / deflection.allowableDeflection,
             deflection.ratio,
             1e-9
+        )
+    }
+
+    /**
+     * A span of zero is refused instead of divided. The result says the check did not run and names the two inputs
+     * that produced that, and no "limit exceeded" warning is raised for a limit nothing was compared against.
+     */
+    @Test
+    fun zeroSpanIsRefusedInsteadOfDivided() {
+        val slabType = SlabType.Solid(
+            thickness = 150.0,
+            shortSpan = 0.0,
+            longSpan = 5.0,
+            supportConditions = supportConditions
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 25.0,
+            fy = 400.0,
+            deadLoad = 4.0,
+            liveLoad = 3.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        assertFalse(result.deflectionAssessed)
+        assertTrue(result.deflectionCheck.message.contains("the span is 0.0 m"))
+        assertTrue(
+            "a check that did not run cannot report a limit exceeded: ${result.warnings}",
+            result.warnings.none { it.contains("Deflection limit exceeded") }
         )
     }
 }

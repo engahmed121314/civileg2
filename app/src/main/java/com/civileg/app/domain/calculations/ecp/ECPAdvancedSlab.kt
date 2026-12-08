@@ -53,7 +53,20 @@ class ECPAdvancedSlab {
         val shearCheck = checkSlabShear(slabType, fcu, totalLoad, loadCombination)
         
         // التحقق من الانحراف (Deflection)
-        val deflectionCheck = checkSlabDeflection(slabType, fy, fcu)
+        // A deflection check needs a positive span and a positive thickness: with either at or below zero the
+        // formulas below divide one length by another and return a number that means nothing. The check then does
+        // not run, and the reason names the two inputs that produced that.
+        val deflectionSpanM = deflectionSpanMetres(slabType)
+        val deflectionThicknessMm = deflectionThicknessMillimetres(slabType)
+        val deflectionAssessed = deflectionSpanM > 0.0 && deflectionThicknessMm > 0.0
+        val deflectionCheck = if (deflectionAssessed) {
+            checkSlabDeflection(slabType, fy, fcu)
+        } else {
+            DeflectionCheckResult(
+                isSafe = false,
+                message = "No deflection check: the span is $deflectionSpanM m and the thickness is $deflectionThicknessMm mm; the check needs both greater than zero"
+            )
+        }
         
         // التحقق من القص الاختراقي (Punching Shear) للبلاطات المسطحة
         val punchingCheck = if (slabType is SlabType.FlatPlate || slabType is SlabType.FlatSlab) {
@@ -76,7 +89,9 @@ class ECPAdvancedSlab {
         
         if (flexureResult.warnings.isNotEmpty()) warnings.addAll(flexureResult.warnings)
         if (!shearCheck.isSafe) warnings.add("⚠️ Slab shear capacity exceeded!")
-        if (!deflectionCheck.isSafe) warnings.add("⚠️ Deflection limit exceeded! Increase thickness.")
+        // A limit that was never computed was not exceeded: the not-computed case carries its reason on the
+        // deflection result instead of a failure warning here.
+        if (deflectionAssessed && !deflectionCheck.isSafe) warnings.add("⚠️ Deflection limit exceeded! Increase thickness.")
         if (punchingCheck?.isSafe == false) warnings.add("⚠️ Punching shear failure! Increase thickness or use shear reinforcement")
         
         codeNotes.add(getCodeReference(slabType))
@@ -93,7 +108,8 @@ class ECPAdvancedSlab {
             inventoryAnalysis = inventoryAnalysis,
             postTensionCalculations = postTensionCalc,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            deflectionAssessed = deflectionAssessed
         )
     }
     
@@ -492,35 +508,41 @@ class ECPAdvancedSlab {
         )
     }
 
+    /** The span [slab] carries into the deflection check, in metres: every span on this page is metres. */
+    private fun deflectionSpanMetres(slab: SlabType): Double = when (slab) {
+        is SlabType.OneWay -> slab.span
+        is SlabType.Solid -> slab.shortSpan
+        is SlabType.TwoWay -> slab.shortSpan
+        is SlabType.FlatPlate -> slab.panelLength
+        is SlabType.FlatSlab -> slab.panelLength
+        is SlabType.Hordi -> slab.span
+        is SlabType.Waffle -> slab.shortSpan
+        is SlabType.PostTensioned -> slab.shortSpan
+        is SlabType.Precast -> slab.length
+    }
+
+    /** The thickness [slab] carries into the deflection check, in mm. */
+    private fun deflectionThicknessMillimetres(slab: SlabType): Double = when (slab) {
+        is SlabType.OneWay -> slab.thickness
+        is SlabType.Solid -> slab.thickness
+        is SlabType.TwoWay -> slab.thickness
+        is SlabType.FlatPlate -> slab.thickness
+        is SlabType.FlatSlab -> slab.thickness
+        is SlabType.Hordi -> slab.totalThickness
+        is SlabType.Waffle -> slab.totalThickness
+        is SlabType.PostTensioned -> slab.thickness
+        is SlabType.Precast -> slab.thickness
+    }
+
     private fun checkSlabDeflection(slab: SlabType, fy: Double, fcu: Double = 25.0): DeflectionCheckResult {
         // حساب الانحراف حسب ECP 203 البند 6-3
         // δ = 5 × w × L⁴ / (384 × Ec × I)
         // Ec = 4400 × √(fcu) حسب ECP 203 البند 4-1-1-1
         val Ec = 4400.0 * sqrt(fcu)  // MPa
         
-        val thickness = when (slab) {
-            is SlabType.OneWay -> slab.thickness
-            is SlabType.Solid -> slab.thickness
-            is SlabType.TwoWay -> slab.thickness
-            is SlabType.FlatPlate -> slab.thickness
-            is SlabType.FlatSlab -> slab.thickness
-            is SlabType.Hordi -> slab.totalThickness
-            is SlabType.Waffle -> slab.totalThickness
-            is SlabType.PostTensioned -> slab.thickness
-            is SlabType.Precast -> slab.thickness
-        }
+        val thickness = deflectionThicknessMillimetres(slab)
         
-        val span = when (slab) {
-            is SlabType.OneWay -> slab.span
-            is SlabType.Solid -> slab.shortSpan
-            is SlabType.TwoWay -> slab.shortSpan
-            is SlabType.FlatPlate -> slab.panelLength
-            is SlabType.FlatSlab -> slab.panelLength
-            is SlabType.Hordi -> slab.span
-            is SlabType.Waffle -> slab.shortSpan
-            is SlabType.PostTensioned -> slab.shortSpan
-            is SlabType.Precast -> slab.length
-        }
+        val span = deflectionSpanMetres(slab)
         
         // Every span on this page is in metres: calculateConcreteVolume multiplies shortSpan * longSpan to get m²,
         // and checkSlabShear takes Vu = totalLoad * span / 2 in kN/m. So the span arrives in metres and is used as
