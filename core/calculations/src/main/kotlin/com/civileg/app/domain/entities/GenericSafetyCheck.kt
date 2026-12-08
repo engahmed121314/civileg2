@@ -20,5 +20,8 @@ data class GenericSafetyCheck(
      *  Null on a check that ran, and on a caller that has no reason to give. */
     val reason: String? = null,
     /** Which way this row passes against [limit]. See [CheckDirection]; the default is a ceiling. */
-    val direction: CheckDirection = CheckDirection.CAPACITY
+    val direction: CheckDirection = CheckDirection.CAPACITY,
+    /** What an assessed row compared, in words and numbers, with a clause only where one was read. A report prints it
+     *  in the Reason column of a row that ran; null leaves that cell empty of claim. */
+    val basis: String? = null
 ) : Parcelable
