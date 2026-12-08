@@ -228,6 +228,22 @@ class ECPColumn : ColumnDesign {
         // حساب الكانات
         val tiesDiameter = max(10.0, EcpColumnRules.tieMinDia(barDiameter)) // app keeps 10 mm floor (stricter than code 8 mm)
         val tiesSpacing = calculateTiesSpacing(barDiameter, tiesDiameter, width, depth)
+        // ECP 203-2025 6-4-7 (ح): the diameter rule of the item is applied above (a quarter of the largest
+        // longitudinal bar, not less than 8 mm), and the same item also sets a minimum volume of ties, 0.25 per cent
+        // of the concrete volume, which nothing in the app checked.
+        val tieVolumeRatio = ColumnTieRules.ecpTieVolumeRatio(
+            widthMm = width, depthMm = depth, coverMm = getMinCover(),
+            tieDiaMm = tiesDiameter, spacingMm = tiesSpacing, circular = circular
+        )
+        val tieVolumeOk = tieVolumeRatio >= ColumnTieRules.ECP_MIN_TIE_VOLUME_RATIO
+        codeNotes.add(
+            "Tie volume ${"%.3f".format(tieVolumeRatio * 100.0)}% of the concrete volume " +
+                "(ECP 203-2025 6-4-7 (ح): not less than 0.25%)"
+        )
+        if (!tieVolumeOk) {
+            warnEn(warn, "FAIL: tie volume ${"%.3f".format(tieVolumeRatio * 100.0)}% of the concrete volume is below the " +
+                "0.25% minimum of ECP 203-2025 6-4-7 (ح): reduce the tie spacing or increase the tie diameter")
+        }
 
         // Crossties: ECP 203-2025 6-4-7 (و) A circular section uses circular ties.
         if (!circular) {
@@ -246,7 +262,7 @@ class ECPColumn : ColumnDesign {
         InputGuard.finite("axialUtilization", axialUtilization)
         if (astProvided > maxSteel + 1e-9) warnEn(warn, "Provided steel ${"%.0f".format(astProvided)} mm2 exceeds the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% limit: increase the section")
         
-        val isSafe = barsFit && pmFound && pmSafe && axialUtilization <= 1.0 && astProvided <= maxSteel + 1e-9
+        val isSafe = barsFit && pmFound && pmSafe && axialUtilization <= 1.0 && astProvided <= maxSteel + 1e-9 && tieVolumeOk
         // momentUtilization is the fixed 2.0 marker when the diagram has no capacity at this Pu; the measured axial ratio
         // (Pu / Eq 4-12-a capacity) is reported instead when it already shows the overload, so no 200% sentinel is displayed.
         val momentIsMarker = momentUtilization == 2.0 && !pmSafe
