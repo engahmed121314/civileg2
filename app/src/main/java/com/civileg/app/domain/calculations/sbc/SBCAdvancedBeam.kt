@@ -238,7 +238,7 @@ class SBCAdvancedBeam {
         )
 
         // === التحقق من طول التثبيت (Development Length) - SBC 304 البند 12 ===
-        val devLength = checkDevelopmentLength(flexureResult, fcPrime, fy, span)
+        val devLength = checkDevelopmentLength(flexureResult, fcPrime, fy)
 
         // === تجميع مراجع الكود ===
         codeNotes.add(CodeReference.SBC.BEAM_FLEXURE)
@@ -487,7 +487,7 @@ class SBCAdvancedBeam {
             isExterior = false
         )
 
-        val devLength = checkDevelopmentLength(flexureResult, fcPrime, fy, span)
+        val devLength = checkDevelopmentLength(flexureResult, fcPrime, fy)
 
         val inventoryAnalysis = inventory?.let { inv ->
             analyzeBeamInventory(flexureResult, span, inv)
@@ -1570,7 +1570,7 @@ class SBCAdvancedBeam {
         result: ReinforcementResult,
         fcPrime: Double,
         fy: Double,
-        span: Double
+        availableLength: Double? = null
     ): DevelopmentLengthCheckResult {
         // حساب طول التثبيت باستخدام SBCBeam (مستقل — يطبق SBC 304 §12 مع تحويل fcu→fc داخلياً)
         val ldBottom = baseBeam.calculateDevelopmentLength(
@@ -1596,14 +1596,15 @@ class SBCAdvancedBeam {
         // نستخدم القيمة الأكبر
         val ldRequired = maxOf(ldBottomGalv, ldTopGalv)
 
-        // الطول المتاح
-        val availableLength = span * 1000.0 / 2.0  // mm (نصف البحر)
-        val isSafe = ldRequired <= availableLength
+        // The available anchorage belongs to the support, not to the span. Half the span is not available
+        // anchorage: it is always far larger than Ld on any beam anyone builds, so the check could not fail.
+        // With no caller supplying the support, the required length is reported and the check says it was
+        // not made.
 
         return DevelopmentLengthCheckResult(
             requiredLength = ldRequired,
             availableLength = availableLength,
-            isSafe = isSafe,
+            isSafe = availableLength?.let { ldRequired <= it },
             codeReference = "SBC 304: Section 12 (Ld_bot=${"%.0f".format(ldBottom)}mm, " +
                     "Ld_top=${"%.0f".format(ldTop)}mm, Galv: ×1.1, " +
                     "Ld_req=${"%.0f".format(ldRequired)}mm)"

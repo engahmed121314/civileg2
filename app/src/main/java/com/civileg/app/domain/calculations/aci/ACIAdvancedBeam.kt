@@ -176,7 +176,7 @@ class ACIAdvancedBeam {
         )
 
         // === التحقق من طول التثبيت (Development Length) - ACI 318 القسم 25.4.2 ===
-        val devLength = checkDevelopmentLengthACI(flexureResult, fcPrime, fy, span)
+        val devLength = checkDevelopmentLengthACI(flexureResult, fcPrime, fy)
 
         // === تجميع مراجع الكود ===
         codeNotes.add(CodeReference.ACI.BEAM_FLEXURE)
@@ -513,7 +513,7 @@ class ACIAdvancedBeam {
         result: ReinforcementResult,
         fcPrime: Double,
         fy: Double,
-        span: Double
+        availableLength: Double? = null
     ): DevelopmentLengthCheckResult {
         // حساب طول التثبيت باستخدام ACIBeam
         val ldBottom = baseBeam.calculateDevelopmentLength(
@@ -535,17 +535,15 @@ class ACIAdvancedBeam {
         // نستخدم القيمة الأكبر (السفلي عادةً)
         val ldRequired = maxOf(ldBottom, ldTop)
 
-        // الطول المتاح التقريبي
-        // للكمرة البسيطة: نحتاج Ld/2 من كل جهة
-        // للكمرة المثبتة: نحتاج Ld من كل جهة
-        val availableLength = span * 1000.0 / 2.0  // mm (نصف البحر كمتاح للتمسك)
-
-        val isSafe = ldRequired <= availableLength
+        // The available anchorage belongs to the support, not to the span. Half the span is not available
+        // anchorage: it is always far larger than Ld on any beam anyone builds, so the check could not fail.
+        // With no caller supplying the support, the required length is reported and the check says it was
+        // not made.
 
         return DevelopmentLengthCheckResult(
             requiredLength = ldRequired,
             availableLength = availableLength,
-            isSafe = isSafe,
+            isSafe = availableLength?.let { ldRequired <= it },
             codeReference = "ACI 318: Section 25.4.2 (Ld_bot=${String.format("%.0f", ldBottom)}mm, Ld_top=${String.format("%.0f", ldTop)}mm)"
         )
     }

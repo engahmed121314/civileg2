@@ -92,8 +92,10 @@ data class CrackWidthCheckResult(
 @Parcelize
 data class DevelopmentLengthCheckResult(
     val requiredLength: Double = 0.0,
-    val availableLength: Double = 0.0,
-    val isSafe: Boolean = true,
+    /** The anchorage the support actually gives, or null when no caller supplied one: the check was not made. */
+    val availableLength: Double? = null,
+    /** The verdict, or null when the available length is unknown. A check that did not run has no verdict. */
+    val isSafe: Boolean? = null,
     val codeReference: String = ""
 ) : Parcelable
 

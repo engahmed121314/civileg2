@@ -1425,17 +1425,19 @@ class ECPAdvancedBeam {
         )
     }
     
-    private fun checkDevelopmentLength(result: ReinforcementResult, fcu: Double, fy: Double, availableLength: Double = 0.0): DevelopmentLengthCheckResult {
+    private fun checkDevelopmentLength(result: ReinforcementResult, fcu: Double, fy: Double, availableLength: Double? = null): DevelopmentLengthCheckResult {
         // ECP 203-2025 البند ٤-٢-٥-٤-١، المعادلتان (٤-٦٦) و(٤-٦٧) والجداول ٤-٧ إلى ٤-٩: the shared RcDevelopmentLength.ecpTension.
         // Replaces fbd = 0.3*sqrt(fcu) (no gammaC, no beta, minimum 10 phi) which over-stated Ld.
         val db = result.barDiameter
         val ld_final = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, db).length
-        val effectiveAvailable = if (availableLength > 0) availableLength else ld_final * 1.5
-
+        // The available anchorage belongs to the support, not to the bar. With no caller supplying one this
+        // used to invent 1.5 x Ld, which made the check unfalsifiable: every section passed against a length
+        // nobody entered. No caller supplies one today, so the required length is reported and the check says
+        // it was not made, rather than passing on a fabricated length.
         return DevelopmentLengthCheckResult(
             requiredLength = ld_final,
-            availableLength = effectiveAvailable,
-            isSafe = ld_final <= effectiveAvailable,
+            availableLength = availableLength,
+            isSafe = availableLength?.let { ld_final <= it },
             codeReference = "ECP 203-2025 4-2-5-1 (printed 4-50), section 4-2-5-1 (printed 4-50), Tables 4-7/4-8/4-9"
         )
     }
