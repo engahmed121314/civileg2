@@ -53,6 +53,7 @@ class ColumnEcpSteelRequirementTest {
         val f = factors(r.pu)
         assertTrue("Eq 3-16 applies at e/t = 0.30", f.applied)
         assertEquals(1.600, f.gammaC, 1e-9)
+        // Eq 3-16-b at e/t = 0.30: gamma_s = 1.15 {7/6 - (0.30)/3} = 1.15 x 1.066667 = 1.226667
         assertEquals(1.2267, f.gammaS, 1e-4)
         assertEquals(2970.0, r.astRequiredMm2, 1.0)
         assertTrue(

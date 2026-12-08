@@ -28,7 +28,7 @@ class EcpMinSteelTest {
     @Test
     fun `slab ratio 6-2-1-3-2`() {
         assertEquals(0.0015, EcpMinSteel.ratioSlab(30.0, 420.0), 1e-12)
-        assertEquals(0.0025, EcpMinSteel.ratioSlab(25.0, 240.0), 1e-12)
+        assertEquals(0.0025, EcpMinSteel.ratioSlab(25.0, 240.0), 1e-12)   // 0.6/240 = 0.0025 and the mild-steel floor agree
     }
 
     @Test

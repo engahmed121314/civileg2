@@ -101,6 +101,8 @@ class ShearWallSpacingFloorTest {
         assertTrue("this wall needs more than the largest bar at the floor provides", required > 2.68)
 
         val provided = vs * 1000.0 / (fyv * d)
+        // as provided = pi x 16^2 / 4 / 75 = 201.06193 / 75 = 2.680826 mm2/mm;
+        // the Vs line below is 2.680826 x 250 x 3200 / 1000 = 2144.66 kN
         assertEquals("Phi16 at the 75 mm floor, mm2/mm", 2.680826, provided, 1e-5)
         assertEquals("Vs for Phi16 at 75 mm, kN", 2144.66, vs, 0.01)
         assertTrue("the returned Vs is short of the requirement, not equal to it", provided < required)
@@ -116,6 +118,8 @@ class ShearWallSpacingFloorTest {
         assertTrue("this wall needs more than the largest bar at the floor provides", required > 2.68)
 
         val provided = vs * 1000.0 / (fyv * d)
+        // as provided = pi x 16^2 / 4 / 75 = 201.06193 / 75 = 2.680826 mm2/mm;
+        // the Vs line below is 2.680826 x 250 x 3200 / 1000 = 2144.66 kN
         assertEquals("Phi16 at the 75 mm floor, mm2/mm", 2.680826, provided, 1e-5)
         assertEquals("Vs for Phi16 at 75 mm, kN", 2144.66, vs, 0.01)
         assertTrue("the returned Vs is short of the requirement, not equal to it", provided < required)

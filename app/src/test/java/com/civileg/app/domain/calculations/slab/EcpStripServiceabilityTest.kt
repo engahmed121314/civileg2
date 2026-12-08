@@ -30,10 +30,13 @@ class EcpStripServiceabilityTest {
         val r = EcpStripServiceability.calculate(input())
         assertEquals(4.05, r.dead.deflectionMm, 1e-6)          // M 18 < Mcr, gross section
         assertEquals(4.2855e8, r.totalImmediate.effectiveInertiaMm4, 1e5)
+        // total immediate = dead 4.05 + live-only 5.4005 = 9.4505 mm
         assertEquals(9.4505, r.totalImmediate.deflectionMm, 1e-3)
         assertEquals(5.3792, r.sustained.deflectionMm, 1e-3)
         assertEquals(2.0 * 5.3792, r.additionalLongTermMm, 2e-3)
+        // 9.4505 + 2 x 5.3792 = 20.2089 mm: the long-term part is twice the sustained deflection
         assertEquals(20.2089, r.totalMm, 2e-3); assertTrue(r.passes)
+        // 9.4505 - 4.05 = 5.4005 mm
         assertEquals(5.4005, r.liveOnlyMm, 1e-3)
     }
 
@@ -67,7 +70,7 @@ class EcpStripServiceabilityTest {
 
     @Test fun incrementalDeflectionEq480() {
         val r = EcpStripServiceability.calculate(input(attached = AttachedElements.SENSITIVE, finishes = Duration.THREE_MONTHS))
-        assertEquals(9.4505, r.incrementalMm!!, 2e-3) // (a1-a2)=1.0: S + live - (S - D)
+        assertEquals(9.4505, r.incrementalMm!!, 2e-3) // (a1-a2)=1.0: S + live - (S - D) = 5.3792 + 5.4005 - (5.3792 - 4.05)
         assertEquals(12.5, r.incrementalLimitMm!!, 1e-9) // L/480
         val later = EcpStripServiceability.calculate(input(attached = AttachedElements.SENSITIVE, finishes = Duration.TWELVE_MONTHS))
         assertEquals(5.3792 * 0.6 + 5.4005 - (5.3792 - 4.05), later.incrementalMm!!, 3e-3)

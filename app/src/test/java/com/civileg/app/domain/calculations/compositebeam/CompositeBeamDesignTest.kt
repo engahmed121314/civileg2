@@ -60,9 +60,10 @@ class CompositeBeamDesignTest {
     @Test
     fun beta1DependsOnConcreteStrength() {
         val aci = input()
+        // beta1 = 0.85 - 0.05 (f'c - 28) / 7 at f'c = 30: 0.85 - 0.05 x 2/7 = 0.8357142857
         assertEquals(0.8357142857142857, CompositeBeamDesign.beta1(aci), 1e-9)
         assertEquals(
-            0.6928571429,
+            0.6928571429,   // 0.85 - 0.05 (50 - 28) / 7 = 0.6928571429
             CompositeBeamDesign.beta1(aci.copy(concreteStrengthMPa = 50.0)),
             1e-6
         )

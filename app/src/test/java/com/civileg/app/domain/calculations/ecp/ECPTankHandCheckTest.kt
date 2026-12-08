@@ -171,6 +171,8 @@ class ECPTankHandCheckTest {
         assertEquals(0.93, e.betaCr(12.0, 350.0), 1e-9)
         assertEquals(1.00, e.betaCr(16.0, 240.0), 1e-9)
         assertFalse(e.betaCrTabulated(400.0))
+        // Section 3 minimum ratio by wall thickness: 0.15% below 200 mm, 0.30% at 600 mm and above,
+        // linear between (0.0015 + 0.0015 (t - 200) / 400); 300 mm gives 0.001875
         assertEquals(0.0015, e.rhoMinSection3(150.0), 1e-12)
         assertEquals(0.001875, e.rhoMinSection3(300.0), 1e-12)
         assertEquals(0.003, e.rhoMinSection3(700.0), 1e-12)
