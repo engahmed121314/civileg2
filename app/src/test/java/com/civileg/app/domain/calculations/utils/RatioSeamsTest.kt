@@ -111,4 +111,43 @@ class RatioSeamsTest {
             RatioSeams.shearUtilization(250.0, 0.0).isFinite()
         )
     }
+
+    // ── tank: steel under the tank's own divisor floor ─────────────────────
+
+    @Test
+    fun `tank steel at the required area is exactly the limit`() {
+        assertEquals(1.0, RatioSeams.tankSteelFit(706.9, 706.9), 0.0)
+    }
+
+    @Test
+    fun `tank steel one step short of the required area is above the limit`() {
+        assertEquals(1.2, RatioSeams.tankSteelFit(840.0, 700.0), 1e-12)
+    }
+
+    @Test
+    fun `tank steel with no provided area stays finite through its own floor`() {
+        assertEquals(7.0e11, RatioSeams.tankSteelFit(700.0, 0.0), 1.0)
+    }
+
+    // ── the governing ratio ────────────────────────────────────────────────
+
+    @Test
+    fun `the governing ratio is the largest and it carries its own name`() {
+        val g = RatioSeams.governing(listOf("Wall steel" to 0.8, "Base steel" to 1.4, "Wall shear" to 0.9))
+        assertEquals("Base steel", g?.first)
+        assertEquals(1.4, g?.second ?: 0.0, 1e-12)
+    }
+
+    @Test
+    fun `on a tie the first candidate named governs`() {
+        assertEquals(
+            "Wall steel",
+            RatioSeams.governing(listOf("Wall steel" to 1.1, "Wall shear" to 1.1))?.first
+        )
+    }
+
+    @Test
+    fun `no candidates gives no governing ratio`() {
+        assertEquals(null, RatioSeams.governing(emptyList()))
+    }
 }

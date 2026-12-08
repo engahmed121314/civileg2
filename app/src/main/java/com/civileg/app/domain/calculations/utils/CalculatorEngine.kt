@@ -549,7 +549,13 @@ class CalculatorEngine @Inject constructor(
         val codeAcceptanceComplete: Boolean = true,
         /** Engine warnings (display) and their English twin for the sheet; index-parallel, English twin empty when not migrated. */
         val warnings: List<String> = emptyList(),
-        val warningsEn: List<String>? = emptyList() // null when the row predates the field (a restored design)
+        val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
+        /**
+         * Which ratio [utilizationRatio] came from - "Wall steel", "Base steel" or "Wall shear" - so a headline
+         * number names the check that produced it. Empty when no ratio was computed, or on a design restored
+         * from before this field existed.
+         */
+        val utilizationGoverning: String = ""
     ) : Parcelable {
         val wallThick: Double get() = wallThickness
         val baseThick: Double get() = baseThickness
@@ -3800,12 +3806,17 @@ class CalculatorEngine @Inject constructor(
         }
 
         val ref = codeNoteRef(code)
-        // One number for the verdict card and title block: the highest demand/capacity among the steel and shear checks
-        val tankUtilization = listOfNotNull(
-            res.wallReinforcement.astRequired / res.wallReinforcement.astProvided.coerceAtLeast(1e-9),
-            res.baseReinforcement.astRequired / res.baseReinforcement.astProvided.coerceAtLeast(1e-9),
-            res.safetyChecks.firstOrNull { it.name == "Wall Shear Capacity" }?.let { it.value / it.limit.coerceAtLeast(1e-9) }
-        ).maxOrNull() ?: 0.0
+        // One number for the verdict card and title block: the highest demand/capacity among the steel and shear checks.
+        // A max over three quantities of different meaning hides which one governs, so the winner is named in the
+        // result beside the number: a wall reading 1.4 says whether the wall steel, the base steel or the shear is at 1.4.
+        val utilizationCandidates = listOfNotNull(
+            "Wall steel" to RatioSeams.tankSteelFit(res.wallReinforcement.astRequired, res.wallReinforcement.astProvided),
+            "Base steel" to RatioSeams.tankSteelFit(res.baseReinforcement.astRequired, res.baseReinforcement.astProvided),
+            res.safetyChecks.firstOrNull { it.name == "Wall Shear Capacity" }
+                ?.let { "Wall shear" to RatioSeams.shearUtilization(it.value, it.limit) }
+        )
+        val governingUtilization = RatioSeams.governing(utilizationCandidates)
+        val tankUtilization = governingUtilization?.second ?: 0.0
         // Steel demand above capacity (bar cap reached) is a real failure only inside the sourced scope; the screen shows red on the same
         // condition, so the saved verdict, PDF and drawing must say UNSAFE too.
         val steelShortfall = res.assessmentComplete && tankUtilization > 1.0 + 1e-9
@@ -3875,6 +3886,7 @@ class CalculatorEngine @Inject constructor(
             mu = if (tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank) res.maxMomentWall * 1.4 else res.maxMomentWall,
             calculationSteps = steps,
             utilizationRatio = tankUtilization,
+            utilizationGoverning = governingUtilization?.first ?: "",
             coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,  // ECP: the one tank cover (Table 2-21 over Table 4-13); otherwise MIN_COVER of ACITank/SBCTank
             wallVerticalBar = if (isCircularWall) tiesBar else wallBar,
             wallHorizontalBar = if (isCircularWall) wallBar else tiesBar,

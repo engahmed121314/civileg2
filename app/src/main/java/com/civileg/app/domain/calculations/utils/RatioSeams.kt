@@ -56,4 +56,24 @@ object RatioSeams {
      * and it stays at exactly 1e-9 so that no number this engine reports moves.
      */
     private fun capacityFloor(capacity: Double): Double = max(capacity, 1e-9)
+
+    /**
+     * Wall and base steel of a tank: As,req / As,prov, with the 1e-9 divisor floor the tank engine carried.
+     *
+     * The same quantity as [steelFit] under a different floor, and the two are kept apart on purpose: unifying
+     * them would move the ratio in the one state where they differ, a provided area below 1 mm2/m, and that
+     * area comes from the tank engine's own bar selection rather than from a caller, so it cannot be ruled out
+     * from here. Both floors are division guards; neither is a limit on the ratio.
+     */
+    fun tankSteelFit(required: Double, provided: Double): Double = required / max(provided, 1e-9)
+
+    /**
+     * The largest of the ratios a member reports, with the name of the one that produced it.
+     *
+     * A max over quantities of different meaning hides which one governs. The result carries the name beside
+     * the number, so a wall reading 1.4 says whether the wall steel, the base steel or the shear is at 1.4. On
+     * a tie the first candidate named wins, so the caller's list order is the tie-break.
+     */
+    fun governing(candidates: List<Pair<String, Double>>): Pair<String, Double>? =
+        candidates.maxByOrNull { it.second }
 }
