@@ -236,19 +236,29 @@ class ECPSeismicTest {
 
     @Test
     fun `getSoilFactors_returnsAllTypes`() {
-        // ECP 201 Type (1) spectrum: subsoil classes A to D only (ECP 201-2012)
+        // ECP 201-2012 Table (8-3), Type (1): subsoil classes A to E
         val factors = seismic.getSoilFactors()
-        assertEquals(4, factors.size)
+        assertEquals(5, factors.size)
         assertEquals(1.00, factors[SoilType.A]!!, 1e-9)
         assertEquals(1.35, factors[SoilType.B]!!, 1e-9)
         assertEquals(1.50, factors[SoilType.C]!!, 1e-9)
         assertEquals(1.80, factors[SoilType.D]!!, 1e-9)
+        assertEquals(1.60, factors[SoilType.E]!!, 1e-9)
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun `calculateBaseShear_rejectsSoilClassE`() {
-        // Class E has no ECP 201 parameters; inventing them is worse than rejecting.
-        seismic.calculateBaseShear(10000.0, SeismicZone.ZONE_3, SoilType.E, 1.0, 5.0, 30.0)
+    @Test
+    fun `calculateBaseShear_usesSoilClassEParameters`() {
+        // ECP 201-2012 Table (8-3), Type (1), class E: S = 1.60, TB = 0.05, TC = 0.25, TD = 1.20.
+        // Zone 3 (ag = 0.15), R = 5, gammaI = 1, H = 8 m, 3 storeys, limited-ductility detailing met.
+        // Hand calc: T1 = 0.075 x 8^0.75 = 0.3568 s (TC < T1 < TD)
+        //   Sd = 0.15 x 1.60 x (2.5/5) x (0.25/0.3568) = 0.08409 g
+        //   lambda = 0.85 (T1 <= 2TC = 0.50 and more than 2 storeys)
+        //   Fb = 0.08409 x 0.85 x 10000 = 714.76 kN
+        val result = ECPSeismic(storeys = 3, meetsLimitedDuctilityDetailing = true).calculateBaseShear(
+            10000.0, SeismicZone.ZONE_3, SoilType.E, 1.0, 5.0, 8.0
+        )
+        assertEquals(1.60, result.soilFactor, 1e-9)
+        assertEquals(714.76, result.baseShear, 0.5)
     }
 
     // ═══════════════════════════════════════════════════════════════
