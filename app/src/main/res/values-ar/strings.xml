@@ -3391,7 +3391,7 @@
     <string name="beam_bent_cap_note">الحد الأقصى في الكود لقص الحديد المكسح هو الذي يحكم هذه القيمة.</string>
     <string name="beam_bent_anchorage_label">الإرساء المطلوب بعد محور المسند</string>
     <string name="beam_bent_anchorage_format">%1$d مم</string>
-    <string name="beam_bent_stirrups_note">لا تُخفَّض الكانات بسبب الحديد المكسح. الزاوية (45°) اختيار التطبيق، والكود يسمح بـ 30° أو أكثر.</string>
+    <string name="beam_bent_stirrups_note">تُصمَّم الكانات على القص الذي يتركه الحديد المكسح. الزاوية (45°) اختيار التطبيق، والكود يسمح بـ 30° أو أكثر.</string>
     <string name="beam_bent_none">لا يُكسَّح أي سيخ: وفق الكود لا يوجد سيخ سفلي متاح للتكسيح (يبقى الثلث وسيخان على الأقل مستقيمين، ويجب أن يتحمل الباقي العزم، والمسافة لا تزيد على d).</string>
     <string name="column_view_all">الكل</string>
     <string name="column_view_side">منظور</string>

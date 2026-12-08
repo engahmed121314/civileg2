@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.beam.BeamBentUpBars
+import com.civileg.app.domain.calculations.utils.BeamSteelTakeoff
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
 import io.mockk.mockk
@@ -104,6 +105,62 @@ class BeamBentUpWiringTest {
         // The capacity the card prints is the links plus the bars, and the links' own check is against the reduced demand.
         assertTrue("capacity ${r.shearCapacity} against Vu ${r.vu}", r.shearCapacity >= r.vu - 1e-6)
         assertTrue(r.shearCodeReview!!.numericChecksPass)
+    }
+
+    /**
+     * The demand decides, not the geometry: the same section, span and bar size give no crank under a light load and
+     * cranks under a heavy one, and the count the schedule prints is that result's own. The sheet, the DXF legend and
+     * the BOQ all read this one takeoff, so the pair covers the four surfaces.
+     */
+    @Test fun aLightBeamGetsNoBentBarsAndAHeavyOneGetsThemBecauseItNeedsThem() {
+        fun run(dead: Double, live: Double) = engine.designBeam(
+            width = 250.0, height = 600.0, span = 6.0, fcu = 30.0, fy = 420.0,
+            deadLoad = dead, liveLoad = live, preferredDiameter = 16,
+            code = DesignCode.ECP, supportType = CalculatorEngine.SupportType.HINGED_HINGED
+        )
+        // wu = 1.4 (2 + 25 x 0.25 x 0.6) + 1.6 x 1 = 9.65 kN/m, Vu = 28.95 kN at the support: the concrete carries it,
+        // so the feature does not apply and nothing is drawn, scheduled or priced as a bent bar.
+        val light = run(2.0, 1.0)
+        val lightBu = light.bentUp!!
+        assertEquals(BeamBentUpBars.Status.NOT_APPLICABLE, lightBu.status)
+        assertTrue(lightBu.bentBars.isEmpty())
+        assertTrue(lightBu.reason, lightBu.reason.contains("concrete alone"))
+
+        // wu = 1.4 (30 + 3.75) + 1.6 x 20 = 79.25 kN/m, Vu = 237.75 kN: the stirrups cannot answer it alone at the spacing
+        // the design adopts, so the bars are placed for the share they leave, and that count is mark 4.
+        val heavy = run(30.0, 20.0)
+        val heavyBu = heavy.bentUp!!
+        assertEquals(BeamBentUpBars.Status.DESIGNED, heavyBu.status)
+        assertTrue(heavyBu.bentBars.isNotEmpty())
+        assertTrue("shortfall ${heavyBu.shortfallKn} kN", heavyBu.shortfallKn > 0.0)
+        val count = heavyBu.bentBars.size
+        assertEquals(heavy.reinforcementBottom.numBars, count + heavyBu.straightBars)
+
+        val inclines = when (heavyBu.ends) {
+            BeamBentUpBars.BentEnds.BOTH -> 2
+            BeamBentUpBars.BentEnds.FIXED_ONLY -> 1
+            BeamBentUpBars.BentEnds.NONE -> 0
+        }
+        fun schedule(bent: Int) = BeamSteelTakeoff.of(
+            spanMm = heavy.span * 1000.0, widthMm = heavy.width, depthMm = heavy.depth,
+            bottomDiaMm = heavy.reinforcementBottom.diameter.toDouble(),
+            bottomCount = heavy.reinforcementBottom.numBars - bent,
+            topDiaMm = heavy.reinforcementTop.diameter.toDouble(), topCount = heavy.reinforcementTop.numBars,
+            stirrupDiaMm = heavy.stirrups.diameter.toDouble(), stirrupLegs = heavy.stirrups.numLegs,
+            supportSpacingMm = heavy.stirrups.spacing, midSpacingMm = heavy.stirrups.spacing, supportZoneMm = 0.0,
+            code = heavy.code.name, fyMpa = 420.0, fcuMpa = 30.0,
+            bentUpCount = bent, bentUpDiaMm = if (bent > 0) heavyBu.barDiaMm else 0.0,
+            bentUpExtraMm = if (bent > 0) inclines * heavyBu.riseMm * (
+                1.0 / kotlin.math.sin(Math.toRadians(heavyBu.angleDeg)) -
+                    1.0 / kotlin.math.tan(Math.toRadians(heavyBu.angleDeg))
+                ) else 0.0
+        )
+        // The result weighs the bars it reports: the schedule the sheet prints is this same takeoff.
+        assertEquals(schedule(count).totalKg, heavy.steelWeight, 1e-6)
+        assertTrue(schedule(count).kg("4") > 0.0)
+        // And it is not the no-crank schedule: the bars sit in mark 4, not in mark 1.
+        assertEquals(0.0, schedule(0).kg("4"), 1e-9)
+        assertTrue(kotlin.math.abs(schedule(0).totalKg - heavy.steelWeight) > 1e-6)
     }
 
     @Test fun theHandEnteredRefusalIsWordedInArabic() {
