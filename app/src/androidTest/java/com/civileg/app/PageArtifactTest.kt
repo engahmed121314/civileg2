@@ -269,52 +269,36 @@ class PageArtifactTest {
 
         k.step("input change") {
             // Re-open the page before probing it. The export steps recover the foreground by going back,
-            // which can leave the app on the hub; a probe that measures another screen finds no editable
-            // field and reports it as a page with no inputs.
+            // which can leave the app on the hub; a probe that measures another screen finds no field.
             k.settleForeground()
             k.open("home_seismic")
             k.waitVisible(k.R_("seismic_calc_button"))
-            val editable = SemanticsMatcher("editable text") { node ->
-                node.config.getOrNull(SemanticsProperties.EditableText) != null
-            }
-            val nodes = rule.onAllNodes(editable).fetchSemanticsNodes()
-            var index = -1
-            var before = ""
-            for (i in nodes.indices) {
-                val t = runCatching {
-                    nodes[i].config.getOrNull(SemanticsProperties.EditableText)?.text?.trim() ?: ""
-                }.getOrDefault("")
-                if (t.isNotEmpty() && t.toDoubleOrNull() != null) {
-                    index = i
-                    before = t
-                    break
-                }
-            }
-            if (index < 0) {
+            // By tag, never by position. Run 48076371437 typed into "editable #2", a node picked out of the
+            // page's editable list, and could not type into it: the page tagged none of its inputs, so the
+            // case had nothing to name and nothing to read back. The five numeric inputs carry field_<id>
+            // now, and this reads the field before typing and after, so the record prints the value the
+            // page held instead of a literal.
+            val field = "numFloors"
+            val before = fieldShows(field)
+            val v = before.trim().toDoubleOrNull()
+            if (v == null) {
                 File(k.out, "06-input-change.txt").writeText(
-                    "field=none\neditable_fields=" + nodes.size + "\nresult=no numeric input field on the page\n"
+                    "field=field_" + field + "\nshows=" + before + "\nresult=the field does not hold a number\n"
                 )
-                k.failures += "input change: the seismic page has no numeric input field to change"
+                k.failures += "input change: field_" + field + " shows \"" + before + "\", which is not a number"
             } else {
-                val v = before.toDoubleOrNull() ?: 0.0
-                val decimals = before.substringAfter('.', "").length
-                val stepped = if (decimals == 0) {
-                    (v + 1.0).toLong().toString()
-                } else {
-                    String.format(java.util.Locale.US, "%." + decimals + "f", v * 1.10)
-                }
+                val stepped = (v + 1.0).toLong().toString()
                 val beforeLines = k.dump("04-before-input-change").lines().filter { it.isNotBlank() }.toSet()
-                val typed = runCatching {
-                    rule.onAllNodes(editable)[index].performTextReplacement(stepped)
-                    true
-                }.getOrDefault(false)
+                val typed = runCatching { setTaggedField(field, stepped); true }.getOrDefault(false)
                 k.hideKeyboard()
-                if (!typed) {
+                val shows = fieldShows(field)
+                if (!typed || shows.trim() != stepped) {
                     File(k.out, "06-input-change.txt").writeText(
-                        "field=editable #" + index + "\nfrom=" + before + "\nto=" + stepped +
-                            "\nresult=the field could not be typed into\n"
+                        "field=field_" + field + "\nfrom=" + before + "\nto=" + stepped +
+                            "\nshows_after_typing=" + shows + "\nresult=the field did not take the value\n"
                     )
-                    k.failures += "input change: the field holding " + before + " could not be typed into"
+                    k.failures += "input change: field_" + field + " held " + before + ", was typed " + stepped +
+                        ", and shows " + shows
                 } else {
                     val beforeRecalc = k.screenTexts()
                     k.tap(k.R_("seismic_calc_button"))
@@ -322,13 +306,13 @@ class PageArtifactTest {
                     val after = k.dump("05-after-input-change")
                     val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
                     File(k.out, "06-input-change.txt").writeText(
-                        "field=editable #" + index + " (the page's first numeric input; the page tags none of them)\n" +
+                        "field=field_" + field + " (tagged, typed by tag)\n" +
                             "from=" + before + "\nto=" + stepped + "\nlines_before=" + beforeLines.size +
                             "\nlines_changed=" + changed.size + "\nresponded=" + changed.isNotEmpty() +
                             "\n\n" + changed.joinToString("\n")
                     )
                     k.shot("07-input-change")
-                    runCatching { rule.onAllNodes(editable)[index].performTextReplacement(before) }
+                    runCatching { setTaggedField(field, before) }
                     k.hideKeyboard()
                     if (changed.isEmpty()) {
                         k.failures += "input change: " + before + " -> " + stepped +

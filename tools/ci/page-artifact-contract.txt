@@ -13,6 +13,16 @@
 #   - a line that is empty or says NONE: exit 6. A page in the app that owes nothing is either not a page
 #     or a page that has been quietly abandoned, and both need a person to look at them.
 #
+# What the instrument owes the next reader. The same failure showed up three times in one night, so the
+# rule lives here rather than in three commit messages:
+#   - the instrument must not report a state it did not end in. A capture named for a failure the run
+#     recovered from, a step that refuses without naming the file it is missing, a record that prints a
+#     value the page never held: each one sends the next reader somewhere the run is not.
+#   - a field the harness cannot name is a field it cannot test. A page's inputs carry the tag field_<id>
+#     (Modifier.validated, FormValidationUi) and a case types into that tag, never into an index in the
+#     page's list of editable nodes: an index lands on whichever field happens to be second today, and a
+#     read-only dropdown is an editable node too.
+#
 # Adding a page: add its line here and add the id to the matrix in .github/workflows/page-artifacts.yml.
 # Taking an obligation off a page: change its line in the same commit that says why, so the exception is
 # a visible decision and not a quiet edit.

@@ -173,6 +173,20 @@ jobs:
           disable-animations: true
           script: bash tools/ci/run-page-artifacts.sh ${{ matrix.page }}
 
+      # A page's closing evidence has to be readable without a credential. The artifact download needs a
+      # token this lane does not hold (run 48076371437 returned CRAWL_HTTP_401), so every run prints the
+      # verdict, the field read-backs and the direction statements into the log where anyone can read
+      # them. Printed after the retry step, so a retry that produced the files is what gets printed.
+      - name: Print the closing evidence
+        if: always()
+        run: |
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          for f in result.txt failures.txt 08-fields.txt 08-direction.txt 06-input-change.txt 04-overlaps.txt; do
+            echo "::group::page ${{ matrix.page }} $f"
+            if [ -s "$OUT/$f" ]; then cat "$OUT/$f"; else echo "(absent or empty)"; fi
+            echo "::endgroup::"
+          done
+
       # The checker's exit code is a contract: 0 clean, 1 text stacked on text, 2 a file could not be
       # read. Every non-zero code fails this step, because a checker that could not open the file has no
       # verdict to give. Run 48024869052 went green with 04-overlaps.txt reading "cannot read: 'pdftotext'"
@@ -185,8 +199,14 @@ jobs:
           set -uo pipefail
           OUT="app/build/page-artifacts/${{ matrix.page }}"
           TRACKED=" footing "
-          if [ ! -s "$OUT/02-report.pdf" ] || [ ! -s "$OUT/03-drawing.dxf" ]; then
-            echo "::error::no exported PDF or DXF to check: the sheet questions were not answered"
+          # Name the file that is missing, and the page it is missing from. The guard fires on either file
+          # alone, so "no exported PDF or DXF to check" sent the reader to the wrong half of the output on
+          # run 48076371437: seismic's PDF was there, readable, five pages, and only the DXF was absent.
+          MISSING=""
+          [ -s "$OUT/02-report.pdf" ] || MISSING="$MISSING 02-report.pdf"
+          [ -s "$OUT/03-drawing.dxf" ] || MISSING="$MISSING 03-drawing.dxf"
+          if [ -n "$MISSING" ]; then
+            echo "::error::page ${{ matrix.page }} has no sheet to check, missing:$MISSING"
             exit 1
           fi
           command -v pdftotext >/dev/null || { echo "::error::pdftotext is missing: the PDF cannot be read"; exit 1; }
