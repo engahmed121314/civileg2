@@ -116,6 +116,7 @@ fun FrameAnalysisScreen(
             FrameViewType.SHEAR,
             FrameViewType.AXIAL,
             FrameViewType.DEFORM,
+            FrameViewType.LOADS,
             FrameViewType.REACT,
             FrameViewType.CHECK
         )
@@ -309,6 +310,7 @@ fun FrameAnalysisScreen(
                                         FrameViewType.SHEAR -> Color(0xFF4CAF50)
                                         FrameViewType.AXIAL -> Color(0xFFFF9800)
                                         FrameViewType.DEFORM -> Color(0xFF7E57C2)
+                                        FrameViewType.LOADS -> Color(0xFF546E7A)
                                         FrameViewType.REACT -> Color(0xFF00897B)
                                         FrameViewType.CHECK -> Color(0xFF6D4C41)
                                     },

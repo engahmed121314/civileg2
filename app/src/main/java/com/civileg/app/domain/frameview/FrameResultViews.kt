@@ -16,6 +16,8 @@ enum class FrameViewType(val label: String) {
     SHEAR("SHEAR"),
     AXIAL("AXIAL"),
     DEFORM("DEFORM"),
+    /** The applied loads on the structure: a view of the model, not of a result. */
+    LOADS("LOADS"),
     REACT("REACT"),
     CHECK("CHECK")
 }
@@ -104,6 +106,10 @@ object FrameResultViews {
         combination: String = "",
         members: List<FrameMember> = emptyList()
     ): FrameResultView {
+        // The loads are the model's own: this view paints what was applied to the members and nodes, so it is the one view
+        // that needs no solve to build. Whether a surface offers it before Analyze is the surface's business; the view
+        // carries no result data and claims none.
+        if (type == FrameViewType.LOADS) return FrameResultView(type = type, combination = combination)
         if (result == null || !result.hasResults) {
             return FrameResultView(
                 type = type,
@@ -116,6 +122,7 @@ object FrameResultViews {
             FrameViewType.SHEAR -> diagramView(result, type, "kN", combination) { it.shearDiagram }
             FrameViewType.AXIAL -> diagramView(result, type, "kN", combination) { it.axialDiagram }
             FrameViewType.DEFORM -> deformView(result, combination)
+            FrameViewType.LOADS -> FrameResultView(type = type, combination = combination)
             FrameViewType.REACT -> reactionView(result, combination)
             FrameViewType.CHECK -> checkView(result, combination, members)
         }

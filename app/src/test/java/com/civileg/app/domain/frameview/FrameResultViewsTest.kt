@@ -267,4 +267,30 @@ class FrameResultViewsTest {
         assertFalse(view.drawable)
         assertTrue(view.unavailableReason!!.contains("no member was designed"))
     }
+
+    @Test
+    fun `the loads view exists before a solve and claims no result`() {
+        val view = FrameResultViews.build(null, FrameViewType.LOADS)
+        assertTrue(view.drawable)
+        assertNull(view.scale)
+        assertNull(view.unavailableReason)
+        assertTrue(view.memberValues.isEmpty())
+        assertTrue(view.nodeValues.isEmpty())
+        assertTrue(view.reactions.isEmpty())
+        assertTrue(view.utilisations.isEmpty())
+    }
+
+    @Test
+    fun `the loads view keeps the case it is shown under`() {
+        val view = FrameResultViews.build(null, FrameViewType.LOADS, combination = "1.4D")
+        assertEquals("1.4D", view.combination)
+        assertTrue(view.drawable)
+    }
+
+    @Test
+    fun `the loads sheet says it has no result rows instead of exporting a bare header`() {
+        val csv = FrameResultCsv.of(FrameResultViews.build(null, FrameViewType.LOADS))
+        assertTrue(csv.startsWith("# frames LOADS"))
+        assertTrue(csv.contains("\nnote,"))
+    }
 }

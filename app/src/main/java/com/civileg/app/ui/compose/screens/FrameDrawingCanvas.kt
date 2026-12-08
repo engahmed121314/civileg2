@@ -168,8 +168,9 @@ fun FrameDrawingCanvas(
         }
 
         // A legend explains a drawn diagram. Before Analyze there is no diagram, so there is nothing to explain and the
-        // card stays off the canvas.
-        if (viewMode == 0 && result?.hasResults == true) {
+        // card stays off the canvas. The loads view carries no computed range either - it paints the model - so it gets no
+        // legend instead of a card that prints "no scale" where a range would go.
+        if (viewMode == 0 && result?.hasResults == true && activeView != FrameViewType.LOADS) {
             FrameResultLegend(
                 view = resultView,
                 modifier = Modifier

@@ -42,6 +42,11 @@ object FrameResultCsv {
                         .append(num(row.magnitude)).append('\n')
                 }
             }
+            FrameViewType.LOADS -> {
+                // The loads view paints the model, so there is nothing computed to tabulate. Say so in a row instead of
+                // handing back a sheet whose header is the whole file, which reads as an export that lost its data.
+                sb.append("note,the applied loads are the model's own and are drawn on the canvas; this view has no result rows\n")
+            }
             FrameViewType.REACT -> {
                 sb.append("node,fx_kN,fy_kN,mz_kNm\n")
                 for (row in view.reactions) {
