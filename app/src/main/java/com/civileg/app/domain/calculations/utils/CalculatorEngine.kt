@@ -3758,7 +3758,10 @@ class CalculatorEngine @Inject constructor(
                 DesignSafetyCheck(it.name, stemProvided, it.limit, checkUnit(it.name), stemProvided + 1e-6 >= it.limit, direction = CheckDirection.MINIMUM)
             else DesignSafetyCheck(it.name, it.value, it.limit, checkUnit(it.name), it.isSafe, direction = it.direction)
         }.toMutableList()
-        val stemBarsOk = checks.firstOrNull { it.name == "Stem Flexure" }?.isSafe ?: true
+        // The row's own comparison, not a lookup that can miss: requiredStem above is the requirement the row carries
+        // (the engine's Stem Flexure limit, or the engine's own area when that row is absent), so the verdict cannot
+        // default to a pass on a row that was never built.
+        val stemBarsOk = stemProvided + 1e-6 >= requiredStem
 
         // ECP 203-2025 4-2-5-1: development length of the stem tension bars into the base, Eq 4-66 with
         // alpha = 0.75 (90-degree hook, Table 4-7), beta = 0.75 (ribbed bars in tension, Table 4-8), eta = 1.0
@@ -3786,21 +3789,23 @@ class CalculatorEngine @Inject constructor(
             anchorRequired = 0.0
             anchorAvailable = 0.0
         }
-        val stemAnchorOk = checks.firstOrNull { it.name == "Stem Anchorage" }?.isSafe ?: true
+        // ECP only, as the row above: for ACI/SBC this page does not compute step 7, so the verdict neither carries a
+        // row that was never built nor turns its absence into a failure.
+        val stemAnchorOk = if (code == DesignCode.ECP) anchorAvailable + 1e-6 >= anchorRequired else true
 
         // Heel top steel: the engine designs it (cantilever under the soil over the heel) and the schedule
         // (BBS row 05) and the DXF sheet draw the same bars, so the row values the scheduled bars against the
         // engine's required area, exactly like the Stem Flexure row.
         val heelProvided = heelBar.area.takeIf { it > 0.0 } ?: 0.0
         checks += DesignSafetyCheck("Heel Flexure", heelProvided, res.heelAs, checkUnit("Heel Flexure"), heelProvided + 1e-6 >= res.heelAs, direction = CheckDirection.MINIMUM)
-        val heelBarsOk = checks.firstOrNull { it.name == "Heel Flexure" }?.isSafe ?: true
+        val heelBarsOk = heelProvided + 1e-6 >= res.heelAs
 
         // Toe bottom steel: the engine designs it from the bearing pressure under the toe and the schedule
         // (BBS row 03) and the DXF sheet draw the same bars, so the row values the scheduled bars against the
         // engine's required area, exactly like the Stem and Heel Flexure rows.
         val toeProvided = baseBar.area
         checks += DesignSafetyCheck("Toe Flexure", toeProvided, res.toeAs, checkUnit("Toe Flexure"), toeProvided + 1e-6 >= res.toeAs, direction = CheckDirection.MINIMUM)
-        val toeBarsOk = checks.firstOrNull { it.name == "Toe Flexure" }?.isSafe ?: true
+        val toeBarsOk = toeProvided + 1e-6 >= res.toeAs
 
         // Utilisation = demand / capacity of the governing check, from the rows above (nothing new is assumed):
         // FS rows: target / FS; bearing and shear: value / limit; flexure: required / provided. Above 1.0 means a check fails.
