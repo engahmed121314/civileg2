@@ -26,7 +26,9 @@ class EngineFixRegressionTest {
         val b = 400.0
         val d = 400.0
         val Ag = b * d
-        val fcPrime = 0.8 * fcu
+        // f'c as entered, the convention the engine uses. The demand below is built from it, so it moves with the
+        // convention instead of quietly disagreeing with the engine: 2161.9 kN here (it was 1812.7 kN at f'c = 20).
+        val fcPrime = fcu
 
         // Demand chosen so the exact required steel = 2000 mm² (> 1% Ag = 1600 mm²)
         val asTarget = 2000.0
