@@ -61,6 +61,33 @@ fun PileFoundationScreen(
     viewModel: PileFoundationViewModel = hiltViewModel(),
     onNavigateBack: () -> Unit = {}
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                title = { AppText(stringResource(R.string.pile_title), fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        PileFoundationContent(viewModel, snackbarHostState, padding)
+    }
+}
+
+/** The design body. It carries its own form state and draws inside the padding it is given, so the footing
+ *  page can render it under the one top bar instead of opening a second screen with a second back arrow. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PileFoundationContent(
+    viewModel: PileFoundationViewModel,
+    snackbarHostState: SnackbarHostState,
+    padding: PaddingValues
+) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
@@ -79,7 +106,6 @@ fun PileFoundationScreen(
     var selectedViewMode by remember { mutableStateOf(0) }
 
     // Show errors via Snackbar
-    val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(error) {
         error?.let {
             snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Long)
@@ -151,19 +177,6 @@ fun PileFoundationScreen(
     var showCapParams by remember { mutableStateOf(true) }
     var showAdvanced by remember { mutableStateOf(false) }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = { AppText(stringResource(R.string.pile_title), fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
-                }
-            )
-        }
-    ) { padding ->
         Box(modifier = Modifier.padding(padding)) {
         LazyColumn(
             modifier = Modifier
@@ -1068,7 +1081,6 @@ fun PileFoundationScreen(
             }
         }
         }
-    }
 }
 
 // ══════════════════════════════════════════════════════════
