@@ -1648,10 +1648,13 @@ class CalculatorEngine @Inject constructor(
             2.0 * ((width - 2.0 * cover).coerceAtLeast(50.0) +
                 (depth - 2.0 * cover).coerceAtLeast(50.0))
         }
-        val tieSpacing = (res.tiesSpacing ?: 200.0).toDouble().coerceIn(75.0, 300.0)
-        val tieCount = (memberLengthMm / tieSpacing).toInt() + 1
-        val tieWeight = tieCount * tiePerimeterMm *
-            (PI / 4.0 * res.tiesDiameter * res.tiesDiameter) * 7850.0 / 1e9
+        // No substituted tie spacing: 0 means the engine set none, and then there is no tie count and no tie weight to
+        // report. A 200 mm spacing here was a number nobody designed, printed as the column's tie spacing and used to
+        // weight ties that were never selected.
+        val tieSpacing = res.tiesSpacing?.toDouble()?.coerceIn(75.0, 300.0) ?: 0.0
+        val tieCount = if (tieSpacing > 0.0) (memberLengthMm / tieSpacing).toInt() + 1 else 0
+        val tieWeight = if (tieCount > 0) tieCount * tiePerimeterMm *
+            (PI / 4.0 * res.tiesDiameter * res.tiesDiameter) * 7850.0 / 1e9 else 0.0
         val mainSteelWeight = res.astProvided * memberLengthMm * 7850.0 / 1e9
         val steelWeight = mainSteelWeight + tieWeight
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
@@ -1712,7 +1715,7 @@ class CalculatorEngine @Inject constructor(
             width = width, depth = depth, pu = puDesign, mx = designMx, my = designMy,
             reinforcement = ReinforcementBar(
                 numBars = res.numberOfBars, diameter = res.barDiameter.toInt(),
-                spacing = (res.spacing ?: 200.0).toDouble(), weightKg = mainSteelWeight
+                spacing = (res.spacing ?: 0.0).toDouble(), // 0 = the engine set none; nothing prints a substitute
             ),
             stirrups = StirrupReinforcement(
                 diameter = res.tiesDiameter.toInt(),
@@ -2853,6 +2856,8 @@ class CalculatorEngine @Inject constructor(
 
     fun calculateFooting(
         type: FootingType, p: Double, fcu: Double, fy: Double, soil: Double, colB: Double, colT: Double,
+        // preferredSpacing is still in the signature for callers that pass it, but nothing substitutes it any more: a
+        // spacing the engine did not set is a refusal, not a number to print (see the two require blocks below).
         code: DesignCode, preferredDiameter: Int = 16, preferredSpacing: Double = 150.0, p2: Double = 0.0, distance: Double = 0.0, 
         maxLeft: Double? = null, maxRight: Double? = null, maxTop: Double? = null, maxBottom: Double? = null,
         numPiles: Int = 4, pileDia: Double = 500.0, pileCapacity: Double = 500.0,
@@ -2910,7 +2915,11 @@ class CalculatorEngine @Inject constructor(
             val thickM = combinedRes.requiredThickness / 1000.0
             val concreteVolume = widthM * lengthM * thickM
             val barDia = combinedRes.reinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter
-            val spacing = combinedRes.reinforcement.spacing.takeIf { it > 0 } ?: preferredSpacing
+            // As in the isolated branch: no substituted spacing. An engine that returns none gets a refusal, not a number.
+            val spacing = combinedRes.reinforcement.spacing
+            require(spacing > 0.0) {
+                "The combined footing engine returned no bar spacing, so no bar count, weight or schedule is printed for this footing. The page does not substitute a preferred spacing: a spacing the design never set is an engine defect to fix, not a number to display."
+            }
             // Bar counts come from the engine's own selection. ECP reports whole-width counts (longBottomBars / transBottomBars); ACI and SBC report bars PER METRE
             // of width at the engine's spacing, so the whole-width count is ceil(width / spacing). Only when the engine gave nothing is the preferred spacing used.
             fun acrossWidth(r: com.civileg.app.domain.entities.ReinforcementResult): Int =
@@ -3012,7 +3021,13 @@ class CalculatorEngine @Inject constructor(
         val concreteVolume = widthM * lengthM * thickM
 
         val barDia = res.reinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter
-        val spacing = res.reinforcement.spacing.takeIf { it > 0 } ?: preferredSpacing
+        // A zero spacing from the engine is an engine defect, not a display condition. This used to substitute the page's
+        // preferred spacing, which printed a number nobody designed; the page refuses instead. A blank where the spacing
+        // should be is visibly incomplete and someone stops to ask, while a fabricated 150 mm is invisibly wrong.
+        val spacing = res.reinforcement.spacing
+        require(spacing > 0.0) {
+            "The footing engine returned no bar spacing, so no bar count, weight or schedule is printed for this footing. The page does not substitute a preferred spacing: a spacing the design never set is an engine defect to fix, not a number to display."
+        }
 
         // Bar count across a span. n bars at the designed spacing deliver n * A / span per metre, and the density the
         // engine sized is A / spacing per metre, so the count has to be at least span / spacing. Any count below that
@@ -3739,7 +3754,7 @@ class CalculatorEngine @Inject constructor(
         val wallBar = ReinforcementBar(
             numBars = res.wallReinforcement.numberOfBars,
             diameter = res.wallReinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter,
-            spacing = res.wallReinforcement.spacing.takeIf { it > 0 } ?: 200.0,
+            spacing = res.wallReinforcement.spacing, // 0 = the engine set none, and the drawing shows an absence
             weightKg = res.steelWeight * 0.5
         )
 
@@ -3748,12 +3763,12 @@ class CalculatorEngine @Inject constructor(
         // ReinforcementResult.tiesDiameter/tiesSpacing carry the other wall direction (rectangular: horizontal; circular: vertical)
         val tiesBar = ReinforcementBar(
             diameter = res.wallReinforcement.tiesDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter,
-            spacing = res.wallReinforcement.tiesSpacing.takeIf { it > 0 } ?: 200.0
+            spacing = res.wallReinforcement.tiesSpacing // 0 = the engine set none
         )
         val baseBar = ReinforcementBar(
             numBars = res.baseReinforcement.numberOfBars,
             diameter = res.baseReinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter,
-            spacing = res.baseReinforcement.spacing.takeIf { it > 0 } ?: 200.0,
+            spacing = res.baseReinforcement.spacing, // 0 = the engine set none, and the drawing shows an absence
             weightKg = res.steelWeight * 0.5
         )
 
