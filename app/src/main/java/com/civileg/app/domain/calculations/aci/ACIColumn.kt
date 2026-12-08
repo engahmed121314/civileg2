@@ -170,7 +170,10 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         val L_mm = unsupportedLength * 1000.0
         val slendernessRatio = effectiveLengthFactor * L_mm / r
         
-        // ACI 318-22.4.2.1: العمود قصير إذا λ ≤ 22 (مربوط) أو λ ≤ 28 (حلزوني)
+        // ACI 318 22.4.2.1, the tied limit only: lambda <= 22. This helper takes no section shape, so it cannot receive a
+        // spiral column and does not pretend to: the 28 that applies to a spiral section is applied at the page that knows
+        // the shape, ACIAdvancedColumn.isShortColumn(ratio, isSpiral). A branch here for a case no caller can pass would
+        // be a check that never runs, which is worse than a limit stated for what this function is.
         val isShort = slendernessRatio <= 22.0
         
         // حساب إجهاد الانبعاج الحرج Fcr
