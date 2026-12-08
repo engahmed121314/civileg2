@@ -45,8 +45,11 @@ class PdfAssessedRowBasisTest {
         assertTrue(soil, soil.contains("against the entered allowable 150.00 kPa"))
         assertFalse(soil, soil.contains("Eq") || soil.contains("Table"))
 
-        val flexure = checks.getValue("Flexure Steel").basis.orEmpty()
-        assertTrue(flexure, flexure.startsWith("Provided steel") && flexure.contains("against required"))
+        // The steel row names both requirements and which one governs, and still cites no clause: the clause for the
+        // minimum lives on the drawing note and in the engine's notes, not on a row that only compares numbers.
+        val flexure = checks.getValue("Reinforcement Provided vs Required").basis.orEmpty()
+        assertTrue(flexure, flexure.startsWith("Bending required") && flexure.contains("the minimum steel required") && flexure.contains("Provided"))
+        assertTrue(flexure, flexure.contains("governs"))
         assertFalse(flexure, flexure.contains("Eq") || flexure.contains("Table"))
 
         val punching = checks.getValue("Punching Shear")
