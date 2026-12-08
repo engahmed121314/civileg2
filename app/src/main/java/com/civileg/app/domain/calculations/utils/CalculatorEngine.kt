@@ -2037,10 +2037,13 @@ class CalculatorEngine @Inject constructor(
         val selfWeight = if (autoIncludeSelfWeight) 25.0 * (width / 1000.0) * (height / 1000.0) else 0.0
         val wDl = deadLoad + selfWeight
         val wLl = liveLoad
-        val wu = when (code) {
-            DesignCode.ECP -> 1.4 * wDl + 1.6 * wLl
-            DesignCode.ACI, DesignCode.SBC -> 1.2 * wDl + 1.6 * wLl
-        }
+        // The gravity pair comes from CodeProvisions and nowhere else. SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b is
+        // 1.4D + 1.7L; the reduced 1.2D + 1.6L of footnote [1] to (5.3.1b) is allowed only with a special inspection
+        // professional approved by the authority having jurisdiction, which this app neither records nor asks, so SBC
+        // does not share ACI's pair. This line held its own copy, and that copy is how an SBC beam page came to be
+        // designed on the light pair while every SBC slab was already on the table's.
+        val gravity = CodeProvisions.forCode(code)
+        val wu = gravity.loadFactorDead * wDl + gravity.loadFactorLive * wLl
 
         val lM = span
 
