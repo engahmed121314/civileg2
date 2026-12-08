@@ -6,6 +6,7 @@ import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.ReinforcementResult
+import com.civileg.app.domain.entities.SteelRequirementBreakdown
 import com.civileg.app.domain.entities.ShearCheckResult
 import kotlin.math.*
 
@@ -419,13 +420,30 @@ class ECPFooting : FootingDesign {
             warnings.add(String.format("نسبة التسليح %.1f%% تتجاوز الحد الأقصى", rho * 100))
         }
 
-        val utilization = asRequired / asProvided
+        // The bars are sized for asFinal, so the check measures the provided steel against what they were sized for.
+        // Against the bending requirement alone it read 0.49 on a section whose bars exist for the minimum steel, and
+        // the row said "Flexure Steel", so nothing on the sheet showed that bending had not driven the design.
+        val utilization = asFinal / asProvided
+        // Both requirements are reported, not only the winner: in the default case the minimum is why the bars are
+        // there, and a reader given only the governing 1693.75 cannot see that bending asked for 982.15.
+        val sectionMin = if (sectionThickness != null)
+            ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionThickness) else ECP2025FootingRules.MIN_BARS_AS_PER_M
+        val steelRequirement = SteelRequirementBreakdown(
+            bendingMm2 = asRequired,
+            minimumMm2 = asMin,
+            minimumRule = if (eqMin >= sectionMin) "ECP 203 Eq 4-9" else "ECP 203 6-7-1 item 2"
+        )
+        codeNotes.add(String.format(
+            "Minimum steel %.2f mm2/m from %s; bending required %.2f mm2/m; %s governs",
+            asMin, steelRequirement.minimumRule.orEmpty(), asRequired,
+            if (steelRequirement.minimumGoverns) "the minimum" else "bending"
+        ))
         codeNotes.add(String.format("%s: %d dia %d @ %dmm", 
             direction.name, actualBars, barDiameter.toInt(), finalSpacing.toInt()
         ))
 
         return ReinforcementResult(
-            astRequired = asRequired,
+            astRequired = asFinal,
             astProvided = asProvided,
             barDiameter = barDiameter,
             numberOfBars = actualBars,
@@ -435,7 +453,8 @@ class ECPFooting : FootingDesign {
             utilizationRatio = utilization,
             spacing = finalSpacing,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            steelRequirement = steelRequirement
         )
     }
 
