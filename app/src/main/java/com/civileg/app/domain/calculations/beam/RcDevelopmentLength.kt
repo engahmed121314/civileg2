@@ -48,25 +48,36 @@ object RcDevelopmentLength {
      *  alpha: Table 4-7, 1.0 for a straight end (0.75 for the hook/bend shapes, tension).
      *  beta: Table 4-8 in tension, 1.00 plain bar, 0.75 deformed bar.
      *  eta: 1.30 for horizontal tension bars with more than 300 mm of concrete cast below them, else 1.00.
-     * Minimum (item c): 40 phi or 300 mm, whichever is larger, for deformed bars.
+     * Minimum (item ج, printed 4-51, written for tension or compression): 40 phi or 300 mm, whichever is larger, for a
+     * ribbed bar; 35 phi or 400 mm for a plain bar.
+     *
+     * A plain bar is not permitted without a hook (footnote *** under Table 4-9, printed 4-53), so [endShapeAlpha]
+     * defaults to the Table 4-7 hook value 0.75 for a plain bar and to 1.0 (straight end) for a ribbed one. Note that
+     * at the plain grade the mandatory hook cancels the higher beta: 1.00 * 0.75 equals 0.75 * 1.00, so the formula
+     * length is the same as a straight ribbed bar and only the minimum differs.
      */
     fun ecpTension(
         fcuMpa: Double, fyMpa: Double, dbMm: Double,
         topBarWithMoreThan300mmBelow: Boolean = false,
-        endShapeAlpha: Double = 1.0
+        endShapeAlpha: Double? = null,
+        surface: BarSurface = BarSurface.DEFORMED
     ): Result {
         require(fcuMpa > 0 && fyMpa > 0 && dbMm > 0) { "fcu, fy and db must be positive" }
         val fbu = 0.30 * sqrt(fcuMpa / ECP_GAMMA_C)
         val eta = if (topBarWithMoreThan300mmBelow) 1.30 else 1.00
-        val beta = 0.75
-        val formula = endShapeAlpha * beta * eta * (fyMpa / ECP_GAMMA_S) / (4.0 * fbu) * dbMm
-        val minimum = max(40.0 * dbMm, 300.0)
+        val plain = surface == BarSurface.PLAIN
+        val beta = if (plain) 1.00 else 0.75
+        val alpha = endShapeAlpha ?: if (plain) 0.75 else 1.0
+        val formula = alpha * beta * eta * (fyMpa / ECP_GAMMA_S) / (4.0 * fbu) * dbMm
+        val minimum = if (plain) max(35.0 * dbMm, 400.0) else max(40.0 * dbMm, 300.0)
         return Result(
             formulaLength = formula,
             length = max(formula, minimum),
             minimum = minimum,
-            basis = "ECP 203-2020 Eq. 4-66, printed 4-50: alpha=$endShapeAlpha, beta=0.75 (deformed), eta=$eta, " +
-                "fbu=0.30*sqrt(fcu/1.5); minimum max(40 phi, 300 mm)"
+            basis = "ECP 203/2025 Eq. 4-66: alpha=$alpha, beta=$beta (" +
+                (if (plain) "plain bar" else "ribbed bar") + "), eta=$eta, " +
+                "fbu=0.30*sqrt(fcu/1.5); minimum " +
+                (if (plain) "max(35 phi, 400 mm)" else "max(40 phi, 300 mm)")
         )
     }
 
