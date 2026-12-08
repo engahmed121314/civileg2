@@ -30,6 +30,15 @@ class WindLoadViewModel @Inject constructor(
     private val _result = MutableLiveData<WindLoadResult?>()
     val result: LiveData<WindLoadResult?> = _result
 
+    /**
+     * The input the current result was computed from. The PDF exports this, never the form as it stands at export
+     * time: re-reading the form printed new inputs against an old result whenever the engineer edited a field and
+     * exported without pressing Calculate, so every number in the document was guarded and the set was wrong
+     * together. Cleared wherever the result is cleared.
+     */
+    @Volatile
+    private var solvedInput: WindLoadInput? = null
+
     private val _isCalculating = MutableLiveData(false)
     val isCalculating: LiveData<Boolean> = _isCalculating
 
@@ -139,16 +148,20 @@ class WindLoadViewModel @Inject constructor(
                 val calculator = WindLoadCalculator()
                 val input = buildInput()
                 val res = calculator.calculate(input)
+                solvedInput = input
                 _result.postValue(res)
             } catch (e: IllegalArgumentException) {
+                solvedInput = null
                 _result.postValue(null)
                 _error.postValue("مدخلات غير صالحة: ${e.message}")
                 _errorMessage.postValue("Invalid input / مدخلات غير صالحة: ${e.message}")
             } catch (e: ArithmeticException) {
+                solvedInput = null
                 _result.postValue(null)
                 _error.postValue("خطأ حسابي: ${e.message}")
                 _errorMessage.postValue("Arithmetic error / خطأ حسابي: ${e.message}")
             } catch (e: Exception) {
+                solvedInput = null
                 _result.postValue(null)
                 _error.postValue("خطأ غير متوقع: ${e.message}")
                 _errorMessage.postValue("Unexpected error / خطأ غير متوقع: ${e.message}")
@@ -209,6 +222,7 @@ class WindLoadViewModel @Inject constructor(
         isFlexibleStructure.postValue(false)
         naturalFrequency.postValue("1.0")
         dampingRatio.postValue("0.02")
+        solvedInput = null
         _result.postValue(null)
         _k2Table.postValue(emptyList())
     }
@@ -305,15 +319,17 @@ class WindLoadViewModel @Inject constructor(
             }
         }
         updateK2Table()
+        solvedInput = null
         _result.postValue(null)
     }
 
     /** Export Wind Load Analysis report to PDF with 3-view engineering drawings. */
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
         val res = _result.value ?: return
+        // The snapshot the result was computed from, not the form as it stands now.
+        val input = solvedInput ?: return
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val input = buildInput()
                 val drawingBitmap = com.civileg.app.shared.reporting.PdfDrawingGenerator.generateWindLoadDrawing(
                     basicSpeed = input.basicWindSpeed,
                     height = input.buildingHeight,
