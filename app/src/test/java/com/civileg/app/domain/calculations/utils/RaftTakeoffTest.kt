@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -15,12 +16,17 @@ class RaftTakeoffTest {
             RaftFoundationEngine.Column(5000.0, 1500.0, 400.0, 400.0, 1200.0, 800.0)
         ),
         150.0, 25.0, 360.0, DesignCode.ECP, 50.0,
+        // 6-7-5-2 selects the method before there is a strip design to take off, so the soil modulus is entered:
+        // 5 MPa gives Kr 1.467 / 0.733, RIGID by condition (a) (RaftFoundationEngineTest records the hand check).
+        esoilMpa = 5.0,
         stockLengthMm = stock
     )
 
     @Test fun aBarThatFitsTheStockIsOnePieceAndTheScheduleMatchesTheEngineSteel() {
         val i = input(12000.0)
         val res = RaftFoundationEngine.design(i)
+        // The design is produced, not withheld: this test is about the cut, not about 6-7-5-2.
+        assertNull(res.stripRefusal)
         val bbs = RaftTakeoff.bbs(i, res)
         assertEquals(res.strips.size * 2, bbs.size)
         assertTrue(bbs.all { it.count >= 2 && it.totalWeightKg > 0.0 })
@@ -34,6 +40,7 @@ class RaftTakeoffTest {
     @Test fun aBarLongerThanTheStockIsCutIntoPiecesWithALapAtEachJoint() {
         val i = input(2000.0)
         val res = RaftFoundationEngine.design(i)
+        assertNull(res.stripRefusal)
         val bbs = RaftTakeoff.bbs(i, res)
         val x1 = bbs.first { it.barMark == "X1-B" }
         // 5900 mm over a 2000 mm stock is 3 pieces of 2000 and a lap at each of the two joints.
@@ -47,6 +54,8 @@ class RaftTakeoffTest {
     @Test fun noStockLengthMeansNoScheduleAndNoSteelInTheBoq() {
         val i = input(null)
         val res = RaftFoundationEngine.design(i)
+        // Empty because the stock length is missing, not because the method was withheld.
+        assertNull(res.stripRefusal)
         assertTrue(RaftTakeoff.bbs(i, res).isEmpty())
         val boq = RaftTakeoff.boq(i, res)
         assertEquals(6.0 * 3.0 * 0.6, boq[0].quantity, 1e-9)
