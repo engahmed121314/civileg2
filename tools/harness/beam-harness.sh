@@ -17,13 +17,6 @@
 #     refuses that case by class and property name.
 #   - Resource XML. Nothing here compiles resources; `resources` parses them for the three
 #     mistakes that break mergeFreeDebugResources.
-#
-# Two things this harness cannot prove, and now says so instead of passing:
-#   - @Parcelize. The Parcelize plugin does not run here (see stubs), so a class whose fields
-#     the plugin rejects compiles green here and fails at compileDebugKotlin. A slice that
-#     touches such a file is refused, not compiled.
-#   - Resource XML. Nothing here compiles resources; `resources` parses them for the three
-#     mistakes that break mergeFreeDebugResources.
 set -uo pipefail
 
 KC="${KC:-/tmp/kc}"
@@ -173,14 +166,9 @@ test() { # outdir class...
   "$JAVA_BIN" -cp "$out:$STDLIB:$JARS" org.junit.runner.JUnitCore "$@"
 }
 
-resources() { # repo
-  python3 "$(dirname "$0")/resource_xml_check.py" "$1"
-}
-
 beam() { # repo [outdir]
   local repo="$1" out="${2:-/tmp/harness-out/beam}"
   rm -rf "$out"
-  resources "$repo" || exit 3
   resources "$repo" || exit 3
   # The beam slice: the two engines and what they need, plus the three test classes.
   compile "$repo" "$out" \
@@ -215,7 +203,6 @@ case "$cmd" in
   compile) compile "$@" ;;
   closure) closure "$@" ;;
   test)    test "$@" ;;
-  resources) resources "$@" ;;
   resources) resources "$@" ;;
   beam)    beam "$@" ;;
   *) sed -n '2,20p' "$0"; exit 1 ;;
