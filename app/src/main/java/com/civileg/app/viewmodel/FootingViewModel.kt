@@ -205,8 +205,12 @@ class FootingViewModel @Inject constructor(
                 lengthMm = res.length,
                 thicknessMm = res.thickness,
                 coverMm = res.coverMm,
-                barDiaMm = res.barDiameter.toDouble(),
-                barSpacingMm = res.reinforcementBottom.spacing,
+                // The DXF sheet's mark 1 runs along the width (the short direction) and mark 2 along the length (the
+                // long one), the reverse of the screen drawing's axes, so each mark takes its own direction's bars.
+                barDiaMm = (res.barDiameterY ?: res.barDiameter).toDouble(),
+                barSpacingMm = res.spacingY ?: res.reinforcementBottom.spacing,
+                barDiaMmMark2 = res.barDiameter.toDouble(),
+                barSpacingMmMark2 = res.reinforcementBottom.spacing,
                 columnWidthMm = res.column1Size.first,
                 columnDepthMm = res.column1Size.second,
                 fyMpa = solved?.fy ?: 0.0,
@@ -219,7 +223,7 @@ class FootingViewModel @Inject constructor(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Cover ${res.coverMm.toInt()} mm from the calc",
                     footingBarValuesNote(res.code),
-                    "Same bars both directions (the calc gives one spacing)",
+                    "Each direction carries its own designed bars: mark 1 along the width, mark 2 along the length",
                     "Pile and footing calcs, bearing and punching are assessed on the result page, not by this drawing. Cut lengths PRELIMINARY"
                 )
             )
@@ -296,8 +300,8 @@ class FootingViewModel @Inject constructor(
                         rebarXDia = res.barDiameter.toDouble(),
                         rebarXSpacing = res.reinforcementBottom.spacing,
                         rebarYCount = res.barsY,
-                        rebarYDia = res.barDiameter.toDouble(),
-                        rebarYSpatial = res.reinforcementBottom.spacing,
+                        rebarYDia = (res.barDiameterY ?: res.barDiameter).toDouble(),
+                        rebarYSpatial = res.spacingY ?: res.reinforcementBottom.spacing,
                         footingType = res.type.displayName,
                         cover = res.coverMm,
                         soilPressureMax = res.soilPressure,

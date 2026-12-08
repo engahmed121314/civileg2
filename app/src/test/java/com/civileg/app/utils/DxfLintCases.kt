@@ -88,7 +88,7 @@ object DxfLintCases {
                     // The real note for an ECP design, not a copy of it: a copy kept asserting a sentence the
                     // app had stopped printing (an SBC table on an ECP sheet) and would only have been caught by eye.
                     com.civileg.app.viewmodel.footingBarValuesNote(com.civileg.app.domain.entities.DesignCode.ECP),
-                    "Same bars both directions (the calc gives one spacing)",
+                    "Each direction carries its own designed bars: mark 1 along the width, mark 2 along the length",
                     "Pile and footing calcs, bearing and punching are assessed on the result page, not by this drawing. Cut lengths PRELIMINARY"
                 )
             )
