@@ -49,7 +49,12 @@ class SolidSlabCodeDivergenceTest {
     fun `ACI is evaluated from the SBC text and carries the label`() {
         val aci = twoWay(DesignCode.ACI)
         val sbc = twoWay(DesignCode.SBC)
-        assertEquals(requiredSteel(sbc), requiredSteel(aci), 1e-9)
+        // SBC 301-CR-2018 Eq 2-1 gives SBC 1.4D + 1.7L while ACI 318 keeps 1.2D + 1.6L, so the two codes no
+        // longer need the same steel on the same section: ACI wu 12.0, Mx 24 kN.m/m, As 535.87 mm2/m; SBC
+        // wu 13.5, Mx 27, As 606.58. The equality held only while both codes shared one factor pair.
+        assertEquals("ACI short-strip steel", 535.87, requiredSteel(aci), 0.05)
+        assertEquals("SBC short-strip steel", 606.58, requiredSteel(sbc), 0.05)
+        assertTrue("SBC factored load is heavier, so SBC needs more steel", requiredSteel(sbc) > requiredSteel(aci))
         assertEquals("ACI 318-14 evaluated from SBC 304-CR-18 text", aci.suggestions.first())
         assertTrue(sbc.suggestions.none { it.startsWith("ACI 318-14 evaluated") })
     }
@@ -151,7 +156,8 @@ class SolidSlabCodeDivergenceTest {
         val sbc = oneWay(DesignCode.SBC)
         assertEquals("one-way strip has no long-span moment", 0.0, ecp.momentY, 0.0)
         assertEquals("ECP Mu = wu L^2/8", (1.4 * 6.0 + 1.6 * 3.0) * 9.0 / 8.0, ecp.momentX, 1e-9)
-        assertEquals("SBC Mu = wu L^2/8", (1.2 * 6.0 + 1.6 * 3.0) * 9.0 / 8.0, sbc.momentX, 1e-9)
+        // SBC wu = 1.4*6.0 + 1.7*3.0 = 13.5 kN/m2 (SBC 301-CR-2018 Eq 2-1), Mu = 13.5*9/8 = 15.1875 kN.m
+        assertEquals("SBC Mu = wu L^2/8", (1.4 * 6.0 + 1.7 * 3.0) * 9.0 / 8.0, sbc.momentX, 1e-9)
         // SBC transverse steel: As,min = 0.0018*1000*150 = 270 mm2/m (Table 7.6.1.1, fy 420) needs 12 mm at 113.1*1000/270 = 419 mm,
         // limited to min(4h, 300) = 300 mm (24.4.3.3)
         assertEquals("SBC secondary As,min", 270.0, sbc.safetyChecks.first { it.name.startsWith("Flexure (secondary)") }.limit, 1e-9)
