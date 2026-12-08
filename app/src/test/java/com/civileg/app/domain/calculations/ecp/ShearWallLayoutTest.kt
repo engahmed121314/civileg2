@@ -49,11 +49,14 @@ class ShearWallLayoutTest {
     }
 
     @Test
-    fun unlistedGradeIsUnassessed() {
+    fun unlistedGradeTakesThePrintedColumnAndSaysSo() {
+        // A grade with no column in the tables takes the 240 column, the larger and therefore conservative
+        // one. The page states which column it used instead of holding the design short of a verdict.
         val r = engine.designWall(ShearWallInput(wallType = WallType.ORDINARY, fy = 300.0, fyv = 300.0))
-        assertTrue(r.unassessed.any { it.startsWith("Vertical steel minimum") })
-        assertTrue(r.unassessed.any { it.startsWith("Horizontal steel minimum") })
+        assertTrue(r.codeNotes.any { it.startsWith("Vertical steel minimum") && it.contains("takes the 240 column") })
+        assertTrue(r.codeNotes.any { it.startsWith("Horizontal steel minimum") && it.contains("takes the 240 column") })
+        assertTrue(r.unassessed.none { it.startsWith("Vertical steel minimum") || it.startsWith("Horizontal steel minimum") })
         val ok = engine.designWall(ShearWallInput(wallType = WallType.ORDINARY, fy = 400.0, fyv = 240.0))
-        assertTrue(ok.unassessed.none { it.startsWith("Vertical steel minimum") || it.startsWith("Horizontal steel minimum") })
+        assertTrue(ok.codeNotes.none { it.startsWith("Vertical steel minimum") || it.startsWith("Horizontal steel minimum") })
     }
 }

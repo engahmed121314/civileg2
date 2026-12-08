@@ -81,10 +81,13 @@ class ECPWallShearRowTest {
     }
 
     @Test
-    fun ordinaryWallStaysUnassessedEvenWithDepth() {
+    fun ordinaryWallHasNoShearRowAndNoShearNote() {
+        // 6-5-2 sets the minimum steel of a reinforced ordinary wall and prints no shear strength clause,
+        // so the page neither checks a row nor reports a gap it can never close.
         val r = engine.designWall(base.copy(wallType = WallType.ORDINARY))
         assertTrue(r.safetyChecks.none { it.name.startsWith("Wall shear") })
-        assertTrue(r.unassessed.any { it.startsWith("Wall shear") })
+        assertTrue(r.unassessed.none { it.startsWith("Wall shear") })
+        assertTrue(r.codeNotes.none { it.contains("prints no shear strength clause") })
     }
 
     @Test
