@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static check of every values strings.xml, before anything is compiled.
+"""Static check of every values and values-ar strings.xml (main and debug), before anything is compiled.
 
 Why this exists: nothing in this harness parsed resource XML, so an unescaped apostrophe in a
 string reached mergeFreeDebugResources and cost a whole CI dispatch, reporting nothing about
@@ -50,7 +50,7 @@ def check_file(path: str) -> list[str]:
 
 def main() -> int:
     repo = sys.argv[1] if len(sys.argv) > 1 else "."
-    files = sorted(glob.glob(os.path.join(repo, "app", "src", "main", "res", "values*", "strings.xml")))
+    files = sorted(glob.glob(os.path.join(repo, "app", "src", "*", "res", "values*", "strings.xml")))
     if not files:
         print("resource check: no strings.xml found under %s" % repo, file=sys.stderr)
         return 1
