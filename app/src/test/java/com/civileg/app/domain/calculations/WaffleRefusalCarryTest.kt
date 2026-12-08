@@ -41,4 +41,14 @@ class WaffleRefusalCarryTest {
         // A solid slab asks for every input it uses, so it carries no assumed topping.
         assertEquals(null, slab(DesignCode.ECP, CalculatorEngine.SlabType.SOLID).assumedToppingMm)
     }
+
+    @Test
+    fun `a design saved before the refusal field existed carries null in both fields`() {
+        // This is the shape Gson produces for a payload written before these fields existed: both null, and the page
+        // must read that as "not recorded" - it prints no ratio and invents no refusal.
+        val legacy = CalculatorEngine.SlabResult(type = CalculatorEngine.SlabType.WAFFLE)
+        assertEquals(null, legacy.refusalReason)
+        assertEquals(null, legacy.assumedToppingMm)
+        assertEquals(0.0, legacy.utilizationRatio, 0.0)
+    }
 }

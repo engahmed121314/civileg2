@@ -1142,7 +1142,14 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                     }
                 }
 
-                if (refused == null) Box(contentAlignment = Alignment.Center) {
+                // A waffle result that carries no refusal and a 0.0 ratio was saved before the refusal field existed:
+                // the engine never designs a waffle with zero demand, so that number was never stored as a ratio.
+                // It is absent, and an absent value prints as one, not as a zero a reader would take for a measurement.
+                val ratioAbsent = refused == null &&
+                    res.type == CalculatorEngine.SlabType.WAFFLE && res.utilizationRatio == 0.0
+                if (refused == null && ratioAbsent) {
+                    AppText("\u2014", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+                } else if (refused == null) Box(contentAlignment = Alignment.Center) {
                     val animatedRatio by animateFloatAsState(
                         targetValue = com.civileg.app.utils.DesignNumberFormat.progress(res.utilizationRatio),
                         animationSpec = tween(1000), label = ""
