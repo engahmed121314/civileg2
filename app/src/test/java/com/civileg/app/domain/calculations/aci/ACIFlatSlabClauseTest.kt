@@ -91,18 +91,22 @@ class ACIFlatSlabClauseTest {
     }
 
     @Test
-    fun ratioAbove2_notAssessed_whenNothingFails() {
-        // 4 x 9 m panel ratio 2.25 > 2 (8.10.2.3); h = 300 passes Table 8.3.1.1 (ln/33.4 = 257 mm) and punching
-        val r = engine.design(FlatSlabInput(lx = 4000.0, ly = 9000.0, slabThickness = 300.0)).designed
-        assertFalse(r.isSafe)
-        assertNotNull(r.notAssessedReason)
+    fun ratioAbove2_isRefusedBeforeAnyNumberExists() {
+        // 4 x 9 m panel, ratio 2.25 > 2 (8.10.2.3): outside the direct design method, so there is no result to read
+        val out = engine.design(FlatSlabInput(lx = 4000.0, ly = 9000.0, slabThickness = 300.0))
+        assertTrue(out is FlatSlabOutcome.OutOfScope)
+        val refusal = (out as FlatSlabOutcome.OutOfScope).refusals.single()
+        assertEquals("ACI 318 8.10.2.3", refusal.clause)
+        assertTrue(refusal.limitEn.contains("2.25"))
     }
 
     @Test
-    fun ratioAbove2_knownFailure_outranksNotAssessed() {
-        // same panel, h = 250 < 257 mm minimum thickness: a known failure, so no "not assessed"
-        val r = engine.design(FlatSlabInput(lx = 4000.0, ly = 9000.0, slabThickness = 250.0)).designed
-        assertFalse(check(r, "Min. Thickness").passed)
-        assertNull(r.notAssessedReason)
+    fun liveAboveTwiceDead_isRefusedWithItsOwnClause() {
+        // 6 x 6 m panel, h = 250: D = 25 x 0.25 + 2 = 8.25 kN/m2, 2D = 16.5 < 20 (8.10.2.6)
+        val out = engine.design(FlatSlabInput(lx = 6000.0, ly = 6000.0, slabThickness = 250.0, liveLoad = 20.0))
+        assertTrue(out is FlatSlabOutcome.OutOfScope)
+        val refusal = (out as FlatSlabOutcome.OutOfScope).refusals.single()
+        assertEquals("ACI 318 8.10.2.6", refusal.clause)
+        assertTrue(refusal.limitEn.contains("20.00"))
     }
 }
