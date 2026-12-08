@@ -77,12 +77,12 @@ class ECPBeam : BeamDesign {
                 "this grade needs fcu >= $minFcuForGrade N/mm2"
         }
         
-        // K-method حسب ECP 203-2025 البند 4-2-1-2-4-أ (مطبوع ص.4-4 و4-5)
+        // K-method حسب ECP 203-2025 البند 4-2-1-2-4-أ
         // K = Mu / (fcu × b × d²) - نستخدم fcu مباشرة وليس fc
         val K_denom = fcu * width * effectiveDepth * effectiveDepth
         val K = if (K_denom > 0) Mu / K_denom else 0.0
         InputGuard.finite("K", K)
-        // K_bal ديناميكي حسب fcu و fy (ECP 203-2025 البند 4-2-1-2-4-ب، مطبوع ص.4-5)
+        // K_bal ديناميكي حسب fcu و fy (ECP 203-2025 البند 4-2-1-2-4-ب)
         val K_bal = calculateKBal(fcu, fy)
         
         // التحقق من أن المقطع غير مفرط التسليح
@@ -108,7 +108,7 @@ class ECPBeam : BeamDesign {
         leverArm = min(leverArm, 0.95 * effectiveDepth)
         InputGuard.finite("leverArm", leverArm)
         
-        // مساحة التسليح المطلوبة: As = Mu / (fy/γs × z) حسب ECP 203-2025 معادلة (4-1)، مطبوع ص.4-4
+        // مساحة التسليح المطلوبة: As = Mu / (fy/γs × z) حسب ECP 203-2025 معادلة (4-1)
         val fs = fy / GAMMA_S
         var astRequired = if (fs > 0 && leverArm > 0) Mu / (fs * leverArm) else 0.0
         InputGuard.finite("astRequired", astRequired)
@@ -236,7 +236,7 @@ class ECPBeam : BeamDesign {
         
         val Vu = abs(designShear) * 1000  // N (القوة القصية التصميمية — always positive)
         
-        // مقاومة الخرسانة للقص — ECP 203-2025 البند ٤-٢-٢-١-٣ (مطبوع ص.٤-١٩):
+        // مقاومة الخرسانة للقص — ECP 203-2025 البند ٤-٢-٢-١-٣:
         // q_cu(uncracked) = 0.16√(fcu/γc) — معادلة (٤-٢٩)، ص ٤-١٩ (عتبة الاكتفاء بالخرسانة + الحد الأدنى)
         // q_cu(cracked)   = 0.12√(fcu/γc) — معادلة (٤-٣٠)، ص ٤-٢١ (نصيب الخرسانة عند وجود كانات)
         val qcuUncracked = 0.16 * sqrt(fcu / GAMMA_C)  // MPa (includes γc)
@@ -411,7 +411,7 @@ class ECPBeam : BeamDesign {
     
     /**
      * حساب K_bal ديناميكياً حسب fcu و fy
-     * ECP 203-2025 البند 4-2-1-2-4-ب (مطبوع ص.4-5): يعتمد على نسبة المحور المحايد عند التوازن
+     * ECP 203-2025 البند 4-2-1-2-4-ب: يعتمد على نسبة المحور المحايد عند التوازن
      * K_bal = (0.67/γc) × (a/d) × (1 - a/(2d))
      * حيث a/d = 0.9 × εcu/(εcu + fy/(Es×γs))
      * التحقيق: fcu=25, fy=360 → K_bal=0.186
@@ -443,7 +443,7 @@ class ECPBeam : BeamDesign {
      * تصميم كمرة مضاعفة التسليح (Doubly-Reinforced Beam) حسب ECP 203
      * يُستخدم عندما K > K_bal (المقطع يحتاج حديد ضغط)
      *
-     * ECP 203-2025 البند 4-2-1-2-4-د (مطبوع ص.4-8):
+     * ECP 203-2025 البند 4-2-1-2-4-د:
      * - Mu1 = K_bal × fcu × b × d² (العزم المتوازن)
      * - As1 = Mu1 / (fs × z1) (حديد الشد للعزم المتوازن)
      * - Mu2 = Mu - Mu1 (العزم الزائد)
@@ -517,7 +517,7 @@ class ECPBeam : BeamDesign {
         // تحويل العزم إلى نيوتن.مم
         val Mu = designMoment * 1e6
         
-        // حساب K و K_bal حسب ECP 203-2025 البند 4-2-1-2-4-أ (مطبوع ص.4-4)
+        // حساب K و K_bal حسب ECP 203-2025 البند 4-2-1-2-4-أ
         val K = Mu / (fcu * b * d * d)
         val kBal = calculateKBal(fcu, fy)
         

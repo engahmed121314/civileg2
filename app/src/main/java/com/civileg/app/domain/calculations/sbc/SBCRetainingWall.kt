@@ -207,7 +207,7 @@ class SBCRetainingWall : RetainingWallDesign {
         val b = 1000.0  // mm — شريط بعرض 1m
         val d = tBase * 1000 - COVER_EARTH - 10.0
 
-        // طريقة Rn-ρ — φ من SBC 304 جدول 21.2.2 (مطبوع ص.169)
+        // طريقة Rn-ρ — φ من SBC 304 جدول 21.2.2
         val Rn = MuStem / (PHI_FLEXURE * b * d * d)
         val rho = 0.85 * fc / fy * (1 - sqrt(max(0.0, 1 - 2 * Rn / (0.85 * fc))))
         val rhoMin = MIN_STEEL_RATIO
