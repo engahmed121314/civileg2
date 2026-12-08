@@ -2934,8 +2934,29 @@ object ElementDxfDrawings {
      */
     object Detailing {
         const val STOCK_MM = 12000.0 // 12 m commercial stock bar length, the project owner's rule (Dec 3); not a code value
-        /** Minimum inside bend diameter for main bars, Table 25.3.1. */
-        fun mainBendDia(db: Double) = db * (if (db <= 25.0) 6.0 else if (db <= 36.0) 8.0 else 10.0)
+        /**
+         * Minimum inside bend diameter for a main bar: D in ECP 203-2025 clause 4-2-5-1 and the footnote to its
+         * Table 4-7 - 4 db for plain steel 240, 6 db for 6 < db <= 25 and 8 db above 25. The office's workbook
+         * states the same row from the other end, a centreline radius of 3.5 db below 25 mm and 4.5 db above, so a
+         * centreline diameter of 7 db and 9 db; take the bar's own diameter out of the centreline and the two
+         * notations are the same bar, 6 db and 8 db of former. Only where the print states it was ever in doubt.
+         *
+         * [fyMpa] is the steel the bar is made of. A call site that knows the grade should pass it, because a plain
+         * 240 bar is allowed the tighter 4 db bend: giving it the ribbed 6 db is stricter than the code, which is
+         * a choice, and this is where it is stated rather than left silent.
+         *
+         * No call site passes a grade today, so the 4 db row is available and unused: that is a gap to close, not
+         * a decision to keep. Closing it means deciding, per call site, whether the element's steel is known
+         * there - the app designs one grade per element and prints it on the sheet, so most of them can. Above 36 mm the app keeps 10 db, a
+         * band ECP's row does not reach; it comes from SBC 304-CR-2018 Table 25.3.1 and it stays stricter than the
+         * code until someone finds a source for loosening it.
+         */
+        fun mainBendDia(db: Double, fyMpa: Double? = null) = db * when {
+            fyMpa != null && fyMpa <= 250.0 -> 4.0
+            db <= 25.0 -> 6.0
+            db <= 36.0 -> 8.0
+            else -> 10.0
+        }
         /** Stirrup/tie 135 degree hook: inside bend diameter 4 db (dia 10-16) or 6 db (dia 18-25), Table 25.3.2. */
         fun stirrupBendDia(db: Double) = db * (if (db <= 16.0) 4.0 else 6.0)
         /** Stirrup/tie 135 degree hook straight extension: greater of 6 db and 75 mm, Table 25.3.2. */
