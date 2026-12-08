@@ -60,7 +60,11 @@ class ACIFlatSlab : FlatSlabDesign {
         InputGuard.positive("slabThickness", slabThickness)
         InputGuard.positive("columnWidth", columnWidth); InputGuard.positive("columnDepth", columnDepth)
         InputGuard.nonNegative("vu", vu)
-        val d = slabThickness + max(dropThickness, 0.0) - cover - FlatSlab318Core.ASSUMED_BAR_DIA   // 22.6.2.1: average of two layers
+        val d = slabThickness + max(dropThickness, 0.0) - cover - FlatSlab318Core.ASSUMED_BAR_DIA
+        // 22.6.2.1: d for two-way shear is the average of the two layers, h - cover - bar. This method takes no bar
+        // argument, so the nominal phi12 stands in; design() uses the two column-strip top bars it chose, which is
+        // where the safety number comes from. A caller that wants this check on a known bar passes the same section
+        // through design().
         return core.punch(vu, 0.0, 0.0, columnWidth, columnDepth, d, fcu, fy, PanelType.INTERIOR, true).result
     }
 

@@ -527,7 +527,17 @@ internal class FlatSlab318Core(
         val dirY = strips(m0Y, dPosY, dNegY, midWY, "Y")
 
         // ── punching shear ───────────────────────────────────
-        val dPunchSlab = dSlab - ASSUMED_BAR_DIA / 2.0                    // 22.6.2.1: average of the two directions
+        // 22.6.2.1: d for two-way shear is the average of the effective depths in the two orthogonal directions, so it
+        // belongs to the bars this design chose, not to the nominal phi12 the flexure pass above assumed. X top steel is
+        // the upper layer, h - cover - dbX/2; Y top steel sits one bar below it, h - cover - dbX/2 - dbY. The average of
+        // the two is h - cover - (dbX + dbY)/2, which is h - cover - db when both directions carry the same bar. The
+        // column-strip top bars are the ones that cross the column, so those are the two that set d here. The flexure
+        // depths (dNegX/dNegY/dPosX/dPosY) still start from the nominal bar: re-cutting those on the chosen bar is a
+        // separate precision row, and this average moves with it when that lands. The standalone checkPunchingShear of
+        // ACIFlatSlab and SBCFlatSlab takes no bar input and keeps the nominal one, stated at its own site.
+        val dbTopX = dirX.colTop.diameter.toDouble()
+        val dbTopY = dirY.colTop.diameter.toDouble()
+        val dPunchSlab = h - input.clearCover - (dbTopX + dbTopY) / 2.0
         val dPunch = dPunchSlab + (if (dropOk) input.dropThickness else 0.0)
         val share = tributaryShare(input.panelType)
         val q = wu * lxM * lyM * share
