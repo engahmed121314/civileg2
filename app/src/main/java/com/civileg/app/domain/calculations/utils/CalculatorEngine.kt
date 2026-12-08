@@ -174,7 +174,9 @@ class CalculatorEngine @Inject constructor(
          */
         val reason: String? = null,
         /** Which way the row passes against [limit]: MINIMUM when the limit is a floor (provided >= required). */
-        val direction: CheckDirection = CheckDirection.CAPACITY
+        val direction: CheckDirection = CheckDirection.CAPACITY,
+        /** What this row compared, in words and numbers; a clause is named only where one was read. Null on rows that carry none. */
+        val basis: String? = null
     ) : Parcelable
 
     @Parcelize
@@ -3022,14 +3024,20 @@ class CalculatorEngine @Inject constructor(
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
         val safetyChecks = listOf(
-            DesignSafetyCheck("Soil Bearing", res.soilPressure, soil, "kPa", res.soilPressure <= soil),
+            DesignSafetyCheck("Soil Bearing", res.soilPressure, soil, "kPa", res.soilPressure <= soil,
+                basis = "Service pressure ${"%.2f".format(res.soilPressure)} kPa against the entered allowable ${"%.2f".format(soil)} kPa"),
             // A punching geometry the engine could not assess is listed as a check that did not run, with the engine's
             // reason, so the card never shows a tick for a check nothing computed.
             DesignSafetyCheck("Punching Shear", res.punchingShearCheck.appliedShear, res.punchingShearCheck.shearCapacity, if (code == DesignCode.ACI) "kN" else "MPa",
                 isSafe = res.punchingShearCheck.isSafe && res.punchingShearCheck.assessed,
                 notAssessed = !res.punchingShearCheck.assessed,
-                reason = res.punchingShearCheck.notAssessedReason.orEmpty()),
-            DesignSafetyCheck("Flexure Steel", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
+                reason = res.punchingShearCheck.notAssessedReason.orEmpty(),
+                basis = if (domainCode == DesignCode.ECP)
+                    "ECP 203 Eq 4-44 / 4-46: applied ${"%.2f".format(res.punchingShearCheck.appliedShear)} against capacity ${"%.2f".format(res.punchingShearCheck.shearCapacity)} ${if (code == DesignCode.ACI) "kN" else "MPa"}"
+                else
+                    "Applied ${"%.2f".format(res.punchingShearCheck.appliedShear)} against capacity ${"%.2f".format(res.punchingShearCheck.shearCapacity)} ${if (code == DesignCode.ACI) "kN" else "MPa"}"),
+            DesignSafetyCheck("Flexure Steel", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM,
+                basis = "Provided steel ${"%.2f".format(res.reinforcement.astProvided)} mm² against required ${"%.2f".format(res.reinforcement.astRequired)} mm²")
         )
 
         // Per-step references. An ECP footing used to stamp one string on all five steps, so the plan-area step
