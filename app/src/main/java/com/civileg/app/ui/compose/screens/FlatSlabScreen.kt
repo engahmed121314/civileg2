@@ -204,7 +204,16 @@ item {
     CodeSelectorChips(
         selectedCode = designCode,
         codes = listOf("ECP" to "ECP 203", "ACI" to "ACI 318", "SBC" to "SBC 304"),
-        onCodeSelected = { designCode = it }
+        onCodeSelected = { selected ->
+            designCode = selected
+            // The 8.10.2 fields are read by SBC and ACI only. On a switch to ECP they go back to their empty
+            // defaults, so a later switch to a code that reads them cannot carry a stale number into a design.
+            if (selected == "ECP") {
+                spansX = "3"; spansY = "3"
+                prevSpanX = ""; nextSpanX = ""; prevSpanY = ""; nextSpanY = ""
+                columnOffsetX = "0"; columnOffsetY = "0"
+            }
+        }
     )
 }
 
@@ -270,6 +279,10 @@ item {
                     }
                 }
 
+                // The 8.10.2 limits belong to the direct design method, which SBC and ACI run. ECP runs the empirical
+                // method 6-2-5-5-a with its own conditions, so the fields are not shown there: a block the selected
+                // code does not read is a number the user types believing something uses it.
+                if (designCode != "ECP") {
                 // ── DDM limits (8.10.2) ───────────────────────────────
                 item {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -325,6 +338,8 @@ item {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = AppFontSize.Caption
                     )
+                }
+
                 }
 
                 // ── Drop Panel Toggle ─────────────────────────────────
@@ -414,23 +429,26 @@ item {
                                 viewModel.reportInputError("Free edge: enter a number greater than zero, or leave it empty / المسافة إلى الحد الحر: أدخل رقماً أكبر من الصفر أو اتركها فارغة")
                                 return@AppButton
                             }
-                            val nSpansX = spansX.trim().toIntOrNull()
-                            val nSpansY = spansY.trim().toIntOrNull()
-                            val nPrevX = if (prevSpanX.isBlank()) null else num(prevSpanX)?.times(1000.0)
-                            val nNextX = if (nextSpanX.isBlank()) null else num(nextSpanX)?.times(1000.0)
-                            val nPrevY = if (prevSpanY.isBlank()) null else num(prevSpanY)?.times(1000.0)
-                            val nNextY = if (nextSpanY.isBlank()) null else num(nextSpanY)?.times(1000.0)
-                            val nOffX = num(columnOffsetX); val nOffY = num(columnOffsetY)
-                            if (nSpansX == null || nSpansY == null || nSpansX < 1 || nSpansY < 1) {
+                            // The 8.10.2 fields are read by SBC and ACI only: on ECP they are neither validated nor passed.
+                            val ddmFieldsUsed = designCode != "ECP"
+                            val nSpansX = if (ddmFieldsUsed) spansX.trim().toIntOrNull() else 3
+                            val nSpansY = if (ddmFieldsUsed) spansY.trim().toIntOrNull() else 3
+                            val nPrevX = if (!ddmFieldsUsed || prevSpanX.isBlank()) null else num(prevSpanX)?.times(1000.0)
+                            val nNextX = if (!ddmFieldsUsed || nextSpanX.isBlank()) null else num(nextSpanX)?.times(1000.0)
+                            val nPrevY = if (!ddmFieldsUsed || prevSpanY.isBlank()) null else num(prevSpanY)?.times(1000.0)
+                            val nNextY = if (!ddmFieldsUsed || nextSpanY.isBlank()) null else num(nextSpanY)?.times(1000.0)
+                            val nOffX = if (ddmFieldsUsed) num(columnOffsetX) else 0.0
+                            val nOffY = if (ddmFieldsUsed) num(columnOffsetY) else 0.0
+                            if (ddmFieldsUsed && (nSpansX == null || nSpansY == null || nSpansX < 1 || nSpansY < 1)) {
                                 viewModel.reportInputError("Spans: enter a whole number of spans, one or more, in each direction / عدد البحور: أدخل عدداً صحيحاً أكبر من الصفر في كل اتجاه")
                                 return@AppButton
                             }
                             val neighbourFields = listOf(prevSpanX to nPrevX, nextSpanX to nNextX, prevSpanY to nPrevY, nextSpanY to nNextY)
-                            if (neighbourFields.any { (raw, v) -> raw.isNotBlank() && (v == null || v <= 0.0) }) {
+                            if (ddmFieldsUsed && neighbourFields.any { (raw, v) -> raw.isNotBlank() && (v == null || v <= 0.0) }) {
                                 viewModel.reportInputError("Adjacent span: enter a length greater than zero, or leave it empty when the panel ends there / البحر المجاور: أدخل طولاً أكبر من الصفر أو اتركه فارغاً إذا انتهى اللوح عنده")
                                 return@AppButton
                             }
-                            if (nOffX == null || nOffY == null || nOffX < 0.0 || nOffY < 0.0) {
+                            if (ddmFieldsUsed && (nOffX == null || nOffY == null || nOffX < 0.0 || nOffY < 0.0)) {
                                 viewModel.reportInputError("Column offset: enter zero or a positive length in mm / إزاحة العمود: أدخل صفراً أو طولاً موجباً بالمليمتر")
                                 return@AppButton
                             }
@@ -456,10 +474,10 @@ item {
                                 floorFinish = nFin!!,
                                 numberOfFloors = 10, clearCover = nCover!!,
                                 storyHeight = 3.0, designCode = designCode, edgeOffsetMm = nEdge,
-                                spansX = nSpansX, spansY = nSpansY,
+                                spansX = nSpansX ?: 3, spansY = nSpansY ?: 3,
                                 prevSpanX = nPrevX, nextSpanX = nNextX,
                                 prevSpanY = nPrevY, nextSpanY = nNextY,
-                                columnOffsetX = nOffX, columnOffsetY = nOffY
+                                columnOffsetX = nOffX ?: 0.0, columnOffsetY = nOffY ?: 0.0
                             )
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
