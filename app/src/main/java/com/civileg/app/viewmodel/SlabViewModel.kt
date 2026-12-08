@@ -176,7 +176,7 @@ class SlabViewModel @Inject constructor(
             val rows = if (inputs != null) {
                 repository.saveSlabDesign(projectId, name, result, inputs.lx, inputs.ly, inputs.fcu, inputs.fy, designId, slabId)
             } else {
-                repository.saveSlabDesign(projectId, name, result, designId = designId, slabId = slabId)
+                repository.saveSlabDesign(projectId, name, result, id = designId, detailId = slabId)
             }
             savedDesignId = rows.designId
             savedSlabId = rows.detailId
