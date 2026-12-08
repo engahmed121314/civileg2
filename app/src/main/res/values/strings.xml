@@ -3072,6 +3072,7 @@
     <string name="plan2d_f_soil">Soil kPa</string>
     <string name="plan2d_f_fcu">fcu</string>
     <string name="plan2d_f_fy">fy</string>
+    <string name="plan2d_err_column_slenderness">Enter the frame bracing and the end condition before adding a column type: the effective length this column is designed on cannot be defaulted.</string>
     <string name="plan2d_not_confirmed">(design check not confirmed)</string>
     <string name="plan2d_row_element">%1$s %2$s: concrete %3$.3f m3, formwork %4$.2f m2, steel %5$.1f kg%6$s</string>
     <string name="plan2d_row_dia">dia %1$d mm: %2$d bars, %3$.1f m, %4$.1f kg</string>
