@@ -92,9 +92,12 @@ class ShearWallPdfRowsTest {
         assertFalse(rows.containsKey("Wall shear"))
         assertFalse(rows.containsKey("Flexure"))
         assertFalse(rows.containsKey("Not assessed"))
-        // An incomplete design now states PRELIMINARY instead of printing no verdict row at all: the page
-        // and the report both say what they do not cover rather than leaving the reader to notice a gap.
-        assertEquals("PRELIMINARY", rows["Overall verdict"])
+        // The row carries the engine's own verdict, never a stand-in for one it did not compute. An ordinary
+        // ECP wall now computes every row it prints, so PRELIMINARY is not a state this wall can reach and the
+        // row must say what the engine decided.
+        assertTrue("no open item is left to hold the verdict", res.unassessed.isEmpty())
+        assertEquals(res.verdict.name, rows["Overall verdict"])
+        assertNotEquals("PRELIMINARY", rows["Overall verdict"])
         assertFalse(rows.values.any { it.contains("NOT ASSESSED") || it.contains("not assessed") })
     }
 }

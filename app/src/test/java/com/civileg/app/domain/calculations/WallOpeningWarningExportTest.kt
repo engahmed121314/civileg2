@@ -50,7 +50,9 @@ class WallOpeningWarningExportTest {
     fun ecpWallOpeningExportsBothFailuresInEnglish() {
         val res = ECPWallOpening().design(beam.copy(loadAboveOpeningKNm = 150.0))
         assertEquals(WallOpeningDesign.Status.FAIL, res.status)
-        assertEquals("flexure and shear both fail here, so both must be reported", 2, res.warnings.size)
+        // The ECP lane always carries one standing warning: the print has no clause for an opening in a wall.
+        // The two failures ride with it, so the list is three, not two.
+        assertEquals("the coverage statement plus flexure and shear", 3, res.warnings.size)
         assertExportsEnglish(res, "exceeds Mu,max")
     }
 
@@ -58,8 +60,14 @@ class WallOpeningWarningExportTest {
     fun ecpWallOpeningExportsTheSuspendedVerdictInEnglish() {
         val passing = ECPWallOpening().design(beam)
         assertEquals(WallOpeningDesign.Status.PASS, passing.status)
-        assertTrue("a passing page with a confirmed load has nothing to warn about", passing.warnings.isEmpty())
-        assertTrue(passing.warningsEn.orEmpty().isEmpty())
+        // A passing page raises no problem warning. It still carries the standing coverage statement about the
+        // code, which is not a problem with this design, so the list is exactly that one string.
+        assertEquals("one standing warning, no problem warnings", 1, passing.warnings.size)
+        assertEquals(1, passing.warningsEn.orEmpty().size)
+        assertTrue(
+            "the standing warning is the coverage statement: ${passing.warningsEn}",
+            passing.warningsEn.orEmpty().single().contains("no clause for an opening in a wall")
+        )
 
         val pending = ECPWallOpening().design(beam.copy(loadBasisConfirmed = false))
         assertEquals(WallOpeningDesign.Status.NOT_ASSESSED, pending.status)

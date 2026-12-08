@@ -175,9 +175,9 @@ class AciSbcWallOpeningTest {
         assertEquals(205.0, r.lintel!!.verticalMeshSpacingMm, 0.5)
     }
 
-    // 9. A single-layer wall (t <= 250) takes the same two trim bars as a thick one: the requirement
-    //    carries no layer condition, and the row states the 600 mm extension or the corner anchorage.
-    //    The clause number stays off the sheet, so the step text must not print one.
+    // 9. A single-layer wall (t <= 250) draws the same two trim bars as a thick one, and the bars are a
+    //    detailing note rather than a requirement: no clause in the print requires reinforcement around an
+    //    opening in a wall, so there is no check row, no required area and no clause number for them.
     @Test
     fun thinWall_singleLayer_stillGetsTwoTrimBars() {
         val r = ACIWallOpening().design(
@@ -186,8 +186,13 @@ class AciSbcWallOpeningTest {
         )
         assertEquals(2, r.openingReinforcement.numberOfBars)
         assertEquals(16.0, r.openingReinforcement.barDiameterMm, 1e-9)
-        val trimStep = r.calculationSteps.first { it.startsWith("Opening trim") }
-        assertTrue("the row must state the extension it requires", trimStep.contains("600 mm"))
-        assertFalse("no clause number on the sheet", trimStep.contains("11.7.5.1"))
+        assertEquals("no clause requires a bar here, so no required area is claimed",
+            0.0, r.openingReinforcement.areaRequiredMm2, 1e-9)
+        assertTrue("no trim row among the calculation steps",
+            r.calculationSteps.none { it.startsWith("Opening trim") })
+        assertTrue("the note says what the bars are",
+            r.codeNotes.any { it.startsWith("Opening trim") && it.contains("detailing note") })
+        assertTrue("no clause number beside the bars",
+            (r.calculationSteps + r.codeNotes).none { it.contains("11.7.5.1") })
     }
 }

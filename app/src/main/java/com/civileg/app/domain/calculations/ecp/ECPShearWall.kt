@@ -268,7 +268,9 @@ class ECPShearWall : ShearWallDesign {
             ))
         }
         // isSafe means every required check ran and passed; unassessed items keep it false (verdict INCOMPLETE).
-        val overallSafe = unassessed.isEmpty() && slenderOk && beOk
+        // The thickness rule covers ductile walls only (6-8-3-1), so a wall outside it is not held to a
+        // slenderness result it never had; every wall it does cover still has to pass the pair.
+        val overallSafe = unassessed.isEmpty() && (!thicknessRuleApplies(input) || slenderOk) && beOk
         // Utilization only from assessed checks (thickness ratio/10, end-zone steel req/prov).
         // NaN when no ratio was assessed: never a fake zero.
         val assessedRatios = listOfNotNull(
@@ -577,11 +579,13 @@ class ECPShearWall : ShearWallDesign {
         // ECP 203-2025 6-8-3-2: wall thickness >= hu/10, hu = clear storey height.
         // hu is a user input. Not entered => not assessed: (false, NaN), reported in ShearWallResult.unassessed.
         val hu = input.clearHeight
-        // A wall the rule does not cover owes no ratio: nothing is claimed and nothing fails. For a wall the
-        // rule does cover, a missing hu is not a pass, so the pair reports (false, NaN).
-        if (hu == null || hu <= 0.0) return Pair(!thicknessRuleApplies(input), Double.NaN)
+        // The pair reports the 6-8-3-2 test itself, never a claim about a check that did not run: no hu, or a
+        // wall the rule does not cover, gives (false, NaN) and the comparison gives its result. A wall outside
+        // the rule is kept out of the verdict below instead, so an ordinary wall is not held at a failure for
+        // a ratio nobody assessed.
+        if (hu == null || hu <= 0.0) return Pair(false, Double.NaN)
         val ratio = hu / input.wallThickness
-        return Pair(!thicknessRuleApplies(input) || ratio <= 10.0, ratio)
+        return Pair(ratio <= 10.0, ratio)
     }
 
     /** 6-8-3 covers ductile walls only (6-8-3-1). Flanged/barbell walls: Fig 6-42-b not modelled, so skipped. */
