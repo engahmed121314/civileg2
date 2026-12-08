@@ -1,5 +1,6 @@
 package com.civileg.app.utils.exporters
 
+import com.civileg.app.domain.entities.CodeProvisions
 import com.civileg.app.domain.entities.DesignCode
 
 import android.content.Context
@@ -377,11 +378,30 @@ object ProfessionalEnglishPdfReporter {
         document.add(Paragraph(" "))  // spacing
     }
 
+    /**
+     * The gravity pair the report's code label names, from CodeProvisions, or null when the label names no code.
+     *
+     * These default steps used to print "Wu = 1.4*DL + 1.6*LL" under a design-code Load Factors label for every
+     * report type and every code, so an ACI or an SBC sheet stated a combination nothing in the design applied.
+     * A row that cannot resolve the code names the pair symbolically rather than inventing numbers for it.
+     */
+    private fun gravityPairFor(designCode: String): Pair<Double, Double>? =
+        DesignCode.entries.firstOrNull { designCode.contains(it.name, ignoreCase = true) }
+            ?.let { CodeProvisions.forCode(it) }
+            ?.let { it.loadFactorDead to it.loadFactorLive }
+
+    private fun gravityFormula(designCode: String, suffix: String = "", lead: String = "Wu"): String {
+        val pair = gravityPairFor(designCode)
+            ?: return lead + " = gamma_D*DL + gamma_L*LL" + suffix
+        return lead + " = " + String.format(Locale.US, "%.1f", pair.first) + "*DL + " +
+            String.format(Locale.US, "%.1f", pair.second) + "*LL" + suffix
+    }
+
     private fun getDefaultCalculationSteps(reportType: ReportType, designCode: String): List<CalculationStep> {
         return when (reportType) {
             ReportType.BEAM -> listOf(
                 CalculationStep(1, "Load Combination",
-                    "Wu = 1.4*DL + 1.6*LL", "$designCode Load Factors",
+                    gravityFormula(designCode), "$designCode Load Factors",
                     "Factored load per unit length"),
                 CalculationStep(2, "Design Moment",
                     "Mu = wu * L^2 / 8 (simply supported)", "$designCode Flexure Design",
@@ -439,7 +459,7 @@ object ProfessionalEnglishPdfReporter {
             )
             ReportType.SLAB -> listOf(
                 CalculationStep(1, "Load Combination",
-                    "Wu = 1.4*DL + 1.6*LL (kN/m^2)", "$designCode Load Factors",
+                    gravityFormula(designCode, " (kN/m^2)"), "$designCode Load Factors",
                     "Factored load per unit area"),
                 CalculationStep(2, "Span Ratio & Direction",
                     "Lx/Ly = ratio ; One-Way if < 0.5, Two-Way otherwise",
@@ -568,7 +588,7 @@ object ProfessionalEnglishPdfReporter {
                     "$designCode Stair Geometry",
                     "Rise, tread, and comfort check"),
                 CalculationStep(2, "Factored Load",
-                    "wu = 1.4*DL + 1.6*LL (typical LL = 2-4 kN/m^2)",
+                    gravityFormula(designCode, " (typical LL = 2-4 kN/m^2)", lead = "wu"),
                     "$designCode Load Factors",
                     "Factored load on stair slab"),
                 CalculationStep(3, "Design Moment",
