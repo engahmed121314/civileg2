@@ -506,3 +506,47 @@ called (designSpiralColumn, checkShortColumnVsLongColumn); both are deleted in t
 
 The ECP page now takes its slenderness limits from the Table 6-7 row that matches the same braced or unbraced state,
 where before it applied the braced row without saying so.
+
+## Table 4-9 (development length) — footnote trap, WARNING not a conclusion (read 2026-12-08)
+
+Table 4-9 on printed 4-53 gives Ld/φ for a single bar, caption «طول التماسك للأسياخ المنفردة Ld مضاعف من قطر السيخ (η=1.0)», in three bar groups: fy = 500, fy = 400 or 420 (or 350), and plain fy = 240 or 280, each with tension and compression columns.
+
+The numbers in the two deformed groups already contain β = 0.75. Checked by hand against Eq [4-66] on printed 4-50 with α = η = 1, γs = 1.15, γc = 1.5: fcu 25 / fy 500 computes 66.6 against a tabulated 67; fcu 35 / fy 500 56.3 against 57; fcu 40 / fy 500 52.6 against 53; fcu 25 / fy 420 55.9 against 55; fcu 30 / fy 420 51.0 against 50. Without β those rows would read about a third higher, so the factor is in the table, not owed on top of it.
+
+Footnote ** under the table says the tabulated values for ribbed bars are multiplied by 0.75. Applied literally to the deformed columns it would take 0.75 twice and land a quarter short — which is the same 25 per cent that is open on the development-length row. The reading here is that footnote ** belongs to the plain-bar group, whose values carry the hook assumption of footnote ***; no line on the page says so. This is recorded as a trap for the next reader, not as a resolved question, and it is the mistake available to anyone implementing from the table rather than from Eq [4-66].
+
+Two cells do not reproduce within rounding: fcu 40 / fy 420 computes 44.2 against a tabulated 42, and fcu 30 / fy 500 computes 60.8 against a tabulated 65. The cells above and below each of them agree, and the highest-grade row agrees best, so neither is a cap on fbu nor a change with grade. Treated as print slips; not used to derive anything.
+
+## Method note — read the next page before calling a modifier invented (2026-12-08)
+
+A modifier in the app that has no page behind it is a finding, but only after the page that would carry it has been read. Twice on the development-length row a factor looked invented on one page and was settled by the next: the excess-As reduction in the rebar tool was absent from printed 4-50 and permitted explicitly by item (ز) on printed 4-51, so the app was right and the reading was incomplete; the confinement factor in the same file was absent from both pages and left with the file it lived in.
+
+The rule: a clause runs until its next heading, and a page break is not a clause boundary. Read forward to the next heading before concluding that a factor, a minimum or an exclusion does not exist.
+
+## SBC 304-CR-18 6.6.5 — redistribution of moments (read 2026-12-08)
+
+Clause **6.6.5**, printed page **38** of SBC 304-CR-18 (PDF page 57 of the held scan; footer "SBC 304-CR-18" and the page number 38). **6.6.4 is slenderness, not redistribution** - the deleted rebar/beam code cited 6.6.4 for redistribution, which is the neighbouring clause.
+
+- 6.6.5.1: redistribution is permitted only for continuous flexural members, and only where the moments were calculated by elastic theory - not where the approximate values of 6.5 are used, not where 6.8 applies, not for two-way slabs with pattern loading under 6.4.3.3 - and only if (a) the members are continuous and (b) epsilon_t is at least 0.0075 at the section where the moment is reduced.
+- 6.6.5.2: for prestressed members the moments include those from factored loads and from reactions induced by prestressing.
+- 6.6.5.3: at the reduced section the redistribution shall not exceed the lesser of 1000 epsilon_t per cent and 20 per cent.
+- 6.6.5.4: the reduced moment is used to calculate redistributed moments at all other sections within the spans, so that static equilibrium is maintained for each loading arrangement.
+- 6.6.5.5: shears and support reactions are calculated from static equilibrium considering the redistributed moments.
+
+**No live consumer.** Nothing in the app redistributes moments now; this entry is for the record and for any future row. A flat percentage with no epsilon_t check, and a reduced support moment with no corresponding increase in the span, is what this clause forbids: 6.6.5.3 caps the amount and 6.6.5.4 requires equilibrium to be restored across the spans.
+
+## ECP 203/2025 4-2-1-2-4-ج — the two flexure-limit tables, and which is which (read 2026-12-08)
+
+**Reading a table label on this print.** The chapter number is written last, rightmost, exactly as the footers do it: «٥٠-٤» is page 50 of chapter 4, so «جدول (١-٤)» is Table 4-1 and «جدول (٢-٤)» is Table 4-2. Left digit, table number; right digit, chapter. A chapter-6 page carries «٥٥-٦», which is page 55 of chapter 6: the two-digit page cannot be mistaken for the chapter, so that footer settles the order for every other page. Settle a table's number this way before deciding it is misnumbered.
+
+Printed 4-5, 4-6 and 4-7 were read together, the captions, the two table numbers and the 240 and 420 rows at 600 dpi on each page, and the two table numbers re-read at 900 dpi, footers read on the page. The two tables have identical column headings and are a page apart, which has already caused one lane to read the wrong one.
+
+**Printed 4-5** (footer ٥-٤) carries no table. It gives Eq [4-2] for the block depth, Eq [4-3] for epsilon_y, and in clause 4-2-1-2-4-ج the two definitions: Eq [4-4] Mu,max = Rmax fcu b d^2 / gamma_c and Eq [4-5] mu_max = As,max/(b d).
+
+**Printed 4-6** (footer ٦-٤) carries **Table (4-1)**, the general table, captioned «معامل الحد الأقصى لمقاومة العزم Rmax ونسبة صلب التسليح القصوى mu_max ونسبة العمق الأقصى لمحور الخمول إلى العمق الفعال d/c_max للقطاعات المسلحة جهة الشد فقط». Columns, right to left: Rmax | mu_max | c_max/d | steel grade. Row 240: **Rmax 0.214, mu_max 8.56e-4 f_cu, c_max/d 0.50**. Row 420: **0.186, 4.08e-4 f_cu, 0.41**. The page's only redistribution text is that where redistribution by plus or minus 10 per cent is permitted, Rmax and mu_max must not exceed the Table (4-2) values - a forward reference to the table on the next page, and the print's own statement that the two tables are different tables.
+
+**Printed 4-7** (footer ٧-٤) carries **Table (4-2)**, the same four columns, captioned as the same quantities «... في حالة إعادة توزيع العزوم بمقدار ± ١٠٪». Row 240: **Rmax 0.180, mu_max 6.85e-4 f_cu, c_max/d 0.40**. Row 420: **0.146, 3.03e-4 f_cu, 0.31**. Under it: redistribution by **20 per cent** may be permitted where the chapter 8 concrete quality-control requirements are met, taking mu_max as **one half** of the Table (4-2) values, with the maximum redistribution **interpolated proportionally** where the reinforcement ratio lies between mu_max and half mu_max; and three conditions - equilibrium verified after redistribution, cracking and deflection satisfied, and negative plus positive moment in adjacent spans not less than M0/2.
+
+So Table 4-1 is the general table and Table 4-2 is the 10 per cent table. The app's `ECP2025FlexureLimits` holds Table 4-1 digit for digit (240 at 0.50 / 0.214 / 8.56e-4 through 700 at 0.33 / 0.155 / 1.96e-4), which is the right table while nothing redistributes. Anything that ever implements redistribution needs Table 4-2 for the 10 per cent case and half of Table 4-2 for 20 per cent, so the table identity must travel with the redistribution flag and cannot be a single global constant.
+
+**The footnote under the table, and why the number form matters.** The footnote on printed 4-6 gives the steel yield or proof stress as «طبقاً للجدولين (٧-٢) و(٨-٢) بالباب الثاني» - Tables 7 and 8 of chapter 2. Written the other way round, (2-7) and (2-8) name different tables, and because this print writes the chapter last everywhere, a table number can be turned into another table without a single glyph being misread. That is the same trap the caption on printed 4-7 set today, and the reason the rule above is at the top of this entry. Read (7-2) as table 2 of chapter 7 instead of Table 7 of chapter 2 and it names a different real table, so the chapter-last rule is not a convention: it is the only thing standing between a correct cite and a plausible wrong one.
