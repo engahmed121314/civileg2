@@ -526,7 +526,7 @@ object FrameColumnDesigner {
      */
     private fun aciMagnifier(puKn: Double, heMm: Double, fcu: Double, b: Double, h: Double, ast: Double): Double {
         val ig = b * h.pow(3) / 12.0
-        val ec = 4700.0 * sqrt(0.8 * fcu)
+        val ec = 4700.0 * sqrt(fcu)
         val dPrime = 40.0 + 10.0
         val d = h - dPrime
         val iSteel = ast / 2.0 * ((d - dPrime) / 2.0).pow(2) * 2.0

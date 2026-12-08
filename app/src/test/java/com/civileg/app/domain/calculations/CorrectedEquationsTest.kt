@@ -419,7 +419,7 @@ class CorrectedEquationsTest {
         // ACI 318-19 §22.4.2.2: Pn,max = 0.80*Po (tied)
         // φ = 0.65 (tied)
         // Pn = 0.85*fc'*(Ag-Ast) + fy*Ast
-        // fc' = 0.8 * fcu
+        // f'c as entered (no cube-to-cylinder factor)
 
         val aciCol = ACIColumn()
         val fcu = 25.0
@@ -433,11 +433,12 @@ class CorrectedEquationsTest {
             fcu, fy, width, depth, Ast, LoadCombination.DEAD_LIVE
         )
 
-        val fc_prime = 0.8 * fcu  // 20 MPa
-        val concreteCap = 0.85 * fc_prime * (Ag - Ast)  // 0.85*20*89096 = 1514632 N
-        val steelCap = fy * Ast                          // 400*904 = 361600 N
-        val Po = concreteCap + steelCap                   // 1876232 N
-        val expected = 0.65 * 0.80 * Po / 1000.0         // 975.64 kN
+        // f'c as entered: 0.85*25*89096 = 1893290 N + 400*904 = 361600 N -> Po 2254890 N
+        val fc_prime = fcu
+        val concreteCap = 0.85 * fc_prime * (Ag - Ast)  // 1893290 N
+        val steelCap = fy * Ast                          // 361600 N
+        val Po = concreteCap + steelCap                   // 2254890 N
+        val expected = 0.65 * 0.80 * Po / 1000.0         // 1172.5 kN (was 975.64 at f'c = 20)
 
         assertEquals("ACI tied capacity", expected, capacity, 1.0)
     }
@@ -458,7 +459,8 @@ class CorrectedEquationsTest {
             fcu, fy, width, depth, Ast, isSpiral = true
         )
 
-        val fc_prime = 0.8 * fcu
+        // f'c as entered: Po = 0.85*30*(160000-2400) + 420*2400 = 5026800 N -> 0.75*0.85*Po = 3204.6 kN
+        val fc_prime = fcu
         val Po = 0.85 * fc_prime * (Ag - Ast) + fy * Ast
         val expected = 0.75 * 0.85 * Po / 1000.0
 

@@ -22,39 +22,41 @@ class ACIColumnInteractionTest {
 
     @Test
     fun `8T20 400x400 at Pu 1500 kN - compression-controlled branch`() {
+        // f'c = 30 as entered. Independent strain-compatibility solve: c 247.4990, phiMn 183.7967.
+        // At the old convention f'c = 24 the same solve gave c 283.3103 and phiMn 144.5159.
         val r = col.checkInteraction(30.0, 400.0, 400.0, 400.0, ordinates(8, 400.0, 400.0, 60.0), 1500e3)!!
-        assertEquals(283.3103, r.neutralAxis, 0.01)
+        assertEquals(247.4990, r.neutralAxis, 0.01)
         assertEquals(0.65, r.phi, 1e-9)
         assertEquals(1500.0, r.phiPn / 1000.0, 0.01)
-        assertEquals(144.5159, r.phiMn / 1e6, 0.01)
+        assertEquals(183.7967, r.phiMn / 1e6, 0.01)
     }
 
     @Test
     fun `8T20 400x400 at Pu 2000 kN - descending branch loses moment capacity`() {
         val r = col.checkInteraction(30.0, 400.0, 400.0, 400.0, ordinates(8, 400.0, 400.0, 60.0), 2000e3)!!
-        assertEquals(364.0150, r.neutralAxis, 0.01)
-        assertEquals(103.4942, r.phiMn / 1e6, 0.01)
+        assertEquals(311.6301, r.neutralAxis, 0.01)
+        assertEquals(157.2967, r.phiMn / 1e6, 0.01)
     }
 
     @Test
     fun `10T20 400x400 at Pu 1500 kN - added steel raises moment capacity`() {
         val r = col.checkInteraction(30.0, 400.0, 400.0, 400.0, ordinates(10, 400.0, 400.0, 60.0), 1500e3)!!
-        assertEquals(276.0161, r.neutralAxis, 0.01)
-        assertEquals(162.2166, r.phiMn / 1e6, 0.01)
+        assertEquals(244.1309, r.neutralAxis, 0.01)
+        assertEquals(202.3157, r.phiMn / 1e6, 0.01)
     }
 
     @Test
     fun `8T20 400x400 at Pu 400 kN - tension-controlled phi 0_90 per Table 21_2_2`() {
         val r = col.checkInteraction(30.0, 400.0, 400.0, 400.0, ordinates(8, 400.0, 400.0, 60.0), 400e3)!!
-        assertEquals(117.5300, r.neutralAxis, 0.01)
+        assertEquals(101.5315, r.neutralAxis, 0.01)
         assertEquals(0.90, r.phi, 1e-9)
-        assertEquals(190.0422, r.phiMn / 1e6, 0.01)
+        assertEquals(196.3583, r.phiMn / 1e6, 0.01)
     }
 
     @Test
     fun `returns null when Pu exceeds phiPo of the section`() {
-        // 0.65 * Po(8T20, 400x400, fc=24) = 2741.7 kN < 2800 kN
-        assertNull(col.checkInteraction(30.0, 400.0, 400.0, 400.0, ordinates(8, 400.0, 400.0, 60.0), 2800e3))
+        // 0.65 * Po(8T20, 400x400, f'c = 30 as entered) = 3263.8 kN < 3400 kN. At the old convention it was 2741.7 kN.
+        assertNull(col.checkInteraction(30.0, 400.0, 400.0, 400.0, ordinates(8, 400.0, 400.0, 60.0), 3400e3))
     }
 
     /**
@@ -76,58 +78,71 @@ class ACIColumnInteractionTest {
         // 198.9592 mm; per-bar strains from s = tmax - (x+y)/sqrt(2). See CLAUSE_LOG F-08.
         val bars = centeredBars(4, 400.0, 400.0, 20.0)
         val (phiPn, phiMnx, phiMny) = col.contourPointAt(30.0, 400.0, 400.0, 400.0, bars, PI / 4, 500.0)
-        assertEquals(2039460.215, phiPn, 1.0)
-        assertEquals(45278623.759, phiMnx, 1.0)
-        assertEquals(45278623.759, phiMny, 1.0)
+        // f'c = 30 as entered: independent phiPn 2466966.170, phiMnx = phiMny 57250418.057.
+        // At the old convention f'c = 24 the same derivation gave 2039460.215 and 45278623.759.
+        assertEquals(2466966.170, phiPn, 1.0)
+        assertEquals(57250418.057, phiMnx, 1.0)
+        assertEquals(57250418.057, phiMny, 1.0)
     }
 
     @Test
     fun `biaxial contour - 8T20 passes Mx=My=80 kNm at Pu 1500 kN`() {
-        // Contour radius at 45 deg = 130.595 kNm > |Mu| = 113.14 kNm (hand-computed, CLAUSE_LOG F-08)
+        // Contour radius at 45 deg = 162.755 kNm at f'c = 30 as entered (was 130.595 at f'c = 24) > |Mu| = 113.14 kNm.
         assertTrue(col.checkBiaxial(30.0, 400.0, 400.0, 400.0, centeredBars(8, 400.0, 400.0, 20.0), 1500e3, 80e6, 80e6))
     }
 
     @Test
-    fun `biaxial contour - 8T20 fails Mx=My=100 kNm, 12T20 passes`() {
-        // |Mu| = 141.42 kNm: 8T20 contour 130.595 (fail), 10T20 140.024 (fail), 12T20 149.646 (pass).
-        // The independent per-axis check wrongly accepted 8T20 (144.5 per axis) - this is the F-08 gap.
-        assertFalse(col.checkBiaxial(30.0, 400.0, 400.0, 400.0, centeredBars(8, 400.0, 400.0, 20.0), 1500e3, 100e6, 100e6))
-        assertFalse(col.checkBiaxial(30.0, 400.0, 400.0, 400.0, centeredBars(10, 400.0, 400.0, 20.0), 1500e3, 100e6, 100e6))
-        assertTrue(col.checkBiaxial(30.0, 400.0, 400.0, 400.0, centeredBars(12, 400.0, 400.0, 20.0), 1500e3, 100e6, 100e6))
+    fun `biaxial contour - 8T20 fails Mx=My=117 kNm, 10T20 and 12T20 pass`() {
+        // The demand is 117 kNm each way because the contours moved with the convention: at f'c = 30 as entered
+        // the 45-degree radii are 8T20 162.755, 10T20 171.373, 12T20 180.355 kNm (at f'c = 24 they were 130.595,
+        // 140.024, 149.646). |Mu| = 165.46 kNm sits between the first two, which is what this test is for: the
+        // 8T20 contour fails a demand the 10T20 and 12T20 contours carry. The per-axis shortcut the old comment
+        // warned about would have accepted 8T20 here too, so the test still separates the two methods.
+        assertFalse(col.checkBiaxial(30.0, 400.0, 400.0, 400.0, centeredBars(8, 400.0, 400.0, 20.0), 1500e3, 117e6, 117e6))
+        assertTrue(col.checkBiaxial(30.0, 400.0, 400.0, 400.0, centeredBars(10, 400.0, 400.0, 20.0), 1500e3, 117e6, 117e6))
+        assertTrue(col.checkBiaxial(30.0, 400.0, 400.0, 400.0, centeredBars(12, 400.0, 400.0, 20.0), 1500e3, 117e6, 117e6))
     }
 
     @Test
     fun `biaxial contour reproduces the uniaxial solution on the axis`() {
         val bars = centeredBars(8, 400.0, 400.0, 20.0)
-        // contour radius along the y direction = 144.516 kNm = the uniaxial checkInteraction result
-        assertTrue(col.checkBiaxial(30.0, 400.0, 400.0, 400.0, bars, 1500e3, 0.0, 144.0e6))
-        assertFalse(col.checkBiaxial(30.0, 400.0, 400.0, 400.0, bars, 1500e3, 0.0, 145.0e6))
+        // contour radius along the y direction = 183.797 kNm = the uniaxial checkInteraction result at f'c = 30
+        // (it was 144.516 at f'c = 24, which is where the old 144/145 pair came from)
+        assertTrue(col.checkBiaxial(30.0, 400.0, 400.0, 400.0, bars, 1500e3, 0.0, 183.0e6))
+        assertFalse(col.checkBiaxial(30.0, 400.0, 400.0, 400.0, bars, 1500e3, 0.0, 184.0e6))
     }
 
     @Test
     fun `calculateReinforcement escalates bar diameter when biaxial demand and spacing require it`() {
-        // Pu=1500 kN, Mx=My=100 kNm: dia.14 blocked by 25.2.3 spacing at the counts that pass the
-        // contour; escalation lands on 18 dia.16 (hand-computed, CLAUSE_LOG F-08).
-        val res = col.calculateReinforcement(30.0, 400.0, 400.0, 400.0, 1500.0, 100.0, 100.0, stubCombo())
+        // Pu 1500 kN, Mx=My=150 kNm, f'c 30: the axial seed (1600 mm2) is not enough and the contour governs.
+        // Independent 45-degree capacities at the engine's d': 12 dia.22 191.8, 14 dia.22 202.8, 18 dia.19 200.1,
+        // all under |Mu| = 212.13; 16 dia.22 gives 214.0 and carries it. The demand was 100 kNm before the
+        // convention change, where 8 dia.14 already carried it and nothing escalated.
+        val res = col.calculateReinforcement(30.0, 400.0, 400.0, 400.0, 1500.0, 150.0, 150.0, stubCombo())
+        assertEquals(22.0, res.barDiameter, 1e-9)
+        assertEquals(16, res.numberOfBars)
+        assertTrue(res.isSafe)
+    }
+
+    @Test
+    fun `calculateReinforcement raises steel above axial seed when moment demands it`() {
+        // Pu 1500 kN, Mx 200 kNm, f'c 30: the demand is above the axial seed and the contour governs.
+        // Independent uniaxial capacities at the engine's d': 16 dia.16 195.7 (fails), 18 dia.16 207.9 (carries it).
+        // The demand was 150 kNm before the convention change, where the axial minimum already carried it.
+        val res = col.calculateReinforcement(30.0, 400.0, 400.0, 400.0, 1500.0, 200.0, 0.0, stubCombo())
         assertEquals(16.0, res.barDiameter, 1e-9)
         assertEquals(18, res.numberOfBars)
         assertTrue(res.isSafe)
     }
 
     @Test
-    fun `calculateReinforcement raises steel above axial seed when moment demands it`() {
-        // Old 1+2e/h heuristic gave 12 bars here; strain compatibility requires 18 (CLAUSE_LOG F-08).
-        val res = col.calculateReinforcement(30.0, 400.0, 400.0, 400.0, 1500.0, 150.0, 0.0, stubCombo())
-        assertEquals(14.0, res.barDiameter, 1e-9)
-        assertEquals(18, res.numberOfBars)
-        assertTrue(res.isSafe)
-    }
-
-    @Test
     fun `calculateReinforcement pure axial picks 10T29 at the Table 22_4_2_1 cap`() {
+        // Required As from the cap: (3000/0.52 - 0.85 x 30 x 160000)/(400 - 25.5) = 4510.6 mm2 at f'c = 30
+        // (it was 5664 mm2 at f'c = 24, which is why the pick used to be 10 dia.29). 12 dia.22 is 4561.6 mm2 and
+        // 12 dia.20 is 3769.9, so the pick is the smallest that clears the requirement.
         val res = col.calculateReinforcement(30.0, 400.0, 400.0, 400.0, 3000.0, 0.0, 0.0, stubCombo())
-        assertEquals(29.0, res.barDiameter, 1e-9)
-        assertEquals(10, res.numberOfBars)
+        assertEquals(22.0, res.barDiameter, 1e-9)
+        assertEquals(12, res.numberOfBars)
         assertTrue(res.isSafe)
     }
 

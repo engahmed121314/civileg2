@@ -101,7 +101,7 @@ class ACIAdvancedColumn : ColumnDesign {
         val codeNotes = mutableListOf<String>()
         codeNotes.add(CodeReference.ACI.COLUMN_AXIAL)
         codeNotes.add(CodeReference.ACI.COLUMN_REINFORCEMENT_MIN)
-        val fcPrime = 0.8 * fcu // Cube to cylinder conversion for ACI
+        val fcPrime = fcu // Cube to cylinder conversion for ACI
 
         // ── Section geometry ──
         val (b, h) = getColumnDimensions(columnType)
@@ -398,7 +398,7 @@ class ACIAdvancedColumn : ColumnDesign {
         isSpiral: Boolean = false,
         clearCover: Double = CLEAR_COVER
     ): List<Pair<Double, Double>> {
-        val fcPrime = 0.8 * fcu
+        val fcPrime = fcu
         val (b, h) = getColumnDimensions(columnType)
         val Ag = columnType.getGrossArea()
         val As = reinforcementArea.coerceAtMost(Ag * 0.08)
