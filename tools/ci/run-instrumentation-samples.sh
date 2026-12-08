@@ -21,6 +21,20 @@ if [ -n "${SWEEP_SHARD:-}" ]; then
   RUNNER_ARGS="$RUNNER_ARGS -Pandroid.testInstrumentationRunnerArguments.sweepShard=${SWEEP_SHARD}"
   echo "sweep shard ${SWEEP_SHARD}"
 fi
+# Start every run from an empty database. With the APK left installed after a run, the app's data survives into the
+# next one, so a frame could show a saved design an earlier run wrote and the evidence was not reproducible. Clearing
+# before each gradle invocation (including the retry below, which otherwise inherits the first run's data) makes what a
+# frame shows a function of the case's own inputs. The package list is read from the device, not assumed.
+clear_app_data() {
+  for p in $(adb shell pm list packages 2>/dev/null | sed 's/package://' | tr -d '\r' | grep -E '^com\.civileg\.app'); do
+    case "$p" in
+      *.test) continue ;;
+    esac
+    echo "clearing app data: $p"
+    adb shell pm clear "$p" >/dev/null 2>&1 || true
+  done
+}
+clear_app_data
 ./gradlew connectedFreeDebugAndroidTest $RUNNER_ARGS -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon
 TEST_EXIT=$?
 # The emulator sometimes does not launch the Activity ("No compose hierarchies found").
@@ -29,6 +43,7 @@ TEST_EXIT=$?
 if [ "$TEST_EXIT" -ne 0 ] && python3 tools/ci/only_compose_launch_failures.py; then
   adb shell input keyevent 82
   adb shell wm dismiss-keyguard
+  clear_app_data
   ./gradlew connectedFreeDebugAndroidTest $RUNNER_ARGS -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon
   TEST_EXIT=$?
 fi
