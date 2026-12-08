@@ -525,11 +525,13 @@ class ECPShearWall : ShearWallDesign {
         // Ties: 6-8-3-3-3 (d) is a pure referral. It states no tie spacing of its own: the concentrated
         // vertical bars are tied with ties meeting 6-8-2-3-2, and the whole spacing rule lives in that
         // clause, item (ي):
-        // s0 = min(bar-dia term, 24 x tie dia, half the smaller section dimension, 150 mm).
-        // The referred column rule gives the bar-dia term as 8 x the smallest bar dia, flat, with no
-        // grade condition. The 8 at 420 steel / 6 at 500 steel split is the beam clause's (6-8-2-3-1 e),
-        // not this one: the app applies it here as its own conservative choice, since a spacing tighter
-        // than the clause demands is always permitted. The 6 branch is the smaller, tighter spacing.
+        // s0 = min(bar-dia term, 24 x tie dia, half the smaller section dimension, 150 mm), the first tie
+        // at s0/2 from the beam face, and elsewhere not more than 2 s0 and 200 mm.
+        // The referred column rule gives the bar-dia term as 8 x the smallest column bar, flat, with no
+        // grade condition. The 8 at 420 steel / 6 at 500 steel split is printed in the beam clause of the
+        // same section, 6-8-2-3-1 (هـ), and again in the limited-ductility column clause 6-8-2-2-3 (أ).
+        // The app applies it here as its own conservative choice: a spacing tighter than the referred
+        // clause demands is always permitted, and the 6 branch is the smaller, tighter spacing.
         // The tie-diameter rule below is the app's: UNVERIFIED, listed in the patch notes.
         // The 24 x tie-diameter term is in the clause and is not applied because the tie diameter is not an
         // input: the value is an upper bound on s0.
