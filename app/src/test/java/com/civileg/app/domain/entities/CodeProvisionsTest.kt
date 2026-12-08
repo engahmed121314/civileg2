@@ -31,8 +31,10 @@ class CodeProvisionsTest {
         assertEquals("ECP dead factor γg=1.4", 1.4, ecp.loadFactorDead, 1e-9)
         assertEquals("ECP live factor γq=1.6", 1.6, ecp.loadFactorLive, 1e-9)
         assertEquals("ACI dead factor 1.2", 1.2, aci.loadFactorDead, 1e-9)
-        assertEquals("SBC dead factor 1.2", 1.2, sbc.loadFactorDead, 1e-9)
-        assertEquals("SBC live factor 1.6", 1.6, sbc.loadFactorLive, 1e-9)
+        // SBC 301-CR-2018 Eq 2-1: 1.4D + 1.7L. The 1.2D + 1.6L pair is Exception 1 (special inspection
+        // professional employed and approved), reachable only through the flag.
+        assertEquals("SBC dead factor 1.4", 1.4, sbc.loadFactorDead, 1e-9)
+        assertEquals("SBC live factor 1.7", 1.7, sbc.loadFactorLive, 1e-9)
 
         // الاتساق مع دوال DesignCode الموجودة (منع التباعد بين المصدرين)
         for (code in DesignCode.entries) {
@@ -42,6 +44,23 @@ class CodeProvisionsTest {
             assertEquals("$code live factor must match DesignCode.getLiveLoadFactor()",
                 code.getLiveLoadFactor(), p.loadFactorLive, 1e-12)
         }
+    }
+
+    // SBC 301-CR-2018 Eq 2-1 Exception 1: 1.2D + 1.6L applies only where a special inspection professional
+    // is employed and approved. It is reachable through the flag alone, and no screen sets it.
+    @Test
+    fun `sbc exception pair is behind the special inspection flag`() {
+        val dflt = CodeProvisions.forCode(DesignCode.SBC)
+        assertEquals("default dead factor", 1.4, dflt.loadFactorDead, 1e-9)
+        assertEquals("default live factor", 1.7, dflt.loadFactorLive, 1e-9)
+
+        val exception = CodeProvisions.forCode(DesignCode.SBC, specialInspection = true)
+        assertEquals("Exception 1 dead factor", 1.2, exception.loadFactorDead, 1e-9)
+        assertEquals("Exception 1 live factor", 1.6, exception.loadFactorLive, 1e-9)
+
+        // The flag is an SBC 301 provision: ECP and ACI keep their own combinations.
+        assertEquals(1.4, CodeProvisions.forCode(DesignCode.ECP, specialInspection = true).loadFactorDead, 1e-9)
+        assertEquals(1.2, CodeProvisions.forCode(DesignCode.ACI, specialInspection = true).loadFactorDead, 1e-9)
     }
 
     @Test
