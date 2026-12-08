@@ -1,6 +1,7 @@
 package com.civileg.app.utils
 
 import com.civileg.app.domain.calculations.column.SpliceCondition
+import com.civileg.app.domain.calculations.column.SpiralConfinement
 import com.civileg.app.utils.RebarCalculator.DesignCode
 import com.civileg.app.utils.RebarCalculator.LapType
 import org.junit.Assert.assertEquals
@@ -148,6 +149,23 @@ class RebarToolLapSpliceTest {
         val notReduced = lap(type = LapType.COMPRESSION, code = DesignCode.SBC_304, conditions = oneDirection)
         assertEquals(545.3, notReduced.lapLength, 0.5)
         assertTrue(notReduced.note.contains("both directions"))
+    }
+
+    @Test
+    fun `a spiral that satisfies 25_7_3 laps at 0_75 of the compression lap`() {
+        val r = lap(
+            type = LapType.COMPRESSION, code = DesignCode.SBC_304,
+            conditions = SpliceCondition.Inputs(
+                sectionForm = SpliceCondition.SectionForm.SPIRAL,
+                spiral = SpiralConfinement.Inputs(
+                    grossDiameterMm = 400.0, coreDiameterMm = 350.0, spiralBarMm = 10.0,
+                    pitchMm = 75.0, fytMpa = 420.0, maxAggregateMm = 20.0, fcPrimeMpa = 25.0
+                )
+            )
+        )
+        // 545.3 x 0.75 = 409.0 mm
+        assertEquals(409.0, r.lapLength, 0.5)
+        assertTrue(r.note.contains("0.75 taken"))
     }
 
     @Test

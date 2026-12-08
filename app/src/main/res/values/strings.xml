@@ -1358,6 +1358,12 @@
     <string name="rebar_dir_h">h (mm)</string>
     <string name="rebar_dir_first">Direction 1 (the ties across it)</string>
     <string name="rebar_dir_second">Direction 2</string>
+    <string name="rebar_spiral_gross">Gross diameter (mm)</string>
+    <string name="rebar_spiral_core">Core diameter (mm)</string>
+    <string name="rebar_spiral_bar">Spiral bar Dia (mm)</string>
+    <string name="rebar_spiral_pitch">Spiral pitch (mm)</string>
+    <string name="rebar_spiral_fyt">Spiral fyt (MPa)</string>
+    <string name="rebar_spiral_agg">Max aggregate (mm)</string>
     <string name="rebar_dir_legs">Tie legs across h</string>
     <string name="rebar_schedule_title_format">%1$s Rebar Schedule</string>
     <string name="rebar_total_kg_format">Total: %1$.1f kg</string>
