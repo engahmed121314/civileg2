@@ -498,6 +498,8 @@ fun WallOpeningScreen(
                                 headerBarCount = res.headerBeamReinforcement.numberOfBars,
                                 verticalBarDia = res.lintel?.verticalMeshDiaMm ?: 0.0,
                                 cover = geom.coverMm,
+                                fcu = geom.fcu,
+                                fy = geom.fy,
                                 openingOffsetLeftMm = res.lintel?.openingOffsetLeftMm ?: geom.openingOffsetFromLeftMm,
                                 stirrupDia = res.lintel?.stirrupDiaMm ?: 0.0,
                                 stirrupLegs = res.lintel?.stirrupLegs ?: 0,

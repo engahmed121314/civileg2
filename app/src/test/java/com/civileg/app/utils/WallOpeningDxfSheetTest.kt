@@ -90,7 +90,7 @@ class WallOpeningDxfSheetTest {
         assertEquals("ECP 203-2025", DesignCode.ECP.version)
         assertTrue(texts.contains("CODE: ECP 203-2025"))
         // One number, its meaning from the code: cube strength on ECP, no conversion.
-        assertTrue(texts.contains("STRENGTH: fcu = 30 MPa (cube)"))
+        assertTrue(texts.contains("STRENGTH: fcu = 30 MPa (cube), fy = 420 MPa"))
         // ECP writes fcu with no prime; the prime is the ACI cylinder strength.
         assertTrue(texts.none { it.contains("f'cu") })
         assertTrue(result.isSafe)

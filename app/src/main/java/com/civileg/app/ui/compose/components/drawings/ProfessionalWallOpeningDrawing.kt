@@ -52,12 +52,15 @@ fun ProfessionalWallOpeningDrawing(
     headerBarCount: Int,
     verticalBarDia: Double,
     cover: Double,
+    /** Cube strength on ECP, cylinder on ACI/SBC. Printed with its basis, as on the sheets. */
+    fcu: Double = 0.0,
+    fy: Double = 0.0,
     openingOffsetLeftMm: Double? = null,
     stirrupDia: Double = 0.0,
     stirrupLegs: Int = 0,
     stirrupSpacing: Double = 0.0,
     verticalMeshSpacing: Double = 0.0,
-    /** اسم صف جدول 6-14 المستخدم (بالإنجليزية) كما يقرره المحرك، يُطبع بجانب رقم الجدول في صف W1. */
+    /** The row that governs the vertical mesh, in the engine's own words. Its own line under the schedule. */
     verticalRowEn: String = "",
     horizontalMeshDia: Double = 0.0,
     horizontalMeshSpacing: Double = 0.0,
@@ -245,22 +248,20 @@ fun ProfessionalWallOpeningDrawing(
             val src = { text: String -> if (sourced) text else "-" }
             val rows = mutableListOf<List<String>>()
             if (headerBarCount > 0) {
-                rows.add(listOf("L1", "Lintel bottom bars", "Ø${headerBarDia.toInt()}", "$headerBarCount",
+                rows.add(listOf("L1", "Lintel bottom bars", "T${headerBarDia.toInt()}", "$headerBarCount",
                     src("ECP 203 Eq.4-1/4-9; Eq.6-30a")))
             }
             if (stirrupDia > 0.0 && stirrupSpacing > 0.0) {
-                rows.add(listOf("S1", "Lintel stirrups", "Ø${stirrupDia.toInt()}", "$stirrupLegs legs @ ${stirrupSpacing.toInt()}",
+                rows.add(listOf("S1", "Lintel stirrups", "T${stirrupDia.toInt()}", "$stirrupLegs legs @ ${stirrupSpacing.toInt()}",
                     src("Eq.4-34, Eq.4-40")))
             }
             if (verticalMeshSpacing > 0.0) {
-                rows.add(listOf("W1",
-                    if (verticalRowEn.isEmpty()) "Wall vertical, each face"
-                    else "Wall vertical, each face - $verticalRowEn",
-                    "Ø${verticalBarDia.toInt()}", "@ ${verticalMeshSpacing.toInt()}",
+                rows.add(listOf("W1", "Wall vertical, each face",
+                    "T${verticalBarDia.toInt()}", "@ ${verticalMeshSpacing.toInt()}",
                     src("Table 6-14")))
             }
             if (horizontalMeshSpacing > 0.0) {
-                rows.add(listOf("W2", "Wall horizontal, each face", "Ø${horizontalMeshDia.toInt()}", "@ ${horizontalMeshSpacing.toInt()}",
+                rows.add(listOf("W2", "Wall horizontal, each face", "T${horizontalMeshDia.toInt()}", "@ ${horizontalMeshSpacing.toInt()}",
                     src("Clause 6-5-2-2-2")))
             }
             val tblLeft = margin
@@ -276,6 +277,27 @@ fun ProfessionalWallOpeningDrawing(
                 altRowBg = DrawingColorDefaults.TableRowAlt,
                 textColor = textColor
             )
+
+            // The facts the printed surfaces carry, in the same words and on their own lines: the strength
+            // with its basis, the clear cover, and the row that governs the vertical mesh. The governing row
+            // used to be a suffix inside the W1 cell, which is the one place a reader skips.
+            var factY = tblTop + 6f + cfg.tableHeaderHeight + rows.size * cfg.tableRowHeight + cfg.annotationTextSmall * 1.9f
+            val basis = if (sourced) "cube" else "cylinder"
+            val strengthName = if (sourced) "fcu" else "f'c"
+            if (fcu > 0.0) {
+                drawTextAnnotated(
+                    "STRENGTH: $strengthName = ${fcu.toInt()} MPa ($basis), fy = ${fy.toInt()} MPa",
+                    margin, factY, textColor, cfg.annotationTextSmall
+                )
+                factY += cfg.annotationTextSmall * 1.35f
+            }
+            if (cover > 0.0) {
+                drawTextAnnotated("CLEAR COVER: ${cover.toInt()} mm", margin, factY, textColor, cfg.annotationTextSmall)
+                factY += cfg.annotationTextSmall * 1.35f
+            }
+            if (verticalRowEn.isNotBlank()) {
+                drawTextAnnotated(verticalRowEn, margin, factY, textColor, cfg.annotationTextSmall)
+            }
         }
 
         // ── Result box, north arrow, scale bar ─────────────────────────────

@@ -3590,6 +3590,8 @@ object PdfDrawingGenerator {
         hMeshDia: Double = 0.0,
         hMeshSpacing: Double = 0.0,
         spanToDepth: Double = 0.0,
+        /** The row that governs the vertical mesh, in the engine's own words: its own line, as on the screen and the DXF. */
+        verticalRowEn: String = "",
         codeLabel: String = "ECP 203-2025",
         /** Strength label for the schedule: "fcu" on ECP, "f'c" on ACI/SBC. No prime on the cube strength. */
         fcLabel: String = "fcu"
@@ -3685,13 +3687,16 @@ object PdfDrawingGenerator {
         val tx = 430f; var ty = secT + 6f
         canvas.drawText("View 3: Schedule", tx, secT - 14f, titleP)
         fun row(text: String) { canvas.drawText(text, tx, ty, textP); ty += 22f }
-        row("$fcLabel = ${"%.0f".format(fcu)} MPa,  fy = ${"%.0f".format(fy)} MPa")
-        if (cover > 0.0) row("Clear cover = ${cover.toInt()} mm")
+        // The same words as the screen and the DXF: the strength with its basis, then the cover.
+        val basis = if (codeLabel.startsWith("ECP")) "cube" else "cylinder"
+        row("STRENGTH: $fcLabel = ${"%.0f".format(fcu)} MPa ($basis), fy = ${"%.0f".format(fy)} MPa")
+        if (cover > 0.0) row("CLEAR COVER: ${cover.toInt()} mm")
         if (spanToDepth > 0.0) row("L/d = ${"%.2f".format(spanToDepth)}")
         if (lintelBarCount > 0) row("Lintel bottom: ${lintelBarCount}T${lintelBarDia.toInt()}")
         if (stirrupDia > 0.0 && stirrupSpacing > 0.0) row("Stirrups: T${stirrupDia.toInt()} x $stirrupLegs legs @ ${stirrupSpacing.toInt()}")
         if (vMeshDia > 0.0) row("Wall vertical: T${vMeshDia.toInt()} @ ${vMeshSpacing.toInt()} each face")
         if (hMeshDia > 0.0) row("Wall horizontal: T${hMeshDia.toInt()} @ ${hMeshSpacing.toInt()} each face")
+        if (verticalRowEn.isNotBlank()) row(verticalRowEn)
 
         drawTitleBlock(canvas, W - 280f, H - 60f, 280f, 60f, "Wall Opening Detail")
         return bitmap

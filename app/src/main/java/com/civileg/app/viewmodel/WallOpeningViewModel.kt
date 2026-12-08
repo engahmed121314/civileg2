@@ -167,6 +167,7 @@ class WallOpeningViewModel @Inject constructor(
                     hMeshDia = res.lintel?.horizontalMeshDiaMm ?: 0.0,
                     hMeshSpacing = res.lintel?.horizontalMeshSpacingMm ?: 0.0,
                     spanToDepth = res.lintel?.spanToDepth ?: 0.0,
+                    verticalRowEn = res.lintel?.verticalRowEn ?: "",
                     codeLabel = code.version,
                     fcLabel = fcLabel
                 )

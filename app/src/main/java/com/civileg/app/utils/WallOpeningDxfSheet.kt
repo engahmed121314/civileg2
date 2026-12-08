@@ -171,7 +171,8 @@ object WallOpeningDxfSheet {
             missing.add("WALL HORIZONTAL MESH")
         }
         if (lintel != null && lintel.verticalRowEn.isNotBlank()) {
-            lines.addAll(wrap("W1 ROW: " + lintel.verticalRowEn))
+            // The engine's own words, the same sentence the screen and the PDF drawing print on its own line.
+            lines.addAll(wrap(lintel.verticalRowEn))
         }
         if (sourced) {
             lines.addAll(
@@ -190,9 +191,9 @@ object WallOpeningDxfSheet {
         // follows the code, and no conversion. The value is the design's own. ECP writes fcu with no
         // prime - the prime belongs to the ACI cylinder strength, not to the Egyptian cube strength.
         val strength = if (cubeStrength) {
-            "fcu = ${n0(inputs.fcu)} MPa (cube)"
+            "fcu = ${n0(inputs.fcu)} MPa (cube), fy = ${n0(inputs.fy)} MPa"
         } else {
-            "f'c = ${n0(inputs.fcu)} MPa (cylinder)"
+            "f'c = ${n0(inputs.fcu)} MPa (cylinder), fy = ${n0(inputs.fy)} MPa"
         }
         lines.add("STRENGTH: $strength")
         lines.add("CLEAR COVER: ${n0(cover)} mm")
