@@ -382,13 +382,13 @@ return AdvancedBeamResult(
 
         // ── تطبيق الحدود الدنيا والعليا ──
         val Ag = webWidth * d
-        val minSteel = max(0.26 * sqrt(fcu) / fy, 0.0013) * Ag
+        val minSteel = EcpMinSteel.ratioEq49(fcu, fy) * Ag
         val maxSteel = 0.04 * Ag   // 4%
         val finalAst = astRequired.coerceIn(minSteel, maxSteel)
         if (astRequired > maxSteel) warnings.add("Required steel ${"%.0f".format(astRequired)} mm² exceeds the 4% maximum ${"%.0f".format(maxSteel)} mm²: over-reinforced section, enlarge it. The steel shown is limited to the maximum and is not a design.")
 
         if (astRequired < minSteel) {
-            codeNotes.add("Minimum reinforcement applied (ρ_min = 0.5%)")
+            codeNotes.add("Minimum reinforcement applied: ρ_min = ${"%.3f".format(minSteel / Ag * 100)}% of b d, As,min = ${"%.0f".format(minSteel)} mm²")
         }
 
         // ── اختيار الأسياخ ──
@@ -597,13 +597,13 @@ return AdvancedBeamResult(
 
         // حدود التسليح
         val Ag = webWidth * d
-        val minSteel = max(0.26 * sqrt(fcu) / fy, 0.0013) * Ag
+        val minSteel = EcpMinSteel.ratioEq49(fcu, fy) * Ag
         val maxSteel = 0.04 * Ag
         val finalAst = astRequired.coerceIn(minSteel, maxSteel)
         if (astRequired > maxSteel) warnings.add("Required steel ${"%.0f".format(astRequired)} mm² exceeds the 4% maximum ${"%.0f".format(maxSteel)} mm²: over-reinforced section, enlarge it. The steel shown is limited to the maximum and is not a design.")
 
         if (astRequired < minSteel) {
-            codeNotes.add("Minimum reinforcement applied (ρ_min = 0.5%)")
+            codeNotes.add("Minimum reinforcement applied: ρ_min = ${"%.3f".format(minSteel / Ag * 100)}% of b d, As,min = ${"%.0f".format(minSteel)} mm²")
         }
 
         // اختيار الأسياخ

@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.ecp.EcpMinSteel
 import kotlin.math.*
 import com.civileg.app.domain.entities.CheckDirection
 
@@ -454,7 +455,7 @@ object BeamDesignEngine {
 
         // Min/Max reinforcement
         val asMinVal = when(code) {
-            DesignCode.ECP -> max(0.26 * sqrt(fcu) / fy, 0.0013) * b * d
+            DesignCode.ECP -> EcpMinSteel.beamArea(fcu, fy, b, d)
             else -> max(0.25 * sqrt(fcu * 0.8) / fy, 1.4 / fy) * b * d
         }
         val asMaxVal = 0.04 * b * d // 4% max (ECP), ACI similar
@@ -629,10 +630,10 @@ object BeamDesignEngine {
             }
         }
 
-        // Empirical method check - minimum steel from empirical rules
-        if (asProvided < asMinVal) {
-            warnings.add("Provided As (${String.format("%.0f", asProvided)} mm²) < As min (${String.format("%.0f", asMinVal)} mm²) - using min")
-            codeNotes.add("Empirical method - As min = max(0.26√f'cu/fy, 0.0013)×b×d")
+        // The minimum governed: the computed requirement came out below it. The provided area is rounded up
+        // from max(requirement, minimum), so it is never below the minimum and a test on that could not print.
+        if (asRequired < asMinVal) {
+            codeNotes.add("Minimum reinforcement applied: As,min = ρ_min b d = ${"%.3f".format(rhoMin * 100)}% × ${"%.0f".format(b)} × ${"%.0f".format(d)} = ${"%.0f".format(asMinVal)} mm²")
         }
         if (rhoActual > 0.04) {
             warnings.add("ρ = ${String.format("%.3f", rhoActual)} > 4% - section too small")

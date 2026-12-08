@@ -143,9 +143,11 @@ object BeamNoteArabic {
             return "طُبِّق أقل حديد وفق ${m.groupValues[1]} — ρ_min = max(0.25√f'c/fy, 1.4/fy)"
         }
         if (text.startsWith("Minimum reinforcement applied per ")) return null
-        if (text.startsWith("Empirical method - As min")) {
-            return "أقل حديد بطريقة تقريبية: max(0.26√f'cu/fy, 0.0013)×b×d " +
-                "(افتراض تطبيقي وليس اشتراطاً من الكود)"
+        ADV_MIN_ROW.matchEntire(text)?.let { m ->
+            return "طُبِّق أقل حديد: ρ_min = ${m.groupValues[1]}% من b d، أي As,min = ${m.groupValues[2]} مم²"
+        }
+        AS_MIN_ROW.matchEntire(text)?.let { m ->
+            return "أقل حديد: ρ_min = ${m.groupValues[1]}% من b d، أي As,min = ${m.groupValues[2]} مم²"
         }
         if (text.startsWith("Doubly reinforced section - compression steel required")) {
             return "مقطع بتسليح مزدوج — مطلوب حديد ضغط (ECP 203-2025 البند 4-2-1-1 (د))"
@@ -381,6 +383,9 @@ object BeamNoteArabic {
     }
 
     private val MIN_REINFORCEMENT = Regex("""^Minimum reinforcement applied per (.+) — ρ_min = max\(0\.25√f'c/fy, 1\.4/fy\)$""")
+    private val ADV_MIN_ROW = Regex("""Minimum reinforcement applied: ρ_min = ([0-9.]+)% of b d, As,min = ([0-9]+) mm²""")
+    private val AS_MIN_ROW = Regex("""Minimum reinforcement applied: As,min = ρ_min b d = ([0-9.]+)% × [0-9]+ × [0-9]+ = ([0-9]+) mm²""")
+
     private val CITATION = Regex("""^(ECP 203|ACI 318|SBC 304|ECP 205).*(Section|Sec\.|Chapter)\s[\d.\-]+.*""")
     private val REVIEW_ROW = Regex("""^(.+): ([\d.]+) (\S+); limit ([\d.]+)\. (.+) \[(.+)\]$""")
     private val OVER_SINGLE = Regex("""^Section is over the single-reinforcement limit \(K=([\d.]+) > K_max=([\d.]+).*""")
