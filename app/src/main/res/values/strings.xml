@@ -2937,6 +2937,7 @@
     <string name="stp_with_min" formatted="false">with minimum</string>
     <string name="strap_reactions_label">Reactions (R1, R2)</string>
     <string name="strap_design_unsafe">⚠ Design Unsafe - Check dimensions</string>
+    <string name="strap_partial_checks_notice">This design reports %1$d of %2$d checks. %3$d were not performed because the code text they rest on is not held (see the notes); the verdict covers the checks that ran.</string>
     <string name="stp_col_strip_m" formatted="false">Column Strip Moment</string>
     <string name="stp_col_strip_s" formatted="false">Column Strip Steel</string>
     <string name="stp_mid_strip_m" formatted="false">Middle Strip Moment</string>

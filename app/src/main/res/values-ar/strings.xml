@@ -2940,6 +2940,7 @@
     <string name="stp_with_min" formatted="false">مع الحد الأدنى</string>
     <string name="strap_reactions_label">ردود الأفعال (R1، R2)</string>
     <string name="strap_design_unsafe">⚠ التصميم غير آمن - راجع الأبعاد</string>
+    <string name="strap_partial_checks_notice">هذا التصميم يعرض %1$d من %2$d فحصًا. لم تُجرَ %3$d منها لأن نص الكود الذي تقوم عليه غير متوفر (انظر الملاحظات)؛ والحكم يخص الفحوص التي أُجريت.</string>
     <string name="stp_col_strip_m" formatted="false">عزم شريط العمود</string>
     <string name="stp_col_strip_s" formatted="false">حديد شريط العمود</string>
     <string name="stp_mid_strip_m" formatted="false">عزم الشريط الأوسط</string>

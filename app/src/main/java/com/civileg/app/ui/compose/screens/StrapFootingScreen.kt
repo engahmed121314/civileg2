@@ -450,7 +450,25 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppText(stringResource(R.string.lbl_design_results), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-            
+
+            // The verdict line is what a man reads first, so a design that covers only part of its checks says so
+            // here and not only row by row: how many it covers, how many did not run, and that the verdict is the
+            // part that did. A row that did not run is neither a pass nor a failure and the sentence must not read
+            // as either.
+            val checksNotPerformed = res.safetyChecks.count { it.notAssessed }
+            if (checksNotPerformed > 0) {
+                AppText(
+                    stringResource(
+                        R.string.strap_partial_checks_notice,
+                        res.safetyChecks.size - checksNotPerformed,
+                        res.safetyChecks.size,
+                        checksNotPerformed
+                    ),
+                    color = MaterialTheme.colorScheme.tertiary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
             HorizontalDivider()
             
             ResultRow(stringResource(R.string.lbl_footing1_edge), "${res.footing1.width.toInt()} x ${res.footing1.length.toInt()} x ${res.footing1.thickness.toInt()} mm")

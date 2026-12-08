@@ -3162,6 +3162,13 @@ class CalculatorEngine @Inject constructor(
             "The depth is too small: the section cannot take the moment (K > K_bal), so the required steel area was not computed"
         )
         fun depthTooSmall(label: String) = res.flexureDepthTooSmall.contains(label)
+        // The ACI strap path does not perform the concrete-strength checks: the text they rest on is not held. Those
+        // rows keep their place and say so; they are neither a tick nor a cross, and the verdict leaves them out.
+        val strengthSkipped = !res.strengthChecksPerformed
+        val strengthReason = fsT(
+            "لم يُجرَ الفحص: نص الكود الذي يقوم عليه غير متوفر (انظر الملاحظات)",
+            "Not performed: the code text this check rests on is not held (see notes)"
+        )
         val safetyChecks = listOf(
             DesignSafetyCheck("Soil Bearing - Footing 1", q1, soil, "kPa",
                 isSafe = res.reactionsComputed && q1 <= soil * 1.001,
@@ -3170,26 +3177,36 @@ class CalculatorEngine @Inject constructor(
                 isSafe = res.reactionsComputed && q2 <= soil * 1.001,
                 notAssessed = !res.reactionsComputed, reason = if (res.reactionsComputed) null else reactionReason),
             DesignSafetyCheck("Punching Shear - Footing 1", res.punchingShear1, res.punchingCapacity1, "kN",
-                isSafe = res.footing1ThicknessSatisfied && res.punchingShear1 <= res.punchingCapacity1,
-                notAssessed = !res.footing1ThicknessSatisfied, reason = if (res.footing1ThicknessSatisfied) null else thicknessReason),
+                isSafe = !strengthSkipped && res.footing1ThicknessSatisfied && res.punchingShear1 <= res.punchingCapacity1,
+                notAssessed = strengthSkipped || !res.footing1ThicknessSatisfied,
+                reason = if (strengthSkipped) strengthReason else if (res.footing1ThicknessSatisfied) null else thicknessReason),
             DesignSafetyCheck("Punching Shear - Footing 2", res.punchingShear2, res.punchingCapacity2, "kN",
-                isSafe = res.footing2ThicknessSatisfied && res.punchingShear2 <= res.punchingCapacity2,
-                notAssessed = !res.footing2ThicknessSatisfied, reason = if (res.footing2ThicknessSatisfied) null else thicknessReason),
+                isSafe = !strengthSkipped && res.footing2ThicknessSatisfied && res.punchingShear2 <= res.punchingCapacity2,
+                notAssessed = strengthSkipped || !res.footing2ThicknessSatisfied,
+                reason = if (strengthSkipped) strengthReason else if (res.footing2ThicknessSatisfied) null else thicknessReason),
             DesignSafetyCheck("Strap Beam Flexure (As)", res.strapAsRequired, res.strapAsProvided, "mm²",
-                isSafe = !depthTooSmall("Strap beam") && res.strapAsRequired <= res.strapAsProvided,
-                notAssessed = depthTooSmall("Strap beam"), reason = if (depthTooSmall("Strap beam")) depthReason else null),
-            DesignSafetyCheck("Strap Beam Shear", res.strapShear, res.strapShearCapacity, "kN", res.strapShear <= res.strapShearCapacity),
+                isSafe = !strengthSkipped && !depthTooSmall("Strap beam") && res.strapAsRequired <= res.strapAsProvided,
+                notAssessed = strengthSkipped || depthTooSmall("Strap beam"),
+                reason = if (strengthSkipped) strengthReason else if (depthTooSmall("Strap beam")) depthReason else null),
+            DesignSafetyCheck("Strap Beam Shear", res.strapShear, res.strapShearCapacity, "kN",
+                isSafe = !strengthSkipped && res.strapShear <= res.strapShearCapacity,
+                notAssessed = strengthSkipped, reason = if (strengthSkipped) strengthReason else null),
             // Footing flexure steel is judged by the engine (reinforcement.isSafe); it was missing from this verdict.
             DesignSafetyCheck("Flexure Steel - Footing 1", res.footing1.reinforcement.areaProvided, res.footing1.reinforcement.areaRequired, "mm²",
-                isSafe = !depthTooSmall("Footing 1") && res.footing1.reinforcement.isSafe,
-                notAssessed = depthTooSmall("Footing 1"), reason = if (depthTooSmall("Footing 1")) depthReason else null,
+                isSafe = !strengthSkipped && !depthTooSmall("Footing 1") && res.footing1.reinforcement.isSafe,
+                notAssessed = strengthSkipped || depthTooSmall("Footing 1"),
+                reason = if (strengthSkipped) strengthReason else if (depthTooSmall("Footing 1")) depthReason else null,
                 direction = CheckDirection.MINIMUM),
             DesignSafetyCheck("Flexure Steel - Footing 2", res.footing2.reinforcement.areaProvided, res.footing2.reinforcement.areaRequired, "mm²",
-                isSafe = !depthTooSmall("Footing 2") && res.footing2.reinforcement.isSafe,
-                notAssessed = depthTooSmall("Footing 2"), reason = if (depthTooSmall("Footing 2")) depthReason else null,
+                isSafe = !strengthSkipped && !depthTooSmall("Footing 2") && res.footing2.reinforcement.isSafe,
+                notAssessed = strengthSkipped || depthTooSmall("Footing 2"),
+                reason = if (strengthSkipped) strengthReason else if (depthTooSmall("Footing 2")) depthReason else null,
                 direction = CheckDirection.MINIMUM)
         )
-        val isSafe = safetyChecks.all { it.isSafe } && res.isSafe
+        // A row that did not run is neither a pass nor a failure: the verdict is built from the rows that did run, and
+        // when the concrete-strength checks were not performed the engine's own isSafe flag rests on the same numbers
+        // nobody stands behind, so it is left out rather than read as a failure.
+        val isSafe = safetyChecks.filterNot { it.notAssessed }.all { it.isSafe } && (strengthSkipped || res.isSafe)
         val utilization = maxOf(
             if (soil > 0) maxOf(q1, q2) / soil else 0.0,
             if (res.punchingCapacity1 > 0) res.punchingShear1 / res.punchingCapacity1 else 0.0,
