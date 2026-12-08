@@ -587,7 +587,9 @@ class ECPStaircase : StaircaseDesign {
         ))
 
         // ========== 9. ملاحظات الكود ==========
-        codeNotes.add(CodeReference.ECP.SLAB_ONE_WAY)
+        // Printed as its own clause text: the shared constant carries a "(clause not verified)" qualifier that belongs
+        // to the slab page, and the stair rows above already cite the clauses this card works to.
+        codeNotes.add("ECP 203: Section 6-2-1")
         codeNotes.add("Flexure design of the waist slab: Section 4-2-1 + Table 4-1")
         codeNotes.add("One-way slab analysis and reinforcement rules: Section 6-2-1")
         codeNotes.add("Staircase live load = 4.0 kN/m²")

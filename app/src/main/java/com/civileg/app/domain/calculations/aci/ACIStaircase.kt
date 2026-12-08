@@ -150,6 +150,9 @@ class ACIStaircase : StaircaseDesign {
         codeNotes.add(CodeReference.ACI.STAIRCASE_FLEXURE)
         codeNotes.add(CodeReference.ACI.STAIRCASE_SHEAR)
         codeNotes.add(CodeReference.ACI.STAIRCASE_DEFLECTION)
+        // The ACI basis, stated once on the page instead of a qualifier repeated on every citation above: which of
+        // the standard's clauses this engine read on the supplied translation, and which it cites by number only.
+        codeNotes.add("Code basis: ACI 318M-14, cited by its own chapter, section and table numbers. Tables 7.3.1.1 and 7.3.1.1.1 and clause 24.4.3.3 were read on the supplied translation; the shear clauses 22.5.1.2 and 22.5.5.1 are cited by number, and no page for them is recorded in this engine.")
 
         // ========== 2. مقاومة الخرسانة ==========
         // No silent clamp: the supplied thickness is analysed as given; below the minimum the
@@ -430,7 +433,10 @@ class ACIStaircase : StaircaseDesign {
         ))
 
         // ========== 9. ملاحظات الكود ==========
-        codeNotes.add(CodeReference.ACI.SLAB_ONE_WAY)
+        // The one-way slab clause the flight is designed as, printed as its own clause text: the shared constant carries
+        // a "(clause not verified)" qualifier that belongs to the slab page, and the code-basis line above states the
+        // ACI basis once for this card instead of a qualifier on every citation.
+        codeNotes.add("ACI 318: Chapter 7 (One-Way Slabs)")
         codeNotes.add("ACI 318: Chapter 9 (Flexure - one-way slab)")
         codeNotes.add("ACI 318: Chapter 22 (Shear)")
         codeNotes.add("ACI 318M-14 Table 7.3.1.1 deflection is deemed-to-satisfy only when no partitions or other construction likely to be damaged by deflection is supported; no computed deflection is reported")

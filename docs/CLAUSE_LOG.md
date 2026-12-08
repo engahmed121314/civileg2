@@ -450,8 +450,9 @@ the page). Every row below was read off the page image, not remembered and not q
 ## Stair citations (SBC 304-CR-18 read on the page images 2026-12-08; the rest recorded from the engine comments)
 
 The three stair engines cite their clauses in comments and none of them had rows here, so the page locators lived only
-in the code. They stay in the code and the record now lives here too, which is where the other lanes' clause records
-are. Printed page = the footer number on the page; the PDF page is given where the two differ.
+in the code. This batch took them out of the code: a stair string now carries clause numbers and nothing else, and every
+page locator that used to sit in a stair string is recorded in this table instead, which is where the other lanes'
+clause records are. Printed page = the footer number on the page; the PDF page is given where the two differ.
 
 | ID | Clause / value | Printed page | Status |
 |---|---|---|---|
@@ -463,5 +464,8 @@ are. Printed page = the footer number on the page; the PDF page is given where t
 | ST-06 | SBC 304-CR-18 Table 7.3.1.1 and 7.3.1.1.1, and ACI 318M-14 Table 7.3.1.1: minimum thickness of a simply supported one-way slab l/20 with the (0.4 + fy/700) factor, and deflection computation may be omitted within the table | not recorded in the code | Recorded from the engine comments; not re-read in this pass |
 | ST-07 | SBC 304-CR-18 7.3.3.1 and ACI 318M-14 7.3.3.1: epsilon_t >= 0.004 for nonprestressed slabs. The stair flexure rows use the stricter 0.005 (c/d <= 0.375) and say so in the row description | not recorded in the code | Recorded from the engine comments; not re-read in this pass |
 | ST-08 | ACI 318-14 24.4.3.3: the spacing of deformed shrinkage and temperature reinforcement; the ACI stair engine caps at min(5h, 450) | 636 of the supplied translation | Recorded from the engine comment. The supplied translation is not in this workspace, so the page was not re-read |
-| ST-09 | ECP 203-2025: a note between table rows on steel grades says interpolation is not prescribed, so a grade above 700 takes the 700 row | 4-6 | Recorded from the engine comment. No ECP scan is in this workspace, so the page was not re-read |
+| ST-09 | ECP 203-2025: a note between table rows on steel grades says interpolation is not prescribed, so a grade above 700 takes the 700 row | 4-6 | Recorded from the engine comment, which carried the page until this batch took page locators out of the code strings; the page number now lives in this table only. No ECP scan is in this workspace, so the page was not re-read |
 | ST-10 | Riser and going limits: 180 mm maximum riser, 250 mm minimum going, and 2R + G between 580 and 640 mm | n/a | **NOT a clause**: the app's practice default, as the geometry rows print. The engines state that neither ECP 203 nor SBC 304 has a stairs clause, and the repo holds no IBC |
+| ST-11 | ECP 203-2025 §4-2-1-2 and Table 4-1 (no redistribution), and §6-2-1-2 (the stair designed as an inclined one-way slab); the ECP stair flexure row prints both | 4-6 and 4-7 for §4-2-1-2 and Table 4-1; 6-4 to 6-7 for §6-2-1-2 | Recorded from the engine comment when its page locators came out of the code string. No ECP scan is in this workspace, so the pages were not re-read |
+| ST-12 | ECP 203-2025 Eq. 4-27/4-29 with §4-2-2-2-1: slabs are designed on a concrete-only shear basis, which is why the ECP stair shear row reports no shear reinforcement | 4-18, 4-19 and 4-25 | Recorded from the engine comment when its page locators came out of the code string. No ECP scan is in this workspace, so the pages were not re-read |
+| ST-13 | ECP 203-2025 §4-3 Table 4-10 and Eq. 4-81: the span/depth deflection limit the ECP stair row applies | 4-65 | Recorded from the engine comment when its page locators came out of the code string. No ECP scan is in this workspace, so the page was not re-read |
