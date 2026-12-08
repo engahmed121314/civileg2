@@ -671,17 +671,15 @@ class ColumnViewModel @Inject constructor(
                     "Axial Capacity" to out.axialCapacityText,
                     "Reinforcement" to res.reinforcement.barString,
                     "Stirrups" to if (res.shearOnAxisKn > 0.0) "${res.stirrups.description} (from the column rules, not from the shear above)" else res.stirrups.description,
-                    // The number is always printed: it is computed for every ECP column. When the bracing condition or the
-                    // end condition was not entered the row says so in plain words, because a blank or a "not assessed"
-                    // leaves the reader unable to see what the column was checked against.
-                    "Slenderness Ratio" to String.format("%.1f", res.slenderness) +
-                        if (res.slendernessAssessed) "" else " (checked as braced: bracing condition and end condition not entered)",
+                    // The number is always printed: it is computed for every column. The "(checked as braced: ...)" suffix
+                    // that used to follow it is gone: a design can no longer be produced without the bracing condition
+                    // and the end condition, so a column whose slenderness was assumed cannot reach this row at all.
+                    "Slenderness Ratio" to String.format("%.1f", res.slenderness),
                     "Slenderness Class" to when {
                         res.slendernessClass != null -> res.slendernessClass.name
                         else -> "not recorded (saved before the band existed)"
                     },
-                    "Is Slender" to (if (res.isSlender) "Yes" else "No") +
-                        if (res.slendernessAssessed) "" else " (checked as braced)",
+                    "Is Slender" to (if (res.isSlender) "Yes" else "No"),
                     "Inclination from vertical" to if (res.inclinationDeg > 0.0) "${String.format("%.2f", res.inclinationDeg)} deg" else "0 (vertical column)",
                     "Member length along the axis" to if (res.inclinationDeg > 0.0) "${String.format("%.1f", res.axisLengthMm)} mm" else "not applicable (vertical)",
                     "Shear on the section from the vertical load" to shearDesignRow,

@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
@@ -18,7 +19,8 @@ class ColumnAxialDomainTest {
         // domain no axial capacity is printed (printing the concentric number would overstate it) and the
         // warning states the clause limit as a plain fact. It must not be worded as "NOT ASSESSED".
         val r = engine.designColumn(width = 300.0, depth = 300.0, pu = 600.0, mx = 90.0, my = 0.0,
-            fcu = 25.0, fy = 420.0, code = DesignCode.ECP, autoIncludeSelfWeight = false)
+            fcu = 25.0, fy = 420.0, code = DesignCode.ECP, autoIncludeSelfWeight = false,
+            bracing = ColumnBracing.Braced, alpha1 = 1.0, alpha2 = 1.0)
         assertFalse(r.axialAssessed)
         assertEquals(0.0, r.axialCapacity, 1e-9)
         assertFalse(r.confirmedSafe)
@@ -31,7 +33,8 @@ class ColumnAxialDomainTest {
     fun `ECP column with small e keeps the Eq 4-12-a axial capacity`() {
         // Pu 300 kN, Mx 3 kN.m -> e = 10 mm (<= 20 mm)
         val r = engine.designColumn(width = 300.0, depth = 300.0, pu = 300.0, mx = 3.0, my = 0.0,
-            fcu = 25.0, fy = 420.0, code = DesignCode.ECP, autoIncludeSelfWeight = false)
+            fcu = 25.0, fy = 420.0, code = DesignCode.ECP, autoIncludeSelfWeight = false,
+            bracing = ColumnBracing.Braced, alpha1 = 1.0, alpha2 = 1.0)
         assertTrue(r.axialAssessed)
         assertTrue(r.axialCapacity > 0.0)
         assertEquals(r.isSafe && r.assessmentComplete, r.confirmedSafe)
