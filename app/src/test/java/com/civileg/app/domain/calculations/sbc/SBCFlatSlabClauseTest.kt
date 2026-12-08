@@ -86,4 +86,25 @@ class SBCFlatSlabClauseTest {
         assertFalse(check(r, "Min. Thickness").passed)
         assertNull(r.notAssessedReason)
     }
+
+    @Test
+    fun ddmIsRefusedWhenAn8102LimitIsViolated() {
+        // 8.10.2.1: two continuous spans in X. Before this, the page designed the panel and said the condition was assumed.
+        val two = engine.design(FlatSlabInput(spansX = 2))
+        assertFalse(two.isSafe)
+        assertTrue(two.notAssessedReason!!.contains("8.10.2.1"))
+        // 8.10.2.2: this panel 6.0 m, the span next door 9.5 m. They differ by 3.5 m, more than one third of the longer.
+        val uneven = engine.design(FlatSlabInput(nextSpanX = 9500.0))
+        assertFalse(uneven.isSafe)
+        assertTrue(uneven.notAssessedReason!!.contains("8.10.2.2"))
+        // 8.10.2.4: a 700 mm offset on a 6.0 m span, where the limit is 600 mm.
+        val offset = engine.design(FlatSlabInput(columnOffsetX = 700.0))
+        assertFalse(offset.isSafe)
+        assertTrue(offset.notAssessedReason!!.contains("8.10.2.4"))
+        // Inside every limit the panel is still designed: 6.0 m against 6.5 m differs by 0.5 m, under one third of 6.5 m,
+        // and a 300 mm offset is inside 10 percent of the 6.0 m span.
+        val ok = engine.design(FlatSlabInput(prevSpanX = 6000.0, nextSpanX = 6500.0,
+            prevSpanY = 7500.0, nextSpanY = 7000.0, columnOffsetX = 300.0))
+        assertNull(ok.notAssessedReason)
+    }
 }
