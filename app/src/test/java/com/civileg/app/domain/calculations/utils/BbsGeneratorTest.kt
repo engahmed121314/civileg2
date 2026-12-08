@@ -175,11 +175,21 @@ class BbsGeneratorTest {
     @Test
     fun `generateColumnBbs main bar carries the app's lap when the strengths are given`() {
         val col = validColumnResult()
-        val ctx = SlabBarDetailing.CodeContext(SlabBarDetailing.Code.ECP, 30.0, 400.0)
-        val lap = SlabBarDetailing.lapLengthMm(ctx, col.reinforcement.diameter.toInt(), SlabBarDetailing.Role.BOTTOM)
         val entries = BbsGenerator.generateColumnBbs("C1", col, 3000.0, fcuMpa = 30.0, fyMpa = 400.0)
-        assertEquals("Main bar length is the story height plus the lap-length function's lap",
-            3000.0 + lap, entries[0].totalLengthPerBar, 1e-6)
+        // Hand figure, from the bar that is cut: 12 db foot hook (12 x 20 = 240) + the clear height (3000 less the
+        // 40 mm ECP cover = 2960) + the lap ColumnLap gives for ECP at fcu 30 and fy 400, less the bend the app's
+        // cut-length rule takes out of a 90 deg corner.
+        val ld = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(30.0, 400.0, 20.0)
+        val lap = com.civileg.app.domain.calculations.column.ColumnLap.design(
+            code = DesignCode.ECP, branch = com.civileg.app.domain.calculations.column.ColumnLap.Branch.TENSION,
+            barDiameterMm = 20.0, fyMpa = 400.0, fcuMpa = 30.0, ldMm = ld.length,
+            tiedColumn = true, tieAreaMeetsReduction = false, specialMomentFrame = false, ldBasis = ld.basis
+        ).lengthMm
+        val expected = com.civileg.app.utils.ElementDxfDrawings.Detailing.cutLength(
+            listOf(240.0 to 0.0, 0.0 to 0.0, 0.0 to 2960.0 + lap), 20.0
+        )
+        assertEquals("Main bar is the hook plus the clear height plus the lap, less the bend",
+            expected, entries[0].totalLengthPerBar, 1e-6)
         assertTrue("A lap was issued, so nothing is withheld", BbsGenerator.columnBbsWithheld(true).isEmpty())
     }
 
@@ -187,8 +197,13 @@ class BbsGeneratorTest {
     fun `generateColumnBbs issues no lap and says so when the strengths are missing`() {
         val col = validColumnResult()
         val entries = BbsGenerator.generateColumnBbs("C1", col, 3000.0)
-        assertEquals("Without fcu and fy the main bar is one story height",
-            3000.0, entries[0].totalLengthPerBar, 1e-6)
+        // Hand figure: no lap without the strengths, so the bar is the 12 db hook (240) plus the clear height (2960),
+        // less the bend. The old schedule printed the bare story height here, which is a bar with no hook at all.
+        val expected = com.civileg.app.utils.ElementDxfDrawings.Detailing.cutLength(
+            listOf(240.0 to 0.0, 0.0 to 0.0, 0.0 to 2960.0), 20.0
+        )
+        assertEquals("Without fcu and fy the main bar is the hook plus the clear height, less the bend",
+            expected, entries[0].totalLengthPerBar, 1e-6)
         assertFalse("No lap is issued", BbsGenerator.columnLapIssued(null, null))
         assertTrue("The withheld state names the missing inputs",
             BbsGenerator.columnBbsWithheld(false).single().contains("fcu"))
@@ -882,8 +897,11 @@ class BbsGeneratorColumnCoverTest {
         val ecp = BbsGenerator.generateColumnBbs("C1", column(DesignCode.ECP))
         org.junit.Assert.assertEquals(220.0, ecp[1].lengthA, 1e-9)
         org.junit.Assert.assertEquals(520.0, ecp[1].lengthB, 1e-9)
-        // The cover reaches the cut length, not only the two sides: the perimeter between the cover lines, plus two hooks.
-        val hooks = 2 * CombinedTopBar.HOOK_TAIL_FACTOR * 10.0
-        org.junit.Assert.assertEquals(2 * (200.0 + 500.0) + hooks, sbc[1].totalLengthPerBar, 1e-9)
+        // The cut length is the closed tie the app cuts: the perimeter between the cover lines plus two hooks, less the
+        // bend allowances. The schedule reads the same Detailing rule the sheet draws to.
+        org.junit.Assert.assertEquals(
+            com.civileg.app.utils.ElementDxfDrawings.Detailing.stirrupCut(500.0, 200.0, 10.0),
+            sbc[1].totalLengthPerBar, 1e-9
+        )
     }
 }
