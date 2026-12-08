@@ -102,4 +102,82 @@ class ACIAdvancedSlabTest {
         // governs. The interior-span pair of 8.10.4.1 would give 783.4 and understate the support moment.
         assertEquals(847.0, result.flexureResult.requiredReinforcement, 0.1)
     }
+
+    /**
+     * The page enters the one-way span in metres - the field is labelled Span (m) and AdvancedDesignScreen.kt:570
+     * passes it through unchanged - so 6.0 is a six-metre span. The engine used to divide it by a thousand for
+     * the moment and hand it to the base engine as millimetres, which designed a 6 mm slab: As = 328.9 mm2/m,
+     * minimum thickness 0.30 mm, utilization 2.75e-06, and a green result on every row.
+     *
+     * Executed against the engine, 6.0 now gives As = 956.7 mm2/m and a 300 mm minimum thickness (8.3.1.1 for a
+     * one-way slab), so a 200 mm section is below the minimum and the utilization is 2.909 - the honest answer
+     * for this thickness, not a pass.
+     */
+    @Test
+    fun aSixMetreOneWaySpanIsDesignedAsSixMetres() {
+        val slab = SlabType.OneWay(thickness = 200.0, span = 6.0, width = 4.0)
+        val f = engine.designSlab(slab, 30.0, 400.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE).flexureResult
+        assertEquals("steel for a 6 m span on a 200 mm slab", 956.7, f.requiredReinforcement, 1.0)
+        assertEquals("8.3.1.1 minimum thickness for a 6 m one-way span", 300.0, f.minThickness, 0.5)
+        assertTrue("a 200 mm slab is below that minimum, so the design does not pass", f.utilizationRatio > 1.0)
+    }
+
+    /** The millimetre reading of the same field must not read as a design at all: 0.006 m is a 6 mm span. */
+    @Test
+    fun aSixMillimetreSpanIsNotAOneWayDesign() {
+        val slab = SlabType.OneWay(thickness = 200.0, span = 0.006, width = 4.0)
+        val f = engine.designSlab(slab, 30.0, 400.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE).flexureResult
+        assertTrue("a 6 mm span cannot carry a 300 mm minimum thickness", f.minThickness < 1.0)
+        assertTrue("and its utilization is numerically meaningless", f.utilizationRatio < 1e-3)
+    }
+
+    /**
+     * The shear demand used to be computed on the span divided by a thousand, so a 6.0 m panel reported
+     * appliedShear = 0.0378 kN/m against a capacity of 144.9 and passed on a number no panel produces.
+     *
+     * Hand: the engine's factored load for dead 6.0 and live 3.0 is 1.4 x (6.0 + 3.0) = 12.6 kN/m2, so
+     * Vu = wu l / 2 = 12.6 x 6.0 / 2 = 37.8 kN/m for every slab type on the page. Executed against the engine
+     * after the fix, all three report 37.8.
+     */
+    @Test
+    fun theShearDemandIsTheRealShearOnTheRealSpan() {
+        val hand = 37.8
+        val cases = listOf(
+            "OneWay" to SlabType.OneWay(thickness = 200.0, span = 6.0, width = 4.0),
+            "Solid" to SlabType.Solid(thickness = 200.0, shortSpan = 6.0, longSpan = 7.0, supportConditions = supportConditions),
+            "TwoWay" to SlabType.TwoWay(thickness = 200.0, shortSpan = 6.0, longSpan = 7.0, supportConditions = supportConditions)
+        )
+        for ((name, slab) in cases) {
+            val c = engine.designSlab(slab, 30.0, 400.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE).shearCheck
+            assertEquals("$name: Vu must be the shear on the 6.0 m span", hand, c.appliedShear, 0.1)
+        }
+    }
+
+    /** And a span read as millimetres is now visibly impossible instead of silently passing: 6000 m is not a design. */
+    @Test
+    fun aSpanTypedInMillimetresDoesNotPassTheShearCheck() {
+        val c = engine.designSlab(
+            SlabType.OneWay(thickness = 200.0, span = 6000.0, width = 4.0),
+            30.0, 400.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE
+        ).shearCheck
+        assertTrue("a 6000 m span cannot pass", !c.isSafe)
+    }
+
+    /**
+     * The Hordi branch divided the span by a thousand before using it, so the rib moment and the rib shear were
+     * computed on 0.006 m instead of 6.0 m - a million times low on the moment, since it carries the span squared.
+     *
+     * Hand: wu = 12.6 kN/m2, rib spacing 0.5 m, so w = 6.3 kN/m per rib, Mu = w L^2 / 10 = 22.68 kN.m per rib and
+     * Vu = w L / 2 = 18.9 kN per rib. Executed after the fix the section needs As = 252.6 mm2 per rib.
+     */
+    @Test
+    fun aHordiRibIsDesignedOnTheSpanInMetres() {
+        val hordi = SlabType.Hordi(
+            totalThickness = 300.0, ribWidth = 120.0, ribSpacing = 500.0,
+            blockWidth = 400.0, blockHeight = 200.0, span = 6.0, supportConditions = supportConditions
+        )
+        val f = engine.designSlab(hordi, 30.0, 400.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE).flexureResult
+        assertEquals("steel per rib for a 6 m span on a 300 mm ribbed slab", 252.6, f.requiredReinforcement, 1.0)
+        assertTrue("and the section must not be designed as a 6 mm span", f.utilizationRatio < 1.0)
+    }
 }
