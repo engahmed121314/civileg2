@@ -93,7 +93,7 @@ object ColumnEffectiveLength {
                 "Fix or partially fix one end and the table covers it: case 1 over case 3 gives 1.60 H and case 2 over " +
                     "case 3 gives 1.80 H"
         }
-        return "ECP 203-2025 $table ($state) has no buckling length for end case $topCase over case $bottomCase: " +
+        return "ECP 203 $table ($state) has no buckling length for end case $topCase over case $bottomCase: " +
             "$reason. $wayRound."
     }
 
