@@ -402,7 +402,6 @@ class StairViewModel @Inject constructor(
                         calculationSteps = currentResult.calculationSteps,
                         // The stair engine writes its own steps with this run's numbers. There is no
                         // canned stair derivation to fall back to: a run that wrote none prints none.
-                        defaultCalculationSteps = false,
                         bbsEntries = BbsGenerator.generateStairBbs("ST1", currentResult, currentResult.stairWidthMm,
                             stepBarDiaMm = stepBarDiaMm ?: 0.0, stepBarSpacingMm = stepBarSpacingMm ?: 0.0, cageDiaMm = cageDiaMm ?: 0.0,
                             cageSpacingMm = cageSpacingMm ?: 0.0, cageHeightMm = cageHeightMm ?: 0.0, cageLengthMm = cageLengthMm ?: 0.0),

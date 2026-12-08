@@ -167,7 +167,6 @@ class ProjectViewModel @Inject constructor(
                     drawingBitmap = null,
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: a project summary computes no calculation steps.
-                    defaultCalculationSteps = false,
                 ).pdfFile
 
                 withContext(Dispatchers.Main) {

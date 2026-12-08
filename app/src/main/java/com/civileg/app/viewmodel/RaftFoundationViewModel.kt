@@ -155,7 +155,6 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                     boqRows = com.civileg.app.domain.calculations.utils.RaftTakeoff.boq(inp, res),
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the raft result carries no calculation steps.
-                    defaultCalculationSteps = false,
                     assessmentPending = res.checksOk && !res.isSafe
                 ).pdfFile
                 onComplete(generated)
