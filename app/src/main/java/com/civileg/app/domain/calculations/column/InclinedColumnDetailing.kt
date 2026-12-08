@@ -4,7 +4,7 @@ import android.os.Parcelable
 import kotlinx.parcelize.Parcelize
 
 /**
- * Seismic detailing of a column's ends, to ECP 203/2025 6-8-1-3 (و) and 6-8-2-2-6 (أ), printed pages 6-80 and 6-84.
+ * Seismic detailing of a column's ends, to ECP 203/2025 6-8-1-3 (و) and 6-8-2-2-6 (أ).
  *
  *  - Critical length L0 = the largest of Ho/6, the larger section dimension, and 500 mm, measured from the
  *    beam-column interface at each end of the column.                            6-8-1-3 (و)

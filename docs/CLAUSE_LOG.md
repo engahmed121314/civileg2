@@ -473,7 +473,7 @@ string keeps.
 | PL-12 | ECP 203-2025 Table 4-10 solid-slab row 25/28/31/10 divided by Eq 4-81; `ECPSlab` | 4-65 | Carried by the comment |
 | PL-13 | ECP 203-2025 Eq 4-29, slab concrete-only shear; `ECPSlab` | 4-19 | Carried by the comment |
 | PL-14 | ECP 203-2025 6-2-1-2-3 item 7, distribution steel As/5 and 4 bars/m; `ECPSlab` code note | 6-7 | Carried by the string, which printed "6-7 item 7": page 6-7, item 7. The string now names the clause the comment above it already carried |
-| PL-15 | ECP 203-2025 Eq 4-4 and Table 4-1, kLimit and the Rmax column; `ECPStrapFooting`, `ECP2025Flexure` | 4-5..4-6 | Carried by the comments |
+| PL-15 | ECP 203-2025 Eq 4-4 and Table 4-1, kLimit, the Rmax column and the absence of a note on grades between rows; `ECPStrapFooting`, `ECP2025Flexure`, `ECPStaircase` | 4-5..4-6 | Carried by the comments |
 | PL-16 | ECP 203-2025 Tables 2-21..2-23, durability cover minima; `ECPStrapFooting` note | 2-34 | Carried by the string |
 | PL-17 | ECP 203-2020 section 4-2-5-1, Eq [4-66], Tables 4-7/4-8/4-9; `RcDevelopmentLength` KDoc and `basis` | 4-50 | Carried by the string and the KDoc. This file labels the ECP edition 203-2020 where the rest of the app labels 203-2025; this batch does not settle the edition |
 | PL-18 | SBC 304-CR-18 25.4.2.3a, psi_s size effect; `RcDevelopmentLength` KDoc | 202 | Read on the SBC scan when the helper was written; not re-read in this batch |
@@ -484,7 +484,7 @@ string keeps.
 | PL-22 | ECP 203-2025 4-3-2-7 item 1, minimum steel 0.80% mild / 0.40% high-grade on the gross area; `ECPTank`, `ECPTankFixAuditCTest` | 6-61 | Carried by the string and the test header. The circular-tank row printed "(printed 6-61)" and now names the clause the code note above it already carried |
 | PL-23 | ECP 203-2025 Eq 4-29, concrete shear qcu = 0.16 sqrt(fcu/gamma_c); `ECPTank`, `ECPTankFixAuditCTest` | 4-19 | Carried by the strings and the comments. `ECPTankFixAuditCTest:31` asserted the page inside the row's own description; it now asserts the clause and asserts that no page is printed |
 
-| PL-24 | ECP 203-2025 Eq 4-29, one-way concrete shear of footings, combined footings, slabs and retaining-wall stems; `ECPFooting`, `ECPCombinedFooting`, `ECPRetainingWall` | 4-19 | Carried by the comments |
+| PL-24 | ECP 203-2025 Eq 4-29, one-way concrete shear of footings, combined footings, slabs, retaining-wall stems and pile caps; `ECPFooting`, `ECPCombinedFooting`, `ECPRetainingWall`, `ECPPileFoundation` | 4-19 | Carried by the comments |
 | PL-25 | ECP 203-2025 Eq 4-46 a/b/c, punching with ls and the 1.70 N/mm2 cap; `ECPFooting` | 4-27/4-28 | Carried by the comment |
 | PL-26 | ECP 203-2025 §7-3-2-7-1, minimum clear bar spacing; `ECPFooting` | 7-6 | Carried by the comment |
 | PL-27 | ECP 203-2025 §7-3-2-7, maximum bar spacing, which defers slabs to §6-2-1-2-4; `ECPFooting` | 7-7 | Carried by the comment |
@@ -492,6 +492,10 @@ string keeps.
 | PL-29 | ECP 203-2025 §4-2-2-2, the slab shear section, which does not carry Eq 4-29; `ECP2025ConcreteShear` | 4-25 | Carried by the comment as a negative. The comment recorded where the equation is not; the rewrite keeps the negative and drops the page |
 | PL-30 | ECP 203-2025 Eq 4-47-c, punching with reinforcement; `ECP2025ConcreteShear` | 4-29 | Carried by the comment |
 | PL-31 | ECP 203-2025 Eq 3-3, the load combination 1.4D + 1.6L used for the retaining-wall stem, with the soil over the heel taken as dead; `ECPRetainingWall` | 3-3 | Carried by the comment |
+| PL-32 | ECP 203-2025 4-2-2-1, the column shear section; `EcpColumnShear` | 4-17 to 4-21 | Carried by the comment |
+| PL-33 | ECP 203-2025 6-4-5-ب, the short-column e/t limit, and Tables 6-9-أ / 6-9-ب; `EcpColumnRules` | 6-43 | Carried by the comments. CO-06 records Tables 6-9 on printed 6-44; the code carried 6-43. One of the two is wrong and neither was re-read here |
+| PL-34 | ECP 203-2025 4-2-2-1-6 item (هـ), the 420 N/mm2 cap on the shear-steel yield strength; `ECPShearWall` | 4-23 | Carried by the comments |
+| PL-35 | ECP 203-2025 6-8-1-3 (و) and 6-8-2-2-6 (أ), seismic detailing of a column's ends; `InclinedColumnDetailing` | 6-80, 6-84 | Already recorded as CO-07 and CO-08, so nothing new is claimed here |
 
 The ECP pages in this section are the pages the code carried, not pages re-read
 while the locator came out: the ECP scan they were read from, named in
