@@ -240,8 +240,14 @@ class CombinedFootingViewModel @Inject constructor(
                         "Soil Pressure" to "${"%.1f".format(fr.soilPressure)} kPa",
                         "Max Soil Pressure" to "${"%.1f".format(fr.maxSoilPressure)} kPa",
                         "Is Safe" to if (fr.isSafe) "YES" else "NO",
+                        // The screen already prints the engine's reason for this check; this map is the exported
+                        // results table and it still carried the phrase the app is removing. The engine's reason
+                        // opens with the condition and names the clause, so it is printed as it comes rather than
+                        // re-worded here, and only a reason-less result falls back to a sentence of this file's own.
                         "Punching Col1" to when {
-                            !fr.punchingShearCheck.assessed -> "NOT ASSESSED"
+                            !fr.punchingShearCheck.assessed ->
+                                fr.punchingShearCheck.notAssessedReason
+                                    ?: "punching at this column did not run and the engine returned no reason, so it is reported as not run rather than as a pass (ECP 203-2025 4-2-2-3)"
                             fr.punchingShearCheck.isSafe -> "PASS"
                             else -> "FAIL"
                         },
