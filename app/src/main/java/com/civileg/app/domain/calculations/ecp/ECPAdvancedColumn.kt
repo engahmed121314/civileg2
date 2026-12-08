@@ -1054,7 +1054,9 @@ class ECPAdvancedColumn : ColumnDesign {
 
     /**
      * فحص الانحناء الثنائي المحسّن بطريقة Bresler وطريقة Load Contour
-     * Enhanced biaxial bending check per ECP 203 Section 4-2-6
+     * Enhanced biaxial bending check. The Load Contour method is ECP 203-2025 6-4-6-2, Eq 6-47 with Table 6-12-ج.
+     * The reciprocal-load method used alongside it has no clause in the held print that this code has read, and is
+     * used here without one.
      *
      * @param type نوع العمود
      * @param Pu الحمل المحوري (kN)
