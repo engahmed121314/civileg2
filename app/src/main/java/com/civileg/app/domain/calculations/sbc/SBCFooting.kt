@@ -371,7 +371,12 @@ class SBCFooting : FootingDesign {
         
         val barArea = PI * barDiameter * barDiameter / 4.0
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
-        val asProvided = actualBars * barArea
+        // The provided steel is the density the layout delivers over one metre, not a rounded count of bars per metre:
+        // at 111 mm centres the tenth bar sits at 1110 mm and does not exist, and counting it overstated the provided
+        // area by 11 percent (2010.62 against 1811.37 mm2/m on a 1700 mm2/m requirement). Same definition as the ECP
+        // footing and the drawing note, which already used the density. The chosen spacing does not move: it is formed
+        // from asRequired above, never from this value.
+        val asProvided = barArea * 1000.0 / finalSpacing
         if (asProvided + 1e-6 < asRequired) {
             warnings.add(String.format("SBC: spacing floor %.0fmm delivers %.0f mm2/m < required %.0f mm2/m - increase depth or width", finalSpacing, asProvided, asRequired))
         }
