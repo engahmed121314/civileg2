@@ -9,19 +9,21 @@ import kotlin.math.max
  * Relationship between bar diameter and bar count for a column section, per selected code.
  *
  * Every limit carries its source (book page, edition). A limit without a source is not in this file.
- *  - the design reference: bar dia 12..25 mm from the table 12,16,18,20,22,25; bars on the outer
- *    perimeter only; clear spacing at most 250 and at least 70 mm; one bar in every corner; 4 bars at least (rectangular),
- *    6 (circular); the number of bars of each diameter is even and symmetric about the C.G.
- *  - the design reference: steel ratio at most 4% (interior column); ECP 203-2025 gives 4% / 5% / 6% by position.
+ *  - ECP 203-2025 6-4-7: a longitudinal bar in every corner (ج); not fewer than six bars in a
+ *    circular section (و); the number of bars, the even count and the symmetry are NOT set by this clause.
+ *  - ECP 203-2025 6-4-7 (ب): steel ratio at most 4% for an ordinary column, 5% edge and 6% corner, up to 8% at
+ *    lap splices. This file applies the 4% to every column and does not use the 5% and 6% allowances.
  *  - SBC 304-CR 2018 10.6.1.1: 1% to 8% of Ag. 10.7.3.1: 4 bars in rectangular ties, 6 in spirals/circular.
  *  - SBC 304-CR 2018 25.2.3: clear spacing at least the greatest of 40 mm, 1.5 db and 4/3 dagg.
- * The even, symmetric count is the app's drawing rule (the design reference); SBC 304 itself does not ask for it.
+ *  - The app's own rules, cited to no clause: the 12, 16, 18, 20, 22, 25 mm diameter list; bars on the outer
+ *    perimeter only; clear spacing at most 250 and at least 70 mm; the number of bars of each diameter even and
+ *    symmetric about the C.G. SBC 304 does not ask for the even count either.
  */
 object ColumnBarFit {
 
     enum class Code { ECP, SBC_ACI }
 
-    /** Diameters allowed by the design reference. */
+    /** The app's diameter list for column bars; every entry is also in RebarCatalog. */
     val DIAMETERS = listOf(12, 16, 18, 20, 22, 25)
 
     data class Input(
@@ -109,24 +111,24 @@ object ColumnBarFit {
         val asProv = n * a
         val rho = asProv / ag * 100.0
         val (rMin, rMax) = ratioLimits(i.code)
-        val src = if (i.code == Code.ECP) "the design reference / ECP 203-2025" else "SBC 304-CR 2018 25.2.3"
+        val src = if (i.code == Code.ECP) "this app's spacing limits" else "SBC 304-CR 2018 25.2.3"
         val notes = mutableListOf<String>()
         var countErr: String? = null
         var diaErr: String? = null
 
-        if (d !in DIAMETERS) diaErr = "Bar diameter ${d} mm is not in the table 12, 16, 18, 20, 22, 25 mm (the design reference)."
+        if (d !in DIAMETERS) diaErr = "Bar diameter ${d} mm is not in this app's column list, 12, 16, 18, 20, 22 and 25 mm."
         if (n < minBars(i.code, i.circular))
             countErr = "At least ${minBars(i.code, i.circular)} bars are required for a ${if (i.circular) "circular" else "rectangular"} column (" +
-                (if (i.code == Code.ECP) "the design reference" else "SBC 304-CR 2018 10.7.3.1") + ")."
+                (if (i.code == Code.ECP) "ECP 203-2025 6-4-7 " + (if (i.circular) "(و)" else "(ج)") else "SBC 304-CR 2018 10.7.3.1") + ")."
         else if (n % 2 != 0)
-            countErr = "The number of bars must be even and symmetric about the C.G. (the design reference): use ${n + 1}."
+            countErr = "The number of bars must be even and symmetric about the C.G. (this app's rule): use ${n + 1}."
         else if (n > maxFit)
             countErr = "$n bars of dia $d mm do not fit: the perimeter takes at most $maxFit at ${"%.0f".format(mc)} mm clear spacing ($src)."
         else if (mx != null && n < minForSpacing)
-            countErr = "$n bars of dia $d mm leave more than ${"%.0f".format(mx)} mm clear between bars (the design reference): use at least $minForSpacing."
+            countErr = "$n bars of dia $d mm leave more than ${"%.0f".format(mx)} mm clear between bars (this app's limit): use at least $minForSpacing."
         if (countErr == null && rho > rMax + 1e-9)
             countErr = "Steel ratio ${"%.2f".format(rho)}% is above the ${"%.0f".format(rMax)}% maximum (" +
-                (if (i.code == Code.ECP) "the design reference / ECP 203-2025" else "SBC 304-CR 2018 10.6.1.1") + ")."
+                (if (i.code == Code.ECP) "ECP 203-2025 6-4-7 (ب): 4% for an ordinary column, 5% edge and 6% corner are permitted and this app does not use them" else "SBC 304-CR 2018 10.6.1.1") + ")."
         if (countErr == null && rho < rMin - 1e-9)
             countErr = "Steel ratio ${"%.2f".format(rho)}% is below the ${"%.0f".format(rMin)}% minimum (SBC 304-CR 2018 10.6.1.1)."
         if (countErr == null && asProv + 1e-6 < i.asRequiredMm2)
