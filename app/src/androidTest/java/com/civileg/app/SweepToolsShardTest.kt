@@ -44,6 +44,9 @@ class SweepToolsShardTest {
         val CALCULATOR = one("calculator", "calculator", "home_calculator")
         val CONVERTER = one("converter", "converter", "home_unit_converter")
         val STEEL_TABLES = one("steel_tables", "steel_tables", "home_steel_tables")
+        // What the frame depends on: the BOQ page builds its total from the designs saved in the database. The run starts
+        // from cleared app data (tools/ci/run-instrumentation-samples.sh) and no case saves anything, so this frame is the
+        // empty state, which is deterministic. It would stop being deterministic the moment a case created a design.
         val BOQ = one("boq", "boq", "home_boq", pdfLabels = listOf("Export PDF", "PDF Report", "تصدير PDF"))
         val SPIRIT_LEVEL = one("spirit_level", "spirit_level", "tool_spirit_level", note = "sensor page: no calculation, PDF is the reading record")
         val RULER = one("ruler", "ruler", "tool_ruler", note = "sensor page: no calculation")

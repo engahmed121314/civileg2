@@ -114,6 +114,10 @@ class SweepDesignShardTest {
         val ADVANCED: List<SweepCase> =
             advCoded.flatMap { (id, en, ar) ->
                 listOf("ECP", "SBC", "ACI").map { code ->
+                    // What the frame depends on: the frame page restores its autosaved draft on open and autosaves on every
+                    // edit, so the first advanced_design case in this shard frames a blank model and each later one frames
+                    // whatever the case before it left in the draft. That is a frame this case did not type, and it is the
+                    // one case in the sweep where that is true.
                     SweepCase(pageId = "advanced_design", screen = "advanced_design/" + id, route = "advanced_design",
                         code = code, caseId = "advanced_design-" + id + "-" + code.lowercase(),
                         openFrom = "design_hub", cards = listOf("home_advanced_design"),
@@ -133,7 +137,12 @@ class SweepDesignShardTest {
                     tabCandidates = listOf(en, ar), timeoutMs = 240_000)
             }
 
-        /** Quality engineer: 25 tabs, one case each, grouped the way the screen groups them. */
+        /**
+         * What the frame depends on: the quality page reads its records, ITPs and NCRs on open. The run starts from
+         * cleared app data and no case saves, so this frame is three empty lists, which is deterministic.
+         *
+         * Quality engineer: 25 tabs, one case each, grouped the way the screen groups them.
+         */
         private fun qc(id: String) = SweepCase(
             pageId = "quality_engineer", screen = "quality_engineer/" + id, route = "quality_engineer",
             code = "", caseId = "quality_engineer-" + id, openFrom = "design_hub",
