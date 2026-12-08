@@ -3337,6 +3337,9 @@ private fun DisciplineDrawingCard(
                         distRebarSpacing = 250.0,
                         baseRebarDia = 16.0,
                         baseRebarSpacing = 200.0,
+                        // This preview draws a fixed 200 mm spacing, so it carries no counted spec and no count.
+                        mainRebarCount = null,
+                        baseRebarCount = null,
                         cover = 50.0,
                         backfillAngle = values.num("backfillFrictionAngle", 30.0),
                         fsOverturning = 2.0,

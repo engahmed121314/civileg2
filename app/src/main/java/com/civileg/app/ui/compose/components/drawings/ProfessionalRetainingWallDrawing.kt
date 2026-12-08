@@ -57,6 +57,8 @@ fun ProfessionalRetainingWallDrawing(
     distRebarSpacing: Double,
     baseRebarDia: Double,
     baseRebarSpacing: Double,
+    mainRebarCount: Int?,
+    baseRebarCount: Int?,
     cover: Double,
     backfillAngle: Double = 30.0,
     hasKey: Boolean = false,
@@ -216,7 +218,10 @@ fun ProfessionalRetainingWallDrawing(
             drawReinforcementTable(
                 cw, ch, mainRebarDia, mainRebarSpacing,
                 distRebarDia, distRebarSpacing,
-                baseRebarDia, baseRebarSpacing, wallHeight
+                baseRebarDia, baseRebarSpacing, wallHeight,
+                // null says "this is not a counted spec", which is what the table's zero already means: no count
+                // cell is printed. The conversion happens here so no caller can leave it out and inherit a number.
+                mainRebarCount ?: 0, baseRebarCount ?: 0
             )
         }
 
