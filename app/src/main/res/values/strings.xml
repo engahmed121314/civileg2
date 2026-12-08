@@ -648,6 +648,7 @@
     <string name="wind_shape">Building Shape</string>
     <string name="wind_floors">No. of Floors</string>
     <string name="wind_tbl_z">z (m)</string>
+    <string name="wind_tbl_kz">Kz</string>
     <string name="wind_tbl_vz">Vz (m/s)</string>
     <string name="wind_topo">Topography Kzt (1.0 = flat ground)</string>
     <string name="wind_roof_openings">Roof &amp; Openings</string>

@@ -46,9 +46,6 @@ class WindLoadViewModel @Inject constructor(
         }
     }
 
-    private val _k2Table = MutableLiveData<List<Pair<Double, Double>>>(emptyList())
-    val k2Table: LiveData<List<Pair<Double, Double>>> = _k2Table
-
     // ------------------------------------------------------------------
     // Input fields
     // ------------------------------------------------------------------
@@ -70,26 +67,6 @@ class WindLoadViewModel @Inject constructor(
     val isFlexibleStructure = MutableLiveData(false)
     val naturalFrequency = MutableLiveData("")
     val dampingRatio = MutableLiveData("")
-
-    // ------------------------------------------------------------------
-    // Helpers
-    // ------------------------------------------------------------------
-
-    private fun MutableLiveData<String>.doubleValue(default: Double = 0.0): Double {
-        return try {
-            value?.toDoubleOrNull() ?: default
-        } catch (_: NumberFormatException) {
-            default
-        }
-    }
-
-    private fun MutableLiveData<String>.intValue(default: Int = 1): Int {
-        return try {
-            value?.toIntOrNull() ?: default
-        } catch (_: NumberFormatException) {
-            default
-        }
-    }
 
     // ------------------------------------------------------------------
     // Build input
@@ -181,35 +158,6 @@ class WindLoadViewModel @Inject constructor(
     }
 
     // ------------------------------------------------------------------
-    // Generate k2 table for current terrain and height
-    // ------------------------------------------------------------------
-
-    fun updateK2Table() {
-        _error.value = null
-        viewModelScope.launch(Dispatchers.Default) {
-            try {
-                val terrain = terrainCategory.value ?: TerrainCategory.SUBURBAN
-                val height = buildingHeight.doubleValue(20.0)
-                val calculator = WindLoadCalculator()
-                _k2Table.postValue(calculator.getK2Table(terrain, height))
-            } catch (e: IllegalArgumentException) {
-                _k2Table.postValue(emptyList())
-                _error.postValue("مدخلات غير صالحة: ${e.message}")
-                _errorMessage.postValue("Invalid input / مدخلات غير صالحة: ${e.message}")
-            } catch (e: ArithmeticException) {
-                _k2Table.postValue(emptyList())
-                _error.postValue("خطأ حسابي: ${e.message}")
-                _errorMessage.postValue("Arithmetic error / خطأ حسابي: ${e.message}")
-            } catch (e: Exception) {
-                _k2Table.postValue(emptyList())
-                _error.postValue("خطأ غير متوقع: ${e.message}")
-                _errorMessage.postValue("Unexpected error / خطأ غير متوقع: ${e.message}")
-                android.util.Log.e("WindLoadVM", "updateK2Table crash", e)
-            }
-        }
-    }
-
-    // ------------------------------------------------------------------
     // Reset
     // ------------------------------------------------------------------
 
@@ -230,7 +178,6 @@ class WindLoadViewModel @Inject constructor(
         naturalFrequency.postValue("")
         dampingRatio.postValue("")
         _result.postValue(null)
-        _k2Table.postValue(emptyList())
     }
 
     // ------------------------------------------------------------------
@@ -239,7 +186,6 @@ class WindLoadViewModel @Inject constructor(
 
     fun onTerrainSelected(terrain: TerrainCategory) {
         terrainCategory.postValue(terrain)
-        updateK2Table()
     }
 
     fun onShapeSelected(shape: BuildingShape) {
@@ -322,7 +268,6 @@ class WindLoadViewModel @Inject constructor(
                 dampingRatio.postValue("0.015")
             }
         }
-        updateK2Table()
         _result.postValue(null)
     }
 
@@ -358,7 +303,9 @@ class WindLoadViewModel @Inject constructor(
                     "Total Base Shear (F_base)" to "${"%.1f".format(res.totalBaseShear)} kN",
                     "Overturning Moment" to "${"%.1f".format(res.overturningMoment)} kN.m",
                     "Gust Factor (G)" to "${"%.3f".format(res.gustFactor)}",
-                    "Gust Factor Basis" to res.gustFactorBasis
+                    "Gust Factor Basis" to res.gustFactorBasis,
+                    "Exposure" to res.exposureLabel,
+                    "Kz at Roof (Table 27-2)" to "${"%.3f".format(res.kzAtTop)}"
                 )
 
                 val directory = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
