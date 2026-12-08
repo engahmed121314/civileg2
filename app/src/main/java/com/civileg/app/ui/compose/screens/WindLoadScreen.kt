@@ -82,6 +82,7 @@ fun WindLoadScreen(
     val selectedRoofType by viewModel.roofType.observeAsState(RoofType.FLAT)
 
     // The refusal has to reach the reader. The guards in the viewmodel name the field they refused, and this
+    val resultStale by viewModel.resultStale.observeAsState(false)
     // screen was the one calculator page that did not observe the error channel: a guard that fired dropped
     // the result and printed nothing at all. Same snackbar idiom as the other calculator screens.
     val errorMsg by viewModel.error.observeAsState()
@@ -117,6 +118,7 @@ fun WindLoadScreen(
         viewModel.dampingRatio.postValue(dampingRatio)
         viewModel.openingsInWindward.postValue(hasOpenings)
         viewModel.isFlexibleStructure.postValue(isFlexible)
+        viewModel.onInputEdited()
     }
 
     Scaffold(
@@ -303,9 +305,26 @@ fun WindLoadScreen(
             result?.let { res ->
                 val context = androidx.compose.ui.platform.LocalContext.current
 
+                if (resultStale) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer
+                        )
+                    ) {
+                        AppText(
+                            text = stringResource(R.string.wind_result_stale),
+                            modifier = Modifier.padding(10.dp),
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+
                 AppButton(
                     label = "تصدير تقرير PDF برو (3 قطاعات)",
                     onClick = { viewModel.exportToPdf(context) },
+                    enabled = !resultStale,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     containerOverride = MaterialTheme.colorScheme.tertiary,
                     contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary),

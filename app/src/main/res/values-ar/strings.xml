@@ -640,6 +640,7 @@
 
     <!-- Wind Load -->
     <string name="wind_wind_terrain">الرياح والتربة</string>
+    <string name="wind_result_stale">قديمة: تغيّر أحد المدخلات بعد هذا التشغيل. اضغط احسب للتحديث.</string>
     <string name="wind_speed">السرعة الأساسية</string>
     <string name="wind_terrain_cat">فئة المنطقة</string>
     <string name="wind_shape">شكل المنشأ</string>
