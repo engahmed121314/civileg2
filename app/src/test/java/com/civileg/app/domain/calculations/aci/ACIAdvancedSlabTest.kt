@@ -102,4 +102,32 @@ class ACIAdvancedSlabTest {
         // governs. The interior-span pair of 8.10.4.1 would give 783.4 and understate the support moment.
         assertEquals(847.0, result.flexureResult.requiredReinforcement, 0.1)
     }
+
+    /**
+     * The page enters the one-way span in metres - the field is labelled Span (m) and AdvancedDesignScreen.kt:570
+     * passes it through unchanged - so 6.0 is a six-metre span. The engine used to divide it by a thousand for
+     * the moment and hand it to the base engine as millimetres, which designed a 6 mm slab: As = 328.9 mm2/m,
+     * minimum thickness 0.30 mm, utilization 2.75e-06, and a green result on every row.
+     *
+     * Executed against the engine, 6.0 now gives As = 956.7 mm2/m and a 300 mm minimum thickness (8.3.1.1 for a
+     * one-way slab), so a 200 mm section is below the minimum and the utilization is 2.909 - the honest answer
+     * for this thickness, not a pass.
+     */
+    @Test
+    fun aSixMetreOneWaySpanIsDesignedAsSixMetres() {
+        val slab = SlabType.OneWay(thickness = 200.0, span = 6.0, width = 4.0)
+        val f = engine.designSlab(slab, 30.0, 400.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE).flexureResult
+        assertEquals("steel for a 6 m span on a 200 mm slab", 956.7, f.requiredReinforcement, 1.0)
+        assertEquals("8.3.1.1 minimum thickness for a 6 m one-way span", 300.0, f.minThickness, 0.5)
+        assertTrue("a 200 mm slab is below that minimum, so the design does not pass", f.utilizationRatio > 1.0)
+    }
+
+    /** The millimetre reading of the same field must not read as a design at all: 0.006 m is a 6 mm span. */
+    @Test
+    fun aSixMillimetreSpanIsNotAOneWayDesign() {
+        val slab = SlabType.OneWay(thickness = 200.0, span = 0.006, width = 4.0)
+        val f = engine.designSlab(slab, 30.0, 400.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE).flexureResult
+        assertTrue("a 6 mm span cannot carry a 300 mm minimum thickness", f.minThickness < 1.0)
+        assertTrue("and its utilization is numerically meaningless", f.utilizationRatio < 1e-3)
+    }
 }

@@ -997,11 +997,13 @@ class ACIAdvancedSlab {
         totalLoad: Double,
         loadCombination: LoadCombination
     ): SlabDesignResult {
-        val span = slab.span / 1000.0
+        // slab.span is metres, the unit the page enters and labels (Span (m)); the base engine takes millimetres.
+        // The solid branch above does the same conversion for the same reason.
+        val span = slab.span
         val Mu = totalLoad * span * span / 8.0
         val Vu = totalLoad * span / 2.0
         return baseSlab.designOneWaySlab(
-            fcPrime / 0.8, fy, slab.thickness, slab.span,
+            fcPrime / 0.8, fy, slab.thickness, slab.span * 1000.0,
             Mu, Vu, loadCombination
         )
     }
