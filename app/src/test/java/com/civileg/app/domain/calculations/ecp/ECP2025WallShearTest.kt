@@ -2,7 +2,9 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.*
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 /**
@@ -43,21 +45,30 @@ class ECP2025WallShearTest {
         // Lw=3000, bw=250, d=2400, N=4000 kN > 0.05*30*750000=1.125e6 N; hw/Lw=1 -> ac=0.18
         // Vc = 0.724486*250*2400/1000 = 434.69 kN
         val w = ECPShearWall()
-        val (vc, _) = w.calculateShearStrength(input(WallType.SPECIAL, 4000.0, 500.0))
-        assertEquals(434.69, vc, 0.01)
+        val shear = w.calculateShearStrength(input(WallType.SPECIAL, 4000.0, 500.0))
+            ?: fail("a ductile wall has a sourced 6-8-3-5 value")
+        assertEquals(434.69, shear.first, 0.01)
         // cap 2.459675*250*2400/1000 = 1475.8 kN
         assertEquals(1475.81, w.maxWallShearKn(input(WallType.SPECIAL, 4000.0, 500.0)), 0.01)
     }
 
     @Test fun engineSpecialWallSmallAxialGivesNoConcrete() {
-        val (vc, _) = ECPShearWall().calculateShearStrength(input(WallType.SPECIAL, 500.0, 500.0))
-        assertEquals(0.0, vc, 0.0)
+        val shear = ECPShearWall().calculateShearStrength(input(WallType.SPECIAL, 500.0, 500.0))
+            ?: fail("a ductile wall has a sourced 6-8-3-5 value")
+        // Zero, not null: 6-8-3-5 c neglects the concrete term below 0.05 fcu Ac, and a neglected term
+        // is a value the print gives, not a missing one.
+        assertEquals(0.0, shear.first, 0.0)
     }
 
-    @Test fun engineOrdinaryWallVc() {
-        // N=4000 kN, Ac=750000 mm2 -> 5.3333 N/mm2, dc=1.37333; q=0.12*4.472136*1.373333=0.737015; *250*2400/1000=442.21 kN
-        val (vc, _) = ECPShearWall().calculateShearStrength(input(WallType.ORDINARY, 4000.0, 500.0))
-        assertEquals(442.21, vc, 0.01)
-        assertTrue(ECPShearWall().maxWallShearKn(input(WallType.ORDINARY, 4000.0, 500.0)) > vc)
+    @Test fun engineOrdinaryWallReturnsNull() {
+        // The helper used to return 442.21 kN here, from the chapter 4 member rule with stirrups
+        // (q = 0.12 sqrt(fcu/gc) dc, dc = 1.37333 at N = 4000 kN on Ac = 750000 mm2). ECP 203-2025 prints
+        // no in-plane shear rule for an ordinary wall and that member rule's applicability to a wall is
+        // unverified, so the value is not reported. The cap function is unchanged and still answers.
+        assertNull(
+            "an ordinary wall has no sourced ECP wall-shear value",
+            ECPShearWall().calculateShearStrength(input(WallType.ORDINARY, 4000.0, 500.0))
+        )
+        assertTrue(ECPShearWall().maxWallShearKn(input(WallType.ORDINARY, 4000.0, 500.0)) > 0.0)
     }
 }

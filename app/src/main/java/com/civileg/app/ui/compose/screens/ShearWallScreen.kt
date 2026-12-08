@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.*
+import com.civileg.app.domain.calculations.base.ShearWallDesign
 import com.civileg.app.ui.compose.components.DesignInputField
 import com.civileg.app.ui.compose.components.DesignResultRow
 import com.civileg.app.ui.compose.components.DesignSectionHeader
@@ -646,5 +647,14 @@ private fun ShearWallSheet(uiState: ShearWallUiState, result: ShearWallResult) {
             bendingMoment = inp.bendingMoment,
             modifier = Modifier.fillMaxWidth()
         )
+        // The same sentence the page prints, read from the one constant that builds it: the horizontal
+        // steel on this wall was sized with no concrete shear contribution.
+        if (result.codeNotes.any { it == ShearWallDesign.NO_SOURCED_VC_NOTE }) {
+            AppText(
+                ShearWallDesign.NO_SOURCED_VC_NOTE,
+                color = Color(0xFFFFB74D),
+                modifier = Modifier.padding(8.dp)
+            )
+        }
     }
 }

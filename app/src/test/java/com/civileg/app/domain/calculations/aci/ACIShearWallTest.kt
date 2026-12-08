@@ -151,33 +151,53 @@ class ACIShearWallTest {
     }
 
     @Test
-    fun calculateShearStrength_returnsPositiveValues() {
-        val (Vc, Vs) = wall.calculateShearStrength(defaultInput())
+    fun calculateShearStrength_ordinaryWallReturnsNull() {
+        // No ACI 318 print is held. The ordinary-wall in-plane row the page reports is evaluated from the
+        // SBC 304-CR-18 text by sbcWallShear; this helper's own expression has no held print behind it, so
+        // it reports null rather than a capacity nothing sources. The capacity it returns is pinned below
+        // on a special wall, where the helper still answers.
+        assertNull(
+            "an ordinary ACI wall has no sourced value in this helper",
+            wall.calculateShearStrength(defaultInput())
+        )
+    }
+
+    @Test
+    fun calculateShearStrength_specialWallPinsTheEngineForm() {
+        val shear = wall.calculateShearStrength(defaultInput(wallType = WallType.SPECIAL))
+            ?: fail("a special wall still returns the engine's own form")
         // Hand check from ACIShearWall.calculateShearStrength, ACI 18.10.4.1 form as the engine writes it,
-        // f'c = 0.8 x 30 = 24 MPa, Lw = 4000 mm, bw = 300 mm, d = 0.8 Lw = 3200 mm, Nu = 5000 kN:
+        // f'c = the entered 30 MPa, with no cube-to-cylinder conversion, Lw = 4000 mm, bw = 300 mm,
+        // d = 0.8 Lw = 3200 mm, Nu = 5000 kN:
         //   Acv = 300 x 3200 = 960,000 mm2, axialFactor = 1 + 5,000,000 / (4 x 960,000) = 2.30208,
-        //   Vc = 0.17 x sqrt(24) x 960,000 x 2.30208 / 1000 = 1840.55 kN, and phiVc = 1380.41 kN.
-        // The assertions here used to be Vc >= 0 and Vs >= 0, which a shear capacity of zero passes, and a
-        // zero shear capacity is the failure this test is named after.
-        assertEquals(1840.55, Vc, 0.5)
+        //   Vc = 0.17 x sqrt(30) x 960,000 x 2.30208 / 1000 = 2057.79 kN, and phiVc = 1543.35 kN.
+        // This read 1840.55 kN (phiVc 1380.41) while the helper converted the entered strength to 24 MPa
+        // first. Capacity rises by 1/sqrt(0.8) = 1.118 because the conversion sat inside the square root:
+        // more capacity on the same demand is the safe direction, and the entered strength is the one the
+        // field label promises.
+        // The wall type does not enter the expression, so the special wall carries the number the ordinary
+        // wall used to return. The assertions used to be Vc >= 0 and Vs >= 0, which a capacity of zero
+        // passes, and a zero shear capacity is the failure this test exists to catch.
+        assertEquals(2057.79, shear.first, 0.5)
 
         // phiVc alone covers the demand of 800 kN, so the wall needs no shear steel for strength and the
         // bars the engine selects are the minimum ratio. Pinning that relation is what makes the two
         // numbers mean something: the concrete carrying the load is the design decision here.
-        assertTrue("phiVc = ${0.75 * Vc} kN must cover Vu = 800 kN", 0.75 * Vc >= 800.0)
+        assertTrue("phiVc = ${0.75 * shear.first} kN must cover Vu = 800 kN", 0.75 * shear.first >= 800.0)
 
-        // Vs is deliberately not pinned to a number. The value the engine returns today, 536.17 kN, comes
-        // from Phi8 at 75 mm: 50.2655 / 75 = 0.6702 mm2/mm against the engine's own RHO_H_MIN of
-        // 0.0025 x 300 = 0.75 mm2/mm, which is 10.6 per cent short. The bar loop coerces the required
-        // 67.02 mm up to its 75 mm floor and then accepts the bar instead of moving to Phi10 at 104.7 mm.
-        // Pinning 536.17 would pin that shortfall; the row for it is with main.
-        assertTrue("Vs must be positive, was $Vs", Vs > 0.0)
+        // Vs is deliberately not pinned to a number. The engine returns 600.0 kN from Phi10 at 104.7 mm:
+        // 78.5398 / 104.72 = 0.75 mm2/mm, exactly the RHO_H_MIN of 0.0025 x 300. Phi8 would need 67.02 mm,
+        // below the 75 mm floor, so the loop passes over it. An earlier version coerced that 67.02 up to the
+        // floor and took Phi8 at 0.6702 mm2/mm, 10.6 per cent under its own minimum, and reported 536.17 kN.
+        assertTrue("Vs must be positive, was ${shear.second}", shear.second > 0.0)
     }
 
     @Test
     fun calculateShearStrength_thickerWall_higherShearCapacity() {
-        val thin = wall.calculateShearStrength(defaultInput(wallThickness = 200.0))
-        val thick = wall.calculateShearStrength(defaultInput(wallThickness = 400.0))
+        val thin = wall.calculateShearStrength(defaultInput(wallType = WallType.SPECIAL, wallThickness = 200.0))
+            ?: fail("a special wall still returns the engine's own form")
+        val thick = wall.calculateShearStrength(defaultInput(wallType = WallType.SPECIAL, wallThickness = 400.0))
+            ?: fail("a special wall still returns the engine's own form")
         val thinTotal = thin.first + thin.second
         val thickTotal = thick.first + thick.second
         assertTrue("Thicker wall should have higher shear capacity", thickTotal > thinTotal)

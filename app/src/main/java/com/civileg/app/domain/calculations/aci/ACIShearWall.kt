@@ -29,7 +29,8 @@ import kotlin.math.*
  *  - Shear: Vn = Acv × (αc × √fc' + ρt × fy) for special walls
  *  - Boundary elements: when c ≥ hw/6 or c ≥ 400mm (compression-controlled)
  *  - Coupling beam: 18.10.7 is not implemented; no coupling beam result is produced
- *  - fcu (cube) converted to f'c (cylinder) via f'c = 0.8 × fcu
+ *  - The entered strength is labelled f'c cylinder on this screen and is used as f'c throughout this
+ *    file: no cube-to-cylinder conversion is applied
  */
 class ACIShearWall : ShearWallDesign {
 
@@ -54,9 +55,6 @@ class ACIShearWall : ShearWallDesign {
         // Available bars
         private val BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
         private val SMALL_BAR_DIAMETERS = listOf(8.0, 10.0, 12.0, 14.0, 16.0)
-
-        // Cube to cylinder conversion
-        private const val CUBE_TO_CYLINDER = 0.8
     }
 
     // ══════════════════════════════════════════════════════════════════
@@ -82,8 +80,8 @@ class ACIShearWall : ShearWallDesign {
         codeNotes.add("Wall Type: ${input.wallType.displayName}")
         codeNotes.add("φ_flex = $PHI_FLEXURE, φ_comp = $PHI_COMPRESSION, φ_shear = $PHI_SHEAR")
 
-        // Convert fcu (cube) to f'c (cylinder)
-        val fc = input.fcu * CUBE_TO_CYLINDER
+        // The entered value is f'c: no cube-to-cylinder conversion (see the class note).
+        val fc = input.fcu
         val fy = input.fy
         val fyv = input.fyv
 
@@ -111,7 +109,10 @@ class ACIShearWall : ShearWallDesign {
             warnings.add("ACI 18.10.1.1: Special wall min thickness = 150mm (seismic)")
         }
 
-        codeNotes.add(String.format("f'c = %.1f MPa (entered value; the legacy 0.8 fcu conversion is not used by the shear row)", input.fcu))
+        // The field is labelled f'c cylinder on this screen and the entered value is used as f'c here:
+        // no cube-to-cylinder conversion is applied anywhere in this file.
+        codeNotes.add(String.format(
+            "f'c = the entered value = %.1f MPa; no cube-to-cylinder conversion is applied", input.fcu))
         codeNotes.add(String.format("Lw = %.0f mm, bw = %.0f mm, Hw = %.0f mm (%d stories)",
             Lw, bw, Hw, input.numberOfStories))
 
@@ -153,14 +154,16 @@ class ACIShearWall : ShearWallDesign {
 
         // ── 4. Shear design ─────────────────────────────────────────
         // No ACI 318 text is held, so no kN shear capacity is reported: the three capacity fields are
-        // not assessed. The helper below is kept for the fallback horizontal-steel sizing only, and the
-        // page's shear row comes from the SBC 304-CR-18 in-plane provisions further down.
-        val (Vc, _) = calculateShearStrength(input)
+        // not assessed. The page's shear row comes from the SBC 304-CR-18 in-plane provisions below.
+        val shearFallback = calculateShearStrength(input)
 
         // Horizontal reinforcement
         // ACI 318-14 evaluated from the SBC 304-CR-18 text (11.5.4 / 18.10.4); the entered strength is f'c.
+        // When no sourced Vc exists for this wall the fallback sizes the steel with no concrete
+        // contribution, which over-provides rather than claiming a capacity nothing supports.
         val aciShear = SBCShearWall().sbcWallShear(input, "ACI 318-14 via SBC 304")
-        val horzRebar = aciShear?.rebar ?: designHorizontalReinforcement(input, Vc, d)
+        if (aciShear == null) codeNotes.add(ShearWallDesign.NO_SOURCED_VC_NOTE)
+        val horzRebar = aciShear?.rebar ?: designHorizontalReinforcement(input, shearFallback?.first ?: 0.0, d)
         codeNotes.add(String.format("Horizontal: %dΦ%d @ %d mm (As = %.0f, req = %.0f mm²)",
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
             horzRebar.providedArea, horzRebar.requiredArea))
@@ -289,7 +292,7 @@ class ACIShearWall : ShearWallDesign {
      * @return Pair<Mn_kN_m, Pn_kN>
      */
     override fun calculateFlexuralStrength(input: ShearWallInput): Pair<Double, Double> {
-        val fc = input.fcu * CUBE_TO_CYLINDER
+        val fc = input.fcu
         val fy = input.fy
         val Lw = input.wallLength
         val bw = input.wallThickness
@@ -376,10 +379,19 @@ class ACIShearWall : ShearWallDesign {
      *
      * Axial compression increases Vc.
      *
-     * @return Pair<Vc_kN, Vs_kN>
+     * An ordinary wall returns null. No ACI 318 print is held, and the ordinary-wall in-plane row the
+     * page reports is evaluated from the SBC 304-CR-18 text by sbcWallShear, not from this helper. The
+     * expression below has no held print behind it, so it is not reported as the ordinary wall's
+     * capacity. A special or coupled wall still returns it, and their reported row also comes from
+     * sbcWallShear.
+     *
+     * @return Pair<Vc_kN, Vs_kN>, or null for an ordinary wall
      */
-    override fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double> {
-        val fc = input.fcu * CUBE_TO_CYLINDER
+    override fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double>? {
+        // No sourced ordinary-wall value: see the note above the function.
+        if (input.wallType == WallType.ORDINARY) return null
+
+        val fc = input.fcu
         val fyv = input.fyv
         val Lw = input.wallLength
         val bw = input.wallThickness
@@ -467,7 +479,7 @@ class ACIShearWall : ShearWallDesign {
      *  - Tie spacing: min(hc/4, 6db, 100mm) for special
      */
     override fun designBoundaryElements(input: ShearWallInput): Pair<BoundaryElementType, RebarResult?> {
-        val fc = input.fcu * CUBE_TO_CYLINDER
+        val fc = input.fcu
         val fy = input.fy
         val Lw = input.wallLength
         val bw = input.wallThickness
@@ -587,7 +599,7 @@ class ACIShearWall : ShearWallDesign {
         if (input.wallType != WallType.COUPLED) return null
         if (input.couplingBeamLength <= 0 || input.couplingBeamHeight <= 0) return null
 
-        val fc = input.fcu * CUBE_TO_CYLINDER
+        val fc = input.fcu
         val fy = input.fy
         val Lb = input.couplingBeamClearSpan.let { if (it > 0) it else input.couplingBeamLength }
         val hb = input.couplingBeamHeight
@@ -672,7 +684,7 @@ class ACIShearWall : ShearWallDesign {
     // ══════════════════════════════════════════════════════════════════
 
     private fun calculateNeutralAxisDepth(input: ShearWallInput): Double {
-        val fc = input.fcu * CUBE_TO_CYLINDER
+        val fc = input.fcu
         val fy = input.fy
         val Lw = input.wallLength
         val bw = input.wallThickness
@@ -764,19 +776,31 @@ class ACIShearWall : ShearWallDesign {
         val reqAreaPerMeter = designAsvPerS * 1000.0
 
         val maxSpacing = minOf(Lw / 5.0, 3 * bw, 450.0)
-        var selDia = 10.0
-        var selSpacing = 200.0
-        var selCount = 5
+        val minSpacing = 75.0  // buildability floor, not an achieved spacing
 
+        // A diameter provides designAsvPerS at asBar / designAsvPerS mm. When that falls below the floor the
+        // bar cannot provide the ratio at a spacing anyone can build, so the loop moves to the next diameter.
+        // The previous version coerced the required spacing up to the floor and then tested the coerced value
+        // against the floor, so that test could not fail: it always took the first bar, 8 mm at 75 mm, and
+        // reported 670 mm2/m against the 750 this function had just computed as its own minimum.
+        var selDia = SMALL_BAR_DIAMETERS.last()
+        var selSpacing = minSpacing
+        var met = false
         for (dia in SMALL_BAR_DIAMETERS) {
-            val barArea = PI * dia * dia / 4
-            val spacing = (barArea / designAsvPerS).coerceIn(75.0, maxSpacing)
-            if (spacing >= 75.0 && spacing <= maxSpacing) {
-                selDia = dia; selSpacing = spacing
-                selCount = (1000.0 / spacing).toInt().coerceAtLeast(2)
-                break
-            }
+            val required = PI * dia * dia / 4 / designAsvPerS
+            if (required < minSpacing) continue
+            selDia = dia
+            selSpacing = minOf(required, maxSpacing)
+            met = true
+            break
         }
+        // No diameter meets the ratio at the floor: the largest bar at the floor is the most steel a buildable
+        // wall takes, and the ratio returned below reports the shortfall instead of hiding it behind the floor.
+        if (!met) {
+            selDia = SMALL_BAR_DIAMETERS.last()
+            selSpacing = minSpacing
+        }
+        val selCount = (1000.0 / selSpacing).toInt().coerceAtLeast(2)
         val provAreaPerMeter = PI * selDia * selDia / 4 * 1000.0 / selSpacing
 
         return RebarResult(
