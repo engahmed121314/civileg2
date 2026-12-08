@@ -411,6 +411,12 @@ object ElementDxfDrawings {
         tieDiaMm: Double,
         tieSpacingMm: Double,
         fyMpa: Double,
+        /** The strength the design was checked at, as the code states it. 0 prints no strength line. */
+        fcuMpa: Double = 0.0,
+        /** The design code the strength belongs to: ECP states a cube strength (fcu), ACI and SBC a cylinder one (f'c). */
+        code: String = "",
+        /** SAFE or FAIL - SEE THE PDF REPORT, in the words the wall opening sheet uses. Blank prints no verdict. */
+        verdict: String = "",
         reviewNotes: List<String> = emptyList(),
         /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
         warnings: List<String> = emptyList(),
@@ -528,6 +534,21 @@ object ElementDxfDrawings {
             ex.addText(secX, ly, "1  MAIN BARS ${barCount}\u00D8${fmt(barDiaMm)}", lt, "TEXT"); ly -= lt * 1.8
             ex.addText(secX, ly, "2  TIE \u00D8${fmt(tieDiaMm)} @ ${fmt(sT)} mm, 135 deg hooks", lt, "TEXT"); ly -= lt * 1.8
             if (nCrossSets > 0) ex.addText(secX, ly, if (useDiamond) "3  INNER CLOSED STIRRUP \u00D8${fmt(tieDiaMm)}" else "3  CROSSTIE \u00D8${fmt(tieDiaMm)}", lt, "TEXT")
+            // What was checked, in the words the wall opening sheet uses, so the two pages read the same. The
+            // strength is one number whose name follows the code, and the verdict is the result's own, not a claim.
+            if (fcuMpa > 0.0) {
+                ly -= lt * 3.6
+                val strength = if (code.contains("ECP", ignoreCase = true))
+                    "fcu = ${fmt(fcuMpa)} MPa (cube), fy = ${fmt(fyMpa)} MPa"
+                else
+                    "f'c = ${fmt(fcuMpa)} MPa (cylinder), fy = ${fmt(fyMpa)} MPa"
+                ex.addText(secX, ly, "STRENGTH: $strength", lt, "TEXT"); ly -= lt * 1.8
+            }
+            if (fcuMpa > 0.0 || verdict.isNotBlank()) {
+                if (fcuMpa <= 0.0) ly -= lt * 3.6
+                ex.addText(secX, ly, "CLEAR COVER: ${fmt(coverMm)} mm", lt, "TEXT"); ly -= lt * 1.8
+            }
+            if (verdict.isNotBlank()) ex.addText(secX, ly, verdict, lt, "TEXT")
         }
         // Shapes and schedule
         val barLen = heightMm - coverMm
