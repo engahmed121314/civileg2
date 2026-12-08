@@ -129,6 +129,25 @@ class PageArtifactTest {
                 k.failures += "input change: span 4.0 -> 5.0 left every visible line of the page unchanged"
             }
         }
+
+        k.step("declared continuity") {
+            // The page's own support chip, set to continuous over landing, then recalculated. A declared
+            // support that the analysis does not use has to be visible in the artifact: the page, the report
+            // and the drawing for that declaration are the evidence, not the branch that ignores it.
+            k.tapClickable(k.R_("st_sup_cont"))
+            k.hideKeyboard()
+            val beforeRecalc = k.screenTexts()
+            k.tap(k.R_("stair_design_now"))
+            k.waitTextChanged(beforeRecalc, 90000)
+            k.dump("08-continuous")
+            k.shot("08-continuous")
+            File(k.out, "08-continuity.txt").writeText(
+                "chip=st_sup_cont (continuous over landing)\n" +
+                    "step=the support-condition chip was set to continuous over landing and the page recalculated\n"
+            )
+        }
+
+        k.step("declared continuity report") { pdfStep(k, "08-continuity-report") }
     }
 
     /**
@@ -288,12 +307,12 @@ class PageArtifactTest {
     }
 
     /** The page's exported PDF: taps the shared report button and records whether the file is readable. */
-    private fun pdfStep(k: SampleKit) {
-        val pdf = k.export("02-report", k.R_("pdf_report"))
+    private fun pdfStep(k: SampleKit, name: String = "02-report") {
+        val pdf = k.export(name, k.R_("pdf_report"))
         if (pdf != null) {
             val pages = pdfPageCount(pdf)
             val readable = pdf.length() > 1000 && pages > 0
-            File(k.out, "02-report.txt").writeText(
+            File(k.out, name + ".txt").writeText(
                 "file=" + pdf.name + "\nbytes=" + pdf.length() + "\npdf_pages=" + pages +
                     "\nreadable=" + readable + "\n"
             )
