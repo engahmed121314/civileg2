@@ -3069,6 +3069,27 @@ class CalculatorEngine @Inject constructor(
             )
         } else emptyList()
 
+        // Maximum bar spacing. ECP 203 chapter 6-7 sets none for footings (read in full), so the ceiling the engine
+        // applied is an app value. The row prints all three terms and names the one that governed, because a limit with
+        // nothing behind it reads as a code requirement: without this row the sheet showed only "Ø16 @ 111 mm", and a
+        // reader could not tell that the spacing had been held under a ceiling at all, let alone which term set it.
+        val spacingRow = listOfNotNull(res.reinforcement.spacingLimit?.let { sl ->
+            val governing = sl.governingMm
+            val which = when {
+                kotlin.math.abs(governing - sl.appLimitMm) < 1e-9 -> "the ${"%.0f".format(sl.appLimitMm)} mm app limit governs"
+                kotlin.math.abs(governing - sl.depthTermMm) < 1e-9 -> "3d = ${"%.1f".format(sl.depthTermMm)} mm governs"
+                else -> "the ${"%.0f".format(sl.absoluteLimitMm)} mm app limit governs"
+            }
+            DesignSafetyCheck(
+                "Maximum Bar Spacing", sl.appliedSpacingMm, governing, "mm",
+                sl.appliedSpacingMm <= governing + 1e-9,
+                direction = CheckDirection.MAXIMUM,
+                basis = "App value, no clause: ECP 203 chapter 6-7 sets no maximum bar spacing for footings. " +
+                    "The three terms are ${"%.0f".format(sl.appLimitMm)} mm, 3d = ${"%.1f".format(sl.depthTermMm)} mm and " +
+                    "${"%.0f".format(sl.absoluteLimitMm)} mm; $which, and the layout uses ${"%.0f".format(sl.appliedSpacingMm)} mm."
+            )
+        })
+
         val safetyChecks = listOf(
             DesignSafetyCheck("Soil Bearing", res.soilPressure, soil, "kPa", res.soilPressure <= soil,
                 basis = "Service pressure ${"%.2f".format(res.soilPressure)} kPa against the entered allowable ${"%.2f".format(soil)} kPa"),
@@ -3100,7 +3121,7 @@ class CalculatorEngine @Inject constructor(
                         "Bending required %.2f mm²/m and governs; the minimum steel required %.2f mm²/m. Provided %.2f mm²/m."
                             .format(sr.bendingMm2, sr.minimumMm2, res.reinforcement.astProvided)
                 } ?: "Provided steel ${"%.2f".format(res.reinforcement.astProvided)} mm² against required ${"%.2f".format(res.reinforcement.astRequired)} mm²")
-        ) + minThicknessRow
+        ) + spacingRow + minThicknessRow
 
         // Per-step references. An ECP footing used to stamp one string on all five steps, so the plan-area step
         // cited the shear equation and the bearing step cited the K limit. Each step now carries the reference that

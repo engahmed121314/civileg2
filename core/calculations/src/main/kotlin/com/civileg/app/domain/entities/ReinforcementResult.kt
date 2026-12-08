@@ -34,7 +34,10 @@ data class ReinforcementResult(
     /** The two requirements the steel was sized against when the engine can state both: bending on its own and the
      *  minimum-steel rule. [astRequired] carries whichever governs. Null when the engine does not report them, which
      *  keeps every other caller's result unchanged. */
-    val steelRequirement: SteelRequirementBreakdown? = null
+    val steelRequirement: SteelRequirementBreakdown? = null,
+    /** The maximum bar spacing the layout was held under, with each term that formed it, so the row can print all three
+     *  and say which one governed. Null when the engine applied no ceiling. */
+    val spacingLimit: SpacingLimitBreakdown? = null
 ) : Parcelable, UtilizationBearing {
     val barString: String get() = if (numberOfBars > 0) "${numberOfBars}Ø${barDiameter.toInt()}" else if (spacing > 0) "${(1000/spacing).toInt()}Ø${barDiameter.toInt()}/m" else description
 
@@ -59,4 +62,19 @@ data class SteelRequirementBreakdown(
 ) : Parcelable {
     val governingMm2: Double get() = maxOf(bendingMm2, minimumMm2)
     val minimumGoverns: Boolean get() = minimumMm2 > bendingMm2
+}
+
+/**
+ * A maximum bar spacing, term by term: the app's limit, the depth term and the absolute limit, plus the spacing the
+ * design actually landed on. The governing value is the smallest of the three, and the row names which term it came
+ * from, because a ceiling nobody can trace is indistinguishable from a code requirement.
+ */
+@Parcelize
+data class SpacingLimitBreakdown(
+    val appliedSpacingMm: Double,
+    val appLimitMm: Double,
+    val depthTermMm: Double,
+    val absoluteLimitMm: Double
+) : Parcelable {
+    val governingMm: Double get() = minOf(appLimitMm, depthTermMm, absoluteLimitMm)
 }
