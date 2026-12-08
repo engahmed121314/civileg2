@@ -232,7 +232,7 @@ class SteelConnectionDesignTest {
     @Test
     fun ecpMaxSpacingIs14tOr200() {
         val r = boltedWithSpacing(DesignCode.ECP)
-        // ECP 205 LRFD 8.4.6 (printed 8-6): lesser of 14t or 200 mm. t = 10 mm -> 140 mm, so 200 mm exceeds it.
+        // ECP 205 LRFD 8.4.6: lesser of 14t or 200 mm. t = 10 mm -> 140 mm, so 200 mm exceeds it.
         assertTrue("the ECP clause is named", r.warnings.any { it.contains("8.4.6") })
         assertTrue("the limit is 140 mm for a 10 mm plate", r.warnings.any { it.contains("140") })
     }
@@ -269,7 +269,7 @@ class SteelConnectionDesignTest {
 
     @Test
     fun ecpMinEdgeDistanceIsOnePointFiveD() {
-        // ECP 205 LRFD 8.4.3 (printed 8-6): 1.5d. For a 20 mm bolt that is 30 mm, and 26 mm is under it.
+        // ECP 205 LRFD 8.4.3: 1.5d. For a 20 mm bolt that is 30 mm, and 26 mm is under it.
         val r = boltedWithEdge(DesignCode.ECP, 26.0)
         assertTrue("the ECP clause is named", r.warnings.any { it.contains("8.4.3") })
         assertTrue("the minimum is 30 mm for a 20 mm bolt", r.warnings.any { it.contains("30") })
@@ -391,7 +391,7 @@ class SteelConnectionDesignTest {
 
     @Test
     fun slipCoefficientFollowsTheProvision() {
-        // AISC 360-10 §J3.8 (printed page 16.1-126): Class A 0.30, Class B 0.50. Capacity is proportional to mu.
+        // AISC 360-10 §J3.8: Class A 0.30, Class B 0.50. Capacity is proportional to mu.
         fun slip(cls: String) = designer.calculateSlipCriticalCapacity(
             boltGrade = BoltGrade.GRADE_8_8,
             boltDiameter = 20.0,
@@ -421,7 +421,7 @@ class SteelConnectionDesignTest {
 
     @Test
     fun slipResistanceFactorFollowsTheHoleType() {
-        // AISC 360-10 §J3.8 (printed page 16.1-126): 1.00 standard and short-slotted perpendicular,
+        // AISC 360-10 §J3.8: 1.00 standard and short-slotted perpendicular,
         // 0.85 oversized and short-slotted parallel, 0.70 long-slotted.
         fun cap(hole: BoltHoleType) = designer.calculateSlipCriticalCapacity(
             boltGrade = BoltGrade.GRADE_8_8,

@@ -611,7 +611,7 @@ enum class SteelMemberType : Parcelable {
 }
 
 /**
- * Hole type, which AISC 360-10 §J3.8 (printed page 16.1-126) makes part of the slip-critical resistance factor:
+ * Hole type, which AISC 360-10 §J3.8 makes part of the slip-critical resistance factor:
  * standard and short-slotted perpendicular phi = 1.00, oversized and short-slotted parallel phi = 0.85,
  * long-slotted phi = 0.70.
  */
@@ -624,7 +624,7 @@ enum class BoltHoleType(val labelEn: String) {
 }
 
 /**
- * Filler condition between the connected parts. AISC 360-10 §J3.8 (printed page 16.1-126) puts h_f in Eq. (J3-4):
+ * Filler condition between the connected parts. AISC 360-10 §J3.8 puts h_f in Eq. (J3-4):
  * 1.0 where there are no fillers or where bolts have been added to distribute the load in the filler, 1.0 for one
  * filler between the connected parts, 0.85 for two or more fillers between the connected parts.
  */

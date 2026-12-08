@@ -10,8 +10,8 @@ import org.junit.Test
 /**
  * C-7 / C-8: ECP 203-2025 solid-slab gaps.
  * C-7: two-way negative support moments are now designed (top steel). Eqs 6-7b/c
- *   (printed p.6-8) give ±M of equal magnitude at continuous edges.
- * C-8: one-way distribution (secondary) steel per 6-2-1-2-3 item 7 (printed p.6-7):
+ * give ±M of equal magnitude at continuous edges.
+ * C-8: one-way distribution (secondary) steel per 6-2-1-2-3 item 7:
  *   >= 1/5 of the main steel and >= 4 bars/m.
  * Expected values hand-computed from the engine's K-method with the printed inputs.
  */

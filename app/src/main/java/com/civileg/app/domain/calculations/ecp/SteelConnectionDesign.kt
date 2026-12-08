@@ -106,7 +106,7 @@ class SteelConnectionDesign {
         // معامل المقاومة للوصلة المساميرية (تحمل / قص / شد) - AISC 360-J3 و ECP 205-5
         private const val PHI_BEARING_CONNECTION = 0.75
         // معامل المقاومة للوصلة الانزلاقية عند أحمال الخدمة - AISC 360-J3.8
-        // AISC 360-10 §J3.8 (printed 16.1-126): the resistance factor for slip depends on the hole.
+        // AISC 360-10 §J3.8: the resistance factor for slip depends on the hole.
         fun slipResistanceFactor(holeType: BoltHoleType): Double = when (holeType) {
             BoltHoleType.STANDARD, BoltHoleType.SHORT_SLOT_PERPENDICULAR -> 1.00
             BoltHoleType.OVERSIZED, BoltHoleType.SHORT_SLOT_PARALLEL -> 0.85
@@ -121,7 +121,7 @@ class SteelConnectionDesign {
         private const val DU_SLIP_FACTOR = 1.13  // Du = 1.13 for standard holes
 
         // ===================== معاملات الاحتكاك للوصلات الانزلاقية =====================
-        // AISC 360-10 §J3.8, printed page 16.1-126: the coefficients are printed in the provision text, which
+        // AISC 360-10 §J3.8: the coefficients are printed in the provision text, which
         // states Class A and Class B only. Class A 0.30, Class B 0.50. A class the provision does not state has
         // no coefficient here: calculateSlipCriticalCapacity returns null and the design refuses.
         private val FRICTION_COEFFICIENTS = mapOf(
@@ -148,7 +148,7 @@ class SteelConnectionDesign {
 
         // ===================== جدول المسافات الدنيا من الحافة (مم) =====================
         // AISC 360-16 Table J3.4M, the AISC path only. The ECP path takes 1.5d from ECP 205 LRFD 8.4.3
-        // (printed 8-6) and the SBC path takes no minimum, because its steel text is not held.
+        // and the SBC path takes no minimum, because its steel text is not held.
         // See minEdgeDistanceFor. The ECP text is held now, so the old note that it was not has gone.
         // القيمة: المسافة الدنيا من حافة القطاع لمركز المسمار
         private val MIN_EDGE_DISTANCE = mapOf(

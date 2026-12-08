@@ -10,8 +10,8 @@ import org.junit.Test
  * ECP 205-LRFD (2008): flexure 0.85, compression 0.80, tension yield 0.85,
  * fracture 0.70 (not AISC's 0.90).
  * Sources, read off the code text (ECP 205 LRFD, 1st edition 2008, decree 359/2007):
- * §5.1.2 printed 5-2 (phi_b = 0.85); §4.2.1 printed 4-1 (phi_c = 0.80); §3.1.1 printed
- * 3-1 (tension 0.85 yield / 0.70 fracture); §5.2.2 printed 5-7 (phi_v = 0.85). The
+ * §5.1.2  (phi_b = 0.85); §4.2.1  (phi_c = 0.80); §3.1.1 printed
+ * 3-1 (tension 0.85 yield / 0.70 fracture); §5.2.2  (phi_v = 0.85). The
  * journal paper and the GitHub implementation this KDoc used to cite are no longer the
  * basis for any number here.
  * Effect of the bug: ECP capacities overstated ~6% (flexure) to 12.5% (compression).
@@ -50,7 +50,7 @@ class EcpSteelPhiTest {
         // St 37, thickest element 10.7 mm, so ECP 205 LRFD Table 1.1 gives Fy = 2.40 t/cm2 = 235.3596 MPa
         // E = 205,939 MPa (ECP 205 LRFD 1.3.2: 2100 t/cm2, the code's number)
         // Fe = π²E/λ² = 253.446 MPa; lambda_c = sqrt(235.3596/253.446) = 0.963659
-        // Fcr = Fy (1 - 0.384 lambda_c²) = 151.4311 MPa   (ECP 205 LRFD §4.2.1, Eq. 4.2, printed 4-1)
+        // Fcr = Fy (1 - 0.384 lambda_c²) = 151.4311 MPa
         // φPn = 0.80 × 151.4311 × 5380/1000 = 651.7593 kN
         // This replaces AISC's 0.658^(Fy/Fe) Fy = 159.562 MPa, which gave 686.755 kN: the AISC
         // curve overstated an ECP column by 5.4 per cent at this slenderness, and by far more above it.
@@ -65,8 +65,8 @@ class EcpSteelPhiTest {
 
     @Test
     fun shearPhiIs085AndWebAreaIsTheOverallDepth() {
-        // ECP 205 §5.2.1 (printed 5-7): Aw = overall depth d x tw = 300 x 7.1 = 2130 mm2.
-        // ECP 205 §5.2.2 (printed 5-7): design shear strength of unstiffened webs is phi_v Vn with
+        // ECP 205 §5.2.1: Aw = overall depth d x tw = 300 x 7.1 = 2130 mm2.
+        // ECP 205 §5.2.2: design shear strength of unstiffened webs is phi_v Vn with
         // phi_v = 0.85, and Vn = 0.6 Fyw Aw while h/tw is under the inelastic limit.
         // Fy = 235.36 MPa for St37 at tf = 10.7 mm (ECP 205 LRFD Table 1.1: 2.40 t/cm2).
         // h/tw = (300 - 2x10.7)/7.1 = 39.24 against a limit of 75.19, so Cv = 1.0.

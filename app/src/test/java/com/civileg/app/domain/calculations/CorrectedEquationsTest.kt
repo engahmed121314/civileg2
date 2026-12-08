@@ -233,7 +233,7 @@ class CorrectedEquationsTest {
     @Test
     fun columnCombinedInteractionH1_1a() {
         // For Pu/φPn ≥ 0.2, use H1-1a: Pu/φPn + 8/9*(Mux/φMnx + Muy/φMny) ≤ 1.0
-        // φc = 0.80, φb = 0.85 per ECP 205-LRFD: §4.2.1 printed 4-1 and §5.1.2 printed 5-2.
+        // φc = 0.80, φb = 0.85 per ECP 205-LRFD: §4.2.1  and §5.1.2 
 
         val section = ipe300()
         val engine = SteelDesignEngine()
@@ -249,7 +249,7 @@ class CorrectedEquationsTest {
         val lambda = max(3000.0 / section.rx, 3000.0 / section.ry)
         val Fe = PI * PI * 205_939.0 / (lambda * lambda) // E = 205,939, the code's number
         val fy = 2.40 * 98.0665 // Table 1.1, St 37, t <= 40 mm: 235.36 MPa
-        // ECP 205 LRFD §4.2.1, printed 4-1: lambda_c = sqrt(Fy/Fe) (Eq. 4.4), then
+        // ECP 205 LRFD §4.2.1: lambda_c = sqrt(Fy/Fe) (Eq. 4.4), then
         // Fcr = Fy (1 - 0.384 lambda_c^2) for lambda_c <= 1.1 (Eq. 4.2), else 0.648 Fy / lambda_c^2 (Eq. 4.3).
         // The AISC curve (0.658^(Fy/Fe), 0.877 Fe) is not the code's and is no longer the engine's.
         val lambdaC = sqrt(fy / Fe)
@@ -998,7 +998,7 @@ class CorrectedEquationsTest {
 
         // Zx_mm3 = 500 * 1000 = 500000 mm³
         // nominalCapacity = 240 * 500000 / 1e6 = 120 kN.m
-        // designCapacity = 0.85 * 120 = 102 kN.m (ECP 205-LRFD φb, printed p.254)
+        // designCapacity = 0.85 * 120 = 102 kN.m
         // ratio = 100 / 102 = 0.980
         val expectedRatio = 100.0 / (0.85 * 240.0 * 500_000.0 / 1e6)
         assertEquals("Backward compat ratio", expectedRatio, result.utilizationRatio, 0.01)

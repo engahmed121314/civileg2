@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ECP 205 LRFD (2008), Chapter 4 "Compression Members", printed page 4-1:
+ * ECP 205 LRFD (2008), Chapter 4 "Compression Members":
  *
  *   4.1.1 Effective Length: K shall be determined in accordance with Section 2.2.1.3.
  *   4.1.2 Design by Plastic Analysis: permitted if the column slenderness parameter
@@ -90,7 +90,7 @@ class ColumnSlendernessEcpTest {
 
     @Test
     fun theSlendernessRatioIsCheckedAgainstTable23() {
-        // §2.2.1.2 (printed 2-8): lambda_max = 180 for a compression member, 200 for bracing and
+        // §2.2.1.2: lambda_max = 180 for a compression member, 200 for bracing and
         // secondary compression members, 300 for tension members. KL/r = 190 is over the limit and
         // KL/r = 150 is not, and the sheet prints the limit it compared against either way.
         val over = column(SteelDesignEngine.SteelGrade.ST37, 190.0)
