@@ -20,10 +20,12 @@ import org.junit.Test
  *    nor the edge restraint. 8.10.4.1's interior-span pair, 0.65 and 0.35, would give 170.625 and 91.875.
  *  - column strip = min(5/2, 6/2) = 2.5 m, middle strip = (6 - 2.5)/2 = 1.75 m.
  *  - 75% of M- in the column strip = 137.81 kN.m over 2.5 m = 55.13 kN.m/m, which governs the negative side.
- *  - d at the drop = 200 + 300 - 20 - 8 = 472 mm, so Rn = 55.13e6 / (0.9 x 1000 x 472^2) = 0.2749 and
- *    rho = 0.00066, under rho_min = 0.002916: As_neg = 0.002916 x 1000 x 472 = 1376.4 mm2/m.
- *  - d in the slab = 200 - 20 - 6 = 174 mm, and 60% of M+ in the column strip is 35.91 kN.m/m: Rn = 1.3179,
- *    rho = 0.003246, above rho_min, so As_pos = 564.9 mm2/m. The drop region governs at 1376.4.
+ *  - d at the drop = 200 + 300 - 20 - 14/2 = 473 mm, from the bar the design chose (the economical bar
+ *    is phi 14, so the depth is cover plus half of THAT bar, not half of a literal), so
+ *    Rn = 55.13e6 / (0.9 x 1000 x 473^2) = 0.2738 and rho = 0.00066, under rho_min = 0.002916:
+ *    As_neg = 0.002916 x 1000 x 473 = 1379.3 mm2/m.
+ *  - d in the slab = 200 - 20 - 14/2 = 173 mm, and 60% of M+ in the column strip is 35.91 kN.m/m: Rn = 1.333,
+ *    rho = 0.003246, above rho_min, so As_pos = 568.4 mm2/m. The drop region governs at 1379.3.
  */
 class ACIAdvancedSlabDropDesignTest {
     private val engine = ACIAdvancedSlab()
@@ -65,7 +67,9 @@ class ACIAdvancedSlabDropDesignTest {
 
     @Test
     fun theGoverningSteelIsTheDropRegionAtTheMinimum() {
-        // The drop region's d is 472 mm, so its required steel is minimum-governed and sets the result.
-        assertEquals(1376.4, design().flexureResult.requiredReinforcement, 0.1)
+        // The drop region's d is 473 mm (cover 20 plus half the phi 14 bar the design chose), so its required
+        // steel is minimum-governed and sets the result: 0.002916 x 1000 x 473 = 1379.3 mm2/m. The positive
+        // side needs 568.4 mm2/m at d = 173 mm, so the region that governs does not change.
+        assertEquals(1379.3, design().flexureResult.requiredReinforcement, 0.1)
     }
 }
