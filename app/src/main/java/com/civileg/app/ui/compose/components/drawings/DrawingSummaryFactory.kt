@@ -189,6 +189,41 @@ fun hordiSlabDrawingSummary(
     )
 
 /**
+ * Shear wall sheet summary. The wall engines report quantities per story and the drawing shows the whole wall,
+ * so the quantities here are multiplied by the story count the drawing was built from. The SBC and ACI engines
+ * return NaN for the utilization ratio rather than a made-up governing maximum, so the strip says n/a instead
+ * of printing NaN%.
+ */
+fun shearWallDrawingSummary(
+    result: com.civileg.app.domain.ShearWallResult,
+    designCode: com.civileg.app.domain.entities.DesignCode,
+    stories: Int
+): DrawingResultSummary {
+    val ratio = result.utilizationRatio
+    return DrawingResultSummary(
+        // The wall's own verdict is the one rule: only a clean list with no gaps is PASS.
+        isSafe = result.verdict == com.civileg.app.domain.ShearWallVerdict.PASS,
+        codeAcceptanceComplete = result.sourceVerified && result.unassessed.isEmpty(),
+        listedChecksFailed = result.safetyChecks.any { !it.isSafe },
+        utilizationRatio = if (ratio.isNaN()) 0.0 else ratio,
+        utilizationText = if (ratio.isNaN()) "UTIL: n/a (no single ratio)" else null,
+        concreteVolume = result.concreteVolumePerStory * stories,
+        steelWeight = result.steelWeightPerStory * stories,
+        safetyChecks = result.safetyChecks.map {
+            GenericSafetyCheck(
+                name = it.name, calculated = it.value, limit = it.limit, unit = it.unit,
+                passed = it.isSafe, direction = it.direction
+            )
+        },
+        // The unassessed clauses ride on the incomplete flag above, which is what holds the verdict short of
+        // PASS. They are not turned into rows: a row with no value would read as a failed check if it ever
+        // reached a surface that prints row names.
+        codeNotes = result.basisNotes + result.codeNotes + result.warnings,
+        designCodeLabel = designCode.version
+    )
+}
+
+/**
  * Foundation engines (footing, combined, strap, pile) cite the Egyptian and Saudi concrete codes clause by clause on
  * their steps; other clauses are not compared. The label names the code family and not the edition, because the
  * header says which code a check came from, not which print of it was read. Other codes keep the shared family label.
