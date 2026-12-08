@@ -186,4 +186,17 @@ class SeismicColumnConfinementTest {
         assertEquals(d.tieSpacingCriticalMm, z.tieSpacingMm, 1e-9)
         assertEquals(d.tieSpacingElsewhereMm, minOf(2.0 * z.tieSpacingMm, 200.0), 1e-9)
     }
+
+    // The count the column schedule, the quantities and the DXF sheet all read. 400 x 600 over 3000 mm at 200 mm: one
+    // zone over the height gives 16 ties; with the SBC zone, lo = 600 at 100 mm gives 7 + 10 + 7 = 24.
+    @Test
+    fun tieCount_isTheScheduleCountOverBothLayouts() {
+        val plain = SeismicColumnConfinement.zones(3000.0, 200.0, SeismicColumnConfinement.Zone(0.0, 0.0))
+        assertEquals(16, SeismicColumnConfinement.tieCount(plain))
+
+        val zoned = SeismicColumnConfinement.zones(
+            3000.0, 200.0, SeismicColumnConfinement.sbc(600.0, 400.0, 3000.0, 20.0)
+        )
+        assertEquals(24, SeismicColumnConfinement.tieCount(zoned))
+    }
 }

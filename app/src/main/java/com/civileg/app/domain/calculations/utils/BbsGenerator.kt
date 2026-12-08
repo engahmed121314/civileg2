@@ -166,13 +166,9 @@ object BbsGenerator {
         InputGuard.require(b > 0.0, "Tie clear depth must be positive (depth=${result.depth} > 80mm)")
         val tieHookMm = 2 * CombinedTopBar.HOOK_TAIL_FACTOR * result.stirrups.diameter
         val tieLen = 2 * (a + b) + tieHookMm
-        var tieCount = 0
-        result.stirrups.zones.forEach { zone ->
-            val zoneLen = zone.endLocation - zone.startLocation
-            if (zoneLen > 0 && zone.spacing > 0) {
-                tieCount += (zoneLen / zone.spacing).toInt() + 1
-            }
-        }
+        // The count comes from the one function the DXF sheet counts with, so the schedule and the sheet cannot report
+        // two different tie counts for one member.
+        var tieCount = com.civileg.app.domain.calculations.column.SeismicColumnConfinement.tieCount(result.stirrups.zones)
         if (tieCount == 0) tieCount = 1  // Minimum 1 tie
         entries.add(BbsEntry(
             memberMark = mark, barMark = "02",
