@@ -143,7 +143,13 @@ class SBCShearWall : ShearWallDesign {
         val unassessed = mutableListOf<String>()
         sbcFlex.reason?.let { unassessed.add("Flexure and axial: $it") }
         unassessed.add("Slenderness: no SBC 304 slenderness limit is applied on this page")
-        if (input.wallType == WallType.COUPLED) unassessed.add("Coupling beam (SBC 304 18.10.7): the beam demand is not computed from the wall analysis")
+        if (input.wallType == WallType.COUPLED) {
+            val vb = input.couplingBeamShear
+            unassessed.add(
+                if (vb == null) "Coupling beam (SBC 304 18.10.7): no coupling beam shear was entered, so 18.10.7.1 to 18.10.7.4 are not checked"
+                else String.format("Coupling beam (SBC 304 18.10.7): beam shear entered (%.1f kN); the 18.10.7.1 to 18.10.7.4 checks are not applied on this page yet", vb)
+            )
+        }
         if (input.wallType != WallType.ORDINARY) {
             val sigma = if (input.flangeThickness > 0.0) Double.NaN
                 else input.axialLoad * 1000.0 / (bw * Lw) + 6.0 * input.bendingMoment * 1e6 / (bw * Lw * Lw)
