@@ -97,6 +97,19 @@ class StairDeclaredContinuityTest {
     }
 
     @Test
+    fun `a row that did not run carries the engine's reason, not a claim that the model ran`() {
+        for ((lane, engine) in lanes) {
+            val row = caseModelRow(engine.designStaircase(input(StairType.STRAIGHT, StairSupportCondition.UNSPECIFIED)))
+            assertTrue("$lane", row.notAssessed)
+            assertFalse("$lane: the row still claims a model ran: ${row.description}",
+                row.description.contains("Implemented analysis model") ||
+                    row.description.contains("Analysis model available"))
+            assertTrue("$lane: the reason does not say what was analysed: ${row.description}",
+                row.description.contains("simply supported"))
+        }
+    }
+
+    @Test
     fun `no support condition declared still takes the conservative simply supported flight`() {
         for ((lane, engine) in lanes) {
             val r = engine.designStaircase(input(StairType.STRAIGHT, StairSupportCondition.UNSPECIFIED))
