@@ -6,6 +6,7 @@ import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.ReinforcementResult
+import com.civileg.app.domain.entities.ServiceLoads
 import com.civileg.app.domain.entities.ShearCheckResult
 import kotlin.math.*
 
@@ -21,17 +22,17 @@ class SBCFooting : FootingDesign {
     
     override fun designIsolatedFooting(
         fcu: Double, fy: Double, columnWidth: Double, columnDepth: Double,
-        axialLoad: Double, momentX: Double, momentY: Double,
+        deadLoad: Double, liveLoad: Double, momentX: Double, momentY: Double,
         soilBearingCapacity: Double, footingDepth: Double, loadCombination: LoadCombination,
-        constraints: BoundaryConstraints,
-        serviceAxialLoad: Double?
+        constraints: BoundaryConstraints
     ): FootingDesignResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("columnWidth", columnWidth)
         InputGuard.positive("columnDepth", columnDepth)
-        InputGuard.positive("axialLoad", axialLoad)
+        InputGuard.positive("deadLoad", deadLoad)
+        InputGuard.nonNegative("liveLoad", liveLoad)
         InputGuard.nonNegative("momentX", momentX)
         InputGuard.nonNegative("momentY", momentY)
         InputGuard.positive("soilBearingCapacity", soilBearingCapacity)
@@ -42,12 +43,19 @@ class SBCFooting : FootingDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         
-        // 1. تحويل الأحمال للخدمة (لحساب أبعاد القاعدة)
+        // 1. حمل الخدمة من الحملين المُدخلين، والحمل التصميمي منهما إلى الأمام — لا قسمة على معامل
+        val loads = ServiceLoads(deadLoad, liveLoad)
+        val P_service = loads.total
+        // Strength checks run on the factored load this code makes from the same two numbers
+        // (SBC 304-CR-18 Table 5.3.1: 1.4D + 1.7L; the reduced 1.2D + 1.6L pair only under note [1]).
+        // It is an output of the split, not a separate input.
+        val axialLoad = loadCombination.factored(DesignCode.SBC, loads)
+        // Moments: the parameter is a total, not a service value, and this divides it to get one. That is the same
+        // construction this change removed for the axial load, kept only because no page collects a footing moment
+        // (the entry point calls this with 0.0), so no user is behind the division yet. If a footing moment field
+        // ever appears it must be split into D and L moments the same way the axial load now is, never divided
+        // back out of a total.
         val factor = loadCombination.getFactorForCode(DesignCode.SBC)
-        require(serviceAxialLoad == null || (momentX == 0.0 && momentY == 0.0)) {
-            "Moments are not supported together with an entered service load: the service and factored moment components are not available, and dividing by a load factor is not a grounded conversion."
-        }
-        val P_service = serviceAxialLoad ?: (axialLoad / factor)
         val Mx_service = momentX / factor
         val My_service = momentY / factor
         
@@ -99,7 +107,7 @@ class SBCFooting : FootingDesign {
         }
         
         // Factored soil pressure for flexure and one-way shear design (ultimate level)
-        val q_factored = if (serviceAxialLoad != null && actualArea > 0) axialLoad / actualArea else q_avg * factor
+        val q_factored = if (actualArea > 0) axialLoad / actualArea else 0.0
         
         // 5. السمك الفعال
         val d = footingDepth - getMinCover() - 10.0
@@ -396,8 +404,10 @@ class SBCFooting : FootingDesign {
     override fun designCombinedFooting(
         fcu: Double,
         fy: Double,
-        axialLoad1: Double,
-        axialLoad2: Double,
+        deadLoad1: Double,
+        liveLoad1: Double,
+        deadLoad2: Double,
+        liveLoad2: Double,
         distanceBetweenColumns: Double,
         soilBearingCapacity: Double,
         footingDepth: Double,
@@ -410,8 +420,10 @@ class SBCFooting : FootingDesign {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
-        InputGuard.positive("axialLoad1", axialLoad1)
-        InputGuard.positive("axialLoad2", axialLoad2)
+        InputGuard.positive("deadLoad1", deadLoad1)
+        InputGuard.nonNegative("liveLoad1", liveLoad1)
+        InputGuard.positive("deadLoad2", deadLoad2)
+        InputGuard.nonNegative("liveLoad2", liveLoad2)
         InputGuard.positive("distanceBetweenColumns", distanceBetweenColumns)
         InputGuard.positive("soilBearingCapacity", soilBearingCapacity)
         InputGuard.positive("footingDepth", footingDepth)
@@ -422,8 +434,14 @@ class SBCFooting : FootingDesign {
         // SBC 304 closely follows ACI 318 - inverted-beam statics (SBC-COMB-1..4 port)
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        val p1Working = axialLoad1 / loadCombination.getFactorForCode(DesignCode.SBC)
-        val p2Working = axialLoad2 / loadCombination.getFactorForCode(DesignCode.SBC)
+        val loads1 = ServiceLoads(deadLoad1, liveLoad1)
+        val loads2 = ServiceLoads(deadLoad2, liveLoad2)
+        // Service loads place the resultant and size the plan; the factored loads the statics run on come forward
+        // from the same four numbers (SBC 304-CR-18 Table 5.3.1: 1.4D + 1.7L). Nothing is divided back.
+        val p1Working = loads1.total
+        val p2Working = loads2.total
+        val axialLoad1 = loadCombination.factored(DesignCode.SBC, loads1)
+        val axialLoad2 = loadCombination.factored(DesignCode.SBC, loads2)
         val totalWorkingLoad = p1Working + p2Working
 
         // Resultant of working loads from column 1 centerline
