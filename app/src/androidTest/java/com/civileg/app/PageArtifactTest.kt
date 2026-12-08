@@ -512,11 +512,16 @@ class PageArtifactTest {
     private class PageSpec(
         val open: String,
         val design: String? = null,
+        val designText: String? = null,
         val tagged: List<Pair<String, String>> = emptyList(),
         val labels: List<Pair<String, String>> = emptyList(),
+        val labelsSub: List<Pair<String, String>> = emptyList(),
         val rows: List<Triple<String, Int, String>> = emptyList(),
+        val pickLabel: String? = null,
+        val pickOption: String? = null,
         val changeTag: String? = null,
         val changeLabel: String? = null,
+        val changeSub: Boolean = false,
         val changeFrom: String = "",
         val changeTo: String = ""
     )
@@ -580,17 +585,58 @@ class PageArtifactTest {
             labels = listOf("Slab Thk (mm)" to "250"),
             changeLabel = "Slab Thk (mm)", changeFrom = "250", changeTo = "200"
         )
-        // Pages whose form exposes no tagged input and which no existing test drives by label. The case
-        // opens the page, asks it to design and takes the artifacts; the input-change step is red and
-        // says why, because that recipe is written from the page's own dump and nothing here is invented.
-        "strap_footing" -> PageSpec(open = "home_strap_footing", design = "calculate")
+        // Label-driven, second group: pages whose fields are labelled OutlinedTextFields behind a shared
+        // component (DesignInputField, StrapInputField, NumberField) rather than a tagged form. The label
+        // text below is the English string each screen passes to that component.
+        "retaining_wall" -> PageSpec(
+            open = "home_retaining_wall", design = "rw_analyze",
+            labels = listOf(
+                "Height (m)" to "3.0", "Wall Length (m)" to "6.0", "Soil Density (kN/m\u00b3)" to "18",
+                "Friction Angle (\u00b0)" to "30", "Surcharge (kN/m\u00b2)" to "10",
+                "Concrete fcu (MPa)" to "25", "Steel fy (MPa)" to "360"
+            ),
+            changeLabel = "Height (m)", changeFrom = "3.0", changeTo = "4.0"
+        )
+        "waffle_slab" -> PageSpec(
+            open = "home_waffle_slab", design = "waffle_slab_design_button",
+            labels = listOf("Lx (mm)" to "5000", "Ly (mm)" to "6000"),
+            changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500"
+        )
+        "strap_footing" -> PageSpec(
+            open = "home_strap_footing", design = "calculate",
+            labels = listOf("fcu (MPa)" to "30", "fy (MPa)" to "420"),
+            changeLabel = "fcu (MPa)", changeFrom = "30", changeTo = "35"
+        )
+        "shear_wall" -> PageSpec(
+            open = "home_shear_wall", design = "sw_design_button",
+            labels = listOf(
+                "Wall Length (mm)" to "3000", "Wall Thk (mm)" to "200",
+                "Story Height (m)" to "3.0", "No. of Stories" to "5"
+            ),
+            changeLabel = "Wall Thk (mm)", changeFrom = "200", changeTo = "250"
+        )
+        // The post-tensioned page's labels are one literal bilingual string per field ("Span (m) / \u0627\u0644\u0628\u062d\u0631"),
+        // so it is matched on the English half, and its design control is a literal too.
+        "post_tensioned" -> PageSpec(
+            open = "home_post_tensioned", designText = "Calculate",
+            labelsSub = listOf(
+                "Span (m)" to "8.0", "Width (mm)" to "3000", "Depth (mm)" to "250",
+                "Cover (mm)" to "40", "fcu (MPa)" to "30", "fy (MPa)" to "420"
+            ),
+            changeLabel = "Span (m)", changeSub = true, changeFrom = "8.0", changeTo = "9.0"
+        )
+        // The hordi page has no numeric field to change: its inputs are dropdowns. The input change is a
+        // selection, which is still a change of input the page has to respond to.
+        "hordi_slab" -> PageSpec(
+            open = "home_hordi_slab", design = "hordi_slab_design_button",
+            pickLabel = "Support condition (deflection check)", pickOption = "Simply supported",
+            changeFrom = "the page default support condition", changeTo = "Simply supported"
+        )
+        // Left for the first run's dumps: the steel page is seventeen fields with labels split between
+        // stringResource and a literal parameter, and the pile page keeps its selectors in read-only
+        // dropdowns and its numbers in PileInputField. A read against a real 01-page dump beats a guess.
         "pile" -> PageSpec(open = "home_pile", design = "pile_design_button")
-        "retaining_wall" -> PageSpec(open = "home_retaining_wall", design = "rw_analyze")
-        "shear_wall" -> PageSpec(open = "home_shear_wall", design = "sw_design_button")
         "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse")
-        "hordi_slab" -> PageSpec(open = "home_hordi_slab", design = "hordi_slab_design_button")
-        "waffle_slab" -> PageSpec(open = "home_waffle_slab", design = "waffle_slab_design_button")
-        "post_tensioned" -> PageSpec(open = "home_post_tensioned")
         else -> throw AssertionError(
             "no artifact case is wired for page '" + id + "': add it to specFor() in PageArtifactTest " +
                 "and to the matrix in .github/workflows/page-artifacts.yml"
@@ -602,15 +648,18 @@ class PageArtifactTest {
         k.open(s.open)
         for ((id, value) in s.tagged) setTaggedField(id, value)
         for ((label, value) in s.labels) k.setField(label, value)
+        for ((label, value) in s.labelsSub) setFieldSub(k, label, value)
         for ((label, index, value) in s.rows) setFieldAt(k, label, index, value)
         k.hideKeyboard()
 
+        val design = designMatcher(k, s)
         val beforeDesign = k.screenTexts()
-        if (s.design != null) {
-            k.tap(k.R_(s.design))
+        if (design != null) {
+            k.tap(design)
             val moved = runCatching { k.waitTextChanged(beforeDesign, 120000) }.isSuccess
             if (!moved) {
-                k.failures += "DESIGN " + s.design + ": the page showed the same text after the design tap within 120s"
+                k.failures += "DESIGN " + (s.design ?: s.designText) +
+                    ": the page showed the same text after the design tap within 120s"
             }
         } else {
             k.failures += "DESIGN: no design control is declared for this page, so the case could not ask it to design"
@@ -647,7 +696,8 @@ class PageArtifactTest {
         k.step("input change") {
             val tag = s.changeTag
             val label = s.changeLabel
-            if (s.design == null || (tag == null && label == null)) {
+            val pick = s.pickLabel
+            if (design == null || (tag == null && label == null && pick == null)) {
                 k.failures += "INPUT CHANGE: no driven input is declared for this page yet, so the " +
                     "before/after pair was not run. The page's own 01-page dump is what that recipe is " +
                     "written from; leaving the step out would score the page as if it had one."
@@ -655,13 +705,19 @@ class PageArtifactTest {
             }
             val beforeDump = k.dump("04-before-input-change")
             val beforeLines = beforeDump.lines().filter { it.isNotBlank() }.toSet()
-            if (tag != null) setTaggedField(tag, s.changeTo) else k.setField(label!!, s.changeTo)
+            if (tag != null) {
+                setTaggedField(tag, s.changeTo)
+            } else if (label != null) {
+                if (s.changeSub) setFieldSub(k, label, s.changeTo) else k.setField(label, s.changeTo)
+            } else if (pick != null) {
+                k.pick(pick, s.pickOption ?: "")
+            }
             k.hideKeyboard()
-            k.tap(k.R_(s.design))
+            k.tap(design)
             runCatching { k.waitTextChanged(beforeLines, 120000) }
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
-            val field = tag ?: label ?: ""
+            val field = tag ?: label ?: pick ?: ""
             File(k.out, "06-input-change.txt").writeText(
                 "field=" + field + "\nfrom=" + s.changeFrom + "\nto=" + s.changeTo +
                     "\nlines_before=" + beforeLines.size + "\nlines_changed=" + changed.size +
@@ -673,6 +729,31 @@ class PageArtifactTest {
                     " left every visible line of the page unchanged"
             }
         }
+    }
+
+    /** The page's design control, whether it is a string resource or a literal label. */
+    private fun designMatcher(k: SampleKit, s: PageSpec): SemanticsMatcher? {
+        if (s.design != null) return k.R_(s.design)
+        val text = s.designText ?: return null
+        return hasText(text, substring = true) and hasClickAction()
+    }
+
+    /** The field whose label merely contains [label], for a label that carries more than the English text. */
+    private fun setFieldSub(k: SampleKit, label: String, value: String) {
+        val m = (hasText(label, substring = true) and hasSetTextAction()) or
+            (hasSetTextAction() and hasAnyDescendant(hasText(label, substring = true)))
+        var tries = 0
+        while (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty() && tries++ < 40) {
+            k.smallUp()
+            rule.waitForIdle()
+        }
+        k.scrollTo(m)
+        if (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty()) {
+            k.failures += "FIELD " + label + " (substring): no match on the page"
+            return
+        }
+        rule.onAllNodes(m)[0].performTextReplacement(value)
+        rule.waitForIdle()
     }
 
     /** The nth field carrying [label], for the repeated column rows on the strip and raft pages. */
