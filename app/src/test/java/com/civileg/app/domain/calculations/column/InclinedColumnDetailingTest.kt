@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ECP 203/2025 6-8-1-3 (و) and 6-8-2-2-6 (أ), printed pages 6-80 and 6-84. Expected values are worked by hand from the
+ * ECP 203/2025 6-8-1-3 (و) and 6-8-2-2-3 (أ), printed pages 6-80 and 6-84. Expected values are worked by hand from the
  * printed terms: L0 = max(Ho/6, larger side, 500) and so = min(8 db or 6 db, 24 dt, half the smaller side, 150).
  */
 class InclinedColumnDetailingTest {
@@ -58,7 +58,7 @@ class InclinedColumnDetailingTest {
 
     @Test
     fun aGradeBetweenTheTwoInTheClauseTakesTheSmallerCoefficient() {
-        // 6-8-2-2-6 (أ) gives 8 db at 420 and 6 db at 500 and says nothing about 460. The smaller coefficient is taken,
+        // 6-8-2-2-3 (أ) gives 8 db at 420 and 6 db at 500 and says nothing about 460. The smaller coefficient is taken,
         // which is the safe side; the page prints that as a reading.
         val r = InclinedColumnDetailing.design(
             clearHeightAlongAxisMm = 3000.0, largerSectionMm = 600.0, smallerSectionMm = 400.0,
