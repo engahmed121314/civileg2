@@ -21,26 +21,28 @@ class ECPWallShearRowTest {
 
     @Test
     fun minimumSteelCasePasses() {
-        // qu = 1.25 x 800e3 / (300 x 3200) = 1.041667. mu_req = (1.041667 - 0.5353)/217.3913 = 0.00233 < 0.0025 min.
-        // Layout 10 mm @ 200, two curtains: 2 x 78.5398 x 5 = 785.398 mm2/m; mu_st = 785.398/300000 = 0.0026180.
-        // qumax = 0.5353 + 0.0026180 x 217.3913 = 1.10443
+        // Pu 5000 kN = 5e6 N is above 0.05 x 30 x 1.2e6 = 1800 kN, so 6-8-3-5 c neglects the concrete term.
+        // qu = 1.25 x 800e3 / (300 x 3200) = 1.041667. mu_req = 1.041667/217.3913 = 0.0047917
+        // -> 1437.5 mm2/m, 718.75 per curtain -> 14 mm @ 200 (769.7).
+        // mu_st = 2 x 769.7/300000 = 0.0051313; qumax = 0.0051313 x 217.3913 = 1.11550
         val r = engine.designWall(base)
         assertEquals(1.041667, row(r).value, 1e-5)
-        assertEquals(1.10443, row(r).limit, 2e-3)
+        assertEquals(1.11550, row(r).limit, 2e-3)
+        assertEquals(14, r.horizontalReinforcement.diameter)
         assertTrue(row(r).isSafe)
         assertTrue(r.unassessed.none { it.startsWith("Wall shear") })
     }
 
     @Test
     fun steelIsSizedForShear() {
-        // Q = 1500: qu = 1.25 x 1500e3 / 960000 = 1.953125; mu_req = (1.953125 - 0.5353)/217.3913 = 0.0065222
-        // required 1956.7 mm2/m -> 978.3 per curtain -> 16 mm @ 200 (1005.3). mu_st = 2010.62/300000 = 0.0067021
-        // qumax = 0.5353 + 0.0067021 x 217.3913 = 1.99228 >= qu
+        // Q = 1500: qu = 1.25 x 1500e3 / 960000 = 1.953125; concrete neglected (Pu above the threshold)
+        // mu_req = 1.953125/217.3913 = 0.0089844 -> 2695.3 mm2/m -> 1347.7 per curtain -> 20 mm @ 200 (1570.8)
+        // mu_st = 2 x 1570.8/300000 = 0.0104720; qumax = 0.0104720 x 217.3913 = 2.27643 <= cap 2.459675
         val r = engine.designWall(base.copy(shearForce = 1500.0))
         assertEquals(1.953125, row(r).value, 1e-5)
-        assertEquals(1.99228, row(r).limit, 3e-3)
+        assertEquals(2.27643, row(r).limit, 3e-3)
         assertTrue(row(r).isSafe)
-        assertEquals(16, r.horizontalReinforcement.diameter)
+        assertEquals(20, r.horizontalReinforcement.diameter)
         assertEquals(200, r.horizontalReinforcement.spacing)
     }
 
@@ -55,13 +57,14 @@ class ECPWallShearRowTest {
     }
 
     @Test
-    fun lowAxialLoadNeglectsConcrete() {
-        // Pu = 1000 kN < 0.05 x 30 x 1.2e6 N = 1800 kN: concrete term 0 (6-8-3-5 c).
-        // mu_req = 1.041667/217.3913 = 0.0047917 -> 1437.5 mm2/m, 718.75 per curtain -> 14 mm @ 200 (769.7)
-        // mu_st = 1539.38/300000 = 0.0051313; qumax = 0.0051313 x 217.3913 = 1.11550
+    fun axialLoadBelowThresholdKeepsConcrete() {
+        // Pu = 1000 kN = 1e6 N < 0.05 x 30 x 1.2e6 N = 1800 kN: the concrete term applies,
+        // 0.9 x 0.133 x 4.472136 = 0.5353.
+        // mu_req = (1.041667 - 0.5353)/217.3913 = 0.0023293, below the 0.0025 minimum -> 10 mm @ 200.
+        // mu_st = 785.398/300000 = 0.0026180; qumax = 0.5353 + 0.0026180 x 217.3913 = 1.10443
         val r = engine.designWall(base.copy(axialLoad = 1000.0))
-        assertEquals(1.11550, row(r).limit, 2e-3)
-        assertEquals(14, r.horizontalReinforcement.diameter)
+        assertEquals(1.10443, row(r).limit, 2e-3)
+        assertEquals(10, r.horizontalReinforcement.diameter)
         assertTrue(row(r).isSafe)
     }
 
