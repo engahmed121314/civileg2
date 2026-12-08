@@ -983,7 +983,7 @@ class SBCSteelDesignEngine {
 
         codeNotes.add(CodeReference.SBC.STEEL_BASE_PLATE)
         codeNotes.add("SBC 306: تصميم القواعد المعدنية (يتبع AISC Design Guide 1)")
-        codeNotes.add("درجة الصلب: ${grade.displayName}, مقاومة الخرسانة: f'c=${String.format("%.0f", fcu)} MPa")
+        codeNotes.add("درجة الصلب: ${grade.displayName}, مقاومة الخرسانة: f'cu=${String.format("%.0f", fcu)} MPa")
 
         val d = columnSection.depth    // mm
         val bf = columnSection.width    // mm
