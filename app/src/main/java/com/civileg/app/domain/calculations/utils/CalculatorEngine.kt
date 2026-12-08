@@ -4125,11 +4125,15 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 6, title = "Boundary Element",
-                formula = "Compression strain / confinement demand",
-                formulaWithValues = "Type = ${res.boundaryElementType.displayName}",
-                result = if (res.isSafe) "SAFE" else "UNSAFE", unit = "",
-                codeReference = ref, isPass = res.isSafe,
-                status = if (res.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                formula = if (code == DesignCode.ACI) "" else "Compression strain / confinement demand",
+                formulaWithValues = if (code == DesignCode.ACI)
+                    "The boundary element was not designed: the special boundary element provisions of ACI 318 18.10.6.3 are not implemented in this version."
+                else "Type = ${res.boundaryElementType?.displayName ?: "not specified"}",
+                result = if (code == DesignCode.ACI) "" else if (res.isSafe) "SAFE" else "UNSAFE", unit = "",
+                codeReference = ref,
+                isPass = code != DesignCode.ACI && res.isSafe,
+                status = if (code == DesignCode.ACI) StepStatus.INFO
+                    else if (res.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             )
         )
     }

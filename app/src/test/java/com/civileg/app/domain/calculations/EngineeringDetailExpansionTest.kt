@@ -191,6 +191,15 @@ class EngineeringDetailExpansionTest {
     private val engine = CalculatorEngine(io.mockk.mockk(relaxed = true))
 
     @Test
+    fun `ACI shear-wall sheet states boundary-element design limitation without a verdict`() {
+        val r = engine.designShearWall(ShearWallInput(wallType = com.civileg.app.domain.WallType.SPECIAL), DesignCode.ACI)
+        val step = r.calculationSteps.first { it.title == "Boundary Element" }
+        assertEquals("The boundary element was not designed: the special boundary element provisions of ACI 318 18.10.6.3 are not implemented in this version.", step.formulaWithValues)
+        assertEquals("", step.result)
+        assertEquals(com.civileg.app.domain.entities.StepStatus.INFO, step.status)
+    }
+
+    @Test
     fun `beam result exposes calculation steps, warnings and code notes`() {
         val r = engine.designBeam(
             width = 300.0, height = 600.0, span = 6.0, fcu = 30.0, fy = 420.0,

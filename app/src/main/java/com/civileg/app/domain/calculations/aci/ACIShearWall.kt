@@ -249,7 +249,7 @@ class ACIShearWall : ShearWallDesign {
             compressionDepth = fr?.a ?: Double.NaN,
             neutralAxisDepth = fr?.c ?: Double.NaN,
             verticalReinforcement = vertRebar,
-            boundaryElementType = BoundaryElementType.NONE,
+            boundaryElementType = null,
             boundaryElementReinforcement = null,
             shearOk = aciShear?.check?.isSafe ?: false,
             shearCapacity = Double.NaN,
