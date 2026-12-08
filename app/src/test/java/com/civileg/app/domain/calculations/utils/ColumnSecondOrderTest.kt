@@ -31,7 +31,11 @@ class ColumnSecondOrderTest {
     private fun slenderCase(mx: Double) = engine().designColumn(
         300.0, 400.0, 1000.0, mx, 0.0, 30.0, 400.0, DesignCode.SBC,
         clearHeight = 6000.0, autoOptimize = false, manualNumBars = 8, preferredDiameter = 16,
-        autoIncludeSelfWeight = false
+        autoIncludeSelfWeight = false,
+        // The bracing condition and the two end ratios are inputs the engine refuses to default, so the test that asks what
+        // the magnifier does has to answer them. SBC is designed here on k = 1.0 with He = the clear length, so the values
+        // move none of the numbers this test asserts; they only supply what the engine will not decide for the engineer.
+        bracing = ColumnBracing.Braced, alpha1 = 1.0, alpha2 = 1.0
     )
 
     @Test fun handCaseDeltaAndSixPointTwoPointSixRowFail() {

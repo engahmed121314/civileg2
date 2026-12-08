@@ -123,37 +123,30 @@ class ColumnEngineSlendernessTest {
         assertTrue(ceilingRow(r)!!.isSafe)
     }
 
-    // ── The row is not assessed when an input is missing, and the design still runs ──
+    // ── A missing input is refused with the input named, and no result is issued ──
 
     @Test
-    fun missingBracingChecksTheColumnAsBracedAndSaysSoInPlainWords() {
-        val r = design(bracing = null)
-        assertFalse(r.slendernessAssessed)
-        assertEquals(ColumnSlendernessInputs.KEY_BRACING, r.slendernessNotAssessedInputs)
-        // The rows are printed: a row that vanishes leaves the reader unable to see what the column was checked against.
-        assertNotNull(slendernessRow(r))
-        assertNotNull(ceilingRow(r))
-        // The numbers are the ones this engine produced when bracing was not an input: He = Ho, braced.
-        assertEquals(10000.0, r.slendernessEffectiveLengthMm, 1e-6)
-        assertEquals(25.0, r.slenderness, 1e-9)
-        assertTrue(
-            "the warning says what was assumed, in plain words",
-            r.warnings.any { it.contains("was not entered") && it.contains("checked as braced") }
-        )
-        assertTrue(
-            "no NOT ASSESSED wording on the page",
-            r.warnings.none { it.contains("NOT ASSESSED") || it.contains("not assessed", ignoreCase = true) }
-        )
+    fun missingBracingIsRefusedAndTheRefusalNamesTheInput() {
+        // The bracing condition decides the effective length, so it is the engineer's input and never a default: a missing
+        // one used to be computed as braced with He = Ho, which shortens He, lowers lambda and raises the capacity the
+        // sheet reports. The engine refuses now, and the refusal names what is missing instead of issuing a result.
+        val e = org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { design(bracing = null) }
+        val message = e.message ?: ""
+        assertTrue("the refusal names the bracing condition", message.contains("bracing condition (braced / unbraced)"))
+        assertTrue("and says no default is taken for it", message.contains("no default is taken for it"))
     }
 
     @Test
-    fun missingEndConditionLeavesTheRowUnassessedAndNamesIt() {
-        val r = design(alpha1 = null, alpha2 = null)
-        assertFalse(r.slendernessAssessed)
-        assertEquals(ColumnSlendernessInputs.KEY_END_CONDITION, r.slendernessNotAssessedInputs)
-        assertNotNull(slendernessRow(r))
-        // Every other check still runs: the design exists and has steel in it.
-        assertTrue(r.reinforcementArea > 0.0)
+    fun missingEndConditionIsRefusedAndTheRefusalNamesIt() {
+        // Eq 6-33 / 6-34 cannot be evaluated without both alpha values, and the end condition is the engineer's answer,
+        // not the engine's: a missing one is refused with the input named, and no result is issued.
+        val e = org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { design(alpha1 = null, alpha2 = null) }
+        val message = e.message ?: ""
+        assertTrue(
+            "the refusal names the end condition",
+            message.contains("the end condition (fixed/fixed, fixed/pinned or pinned/pinned)")
+        )
+        assertTrue("and says no default is taken for it", message.contains("no default is taken for it"))
     }
 
     // ── The calculation sheet prints the ECP basis, not the ACI formula ──
@@ -169,16 +162,18 @@ class ColumnEngineSlendernessTest {
     }
 
     @Test
-    fun theCalculationSheetStatesTheBracedAssumptionInsteadOfWithholdingTheNumbers() {
-        val r = design(bracing = null)
+    fun theCalculationSheetExistsOnlyWhenBothInputsAreEntered() {
+        // The sheet used to be issued with an assumption written on it ("checked as braced"). There is no sheet without the
+        // two inputs now, and with them the step states the He it used and claims no assumption at all.
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { design(bracing = null) }
+        val r = design()
         val step = r.calculationSteps.first { it.stepNumber == 5 }
-        assertTrue("the step still prints lambda", step.formulaWithValues.contains("λ = He/t"))
-        assertTrue("and says what was assumed", step.formulaWithValues.contains("checked as braced"))
-        assertTrue("the result is a result, not a blank", step.result.contains("checked as braced"))
-        assertTrue(
-            "no NOT ASSESSED wording on the page",
-            !step.result.contains("NOT ASSESSED") && !step.formulaWithValues.contains("NOT ASSESSED")
+        assertTrue("the step prints the He it used", step.formulaWithValues.contains("λ = He/t"))
+        assertFalse(
+            "and claims no assumption was taken",
+            step.formulaWithValues.contains("checked as braced") || step.result.contains("checked as braced")
         )
+        assertTrue("the result is a result, not a blank", step.result.contains("Slender"))
     }
 
     // ── 6-4-1 (ج): a small axial load exempts the column from both tables ──
