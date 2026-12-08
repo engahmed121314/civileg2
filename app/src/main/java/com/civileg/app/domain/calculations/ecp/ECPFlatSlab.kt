@@ -1132,8 +1132,9 @@ class ECPFlatSlab : FlatSlabDesign {
     override fun getCodeName(): String = "ECP 203-2025"
 
     override fun getFactoredLoad(deadLoad: Double, liveLoad: Double): Double {
-        // ECP 203 3-2-1-1 Eq [3-1]: Wu = 1.40 DL + 1.60 LL, read from CodeProvisions, the one object that holds it.
-        val gravity = CodeProvisions.forCode(DesignCode.ECP)
-        return gravity.loadFactorDead * deadLoad + gravity.loadFactorLive * liveLoad
+        // ECP 203 3-2-1-1 prints Eq [3-1] 1.40 DL + 1.60 LL, and Eq [3-2] 1.50(DL + LL) while the live load does not
+        // exceed 75 per cent of the dead load, which is the greater wherever the print permits it. This function
+        // returned Eq [3-1] alone, which inside that band is lighter than the combination the print governs on.
+        return CodeProvisions.governingGravity(DesignCode.ECP, deadLoad, liveLoad).factored
     }
 }

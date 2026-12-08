@@ -72,9 +72,9 @@ fun MomentShearForceDiagram(
     InputGuard.nonNegative("liveLoad", liveLoad)
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    // ECP 203: γ_f = 1.4D + 1.6L, moment coefficients per ECP
-    // ACI 318:  γ_f = 1.2D + 1.6L, moment coefficients per ACI
-    // SBC 304: γ_f = 1.2D + 1.6L (same as ACI)
+    // ECP 203: U = 1.4D + 1.6L, moment coefficients per ECP
+    // ACI 318: U = the greater of 1.4D and 1.2D + 1.6L (Table 5.3.1), moment coefficients per ACI
+    // SBC 304: U = 1.4D + 1.7L (Table 5.3.1 Eq 5.3.1b); the reduced 1.2D + 1.6L needs special inspection (note 1)
     // Note: load factors are already applied via designCode.getDeadLoadFactor/getLiveLoadFactor
     val codeLabel = designCode.version  // e.g. "ECP 203 (edition not verified)"
 
@@ -84,8 +84,9 @@ fun MomentShearForceDiagram(
     var selectedMoment by remember { mutableStateOf(0f) }
     var selectedShear by remember { mutableStateOf(0f) }
 
-    // Calculate diagrams if not provided - use code-specific load factors
-    val wu = (deadLoad * designCode.getDeadLoadFactor() + liveLoad * designCode.getLiveLoadFactor())
+    // Calculate diagrams if not provided - the governing code combination, which on ACI is the greater of
+    // 1.4D and 1.2D + 1.6L rather than a fixed pair, so the curve matches the design that supplies the loads
+    val wu = com.civileg.app.domain.entities.CodeProvisions.governingGravity(designCode, deadLoad, liveLoad).factored
     val momentData = momentValues ?: calculateMomentDiagram(span, wu, supportType)
     val shearData = shearValues ?: calculateShearDiagram(span, wu, supportType)
 

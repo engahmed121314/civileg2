@@ -1049,9 +1049,9 @@ class CalculatorEngine @Inject constructor(
 
         // The portal frame's gravity pair, from CodeProvisions: SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L
         // (the reduced 1.2D + 1.6L of footnote [1] needs a special inspection professional the app cannot record),
-        // ECP 1.4D + 1.6L, ACI 1.2D + 1.6L. This path had no code branch at all, so every portal frame, an SBC one
-        // included, was sized on 1.2D + 1.6L whichever code the user had selected.
-        val gravity = CodeProvisions.forCode(inputs.code)
+        // ECP 1.4D + 1.6L, ACI the greater of 1.4D and 1.2D + 1.6L (Table 5.3.1). This path had no code branch at
+        // all, so every portal frame, an SBC one included, was sized on 1.2D + 1.6L whichever code the user had chosen.
+        val gravity = CodeProvisions.governingGravity(inputs.code, inputs.deadLoad, inputs.liveLoad)
         // No default column: none entered means the column is not designed (the former HEA 300 was an unchecked assumption).
         val colSection: SteelSectionType? = inputs.overrideColumnSection
         // Default rafter: the lightest IPE that passes deflection (L/250, service live load) and the flexure and
@@ -1060,7 +1060,7 @@ class CalculatorEngine @Inject constructor(
         val rafSection = inputs.overrideRafterSection ?: run {
             fun ipe(sp: com.civileg.app.utils.SteelTables.SectionProperties) = SteelSectionType.ISection(
                 h = sp.depth, bf = sp.width, tf = sp.tf, tw = sp.tw, grade = SteelGrade.ST37, customName = sp.name)
-            val wuSel = (gravity.loadFactorDead * inputs.deadLoad + gravity.loadFactorLive * inputs.liveLoad) * inputs.baySpacing
+            val wuSel = gravity.factored * inputs.baySpacing
             val mSel = wuSel * inputs.span.pow(2) / 8.0
             val vSel = wuSel * inputs.span / 2.0
             val allowSel = inputs.span * 1000.0 / 250.0
@@ -1075,7 +1075,7 @@ class CalculatorEngine @Inject constructor(
         // No default purlin: none entered means purlins are not designed.
         val purlinSection: SteelSectionType? = inputs.overridePurlinSection
 
-        val wu = (gravity.loadFactorDead * inputs.deadLoad + gravity.loadFactorLive * inputs.liveLoad) * bay
+        val wu = gravity.factored * bay
         val rafterLen = sqrt((span / 2.0).pow(2) + (ridge - eave).pow(2))
         val maxMoment = wu * span.pow(2) / 8.0
         val maxShear = wu * span / 2.0
@@ -2042,13 +2042,15 @@ class CalculatorEngine @Inject constructor(
         val selfWeight = if (autoIncludeSelfWeight) 25.0 * (width / 1000.0) * (height / 1000.0) else 0.0
         val wDl = deadLoad + selfWeight
         val wLl = liveLoad
-        // The gravity pair comes from CodeProvisions and nowhere else. SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b is
+        // The gravity combination comes from CodeProvisions and nowhere else. SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b is
         // 1.4D + 1.7L; the reduced 1.2D + 1.6L of footnote [1] to (5.3.1b) is allowed only with a special inspection
         // professional approved by the authority having jurisdiction, which this app neither records nor asks, so SBC
         // does not share ACI's pair. This line held its own copy, and that copy is how an SBC beam page came to be
-        // designed on the light pair while every SBC slab was already on the table's.
-        val gravity = CodeProvisions.forCode(code)
-        val wu = gravity.loadFactorDead * wDl + gravity.loadFactorLive * wLl
+        // designed on the light pair while every SBC slab was already on the table's. On ACI the code prints both
+        // (5.3.1a) U = 1.4D and (5.3.1b) U = 1.2D + 1.6L, so the governing combination is the greater of the two:
+        // this page formed only the second and designed a heavy-dead, light-live beam light.
+        val gravity = CodeProvisions.governingGravity(code, wDl, wLl)
+        val wu = gravity.factored
 
         val lM = span
 
@@ -2351,8 +2353,11 @@ class CalculatorEngine @Inject constructor(
         val steps = listOf(
             CalculationStep(
                 stepNumber = 1, title = "Ultimate Load",
-                formula = "wu = γD·(DL+self) + γL·LL",
-                formulaWithValues = "wu = ${"%.2f".format(wu)} kN/m (self-weight ${"%.2f".format(selfWeight)} kN/m)",
+                // The row names the combination the engine applied, not a fixed pair: on ACI that is whichever of
+                // Table 5.3.1's two governed, and a reader can check the number against it.
+                formula = "wu = " + gravity.expression + " (DL includes self-weight)",
+                formulaWithValues = "wu = ${"%.2f".format(wu)} kN/m (self-weight ${"%.2f".format(selfWeight)} kN/m)" +
+                    (if (gravity.qualifier.isEmpty()) "" else "; " + gravity.qualifier),
                 result = "wu = ${"%.2f".format(wu)} kN/m", unit = "kN/m",
                 codeReference = ref
             ),
@@ -2487,8 +2492,8 @@ class CalculatorEngine @Inject constructor(
                 val hordiDesign = CalculationFactory.getHordiSlabDesign(domainCode)
                 // P4-4 (§9.38): معاملات التحميل من CodeProvisions حسب الكود المختار
                 // (كانت 1.4D+1.6L ثابتة لكل الأكواد — ECP فقط)
-                val hordiProv = CodeProvisions.forCode(domainCode)
-                val wu = (hordiProv.loadFactorDead * deadLoad + hordiProv.loadFactorLive * liveLoad)
+                val hordiProv = CodeProvisions.governingGravity(domainCode, deadLoad, liveLoad)
+                val wu = hordiProv.factored
                 val s = ribSpacing / 1000.0
                 val wuRib = wu * s
                 val span = max(lx, ly)
@@ -2620,8 +2625,8 @@ class CalculatorEngine @Inject constructor(
             val shortSpan = shortM * 1000.0
             val longSpan = longM * 1000.0
             // kN/m² — D+L factored per code — P4-4: driven by CodeProvisions (§9.38)
-            val prov = CodeProvisions.forCode(domainCode)
-            val wu = prov.loadFactorDead * deadLoad + prov.loadFactorLive * liveLoad    // من CodeProvisions — ECP 203-2025 3-2-1-1 / ACI,SBC §5.3.1
+            val prov = CodeProvisions.governingGravity(domainCode, deadLoad, liveLoad)
+            val wu = prov.factored    // من CodeProvisions — ECP 203-2025 3-2-1-1 / ACI 318 5.3.1 (1.4D governs when L < 0.125D) / SBC 304-CR-2018 Table 5.3.1
             val isTwoWay = longM <= 2.0 * shortM
 
             val mainRes: SlabDesignResult
@@ -3424,11 +3429,11 @@ class CalculatorEngine @Inject constructor(
                 DesignCode.ACI -> "Reference supplied: ACI 318M-14; equation coverage incomplete"
                 DesignCode.SBC -> "Reference supplied: SBC 304-CR-2018; equation coverage incomplete"
             }
-            // The factored-load row prints the pair the selected code's stair engine actually applies, read from
-            // the same object the engines read. It printed 1.2D + 1.6L for every non-ECP code, so an SBC stair
+            // The factored-load row prints the combination the selected code's stair engine actually applies, read
+            // from the same object the engines read. It printed 1.2D + 1.6L for every non-ECP code, so an SBC stair
             // sheet stated a combination the SBC engine never used (it applies 1.4D + 1.7L, SBC 304-CR-2018
-            // Table 5.3.1 Eq 5.3.1b).
-            val gravity = CodeProvisions.forCode(code)
+            // Table 5.3.1 Eq 5.3.1b). On ACI the engine forms both Table 5.3.1 combinations and takes the greater,
+            // so the row carries both inside the max instead of asserting one of them.
             val steps = listOf(
                 CalculationStep(
                     stepNumber = 1, title = "Geometry",
@@ -3439,8 +3444,11 @@ class CalculatorEngine @Inject constructor(
                 ),
                 CalculationStep(
                     stepNumber = 2, title = "Factored Load",
-                    formula = "wu = " + "%.1f".format(java.util.Locale.US, gravity.loadFactorDead) +
-                        "*DL/cos(theta) + " + "%.1f".format(java.util.Locale.US, gravity.loadFactorLive) + "*LL",
+                    formula = "wu = " + if (code == DesignCode.ACI) {
+                        CodeProvisions.gravityExpression(code).replace("*DL", "*DL/cos(theta)")
+                    } else {
+                        CodeProvisions.gravityExpression(code)
+                    },
                     formulaWithValues = "wu = ${"%.2f".format(result.horizontalLoad)} kN/m2",
                     result = "${"%.2f".format(result.horizontalLoad)}", unit = "kN/m2",
                     codeReference = ref

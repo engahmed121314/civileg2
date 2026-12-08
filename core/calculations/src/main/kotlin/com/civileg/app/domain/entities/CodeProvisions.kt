@@ -56,6 +56,128 @@ object CodeProvisions {
         val refColumnAxial: String
     )
 
+    /** Which combination of a code's table governed a factored gravity load. */
+    enum class GravityCase { DEAD_ONLY, DEAD_AND_LIVE, UNIFORM }
+
+    /** A factored gravity load and the combination that produced it, so a page can print what governed. */
+    data class GravityLoad(
+        val factored: Double,
+        val case: GravityCase,
+        val expression: String,
+        /** The dead-load factor as applied: the code's own, or the dead-only factor where that governed. */
+        val deadFactor: Double,
+        /** The live-load factor as applied: zero where the dead-only combination governed. */
+        val liveFactor: Double,
+        /** The dead-load term of the governing combination, as applied. */
+        val deadPart: Double,
+        /** The live-load term of the governing combination; zero where the dead-only combination governs. */
+        val livePart: Double,
+        /**
+         * What the number rests on, where the code attaches a condition to the combination itself. Empty where the
+         * code attaches none: ECP 203 3-2-1-1 Eq 3-1 applies to elements subject to live loads where wind and
+         * earthquake effects may be neglected, and these pages take no wind or seismic input; Eq 3-2 carries only
+         * the 75 per cent condition, so it carries no qualifier.
+         */
+        val qualifier: String = ""
+    )
+
+    /**
+     * The dead-only factor the codes print: ACI 318 Table 5.3.1 (5.3.1a), SBC 304 Table 5.3.1 (5.3.1a) and
+     * ECP 203 3-2-1-1 Eq 3-1 all state U = 1.4D.
+     */
+    const val DEAD_ONLY_FACTOR = 1.4
+
+    /**
+     * ECP 203 3-2-1-1 Eq 3-2: U = 1.50 (D.L. + L.L.), which the print permits only while the live load does not
+     * exceed 75 per cent of the dead load. The print states it as a case - in the case where the live load does not
+     * exceed 75 per cent of the value of the dead loads, the maximum load value may be taken as U = 1.50(D + L) -
+     * so above that ratio the equation does not apply and Eq 3-1 is the only gravity combination.
+     */
+    const val ECP_UNIFORM_FACTOR = 1.5
+    const val ECP_UNIFORM_LIVE_RATIO = 0.75
+
+    /**
+     * True when the code prints a dead-only combination that can govern on its own.
+     *
+     * ACI 318 Table 5.3.1 prints both (5.3.1a) U = 1.4D and (5.3.1b) U = 1.2D + 1.6L, so 1.4D governs whenever
+     * L < 0.125D. ECP 203 Eq 3-1 (1.4D + 1.6L) and SBC 304 Eq 5.3.1b (1.4D + 1.7L) are each never below 1.4D, so
+     * for those codes the pair already covers the dead-only case.
+     */
+    fun deadOnlyCanGovern(code: DesignCode): Boolean = code == DesignCode.ACI
+
+    /**
+     * The governing factored gravity load for a code, and which combination produced it. One owner for all three
+     * codes: a second copy of these rules elsewhere is the fragmentation this exists to remove.
+     *
+     * ACI 318 Table 5.3.1 prints (5.3.1a) U = 1.4D and (5.3.1b) U = 1.2D + 1.6L; the greater governs, and 1.4D
+     * governs alone whenever L < 0.125D. The ACI engines formed only (5.3.1b), so a heavy-dead, light-live member
+     * was designed light - 14.3 per cent at L = 0.
+     *
+     * ECP 203 3-2-1-1 prints Eq 3-1 U = 1.40D + 1.60L, and Eq 3-2 U = 1.50(D + L) only while L <= 0.75D. Inside
+     * that range Eq 3-2 always exceeds Eq 3-1, because the difference is 0.10(D - L) and L <= 0.75D < D, so the
+     * governing value is Eq 3-2 there and Eq 3-1 above it. The engines applied 1.50(D + L) at every ratio, which
+     * the print does not permit above 0.75D and which is lighter than Eq 3-1 above L = D.
+     *
+     * SBC 304 Table 5.3.1 Eq 5.3.1b is U = 1.4D + 1.7L. The reduced 1.2D + 1.6L of footnote [1] needs an approved
+     * special inspection professional, which no page records, so the unconditional pair is applied; the SBC pages
+     * print that the reduced pair was not used and why.
+     */
+    fun governingGravity(code: DesignCode, dead: Double, live: Double): GravityLoad = when (code) {
+        DesignCode.ACI -> {
+            val p = forCode(code)
+            val pair = p.loadFactorDead * dead + p.loadFactorLive * live
+            val deadOnly = DEAD_ONLY_FACTOR * dead
+            if (deadOnly > pair) {
+                GravityLoad(deadOnly, GravityCase.DEAD_ONLY, factor(DEAD_ONLY_FACTOR) + "D",
+                    DEAD_ONLY_FACTOR, 0.0, deadOnly, 0.0)
+            } else {
+                GravityLoad(pair, GravityCase.DEAD_AND_LIVE, pairText(p),
+                    p.loadFactorDead, p.loadFactorLive, p.loadFactorDead * dead, p.loadFactorLive * live)
+            }
+        }
+        DesignCode.ECP -> {
+            val p = forCode(code)
+            val uniform = ECP_UNIFORM_FACTOR * (dead + live)
+            val pair = p.loadFactorDead * dead + p.loadFactorLive * live
+            if (live <= ECP_UNIFORM_LIVE_RATIO * dead && uniform > pair) {
+                GravityLoad(uniform, GravityCase.UNIFORM, factor(ECP_UNIFORM_FACTOR) + "(D + L)",
+                    ECP_UNIFORM_FACTOR, ECP_UNIFORM_FACTOR,
+                    ECP_UNIFORM_FACTOR * dead, ECP_UNIFORM_FACTOR * live)
+            } else {
+                GravityLoad(pair, GravityCase.DEAD_AND_LIVE, pairText(p),
+                    p.loadFactorDead, p.loadFactorLive, p.loadFactorDead * dead, p.loadFactorLive * live,
+                    "gravity only, with wind and seismic effects neglected (the condition ECP 203 3-2-1-1 " +
+                        "attaches to Eq 3-1); these pages take no wind or seismic input")
+            }
+        }
+        DesignCode.SBC -> {
+            val p = forCode(code)
+            GravityLoad(p.loadFactorDead * dead + p.loadFactorLive * live, GravityCase.DEAD_AND_LIVE, pairText(p),
+                p.loadFactorDead, p.loadFactorLive, p.loadFactorDead * dead, p.loadFactorLive * live)
+        }
+    }
+
+    private fun pairText(p: Provisions): String =
+        factor(p.loadFactorDead) + "D + " + factor(p.loadFactorLive) + "L"
+
+    private fun pairExpr(code: DesignCode): String {
+        val p = forCode(code)
+        return factor(p.loadFactorDead) + "*DL + " + factor(p.loadFactorLive) + "*LL"
+    }
+
+    /**
+     * The governing gravity expression for printing, with the code's own factors and no edition year: the ACI max,
+     * the ECP pair with its permitted alternative, or the single SBC pair.
+     */
+    fun gravityExpression(code: DesignCode): String = when (code) {
+        DesignCode.ACI -> "max(" + factor(DEAD_ONLY_FACTOR) + "*DL, " + pairExpr(code) + ")"
+        DesignCode.ECP -> pairExpr(code) + ", or " + factor(ECP_UNIFORM_FACTOR) + "*(DL + LL) while L <= " +
+            factor(ECP_UNIFORM_LIVE_RATIO * 100.0).removeSuffix(".0") + "% of DL"
+        DesignCode.SBC -> pairExpr(code)
+    }
+
+    private fun factor(v: Double): String = "%.1f".format(java.util.Locale.US, v)
+
     fun forCode(code: DesignCode): Provisions = when (code) {
         DesignCode.ECP -> Provisions(
             loadFactorDead = 1.4, loadFactorLive = 1.6,

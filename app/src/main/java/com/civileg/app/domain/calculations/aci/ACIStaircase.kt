@@ -28,9 +28,9 @@ class ACIStaircase : StaircaseDesign {
     companion object {
         private const val PHI_FLEXURE = 0.9
         private const val PHI_SHEAR = 0.75
-        // من CodeProvisions لا من نسخة محلية: ACI 318 البند 5.3.1 هو 1.2D + 1.6L
-        private val GAMMA_D = CodeProvisions.forCode(DesignCode.ACI).loadFactorDead
-        private val GAMMA_L = CodeProvisions.forCode(DesignCode.ACI).loadFactorLive
+        // The gravity combination comes from CodeProvisions, which forms both ACI 318 Table 5.3.1 (5.3.1a) U = 1.4D
+        // and (5.3.1b) U = 1.2D + 1.6L and takes the greater. On a stair with a heavy waist and a light live load,
+        // 1.4D governs, and a fixed 1.2D + 1.6L was light.
         private const val COVER_INTERIOR = 38.0  // mm
         private const val COVER_EXTERIOR = 50.0  // mm
         const val MIN_WAIST = 125.0     // mm (5" minimum practical)
@@ -151,12 +151,15 @@ class ACIStaircase : StaircaseDesign {
         ))
 
         // ========== 3. الأحمال ==========
-        // ACI: w = 1.2×dead/cos(θ) + 1.6×live (projected horizontally)
-        val horizontalLoad = GAMMA_D * input.deadLoad / cosTheta.coerceAtLeast(0.1) + GAMMA_L * input.liveLoad
+        // ACI: w = 1.2×dead/cos(θ) + 1.6×live (projected horizontally), or 1.4×dead/cos(θ) where that governs.
+        val gravity = CodeProvisions.governingGravity(
+            DesignCode.ACI, input.deadLoad / cosTheta.coerceAtLeast(0.1), input.liveLoad
+        )
+        val horizontalLoad = gravity.factored
         val factoredOnSlope = horizontalLoad * cosTheta
 
         codeNotes.add("Factored horizontal load = ${String.format("%.2f", horizontalLoad)} kN/m²")
-        codeNotes.add("Load factors: 1.2D + 1.6L per ACI 318")
+        codeNotes.add("Load combination: ${gravity.expression} per ACI 318 Table 5.3.1")
 
         // ========== 4. التحليل الإنشائي ==========
         val span = input.span

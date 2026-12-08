@@ -192,8 +192,10 @@ object CompositeBeamDesign {
         // 1.4D + 1.7L; the reduced 1.2D + 1.6L of footnote [1] needs a special inspection professional approved by the
         // authority having jurisdiction, which this app records nothing about, so SBC does not share ACI's pair.
         // This line held its own copy with SBC on ACI's pair, so an SBC composite beam was designed light.
-        val gravity = CodeProvisions.forCode(designCodeOf(input.code))
-        return gravity.loadFactorDead * dead + gravity.loadFactorLive * live
+        // ACI 318 Table 5.3.1 prints both (5.3.1a) U = 1.4D and (5.3.1b) U = 1.2D + 1.6L, so the governing
+        // combination is the greater of the two; governingGravity forms both and says which one won.
+        val gravity = CodeProvisions.governingGravity(designCodeOf(input.code), dead, live)
+        return gravity.factored
     }
 
     fun serviceLoadKNPerM(input: CompositeBeamInput): Double =

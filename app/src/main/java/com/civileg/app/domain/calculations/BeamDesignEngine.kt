@@ -94,16 +94,18 @@ object BeamDesignEngine {
 
         // ===== SECTION 2: ULTIMATE LOAD (Code factors) =====
         stepNum++
-        val dlFactor = code.getDeadLoadFactor()
-        val llFactor = code.getLiveLoadFactor()
-        val wu = dlFactor * totalDead + llFactor * totalLive
+        // The governing combination, not a fixed pair: ACI 318 Table 5.3.1 has (5.3.1a) U = 1.4D as well as
+        // (5.3.1b) U = 1.2D + 1.6L, and 1.4D governs when L < 0.125D. governingGravity forms both and returns the
+        // greater with the expression that produced it, which the step below prints.
+        val gravity = CodeProvisions.governingGravity(code, totalDead, totalLive)
+        val wu = gravity.factored
         val ws = totalDead + totalLive // service load
 
         steps.add(CalculationStep(
             stepNum, "Ultimate Load Calculation",
             codeReference = when(code) { DesignCode.ECP -> "ECP 203 §4-2-2" else -> "ACI 318 §5.3" },
-            formula = "wu = ${dlFactor}×DL + ${llFactor}×LL",
-            formulaWithValues = "wu = ${dlFactor}×${String.format("%.2f", totalDead)} + ${llFactor}×${String.format("%.2f", totalLive)} = ${String.format("%.2f", wu)} kN/m",
+            formula = "wu = ${gravity.expression}",
+            formulaWithValues = "wu = ${gravity.expression} = ${String.format("%.2f", wu)} kN/m",
             result = "wu = ${String.format("%.2f", wu)} kN/m",
             unit = "kN/m"
         ))
@@ -281,7 +283,10 @@ object BeamDesignEngine {
             loadDistributionNotes = buildLoadNotes(slabType, tributaryWidth, wallLoadCalc, ownWeightLoad, flooringLoad, plasterLoadVal),
             slabType = slabType, slabThickness = slabThickness, tributaryWidth = tributaryWidth,
             wallLoad = wallLoadCalc, ownWeightLoad = ownWeightLoad, flooringLoad = flooringLoad, plasterLoad = plasterLoadVal,
-            deadLoadFactor = dlFactor, liveLoadFactor = llFactor, ultimateLoad = wu, serviceTotalLoad = ws,
+            // The factors as applied, so the reported pair multiplies out to ultimateLoad: where the dead-only
+            // combination governed, the live factor is zero because that combination carries no live load.
+            deadLoadFactor = gravity.deadFactor, liveLoadFactor = gravity.liveFactor,
+            ultimateLoad = wu, serviceTotalLoad = ws,
             maxMoment = mu, maxShear = vu,
             maxMomentPos = analysis.maxMomentPos, maxMomentNeg = analysis.maxMomentNeg,
             maxShearLeft = analysis.shearLeft, maxShearRight = analysis.shearRight,
