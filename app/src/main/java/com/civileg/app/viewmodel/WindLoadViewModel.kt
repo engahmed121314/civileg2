@@ -70,58 +70,65 @@ class WindLoadViewModel @Inject constructor(
     val dampingRatio = MutableLiveData("0.02")
 
     // ------------------------------------------------------------------
-    // Helpers
-    // ------------------------------------------------------------------
-
-    private fun MutableLiveData<String>.doubleValue(default: Double = 0.0): Double {
-        return try {
-            value?.toDoubleOrNull() ?: default
-        } catch (_: NumberFormatException) {
-            default
-        }
-    }
-
-    private fun MutableLiveData<String>.intValue(default: Int = 1): Int {
-        return try {
-            value?.toIntOrNull() ?: default
-        } catch (_: NumberFormatException) {
-            default
-        }
-    }
-
-    // ------------------------------------------------------------------
     // Build input
     // ------------------------------------------------------------------
 
     private fun buildInput(): WindLoadInput {
-        // Rule 1.4: loud failures — validate before any maths (ADR-010)
-        InputGuard.positive("basicWindSpeed", basicWindSpeed.value?.toDoubleOrNull() ?: 30.0)
-        InputGuard.positive("buildingHeight", buildingHeight.value?.toDoubleOrNull() ?: 20.0)
-        InputGuard.positive("buildingWidth", buildingWidth.value?.toDoubleOrNull() ?: 15.0)
-        InputGuard.positive("buildingDepth", buildingDepth.value?.toDoubleOrNull() ?: 10.0)
-        InputGuard.positive("importanceFactor", importanceFactor.value?.toDoubleOrNull() ?: 1.0)
-        InputGuard.positive("topographyFactor", topographyFactor.value?.toDoubleOrNull() ?: 1.0)
-        InputGuard.positive("numberOfFloors", numberOfFloors.value?.toIntOrNull() ?: 5)
-        InputGuard.positive("naturalFrequency", naturalFrequency.value?.toDoubleOrNull() ?: 1.0)
-        InputGuard.positive("dampingRatio", dampingRatio.value?.toDoubleOrNull() ?: 0.02)
-        InputGuard.inRange("dampingRatio", dampingRatio.value?.toDoubleOrNull() ?: 0.02, 0.001, 0.1)
+        // Rule 1.4: loud failures — validate before any maths (ADR-010).
+        // Each guard is handed NaN (0 for the integer field) when its field is blank or not a number, so the
+        // guard can refuse. A real default substituted before the guard makes the call pass on a value the
+        // user never entered; NaN is what makes the same call refuse, and it is the shape the rest of the
+        // app's guarded viewmodels use.
+        val windSpeed = InputGuard.positive(
+            "basicWindSpeed", basicWindSpeed.value?.toDoubleOrNull() ?: Double.NaN
+        )
+        val height = InputGuard.positive(
+            "buildingHeight", buildingHeight.value?.toDoubleOrNull() ?: Double.NaN
+        )
+        val width = InputGuard.positive(
+            "buildingWidth", buildingWidth.value?.toDoubleOrNull() ?: Double.NaN
+        )
+        val depth = InputGuard.positive(
+            "buildingDepth", buildingDepth.value?.toDoubleOrNull() ?: Double.NaN
+        )
+        val importance = InputGuard.positive(
+            "importanceFactor", importanceFactor.value?.toDoubleOrNull() ?: Double.NaN
+        )
+        val topography = InputGuard.positive(
+            "topographyFactor", topographyFactor.value?.toDoubleOrNull() ?: Double.NaN
+        )
+        val floors = InputGuard.positive(
+            "numberOfFloors", numberOfFloors.value?.toIntOrNull() ?: 0
+        )
+        val frequency = InputGuard.positive(
+            "naturalFrequency", naturalFrequency.value?.toDoubleOrNull() ?: Double.NaN
+        )
+        val damping = InputGuard.positive(
+            "dampingRatio", dampingRatio.value?.toDoubleOrNull() ?: Double.NaN
+        )
+        InputGuard.inRange("dampingRatio", damping, 0.001, 0.1)
+        // The slope had no guard: a blank slope became 0.0, i.e. a flat roof, which changes cpRoof. Zero is a
+        // legitimate slope for a flat roof, so the guard is nonNegative rather than positive.
+        val slope = InputGuard.nonNegative(
+            "roofSlope", roofSlope.value?.toDoubleOrNull() ?: Double.NaN
+        )
 
         return WindLoadInput(
-            basicWindSpeed      = basicWindSpeed.value?.toDoubleOrNull() ?: 30.0,
+            basicWindSpeed      = windSpeed,
             terrainCategory    = terrainCategory.value ?: TerrainCategory.SUBURBAN,
-            buildingHeight     = buildingHeight.value?.toDoubleOrNull() ?: 20.0,
-            buildingWidth      = buildingWidth.value?.toDoubleOrNull() ?: 15.0,
-            buildingDepth      = buildingDepth.value?.toDoubleOrNull() ?: 10.0,
+            buildingHeight     = height,
+            buildingWidth      = width,
+            buildingDepth      = depth,
             buildingShape      = buildingShape.value ?: BuildingShape.RECTANGULAR,
             roofType           = roofType.value ?: RoofType.FLAT,
-            roofSlope          = roofSlope.value?.toDoubleOrNull() ?: 0.0,
-            importanceFactor   = importanceFactor.value?.toDoubleOrNull() ?: 1.0,
-            topographyFactor   = topographyFactor.value?.toDoubleOrNull() ?: 1.0,
-            numberOfFloors     = numberOfFloors.value?.toIntOrNull() ?: 5,
+            roofSlope          = slope,
+            importanceFactor   = importance,
+            topographyFactor   = topography,
+            numberOfFloors     = floors,
             openingsInWindward = openingsInWindward.value ?: false,
             isFlexibleStructure = isFlexibleStructure.value ?: false,
-            naturalFrequency   = naturalFrequency.value?.toDoubleOrNull() ?: 1.0,
-            dampingRatio       = dampingRatio.value?.toDoubleOrNull() ?: 0.02
+            naturalFrequency   = frequency,
+            dampingRatio       = damping
         )
     }
 
@@ -166,7 +173,9 @@ class WindLoadViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.Default) {
             try {
                 val terrain = terrainCategory.value ?: TerrainCategory.SUBURBAN
-                val height = buildingHeight.doubleValue(20.0)
+                val height = InputGuard.positive(
+                    "buildingHeight", buildingHeight.value?.toDoubleOrNull() ?: Double.NaN
+                )
                 val calculator = WindLoadCalculator()
                 _k2Table.postValue(calculator.getK2Table(terrain, height))
             } catch (e: IllegalArgumentException) {
@@ -360,6 +369,10 @@ class WindLoadViewModel @Inject constructor(
                     openPdfOnComplete = true
                 )
                 onComplete(bundle.pdfFile)
+            } catch (e: IllegalArgumentException) {
+                _error.postValue("مدخلات غير صالحة: ${e.message}")
+                _errorMessage.postValue("Invalid input / مدخلات غير صالحة: ${e.message}")
+                onComplete(null)
             } catch (e: Exception) {
                 e.printStackTrace()
                 onComplete(null)
