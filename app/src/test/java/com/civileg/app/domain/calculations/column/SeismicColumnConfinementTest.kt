@@ -110,4 +110,80 @@ class SeismicColumnConfinementTest {
             val len = z.endLocation - z.startLocation
             if (len > 0.0 && z.spacing > 0.0) (len / z.spacing).toInt() + 1 else 0
         }
+
+    // ── ECP 203-2025: the length from 6-8-1-3 (و), the spacing from 6-8-2-2-6 (أ) ──
+
+    // Case A, a 400 x 400 column of 6000 mm clear height, Dia 16 bars, T8 ties, 420 grade:
+    //   lo: the greatest of 6000/6 = 1000, 400 and 500 -> 1000 mm, so the clear-height term governs.
+    //   so: the least of 8 x 16 = 128, 24 x 8 = 192, 400/2 = 200 and 150 -> 128 mm, the bar term.
+    @Test
+    fun ecp_clearHeightTermGoverns() {
+        val z = SeismicColumnConfinement.ecp(
+            clearHeightMm = 6000.0, largerSectionMm = 400.0, smallerSectionMm = 400.0,
+            smallestLongitudinalBarMm = 16.0, tieDiameterMm = 8.0, fyMpa = 420.0
+        )
+        assertEquals(1000.0, z.confinedLengthMm, 1e-9)
+        assertEquals(128.0, z.tieSpacingMm, 1e-9)
+        assertTrue(z.holds)
+    }
+
+    // Case B, the same column at 1800 mm clear height in a 600 x 500 section:
+    //   lo is the greatest of 300, 600 and 500 -> 600 mm, the section dimension.
+    @Test
+    fun ecp_sectionDimensionGoverns() {
+        val z = SeismicColumnConfinement.ecp(
+            clearHeightMm = 1800.0, largerSectionMm = 600.0, smallerSectionMm = 500.0,
+            smallestLongitudinalBarMm = 16.0, tieDiameterMm = 8.0, fyMpa = 420.0
+        )
+        assertEquals(600.0, z.confinedLengthMm, 1e-9)
+        assertEquals(128.0, z.tieSpacingMm, 1e-9)
+    }
+
+    // Case C, 2400 mm clear height in a 450 x 400 section: the greatest of 400, 450 and 500 -> 500 mm.
+    @Test
+    fun ecp_fiveHundredGoverns() {
+        val z = SeismicColumnConfinement.ecp(
+            clearHeightMm = 2400.0, largerSectionMm = 450.0, smallerSectionMm = 400.0,
+            smallestLongitudinalBarMm = 16.0, tieDiameterMm = 8.0, fyMpa = 420.0
+        )
+        assertEquals(500.0, z.confinedLengthMm, 1e-9)
+        assertEquals(128.0, z.tieSpacingMm, 1e-9)
+    }
+
+    // Case D, a 500 grade takes 6 db where a 420 grade takes 8 db. 3000 mm clear height, 400 x 400, Dia 20, T10:
+    //   lo is the greatest of 500, 400 and 500 -> 500 mm.
+    //   500 grade: the least of 6 x 20 = 120, 24 x 10 = 240, 200 and 150 -> 120 mm, the 6 db term.
+    //   420 grade: 8 x 20 = 160, so the least is 150 mm. The grade changes the answer, which is the point.
+    @Test
+    fun ecp_grade500_sixBarTermGoverns() {
+        val at500 = SeismicColumnConfinement.ecp(
+            clearHeightMm = 3000.0, largerSectionMm = 400.0, smallerSectionMm = 400.0,
+            smallestLongitudinalBarMm = 20.0, tieDiameterMm = 10.0, fyMpa = 500.0
+        )
+        assertEquals(500.0, at500.confinedLengthMm, 1e-9)
+        assertEquals(120.0, at500.tieSpacingMm, 1e-9)
+
+        val at420 = SeismicColumnConfinement.ecp(
+            clearHeightMm = 3000.0, largerSectionMm = 400.0, smallerSectionMm = 400.0,
+            smallestLongitudinalBarMm = 20.0, tieDiameterMm = 10.0, fyMpa = 420.0
+        )
+        assertEquals(150.0, at420.tieSpacingMm, 1e-9)
+    }
+
+    // A vertical column and an inclined one read one rule: the same inputs give the same pair, and neither path can
+    // drift from the other without this failing.
+    @Test
+    fun ecp_verticalAndInclinedReadOneRule() {
+        val z = SeismicColumnConfinement.ecp(
+            clearHeightMm = 4200.0, largerSectionMm = 700.0, smallerSectionMm = 500.0,
+            smallestLongitudinalBarMm = 20.0, tieDiameterMm = 10.0, fyMpa = 500.0
+        )
+        val d = InclinedColumnDetailing.design(
+            clearHeightAlongAxisMm = 4200.0, largerSectionMm = 700.0, smallerSectionMm = 500.0,
+            smallestBarMm = 20.0, tieDiameterMm = 10.0, fyMpa = 500.0, inclined = true
+        )
+        assertEquals(d.criticalLengthMm, z.confinedLengthMm, 1e-9)
+        assertEquals(d.tieSpacingCriticalMm, z.tieSpacingMm, 1e-9)
+        assertEquals(d.tieSpacingElsewhereMm, minOf(2.0 * z.tieSpacingMm, 200.0), 1e-9)
+    }
 }

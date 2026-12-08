@@ -2639,6 +2639,7 @@
     <string name="column_seismic_confinement_title">التقييد الزلزالي للكانات</string>
     <string name="column_seismic_confinement_sub">تفعيل تفاصيل تسليح خاصة لمناطق الزلازل</string>
     <string name="column_confinement_zone">طول التقييد lo = %1$.0f مم من كل وجه وصلة (SBC 304-CR-18 18.7.5.1)، والكانات بتباعد %2$.0f مم داخله (SBC 304-CR-18 18.7.5.3).</string>
+    <string name="column_confinement_zone_ecp">طول التقييد lo = %1$.0f مم من كل وجه وصلة عمود-كمرة (ECP 203-2025 6-8-1-3 (و))، والكانات بتباعد %2$.0f مم داخله (ECP 203-2025 6-8-2-2-6 (أ)).</string>
     <string name="column_confinement_zone_unheld">التطبيق لا يحتفظ بطول التقييد لهذا الكود، لذلك لا تحدد المنطقة هنا.</string>
     <string name="column_slenderness_title">الانبعاج (ECP 203-2025 6-4-5)</string>
     <string name="column_slenderness_required">مطلوب: بدون هذين الاختيارين لا تُحسب خانة الانبعاج، وباقي التصميم يعمل</string>

@@ -2636,6 +2636,7 @@
     <string name="column_seismic_confinement_title">Seismic Confinement</string>
     <string name="column_seismic_confinement_sub">Enable special detailing for earthquake zones</string>
     <string name="column_confinement_zone">Confined length lo = %1$.0f mm from each joint face (SBC 304-CR-18 18.7.5.1), ties at %2$.0f mm inside it (SBC 304-CR-18 18.7.5.3).</string>
+    <string name="column_confinement_zone_ecp">Confined length lo = %1$.0f mm from each beam-column face (ECP 203-2025 6-8-1-3 (و)), ties at %2$.0f mm inside it (ECP 203-2025 6-8-2-2-6 (أ)).</string>
     <string name="column_confinement_zone_unheld">The app holds no confined length for this code, so the zone is not sized here.</string>
     <string name="column_slenderness_title">Slenderness (ECP 203-2025 6-4-5)</string>
     <string name="column_slenderness_required">Required: without these two choices the slenderness row is not assessed; the rest of the design still runs</string>
