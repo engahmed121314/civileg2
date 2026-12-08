@@ -24,6 +24,15 @@ data class ReinforcementResult(
     val spacing: Double = 0.0,
     val description: String = "",
     val neutralAxisDepth: Double = 0.0,  // mm - عمق المحور المحايد
+    /** mm2 - compression steel the section needs (As'). 0 means a singly reinforced design, which is what every
+     *  result carried before a section past its single-reinforcement limit could be designed at all. */
+    val compressionSteelRequired: Double = 0.0,
+    /** mm - diameter of the compression bars; 0 when [compressionSteelRequired] is 0. */
+    val compressionBarDiameter: Double = 0.0,
+    /** number of compression bars; 0 when there is no compression steel. */
+    val compressionNumberOfBars: Int = 0,
+    /** mm - development length of the compression bars, from the code the design was made to. 0 when there is none. */
+    val compressionDevelopmentLengthMm: Double = 0.0,
     /** TRUE when [utilizationRatio] is the engine's failure placeholder, not a measured ratio.
      *  Declared here, not only on the interface, so a reinforcement result can set the state it reports. */
     override val utilizationIsFailureMarker: Boolean = false,
@@ -33,6 +42,10 @@ data class ReinforcementResult(
     override val utilizationMarkerCheck: String? = null
 ) : Parcelable, UtilizationBearing {
     val barString: String get() = if (numberOfBars > 0) "${numberOfBars}Ø${barDiameter.toInt()}" else if (spacing > 0) "${(1000/spacing).toInt()}Ø${barDiameter.toInt()}/m" else description
+
+    /** The compression bars as "3Ø16", or null when the design needs none. */
+    val compressionBarString: String? get() =
+        if (compressionNumberOfBars > 0 && compressionBarDiameter > 0) "${compressionNumberOfBars}Ø${compressionBarDiameter.toInt()}" else null
 
     val safetyStatus: String
         get() = when {

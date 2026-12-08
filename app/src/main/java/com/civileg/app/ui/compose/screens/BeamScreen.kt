@@ -665,6 +665,21 @@ fun BeamScreen(
     }
 }
 
+/**
+ * The compression steel a section needs, on the face it is designed for. Absent from a singly reinforced result, so
+ * the row appears only where the design actually carries compression bars, with the bars and their anchorage length.
+ */
+@Composable
+private fun CompressionSteelRow(face: String, reinforcement: CalculatorEngine.ReinforcementBar) {
+    if (reinforcement.compressionSteelAreaMm2 <= 0.0) return
+    ResultRow(
+        stringResource(R.string.beam_compression_reinforcement, face),
+        "${reinforcement.compressionBarString} — As' = " +
+            "${String.format(Locale.US, "%.0f", reinforcement.compressionSteelAreaMm2)} mm², " +
+            "Ld' = ${String.format(Locale.US, "%.0f", reinforcement.compressionLdMm)} mm"
+    )
+}
+
 @Composable
 private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
     Card(
@@ -676,6 +691,8 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             Spacer(modifier = Modifier.height(8.dp))
             ResultRow(stringResource(R.string.beam_bottom_reinforcement), result.reinforcementBottom.barString)
             ResultRow(stringResource(R.string.beam_top_reinforcement), result.reinforcementTop.barString)
+            CompressionSteelRow(stringResource(R.string.beam_bottom_reinforcement), result.reinforcementBottom)
+            CompressionSteelRow(stringResource(R.string.beam_top_reinforcement), result.reinforcementTop)
             BentUpRows(result.bentUp)
             
             if (result.stirrups.zones.isNotEmpty()) {
