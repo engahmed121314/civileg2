@@ -125,6 +125,8 @@ fun FootingScreen(
     var colLength by remember { mutableStateOf("600") }
     var colWidth by remember { mutableStateOf("300") }
     var fcu by remember { mutableStateOf("25") }
+    // Set when the code is changed across the cube/cylinder line: the field is cleared and this says why.
+    var strengthNotice by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     var fy by remember { mutableStateOf("360") }
     
     // Combined Footing and Boundary Parameters
@@ -245,7 +247,37 @@ fun FootingScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "fcu", fcu, stringResource(R.string.footing_fcu_label), { fcu = it; touch("fcu") }, Modifier.weight(1f))
+                    Column(modifier = Modifier.weight(1f)) {
+                        // One field, holding the basis the selected code works in: the cube strength for ECP,
+                        // the cylinder strength for SBC and ACI. The label names the basis, and the line under
+                        // it shows the conversion instead of performing it, so a number typed here is never
+                        // converted behind the engineer's back.
+                        ValidatedNumberField(
+                            form, "fcu", fcu,
+                            if (selectedCode == DesignCode.ECP) stringResource(R.string.footing_fcu_label) else stringResource(R.string.slab_fc_cylinder_label),
+                            { fcu = it; touch("fcu"); strengthNotice = null },
+                            Modifier.fillMaxWidth()
+                        )
+                        val enteredStrength = fcu.toDoubleOrNull()
+                        if (enteredStrength != null && enteredStrength > 0.0) {
+                            AppText(
+                                text = if (selectedCode == DesignCode.ECP) {
+                                    stringResource(
+                                        R.string.footing_fcu_conversion_hint,
+                                        String.format(java.util.Locale.US, "%.1f", enteredStrength * 0.8)
+                                    )
+                                } else {
+                                    stringResource(
+                                        R.string.footing_fc_conversion_hint,
+                                        String.format(java.util.Locale.US, "%.1f", enteredStrength / 0.8)
+                                    )
+                                },
+                                fontSize = 10.sp,
+                                color = Color.Gray,
+                                modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+                            )
+                        }
+                    }
                     ValidatedNumberField(form, "fy", fy, stringResource(R.string.footing_fy_label), { fy = it; touch("fy") }, Modifier.weight(1f))
                 }
             }
@@ -312,8 +344,26 @@ fun FootingScreen(
             item {
                 DesignCodeSelectorRow(
                     selectedCode = selectedCode,
-                    onCodeSelected = { if (selectedCode != it) viewModel.clearResult(); selectedCode = it }
+                    onCodeSelected = { code ->
+                        // The field holds the basis the code works in, so a number cannot be carried across
+                        // the cube/cylinder line. It is cleared and the notice says which basis is now asked for.
+                        if ((selectedCode == DesignCode.ECP) != (code == DesignCode.ECP)) {
+                            strengthNotice = Pair(selectedCode == DesignCode.ECP, fcu)
+                            fcu = ""
+                        }
+                        if (selectedCode != code) viewModel.clearResult()
+                        selectedCode = code
+                    }
                 )
+            }
+
+            strengthNotice?.let { notice ->
+                item {
+                    AppText(
+                        stringResource(if (notice.first) R.string.slab_fcu_cleared else R.string.slab_fc_cleared, notice.second.ifBlank { "-" }),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
             }
 
             item {
