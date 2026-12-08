@@ -386,4 +386,24 @@ class ECPSeismicTest {
             result.warnings.any { it.contains("8-8-3-2") }
         )
     }
+
+    // ═══════════════════════════════════════════════════════════════
+    // The height range of the period formula (Annex 8-B, Eq B-1)
+    // ═══════════════════════════════════════════════════════════════
+
+    @Test
+    fun `periodFormulaRange_60mIsInsideTheStatedRangeAndAboveItIsFlagged`() {
+        val atLimit = seismic.calculateBaseShear(10000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 60.0)
+        assertTrue(
+            "60.0 m is the top of the stated range, so nothing is flagged: ${atLimit.governingWarnings}",
+            atLimit.governingWarnings.none { it.contains("60.0") }
+        )
+        val above = seismic.calculateBaseShear(10000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 75.0)
+        assertTrue(
+            "75.0 m is outside the stated range and has to be flagged: ${above.governingWarnings}",
+            above.governingWarnings.any { it.contains("75.0") }
+        )
+        // The period itself is still reported: the flag is a scope statement, not a refusal.
+        assertTrue("the period is still reported", above.fundamentalPeriod > 0.0)
+    }
 }
