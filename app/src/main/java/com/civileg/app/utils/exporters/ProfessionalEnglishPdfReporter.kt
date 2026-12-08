@@ -315,7 +315,8 @@ object ProfessionalEnglishPdfReporter {
                                           heading: String = "2. Calculation Methodology & Verification") {
         // A report whose engine ran none of the default steps gets no methodology section at all,
         // rather than an empty heading or a list of steps that were never executed.
-        if (steps.isEmpty() && !allowDefaultSteps) return
+        val defaults = if (steps.isEmpty() && allowDefaultSteps) getDefaultCalculationSteps(reportType, designCode) else emptyList()
+        if (steps.isEmpty() && defaults.isEmpty()) return
         document.add(sectionTitle(heading))
         document.add(separator())
         document.add(Paragraph().add(text("Applicable design basis: $designCode", createPdfFont(), 10f, SECONDARY)))
@@ -326,10 +327,8 @@ object ProfessionalEnglishPdfReporter {
             for (step in steps) {
                 addCalculationStep(document, step)
             }
-        } else if (allowDefaultSteps) {
-            // Generate default calculation steps based on report type
-            val defaultSteps = getDefaultCalculationSteps(reportType, designCode)
-            for (step in defaultSteps) {
+        } else {
+            for (step in defaults) {
                 addCalculationStep(document, step)
             }
         }
@@ -562,32 +561,13 @@ object ProfessionalEnglishPdfReporter {
                     "$designCode Shear Key",
                     "Passive resistance from shear key")
             )
-            ReportType.STAIR -> listOf(
-                CalculationStep(1, "Geometric Design",
-                    "N = H_total / R ; T = L / N ; 2R + T = 550-700mm",
-                    "$designCode Stair Geometry",
-                    "Rise, tread, and comfort check"),
-                CalculationStep(2, "Factored Load",
-                    "wu = 1.4*DL + 1.6*LL (typical LL = 2-4 kN/m^2)",
-                    "$designCode Load Factors",
-                    "Factored load on stair slab"),
-                CalculationStep(3, "Design Moment",
-                    "Mu = wu * L^2 / 10 (fixed ends) or L^2/8 (simply supported)",
-                    "$designCode Bending",
-                    "Based on end conditions"),
-                CalculationStep(4, "Effective Depth",
-                    "d = t - cover - db/2",
-                    "$designCode Effective Depth",
-                    "Average depth of waist slab"),
-                CalculationStep(5, "Reinforcement",
-                    "As_main = Mu / (phi * fy * d) ; As_dist = 0.12% * b * d",
-                    "$designCode Reinforcement",
-                    "Main + distribution steel"),
-                CalculationStep(6, "Deflection",
-                    "L/d >= 20 (simply supported) or 26 (continuous)",
-                    "$designCode Span-Depth Ratio",
-                    "Serviceability check")
-            )
+            // No canned derivation for stairs. The stair engine writes its own steps with this run's
+            // substituted numbers (geometry, wu, Mu with the coefficient it actually used, As provided),
+            // and the page shows the same list. A run that produced no steps - a refusal, or a case the
+            // page does not design - prints no methodology section rather than a generic one that
+            // belongs to no run. The old list here printed "Mu = wu*L^2/10 (fixed ends) or L^2/8" under
+            // a result it did not produce.
+            ReportType.STAIR -> emptyList()
             ReportType.STEEL -> listOf(
                 CalculationStep(1, "Section Classification",
                     "Check flange/web slenderness (compact/noncompact/slender)",
