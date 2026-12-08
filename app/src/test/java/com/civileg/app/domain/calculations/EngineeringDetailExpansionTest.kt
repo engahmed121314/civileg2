@@ -110,9 +110,13 @@ class EngineeringDetailExpansionTest {
             "ECP flat slab must expose flexure checks",
             r.safetyChecks.any { it.name.contains("Mid-strip bottom") }
         )
-        val flexureOk = r.safetyChecks
-            .filter { it.name.contains("Col-strip") || it.name.contains("Mid-strip") }
-            .all { it.passed }
+        val flexure = r.safetyChecks.filter { it.name.contains("Col-strip") || it.name.contains("Mid-strip") }
+        // all {} is true of an empty list, so the filter has to be shown to have found the rows before its verdict counts.
+        assertTrue(
+            "the flexure filter matched no row, so its verdict was read off nothing: ${r.safetyChecks.map { it.name }}",
+            flexure.isNotEmpty()
+        )
+        val flexureOk = flexure.all { it.passed }
         assertTrue("if any flexure check fails, overall must be unsafe", flexureOk || !r.isSafe)
     }
 
