@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations
 import com.civileg.app.domain.calculations.ecp.ECP2025FootingRules
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
@@ -52,7 +53,13 @@ class FootingBarCountDensityTest {
     @Test fun theCountDeliversTheDensityTheDesignSizedAndTheEnginesOwnMinimum() {
         for (r in designs()) {
             val area = PI / 4.0 * r.barDiameter * r.barDiameter
-            val requiredPerM = r.reinforcementBottom.astRequired
+            // The design's required steel per metre is not on the bar object: ReinforcementBar carries the bars, the
+            // diameter and the spacing, not the area the design sized. It is the limit of the provided-against-required
+            // row the result already carries, in mm2 per metre, the same number the sheet prints.
+            val row = r.safetyChecks.firstOrNull { it.name == "Reinforcement Provided vs Required" }
+            assertTrue("the footing result must carry the provided-against-required row", row != null)
+            assertEquals("the row compares areas, in mm2 per metre", "mm\u00B2", row!!.unit)
+            val requiredPerM = row.limit
             val minimumPerM = ECP2025FootingRules.minSteelMm2(25.0, 360.0, 1000.0, r.thickness)
             for ((bars, span) in listOf(r.barsX to r.width, r.barsY to r.length)) {
                 val deliveredPerM = bars * area / (span / 1000.0)
@@ -78,7 +85,9 @@ class FootingBarCountDensityTest {
         for (spacing in listOf(100, 125, 150, 175, 200, 250)) {
             for (span in 1000..3200 step 50) {
                 val before = max(5, ceil((span - 100.0) / spacing).toInt())
-                val now = max(5, ceil(span / spacing).toInt())
+                // span and spacing are both Int here, so span / spacing would floor before the ceil and the count
+                // asserted would be the floored one. The Double division is the point of the test, not a formality.
+                val now = max(5, ceil(span.toDouble() / spacing).toInt())
                 assertTrue("the count may not fall: $span at $spacing", now >= before)
                 val wasShort = before.toDouble() / span < 1.0 / spacing
                 if (now > before) {
