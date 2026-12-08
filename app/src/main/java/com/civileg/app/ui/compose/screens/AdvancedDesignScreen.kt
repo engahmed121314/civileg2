@@ -9,6 +9,7 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
+import com.civileg.app.ui.compose.components.localizedEngineNote
 import com.civileg.app.ui.theme.onColorFor
 
 import androidx.compose.foundation.background
@@ -1610,29 +1611,71 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         }
         item {
             ResultCard("\u2066Shear / \u2067القص\u2069\u2069") {
-                ResultRow("Applied", "%.1f kN".format(r.shearCheck.appliedShear))
-                ResultRow("Capacity", "%.1f kN".format(r.shearCheck.shearCapacity), bold = true)
-                ResultRow("Utilization", "%.2f".format(r.shearCheck.utilizationRatio))
-                ResultRow("Check passed?", if (r.shearCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                if (r.shearCheck.assessed) {
+                    ResultRow("Applied", "%.1f kN".format(r.shearCheck.appliedShear))
+                    ResultRow("Capacity", "%.1f kN".format(r.shearCheck.shearCapacity), bold = true)
+                    ResultRow("Utilization", "%.2f".format(r.shearCheck.utilizationRatio))
+                    ResultRow("Check passed?", if (r.shearCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                } else {
+                    // Two facts, two places: no ratio and no verdict for a check the engine did not compute. The
+                    // engine's own reason is the value, so nothing here reads as a result.
+                    ResultRow(
+                        "\u2066Shear check not computed / \u2067لم يُحسب فحص القص\u2069\u2069",
+                        r.shearCheck.notAssessedReason
+                            ?: "\u2066no shear demand and resistance were computed / \u2067لم تُحسب القوة والمقاومة\u2069\u2069",
+                        bold = true
+                    )
+                }
             }
         }
         item {
             ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
-                if (r.deflectionCheck.allowableDeflection > 0.0) {
+                if (!r.deflectionAssessed) {
+                    // The engine records whether it computed this check. When it did not, the card carries the
+                    // reason and nothing else: no calculated value, no ratio, no verdict.
+                    ResultRow(
+                        "\u2066Deflection check not computed / \u2067لم يُحسب فحص الترخيم\u2069\u2069",
+                        r.deflectionCheck.message.ifBlank {
+                            "\u2066no serviceability analysis was supplied / \u2067لم يُقدَّم تحليل خدمة\u2069\u2069"
+                        },
+                        bold = true
+                    )
+                } else {
                     ResultRow("Calculated", "%.2f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
-                    ResultRow("Allowable", "%.2f mm".format(r.deflectionCheck.allowableDeflection))
+                    if (r.deflectionCheck.allowableDeflection > 0.0) {
+                        ResultRow("Allowable", "%.2f mm".format(r.deflectionCheck.allowableDeflection))
+                        // A ratio needs a denominator: without an allowable there is nothing to divide by and
+                        // nothing to compare, so no ratio and no verdict.
+                        ResultRow("Ratio", "%.2f".format(r.deflectionCheck.ratio), bold = true)
+                        ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                        // The basis carries the service load the check ran on and the app's own assumptions, so
+                        // the engineer sees which numbers are inputs and which are the app's.
+                        if (r.deflectionCheck.message.isNotBlank()) ResultRow("Basis", r.deflectionCheck.message)
+                    } else {
+                        ResultRow(
+                            "Allowable",
+                            "\u2066not computed / \u2067لم يُحسب\u2069\u2069"
+                        )
+                    }
                 }
-                ResultRow("Ratio", "%.2f".format(r.deflectionCheck.ratio), bold = true)
-                ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
             }
         }
         r.punchingShearCheck?.let { p ->
             item {
                 ResultCard("\u2066Punching shear / \u2067القص الاختراقي\u2069\u2069") {
-                    ResultRow("Applied", "%.1f kN".format(p.appliedShear))
-                    ResultRow("Capacity", "%.1f kN".format(p.shearCapacity), bold = true)
-                    ResultRow("Utilization", "%.2f".format(p.utilizationRatio))
-                    ResultRow("Check passed?", if (p.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                    if (p.assessed) {
+                        ResultRow("Applied", "%.1f kN".format(p.appliedShear))
+                        ResultRow("Capacity", "%.1f kN".format(p.shearCapacity), bold = true)
+                        ResultRow("Utilization", "%.2f".format(p.utilizationRatio))
+                        ResultRow("Check passed?", if (p.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                    } else {
+                        ResultRow(
+                            "\u2066Punching shear check not computed / \u2067لم يُحسب فحص القص الاختراقي\u2069\u2069",
+                            p.notAssessedReason
+                                ?: "\u2066no punching demand and resistance were computed / \u2067لم تُحسب القوة والمقاومة\u2069\u2069",
+                            bold = true
+                        )
+                    }
                 }
             }
         }
@@ -1801,12 +1844,14 @@ private fun NotesCard(warnings: List<String>, notes: List<String>) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (warnings.isNotEmpty()) {
                 AppText(AdvancedLocale.loc("\u2066Warnings / \u2067تحذيرات\u2069\u2069"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
-                warnings.forEach { AppTextBlock("• $it", style = MaterialTheme.typography.bodySmall) }
+                warnings.forEach { AppTextBlock("• ${localizedEngineNote(it)}", style = MaterialTheme.typography.bodySmall) }
                 HorizontalDivider()
             }
             if (notes.isNotEmpty()) {
                 AppText(AdvancedLocale.loc("\u2066Notes / \u2067ملاحظات\u2069\u2069"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                notes.forEach { AppTextBlock("• $it", style = MaterialTheme.typography.bodySmall) }
+                // Engine notes are written in English; the localiser maps the ones it knows to the ar and en
+                // resources and passes the rest through, so nothing is hidden.
+                notes.forEach { AppTextBlock("• ${localizedEngineNote(it)}", style = MaterialTheme.typography.bodySmall) }
             }
         }
     }

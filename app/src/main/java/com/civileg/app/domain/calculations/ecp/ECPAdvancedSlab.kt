@@ -53,7 +53,38 @@ class ECPAdvancedSlab {
         val shearCheck = checkSlabShear(slabType, fcu, totalLoad, loadCombination)
         
         // التحقق من الانحراف (Deflection)
-        val deflectionCheck = checkSlabDeflection(slabType, fy, fcu)
+        // A deflection check needs a positive span and a positive thickness: with either at or below zero the
+        // formulas below divide one length by another and return a number that means nothing. The check then does
+        // not run, and the reason names the two inputs that produced that.
+        val deflectionSpanM = deflectionSpanMetres(slabType)
+        val deflectionThicknessMm = deflectionThicknessMillimetres(slabType)
+        val deflectionSteelMm2PerM = flexureResult.providedReinforcement
+        val deflectionEffectiveDepthMm = deflectionThicknessMm - 26.0
+        // The check runs only on values the engineer supplied or the flexure result chose: a span, a section with an
+        // effective depth, the steel the section actually got, and the live load the engineer entered. There is no
+        // default for any of them - a missing one means the check does not run, and the reason names all four.
+        val deflectionServiceLoad = deadLoad + liveLoad
+        val deflectionAssessed = deflectionSpanM > 0.0 &&
+            deflectionEffectiveDepthMm > 0.0 &&
+            deflectionSteelMm2PerM > 0.0 &&
+            deflectionServiceLoad > 0.0
+        val deflectionCheck = if (deflectionAssessed) {
+            checkSlabDeflection(
+                spanM = deflectionSpanM,
+                thicknessMm = deflectionThicknessMm,
+                asProvidedMm2PerM = deflectionSteelMm2PerM,
+                serviceLoad = deflectionServiceLoad,
+                fcu = fcu
+            )
+        } else {
+            DeflectionCheckResult(
+                isSafe = false,
+                message = "No deflection check: span $deflectionSpanM m, thickness $deflectionThicknessMm mm " +
+                    "(effective depth $deflectionEffectiveDepthMm mm), provided steel $deflectionSteelMm2PerM mm2/m, " +
+                    "service load D+L $deflectionServiceLoad kN/m2; the check needs a positive span, a positive " +
+                    "effective depth, a positive steel area and a service load above zero"
+            )
+        }
         
         // التحقق من القص الاختراقي (Punching Shear) للبلاطات المسطحة
         val punchingCheck = if (slabType is SlabType.FlatPlate || slabType is SlabType.FlatSlab) {
@@ -76,7 +107,9 @@ class ECPAdvancedSlab {
         
         if (flexureResult.warnings.isNotEmpty()) warnings.addAll(flexureResult.warnings)
         if (!shearCheck.isSafe) warnings.add("⚠️ Slab shear capacity exceeded!")
-        if (!deflectionCheck.isSafe) warnings.add("⚠️ Deflection limit exceeded! Increase thickness.")
+        // A limit that was never computed was not exceeded: the not-computed case carries its reason on the
+        // deflection result instead of a failure warning here.
+        if (deflectionAssessed && !deflectionCheck.isSafe) warnings.add("⚠️ Deflection limit exceeded! Increase thickness.")
         if (punchingCheck?.isSafe == false) warnings.add("⚠️ Punching shear failure! Increase thickness or use shear reinforcement")
         
         codeNotes.add(getCodeReference(slabType))
@@ -93,7 +126,8 @@ class ECPAdvancedSlab {
             inventoryAnalysis = inventoryAnalysis,
             postTensionCalculations = postTensionCalc,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            deflectionAssessed = deflectionAssessed
         )
     }
     
@@ -341,13 +375,13 @@ class ECPAdvancedSlab {
         )
     }
 
-    private fun getCodeReference(slab: SlabType): String = when (slab) {
-        is SlabType.Solid -> CodeReference.ECP.SLAB_ONE_WAY
-        is SlabType.TwoWay -> CodeReference.ECP.SLAB_TWO_WAY
-        is SlabType.Hordi -> "ECP 203: Section 6.4 (Hollow Block)"
-        is SlabType.PostTensioned -> "ECP 203: Section 9 (Prestressed Concrete)"
-        else -> CodeReference.ECP.SLAB_ONE_WAY
-    }
+    /**
+     * The note this page carries about the code. It names the checks the page ran and says ECP 203 was not applied
+     * to them: no section number, because a number next to a check the app did not apply reads as a citation for
+     * the numbers on the cards, and no hedge, because a hedge is the same claim in weaker words. The per-type
+     * section strings this replaced were not clauses this app has read.
+     */
+    private fun getCodeReference(slab: SlabType): String = "Flexure and shear: ECP 203 was not applied to this slab"
 
     private fun designSolidSlab(slab: SlabType.Solid, fcu: Double, fy: Double, totalLoad: Double, loadCombination: LoadCombination): SlabDesignResult {
         return baseSlab.designOneWaySlab(fcu, fy, slab.thickness, slab.shortSpan * 1000, 
@@ -492,50 +526,66 @@ class ECPAdvancedSlab {
         )
     }
 
-    private fun checkSlabDeflection(slab: SlabType, fy: Double, fcu: Double = 25.0): DeflectionCheckResult {
+    /** The span [slab] carries into the deflection check, in metres: every span on this page is metres. */
+    private fun deflectionSpanMetres(slab: SlabType): Double = when (slab) {
+        is SlabType.OneWay -> slab.span
+        is SlabType.Solid -> slab.shortSpan
+        is SlabType.TwoWay -> slab.shortSpan
+        is SlabType.FlatPlate -> slab.panelLength
+        is SlabType.FlatSlab -> slab.panelLength
+        is SlabType.Hordi -> slab.span
+        is SlabType.Waffle -> slab.shortSpan
+        is SlabType.PostTensioned -> slab.shortSpan
+        is SlabType.Precast -> slab.length
+    }
+
+    /** The thickness [slab] carries into the deflection check, in mm. */
+    private fun deflectionThicknessMillimetres(slab: SlabType): Double = when (slab) {
+        is SlabType.OneWay -> slab.thickness
+        is SlabType.Solid -> slab.thickness
+        is SlabType.TwoWay -> slab.thickness
+        is SlabType.FlatPlate -> slab.thickness
+        is SlabType.FlatSlab -> slab.thickness
+        is SlabType.Hordi -> slab.totalThickness
+        is SlabType.Waffle -> slab.totalThickness
+        is SlabType.PostTensioned -> slab.thickness
+        is SlabType.Precast -> slab.thickness
+    }
+
+    private fun checkSlabDeflection(
+        spanM: Double,
+        thicknessMm: Double,
+        asProvidedMm2PerM: Double,
+        serviceLoad: Double,
+        fcu: Double
+    ): DeflectionCheckResult {
         // حساب الانحراف حسب ECP 203 البند 6-3
         // δ = 5 × w × L⁴ / (384 × Ec × I)
         // Ec = 4400 × √(fcu) حسب ECP 203 البند 4-1-1-1
         val Ec = 4400.0 * sqrt(fcu)  // MPa
         
-        val thickness = when (slab) {
-            is SlabType.OneWay -> slab.thickness
-            is SlabType.Solid -> slab.thickness
-            is SlabType.TwoWay -> slab.thickness
-            is SlabType.FlatPlate -> slab.thickness
-            is SlabType.FlatSlab -> slab.thickness
-            is SlabType.Hordi -> slab.totalThickness
-            is SlabType.Waffle -> slab.totalThickness
-            is SlabType.PostTensioned -> slab.thickness
-            is SlabType.Precast -> slab.thickness
-        }
+        val thickness = thicknessMm
+        val span = spanM
         
-        val span = when (slab) {
-            is SlabType.OneWay -> slab.span
-            is SlabType.Solid -> slab.shortSpan
-            is SlabType.TwoWay -> slab.shortSpan
-            is SlabType.FlatPlate -> slab.panelLength
-            is SlabType.FlatSlab -> slab.panelLength
-            is SlabType.Hordi -> slab.span
-            is SlabType.Waffle -> slab.shortSpan
-            is SlabType.PostTensioned -> slab.shortSpan
-            is SlabType.Precast -> slab.length
-        }
-        
-        val span_m = span / 1000.0
+        // Every span on this page is in metres: calculateConcreteVolume multiplies shortSpan * longSpan to get m²,
+        // and checkSlabShear takes Vu = totalLoad * span / 2 in kN/m. So the span arrives in metres and is used as
+        // it arrives; the formulas below take L in metres and return mm (L^4 * 1e12 is L_mm^4). Dividing by 1000
+        // here made every deflection on this page a thousandth of its value and the allowable a thousandth of its
+        // value, while the card labelled both "mm".
+        val span_m = span
         val d = thickness - 26.0  // cover + bar/2
         
         // عزم القصور للوحدة العرضية (1m × h)
-        // باستخدام نسبة التسليح التقريبية ρ = 0.005
-        val rho = 0.005
+        // ρ من التسليح الذي اختاره الانحناء فعلاً، لا من قيمة مفترضة
+        val rho = asProvidedMm2PerM / (1000.0 * d)
         val n = 200000.0 / (4400.0 * sqrt(fcu))  // معامل النسبة
         val kd = (2.0 * n * rho + sqrt(4.0 * n * n * rho * rho + 4.0 * n * rho)) / 2.0
         val Icr = (1000.0 * (kd * d).pow(3) / 3.0 + n * rho * 1000.0 * d * (d - kd * d).pow(2)).coerceAtLeast(1000.0 * thickness.pow(3) / 12.0 * 0.5)
         
-        // الحمل الحي التقريبي (5 kN/m²)
-        val w_LL = 5.0  // kN/m²
+        // الحمل الخدمي غير المضروب: الميت + الحي كما أدخلهما المهندس، لا قيمة مفترضة ولا تركيبة مضروبة
+        val w_service = serviceLoad  // kN/m²
         // الانحراف الفوري: δ_i = 5 × w × L⁴ / (384 × Ec × Icr)
-        val deltaImmediate = 5.0 * w_LL * span_m.pow(4) * 1e12 / (384.0 * Ec * Icr)  // mm
+        val deltaImmediate = 5.0 * w_service * span_m.pow(4) * 1e12 / (384.0 * Ec * Icr)  // mm
         
         // الانحراف طويل المدى: δ_LT = δ_i × (1 + λ) حيث λ ≈ 2.0 للبلاطات الداخلية
         val longTermMultiplier = 2.0  // تقريبي للرطوبة المتوسطة
@@ -553,7 +603,11 @@ class ECPAdvancedSlab {
             allowableDeflection = allowableDeflection,
             ratio = ratio,
             isSafe = ratio <= 1.0,
-            message = String.format("δ_i=%.1fmm, δ_LT=%.1fmm, δ_allow=%.1fmm", deltaImmediate, deltaLongTerm, allowableDeflection),
+            message = String.format(
+                "w = D+L = %.1f kN/m2; δ_i=%.1fmm, δ_LT=%.1fmm, δ_allow=%.1fmm. λ = 2.0 و Icr ≥ 0.5 Ig: " +
+                    "افتراض تطبيقي وليس اشتراطاً من الكود (app assumption, not a code requirement)",
+                w_service, deltaImmediate, deltaLongTerm, allowableDeflection
+            ),
             recommendation = if (ratio > 1.0) "زِد سماكة البلاطة أو نخفض نسبة التسليح" else "الانحراف مقبول"
         )
     }

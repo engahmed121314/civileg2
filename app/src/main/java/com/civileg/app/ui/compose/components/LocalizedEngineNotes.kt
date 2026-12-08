@@ -15,6 +15,7 @@ internal val noteRules: List<NoteRule> = listOf(
     NoteRule(Regex("""^Strain-compatibility P-M check at e=([\d.]+)mm: outside the diagram$"""), R.string.note_col_pm_outside),
     NoteRule(Regex("""^Limitation: the moment capacity is a strain-compatibility screening check.*$""", RegexOption.DOT_MATCHES_ALL), R.string.note_col_pm_limitation_placed),
     NoteRule(Regex("""^Limitation: the moment capacity is a simplified strain-compatibility check.*$""", RegexOption.DOT_MATCHES_ALL), R.string.note_col_pm_limitation),
+    NoteRule(Regex("""^Flexure and shear: ECP 203 was not applied to this slab$"""), R.string.note_slab_code_not_applied),
     NoteRule(Regex("""^Short column \(λ=([\d.]+) ≤ ([\d.]+)\) — no moment magnification needed$"""), R.string.note_col_short),
     NoteRule(Regex("""^Long column \(λ=([\d.]+) > ([\d.]+)\) — moment magnification required per ECP 203 §4-2-3$"""), R.string.note_col_long),
     NoteRule(Regex("""^ECP 203 §4-2-5: Column Shear Design$"""), R.string.note_col_shear_title),
