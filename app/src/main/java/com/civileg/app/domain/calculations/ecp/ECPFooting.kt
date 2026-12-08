@@ -817,50 +817,12 @@ class ECPFooting : FootingDesign {
         } ?: 16.0
     }
 
-    /**
-     * Calculate punching shear critical perimeter for different column positions
-     * per ECP 203 §4-2-2-3
-     *
-     * @param columnWidth column dimension c1 (mm)
-     * @param columnDepth column dimension c2 (mm)
-     * @param effectiveDepth effective depth d (mm)
-     * @param isEdgeColumn true if column is at slab/footing edge
-     * @param isCornerColumn true if column is at corner
-     * @return critical perimeter bo (mm)
-     */
-    fun calculatePunchingPerimeter(
-        columnWidth: Double,
-        columnDepth: Double,
-        effectiveDepth: Double,
-        isEdgeColumn: Boolean = false,
-        isCornerColumn: Boolean = false
-    ): Double {
-        InputGuard.positive("columnWidth", columnWidth)
-        InputGuard.positive("columnDepth", columnDepth)
-        InputGuard.positive("effectiveDepth", effectiveDepth)
-
-        // ECP 203 §4-2-2-3: Critical section at d/2 from column face
-        val c1 = columnWidth
-        val c2 = columnDepth
-        val d = effectiveDepth
-
-        val bo = when {
-            isCornerColumn -> {
-                // Corner column: two-sided perimeter
-                (c1 + d) + (c2 + d)
-            }
-            isEdgeColumn -> {
-                // Edge column: three-sided perimeter
-                c1 + 2.0 * d + 2.0 * (c2 + d)
-            }
-            else -> {
-                // Interior column: four-sided perimeter
-                2.0 * (c1 + c2) + 4.0 * d
-            }
-        }
-        InputGuard.finite("punchingPerimeter", bo)
-        return bo
-    }
+    // No punching-perimeter helper stands here. ECP 203-2025 4-2-2-3 draws the critical section at d/2 from the
+    // column faces, so the length of the drawn shapes is: interior 2(c1 + d) + 2(c2 + d), edge c1 + 2c2 + 2d, corner
+    // c1 + c2 + d. The helper that stood here returned c1 + 2c2 + 4d for an edge column and c1 + c2 + 2d for a corner
+    // column, neither of which is a drawn shape, and nothing called it: this page takes no column-position input, so it
+    // has no way to say a column sits at an edge or a corner. The perimeter in use is built where the margins are known
+    // (ECPCombinedFooting) and is truncated at the footing edge there.
 
     /**
      * ترتيب الركائز في القبعة
