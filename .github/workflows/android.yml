@@ -86,8 +86,18 @@ jobs:
       # Lint always runs to completion so the report exists for the budget
       # check and the uploaded artifacts, even when errors are found.
       - name: Run Android Lint
-        run: ./gradlew lintFreeDebug --no-daemon
-        continue-on-error: true
+        # No continue-on-error. With it, a failing Gradle run still reported
+        # success, so a build error read as a lint result. The step now proves
+        # the report it is graded on exists before it claims anything.
+        run: |
+          set -euo pipefail
+          ./gradlew lintFreeDebug --no-daemon
+          REPORT=app/build/reports/lint-results-freeDebug.xml
+          if [ ! -f "$REPORT" ]; then
+            echo "::error::lintFreeDebug produced no report at $REPORT; this step has no lint result to report"
+            exit 1
+          fi
+          echo "Lint report written to $REPORT"
 
       # Ratchet: fail only when errors exceed the budget recorded in
       # .github/lint-error-budget, so NEW lint errors block the build while
@@ -97,7 +107,7 @@ jobs:
         run: |
           REPORT=app/build/reports/lint-results-freeDebug.xml
           if [ ! -f "$REPORT" ]; then
-            echo "::error::Lint report not found at $REPORT - lint did not run to completion (build/configuration failure)"
+            echo "::error::The lint report $REPORT does not exist, so the error budget cannot be evaluated. This is not a lint finding and not a budget overrun: the lint run itself produced no report."
             exit 1
           fi
           ERRORS=$(grep -c 'severity="Error"' "$REPORT" || true)
