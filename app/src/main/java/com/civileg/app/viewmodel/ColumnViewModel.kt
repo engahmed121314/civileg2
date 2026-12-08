@@ -11,7 +11,10 @@ import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.exposure.CoverOutcome
 import com.civileg.app.domain.calculations.exposure.EcpCarbonationCondition
+import com.civileg.app.domain.calculations.exposure.CoverInputMissing
+import com.civileg.app.domain.calculations.exposure.CoverInputsOutcome
 import com.civileg.app.domain.calculations.exposure.EcpColumnCover
+import com.civileg.app.domain.calculations.exposure.EcpCoverInputs
 import com.civileg.app.domain.calculations.exposure.EcpExposureClass
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter
@@ -349,24 +352,31 @@ class ColumnViewModel @Inject constructor(
         // is open, because the alternative is a flat 40 mm that no table gives.
         val coverOutcome: CoverOutcome.Cover? =
             if (state.designCode == DesignCode.ECP) {
-                val exposureClass = state.exposureClass
-                val condition = state.durabilityCondition
-                if (exposureClass == null || condition == null) {
-                    _uiState.update {
-                        it.copy(
-                            result = null, snapshot = null, validationReport = null, validation = null,
-                            errors = emptyList(),
-                            coverRefusal = if (exposureClass == null) CoverRefusal.ExposureClassMissing
-                            else CoverRefusal.DurabilityConditionMissing
-                        )
+                // Which question is still open is a pure function with its own test, not a null check buried here: a
+                // guard nothing compiles and no test can fail is a guard nobody knows exists.
+                val coverInputs = when (
+                    val resolved = EcpCoverInputs.resolve(state.exposureClass, state.durabilityCondition, fcuVal)
+                ) {
+                    is CoverInputsOutcome.Missing -> {
+                        _uiState.update {
+                            it.copy(
+                                result = null, snapshot = null, validationReport = null, validation = null,
+                                errors = emptyList(),
+                                coverRefusal = when (resolved.missing) {
+                                    CoverInputMissing.ExposureClass -> CoverRefusal.ExposureClassMissing
+                                    CoverInputMissing.DurabilityCondition -> CoverRefusal.DurabilityConditionMissing
+                                }
+                            )
+                        }
+                        return
                     }
-                    return
+                    is CoverInputsOutcome.Ready -> resolved.inputs
                 }
                 when (val outcome = EcpColumnCover.cover(
-                    exposureClass = exposureClass,
-                    fcuNmm2 = fcuVal,
+                    exposureClass = coverInputs.exposureClass,
+                    fcuNmm2 = coverInputs.fcuNmm2,
                     largestBarDiaMm = dia.toDouble(),
-                    durability = condition.durability
+                    durability = coverInputs.durability
                 )) {
                     is CoverOutcome.Cover -> outcome
                     is CoverOutcome.Refused -> {
