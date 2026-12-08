@@ -67,8 +67,9 @@ fun MomentShearForceDiagram(
     // ── Code-reference annotation ──────────────────────────────────────────
     // ECP 203: γ_f = 1.4D + 1.6L, moment coefficients per ECP
     // ACI 318:  γ_f = 1.2D + 1.6L, moment coefficients per ACI
-    // SBC 304: γ_f = 1.2D + 1.6L (same as ACI)
-    // Note: load factors are already applied via designCode.getDeadLoadFactor/getLiveLoadFactor
+    // SBC 304:  γ_f = 1.4D + 1.7L (Table 5.3.1 Eq 5.3.1b); the reduced 1.2D + 1.6L is that table's note [1] and
+    // needs a special inspection professional approved by the authority having jurisdiction, so SBC does not share ACI's pair.
+    // The factors come from designCode.getDeadLoadFactor/getLiveLoadFactor, not from this comment.
     val codeLabel = designCode.version  // e.g. "ECP 203 (edition not verified)"
 
     val txtBendingTitle = stringResource(R.string.msf_bending_title)
