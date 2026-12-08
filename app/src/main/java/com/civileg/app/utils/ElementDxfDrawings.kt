@@ -1098,8 +1098,9 @@ object ElementDxfDrawings {
                     val legAvail = xL - coverMm
                     hookLegMm = minOf(legWant, legAvail)
                     hookFits = legAvail >= legWant
-                    ex.addPolyline(listOf(xL to topY, xL to footY, (xL - hookLegMm) to footY), "0_DOWEL")
-                    ex.addPolyline(listOf(xR to topY, xR to footY, (xR + hookLegMm) to footY), "0_DOWEL")
+                    // The dowel diameter is the column's own bar diameter, read here where it is in scope.
+                    ex.barWithBends(listOf(xL to topY, xL to footY, (xL - hookLegMm) to footY), cdat.barDiaMm, 1.0, "0_DOWEL")
+                    ex.barWithBends(listOf(xR to topY, xR to footY, (xR + hookLegMm) to footY), cdat.barDiaMm, 1.0, "0_DOWEL")
                     embedMm = thicknessMm - footY
                     // lines only: the helper rotates its text onto the dowel. Values are written unrotated to the right.
                     if (lapMm != null) {
@@ -1250,7 +1251,7 @@ object ElementDxfDrawings {
         }
         if (dowelsOk) {
             val dbC = cdat.barDiaMm
-            anchorNotes += "Column dowels ${cdat.barCount} Ø${fmt(dbC)} from the column data, run down to the top of the mesh with a 90 deg hook at the foot, leg " + fmt(hookLegMm) + " mm (12 db, SBC 304-CR-2018 Table 25.3.1)" + (if (hookFits) "" else ": 12 db = ${fmt(12.0 * dbC)} mm does not fit between the dowel and the footing edge, leg drawn shortened") + ". Bend radius not drawn; PRELIMINARY"
+            anchorNotes += "Column dowels ${cdat.barCount} Ø${fmt(dbC)} from the column data, run down to the top of the mesh with a 90 deg hook at the foot, leg " + fmt(hookLegMm) + " mm (12 db, SBC 304-CR-2018 Table 25.3.1)" + (if (hookFits) "" else ": 12 db = ${fmt(12.0 * dbC)} mm does not fit between the dowel and the footing edge, leg drawn shortened") + ". PRELIMINARY"
             if (lapMm != null) anchorNotes += "Dowel lap above the footing: ls = ${fmt(lapMm)} mm (SBC 304-CR-2018 25.5.5.1(a), compression lap, fy up to 420 MPa)"
             if (haveMat) {
                 if (code == "ECP") {
@@ -1454,7 +1455,7 @@ object ElementDxfDrawings {
             if (topCount > 0) {
                 markNotes += "3 TOP LONG. $topCount x D${fmt(topDiaMm)}, L = $topLenText MM"
                 markNotes += "(COVER TO COVER, ONE HOOK: DESIGN REFERENCE, ECP 203-2025 T4-7)"
-                markNotes += "CUT LENGTH EXCLUDES THE BEND ARC: NOT A FABRICATION LENGTH"
+                markNotes += "CUT LENGTH INCLUDES THE BEND DEDUCTION; THE BEND ARC IS DRAWN AT THE BEND DIAMETER"
             }
         }
         ex.notes(
@@ -2144,7 +2145,7 @@ object ElementDxfDrawings {
         val y0 = off * ny
         val x1 = runMm + off * nx
         val y1 = totalRise + off * ny
-        ex.addPolyline(listOf(x0 to (y0 + hook), x0 to y0, x1 to y1, x1 to (y1 + hook)), "0_REBAR_BOTTOM", closed = false)
+        ex.barWithBends(listOf(x0 to (y0 + hook), x0 to y0, x1 to y1, x1 to (y1 + hook)), barDiaMm, 1.0, "0_REBAR_BOTTOM")
         // Top bars at both supports (the design reference Sec 1-1: hooked top bar at the support and into the landing).
         // Size from the calc (ECP 203-2025 Eq. 6-2); extension = max(L/4 of the flight length, development length per ECP 4-2-5-1).
         if (topBarDiaMm > 0.0) {
@@ -2152,10 +2153,10 @@ object ElementDxfDrawings {
             val ext = if (topExtensionMm > 0.0) topExtensionMm.coerceAtMost(barLen / 2.0) else (barLen / 4.0).coerceAtMost(barLen / 2.0)
             val tx0 = ot * nx
             val ty0 = ot * ny
-            ex.addPolyline(listOf(tx0 to (ty0 - hook), tx0 to ty0, ext * ux + tx0 to ext * uy + ty0), "0_REBAR_TOP", closed = false)
+            ex.barWithBends(listOf(tx0 to (ty0 - hook), tx0 to ty0, ext * ux + tx0 to ext * uy + ty0), topBarDiaMm, 1.0, "0_REBAR_TOP")
             val sx = (barLen - ext) * ux + tx0
             val sy = (barLen - ext) * uy + ty0
-            ex.addPolyline(listOf(sx to sy, runMm + tx0 to totalRise + ty0, runMm + tx0 to (totalRise + ty0 - hook)), "0_REBAR_TOP", closed = false)
+            ex.barWithBends(listOf(sx to sy, runMm + tx0 to totalRise + ty0, runMm + tx0 to (totalRise + ty0 - hook)), topBarDiaMm, 1.0, "0_REBAR_TOP")
         }
         // Step bar at every step: up the riser and along the tread nose (the design reference: one bar per step with links).
         if (stepBarDiaMm > 0.0) {
@@ -2163,7 +2164,7 @@ object ElementDxfDrawings {
                 val xs = i * stepRun + coverMm
                 val yTop = waistThicknessMm + (i + 1) * riseMm - coverMm
                 val yBase = waistThicknessMm + i * riseMm - coverMm
-                ex.addPolyline(listOf(xs to (yBase.coerceAtLeast(0.0)), xs to yTop, (i + 1) * stepRun - coverMm to yTop), "0_REBAR_DISTRIBUTION", closed = false)
+                ex.barWithBends(listOf(xs to (yBase.coerceAtLeast(0.0)), xs to yTop, (i + 1) * stepRun - coverMm to yTop), stepBarDiaMm, 1.0, "0_REBAR_DISTRIBUTION")
             }
         }
         // Landing bottom bar (preliminary design) with hooks.
@@ -3172,6 +3173,73 @@ object ElementDxfDrawings {
      * length of each straight segment and its mark number. Under the cells a bar schedule table gives mark, diameter,
      * developed length, spacing and count. Explanatory notes belong in the drawing's review notes, not in the panel.
      */
+    /**
+     * Draws one bar as it will be bent: the straight legs, with an arc of the bend diameter at every corner between
+     * them instead of a square corner.
+     *
+     * The radius is the inside radius the bend table gives this bar ([Detailing.mainBendDia] / 2), so what is drawn
+     * and the cut length the schedule prints come from one table. The legs are trimmed back to the arc tangents and
+     * [pts] itself is untouched: every cut length is computed from the path by [Detailing.cutLength] and never from
+     * what is drawn here, so drawing the arc cannot move a number.
+     *
+     * [scale] is model millimetres to drawing units - 1.0 on a sheet drawn at model size, the shape panel's own
+     * scale for a shape sketch.
+     */
+    private fun DxfExporter.barWithBends(
+        pts: List<Pair<Double, Double>>,
+        dbMm: Double,
+        scale: Double,
+        layer: String
+    ) {
+        val r = if (dbMm > 0.0) Detailing.mainBendDia(dbMm) / 2.0 * scale else 0.0
+        if (pts.size < 3 || r <= 1e-9) { addPolyline(pts, layer, closed = false); return }
+        val startAt = ArrayList(pts)
+        val endAt = ArrayList(pts)
+        val arcs = ArrayList<DoubleArray>(pts.size)
+        for (i in 1 until pts.size - 1) {
+            val v = pts[i]
+            val ax = pts[i - 1].first - v.first
+            val ay = pts[i - 1].second - v.second
+            val bx = pts[i + 1].first - v.first
+            val by = pts[i + 1].second - v.second
+            val la = kotlin.math.hypot(ax, ay)
+            val lb = kotlin.math.hypot(bx, by)
+            if (la < 1e-9 || lb < 1e-9) continue
+            val u1x = ax / la; val u1y = ay / la       // back along the incoming leg
+            val u2x = bx / lb; val u2y = by / lb       // along the outgoing leg
+            val phi = kotlin.math.acos((u1x * u2x + u1y * u2y).coerceIn(-1.0, 1.0))
+            if (phi < 1e-6 || kotlin.math.PI - phi < 1e-6) continue   // straight through: no bend to draw
+            val half = phi / 2.0
+            // Tangent length for the inside radius, capped at half a leg so two bends on a short leg cannot overlap.
+            val tangent = minOf(r / kotlin.math.tan(half), minOf(la, lb) * 0.5)
+            if (tangent <= 1e-9) continue
+            val re = tangent * kotlin.math.tan(half)
+            val t1x = v.first + u1x * tangent; val t1y = v.second + u1y * tangent
+            val t2x = v.first + u2x * tangent; val t2y = v.second + u2y * tangent
+            val bxv = u1x + u2x; val byv = u1y + u2y
+            val lbis = kotlin.math.hypot(bxv, byv)
+            if (lbis < 1e-9) continue
+            val cd = re / kotlin.math.sin(half)
+            val cx = v.first + bxv / lbis * cd
+            val cy = v.second + byv / lbis * cd
+            endAt[i] = t1x to t1y
+            startAt[i] = t2x to t2y
+            val a1 = Math.toDegrees(kotlin.math.atan2(t1y - cy, t1x - cx))
+            val a2 = Math.toDegrees(kotlin.math.atan2(t2y - cy, t2x - cx))
+            val ccw = ((a2 - a1) % 360.0 + 360.0) % 360.0
+            // An arc is written counter-clockwise, so the shorter sweep is the one that goes round the inside.
+            arcs.add(if (ccw <= 180.0) doubleArrayOf(cx, cy, re, a1, a2) else doubleArrayOf(cx, cy, re, a2, a1))
+        }
+        for (k in 0 until pts.size - 1) {
+            val a = startAt[k]
+            val b = endAt[k + 1]
+            if (kotlin.math.hypot(b.first - a.first, b.second - a.second) > 1e-9) {
+                addLine2D(a.first, a.second, b.first, b.second, layer)
+            }
+        }
+        arcs.forEach { addArc(it[0], it[1], it[2], it[3], it[4], layer) }
+    }
+
     fun barShapesPanel(ex: DxfExporter, left: Double, top: Double, width: Double, height: Double, shapes: List<BarShape>, heading: String) {
         if (shapes.isEmpty()) return
         // A schedule is read by mark, so the rows print in mark order whatever order the take-off produced them in.
@@ -3204,7 +3272,7 @@ object ElementDxfDrawings {
             val ox = left + width * 0.13 - xs.min() * sc
             val oy = cTop - th * 1.4 - areaH + (areaH - bh * sc) / 2.0 - ys.min() * sc
             val pts = dp.map { (ox + it.first * sc) to (oy + it.second * sc) }
-            ex.addPolyline(pts, "0_REBAR_BOTTOM", closed = false)
+            ex.barWithBends(pts, sh.diameterMm, sc, "0_REBAR_BOTTOM")
             for (k in 0 until sh.path.size - 1) {
                 val (x1, y1) = sh.path[k]
                 val (x2, y2) = sh.path[k + 1]
