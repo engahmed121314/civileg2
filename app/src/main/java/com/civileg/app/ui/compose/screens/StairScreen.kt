@@ -220,6 +220,12 @@ fun StairScreen(
                                 onClick = {
                                     if (selectedType != type) viewModel.clearResult()
                                     selectedType = type
+                                    // A step model has no support condition to declare: keep the
+                                    // declaration only where a model reads it.
+                                    if (type == CalculatorEngine.StairType.CANTILEVER ||
+                                        type == CalculatorEngine.StairType.SPIRAL) {
+                                        supportCondition = StairSupportCondition.UNSPECIFIED
+                                    }
                                     expandedType = false
                                 }
                             )
@@ -258,17 +264,26 @@ fun StairScreen(
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppText(stringResource(R.string.st_support_cond))
-                    StairSupportCondition.values().forEach { condition ->
-                        FilterChip(
-                            selected = supportCondition == condition,
-                            onClick = { supportCondition = condition; viewModel.clearResult() },
-                            label = { AppText(when (condition) {
-                                StairSupportCondition.UNSPECIFIED -> stringResource(R.string.st_sup_unspec)
-                                StairSupportCondition.SIMPLY_SUPPORTED -> stringResource(R.string.st_sup_simple)
-                                StairSupportCondition.CONTINUOUS_OVER_LANDING -> stringResource(R.string.st_sup_cont)
-                            }) }
-                        )
+                    val stepModel = selectedType == CalculatorEngine.StairType.CANTILEVER ||
+                        selectedType == CalculatorEngine.StairType.SPIRAL
+                    if (stepModel) {
+                        // The step models do not read a support condition. Offering the chips would
+                        // collect a declaration no analysis uses, and the results page would print it
+                        // beside a cantilever design as if it were the design basis.
+                        AppText(stringResource(R.string.st_sup_no_condition))
+                    } else {
+                        AppText(stringResource(R.string.st_support_cond))
+                        StairSupportCondition.values().forEach { condition ->
+                            FilterChip(
+                                selected = supportCondition == condition,
+                                onClick = { supportCondition = condition; viewModel.clearResult() },
+                                label = { AppText(when (condition) {
+                                    StairSupportCondition.UNSPECIFIED -> stringResource(R.string.st_sup_unspec)
+                                    StairSupportCondition.SIMPLY_SUPPORTED -> stringResource(R.string.st_sup_simple)
+                                    StairSupportCondition.CONTINUOUS_OVER_LANDING -> stringResource(R.string.st_sup_cont)
+                                }) }
+                            )
+                        }
                     }
                     Row(
                         modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = landingDeclared, role = Role.Checkbox, onValueChange = { landingDeclared = it; viewModel.clearResult() }),
@@ -558,12 +573,21 @@ fun StairScreen(
                         Column(modifier = Modifier.padding(16.dp)) {
                             // Printed for every result, UNSPECIFIED included: the row used to be
                             // suppressed in exactly the case where the engine applied a fallback, which
-                            // is the case a reader has to see the declared support for.
-                            ResultRow(stringResource(R.string.st_support_cond), stringResource(when (res.supportCondition) {
+                            // is the case a reader has to see the declared support for. A step model
+                            // reads no support condition, so a declaration restored with an older design
+                            // is printed with that qualifier instead of as a design basis.
+                            val declaredSupport = stringResource(when (res.supportCondition) {
                                 StairSupportCondition.UNSPECIFIED -> R.string.st_sup_unspec
                                 StairSupportCondition.SIMPLY_SUPPORTED -> R.string.st_sup_simple
                                 StairSupportCondition.CONTINUOUS_OVER_LANDING -> R.string.st_sup_cont
-                            }))
+                            })
+                            val stepModelResult = res.type == CalculatorEngine.StairType.CANTILEVER ||
+                                res.type == CalculatorEngine.StairType.SPIRAL
+                            ResultRow(
+                                stringResource(R.string.st_support_cond),
+                                if (stepModelResult) declaredSupport + " " + stringResource(R.string.st_sup_not_used)
+                                else declaredSupport
+                            )
                             if (designUsable) {
                             ResultRow(stringResource(R.string.stair_slab_thickness), "${res.thickness.toInt()} mm")
                             ResultRow(stringResource(R.string.stair_main_reinforcement), res.reinforcement.barString)
