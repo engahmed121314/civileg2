@@ -268,6 +268,7 @@ class SBCPileFoundation : PileFoundationDesign {
         // PILE-02: spacing below the printed minimum keeps the page out of SAFE (the warning text stays).
         val overallSafe = axialOk && lateralOk && (settlement.computed && settlement.isOk) && pileReinf.isSafe &&
             !capModelNA && capResult.punchingShearOk && capResult.beamShearOk && !capResult.flexureOverReinforced &&
+            capResult.pilePunchingOk &&
             concreteUtil <= 1.0 &&
             inputPrompts.isEmpty() && !com.civileg.app.domain.pileSpacingBlocksSafety(input)
         if (capResult.flexureOverReinforced) warnings.add(
@@ -463,7 +464,7 @@ class SBCPileFoundation : PileFoundationDesign {
             beamOk = beamShearStress <= beamShearCapacity
 
             // ── Pile punching: governing pile through the cap, section d/2 from the pile (ACI 22.6.4.1), same stress limits ──
-            pilePunch = PileCapStatics.pilePunching(layout, reactions, dPile, dCap, capWidth, capLength) { perim, sides ->
+            pilePunch = PileCapStatics.pilePunching(layout, reactions, dPile, dCap, capWidth, capLength, cite = "SBC 304") { perim, sides ->
                 val beta1 = 1.0  // equivalent square pile
                 val alphaS = when (sides) { 0 -> 40.0; 1 -> 30.0; else -> 20.0 }
                 PHI_SHEAR * minOf(0.33, 0.17 * (1.0 + 2.0 / beta1), 0.083 * (2.0 + alphaS * dCap / perim)) * sqrt(fpc)
