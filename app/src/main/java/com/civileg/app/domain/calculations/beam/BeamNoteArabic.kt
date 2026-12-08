@@ -53,9 +53,17 @@ object BeamNoteArabic {
         if (text.startsWith("Lever arm discriminant")) {
             return "مميز ذراع العزم ≤ 0 — يُستخدم z = 0.7d (ECP 203-2025 البند 4-2-1-2-4-د؛ مطلوب تسليح مزدوج)"
         }
+        if (text.startsWith("The section is past its singly reinforced capacity")) {
+            return "المقطع يتجاوز قدرته بتسليح الشد فقط: هذا العزم يحتاج حديد ضغط أو مقطعاً أكبر، ويُطبع العزم المؤثر " +
+                "والمقاومة عند أقصى نسبة تسليح مسموحة في كارت الانحناء"
+        }
         if (text.startsWith("Minimum reinforcement applied per ECP 203-2025")) {
             return "طُبِّق أقل حديد وفق ECP 203-2025 البند 4-2-1-2-4-ج فقرة 1: معادلة 4-9 على b×d، " +
                 "وأرضية النسبة المئوية على مساحة القطاع الخرساني الفعلي Ac = b×h"
+        }
+        MIN_APPLIED.matchEntire(text)?.let { m ->
+            return "طُبِّق أقل حديد: As,min = ρ_min b d = ${m.groupValues[1]}% × ${m.groupValues[2]} × " +
+                "${m.groupValues[3]} = ${m.groupValues[4]} مم² (الحد الأدنى حكم على المطلوب)"
         }
 
         // ── Bar layout: an app rule, said as one ──
@@ -382,6 +390,8 @@ object BeamNoteArabic {
         return null
     }
 
+    private val MIN_APPLIED =
+        Regex("""^Minimum reinforcement applied: As,min = ρ_min b d = ([\d.]+)% × ([\d.]+) × ([\d.]+) = ([\d.]+) mm²$""")
     private val MIN_REINFORCEMENT = Regex("""^Minimum reinforcement applied per (.+) — ρ_min = max\(0\.25√f'c/fy, 1\.4/fy\)$""")
     private val ADV_MIN_ROW = Regex("""Minimum reinforcement applied: ρ_min = ([0-9.]+)% of b d, As,min = ([0-9]+) mm²""")
     private val AS_MIN_ROW = Regex("""Minimum reinforcement applied: As,min = ρ_min b d = ([0-9.]+)% × [0-9]+ × [0-9]+ = ([0-9]+) mm²""")
