@@ -768,16 +768,19 @@ class ACIAdvancedSlab {
         fcPrime: Double,
         totalLoad: Double
     ): ShearCheckResult {
+        // Every span on this page is entered in metres, which is what the field label says and what the flexure
+        // branches use. Dividing by a thousand here made the demand a thousand times low for every slab type, so
+        // the shear row was a pass on a number no panel produces.
         val span = when (slab) {
-            is SlabType.OneWay -> slab.span / 1000.0
-            is SlabType.Solid -> slab.shortSpan / 1000.0
-            is SlabType.TwoWay -> slab.shortSpan / 1000.0
-            is SlabType.FlatPlate -> slab.panelLength / 1000.0
-            is SlabType.FlatSlab -> slab.panelLength / 1000.0
-            is SlabType.Hordi -> slab.span / 1000.0
-            is SlabType.Waffle -> slab.shortSpan / 1000.0
-            is SlabType.PostTensioned -> slab.shortSpan / 1000.0
-            is SlabType.Precast -> slab.length / 1000.0
+            is SlabType.OneWay -> slab.span
+            is SlabType.Solid -> slab.shortSpan
+            is SlabType.TwoWay -> slab.shortSpan
+            is SlabType.FlatPlate -> slab.panelLength
+            is SlabType.FlatSlab -> slab.panelLength
+            is SlabType.Hordi -> slab.span
+            is SlabType.Waffle -> slab.shortSpan
+            is SlabType.PostTensioned -> slab.shortSpan
+            is SlabType.Precast -> slab.length
         }
 
         val thickness = when (slab) {

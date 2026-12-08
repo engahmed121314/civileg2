@@ -130,4 +130,36 @@ class ACIAdvancedSlabTest {
         assertTrue("a 6 mm span cannot carry a 300 mm minimum thickness", f.minThickness < 1.0)
         assertTrue("and its utilization is numerically meaningless", f.utilizationRatio < 1e-3)
     }
+
+    /**
+     * The shear demand used to be computed on the span divided by a thousand, so a 6.0 m panel reported
+     * appliedShear = 0.0378 kN/m against a capacity of 144.9 and passed on a number no panel produces.
+     *
+     * Hand: the engine's factored load for dead 6.0 and live 3.0 is 1.4 x (6.0 + 3.0) = 12.6 kN/m2, so
+     * Vu = wu l / 2 = 12.6 x 6.0 / 2 = 37.8 kN/m for every slab type on the page. Executed against the engine
+     * after the fix, all three report 37.8.
+     */
+    @Test
+    fun theShearDemandIsTheRealShearOnTheRealSpan() {
+        val hand = 37.8
+        val cases = listOf(
+            "OneWay" to SlabType.OneWay(thickness = 200.0, span = 6.0, width = 4.0),
+            "Solid" to SlabType.Solid(thickness = 200.0, shortSpan = 6.0, longSpan = 7.0, supportConditions = supportConditions),
+            "TwoWay" to SlabType.TwoWay(thickness = 200.0, shortSpan = 6.0, longSpan = 7.0, supportConditions = supportConditions)
+        )
+        for ((name, slab) in cases) {
+            val c = engine.designSlab(slab, 30.0, 400.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE).shearCheck
+            assertEquals("$name: Vu must be the shear on the 6.0 m span", hand, c.appliedShear, 0.1)
+        }
+    }
+
+    /** And a span read as millimetres is now visibly impossible instead of silently passing: 6000 m is not a design. */
+    @Test
+    fun aSpanTypedInMillimetresDoesNotPassTheShearCheck() {
+        val c = engine.designSlab(
+            SlabType.OneWay(thickness = 200.0, span = 6000.0, width = 4.0),
+            30.0, 400.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE
+        ).shearCheck
+        assertTrue("a 6000 m span cannot pass", !c.isSafe)
+    }
 }
