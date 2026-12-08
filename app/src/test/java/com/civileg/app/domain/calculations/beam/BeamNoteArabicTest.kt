@@ -70,7 +70,7 @@ class BeamNoteArabicTest {
         val shown = BeamNoteArabic.notes(
             listOf(
                 "ECP 203: Section 4-2-1 (clause not verified)",
-                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-ح item 1, Eq 4-9 (ratios on b x d)"
+                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-ج item 1: Eq 4-9 on b x d, the percentage floor on the gross area Ac = b x h"
             )
         )
         assertEquals(1, shown.size)
