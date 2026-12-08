@@ -109,24 +109,24 @@ object ColumnBarFit {
         val asProv = n * a
         val rho = asProv / ag * 100.0
         val (rMin, rMax) = ratioLimits(i.code)
-        val src = if (i.code == Code.ECP) "the design reference / ECP 203-2025" else "SBC 304-CR 2018 25.2.3"
+        val src = if (i.code == Code.ECP) "ECP 203-2025" else "SBC 304-CR 2018 25.2.3"
         val notes = mutableListOf<String>()
         var countErr: String? = null
         var diaErr: String? = null
 
-        if (d !in DIAMETERS) diaErr = "Bar diameter ${d} mm is not in the table 12, 16, 18, 20, 22, 25 mm (the design reference)."
+        if (d !in DIAMETERS) diaErr = "Bar diameter ${d} mm is not in the table 12, 16, 18, 20, 22, 25 mm."
         if (n < minBars(i.code, i.circular))
             countErr = "At least ${minBars(i.code, i.circular)} bars are required for a ${if (i.circular) "circular" else "rectangular"} column (" +
                 (if (i.code == Code.ECP) "the design reference" else "SBC 304-CR 2018 10.7.3.1") + ")."
         else if (n % 2 != 0)
-            countErr = "The number of bars must be even and symmetric about the C.G. (the design reference): use ${n + 1}."
+            countErr = "The number of bars must be even and symmetric about the C.G.: use ${n + 1}."
         else if (n > maxFit)
             countErr = "$n bars of dia $d mm do not fit: the perimeter takes at most $maxFit at ${"%.0f".format(mc)} mm clear spacing ($src)."
         else if (mx != null && n < minForSpacing)
-            countErr = "$n bars of dia $d mm leave more than ${"%.0f".format(mx)} mm clear between bars (the design reference): use at least $minForSpacing."
+            countErr = "$n bars of dia $d mm leave more than ${"%.0f".format(mx)} mm clear between bars: use at least $minForSpacing."
         if (countErr == null && rho > rMax + 1e-9)
             countErr = "Steel ratio ${"%.2f".format(rho)}% is above the ${"%.0f".format(rMax)}% maximum (" +
-                (if (i.code == Code.ECP) "the design reference / ECP 203-2025" else "SBC 304-CR 2018 10.6.1.1") + ")."
+                (if (i.code == Code.ECP) "ECP 203-2025" else "SBC 304-CR 2018 10.6.1.1") + ")."
         if (countErr == null && rho < rMin - 1e-9)
             countErr = "Steel ratio ${"%.2f".format(rho)}% is below the ${"%.0f".format(rMin)}% minimum (SBC 304-CR 2018 10.6.1.1)."
         if (countErr == null && asProv + 1e-6 < i.asRequiredMm2)
