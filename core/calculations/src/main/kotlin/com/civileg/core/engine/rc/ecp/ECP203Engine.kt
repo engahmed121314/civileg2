@@ -189,8 +189,9 @@ object ECP203Engine {
         val quN = input.quKn * 1000.0
 
         val quMpa = quN / (b * d)
+
         val qcuMpa = 0.16 * sqrt(fcu / GAMMA_C) // ECP 203-2025 Eq (4-29)
-        val quMaxMpa = min(4.0, 0.70 * sqrt(fcu / GAMMA_C)) // ECP 203 Cl. 4-2-3-2
+        val quMaxMpa = min(4.0, 0.70 * sqrt(fcu / GAMMA_C)) // ECP 203-2025 Eq (4-27), Table (4-3)
 
         if (quMpa > quMaxMpa) {
             throw SectionUnsafeShearException(
