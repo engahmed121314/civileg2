@@ -670,11 +670,11 @@ fun ColumnScreen(
                                     result.reinforcement.numBars,
                                     result.reinforcement.diameter.toDouble(),
                                     result.columnType.contains("CIRCULAR", ignoreCase = true),
-                                    com.civileg.app.domain.calculations.column.ColumnCover.mm(result.code)
+                                    result.effectiveCoverMm
                                 ),
                                 tieDia = result.stirrups.diameter.toDouble(),
                                 tieSpacing = result.stirrups.spacing.toDouble(),
-                                cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(result.code),
+                                cover = result.effectiveCoverMm,
                                 isSpiral = false,
                                 sectionType = if (result.columnType.contains("CIRCULAR", ignoreCase = true)) "Circular" else "Rectangular",
                                 zones = result.stirrups.zones.map { com.civileg.app.domain.entities.StirrupZone(it.name, it.startLocation, it.endLocation, it.spacing, it.numLegs, it.diameter, it.description) },
@@ -715,11 +715,11 @@ fun ColumnScreen(
                             result.reinforcement.numBars,
                             result.reinforcement.diameter.toDouble(),
                             result.columnType.contains("CIRCULAR", ignoreCase = true),
-                            com.civileg.app.domain.calculations.column.ColumnCover.mm(result.code)
+                            result.effectiveCoverMm
                         ),
                         tieDia = result.stirrups.diameter.toDouble(),
                         tieSpacing = result.stirrups.spacing.toDouble(),
-                        cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(result.code),
+                        cover = result.effectiveCoverMm,
                         isSpiral = false,
                         sectionType = if (result.columnType.contains("CIRCULAR", ignoreCase = true)) "Circular" else "Rectangular",
                         zones = result.stirrups.zones.map { StirrupZone(it.name, it.startLocation, it.endLocation, it.spacing, it.numLegs, it.diameter, it.description) },
@@ -873,6 +873,13 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
             
             ResultDataRow(stringResource(R.string.column_applied_pu), "${String.format("%.1f", result.appliedAxial)} kN")
             ResultDataRow(stringResource(R.string.column_axial_capacity), result.axialCapacityLabel)
+            // The cover the section was built from, with the table and row that decided it: a bare number cannot tell
+            // the reader whether the app chose it or the code did.
+            ResultDataRow(
+                stringResource(R.string.cover_label),
+                String.format(java.util.Locale.US, "%.0f", result.effectiveCoverMm) + " mm" +
+                    (result.coverBasis?.let { " ($it)" } ?: "")
+            )
             if (!result.slendernessAssessed) {
                 // Not assessed is a state of its own: printing a lambda and a "short" tag from a result that was never
                 // checked is the failure this row exists to prevent. The sentence is built from string resources, so it

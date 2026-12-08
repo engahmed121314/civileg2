@@ -55,6 +55,8 @@ data class ColumnOutputModel(
     val reinforcementText: String,
     val stirrupsText: String,
     val coverMm: Double,
+    /** The table and row that decided [coverMm], or null on a record saved before the cover was an input. */
+    val coverBasis: String? = null,
     val concreteVolumeText: String,
     val steelWeightText: String,
     val bbsStatusText: String
@@ -68,7 +70,8 @@ data class ColumnOutputModel(
             appliedPuText = f("%.1f", r.appliedAxial) + " kN",
             reinforcementText = r.reinforcement.barString,
             stirrupsText = r.stirrups.description,
-            coverMm = ColumnCover.mm(r.code),
+            coverMm = r.effectiveCoverMm,
+            coverBasis = r.coverBasis,
             concreteVolumeText = f("%.3f", r.concreteVolume) + " m3",
             steelWeightText = f("%.1f", r.steelWeight) + " kg",
             bbsStatusText = bbsStatus(r)

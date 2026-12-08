@@ -668,6 +668,10 @@ class ColumnViewModel @Inject constructor(
                 }
                 val resultsMap = mutableMapOf(
                     "Status" to out.status.label,
+                    // The cover the section was built from, with the table and row that decided it: a bare number
+                    // cannot tell the reader whether the app chose it or the code did.
+                    "Concrete Cover" to String.format(java.util.Locale.US, "%.0f", out.coverMm) + " mm" +
+                        (out.coverBasis?.let { " ($it)" } ?: ""),
                     "Axial Capacity" to out.axialCapacityText,
                     "Reinforcement" to res.reinforcement.barString,
                     "Stirrups" to if (res.shearOnAxisKn > 0.0) "${res.stirrups.description} (from the column rules, not from the shear above)" else res.stirrups.description,
