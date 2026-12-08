@@ -934,8 +934,18 @@ val ACI_PT_PARAMS = PTCodeParams(
     flexureBlockCoeff = 0.85
 )
 
-/** معاملات SBC 304-2018 (يتبع ACI) */
-val SBC_PT_PARAMS = ACI_PT_PARAMS.copy(code = DesignCode.SBC)
+/**
+ * SBC 304 Table 5.3.1 Eq (5.3.1b): U = 1.4D + 1.7L + 0.5(Lr or R), and this page has no roof live or rain
+ * input, so the last term is zero. The reduced 1.2D + 1.6L of note 1 to (5.3.1b) is allowed only when a
+ * special inspection professional is employed and approved by the authority having jurisdiction, and the
+ * page records nothing about that condition, so it is not offered. Everything else is the ACI text that
+ * SBC 304 adopts; the factors were the one row that is SBC's own.
+ */
+val SBC_PT_PARAMS = ACI_PT_PARAMS.copy(
+    code = DesignCode.SBC,
+    deadFactor = 1.40,
+    liveFactor = 1.70
+)
 
 
 /**

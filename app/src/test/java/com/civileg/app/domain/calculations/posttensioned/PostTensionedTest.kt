@@ -1,7 +1,9 @@
 package com.civileg.app.domain.calculations.posttensioned
 
 import com.civileg.app.domain.calculations.aci.ACIPostTensioned
+import com.civileg.app.domain.calculations.base.posttensioned.ACI_PT_PARAMS
 import com.civileg.app.domain.calculations.base.posttensioned.ECP_PT_PARAMS
+import com.civileg.app.domain.calculations.base.posttensioned.SBC_PT_PARAMS
 import com.civileg.app.domain.calculations.base.posttensioned.PTDesignEngine
 import com.civileg.app.domain.calculations.base.posttensioned.PTExposureClass
 import com.civileg.app.domain.calculations.base.posttensioned.PTSupportType
@@ -26,7 +28,6 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import kotlin.math.abs
 
 /**
  * اختبارات محرك تصميم الخرسانة مسبقة الإجهاد (Post-Tensioned).
@@ -506,11 +507,21 @@ class PostTensionedTest {
         assertTrue(aciResult.isSafe)
         assertTrue(sbcResult.isSafe)
         assertTrue(ecpResult.ultimateStrength.shearUtilization.isFinite())
-        // ACI/SBC use 1.2D while ECP uses 1.4D → different required moments
-        assertTrue(abs(ecpResult.ultimateStrength.requiredMoment -
-            aciResult.ultimateStrength.requiredMoment) > 1.0)
-        assertEquals(aciResult.ultimateStrength.requiredMoment,
+        // Each code's required moment follows its own load pair applied to the same service moments:
+        // ACI 1.2D + 1.6L (no ACI copy is held, so the pair is the repo's), SBC 304-CR-18 Table 5.3.1
+        // Eq (5.3.1b) 1.4D + 1.7L, and ECP 1.4D + 1.6L, which is the app's own pair: no page in ECP 201 or
+        // ECP 203 read so far supplies it, so none is cited here.
+        // This used to assert that ACI and SBC produced the same required moment, which held only while SBC
+        // was still designing on ACI's reduced pair; the equality was the assumption, not a check of either code.
+        val shape = beamInput()   // geometry and loads are shared by the three codes; only the code differs
+        val mDead = shape.totalDeadLoad() * shape.span * shape.span * shape.supportType.momentCoeff
+        val mLive = shape.liveLoad * shape.span * shape.span * shape.supportType.momentCoeff
+        assertEquals("ACI 1.2D + 1.6L", 1.20 * mDead + 1.60 * mLive,
+            aciResult.ultimateStrength.requiredMoment, 1e-6)
+        assertEquals("SBC Table 5.3.1 Eq 5.3.1b: 1.4D + 1.7L", 1.40 * mDead + 1.70 * mLive,
             sbcResult.ultimateStrength.requiredMoment, 1e-6)
+        assertEquals("ECP: the app's own pair, 1.4D + 1.6L; no source in the books read supplies it", 1.40 * mDead + 1.60 * mLive,
+            ecpResult.ultimateStrength.requiredMoment, 1e-6)
     }
 
     @Test
@@ -603,5 +614,22 @@ class PostTensionedTest {
             // ...and no other line of its notes is promoted by matching text.
             assertTrue(result.warnings.filter { it in notes }.all { it in own })
         }
+    }
+
+    @Test
+    fun `SBC post-tensioned demand is Table 5-3-1's pair, not ACI's`() {
+        // SBC 304 Table 5.3.1 Eq (5.3.1b): 1.4D + 1.7L, with no roof live or rain term on this page. Footnote 1's
+        // 1.2D + 1.6L needs a special inspection professional the page records nothing about, so it is not offered.
+        assertEquals(1.40, SBC_PT_PARAMS.deadFactor, 1e-9)
+        assertEquals(1.70, SBC_PT_PARAMS.liveFactor, 1e-9)
+        // ACI keeps its own pair: the two rows differ on the factors, not on the text they share.
+        assertEquals(1.20, ACI_PT_PARAMS.deadFactor, 1e-9)
+        assertEquals(1.60, ACI_PT_PARAMS.liveFactor, 1e-9)
+        // 6 m strip, D = 6, L = 3 kN/m2: mDead = 6*36/8 = 27.0 and mLive = 3*36/8 = 13.5 kN.m/m, so the demand
+        // the engine compares phiMn against (muReq = deadFactor*mDead + liveFactor*mLive) is 60.75, not 54.0.
+        val mDead = 6.0 * 36.0 / 8.0
+        val mLive = 3.0 * 36.0 / 8.0
+        assertEquals(60.75, SBC_PT_PARAMS.deadFactor * mDead + SBC_PT_PARAMS.liveFactor * mLive, 1e-9)
+        assertEquals(54.0, ACI_PT_PARAMS.deadFactor * mDead + ACI_PT_PARAMS.liveFactor * mLive, 1e-9)
     }
 }
