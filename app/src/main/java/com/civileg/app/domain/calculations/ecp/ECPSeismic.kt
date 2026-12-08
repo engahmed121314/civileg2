@@ -202,17 +202,22 @@ class ECPSeismic(
     /**
      * الطيف التصميمي Sd(T) عند دور معطى — نفس معادلة القص القاعدي (Eq. 8-13)،
      * حتى يطابق المنحنى المعروض الرقم المستخدم في الحساب.
+     *
+     * [designResponseModification] must be the R the design used, not the R the user typed:
+     * [SeismicBaseShearResult.responseModification], which is 85% of the typed value where the
+     * limited-ductility detailing of 6-8-2-2 is not confirmed (6-8-2-1). Passing the typed R here draws
+     * and prints a spectrum the base shear never used.
      */
     fun designSpectrumSd(
         period: Double,
         seismicZone: SeismicZone,
         soilType: SoilType,
         importanceFactor: Double,
-        responseModificationFactor: Double
+        designResponseModification: Double
     ): Double {
         InputGuard.positive("period", period)
         val ag = ZONE_FACTORS[seismicZone] ?: 0.15
-        return calculateSd(period, ag, importanceFactor, soilParams(soilType), responseModificationFactor)
+        return calculateSd(period, ag, importanceFactor, soilParams(soilType), designResponseModification)
     }
 
     override fun getResponseSpectrum(

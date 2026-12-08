@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# One page's device artifacts: run PageArtifactTest for one page id on the connected emulator, pull
+# everything the test wrote out of the app, and check the three files a page needs before it can be
+# called done: the screenshot, the PDF the page exports, and the DXF drawing.
+#
+# Used by .github/workflows/page-artifacts.yml; also runnable by hand where an emulator is up:
+#   bash tools/ci/run-page-artifacts.sh stair
+#
+# Exit codes, because the workflow retries on 3 only:
+#   0  the test passed, the screenshot, the PDF and the DXF are in the artifact folder, and the sheet
+#      questions were answered (04-overlaps.txt)
+#   2  the test ran and wrote files, but the page is not complete: read result.txt and the dumps
+#   3  nothing usable came back: the emulator, the build or the install failed before the test wrote
+#   4  the files are there and the sheet has text stacked on text (a page in SHEET_VERDICT_PAGES)
+#   5  the files are there and the sheet questions were not answered: the checker is missing, it could
+#      not read one of the files (its own exit 2), or it returned a code that is not a verdict
+set -uo pipefail
+
+PAGE="${1:?usage: run-page-artifacts.sh <page>}"
+CLASS="com.civileg.app.PageArtifactTest"
+OUT="app/build/page-artifacts/$PAGE"
+REPORT="app/build/reports/androidTests"
+# Both are this attempt's output only: a stale report from an earlier attempt would make a dead
+# emulator look like a test that ran, and the retry is keyed on that difference.
+rm -rf "$OUT" "$REPORT"
+mkdir -p "$OUT"
+
+# A retry must not pick up the previous attempt's files off the device: the pull below reads the
+# page folder, and a folder left by an earlier attempt would make a dead run look complete.
+if [ -f app/build/outputs/apk/free/debug/output-metadata.json ]; then
+  PREV=$(python3 -c 'import json;print(json.load(open("app/build/outputs/apk/free/debug/output-metadata.json"))["applicationId"])' 2>/dev/null || true)
+  if [ -n "$PREV" ]; then
+    adb shell run-as "$PREV" rm -rf "files/drawing-samples/page/$PAGE" >/dev/null 2>&1 || true
+  fi
+fi
+
+ATTEMPT_START_MS=$(( $(date +%s) * 1000 - 60000 ))
+
+./gradlew connectedFreeDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class="$CLASS" \
+  -Pandroid.testInstrumentationRunnerArguments.pageArtifact="$PAGE" \
+  -Pandroid.testInstrumentationRunnerArguments.pageArtifactSha="${GITHUB_SHA:-unknown}" \
+  -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true \
+  --no-daemon
+TEST_EXIT=$?
+
+# The real application id, never an assumed suffix.
+PACKAGE=""
+if [ -f app/build/outputs/apk/free/debug/output-metadata.json ]; then
+  PACKAGE=$(python3 -c 'import json;print(json.load(open("app/build/outputs/apk/free/debug/output-metadata.json"))["applicationId"])' 2>/dev/null || true)
+fi
+
+if [ -n "$PACKAGE" ]; then
+  # The page folder the test writes: files/drawing-samples/page/<page>.
+  adb exec-out run-as "$PACKAGE" tar -C "files/drawing-samples/page/$PAGE" -cf - . > "$OUT/pull.tar" 2>/dev/null
+  tar -xf "$OUT/pull.tar" -C "$OUT" 2>/dev/null
+  # The files as the app wrote them, so a case that failed before copying still leaves the PDF and the DXF.
+  adb exec-out run-as "$PACKAGE" tar -C "/storage/emulated/0/Android/data/$PACKAGE/files/Documents" -cf - . > "$OUT/app-documents.tar" 2>/dev/null
+  if [ -s "$OUT/app-documents.tar" ]; then
+    mkdir -p "$OUT/app-documents"
+    tar -xf "$OUT/app-documents.tar" -C "$OUT/app-documents" 2>/dev/null
+  fi
+  rm -f "$OUT/pull.tar" "$OUT/app-documents.tar"
+fi
+
+# The page folder is cleared on the device above, but if that clear could not run the pull would bring
+# back the previous attempt's files and a dead run would read as complete. The manifest carries the
+# time the test wrote them, so anything older than this attempt is dropped rather than counted.
+STAMP=$(sed -n 's/^timestamp_ms=//p' "$OUT/manifest.txt" 2>/dev/null | head -1)
+if [ -n "$STAMP" ] && [ "$STAMP" -lt "$ATTEMPT_START_MS" ]; then
+  echo "::warning::the pulled page files were written before this attempt started ($STAMP < $ATTEMPT_START_MS): treating them as stale"
+  rm -f "$OUT/01-page.png" "$OUT/02-report.pdf" "$OUT/03-drawing.dxf"
+fi
+
+MISSING=""
+for f in 01-page.png 02-report.pdf 03-drawing.dxf; do
+  [ -s "$OUT/$f" ] || MISSING="$MISSING $f"
+done
+
+# The sheet questions, answered from the files: does the notes block overlap itself or the drawing,
+# and does the schedule total row overlap a bar row. Printed for every page; the verdict is part of
+# the job only for the pages whose sheet is a tracked claim (SHEET_VERDICT_PAGES), so a defect found
+# on another page is reported without turning that page's artifact run red.
+SHEET_VERDICT_PAGES=" footing "
+OVERLAP_EXIT="not-run"
+if [ -s "$OUT/02-report.pdf" ] && [ -s "$OUT/03-drawing.dxf" ] && [ -f tools/ci/check-sheet-overlaps.py ]; then
+  python3 tools/ci/check-sheet-overlaps.py "$OUT/02-report.pdf" "$OUT/03-drawing.dxf" > "$OUT/04-overlaps.txt" 2>&1
+  OVERLAP_EXIT=$?
+  cat "$OUT/04-overlaps.txt"
+fi
+
+RAN=0
+if [ -d "$REPORT" ] && [ -n "$(ls -A "$REPORT" 2>/dev/null)" ]; then RAN=1; fi
+if [ "$TEST_EXIT" -eq 0 ] && [ -z "$MISSING" ]; then
+  EXIT_CODE=0
+elif [ "$RAN" -eq 0 ]; then
+  EXIT_CODE=3
+else
+  EXIT_CODE=2
+fi
+# 4: the page produced its files, and its sheet has text stacked on text where that page's sheet is
+# the claim being checked. The files stay in the artifact; the run is red.
+#
+# 5: the sheet questions were not answered. The checker's own exit code is a contract: 0 clean, 1 text
+# stacked on text, 2 a file could not be read. Only 1 used to turn a page red, so a checker that could
+# not open the PDF (exit 2, which is what a missing pdftotext looks like) left the run green: a green
+# verdict over a file nobody read. Every code that is not a clean answer fails here.
+if [ "$EXIT_CODE" -eq 0 ]; then
+  case "$OVERLAP_EXIT" in
+    0) : ;;
+    1) if [ "${SHEET_VERDICT_PAGES#* $PAGE }" != "$SHEET_VERDICT_PAGES" ]; then EXIT_CODE=4; fi ;;
+    *) EXIT_CODE=5 ;;
+  esac
+fi
+
+{
+  echo "page=$PAGE"
+  echo "version_name=$(sed -n 's/^version_name=//p' "$OUT/manifest.txt" 2>/dev/null | head -1)"
+  echo "build_sha=$(sed -n 's/^sha=//p' "$OUT/manifest.txt" 2>/dev/null | head -1)"
+  echo "test_exit=$TEST_EXIT"
+  echo "exit=$EXIT_CODE"
+  echo "missing=${MISSING:-none}"
+  echo "overlaps_exit=$OVERLAP_EXIT"
+  echo "package=${PACKAGE:-unknown}"
+  echo "ci_sha=${GITHUB_SHA:-unknown}"
+  for f in "$OUT"/*; do
+    [ -f "$f" ] && echo "file=$(basename "$f") bytes=$(stat -c%s "$f")"
+  done
+} > "$OUT/result.txt"
+
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  {
+    echo "## Page artifacts: $PAGE"
+    echo ""
+    echo "| file | bytes |"
+    echo "|------|-------|"
+    for f in "$OUT"/*; do
+      [ -f "$f" ] && echo "| $(basename "$f") | $(stat -c%s "$f") |"
+    done
+    echo ""
+    echo "exit=$EXIT_CODE missing=${MISSING:-none}"
+  } >> "$GITHUB_STEP_SUMMARY"
+fi
+
+if [ -n "$MISSING" ]; then
+  echo "::error::page $PAGE produced no:$MISSING"
+fi
+exit "$EXIT_CODE"
