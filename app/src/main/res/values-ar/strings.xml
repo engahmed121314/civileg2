@@ -2728,6 +2728,7 @@
     <string name="check_min_thickness_column">السمك الأدنى (ECP 6-7-1-5) - البُعد الأصغر للعمود</string>
     <string name="check_punching_shear">القص الثاقب</string>
     <string name="check_flexure_steel">حديد الانحناء</string>
+    <string name="check_reinf_provided_vs_required">الحديد المقدم مقابل الحديد المطلوب</string>
     <string name="check_strap_beam_shear">قص كمرة الشد</string>
     <string name="check_hoop_tension">إجهاد الشد الحلقي</string>
     <string name="check_uplift">عامل أمان الطفو</string>

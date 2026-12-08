@@ -3082,8 +3082,24 @@ class CalculatorEngine @Inject constructor(
                     "ECP 203 Eq 4-44 / 4-46: applied ${"%.2f".format(res.punchingShearCheck.appliedShear)} against capacity ${"%.2f".format(res.punchingShearCheck.shearCapacity)} ${if (code == DesignCode.ACI) "kN" else "MPa"}"
                 else
                     "Applied ${"%.2f".format(res.punchingShearCheck.appliedShear)} against capacity ${"%.2f".format(res.punchingShearCheck.shearCapacity)} ${if (code == DesignCode.ACI) "kN" else "MPa"}"),
-            DesignSafetyCheck("Flexure Steel", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM,
-                basis = "Provided steel ${"%.2f".format(res.reinforcement.astProvided)} mm² against required ${"%.2f".format(res.reinforcement.astRequired)} mm²")
+            // Value is the provided steel and Limit is the requirement, the opposite of the rows above, so the row is
+            // named for the comparison it makes rather than for the check it is: "Flexure Steel" over a
+            // provided-against-required pair read as if the requirement were the value.
+            DesignSafetyCheck("Reinforcement Provided vs Required", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM,
+                basis = res.reinforcement.steelRequirement?.let { sr ->
+                    // Both numbers, always, and which one governs. A reader who sees only the governing limit cannot
+                    // tell a section sized by bending from one sized by the minimum steel, and in the default case the
+                    // minimum is the whole reason the bars are there.
+                    // No clause number in this sentence: the footing rows compare numbers, and the clause for the
+                    // minimum is printed where it belongs, on the drawing note and in the engine's own notes. A rule
+                    // number pasted onto a row that did not apply it is the defect this avoids.
+                    if (sr.minimumGoverns)
+                        "Bending required %.2f mm²/m; the minimum steel required %.2f mm²/m and governs, so the bars are there for the minimum and not for bending. Provided %.2f mm²/m."
+                            .format(sr.bendingMm2, sr.minimumMm2, res.reinforcement.astProvided)
+                    else
+                        "Bending required %.2f mm²/m and governs; the minimum steel required %.2f mm²/m. Provided %.2f mm²/m."
+                            .format(sr.bendingMm2, sr.minimumMm2, res.reinforcement.astProvided)
+                } ?: "Provided steel ${"%.2f".format(res.reinforcement.astProvided)} mm² against required ${"%.2f".format(res.reinforcement.astRequired)} mm²")
         ) + minThicknessRow
 
         // Per-step references. An ECP footing used to stamp one string on all five steps, so the plan-area step
@@ -3140,7 +3156,10 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 5, title = "Flexural Steel",
                 formula = "As = M / (0.87fy·j·d)",
-                formulaWithValues = "As,req = ${"%.0f".format(res.reinforcement.astRequired)} mm² → As,prov = ${"%.0f".format(res.reinforcement.astProvided)} mm²",
+                formulaWithValues = res.reinforcement.steelRequirement?.let { sr ->
+                    "As,bending = %.0f mm² → As,min = %.0f mm² → governing As,req = %.0f mm² → As,prov = %.0f mm²"
+                        .format(sr.bendingMm2, sr.minimumMm2, sr.governingMm2, res.reinforcement.astProvided)
+                } ?: "As,req = ${"%.0f".format(res.reinforcement.astRequired)} mm² → As,prov = ${"%.0f".format(res.reinforcement.astProvided)} mm²",
                 result = "${numBarsX}Ø${barDia} @ ${"%.0f".format(spacing)} mm", unit = "mm²",
                 codeReference = refFlexure, isPass = res.reinforcement.isSafe,
                 status = if (res.reinforcement.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
