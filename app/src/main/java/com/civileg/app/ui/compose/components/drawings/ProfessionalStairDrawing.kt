@@ -1790,17 +1790,15 @@ private fun DrawScope.drawTextAnnotated(
     color: Color,
     size: Float
 ) {
-    drawContext.canvas.nativeCanvas.apply {
-        val paint = android.graphics.Paint().apply {
-            textSize = size
-            this.color = color.toArgb()
-            isFakeBoldText = true
-            typeface = android.graphics.Typeface.MONOSPACE
-            textAlign = android.graphics.Paint.Align.LEFT
-            setShadowLayer(2f, 1f, 1f, 0x44000000)
-        }
-        this.drawText(text, x, y, paint)
-    }
+    // The sheet keeps its look, monospace with a fake bold and a 2 px shadow at 1,1, but not its own drawing
+    // path: this goes through the shared helper, so an Arabic callout added here is reordered and shaped like
+    // every other sheet's instead of being drawn in a typeface with no Arabic glyphs and believed to work.
+    drawTextAnnotatedStyled(
+        text = text, x = x, y = y, color = color, size = size,
+        typeface = android.graphics.Typeface.MONOSPACE,
+        fakeBold = true,
+        shadowRadius = 2f, shadowDx = 1f, shadowDy = 1f, shadowColor = 0x44000000
+    )
 }
 
 /**
