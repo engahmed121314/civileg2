@@ -71,6 +71,9 @@ class SteelViewModel @Inject constructor(
     // the form so it can tell when the form has moved away from the result.
     private var lastMemberInputs: SteelMemberRunInputs? = null
 
+    private val _warehouseSnapshot = MutableLiveData<InputSnapshot<SteelWarehouseInputs>?>()
+    val warehouseSnapshot: LiveData<InputSnapshot<SteelWarehouseInputs>?> = _warehouseSnapshot
+
     private val _memberSnapshot = MutableLiveData<InputSnapshot<SteelMemberRunInputs>?>()
     val memberSnapshot: LiveData<InputSnapshot<SteelMemberRunInputs>?> = _memberSnapshot
 
@@ -168,12 +171,15 @@ class SteelViewModel @Inject constructor(
             _errorMessage.value = null
             try {
                 val res = calculatorEngine.designSteelWarehouse(inputs)
+                // The snapshot goes in first, so a reader that sees the new result already sees the inputs behind it.
+                _warehouseSnapshot.value = InputSnapshot.of(inputs)
                 _warehouseResult.value = res
 
                 // Also trigger the Pro calculation for better drawings/report
                 val proRes = calculatorEngine.calculateSteelWarehousePro(inputs)
                 _warehouseProResult.value = proRes
             } catch (e: Exception) {
+                _warehouseSnapshot.value = null
                 _warehouseResult.value = null
                 _errorMessage.value = "Error in Warehouse calculation: ${e.localizedMessage}"
             } finally {
@@ -464,6 +470,13 @@ class SteelViewModel @Inject constructor(
         }
     }
 
+    /** Clears the warehouse result and the run behind it, leaving a member result alone. */
+    fun clearWarehouseResult() {
+        _warehouseResult.value = null
+        _warehouseProResult.value = null
+        _warehouseSnapshot.value = null
+    }
+
     /** Clears the member result and the run behind it, leaving a warehouse result alone. */
     fun clearMemberResult() {
         _result.value = null
@@ -475,6 +488,7 @@ class SteelViewModel @Inject constructor(
         _result.value = null
         _validationReport.value = null   // the report describes the member result; it goes with it
         _memberSnapshot.value = null
+        _warehouseSnapshot.value = null
         _warehouseResult.value = null
         _errorMessage.value = null
     }
