@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.base.TankResult
 import com.civileg.app.domain.calculations.base.TankType
 import com.civileg.app.domain.calculations.ecp.ECPTank
 import com.civileg.app.domain.calculations.sbc.SBCFooting
+import com.civileg.app.domain.calculations.sbc.SBCSlabCommon
 import com.civileg.app.domain.calculations.sbc.SBCTank
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -69,6 +70,23 @@ class EngineRatioWiringTest {
         )
         assertTrue("the ratio must be a real number, not a sentinel: ${check.utilizationRatio}", check.utilizationRatio > 0.0)
         assertEquals(check.appliedShear / check.shearCapacity, check.utilizationRatio, 1e-12)
+    }
+
+    @Test
+    fun `slab shear ratio at a zero capacity reads as failing, not as passing`() {
+        // Before the seam this line printed 0.0 for an unformed capacity: a zero utilization reads as a pass.
+        val check = SBCSlabCommon.shearResult(vu = 50.0, phiVc = 0.0, d = 100.0, failure = false)
+        assertEquals(50.0 / 1e-9, check.utilizationRatio, 1.0)
+        assertTrue(
+            "an unformed capacity must not print as a passing ratio: ${check.utilizationRatio}",
+            check.utilizationRatio > 1.0
+        )
+    }
+
+    @Test
+    fun `slab shear ratio at a formed capacity is the demand over the capacity`() {
+        val check = SBCSlabCommon.shearResult(vu = 100.0, phiVc = 200.0, d = 100.0, failure = false)
+        assertEquals(0.5, check.utilizationRatio, 0.0)
     }
 
     @Test
