@@ -72,9 +72,10 @@ class ConcreteFrameDesignTest {
 
     @Test
     fun `ACI required steel matches the independent Whitney golden value`() {
-        // ACI: Rn = 150e6/(0.9·250·440²) = 3.4435، m = 23.529، ρ = 0.009720 → As = 1069.3 mm²
+        // ACI with f'c = 25 as entered: Rn = 150e6/(0.9·250·440²) = 3.4435، m = 400/(0.85·25) = 18.824،
+        // 2mRn/fy = 0.32410، ρ = (1 − √0.67590)/18.824 = 0.009450 → As = 1039.4 mm² (hand 1039.45, function 1039.41)
         val aci = ConcreteFrameDesign.designSingleMember(beamMember(), forces(), null, DesignCode.ACI)
-        assertEquals(1069.25, aci.asRequired, 1.5)
+        assertEquals(1039.41, aci.asRequired, 1.5)
     }
 
     // ── 3. كل كود يستشهد ببنوده الصحيحة — إغلاق خطأ SBC/ACI ──
@@ -163,9 +164,9 @@ class ConcreteFrameDesignTest {
         val aci = ConcreteFrameDesign.designSingleMember(member, light, null, DesignCode.ACI)
 
         // الطلب المحسوب (قبل الحد الأدنى) — يختلف حسب الكود:
-        // ECP K-method: z=431.7→clamp 418 → As=137.6 | ACI Whitney: ρ=0.0011637 → As=128.0
+        // ECP K-method: z=431.7→clamp 418 → As=137.6 | ACI Whitney with f'c = 25: ρ=0.0011606 → As=127.7
         assertEquals("ECP computed demand (K-method)", 137.56, ecp.asRequired, 1.0)
-        assertEquals("ACI computed demand (Whitney)", 128.02, aci.asRequired, 1.0)
+        assertEquals("ACI computed demand (Whitney)", 127.66, aci.asRequired, 1.0)
         assertNotEquals(ecp.asRequired, aci.asRequired, 1e-9)
 
         // التسليح المنفَّذ يحكمه الحد الأدنى لكل كود:
