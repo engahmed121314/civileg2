@@ -1294,7 +1294,9 @@ class CalculatorEngine @Inject constructor(
         // The screen input is the load delivered by the superstructure; the column's own
         // weight is a dead action and must be factored by the code's dead-load factor.
         val selfWeightKn = 25.0 * grossArea * memberLengthMm / 1e9
-        val deadFactor = if (domainCode == DesignCode.ECP) 1.4 else 1.2
+        // SBC 304-CR-18 Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L, so a dead action takes 1.4 for SBC as for ECP.
+        // The factor comes from DesignCode, so this site cannot drift from the code provisions again.
+        val deadFactor = domainCode.getDeadLoadFactor()
         val puDesign = axialOnAxisKn + if (autoIncludeSelfWeight) deadFactor * selfWeightKn else 0.0
 
         // ── Slenderness (ECP 203-2025 6-4-4 / 6-4-5) ──
@@ -1939,7 +1941,7 @@ class CalculatorEngine @Inject constructor(
             DesignCode.ACI -> "φPn = 0.65·0.80·(0.85f'c·Ac + fy·As)"
             DesignCode.SBC -> "φPn = 0.65·0.80·(0.85f'c·Ac + fy·As)"
         }
-        val deadFactor = if (code == DesignCode.ECP) 1.4 else 1.2
+        val deadFactor = code.getDeadLoadFactor()
         return listOf(
             CalculationStep(
                 stepNumber = 1, title = "Ultimate Loads", subtitle = "Factored actions",
