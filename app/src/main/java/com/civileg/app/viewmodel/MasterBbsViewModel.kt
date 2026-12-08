@@ -41,6 +41,16 @@ class MasterBbsViewModel @Inject constructor(
     private val _columnsWithoutLap = MutableLiveData(0)
     val columnsWithoutLap: LiveData<Int> = _columnsWithoutLap
 
+    /**
+     * Saved slab designs whose panel size or cover the row does not carry.
+     *
+     * A slab schedule is a panel, so it needs the two spans and the cover the design ran on. The live saver writes
+     * spanX, spanY, coverMm, fcu and fy into Design.inputData; a row saved before those keys existed carries none of
+     * them, and this count is what the screen reports instead of scheduling the panel on a guessed geometry.
+     */
+    private val _slabsWithoutSchedule = MutableLiveData(0)
+    val slabsWithoutSchedule: LiveData<Int> = _slabsWithoutSchedule
+
     /** Saved designs of any kind in the project. */
     private val _designCount = MutableLiveData(0)
     val designCount: LiveData<Int> = _designCount
@@ -66,6 +76,7 @@ class MasterBbsViewModel @Inject constructor(
                 }
                 val allEntries = mutableListOf<List<BbsEntry>>()
                 var columnsWithoutLap = 0
+                var slabsWithoutSchedule = 0
                 
                 designs.forEach { design ->
                     try {
@@ -81,6 +92,28 @@ class MasterBbsViewModel @Inject constructor(
                                 val (fcu, fy) = savedStrengths(design.inputData)
                                 if (!BbsGenerator.columnLapIssued(fcu, fy)) columnsWithoutLap++
                                 BbsGenerator.generateColumnBbs(design.name, res, fcuMpa = fcu, fyMpa = fy)
+                            }
+                            DesignType.SLAB -> {
+                                val res = gson.fromJson(design.results, CalculatorEngine.SlabResult::class.java)
+                                // The panel and the cover the slab was designed on, read from the row. A row that
+                                // carries neither is counted below rather than scheduled on a guessed geometry.
+                                val row = savedSlabInputs(design.inputData, res.coverMm)
+                                if (row == null) {
+                                    slabsWithoutSchedule++
+                                    emptyList()
+                                } else {
+                                    BbsGenerator.generateSlabBbs(
+                                        mark = design.name,
+                                        result = res,
+                                        lxMm = row.lxMm,
+                                        lyMm = row.lyMm,
+                                        coverMm = row.coverMm,
+                                        lapContext = SlabLapContext.of(res.code, row.fcuMpa, row.fyMpa, row.thicknessMm),
+                                        // The saved row carries no crank flag, so the master schedules the straight
+                                        // bars it can prove. A cranked slab's page schedule is longer than this one.
+                                        crank = null
+                                    )
+                                }
                             }
                             DesignType.FOOTING -> {
                                 val res = gson.fromJson(design.results, CalculatorEngine.FootingResult::class.java)
@@ -99,6 +132,7 @@ class MasterBbsViewModel @Inject constructor(
                 withContext(Dispatchers.Main) {
                     _bbsEntries.value = combined
                     _columnsWithoutLap.value = columnsWithoutLap
+                    _slabsWithoutSchedule.value = slabsWithoutSchedule
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
@@ -108,6 +142,32 @@ class MasterBbsViewModel @Inject constructor(
                 withContext(Dispatchers.Main) { _isLoading.value = false }
             }
         }
+    }
+
+    /**
+     * The panel, cover and strengths a saved slab was designed with, read from Design.inputData, which
+     * db/DesignRepository.saveSlabDesign writes from the slab page. The cover falls back to the saved result's own
+     * coverMm when the row predates the key, since both are the row's own number; a row with neither returns null.
+     */
+    private data class SlabRowInputs(
+        val lxMm: Double, val lyMm: Double, val coverMm: Double,
+        val fcuMpa: Double, val fyMpa: Double, val thicknessMm: Double
+    )
+
+    private fun savedSlabInputs(inputData: String, savedCoverMm: Double): SlabRowInputs? = try {
+        val o = com.google.gson.JsonParser.parseString(inputData).asJsonObject
+        fun num(key: String): Double? = o.get(key)?.takeIf { !it.isJsonNull }?.asDouble?.takeIf { it > 0.0 }
+        val lx = num("spanX")
+        val ly = num("spanY")
+        val cover = num("coverMm") ?: savedCoverMm.takeIf { it > 0.0 }
+        if (lx == null || ly == null || cover == null) null
+        else SlabRowInputs(
+            lxMm = lx * 1000.0, lyMm = ly * 1000.0, coverMm = cover,
+            fcuMpa = num("fcu") ?: 0.0, fyMpa = num("fy") ?: 0.0,
+            thicknessMm = num("thickness") ?: 0.0
+        )
+    } catch (e: Exception) {
+        null
     }
 
     /**

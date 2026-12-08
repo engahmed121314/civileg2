@@ -1223,6 +1223,8 @@
     <string name="beam_bbs_unavailable_body">Cutting lengths depend on hook, anchorage, lap and bend rules of the selected code edition. Those rules are not verified yet, so no cutting lengths or bar weights are shown, and the drawing and PDF omit the schedule. Bar counts, diameters and stirrup spacing above are unaffected.</string>
     <string name="column_bbs_lap_not_issued_title">Column bars: no lap splice issued</string>
     <string name="column_bbs_lap_not_issued_body">A lap length is a function of the concrete and steel strengths, and a saved column design does not record the strengths it was designed with. The main bars in this schedule are one story height each, so the steel is short of one lap per bar. The bar count, diameters and ties are unaffected.</string>
+    <string name="slab_bbs_panel_not_saved_title">A saved slab has no panel size in its row</string>
+    <string name="slab_bbs_panel_not_saved_body">A slab schedule is a panel: it needs the two spans and the cover the design ran on, and this saved row does not carry them. No slab schedule is issued for it. Re-saving the slab from its page writes them and the schedule appears.</string>
     <string name="beam_section_unsafe">Section is Unsafe</string>
     <string name="section_high_utilization">Utilization above 90%</string>
     <string name="beam_section_ideal">Ideal Section</string>
