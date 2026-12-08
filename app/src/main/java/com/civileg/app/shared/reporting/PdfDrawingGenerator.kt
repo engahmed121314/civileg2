@@ -3590,9 +3590,11 @@ object PdfDrawingGenerator {
         hMeshDia: Double = 0.0,
         hMeshSpacing: Double = 0.0,
         spanToDepth: Double = 0.0,
+        /** The row that governs the vertical mesh, in the engine's own words: its own line, as on the screen and the DXF. */
+        verticalRowEn: String = "",
         codeLabel: String = "ECP 203-2025",
-        /** Strength label for the schedule: "f'cu" on ECP, "f'c" on ACI/SBC. */
-        fcLabel: String = "f'cu"
+        /** Strength label for the schedule: "fcu" on ECP, "f'c" on ACI/SBC. No prime on the cube strength. */
+        fcLabel: String = "fcu"
     ): Bitmap {
         val W = 800; val H = 800
         val (bitmap, canvas) = createCanvas(W, H)
@@ -3607,13 +3609,17 @@ object PdfDrawingGenerator {
         // Vertical budget: title baseline 34 (18f -> bottom ~39), verdict baseline 62 (16f -> bottom ~66),
         // view-1 label baseline 96 (18f -> top ~78, bottom ~100), wall box top 112: nothing touches.
         canvas.drawText("Wall Opening Detail  |  $codeLabel", 40f, 34f, titleP)
-        val verdictColor = when {
-            verdict.contains("PASS") -> Color.parseColor("#2ECC71")
-            verdict.contains("FAIL") -> Color.parseColor("#E74C3C")
-            else -> Color.parseColor("#F39C12") // NOT ASSESSED: neutral amber
+        // Blank means there is no verdict to state: a design that was not assessed prints no verdict word, so
+        // the line is skipped rather than filled with a neutral one.
+        if (verdict.isNotBlank()) {
+            val verdictColor = when {
+                verdict.contains("PASS") -> Color.parseColor("#2ECC71")
+                verdict.contains("FAIL") -> Color.parseColor("#E74C3C")
+                else -> Color.parseColor("#F39C12")
+            }
+            val verdictP = textPaint(verdictColor, 16f, true)
+            canvas.drawText(verdict, 40f, 62f, verdictP)
         }
-        val verdictP = textPaint(verdictColor, 16f, true)
-        canvas.drawText(verdict, 40f, 62f, verdictP)
 
         // ── View 1: elevation to scale ─────────────────────────────────────
         val boxL = 60f; val boxT = 112f; val boxW = 560f; val boxH = 238f
@@ -3685,13 +3691,16 @@ object PdfDrawingGenerator {
         val tx = 430f; var ty = secT + 6f
         canvas.drawText("View 3: Schedule", tx, secT - 14f, titleP)
         fun row(text: String) { canvas.drawText(text, tx, ty, textP); ty += 22f }
-        row("$fcLabel = ${"%.0f".format(fcu)} MPa,  fy = ${"%.0f".format(fy)} MPa")
-        if (cover > 0.0) row("Clear cover = ${cover.toInt()} mm")
+        // The same words as the screen and the DXF: the strength with its basis, then the cover.
+        val basis = if (codeLabel.startsWith("ECP")) "cube" else "cylinder"
+        row("STRENGTH: $fcLabel = ${"%.0f".format(fcu)} MPa ($basis), fy = ${"%.0f".format(fy)} MPa")
+        if (cover > 0.0) row("CLEAR COVER: ${cover.toInt()} mm")
         if (spanToDepth > 0.0) row("L/d = ${"%.2f".format(spanToDepth)}")
         if (lintelBarCount > 0) row("Lintel bottom: ${lintelBarCount}T${lintelBarDia.toInt()}")
         if (stirrupDia > 0.0 && stirrupSpacing > 0.0) row("Stirrups: T${stirrupDia.toInt()} x $stirrupLegs legs @ ${stirrupSpacing.toInt()}")
         if (vMeshDia > 0.0) row("Wall vertical: T${vMeshDia.toInt()} @ ${vMeshSpacing.toInt()} each face")
         if (hMeshDia > 0.0) row("Wall horizontal: T${hMeshDia.toInt()} @ ${hMeshSpacing.toInt()} each face")
+        if (verticalRowEn.isNotBlank()) row(verticalRowEn)
 
         drawTitleBlock(canvas, W - 280f, H - 60f, 280f, 60f, "Wall Opening Detail")
         return bitmap

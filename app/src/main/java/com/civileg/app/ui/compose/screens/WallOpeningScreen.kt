@@ -258,7 +258,7 @@ fun WallOpeningScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     DesignInputField(
                         value = fcu,
-                        // The strength field is labeled per code family: ECP designs on f'cu (cube),
+                        // The strength field is labeled per code family: ECP designs on fcu (cube),
                         // ACI/SBC design on f'c (cylinder). Same variable, honest label - no invented conversion.
                         label = stringResource(if (selectedCode == DesignCode.ECP) R.string.sw_fcu else R.string.wo_fc_cylinder),
                         onValueChange = { fcu = it },
@@ -412,6 +412,9 @@ fun WallOpeningScreen(
             }
 
             uiState?.let { res ->
+                // The sheet and the report read the design's own inputs. A record that does not
+                // carry them states the absence; nothing is drawn from a default.
+                val geom = res.inputs
                 // Every state prints. A case the page cannot verify says PRELIMINARY and sends the reader to the
                 // warnings; a banner that renders nothing reads as nothing being wrong.
                 item {
@@ -483,60 +486,69 @@ fun WallOpeningScreen(
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
-                        ProfessionalWallOpeningDrawing(
-                            wallHeightMm = wallHeightMm.toDoubleOrNull() ?: 3000.0,
-                            wallThicknessMm = wallThicknessMm.toDoubleOrNull() ?: 250.0,
-                            openingWidthMm = openingWidthMm.toDoubleOrNull() ?: 1000.0,
-                            openingHeightMm = openingHeightMm.toDoubleOrNull() ?: 2000.0,
-                            openingFromBaseMm = openingFromBaseMm.toDoubleOrNull() ?: 800.0,
-                            wallLengthMm = wallLengthMm.toDoubleOrNull() ?: 5000.0,
-                            headerBarDia = res.headerBeamReinforcement.barDiameterMm,
-                            headerBarCount = res.headerBeamReinforcement.numberOfBars,
-                            verticalBarDia = res.lintel?.verticalMeshDiaMm ?: 0.0,
-                            cover = coverMm.toDoubleOrNull() ?: 25.0,
-                            openingOffsetLeftMm = res.lintel?.openingOffsetLeftMm ?: openingOffsetLeftMm.trim().toDoubleOrNull(),
-                            stirrupDia = res.lintel?.stirrupDiaMm ?: 0.0,
-                            stirrupLegs = res.lintel?.stirrupLegs ?: 0,
-                            stirrupSpacing = res.lintel?.stirrupSpacingMm ?: 0.0,
-                            verticalMeshSpacing = res.lintel?.verticalMeshSpacingMm ?: 0.0,
-                            verticalRowEn = res.lintel?.verticalRowEn ?: "",
-                            horizontalMeshDia = res.lintel?.horizontalMeshDiaMm ?: 0.0,
-                            horizontalMeshSpacing = res.lintel?.horizontalMeshSpacingMm ?: 0.0,
-                            viewMode = 0,
-                            designCode = selectedCode,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        if (geom != null) {
+                            ProfessionalWallOpeningDrawing(
+                                wallHeightMm = geom.wallHeightMm,
+                                wallThicknessMm = geom.wallThicknessMm,
+                                openingWidthMm = geom.openingWidthMm,
+                                openingHeightMm = geom.openingHeightMm,
+                                openingFromBaseMm = geom.openingFromBaseMm,
+                                wallLengthMm = geom.wallLengthMm,
+                                headerBarDia = res.headerBeamReinforcement.barDiameterMm,
+                                headerBarCount = res.headerBeamReinforcement.numberOfBars,
+                                verticalBarDia = res.lintel?.verticalMeshDiaMm ?: 0.0,
+                                cover = geom.coverMm,
+                                fcu = geom.fcu,
+                                fy = geom.fy,
+                                openingOffsetLeftMm = res.lintel?.openingOffsetLeftMm ?: geom.openingOffsetFromLeftMm,
+                                stirrupDia = res.lintel?.stirrupDiaMm ?: 0.0,
+                                stirrupLegs = res.lintel?.stirrupLegs ?: 0,
+                                stirrupSpacing = res.lintel?.stirrupSpacingMm ?: 0.0,
+                                verticalMeshSpacing = res.lintel?.verticalMeshSpacingMm ?: 0.0,
+                                verticalRowEn = res.lintel?.verticalRowEn ?: "",
+                                horizontalMeshDia = res.lintel?.horizontalMeshDiaMm ?: 0.0,
+                                horizontalMeshSpacing = res.lintel?.horizontalMeshSpacingMm ?: 0.0,
+                                viewMode = 0,
+                                designCode = selectedCode,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            AppText(
+                                text = stringResource(R.string.wo_geometry_not_recorded),
+                                modifier = Modifier.padding(16.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
 
                 item {
-                    AppButton(
-                        label = stringResource(R.string.wo_export_pdf),
-                        onClick = {
-                            viewModel.exportToPdf(
-                                context = context,
-                                wallHeightMm = wallHeightMm.toDoubleOrNull() ?: 3000.0,
-                                wallThicknessMm = wallThicknessMm.toDoubleOrNull() ?: 250.0,
-                                openingWidthMm = openingWidthMm.toDoubleOrNull() ?: 1000.0,
-                                openingHeightMm = openingHeightMm.toDoubleOrNull() ?: 2000.0,
-                                openingFromBaseMm = openingFromBaseMm.toDoubleOrNull() ?: 800.0,
-                                wallLengthMm = wallLengthMm.toDoubleOrNull() ?: 5000.0,
-                                fcu = fcu.toDoubleOrNull() ?: 25.0,
-                                fy = fy.toDoubleOrNull() ?: 360.0,
-                                loadAboveOpeningKNm = loadAboveOpeningKNm.toDoubleOrNull() ?: 0.0,
-                                code = selectedCode,
-                                openingOffsetFromLeftMm = openingOffsetLeftMm.trim().toDoubleOrNull(),
-                                coverMm = coverMm.toDoubleOrNull() ?: 25.0
-                            )
-                        },
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp),
-                        fontWeight = FontWeight.Bold,
-                        icon = Icons.Default.PictureAsPdf,
-                        containerOverride = MaterialTheme.colorScheme.tertiary,
-                        contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary)
-                    )
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AppButton(
+                            label = stringResource(R.string.wo_export_pdf),
+                            onClick = { viewModel.exportToPdf(context = context) },
+                            enabled = geom != null,
+                            modifier = Modifier.weight(1f),
+                            fontWeight = FontWeight.Bold,
+                            icon = Icons.Default.PictureAsPdf,
+                            containerOverride = MaterialTheme.colorScheme.tertiary,
+                            contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary)
+                        )
+                        // Same condition as the PDF: without the design's inputs there is no sheet to draw.
+                        AppButton(
+                            label = stringResource(R.string.drawing_dxf_label),
+                            onClick = { viewModel.exportToDxf(context = context) },
+                            enabled = geom != null,
+                            modifier = Modifier.weight(1f),
+                            style = AppButtonStyle.Outline,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
 
                 item { DesignSectionHeader(title = stringResource(R.string.wo_section_results)) }
