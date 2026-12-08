@@ -64,6 +64,30 @@ class FootingViewModel @Inject constructor(
         /** Column dowel, tie and height data the user entered for the drawing; null = none entered. Not used by the design. */
         val column: com.civileg.app.utils.ColumnStarterData? = null
     )
+    /**
+     * Details the drawing needs that the page left blank. The engine never sees them: they are the column's dowels, ties
+     * and height, which this page does not design. A gap here is a gap in the sheet, so it is reported as one and does
+     * not touch the checks or the verdict.
+     */
+    private fun columnStarterMissingNotes(
+        type: CalculatorEngine.FootingType,
+        column: com.civileg.app.utils.ColumnStarterData?
+    ): List<String> {
+        if (type != CalculatorEngine.FootingType.ISOLATED) return emptyList()
+        val missing = buildList {
+            if (column == null || column.barDiaMm <= 0.0) add("bar diameter")
+            if (column == null || column.barCount <= 0) add("bar count")
+            if (column == null || column.tieDiaMm <= 0.0) add("tie diameter")
+            if (column == null || column.tieSpacingMm <= 0.0) add("tie spacing")
+            if (column == null || column.columnHeightMm <= 0.0) add("column height")
+        }
+        if (missing.isEmpty()) return emptyList()
+        return listOf(
+            "Column starter details not defined on the page (" + missing.joinToString(", ") +
+                "): the drawing prints them as NOT DEFINED and they are not part of the design checks"
+        )
+    }
+
     private val _solvedInputs = MutableLiveData<FootingSolvedInputs?>()
     val solvedInputs: LiveData<FootingSolvedInputs?> = _solvedInputs
 
@@ -137,7 +161,10 @@ class FootingViewModel @Inject constructor(
                     preferredDiameter, preferredSpacing, maxLeft, maxRight,
                     excavationDepthM, workingSpaceM, blindingThicknessM, column
                 )
-                _result.value = res
+                // The page's own gap, not the engine's: a blank starter field is missing drawing data, so it goes on its
+                // own list. It never touches assessmentIncomplete, which is the engine's record of a check that did not
+                // run, and it never changes the verdict.
+                _result.value = res.copy(sheetIncomplete = columnStarterMissingNotes(type, column))
                 _error.value = null
             } catch (e: Exception) {
                 _error.value = com.civileg.app.domain.calculations.fsT("خطأ في الحساب: ", "Calculation error: ") + (e.message ?: "")
@@ -322,12 +349,13 @@ class FootingViewModel @Inject constructor(
                     "Net bar lengths" to com.civileg.app.domain.calculations.utils.BbsGenerator.footingNetLengthNote(res),
                     "Steel Weight (${com.civileg.app.domain.calculations.base.FootingSteelBasis.NOTE})" to "${String.format("%.1f", res.steelWeight)} kg",
                     // Efficiency and Optimal were unassessed defaults (100% / Yes) printed beside an UNSAFE verdict
-                ) + (if (res.assessmentIncomplete.orEmpty().isNotEmpty()) mapOf("Checks that did not run" to res.assessmentIncomplete.orEmpty().joinToString("; ")) else emptyMap())
+                ) + (if (res.assessmentIncomplete.orEmpty().isNotEmpty()) mapOf("Checks that did not run" to res.assessmentIncomplete.orEmpty().joinToString("; ")) else emptyMap()) +
+                    (if (res.sheetIncomplete.isNotEmpty()) mapOf("Drawing details not defined" to res.sheetIncomplete.joinToString("; ")) else emptyMap())
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم قاعدة - ${res.type.displayName}",
                     // The report's findings, in English, in the section the screen's card mirrors.
-                    inputWarnings = _validationReport.value?.warningsEn.orEmpty(),
+                    inputWarnings = _validationReport.value?.warningsEn.orEmpty() + res.sheetIncomplete,
 
                     titleEn = "Footing Design Report — ${res.type.displayNameEn}",
                     subtitle = "Code: $codeName  •  ${res.width}×${res.length}×${res.thickness}mm",

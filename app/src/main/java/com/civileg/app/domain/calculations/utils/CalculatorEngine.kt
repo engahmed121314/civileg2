@@ -358,7 +358,11 @@ class CalculatorEngine @Inject constructor(
         /** Entered unfactored column load (kN) the bearing check used. Null on a record saved before this input existed: the basis is unknown, not reinterpreted. */
         val serviceLoadKn: Double? = null,
         /** Checks the engine could not compute (unsupported geometry). Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
-        val assessmentIncomplete: List<String> = emptyList()
+        val assessmentIncomplete: List<String> = emptyList(),
+        /** The page's own list, never the engine's: details the drawing needs that the page left undefined (column
+         *  starter bars, ties, height). They are not design checks, so this never moves [assessmentIncomplete] and
+         *  never changes the verdict. */
+        val sheetIncomplete: List<String> = emptyList()
     ) : Parcelable
 
     @Parcelize
@@ -3546,7 +3550,10 @@ class CalculatorEngine @Inject constructor(
             return ReinforcementBar(
                 numBars = numBars,
                 diameter = dia,
-                spacing = 1000.0 / numBars,
+                // A count spec carries no spacing. 1000/numBars here produced 333 mm for "3Φ28": a spacing the
+                // design never set, printed beside a bar count that is the number of bars over the member, not a
+                // per-metre count. Zero says the spec has no spacing, and barString prints the count.
+                spacing = 0.0,
                 description = spec,
                 weightKg = (areaFinal / 1e6) * 7850.0
             )
@@ -3773,7 +3780,9 @@ class CalculatorEngine @Inject constructor(
             ReinforcementBar(
                 numBars = preferredCount,
                 diameter = preferredDiameter,
-                spacing = 1000.0 / preferredCount,
+                // Same rule as parseBarSpec: a count over the stem is not a per-metre count, so 1000/count was a
+                // spacing nobody set. 0 means the entry carries no spacing.
+                spacing = 0.0,
                 description = res.stemMainRebar,
                 weightKg = (preferredCount * preferredArea / 1e6) * 7850.0
             )
