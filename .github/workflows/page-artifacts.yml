@@ -27,16 +27,44 @@ permissions:
   contents: read
 
 jobs:
+  # The page filter lives in the matrix, not in a job-level if: matrix is not available there, and a
+  # dispatch died on exactly that ("Unrecognized named-value: matrix"). One job builds the matrix from
+  # the input, so a mistyped page fails loudly instead of running nothing.
+  plan:
+    name: Plan the pages
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Decide which pages run
+        id: plan
+        env:
+          REQUESTED: ${{ inputs.page }}
+        run: |
+          set -eu
+          # One list, one place. A page id here must also have a branch in PageArtifactTest.page().
+          PAGES="stair"
+          REQ="${REQUESTED:-all}"
+          if [ -z "$REQ" ] || [ "$REQ" = "all" ]; then
+            LIST="$PAGES"
+          else
+            case " $PAGES " in
+              *" $REQ "*) LIST="$REQ" ;;
+              *) echo "::error::'$REQ' is not a page with an artifact case; known pages: $PAGES"; exit 1 ;;
+            esac
+          fi
+          JSON=$(python3 -c 'import json,sys; print(json.dumps({"page": sys.argv[1].split()}))' "$LIST")
+          echo "matrix=$JSON" >> "$GITHUB_OUTPUT"
+          echo "pages: $LIST"
+
   page:
     name: Page artifacts (${{ matrix.page }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    if: github.event_name != 'workflow_dispatch' || inputs.page == '' || inputs.page == 'all' || inputs.page == matrix.page
+    needs: [plan]
     strategy:
       fail-fast: false
-      matrix:
-        # One entry per page. Adding a page = one branch in PageArtifactTest.page() and one entry here.
-        page: [stair]
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
