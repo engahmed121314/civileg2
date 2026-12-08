@@ -1647,6 +1647,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                         // nothing to compare, so no ratio and no verdict.
                         ResultRow("Ratio", "%.2f".format(r.deflectionCheck.ratio), bold = true)
                         ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                        // The basis carries the service load the check ran on and the app's own assumptions, so
+                        // the engineer sees which numbers are inputs and which are the app's.
+                        if (r.deflectionCheck.message.isNotBlank()) ResultRow("Basis", r.deflectionCheck.message)
                     } else {
                         ResultRow(
                             "Allowable",

@@ -175,11 +175,11 @@ class ECPAdvancedSlabTest {
     )
 
     /**
-     * The deflection follows the live load the engineer entered. Before this test the check carried a hard-coded
+     * The deflection follows the load the engineer entered. Before this test the check carried a hard-coded
      * 5.0 kN/m2 and a hard-coded reinforcement ratio, so the number on the card was the same whatever the page said.
      */
     @Test
-    fun deflectionFollowsTheEnteredLiveLoad() {
+    fun deflectionFollowsTheEnteredServiceLoad() {
         val at5 = engine.designSlab(
             slabType = waffleSlab(), fcu = 30.0, fy = 400.0, deadLoad = 6.0, liveLoad = 5.0,
             inventory = null, loadCombination = LoadCombination.DEAD_LIVE
@@ -190,28 +190,46 @@ class ECPAdvancedSlabTest {
         )
 
         assertTrue(at5.deflectionAssessed && at10.deflectionAssessed)
-        // Not an exact doubling: rho follows the load through the As the flexure result chooses, so Icr moves with
-        // it wherever the 0.5 Ig floor does not govern. What must hold is that the number responds to the load.
+        // The service load is D + L: 11.0 kN/m2 against 16.0 kN/m2, so the deflection must rise with it. Not an
+        // exact 16/11, because rho follows the load through the As the flexure result chooses and Icr moves with it
+        // wherever the 0.5 Ig floor does not govern. What must hold is that the number responds to the load.
+        assertTrue(at5.deflectionCheck.message.contains("w = D+L = 11.0"))
         assertTrue(
-            "the deflection did not follow the entered live load: 5 kN/m2 -> ${at5.deflectionCheck.calculatedDeflection} mm, " +
-                "10 kN/m2 -> ${at10.deflectionCheck.calculatedDeflection} mm",
-            at10.deflectionCheck.calculatedDeflection > at5.deflectionCheck.calculatedDeflection * 1.5
+            "the deflection did not follow the entered load: D+L 11 -> ${at5.deflectionCheck.calculatedDeflection} mm, " +
+                "D+L 16 -> ${at10.deflectionCheck.calculatedDeflection} mm",
+            at10.deflectionCheck.calculatedDeflection > at5.deflectionCheck.calculatedDeflection * 1.4
         )
     }
 
     /**
-     * A live load of zero is not a deflection of zero: the check does not run, and the reason names the live load
-     * with the other three inputs. Nothing falls back to a default.
+     * A live load of zero still deflects under the dead load: the check runs on D + L, so zero live is not a zero
+     * deflection and not a reason to skip the check.
      */
     @Test
-    fun zeroLiveLoadDoesNotProduceAZeroDeflection() {
+    fun zeroLiveLoadStillDeflectsUnderDeadLoad() {
         val result = engine.designSlab(
             slabType = waffleSlab(), fcu = 30.0, fy = 400.0, deadLoad = 6.0, liveLoad = 0.0,
             inventory = null, loadCombination = LoadCombination.DEAD_LIVE
         )
 
+        assertTrue(result.deflectionAssessed)
+        assertTrue(result.deflectionCheck.message.contains("w = D+L = 6.0"))
+        assertTrue(result.deflectionCheck.calculatedDeflection > 0.0)
+    }
+
+    /**
+     * No load at all is not a deflection of zero: the check does not run, and the reason names the service load
+     * with the other three inputs. Nothing falls back to a default.
+     */
+    @Test
+    fun noServiceLoadMeansNoDeflectionCheck() {
+        val result = engine.designSlab(
+            slabType = waffleSlab(), fcu = 30.0, fy = 400.0, deadLoad = 0.0, liveLoad = 0.0,
+            inventory = null, loadCombination = LoadCombination.DEAD_LIVE
+        )
+
         assertFalse(result.deflectionAssessed)
-        assertTrue(result.deflectionCheck.message.contains("live load 0.0 kN/m2"))
+        assertTrue(result.deflectionCheck.message.contains("service load D+L 0.0"))
         assertTrue(result.warnings.none { it.contains("Deflection limit exceeded") })
     }
 }

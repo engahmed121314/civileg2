@@ -63,16 +63,17 @@ class ECPAdvancedSlab {
         // The check runs only on values the engineer supplied or the flexure result chose: a span, a section with an
         // effective depth, the steel the section actually got, and the live load the engineer entered. There is no
         // default for any of them - a missing one means the check does not run, and the reason names all four.
+        val deflectionServiceLoad = deadLoad + liveLoad
         val deflectionAssessed = deflectionSpanM > 0.0 &&
             deflectionEffectiveDepthMm > 0.0 &&
             deflectionSteelMm2PerM > 0.0 &&
-            liveLoad > 0.0
+            deflectionServiceLoad > 0.0
         val deflectionCheck = if (deflectionAssessed) {
             checkSlabDeflection(
                 spanM = deflectionSpanM,
                 thicknessMm = deflectionThicknessMm,
                 asProvidedMm2PerM = deflectionSteelMm2PerM,
-                liveLoad = liveLoad,
+                serviceLoad = deflectionServiceLoad,
                 fcu = fcu
             )
         } else {
@@ -80,8 +81,8 @@ class ECPAdvancedSlab {
                 isSafe = false,
                 message = "No deflection check: span $deflectionSpanM m, thickness $deflectionThicknessMm mm " +
                     "(effective depth $deflectionEffectiveDepthMm mm), provided steel $deflectionSteelMm2PerM mm2/m, " +
-                    "live load $liveLoad kN/m2; the check needs a positive span, a positive effective depth, " +
-                    "a positive steel area and a live load above zero"
+                    "service load D+L $deflectionServiceLoad kN/m2; the check needs a positive span, a positive " +
+                    "effective depth, a positive steel area and a service load above zero"
             )
         }
         
@@ -555,7 +556,7 @@ class ECPAdvancedSlab {
         spanM: Double,
         thicknessMm: Double,
         asProvidedMm2PerM: Double,
-        liveLoad: Double,
+        serviceLoad: Double,
         fcu: Double
     ): DeflectionCheckResult {
         // حساب الانحراف حسب ECP 203 البند 6-3
@@ -581,10 +582,10 @@ class ECPAdvancedSlab {
         val kd = (2.0 * n * rho + sqrt(4.0 * n * n * rho * rho + 4.0 * n * rho)) / 2.0
         val Icr = (1000.0 * (kd * d).pow(3) / 3.0 + n * rho * 1000.0 * d * (d - kd * d).pow(2)).coerceAtLeast(1000.0 * thickness.pow(3) / 12.0 * 0.5)
         
-        // الحمل الحي الذي أدخله المهندس، لا قيمة مفترضة
-        val w_LL = liveLoad  // kN/m²
+        // الحمل الخدمي غير المضروب: الميت + الحي كما أدخلهما المهندس، لا قيمة مفترضة ولا تركيبة مضروبة
+        val w_service = serviceLoad  // kN/m²
         // الانحراف الفوري: δ_i = 5 × w × L⁴ / (384 × Ec × Icr)
-        val deltaImmediate = 5.0 * w_LL * span_m.pow(4) * 1e12 / (384.0 * Ec * Icr)  // mm
+        val deltaImmediate = 5.0 * w_service * span_m.pow(4) * 1e12 / (384.0 * Ec * Icr)  // mm
         
         // الانحراف طويل المدى: δ_LT = δ_i × (1 + λ) حيث λ ≈ 2.0 للبلاطات الداخلية
         val longTermMultiplier = 2.0  // تقريبي للرطوبة المتوسطة
@@ -602,7 +603,11 @@ class ECPAdvancedSlab {
             allowableDeflection = allowableDeflection,
             ratio = ratio,
             isSafe = ratio <= 1.0,
-            message = String.format("δ_i=%.1fmm, δ_LT=%.1fmm, δ_allow=%.1fmm", deltaImmediate, deltaLongTerm, allowableDeflection),
+            message = String.format(
+                "w = D+L = %.1f kN/m2; δ_i=%.1fmm, δ_LT=%.1fmm, δ_allow=%.1fmm. λ = 2.0 و Icr ≥ 0.5 Ig: " +
+                    "افتراض تطبيقي وليس اشتراطاً من الكود (app assumption, not a code requirement)",
+                w_service, deltaImmediate, deltaLongTerm, allowableDeflection
+            ),
             recommendation = if (ratio > 1.0) "زِد سماكة البلاطة أو نخفض نسبة التسليح" else "الانحراف مقبول"
         )
     }
