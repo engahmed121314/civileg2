@@ -313,12 +313,15 @@ object ProfessionalEnglishPdfReporter {
                                           /** Steps an engine wrote as text lines. Printed as text: splitting a line into a
                                            *  formula and a value would be a guess about which half is which. */
                                           notes: List<String> = emptyList(),
-                                          heading: String = "2. Calculation Methodology & Verification") {
+                                          /** The heading, built only when a section will print: the counter must not
+                                           *  spend a number on a section that returns before it draws anything, or the
+                                           *  report numbers itself 1, 3, 4 with a hole where the methodology was. */
+                                          heading: () -> String) {
         // The methodology section prints the steps the engine actually ran, or nothing at all. The reporter
         // never substitutes a list of its own: a report that prints a formula the engine did not execute is
         // worse than a report with no methodology, because the reader cannot tell which half to believe.
         if (steps.isEmpty() && notes.isEmpty()) return
-        document.add(sectionTitle(heading))
+        document.add(sectionTitle(heading()))
         document.add(separator())
         document.add(Paragraph().add(text("Applicable design basis: $designCode", createPdfFont(), 10f, SECONDARY)))
         document.add(emptyLine())
@@ -765,7 +768,7 @@ object ProfessionalEnglishPdfReporter {
             } else {
                 addCalculationMethodology(document, designCode, calculationSteps,
                     calculationNotes,
-                    sections.label("Calculation Methodology & Verification"))
+                    { sections.label("Calculation Methodology & Verification") })
             }
 
             // Results
