@@ -1,5 +1,6 @@
 package com.civileg.app.utils.exporters
 
+import com.civileg.app.R
 import com.civileg.app.domain.entities.DesignCode
 
 import android.content.Context
@@ -7,11 +8,15 @@ import android.graphics.Bitmap
 import android.util.Log
 import com.civileg.app.domain.calculations.utils.checkReasonText
 import com.civileg.app.domain.entities.GenericSafetyCheck
+import com.itextpdf.io.font.FontProgram
+import com.itextpdf.io.font.FontProgramFactory
+import com.itextpdf.io.font.PdfEncodings
 import com.itextpdf.io.font.constants.StandardFonts
 import com.itextpdf.io.image.ImageDataFactory
 import com.itextpdf.kernel.colors.DeviceRgb
 import com.itextpdf.kernel.font.PdfFont
 import com.itextpdf.kernel.font.PdfFontFactory
+import com.itextpdf.kernel.font.PdfFontFactory.EmbeddingStrategy
 import com.itextpdf.kernel.pdf.PdfDocument
 import com.itextpdf.kernel.pdf.PdfWriter
 import com.itextpdf.kernel.pdf.canvas.draw.SolidLine
@@ -30,8 +35,10 @@ import java.util.*
  * Professional English PDF Report Generator
  *
  * Generates comprehensive, professional structural design reports in English only.
- * Uses Helvetica font exclusively — no Arabic fonts, no RTL, no shaping needed.
- * This completely eliminates Arabic encoding issues that caused garbled text.
+ * Set in IBM Plex Sans Arabic, the two files the app already ships and its theme already uses, so a
+ * report and the screen that produced it are one face. The text stays English: the face carries the
+ * Latin and the symbols (degree, superscript two) the reports print. A report whose font cannot be
+ * loaded is still produced, in Helvetica, and the log line says which and why.
  *
  * Reports include:
  * - Professional cover page with project info
@@ -137,8 +144,39 @@ object ProfessionalEnglishPdfReporter {
 
     // ==================== Font Helpers (English Only) ====================
 
-    /** Get a FRESH Helvetica regular font. Never cache across PdfDocuments. */
+    /**
+     * The report's face, parsed once. Parsing a TTF is the expensive part and a FontProgram is safe to
+     * reuse; a PdfFont is not, because iText binds it to the first PdfDocument that uses it.
+     */
+    @Volatile private var cachedRegularProgram: FontProgram? = null
+    @Volatile private var cachedBoldProgram: FontProgram? = null
+
+    /** The app's own two Plex files, or null when they cannot be read (the caller then falls back). */
+    private fun fontProgram(bold: Boolean): FontProgram? {
+        val cached = if (bold) cachedBoldProgram else cachedRegularProgram
+        if (cached != null) return cached
+        return try {
+            val id = if (bold) R.font.ibm_plex_sans_arabic_bold else R.font.ibm_plex_sans_arabic_regular
+            val bytes = com.civileg.app.CivilEGApplication.instance.resources
+                .openRawResource(id).use { it.readBytes() }
+            FontProgramFactory.createFont(bytes).also {
+                if (bold) cachedBoldProgram = it else cachedRegularProgram = it
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "IBM Plex Sans Arabic ${if (bold) "bold" else "regular"} not loaded, the report is set in Helvetica: ${e.message}")
+            null
+        }
+    }
+
+    /** A FRESH font for this document. Never cache a PdfFont across PdfDocuments. */
     private fun getFont(bold: Boolean = false): PdfFont {
+        fontProgram(bold)?.let { program ->
+            try {
+                return PdfFontFactory.createFont(program, PdfEncodings.IDENTITY_H, EmbeddingStrategy.PREFER_EMBEDDED)
+            } catch (e: Exception) {
+                Log.e(TAG, "Embedding IBM Plex Sans Arabic failed, the report is set in Helvetica: ${e.message}")
+            }
+        }
         return try {
             if (bold) PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD)
             else PdfFontFactory.createFont(StandardFonts.HELVETICA)
