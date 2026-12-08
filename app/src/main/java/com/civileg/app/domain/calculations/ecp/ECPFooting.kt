@@ -219,18 +219,6 @@ class ECPFooting : FootingDesign {
         val netPunchForce = (axialLoad - q_factored * punchArea_m2).coerceAtLeast(0.001)
         val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, dSafe, netPunchForce, loadCombination)
 
-        // 13. التسليح التوزيعي (distribution steel) - 20% من التسليح الرئيسي
-        val mainAs = max(reinfX.astRequired, reinfY.astRequired)
-        val distAs = 0.20 * mainAs
-        val distBar = selectBarDiameter(distAs.coerceAtLeast(0.0))
-        val distBarArea = PI * distBar * distBar / 4.0
-        val distBarsPerMeter = if (distAs > 0) ceil(distAs / distBarArea).toInt() else 0
-        val distSpacing = if (distBarsPerMeter > 0) {
-            floor(1000.0 / distBarsPerMeter).coerceIn(100.0, 250.0)
-        } else {
-            200.0
-        }
-
         // 14. التسليح الرئيسي = الأكبر
         val mainReinf = if (reinfX.astRequired >= reinfY.astRequired) reinfX else reinfY
 
@@ -241,12 +229,12 @@ class ECPFooting : FootingDesign {
         codeNotes.add(String.format("B=%.0fxL=%.0f mm, d=%.0f mm", B, L, d))
         codeNotes.add(String.format("q_avg=%.1f, q_max=%.1f, q_min=%.1f kPa", q_avg, q_max, q_min))
         codeNotes.add(String.format("Mu_x=%.1f, Mu_y=%.1f kN.m", Mu_x, Mu_y))
-        codeNotes.add(String.format("Main: %s", mainReinf.barString))
-        if (distBarsPerMeter > 0) {
-            codeNotes.add(String.format("Distribution: %d dia %d @ %dmm", 
-                distBarsPerMeter, distBar.toInt(), distSpacing.toInt()
-            ))
-        }
+        // Both directions, each with the selection its own moment and effective depth produced. Sheet X is the long
+        // direction (bars running along L, upper layer); sheet Y is the short direction (bars along B, lower layer).
+        codeNotes.add(String.format("Steel along L (sheet X): %s @ %.0f mm, %.0f mm2/m provided against %.0f mm2/m required",
+            reinfY.barString, reinfY.spacing, reinfY.astProvided, reinfY.astRequired))
+        codeNotes.add(String.format("Steel along B (sheet Y): %s @ %.0f mm, %.0f mm2/m provided against %.0f mm2/m required",
+            reinfX.barString, reinfX.spacing, reinfX.astProvided, reinfX.astRequired))
         codeNotes.add(String.format("One-way shear capacity: %.2f MPa", qcu))
 
         return FootingDesignResult(
@@ -257,6 +245,8 @@ class ECPFooting : FootingDesign {
             soilPressure = q_avg,
             maxSoilPressure = q_max,
             reinforcement = mainReinf,
+            reinforcementShortDirection = reinfX,
+            reinforcementLongDirection = reinfY,
             punchingShearCheck = punchingCheck,
             isSafe = q_max <= soilBearingCapacity
                 && q_min >= 0

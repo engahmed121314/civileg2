@@ -120,6 +120,14 @@ data class FootingDesignResult(
     val soilPressure: Double,           // kPa
     val maxSoilPressure: Double,        // kPa (مع العزم)
     val reinforcement: ReinforcementResult,
+    /** Steel designed in the short plan direction: bars running along B, placed in the lower layer, spaced across L.
+     *  An isolated-footing engine designs both directions; [reinforcement] carries whichever direction governed, so a
+     *  consumer that needs one named direction reads this field or [reinforcementLongDirection], never [reinforcement].
+     *  Null on a result whose engine designs one direction only. */
+    val reinforcementShortDirection: ReinforcementResult? = null,
+    /** Steel designed in the long plan direction: bars running along L, placed in the upper layer, spaced across B.
+     *  See [reinforcementShortDirection]. */
+    val reinforcementLongDirection: ReinforcementResult? = null,
     val punchingShearCheck: ShearCheckResult,
     /** One-way shear at d/2 from the column face, when the engine computes it (ECP combined today). Null = the engine does not expose it,
      *  and the screen must not invent a row for it. */
