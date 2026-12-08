@@ -158,16 +158,40 @@ class PageArtifactTest {
      */
     private fun footing(k: SampleKit) {
         k.open("home_footing")
-        for ((id, value) in listOf(
-            "colLength" to "600", "colWidth" to "300", "fcu" to "25", "fy" to "360",
-            "axialLoad" to "1500", "soilCapacity" to "150", "axialServiceLoad" to "1100"
-        )) setTaggedField(id, value)
+        // The one place the case's inputs are stated. fcu 37 is deliberate: the two plan directions step to
+        // different bar diameters only between 35.36 and 37.84 at fy 360 on a 600 mm depth, and 37 sits 0.75
+        // and 0.84 MPa from those edges. The first version of this case used 39.5, which is outside the
+        // window: the code gives dia 18 on both marks there, so that case could not have shown two diameters
+        // at all. The plan size follows the service load, so Ps is what sets the bar counts; the two bar
+        // preferences are left at the page defaults because the engine ignores a preference once it has its
+        // own selection.
+        val typed = listOf(
+            "colWidth" to "300", "colLength" to "600", "fcu" to "37", "fy" to "360",
+            "soilCapacity" to "150", "axialLoad" to "1260", "axialServiceLoad" to "840"
+        )
+        for ((id, value) in typed) setTaggedField(id, value)
         k.hideKeyboard()
         val beforeDesign = k.screenTexts()
         k.tap(k.R_("footing_design_now"))
         k.waitTextChanged(beforeDesign, 60000)
         k.dump("01-page")
         k.shot("01-page")
+
+        k.step("drawing frame") {
+            // 01-page is the top of the form. The drawing is a card further down and the two marks are
+            // the whole question on this page, so the card gets its own frame rather than being left
+            // out of the artifact set and read from a text dump instead.
+            k.shotCard("08-drawing", k.R_("footing_drawing_title"))
+        }
+
+        k.step("08 fields") {
+            // What the page kept, not what the case typed. A field the page coerces or resets on the
+            // tap looks accepted in a frame; the read-back is the only artifact that shows it.
+            val text = StringBuilder()
+            text.appendLine("# id typed shows_after_design_tap")
+            for ((id, value) in typed) text.appendLine(id + " " + value + " " + fieldShows(id))
+            File(k.out, "08-fields.txt").writeText(text.toString())
+        }
 
         k.step("pdf") {
             val pdf = k.export("02-report", k.R_("pdf_report"))
@@ -197,6 +221,7 @@ class PageArtifactTest {
                 if (s.parseError != null || s.entities <= 0) {
                     k.failures += "DXF: the drawing has no readable entities (" + (s.parseError ?: "0 entities") + ")"
                 }
+                File(k.out, "08-direction.txt").writeText(directionStatement(dxf, typed))
             }
         }
 
@@ -348,6 +373,99 @@ class PageArtifactTest {
                 k.failures += "DXF: the drawing has no readable entities (" + (s.parseError ?: "0 entities") + ")"
             }
         }
+    }
+
+    /**
+     * What a tagged form field shows now, read from its own semantics node.
+     *
+     * The tag is the page's own (field_<id>, FormValidationUi), the same one [setTaggedField] types
+     * into, so this reads the field the case actually set and not a neighbour with the same value.
+     */
+    private fun fieldShows(id: String): String {
+        val tag = hasTestTag("field_" + id)
+        runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(tag) }
+        rule.waitForIdle()
+        val shown = runCatching {
+            rule.onAllNodes(tag)[0].fetchSemanticsNode()
+                .config.getOrNull(SemanticsProperties.EditableText)?.text
+        }.getOrNull()
+        return if (shown == null) "<field_" + id + " not on screen>" else shown
+    }
+
+    /** Every group-1 text value the DXF carries for a TEXT or MTEXT entity, in file order. */
+    private fun dxfTexts(f: File): List<String> {
+        val texts = ArrayList<String>()
+        val lines = runCatching { f.readLines() }.getOrNull() ?: return texts
+        var entity = ""
+        var i = 0
+        while (i + 1 < lines.size) {
+            val code = lines[i].trim()
+            val value = lines[i + 1].trim()
+            i += 2
+            if (code == "0") entity = value
+            else if (code == "1" && (entity == "TEXT" || entity == "MTEXT")) texts.add(value)
+        }
+        return texts
+    }
+
+    /**
+     * The statements a two-direction sheet is judged on, each carrying the artifact it came from: what
+     * the case typed and what the page kept, the frame mapping the sheet was built to, quoted from the
+     * commit that introduced it, the words the exported sheet itself uses to name each mark, the
+     * pre-registration the image is checked against, and the two causes a difference against an older
+     * sheet may be credited to.
+     *
+     * The third is the one that settles the second. A mapping is a claim about the sheet until the
+     * sheet's own text names the direction, and a reader who takes mark 1 for the long bars places the
+     * heavy steel across the wrong way on a drawing whose screen showed the opposite.
+     */
+    private fun directionStatement(dxf: File, typed: List<Pair<String, String>>): String {
+        val texts = dxfTexts(dxf)
+        val named = texts.filter { t ->
+            val u = t.uppercase(Locale.ROOT)
+            u.contains("MARK") || u.contains("SHORT") || u.contains("LONG") || u.contains("DIRECTION")
+        }
+        val barRows = texts.filter { it.contains("@") }
+        val text = StringBuilder()
+        text.appendLine("sha=" + (InstrumentationRegistry.getArguments().getString(SHA_ARG) ?: "unknown"))
+        text.appendLine("dxf=" + dxf.name + " bytes=" + dxf.length())
+        text.appendLine("")
+        text.appendLine("# 1. what the case typed, and what the page shows in the same field after the design tap")
+        for ((id, value) in typed) text.appendLine(id + " typed=" + value + " shows=" + fieldShows(id))
+        text.appendLine("")
+        text.appendLine("# 2. the mapping the sheet was built to, quoted from the commit that introduced it")
+        text.appendLine("mapping_commit=e64b8e45f31a0a1a2c51fa47afbeb23acf5f5d97")
+        text.appendLine("mapping_commit_subject=footing sheet: each mark carries the direction it belongs to, and the three frames are named")
+        text.appendLine("mapping_engine=reinfX is the short plan direction (the moment bending across B), reinfY the long one (across L)")
+        text.appendLine("mapping_compose=X is the footing length L, Y is the width B")
+        text.appendLine("mapping_sheet=mark 1 runs along the width (short direction, spaced across the length), mark 2 runs along the length (long direction, spaced across the width), the reverse of the Compose frame")
+        text.appendLine("")
+        text.appendLine("# 3. what the exported sheet says itself: every text entity naming a mark or a direction")
+        text.appendLine("named_lines=" + named.size)
+        for (t in named) text.appendLine("  " + t)
+        text.appendLine("bar_rows=" + barRows.size)
+        for (t in barRows) text.appendLine("  " + t)
+        if (named.isEmpty()) {
+            text.appendLine("NOTE: the sheet names no mark and no direction, so statement 2 cannot be checked against it")
+        }
+        text.appendLine("")
+        text.appendLine("# 4. the pre-registration this image is checked against, quoted with the commit that holds it")
+        text.appendLine("prediction_commit=475870b66, in this base. Its body carries the superseded numbers: fcu 39.5, 26 bars of dia 18 at 125 mm, 21 of dia 16 at 100 mm, and the 38.13 to 40.90 window. Read the amendment below before reading that body")
+        text.appendLine("prediction_engine_commit=93e003818, footing sheet: each mark carries the direction it belongs to, and the three frames are named. It introduces barDiaMmMark2 and yb2 = cover + dia1 + dia2 / 2.0, and it is an ancestor of the base a96fcd398")
+        text.appendLine("prediction_inputs=colWidth 300, colLength 600, fcu 37, fy 360, soilCapacity 150, axialLoad 1260, axialServiceLoad 840, barDiameter and barSpacing at the page defaults")
+        text.appendLine("prediction_plan=2050 by 3150 mm at a net 135 kPa")
+        text.appendLine("prediction_mark1=29 bars of dia 18 at 111 mm: the short direction, running along the width and spaced across the length")
+        text.appendLine("prediction_mark2=21 bars of dia 16 at 100 mm: the long direction, running along the length and spaced across the width")
+        text.appendLine("prediction_load_window=zero up to about 1470 kN gives the same two diameters; the load moves the plan and the counts only. Above 1500 the long direction's bending passes its minimum and it also steps to dia 18")
+        text.appendLine("prediction_fcu_window=35.36 to 37.84 at fy 360 on a 600 mm depth; 37 sits 0.75 MPa from the lower edge and 0.84 from the upper")
+        text.appendLine("prediction_amendment=the first version of this prediction said 26 bars of dia 18 at 125 mm and 21 of dia 16 at 100 mm at fcu 39.5. It was wrong. It used a cover of 70 mm, which is the cover the sheet test passes to the drawing, where the design uses getMinCover() = 50: twenty millimetres on both effective depths moves the bars. At 39.5 the code gives 29 of dia 18 at 111 on both marks, so the original case could not have shown two diameters at all, and a frame from it would have looked like a regression in the fix. Corrected against the code at 475870b66 before any frame existed")
+        text.appendLine("prediction_at_fcu25=at fcu 25 both directions independently land on 16 at 111, so that case never distinguished the directions either")
+        text.appendLine("")
+        text.appendLine("# 5. what a difference against an older sheet may be credited to: two causes, not one")
+        text.appendLine("cause_1=each mark carries its own diameter, spacing and count. The sheet before it printed one governing selection on both marks, which is the defect the two-direction series fixes")
+        text.appendLine("cause_2=the count basis changed as well. It was ceil((span - 100) / spacing) and is now ceil(span / spacing), and CalculatorEngine's own comment says why: the old count is short by up to half a bar per metre, and a 1500 mm footing at 12 mm @ 200 mm gave 7 bars, 528 mm2/m against the 565.5 mm2/m the engine's own minimum requires. On this case's 2750 mm at 111 mm that is 24 bars before and 25 after with nothing else touched")
+        text.appendLine("baseline=the older sheet this is compared against was built before both changes, so a difference in the marks is not evidence of cause 1 alone")
+        return text.toString()
     }
 
     /**
