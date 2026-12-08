@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.englishWarnings
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.sbc.SBCSlabCommon.f
 import com.civileg.app.domain.calculations.slab.SbcSolidSlab
@@ -53,10 +54,10 @@ internal object SBCSolidSlabKind {
         val mainLabelAr = if (twoWay) "الشريط القصير" else "شريط البلاطة"
         val main = SbcSolidSlab.strip(mu, vu, fc, fy, h, lxMm, cover, 10.0, mainLabel, mainLabelAr)
         val secondary = if (twoWay) SbcSolidSlab.strip(0.0, 0.0, fc, fy, h, ly * 1000.0, cover, 10.0, "Long strip (minimum steel)", "الشريط الطويل (حد أدنى للحديد)") else null
-        val mainEn = main.warningsEn.orEmpty().takeIf { it.size == main.warnings.size } ?: main.warnings
+        val mainEn = englishWarnings(main.warnings, main.warningsEn)
         main.warnings.forEachIndexed { i, w -> if (!main.isSafe) failures.add(Warn(w, mainEn[i])) else warn(warnings, w, mainEn[i]) }
         secondary?.let { sec ->
-            val secEn = sec.warningsEn.orEmpty().takeIf { it.size == sec.warnings.size } ?: sec.warnings
+            val secEn = englishWarnings(sec.warnings, sec.warningsEn)
             sec.warnings.forEachIndexed { i, w -> warn(warnings, w, secEn[i]) }
         }
         notes.addAll(main.codeNotes)
@@ -114,7 +115,7 @@ internal object SBCSolidSlabKind {
             inventoryAnalysis = null,
             postTensionCalculations = null,
             warnings = main.warnings + warnings.map { it.display },
-            warningsEn = (main.warningsEn.orEmpty().takeIf { it.size == main.warnings.size } ?: main.warnings) + warnings.map { it.en },
+            warningsEn = englishWarnings(main.warnings, main.warningsEn) + warnings.map { it.en },
             codeNotes = notes
         )
     }
