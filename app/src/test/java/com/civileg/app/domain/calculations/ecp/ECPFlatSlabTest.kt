@@ -96,7 +96,7 @@ class ECPFlatSlabTest {
         assertTrue(result.deflectionOk)
         assertEquals(10.06, result.deflection, 0.3)
         assertEquals(30.0, result.allowableDeflection, 0.5)
-        assertTrue(result.warnings.none { it.contains("NOT ASSESSED") })
+        assertTrue(result.warnings.none { it.contains("NOT CALCULATED") })
     }
 
     // ECP 203-2025 hand checks (defaultInput: 6.0 x 7.5 m, h=250, col 400, fcu 30, fy 400, LL 3, finish 2)
