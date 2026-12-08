@@ -16,10 +16,10 @@ object BeamRowFit {
      */
     fun layout(code: BeamBarLayout.Code, widthMm: Double, dia: Int, count: Int, coverToBarMm: Double): BeamBarLayout.Layout {
         val l = BeamBarLayout.layout(code, widthMm, dia, count, (coverToBarMm - STIRRUP_MM).coerceAtLeast(0.0), STIRRUP_MM)
-        // At most MAX_ROWS rows on every code path (the design reference for ECP; an app limit for SBC/ACI; BeamBarLayout itself checks it for ECP only).
+        // BeamBarLayout refuses an ECP layout past MAX_ROWS itself, so this block only ever fires on the SBC/ACI
+        // path, where the row limit is the app's own rule (see that file's header) and no clause is cited for it.
         if (l.ok && l.rows.size > BeamBarLayout.MAX_ROWS) {
-            val src = if (code == BeamBarLayout.Code.ECP) "the design reference" else "app limit, taken from the ECP rule; not an SBC/ACI value"
-            val msg = "$count bars of dia $dia mm need ${l.rows.size} rows; at most ${BeamBarLayout.MAX_ROWS} rows are allowed ($src). The section is too small for this steel: widen it or deepen it."
+            val msg = "$count bars of dia $dia mm need ${l.rows.size} rows; at most ${BeamBarLayout.MAX_ROWS} rows are allowed (this app's limit). The section is too small for this steel: widen it or deepen it."
             return l.copy(ok = false, problem = msg, sentence = msg)
         }
         return l
