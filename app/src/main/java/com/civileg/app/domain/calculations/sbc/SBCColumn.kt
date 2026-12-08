@@ -54,8 +54,9 @@ class SBCColumn : ColumnDesign {
         val Ast = reinforcementArea.coerceAtMost(Ag * 0.08)
         
         // SBC 304 / ACI 318: Pn = 0.85*fc'*(Ag-Ast) + fy*Ast
-        // fc' = 0.8 × fcu (تحويل مقاومة المكعب لمقاومة الأسطوانة)
-        val fc_prime = 0.8 * fcu
+        // f'c is taken as entered. SBC 304 designs on f'c and prints no cube-to-cylinder rule, so the engine
+        // applies no 0.8 factor; that factor was the app's own convention.
+        val fc_prime = fcu
         val concreteCapacity = 0.85 * fc_prime * (Ag - Ast)
         val steelCapacity = fy * Ast
         val nominalCapacity = concreteCapacity + steelCapacity
@@ -135,8 +136,8 @@ class SBCColumn : ColumnDesign {
 
         val b = width
         val d = depth - cover - 10.0 - 8.0  // deduct tie dia (~10mm) + half bar dia (~8mm) approximation
-        // SBC 304: f'c = 0.8 × fcu (cube to cylinder, same as ACI 318)
-        val fc = 0.8 * fcu
+        // f'c as entered: no cube-to-cylinder factor, because SBC 304 prints none
+        val fc = fcu
         val phi = 0.75
         val codeNotes = mutableListOf<String>()
 
@@ -201,7 +202,7 @@ class SBCColumn : ColumnDesign {
 
         codeNotes.add(CodeReference.SBC.COLUMN_TIES)
         codeNotes.add("SBC 304: Column Shear Design")
-        codeNotes.add("f'c = 0.8×fcu = ${String.format("%.0f", fc)} MPa")
+        codeNotes.add("f'c = ${String.format("%.0f", fc)} MPa (as entered)")
         codeNotes.add("Vc = 0.17√f'c·b·d = ${String.format("%.1f", Vc)} kN")
         codeNotes.add("φVc = ${String.format("%.1f", phiVc)} kN  (φ=$phi)")
         if (needsStirrups) {
