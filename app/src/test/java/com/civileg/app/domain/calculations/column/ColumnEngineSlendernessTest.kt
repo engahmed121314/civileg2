@@ -97,7 +97,7 @@ class ColumnEngineSlendernessTest {
         assertEquals(18.0, ceilingRow(r)!!.limit, 0.0)
         assertFalse(ceilingRow(r)!!.isSafe)
         assertFalse("a column above Table 6-8 is not permitted, so the design cannot pass", r.isSafe)
-        assertTrue(r.warnings.any { it.contains("Table 6-9-a") })
+        assertTrue(r.warnings.any { it.contains("Table 6-9-أ") })
     }
 
     // ── He from Eq 6-33 / 6-34, Ho the clear height ──

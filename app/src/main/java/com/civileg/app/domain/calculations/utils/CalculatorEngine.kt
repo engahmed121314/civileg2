@@ -1654,10 +1654,10 @@ class CalculatorEngine @Inject constructor(
         val withinSecondOrderLimit = domainCode == DesignCode.ECP || finiteDelta <= 1.4 + 1e-9
         // ECP Table 6-8: the ceiling above which the code has no method for the column (NotPermitted). The number comes
         // from the classifier's standalone check, which takes it from EcpColumnRules.slendernessLimits, so it is the same
-        // pair the classification used and it follows the bracing condition and the shape. 6-4-5 (ب) relaxes Table 6-8 to
-        // Table 6-9-a only for a column whose first-order moments come from external loads alone, whose moment is not
-        // increased for slenderness, whose e/t is not above 0.05 and whose axial ratio is within the table's limit. None of
-        // that is computed here: the warning and the row below say so in one statement.
+        // pair the classification used and it follows the bracing condition and the shape. 6-4-5-ب relaxes Table 6-8 to
+        // Table 6-9-أ for a rectangular column and 6-9-ب for a circular one, for a column under axial load and primary
+        // moments (moments resulting from external loads) whose e/t is not above 0.05, provided the ultimate load is not
+        // above the tabulated Pu,applied/Pu ratio. None of that is computed here: the warning and the row below say so.
         val ecpMaxSlenderness = ecpCheck?.maxLimit ?: Double.MAX_VALUE
         val withinEcpMaxSlenderness = !(isSlender && domainCode == DesignCode.ECP) || slenderness <= ecpMaxSlenderness + 1e-9
         val secondOrderWithinLimit = secondOrderStable && withinSecondOrderLimit && withinEcpMaxSlenderness
@@ -1668,7 +1668,7 @@ class CalculatorEngine @Inject constructor(
             if (domainCode == DesignCode.ECP && !slendernessAssessed) add("The " + slendernessMissingKeys.joinToString(" and ") { if (it == ColumnSlendernessInputs.KEY_BRACING) "bracing condition (braced / unbraced)" else "end condition (alpha1 and alpha2 of Eq 6-35)" } + " was not entered, so this column is checked as braced with alpha not applied and the slenderness row is computed on that basis. " + heBasis + ".")
             if (inclined) add("Inclined column: theta = ${"%.2f".format(inclinationDeg)} deg from vertical, leaning ${if (leanAgainstH) "against" else "with"} the horizontal direction. ECP 203-2025 6-4-5 defines Ho between the restraining members of a VERTICAL column and does not define it for an inclined axis, so the member length is taken along the axis: ${"%.1f".format(memberLengthMm)} mm against ${"%.1f".format(clearHeight)} mm for the same vertical clear height, ${"%.1f".format(memberLengthMm - clearHeight)} mm longer. The entered axial force is vertical, so the design force is N = Nv cos(theta) = ${"%.1f".format(axialOnAxisKn)} kN and the vertical load alone puts V = Nv sin(theta) = ${"%.1f".format(abs(shearOnAxisKn))} kN of shear on the section.")
             if (ecpLowAxial) add("ECP 203-2025 6-4-1 (ج): Pu = ${"%.0f".format(puDesign)} kN does not exceed 0.04 fcu Ac = ${"%.0f".format(0.04 * fcu * grossArea / 1000.0)} kN, so Tables 6-7 and 6-8 do not apply to this column and no slenderness effect is added. λ = ${"%.1f".format(slenderness)} is shown for information only.")
-            if (!withinEcpMaxSlenderness) add("FAIL: slenderness λ = ${"%.1f".format(slenderness)} exceeds the Table 6-8 upper limit of ${"%.0f".format(ecpMaxSlenderness)} for a ${if (bracedAssumed) "braced" else "unbraced"} ${if (isCircular) "circular" else "rectangular"} column (ECP 203-2025 6-4-5). Above that limit the code gives no method for the column, so it is not permitted. Not applied here: the Table 6-9-a relaxation, which needs first-order moments from external loads only, a moment not increased for the slenderness effect, an e/t not above 0.05 and an axial-load ratio limit. Increase the section.")
+            if (!withinEcpMaxSlenderness) add("FAIL: slenderness λ = ${"%.1f".format(slenderness)} exceeds the Table 6-8 upper limit of ${"%.0f".format(ecpMaxSlenderness)} for a ${if (bracedAssumed) "braced" else "unbraced"} ${if (isCircular) "circular" else "rectangular"} column (ECP 203-2025 6-4-5). Above that limit the code gives no method for the column, so it is not permitted. Not applied here: the 6-4-5-ب relaxation to Table 6-9-أ, which needs primary moments from external loads, an e/t not above 0.05 and an ultimate load not above the tabulated Pu,applied/Pu ratio. Increase the section.")
             if (manualBars != null) add("Entered bars (${manualBars} \u00D8${preferredDiameter}) are used for every check; ties (\u00D8${"%.0f".format(res.tiesDiameter)} @ ${"%.0f".format(res.tiesSpacing ?: 0.0)} mm) are sized from the entered bar diameter.")
             // Plain statement of the sourced limit and of what the page did: no "NOT ASSESSED" wording, no instruction.
             if (!axialAssessed) add("ECP 203-2025 4-2-1-3, Eq 4-12-a covers e <= max(0.05t, 20 mm) = ${"%.1f".format(ecpEccentricityLimitMm)} mm. The design e here is ${"%.1f".format(ecpEccentricityMm)} mm, so no axial capacity is derived and the axial capacity row is left out.")
@@ -1724,7 +1724,7 @@ class CalculatorEngine @Inject constructor(
                     DesignSafetyCheck("Second-order moment (6.2.6)", finiteDelta, 1.4, "x", withinSecondOrderLimit) else null,
                 if (isSlender && domainCode == DesignCode.ECP)
                     DesignSafetyCheck(
-                        "Slender upper limit (Table 6-8); 6-9-a relaxation not applied (external first-order moments only, no slenderness moment increase, e/t not above 0.05, axial-ratio limit)",
+                        "Slender upper limit (Table 6-8); 6-4-5-ب relaxation to Table 6-9-أ not applied (primary moments from external loads, e/t not above 0.05, ultimate load within the tabulated ratio)",
                         slenderness, ecpMaxSlenderness, "", withinEcpMaxSlenderness
                     ) else null
             ),
