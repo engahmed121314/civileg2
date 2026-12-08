@@ -13,6 +13,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -680,4 +682,24 @@ fun QuickActionsRow(
             }
         }
     }
+}
+
+/**
+ * A chip row that wraps instead of scrolling. A scrolling Row does not wrap, so on a narrow card the last chip sits
+ * past the visible edge with its label cut in the middle; FlowRow moves that chip to the next line instead, and a
+ * label wider than the row wraps inside its own chip. Same construct the column page uses.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun WrappingChipRow(
+    modifier: Modifier = Modifier,
+    horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(8.dp),
+    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(4.dp),
+    content: @Composable () -> Unit
+) {
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = horizontalArrangement,
+        verticalArrangement = verticalArrangement
+    ) { content() }
 }
