@@ -1449,9 +1449,15 @@ class CalculatorEngine @Inject constructor(
             val tx = if (isCircular) width else depth
             val ty = width
             val limitLambda = slendernessLimit   // Table 6-7, from the classifier: the same line for both axes
-            val noMoment = designMx <= 0.0 && designMy <= 0.0
-            val applyX = designMx > 0.0 || (noMoment && depth < width)
-            val applyY = designMy > 0.0 || (noMoment && !(depth < width))
+            // An axis that is slender takes its additional moment whether or not a moment was entered about it: with none,
+            // Eq 6-38's M2 is Pu e_min (Eq 4-11) and the additional moment still applies about that axis. The rule used to
+            // reach only an axis with an entered moment - or, with no moment at all, the axis across the smaller dimension -
+            // so a column with Mx entered and a slender minor axis was designed on the strong axis alone and took its steel
+            // from it. The limit and the arithmetic are unchanged; only the set of axes it is applied to is.
+            val lambdaX = effectiveLengthMm / tx
+            val lambdaY = effectiveLengthMm / ty
+            val applyX = designMx > 0.0 || lambdaX > limitLambda
+            val applyY = designMy > 0.0 || lambdaY > limitLambda
             fun additional(m: Double, t: Double): Pair<Double, Double> {
                 val m2 = max(m, puN * com.civileg.app.domain.calculations.ecp.EcpColumnRules.minEccentricity(t) / 1e6)
                 val lambda = effectiveLengthMm / t
