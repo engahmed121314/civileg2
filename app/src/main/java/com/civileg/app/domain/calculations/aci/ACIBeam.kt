@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.beam.BeamRowFit
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
+import com.civileg.app.domain.calculations.utils.RatioSeams
 
 class ACIBeam : BeamDesign {
     
@@ -475,7 +476,7 @@ class ACIBeam : BeamDesign {
                     leverArm = d,
                     neutralAxisDepth = neutralAxisDepth,
                     isSafe = false,
-                    utilizationRatio = designMoment / (PHI_FLEXURE * RnBal * b * d * d / 1e6),
+                    utilizationRatio = RatioSeams.momentUtilization(designMoment, PHI_FLEXURE * RnBal * b * d * d / 1e6),
                     codeNotes = notes.joinToString("\n")
                 )
             }

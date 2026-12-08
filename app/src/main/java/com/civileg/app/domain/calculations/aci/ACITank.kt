@@ -9,6 +9,7 @@ import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.ReinforcementResult
 import kotlin.math.*
 import com.civileg.app.domain.entities.CheckDirection
+import com.civileg.app.domain.calculations.utils.RatioSeams
 
 /**
  * تصميم خزانات المياه حسب ACI 318-14 (= SBC 304-CR-18)
@@ -287,7 +288,7 @@ class ACITank : TankDesign {
             tiesDiameter = hBarDia,
             tiesSpacing = hSpacing,
             isSafe = shearSafe && crackSafe && rhoActual >= (if (fy >= 420.0) 0.0012 else 0.0015) && rhoActualD >= rhoMinFlex - 1e-9,
-            utilizationRatio = asRequired / asProvided,
+            utilizationRatio = RatioSeams.tankSteelFit(asRequired, asProvided),
             spacing = spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
@@ -370,7 +371,7 @@ class ACITank : TankDesign {
             tiesDiameter = vertBarDia,
             tiesSpacing = vertSpacing,
             isSafe = isCrackSafe,
-            utilizationRatio = asHoopRequired / ((1000.0 / hoopSpacing) * hoopBarArea),
+            utilizationRatio = RatioSeams.tankSteelFit(asHoopRequired, (1000.0 / hoopSpacing) * hoopBarArea),
             spacing = hoopSpacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
@@ -444,7 +445,7 @@ class ACITank : TankDesign {
             tiesDiameter = barDiameter,
             tiesSpacing = spacing,
             isSafe = asProvided >= asRequired - 1e-6 && baseShearSafe,
-            utilizationRatio = asRequired / asProvided,
+            utilizationRatio = RatioSeams.tankSteelFit(asRequired, asProvided),
             spacing = spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
