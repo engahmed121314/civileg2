@@ -728,8 +728,9 @@ internal fun validateWallOpeningInputs(
 private fun WallOpeningDesign.Result.steelUtilization(): Double {
     // ECP engine: worst of flexure, shear and steel demand/capacity (WallOpeningDesign.LintelDetail.utilization).
     lintel?.let { return it.utilization }
+    // The opening trim bars are a detailing note with no clause behind them, so they are not part of
+    // the utilization the status banner reads: nothing was required of them to be satisfied.
     val groups = listOf(
-        openingReinforcement,
         headerBeamReinforcement,
         sillReinforcement,
         verticalReinforcementEachSide

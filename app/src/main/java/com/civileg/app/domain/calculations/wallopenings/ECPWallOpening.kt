@@ -172,6 +172,11 @@ class ECPWallOpening : WallOpeningDesign {
         )
 
         val warnList = mutableListOf<Warn>()
+        // Said where the engineer sees it, not only in a note: the print has no clause for an opening in
+        // a wall. The only openings clause it prints, 6-2-5-10, covers flat slabs and governs position and
+        // moment redistribution. Each row keeps the general provision named beside it; none of them is an
+        // openings clause, and the page does not present itself as one.
+        warn(warnList, "لا يوجد بند في الكود المصري 203-2025 لفتحة في حائط: البند الوحيد للفتحات (6-2-5-10) يخص البلاطات المسطحة وموضع الفتحة وإعادة توزيع العزوم. كل صف هنا يتبع الحكم العام المذكور بجانبه.", "ECP 203-2025 has no clause for an opening in a wall: the only openings clause printed, 6-2-5-10, covers flat slabs and governs position and moment redistribution. Each row here follows the general provision named beside it; no openings clause is claimed.")
         val steps = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 

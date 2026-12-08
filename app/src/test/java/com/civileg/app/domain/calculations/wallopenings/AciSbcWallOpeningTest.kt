@@ -73,9 +73,12 @@ class AciSbcWallOpeningTest {
         // fy=400 < 420 -> Table 11.6.1: rho_l 0.0015, rho_t 0.0025; t=200 single layer
         assertEquals(260.0, l.verticalMeshSpacingMm, 0.5)   // floor5(78.54e3/300)
         assertEquals(100.0, l.horizontalMeshSpacingMm, 0.5) // floor5(50.27e3/500)
-        // t = 200 <= 250 -> single layer -> 1 Dia16 trim bar (11.7.5.1)
-        assertEquals(1, r.openingReinforcement.numberOfBars)
+        // Trim bars are a detailing note, not a check: no clause is cited and no area is required.
+        assertEquals(2, r.openingReinforcement.numberOfBars)
         assertEquals(16.0, r.openingReinforcement.barDiameterMm, 0.0)
+        assertEquals(0.0, r.openingReinforcement.areaRequiredMm2, 0.0)
+        assertTrue(r.calculationSteps.none { it.startsWith("Opening trim") })
+        assertTrue(r.codeNotes.any { it.startsWith("Opening trim") && it.contains("detailing note") })
         assertTrue(r.sillReinforcement.numberOfBars == 0)  // no sill formula in ACI: row omitted
         assertTrue(l.utilization in 0.98..1.0)
     }
@@ -160,7 +163,7 @@ class AciSbcWallOpeningTest {
         assertEquals(WallOpeningDesign.Status.FAIL, r.status)
     }
 
-    // 8. Two-layer walls (t > 250, 11.7.2.3) get 2 Dia16 trim bars (11.7.5.1); mesh splits per face.
+    // 8. Two-layer walls (t > 250, 11.7.2.3) get 2 Dia16 trim bars as a detailing note; mesh splits per face.
     @Test
     fun thickWall_twoLayers_twoTrimBars() {
         val r = ACIWallOpening().design(
