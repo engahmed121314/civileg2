@@ -16,22 +16,27 @@ import kotlin.math.*
  *  - SBC 304 §4-2-6: Ties and confinement
  *
  * Key SBC differences from ACI 318:
- *  - Uses fcu directly (cube strength), not f'c = 0.8×fcu
- *  - Material safety factors: γc = 1.5, γs = 1.15
- *  - Strength reduction: φ_flexure = 0.9, φ_shear = 0.75, φ_axial = 0.65
+ *  - The entered strength is read two ways in this file, and the two disagree. The in-plane shear row
+ *    (sbcWallShear) and calculateShearStrength read it as f'c, which is what the SBC wall screen's
+ *    "f'c cylinder (MPa)" field means. The flexure, beta1 and boundary-element paths compute on 0.8 x
+ *    the entered value, a cube-to-cylinder conversion the field label does not ask for.
+ *  - Resistance factors only: φ_flexure = 0.9, φ_shear = 0.75, φ_axial = 0.65. SBC 304 applies no
+ *    material partial factors, so this file carries no γc and no γs.
  *  - Load factors: 1.4DL + 1.6LL
  *
  * Key design rules:
  *  - Wall as column: flexural design using K-method or strain compatibility
  *  - Axial + bending interaction with φ factors
- *  - Concrete shear: Vc = 0.24×√(fcu + 0.1×Nu/(b×d)) × b × d
- *    then φ × Vc where φ = 0.75
- *  - Steel shear: Vs = Asv×(fyv/γs)×d / s
- *  - Boundary element: when c/d > 0.3 (special) or c/d > 0.5 (ordinary)
+ *  - Concrete shear, ordinary wall: Vc = 0.17 λ √f'c h d (11.5.4.6, Table 11.5.4.6 row (a)), and
+ *    11.5.4.5 holds Vc there when no more detailed calculation is made
+ *  - Concrete shear, special or coupled wall: 18.10.4.1, Vn = Acv (αc λ √f'c + ρt fyt)
+ *  - Steel shear: Vs = Av fyt d / s (11.5.4.8)
+ *  - Boundary elements: 18.10.6.3 extreme-fibre stress; the former c/d ratios have no SBC 304 source
  *  - Minimum ρv = 0.0025, ρh = 0.0025
  *  - Max spacing vertical: min(L/3, 3t, 450mm)
  *  - Max spacing horizontal: min(L/5, 3t, 450mm)
- *  - Coupling beam: diagonal reinforcement when V/(√fcu × bw × d) > 0.15
+ *  - Coupling beam: no SBC 304 rule is implemented; the coupling result is null and the gap is
+ *    reported in the unassessed list
  */
 class SBCShearWall : ShearWallDesign {
 
@@ -118,8 +123,8 @@ class SBCShearWall : ShearWallDesign {
             safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= phi Mn (SBC 22.4)", input.bendingMoment, it.phiMn, "kN.m", it.mnOk))
             safetyChecks.add(ShearWallSafetyCheck("Axial Pu <= phi Pn,max (SBC 22.4.2.1)", input.axialLoad, it.phiPnMax, "kN", it.axialOk))
             codeNotes.add(String.format(
-                "Flexure (SBC 304-CR-18 22.2/22.4, 21.2.2): c = %.1f mm, a = beta1 c = %.1f mm, phi = %.3f, phi Mn = %.1f kN.m (Mu = %.1f), phi Pn,max = 0.65 x 0.80 Po = %.0f kN. Entered strength used as f'c.",
-                it.c, it.a, it.phi, it.phiMn, input.bendingMoment, it.phiPnMax))
+                "Flexure (SBC 304-CR-18 22.2/22.4, 21.2.2): c = %.1f mm, a = beta1 c = %.1f mm, phi = %.3f, phi Mn = %.1f kN.m (Mu = %.1f), phi Pn,max = 0.65 x 0.80 Po = %.0f kN. Flexure computes on f'c = 0.8 x the entered strength = %.1f MPa.",
+                it.c, it.a, it.phi, it.phiMn, input.bendingMoment, it.phiPnMax, 0.8 * input.fcu))
         }
 
         // ── 3. Vertical reinforcement selection ────────────────────

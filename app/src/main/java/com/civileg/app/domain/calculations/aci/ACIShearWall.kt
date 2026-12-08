@@ -29,7 +29,8 @@ import kotlin.math.*
  *  - Shear: Vn = Acv × (αc × √fc' + ρt × fy) for special walls
  *  - Boundary elements: when c ≥ hw/6 or c ≥ 400mm (compression-controlled)
  *  - Coupling beam: 18.10.7 is not implemented; no coupling beam result is produced
- *  - fcu (cube) converted to f'c (cylinder) via f'c = 0.8 × fcu
+ *  - The entered strength is labelled f'c cylinder on this screen, and this file multiplies it by 0.8
+ *    and uses the result as f'c, so every capacity here is computed on 0.8 x the entered value
  */
 class ACIShearWall : ShearWallDesign {
 
@@ -111,7 +112,12 @@ class ACIShearWall : ShearWallDesign {
             warnings.add("ACI 18.10.1.1: Special wall min thickness = 150mm (seismic)")
         }
 
-        codeNotes.add(String.format("f'c = %.1f MPa (entered value; the legacy 0.8 fcu conversion is not used by the shear row)", input.fcu))
+        // The field is labelled f'c cylinder on this screen, and the terms below multiply it by 0.8 as
+        // though it were a cube strength. The note states which number the capacities were computed on,
+        // so a reader checking them against the entered strength is not misled by a factor of 1.25.
+        codeNotes.add(String.format(
+            "f'c entered = %.1f MPa; the capacity terms on this page are computed on 0.8 x that = %.1f MPa",
+            input.fcu, input.fcu * CUBE_TO_CYLINDER))
         codeNotes.add(String.format("Lw = %.0f mm, bw = %.0f mm, Hw = %.0f mm (%d stories)",
             Lw, bw, Hw, input.numberOfStories))
 
