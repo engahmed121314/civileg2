@@ -1080,15 +1080,16 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
+            // A refused result has no utilization: the engine computed nothing, so the card names the
+            // refusal and prints the engine's own sentence below, and no ratio or gauge is drawn.
+            // Declared at the card's content scope: the label, the ratio block and the note under the row all read it.
+            val refused = res.refusalReason
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    // A refused result has no utilization: the engine computed nothing, so the card names the
-                    // refusal and prints the engine's own sentence below, and no ratio or gauge is drawn.
-                    val refused = res.refusalReason
                     AppText(
                         stringResource(if (refused == null) R.string.consultant_ratio else R.string.slab_not_designed),
                         style = MaterialTheme.typography.labelSmall,
