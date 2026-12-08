@@ -27,7 +27,6 @@
   "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCFooting.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCRetainingWall.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt": 2,
-  "app/src/main/java/com/civileg/app/utils/ElementDxfDrawings.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/ConcreteFrameStirrupLegsTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/CorrectedEquationsTest.kt": 2,
   "app/src/test/java/com/civileg/app/domain/calculations/ECPTankFixAuditCTest.kt": 3,
