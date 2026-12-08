@@ -639,7 +639,7 @@
     <string name="soil_method_comp">جدول مقارنة الطرق</string>
 
     <!-- Wind Load -->
-    <string name="wind_wind_terrain">الرياح والتربة</string>
+    <string name="wind_wind_terrain">التضاريس</string>
     <string name="wind_speed">السرعة الأساسية</string>
     <string name="wind_terrain_cat">فئة المنطقة</string>
     <string name="wind_floors">عدد الأدوار</string>
