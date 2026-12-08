@@ -438,15 +438,11 @@ class ACIAdvancedBeam {
         effectiveDepth: Double,
         width: Double,
         isExterior: Boolean
-    ): CrackWidthCheckResult {
-        if (result.astProvided <= 0 || effectiveDepth <= 0) {
-            return CrackWidthCheckResult(
-                calculatedWidth = 0.0,
-                allowableWidth = 0.41,
-                isSafe = true,
-                codeReference = "ACI 318: Section 24.5 (Crack Width Control)"
-            )
-        }
+    ): CrackWidthCheckResult? {
+        // No steel, or no effective depth to compute a width from, means there is no width. This used
+        // to return 0.0 mm with isSafe = true and a clause reference beside it, which is a check that
+        // never ran reading as one that passed.
+        if (result.astProvided <= 0 || effectiveDepth <= 0) return null
 
         // === حساب إجهاد الحديد تحت حمل الخدمة ===
         // fs = M_service / (As × j × d)
