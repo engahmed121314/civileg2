@@ -10,6 +10,14 @@ distribute, sublicense, sell, host, reverse engineer or create derivative works
 from the Software, in whole or in part, in source or binary form, for any
 purpose, without the prior written permission of the copyright holder.
 
+Without limiting the foregoing, no person may use the Software, or any part
+of it (including its source code, documentation, drawings, data and
+calculation logic), to train, fine-tune, evaluate or otherwise develop any
+artificial intelligence or machine learning model, or include it in any
+dataset or corpus assembled for such purposes, whether by automated scraping,
+crawling, copying or any other means, without the prior written permission of
+the copyright holder.
+
 Viewing the repository on GitHub and forking it through GitHub's own
 functionality, as permitted by the GitHub Terms of Service, does not grant any
 license beyond those terms.
