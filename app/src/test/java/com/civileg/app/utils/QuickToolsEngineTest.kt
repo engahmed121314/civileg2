@@ -76,6 +76,8 @@ class QuickToolsEngineTest {
         )
         // L/10 = 60cm
         assertEquals(60.0, beam.recommendedDepthCm, 1.0)
+        // total thickness is the engine's d + 5cm = 65cm; the 5cm is a flat allowance in
+        // QuickToolsEngine (t = d + 5.0), not a cover plus bar calculation
         assertEquals(65.0, beam.recommendedTotalThicknessCm, 1.0)
 
         val slab = QuickToolsEngine.calculatePreDimensioning(
