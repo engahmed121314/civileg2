@@ -536,14 +536,6 @@ fun SeismicScreen(
                 }
             }
 
-            item {
-                AppText(
-                    "This page applies SBC 301-CR-2018 seismic.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
             // ═══ Section 2: Site Parameters ═══════════════════════════════════
             item { SectionHeader(stringResource(R.string.seismic_site_data), R.drawable.ic_calculator) }
 
