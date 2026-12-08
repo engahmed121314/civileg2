@@ -29,9 +29,11 @@ class SBCStaircase : StaircaseDesign {
         private const val PHI_SHEAR = 0.75
         private const val GAMMA_D = 1.4       // SBC 304-CR-2018 Table 5.3.1, Eq 5.3.1b
         private const val GAMMA_L = 1.7       // SBC 304-CR-2018 Table 5.3.1, Eq 5.3.1b
-        private const val COVER_INTERIOR = 40.0   // mm - SBC (أعلى من ACI)
-        private const val COVER_EXTERIOR = 65.0   // mm - بيئة مالحة
-        private const val COVER_COASTAL = 75.0    // mm - مناطق ساحلية
+        // 40 mm is the app's own value for the stair waist: SBC 304-CR-18 20.6.1.3.1 prints 20 mm for a
+        // not-exposed slab-like element with Dia 36 bars and smaller, and 40 mm for beams and columns. The app keeps
+        // the larger of the two rather than lowering it. ACI's exterior and saline covers that this file carried
+        // were read by nothing and are gone.
+        private const val COVER_INTERIOR = 40.0   // mm - قرار التطبيق لقلب السلم؛ الجدول يطبع 20 مم للبلاطة غير المكشوفة
         const val MIN_WAIST = 130.0        // mm (SBC أقل سماكة أعلى)
         // Riser and going: the app's practice default. SBC 304-CR-18 does not contain the word stair
         // anywhere in its 265 printed pages, so these are not SBC numbers; the old 178 and 279 were 7 in

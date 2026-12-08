@@ -26,9 +26,11 @@ class SBCStrapFooting : StrapFootingDesign {
         private const val LF_DEAD = 1.4
         private const val LF_LIVE = 1.7
 
-        // SBC 304 §4: الغطاء الخرساني
-        private const val SBC_COVER_CORROSIVE = 75.0  // mm — البيئة المالحة (السعودية)
-        private const val SBC_COVER_NORMAL = 50.0     // mm — عادي
+        // SBC 304-CR-18 20.6.1.3.1 specified cover: 75 mm cast against and permanently in contact with ground
+        // (20.6.1.3.4 for bundled bars), 50 mm exposed to weather with bars Dia 18 to Dia 50. Both numbers are the
+        // table's; neither is a saline value, and 20.6.1.4.1 prints no number for a corrosive environment.
+        private const val SBC_COVER_CORROSIVE = 75.0  // mm — مصبوب على التربة وملامس لها دائماً (جدول 20.6.1.3.1)
+        private const val SBC_COVER_NORMAL = 50.0     // mm — مكشوف للجو، أسياخ 18 حتى 50 (نفس الجدول)
         private const val SBC_MIN_THICKNESS = 300.0   // mm — أقل سماكة للقاعدة
     }
 
@@ -86,7 +88,10 @@ class SBCStrapFooting : StrapFootingDesign {
         notes.add("SBC 304 §13: Strap Footing Design")
         notes.add(CodeReference.SBC.FOOTING_BEARING)
         notes.add(CodeReference.SBC.FOOTING_REINFORCEMENT)
-        notes.add("Cover: ${SBC_COVER_CORROSIVE}mm (بيئة مالحة) / ${SBC_COVER_NORMAL}mm (عادي)")
+        notes.add(
+            "Cover: ${SBC_COVER_CORROSIVE.toInt()} mm للقواعد المصبوبة على التربة وملامستها الدائمة / " +
+                "${SBC_COVER_NORMAL.toInt()} mm للسطح المكشوف بأسياخ 18 حتى 50 (SBC 304-CR-18 جدول 20.6.1.3.1)"
+        )
         notes.add("Min thickness: ${SBC_MIN_THICKNESS}mm")
 
         return result.copy(codeNotes = notes)
