@@ -54,6 +54,10 @@ class SBCPileAxialUtilisationHandCheckTest {
         // the design pile is the governing one from the elastic distribution: 500 + 50 x 0.9 / 3.24 = 513.889 kN
         assertEquals(3.273879, (500.0 + 50.0 * 0.9 / 3.24 + r.negativeSkinFriction) / allowablePerPile, 1e-5)
         // and the reported utilisation is the largest named ratio, here the axial one (lateral is 25/481.230)
-        assertEquals((500.0 + 50.0 * 0.9 / 3.24 + r.negativeSkinFriction) / allowablePerPile, r.utilizationRatio, 1e-9)
+        // 500 + 50 x 0.9/3.24 + 164.934 = 678.823 kN over 207.345 kN per pile = 3.273879, and the lateral ratio
+        // 25/481.230 = 0.0519 is smaller, so the axial ratio is the one the verdict reports.
+        assertEquals(3.273879, (500.0 + 50.0 * 0.9 / 3.24 + 164.934) / 207.345, 1e-5)
+        assertEquals(3.273879, r.utilizationRatio, 1e-5)
+        assertTrue(r.utilizationRatio > 25.0 / 481.230)
     }
 }

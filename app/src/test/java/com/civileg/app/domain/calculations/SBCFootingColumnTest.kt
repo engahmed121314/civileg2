@@ -96,9 +96,18 @@ class SBCFootingColumnTest {
     fun `punching shear - utilization ratio equals vu divided by vc`() {
         val d = 500.0
         val result = footing.checkPunchingShear(24.0, 400.0, 400.0, d, 1000.0, LoadCombination.DEAD_LIVE)
-        if (result.shearCapacity > 0) {
-            assertEquals(result.appliedShear / result.shearCapacity, result.utilizationRatio, 0.01)
-        }
+        // Hand: bo = 2(400 + 400) + 4 x 500 = 3600 mm; f'c = 24 MPa as entered - this engine takes the
+        // number it is given as f'c and converts nothing. The governing vc of
+        // min(0.33, 0.17(1 + 2/1), 0.083(2 + 40 x 500/3600)) x sqrt(24) = 0.33 x 4.899 = 1.6167 MPa;
+        // phi vc = 0.75 x 1.6167 = 1.2125 MPa. v_u = 1000 x 1000 / (3600 x 500) = 0.5556 MPa, ratio 0.4582.
+        assertEquals(3600.0, result.criticalPerimeter, 1e-9)
+        assertEquals(0.5556, result.appliedShear, 1e-4)
+        assertEquals(1.2125, result.shearCapacity, 1e-4)
+        assertEquals(0.4582, result.utilizationRatio, 1e-4)
+        assertTrue("v_u 0.5556 MPa is below phi vc 1.2125 MPa", result.isSafe)
+        // Either side of the crossing V = phi vc bo d = 1.2125 x 3600 x 500 / 1000 = 2182.5 kN.
+        assertTrue(footing.checkPunchingShear(24.0, 400.0, 400.0, d, 2182.4, LoadCombination.DEAD_LIVE).isSafe)
+        assertFalse(footing.checkPunchingShear(24.0, 400.0, 400.0, d, 2182.6, LoadCombination.DEAD_LIVE).isSafe)
     }
 
     @Test(expected = IllegalArgumentException::class)
