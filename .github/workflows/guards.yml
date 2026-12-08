@@ -47,3 +47,5 @@ jobs:
         run: python tools/guards/no_page_citations.py
       - name: Run resource strings compile guard
         run: python tools/guards/resource_strings_compile.py
+      - name: Run guard self-test (every walking guard refuses an empty tree)
+        run: python tools/guards/test_guards_refuse_empty_tree.py

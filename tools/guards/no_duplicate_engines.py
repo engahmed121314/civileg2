@@ -24,10 +24,13 @@ BASELINE = Path("tools/guards/duplicate_engines_baseline.json")
 DECL = re.compile(r"^(?:@[\w.()\"', =]+\s*)*(?:public\s+|internal\s+|private\s+)?(?:data\s+|sealed\s+|abstract\s+|open\s+|enum\s+|annotation\s+)?(?:class|object|interface)\s+(\w+)")
 
 def classes(root):
+    """Return ({class name: [files]}, number of .kt files read) for one tree."""
     found = {}
+    files = 0
     if not root.is_dir():
-        return found
+        return found, files
     for f in root.rglob("*.kt"):
+        files += 1
         try:
             for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
                 m = DECL.match(line)
@@ -35,11 +38,18 @@ def classes(root):
                     found.setdefault(m.group(1), []).append(str(f))
         except OSError:
             pass
-    return found
+    return found, files
 
 def main():
-    app = classes(APP_TREE)
-    core = classes(CORE_TREE)
+    app, app_files = classes(APP_TREE)
+    core, core_files = classes(CORE_TREE)
+    # A guard that examined nothing has not passed. Refuse, as
+    # resource_strings_compile does, so a wrong working directory or a moved
+    # tree is a loud failure and not an OK.
+    for tree, n in ((APP_TREE, app_files), (CORE_TREE, core_files)):
+        if n == 0:
+            print(f"guard: no .kt files under {tree}; run this from the repository root", file=sys.stderr)
+            return 2
     dupes = sorted(set(app) & set(core))
     baseline = set()
     if BASELINE.is_file():
