@@ -398,6 +398,17 @@ item {
 
                 // ── Results ───────────────────────────────────────────
                 result?.let { res ->
+                    // The drop section starts closed and the page passes 0.0 for its three fields while it is, so a
+                    // result computed with the section closed is a slab with no drop. A reader looking at the punching
+                    // check cannot tell that from a slab whose drop was entered, so the card says which one this is.
+                    if (!showDropInputs) item {
+                        AppText(
+                            stringResource(R.string.fs_drop_section_closed),
+                            fontSize = AppFontSize.Medium,
+                            color = Color(0xFFF57C00),
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                    }
                     if (designCode == "ACI") item {
                         AppText(stringResource(R.string.fs_aci_from_sbc_note), fontSize = AppFontSize.Medium, color = Color(0xFFF57C00),
                             modifier = Modifier.padding(horizontal = 4.dp))
