@@ -42,7 +42,7 @@ class ECPTankHandCheckTest {
     }
 
     // The per-metre label states the density the layout delivers, not a count rounded up: one bar every 160 mm is
-    // 1000/160 = 6.2 bars per metre, where a rounded count printed 7 beside a 160 mm spacing and contradicted it.
+    // 1000/160 = 6.2 bars per metre, where a rounded count showed 7 beside a 160 mm spacing and contradicted it.
     // The label is read against the spacing the result carries, so a formatting change cannot drift from the layout.
     @Test fun wallSteelLabelsPrintTheDensityNotARoundedCount() {
         val notes = r.wallReinforcement.codeNotes
