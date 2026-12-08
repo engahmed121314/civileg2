@@ -131,9 +131,9 @@ class SBCShearWall : ShearWallDesign {
         ))
 
         // ── 4. Shear design ────────────────────────────────────────
-        // No kN shear capacity is reported from this helper. It applies the ch.22 member shear equation
-        // to a wall, whose in-plane rule is 11.5.4 with Table 11.5.4.6; the reported fields are therefore
-        // not assessed. The sourced in-plane path is sbcWallShear below, and its row is what the page shows.
+        // calculateShearStrength returns the 11.5.4.6 row (a) wall value and is used here only as the
+        // fallback for the horizontal steel below, when sbcWallShear cannot resolve. The shear row the
+        // page reports is sbcWallShear's own, and that is the path to read for a reported capacity.
         val (VcNominal, _) = calculateShearStrength(input)
 
         // Horizontal reinforcement
@@ -511,15 +511,34 @@ class SBCShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 3. SHEAR STRENGTH — SBC 304 §4-3
+    // 3. SHEAR STRENGTH — SBC 304 11.5.4 (ordinary) / 18.10.4 (special)
     // ══════════════════════════════════════════════════════════════════
 
     /**
-     * Calculate nominal concrete and steel shear capacities per SBC 304.
+     * Nominal concrete and steel shear capacities of an SBC 304 shear wall.
      * φ = 0.75 applied in designWall, not here.
      *
-     * Concrete shear (nominal) — SBC 304 22.5.5.1/22.5.6.1:
-     *   Vc = 0.17 × (1 + Nu/(14×Ag)) × √f'c × bw × d,  f'c = 0.8 × fcu
+     * Concrete shear (nominal) — SBC 304 11.5.4.6, Table 11.5.4.6, simplified option, row (a):
+     *   Vc = 0.17 × λ × √f'c × h × d,  λ = 1 for normal weight concrete, h = wall thickness,
+     *   d = 0.8 lw (11.5.4.2), f'c = the entered strength
+     *
+     * The entered strength is f'c. The SBC wall screen labels this field "f'c cylinder (MPa)"
+     * (R.string.sw_fc_cyl), and on a cylinder code the app applies no cube-to-cylinder conversion, so
+     * the 0.8 × value this method used to apply was 20% low on f'c and 0.8944, or 10.56%, low on Vc.
+     * That error was conservative, and it is available at all only because the property is still named
+     * fcu while holding f'c.
+     *
+     * Row (a) is the value 11.5.4.5 caps Vc at for a wall in axial compression when no more detailed
+     * calculation is made, and it is the row sbcWallShear reports for an ordinary wall.
+     *
+     * The chapter-22 member equation this method used to compute is not one of the two options the code
+     * prints for a wall. Vc = 0.17 × (1 + Nu/(14 Ag)) × √f'c × bw × d is 22.5.6.1 for a member in axial
+     * compression, and it matches neither option: for compression it sits above row (a) by the factor
+     * 1 + Nu/(14 Ag) (16.7% at Nu/Ag = 2.33 MPa) and below the detailed option (d),
+     * 0.27 λ √f'c h d + Nu d/(4 lw). This method returns row (a) so the fallback and the reported row
+     * are the same table row. The detailed option is not implemented here.
+     * The table's tension rows (b)/(c) need a negative Nu and are unreachable from here: the input
+     * guard rejects a negative axialLoad.
      *
      * Steel shear (nominal; SBC has no material partial factors):
      *   Vs = Asv × fyv × d / s
@@ -540,17 +559,17 @@ class SBCShearWall : ShearWallDesign {
         val fcu = input.fcu
         val fyv = input.fyv
         val Vu = input.shearForce
-        val Nu = input.axialLoad
         val d = 0.8 * Lw
-        val NuN = Nu * 1000.0
 
-        // Nominal concrete shear — SBC 304 البندان 22.5.5.1 و22.5.6.1:
-        // Vc = 0.17×(1 + Nu/(14×Ag))×√f'c×bw×d للضغط المحوري، f'c = 0.8×fcu.
-        // الصيغة السابقة 0.24×√(fcu + 0.1Nu/bd) ليست من الكود وتبالغ ~58%؛ وVcMax المحذوف كان سطراً ميتاً.
-        val fc = 0.8 * fcu
-        val Ag = Lw * bw
-        val axialBoost = if (NuN > 0.0 && Ag > 0.0) 1.0 + NuN / (14.0 * Ag) else 1.0
-        val Vc = 0.17 * sqrt(fc) * axialBoost * bw * d / 1000.0  // kN (nominal)
+        // Nominal concrete shear — SBC 304 11.5.4.6، جدول 11.5.4.6 (الطريقة المبسطة) سطر (a):
+        // Vc = 0.17×λ×√f'c×h×d للجدار تحت ضغط محوري، λ = 1.
+        // f'c هي المقاومة المُدخلة كما هي: الحقل في شاشة الحائط مُسمّى "f'c (أسطوانة)" ولا يُطبَّق
+        // أي تحويل من المكعب إلى الأسطوانة على كود أسطواني. الاسم fcu هنا بقايا حقل المكعب.
+        // وهو نفس الحد الذي تفرضه 11.5.4.5 عند عدم إجراء حساب أكثر تفصيلاً وفق 11.5.4.6.
+        // لا تعزيز بسبب الحمل المحوري على هذا السطر، وسطرا الشد (b)/(c) لا يُوصل إليهما لأن
+        // InputGuard يرفض axialLoad سالباً.
+        val fc = fcu
+        val Vc = 0.17 * sqrt(fc) * bw * d / 1000.0  // kN (nominal)
 
         // Steel shear required (against nominal, φ applied separately)
         val VcFactored = PHI_SHEAR * Vc
