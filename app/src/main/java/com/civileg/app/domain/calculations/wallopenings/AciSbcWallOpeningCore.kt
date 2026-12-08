@@ -265,7 +265,7 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         val asHFace = rhoH * b * 1000.0 / layers
         val vSpacing = min(meshCap, floorTo5(area(vDia) * 1000.0 / asVFace))
         val hSpacing = min(meshCap, floorTo5(area(hDia) * 1000.0 / asHFace))
-        steps.add("Wall mesh ($meshRef): vertical ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} mm2/m per face -> T${vDia.toInt()}@${fmt(vSpacing)}; horizontal ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} mm2/m per face -> T${hDia.toInt()}@${fmt(hSpacing)}")
+        steps.add("Wall mesh ($meshRef): vertical ${pct(rhoV)}% = ${fmt(asVFace)} mm2/m per face -> T${vDia.toInt()}@${fmt(vSpacing)}; horizontal ${pct(rhoH)}% = ${fmt(asHFace)} mm2/m per face -> T${hDia.toInt()}@${fmt(hSpacing)}")
 
         // ── opening trim bars: 11.7.5.1 ───────────────────────────────────
         val trimBars = if (twoLayers) 2 else 1
@@ -431,4 +431,8 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
     private fun floorTo5(x: Double) = floor(x / 5.0) * 5.0
     private fun fmt(x: Double) = "%.0f".format(x)
     private fun fmt1(x: Double) = "%.1f".format(x)
+    // A ratio is printed at the precision it is used. 0.0025 as "0.3%" is wrong twice: the figure does not match the
+    // ratio, and the bar spacing beside it is computed from the ratio, so a reader who checks the printed figure gets a
+    // different spacing from the app. Two decimals make the printed ratio reproduce the printed spacing.
+    private fun pct(x: Double) = "%.2f".format(x * 100)
 }

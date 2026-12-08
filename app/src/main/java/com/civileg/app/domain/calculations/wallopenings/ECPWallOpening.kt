@@ -252,7 +252,7 @@ class ECPWallOpening : WallOpeningDesign {
         val hDia = max(8.0, 0.25 * vDia)                   //
         val asHFace = rhoH * t * 1000.0 / 2.0
         val hSpacing = min(min(15.0 * vDia, 200.0), floorTo5(area(hDia) * 1000.0 / asHFace))
-        steps.add("شبكة الحائط (جدول 6-14، ${vRow.ar}): رأسي ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} مم²/م لكل وجه → Φ${vDia.toInt()}@${fmt(vSpacing)}، أفقي ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} مم²/م لكل وجه → Φ${hDia.toInt()}@${fmt(hSpacing)}")
+        steps.add("شبكة الحائط (جدول 6-14، ${vRow.ar}): رأسي ${pct(rhoV)}% = ${fmt(asVFace)} مم²/م لكل وجه → Φ${vDia.toInt()}@${fmt(vSpacing)}، أفقي ${pct(rhoH)}% = ${fmt(asHFace)} مم²/م لكل وجه → Φ${hDia.toInt()}@${fmt(hSpacing)}")
 
         // ───────── الحكم الوحيد للصفحة ─────────
         var util = 0.0
@@ -479,5 +479,9 @@ class ECPWallOpening : WallOpeningDesign {
     private fun floorTo5(x: Double) = floor(x / 5.0) * 5.0
     private fun fmt(x: Double) = "%.0f".format(x)
     private fun fmt1(x: Double) = "%.1f".format(x)
+    // A ratio is printed at the precision it is used. 0.0045 as "0.4%" is wrong twice: the figure does not match the
+    // ratio, and the bar spacing beside it is computed from the ratio, so a reader who checks the printed figure gets a
+    // different spacing from the app. Two decimals make the printed ratio reproduce the printed spacing.
+    private fun pct(x: Double) = "%.2f".format(x * 100)
     private fun fmt2(x: Double) = "%.2f".format(x)
 }

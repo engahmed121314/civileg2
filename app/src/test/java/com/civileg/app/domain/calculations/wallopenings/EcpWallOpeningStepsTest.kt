@@ -63,4 +63,16 @@ class EcpWallOpeningStepsTest {
         assertTrue(step, step.contains("2.509"))
         assertTrue(step, step.contains("7.17"))
     }
+
+    // The ratio on the mesh line is printed at the precision it is used, so the spacing beside it follows from the
+    // printed figure: 0.45% of 250 x 1000 / 2 = 563 mm2/m per face, and D10 at 78.54 x 1000 / 563 = 139.5 floored to
+    // 135 mm. The old line printed 0.4%, which gives 500 mm2/m and D10@155.
+    @Test
+    fun meshStepPrintsTheRatioItUsed() {
+        val step = design().calculationSteps.first { it.contains("6-14") && it.contains("10") }
+        assertTrue(step, step.contains("0.45%"))
+        assertTrue(step, step.contains("563"))
+        assertTrue(step, step.contains("135"))
+        assertTrue(step, !step.contains("0.4%"))
+    }
 }
