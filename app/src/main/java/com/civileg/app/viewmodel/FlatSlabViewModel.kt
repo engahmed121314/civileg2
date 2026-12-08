@@ -155,6 +155,7 @@ class FlatSlabViewModel @Inject constructor(
         return com.civileg.app.utils.FlatSlabDxfSheet.typicalPanelSheet(
             input = input,
             res = res,
+            code = lastCode,
             codeLabel = when (lastCode) {
                 DesignCode.ACI -> "ACI 318-14 from SBC 304-CR-18 text"
                 DesignCode.SBC -> "SBC 304-CR-18"
@@ -221,7 +222,7 @@ class FlatSlabViewModel @Inject constructor(
 
                 val inputsMap = mapOf(
                     "Panel Type" to input.panelType.displayName,
-                    "Method" to input.designMethod.displayName,
+                    "Method" to input.designMethod.displayNameFor(lastCode),
                     "Lx" to "${input.lx / 1000.0} m",
                     "Ly" to "${input.ly / 1000.0} m",
                     "Thickness" to "${input.slabThickness} mm",
@@ -298,7 +299,7 @@ class FlatSlabViewModel @Inject constructor(
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم البلاطة المسطحة",
                     titleEn = "Flat Slab Design Report",
-                    subtitle = "${input.panelType.displayName} - ${input.designMethod.displayName}",
+                    subtitle = "${input.panelType.displayName} - ${input.designMethod.displayNameFor(lastCode)}",
                     designType = input.panelType.displayName,
                     inputs = inputsMap, results = resultsMap,
                     safetyChecks = safetyChecks, isSafe = res.isSafe,

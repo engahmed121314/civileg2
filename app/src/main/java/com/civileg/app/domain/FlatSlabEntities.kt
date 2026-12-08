@@ -1,6 +1,7 @@
 package com.civileg.app.domain
 
 import com.civileg.app.domain.entities.CheckDirection
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.UtilizationBearing
 
 // ══════════════════════════════════════════════════════════════════
@@ -16,6 +17,23 @@ enum class PanelType(val displayName: String) {
 enum class DesignMethod(val displayName: String) {
     DDM("Direct Design Method"),
     EFM("Equivalent Frame Method")
+}
+
+/**
+ * The flat-slab method a code's engine actually runs, in that code's own terms.
+ *
+ * The ECP engine computes the empirical method of ECP 203 6-2-5-5, not the direct design method the enum is
+ * named after: ECPFlatSlab implements 6-2-5-5 and warns when EFM is passed that Table 6-4 is not implemented,
+ * so whichever DesignMethod arrives there, the empirical method is what produced the numbers. ACI and SBC
+ * implement the direct design method the enum names, so they keep it.
+ *
+ * The name is the code's own term and carries its clause. Every surface that shows a method - the engine's
+ * note, the result row, the PDF subtitle and the sheet's METHOD line - reads this one function, so no surface
+ * can label an ECP result with a method the engine did not run.
+ */
+fun DesignMethod.displayNameFor(code: DesignCode): String = when (code) {
+    DesignCode.ECP -> "Empirical method (6-2-5-5)"
+    DesignCode.ACI, DesignCode.SBC -> displayName
 }
 
 // ══════════════════════════════════════════════════════════════════

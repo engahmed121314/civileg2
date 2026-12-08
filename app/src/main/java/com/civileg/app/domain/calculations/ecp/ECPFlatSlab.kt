@@ -135,7 +135,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val safetyChecks = mutableListOf<SafetyCheckItem>()
 
         codeNotes.add(fsT("ECP 203-2025 §6-5: تصميم البلاطة المسطحة", "ECP 203-2025 §6-5: Flat Slab Design"))
-        codeNotes.add(fsT("الطريقة: ${input.designMethod.displayName}", "Method: ${input.designMethod.displayName}"))
+        codeNotes.add(fsT("الطريقة: الطريقة التجريبية (6-2-5-5)", "Method: ${input.designMethod.displayNameFor(DesignCode.ECP)}"))
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 
         // ── 1. Material checks ─────────────────────────────────────

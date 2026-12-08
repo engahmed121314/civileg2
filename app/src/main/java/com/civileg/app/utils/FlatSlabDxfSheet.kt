@@ -3,8 +3,10 @@ package com.civileg.app.utils
 import com.civileg.app.domain.FlatSlabInput
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PanelType
+import com.civileg.app.domain.displayNameFor
 import com.civileg.app.domain.RebarResult
 import com.civileg.app.domain.calculations.utils.BbsEntry
+import com.civileg.app.domain.entities.DesignCode
 
 /**
  * FlatSlabDxfSheet — the flat slab "typical designed panel" sheet as a [DxfDrawable].
@@ -46,6 +48,7 @@ object FlatSlabDxfSheet {
     fun typicalPanelSheet(
         input: FlatSlabInput,
         res: FlatSlabResult,
+        code: DesignCode,
         codeLabel: String,
         concreteLabel: String,
         bbsEntries: List<BbsEntry> = emptyList(),
@@ -321,7 +324,7 @@ object FlatSlabDxfSheet {
         notes.add("CODE: $codeLabel")
         notes.add("CONCRETE: $concreteLabel; STEEL: fy = %.0f MPa; COVER: %.0f mm".format(input.fy, cover))
         notes.add("SLAB: %.0f mm".format(t) + if (hasDrop) "; DROP PANEL: %.0f mm".format(input.dropThickness) else "")
-        notes.add("METHOD: ${input.designMethod.displayName}; PANEL: ${input.panelType.displayName}; STRIP WIDTHS PER CALC")
+        notes.add("METHOD: ${input.designMethod.displayNameFor(code)}; PANEL: ${input.panelType.displayName}; STRIP WIDTHS PER CALC")
         if (res.punchingReinforcement != null && res.punchingReinforcement.bars > 0) {
             notes.add("STUD RING SCHEMATIC - COUNT AND SPACING FROM THE PUNCHING CALC; LAYOUT PER DESIGNER")
         } else if (!res.punchingShearOk) {

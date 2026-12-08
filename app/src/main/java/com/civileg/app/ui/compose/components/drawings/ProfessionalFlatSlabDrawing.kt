@@ -17,6 +17,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.utils.BbsEntry
+import com.civileg.app.domain.DesignMethod
+import com.civileg.app.domain.displayNameFor
 import com.civileg.app.domain.PanelType
 import com.civileg.app.domain.RebarResult
 import kotlin.math.*
@@ -108,6 +110,9 @@ fun ProfessionalFlatSlabDrawing(
         DesignCode.ACI -> "ACI 318-14 §8.10 (evaluated from SBC 304-CR-18 text)"
         else -> "ECP 203-2025 §6-2-5"
     }
+    // The method the code's engine runs, from the one mapping: ECP computes the empirical method of 6-2-5-5,
+    // ACI and SBC the direct design method. The header prints this instead of naming a method itself.
+    val methodLabel = DesignMethod.DDM.displayNameFor(designCode)
     val cfg = drawingDimensionsConfig()
 
     Canvas(modifier = modifier.fillMaxSize()) {
@@ -142,7 +147,7 @@ fun ProfessionalFlatSlabDrawing(
         val headerH = cfg.headerHeight + 10f
 
         // ── Header band ────────────────────────────────────────────────────
-        drawFlatSlabHeader(W, cfg, codeLabel, clauseRef, panelType, isSafe, notAssessed, textColor, safeColor, unsafeColor)
+        drawFlatSlabHeader(W, cfg, codeLabel, clauseRef, methodLabel, panelType, isSafe, notAssessed, textColor, safeColor, unsafeColor)
 
         // ── Routing by viewMode ────────────────────────────────────────────
         when (viewMode) {
@@ -283,7 +288,7 @@ fun ProfessionalFlatSlabDrawing(
 
 private fun DrawScope.drawFlatSlabHeader(
     W: Float, cfg: DrawingDimensionsConfig,
-    codeLabel: String, clauseRef: String, panelType: PanelType, isSafe: Boolean, notAssessed: Boolean,
+    codeLabel: String, clauseRef: String, methodLabel: String, panelType: PanelType, isSafe: Boolean, notAssessed: Boolean,
     textColor: Color, safeColor: Color, unsafeColor: Color
 ) {
     val hBg = Color(0xFF263238)
@@ -299,7 +304,7 @@ private fun DrawScope.drawFlatSlabHeader(
     val statusTxt = if (notAssessed) "STATUS: NOT ASSESSED" else if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗"
     val statusClr = if (notAssessed) Color(0xFFF57C00) else if (isSafe) safeColor else unsafeColor
     drawTextAnnotated(
-        "Direct Design Method per $clauseRef  •  $statusTxt",
+        "$methodLabel per $clauseRef  •  $statusTxt",
         W / 2f, cfg.headerHeight * 0.94f,
         statusClr, cfg.annotationTextSmall * 0.85f, center = true, bold = true
     )

@@ -1,6 +1,7 @@
 package com.civileg.app.utils
 
 import com.civileg.app.domain.DesignMethod
+import com.civileg.app.domain.displayNameFor
 import com.civileg.app.domain.FlatSlabInput
 import com.civileg.app.domain.PanelType
 import com.civileg.app.domain.calculations.CalculationFactory
@@ -29,7 +30,7 @@ class FlatSlabDxfSheetTest {
         val input = defaultInput()
         val res = CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input)
         val dxf = DxfExporter().renderToString(
-            FlatSlabDxfSheet.typicalPanelSheet(input, res, "ECP 203-2025", "fcu = 30.0 MPa (cube)")
+            FlatSlabDxfSheet.typicalPanelSheet(input, res, DesignCode.ECP, "ECP 203-2025", "fcu = 30.0 MPa (cube)")
         )
         assertTrue("DXF must be ASCII only", dxf.all { it.code < 128 })
         File("build/reports/tests/dxf").mkdirs()
@@ -57,6 +58,24 @@ class FlatSlabDxfSheetTest {
             "VERDICT: SAFE",
             "NO OPENINGS IN THIS DESIGN. OPENINGS NEAR COLUMNS REQUIRE A PUNCHING RECHECK."
         ).forEach { needle -> assertTrue("missing: $needle", dxf.contains(needle)) }
+        // The METHOD line used to read the enum's name, so an ECP sheet claimed the direct design method while the
+        // engine had computed the empirical method of 6-2-5-5. The line now carries the method the code's engine runs.
+        assertTrue("the sheet must name the method the ECP engine runs",
+            dxf.contains("METHOD: Empirical method (6-2-5-5)"))
+        assertFalse("an ECP sheet must not claim the direct design method",
+            dxf.contains("Direct Design Method"))
+    }
+
+    /**
+     * The label follows the code, not the enum alone: ECP computes the empirical method of 6-2-5-5 whichever
+     * DesignMethod reaches the engine, while ACI and SBC implement the direct design method the enum names.
+     */
+    @Test
+    fun theMethodLabelFollowsTheCode() {
+        assertEquals("Empirical method (6-2-5-5)", DesignMethod.DDM.displayNameFor(DesignCode.ECP))
+        assertEquals("Empirical method (6-2-5-5)", DesignMethod.EFM.displayNameFor(DesignCode.ECP))
+        assertEquals("Direct Design Method", DesignMethod.DDM.displayNameFor(DesignCode.ACI))
+        assertEquals("Direct Design Method", DesignMethod.DDM.displayNameFor(DesignCode.SBC))
     }
 
     /**
@@ -72,7 +91,7 @@ class FlatSlabDxfSheetTest {
         val dxf = DxfExporter().renderToString(
             FlatSlabDxfSheet.typicalPanelSheet(
                 input, res.copy(isSafe = false, notAssessedReason = reason, notAssessedReasonEn = reason),
-                "ECP 203-2025", "fcu = 30.0 MPa (cube)"
+                DesignCode.ECP, "ECP 203-2025", "fcu = 30.0 MPa (cube)"
             )
         )
         // The concrete line, verbatim: the verdict word, then what did not run in the clause's own words. The sheet
@@ -96,7 +115,7 @@ class FlatSlabDxfSheetTest {
         )
         assertTrue("the ECP schedule must issue rows", entries.isNotEmpty())
         val dxf = DxfExporter().renderToString(
-            FlatSlabDxfSheet.typicalPanelSheet(input, res, "ECP 203-2025", "fcu = 30.0 MPa (cube)", entries)
+            FlatSlabDxfSheet.typicalPanelSheet(input, res, DesignCode.ECP, "ECP 203-2025", "fcu = 30.0 MPa (cube)", entries)
         )
         assertTrue("DXF must be ASCII only", dxf.all { it.code < 128 })
         val total = String.format(Locale.US, "%.2f", entries.sumOf { it.totalWeightKg })
