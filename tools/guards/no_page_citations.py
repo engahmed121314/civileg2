@@ -24,6 +24,17 @@ the guard because of a capital letter alone: "Printed page 4-58" (three lines in
 SlabBarDetailingTest), "Printed 6-61" (ECPTankFixAuditCTest) and the "P. 6-80" /
 "P. 6-84" note string in InclinedColumnElevation.
 
+Four families were outside the guard until Dec 8, and the baseline was
+measuring a fraction of what it claimed: the Arabic word for "printed" (only
+the Arabic word for "page" was matched, so every «مطبوع ص.169» and
+«مطبوع ٤-٥٠ إلى ٤-٥٣» was invisible), the Arabic abbreviation «ص.» / «ص», the
+bare "printed <page>" form that the lanes write far more often than
+"printed page <page>", and "page" with words in between ("as printed on page
+6-46"). The count went from 200 lines to 265 when they were closed. That is
+the honest count of a blind guard, not a dirtier repo: nothing was burned down
+in the same commit, because a baseline burned against a blind guard is a
+number that means nothing.
+
 Known pre-existing citations live in page_citations_baseline.json and must
 burn down. The guard fails on (a) any citation NOT in the baseline and (b) any
 baseline entry that has been fixed - so the baseline can only shrink.
@@ -52,6 +63,28 @@ PATTERNS = [
     re.compile(r"printed\s+\d+[-\u2013]\d+"),
     re.compile(r"\u0635\u0641\u062d\u0629\s*\d+[-\u2013]\d+"),
     re.compile(r"PDF\s+p(?:age|p)?\.?\s*\d"),
+    # ── Dec 8: the families above were blind to ───────────────────────────
+    # The Arabic word for "printed". The number has to follow the word (with
+    # ص / صفحة / رقم الصفحة allowed in between), so the prose «كما هو مطبوع
+    # يذكر 22.6.4.2» and «الحد المطبوع» stay out.
+    re.compile("\u0645\u0637\u0628\u0648\u0639\\s*(?:\u0635\\.?|\u0635\u0641\u062d\u0629|\u0631\u0642\u0645\\s+\u0627\u0644\u0635\u0641\u062d\u0629)?\\s*\\d"),
+    # The Arabic abbreviation for a page, «ص.» or «ص» with or without the dot.
+    # The lookbehind keeps it out of the middle of a word.
+    re.compile("(?<![\\w.])\u0635\\.?\\s*\\d"),
+    # صفحة with a single number, not only the ranged form below.
+    re.compile("\u0635\u0641\u062d\u0629\\s*\\d"),
+    # The bare "printed <page>" form. It needs a page-shaped number, so the
+    # English verb stays out: "they printed 0.00 / 0.00" (decimal),
+    # "printed 13T16" (letter), "the printed 0_65" (underscore), "printed 200
+    # percent" and "the sheet printed 60 db" (unit), and "the printed 2018
+    # text" (four digits cannot be a page number).
+    re.compile(r"(?i)printed\s+\d{1,3}(?![\d._A-Za-z])(?!\s*(?:percent|%|db|dB|mm|cm|MPa|kN|kg))"),
+    # A dotted page number in a range: printed 16.1-18.
+    re.compile(r"(?i)printed\s+\d+\.\d+(?:\.\d+)*[-\u2013]\d+"),
+    # "page" with words in between: "as printed on page 6-46". A chapter-page
+    # range after the word is a citation; a bare "page 1" is a PDF layout
+    # comment ("=== Page 1: Frame Geometry ==="), so it stays out.
+    re.compile(r"(?i)\bpage\s+\d{1,3}[-\u2013]\d{1,3}\b"),
 ]
 
 # Case-insensitive, for every pattern above and any added later: a capital letter
@@ -112,7 +145,8 @@ def main():
                 print("  %s" % f)
         return 1
 
-    print("Page citations: %d baselined file(s), none new." % len(baseline))
+    print("Page citations: %d baselined file(s), %d line(s), none new."
+          % (len(baseline), sum(baseline.values())))
     return 0
 
 
