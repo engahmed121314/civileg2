@@ -14,17 +14,24 @@ class ColumnActivePathTest {
 
  @Test fun unavailableCapacityWithDemandDoesNotPass() {
   for(c in listOf(0.0,Double.NaN,Double.POSITIVE_INFINITY,-1.0)) {
-   val r=ColumnMomentReview.assess(10.0,0.0,c,100.0)
+   val r=ColumnMomentReview.assess(10.0,0.0,c,100.0,1.5)
    assertFalse(r.passed);assertFalse(r.assessed)
   }
  }
  @Test fun unusedAxisCapacityDoesNotInvalidateAssessedAxis() {
-  val r=ColumnMomentReview.assess(10.0,0.0,100.0,0.0)
+  val r=ColumnMomentReview.assess(10.0,0.0,100.0,0.0,1.5)
   assertTrue(r.passed);assertTrue(r.assessed)
  }
+ // ECP 203-2025 Eq 6-47 exponent from Table 6-12-ج at Pu/pu = 0.5, i.e. 1.225, not a flat 1.5: 60/100 on both
+ // axes sums to 2 x 0.6^1.225 = 1.070 and fails, where the flat 1.5 summed to 0.929 and passed.
+ @Test fun ecpContourExponentIsTheTabulatedOne() {
+  val alpha=com.civileg.app.domain.calculations.ecp.EcpColumnRules.alphaN(0.5)
+  assertEquals(1.225,alpha,1e-12)
+  assertFalse(ColumnMomentReview.assess(60.0,60.0,100.0,100.0,alpha).passed)
+ }
  @Test fun biaxialSumStillGoverns() {
-  assertFalse(ColumnMomentReview.assess(80.0,80.0,100.0,100.0).passed)
-  assertTrue(ColumnMomentReview.assess(50.0,50.0,100.0,100.0).passed)
+  assertFalse(ColumnMomentReview.assess(80.0,80.0,100.0,100.0,1.5).passed)
+  assertTrue(ColumnMomentReview.assess(50.0,50.0,100.0,100.0,1.5).passed)
  }
  // Hand calc: 8 bars phi20 -> As = 8 * pi * 20^2 / 4 = 8 * 314.159 = 2513.27 mm2 (gross 400x400 = 160000, 1.57 percent).
  // Entered bars must be returned as entered and be the steel used by the checks; they never become automatic bars.
