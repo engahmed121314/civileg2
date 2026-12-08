@@ -12,7 +12,8 @@
 #   2  the test ran and wrote files, but the page is not complete: read result.txt and the dumps
 #   3  nothing usable came back: the emulator, the build or the install failed before the test wrote
 #   4  the files are there and the sheet has text stacked on text (a page in SHEET_VERDICT_PAGES)
-#   5  the files are there and the sheet questions never ran: the checker is missing or unreadable
+#   5  the files are there and the sheet questions were not answered: the checker is missing, it could
+#      not read one of the files (its own exit 2), or it returned a code that is not a verdict
 set -uo pipefail
 
 PAGE="${1:?usage: run-page-artifacts.sh <page>}"
@@ -99,14 +100,17 @@ else
 fi
 # 4: the page produced its files, and its sheet has text stacked on text where that page's sheet is
 # the claim being checked. The files stay in the artifact; the run is red.
-if [ "$EXIT_CODE" -eq 0 ] && [ "$OVERLAP_EXIT" = "1" ] && [ "${SHEET_VERDICT_PAGES#* $PAGE }" != "$SHEET_VERDICT_PAGES" ]; then
-  EXIT_CODE=4
-fi
-# 5: the three files are there but the sheet questions were never asked. That is the wiring being
-# broken, not the sheet being clean, and a green run that silently skipped the check would read as a
-# pass, so it fails instead.
-if [ "$EXIT_CODE" -eq 0 ] && [ "$OVERLAP_EXIT" = "not-run" ]; then
-  EXIT_CODE=5
+#
+# 5: the sheet questions were not answered. The checker's own exit code is a contract: 0 clean, 1 text
+# stacked on text, 2 a file could not be read. Only 1 used to turn a page red, so a checker that could
+# not open the PDF (exit 2, which is what a missing pdftotext looks like) left the run green: a green
+# verdict over a file nobody read. Every code that is not a clean answer fails here.
+if [ "$EXIT_CODE" -eq 0 ]; then
+  case "$OVERLAP_EXIT" in
+    0) : ;;
+    1) if [ "${SHEET_VERDICT_PAGES#* $PAGE }" != "$SHEET_VERDICT_PAGES" ]; then EXIT_CODE=4; fi ;;
+    *) EXIT_CODE=5 ;;
+  esac
 fi
 
 {
