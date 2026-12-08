@@ -17,6 +17,15 @@ after it (p.depth, p.weight) is a variable, not a citation, so the pattern
 needs digits; and a dotted or ranged number is left to the pattern below, so
 this one stops at a single number.
 
+The patterns are compiled case-insensitively. They were case-sensitive until Dec 8,
+and five lines in three files were outside the guard because of a capital letter alone:
+"Printed page 4-58" in SlabBarDetailingTest (three lines), "Printed172/182/169" in
+WaffleSBCSourceTest (one), and the "P. 6-80" / "P. 6-84" note string in
+InclinedColumnElevation (one, where the page token is capitalised and the clause letters
+are transliterated). One of those five was hiding a clause number the print does not
+contain, so a guard that reports 116 while the tree holds 121 is teaching the safe
+phrasing rather than the rule.
+
 Known pre-existing citations live in page_citations_baseline.json and must
 burn down. The guard fails on (a) any citation NOT in the baseline and (b) any
 baseline entry that has been fixed - so the baseline can only shrink.
@@ -31,11 +40,11 @@ EXTS = {".kt", ".xml", ".java"}
 BASELINE = Path("tools/guards/page_citations_baseline.json")
 
 PATTERNS = [
-    re.compile(r"printed\s+pp?\.\s*\d"),
-    re.compile(r"PDF\s+page\s+\d"),
-    re.compile(r"footer\s+\d+[-\u2013]\d+"),
-    re.compile(r"(?<![\w.])pp?\.\s*\d+(?:\.\d+)*-\d+"),
-    re.compile(r"(?<![\w.])p\.\s?\d{1,3}(?![\d-])"),
+    re.compile(r"printed\s+pp?\.\s*\d", re.I),
+    re.compile(r"PDF\s+page\s+\d", re.I),
+    re.compile(r"footer\s+\d+[-\u2013]\d+", re.I),
+    re.compile(r"(?<![\w.])pp?\.\s*\d+(?:\.\d+)*-\d+", re.I),
+    re.compile(r"(?<![\w.])p\.\s?\d{1,3}(?![\d-])", re.I),
 ]
 
 
