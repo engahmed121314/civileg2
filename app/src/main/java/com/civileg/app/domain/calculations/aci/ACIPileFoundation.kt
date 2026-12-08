@@ -201,6 +201,10 @@ class ACIPileFoundation : PileFoundationDesign {
         ))
         if (!capResult.punchingShearOk) warnings.add("Pile cap punching shear FAIL (ACI 22.6.5)")
         if (!capResult.beamShearOk) warnings.add("Pile cap beam shear FAIL (ACI 22.5.5)")
+        // PILE-CHK-3: a numeric pile punching failure is stated with the cap warnings, the same way the ECP page states it,
+        // so both codes surface it instead of leaving it to one row on the screen.
+        if (capResult.pilePunchingRefusal == null && !capResult.pilePunchingOk) warnings.add(
+            "Pile punching %.2f > %.2f MPa (ACI 318M-14 22.6.4.1)".format(capResult.pilePunchingStress, capResult.pilePunchingCapacity))
 
         // ── 8. Overall safety ─────────────────────────────────────
         // PILE-AXIAL-1: capacity.allowableCapacity is the allowable capacity of ONE pile and input.axialLoad is
@@ -266,10 +270,11 @@ class ACIPileFoundation : PileFoundationDesign {
         )
         // ACI 318-14 22.6.5 (punching) and 22.5.5 (one-way): cap checks are checks like the rest.
         // PILE-02: spacing below the printed minimum keeps the page out of SAFE (the warning text stays).
-        // PILE-CHK-2: a pile punching that did not run keeps the page out of SAFE, as a settlement that did not run does.
+        // PILE-CHK-3: pile punching gates the verdict, refused or numerically failed, and is a pass when no pile is in
+        // compression (pilePunch is null, capacity 0).
         val overallSafe = axialOk && lateralOk && (settlement.computed && settlement.isOk) && pileReinf.isSafe &&
             !capModelNA && capResult.punchingShearOk && capResult.beamShearOk && !capResult.flexureOverReinforced &&
-            capResult.pilePunchingRefusal == null &&
+            capResult.pilePunchingOk &&
             concreteUtil <= 1.0 &&
             inputPrompts.isEmpty() && !com.civileg.app.domain.pileSpacingBlocksSafety(input)
         if (capResult.flexureOverReinforced) warnings.add(

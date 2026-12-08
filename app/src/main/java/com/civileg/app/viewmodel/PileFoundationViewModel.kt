@@ -310,6 +310,20 @@ class PileFoundationViewModel @Inject constructor(
                             unit = "MPa"
                         )
                     )
+                    // PILE-CHK-3: the pile punching row belongs in the check list, so a NOT SAFE verdict has a row accounting
+                    // for it here and in the report's check table, not only in the cap row above. Drawn only when the check
+                    // ran: no pile in compression leaves capacity 0 and no row to explain.
+                    if (cap.pilePunchingCapacity > 0.0) {
+                        safetyChecks.add(
+                            GenericSafetyCheck(
+                                name = "Pile Punching Shear",
+                                passed = cap.pilePunchingOk,
+                                calculated = cap.pilePunchingStress,
+                                limit = cap.pilePunchingCapacity,
+                                unit = "MPa"
+                            )
+                        )
+                    }
                 }
                 // PILE-02: a settlement row appears only when the inputs it needs were entered;
                 // the missing-input prompt rides in the warnings.

@@ -135,6 +135,10 @@ class ECPPileFoundation : PileFoundationDesign {
             eccentricityY = input.eccentricityY
         )
         val capResult = designPileCap(capInput)
+        // PILE-CHK-3: designPileCap keeps its warnings in a local list that PileCapResult does not carry, so a numeric pile
+        // punching failure is stated here, where the page and the report read warnings, and not only on the cap row.
+        if (capResult.pilePunchingRefusal == null && !capResult.pilePunchingOk) warnings.add(
+            "Pile punching %.2f > %.2f MPa (ECP 203 4-2-2-3)".format(capResult.pilePunchingStress, capResult.pilePunchingCapacity))
 
         // 5. Lateral capacity (FHWA GEC-9 6.5)
         val lateralResult = calculateLateralCapacity(input) as com.civileg.app.domain.calculations.base.LateralLoadResult
@@ -279,11 +283,12 @@ class ECPPileFoundation : PileFoundationDesign {
         // printed minimum (pileSpacingBlocksSafety) for SAFE; anything else is NOT SAFE.
         // PILE-SET-1: a settlement check that did not run keeps the page out of SAFE. When it ran, its pass/fail is
         // already inside utilizationRatio; this gate is for the case where there is no ratio to read.
-        // PILE-CHK-2: a pile punching that did not run keeps the page out of SAFE, the same rule PILE-SET-1 applies to a
-        // settlement that did not run. Pile punching is not one of the ratios above, so this gate is the only thing between a
-        // refused check and a green verdict.
+        // PILE-CHK-3: pile punching gates the verdict. pilePunchingOk is false both when the check was refused (no closed
+        // perimeter) and when a real number fails it, and true when no pile is in compression, where pilePunch is null and
+        // there is nothing to check. Pile punching is in none of the ratios above, so this gate is the only thing between a
+        // failed pile punching and a green verdict.
         val isSafe = settlementResult.computed && utilizationRatio <= 1.0 && inputPrompts.isEmpty() && !capModelNA &&
-            pileReinforcement.isSafe && !capResult.flexureOverReinforced && capResult.pilePunchingRefusal == null &&
+            pileReinforcement.isSafe && !capResult.flexureOverReinforced && capResult.pilePunchingOk &&
             !com.civileg.app.domain.pileSpacingBlocksSafety(input)
         if (capResult.flexureOverReinforced && !capModelNA) warnings.add(
             "Cap flexure: still over-reinforced at the 2500 mm thickness limit; the section cannot be reinforced within the singly-reinforced limit. No cap steel is issued - increase the cap thickness or the concrete strength.")
