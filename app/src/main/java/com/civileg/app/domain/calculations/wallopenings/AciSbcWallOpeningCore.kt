@@ -270,7 +270,7 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
 
         // ── opening trim bars: a detailing note, not a check ──────────────────────────────────────────
         // Nothing in the print requires reinforcement around an opening in a wall that this page can
-        // point at: ECP 203-2025 has no openings clause for walls, and the only openings clause it
+        // point at: ECP 203 has no openings clause for walls, and the only openings clause it
         // prints, 6-2-5-10, covers flat slabs and governs position and moment redistribution, not trim
         // bars. The bars stay because the drawing shows what a detailer draws; nothing here checks
         // them, nothing is required of them, and no verdict depends on them.

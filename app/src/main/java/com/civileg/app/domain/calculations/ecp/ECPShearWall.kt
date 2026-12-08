@@ -184,7 +184,7 @@ class ECPShearWall : ShearWallDesign {
                 val ok = ws.qu <= ws.qumax + 1e-9
                 safetyChecks.add(ShearWallSafetyCheck("Wall shear qu <= qumax (Eq 6-65)", ws.qu, ws.qumax, "N/mm2", ok))
                 codeNotes.add(String.format(
-                    "Wall shear (ECP 203-2025 Eq 6-65), critical zone: qu = 1.25 Q/(bw d) = %.3f N/mm2; " +
+                    "Wall shear (ECP 203 Eq 6-65), critical zone: qu = 1.25 Q/(bw d) = %.3f N/mm2; " +
                     "concrete term 0.9 ac sqrt(fcu/gc) = %.3f (ac = %.3f, hw/Lw = %.2f%s); mu_st = %.4f; qumax = %.3f N/mm2. " +
                     "Vu entered is taken as the shear from earthquake loads.",
                     ws.qu, ws.qc, ws.alphaC, ws.hwOverLw,
