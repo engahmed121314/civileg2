@@ -73,22 +73,22 @@ object BeamNoteArabic {
         // ── Bent-up bars (mark 4): why the card shows none ──
         // The card prints these reasons when the result is not DESIGNED, so each one has to read in Arabic here.
         if (text.startsWith("The concrete alone carries the shear at the support")) {
-            return "الخرسانة وحدها تحمل القص عند المسند، فلا حاجة لتكسية سيخ."
+            return "الخرسانة وحدها تحمل القص عند المسند، فلا حاجة لتكسيح سيخ."
         }
         if (text.startsWith("The stirrups alone carry the shear at the spacing the design adopts")) {
-            return "الكانات وحدها تحمل القص كاملاً بالتباعد المعتمد، فتكسية سيخ لا تضيف سعة يحتاجها المقطع؛ فلا تُوضع تكسية."
+            return "الكانات وحدها تحمل القص كاملاً بالتباعد المعتمد، فتكسيح سيخ لا تضيف سعة يحتاجها المقطع؛ فلا تُوضع تكسيح."
         }
         if (text.startsWith("Cantilever: the span is in hogging")) {
             return "بروز: البحر كله في منطقة عزم سالب، فلا يوجد عزم موجب يُحرَّر عنده سيخ سفلي؛ والحديد العلوي هو الذي يحمل عزم البروز."
         }
         if (text.startsWith("A moment or a shear entered by hand")) {
-            return "أُدخل عزم أو قص يدوياً فاستُبدل مخطط العزوم الخاص بحالة الارتكاز، ولا يوجد مخطط توضع عليه التكسية."
+            return "أُدخل عزم أو قص يدوياً فاستُبدل مخطط العزوم الخاص بحالة الارتكاز، ولا يوجد مخطط توضع عليه التكسيح."
         }
         if (text.startsWith("Bend angle must be 30 to 90 degrees")) {
-            return "زاوية التكسية يجب أن تكون بين 30° و90°."
+            return "زاوية التكسيح يجب أن تكون بين 30° و90°."
         }
         if (text.startsWith("No uniform load to place the bends against")) {
-            return "لا يوجد حمل منتظم تُوضع عليه التكسية."
+            return "لا يوجد حمل منتظم تُوضع عليه التكسيح."
         }
         // The causes a NONE_POSSIBLE result names: each says what to change, so the card prints it in place of the
         // generic rule line. The generic line stays as the fallback for a cause nobody has worded yet.
@@ -360,8 +360,8 @@ object BeamNoteArabic {
         else ""
         return "الحديد المكسح اختيار تفصيلي وليس اشتراطاً من الكود: يوضع للقص الذي لا تحمله الخرسانة (Vu ناقص Vc)، " +
             relax +
-            "التباعد بين مواضع التكسية لا يزيد على d (البند 4-2-2-1-6)، والحد المستخدم $limit مم$used؛ " +
-            "المواضع وقيمة القص من $clauses؛ والطرف الذي يأخذ التكسية ($ends) اختيار التطبيق."
+            "التباعد بين مواضع التكسيح لا يزيد على d (البند 4-2-2-1-6)، والحد المستخدم $limit مم$used؛ " +
+            "المواضع وقيمة القص من $clauses؛ والطرف الذي يأخذ التكسيح ($ends) اختيار التطبيق."
     }
 
     /** The safety-check row names the result card prints. */
