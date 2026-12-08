@@ -26,7 +26,7 @@ import kotlin.math.min
 internal object SBCCantileverSlab {
     fun design(
         h: Double, cantileverM: Double, backSpanM: Double, widthM: Double,
-        fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double
+        fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double, specialInspection: Boolean = false
     ): AdvancedSlabResult {
         InputGuard.positive("f'c", fc)
         InputGuard.positive("fy", fy)
@@ -37,7 +37,7 @@ internal object SBCCantileverSlab {
         InputGuard.nonNegative("deadLoad", dead)
         InputGuard.nonNegative("liveLoad", live)
 
-        val ld = SBCSlabCommon.loads(dead, live, combo)
+        val ld = SBCSlabCommon.loads(dead, live, combo, specialInspection)
         val wu = ld.wu
         val lMm = cantileverM * 1000.0
         val backMm = backSpanM * 1000.0
