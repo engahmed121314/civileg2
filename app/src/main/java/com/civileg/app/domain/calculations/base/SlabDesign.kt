@@ -94,3 +94,14 @@ object SlabSteelBasis {
     /** Waffle: the engine computes no steel weight, so no number is printed. */
     val NOTE_NONE: String = "no steel quantity is issued (the waffle engine computes no steel weight)"
 }
+
+/**
+ * The one input the ribbed slab pages pass to an engine without asking for it: the topping thickness. It is an
+ * app assumption, not a code requirement, so the page and the sheet say so instead of presenting the engine's
+ * output as if the reader had entered it. The Arabic twin is R.string.slab_assumed_topping.
+ */
+object SlabAssumedTopping {
+    const val MM: Double = 50.0
+    fun en(mm: Double): String = "An app assumption, not a code requirement: the topping thickness is " +
+        String.format(java.util.Locale.US, "%.0f", mm) + " mm on this page, not entered by the user."
+}
