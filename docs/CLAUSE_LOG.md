@@ -456,3 +456,9 @@ The numbers in the two deformed groups already contain β = 0.75. Checked by han
 Footnote ** under the table says the tabulated values for ribbed bars are multiplied by 0.75. Applied literally to the deformed columns it would take 0.75 twice and land a quarter short — which is the same 25 per cent that is open on the development-length row. The reading here is that footnote ** belongs to the plain-bar group, whose values carry the hook assumption of footnote ***; no line on the page says so. This is recorded as a trap for the next reader, not as a resolved question, and it is the mistake available to anyone implementing from the table rather than from Eq [4-66].
 
 Two cells do not reproduce within rounding: fcu 40 / fy 420 computes 44.2 against a tabulated 42, and fcu 30 / fy 500 computes 60.8 against a tabulated 65. The cells above and below each of them agree, and the highest-grade row agrees best, so neither is a cap on fbu nor a change with grade. Treated as print slips; not used to derive anything.
+
+## Method note — read the next page before calling a modifier invented (2026-12-08)
+
+A modifier in the app that has no page behind it is a finding, but only after the page that would carry it has been read. Twice on the development-length row a factor looked invented on one page and was settled by the next: the excess-As reduction in the rebar tool was absent from printed 4-50 and permitted explicitly by item (ز) on printed 4-51, so the app was right and the reading was incomplete; the confinement factor in the same file was absent from both pages and left with the file it lived in.
+
+The rule: a clause runs until its next heading, and a page break is not a clause boundary. Read forward to the next heading before concluding that a factor, a minimum or an exclusion does not exist.
