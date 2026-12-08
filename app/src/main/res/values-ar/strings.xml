@@ -3666,6 +3666,7 @@
     <string name="project_page_no_designs">لا توجد تصاميم محفوظة في هذا المشروع بعد</string>
     <string name="project_page_saved_designs">التصاميم المحفوظة</string>
     <string name="project_page_pages">صفحات المشروع</string>
+    <string name="result_stale_inputs_changed">قديمة: تغيّر أحد المدخلات بعد هذا التشغيل. اضغط احسب للتحديث.</string>
     <string name="stored_result_note">هذه النتيجة المحفوظة كما تم حفظها. لم يتم إعادة حسابها.</string>
     <string name="stored_result_unreadable">تعذّرت قراءة النتيجة المحفوظة.</string>
     <string name="project_page_status_safe">اجتاز الفحوصات</string>
