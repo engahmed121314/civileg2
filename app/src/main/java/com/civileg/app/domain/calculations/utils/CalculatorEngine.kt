@@ -3113,13 +3113,13 @@ class CalculatorEngine @Inject constructor(
         val refOther = if (ecp) "" else codeNoteRef(domainCode)
         val refBearing = if (ecp) "Service pressure compared with the entered allowable bearing pressure (no code clause applied)" else refOther
         val refPunching = if (ecp) "ECP 203 Eq 4-44 / 4-46 (punching shear)" else refOther
-        // 6-7-1 item 1 (printed 6-69): the footing area is determined from the working loads with the stresses on the
+        // 6-7-1 item 1: the footing area is determined from the working loads with the stresses on the
         // soil inside the allowable values, the settlement differences taken per the Egyptian soil-mechanics code.
         val refPlanArea = if (ecp) "ECP 203 6-7-1 item 1 (plan area from the working loads, soil stress within the allowable)" else refOther
         // The same item sets the area, not how it is split between the two plan dimensions: the B to L split is the
         // app's own proportioning, so the step says that instead of borrowing the clause for it.
         val refProportion = if (ecp) "ECP 203 6-7-1 item 1 sets the area; the B to L split is an app default, not a code requirement" else refOther
-        // 6-7-2 (printed 6-70): footings and caps are designed for the bending moments, which is what this step sizes.
+        // 6-7-2: footings and caps are designed for the bending moments, which is what this step sizes.
         val refFlexure = if (ecp) "ECP 203 6-7-2 (footings and caps designed for bending moments)" else refOther
         val pService: Double = ps
         val steps = listOf(
