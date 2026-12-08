@@ -16,6 +16,16 @@ import javax.inject.Singleton
  * DesignRepository: المستودع المركزي لإدارة كافة التصميمات الإنشائية.
  * تم دمج الحفظ في الجداول المتخصصة (للحصر) والجدول العام (للمشروع).
  */
+/**
+ * The rows one save wrote: the design record every page writes, and the page's own record where it keeps one
+ * ([detailId] is 0 on the pages that keep none).
+ *
+ * A page holds the pair it last wrote and hands it back on the next save, so a recalculation replaces those rows
+ * instead of appending a second pair. Saving as a new record clears the pair, which is the only way a second row is
+ * created for the same member.
+ */
+data class SavedRows(val designId: Long, val detailId: Long = 0L)
+
 @Singleton
 class DesignRepository @Inject constructor(
     private val designDao: DesignDao,
@@ -41,8 +51,10 @@ class DesignRepository @Inject constructor(
 
     suspend fun saveFootingDesign(
         projectId: Long, name: String, result: CalculatorEngine.FootingResult,
-        fcu: Double = 25.0, fy: Double = 360.0
-    ) {
+        fcu: Double = 25.0, fy: Double = 360.0,
+        id: Long = 0L,
+        detailId: Long = 0L
+    ): SavedRows {
         val inputData = JSONObject().apply {
             put("fcu", fcu)
             put("fy", fy)
@@ -59,9 +71,10 @@ class DesignRepository @Inject constructor(
             put("assessment", if (failing) "FAIL" else if (reasons.isNotEmpty()) "INCOMPLETE" else "COMPLETE")
             put("assessmentReasons", org.json.JSONArray(reasons))
         }.toString()
-        saveGeneralDesign(projectId, DesignType.FOOTING, name, result.isSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
+        val designId = saveGeneralDesign(projectId, DesignType.FOOTING, name, result.isSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData, id = id)
         
         val footing = Footing(
+            id = if (id != 0L && designId == id) detailId else 0L,
             projectId = projectId, type = "Isolated", load = result.soilPressure, soilPressure = result.allowablePressure,
             fcu = fcu, fy = fy, colWidth = result.column1Size.first, colDepth = result.column1Size.second,
             width = result.width, length = result.length, thickness = result.thickness,
@@ -69,13 +82,17 @@ class DesignRepository @Inject constructor(
             concreteVolume = result.concreteVolume, steelWeight = result.steelWeight, cost = result.cost,
             utilizationRatio = result.utilizationRatio
         )
-        footingDao.insertFooting(footing)
+        // The page's own record follows the same rule: update the row it wrote last, or insert the first one.
+        val savedDetailId = if (detailId == 0L || id == 0L || designId != id) footingDao.insertFooting(footing) else { footingDao.updateFooting(footing); detailId }
+        return SavedRows(designId, savedDetailId)
     }
 
     suspend fun saveColumnDesign(
         projectId: Long, name: String, result: CalculatorEngine.ColumnResult,
-        fcu: Double = 25.0, fy: Double = 360.0
-    ) {
+        fcu: Double = 25.0, fy: Double = 360.0,
+        id: Long = 0L,
+        detailId: Long = 0L
+    ): SavedRows {
         val inputData = JSONObject().apply {
             put("fcu", fcu)
             put("fy", fy)
@@ -85,22 +102,27 @@ class DesignRepository @Inject constructor(
             put("axialAssessed", result.axialAssessed)
             if (result.axialAssessed) put("axialCapacity", result.axialCapacity)
         }.toString()
-        saveGeneralDesign(projectId, DesignType.COLUMN, name, result.confirmedSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
+        val designId = saveGeneralDesign(projectId, DesignType.COLUMN, name, result.confirmedSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData, id = id)
         
         val column = ColumnEntity(
+            id = if (id != 0L && designId == id) detailId else 0L,
             projectId = projectId, load = result.pu, fcu = fcu, fy = fy,
             width = result.width, depth = result.depth,
             reinforcement = result.reinforcement.barString, ties = result.stirrups.description,
             concreteVolume = result.concreteVolume, steelWeight = result.steelWeight, cost = result.cost,
             utilizationRatio = result.utilizationRatio
         )
-        columnDao.insertColumn(column)
+        // The page's own record follows the same rule: update the row it wrote last, or insert the first one.
+        val savedDetailId = if (detailId == 0L || id == 0L || designId != id) columnDao.insertColumn(column) else { columnDao.updateColumn(column); detailId }
+        return SavedRows(designId, savedDetailId)
     }
 
     suspend fun saveBeamDesign(
         projectId: Long, name: String, result: CalculatorEngine.BeamResult,
-        span: Double = 5.0, fcu: Double = 25.0, fy: Double = 360.0
-    ) {
+        span: Double = 5.0, fcu: Double = 25.0, fy: Double = 360.0,
+        id: Long = 0L,
+        detailId: Long = 0L
+    ): SavedRows {
         val inputData = JSONObject().apply {
             put("span", span)
             put("fcu", fcu)
@@ -110,22 +132,27 @@ class DesignRepository @Inject constructor(
             put("load", result.appliedMoment)
             put("supportType", result.supportType.name)
         }.toString()
-        saveGeneralDesign(projectId, DesignType.BEAM, name, result.isSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
+        val designId = saveGeneralDesign(projectId, DesignType.BEAM, name, result.isSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData, id = id)
         
         val beam = Beam(
+            id = if (id != 0L && designId == id) detailId else 0L,
             projectId = projectId, span = span, load = result.appliedMoment, fcu = fcu, fy = fy,
             width = result.width, depth = result.depth,
             reinforcement = result.reinforcementBottom.barString, stirrups = result.stirrups.description,
             concreteVolume = result.concreteVolume, steelWeight = result.steelWeight, cost = result.cost,
             utilizationRatio = result.utilizationRatio
         )
-        beamDao.insertBeam(beam)
+        // The page's own record follows the same rule: update the row it wrote last, or insert the first one.
+        val savedDetailId = if (detailId == 0L || id == 0L || designId != id) beamDao.insertBeam(beam) else { beamDao.updateBeam(beam); detailId }
+        return SavedRows(designId, savedDetailId)
     }
 
     suspend fun saveSlabDesign(
         projectId: Long, name: String, result: CalculatorEngine.SlabResult,
-        spanX: Double = 4.0, spanY: Double = 5.0, fcu: Double = 25.0, fy: Double = 360.0
-    ) {
+        spanX: Double = 4.0, spanY: Double = 5.0, fcu: Double = 25.0, fy: Double = 360.0,
+        id: Long = 0L,
+        detailId: Long = 0L
+    ): SavedRows {
         val inputData = JSONObject().apply {
             put("spanX", spanX)
             put("spanY", spanY)
@@ -147,21 +174,25 @@ class DesignRepository @Inject constructor(
             }
         }.toString()
         // The saved flag is "safe": hollow block needs its acceptance, a solid slab needs every check passed AND serviceability assessed (incomplete is never saved as safe).
-        saveGeneralDesign(projectId, DesignType.SLAB, name, if(result.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) result.engineeringAcceptance else if (result.type == CalculatorEngine.SlabType.SOLID) result.verdictComplete else result.isSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
+        val designId = saveGeneralDesign(projectId, DesignType.SLAB, name, if(result.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) result.engineeringAcceptance else if (result.type == CalculatorEngine.SlabType.SOLID) result.verdictComplete else result.isSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData, id = id)
         
         val slab = Slab(
+            id = if (id != 0L && designId == id) detailId else 0L,
             projectId = projectId, type = result.type.toString(), spanX = spanX, spanY = spanY,
             thickness = result.thickness, load = result.totalLoad, fcu = fcu, fy = fy,
             reinforcement = result.reinforcementMain.barString,
             concreteVolume = result.concreteVolume, steelWeight = result.steelWeight, cost = result.cost,
             utilizationRatio = result.utilizationRatio
         )
-        slabDao.insertSlab(slab)
+        // The page's own record follows the same rule: update the row it wrote last, or insert the first one.
+        val savedDetailId = if (detailId == 0L || id == 0L || designId != id) slabDao.insertSlab(slab) else { slabDao.updateSlab(slab); detailId }
+        return SavedRows(designId, savedDetailId)
     }
 
-    suspend fun saveStairDesign(projectId: Long, name: String, result: CalculatorEngine.StairResult) {
+    suspend fun saveStairDesign(projectId: Long, name: String, result: CalculatorEngine.StairResult, id: Long = 0L, detailId: Long = 0L): SavedRows {
         // A run that failed to calculate must never become project data, whatever the caller checked.
-        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(result)) return
+        // A refused run writes nothing, so it hands back no rows.
+        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(result)) return SavedRows(0L, 0L)
         // StairResult already contains fcu, fy, span, riser, tread directly
         val inputData = JSONObject().apply {
             put("fcu", result.fcu)
@@ -186,18 +217,21 @@ class DesignRepository @Inject constructor(
             put("finalSteelKg", JSONObject.NULL)
             put("fabricationScheduleAvailable", result.quantityReview?.fabricationScheduleAvailable ?: false)
         }.toString()
-        saveGeneralDesign(projectId, DesignType.STAIRCASE, name, result.isSafe && result.codeAcceptanceComplete, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
+        val designId = saveGeneralDesign(projectId, DesignType.STAIRCASE, name, result.isSafe && result.codeAcceptanceComplete, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData, id = id)
         
         val stair = Stair(
+            id = if (id != 0L && designId == id) detailId else 0L,
             projectId = projectId, thickness = result.thickness, load = result.wu, fcu = result.fcu, fy = result.fy,
             reinforcement = result.reinforcement.barString,
             concreteVolume = result.concreteVolume, steelWeight = result.steelWeight, cost = result.cost,
             utilizationRatio = result.utilizationRatio
         )
-        stairDao.insertStair(stair)
+        // The page's own record follows the same rule: update the row it wrote last, or insert the first one.
+        val savedDetailId = if (detailId == 0L || id == 0L || designId != id) stairDao.insertStair(stair) else { stairDao.updateStair(stair); detailId }
+        return SavedRows(designId, savedDetailId)
     }
 
-    suspend fun saveTankDesign(projectId: Long, name: String, result: CalculatorEngine.TankResult) {
+    suspend fun saveTankDesign(projectId: Long, name: String, result: CalculatorEngine.TankResult, id: Long = 0L, detailId: Long = 0L): SavedRows {
         // TankResult already contains fcu, fy directly
         val inputData = JSONObject().apply {
             put("fcu", result.fcu)
@@ -214,20 +248,23 @@ class DesignRepository @Inject constructor(
             put("steelBasis", "indicative_ratio_not_designed_bars")
             put("costBasis", "unavailable_fixed_unit_prices_no_basis")
         }.toString()
-        saveGeneralDesign(projectId, DesignType.WATER_TANK, name, result.isSafe && result.codeAcceptanceComplete, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
+        val designId = saveGeneralDesign(projectId, DesignType.WATER_TANK, name, result.isSafe && result.codeAcceptanceComplete, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData, id = id)
         
         val tank = Tank(
+            id = if (id != 0L && designId == id) detailId else 0L,
             projectId = projectId, length = result.length, width = result.width, height = result.height,
             wallThickness = result.wallThickness, baseThickness = result.baseThickness,
             reinforcement = result.wallReinforcement.barString,
             concreteVolume = result.concreteVolume, steelWeight = result.steelWeight, cost = result.cost,
             utilizationRatio = result.utilizationRatio
         )
-        tankDao.insertTank(tank)
+        // The page's own record follows the same rule: update the row it wrote last, or insert the first one.
+        val savedDetailId = if (detailId == 0L || id == 0L || designId != id) tankDao.insertTank(tank) else { tankDao.updateTank(tank); detailId }
+        return SavedRows(designId, savedDetailId)
     }
 
     suspend fun saveRetainingWallDesign(projectId: Long, name: String, result: CalculatorEngine.RetainingWallResult,
-                                        wallLengthM: Double = 1.0, scheduleSteelKg: Double = 0.0) {
+                                        wallLengthM: Double = 1.0, scheduleSteelKg: Double = 0.0, id: Long = 0L, detailId: Long = 0L): SavedRows {
         // RetainingWallResult already contains fcu, fy, soilDensity, backfillAngle directly.
         // wallLengthM and scheduleSteelKg let the BOQ page quote the same whole-wall designed figure the
         // screen, PDF and BOQ card show; records saved before this carry neither and fall back.
@@ -247,25 +284,28 @@ class DesignRepository @Inject constructor(
             // when it could be built, otherwise the stem main bars per m run (partial, not the whole wall).
             put("steelBasis", if (scheduleSteelKg > 0.0) "designed_bars_schedule" else "designed_stem_bars_per_m_partial")
         }.toString()
-        saveGeneralDesign(projectId, DesignType.RETAINING_WALL, name, result.isSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
+        val designId = saveGeneralDesign(projectId, DesignType.RETAINING_WALL, name, result.isSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData, id = id)
         
         val wall = RetainingWall(
+            id = if (id != 0L && designId == id) detailId else 0L,
             projectId = projectId, height = result.height, stemThickness = result.stemThickness,
             baseWidth = result.baseWidth, baseThickness = result.baseThicknessMm,
             reinforcement = result.stemReinforcement.barString,
             concreteVolume = result.concreteVolume, steelWeight = result.steelWeight, cost = result.cost,
             utilizationRatio = result.utilizationRatio
         )
-        retainingWallDao.insertRetainingWall(wall)
+        // The page's own record follows the same rule: update the row it wrote last, or insert the first one.
+        val savedDetailId = if (detailId == 0L || id == 0L || designId != id) retainingWallDao.insertRetainingWall(wall) else { retainingWallDao.updateRetainingWall(wall); detailId }
+        return SavedRows(designId, savedDetailId)
     }
 
-    suspend fun saveSteelMemberDesign(projectId: Long, name: String, result: SteelMemberResult) {
+    suspend fun saveSteelMemberDesign(projectId: Long, name: String, result: SteelMemberResult, id: Long = 0L): SavedRows {
         val inputData = JSONObject().apply {
             put("sectionType", result.sectionType.sectionName)
             put("memberType", result.memberType.name)
             put("weight", result.weight)
         }.toString()
-        saveGeneralDesign(
+        val designId = saveGeneralDesign(
             projectId = projectId,
             type = DesignType.STEEL_MEMBER,
             name = name,
@@ -276,11 +316,13 @@ class DesignRepository @Inject constructor(
             totalCost = result.cost,
             result = result,
             codeUsed = "Steel Code",
-            inputData = inputData
+            inputData = inputData,
+            id = id
         )
+        return SavedRows(designId)
     }
 
-    suspend fun saveSteelWarehouseDesign(projectId: Long, name: String, result: SteelWarehouseAnalysisResult) {
+    suspend fun saveSteelWarehouseDesign(projectId: Long, name: String, result: SteelWarehouseAnalysisResult, id: Long = 0L): SavedRows {
         val inputData = JSONObject().apply {
             put("totalWeight", result.totalWeight)
             put("totalCladdingArea", result.totalCladdingArea)
@@ -292,7 +334,7 @@ class DesignRepository @Inject constructor(
             put("designComplete", false)
             put("notDesigned", org.json.JSONArray(result.notDesigned))
         }.toString()
-        saveGeneralDesign(
+        val designId = saveGeneralDesign(
             projectId = projectId,
             type = DesignType.STEEL_WAREHOUSE,
             name = name,
@@ -303,11 +345,13 @@ class DesignRepository @Inject constructor(
             totalCost = 0.0, // NOT ISSUED: no verified steel unit rate; the BOQ shows NOT ISSUED for this design
             result = result,
             codeUsed = "Steel Code",
-            inputData = inputData
+            inputData = inputData,
+            id = id
         )
+        return SavedRows(designId)
     }
 
-    suspend fun saveSeismicDesign(projectId: Long, name: String, result: CalculatorEngine.SeismicResult) {
+    suspend fun saveSeismicDesign(projectId: Long, name: String, result: CalculatorEngine.SeismicResult, id: Long = 0L): SavedRows {
         val inputData = JSONObject().apply {
             put("zone", result.zone)
             put("importance", result.importance)
@@ -320,10 +364,11 @@ class DesignRepository @Inject constructor(
             put("spectralAcceleration", result.spectralAcceleration)
             put("status", result.status)
         }.toString()
-        saveGeneralDesign(projectId, DesignType.SEISMIC, name, result.isSafe, 0.0, 0.0, 0.0, 0.0, result, result.code.displayName, inputData)
+        val designId = saveGeneralDesign(projectId, DesignType.SEISMIC, name, result.isSafe, 0.0, 0.0, 0.0, 0.0, result, result.code.displayName, inputData, id = id)
+        return SavedRows(designId)
     }
 
-    suspend fun savePileFoundationDesign(projectId: Long, name: String, result: com.civileg.app.domain.PileDesignResult) {
+    suspend fun savePileFoundationDesign(projectId: Long, name: String, result: com.civileg.app.domain.PileDesignResult, id: Long = 0L): SavedRows {
         val inputData = JSONObject().apply {
             put("pileType", result.pileType)
             put("pileDiameter", result.pileDiameterMm)
@@ -336,7 +381,7 @@ class DesignRepository @Inject constructor(
             put("listedChecksFailed", sheet.listedChecksFailed)
             put("codeAcceptanceComplete", sheet.codeAcceptanceComplete)
         }.toString()
-        saveGeneralDesign(
+        val designId = saveGeneralDesign(
             projectId = projectId,
             type = DesignType.PILE_FOUNDATION,
             name = name,
@@ -347,11 +392,13 @@ class DesignRepository @Inject constructor(
             totalCost = 0.0,
             result = result,
             codeUsed = "ECP 203",
-            inputData = inputData
+            inputData = inputData,
+            id = id
         )
+        return SavedRows(designId)
     }
 
-    suspend fun saveFlatSlabDesign(projectId: Long, name: String, result: com.civileg.app.domain.FlatSlabResult, codeName: String = "ECP", scheduleSteelKg: Double? = null, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, cost: Double = 0.0) {
+    suspend fun saveFlatSlabDesign(projectId: Long, name: String, result: com.civileg.app.domain.FlatSlabResult, codeName: String = "ECP", scheduleSteelKg: Double? = null, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, cost: Double = 0.0, id: Long = 0L): SavedRows {
         val inputData = JSONObject().apply {
             put("panelMomentX", result.panelMomentX)
             put("panelMomentY", result.panelMomentY)
@@ -360,7 +407,7 @@ class DesignRepository @Inject constructor(
             // user-typed unit prices only; a saved row is priced only when both keys are present
             if (unitPriceConcrete != null && unitPriceSteel != null) { put("unitPriceConcrete", unitPriceConcrete); put("unitPriceSteel", unitPriceSteel) }
         }.toString()
-        saveGeneralDesign(
+        val designId = saveGeneralDesign(
             projectId = projectId,
             type = DesignType.FLAT_SLAB,
             name = name,
@@ -371,11 +418,13 @@ class DesignRepository @Inject constructor(
             totalCost = cost,
             result = result,
             codeUsed = if (codeName == "ACI") "ACI 318-14 (from SBC 304-CR-18 text)" else codeName,
-            inputData = inputData
+            inputData = inputData,
+            id = id
         )
+        return SavedRows(designId)
     }
 
-    suspend fun saveShearWallDesign(projectId: Long, name: String, result: com.civileg.app.domain.ShearWallResult) {
+    suspend fun saveShearWallDesign(projectId: Long, name: String, result: com.civileg.app.domain.ShearWallResult, id: Long = 0L): SavedRows {
         val inputData = JSONObject().apply {
             // Capacity numbers are not stored: flexure/shear are unassessed (see result.unassessed).
             put("verdict", result.verdict.name)
@@ -383,7 +432,7 @@ class DesignRepository @Inject constructor(
             put("basisNotes", org.json.JSONArray(result.basisNotes))
             put("quantitiesProvisional", result.unassessed.isNotEmpty() || !result.sourceVerified)
         }.toString()
-        saveGeneralDesign(
+        val designId = saveGeneralDesign(
             projectId = projectId,
             type = DesignType.SHEAR_WALL,
             name = name,
@@ -394,11 +443,13 @@ class DesignRepository @Inject constructor(
             totalCost = 0.0,
             result = result,
             codeUsed = "ECP/ACI",
-            inputData = inputData
+            inputData = inputData,
+            id = id
         )
+        return SavedRows(designId)
     }
 
-    suspend fun saveWaffleSlabDesign(projectId: Long, name: String, result: com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult) {
+    suspend fun saveWaffleSlabDesign(projectId: Long, name: String, result: com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult, id: Long = 0L): SavedRows {
         val inputData = JSONObject().apply {
             put("assessment", result.assessment)
             put("assessed", result.assessed)
@@ -407,7 +458,7 @@ class DesignRepository @Inject constructor(
             put("isSafe", result.isSafe)
             put("utilizationRatio", result.utilizationRatio)
         }.toString()
-        saveGeneralDesign(
+        val designId = saveGeneralDesign(
             projectId = projectId,
             type = DesignType.WAFFLE_SLAB,
             name = name,
@@ -418,13 +469,16 @@ class DesignRepository @Inject constructor(
             totalCost = result.cost,
             result = result,
             codeUsed = "ECP/ACI",
-            inputData = inputData
+            inputData = inputData,
+            id = id
         )
+        return SavedRows(designId)
     }
 
     suspend fun saveHordiSlabDesign(projectId: Long, name: String, result: com.civileg.app.domain.entities.SlabDesignResult,
-        caseReview: com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.Result? = null
-    ) {
+        caseReview: com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.Result? = null,
+        id: Long = 0L
+    ): SavedRows {
         val inputData = JSONObject().apply {
             // JSONObject.put throws on Infinity/NaN (an engine can report an infinite ratio for a failed check): store null instead of crashing the save.
             fun finite(d: Double): Any = if (d.isFinite()) d else JSONObject.NULL
@@ -437,7 +491,7 @@ class DesignRepository @Inject constructor(
             put(com.civileg.app.domain.calculations.utils.HordiVerdict.KEY,
                 com.civileg.app.domain.calculations.utils.HordiVerdict.label(com.civileg.app.domain.calculations.utils.HordiVerdict.classify(result, com.civileg.app.domain.calculations.utils.HordiVerdict.reviewFailures(caseReview)).kind))
         }.toString()
-        saveGeneralDesign(
+        val designId = saveGeneralDesign(
             projectId = projectId,
             type = DesignType.HORDI_SLAB,
             name = name,
@@ -448,11 +502,13 @@ class DesignRepository @Inject constructor(
             totalCost = 0.0,
             result = result,
             codeUsed = "ECP/ACI",
-            inputData = inputData
+            inputData = inputData,
+            id = id
         )
+        return SavedRows(designId)
     }
 
-    suspend fun saveCombinedFootingDesign(projectId: Long, name: String, result: com.civileg.app.domain.calculations.ecp.CombinedFootingResult) {
+    suspend fun saveCombinedFootingDesign(projectId: Long, name: String, result: com.civileg.app.domain.calculations.ecp.CombinedFootingResult, id: Long = 0L): SavedRows {
         val inputData = JSONObject().apply {
             put("footingLength", result.footingLength)
             put("footingWidth", result.footingWidth)
@@ -463,7 +519,7 @@ class DesignRepository @Inject constructor(
             put("concreteVolume", result.concreteVolume)
             put("steelWeight", result.steelWeight)
         }.toString()
-        saveGeneralDesign(
+        val designId = saveGeneralDesign(
             projectId = projectId,
             type = DesignType.COMBINED_FOOTING,
             name = name,
@@ -474,33 +530,49 @@ class DesignRepository @Inject constructor(
             totalCost = 0.0,
             result = result,
             codeUsed = "ECP 203",
-            inputData = inputData
+            inputData = inputData,
+            id = id
         )
+        return SavedRows(designId)
     }
 
-    suspend fun saveConcreteMixDesign(projectId: Long, name: String, result: com.civileg.app.utils.ConcreteMixDesigner.MixResult) {
-        saveGeneralDesign(projectId, DesignType.CONCRETE_MIX, name, true, 0.0, 0.0, 0.0, 0.0, result, "Standard")
+    suspend fun saveConcreteMixDesign(projectId: Long, name: String, result: com.civileg.app.utils.ConcreteMixDesigner.MixResult, id: Long = 0L): SavedRows {
+        val designId = saveGeneralDesign(projectId, DesignType.CONCRETE_MIX, name, true, 0.0, 0.0, 0.0, 0.0, result, "Standard", id = id)
+        return SavedRows(designId)
     }
 
-    suspend fun saveSoilBearingDesign(projectId: Long, name: String, result: com.civileg.app.utils.SoilBearingResult, method: String) {
-        saveGeneralDesign(projectId, DesignType.SOIL_BEARING, name, true, 0.0, 0.0, 0.0, 0.0, result, method)
+    suspend fun saveSoilBearingDesign(projectId: Long, name: String, result: com.civileg.app.utils.SoilBearingResult, method: String, id: Long = 0L): SavedRows {
+        val designId = saveGeneralDesign(projectId, DesignType.SOIL_BEARING, name, true, 0.0, 0.0, 0.0, 0.0, result, method, id = id)
+        return SavedRows(designId)
     }
 
-    suspend fun saveWindLoadDesign(projectId: Long, name: String, result: com.civileg.app.utils.WindLoadResult) {
-        saveGeneralDesign(projectId, DesignType.WIND_LOAD, name, true, 0.0, 0.0, 0.0, 0.0, result, "Code")
+    suspend fun saveWindLoadDesign(projectId: Long, name: String, result: com.civileg.app.utils.WindLoadResult, id: Long = 0L): SavedRows {
+        val designId = saveGeneralDesign(projectId, DesignType.WIND_LOAD, name, true, 0.0, 0.0, 0.0, 0.0, result, "Code", id = id)
+        return SavedRows(designId)
     }
 
     private suspend fun saveGeneralDesign(
         projectId: Long, type: DesignType, name: String, isSafe: Boolean, utilizationRatio: Double,
         concreteVolume: Double, steelWeight: Double, totalCost: Double, result: Any, codeUsed: String,
-        inputData: String = "{}"
+        inputData: String = "{}",
+        id: Long = 0L
     ): Long {
+        // A recalculation hands back the id of the row it wrote last, so that row is replaced instead of a second record
+        // being appended: one member saved twice must count once in the BOQ and the BBS, and two members must still count
+        // twice. With no id - a first save, or a save-as-new that cleared it - a new row is inserted and its id returned.
+        val previous = if (id != 0L) designDao.getDesignById(id) else null
+        // The old row is reused only for the same project and the same kind of design: a page whose project was changed
+        // between saves writes a new record rather than moving the old one.
+        val reuse = previous != null && previous.projectId == projectId && previous.type == type
         val design = Design(
+            id = if (reuse) id else 0L,
             projectId = projectId, type = type, name = name, inputData = inputData,
             results = gson.toJson(result), isSafe = isSafe, utilizationRatio = utilizationRatio, codeUsed = codeUsed,
             concreteVolume = concreteVolume, steelWeight = steelWeight,
             // Cost is kept only when the user typed unit prices; otherwise the design is saved as not priced.
-            totalCost = if (userUnitPricesFrom(inputData) != null) totalCost else 0.0
+            totalCost = if (userUnitPricesFrom(inputData) != null) totalCost else 0.0,
+            // The row keeps the time it was first written: a recalculation replaces it, it does not jump up the list.
+            createdAt = if (reuse) previous!!.createdAt else java.util.Date()
         )
         return designDao.insertDesign(design)
     }
@@ -524,8 +596,9 @@ class DesignRepository @Inject constructor(
         // does not invent one. "verdict" in inputData is what DesignAssessment reads back.
         isSafe: Boolean,
         utilizationRatio: Double,
-        verdict: String
-    ): Long {
+        verdict: String,
+        id: Long = 0L
+    ): SavedRows {
         val inputData = JSONObject().apply {
             put("schemaVersion", 2)
             put("nodes", gson.toJson(nodes))
@@ -537,7 +610,7 @@ class DesignRepository @Inject constructor(
             put("steelFy", steelFy)
             put("verdict", verdict)
         }.toString()
-        return saveGeneralDesign(
+        val designId = saveGeneralDesign(
             projectId = projectId,
             type = DesignType.FRAME_ANALYSIS,
             name = name,
@@ -548,7 +621,9 @@ class DesignRepository @Inject constructor(
             totalCost = 0.0,
             result = result,
             codeUsed = designCode,
-            inputData = inputData
+            inputData = inputData,
+            id = id
         )
+        return SavedRows(designId)
     }
 }
