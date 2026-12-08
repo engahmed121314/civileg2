@@ -1535,7 +1535,7 @@
     <string name="slab_rib_spacing_mm">Rib Spacing (mm)</string>
     <string name="slab_waffle_dims">Waffle Dimensions</string>
     <string name="slab_waffle_spacing_mm">Rib spacing, both directions (mm)</string>
-    <string name="slab_waffle_one_spacing_note">One rib spacing governs both directions on this page: the second direction's pitch is not entered, and the layout and the drawing use a single void size.</string>
+    <string name="slab_waffle_one_spacing_note">One rib spacing governs both directions on this page: the second direction\'s pitch is not entered, and the layout and the drawing use a single void size.</string>
     <string name="slab_design_now">Design Slab Now</string>
     <string name="slab_equations_title">Design Equations</string>
     <string name="slab_reinforcement_subtitle">Reinforcement Detail</string>
