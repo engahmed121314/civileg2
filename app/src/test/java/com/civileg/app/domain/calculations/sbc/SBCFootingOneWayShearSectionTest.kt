@@ -23,10 +23,7 @@ class SBCFootingOneWayShearSectionTest {
 
     @Test
     fun oneWayShearUsesSectionAtDFromColumnFace() {
-        val r = footing.designIsolatedFooting(
-            25.0, 400.0, 400.0, 400.0, 1792.0, 0.0, 0.0, 562.5, 500.0,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints(), null
-        )
+        val r = footing.designIsolatedFooting(25.0, 400.0, 400.0, 400.0, 1792.0 / 3.1, 1792.0 / 3.1, 0.0, 0.0, 562.5, 500.0, LoadCombination.DEAD_LIVE, BoundaryConstraints(), )
         assertTrue(
             "pre-fix d/2 section demanded 439.6 kN > Vc 378.6 kN; at d the demand is 207.2 kN: " + r.warnings,
             r.warnings.none { it.contains("One-way shear") }

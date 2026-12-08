@@ -25,10 +25,7 @@ class SBCFootingBiaxialCornerPressureTest {
 
     @Test
     fun biaxialCornerPressureSumsBothEccentricities() {
-        val r = footing.designIsolatedFooting(
-            25.0, 400.0, 400.0, 400.0, 1500.0, 150.0, 150.0, 200.0, 500.0,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints(), null
-        )
+        val r = footing.designIsolatedFooting(25.0, 400.0, 400.0, 400.0, 1500.0 / 3.1, 1500.0 / 3.1, 150.0, 150.0, 200.0, 500.0, LoadCombination.DEAD_LIVE, BoundaryConstraints(), )
         assertEquals(252.02, r.maxSoilPressure, 0.05)
     }
 }

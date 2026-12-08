@@ -45,13 +45,10 @@ class ECPFootingMinSteelTest {
 
     // 6-7-1 item 5 as sizing, not a warning: columns 700 x 700 with a requested thickness of 500 raise the thickness to 700 (>= smaller column dimension).
     @Test fun thicknessIsRaisedToTheSmallerColumnDimension() {
-        val iso = ECPFooting().designIsolatedFooting(
-            25.0, 360.0, 700.0, 700.0, 1500.0, 0.0, 0.0, 200.0, 500.0,
-            com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, com.civileg.app.domain.calculations.base.BoundaryConstraints()
-        )
+        val iso = ECPFooting().designIsolatedFooting(25.0, 360.0, 700.0, 700.0, 1500.0 / 3.0, 1500.0 / 3.0, 0.0, 0.0, 200.0, 500.0, com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, com.civileg.app.domain.calculations.base.BoundaryConstraints())
         assertEquals(700.0, iso.requiredThickness, 1e-9)
         assertTrue(iso.warnings.any { it.contains("raised from 500 to 700") })
-        val comb = ECPCombinedFooting().design(1500.0, 1500.0, 700.0, 700.0, 700.0, 700.0, 4000.0, 200.0, 500.0, 25.0, 360.0)
+        val comb = ECPCombinedFooting().design(1500.0, 1500.0, 700.0, 700.0, 700.0, 700.0, 4000.0, 200.0, 500.0, 25.0, 360.0, serviceP1 = 1000.0, serviceP2 = 1000.0)
         assertEquals(700.0, comb.footingThickness, 1e-9)
         assertEquals(700.0 - 75.0 - 10.0, comb.effectiveDepth, 1e-9)
     }
