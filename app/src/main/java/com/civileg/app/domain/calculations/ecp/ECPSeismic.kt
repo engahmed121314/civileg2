@@ -13,7 +13,7 @@ import kotlin.math.*
  * المصدر: مذكرات المحاضرة التي تعرض جداول ومعادلات
  * ECP 201-2012 (الكود نفسه غير متوفر بصيغة PDF؛ الجداول في المذكرة منقولة عن الكود بأرقامها):
  *  - المناطق الزلزالية وعجلة الأرض ag (Table 8-1): المذكرة
- *  - فئات التربة A-D ومعاملات طيف النوع (1) S, TB, TC, TD (Table 8-3): المذكرة
+ *  - فئات التربة A-E ومعاملات طيف النوع (1) S, TB, TC, TD (Table 8-3)
  *  - معامل الأهمية γI (فئات I..IV = 1.40/1.20/1.00/0.80): المذكرة
  *  - Fb = Sd(T1) × λ × W/g والدور T1 = Ct H^(3/4) وجدول Ct: المذكرة
  *  - معامل التصحيح λ = 0.85 عند T1 <= 2TC وعدد الأدوار > 2 وإلا 1.00 (البند 8-7-3-2-2 من ECP 201-2012)
@@ -22,7 +22,7 @@ import kotlin.math.*
  *  - المثال المحلول (أسوان، 8 أدوار، Fb = 960.85 kN): المذكرة — متجه اختبار ذهبي
  *
  * ملاحظات النطاق:
- *  - فئات التربة في ECP 201 هي A..D فقط؛ لا توجد فئة E (رفض الإدخال بدل اختراع معاملات).
+ *  - فئات التربة في ECP 201 هي A..E: فئة E هي S = 1.60، TB = 0.05، TC = 0.25، TD = 1.20 في طيف النوع (1) (الجدول 8-3).
  *  - Ct يُمرَّر من الشاشة حسب النظام الإنشائي (0.075 إطارات خرسانية، 0.050 حوائط قص وأنظمة أخرى،
  *    0.085 إطارات فولاذية) — المذكرة.
  *  - الإزاحة المقدرة هي إزاحة القمة من الطيف التصميمي بنموذج المذبذب المكافئ (تقدير إرشادي فقط، وليس تحققاً من الانحراف الطابقي لإطار متعدد الأدوار) (نفس نموذج
@@ -49,7 +49,7 @@ class ECPSeismic(
 ) : SeismicDesign {
 
     /**
-     * معاملات التربة حسب ECP 201 — طيف النوع (1)، فئات A..D فقط
+     * معاملات التربة حسب ECP 201 — طيف النوع (1)، فئات A..E
      * s: Soil Factor, tb: بداية مرحلة الثبات، tc: نهاية مرحلة الثبات، td: بداية مرحلة الإزاحة
      */
     private data class SoilParameters(val s: Double, val tb: Double, val tc: Double, val td: Double)
@@ -70,7 +70,8 @@ class ECPSeismic(
             SoilType.A to SoilParameters(1.0, 0.05, 0.25, 1.2),
             SoilType.B to SoilParameters(1.35, 0.05, 0.25, 1.2),
             SoilType.C to SoilParameters(1.5, 0.10, 0.25, 1.2),
-            SoilType.D to SoilParameters(1.8, 0.10, 0.30, 1.2)
+            SoilType.D to SoilParameters(1.8, 0.10, 0.30, 1.2),
+            SoilType.E to SoilParameters(1.6, 0.05, 0.25, 1.2)
         )
 
         /** حد الإزاحة الكلية المسموح = H/500 (الطرف المحافظ من H/500→H/600) — المذكرة */
@@ -79,8 +80,8 @@ class ECPSeismic(
     private fun soilParams(soilType: SoilType): SoilParameters =
         SOIL_PARAMS[soilType]
             ?: throw IllegalArgumentException(
-                "ECP 201 defines subsoil classes A to D only (Type 1 spectrum, ECP 201-2012); " +
-                    "class E has no ECP parameters / الكود المصري يعرف فئات التربة A إلى D فقط"
+                "no ECP 201-2012 Type (1) spectrum parameters are held for this subsoil class / " +
+                    "لا تتوفر معاملات طيف النوع (1) لفئة التربة هذه"
             )
 
     /**
