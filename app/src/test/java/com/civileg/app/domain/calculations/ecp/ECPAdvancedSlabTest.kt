@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.entities.*
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -88,5 +89,46 @@ class ECPAdvancedSlabTest {
 
         assertNotNull(result)
         assertTrue(result.flexureResult.requiredReinforcement > 0.0)
+    }
+
+    /**
+     * The deflection numbers on this page are millimetres. Every span the page builds is in metres, so a 5.196 m
+     * waffle over 350 mm has an allowable of 5196 / 250 = 20.78 mm. Before this test the engine divided the metre
+     * span by 1000 as if it were millimetres: the same slab printed 0.02 mm allowed and 0.00 mm calculated - both a
+     * thousandth of their value - and the card put a pass verdict on top of them.
+     */
+    @Test
+    fun waffleDeflectionIsInMillimetres() {
+        val slabType = SlabType.Waffle(
+            totalThickness = 350.0,
+            ribWidth = 120.0,
+            ribDepth = 250.0,
+            ribSpacing = 600.0,
+            shortSpan = 5.196,
+            longSpan = 5.196,
+            supportConditions = supportConditions
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 400.0,
+            deadLoad = 6.0,
+            liveLoad = 5.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        val deflection = result.deflectionCheck
+        assertEquals(20.784, deflection.allowableDeflection, 0.01)
+        assertTrue(
+            "the calculated deflection must be a real millimetre value, not a thousandth of one: ${deflection.calculatedDeflection}",
+            deflection.calculatedDeflection > 1.0
+        )
+        assertEquals(
+            deflection.calculatedDeflection / deflection.allowableDeflection,
+            deflection.ratio,
+            1e-9
+        )
     }
 }

@@ -522,7 +522,12 @@ class ECPAdvancedSlab {
             is SlabType.Precast -> slab.length
         }
         
-        val span_m = span / 1000.0
+        // Every span on this page is in metres: calculateConcreteVolume multiplies shortSpan * longSpan to get m²,
+        // and checkSlabShear takes Vu = totalLoad * span / 2 in kN/m. So the span arrives in metres and is used as
+        // it arrives; the formulas below take L in metres and return mm (L^4 * 1e12 is L_mm^4). Dividing by 1000
+        // here made every deflection on this page a thousandth of its value and the allowable a thousandth of its
+        // value, while the card labelled both "mm".
+        val span_m = span
         val d = thickness - 26.0  // cover + bar/2
         
         // عزم القصور للوحدة العرضية (1m × h)
