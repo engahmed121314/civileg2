@@ -628,11 +628,11 @@ data class FrameAnalysisSettings(
         fun defaultLoadCombinations(code: DesignCode): List<LoadCombinationFrame> = when (code) {
             DesignCode.ECP -> listOf(
                 // ECP 203-2025 الباب الثالث (ص 2-3 و 3-3)
-                LoadCombinationFrame("1.4DL + 1.6LL (ECP 203-2025 مع.3-1)", 1.4, 1.6, 0.0, "1.4DL + 1.6LL (ECP 203-2025 Eq 3-1)"),
+                LoadCombinationFrame("1.4DL + 1.6LL (ECP 203 مع.3-1)", 1.4, 1.6, 0.0, "1.4DL + 1.6LL (ECP 203 Eq 3-1)"),
                 // مع.[3-4]: U = 0.8(1.4D+1.6L+1.6W) = 1.12D+1.28L+1.28W
-                LoadCombinationFrame("0.8(1.4DL + 1.6LL + 1.6WL) (ECP 203-2025 مع.3-4)", 1.12, 1.28, 1.28, "0.8(1.4DL + 1.6LL + 1.6WL) (ECP 203-2025 Eq 3-4)"),
+                LoadCombinationFrame("0.8(1.4DL + 1.6LL + 1.6WL) (ECP 203 مع.3-4)", 1.12, 1.28, 1.28, "0.8(1.4DL + 1.6LL + 1.6WL) (ECP 203 Eq 3-4)"),
                 // مع.[3-8]: U = 0.9D + 1.3W
-                LoadCombinationFrame("0.9DL + 1.3WL (ECP 203-2025 مع.3-8)", 0.9, 0.0, 1.3, "0.9DL + 1.3WL (ECP 203-2025 Eq 3-8)")
+                LoadCombinationFrame("0.9DL + 1.3WL (ECP 203 مع.3-8)", 0.9, 0.0, 1.3, "0.9DL + 1.3WL (ECP 203 Eq 3-8)")
             )
             DesignCode.ACI -> listOf(
                 // ACI 318-19 البند 5.3 (الرياح بمستوى القوة 1.0W منذ ACI 318-11)

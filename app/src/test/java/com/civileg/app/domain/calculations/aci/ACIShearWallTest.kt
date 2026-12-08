@@ -81,7 +81,7 @@ class ACIShearWallTest {
         val result = wall.designWall(defaultInput())
         assertTrue("Concrete volume > 0", result.concreteVolumePerStory > 0)
         // Rows asserted (ACI 318-14 evaluated from SBC 304-CR-18 text, default ORDINARY wall):
-        //  - "Wall shear Vu <= phi Vn": SBC 304-CR-18 11.5.4
+        //  - "Wall shear Vu <= phi Vn": SBC 304 11.5.4
         //  - "Flexure Mu <= phi Mn": 22.2 and 22.4, phi from Table 21.2.2
         //  - "Axial Pu <= phi Pn,max": 22.4.2.1 and 22.4.2.2 (Pn,max = 0.80 Po)
         val names = result.safetyChecks.map { it.name }
@@ -92,14 +92,14 @@ class ACIShearWallTest {
         // Slenderness has no assessed limit here; the coupling beam clause (18.10.7) is in the references but
         // the beam demand is not computed, so neither is a row and both stay unassessed.
         assertTrue(result.unassessed.any { it.startsWith("Slenderness") && it.contains("no slenderness limit is applied") })
-        assertTrue(result.unassessed.any { it.startsWith("Coupling beam (ACI 318-14 18.10.7)") && it.contains("beam demand is not computed") })
+        assertTrue(result.unassessed.any { it.startsWith("Coupling beam (ACI 318 18.10.7)") && it.contains("beam demand is not computed") })
         // Every entry reads as a statement of what the page does not cover; no status wording goes to the page.
         assertTrue(result.unassessed.none { it.contains("not assessed") || it.contains("not implemented") })
         // Basis label must be visible in the results (SBC strength entered used as f'c) and must not sit in
         // unassessed: it is a statement about how the input is read, not a gap that could ever clear.
-        assertTrue(result.basisNotes.any { it.contains("ACI 318-14 evaluated from SBC 304-CR-18 text") })
-        assertTrue(result.unassessed.none { it.contains("evaluated from SBC 304-CR-18 text") })
-        assertTrue(result.codeNotes.any { it == "ACI 318-14 evaluated from SBC 304-CR-18 text" })
+        assertTrue(result.basisNotes.any { it.contains("ACI 318 evaluated from SBC 304 text") })
+        assertTrue(result.unassessed.none { it.contains("evaluated from SBC 304 text") })
+        assertTrue(result.codeNotes.any { it == "ACI 318 evaluated from SBC 304 text" })
         // No old unsourced rows.
         assertTrue(result.safetyChecks.none { it.name.startsWith("Slenderness") || it.name.startsWith("Coupling") || it.name.startsWith("Flexure (Mu/") })
         assertTrue("Code notes non-empty", result.codeNotes.isNotEmpty())

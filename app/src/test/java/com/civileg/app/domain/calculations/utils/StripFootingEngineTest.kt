@@ -213,10 +213,10 @@ class StripFootingEngineTest {
 
     @Test fun everyCodeRunsAndKeepsItsSourcedNote() {
         val ecp = StripFootingEngine.design(colInput.copy(code = DesignCode.ECP))
-        assertTrue(ecp.notes.any { it.startsWith("Rigidity (ECP 203-2025 6-7-5-2)") })
+        assertTrue(ecp.notes.any { it.startsWith("Rigidity (ECP 203 6-7-5-2)") })
         assertEquals(89.6, ecp.longitudinal.mBottomKnM, 1e-6)
         val sbc = StripFootingEngine.design(colInput.copy(code = DesignCode.SBC))
-        assertTrue(sbc.notes.any { it.startsWith("SBC 304-CR-2018: a one-way shallow foundation (13.3.2.1)") })
+        assertTrue(sbc.notes.any { it.startsWith("SBC 304: a one-way shallow foundation (13.3.2.1)") })
         assertEquals(420.0, sbc.longitudinal.mTopKnM, 1e-6)
     }
 

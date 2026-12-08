@@ -91,13 +91,13 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                 // The calc is the rigid (linear pressure) method for every code; the sheet must not claim the ECP applicability
                 // conditions when they are unmet, still waiting for an input, or do not apply to the selected code.
                 "Longitudinal bars over the whole strip width, from the calc result." + when (res.rigidity.status) {
-                    StripFootingEngine.RigidStatus.RIGID -> " Rigid method: ECP 203-2025 6-7-5-2 conditions met."
-                    StripFootingEngine.RigidStatus.NOT_RIGID -> " Neither ECP 203-2025 6-7-5-2 condition is met: the strip is flexible and 6-7-5-3 requires an elastic-foundation analysis."
+                    StripFootingEngine.RigidStatus.RIGID -> " Rigid method: ECP 203 6-7-5-2 conditions met."
+                    StripFootingEngine.RigidStatus.NOT_RIGID -> " Neither ECP 203 6-7-5-2 condition is met: the strip is flexible and 6-7-5-3 requires an elastic-foundation analysis."
                     StripFootingEngine.RigidStatus.NOT_ASSESSED -> " Enter " + when {
                         res.rigidity.kr == null && res.rigidity.needsK && res.rigidity.beta == null -> "Esoil and K"
                         res.rigidity.kr == null -> "Esoil"
                         else -> "K"
-                    } + " to complete the ECP 203-2025 6-7-5-2 rigidity check (the rigid method applies when either condition is met)."
+                    } + " to complete the ECP 203 6-7-5-2 rigidity check (the rigid method applies when either condition is met)."
                     StripFootingEngine.RigidStatus.NOT_REQUIRED -> ""
                 }
             ) + res.notes

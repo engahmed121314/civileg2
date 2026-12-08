@@ -330,7 +330,7 @@ class ACIFooting : FootingDesign {
         val asProvided = actualBars * barArea
         
         val utilization = (rhoCapped * b * d) / asRequired.coerceAtLeast(1.0)
-        codeNotes.add(String.format("ACI 318M-14: %dØ%d @ %dmm", actualBars, barDiameter.toInt(), finalSpacing.toInt()))
+        codeNotes.add(String.format("ACI 318: %dØ%d @ %dmm", actualBars, barDiameter.toInt(), finalSpacing.toInt()))
         codeNotes.add(String.format("ρ=%.4f, As,min=%.0f mm²/m (Table 7.6.1.1), Rn=%.2f", rhoCapped, asMin, Rn))
         
         return ReinforcementResult(
@@ -495,7 +495,7 @@ class ACIFooting : FootingDesign {
                      bottomReinf.isSafe &&
                      (topReinf?.isSafe ?: true)
 
-        codeNotes.add("ACI 318M-14 §13.2.6.2 inverted beam: M+ = ${"%.1f".format(mPos)} kN·m, M− = ${"%.1f".format(mNeg)} kN·m")
+        codeNotes.add("ACI 318 §13.2.6.2 inverted beam: M+ = ${"%.1f".format(mPos)} kN·m, M− = ${"%.1f".format(mNeg)} kN·m")
         codeNotes.add(CodeReference.ACI.FOOTING_REINFORCEMENT)
 
         return FootingDesignResult(
@@ -564,7 +564,7 @@ class ACIFooting : FootingDesign {
             punchingShearCheck = punchingCheck,
             isSafe = soilPressure <= soilBearingCapacity,
             warnings = listOf("ACI: raft moments and punching require a plate analysis per 13.3.4.3; result covers bearing and minimum reinforcement only"),
-            codeNotes = listOf("ACI 318-14 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only")
+            codeNotes = listOf("ACI 318 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only")
         )
     }
 
