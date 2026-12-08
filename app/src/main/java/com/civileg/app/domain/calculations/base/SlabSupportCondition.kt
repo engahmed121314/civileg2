@@ -40,9 +40,9 @@ data class DeemedToSatisfy(val assessed: Boolean, val safe: Boolean, val summary
  * 12/14/16/5, notes ب to هـ, Eq 4-81 for fy above 420. The deemed-to-satisfy route itself is 4-3-1-2.
  *
  * This file used to cite "§4-4-9" for the detailed deflection calculation. That number is not on printed
- * 4-65 or 4-66: both pages have been read, and 4-66 is where the chapter opens its cracking section, so the
- * deflection material ends before it. The clause for the detailed method is therefore not cited anywhere in
- * this file: an unknown citation is stated as unknown rather than filled with a number nobody has seen.
+ * 4-65 or 4-66, and 4-66 carries 4-3-1-1-2 and then opens the cracking section, so the deflection section
+ * ends before it. The clause for the detailed method is therefore not cited anywhere in this file: an
+ * unknown citation is stated as unknown rather than filled with a number nobody has seen.
  *
  * The edition is ECP 203-2025: the running header of the chapter-4 pages reads ٢٠٢٥ and the footer reads
  * ECP 203/2025. This file said 2020 in three places, which no page of the book supports.

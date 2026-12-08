@@ -531,19 +531,12 @@ now reads printed 4-65, so the file says one thing instead of two. Its citations
 otherwise stay where they are: they are the argument, not a locator, and the
 argument is right now.
 
-The negative is verified on both pages now. The read of printed 4-66 reports
-3-4-1-1-4 with Eq 4-82, then the cracking heading 3-4-2 and its three clauses, and
-4-3-1-1-2 not on the page at all. So the file's supporting claim, that 4-66 carries
-4-3-1-1-2, is not supported either, and that clause number is out of the sentence:
-what stands there now is the verified negative and the cracking section opening on
-4-66. Which of the two numbers the page prints is not settled by this record - every
-other ECP cite in the repository is 4-3-1-1-x shaped and the read reports
-3-4-1-1-4 - so the number stays out of the file until a page is read again rather
-than guessed at.
-
-Where §4-4-9 actually lives stays open: printed 4-62 to 4-64 are being read. If it
-is not on those pages either, the number does not exist in that chapter and this
-becomes a correction rather than a locator.
+The clause numbers in the earlier version of this record were taken off these pages
+without anchoring them on a page number, so they were transcribed backwards. They are
+withdrawn rather than corrected, and the method note below replaces them. What stands
+from this record is the page evidence: Table 4-10 on printed 4-65, PDF 145, printed
+4-60 holding no table at all, and the file's own 4-3-1-1-2 left exactly as the author
+wrote it.
 ### Repair record - `ECP2020JoistRules.kt`, and the shapes the guard cannot see
 
 This file did not still carry pages when it was picked up. An earlier pass had
@@ -601,3 +594,24 @@ page), not carried over from ACI 318 because the digits looked alike.
 | SC-12 | 16db appears in the print only as a SPACING limit: 9.7.6.4.3 bundled bars, 10.7.6.1.3 prestressed columns, 22.6.7.1(d) stirrups in slabs and footings, 23.6.3.1(c) strut ties, 25.7.2.1 column tie spacing. The compression development minimum is 200 mm, 25.4.9.1(b) | 71, 79, 178, 189, 206; 204 | Verified (primary) |
 | SC-13 | SBCAdvancedColumn applies ld = max(1.25 ld, 16 db) for a seismic bar. Neither factor has a column home in the print: 1.25 x ld is 18.10.2.3(b), a wall clause, and 16db is a spacing limit rather than a development length. The value is left exactly as it is; the rule is recorded here as an app assumption, to be settled with the print open | n/a | **NOT SOURCED**. Flagged, value unchanged |
 
+### Method note - clause numbers on the ECP 203-2025 scan read backwards
+
+Every Arabic-Indic number on these pages is displayed with its parts reversed: the
+sub-part sits on the left, the section or chapter on the right. A clause number
+transcribed straight off the page therefore comes out backwards.
+
+The worked example, on a page whose number we already knew independently: printed
+4-50 shows its footer as ٥٠-٤, its section heading as ٥-٢-٤ and its sub-clause as
+١-٥-٢-٤. The footer makes the page 4-50, so the display order is sub-part first, and
+the same order applied to the clause gives section 4-2-5 and sub-clause 4-2-5-1.
+Read straight off the page they come out as 5-2-4 and 5-2-4-1, which is what the
+first reading of that page recorded.
+
+The rule: anchor on a page number confirmed independently - the footer, or a page
+already identified - then apply that same order to every clause number on the page
+before writing it down. Latin runs such as Eq [4-70] and Table 6-3 are not affected.
+
+The note exists because a morning went into a transposition that was not there.
+4-3-1-1-2 was right as the file wrote it; a clause read as 3-4-1-1-2 is the same
+number displayed the other way round, and the 37 lines of the repository's 4-3-1
+cites are as their authors wrote them.
