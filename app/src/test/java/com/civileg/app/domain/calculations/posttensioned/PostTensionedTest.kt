@@ -28,7 +28,6 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import kotlin.math.abs
 
 /**
  * اختبارات محرك تصميم الخرسانة مسبقة الإجهاد (Post-Tensioned).
@@ -508,11 +507,21 @@ class PostTensionedTest {
         assertTrue(aciResult.isSafe)
         assertTrue(sbcResult.isSafe)
         assertTrue(ecpResult.ultimateStrength.shearUtilization.isFinite())
-        // ACI/SBC use 1.2D while ECP uses 1.4D → different required moments
-        assertTrue(abs(ecpResult.ultimateStrength.requiredMoment -
-            aciResult.ultimateStrength.requiredMoment) > 1.0)
-        assertEquals(aciResult.ultimateStrength.requiredMoment,
+        // Each code's required moment follows its own load pair applied to the same service moments:
+        // ACI 1.2D + 1.6L (no ACI copy is held, so the pair is the repo's), SBC 304-CR-18 Table 5.3.1
+        // Eq (5.3.1b) 1.4D + 1.7L, and ECP 1.4D + 1.6L, which is the app's own pair: no page in ECP 201 or
+        // ECP 203 read so far supplies it, so none is cited here.
+        // This used to assert that ACI and SBC produced the same required moment, which held only while SBC
+        // was still designing on ACI's reduced pair; the equality was the assumption, not a check of either code.
+        val shape = beamInput()   // geometry and loads are shared by the three codes; only the code differs
+        val mDead = shape.totalDeadLoad() * shape.span * shape.span * shape.supportType.momentCoeff
+        val mLive = shape.liveLoad * shape.span * shape.span * shape.supportType.momentCoeff
+        assertEquals("ACI 1.2D + 1.6L", 1.20 * mDead + 1.60 * mLive,
+            aciResult.ultimateStrength.requiredMoment, 1e-6)
+        assertEquals("SBC Table 5.3.1 Eq 5.3.1b: 1.4D + 1.7L", 1.40 * mDead + 1.70 * mLive,
             sbcResult.ultimateStrength.requiredMoment, 1e-6)
+        assertEquals("ECP: the app's own pair, 1.4D + 1.6L; no source in the books read supplies it", 1.40 * mDead + 1.60 * mLive,
+            ecpResult.ultimateStrength.requiredMoment, 1e-6)
     }
 
     @Test
