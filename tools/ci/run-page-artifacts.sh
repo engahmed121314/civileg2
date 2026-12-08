@@ -7,7 +7,7 @@
 #   bash tools/ci/run-page-artifacts.sh stair
 #
 # Exit codes, because the workflow retries on 3 only:
-#   0  the test passed, the screenshot, the PDF and the DXF are in the artifact folder, and the sheet
+#   0  the test passed, the five files a finished page has are in the artifact folder, and the sheet
 #      questions were answered (04-overlaps.txt)
 #   2  the test ran and wrote files, but the page is not complete: read result.txt and the dumps
 #   3  nothing usable came back: the emulator, the build or the install failed before the test wrote
@@ -69,11 +69,18 @@ fi
 STAMP=$(sed -n 's/^timestamp_ms=//p' "$OUT/manifest.txt" 2>/dev/null | head -1)
 if [ -n "$STAMP" ] && [ "$STAMP" -lt "$ATTEMPT_START_MS" ]; then
   echo "::warning::the pulled page files were written before this attempt started ($STAMP < $ATTEMPT_START_MS): treating them as stale"
-  rm -f "$OUT/01-page.png" "$OUT/02-report.pdf" "$OUT/03-drawing.dxf"
+  rm -f "$OUT/01-page.png" "$OUT/02-report.pdf" "$OUT/03-drawing.dxf" \
+        "$OUT/01-page.txt" "$OUT/04-before-input-change.txt" "$OUT/05-after-input-change.txt"
 fi
 
+# What a finished page has, in the owner's own words: the calculations, the device screen, the PDF the
+# page exports, the drawing, and a run where an input changed and the page responded. The last two were
+# written by every case and required by none, so a page could pass this gate with an empty view dump and
+# with an input-change probe that never reached the page: 06-input-change.txt says "no numeric input
+# field on the page" and no 04/05 pair is written at all, and the gate called that complete.
+REQUIRED="01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt"
 MISSING=""
-for f in 01-page.png 02-report.pdf 03-drawing.dxf; do
+for f in $REQUIRED; do
   [ -s "$OUT/$f" ] || MISSING="$MISSING $f"
 done
 
