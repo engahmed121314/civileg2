@@ -385,7 +385,7 @@ class ECPFooting : FootingDesign {
 
         // 5. اختيار القضبان
         // Engine layout floor 100mm; satisfies the code min clear spacing max(bar dia, 1.5 x max aggregate)
-        // per ECP 203-2025 §7-3-2-7-1 (printed 7-6).
+        // per ECP 203-2025 §7-3-2-7-1.
         val minSpacing = 100.0
         // A bar size whose spacing would fall below the minimum cannot be clamped up to it: that delivers less steel
         // than required (1131 provided vs 1143 required in the default case). Step the diameter up instead.
