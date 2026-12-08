@@ -19,6 +19,8 @@ enum class FrameViewType(val label: String) {
     /** The applied loads on the structure: a view of the model, not of a result. */
     LOADS("LOADS"),
     REACT("REACT"),
+    /** The numbers behind the drawn views, one row per member, so the table can be read against the case it belongs to. */
+    VALUES("VALUES"),
     CHECK("CHECK")
 }
 
@@ -52,6 +54,20 @@ data class FrameViewScale(
 /** One support reaction, from the analysis. */
 data class FrameReactionRow(val nodeId: Int, val fx: Double, val fy: Double, val mz: Double)
 
+/**
+ * One member's computed extremes for the three diagrams, in one row: the numbers the drawn views paint, in a form that
+ * can be read against the combination they belong to. A component the engine produced no points for is NaN, and the
+ * surface prints that as not drawn rather than as a zero.
+ */
+data class FrameValueRow(
+    val memberId: Int,
+    val momentKnM: Double,
+    val shearKn: Double,
+    val axialKn: Double,
+    /** 0 at the I end, 1 at the J end: where the moment extreme sits, from the diagram's own points. */
+    val momentPositionFraction: Double
+)
+
 /** One member's design utilisation, from the design result. */
 data class FrameUtilisationRow(
     val memberId: Int,
@@ -76,6 +92,8 @@ data class FrameResultView(
     val nodeValues: List<FrameNodeValue> = emptyList(),
     val reactions: List<FrameReactionRow> = emptyList(),
     val utilisations: List<FrameUtilisationRow> = emptyList(),
+    /** The per-member numbers behind the drawn views, for the values table. */
+    val valueRows: List<FrameValueRow> = emptyList(),
     /**
      * Members the engine produced no ratio for, named so the surface can say which member type is missing instead of
      * showing the covered members as if the table were complete.
@@ -124,6 +142,7 @@ object FrameResultViews {
             FrameViewType.DEFORM -> deformView(result, combination)
             FrameViewType.LOADS -> FrameResultView(type = type, combination = combination)
             FrameViewType.REACT -> reactionView(result, combination)
+            FrameViewType.VALUES -> valuesView(result, combination)
             FrameViewType.CHECK -> checkView(result, combination, members)
         }
     }
@@ -190,6 +209,51 @@ object FrameResultViews {
             combination = combination,
             scale = scaleOf(0.0, max, "mm"),
             nodeValues = nodes
+        )
+    }
+
+    /**
+     * The values table: each member's own diagram extremes, in one row, under the combination they were computed for. The
+     * combination is carried on the view like every other view carries it, because a table of numbers with no case on it
+     * is a number nobody can check.
+     */
+    private fun valuesView(result: FrameAnalysisResult, combination: String): FrameResultView {
+        val rows = mutableListOf<FrameValueRow>()
+        val skipped = mutableListOf<Int>()
+        for (diagram in result.memberDiagrams) {
+            val moments = diagram.momentDiagram
+            val shears = diagram.shearDiagram
+            val axials = diagram.axialDiagram
+            if (moments.isEmpty() && shears.isEmpty() && axials.isEmpty()) {
+                skipped += diagram.memberId
+                continue
+            }
+            val momentExtreme = moments.maxByOrNull { kotlin.math.abs(it.value) }
+            val lastX = moments.maxOfOrNull { it.x } ?: 0.0
+            rows += FrameValueRow(
+                memberId = diagram.memberId,
+                momentKnM = momentExtreme?.value ?: Double.NaN,
+                shearKn = shears.maxByOrNull { kotlin.math.abs(it.value) }?.value ?: Double.NaN,
+                axialKn = axials.maxByOrNull { kotlin.math.abs(it.value) }?.value ?: Double.NaN,
+                momentPositionFraction = if (momentExtreme != null && lastX > 0.0) {
+                    (momentExtreme.x / lastX).coerceIn(0.0, 1.0)
+                } else {
+                    0.0
+                }
+            )
+        }
+        if (rows.isEmpty()) {
+            return FrameResultView(
+                type = FrameViewType.VALUES,
+                combination = combination,
+                unavailableReason = "the analysis produced no member diagram points: there are no values to list"
+            )
+        }
+        return FrameResultView(
+            type = FrameViewType.VALUES,
+            combination = combination,
+            valueRows = rows,
+            notDrawn = skipped
         )
     }
 

@@ -56,6 +56,19 @@ object FrameResultCsv {
                         .append(num(row.mz)).append('\n')
                 }
             }
+            FrameViewType.VALUES -> {
+                sb.append("member,moment_kNm,shear_kN,axial_kN,moment_at_fraction\n")
+                for (row in view.valueRows) {
+                    sb.append(row.memberId).append(',')
+                        .append(num(row.momentKnM)).append(',')
+                        .append(num(row.shearKn)).append(',')
+                        .append(num(row.axialKn)).append(',')
+                        .append(num(row.momentPositionFraction)).append('\n')
+                }
+                for (id in view.notDrawn) {
+                    sb.append("not_drawn,member ").append(id).append(": no diagram points in this solve\n")
+                }
+            }
             FrameViewType.CHECK -> {
                 sb.append("member,utilisation,verdict,basis\n")
                 for (row in view.utilisations) {

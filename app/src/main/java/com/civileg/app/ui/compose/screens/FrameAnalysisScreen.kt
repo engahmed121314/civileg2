@@ -119,6 +119,7 @@ fun FrameAnalysisScreen(
             FrameViewType.DEFORM,
             FrameViewType.LOADS,
             FrameViewType.REACT,
+            FrameViewType.VALUES,
             FrameViewType.CHECK
         )
     }
@@ -320,6 +321,7 @@ fun FrameAnalysisScreen(
                                         FrameViewType.DEFORM -> Color(0xFF7E57C2)
                                         FrameViewType.LOADS -> Color(0xFF546E7A)
                                         FrameViewType.REACT -> Color(0xFF00897B)
+                                        FrameViewType.VALUES -> Color(0xFF3949AB)
                                         FrameViewType.CHECK -> Color(0xFF6D4C41)
                                     },
                                     selectedLabelColor = Color.White

@@ -293,4 +293,47 @@ class FrameResultViewsTest {
         assertTrue(csv.startsWith("# frames LOADS"))
         assertTrue(csv.contains("\nnote,"))
     }
+
+    @Test
+    fun `the values table names the combination its numbers came from`() {
+        val result = solved(diagrams = listOf(diagram(1, listOf(0.0 to 0.0, 1.0 to 9.0))))
+        val view = FrameResultViews.build(result, FrameViewType.VALUES, combination = "1.4DL + 1.6LL (ECP)")
+
+        assertTrue(view.drawable)
+        assertEquals("1.4DL + 1.6LL (ECP)", view.combination)
+        assertTrue(FrameResultCsv.of(view).startsWith("# frames VALUES | case 1.4DL + 1.6LL (ECP)"))
+    }
+
+    @Test
+    fun `values rows are each member's own diagram extremes`() {
+        val result = solved(diagrams = listOf(diagram(1, listOf(0.0 to 0.0, 0.5 to -12.0, 1.0 to 3.0))))
+
+        val row = FrameResultViews.build(result, FrameViewType.VALUES).valueRows.single()
+
+        assertEquals(1, row.memberId)
+        assertEquals(-12.0, row.momentKnM, 1e-9)
+        assertEquals(0.5, row.momentPositionFraction, 1e-9)
+        assertTrue("a component the engine produced no points for is not a number", row.shearKn.isNaN())
+    }
+
+    @Test
+    fun `a member with no diagram points is named in the values table, not shown as zero`() {
+        val result = solved(
+            diagrams = listOf(diagram(1, listOf(0.0 to 0.0, 1.0 to 9.0)), MemberDiagram(memberId = 2))
+        )
+
+        val view = FrameResultViews.build(result, FrameViewType.VALUES)
+
+        assertEquals(listOf(1), view.valueRows.map { it.memberId })
+        assertEquals(listOf(2), view.notDrawn)
+        assertTrue(FrameResultCsv.of(view).contains("not_drawn,member 2"))
+    }
+
+    @Test
+    fun `values with no diagrams says why instead of an empty table`() {
+        val view = FrameResultViews.build(solved(), FrameViewType.VALUES)
+
+        assertFalse(view.drawable)
+        assertTrue(view.unavailableReason!!.contains("no member diagram points"))
+    }
 }

@@ -85,9 +85,10 @@ fun FrameDrawingCanvas(
         if (canvasW <= 0f || canvasH <= 0f) return@Box
 
         // The table views take the whole surface: they are read, not drawn on.
-        if (viewMode == 0 && (activeView == FrameViewType.REACT || activeView == FrameViewType.CHECK)) {
+        if (viewMode == 0 && (activeView == FrameViewType.REACT || activeView == FrameViewType.CHECK || activeView == FrameViewType.VALUES)) {
             when (activeView) {
                 FrameViewType.REACT -> FrameReactionTable(resultView, Modifier.fillMaxSize())
+                FrameViewType.VALUES -> FrameValuesTable(resultView, Modifier.fillMaxSize())
                 else -> FrameCheckTable(resultView, Modifier.fillMaxSize())
             }
             return@Box
