@@ -91,7 +91,7 @@ class ECPCombinedFooting {
         const val GAMMA_Q = 1.6       // Live load factor
         private const val MIN_THICKNESS = 300.0  // mm
         const val MIN_COVER = 75.0       // mm - app value: SBC 304-CR-18 Table 20.6.1.3.1 cast against ground; ECP 203-2025 footing-cover clause not located
-        // Footing min steel: ECP 203-2025 §4-2-1-2-ج Eq 4-9 (printed 4-10) via ECPFooting.minFootingSteelRatio
+        // Footing min steel: ECP 203-2025 §4-2-1-2-ج Eq 4-9 via ECPFooting.minFootingSteelRatio
         private const val STEEL_DENSITY = 7850.0  // kg/m^3
     }
 
@@ -334,7 +334,7 @@ class ECPCombinedFooting {
         val vuMax = max(max(vuLeft, vuRight), max(vuInnerL, vuInnerR))
 
         // One-way shear capacity: Vc = qcu * B * d
-        // ECP 203-2025 Eq 4-29 (printed 4-19): qcu = 0.16 sqrt(fcu/gc)
+        // ECP 203-2025 Eq 4-29: qcu = 0.16 sqrt(fcu/gc)
         val qcu = ECP2025ConcreteShear.oneWayQcu(fcu, GAMMA_C)  // MPa, ECP 203-2025 Eq 4-29 (PDF)
         val vc = qcu * (width * 1000.0) * d / 1000.0  // kN (B in mm, d in mm -> convert)
 
@@ -664,7 +664,7 @@ class ECPCombinedFooting {
 
     /**
      * Calculate minimum reinforcement area per ECP 203.
-     * For footings: As_min = max(0.225√fcu/fy, 1.1/fy, 0.15%/0.18% floor) * b * d (§4-2-1-2-ج Eq 4-9, printed 4-10)
+     * For footings: As_min = max(0.225√fcu/fy, 1.1/fy, 0.15%/0.18% floor) * b * d (§4-2-1-2-ج Eq 4-9)
      * For beams: As_min = max(0.26 * fcu/fy, 0.0013) * b * d
      *
      * @param b Width (mm)

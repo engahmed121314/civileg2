@@ -484,6 +484,19 @@ string keeps.
 | PL-22 | ECP 203-2025 4-3-2-7 item 1, minimum steel 0.80% mild / 0.40% high-grade on the gross area; `ECPTank`, `ECPTankFixAuditCTest` | 6-61 | Carried by the string and the test header. The circular-tank row printed "(printed 6-61)" and now names the clause the code note above it already carried |
 | PL-23 | ECP 203-2025 Eq 4-29, concrete shear qcu = 0.16 sqrt(fcu/gamma_c); `ECPTank`, `ECPTankFixAuditCTest` | 4-19 | Carried by the strings and the comments. `ECPTankFixAuditCTest:31` asserted the page inside the row's own description; it now asserts the clause and asserts that no page is printed |
 
+| PL-24 | ECP 203-2025 Eq 4-29, one-way concrete shear of footings, combined footings and slabs; `ECPFooting`, `ECPCombinedFooting` | 4-19 | Carried by the comments |
+| PL-25 | ECP 203-2025 Eq 4-46 a/b/c, punching with ls and the 1.70 N/mm2 cap; `ECPFooting` | 4-27/4-28 | Carried by the comment |
+| PL-26 | ECP 203-2025 §7-3-2-7-1, minimum clear bar spacing; `ECPFooting` | 7-6 | Carried by the comment |
+| PL-27 | ECP 203-2025 §7-3-2-7, maximum bar spacing, which defers slabs to §6-2-1-2-4; `ECPFooting` | 7-7 | Carried by the comment |
+| PL-28 | ECP 203-2025 §4-2-1-2-ج Eq 4-9, footing minimum steel; `ECPCombinedFooting` | 4-10 | Carried by the comments |
+| PL-29 | ECP 203-2025 §4-2-2-2, the slab shear section, which does not carry Eq 4-29; `ECP2025ConcreteShear` | 4-25 | Carried by the comment as a negative. The comment recorded where the equation is not; the rewrite keeps the negative and drops the page |
+| PL-30 | ECP 203-2025 Eq 4-47-c, punching with reinforcement; `ECP2025ConcreteShear` | 4-29 | Carried by the comment |
+
+The ECP pages in this section are the pages the code carried, not pages re-read
+while the locator came out: the ECP scan they were read from, named in
+`ECP2025ConcreteShear`'s own header, is not among the files available in this
+session. The ACI and SBC pages above are in the same position.
+
 `tools/guards/no_page_citations.py` counted five shapes when this batch started,
 and the forms "printed 4-19", "printed 6-7 item 7" and "printed..2-34" were
 outside all of them, so PL-14, PL-16 and the tank strings below were not counted
