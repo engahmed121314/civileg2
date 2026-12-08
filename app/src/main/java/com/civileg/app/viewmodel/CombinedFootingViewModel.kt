@@ -239,14 +239,26 @@ class CombinedFootingViewModel @Inject constructor(
                         "Required Length" to "${"%.0f".format(fr.requiredLength)} mm",
                         "Soil Pressure" to "${"%.1f".format(fr.soilPressure)} kPa",
                         "Max Soil Pressure" to "${"%.1f".format(fr.maxSoilPressure)} kPa",
-                        "Is Safe" to if (fr.isSafe) "YES" else "NO",
+                        // The verdict covers the checks that ran. When one did not run it says so here rather than answering
+                        // YES over a check the engine declined; the reason is in the row below.
+                        "Is Safe" to when {
+                            !fr.isSafe -> "NO"
+                            fr.assessmentIncomplete.isNotEmpty() -> "YES, except the checks that did not run (see the row below)"
+                            else -> "YES"
+                        },
                         "Punching Col1" to when {
-                            !fr.punchingShearCheck.assessed -> "NOT ASSESSED"
+                            // The engine's own reason for the column it could not check: the condition, the clause and the
+                            // remedy. A verdict word here would be a pass or a fail the engine never computed.
+                            !fr.punchingShearCheck.assessed -> fr.punchingShearCheck.notAssessedReason
+                                ?: "the punching section could not be formed for this geometry; the engine states the reason in its warnings"
                             fr.punchingShearCheck.isSafe -> "PASS"
                             else -> "FAIL"
-                        },
-                        "Punching Utilization" to "${"%.2f".format(fr.punchingShearCheck.utilizationRatio)}"
+                        }
                     ).also { map ->
+                        // A ratio the engine did not measure is not printed as 0.00.
+                        if (fr.punchingShearCheck.assessed) {
+                            map["Punching Utilization"] = "%.2f".format(fr.punchingShearCheck.utilizationRatio)
+                        }
                         if (fr.assessmentIncomplete.isNotEmpty()) {
                             map["Not assessed"] = fr.assessmentIncomplete.joinToString("; ")
                         }
