@@ -3890,5 +3890,5 @@
     <string name="beam_stirrup_branches">%1$d branches</string>
     <string name="steel_anchor_bolt_dia">Bolt diameter (mm)</string>
     <string name="steel_anchor_hole_dia">Hole diameter (mm)</string>
-    <string name="footing_bbs_prelim_app_default">Bar bending schedule: PRELIMINARY. Cutting lengths on the drawing use a 90 deg hook of 12 bar diameters and a bend of 6. App assumption, not a code requirement. Not for fabrication.</string>
+    <string name="footing_bbs_prelim_app_default">Bar bending schedule: PRELIMINARY. Cutting lengths on the drawing use a 12 db hook and a 6 db bend, which are an app assumption and not a code requirement. Not for fabrication.</string>
 </resources>

@@ -321,7 +321,7 @@ class FootingViewModel @Inject constructor(
                     // The row used to say the schedule is not produced, on a report whose drawing page prints it, and to say its
                     // cutting lengths had no verified basis, which was untrue of the laps. It now states what each length rests
                     // on and which part is the app's own, so a reviewer can check it instead of taking it on trust.
-                    "Bar bending schedule" to "issued on the drawing page of this report. A cut length is the bar cover to cover with a 90 deg hook of 12 db at each end; the hook is an app assumption and no clause is held for hook geometry",
+                    "Bar bending schedule" to footingBbsBasisNote(res.code),
                     "Bar bending schedule laps" to "ECP design: 1.3 x the ECP 203-2025 4-2-5-4-1 development length (Eq 4-66 / 4-67, Tables 4-7 to 4-9) where a bar exceeds the 12 m stock, and a bar over 32 mm there is not lap spliced and the sheet says so. Non-ECP design: no lap is computed, so a bar longer than the stock is not split",
                     "Net bar lengths" to com.civileg.app.domain.calculations.utils.BbsGenerator.footingNetLengthNote(res),
                     "Steel Weight (${com.civileg.app.domain.calculations.base.FootingSteelBasis.NOTE})" to "${String.format("%.1f", res.steelWeight)} kg",
@@ -383,7 +383,21 @@ class FootingViewModel @Inject constructor(
  */
 internal fun footingBarValuesNote(code: com.civileg.app.domain.entities.DesignCode): String {
     if (code == com.civileg.app.domain.entities.DesignCode.SBC) {
-        return "Bar values: SBC 304-CR-2018 Table 25.3.1 (90 deg hook 12 db, bend 6 db)"
+        return "Bar values: SBC 304-CR-2018 Table 25.3.1 (90 deg hook, 12 db straight extension; minimum inside bend diameter 6 db for Dia 10 to 25, 8 db for Dia 28 to 36, 10 db for Dia 45 to 60)."
     }
     return "Bar values: 90 deg hook 12 db, bend 6 db. App assumption, not a code requirement"
+}
+
+/**
+ * The bar-schedule row's basis sentence. An SBC design takes its hook and bend from the SBC hook table the
+ * bar-values note names, so it must not be told that no clause is held for hook geometry; on ECP and ACI the
+ * same 12 db hook and 6 db bend are the app's own default and the row says so.
+ */
+internal fun footingBbsBasisNote(code: com.civileg.app.domain.entities.DesignCode): String {
+    val basis = if (code == com.civileg.app.domain.entities.DesignCode.SBC) {
+        "the hook and bend follow the SBC 304-CR-2018 Table 25.3.1 hook geometry named in the bar-values note"
+    } else {
+        "the hook is an app assumption and no clause is held for hook geometry"
+    }
+    return "issued on the drawing page of this report. A cut length is the bar cover to cover with a 90 deg hook of 12 db at each end; " + basis
 }

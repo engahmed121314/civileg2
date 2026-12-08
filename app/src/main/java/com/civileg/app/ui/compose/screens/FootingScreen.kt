@@ -576,7 +576,7 @@ fun FootingScreen(
                                 "Bar bending schedule: PRELIMINARY. Bottom bars run the footing length and width less cover at both ends; top bars run the same length plus one 90 degree hook with a 12 phi tail (ECP 203-2025 Table 4-7; the design reference). No bend arc, no lap, no cut-off. Not for fabrication."
                             else
                                 if (res.code == DesignCode.SBC)
-                                    "Bar bending schedule: PRELIMINARY. Cutting lengths on the drawing use the SBC 304-CR-2018 hook, bend and lap tables (Table 25.3.1.5.1). Not for fabrication."
+                                    "Bar bending schedule: PRELIMINARY. Cutting lengths on the drawing use the SBC 304-CR-2018 Table 25.3.1 hook geometry and Table 25.5.2.1 lap splice lengths. Not for fabrication."
                                 else
                                     stringResource(R.string.footing_bbs_prelim_app_default),
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.error
