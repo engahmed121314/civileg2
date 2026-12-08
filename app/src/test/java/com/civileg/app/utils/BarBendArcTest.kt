@@ -1,5 +1,6 @@
 package com.civileg.app.utils
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -45,6 +46,26 @@ class BarBendArcTest {
         return out
     }
 
+    /** Layer of every LINE in the file: the bar legs the arcs sit between. */
+    private fun lineLayers(dxf: String): Set<String> {
+        val lines = dxf.split("\n")
+        val out = LinkedHashSet<String>()
+        var i = 0
+        while (i + 1 < lines.size) {
+            if (lines[i].trim() == "0" && lines[i + 1].trim() == "LINE") {
+                var j = i + 2
+                while (j + 1 < lines.size && lines[j].trim() != "0") {
+                    if (lines[j].trim() == "8") out.add(lines[j + 1].trim())
+                    j += 2
+                }
+                i = j
+            } else {
+                i += 2
+            }
+        }
+        return out
+    }
+
     @Test
     fun aBentBarIsDrawnWithItsBendArcAtTheBendDiameter() {
         val found = arcs(stair())
@@ -52,7 +73,20 @@ class BarBendArcTest {
         // The flight's main bar is 12 mm, so the inside radius is 6 db / 2 = 36 mm on a drawing at model size.
         val expected = ElementDxfDrawings.Detailing.mainBendDia(12.0) / 2.0
         assertTrue("expected an arc of radius $expected among $found", found.any { kotlin.math.abs(it.second - expected) < 1e-6 })
-        assertTrue("the arc must sit on a reinforcement layer: $found", found.any { it.first.contains("REBAR", ignoreCase = true) || it.first.contains("DOWEL", ignoreCase = true) })
+        // The file carries the office's layer names, not the app's keys: the stair's main bar is drawn on
+        // "0_REBAR_BOTTOM", which OfficeLayers maps to SD-Lower RFT. So the arc is held to the layer its bar is
+        // actually drawn on, because that is what a plot set or a frozen layer acts on, not the key's spelling.
+        val barLayer = OfficeLayers.nameOf("0_REBAR_BOTTOM")
+        assertEquals("bottom bars belong on the office's lower reinforcement layer", OfficeLayers.lowerRft.name, barLayer)
+        assertTrue("the arc must sit on the layer its bar is drawn on ($barLayer): $found", found.any { it.first == barLayer })
+        // And the bend and the bar it belongs to are on one layer in the file, so a reader cannot keep one and drop
+        // the other: the arcs' layer is one of the layers the bar legs are drawn on.
+        val legs = lineLayers(stair())
+        assertTrue(
+            "the arc's layer must also carry the bar legs, else a layer freeze separates a bend from its bar: " +
+                "arcs $found, legs $legs",
+            found.any { it.first == barLayer } && legs.contains(barLayer)
+        )
     }
 
     /** A sheet whose bars are straight must not grow arcs: the bend is drawn where there is a bend, and nowhere else. */
