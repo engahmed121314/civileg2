@@ -222,7 +222,9 @@ fun BeamScreen(
             item {
                 AppText(stringResource(R.string.beam_material_props), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "fcu", fcu, stringResource(R.string.beam_fcu_mpa), { fcu = it; touch("fcu") }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "fcu", fcu, stringResource(
+                        if (selectedCode == DesignCode.ECP) R.string.beam_fcu_mpa else R.string.beam_fc_mpa
+                    ), { fcu = it; touch("fcu") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "fy", fy, stringResource(R.string.beam_fy_mpa), { fy = it; touch("fy") }, Modifier.weight(1f))
                 }
             }

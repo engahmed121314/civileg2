@@ -11,7 +11,7 @@ import kotlin.math.*
  * تنفيذ الكود السعودي SBC 304 للكمرات — مستقل بالكامل عن ACI
  *
  * SBC 304 مبني على ACI 318-19 لكن مع فروقات جوهرية:
- * - تحويل المقاومة: f'c = 0.8 × fcu (مكعب → أسطوانة)
+ * - المقاومة كما تُدخَل: f'c مباشرة، بلا تحويل من fcu
  * - مقاومة القص الخرسانية: SBC 304 22.5.6.1 مع سقف 8.3 MPa على √f'c في Vc (22.5.3.1)، ويُرفع السقف
  *   للكمرات ذات تسليح الويب الأدنى (22.5.3.2)
  * - نسبة التسليح الأدنى: ρ_min = max(0.25√f'c/fy, 1.4/fy) وفق 9.6.1.2، ومطلوبة في أي مقطع
@@ -140,10 +140,10 @@ class SBCBeam : BeamDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        // ── تحويل المقاومة: f'c = 0.8 × fcu ──
-        // App conversion, not a clause: SBC 304 designs on f'c and gives no cube-to-cylinder rule,
-        // so f'c = 0.8 fcu is the app's choice (same statement as in calculateDoublyReinforcedBeam)
-        val fc = 0.8 * fcu
+        // ── المقاومة كما تُدخَل ──
+        // SBC 304 designs on f'c and gives no cube-to-cylinder rule, so the engine takes f'c as entered
+        // and applies no 0.8 factor (same statement as in calculateDoublyReinforcedBeam)
+        val fc = fcu
         val Mu = designMoment * 1e6  // N.mm
 
         // ── حساب Rn ──
@@ -222,7 +222,7 @@ class SBCBeam : BeamDesign {
 
         codeNotes.add(CodeReference.SBC.BEAM_FLEXURE)
         codeNotes.add("SBC 304 §21.2.2 / Table 21.2.2: φ = $PHI_FLEXURE (tension-controlled, εt ≥ 0.005)")
-        codeNotes.add("f'c = 0.8 × fcu = ${String.format("%.1f", fc)} MPa")
+        codeNotes.add("f'c = ${String.format("%.1f", fc)} MPa (as entered)")
 
         // ── متطلبات المناطق الزلزالية — SBC 304 §18 ──
         if (loadCombination == LoadCombination.DEAD_LIVE_EARTHQUAKE ||
@@ -318,8 +318,8 @@ class SBCBeam : BeamDesign {
 
         val Vu = designShear * 1000.0  // N
 
-        // ── تحويل المقاومة ──
-        val fc = 0.8 * fcu
+        // ── المقاومة كما تُدخَل ──
+        val fc = fcu
 
         // ── Concrete shear — SBC 304-CR-18 22.5.6.1:
         // Vc = 0.17 (1 + Nu/(14 Ag)) λ sqrt(f'c) bw d, Nu positive in compression. With Nu = 0 this is
@@ -523,11 +523,11 @@ class SBCBeam : BeamDesign {
         // passes no spacing or cover: Ld = fy*psi_t*psi_e/(k*lambda*sqrt(f'c)) * db, k = 1.4 (db <= 20) or 1.1.
         // psi_t 1.3 top, psi_e 1.5 epoxy, psi_t*psi_e <= 1.7 (Table 25.4.2.4), minimum 300 mm (25.4.2.1). The first-row
         // assumption (2.1 / 1.7) the code used before was unconservative. Table 25.4.2.2 printed p.212, Table 25.4.2.4 p.213 (read on the scan).
-        // App choices, not clauses: f'c = 0.8*fcu (SBC gives no cube conversion); psi_e = 1.5 for epoxy because there is no layout to test the cover (< 3db) and spacing (< 6db) conditions of Table 25.4.2.4; 1.5 is the branch that
+        // App choices, not clauses: psi_e = 1.5 for epoxy because there is no layout to test the cover (< 3db) and spacing (< 6db) conditions of Table 25.4.2.4; 1.5 is the branch that
         // does not understate Ld, matching the Other-cases choice (1.2 applies only to epoxy bars that pass those conditions).
         // Deliberate omission: the As,required/As,provided reduction of 25.4.10.1 is NOT applied. That is conservative; do not add it as a default.
         var Ld = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.aciSbcTension(
-            fcPrimeMpa = 0.8 * fcu, fyMpa = fy, dbMm = barDiameter, smallBarLimitMm = 20.0,
+            fcPrimeMpa = fcu, fyMpa = fy, dbMm = barDiameter, smallBarLimitMm = 20.0,
             spacingAndCoverMet = false,
             topBarWithMoreThan300mmBelow = (barLocation == BarLocation.TOP),
             epoxyFactor = if (coating == CoatingType.EPOXY_COATED) 1.5 else 1.0
@@ -545,7 +545,7 @@ class SBCBeam : BeamDesign {
      * تصميم كمرة مضاعفة التسليح (Doubly-Reinforced Beam) حسب SBC 304
      *
      * طريقة Rn-ρ مع فروقات SBC عن ACI:
-     * - f'c = 0.8 × fcu (تحويل مكعب → أسطوانة)
+     * - f'c كما تُدخَل (لا تحويل من fcu)
      * - ρ_min = max(0.25√(f'c)/fy, 1.4/fy) — SBC 304 §9.6.1.2 (مطبوع ص.68)
      * - متطلبات زلزالية إضافية §18
      */
@@ -613,7 +613,7 @@ class SBCBeam : BeamDesign {
         val b = width
         val Mu = designMoment * 1e6
 
-        val fc = 0.8 * fcu
+        val fc = fcu
         val beta1 = calculateBeta1(fc)
 
         // Rn = Mu / (φ × b × d²)
@@ -633,7 +633,7 @@ class SBCBeam : BeamDesign {
         val cOverD = epsilonCu / (epsilonCu + epsilonY)
         val neutralAxisDepth = cOverD * d
 
-        notes.add("f'c = 0.8 × fcu = ${String.format("%.1f", fc)} MPa (app conversion to f'c; SBC 304 designs on f'c)")
+        notes.add("f'c = ${String.format("%.1f", fc)} MPa (as entered; SBC 304 designs on f'c)")
         notes.add("Rn = ${String.format("%.2f", Rn)} MPa")
         notes.add("Rn_bal = ${String.format("%.2f", RnBal)} MPa")
         notes.add("ρ_bal = ${String.format("%.4f", rhoBal)}")
