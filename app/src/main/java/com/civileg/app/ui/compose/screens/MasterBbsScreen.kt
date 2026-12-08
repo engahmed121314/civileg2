@@ -27,6 +27,7 @@ import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.domain.calculations.utils.BbsEntry
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.MasterBbsViewModel
+import com.civileg.app.viewmodel.SlabScheduleGapReason
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -41,7 +42,8 @@ fun MasterBbsScreen(
     val isLoading by viewModel.isLoading.observeAsState(false)
     val beamsWithoutSchedule by viewModel.beamsWithoutSchedule.observeAsState(emptyList())
     val columnsWithoutLap by viewModel.columnsWithoutLap.observeAsState(0)
-    val slabsWithoutSchedule by viewModel.slabsWithoutSchedule.observeAsState(0)
+    val slabsWithoutSchedule by viewModel.slabsWithoutSchedule.observeAsState(emptyList())
+    val slabsWithoutLap by viewModel.slabsWithoutLap.observeAsState(emptyList())
     val designCount by viewModel.designCount.observeAsState(0)
     val errorMessage by viewModel.errorMessage.observeAsState()
 
@@ -115,12 +117,39 @@ fun MasterBbsScreen(
                     }
                 }
 
-                if (slabsWithoutSchedule > 0) {
+                if (slabsWithoutSchedule.isNotEmpty()) {
                     item {
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f))) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                AppText(stringResource(R.string.slab_bbs_panel_not_saved_title), fontWeight = FontWeight.Bold)
-                                AppText(stringResource(R.string.slab_bbs_panel_not_saved_body), style = MaterialTheme.typography.bodySmall)
+                                AppText(stringResource(R.string.slab_bbs_not_issued_title), fontWeight = FontWeight.Bold)
+                                AppText(stringResource(R.string.slab_bbs_not_issued_body), style = MaterialTheme.typography.bodySmall)
+                                slabsWithoutSchedule.forEach { gap ->
+                                    AppText(
+                                        stringResource(
+                                            R.string.slab_bbs_gap_row,
+                                            gap.name,
+                                            stringResource(slabGapReasonRes(gap.reason))
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (slabsWithoutLap.isNotEmpty()) {
+                    item {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f))) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                AppText(stringResource(R.string.slab_bbs_lap_not_issued_title), fontWeight = FontWeight.Bold)
+                                AppText(stringResource(R.string.slab_bbs_lap_not_issued_body), style = MaterialTheme.typography.bodySmall)
+                                AppText(
+                                    stringResource(R.string.slab_bbs_lap_members, slabsWithoutLap.joinToString(", ")),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }
@@ -168,4 +197,10 @@ fun BbsListItem(entry: BbsEntry) {
             }
         }
     }
+}
+
+/** The row fact that stops a saved slab's project schedule, as the line the notice prints. */
+private fun slabGapReasonRes(reason: SlabScheduleGapReason): Int = when (reason) {
+    SlabScheduleGapReason.NO_PANEL -> R.string.slab_bbs_gap_no_panel
+    SlabScheduleGapReason.NO_CRANK_SETTING -> R.string.slab_bbs_gap_no_crank
 }

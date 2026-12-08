@@ -18,6 +18,12 @@ import com.civileg.app.domain.calculations.utils.BbsEntry
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 
+/** Why a saved slab issues no schedule in the project: a row fact, not a calculation result. */
+enum class SlabScheduleGapReason { NO_PANEL, NO_CRANK_SETTING }
+
+/** A saved slab that issues no project schedule, with the row fact that stops it. */
+data class SlabScheduleGap(val name: String, val reason: SlabScheduleGapReason)
+
 @HiltViewModel
 class MasterBbsViewModel @Inject constructor(
     private val designDao: DesignDao
@@ -48,14 +54,26 @@ class MasterBbsViewModel @Inject constructor(
     val columnsWithoutLap: LiveData<Int> = _columnsWithoutLap
 
     /**
-     * Saved slab designs whose panel size or cover the row does not carry.
+     * Saved slab designs that issue no project schedule, by name and reason.
      *
-     * A slab schedule is a panel, so it needs the two spans and the cover the design ran on. The live saver writes
-     * spanX, spanY, coverMm, fcu and fy into Design.inputData; a row saved before those keys existed carries none of
-     * them, and this count is what the screen reports instead of scheduling the panel on a guessed geometry.
+     * A slab schedule is a panel: it needs the two spans, the cover and the crank setting the design ran on. A row
+     * saved before those keys existed carries none of them, and a row saved before the crank setting was recorded
+     * carries no crank. Neither is read as a straight bar over a guessed panel - the member is named on the screen,
+     * so the project schedule says which slabs it is not scheduling and why.
      */
-    private val _slabsWithoutSchedule = MutableLiveData(0)
-    val slabsWithoutSchedule: LiveData<Int> = _slabsWithoutSchedule
+    private val _slabsWithoutSchedule = MutableLiveData<List<SlabScheduleGap>>(emptyList())
+    val slabsWithoutSchedule: LiveData<List<SlabScheduleGap>> = _slabsWithoutSchedule
+
+    /**
+     * Saved slab designs whose schedule is issued without a lap splice, by name.
+     *
+     * A lap needs the fcu and fy the slab was designed with, and the live saver writes both into Design.inputData. A
+     * row saved before those keys existed carries neither, so [SlabLapContext.of] returns null and each bar is one
+     * panel length: the steel is short of one lap per bar. The screen reports it the way it reports
+     * [columnsWithoutLap] for columns.
+     */
+    private val _slabsWithoutLap = MutableLiveData<List<String>>(emptyList())
+    val slabsWithoutLap: LiveData<List<String>> = _slabsWithoutLap
 
     /** Saved designs of any kind in the project. */
     private val _designCount = MutableLiveData(0)
@@ -82,7 +100,8 @@ class MasterBbsViewModel @Inject constructor(
                 val allEntries = mutableListOf<List<BbsEntry>>()
                 val beamsWithoutSchedule = mutableListOf<String>()
                 var columnsWithoutLap = 0
-                var slabsWithoutSchedule = 0
+                val slabsWithoutSchedule = mutableListOf<SlabScheduleGap>()
+                val slabsWithoutLap = mutableListOf<String>()
                 
                 designs.forEach { design ->
                     try {
@@ -105,24 +124,32 @@ class MasterBbsViewModel @Inject constructor(
                             }
                             DesignType.SLAB -> {
                                 val res = gson.fromJson(design.results, CalculatorEngine.SlabResult::class.java)
-                                // The panel and the cover the slab was designed on, read from the row. A row that
-                                // carries neither is counted below rather than scheduled on a guessed geometry.
+                                // The panel, cover and crank the slab was designed with, read from the row: the
+                                // master issues the bars the sheet issues, not a straight bar over a guessed panel.
                                 val row = savedSlabInputs(design.inputData, res.coverMm)
                                 if (row == null) {
-                                    slabsWithoutSchedule++
+                                    slabsWithoutSchedule += SlabScheduleGap(design.name, SlabScheduleGapReason.NO_PANEL)
                                     emptyList()
                                 } else {
-                                    BbsGenerator.generateSlabBbs(
-                                        mark = design.name,
-                                        result = res,
-                                        lxMm = row.lxMm,
-                                        lyMm = row.lyMm,
-                                        coverMm = row.coverMm,
-                                        lapContext = SlabLapContext.of(res.code, row.fcuMpa, row.fyMpa, row.thicknessMm),
-                                        // The saved row carries no crank flag, so the master schedules the straight
-                                        // bars it can prove. A cranked slab's page schedule is longer than this one.
-                                        crank = null
-                                    )
+                                    val crank = savedCrank(design.inputData, res, row)
+                                    if (!crank.recorded) {
+                                        // No crank setting on the row, so the page's bars are unknown. A straight
+                                        // schedule would be short by the cranks, so this member issues none and is named.
+                                        slabsWithoutSchedule += SlabScheduleGap(design.name, SlabScheduleGapReason.NO_CRANK_SETTING)
+                                        emptyList()
+                                    } else {
+                                        val lapContext = SlabLapContext.of(res.code, row.fcuMpa, row.fyMpa, row.thicknessMm)
+                                        if (lapContext == null) slabsWithoutLap += design.name
+                                        BbsGenerator.generateSlabBbs(
+                                            mark = design.name,
+                                            result = res,
+                                            lxMm = row.lxMm,
+                                            lyMm = row.lyMm,
+                                            coverMm = row.coverMm,
+                                            lapContext = lapContext,
+                                            crank = crank.crank
+                                        )
+                                    }
                                 }
                             }
                             DesignType.FOOTING -> {
@@ -143,6 +170,7 @@ class MasterBbsViewModel @Inject constructor(
                     _bbsEntries.value = combined
                     _columnsWithoutLap.value = columnsWithoutLap
                     _slabsWithoutSchedule.value = slabsWithoutSchedule
+                    _slabsWithoutLap.value = slabsWithoutLap
                     _beamsWithoutSchedule.value = beamsWithoutSchedule
                 }
             } catch (e: Exception) {
@@ -153,6 +181,46 @@ class MasterBbsViewModel @Inject constructor(
                 withContext(Dispatchers.Main) { _isLoading.value = false }
             }
         }
+    }
+
+    /** The crank a saved slab was drawn with; [recorded] is false when the row predates the saved setting. */
+    private data class SavedCrank(val recorded: Boolean, val crank: BbsGenerator.SlabCrank?)
+
+    /**
+     * The crank the saved slab was drawn with, built exactly as the slab page builds it: the page's toggle, the
+     * support width the clear span is measured from, and the declared support system that sets the crank ends.
+     *
+     * A row without the toggle predates it and returns recorded = false, so the caller can name the member instead of
+     * issuing a straight schedule. A row with the toggle on but without the width or the support system cannot be
+     * rebuilt either, and is treated the same way: an incomplete record is not a straight bar.
+     */
+    private fun savedCrank(
+        inputData: String,
+        res: CalculatorEngine.SlabResult,
+        row: SlabRowInputs
+    ): SavedCrank {
+        val o = runCatching { com.google.gson.JsonParser.parseString(inputData).asJsonObject }.getOrNull()
+            ?: return SavedCrank(false, null)
+        val on = o.get("crankBottomBars")?.takeIf { !it.isJsonNull }?.asBoolean
+            ?: return SavedCrank(false, null)
+        if (!on) return SavedCrank(true, null)
+        val columnSizeMm = o.get("columnSizeMm")?.takeIf { !it.isJsonNull }?.asDouble
+            ?: return SavedCrank(false, null)
+        val support = o.get("supportCondition")?.takeIf { !it.isJsonNull }?.asString
+            ?.let {
+                runCatching { com.civileg.app.domain.calculations.base.SlabSupportCondition.valueOf(it) }.getOrNull()
+            }
+            ?: return SavedCrank(false, null)
+        return SavedCrank(
+            recorded = true,
+            crank = BbsGenerator.slabCrank(
+                thicknessMm = res.thickness,
+                coverMm = row.coverMm,
+                barDiaMm = res.reinforcementMain.diameter,
+                clearSpanMm = row.lxMm - columnSizeMm.coerceAtLeast(0.0),
+                supportCondition = support
+            )
+        )
     }
 
     /**
