@@ -83,6 +83,8 @@ import com.civileg.app.domain.calculations.sbc.SBCAdvancedBeam
 import com.civileg.app.domain.calculations.sbc.SBCAdvancedColumn
 import com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab
 import com.civileg.app.domain.entities.AdvancedBeamResult
+import com.civileg.app.domain.entities.crackCheckIncomplete
+import com.civileg.app.domain.entities.passesAllChecks
 import com.civileg.app.domain.entities.BeamSectionType
 import com.civileg.app.domain.entities.BeamType
 import com.civileg.app.domain.entities.AdvancedColumnResult
@@ -944,9 +946,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
     item { CalculateButton(onCalculate) }
     result?.let { r ->
         item {
-            StatusBanner(
-                isSafe = r.flexureResult.isSafe && r.shearResult.isSafe && r.deflectionCheck.isSafe
-            )
+            // Crack width is part of the verdict, not an extra card beside it. A design whose crack
+            // width was never computed (no bar layout) cannot read as passing checks.
+            StatusBanner(isSafe = r.passesAllChecks, incomplete = r.crackCheckIncomplete)
         }
         item {
             ResultCard("\u2066Flexure / \u2067الانحناء\u2069\u2069") {
@@ -971,9 +973,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
                 if (r.deflectionCheck.message.isNotBlank()) ResultRow("Note", r.deflectionCheck.message)
             }
         }
-        r.crackWidthCheck?.let { cw ->
-            item {
-                ResultCard("\u2066Crack width / \u2067عرض الشقوق\u2069\u2069") {
+        item {
+            ResultCard("\u2066Crack width / \u2067عرض الشقوق\u2069\u2069") {
+                val cw = r.crackWidthCheck
+                if (cw == null) {
+                    ResultRow(
+                        "Width",
+                        "\u2066No bar layout, so no crack width is calculated / \u2067لا يوجد توزيع حديد، فلا يُحسب عرض شقوق\u2069\u2069"
+                    )
+                } else {
                     ResultRow("Calculated", "%.3f mm".format(cw.calculatedWidth), bold = true)
                     ResultRow("Allowable", "%.3f mm".format(cw.allowableWidth))
                 }
