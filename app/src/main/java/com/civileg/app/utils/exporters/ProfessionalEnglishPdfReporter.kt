@@ -309,18 +309,19 @@ object ProfessionalEnglishPdfReporter {
     }
 
     private fun addCalculationMethodology(document: Document, designCode: String,
-                                          reportType: ReportType,
                                           steps: List<CalculationStep>,
-                                          allowDefaultSteps: Boolean = true,
                                           /** Steps an engine wrote as text lines. Printed as text: splitting a line into a
                                            *  formula and a value would be a guess about which half is which. */
                                           notes: List<String> = emptyList(),
-                                          heading: String = "2. Calculation Methodology & Verification") {
-        // A report whose engine ran none of the default steps gets no methodology section at all,
-        // rather than an empty heading or a list of steps that were never executed.
-        val defaults = if (steps.isEmpty() && allowDefaultSteps) getDefaultCalculationSteps(reportType, designCode) else emptyList()
-        if (steps.isEmpty() && notes.isEmpty() && defaults.isEmpty()) return
-        document.add(sectionTitle(heading))
+                                          /** The heading, built only when a section will print: the counter must not
+                                           *  spend a number on a section that returns before it draws anything, or the
+                                           *  report numbers itself 1, 3, 4 with a hole where the methodology was. */
+                                          heading: () -> String) {
+        // The methodology section prints the steps the engine actually ran, or nothing at all. The reporter
+        // never substitutes a list of its own: a report that prints a formula the engine did not execute is
+        // worse than a report with no methodology, because the reader cannot tell which half to believe.
+        if (steps.isEmpty() && notes.isEmpty()) return
+        document.add(sectionTitle(heading()))
         document.add(separator())
         document.add(Paragraph().add(text("Applicable design basis: $designCode", createPdfFont(), 10f, SECONDARY)))
         document.add(emptyLine())
@@ -338,10 +339,6 @@ object ProfessionalEnglishPdfReporter {
                 if (line.isBlank()) continue
                 document.add(Paragraph().add(text(line, font, 10f)))
                 document.add(emptyLine())
-            }
-        } else {
-            for (step in defaults) {
-                addCalculationStep(document, step)
             }
         }
         document.add(emptyLine())
@@ -386,282 +383,6 @@ object ProfessionalEnglishPdfReporter {
 
         document.add(stepTable)
         document.add(Paragraph(" "))  // spacing
-    }
-
-    private fun getDefaultCalculationSteps(reportType: ReportType, designCode: String): List<CalculationStep> {
-        return when (reportType) {
-            ReportType.BEAM -> listOf(
-                CalculationStep(1, "Load Combination",
-                    "Wu = 1.4*DL + 1.6*LL", "$designCode Load Factors",
-                    "Factored load per unit length"),
-                CalculationStep(2, "Design Moment",
-                    "Mu = wu * L^2 / 8 (simply supported)", "$designCode Flexure Design",
-                    "Maximum design moment at midspan"),
-                CalculationStep(3, "Effective Depth",
-                    "d = h - cover - stirrup - db/2", "$designCode Section Properties",
-                    "Effective depth for flexure"),
-                CalculationStep(4, "Required Reinforcement",
-                    "As = Mu / (phi * fy * (d - a/2))", "$designCode Eq. for Tension Reinforcement",
-                    "phi = 0.9 for flexure"),
-                CalculationStep(5, "Min. Reinforcement Check",
-                    "As_min = 0.25 * sqrt(f'c) / fy * b * d >= As_req",
-                    "$designCode Min. Steel Requirement",
-                    "Minimum steel ratio check"),
-                CalculationStep(6, "Shear Design",
-                    "Vc = 0.17 * sqrt(f'c) * b * d", "$designCode Shear Provision",
-                    "Concrete shear capacity"),
-                CalculationStep(7, "Shear Reinforcement",
-                    "Vs = Vu - phi*Vc ; Av/s = Vs / (phi * fy * d)",
-                    "$designCode Shear Reinforcement",
-                    "Required stirrup area per spacing"),
-                CalculationStep(8, "Deflection Check",
-                    "delta_L = 5 * w * L^4 / (384 * E * I)", "$designCode Serviceability",
-                    "Immediate deflection under service loads")
-            )
-            ReportType.COLUMN -> listOf(
-                CalculationStep(1, "Effective Length Factor (K)",
-                    "K = f(end conditions) -- from alignment charts or code table",
-                    "$designCode Slenderness Criteria",
-                    "K depends on end restraint conditions"),
-                CalculationStep(2, "Slenderness Ratio",
-                    "lambda = K * Lu / r ; r = sqrt(I / Ag)",
-                    "$designCode Slenderness Limit",
-                    "Short column if lambda < limit"),
-                CalculationStep(3, "Eccentricity",
-                    "e = M / P ; e_min = max(0.6h + 0.03D, 20mm)",
-                    "$designCode Minimum Eccentricity",
-                    "Minimum eccentricity requirement"),
-                CalculationStep(4, "Axial Load Capacity",
-                    "Pn = 0.85 * f'c * Ag + As * (fy - 0.85*f'c)",
-                    "$designCode Axial Strength",
-                    "phi = 0.65 for tied columns"),
-                CalculationStep(5, "Interaction Diagram",
-                    "Plot Pn vs. Mn for combined axial + flexure",
-                    "$designCode Biaxial Bending",
-                    "Check design point within interaction surface"),
-                CalculationStep(6, "Reinforcement Ratio",
-                    "rho = As / Ag ; rho_min = 0.01 ; rho_max = 0.08",
-                    "$designCode Reinforcement Limits",
-                    "Code limits on steel ratio"),
-                CalculationStep(7, "Tie/Stirrup Design",
-                    "s = min(16db, 48dtie, b) ; spacing requirements",
-                    "$designCode Lateral Ties",
-                    "Tie spacing and diameter requirements")
-            )
-            ReportType.SLAB -> listOf(
-                CalculationStep(1, "Load Combination",
-                    "Wu = 1.4*DL + 1.6*LL (kN/m^2)", "$designCode Load Factors",
-                    "Factored load per unit area"),
-                CalculationStep(2, "Span Ratio & Direction",
-                    "Lx/Ly = ratio ; One-Way if < 0.5, Two-Way otherwise",
-                    "$designCode Slab Classification",
-                    "Determine bending direction"),
-                CalculationStep(3, "Moment Coefficients",
-                    "Mx = alpha_x * wu * Lx^2 ; My = alpha_y * wu * Ly^2",
-                    "$designCode Moment Coefficients",
-                    "Coefficients depend on edge conditions"),
-                CalculationStep(4, "Effective Depth",
-                    "d = t - cover - db/2", "$designCode Effective Depth",
-                    "Effective depth for flexure"),
-                CalculationStep(5, "Required Reinforcement",
-                    "As = M / (phi * fy * (d - a/2)) per meter width",
-                    "$designCode Flexural Reinforcement",
-                    "Reinforcement per unit width"),
-                CalculationStep(6, "Min. Steel & Spacing",
-                    "As_min = 0.0018 * b * d (for fy=420 MPa); s_max = min(3h, 450mm)",
-                    "$designCode Shrinkage & Temperature",
-                    "Minimum reinforcement for shrinkage"),
-                CalculationStep(7, "Shear Check",
-                    "Vu = wu * Ly / 2 (one-way) ; Vc = 0.17*sqrt(f'c)*b*d",
-                    "$designCode One-Way Shear",
-                    "Concrete shear capacity check"),
-                CalculationStep(8, "Deflection Check",
-                    "delta = L / (20 to 30) typical limits",
-                    "$designCode Deflection Limits",
-                    "Span-to-depth ratio check")
-            )
-            ReportType.FOOTING -> listOf(
-                CalculationStep(1, "Bearing Pressure Check",
-                    "q = P / A <= q_all (allowable soil pressure)",
-                    "$designCode Bearing Capacity",
-                    "Soil pressure verification"),
-                CalculationStep(2, "Footing Dimensions",
-                    "A_required = P / q_all ; B x L dimensions",
-                    "$designCode Dimensioning",
-                    "Required plan area"),
-                CalculationStep(3, "Net Upward Pressure",
-                    "qu = (P/A) - gamma_c * tf (net soil pressure)",
-                    "$designCode Net Pressure",
-                    "Net pressure for bending calculation"),
-                CalculationStep(4, "Cantilever Moment",
-                    "Mu = qu * (L_col/2)^2 * B (one-way bending)",
-                    "$designCode Bending in Footing",
-                    "Critical section at column face"),
-                CalculationStep(5, "Footing Reinforcement",
-                    "As = Mu / (phi * fy * (df - a/2))",
-                    "$designCode Footing Flexure",
-                    "phi = 0.9 for footing flexure"),
-                CalculationStep(6, "Shear Check (One-Way)",
-                    "Vu = qu * B * (L - L_col) ; Vc = 0.17*sqrt(f'c)*B*d",
-                    "$designCode Footing Shear",
-                    "Critical at distance d from column face"),
-                CalculationStep(7, "Punching Shear Check",
-                    "Vu = Pu - qu * (b_col+2d)^2 ; Vc = 0.33*sqrt(f'c)*bo*d",
-                    "$designCode Two-Way Shear",
-                    "Critical perimeter at d/2 from column"),
-                CalculationStep(8, "Development Length",
-                    "Ld = (0.02 * db * fy) / sqrt(f'c) per code",
-                    "$designCode Development",
-                    "Bar development in footing")
-            )
-            ReportType.TANK -> listOf(
-                CalculationStep(1, "Hydrostatic Pressure",
-                    "p = gamma_w * H (at base of wall)", "$designCode Liquid Pressure",
-                    "Maximum water pressure at base"),
-                CalculationStep(2, "Wall Moment",
-                    "M = (1/6) * gamma_w * H^3 (cantilever wall)",
-                    "$designCode Wall Bending",
-                    "Design moment at wall base"),
-                CalculationStep(3, "Wall Reinforcement",
-                    "As = M / (phi * fy * (d - a/2)) per meter",
-                    "$designCode Wall Flexure",
-                    "Vertical reinforcement for bending"),
-                CalculationStep(4, "Crack Width Control",
-                    "wk = 3 * epsilon_s * (d - c) / (1 + 2*(d-c)/(h-d))",
-                    "$designCode Serviceability",
-                    "Max crack width = 0.2mm (water-retaining)"),
-                CalculationStep(5, "Base Slab Design",
-                    "M_base = wu * L^2 / 8 or cantilever moment",
-                    "$designCode Base Design",
-                    "Base slab bending from soil/water pressure"),
-                CalculationStep(6, "Waterproofing Requirements",
-                    "Min. cover = 40mm ; wk <= 0.2mm",
-                    "$designCode Durability",
-                    "Enhanced durability for water-retaining")
-            )
-            ReportType.RETAINING_WALL -> listOf(
-                CalculationStep(1, "Active Earth Pressure Coefficient",
-                    "Ka = (1 - sin(phi)) / (1 + sin(phi)) (Rankine)",
-                    "$designCode Lateral Earth Pressure",
-                    "Active pressure coefficient"),
-                CalculationStep(2, "Total Active Force",
-                    "Pa = 0.5 * Ka * gamma * H^2 + Ka * q * H",
-                    "$designCode Earth Force",
-                    "Total lateral force including surcharge"),
-                CalculationStep(3, "Overturning Stability",
-                    "FS_OT = Sum(Mresist) / Sum(Moverturn) >= 2.0",
-                    "$designCode Stability Requirements",
-                    "Factor of safety against overturning"),
-                CalculationStep(4, "Sliding Stability",
-                    "FS_SL = (mu * W) / Pa >= 1.5",
-                    "$designCode Sliding Resistance",
-                    "Factor of safety against sliding"),
-                CalculationStep(5, "Bearing Pressure",
-                    "q_max = (W/B)(1 + 6e/B) <= q_all",
-                    "$designCode Bearing Check",
-                    "Maximum soil pressure under toe"),
-                CalculationStep(6, "Stem Design",
-                    "M_stem = Pa * H/3 at base ; As = M / (phi*fy*d)",
-                    "$designCode Stem Reinforcement",
-                    "Main vertical reinforcement in stem"),
-                CalculationStep(7, "Heel & Toe Design",
-                    "M_heel = w_net * L_heel^2 / 2",
-                    "$designCode Base Design",
-                    "Heel slab as cantilever"),
-                CalculationStep(8, "Shear Key Design",
-                    "V_key = Pa_passive - V_active",
-                    "$designCode Shear Key",
-                    "Passive resistance from shear key")
-            )
-            // No canned derivation for stairs. The stair engine writes its own steps with this run's
-            // substituted numbers (geometry, wu, Mu with the coefficient it actually used, As provided),
-            // and the page shows the same list. A run that produced no steps - a refusal, or a case the
-            // page does not design - prints no methodology section rather than a generic one that
-            // belongs to no run. The old list here printed "Mu = wu*L^2/10 (fixed ends) or L^2/8" under
-            // a result it did not produce.
-            ReportType.STAIR -> emptyList()
-            ReportType.STEEL -> listOf(
-                CalculationStep(1, "Section Classification",
-                    "Check flange/web slenderness (compact/noncompact/slender)",
-                    "AISC 360-16 Table B4.1b",
-                    "Section classification for local buckling"),
-                CalculationStep(2, "Flexural Strength",
-                    "Mn = Mp (compact) ; Mn = Fy*Zx (plastic)",
-                    "AISC 360-16 Ch. F",
-                    "phi = 0.9 for flexure"),
-                CalculationStep(3, "Shear Strength",
-                    "Vn = 0.6*Fy*Aw*Cv (web shear)",
-                    "AISC 360-16 Ch. G",
-                    "phi = 1.0 for shear"),
-                CalculationStep(4, "Compression Strength",
-                    "Pn = Fcr * Ag ; Fcr = min(Fy, Fe) based on KL/r",
-                    "AISC 360-16 Ch. E",
-                    "phi = 0.9 for compression"),
-                CalculationStep(5, "Combined Forces",
-                    "Pu/(phi*Pn) + Mu/(phi*Mn) <= 1.0",
-                    "AISC 360-16 H1-1",
-                    "Interaction equation for combined loading"),
-                CalculationStep(6, "Lateral-Torsional Buckling",
-                    "Lp < Lb < Lr (inelastic LTB region)",
-                    "AISC 360-16 F2",
-                    "Unbraced length check for beams"),
-                CalculationStep(7, "Connection Design",
-                    "Based on bolt/weld capacity and eccentricity",
-                    "AISC 360-16 Ch. J",
-                    "Connection verification")
-            )
-            ReportType.FRAME_ANALYSIS -> listOf(
-                CalculationStep(1, "Assembly of Global Stiffness Matrix",
-                    "[K] = sum of [Ke] for each member in global coordinates",
-                    "Matrix Stiffness Method",
-                    "Global stiffness matrix assembly"),
-                CalculationStep(2, "Load Vector Assembly",
-                    "{F} = [T]^T * {fe} (transform member loads to global)",
-                    "Equivalent Nodal Loads",
-                    "Fixed-end forces + direct nodal loads"),
-                CalculationStep(3, "Solution of Equations",
-                    "{U} = [K]^-1 * {F}", "Gauss Elimination / LU Decomposition",
-                    "Displacement at all nodes"),
-                CalculationStep(4, "Member End Forces",
-                    "{fe} = [ke]*{ue} + {fe_fixed} (member forces in local coords)",
-                    "Element Force Recovery",
-                    "Axial, shear, moment at each end"),
-                CalculationStep(5, "Bending Moment Diagram",
-                    "M(x) = M_end + V*x - w*x^2/2",
-                    "Equilibrium Equations",
-                    "Moment distribution along each member"),
-                CalculationStep(6, "Shear Force Diagram",
-                    "V(x) = V_end - w*x",
-                    "Equilibrium Equations",
-                    "Shear distribution along each member")
-            )
-            ReportType.SEISMIC -> listOf(
-                CalculationStep(1, "Design Spectral Acceleration",
-                    "SDS = (2/3) * Sa (design spectral acceleration)",
-                    "Building Code Seismic Provisions",
-                    "Site-adjusted spectral acceleration"),
-                CalculationStep(2, "Seismic Response Coefficient",
-                    "Cs = SDS / (R/I)", "Equivalent Lateral Force Procedure",
-                    "R = Response modification factor"),
-                CalculationStep(3, "Base Shear",
-                    "V = Cs * W", "ELF Method",
-                    "Total design base shear force"),
-                CalculationStep(4, "Vertical Distribution",
-                    "Fx = V * (wi * hi^k) / sum(wj * hj^k)",
-                    "Force Distribution",
-                    "Lateral force at each floor level"),
-                CalculationStep(5, "Story Drift Check",
-                    "delta <= 2.0% * hs (for occupancy category II)",
-                    "Drift Limitation",
-                    "Inter-story drift verification")
-            )
-            else -> listOf(
-                CalculationStep(1, "Design Parameters",
-                    "Verify all input parameters per code requirements",
-                    designCode,
-                    "Parameter verification")
-            )
-        }
     }
 
     private fun addResultsSection(document: Document, results: Map<String, String>, heading: String) {
@@ -1018,9 +739,6 @@ object ProfessionalEnglishPdfReporter {
         drawingBitmap: Bitmap? = null,
         photos: List<Bitmap> = emptyList(),
         calculationSteps: List<CalculationStep> = emptyList(),
-        /** FALSE for a review-only report whose engine runs none of the default slab steps, so the PDF
-         *  prints no calculation methodology rather than a generic list the engine never executed. */
-        defaultCalculationSteps: Boolean = true,
         /** Steps the engine wrote as text lines, printed under the methodology heading as text. Distinct
          *  from [calculationSteps] on purpose: a text line has no formula/value split to fill a step row. */
         calculationNotes: List<String> = emptyList(),
@@ -1048,9 +766,9 @@ object ProfessionalEnglishPdfReporter {
                 document.add(sectionTitle(sections.label("Calculation Scope - Incomplete Review")))
                 document.add(Paragraph("Legacy engine results are not verified to the selected reference edition. No design compliance or construction detailing is issued."))
             } else {
-                addCalculationMethodology(document, designCode, reportType, calculationSteps,
-                    defaultCalculationSteps, calculationNotes,
-                    sections.label("Calculation Methodology & Verification"))
+                addCalculationMethodology(document, designCode, calculationSteps,
+                    calculationNotes,
+                    { sections.label("Calculation Methodology & Verification") })
             }
 
             // Results
@@ -1168,8 +886,6 @@ object ProfessionalEnglishPdfReporter {
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
         assessmentPending: Boolean = false,
-        /** FALSE when the engine behind this report runs none of the default slab calculation steps. */
-        defaultCalculationSteps: Boolean = true,
         /** Steps the engine wrote as text lines, printed under the methodology heading as text. Distinct
          *  from [calculationSteps] on purpose: a text line has no formula/value split to fill a step row. */
         calculationNotes: List<String> = emptyList()
@@ -1209,7 +925,6 @@ object ProfessionalEnglishPdfReporter {
             isSafe = isSafe,
             drawingBitmap = drawingBitmap,
             calculationSteps = calculationSteps,
-            defaultCalculationSteps = defaultCalculationSteps,
             calculationNotes = calculationNotes,
             bbsRows = bbsRows,
             boqRows = boqRows,

@@ -421,7 +421,6 @@ class HordiSlabViewModel @Inject constructor(
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: SlabDesignResult carries no calculation steps.
-                    defaultCalculationSteps = false,
                 ).pdfFile
 
                 kotlinx.coroutines.withContext(Dispatchers.Main) {

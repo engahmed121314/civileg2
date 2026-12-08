@@ -431,7 +431,6 @@ class SteelViewModel @Inject constructor(
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the steel member and connection results carry no calculation steps.
-                    defaultCalculationSteps = false,
                     // No assessmentPending here: the steel member result carries no incompleteness
                     // state, so the export flag stays at its default.
                 ).pdfFile
@@ -515,7 +514,6 @@ class SteelViewModel @Inject constructor(
                     drawingBitmap = null,
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the steel member and connection results carry no calculation steps.
-                    defaultCalculationSteps = false,
                 ).pdfFile
 
                 withContext(Dispatchers.Main) {
@@ -558,7 +556,6 @@ class SteelViewModel @Inject constructor(
                     drawingBitmap = null,
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the steel member and connection results carry no calculation steps.
-                    defaultCalculationSteps = false,
                 ).pdfFile
 
                 withContext(Dispatchers.Main) {
@@ -626,7 +623,6 @@ class SteelViewModel @Inject constructor(
                     drawingBitmap = drawing,
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the steel member and connection results carry no calculation steps.
-                    defaultCalculationSteps = false,
                 ).pdfFile
 
                 withContext(Dispatchers.Main) {
