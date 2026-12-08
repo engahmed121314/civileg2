@@ -104,12 +104,19 @@ object ElementDxfDrawings {
         stirrupLegs: Int = 2,
         /** The design code the page selected ("ECP", "SBC" or "ACI"). Only ECP engages the cube-fcu lap path here; anything else keeps the unchanged no-lap output. */
         code: String = "SBC",
-        /** Bent-up bars placed by code rules (mark 5); null or a non-designed result draws none. */
-        bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null
+        /** Bent-up bars placed by code rules (mark 4); null or a non-designed result draws none. */
+        bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null,
+        stirrupsReduced: Boolean = false
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && depthMm > 0 && spanMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
         val bent = bentUp?.takeIf { it.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED && it.bentBars.isNotEmpty() }
         val bentN = bent?.bentBars?.size ?: 0
+        // Why the stirrup spacing reads wider than a full-demand check would give. The clause follows the
+        // engine's own flag, not the presence of the bars: bars can be placed with the reduced spacing not
+        // adopted, and then the spacing is the full-demand one and the bars are extra steel.
+        val bentStirrupClause = if (bentN <= 0) "" else if (stirrupsReduced)
+            "; STIRRUPS SIZED FOR THE REMAINDER AFTER Vb"
+        else "; STIRRUPS AT THE FULL DEMAND, THE BENT BARS ARE EXTRA SHEAR STEEL"
         val showElev = part == BeamSheetPart.ALL || part == BeamSheetPart.ELEVATION
         val showSec = part == BeamSheetPart.ALL || part == BeamSheetPart.SECTION
         val r = (depthMm / 9.0).coerceIn(50.0, 110.0)
@@ -186,21 +193,44 @@ object ElementDxfDrawings {
         val sx = if (spanMm * 0.45 < zone) zone + sMid else spanMm * 0.5
         callout(ex, "3", sx + r * 1.5, elevY + depthMm + r * 2.2, sx, elevY + depthMm - coverMm - 10.0, r)
         if (bent != null) {
-            val b1 = bent.bentBars.first()
-            callout(ex, "4", b1.midDepthMm + r * 1.5, elevY + depthMm + r * 2.2, b1.midDepthMm, elevY + depthMm / 2.0, r)
+            // One callout per bent location, every one reading mark 4: the bars are one mark, and each is bent at its
+            // own staggered crossing, which the elevation draws as its own path. The bubbles are stacked so two
+            // callouts that sit close together do not land on top of each other.
+            bent.bentBars.forEachIndexed { i, bb ->
+                val cy = elevY + depthMm + r * (2.2 + 1.4 * i)
+                callout(ex, "4", bb.midDepthMm + r * 1.5, cy, bb.midDepthMm, elevY + depthMm / 2.0, r)
+                if (bent.ends == com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.BOTH) {
+                    callout(ex, "4", spanMm - bb.midDepthMm - r * 1.5, cy, spanMm - bb.midDepthMm, elevY + depthMm / 2.0, r)
+                }
+            }
+            // The stagger as numbers: a chain along the bottom from the support axis through each crossing, so a
+            // reader who measures on the paper and a reader who reads the dimensions get the same answer. The legend
+            // does not repeat the crossings: the geometry is stated once, where it is drawn.
+            var prevX = 0.0
+            for (bb in bent.bentBars) {
+                ex.addDimensionH(prevX, bb.midDepthMm, elevY - 300.0, fmt(bb.midDepthMm - prevX), offset = 80.0)
+                prevX = bb.midDepthMm
+            }
+            if (bent.ends == com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.BOTH) {
+                var prevR = spanMm
+                for (bb in bent.bentBars) {
+                    ex.addDimensionH(spanMm - bb.midDepthMm, prevR, elevY - 300.0, fmt(prevR - (spanMm - bb.midDepthMm)), offset = 80.0)
+                    prevR = spanMm - bb.midDepthMm
+                }
+            }
             if (part != BeamSheetPart.ELEVATION) {
-                ex.addText(0.0, elevY - 480.0, "MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES)", r * 0.6, "TEXT")
+                ex.addText(0.0, elevY - 480.0, "MARK 4 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG (CODE RULES${bentStirrupClause})", r * 0.6, "TEXT")
             }
         }
         if (part == BeamSheetPart.ELEVATION) {
             // Marks 1 to 3 need their meaning on the sheet when the schedule panel is not part of this view.
             val lh = r * 0.7
             var ly = elevY - 700.0
-            ex.addText(0.0, ly, "1 BOTTOM ${(bottomCount - bentN).coerceAtLeast(0)}\u00D8${fmt(bottomDiaMm)} FULL LENGTH" + (if (bentN > 0) " (+${bentN} BENT UP, MARK 5)" else ""), lh, "TEXT"); ly -= lh * 1.8
+            ex.addText(0.0, ly, "1 BOTTOM ${(bottomCount - bentN).coerceAtLeast(0)}\u00D8${fmt(bottomDiaMm)} FULL LENGTH" + (if (bentN > 0) " (+${bentN} BENT UP, MARK 4)" else ""), lh, "TEXT"); ly -= lh * 1.8
             if (topCount > 0 && topDiaMm > 0.0) { ex.addText(0.0, ly, "2 TOP ${topCount}\u00D8${fmt(topDiaMm)} FULL LENGTH", lh, "TEXT"); ly -= lh * 1.8 }
             val stirTxt = if (kotlin.math.abs(sSup - sMid) < 1e-6) "@ ${fmt(sMid)}" else "@ ${fmt(sSup)} SUPPORT ZONE, @ ${fmt(sMid)} MID-SPAN"
             ex.addText(0.0, ly, "3 STIRRUP \u00D8${fmt(stirrupDiaMm)} $stirTxt" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""), lh, "TEXT")
-            if (bent != null) { ly -= lh * 1.8; ex.addText(0.0, ly, "MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES, STIRRUPS NOT REDUCED)", lh, "TEXT") }
+            if (bent != null) { ly -= lh * 1.8; ex.addText(0.0, ly, "MARK 4 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG (CODE RULES${bentStirrupClause})", lh, "TEXT") }
             if (stirrupLegs > 2) { ly -= lh * 1.8; ex.addText(0.0, ly, "5 INTERNAL LEGS \u00D8${fmt(stirrupDiaMm)} (${stirrupLegs - 2} PER STIRRUP, SAME SPACING)", lh, "TEXT") }
         }
         }
@@ -270,7 +300,7 @@ object ElementDxfDrawings {
             fun leg(t: String) { ex.addText(lx, ly, t, lh, "TEXT"); ly -= lh * 1.9 }
             val shownSpacing = if (sectionCut == BeamSectionCut.SUPPORT) sSup else sMid
             leg("1 BOTTOM ${shownBottom}\u00D8${fmt(bottomDiaMm)}")
-            if (atSupportBent) leg("MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent!!.barDiaMm)} ON TOP HERE")
+            if (atSupportBent) leg("MARK 4 - BENT-UP ${bentN}\u00D8${fmt(bent!!.barDiaMm)} ON TOP HERE")
             if (topCount > 0 && topDiaMm > 0.0) leg("2 TOP ${topCount}\u00D8${fmt(topDiaMm)}")
             leg("3 STIRRUP \u00D8${fmt(stirrupDiaMm)} @ ${fmt(shownSpacing)}" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""))
             when (sectionCut) {
@@ -280,7 +310,7 @@ object ElementDxfDrawings {
             }
             if (sectionCut != BeamSectionCut.A) {
                 if (bent != null) {
-                    leg("MARK 5 BENT BARS LEAVE THE BOTTOM")
+                    leg("MARK 4 BENT BARS LEAVE THE BOTTOM")
                     leg("ONLY BETWEEN THE SUPPORT AND MID-SPAN")
                 } else {
                     leg("BARS 1 AND 2 ARE THE SAME AT BOTH")
@@ -299,52 +329,58 @@ object ElementDxfDrawings {
         val topBarsEta = depthMm > 300.0
         val split1 = if (ecpLaps) Detailing.stockSplit(barLen, bottomDiaMm, fyMpa, fcuMpa, 0.0, false) else null
         val split2 = if (ecpLaps && topCount > 0 && topDiaMm > 0.0) Detailing.stockSplit(barLen, topDiaMm, fyMpa, fcuMpa, 0.0, topBarsEta) else null
+        // The bent-up bars are drawn first: the takeoff weighs them as their own mark 4, and the extra length it
+        // needs is the drawn path over a straight bar of the same span, so the sheet, the schedule total, the
+        // results card and the BOQ all read one arithmetic.
+        val bentTopDia = if (topCount > 0 && topDiaMm > 0.0) topDiaMm else (bent?.barDiaMm ?: 0.0)
+        val bentInset = coverMm + stirrupDiaMm
+        val dyBent = (bentInset + bottomDiaMm / 2.0) - (depthMm - bentInset - bentTopDia / 2.0)
+        val rawPath = if (bent == null) emptyList() else {
+            val bb = bent.bentBars.first()
+            if (bent.ends == com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.BOTH)
+                listOf(coverMm to 0.0, bb.endMm to 0.0, bb.startMm to dyBent, (spanMm - bb.startMm) to dyBent, (spanMm - bb.endMm) to 0.0, (spanMm - coverMm) to 0.0)
+            else
+                listOf(coverMm to 0.0, bb.endMm to 0.0, bb.startMm to dyBent, (spanMm - coverMm) to dyBent)
+        }
+        val bentX0 = rawPath.firstOrNull()?.first ?: 0.0
+        val bentY0 = rawPath.firstOrNull()?.second ?: 0.0
+        val pathBent = rawPath.map { (it.first - bentX0) to (it.second - bentY0) }
+        val developedMm = pathBent.zipWithNext { p1, p2 -> kotlin.math.hypot(p2.first - p1.first, p2.second - p1.second) }.sum()
+        val bentExtraMm = (developedMm - barLen).coerceAtLeast(0.0)
         // One takeoff for the beam: the rows below, the schedule total, the results card and the BOQ all read
         // these lines, so a weight can no longer be computed one way here and another way in the BOQ.
         val takeoff = BeamSteelTakeoff.of(
             spanMm = spanMm, widthMm = widthMm, depthMm = depthMm, coverMm = coverMm,
-            bottomDiaMm = bottomDiaMm, bottomCount = bottomCount,
+            bottomDiaMm = bottomDiaMm, bottomCount = (bottomCount - bentN).coerceAtLeast(0),
             topDiaMm = topDiaMm, topCount = topCount,
             stirrupDiaMm = stirrupDiaMm, stirrupLegs = stirrupLegs,
             supportSpacingMm = supportSpacingMm, midSpacingMm = midSpacingMm, supportZoneMm = supportZoneMm,
-            code = code, fyMpa = fyMpa, fcuMpa = fcuMpa
+            code = code, fyMpa = fyMpa, fcuMpa = fcuMpa,
+            bentUpCount = if (bent != null) bentN else 0,
+            bentUpDiaMm = if (bent != null) bent.barDiaMm else 0.0,
+            bentUpExtraMm = if (bent != null && bentN > 0) bentExtraMm else 0.0
         )
         // The stirrup count is the takeoff's, not a second copy of the rule (BeamSteelTakeoff owns it).
         val stirrupSets = takeoff.line("3")?.count ?: 0
-        // The bent-up bars leave the bottom layer, so mark 1 schedules only the bars that stay there and mark 5
+        // The bent-up bars leave the bottom layer, so mark 1 schedules only the bars that stay there and mark 4
         // carries the ones that left. Both rows are weighed from the takeoff's own kg, so the schedule total is
         // the sum of the rows and the bars are neither counted twice nor lost.
         val bottomLine = takeoff.line("1")
-        val bentKg = if (bentN > 0 && bent != null && bottomLine != null && bottomLine.count > 0)
-            bottomLine.kg * bentN / bottomLine.count else 0.0
         bottomLine?.let { l ->
-            shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, (l.count - bentN).coerceAtLeast(0),
-                cutMm = l.cutMm, stock = l.stock, weightKg = l.kg - bentKg,
-                basis = if (bentN > 0) listOf("$bentN OF THESE BARS LEFT THE BOTTOM LAYER: SCHEDULED AS MARK 5") else emptyList())
+            shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, l.count,
+                cutMm = l.cutMm, stock = l.stock, weightKg = l.kg,
+                basis = if (bentN > 0) listOf("$bentN OF THESE BARS LEFT THE BOTTOM LAYER: SCHEDULED AS MARK 4") else emptyList())
         }
-        // Mark 4: the bent-up bars, drawn as the side profile the elevation draws and measured along it.
-        // The number under the row is the drawn developed length from the support axis geometry, not a
-        // fabrication cut length: no bend allowance and no hook extension is added, so the bar to be cut is
-        // longer. App value, no code length.
+        // Mark 4: the bent-up bars, drawn as the side profile the elevation draws and weighed by the takeoff from
+        // that same drawn length. The number under the row is the drawn developed length from the support axis
+        // geometry, not a fabrication cut length: no bend allowance and no hook extension is added, so the bar to
+        // be cut is longer. App value, no code length.
         if (bentN > 0 && bent != null) {
-            val bentTopDia = if (topCount > 0 && topDiaMm > 0.0) topDiaMm else bent.barDiaMm
-            val bentInset = coverMm + stirrupDiaMm
-            val dyBent = (bentInset + bottomDiaMm / 2.0) - (depthMm - bentInset - bentTopDia / 2.0)
-            val bb = bent.bentBars.first()
-            val rawPath = if (bent.ends == com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.BOTH)
-                listOf(coverMm to 0.0, bb.endMm to 0.0, bb.startMm to dyBent, (spanMm - bb.startMm) to dyBent, (spanMm - bb.endMm) to 0.0, (spanMm - coverMm) to 0.0)
-            else
-                listOf(coverMm to 0.0, bb.endMm to 0.0, bb.startMm to dyBent, (spanMm - coverMm) to dyBent)
-            val x0 = rawPath.first().first
-            val y0 = rawPath.first().second
-            val pathBent = rawPath.map { (it.first - x0) to (it.second - y0) }
-            val developedMm = pathBent.zipWithNext { p1, p2 -> kotlin.math.hypot(p2.first - p1.first, p2.second - p1.second) }.sum()
-            val kgPerMmBent = if (bottomLine != null && bottomLine.count > 0 && bottomLine.cutMm > 0)
-                bottomLine.kg / (bottomLine.cutMm * bottomLine.count) else 0.0
             shapes += BarShape("4", pathBent, bent.barDiaMm, 0.0, bentN, cutMm = developedMm,
-                weightKg = kgPerMmBent * developedMm * bentN,
+                weightKg = takeoff.kg("4"),
                 basis = listOf("DRAWN DEVELOPED LENGTH ${fmt(developedMm)} mm: NO BEND ALLOWANCE AND NO HOOK EXTENSION, SO THE CUT BAR IS LONGER (APP VALUE, NOT A CODE LENGTH)"))
         }
+
         takeoff.line("2")?.let { l ->
             shapes += BarShape("2", listOf(0.0 to 0.0, barLen to 0.0), topDiaMm, 0.0, l.count, cutMm = l.cutMm, stock = l.stock, weightKg = l.kg)
         }
@@ -352,17 +388,17 @@ object ElementDxfDrawings {
             shapes += BarShape("3", closedStirrupPath(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, Detailing.stirrupExt(stirrupDiaMm)), stirrupDiaMm, l.spacingMm, l.count, closedStirrupNoLabel, l.cutMm,
                 weightKg = l.kg)
         }
-        // Internal legs of a multi-leg stirrup are their own mark 4: (legs - 2) straight legs of clear height h - 2 cover per stirrup,
+        // Internal legs of a multi-leg stirrup are their own mark 5: (legs - 2) straight legs of clear height h - 2 cover per stirrup,
         // the same length rule as the takeoff and CalculateElementBoq.calculateStirrupsWeight. No hook or bend is added.
         val internalLegCount = ((stirrupLegs - 2).coerceAtLeast(0)) * stirrupSets
-        takeoff.line("4")?.let { l ->
+        takeoff.line("5")?.let { l ->
             shapes += BarShape("5", listOf(0.0 to 0.0, l.cutMm to 0.0), stirrupDiaMm, l.spacingMm, l.count, cutMm = l.cutMm, weightKg = l.kg,
                 basis = listOf("INTERNAL LEGS OF THE MULTI-LEG STIRRUP"))
         }
         val panelW = maxOf(1800.0, spanMm * 0.3)
         val panelLeft = if (part == BeamSheetPart.REBAR) 0.0 else spanMm + 500.0
         val sheetH = allElevY + depthMm + 300.0
-        if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
+        if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES", totalLabel = "TOTAL")
         val termNotes = ArrayList<String>()
         if (stirrupLegs > 4) termNotes += "Stirrups: four branches where the web width is 400 mm or more, or where the width exceeds the depth, with the spacing between branches not more than 250 mm (ECP 203 4-2-2-1-6(b)). $stirrupLegs branches here: the extra branches are the app holding the 250 mm bound, not a number the clause prints. Where the overall depth is not supplied, the width-against-depth trigger is evaluated on the effective depth, which is smaller, so it can ask for four branches where the clause would not; the result card says which depth was used. Where hoops are not required, stirrups with seismic hooks at both ends are spaced at not more than d/2 throughout the beam (SBC 304 18.6.4.6)."
         termNotes += "Bar termination: all ${bottomCount} bottom bars run the full length into the supports, more than the one third (simple support) or one fourth (other support) of the positive bars that must enter the support at least 150 mm, SBC 304-CR-2018 9.7.3.8.1-2: OK"
@@ -377,7 +413,7 @@ object ElementDxfDrawings {
             termNotes += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED)"
         }
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
-        if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 4 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x $stirrupSets stirrups); no hooks or bends are included in mark 4, the detailer adds them"
+        if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 5 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x $stirrupSets stirrups); no hooks or bends are included in mark 5, the detailer adds them"
         val frameW = when (part) {
             BeamSheetPart.ALL -> panelLeft + panelW
             BeamSheetPart.ELEVATION -> spanMm
@@ -3151,7 +3187,10 @@ object ElementDxfDrawings {
      * length of each straight segment and its mark number. Under the cells a bar schedule table gives mark, diameter,
      * developed length, spacing and count. Explanatory notes belong in the drawing's review notes, not in the panel.
      */
-    fun barShapesPanel(ex: DxfExporter, left: Double, top: Double, width: Double, height: Double, shapes: List<BarShape>, heading: String) {
+    fun barShapesPanel(
+        ex: DxfExporter, left: Double, top: Double, width: Double, height: Double, shapes: List<BarShape>,
+        heading: String, totalLabel: String = "TOTAL (PRELIMINARY)"
+    ) {
         if (shapes.isEmpty()) return
         // A schedule is read by mark, so the rows print in mark order whatever order the take-off produced them in.
         val rows = shapes.sortedWith(compareBy<BarShape> { it.mark.toIntOrNull() ?: Int.MAX_VALUE }.thenBy { it.mark })
@@ -3220,7 +3259,7 @@ object ElementDxfDrawings {
         val chars = DoubleArray(6) { c -> (rowsText.map { it[c].length } + heads[c].length + (if (c == 5) totalText.length else 0)).max() + 1.6 }
         // The TOTAL label runs across the first five columns, so they must be at least as wide as it.
         val firstFive = chars.take(5).sum()
-        val labelChars = "TOTAL (PRELIMINARY)".length + 2.0
+        val labelChars = totalLabel.length + 2.0
         if (firstFive < labelChars) for (c in 0 until 5) chars[c] *= labelChars / firstFive
         val sumChars = chars.sum()
         // Monospace text is drawn about 0.72 of its height per character; shrink the text if the table is narrower than that.
@@ -3235,7 +3274,7 @@ object ElementDxfDrawings {
             ex.addLine2D(left, y - rowH, left + width, y - rowH, "DIMENSIONS")
         }
         val yTot = tTop - rowH * (rows.size + 1)
-        ex.addText(colX[0] + tsz * 0.4, yTot - rowH * 0.7, "TOTAL (PRELIMINARY)", tsz, "TEXT")
+        ex.addText(colX[0] + tsz * 0.4, yTot - rowH * 0.7, totalLabel, tsz, "TEXT")
         ex.addText(colX[5] + tsz * 0.4, yTot - rowH * 0.7, totalText, tsz, "TEXT")
         ex.addLine2D(left, yTot - rowH, left + width, yTot - rowH, "DIMENSIONS")
         for (c in 1 until colX.size) ex.addLine2D(colX[c], tTop, colX[c], tTop - rowH * (rows.size + 1), "DIMENSIONS")

@@ -866,10 +866,28 @@ private fun DrawScope.drawCutawayReinforcement(
                 style = Stroke(width = bentRadius * 1.6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
         }
+        // The label carries the same stirrup-basis clause the DXF sheet prints, gated on the engine's own
+        // flag and not on the presence of the bars: a design can place bars and keep the full-demand spacing,
+        // and then the bars are extra steel. Same words as ElementDxfDrawings.beamSheet, so the sheet and the
+        // screen cannot describe one member differently.
+        val bentLabel = "4 Ø${bentUp.barDiaMm.toInt()} @ ${bentUp.angleDeg.toInt()}°"
+        val bentClause = if (bentUp.stirrupsReduced) "(CODE RULES; STIRRUPS SIZED FOR THE REMAINDER AFTER Vb)"
+                         else "(CODE RULES; STIRRUPS AT THE FULL DEMAND, THE BENT BARS ARE EXTRA SHEAR STEEL)"
+        val bentLabelX = xAt(bentUp.bentBars.first().midDepthMm) - 20f
+        val bentLabelY = beamBottom + 100f
         drawTextAnnotated(
-            text = "5 Ø${bentUp.barDiaMm.toInt()} @ ${bentUp.angleDeg.toInt()}°",
-            x = xAt(bentUp.bentBars.first().midDepthMm) - 20f, y = beamBottom + 100f,
+            text = bentLabel,
+            x = bentLabelX, y = bentLabelY,
             color = RebarBlue, size = 20f
+        )
+        // The clause sits on its own line under the label, at the label's x, in the same words the sheet
+        // prints: one line of about seventy characters from the support axis is a run that can leave the
+        // sheet, two lines cannot. +132 is the free band here: the La/Lap note is drawn on 112 and the span
+        // dimension line on 155, so the clause goes below the note and above the dimension.
+        drawTextAnnotated(
+            text = bentClause,
+            x = bentLabelX, y = beamBottom + 132f,
+            color = RebarBlue, size = 15f
         )
     }
 }

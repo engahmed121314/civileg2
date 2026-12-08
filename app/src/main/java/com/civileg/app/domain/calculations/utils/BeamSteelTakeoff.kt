@@ -12,9 +12,10 @@ import kotlin.math.ceil
  * designs, curtails or draws a bar; it only adds up what is drawn.
  *
  * The marks, and they are the drawing's marks: 1 the bottom bars that stay straight, 2 the top bars, 3 the
- * closed stirrup, 4 the internal legs of a stirrup with more than two legs, 5 the bent-up bars. Mark 5 is a
- * mark of its own and not 4 because a beam can carry both at once: a four-leg stirrup schedules its internal
- * legs as mark 4 and a bent-up bar is a different bar, so the two may never share a number.
+ * closed stirrup, 4 the bent-up bars, 5 the internal legs of a stirrup with more than two legs. The bent bars
+ * take 4 because that is the number the beam sheets already print for them; the internal legs are 5, a mark of
+ * their own, because a beam can carry both at once and the two are different bars, so they may never share a
+ * number.
  *
  * Before this existed the sheet summed its own rows (drawn cut lengths, the stirrup cut from the drawn
  * geometry, the L/4 support zones) while the BOQ and the results card printed BeamResult.steelWeight, an
@@ -58,7 +59,7 @@ object BeamSteelTakeoff {
         /** The one steel number: the sum of the lines, each from its own cut length and diameter. */
         val totalKg: Double get() = lines.fold(0.0) { acc, line -> acc + line.kg }
 
-        /** Total weight of one mark (mark 5 is the bent-up bars, mark 4 the internal legs of a multi-leg stirrup). */
+        /** Total weight of one mark (mark 4 is the bent-up bars, mark 5 the internal legs of a multi-leg stirrup). */
         fun kg(mark: String): Double = lines.filter { it.mark == mark }.fold(0.0) { acc, line -> acc + line.kg }
 
         fun line(mark: String): Line? = lines.firstOrNull { it.mark == mark }
@@ -88,7 +89,7 @@ object BeamSteelTakeoff {
         fyMpa: Double = 0.0,
         fcuMpa: Double = 0.0,
         /**
-         * Bent-up bars the drawing shows, mark 5. They are bottom bars that leave the bottom layer, so they are
+         * Bent-up bars the drawing shows, mark 4. They are bottom bars that leave the bottom layer, so they are
          * weighed as their own line and never added to mark 1: the sheet schedules mark 1 as the bars that stay.
          */
         bentUpCount: Int = 0,
@@ -138,17 +139,17 @@ object BeamSteelTakeoff {
             Detailing.stirrupCut(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, stirrupDiaMm),
             stirrupCount, sSup
         )
-        // Internal legs of a multi-leg stirrup are their own mark 4: (legs - 2) straight legs of clear
+        // Internal legs of a multi-leg stirrup are their own mark 5: (legs - 2) straight legs of clear
         // height h - 2 cover per stirrup, no hook or bend added (the detailer adds them).
         val internalLegCount = (stirrupLegs - 2).coerceAtLeast(0) * stirrupCount
         if (stirrupLegs > 2 && internalLegCount > 0) {
-            lines += Line("4", stirrupDiaMm, depthMm - 2.0 * coverMm, internalLegCount, sSup)
+            lines += Line("5", stirrupDiaMm, depthMm - 2.0 * coverMm, internalLegCount, sSup)
         }
-        // The bent-up bars, mark 5: bottom bars that leave the bottom layer, so their cut is the drawn bar length
+        // The bent-up bars, mark 4: bottom bars that leave the bottom layer, so their cut is the drawn bar length
         // plus the inclines at the ends the drawing cranks. Mark 1 stays the bars that stay straight, as the sheet
         // schedules it, so no bar is counted twice and none is left uncounted.
         if (bentUpCount > 0) {
-            lines += Line("5", bentUpDiaMm, barLen + bentUpExtraMm, bentUpCount)
+            lines += Line("4", bentUpDiaMm, barLen + bentUpExtraMm, bentUpCount)
         }
         return Takeoff(lines)
     }
