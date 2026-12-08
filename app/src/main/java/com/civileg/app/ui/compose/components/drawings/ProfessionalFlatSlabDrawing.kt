@@ -103,10 +103,12 @@ fun ProfessionalFlatSlabDrawing(
         DesignCode.ACI -> "ACI 318-14 (from SBC 304-CR-18 text)"
         else -> designCode.version
     }
-    val clauseRef = when (designCode) {
-        DesignCode.SBC -> "SBC 304-CR-18 §8.10"
-        DesignCode.ACI -> "ACI 318-14 §8.10 (evaluated from SBC 304-CR-18 text)"
-        else -> "ECP 203-2025 §6-2-5"
+    // The method named for the code the sheet is drawn under. ECP 203 6-2-5-5 is the empirical analysis; ACI and
+    // SBC 8.10 is the direct design method. One line for both codes named the wrong method on every ECP sheet.
+    val methodLine = when (designCode) {
+        DesignCode.ECP -> "Empirical analysis per ECP 203 6-2-5-5"
+        DesignCode.SBC -> "Direct Design Method per SBC 304 8.10"
+        DesignCode.ACI -> "Direct Design Method per ACI 318 8.10 (from SBC 304 text)"
     }
     val cfg = drawingDimensionsConfig()
 
@@ -142,7 +144,7 @@ fun ProfessionalFlatSlabDrawing(
         val headerH = cfg.headerHeight + 10f
 
         // ── Header band ────────────────────────────────────────────────────
-        drawFlatSlabHeader(W, cfg, codeLabel, clauseRef, panelType, isSafe, notAssessed, textColor, safeColor, unsafeColor)
+        drawFlatSlabHeader(W, cfg, codeLabel, methodLine, panelType, isSafe, notAssessed, textColor, safeColor, unsafeColor)
 
         // ── Routing by viewMode ────────────────────────────────────────────
         when (viewMode) {
@@ -283,7 +285,7 @@ fun ProfessionalFlatSlabDrawing(
 
 private fun DrawScope.drawFlatSlabHeader(
     W: Float, cfg: DrawingDimensionsConfig,
-    codeLabel: String, clauseRef: String, panelType: PanelType, isSafe: Boolean, notAssessed: Boolean,
+    codeLabel: String, methodLine: String, panelType: PanelType, isSafe: Boolean, notAssessed: Boolean,
     textColor: Color, safeColor: Color, unsafeColor: Color
 ) {
     val hBg = Color(0xFF263238)
@@ -299,7 +301,7 @@ private fun DrawScope.drawFlatSlabHeader(
     val statusTxt = if (notAssessed) "STATUS: NOT ASSESSED" else if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗"
     val statusClr = if (notAssessed) Color(0xFFF57C00) else if (isSafe) safeColor else unsafeColor
     drawTextAnnotated(
-        "Direct Design Method per $clauseRef  •  $statusTxt",
+        "$methodLine  •  $statusTxt",
         W / 2f, cfg.headerHeight * 0.94f,
         statusClr, cfg.annotationTextSmall * 0.85f, center = true, bold = true
     )

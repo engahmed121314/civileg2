@@ -423,7 +423,8 @@ internal class FlatSlab318Core(
         val codeNotes = mutableListOf<String>()
         val safetyChecks = mutableListOf<SafetyCheckItem>()
         codeNotes.add(codeRef)
-        codeNotes.add(fsT("الطريقة: ${input.designMethod.displayName}", "Method: ${input.designMethod.displayName}"))
+        val methodName = input.designMethod.displayNameFor(designCode)
+        codeNotes.add(fsT("الطريقة: $methodName", "Method: $methodName"))
         codeNotes.add(loadNote)
         codeNotes.add(fsT("f'c = ${"%.1f".format(fcPrime(input.fcu))} MPa (مقاومة الأسطوانة تُدخَل مباشرة)؛ phi للانحناء = $PHI_FLEX (Table 21.2.1)، phi للقص = $PHI_SHEAR (Table 21.2.1 b)", "f'c = ${"%.1f".format(fcPrime(input.fcu))} MPa (cylinder strength entered directly); phi flexure = $PHI_FLEX (Table 21.2.1), phi shear = $PHI_SHEAR (Table 21.2.1 b)"))
 
