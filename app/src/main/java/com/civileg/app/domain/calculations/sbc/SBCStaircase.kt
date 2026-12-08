@@ -456,16 +456,17 @@ class SBCStaircase : StaircaseDesign {
      */
     private fun selectBars(requiredArea: Double): String {
         val availableBars = listOf(12.0, 16.0, 19.0, 22.0, 25.0, 29.0, 32.0)
-        val barDia = availableBars.firstOrNull {
-            val area = PI * it * it / 4
-            val numBars = ceil(requiredArea / area).toInt()
-            val spacing = 1000.0 / numBars
-            spacing >= 100.0 && spacing <= 200.0
-        } ?: 16.0
-
-        val barArea = PI * barDia * barDia / 4
-        val numBars = ceil(requiredArea / barArea).toInt().coerceAtLeast(5)
-        val spacing = 1000.0 / numBars
+        // The largest 10 mm spacing increment that still delivers the required area per metre, capped at the 200 mm
+        // limit this function has always applied. The old code rounded the per-metre count up and divided 1000 by it,
+        // which overstated the provided steel: 11 bars per metre of 12 mm gives 90.9 mm and 1244 mm2/m where the
+        // requirement was 1143. A count is not a spacing, and 90.9 mm is not a spacing anyone sets out. 10 mm down
+        // is the same increment selectDistBars in this file already uses.
+        fun spacingFor(dia: Double): Double {
+            val area = PI * dia * dia / 4
+            return min(floor(area * 1000.0 / requiredArea / 10.0) * 10.0, 200.0)
+        }
+        val barDia = availableBars.firstOrNull { spacingFor(it) >= 100.0 } ?: availableBars.last()
+        val spacing = spacingFor(barDia).coerceAtLeast(100.0)
         return "Ø${barDia.toInt()} @ ${spacing.toInt()} mm c/c"
     }
 
