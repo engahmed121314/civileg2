@@ -9,7 +9,6 @@ import com.civileg.app.db.DesignRepository
 import com.civileg.app.utils.WindLoadCalculator
 import com.civileg.app.utils.WindLoadInput
 import com.civileg.app.utils.WindLoadResult
-import com.civileg.app.utils.BuildingShape
 import com.civileg.app.utils.RoofType
 import com.civileg.app.utils.TerrainCategory
 
@@ -55,7 +54,6 @@ class WindLoadViewModel @Inject constructor(
     val buildingHeight = MutableLiveData("20.0")
     val buildingWidth = MutableLiveData("15.0")
     val buildingDepth = MutableLiveData("10.0")
-    val buildingShape = MutableLiveData(BuildingShape.RECTANGULAR)
     val roofType = MutableLiveData(RoofType.FLAT)
     val roofSlope = MutableLiveData("0.0")
     val importanceFactor = MutableLiveData("1.0")
@@ -111,7 +109,6 @@ class WindLoadViewModel @Inject constructor(
             buildingHeight     = buildingHeight.value?.toDoubleOrNull() ?: 20.0,
             buildingWidth      = buildingWidth.value?.toDoubleOrNull() ?: 15.0,
             buildingDepth      = buildingDepth.value?.toDoubleOrNull() ?: 10.0,
-            buildingShape      = buildingShape.value ?: BuildingShape.RECTANGULAR,
             roofType           = roofType.value ?: RoofType.FLAT,
             roofSlope          = roofSlope.value?.toDoubleOrNull() ?: 0.0,
             importanceFactor   = importanceFactor.value?.toDoubleOrNull() ?: 1.0,
@@ -167,7 +164,6 @@ class WindLoadViewModel @Inject constructor(
         buildingHeight.postValue("20.0")
         buildingWidth.postValue("15.0")
         buildingDepth.postValue("10.0")
-        buildingShape.postValue(BuildingShape.RECTANGULAR)
         roofType.postValue(RoofType.FLAT)
         roofSlope.postValue("0.0")
         importanceFactor.postValue("1.0")
@@ -186,10 +182,6 @@ class WindLoadViewModel @Inject constructor(
 
     fun onTerrainSelected(terrain: TerrainCategory) {
         terrainCategory.postValue(terrain)
-    }
-
-    fun onShapeSelected(shape: BuildingShape) {
-        buildingShape.postValue(shape)
     }
 
     fun onRoofTypeSelected(type: RoofType) {
@@ -217,7 +209,6 @@ class WindLoadViewModel @Inject constructor(
                 buildingHeight.postValue("10.0")
                 buildingWidth.postValue("12.0")
                 buildingDepth.postValue("10.0")
-                buildingShape.postValue(BuildingShape.RECTANGULAR)
                 roofType.postValue(RoofType.GABLED)
                 roofSlope.postValue("15.0")
                 importanceFactor.postValue("1.0")
@@ -230,7 +221,6 @@ class WindLoadViewModel @Inject constructor(
                 buildingHeight.postValue("60.0")
                 buildingWidth.postValue("25.0")
                 buildingDepth.postValue("20.0")
-                buildingShape.postValue(BuildingShape.RECTANGULAR)
                 roofType.postValue(RoofType.FLAT)
                 roofSlope.postValue("0.0")
                 importanceFactor.postValue("1.0")
@@ -245,7 +235,6 @@ class WindLoadViewModel @Inject constructor(
                 buildingHeight.postValue("8.0")
                 buildingWidth.postValue("30.0")
                 buildingDepth.postValue("50.0")
-                buildingShape.postValue(BuildingShape.RECTANGULAR)
                 roofType.postValue(RoofType.GABLED)
                 roofSlope.postValue("10.0")
                 importanceFactor.postValue("0.9")
@@ -258,7 +247,6 @@ class WindLoadViewModel @Inject constructor(
                 buildingHeight.postValue("100.0")
                 buildingWidth.postValue("20.0")
                 buildingDepth.postValue("15.0")
-                buildingShape.postValue(BuildingShape.CIRCULAR)
                 roofType.postValue(RoofType.FLAT)
                 roofSlope.postValue("0.0")
                 importanceFactor.postValue("1.15")
@@ -283,8 +271,7 @@ class WindLoadViewModel @Inject constructor(
                     width = input.buildingWidth,
                     depth = input.buildingDepth,
                     qzMax = res.designWindPressure,
-                    baseShear = res.totalBaseShear,
-                    buildingShape = input.buildingShape.name
+                    baseShear = res.totalBaseShear
                 )
 
                 val inputsMap = mapOf(
