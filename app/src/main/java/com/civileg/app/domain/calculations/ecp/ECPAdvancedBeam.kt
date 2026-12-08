@@ -113,7 +113,16 @@ class ECPAdvancedBeam {
         }
         
         // التحقق من عرض الشروخ (Crack Width)
-        val crackWidth = checkCrackWidth(flexureResult, fcu, maxMoment)
+        // Depth and bar spacing come from the section the design just produced: the depth the rest of
+        // this function designs with, and the bars the flexure design asked for laid across the width
+        // by BeamBarLayout, in the same form the T and L paths use for their first row. A section whose
+        // bars do not lay out gets no spacing and the crack check refuses on it.
+        val barLayout = BeamRowFit.layout(
+            BeamBarLayout.Code.ECP, width, flexureResult.barDiameter.toInt(),
+            flexureResult.numberOfBars, COVER
+        )
+        val barSpacingMm = if (barLayout.ok && barLayout.rows[0] > 1) (width - 2 * COVER) / (barLayout.rows[0] - 1) else 0.0
+        val crackWidth = checkCrackWidth(flexureResult, fcu, maxMoment, depth - COVER, barSpacingMm)
         
         // التحقق من طول التماسك (Development Length)
         val devLength = checkDevelopmentLength(flexureResult, fcu, fy)
@@ -1400,19 +1409,32 @@ class ECPAdvancedBeam {
         )
     }
     
-    private fun checkCrackWidth(result: ReinforcementResult, fcu: Double, moment: Double, effectiveDepth: Double = 0.0): CrackWidthCheckResult? {
+    private fun checkCrackWidth(
+        result: ReinforcementResult,
+        fcu: Double,
+        moment: Double,
+        effectiveDepth: Double = 0.0,
+        barSpacingMm: Double = result.spacing
+    ): CrackWidthCheckResult? {
         // عرض الشروخ حسب ECP 203 البند 4-4 (مشابه لـ BS 8110 / EC2)
         // wk = 3.3 × εm × acr
         // A section with no steel has no crack width. Zero steel used to give fs = 0, so wk = 0.0,
         // so "0.000 mm, safe" - a check that never ran reading as a check that passed. Absence is
         // reported as absence: the result is null and the page says the width was not calculated.
         if (result.astProvided <= 0) return null
-        val d_eff = if (effectiveDepth > 0) effectiveDepth else (result.barDiameter * 50)
+        // The lever arm has to be the section and the bars on it. The depth used to fall back to 50 x
+        // the bar diameter - 1000 mm for D20 on a 600 mm beam, a number with the units of a depth and
+        // not one - and the spacing to 75 mm, which is what acr was always built from because no caller
+        // supplied a spacing. A section that gives neither is refused rather than computed on a lever
+        // arm nobody chose.
+        val spacing = if (barSpacingMm > 0) barSpacingMm else result.spacing
+        if (effectiveDepth <= 0 || spacing <= 0) return null
+        val d_eff = effectiveDepth
         val fs = (moment * 1e6) / (result.astProvided * 0.85 * d_eff)
         val Es = 200000.0
         val epsilon_m = fs / Es
 
-        val acr = 40.0 + if (result.spacing > 0) result.spacing / 2.0 else 75.0
+        val acr = 40.0 + spacing / 2.0
         val crackWidth = 3.3 * epsilon_m * acr
 
         val allowable = 0.30

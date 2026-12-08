@@ -17,19 +17,22 @@ import org.junit.Test
  * A crack width the engine computed and failed must stop the page reading as passing, and a crack
  * width that was never computed must not read as a pass either. The card's banner used to AND flexure,
  * shear and deflection only, so both cases printed "the checks run passed" - on a 250x600 beam over a
- * 6 m span the ECP crack width is 0.320 mm against a 0.300 mm limit and the banner was still safe.
+ * 6 m span the ECP crack width was 0.320 mm against a 0.300 mm limit and the banner was still safe.
+ * That beam's width is 0.278 mm once the lever arm comes from the section instead of from the bar
+ * diameter, so the section the ECP case below uses is a 300x700 over 6 m: flexure, shear and
+ * deflection all pass on it and the crack width is over the limit.
  */
 class BeamCrackVerdictTest {
 
     private fun ecp(): AdvancedBeamResult = ECPAdvancedBeam().designBeam(
         beamType = BeamType.SimplySupported(6.0),
         sectionType = BeamSectionType.RECTANGULAR,
-        fcu = 30.0,
+        fcu = 35.0,
         fy = 400.0,
-        deadLoad = 25.0,
-        liveLoad = 15.0,
-        width = 250.0,
-        depth = 600.0,
+        deadLoad = 30.0,
+        liveLoad = 20.0,
+        width = 300.0,
+        depth = 700.0,
         inventory = null,
         loadCombination = LoadCombination.DEAD_LIVE
     )
