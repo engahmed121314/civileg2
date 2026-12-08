@@ -266,8 +266,10 @@ class ACIPileFoundation : PileFoundationDesign {
         )
         // ACI 318-14 22.6.5 (punching) and 22.5.5 (one-way): cap checks are checks like the rest.
         // PILE-02: spacing below the printed minimum keeps the page out of SAFE (the warning text stays).
+        // PILE-CHK-2: a pile punching that did not run keeps the page out of SAFE, as a settlement that did not run does.
         val overallSafe = axialOk && lateralOk && (settlement.computed && settlement.isOk) && pileReinf.isSafe &&
             !capModelNA && capResult.punchingShearOk && capResult.beamShearOk && !capResult.flexureOverReinforced &&
+            capResult.pilePunchingRefusal == null &&
             concreteUtil <= 1.0 &&
             inputPrompts.isEmpty() && !com.civileg.app.domain.pileSpacingBlocksSafety(input)
         if (capResult.flexureOverReinforced) warnings.add(
@@ -473,7 +475,7 @@ class ACIPileFoundation : PileFoundationDesign {
             beamOk = beamShearStress <= beamShearCapacity
 
             // ── Pile punching: governing pile through the cap, section d/2 from the pile (ACI 22.6.4.1), same stress limits ──
-            pilePunch = PileCapStatics.pilePunching(layout, reactions, dPile, dCap, capWidth, capLength) { perim, sides ->
+            pilePunch = PileCapStatics.pilePunching(layout, reactions, dPile, dCap, capWidth, capLength, "ACI 318M-14 22.6.4.1") { perim, sides ->
                 val beta1 = 1.0  // equivalent square pile
                 val alphaS = when (sides) { 0 -> 40.0; 1 -> 30.0; else -> 20.0 }
                 PHI_SHEAR * minOf(0.33, 0.17 * (1.0 + 2.0 / beta1), 0.083 * (2.0 + alphaS * dCap / perim)) * sqrt(fc)
@@ -499,9 +501,11 @@ class ACIPileFoundation : PileFoundationDesign {
             asReqY = fy.first; asMinY = fy.second
             overReinforced = fx.third || fy.third
 
-            if ((punchOk && beamOk && pileOk && !overReinforced) || capThickness >= maxCapThickness) break
+            // A refused pile punching cannot be cleared by thickness: the loop ends where the refusal starts.
+            if ((punchOk && beamOk && pileOk && !overReinforced) || pilePunch?.refusal != null || capThickness >= maxCapThickness) break
             capThickness += 50.0
         }
+        pilePunch?.refusal?.let { notes.add(it) }
 
         // Bar selection must PROVIDE at least AsDesign (AUDIT 2026-11-21): a diameter is accepted only
         // if its provided area meets the requirement.
@@ -567,9 +571,10 @@ class ACIPileFoundation : PileFoundationDesign {
             reinforcementAlongX = barsX,
             reinforcementAlongY = barsY,
             notes = notes,
-            pilePunchingOk = pilePunch?.ok ?: true,
-            pilePunchingStress = pilePunch?.stressMpa ?: 0.0,
-            pilePunchingCapacity = pilePunch?.capacityMpa ?: 0.0,
+            pilePunchingOk = pilePunch?.refusal == null && (pilePunch?.ok ?: true),
+            pilePunchingStress = if (pilePunch?.refusal == null) pilePunch?.stressMpa ?: 0.0 else 0.0,
+            pilePunchingCapacity = if (pilePunch?.refusal == null) pilePunch?.capacityMpa ?: 0.0 else 0.0,
+            pilePunchingRefusal = pilePunch?.refusal,
             flexureOverReinforced = overReinforced
         )
     }
