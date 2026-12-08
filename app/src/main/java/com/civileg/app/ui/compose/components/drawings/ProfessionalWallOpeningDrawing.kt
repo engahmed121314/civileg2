@@ -26,7 +26,7 @@ import kotlin.math.*
 // Everything drawn here comes from the calc result or the user's inputs.
 // Nothing decorative: no arching diagram, no diagonal corner bars, no sill bars,
 // no development-length or bar-weight numbers (none has a code clause in the engine).
-// Source of the design values: ECP 203-2025 (see the "Source" column of the schedule).
+// Source of the design values: ECP 203 (see the "Source" column of the schedule).
 // ============================================================================
 
 /**
@@ -246,7 +246,7 @@ fun ProfessionalWallOpeningDrawing(
             val rows = mutableListOf<List<String>>()
             if (headerBarCount > 0) {
                 rows.add(listOf("L1", "Lintel bottom bars", "Ø${headerBarDia.toInt()}", "$headerBarCount",
-                    src("ECP 203-2025 Eq.4-1/4-9; Eq.6-30a")))
+                    src("ECP 203 Eq.4-1/4-9; Eq.6-30a")))
             }
             if (stirrupDia > 0.0 && stirrupSpacing > 0.0) {
                 rows.add(listOf("S1", "Lintel stirrups", "Ø${stirrupDia.toInt()}", "$stirrupLegs legs @ ${stirrupSpacing.toInt()}",
