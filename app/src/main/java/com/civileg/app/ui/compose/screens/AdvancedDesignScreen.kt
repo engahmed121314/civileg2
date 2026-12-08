@@ -1610,29 +1610,68 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         }
         item {
             ResultCard("\u2066Shear / \u2067القص\u2069\u2069") {
-                ResultRow("Applied", "%.1f kN".format(r.shearCheck.appliedShear))
-                ResultRow("Capacity", "%.1f kN".format(r.shearCheck.shearCapacity), bold = true)
-                ResultRow("Utilization", "%.2f".format(r.shearCheck.utilizationRatio))
-                ResultRow("Check passed?", if (r.shearCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                if (r.shearCheck.assessed) {
+                    ResultRow("Applied", "%.1f kN".format(r.shearCheck.appliedShear))
+                    ResultRow("Capacity", "%.1f kN".format(r.shearCheck.shearCapacity), bold = true)
+                    ResultRow("Utilization", "%.2f".format(r.shearCheck.utilizationRatio))
+                    ResultRow("Check passed?", if (r.shearCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                } else {
+                    // Two facts, two places: no ratio and no verdict for a check the engine did not compute. The
+                    // engine's own reason is the value, so nothing here reads as a result.
+                    ResultRow(
+                        "\u2066Shear check not computed / \u2067لم يُحسب فحص القص\u2069\u2069",
+                        r.shearCheck.notAssessedReason
+                            ?: "\u2066no shear demand and resistance were computed / \u2067لم تُحسب القوة والمقاومة\u2069\u2069",
+                        bold = true
+                    )
+                }
             }
         }
         item {
             ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
-                if (r.deflectionCheck.allowableDeflection > 0.0) {
+                if (!r.deflectionAssessed) {
+                    // The engine records whether it computed this check. When it did not, the card carries the
+                    // reason and nothing else: no calculated value, no ratio, no verdict.
+                    ResultRow(
+                        "\u2066Deflection check not computed / \u2067لم يُحسب فحص الترخيم\u2069\u2069",
+                        r.deflectionCheck.message.ifBlank {
+                            "\u2066no serviceability analysis was supplied / \u2067لم يُقدَّم تحليل خدمة\u2069\u2069"
+                        },
+                        bold = true
+                    )
+                } else {
                     ResultRow("Calculated", "%.2f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
-                    ResultRow("Allowable", "%.2f mm".format(r.deflectionCheck.allowableDeflection))
+                    if (r.deflectionCheck.allowableDeflection > 0.0) {
+                        ResultRow("Allowable", "%.2f mm".format(r.deflectionCheck.allowableDeflection))
+                        // A ratio needs a denominator: without an allowable there is nothing to divide by and
+                        // nothing to compare, so no ratio and no verdict.
+                        ResultRow("Ratio", "%.2f".format(r.deflectionCheck.ratio), bold = true)
+                        ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                    } else {
+                        ResultRow(
+                            "Allowable",
+                            "\u2066not computed / \u2067لم يُحسب\u2069\u2069"
+                        )
+                    }
                 }
-                ResultRow("Ratio", "%.2f".format(r.deflectionCheck.ratio), bold = true)
-                ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
             }
         }
         r.punchingShearCheck?.let { p ->
             item {
                 ResultCard("\u2066Punching shear / \u2067القص الاختراقي\u2069\u2069") {
-                    ResultRow("Applied", "%.1f kN".format(p.appliedShear))
-                    ResultRow("Capacity", "%.1f kN".format(p.shearCapacity), bold = true)
-                    ResultRow("Utilization", "%.2f".format(p.utilizationRatio))
-                    ResultRow("Check passed?", if (p.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                    if (p.assessed) {
+                        ResultRow("Applied", "%.1f kN".format(p.appliedShear))
+                        ResultRow("Capacity", "%.1f kN".format(p.shearCapacity), bold = true)
+                        ResultRow("Utilization", "%.2f".format(p.utilizationRatio))
+                        ResultRow("Check passed?", if (p.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                    } else {
+                        ResultRow(
+                            "\u2066Punching shear check not computed / \u2067لم يُحسب فحص القص الاختراقي\u2069\u2069",
+                            p.notAssessedReason
+                                ?: "\u2066no punching demand and resistance were computed / \u2067لم تُحسب القوة والمقاومة\u2069\u2069",
+                            bold = true
+                        )
+                    }
                 }
             }
         }
