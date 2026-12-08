@@ -118,7 +118,8 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             else -> 0.85 - 0.05 * (fc - 28.0) / 7.0
         }
 
-        private val EMPTY = WallOpeningDesign.ReinforcementResult(0.0, 0, 0.0, 0.0, 0.0, true)
+        // Nothing provided, nothing demanded, nothing assessed: null, not true.
+        private val EMPTY = WallOpeningDesign.ReinforcementResult(0.0, 0, 0.0, 0.0, 0.0, null)
     }
 
     private data class Trial(
@@ -280,15 +281,18 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
 
         // ── opening trim bars: 11.7.5.1 ───────────────────────────────────
         val trimBars = if (twoLayers) 2 else 1
+        // 11.7.5.1 sets bars around an opening and their anchorage; it sets no area. So there is no requirement to
+        // compute: areaRequiredMm2 is 0.0 and the verdict is null. It used to report required = provided, which made the
+        // group read as exactly at its limit, and isSafe = true, which was a verdict for a check that never ran.
         val trim = WallOpeningDesign.ReinforcementResult(
             barDiameterMm = 16.0,
             numberOfBars = trimBars,
             spacingMm = 0.0,
             areaProvidedMm2 = trimBars * area(16.0),
-            areaRequiredMm2 = trimBars * area(16.0),
-            isSafe = true
+            areaRequiredMm2 = 0.0,
+            isSafe = null
         )
-        steps.add("Opening trim (${lane.pTrim}): ${trimBars}T16 around the opening on each side, anchored to develop fy at the corners")
+        steps.add("Opening trim (${lane.pTrim}): ${trimBars}T16 around the opening on each side, anchored to develop fy at the corners. A detailing rule: the clause sets no area, so no area is demanded or checked here")
 
         codeNotes.add("${lane.codeName}: the strength input on this screen is the cylinder strength fc' (MPa); no cube-to-cylinder conversion is applied on this lane.")
         codeNotes.add("Analysis model (not a code provision): simply supported lintel strip over the opening, span L = min(pier c/c, Ln + d), uniform factored load; the user confirms the factored load basis on screen.")
@@ -436,7 +440,7 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         val phiMnKNm = PHI_FLEX * provided * fy * (d - aProv / 2.0) / 1e6
 
         return Trial(sd, bd, d, l, mu, if (asReq.isInfinite()) asMin else asReq, asDesign, bars,
-            vuKn, vcN, legs, s, vsProvN, phiVnN, phiMnKNm, ok && bars.isSafe, notes)
+            vuKn, vcN, legs, s, vsProvN, phiVnN, phiMnKNm, ok && bars.isSafe == true, notes)
     }
 
     private fun floorTo5(x: Double) = floor(x / 5.0) * 5.0

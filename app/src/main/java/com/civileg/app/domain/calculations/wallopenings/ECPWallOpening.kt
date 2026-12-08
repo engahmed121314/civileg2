@@ -120,7 +120,8 @@ class ECPWallOpening : WallOpeningDesign {
             else -> 0.155
         }
 
-        private val EMPTY = WallOpeningDesign.ReinforcementResult(0.0, 0, 0.0, 0.0, 0.0, true)
+        // Nothing provided, nothing demanded, nothing assessed: null, not true.
+        private val EMPTY = WallOpeningDesign.ReinforcementResult(0.0, 0, 0.0, 0.0, 0.0, null)
     }
 
     private data class Trial(
@@ -253,6 +254,10 @@ class ECPWallOpening : WallOpeningDesign {
         val asHFace = rhoH * t * 1000.0 / 2.0
         val hSpacing = min(min(15.0 * vDia, 200.0), floorTo5(area(hDia) * 1000.0 / asHFace))
         steps.add("شبكة الحائط (جدول 6-14، ${vRow.ar}): رأسي ${pct(rhoV)}% = ${fmt(asVFace)} مم²/م لكل وجه → Φ${vDia.toInt()}@${fmt(vSpacing)}، أفقي ${pct(rhoH)}% = ${fmt(asHFace)} مم²/م لكل وجه → Φ${hDia.toInt()}@${fmt(hSpacing)}")
+        // The division above is an assumption, and it says so rather than passing for a rule: the engine splits the mesh
+        // area between two faces at every thickness, and the ECP rule that sets when two layers are required has not
+        // been read. No threshold is invented for it here.
+        steps.add("تقسيم الشبكة: المساحة أعلاه مقسومة على 2.0 لكل وجه، أي بافتراض طبقتين من التسليح في كل الأحوال ودون فحص لسماكة الحائط. قاعدة الطبقتين في ECP لم تُقرأ في هذه النسخة، فهذا افتراض وليس بنداً، ولا يُشتق منه حد سماكة.")
 
         // ───────── الحكم الوحيد للصفحة ─────────
         var util = 0.0
@@ -472,7 +477,7 @@ class ECPWallOpening : WallOpeningDesign {
             asFlexural = asFlexural, asMin = asMin, asDesigned = if (asFlexural.isInfinite()) asMin else asDesign,
             shearWidthMm = g, deltaD = deltaD,
             bars = bars, legs = legs, s = s, qu = qu, qumax = qumax, qsu = qsu,
-            mu = mu, qUkn = qU, muMax = muMax, rho = rho, ok = ok && bars.isSafe, notes = notes
+            mu = mu, qUkn = qU, muMax = muMax, rho = rho, ok = ok && bars.isSafe == true, notes = notes
         )
     }
 

@@ -99,12 +99,17 @@ internal object SoilStructureCommon {
         val notes = mutableListOf(codeTitle)
         notes.add("حدود معامل الأمان للانقلاب والانزلاق غير مصدّرة: القيمتان للعلم فقط ولا تدخلان في النتيجة")
         notes.add("المرجع: تصميم القواعد السطحية: F = N/A ± 6M/(B·L²)، الشروط F1 ≤ q_all و F2 > 0")
+        notes.add("الهبوط غير محسوب على هذه الصفحة، والاستقرار الكلي بلا معيار قبول مصدَّر: لا حكم على أي منهما هنا.")
+        notes.add("Settlement is not computed on this page and overall stability has no sourced acceptance criterion: neither carries a verdict here.")
         notes.addAll(codeNotesExtra)
 
         return SoilStructureInteraction.Result(
             bearing = SoilStructureInteraction.BearingResult(pMax, pMin, pAvg, qAllow, bearingOk),
-            settlement = SoilStructureInteraction.SettlementResult(Double.NaN, Double.NaN, true),
-            stability = SoilStructureInteraction.StabilityResult(overturningFS, slidingFS, bearingFS, true),
+            // No settlement is computed on this page and no sourced criterion for overturning or sliding is held, so
+            // neither group carries a verdict. They used to report isSafe = true, which read as two checks passing that
+            // were never run, while the top-level verdict already said overall stability was incomplete.
+            settlement = SoilStructureInteraction.SettlementResult(Double.NaN, Double.NaN, null),
+            stability = SoilStructureInteraction.StabilityResult(overturningFS, slidingFS, bearingFS, null),
             maxSoilPressureKpa = pMax,
             minSoilPressureKpa = pMin,
             isSafe = isSafe,

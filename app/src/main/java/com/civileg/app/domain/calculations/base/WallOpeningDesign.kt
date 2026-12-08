@@ -41,8 +41,16 @@ interface WallOpeningDesign {
         val numberOfBars: Int,
         val spacingMm: Double,
         val areaProvidedMm2: Double,
+        /** The area a calculation demanded. 0.0 when no calculation demands one: a detailing rule sets no area. */
         val areaRequiredMm2: Double,
-        val isSafe: Boolean
+        /**
+         * true = a computed requirement is met, false = it is not, null = nothing was assessed.
+         *
+         * The third state exists because two of the four groups on this page are not calculations: the opening trim is a
+         * detailing rule (11.7.5.1 sets bars and their anchorage, not an area) and an absent group is empty. Reporting
+         * either as true was a flag set for a check that never ran.
+         */
+        val isSafe: Boolean?
     )
 
     /**

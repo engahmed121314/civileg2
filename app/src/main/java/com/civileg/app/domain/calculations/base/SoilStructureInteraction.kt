@@ -35,14 +35,20 @@ interface SoilStructureInteraction {
     data class SettlementResult(
         val totalSettlementMm: Double,   // الهبوط الكلي (mm)
         val allowableSettlementMm: Double, // الهبوط المسموح (mm)
-        val isSafe: Boolean
+        /** true = a settlement was computed and is within its limit, false = it is not, null = no settlement was computed. */
+        val isSafe: Boolean?
     )
 
     data class StabilityResult(
         val factorOfSafetyOverturning: Double,  // معامل الأمان ضد الانقلاب
         val factorOfSafetySliding: Double,      // معامل الأمان ضد الانزلاق
         val factorOfSafetyBearing: Double,      // نسبة الضغط المسموح إلى أقصى ضغط
-        val isSafe: Boolean
+        /**
+         * true = a verdict was formed against sourced acceptance criteria, false = it failed them, null = no verdict is
+         * claimed. The factors above are reported for information; no sourced overturning or sliding criterion is held
+         * here, so this stays null rather than passing for a check.
+         */
+        val isSafe: Boolean?
     )
 
     data class Result(
