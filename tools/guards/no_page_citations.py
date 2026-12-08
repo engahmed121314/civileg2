@@ -20,6 +20,11 @@ this one stops at a single number.
 Known pre-existing citations live in page_citations_baseline.json and must
 burn down. The guard fails on (a) any citation NOT in the baseline and (b) any
 baseline entry that has been fixed - so the baseline can only shrink.
+
+The baseline was recounted once, on 2026-12-08, when the Arabic patterns were
+added: until then the rule had only ever been enforced in English, so 19 lines
+across 6 files had never been counted at all. That recount is the first honest
+count, not a relaxation, and from here the baseline only shrinks.
 """
 import json
 import re
@@ -36,6 +41,15 @@ PATTERNS = [
     re.compile(r"footer\s+\d+[-\u2013]\d+"),
     re.compile(r"(?<![\w.])pp?\.\s*\d+(?:\.\d+)*-\d+"),
     re.compile(r"(?<![\w.])p\.\s?\d{1,3}(?![\d-])"),
+    # Arabic page citations. The app is written in Arabic, so the same rule has
+    # to be enforced in the language the comments are actually written in:
+    #   مطبوع ص.4-8   (printed p. 4-8)
+    #   صفحة 4-10     (page 4-10)
+    #   ص.194         (p.194)
+    re.compile(r"\u0645\u0637\u0628\u0648\u0639\s+\u0635\.\s*\d"),
+    re.compile(r"\u0635\u0641\u062d\u0629\s+\u0631\u0642\u0645"),
+    re.compile(r"\u0635\u0641\u062d\u0629\s+\d"),
+    re.compile(r"\u0635\.\s?\d"),
 ]
 
 
