@@ -185,6 +185,16 @@ class StairViewModel @Inject constructor(
             StairSupportCondition.SIMPLY_SUPPORTED -> "simply supported"
             StairSupportCondition.CONTINUOUS_OVER_LANDING -> "continuous over the landing"
         }
+        val stepModel = r.type == CalculatorEngine.StairType.CANTILEVER ||
+            r.type == CalculatorEngine.StairType.SPIRAL
+        if (stepModel) {
+            // The step models read no support condition. A declaration that arrives with one is shown
+            // with the same qualifier the page uses, never as the basis of this design: the screen
+            // already says "not used by this model", and the sheet must not say it differently.
+            val which = if (r.type == CalculatorEngine.StairType.SPIRAL) "spiral" else "cantilever"
+            return "Declared support: $declared (not used by this model: the $which step model takes no " +
+                "support condition). Analysis model: the $which step model."
+        }
         val model = when (r.analysisStatus) {
             StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> "implemented model for the declared case"
             StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED ->
