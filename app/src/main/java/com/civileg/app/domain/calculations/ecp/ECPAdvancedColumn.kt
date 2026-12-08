@@ -756,12 +756,12 @@ class ECPAdvancedColumn : ColumnDesign {
     }
 
     // ──────────────────────────────────────────────────────────────────────────────
-    // 3) تصميم عمود حلزوني (Spiral Column)  —  ECP 203 البند 4-2-6
+    // 3) تصميم عمود حلزوني (Spiral Column)  —  ECP 203-2025 4-2-1-3 (Eq 4-12-b, 4-12-c)
     //    Spiral Reinforcement Design for Circular Columns
     // ──────────────────────────────────────────────────────────────────────────────
 
     /**
-     * تصميم عمود دائري حلزوني حسب الكود المصري ECP 203 البند 4-2-6
+     * تصميم عمود دائري حلزوني حسب الكود المصري ECP 203-2025 4-2-1-3 (المعادلات 4-12-ب و4-12-ج)
      *
      * يستخدم معامل φ = 0.75 بدلاً من 0.65 للأعمدة العادية
      *
@@ -799,8 +799,11 @@ class ECPAdvancedColumn : ColumnDesign {
 
         // معامل أمان للأعمدة الحلزونية: α_spiral = 0.85 (ECP 203 — sole reduction, no separate φ)
         val ALPHA_SPIRAL = 0.85
-        codeNotes.add("ECP 203 البند 4-2-6: عمود حلزوني (Spiral Column)")
+        codeNotes.add("ECP 203-2025 4-2-1-3: عمود حلزوني (Spiral Column)")
         codeNotes.add(String.format("معامل التخفيض α_spiral = %.2f (بدل 0.80 للأعمدة العادية)", ALPHA_SPIRAL))
+        codeNotes.add("Biaxial bending: a circular section can be bent about both axes. The biaxial interaction of "
+            + "Eq 6-47 with Table 6-12-ج is not checked on this spiral-column path; the axial load and one moment "
+            + "are designed here, so no biaxial verdict is reported.")
 
         val Ag = PI * diameter * diameter / 4.0
         val cover = COVER
@@ -892,7 +895,10 @@ class ECPAdvancedColumn : ColumnDesign {
             effectiveLength = effectiveLength,
             reinforcementResult = reinforcementResult,
             inventoryAnalysis = inventoryAnalysis,
-            biaxialCheck = null,  // circular columns don't have biaxial bending
+            // A circular section can carry a moment about each axis; what it lacks is a distinction between the two
+            // axes, not the second moment. The biaxial interaction check of Eq 6-47 with Table 6-12-ج runs only from
+            // the general path, so it is not performed here, and the absence is reported in the notes below.
+            biaxialCheck = null,
             punchingCheck = null,
             warnings = warnings,
             codeNotes = codeNotes,
