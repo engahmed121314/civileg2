@@ -19,6 +19,20 @@ after it (p.depth, p.weight) is a variable, not a citation, so the pattern
 needs digits; and a dotted or ranged number is left to the pattern below, so
 this one stops at a single number.
 
+Two more shapes were outside the guard until Dec 8, and they were outside it
+for a structural reason: every pattern above is Latin and every one of them
+needs a "p." prefix. So "printed 6-29" and the Arabic page mark (ص 96,
+مطبوع ص.169, ص.197) both passed it, and the app is bilingual - the Arabic half
+of a note can carry a page number while the English half does not.
+
+    printed 6-29      printed 4-43 to 4-47      printed page 4-51
+    ص 96              ص.169                      مطبوع ص.169
+
+The Arabic pattern needs a boundary before the ص so it does not read a ص
+inside a word (نص, خاص) as a page mark, and it accepts both Arabic-Indic and
+Latin digits because the same repo writes both. "printed" is required in the
+Latin shapes: a bare "page 3" is interface prose, not a citation.
+
 Known pre-existing citations live in page_citations_baseline.json and must
 burn down. The guard fails on (a) any citation NOT in the baseline and (b) any
 baseline entry that has been fixed - so the baseline can only shrink.
@@ -46,6 +60,10 @@ PATTERNS = [
     re.compile(r"printed\s+page\s*\d"),
     re.compile(r"printed\s+\d+[-\u2013]\d+"),
     re.compile(r"\u0635\u0641\u062d\u0629\s*\d+[-\u2013]\d+"),
+    # A bare Arabic page mark: ص 96, ص.169, صفحة 4. The lookbehind keeps a ص
+    # inside a word (نص, خاص) from reading as a citation, and the digits may be
+    # Arabic-Indic or Latin because the repo writes both.
+    re.compile(r"(?<![\u0621-\u064A\u064B-\u0652])ص(?:فحة|فحات|\.)?\s*[\u0660-\u06690-9]{1,4}"),
     re.compile(r"PDF\s+p(?:age|p)?\.?\s*\d"),
 ]
 
