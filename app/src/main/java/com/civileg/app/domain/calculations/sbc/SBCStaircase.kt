@@ -290,9 +290,9 @@ class SBCStaircase : StaircaseDesign {
             isSafe = shearSafe,
             description = "SBC 304 22.5.1.2: upper limit on the section size, Vu <= phi(Vc + 0.66 sqrt(fc') b d). It is not the shear strength check; see the next row"
         ))
-        // The yield strength used for shear reinforcement is capped at 420 MPa. SBC 304-CR-18 22.5.3.3, printed
-        // page 174: the values of fy and fyt used to calculate Vs shall not exceed the limits in 20.2.2.4, and
-        // Table 20.2.2.4a, printed page 162, permits 420 MPa for stirrups, ties and hoops in deformed bars; its
+        // The yield strength used for shear reinforcement is capped at 420 MPa. SBC 304-CR-18 22.5.3.3: the values
+        // of fy and fyt used to calculate Vs shall not exceed the limits in 20.2.2.4, and Table 20.2.2.4a permits
+        // 420 MPa for stirrups, ties and hoops in deformed bars; its
         // 550 MPa row is marked Not permitted in the deformed-bar column and is the welded deformed wire value.
         // The flexural steel above keeps the entered fy, which that table allows up to 550 for ordinary members.
         val fyt = minOf(input.fy, 420.0)
