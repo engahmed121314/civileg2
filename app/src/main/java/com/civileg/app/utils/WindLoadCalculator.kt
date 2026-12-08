@@ -6,11 +6,11 @@ import kotlin.math.*
 // Enumerations
 // ============================================================
 
-enum class TerrainCategory(val label: String, val powerExponent: Double, val description: String) {
-    SEA_COAST("Sea Coast", 0.10, "Open sea coast with no obstructions"),
-    OPEN_TERRAIN("Open Terrain", 0.14, "Open terrain with few obstructions"),
-    SUBURBAN("Suburban", 0.22, "Suburban and industrial areas"),
-    URBAN("Urban", 0.33, "Urban areas with closely spaced obstructions")
+enum class TerrainCategory(val label: String, val description: String) {
+    SEA_COAST("Sea Coast", "Open sea coast with no obstructions"),
+    OPEN_TERRAIN("Open Terrain", "Open terrain with few obstructions"),
+    SUBURBAN("Suburban", "Suburban and industrial areas"),
+    URBAN("Urban", "Urban areas with closely spaced obstructions")
 }
 
 enum class BuildingShape(val label: String) {
@@ -60,6 +60,8 @@ data class WindLoadInput(
 data class WindLoadResult(
     val designWindSpeed: Double,             // Vz at top (m/s)
     val designWindPressure: Double,          // pz at top (kN/m²)
+    val exposureLabel: String,               // SBC 301 exposure the Kz values come from, e.g. "Exposure B"
+    val kzAtTop: Double,                     // Kz used at the building height (Table 27-2 note 1)
     val gustFactor: Double,                  // Gf
     val gustFactorBasis: String,             // which basis produced Gf: rigid G = 0.85 or flexible Eq 26-12..26-18
     val externalPressureWindward: Double,    // kN/m²
@@ -81,7 +83,8 @@ data class WindPressureAtHeight(
     val dynamicPressure: Double,             // kN/m²
     val externalPressure: Double,            // kN/m²
     val internalPressure: Double,            // kN/m²
-    val netPressure: Double                  // kN/m²
+    val netPressure: Double,                 // kN/m²
+    val kzUsed: Double                       // the Kz that produced velocity and dynamicPressure here
 )
 
 // ============================================================
@@ -94,16 +97,7 @@ data class WindPressureAtHeight(
  */
 private const val AIR_DENSITY = 1.2            // kg/m³
 private const val DYNAMIC_PRESSURE_COEFF = 0.5 // 0.5 * ρ
-private const val REFERENCE_HEIGHT = 10.0       // m (for terrain multipliers)
-private const val MIN_CALCULATION_HEIGHT = 1.0  // m (minimum z for k2)
-
-// Terrain roughness parameters: (power exponent, gradient height in m)
-private val TERRAIN_PARAMS = mapOf(
-    TerrainCategory.SEA_COAST to Pair(0.10, 250.0),
-    TerrainCategory.OPEN_TERRAIN to Pair(0.14, 300.0),
-    TerrainCategory.SUBURBAN to Pair(0.22, 350.0),
-    TerrainCategory.URBAN to Pair(0.33, 400.0)
-)
+private const val MIN_CALCULATION_HEIGHT = 1.0  // m (minimum z for the turbulence intensity)
 
 // ============================================================
 // WindLoadCalculator
@@ -114,6 +108,17 @@ class WindLoadCalculator {
     // ----------------------------------------------------------
     // Public API
     // ----------------------------------------------------------
+
+    /**
+     * Terrain selection -> SBC 301 exposure. The mapping is the user's selection approximated: sea coast -> D,
+     * open -> C, suburban and urban -> B (two selections share one exposure). This is the only place the
+     * mapping lives, so the Kz a result reports is the Kz the result was computed from.
+     */
+    fun exposureFor(terrain: TerrainCategory): SbcExposure = when (terrain) {
+        TerrainCategory.SEA_COAST -> SbcExposure.D
+        TerrainCategory.OPEN_TERRAIN -> SbcExposure.C
+        TerrainCategory.SUBURBAN, TerrainCategory.URBAN -> SbcExposure.B
+    }
 
     /**
      * Full wind load calculation per standard provisions.
@@ -138,13 +143,9 @@ class WindLoadCalculator {
         }
         // SBC 301-CR-2018, MWFRS Directional Procedure, enclosed / partially enclosed rigid or flexible building (see SbcWind301 for page cites).
         // Interpretation (labelled): building width = dimension normal to the wind (B), building depth = dimension parallel to the wind (L).
-        // Terrain mapping to the code exposure is the user's selection approximated: sea coast -> D, open -> C, suburban and urban -> B.
+        // Terrain mapping to the code exposure is in exposureFor().
         // The importance factor k1 is not applied: SBC 301 takes the risk category into account through the ultimate wind speed V (26.5).
-        val exposure = when (input.terrainCategory) {
-            TerrainCategory.SEA_COAST -> SbcExposure.D
-            TerrainCategory.OPEN_TERRAIN -> SbcExposure.C
-            TerrainCategory.SUBURBAN, TerrainCategory.URBAN -> SbcExposure.B
-        }
+        val exposure = exposureFor(input.terrainCategory)
         val v = input.basicWindSpeed
         val kzt = input.topographyFactor
         val h = input.buildingHeight
@@ -152,9 +153,12 @@ class WindLoadCalculator {
         val lAlong = input.buildingDepth
         val floorHeight = h / input.numberOfFloors
 
-        val zVsHeightProfile = (1..input.numberOfFloors).map { i ->
-            val z = i * floorHeight
-            z to v * sqrt(SbcWind301.kz(exposure, z) * kzt * SbcWind301.KD_BUILDING_MWFRS)
+        // One terrain model: Kz is computed once per level from the SBC 301 exposure and drives both Vz and qz,
+        // so the factor printed beside a pressure is the factor that produced it.
+        val kzPerFloor = (1..input.numberOfFloors).map { i -> SbcWind301.kz(exposure, i * floorHeight) }
+        val zVsHeightProfile = kzPerFloor.mapIndexed { idx, kz ->
+            val z = (idx + 1) * floorHeight
+            z to v * sqrt(kz * kzt * SbcWind301.KD_BUILDING_MWFRS)
         }
         val gustFactor = if (input.isFlexibleStructure)
             SbcWind301.gustFlexible(exposure, v, h, bAcross, lAlong, input.naturalFrequency, input.dampingRatio)
@@ -169,7 +173,8 @@ class WindLoadCalculator {
             )
         else "Rigid: G = 0.85 (SBC 301 26.9.1)"
 
-        val qh = SbcWind301.qz(exposure, h, v, kzt)
+        val kzAtTop = SbcWind301.kz(exposure, h)
+        val qh = SbcWind301.qzFromKz(kzAtTop, v, kzt)
         val cpLee = SbcWind301.cpLeeward(lAlong / bAcross)
         val cpRoof = SbcWind301.cpRoofMostNegative(if (input.roofType == RoofType.FLAT) 0.0 else input.roofSlope, h / lAlong)
         val gcpi = if (input.openingsInWindward) SbcWind301.GCPI_PARTIALLY_ENCLOSED else SbcWind301.GCPI_ENCLOSED
@@ -180,10 +185,11 @@ class WindLoadCalculator {
         val extSide = qh * gustFactor * SbcWind301.CP_SIDE
         val extRoof = qh * gustFactor * cpRoof
 
-        val pressureDistribution = zVsHeightProfile.map { (z, vz) ->
-            val qzz = SbcWind301.qz(exposure, z, v, kzt)
+        val pressureDistribution = zVsHeightProfile.mapIndexed { idx, (z, vz) ->
+            val kz = kzPerFloor[idx]
+            val qzz = SbcWind301.qzFromKz(kz, v, kzt)
             val ext = qzz * gustFactor * SbcWind301.CP_WINDWARD
-            WindPressureAtHeight(z, vz, qzz, ext, internalPressure, ext - internalPressure)
+            WindPressureAtHeight(z, vz, qzz, ext, internalPressure, ext - internalPressure, kz)
         }
         // Whole-building force: windward (qz G Cp) minus leeward (qh G Cp), internal pressure cancels. Tributary height = floor height, z = top of floor.
         var baseShear = 0.0
@@ -202,6 +208,8 @@ class WindLoadCalculator {
         return WindLoadResult(
             designWindSpeed = zVsHeightProfile.lastOrNull()?.second ?: 0.0,
             designWindPressure = qh,
+            exposureLabel = "Exposure ${exposure.label} (SBC 301 Table 26-2)",
+            kzAtTop = kzAtTop,
             gustFactor = gustFactor,
             gustFactorBasis = gustFactorBasis,
             externalPressureWindward = extWindTop,
@@ -216,42 +224,6 @@ class WindLoadCalculator {
             zVsHeightProfile = zVsHeightProfile,
             pressureDistribution = pressureDistribution
         )
-    }
-
-    // ----------------------------------------------------------
-    // Terrain height multiplier k2
-    // ----------------------------------------------------------
-
-    /**
-     * Power-law terrain multiplier: k2 = (z / z_ref) ^ alpha
-     * where alpha is the terrain roughness exponent.
-     * For z < z_ref, linear interpolation from ground level.
-     * For z <= 0, returns a small positive value.
-     */
-    fun getTerrainHeightMultiplier(terrain: TerrainCategory, height: Double): Double {
-        val params = TERRAIN_PARAMS[terrain] ?: TERRAIN_PARAMS[TerrainCategory.SUBURBAN]!!
-        val alpha = params.first
-        val gradientHeight = params.second
-
-        val z = height.coerceAtLeast(0.0)
-
-        return when {
-            z <= MIN_CALCULATION_HEIGHT -> {
-                // Linear ramp from 0 at ground to k2 at MIN_CALCULATION_HEIGHT
-                val k2AtMin = (MIN_CALCULATION_HEIGHT / REFERENCE_HEIGHT).pow(alpha)
-                k2AtMin * (z / MIN_CALCULATION_HEIGHT)
-            }
-            z <= REFERENCE_HEIGHT -> {
-                (z / REFERENCE_HEIGHT).pow(alpha)
-            }
-            z <= gradientHeight -> {
-                (z / REFERENCE_HEIGHT).pow(alpha)
-            }
-            else -> {
-                // Above gradient height → use gradient height value (constant)
-                (gradientHeight / REFERENCE_HEIGHT).pow(alpha)
-            }
-        }
     }
 
     // ----------------------------------------------------------
@@ -550,25 +522,6 @@ class WindLoadCalculator {
         }
         val lnZz0 = ln(z / z0).coerceAtLeast(0.5)
         return (kRough / lnZz0).coerceIn(0.05, 0.40)
-    }
-
-    // ============================================================
-    // Utility: generate k2 table for a given terrain
-    // ============================================================
-
-    /**
-     * Returns a list of (height, k2) pairs at standard heights.
-     * Useful for displaying the terrain profile.
-     */
-    fun getK2Table(terrain: TerrainCategory, maxHeight: Double): List<Pair<Double, Double>> {
-        val step = if (maxHeight <= 20) 2.0 else if (maxHeight <= 100) 5.0 else 10.0
-        val table = mutableListOf<Pair<Double, Double>>()
-        var z = step
-        while (z <= maxHeight + 0.001) {
-            table.add(Pair(z, getTerrainHeightMultiplier(terrain, z)))
-            z += step
-        }
-        return table
     }
 
     // ============================================================
