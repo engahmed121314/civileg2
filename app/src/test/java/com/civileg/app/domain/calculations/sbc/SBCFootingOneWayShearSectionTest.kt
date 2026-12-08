@@ -24,7 +24,7 @@ class SBCFootingOneWayShearSectionTest {
     @Test
     fun oneWayShearUsesSectionAtDFromColumnFace() {
         val r = footing.designIsolatedFooting(
-            25.0, 400.0, 400.0, 400.0, 1792.0, 0.0, 0.0, 562.5, 500.0,
+            20.0, 400.0, 400.0, 400.0, 1792.0, 0.0, 0.0, 562.5, 500.0,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(), null
         )
         assertTrue(

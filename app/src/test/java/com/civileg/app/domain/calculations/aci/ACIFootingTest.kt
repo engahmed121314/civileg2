@@ -23,7 +23,7 @@ class ACIFootingTest {
     }
 
     companion object {
-        private const val FCU = 25.0        // MPa
+        private const val FCU = 20.0        // MPa, f'c (cylinder): the footing engines take the code's own basis
         private const val FY = 400.0        // MPa
         private const val COL_W = 300.0     // mm
         private const val COL_D = 300.0     // mm
@@ -279,7 +279,7 @@ class ACIFootingTest {
     @Test
     fun designIsolatedFooting_goldenVector_squareNoMoment() {
         val result = footing.designIsolatedFooting(
-            25.0, 400.0, 400.0, 400.0, 1500.0, 0.0, 0.0, 200.0, 600.0,
+            20.0, 400.0, 400.0, 400.0, 1500.0, 0.0, 0.0, 200.0, 600.0,
             LoadCombination.DEAD_LIVE, BoundaryConstraints()
         )
         assertEquals(2450.0, result.requiredWidth, 1.0)
@@ -316,7 +316,7 @@ class ACIFootingTest {
     @Test
     fun designCombinedFooting_goldenVector_symmetric() {
         val result = footing.designCombinedFooting(
-            30.0, 400.0, 1400.0, 1400.0, 3000.0, 200.0, 700.0,
+            24.0, 400.0, 1400.0, 1400.0, 3000.0, 200.0, 700.0,
             LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0
         )
         assertEquals(3700.0, result.requiredLength, 1.0)
@@ -349,7 +349,7 @@ class ACIFootingTest {
     @Test
     fun designCombinedFooting_goldenVector_unequalLoads() {
         val result = footing.designCombinedFooting(
-            25.0, 400.0, 2000.0, 900.0, 3600.0, 150.0, 800.0,
+            20.0, 400.0, 2000.0, 900.0, 3600.0, 150.0, 800.0,
             LoadCombination.DEAD_LIVE, 500.0, 500.0, 400.0, 400.0
         )
         assertEquals(5665.5, result.requiredLength, 0.5)

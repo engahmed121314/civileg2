@@ -20,7 +20,7 @@ import org.junit.Test
  *    measured from midspan, and min steel typo 1.33*sqrt(f'c)/fy = 1.63% -> 8389 mm2/m)
  */
 class SBCCombinedFootingHandCheckTest {
-    private val r = SBCFooting().designCombinedFooting(30.0, 400.0, 1500.0, 1000.0, 3000.0,
+    private val r = SBCFooting().designCombinedFooting(24.0, 400.0, 1500.0, 1000.0, 3000.0,
         200.0, 600.0, LoadCombination.DEAD_ONLY, 400.0, 400.0, 400.0, 400.0)
 
     @Test fun geometryAndPressure() {
@@ -51,12 +51,12 @@ class SBCCombinedFootingHandCheckTest {
     //   Vu = 1000 - 276.85*0.8075*0.915 = 795.4 kN -> vu = 795.4e3/(2530*515) = 0.610 MPa (interior assumption gave 0.408)
     //   vc term (c) = 0.083*(2+30*515/2530)*4.899 = 3.30 > 1.617, so phi*vc = 1.2125 MPa
     @Test fun endColumnPunchingStopsAtFootingEdge() {
-        val c = SBCFooting().checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 2100.0)
+        val c = SBCFooting().checkPunchingAtFootingEnd(24.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 2100.0)
         assertEquals(2530.0, c.criticalPerimeter, 0.01)
         assertEquals(0.610, c.appliedShear, 0.003)
         assertEquals(1.2125, c.shearCapacity, 0.002)
         // overhang >= d/2 gives the full 4-sided section
-        val full = SBCFooting().checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1500.0, 276.85, 750.0, 2100.0)
+        val full = SBCFooting().checkPunchingAtFootingEnd(24.0, 400.0, 400.0, 515.0, 1500.0, 276.85, 750.0, 2100.0)
         assertEquals(3660.0, full.criticalPerimeter, 0.01)
         assertEquals(0.673, full.appliedShear, 0.003)
     }
@@ -67,15 +67,15 @@ class SBCCombinedFootingHandCheckTest {
     @Test fun sectionGeometryAroundHalfD() {
         val f = SBCFooting()
         // end overhang 300 >= d/2, width 2100: 4 sides, bo 3660, Vu 768.2 kN, 0.408 MPa
-        f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 300.0, 2100.0).let {
+        f.checkPunchingAtFootingEnd(24.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 300.0, 2100.0).let {
             assertEquals(3660.0, it.criticalPerimeter, 0.01); assertEquals(0.408, it.appliedShear, 0.003)
         }
         // end overhang 200 < d/2: 3 sides, along 857.5, bo = 2*857.5+915 = 2630, Vu 782.8 kN, 0.578 MPa
-        f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 200.0, 2100.0).let {
+        f.checkPunchingAtFootingEnd(24.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 200.0, 2100.0).let {
             assertEquals(2630.0, it.criticalPerimeter, 0.01); assertEquals(0.578, it.appliedShear, 0.003)
         }
         // width 800: both side margins 200 < d/2: no verified method -> assessed = false, reason given (neither PASS nor FAIL)
-        f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1500.0, 276.85, 750.0, 800.0).let {
+        f.checkPunchingAtFootingEnd(24.0, 400.0, 400.0, 515.0, 1500.0, 276.85, 750.0, 800.0).let {
             assertEquals(false, it.assessed)
             // isSafe is not pinned: SBC footing punching answers isSafe = true for a case it declined to check, which is an open row
             // in its own right, and a test that pins today's answer would break the moment that row is settled.
@@ -83,13 +83,13 @@ class SBCCombinedFootingHandCheckTest {
             assertTrue(reason.isNotBlank() && reason.contains("SBC 304 22.6.5.3"))
         }
         // end overhang 150 on that narrow strip: also unsupported
-        f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 800.0).let {
+        f.checkPunchingAtFootingEnd(24.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 800.0).let {
             assertEquals(false, it.assessed)
             // same reason as above: the wording is page copy, the clause number is the load-bearing part.
             assertTrue(it.notAssessedReason.orEmpty().contains("SBC 304 22.6.5.3"))
         }
         // width 915 (margin 257.5 = d/2): not cut, full section
-        f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1500.0, 276.85, 750.0, 915.0).let {
+        f.checkPunchingAtFootingEnd(24.0, 400.0, 400.0, 515.0, 1500.0, 276.85, 750.0, 915.0).let {
             assertEquals(3660.0, it.criticalPerimeter, 0.01); assertEquals(0.673, it.appliedShear, 0.003)
         }
     }
@@ -98,15 +98,15 @@ class SBCCombinedFootingHandCheckTest {
     // Multiple cuts on ONE column's own perimeter (both side edges, or end edge plus a side edge) are not assessed.
     @Test fun oneCutAtEachEndIsAssessedButMultipleCutsAtOneColumnIsNot() {
         val f = SBCFooting()
-        val left = f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 2100.0)
-        val right = f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 2100.0)
+        val left = f.checkPunchingAtFootingEnd(24.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 2100.0)
+        val right = f.checkPunchingAtFootingEnd(24.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 2100.0)
         listOf(left, right).forEach {
             assertEquals(true, it.assessed); assertEquals(2530.0, it.criticalPerimeter, 0.01); assertEquals(0.610, it.appliedShear, 0.003)
         }
         // end edge (150 < d/2) plus both side edges (margin 200 < d/2) on the same column: not assessed
-        f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 800.0).let { assertEquals(false, it.assessed) }
+        f.checkPunchingAtFootingEnd(24.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 800.0).let { assertEquals(false, it.assessed) }
         // both side edges only (end overhang 750 >= d/2): still two cut edges on one column, not assessed
-        f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 750.0, 800.0).let { assertEquals(false, it.assessed) }
+        f.checkPunchingAtFootingEnd(24.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 750.0, 800.0).let { assertEquals(false, it.assessed) }
         // the hand case design has one cut at col 2 only and nothing unassessed
         assertEquals(emptyList<String>(), r.assessmentIncomplete)
     }
