@@ -56,6 +56,7 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.ExportUtils
 import com.civileg.app.utils.SeismicSheetData
+import com.civileg.app.utils.SbcFormulaRows
 import com.civileg.app.utils.captureToAndroidBitmap
 import com.civileg.app.ui.compose.components.charts.SeismicResponseChart
 import com.civileg.app.utils.PdfExportHelper
@@ -1167,11 +1168,19 @@ fun SeismicScreen(
                         Column(modifier = Modifier.padding(12.dp)) {
                             AppText(stringResource(R.string.seismic_reference_equations), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(4.dp))
-                            FormulaItem("V = Sd(T₁) × W")
-                            FormulaItem(stringResource(R.string.seismic_formula_period))
-                            FormulaItem("Fi = (Wi × hi) / Σ(Wj × hj) × V")
-                            FormulaItem(stringResource(R.string.seismic_formula_v))
-                            FormulaItem(stringResource(R.string.seismic_formula_mot))
+                            // The card states the method this lane applied. The ECP rows are the five ECPSeismic
+                            // implements; the SBC rows come from SbcFormulaRows, which carries the clause the SBC
+                            // engine cites for each formula and leaves out the one the engine computes without
+                            // citing a clause. A row from the wrong lane is worse than a missing row.
+                            if (selectedCode == SeismicCodeOption.SBC_301) {
+                                SbcFormulaRows.rows().forEach { FormulaItem(it) }
+                            } else {
+                                FormulaItem("V = Sd(T₁) × W")
+                                FormulaItem(stringResource(R.string.seismic_formula_period))
+                                FormulaItem("Fi = (Wi × hi) / Σ(Wj × hj) × V")
+                                FormulaItem(stringResource(R.string.seismic_formula_v))
+                                FormulaItem(stringResource(R.string.seismic_formula_mot))
+                            }
                         }
                     }
                 }
