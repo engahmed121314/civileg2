@@ -1359,6 +1359,8 @@
     <string name="rebar_excess_ratio">Excess Ratio</string>
     <string name="rebar_top_bar">Top Bar?</string>
     <string name="rebar_confined">Confined?</string>
+    <string name="rebar_clear_cover">Clear cover to the bar (mm)</string>
+    <string name="rebar_clear_spacing">Clear spacing between bars being developed (mm)</string>
     <string name="rebar_dev_len_res">Ld Result</string>
     <string name="rebar_basic_ld">Basic Ld</string>
     <string name="rebar_modified_ld">Modified Ld</string>

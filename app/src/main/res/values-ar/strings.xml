@@ -1354,6 +1354,8 @@
     <string name="rebar_excess_ratio">نسبة الزيادة</string>
     <string name="rebar_top_bar">سيخ علوي؟</string>
     <string name="rebar_confined">محزم؟</string>
+    <string name="rebar_clear_cover">الغطاء الصافي للسيخ (مم)</string>
+    <string name="rebar_clear_spacing">المسافة الصافية بين الأسياخ المطوَّلة (مم)</string>
     <string name="rebar_dev_len_res">نتيجة Ld</string>
     <string name="rebar_basic_ld">Ld الأساسي</string>
     <string name="rebar_modified_ld">Ld المعدل</string>
