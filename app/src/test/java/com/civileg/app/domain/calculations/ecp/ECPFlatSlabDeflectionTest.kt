@@ -77,6 +77,8 @@ class ECPFlatSlabDeflectionTest {
             span = 6000.0, slabThickness = 200.0, fcu = 30.0, fy = 420.0,
             serviceMoment = 15.0, effectiveDepth = 169.0, providedAs = 1000.0
         )
-        assertEquals(r.immediate * 3.0, r.longTerm, 1e-9)
+        // Eq 4-73: alpha = xi/(1 + 50 mu') = 2.0/(1 + 0) = 2.0, so the long-term deflection is (1 + alpha) times
+        // the immediate one, 3.0 x. The immediate term is the engine's number and is not pinned in this test.
+        assertEquals(3.0, r.longTerm / r.immediate, 1e-9)
     }
 }

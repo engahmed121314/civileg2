@@ -115,9 +115,11 @@ class ECPFlatSlabTest {
     fun `table65_interiorBay_columnStripMoments`() {
         // col strip +0.25 M0, -0.45 M0 (Table 6-5)
         val r = flatSlab.design(defaultInput())
-        assertEquals(0.25 * r.panelMomentX, r.columnStripMomentPos, 0.01)
-        assertEquals(0.45 * r.panelMomentX, r.columnStripMomentNeg, 0.01)
-        assertEquals(0.15 * r.panelMomentX, r.middleStripMomentPos, 0.01)
+        // Table 6-5 coefficients on the M0 = 641.6 kN.m pinned in the test above: +0.25 M0 = 160.4,
+        // -0.45 M0 = 288.72, +0.15 M0 = 96.24 kN.m. The coefficients are the table's; the base is pinned above.
+        assertEquals(160.4, r.columnStripMomentPos, 0.2)
+        assertEquals(288.72, r.columnStripMomentNeg, 0.3)
+        assertEquals(96.24, r.middleStripMomentPos, 0.2)
     }
 
     @Test
