@@ -32,9 +32,14 @@ internal object SBCSlabCommon {
 
     data class Loads(val wu: Double, val ws: Double, val text: String)
 
-    /** SBC 304-CR-2018 Table 5.3.1: 1.4D (Eq a) and 1.2D + 1.6L (Eq b). Other combinations are refused, never averaged. */
+    /**
+     * SBC 304-CR-2018 Table 5.3.1: 1.4D (Eq 5.3.1a) and 1.4D + 1.7L + 0.5(Lr or R) (Eq 5.3.1b). Other combinations are
+     * refused, never averaged. The reduced pair 1.2D + 1.6L is footnote [1] of that table: it applies only when a
+     * special inspection professional is employed and approved by the authority having jurisdiction. No input on this
+     * page can establish that, so the reduced pair is not offered.
+     */
     fun loads(dead: Double, live: Double, combo: LoadCombination): Loads = when (combo) {
-        LoadCombination.DEAD_LIVE -> Loads(1.2 * dead + 1.6 * live, dead + live, "wu = 1.2D + 1.6L = ${f(1.2 * dead + 1.6 * live, 2)} kN/m2 (Table 5.3.1)")
+        LoadCombination.DEAD_LIVE -> Loads(1.4 * dead + 1.7 * live, dead + live, "wu = 1.4D + 1.7L = ${f(1.4 * dead + 1.7 * live, 2)} kN/m2 (Table 5.3.1, Eq 5.3.1b)")
         LoadCombination.DEAD_ONLY -> Loads(1.4 * dead, dead, "wu = 1.4D = ${f(1.4 * dead, 2)} kN/m2 (Table 5.3.1)")
         else -> throw IllegalArgumentException(
             "Load combination ${combo.name} is not implemented for this slab kind: use Dead + Live or Dead only / " +
