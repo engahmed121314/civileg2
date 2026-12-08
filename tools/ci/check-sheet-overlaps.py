@@ -15,7 +15,17 @@ and its text, on the character advance the sheet itself wraps to (SheetText.ADVA
 0.62 of the text height). A PDF goes through pdftotext -bbox, so the boxes are the ones the reader
 sees. Overlap is measured as the shared area over the smaller of the two boxes, in per cent.
 
+A PDF's boxes are per page: two boxes on different pages are not in one coordinate space and can
+never overlap. This checker once compared the whole document as one space and reported 61 pairs on a
+six-page report, every one of them a footer at the same height on two different pages. Boxes are now
+keyed by page and only boxes on the same page are compared. A box that hangs past its own page edge
+cannot be placed by that key, so it is reported as a page-edge box rather than dropped; pdftotext
+clips at the media box and drops a word that sits wholly outside it, so what this sees is the
+overhang, not text placed entirely off the sheet.
+
 Exit code: 0 when every file is clean, 1 when any overlap is reported, 2 when a file cannot be read.
+2 is a failure, not a pass: a file this checker could not open was never checked, and a caller that
+treats it as clean is reporting a verdict it does not have.
 """
 import re
 import subprocess
@@ -26,6 +36,7 @@ from pathlib import Path
 
 ADVANCE = 0.62          # SheetText.ADVANCE_PER_HEIGHT: width of a character per unit of text height
 MIN_OVERLAP_PCT = 15.0  # shared area over the smaller box; below this two boxes are touching, not stacked
+PAGE_EDGE_TOL = 1.0     # points a PDF box may hang past its page edge before it is reported
 SCHEDULE_LAYER = re.compile(r"(?i)bbs|schedule|table")
 TOTAL_ROW = re.compile(r"(?i)\btotal\b|grand\s*total|الإجمالي|اجمالي")
 NOTE_MIN_CHARS = 25     # a sentence, not a label
@@ -48,13 +59,17 @@ def overlap_pct(a, b):
 
 
 class Item:
-    """One piece of text with its box, and where it came from in the file."""
+    """One piece of text with its box, and where it came from in the file.
 
-    def __init__(self, text, b, where, layer=""):
+    page is the 1-based page a PDF box sits on, and None for a DXF, whose entities share one space.
+    """
+
+    def __init__(self, text, b, where, layer="", page=None):
         self.text = text
         self.box = b
         self.where = where
         self.layer = layer
+        self.page = page
 
     @property
     def is_schedule(self):
@@ -146,7 +161,7 @@ def dxf_drawing_boxes(path):
 
 
 def pdf_words(path):
-    """Every word with the box the PDF reader sees, via pdftotext -bbox."""
+    """Every word with the box the PDF reader sees, via pdftotext -bbox, and the page it sits on."""
     with tempfile.TemporaryDirectory() as td:
         out = Path(td) / "b.xml"
         r = subprocess.run(["pdftotext", "-bbox", str(path), str(out)],
@@ -154,23 +169,60 @@ def pdf_words(path):
         if r.returncode != 0:
             raise RuntimeError("pdftotext failed: " + (r.stderr or "").strip())
         tree = ET.parse(out)
+    ns = "{http://www.w3.org/1999/xhtml}"
     words = []
-    for pno, page in enumerate(tree.iter("{http://www.w3.org/1999/xhtml}page"), start=1):
-        for w in page.iter("{http://www.w3.org/1999/xhtml}word"):
+    for pno, page in enumerate(tree.iter(ns + "page"), start=1):
+        try:
+            size = (float(page.get("width")), float(page.get("height")))
+        except (TypeError, ValueError):
+            size = (0.0, 0.0)
+        for w in page.iter(ns + "word"):
             t = (w.text or "").strip()
             if not t:
                 continue
             x0, y0 = float(w.get("xMin")), float(w.get("yMin"))
             x1, y1 = float(w.get("xMax")), float(w.get("yMax"))
-            words.append((pno, t, box(x0, y0, x1 - x0, y1 - y0)))
+            words.append({"page": pno, "text": t, "box": box(x0, y0, x1 - x0, y1 - y0),
+                          "page_size": size})
     return words
 
 
+def pdf_page_edges(path):
+    """Word boxes that hang past their own page edge, as items, so they are reported and not dropped.
+
+    A page key can place every box that lies inside its page. A box that crosses the edge is the one
+    case it cannot place, and text running off the sheet is a defect a reader sees: silence about it
+    would be this checker passing over something it never placed.
+    """
+    out = []
+    for w in pdf_words(path):
+        pw, ph = w["page_size"]
+        if pw <= 0 or ph <= 0:
+            continue
+        x0, y0, x1, y1 = w["box"]
+        over = []
+        if x0 < -PAGE_EDGE_TOL:
+            over.append(f"{abs(x0):.1f}pt past the left edge")
+        if y0 < -PAGE_EDGE_TOL:
+            over.append(f"{abs(y0):.1f}pt past the bottom edge")
+        if x1 > pw + PAGE_EDGE_TOL:
+            over.append(f"{x1 - pw:.1f}pt past the right edge")
+        if y1 > ph + PAGE_EDGE_TOL:
+            over.append(f"{y1 - ph:.1f}pt past the top edge")
+        if over:
+            out.append(Item(w["text"], w["box"],
+                            f"{path.name}:page {w['page']} box at ({x0:.0f},{y0:.0f})-({x1:.0f},{y1:.0f}) "
+                            f"on a {pw:.0f}x{ph:.0f} page, " + ", ".join(over),
+                            "page-edge", page=w["page"]))
+    return out
+
+
 def pdf_lines(path):
-    """Words grouped into lines by baseline, so a line of notes is one item, the way a reader sees it."""
+    """Words grouped into lines by baseline on the same page, so a line of notes is one item."""
     words = pdf_words(path)
     lines = []
-    for pno, text, b in words:
+    for w in words:
+        pno, text, b = w["page"], w["text"], w["box"]
         placed = False
         for line in lines:
             if line["page"] == pno and abs(line["y"] - b[1]) <= 1.5:
@@ -189,7 +241,8 @@ def pdf_lines(path):
         x1 = max(w[2][2] for w in line["words"])
         y1 = max(w[2][3] for w in line["words"])
         items.append(Item(text, box(x0, y0, x1 - x0, y1 - y0),
-                          f"{path.name}:page {line['page']} line at y={y0:.0f}", "text"))
+                          f"{path.name}:page {line['page']} line at y={y0:.0f}", "text",
+                          page=line["page"]))
     return items
 
 
@@ -199,13 +252,14 @@ def pdf_word_conflicts(path):
     out = []
     for i in range(len(words)):
         for j in range(i + 1, len(words)):
-            pno_a, ta, ba = words[i]
-            pno_b, tb, bb = words[j]
-            if pno_a != pno_b or ta == tb:
+            a, b = words[i], words[j]
+            if a["page"] != b["page"] or a["text"] == b["text"]:
                 continue
+            ba, bb = a["box"], b["box"]
             pct = overlap_pct(ba, bb)
             if pct >= MIN_OVERLAP_PCT:
-                out.append((pct, ta, tb, f"{path.name}:page {pno_a} at ({ba[0]:.0f},{ba[1]:.0f})"))
+                out.append((pct, a["text"], b["text"],
+                            f"{path.name}:page {a['page']} at ({ba[0]:.0f},{ba[1]:.0f})"))
     out.sort(key=lambda t: -t[0])
     return out
 
@@ -217,11 +271,32 @@ def findings(items):
             a, b = items[i], items[j]
             if a.text == b.text:
                 continue
+            # Two boxes on different pages are in different coordinate spaces: their y values mean
+            # nothing to each other, and comparing them is what produced 61 phantom pairs.
+            if a.page is not None and b.page is not None and a.page != b.page:
+                continue
             pct = overlap_pct(a.box, b.box)
             if pct >= MIN_OVERLAP_PCT:
                 out.append((pct, a, b))
     out.sort(key=lambda t: -t[0])
     return out
+
+
+def print_groups(notes, totals, items):
+    """Print the two sheet questions, and say so when a question had nothing to answer."""
+    for label, group in (("notes", notes), ("schedule total row", totals)):
+        if not group:
+            if label == "notes" or any(it.is_schedule or it.is_total for it in items):
+                print(f"{label}: none")
+            else:
+                # "none" on a sheet with no schedule and no total row would read as a clean schedule.
+                # It is a question this file cannot answer, and it says that instead.
+                print(f"{label}: nothing to check (no total row and no schedule layer in this file)")
+            continue
+        for pct, a, b in group[:20]:
+            print(f"{label}: {pct:.0f}%  A={a.text[:70]!r}  B={b.text[:70]!r}")
+            print(f"    {a.where}")
+            print(f"    {b.where}")
 
 
 def report(path):
@@ -230,16 +305,9 @@ def report(path):
         items = dxf_items(path)
         pairs = findings(items)
         notes = [p for p in pairs if p[1].is_note or p[2].is_note]
-        totals = [p for p in pairs if (p[1].is_total and p[1].is_schedule) or (p[2].is_total and p[2].is_schedule)]
+        totals = [p for p in pairs if p[1].is_total or p[2].is_total]
         print(f"== {path.name}: {len(items)} text lines, {len(pairs)} overlapping pairs")
-        for label, group in (("notes", notes), ("schedule total row", totals)):
-            if not group:
-                print(f"{label}: none")
-                continue
-            for pct, a, b in group[:20]:
-                print(f"{label}: {pct:.0f}%  A={a.text[:70]!r}  B={b.text[:70]!r}")
-                print(f"    {a.where}")
-                print(f"    {b.where}")
+        print_groups(notes, totals, items)
         if len(notes) + len(totals) < len(pairs):
             print(f"other overlapping text pairs: {len(pairs) - len(notes) - len(totals)}")
         # A note laid over the drawing is the other half of the question, and only the DXF can answer
@@ -273,27 +341,26 @@ def report(path):
         items = pdf_lines(path)
         pairs = findings(items)
         words = pdf_word_conflicts(path)
+        edges = pdf_page_edges(path)
+        pages = len({it.page for it in items})
         notes = [p for p in pairs if p[1].is_note or p[2].is_note]
-        totals = [p for p in pairs if (p[1].is_total and p[1].is_schedule) or (p[2].is_total and p[2].is_schedule)]
-        print(f"== {path.name}: {len(items)} text lines, {len(pairs)} overlapping line pairs, "
-              f"{len(words)} word boxes on top of another word")
-        for label, group in (("notes", notes), ("schedule total row", totals)):
-            if not group:
-                print(f"{label}: none")
-                continue
-            for pct, a, b in group[:20]:
-                print(f"{label}: {pct:.0f}%  A={a.text[:70]!r}  B={b.text[:70]!r}")
-                print(f"    {a.where}")
-                print(f"    {b.where}")
+        totals = [p for p in pairs if p[1].is_total or p[2].is_total]
+        print(f"== {path.name}: {len(items)} text lines on {pages} pages, {len(pairs)} overlapping "
+              f"line pairs within a page, {len(words)} word boxes on top of another word, "
+              f"{len(edges)} boxes crossing a page edge")
+        print_groups(notes, totals, items)
         for pct, ta, tb, where in words[:20]:
             print(f"stacked words: {pct:.0f}%  {ta!r} on {tb!r}  ({where})")
+        for e in edges[:20]:
+            print(f"crosses the page edge: {e.text[:50]!r}")
+            print(f"    {e.where}")
         if len(notes) + len(totals) < len(pairs):
             print(f"other overlapping line pairs: {len(pairs) - len(notes) - len(totals)}")
         # A word drawn over another word is the same defect as a line drawn over a line, and in a PDF
         # the two runs often land on one baseline, where line boxes alone cannot see it.
         if words and not (notes or totals):
             print("notes: none at line level, but word boxes are stacked: see the pairs above")
-        return notes or words, totals
+        return notes or words or edges, totals
 
     print(f"{path}: not a .pdf or .dxf")
     return None
@@ -316,12 +383,20 @@ def _self_test():
         out += ["0", "ENDSEC", "0", "EOF"]
         Path(path).write_text("\n".join(out))
 
-    def pdf(path, runs):
-        content = "".join(f"BT /F1 10 Tf 72 {y} Td ({t}) Tj ET\n" for t, y in runs)
-        objs = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>",
-                "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
-                f"<</Length {len(content)}>>\nstream\n{content}endstream",
-                "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"]
+    def pdf_pages(path, pages):
+        """A PDF with one page per entry; each page is a list of (text, y) runs at x=72."""
+        n = len(pages)
+        font = 3 + 2 * n
+        objs = [None] * font
+        objs[0] = "<</Type/Catalog/Pages 2 0 R>>"
+        kids = " ".join(f"{3 + 2 * i} 0 R" for i in range(n))
+        objs[1] = f"<</Type/Pages/Kids[{kids}]/Count {n}>>"
+        for i, runs in enumerate(pages):
+            content = "".join(f"BT /F1 10 Tf 72 {y} Td ({t}) Tj ET\n" for t, y in runs)
+            objs[2 + 2 * i] = (f"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]"
+                               f"/Contents {4 + 2 * i} 0 R/Resources<</Font<</F1 {font} 0 R>>>>>>")
+            objs[3 + 2 * i] = f"<</Length {len(content)}>>\nstream\n{content}endstream"
+        objs[font - 1] = "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"
         body, offs = "%PDF-1.4\n", []
         for i, o in enumerate(objs, start=1):
             offs.append(len(body))
@@ -331,6 +406,9 @@ def _self_test():
         body += "".join(f"{o:010d} 00000 n \n" for o in offs)
         body += f"trailer\n<</Size {len(objs) + 1}/Root 1 0 R>>\nstartxref\n{xref}\n%%EOF\n"
         Path(path).write_text(body)
+
+    def pdf(path, runs):
+        pdf_pages(path, [runs])
 
     note = "Note one: cover to reinforcement is measured to the face of the bar"
     with tempfile.TemporaryDirectory() as td:
@@ -353,6 +431,19 @@ def _self_test():
         ])
         pdf(td / "dirty.pdf", [("Hello overlapping note text", 700), ("Different words drawn on top", 700)])
         pdf(td / "clean.pdf", [("Hello overlapping note text", 700), ("Different words drawn on top", 680)])
+        # The same footer height on two different pages is not an overlap: two pages are two coordinate
+        # spaces. This is the defect the page key fixes, as a fixture.
+        pdf_pages(td / "twopage.pdf", [
+            [("Note on page one: cover to the face of the bar", 800)],
+            [("Note on page two: lap lengths follow the code", 800)],
+        ])
+        pdf_pages(td / "twopage_dirty.pdf", [
+            [("Page one body text, nothing near it", 500)],
+            [("Note one on page two: cover measured to the bar", 500),
+             ("Note two on page two: lap lengths follow the code", 500)],
+        ])
+        # A box that hangs past its page edge cannot be placed by the page key, so it is reported.
+        pdf(td / "edge.pdf", [("Bottom of the sheet running long past the edge", 836)])
 
         def verdict(path):
             suffix = path.suffix
@@ -360,7 +451,7 @@ def _self_test():
                 items = dxf_items(path)
                 pairs = findings(items)
                 notes = [p for p in pairs if p[1].is_note or p[2].is_note]
-                totals = [p for p in pairs if (p[1].is_total and p[1].is_schedule) or (p[2].is_total and p[2].is_schedule)]
+                totals = [p for p in pairs if p[1].is_total or p[2].is_total]
                 drawn = dxf_drawing_boxes(path)
                 over = [n for n in items if n.is_note for b, _ in drawn
                         if min(n.box[2], b[2] + 0.5) - max(n.box[0], b[0] - 0.5) > 0
@@ -369,8 +460,9 @@ def _self_test():
             items = pdf_lines(path)
             pairs = findings(items)
             notes = [p for p in pairs if p[1].is_note or p[2].is_note]
-            totals = [p for p in pairs if (p[1].is_total and p[1].is_schedule) or (p[2].is_total and p[2].is_schedule)]
-            return bool(notes or pdf_word_conflicts(path)), bool(totals), False
+            totals = [p for p in pairs if p[1].is_total or p[2].is_total]
+            edges = pdf_page_edges(path)
+            return bool(notes or pdf_word_conflicts(path) or edges), bool(totals), False
 
         cases = {
             "dirty.dxf": (True, True, False),
@@ -378,6 +470,9 @@ def _self_test():
             "over.dxf": (False, False, True),
             "dirty.pdf": (True, False, False),
             "clean.pdf": (False, False, False),
+            "twopage.pdf": (False, False, False),
+            "twopage_dirty.pdf": (True, False, False),
+            "edge.pdf": (True, False, False),
         }
         for name, want in cases.items():
             got = verdict(td / name)
