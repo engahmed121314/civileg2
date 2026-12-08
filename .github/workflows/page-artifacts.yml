@@ -235,6 +235,6 @@ jobs:
           CODE=${CODE:-3}
           cat "$FILE" 2>/dev/null || echo "no result.txt: the page test never wrote anything"
           if [ "$CODE" != "0" ]; then
-            echo "::error::page ${{ matrix.page }} is not complete (exit $CODE): 0 complete, 2 incomplete, 3 nothing came back, 4 text stacked on text on a tracked sheet, 5 the sheet questions were not answered (the checker was missing, could not read a file, or gave no verdict). See result.txt and 04-overlaps.txt in the artifact."
+            echo "::error::page ${{ matrix.page }} is not complete (exit $CODE): 0 complete, 2 incomplete, 3 nothing came back, 4 text stacked on text on a tracked sheet, 5 the sheet questions were not answered (the checker was missing, could not read a file, or gave no verdict), 6 what this page owes was never declared in tools/ci/page-artifact-contract.txt. See result.txt and 04-overlaps.txt in the artifact."
             exit 1
           fi

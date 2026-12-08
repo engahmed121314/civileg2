@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # One page's device artifacts: run PageArtifactTest for one page id on the connected emulator, pull
-# everything the test wrote out of the app, and check the three files a page needs before it can be
-# called done: the screenshot, the PDF the page exports, and the DXF drawing.
+# everything the test wrote out of the app, and check the files that page owes before it can be called
+# done. What it owes is not a constant list in this script: it is declared per page in
+# tools/ci/page-artifact-contract.txt, and a page with no line there fails rather than passes.
 #
 # Used by .github/workflows/page-artifacts.yml; also runnable by hand where an emulator is up:
 #   bash tools/ci/run-page-artifacts.sh stair
@@ -14,6 +15,8 @@
 #   4  the files are there and the sheet has text stacked on text (a page in SHEET_VERDICT_PAGES)
 #   5  the files are there and the sheet questions were not answered: the checker is missing, it could
 #      not read one of the files (its own exit 2), or it returned a code that is not a verdict
+#   6  what this page owes was never declared: tools/ci/page-artifact-contract.txt is missing, has no
+#      line for this page, or declares that the page owes nothing
 set -uo pipefail
 
 PAGE="${1:?usage: run-page-artifacts.sh <page>}"
@@ -74,13 +77,30 @@ if [ -n "$STAMP" ] && [ "$STAMP" -lt "$ATTEMPT_START_MS" ]; then
 fi
 
 # What a finished page has, in the owner's own words: the calculations, the device screen, the PDF the
-# page exports, the drawing, and a run where an input changed and the page responded. The last two were
-# written by every case and required by none, so a page could pass this gate with an empty view dump and
-# with an input-change probe that never reached the page: 06-input-change.txt says "no numeric input
-# field on the page" and no 04/05 pair is written at all, and the gate called that complete.
-REQUIRED="01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt"
+# page exports, the drawing, and a run where an input changed and the page responded. That requirement is
+# the same for every page, so it lives in one place - tools/ci/page-artifact-contract.txt - and this
+# script asks that file what this page owes instead of carrying its own copy of the list. A page with no
+# line in the file, or a line that says NONE, fails below rather than passing an empty gate: an
+# undeclared page is not a page that owes nothing, it is a page nobody has said what it owes.
+CONTRACT="tools/ci/page-artifact-contract.txt"
+REQUIRED=""
+if [ -f "$CONTRACT" ]; then
+  REQUIRED=$(awk -v p="$PAGE" '$1 == p { $1 = ""; sub(/^[ \t]+/, ""); print; exit }' "$CONTRACT")
+fi
+CONTRACT_CODE=0
+if [ ! -f "$CONTRACT" ]; then
+  CONTRACT_CODE=6
+  echo "::error::$CONTRACT is missing: without it this page's obligations are undeclared"
+elif [ -z "$REQUIRED" ]; then
+  CONTRACT_CODE=6
+  echo "::error::no artifact contract declared for page '$PAGE' in $CONTRACT: an undeclared page cannot be judged complete"
+elif [ "$REQUIRED" = "NONE" ]; then
+  CONTRACT_CODE=6
+  echo "::error::page '$PAGE' is declared as owing no artifacts: a page that owes nothing is either not a page or an abandoned one, and both need a person"
+fi
 MISSING=""
 for f in $REQUIRED; do
+  [ "$f" = "NONE" ] && continue
   [ -s "$OUT/$f" ] || MISSING="$MISSING $f"
 done
 
@@ -115,7 +135,9 @@ fi
 
 RAN=0
 if [ -d "$REPORT" ] && [ -n "$(ls -A "$REPORT" 2>/dev/null)" ]; then RAN=1; fi
-if [ "$TEST_EXIT" -eq 0 ] && [ -z "$MISSING" ]; then
+if [ "$CONTRACT_CODE" -ne 0 ]; then
+  EXIT_CODE=$CONTRACT_CODE
+elif [ "$TEST_EXIT" -eq 0 ] && [ -z "$MISSING" ]; then
   EXIT_CODE=0
 elif [ "$RAN" -eq 0 ]; then
   EXIT_CODE=3
