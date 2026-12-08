@@ -78,9 +78,9 @@ class SolidSlabCodeDivergenceTest {
 
     @Test
     fun `factored panel load is code specific`() {
-        // ECP 203 2-3-1: 1.4D + 1.6L | SBC 304 5.3: 1.2D + 1.6L
+        // ECP 203 2-3-1: 1.4D + 1.6L | SBC 304-CR-18 Table 5.3.1 Eq 5.3.1b: 1.4D + 1.7L | ACI 318 5.3.1: 1.2D + 1.6L
         assertEquals("ECP", 1.4 * 6.0 + 1.6 * 3.0, twoWay(DesignCode.ECP).totalLoad, 1e-9)
-        assertEquals("SBC", 1.2 * 6.0 + 1.6 * 3.0, twoWay(DesignCode.SBC).totalLoad, 1e-9)
+        assertEquals("SBC", 1.4 * 6.0 + 1.7 * 3.0, twoWay(DesignCode.SBC).totalLoad, 1e-9)
         assertEquals("ACI", 1.2 * 6.0 + 1.6 * 3.0, twoWay(DesignCode.ACI).totalLoad, 1e-9)
     }
 
@@ -89,7 +89,7 @@ class SolidSlabCodeDivergenceTest {
         // ECP: ratio = 1.25 -> ECP 203-2020 6-1-2-6-3 / Table 6-1 / Eq 6-8: alpha = 0.5*1.25 - 0.15 = 0.475, beta = 0.35/1.5625 = 0.224; simply supported span -> d = 8 (Eq 6-7a): short 0.475/8 = 0.059375, long 0.224/8 = 0.028.
         // SBC: Mx = wu lx^2/8 (strip, 8.2.1), My = 0.
         val wuEcp = 1.4 * 6.0 + 1.6 * 3.0
-        val wuSbc = 1.2 * 6.0 + 1.6 * 3.0
+        val wuSbc = 1.4 * 6.0 + 1.7 * 3.0
         assertEquals("ECP Mx", 0.059375 * wuEcp * 16.0, twoWay(DesignCode.ECP).momentX, 1e-9)
         assertEquals("ECP My", 0.028 * wuEcp * 25.0, twoWay(DesignCode.ECP).momentY, 1e-9)
         assertEquals("SBC Mx", wuSbc * 16.0 / 8.0, twoWay(DesignCode.SBC).momentX, 1e-9)
@@ -151,7 +151,7 @@ class SolidSlabCodeDivergenceTest {
         val sbc = oneWay(DesignCode.SBC)
         assertEquals("one-way strip has no long-span moment", 0.0, ecp.momentY, 0.0)
         assertEquals("ECP Mu = wu L^2/8", (1.4 * 6.0 + 1.6 * 3.0) * 9.0 / 8.0, ecp.momentX, 1e-9)
-        assertEquals("SBC Mu = wu L^2/8", (1.2 * 6.0 + 1.6 * 3.0) * 9.0 / 8.0, sbc.momentX, 1e-9)
+        assertEquals("SBC Mu = wu L^2/8", (1.4 * 6.0 + 1.7 * 3.0) * 9.0 / 8.0, sbc.momentX, 1e-9)
         // SBC transverse steel: As,min = 0.0018*1000*150 = 270 mm2/m (Table 7.6.1.1, fy 420) needs 12 mm at 113.1*1000/270 = 419 mm,
         // limited to min(4h, 300) = 300 mm (24.4.3.3)
         assertEquals("SBC secondary As,min", 270.0, sbc.safetyChecks.first { it.name.startsWith("Flexure (secondary)") }.limit, 1e-9)
