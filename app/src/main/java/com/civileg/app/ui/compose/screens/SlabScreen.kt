@@ -119,6 +119,7 @@ fun SlabScreen(
 
     var ribWidth by remember { mutableStateOf("100") }
     var ribSpacing by remember { mutableStateOf("500") }
+    var ribSpacingY by remember { mutableStateOf("500") }
 
     val form = rememberFormValidationState()
     val listState = rememberLazyListState()
@@ -467,11 +468,12 @@ fun SlabScreen(
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         ValidatedNumberField(form, "ribWidth", ribWidth, stringResource(R.string.slab_rib_width_mm), { ribWidth = it; touch("ribWidth") }, Modifier.weight(1f))
-                        ValidatedNumberField(form, "ribSpacing", ribSpacing, stringResource(R.string.slab_waffle_spacing_mm), { ribSpacing = it; touch("ribSpacing") }, Modifier.weight(1f))
+                        ValidatedNumberField(form, "ribSpacing", ribSpacing, stringResource(R.string.slab_waffle_spacing_x_mm), { ribSpacing = it; touch("ribSpacing") }, Modifier.weight(1f))
                     }
-                    // One spacing is collected because one is what this page can design and draw. The second
-                    // direction's pitch is not entered and no number on this page uses one.
-                    AppText(stringResource(R.string.slab_waffle_one_spacing_note), fontSize = AppFontSize.Small)
+                }
+                reg("ribSpacingY")
+                item {
+                    ValidatedNumberField(form, "ribSpacingY", ribSpacingY, stringResource(R.string.slab_waffle_spacing_y_mm), { ribSpacingY = it; touch("ribSpacingY") }, Modifier.fillMaxWidth())
                 }
                 reg("columnSize")
                 item {
@@ -515,6 +517,7 @@ fun SlabScreen(
                                 FieldSpec("prestressForce", prestressForce, FieldKind.NON_NEGATIVE, group = "pt"),
                                 FieldSpec("ribWidth", ribWidth, FieldKind.POSITIVE, group = "rib"),
                                 FieldSpec("ribSpacing", ribSpacing, FieldKind.POSITIVE, group = "rib"),
+                                FieldSpec("ribSpacingY", ribSpacingY, FieldKind.POSITIVE, group = "waffle"),
                                 FieldSpec("columnSize", columnSize, FieldKind.POSITIVE, group = "waffle")
                             ) + listOfNotNull(
                                 // Optional: validated only when something is typed.

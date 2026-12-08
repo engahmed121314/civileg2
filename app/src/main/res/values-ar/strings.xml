@@ -1535,8 +1535,8 @@
     <string name="slab_rib_width_mm">عرض العصب (مم)</string>
     <string name="slab_rib_spacing_mm">مسافة الأعصاب (مم)</string>
     <string name="slab_waffle_dims">أبعاد الوافل</string>
-    <string name="slab_waffle_spacing_mm">المسافة بين الأعصاب في الاتجاهين (مم)</string>
-    <string name="slab_waffle_one_spacing_note">مسافة واحدة بين الأعصاب تحكم الاتجاهين في هذه الصفحة: مسافة الاتجاه الثاني غير مُدخلة، والتخطيط والرسم يستخدمان مقاس فراغ واحدًا.</string>
+    <string name="slab_waffle_spacing_x_mm">المسافة X (مم)</string>
+    <string name="slab_waffle_spacing_y_mm">المسافة Y (مم)</string>
     <string name="slab_design_now">تصميم البلاطة الآن</string>
     <string name="slab_equations_title">معادلات التصميم</string>
     <string name="slab_reinforcement_subtitle">تفاصيل التسليح</string>
