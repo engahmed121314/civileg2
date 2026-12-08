@@ -27,7 +27,8 @@ class ECPTank : TankDesign {
         private const val GAMMA_W = 9.81      // وزن وحدة الحجم للماء kN/m³
         private const val CONCRETE_DENSITY = 25.0 // كثافة الخرسانة kN/m³
         /**
-         * ECP 203-2025 Table 2-21: min cover for concrete continuously wet or in contact with water, cast in place, 35 mm.
+         * ECP 203-2025 Table 2-21: min cover for concrete under near-continuous wetting and drying, 35 mm. The
+         * permanently wet row of the same table gives 25 mm, so the row this constant comes from is the wetting-and-drying one.
          */
         internal const val WATER_CONTACT_COVER = 35.0
         /**
@@ -204,8 +205,8 @@ class ECPTank : TankDesign {
 
         // 9. التوصيات
         recommendations.add("استخدام SBR أو Water-stop في المفاصل الإنشائية")
-        recommendations.add("الغطاء ${tankCover(fcu).toInt()}mm: يحكمه جدول 2-21 (خرسانة ملامسة للماء) وهو أكبر من غطاء التحكم في الشروخ (جدول 4-13، القسم 3). تطبيق ${tankCover(fcu).toInt()}mm على كل الأوجه قرار من التطبيق (محافظ) لأن النص قُرئ على أنه يخص وجه الماء فقط. القيمة لخزانات المياه العذبة من القسم 3 فقط")
-        codeNotes.add("Cover ${tankCover(fcu).toInt()} mm: governed by Table 2-21 (concrete in contact with water), which exceeds the crack-control cover (Table 4-13, Section 3). ${tankCover(fcu).toInt()} mm on every face is an app decision (conservative): the print was read as applying to the water-side face only. The value covers fresh-water Section 3 tanks only.")
+        recommendations.add("الغطاء ${tankCover(fcu).toInt()}mm: يحكمه صف البلل شبه المستمر والجفاف في جدول 2-21 (نسبة ماء/أسمنت 0.55، أسمنت 350 كجم/م3، مقاومة 30، غطاء 35 و45 لسابقة الإجهاد)، وهو أكبر من غطاء التحكم في الشروخ (جدول 4-13، القسم 3) وأكبر منه عند كل مقاومة يقبلها المحرك. تطبيق ${tankCover(fcu).toInt()}mm على كل الأوجه قرار من التطبيق (محافظ) لأن النص قُرئ على أنه يخص وجه الماء فقط، ووجه خزان ممتلئ دائمًا يقع تحت صف البلل الدائم في الجدول نفسه ويعطي 25 مم. القيمة لخزانات المياه العذبة من القسم 3 فقط.")
+        codeNotes.add("Cover ${tankCover(fcu).toInt()} mm: the durability row that governs is the near-continuous wetting and drying row of Table 2-21 (w/c 0.55, cement 350 kg/m3, strength 30, cover 35 and 45 for prestressed), which exceeds the crack-control cover (Table 4-13, Section 3) and exceeds it at every fcu this engine accepts. ${tankCover(fcu).toInt()} mm on every face is an app decision (conservative): the print was read as applying to the water-side face only, and the face of a permanently full tank falls under the permanently wet row of the same table, which gives 25 mm. The value covers fresh-water Section 3 tanks only.")
         recommendations.add("معالجة بمياه نظيفة لمدة 7 أيام على الأقل")
         recommendations.add("اختبار التسريب قبل الردم (للخزانات تحت الأرض)")
         if (isUnderground) recommendations.add("توفير طبقة ردم نظيفة حول الخزان")
@@ -528,7 +529,8 @@ class ECPTank : TankDesign {
 
     /**
      * The one cover every tank path uses (design depth, shear depth, bar schedule, sheet and drawing). The code asks for the
-     * crack-control cover (Table 4-13) and the durability cover (Table 2-21) at once, so the larger governs: 35 mm.
+     * crack-control cover (Table 4-13) and the durability cover at once, so the larger governs: 35 mm, which is the
+     * near-continuous wetting and drying row of Table 2-21 (the permanently wet row of the same table gives 25 mm).
      * Applying it on every face is an app decision (conservative): the print was read as applying to the water side only.
      */
     internal fun tankCover(fcu: Double): Double = max(coverSection3(fcu), WATER_CONTACT_COVER)
