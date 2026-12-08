@@ -186,10 +186,11 @@ object WallOpeningDxfSheet {
         }
         lines.add("")
         lines.add("CODE: $codeLabel")
-        // The input is f'cu (cube) on ECP and f'c (cylinder) on ACI/SBC: one number, its meaning
-        // follows the code, and no conversion. The value is the design's own.
+        // The input is fcu (cube) on ECP and f'c (cylinder) on ACI/SBC: one number, its meaning
+        // follows the code, and no conversion. The value is the design's own. ECP writes fcu with no
+        // prime - the prime belongs to the ACI cylinder strength, not to the Egyptian cube strength.
         val strength = if (cubeStrength) {
-            "f'cu = ${n0(inputs.fcu)} MPa (cube)"
+            "fcu = ${n0(inputs.fcu)} MPa (cube)"
         } else {
             "f'c = ${n0(inputs.fcu)} MPa (cylinder)"
         }

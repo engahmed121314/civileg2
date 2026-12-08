@@ -116,7 +116,7 @@ class WallOpeningViewModel @Inject constructor(
                 inputs = geom,
                 result = res,
                 codeLabel = code.version,
-                // The input is f'cu (cube) on ECP and f'c (cylinder) on ACI/SBC, as on the PDF.
+                // The input is fcu (cube) on ECP and f'c (cylinder) on ACI/SBC, as on the PDF.
                 cubeStrength = code == DesignCode.ECP
             ),
             baseName = "Wall_Opening",
@@ -136,8 +136,9 @@ class WallOpeningViewModel @Inject constructor(
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 val code = lastCode
-                // The input is f'cu on ECP and f'c (cylinder) on ACI/SBC; label it honestly.
-                val fcLabel = if (code == DesignCode.ECP) "f'cu" else "f'c"
+                // The input is fcu on ECP and f'c (cylinder) on ACI/SBC; label it honestly. ECP
+                // writes fcu with no prime: the prime belongs to the cylinder strength, not the cube one.
+                val fcLabel = if (code == DesignCode.ECP) "fcu" else "f'c"
                 val drawingBitmap = com.civileg.app.shared.reporting.PdfDrawingGenerator.generateWallOpeningDrawing(
                     wallHeight = geom.wallHeightMm,
                     wallThickness = geom.wallThicknessMm,

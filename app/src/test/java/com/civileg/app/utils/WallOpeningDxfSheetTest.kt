@@ -13,10 +13,10 @@ import org.junit.Test
  *
  * The sheet is built from [WallOpeningDesign.Result.inputs] and the result's bars, so every figure
  * below is a hand figure from the design this test runs (ECP, 6000 x 4200 x 200 wall, opening
- * 1200 x 1800 at 900 from the base and 1500 from the left, cover 30, f'cu 30, fy 420, 40 kNm
+ * 1200 x 1800 at 900 from the base and 1500 from the left, cover 30, fcu 30, fy 420, 40 kNm
  * above the opening) checked twice: once as the engine's field, once as the text on the sheet.
  * The geometry shares no value with the old screen fallbacks (3000 x 250, opening 1000 x 2000 at
- * 800, length 5000, cover 25, f'cu 25, fy 360), so a sheet that fell back to one cannot pass here.
+ * 800, length 5000, cover 25, fcu 25, fy 360), so a sheet that fell back to one cannot pass here.
  */
 class WallOpeningDxfSheetTest {
 
@@ -90,7 +90,9 @@ class WallOpeningDxfSheetTest {
         assertEquals("ECP 203-2025", DesignCode.ECP.version)
         assertTrue(texts.contains("CODE: ECP 203-2025"))
         // One number, its meaning from the code: cube strength on ECP, no conversion.
-        assertTrue(texts.contains("STRENGTH: f'cu = 30 MPa (cube)"))
+        assertTrue(texts.contains("STRENGTH: fcu = 30 MPa (cube)"))
+        // ECP writes fcu with no prime; the prime is the ACI cylinder strength.
+        assertTrue(texts.none { it.contains("f'cu") })
         assertTrue(result.isSafe)
         assertTrue(texts.contains("VERDICT: SAFE"))
     }
