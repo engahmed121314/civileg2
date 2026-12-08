@@ -3690,7 +3690,10 @@ class CalculatorEngine @Inject constructor(
             return ReinforcementBar(
                 numBars = numBars,
                 diameter = dia,
-                spacing = 1000.0 / numBars,
+                // A count spec carries no spacing. 1000/numBars here produced 333 mm for "3Φ28": a spacing the
+                // design never set, printed beside a bar count that is the number of bars over the member, not a
+                // per-metre count. Zero says the spec has no spacing, and barString prints the count.
+                spacing = 0.0,
                 description = spec,
                 weightKg = (areaFinal / 1e6) * 7850.0
             )
@@ -3917,7 +3920,9 @@ class CalculatorEngine @Inject constructor(
             ReinforcementBar(
                 numBars = preferredCount,
                 diameter = preferredDiameter,
-                spacing = 1000.0 / preferredCount,
+                // Same rule as parseBarSpec: a count over the stem is not a per-metre count, so 1000/count was a
+                // spacing nobody set. 0 means the entry carries no spacing.
+                spacing = 0.0,
                 description = res.stemMainRebar,
                 weightKg = (preferredCount * preferredArea / 1e6) * 7850.0
             )
