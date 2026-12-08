@@ -131,6 +131,8 @@ class WallOpeningViewModel @Inject constructor(
                     stirrupDia = res.lintel?.stirrupDiaMm ?: 0.0,
                     stirrupLegs = res.lintel?.stirrupLegs ?: 0,
                     stirrupSpacing = res.lintel?.stirrupSpacingMm ?: 0.0,
+                    trimBarDia = res.openingReinforcement.barDiameterMm,
+                    trimBarCount = res.openingReinforcement.numberOfBars,
                     vMeshDia = res.lintel?.verticalMeshDiaMm ?: 0.0,
                     vMeshSpacing = res.lintel?.verticalMeshSpacingMm ?: 0.0,
                     hMeshDia = res.lintel?.horizontalMeshDiaMm ?: 0.0,

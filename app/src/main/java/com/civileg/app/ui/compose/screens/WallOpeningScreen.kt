@@ -498,6 +498,8 @@ fun WallOpeningScreen(
                             stirrupDia = res.lintel?.stirrupDiaMm ?: 0.0,
                             stirrupLegs = res.lintel?.stirrupLegs ?: 0,
                             stirrupSpacing = res.lintel?.stirrupSpacingMm ?: 0.0,
+                            openingTrimDia = res.openingReinforcement.barDiameterMm,
+                            openingTrimCount = res.openingReinforcement.numberOfBars,
                             verticalMeshSpacing = res.lintel?.verticalMeshSpacingMm ?: 0.0,
                             verticalRowEn = res.lintel?.verticalRowEn ?: "",
                             horizontalMeshDia = res.lintel?.horizontalMeshDiaMm ?: 0.0,
