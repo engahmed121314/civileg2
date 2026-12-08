@@ -27,8 +27,8 @@ class SBCStaircase : StaircaseDesign {
     companion object {
         private const val PHI_FLEXURE = 0.9
         private const val PHI_SHEAR = 0.75
-        private const val GAMMA_D = 1.4       // SBC 304-CR-2018 Table 5.3.1, Eq 5.3.1b
-        private const val GAMMA_L = 1.7       // SBC 304-CR-2018 Table 5.3.1, Eq 5.3.1b
+        private const val GAMMA_D = 1.4       // SBC 304 Table 5.3.1, Eq 5.3.1b
+        private const val GAMMA_L = 1.7       // SBC 304 Table 5.3.1, Eq 5.3.1b
         private const val COVER_INTERIOR = 40.0   // mm - SBC (أعلى من ACI)
         private const val COVER_EXTERIOR = 65.0   // mm - بيئة مالحة
         private const val COVER_COASTAL = 75.0    // mm - مناطق ساحلية
@@ -153,7 +153,7 @@ class SBCStaircase : StaircaseDesign {
         val factoredOnSlope = horizontalLoad * cosTheta
 
         codeNotes.add("Factored horizontal load = ${String.format("%.2f", horizontalLoad)} kN/m²")
-        codeNotes.add("Load factors: 1.4D + 1.7L per SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b; 1.2D + 1.6L only with an approved special inspection professional (note 1)")
+        codeNotes.add("Load factors: 1.4D + 1.7L per SBC 304 Table 5.3.1 Eq 5.3.1b; 1.2D + 1.6L only with an approved special inspection professional (note 1)")
 
         // ========== 4. التحليل الإنشائي ==========
         val span = input.span
@@ -234,14 +234,14 @@ class SBCStaircase : StaircaseDesign {
         if (astRequired < minSteelArea) {
             astRequired = minSteelArea
             codeNotes.add("SBC minimum steel applied: ${String.format("%.0f", minSteelArea)} mm²/m (${String.format("%.4f", minSteelRatio)} × b × h)")
-            codeNotes.add("Minimum steel per SBC 304-CR-2018 Table 7.6.1.1 (one-way slab analogy): ratio ${String.format("%.4f", minSteelRatio)} on the gross area b x h")
+            codeNotes.add("Minimum steel per SBC 304 Table 7.6.1.1 (one-way slab analogy): ratio ${String.format("%.4f", minSteelRatio)} on the gross area b x h")
         }
 
         safetyChecks.add(StairSafetyCheck(
             name = "Flexure (ρ ≤ ρ_max_tc)",
             value = rho, limit = rhoMaxTc, unit = "",
             isSafe = flexureSolutionExists && rho <= rhoMaxTc,
-            description = "SBC 304-CR-18 7.3.3.1 (nonprestressed slabs: epsilon_t >= 0.004). The limit used is the stricter epsilon_t = 0.005 (c/d <= 0.375). 9.3.3.1 applies to beams, not slabs"
+            description = "SBC 304 7.3.3.1 (nonprestressed slabs: epsilon_t >= 0.004). The limit used is the stricter epsilon_t = 0.005 (c/d <= 0.375). 9.3.3.1 applies to beams, not slabs"
         ))
 
         // اختيار حديد رئيسي
@@ -259,7 +259,7 @@ class SBCStaircase : StaircaseDesign {
                 // fixed. Its two hand-check tests pin value = the Table 7.6.1.1 ratio; that fix is not this change.
                 value = minSteelRatio, limit = providedRatioAg, unit = "",
                 isSafe = providedRatioAg >= minSteelRatio - 1e-9,
-                description = "SBC 304-CR-2018 Table 7.6.1.1: As,min = ${"%.4f".format(minSteelRatio)} Ag for fy ${input.fy.toInt()} MPa. Provided ${"%.3f".format(providedRatioAg * 100)}% of b x h; required ${"%.3f".format(minSteelRatio * 100)}%"
+                description = "SBC 304 Table 7.6.1.1: As,min = ${"%.4f".format(minSteelRatio)} Ag for fy ${input.fy.toInt()} MPa. Provided ${"%.3f".format(providedRatioAg * 100)}% of b x h; required ${"%.3f".format(minSteelRatio * 100)}%"
             ))
         }
 
@@ -288,7 +288,7 @@ class SBCStaircase : StaircaseDesign {
             name = "Shear section limit (22.5.1.2)",
             value = adjustedShear, limit = maxShearCapacity, unit = "kN/m",
             isSafe = shearSafe,
-            description = "SBC 304-CR-18 22.5.1.2: upper limit on the section size, Vu <= phi(Vc + 0.66 sqrt(fc') b d). It is not the shear strength check; see the next row"
+            description = "SBC 304 22.5.1.2: upper limit on the section size, Vu <= phi(Vc + 0.66 sqrt(fc') b d). It is not the shear strength check; see the next row"
         ))
         // The yield strength used for shear reinforcement is capped at 420 MPa. SBC 304-CR-18 22.5.3.3, printed
         // page 174: the values of fy and fyt used to calculate Vs shall not exceed the limits in 20.2.2.4, and
@@ -297,7 +297,7 @@ class SBCStaircase : StaircaseDesign {
         // The flexural steel above keeps the entered fy, which that table allows up to 550 for ordinary members.
         val fyt = minOf(input.fy, 420.0)
         if (input.fy > 420.0) {
-            codeNotes.add("Shear reinforcement designed with fyt = 420 MPa: the entered fy = ${input.fy.toInt()} MPa is above the 420 MPa that SBC 304-CR-18 Table 20.2.2.4a permits for stirrups (22.5.3.3)")
+            codeNotes.add("Shear reinforcement designed with fyt = 420 MPa: the entered fy = ${input.fy.toInt()} MPa is above the 420 MPa that SBC 304 Table 20.2.2.4a permits for stirrups (22.5.3.3)")
         }
         val requiredStirrups: String
         val stirrupDiameter: Double
@@ -344,7 +344,7 @@ class SBCStaircase : StaircaseDesign {
             name = "Shear Vu <= phi(Vc + Vs)",
             value = adjustedShear, limit = phiVn, unit = "kN/m",
             isSafe = (Vu / 1000.0) <= phiVn + 1e-9,
-            description = "SBC 304-CR-18 22.5.1.1 and 22.5.5.1(a): Vc = 0.17 lambda sqrt(fc') b d, lambda = 1.0; Vs from the stirrups designed (none when Vu <= phi Vc), phi = 0.75"
+            description = "SBC 304 22.5.1.1 and 22.5.5.1(a): Vc = 0.17 lambda sqrt(fc') b d, lambda = 1.0; Vs from the stirrups designed (none when Vu <= phi Vc), phi = 0.75"
         ))
 
         // ========== 7. فحص الانحراف (SBC = ACI) ==========
@@ -367,9 +367,9 @@ class SBCStaircase : StaircaseDesign {
             value = actualRatio, limit = allowableRatio, unit = "",
             isSafe = deflectionOk,
             description = if (deflectionOk) {
-                "SBC 304-CR-18 Table 7.3.1.1 and 7.3.1.1.1: l/h = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid one-way slab, simply supported l/20 x (0.4+fy/700)); deflection computation may be omitted"
+                "SBC 304 Table 7.3.1.1 and 7.3.1.1.1: l/h = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid one-way slab, simply supported l/20 x (0.4+fy/700)); deflection computation may be omitted"
             } else {
-                "SBC 304-CR-18 Table 7.3.1.1: l/h = ${"%.1f".format(actualRatio)} > ${"%.1f".format(allowableRatio)}; h of at least ${"%.0f".format(minThicknessMm)} mm meets the table, otherwise a computed deflection (7.3.2) is required"
+                "SBC 304 Table 7.3.1.1: l/h = ${"%.1f".format(actualRatio)} > ${"%.1f".format(allowableRatio)}; h of at least ${"%.0f".format(minThicknessMm)} mm meets the table, otherwise a computed deflection (7.3.2) is required"
             }
         ))
 
@@ -395,8 +395,8 @@ class SBCStaircase : StaircaseDesign {
 
         // ========== 9. SBC-specific: ملاحظات البيئة المالحة ==========
         codeNotes.add(CodeReference.SBC.SLAB_ONE_WAY)
-        codeNotes.add("Flexure: strain limit epsilon_t >= 0.005 on the tension steel (SBC 304-CR-2018 7.3.3.1, nonprestressed slabs), phi = 0.9")
-        codeNotes.add("Shear: Vu <= phi(Vc + Vs), Vc = 0.17 lambda sqrt(fc') b d, phi = 0.75 (SBC 304-CR-2018 22.5.1.1 and 22.5.5.1(a))")
+        codeNotes.add("Flexure: strain limit epsilon_t >= 0.005 on the tension steel (SBC 304 7.3.3.1, nonprestressed slabs), phi = 0.9")
+        codeNotes.add("Shear: Vu <= phi(Vc + Vs), Vc = 0.17 lambda sqrt(fc') b d, phi = 0.75 (SBC 304 22.5.1.1 and 22.5.5.1(a))")
         codeNotes.add("Minimum steel ratio 0.0020: see Table 7.6.1.1 note above; no climate-based rule is supplied in the reference")
 
         // ========== 10. فحص زلزالي أساسي ===

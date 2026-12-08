@@ -22,12 +22,12 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         private const val GAMMA_S = 1.15
 
         /**
-         * ECP 203-2025 Table 4-13, "walls and solid slabs" columns, exposure classes 1..4:
+         * ECP 203 Table 4-13, "walls and solid slabs" columns, exposure classes 1..4:
          * fcu <= 25 N/mm2: 20, 25, 30, 40 mm; fcu > 25 N/mm2: 20, 20, 25, 35 mm. The table note also requires cover >= the largest bar diameter,
          * applied by the caller.
          */
         fun slabCover(exposureClass: Int, fcu: Double): Double {
-            require(exposureClass in 1..4) { "Exposure class must be 1 to 4 (ECP 203-2025 Table 4-13)" }
+            require(exposureClass in 1..4) { "Exposure class must be 1 to 4 (ECP 203 Table 4-13)" }
             val high = fcu > 25.0
             return when (exposureClass) {
                 1 -> 20.0
@@ -53,7 +53,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
          */
         fun minSlabThickness(spanMm: Double, condition: com.civileg.app.domain.calculations.base.SlabSupportCondition): Double {
             val ratio = com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.minThicknessRatio(condition)
-                ?: throw IllegalArgumentException("Minimum thickness: no ECP 203-2025 6-2-1-2-1 rule for $condition")
+                ?: throw IllegalArgumentException("Minimum thickness: no ECP 203 6-2-1-2-1 rule for $condition")
             return max(spanMm / ratio, com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.MIN_THICKNESS_FLOOR_MM)
         }
 
@@ -95,7 +95,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         }
 
         /**
-         * Crack-width check exemption, ECP 203-2025 4-3-2-4 item a.1: fy <= 420, exposure class 1 or 2 ("sections one and two"),
+         * Crack-width check exemption, ECP 203 4-3-2-4 item a.1: fy <= 420, exposure class 1 or 2 ("sections one and two"),
          * live load <= 5 kN/m2, solid slab t <= 160 mm. Outside this the crack limit state has to be satisfied by calculation,
          * 4-3-2-2 with Eq 4-83 to 4-85, which is not implemented here; a class 3 or 4 tension face never gets the
          * exemption whatever its thickness.
@@ -106,7 +106,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             if (exposureClass > 2) why += "exposure class $exposureClass"
             if (liveLoad > 5.0) why += "live load > 5 kN/m2"
             if (thicknessMm > 160.0) why += "t > 160 mm"
-            return Exemption(why.isEmpty(), thicknessMm, 160.0, "mm", if (why.isEmpty()) "ECP 203-2025 4-3-2-4 item a.1: fy <= 420, class 1/2, LL <= 5, t <= 160 mm" else "crack-width check required per ECP 203-2025 4-3-2-2, Eq 4-83 to 4-85 (" + why.joinToString(", ") + ") and not implemented")
+            return Exemption(why.isEmpty(), thicknessMm, 160.0, "mm", if (why.isEmpty()) "ECP 203 4-3-2-4 item a.1: fy <= 420, class 1/2, LL <= 5, t <= 160 mm" else "crack-width check required per ECP 203 4-3-2-2, Eq 4-83 to 4-85 (" + why.joinToString(", ") + ") and not implemented")
         }
     }
 
@@ -160,8 +160,8 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         var overReinforced = false
         if (K > K_bal) {
             warnFmt(warnings,
-                "K=%.3f > Kmax=%.3f (ECP 203-2025 جدول 4-1) - مطلوب حديد ضغط، زِد سماكة البلاطة",
-                "K=%.3f > Kmax=%.3f (ECP 203-2025 Table 4-1) - compression steel needed, increase slab thickness", K, K_bal)
+                "K=%.3f > Kmax=%.3f (ECP 203 جدول 4-1) - مطلوب حديد ضغط، زِد سماكة البلاطة",
+                "K=%.3f > Kmax=%.3f (ECP 203 Table 4-1) - compression steel needed, increase slab thickness", K, K_bal)
             overReinforced = true
         }
         
@@ -171,7 +171,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             effectiveDepth * (0.5 + sqrt(0.25 - K / 0.893))
         } else {
             effectiveDepth * 0.7  // over-reinforced: flagged unsafe below
-        })  // z <= 0.95 d, ECP 203-2025 4-1-2-2-a
+        })  // z <= 0.95 d, ECP 203 4-1-2-2-a
         
         // As = Mu / (fy/γs × z) حسب ECP 203
         var astRequired = if (fs > 0 && leverArm > 0) Mu / (fs * leverArm) else 0.0 // mm²/m
@@ -211,7 +211,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
                 "Shear capacity exceeded - increase thickness")
         }
         
-        codeNotes.add(String.format("qcu = %.2f MPa = 0.16 sqrt(fcu/gc), concrete only (ECP 203-2025 4-2-2-2 item 1, Eq 4-29)", qcu))
+        codeNotes.add(String.format("qcu = %.2f MPa = 0.16 sqrt(fcu/gc), concrete only (ECP 203 4-2-2-2 item 1, Eq 4-29)", qcu))
         
         // التحقق من السمك للانحراف
         if (slabThickness < minThickness) {
@@ -413,7 +413,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             // documented two lines up; the row exists.
             SupportCondition.ONE_END_CONTINUOUS -> 35.0
             SupportCondition.CONTINUOUS -> 35.0
-            SupportCondition.CANTILEVER -> throw IllegalArgumentException("Cantilever slab thickness: no ECP 203-2025 clause implemented")
+            SupportCondition.CANTILEVER -> throw IllegalArgumentException("Cantilever slab thickness: no ECP 203 clause implemented")
         }
         return max(span / ratio, 80.0)
     }

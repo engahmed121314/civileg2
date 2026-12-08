@@ -1031,7 +1031,7 @@ class ACIAdvancedSlab {
         // (totalLoad - 0.1 * prestressForce) and report a verdict, which is not a post-tensioned design: it ignores
         // the tendon entirely (Aps, fpu, 20.3.2.3), the service stresses of 24.5, the losses and the secondary moments.
         // It refuses by name instead. Pe is kN per metre of width, as documented on SlabType.PostTensioned.
-        val reason = "Post-tensioned slab is not implemented in the ACI engine: no tendon data (Aps, fpu), no service stresses (24.5), no losses, no secondary moments. Use the SBC page, which computes it per ACI 318-14 / SBC 304-CR-2018 / البلاطة مسبقة الإجهاد غير مطبقة في محرك ACI: استخدم صفحة SBC"
+        val reason = "Post-tensioned slab is not implemented in the ACI engine: no tendon data (Aps, fpu), no service stresses (24.5), no losses, no secondary moments. Use the SBC page, which computes it per ACI 318 / SBC 304 / البلاطة مسبقة الإجهاد غير مطبقة في محرك ACI: استخدم صفحة SBC"
         return SlabDesignResult(
             requiredReinforcement = 0.0,
             providedReinforcement = 0.0,
@@ -1182,11 +1182,10 @@ class ACIAdvancedSlab {
         is SlabType.Solid -> CodeReference.ACI.SLAB_TWO_WAY
         is SlabType.OneWay -> CodeReference.ACI.SLAB_ONE_WAY
         is SlabType.TwoWay -> CodeReference.ACI.SLAB_TWO_WAY
-        is SlabType.PostTensioned -> "ACI 318-14: 8.6, 20.3.2.3, 24.5 (post-tensioned slab)"
+        is SlabType.PostTensioned -> "ACI 318: 8.6, 20.3.2.3, 24.5 (post-tensioned slab)"
         is SlabType.Precast -> "ACI 318: Chapter 16 (Precast Concrete)"
     }
 }
-
 // The ACI page has no sourced deflection calculation. These two notes say what the check needs and that the page
 // does not have it, so the absence of a number is a stated scope rather than a silent gap.
 private const val ACI_DEFLECTION_SCOPE_NOTE_EN =

@@ -271,8 +271,8 @@ object RaftFoundationEngine {
 
         notes += "Conventional (rigid) method, statics only; the raft is taken as stiff compared with the soil, so the contact pressure under it is linear. Punching is checked without shear reinforcement; edge strips and cantilevers are not part of this model."
         when (input.code) {
-            DesignCode.ECP -> notes += "ECP 203-2025 6-7-5: combined footings and rafts follow the relative stiffness of the foundation and the soil (6-7-5-1); the rigid method applies when a 6-7-5-2 condition is met (Kr >= 0.5, Eq 6-60a, or mean column spacing below 1.75/beta, Eq 6-60b), otherwise the raft is flexible and 6-7-5-3 requires an elastic-foundation analysis."
-            DesignCode.SBC -> notes += "SBC 304-CR-2018: a mat foundation is designed per 13.3.4 and Chapter 8 (13.3.4.1); the direct design method is not used (13.3.4.2); the bearing-pressure distribution is consistent with the soil and the structure (13.3.4.3, linear here); minimum reinforcement per 8.6.1.1 (13.3.4.4)."
+            DesignCode.ECP -> notes += "ECP 203 6-7-5: combined footings and rafts follow the relative stiffness of the foundation and the soil (6-7-5-1); the rigid method applies when a 6-7-5-2 condition is met (Kr >= 0.5, Eq 6-60a, or mean column spacing below 1.75/beta, Eq 6-60b), otherwise the raft is flexible and 6-7-5-3 requires an elastic-foundation analysis."
+            DesignCode.SBC -> notes += "SBC 304: a mat foundation is designed per 13.3.4 and Chapter 8 (13.3.4.1); the direct design method is not used (13.3.4.2); the bearing-pressure distribution is consistent with the soil and the structure (13.3.4.3, linear here); minimum reinforcement per 8.6.1.1 (13.3.4.4)."
             else -> {}
         }
         val minT = engine.getMinFootingThickness()
@@ -344,7 +344,7 @@ object RaftFoundationEngine {
             RigidStatus.NOT_RIGID -> ": NEITHER 6-7-5-2 condition is met; the raft is flexible and 6-7-5-3 requires an elastic-foundation analysis; the verdict cannot be SAFE."
             else -> ": the met condition is not enough yet; enter the missing soil value to complete the check (the rigid method applies when EITHER 6-7-5-2 condition is met)."
         }
-        val msg = String.format(java.util.Locale.US, "Rigidity (ECP 203-2025 6-7-5-2): %s%s%s", krPart, spPart, concl)
+        val msg = String.format(java.util.Locale.US, "Rigidity (ECP 203 6-7-5-2): %s%s%s", krPart, spPart, concl)
         return Rigidity(status, krX, krY, krOk, beta, mean, limit, spOk, needK, msg)
     }
 

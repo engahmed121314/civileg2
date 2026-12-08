@@ -290,11 +290,11 @@ object StripFootingEngine {
         notes += "Rigid method: the strip is taken as stiff compared with the soil, so the contact pressure under it is linear; a flexible strip needs an elastic-foundation analysis. Transverse bending uses the largest factored pressure of the strip. Punching is checked without shear reinforcement."
         when (input.code) {
             DesignCode.ECP -> {
-                notes += "Moments are taken at the face of the column or reinforced-concrete wall (ECP 203-2025 6-7-2-2, Fig 6-31-a); one-way shear is taken at d/2 from the face (6-7-2-3-2, Fig 6-33-a)."
-                notes += "Minimum thickness (ECP 203-2025 6-7-1-5): not less than 300 mm and not less than the smaller column dimension."
+                notes += "Moments are taken at the face of the column or reinforced-concrete wall (ECP 203 6-7-2-2, Fig 6-31-a); one-way shear is taken at d/2 from the face (6-7-2-3-2, Fig 6-33-a)."
+                notes += "Minimum thickness (ECP 203 6-7-1-5): not less than 300 mm and not less than the smaller column dimension."
             }
-            DesignCode.SBC -> notes += "SBC 304-CR-2018: a one-way shallow foundation (13.3.2.1); moments at the column or wall face (9.4.2.1); one-way shear at d from the face (9.4.3.2); one-way shear capacity Vc = 0.17 lambda sqrt(f'c) bw d (22.5.5.1); reinforcement distributed uniformly across the whole width (13.3.2.2)."
-            else -> notes += "ACI 318, its provisions read from the SBC 304-CR-2018 text: moments at the column or wall face (9.4.2.1); one-way shear at d from the face (9.4.3.2); one-way shear capacity Vc = 0.17 lambda sqrt(f'c) bw d (22.5.5.1)."
+            DesignCode.SBC -> notes += "SBC 304: a one-way shallow foundation (13.3.2.1); moments at the column or wall face (9.4.2.1); one-way shear at d from the face (9.4.3.2); one-way shear capacity Vc = 0.17 lambda sqrt(f'c) bw d (22.5.5.1); reinforcement distributed uniformly across the whole width (13.3.2.2)."
+            else -> notes += "ACI 318, its provisions read from the SBC 304 text: moments at the column or wall face (9.4.2.1); one-way shear at d from the face (9.4.3.2); one-way shear capacity Vc = 0.17 lambda sqrt(f'c) bw d (22.5.5.1)."
         }
         val rigidity = rigidityCheck(input)
         if (rigidity.note.isNotBlank()) notes += rigidity.note
@@ -370,7 +370,7 @@ object StripFootingEngine {
             RigidStatus.NOT_RIGID -> ": NEITHER 6-7-5-2 condition is met; the strip is flexible and 6-7-5-3 requires an elastic-foundation analysis; the verdict cannot be SAFE."
             else -> ": the met condition is not enough yet; enter the missing soil value to complete the check (the rigid method applies when EITHER 6-7-5-2 condition is met)."
         }
-        val msg = String.format(java.util.Locale.US, "Rigidity (ECP 203-2025 6-7-5-2): %s%s%s", krPart, spPart, concl)
+        val msg = String.format(java.util.Locale.US, "Rigidity (ECP 203 6-7-5-2): %s%s%s", krPart, spPart, concl)
         return Rigidity(status, kr, krOk, beta, mean, limit, spOk, needK, msg)
     }
 }

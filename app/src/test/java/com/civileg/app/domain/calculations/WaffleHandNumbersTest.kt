@@ -133,7 +133,7 @@ class WaffleHandNumbersTest {
         // Vu = 2.7722 x 7.5 / 2 = 10.396 kN; Vc = 0.16 sqrt(30 / 1.5) x 150 x 219 / 1000 = 23.506 kN;
         // utilization = 10.396 / 23.506 = 0.4423.
         val open = ecp.design(page.copy(ribHeight = 250.0))
-        val shear = row(open, "Rib Y: shear (ECP 203-2025 Eq 4-29)")
+        val shear = row(open, "Rib Y: shear (ECP 203 Eq 4-29)")
         assertEquals(0.4423, shear.calculated, 1e-3)
         assertEquals(1.0, shear.limit, 0.0)
         assertTrue(shear.passed)
@@ -182,7 +182,7 @@ class WaffleHandNumbersTest {
         // Nothing for the rib card to print as a bar schedule.
         assertEquals("no bars", WaffleSlabDesign.ribBarText(rib))
         // The row that carries the refusal names the clause, and it carries the pair that decided it.
-        val limit = row(result, "Rib X: Mu <= Mumax, web alone, flange not counted (ECP 203-2025 Eq 4-4, Table 4-1)")
+        val limit = row(result, "Rib X: Mu <= Mumax, web alone, flange not counted (ECP 203 Eq 4-4, Table 4-1)")
         assertEquals(71.35, limit.calculated, 0.02)
         assertEquals(41.03, limit.limit, 0.02)
         assertFalse(limit.passed)
@@ -207,7 +207,7 @@ class WaffleHandNumbersTest {
         assertEquals(4, rib.flexureReinforcement.bars)
         assertEquals(16, rib.flexureReinforcement.diameter)
         assertEquals(246.5, rib.ribEffectiveDepthMm, 0.05)
-        val limit = row(result, "Rib Y: Mu <= Mumax, web alone, flange not counted (ECP 203-2025 Eq 4-4, Table 4-1)")
+        val limit = row(result, "Rib Y: Mu <= Mumax, web alone, flange not counted (ECP 203 Eq 4-4, Table 4-1)")
         assertEquals(45.99, limit.calculated, 0.02)
         assertEquals(34.45, limit.limit, 0.02)
         assertFalse(limit.passed)

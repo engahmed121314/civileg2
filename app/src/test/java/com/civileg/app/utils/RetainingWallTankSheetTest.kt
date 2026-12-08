@@ -115,7 +115,7 @@ class RetainingWallTankSheetTest {
         assertTrue("full sheet must carry the bar schedule", all.contains("BAR SHAPES"))
         assertTrue("full sheet must carry the earth pressure", all.contains("KA=0.333"))
         assertTrue("full sheet must carry the bearing note", all.contains("QMAX=180 kPa"))
-        assertTrue("full sheet must carry the cover clause", all.contains("ACI 318-14 TABLE 20.6.1.3.1"))
+        assertTrue("full sheet must carry the cover clause", all.contains("ACI 318 TABLE 20.6.1.3.1"))
     }
 
     @Test
@@ -129,7 +129,7 @@ class RetainingWallTankSheetTest {
         assertTrue(sec.contains("WATER-STOP AT WALL-BASE JOINT"))
         assertTrue(rein.contains("BAR SHAPES") && !rein.contains("WATER LEVEL"))
         assertTrue(all.contains("BAR SHAPES") && all.contains("WATER LEVEL"))
-        assertTrue(all.contains("ECP 203-2025 TABLE 4-13"))
+        assertTrue(all.contains("ECP 203 TABLE 4-13"))
     }
 
     @Test

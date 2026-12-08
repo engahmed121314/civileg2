@@ -75,13 +75,13 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         // with fy above 700. A rib given a value outside those grades is refused here, before any limit is
         // computed, instead of being designed as if the section had a grade the code does not list.
         require(fy <= 240.0 || fy >= 350.0) {
-            "ECP 203-2025 clause 2-5-2-1 lists no bar grade between 240 and 350 N/mm2 " +
+            "ECP 203 clause 2-5-2-1 lists no bar grade between 240 and 350 N/mm2 " +
                 "(plain 240; ribbed 350, 400, 420, 500, 600, 700): fy = $fy N/mm2 is not a code grade / " +
                 "البند 2-5-2-1: لا توجد درجة حديد بين 240 و350 N/mm2 (أملس 240؛ مشرشر 350، 400، 420، 500، 600، 700)، " +
                 "والقيمة fy = $fy N/mm2 ليست درجة مدرجة"
         }
         require(fy <= 700.0) {
-            "ECP 203-2025 Table 2-13 permits no concrete grade with fy above 700 N/mm2: fy = $fy N/mm2 is not a code grade / " +
+            "ECP 203 Table 2-13 permits no concrete grade with fy above 700 N/mm2: fy = $fy N/mm2 is not a code grade / " +
                 "جدول 2-13: لا توجد درجة خرسانة مسموحة مع حديد تتجاوز قيمته 700 N/mm2، والقيمة fy = $fy N/mm2 ليست درجة مدرجة"
         }
         InputGuard.positive("ribWidth", ribWidth)
@@ -104,7 +104,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         val failedCheckReasons = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         // Edition named by the clauses this engine implements (Eq 4-1/4-2, 4-9, 4-29, Tables 4-1 and 4-10 of ECP 203-2025), not the 2020 case-review constant.
-        codeNotes.add("ECP 203-2025 limit-state rib estimate; γc=$GAMMA_C, γs=$GAMMA_S embedded, no φ factors")
+        codeNotes.add("ECP 203 limit-state rib estimate; γc=$GAMMA_C, γs=$GAMMA_S embedded, no φ factors")
         codeNotes.add("Geometry inputs: cover ${coverMm.toInt()} mm to link outside, ${linkDiaMm.toInt()} mm link, ${mainBarDiaMm.toInt()} mm main bars — caller inputs or interface defaults, not code minima")
 
         // Bar surface/bond classification is an explicit input. fy alone does
@@ -136,7 +136,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         val asCalc: Double
         if (disc < 0.0) {
             flexureSafe = false
-            flexureFailedCheck = "flexure, applied moment exceeds the web resistance, ECP 203-2025 Eq. 4-1/4-2"
+            flexureFailedCheck = "flexure, applied moment exceeds the web resistance, ECP 203 Eq. 4-1/4-2"
             asCalc = Double.POSITIVE_INFINITY
             warnH(warnList, "Flexure inadequate: applied Mu exceeds the singly reinforced web resistance per Eq. 4-1/4-2 — enlarge rib")
         } else {
@@ -164,8 +164,8 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             val cOverD = asRequired * fyd / blockK / (0.8 * d)
             if (cOverD > cMaxOverD) {
                 flexureSafe = false
-                flexureFailedCheck = "ductility c/d ${String.format("%.3f", cOverD)} > $cMaxText, ECP 203-2025 Table 4-1"
-                warnH(warnList, "Rib exceeds the ductility neutral-axis limit: c/d = ${String.format("%.3f", cOverD)} > $cMaxText (ECP 203-2025 Table 4-1) — enlarge rib")
+                flexureFailedCheck = "ductility c/d ${String.format("%.3f", cOverD)} > $cMaxText, ECP 203 Table 4-1"
+                warnH(warnList, "Rib exceeds the ductility neutral-axis limit: c/d = ${String.format("%.3f", cOverD)} > $cMaxText (ECP 203 Table 4-1) — enlarge rib")
             }
         }
 
@@ -189,8 +189,8 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             val cOverDAdopted = asProvided * fyd / blockK / (0.8 * d)
             if (cOverDAdopted > cMaxOverD) {
                 flexureSafe = false
-                flexureFailedCheck = "adopted layout ductility c/d ${String.format("%.3f", cOverDAdopted)} > $cMaxText, ECP 203-2025 Table 4-1"
-                warnH(warnList, "Adopted layout $nBars × ${mainBarDiaMm.toInt()} mm raises c/d to ${String.format("%.3f", cOverDAdopted)} > $cMaxText (ECP 203-2025 Table 4-1) although the required area passed — enlarge rib; compression reinforcement not modelled")
+                flexureFailedCheck = "adopted layout ductility c/d ${String.format("%.3f", cOverDAdopted)} > $cMaxText, ECP 203 Table 4-1"
+                warnH(warnList, "Adopted layout $nBars × ${mainBarDiaMm.toInt()} mm raises c/d to ${String.format("%.3f", cOverDAdopted)} > $cMaxText (ECP 203 Table 4-1) although the required area passed — enlarge rib; compression reinforcement not modelled")
             }
         }
 
@@ -263,8 +263,8 @@ class ECPHordiSlabDesign : HordiSlabDesign {
 
         // The remaining failed checks, named from the same booleans that set assessedFailure. The
         // flexure name is the one this engine already builds for the utilisation display.
-        if (!flexureSafe) failedCheckReasons.add(flexureFailedCheck ?: "Flexural check failed (ECP 203-2025 rib section)")
-        if (!shearSafe) failedCheckReasons.add("Concrete-only shear check failed, ECP 203-2025 §4-2-2-1-6-د-2 / Eq. 4-29")
+        if (!flexureSafe) failedCheckReasons.add(flexureFailedCheck ?: "Flexural check failed (ECP 203 rib section)")
+        if (!shearSafe) failedCheckReasons.add("Concrete-only shear check failed, ECP 203 §4-2-2-1-6-د-2 / Eq. 4-29")
         if (!areaSufficient) failedCheckReasons.add("Adopted main bars provide less than the calculated required steel area")
 
         if (!areaSufficient) warnH(warnList, "Adopted main bars provide less than the calculated required steel area")
@@ -286,7 +286,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             bondClassAssessed = bondAssessed,
             barBondClass = barBondClass,
             serviceabilityAssessed = serv.evaluated, // the Ln/t ratio was computed
-            serviceabilityCodeAcceptance = serv.assessed, // true here: ECP 203-2025 Table 4-10 has a ribbed-slab row
+            serviceabilityCodeAcceptance = serv.assessed, // true here: ECP 203 Table 4-10 has a ribbed-slab row
             assessedFailure = !(flexureSafe && shearSafe && areaSufficient) || (serv.assessed && !serv.safe),
             failedCheckReasons = failedCheckReasons,
             // the 2.0 at the utilizationRatio line is a marker only when it is the value actually chosen

@@ -530,7 +530,7 @@ class ColumnViewModel @Inject constructor(
                 fyMpa = snap.fy,
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
-                    "Bar values: SBC 304-CR-2018 Table 25.3.1 (foot hook 12 db), Table 25.3.2 (tie 135 deg hook), 25.5.5.1(a) (compression lap, greater of 0.071 fy db and 300 mm); ECP 203-2025 column detailing: printed (6-4-7)",
+                    "Bar values: SBC 304 Table 25.3.1 (foot hook 12 db), Table 25.3.2 (tie 135 deg hook), 25.5.5.1(a) (compression lap, greater of 0.071 fy db and 300 mm); ECP 203 column detailing: printed (6-4-7)",
                     "Cut lengths PRELIMINARY (foot hook plus clear height plus lap). Steel cost NOT ISSUED"
                 ),
                 // Warnings change how a reader uses the sheet; the code notes stay in the report.
@@ -641,10 +641,10 @@ class ColumnViewModel @Inject constructor(
                     "Design Code" to codeName,
                     "Load Combination" to snap.loadCombination.name,
                     "Load Combination Source" to when {
-                        snap.loadCombination == LoadCombination.DEAD_LIVE && snap.designCode == DesignCode.ECP -> "ECP 203-2025 Eq 3-1: U = 1.4 D + 1.6 L"
+                        snap.loadCombination == LoadCombination.DEAD_LIVE && snap.designCode == DesignCode.ECP -> "ECP 203 Eq 3-1: U = 1.4 D + 1.6 L"
                         snap.loadCombination == LoadCombination.DEAD_LIVE && snap.designCode == DesignCode.ACI -> "ACI 318 clause 5.3: U = 1.2 D + 1.6 L"
-                        snap.loadCombination == LoadCombination.DEAD_LIVE && snap.designCode == DesignCode.SBC -> "SBC 304-CR-2018 Table 5.3.1: U = 1.4 D + 1.7 L"
-                        snap.loadCombination == LoadCombination.DEAD_ONLY && snap.designCode == DesignCode.ECP -> "ECP 203-2025 Eq 3-1 with L = 0: U = 1.4 D"
+                        snap.loadCombination == LoadCombination.DEAD_LIVE && snap.designCode == DesignCode.SBC -> "SBC 304 Table 5.3.1: U = 1.4 D + 1.7 L"
+                        snap.loadCombination == LoadCombination.DEAD_ONLY && snap.designCode == DesignCode.ECP -> "ECP 203 Eq 3-1 with L = 0: U = 1.4 D"
                         else -> "Selected combination of the code: U = ${snap.gammaD} D + ${snap.gammaL} L"
                     }
                 )

@@ -222,7 +222,7 @@ class ECPDoublyReinforcedBeam {
             // Apply minimum steel
             if (asReq < asMinValue) {
                 asReq = asMinValue
-                warnings.add("Minimum reinforcement applied per ECP 203-2025 Eq 4-9")
+                warnings.add("Minimum reinforcement applied per ECP 203 Eq 4-9")
             }
 
             // Neutral axis depth for current reinforcement
@@ -265,7 +265,7 @@ class ECPDoublyReinforcedBeam {
         }
 
         // ========== DOUBLY REINFORCED DESIGN ==========
-        warnings.add("K > K_bal: Compression steel required per ECP 203-2025 4-2-1-2-4-د")
+        warnings.add("K > K_bal: Compression steel required per ECP 203 4-2-1-2-4-د")
 
         // Check d - d' for effective compression steel action
         val leverArmExcess = d - dPrime

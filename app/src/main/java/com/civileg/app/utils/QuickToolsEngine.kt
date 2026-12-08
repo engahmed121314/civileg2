@@ -187,7 +187,7 @@ object QuickToolsEngine {
                 val ldBasic = (fy * topBarFactor / (divider * sqrt(fc))) * d
                 val minLd = max(300.0, ldBasic)
                 val m = minLd / d
-                Triple(minLd, m, "SBC 304-2018: Section 25.4 criteria with ψt=${topBarFactor}")
+                Triple(minLd, m, "SBC 304: Section 25.4 criteria with ψt=${topBarFactor}")
             }
         }
 

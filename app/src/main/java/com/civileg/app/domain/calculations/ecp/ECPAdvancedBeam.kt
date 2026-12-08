@@ -192,11 +192,11 @@ class ECPAdvancedBeam {
         slabCountedOnShear: Boolean
     ): FlangeWidth {
         require(adjacentBeamsSpacingMm > 0.0) {
-            "adjacent beam spacing is required: ECP 203-2025 clause 6-3-1-8 caps the effective flange width at b plus half that spacing"
+            "adjacent beam spacing is required: ECP 203 clause 6-3-1-8 caps the effective flange width at b plus half that spacing"
         }
         if (slabCountedOnShear) {
             require(flangeThickness >= MIN_SLAB_ON_SHEAR) {
-                "slab counted on shear: ECP 203-2025 clause 6-3-1-8 requires a slab thickness of at least $MIN_SLAB_ON_SHEAR mm"
+                "slab counted on shear: ECP 203 clause 6-3-1-8 requires a slab thickness of at least $MIN_SLAB_ON_SHEAR mm"
             }
         }
         val l2 = spanMm * continuity.l2Factor
@@ -293,7 +293,7 @@ class ECPAdvancedBeam {
         )
         val beff = flange.value
 
-        codeNotes.add("ECP 203-2025: clause 6-3-1-8, ${FlangeEquation.T_SECTION.clauseRef} (effective flange width, ${continuity.label})")
+        codeNotes.add("ECP 203: clause 6-3-1-8, ${FlangeEquation.T_SECTION.clauseRef} (effective flange width, ${continuity.label})")
         codeNotes.add(flange.note)
 
         if (beff < flangeWidth) {
@@ -527,7 +527,7 @@ class ECPAdvancedBeam {
         )
         val beff = flange.value
 
-        codeNotes.add("ECP 203-2025: clause 6-3-1-8, ${FlangeEquation.L_SECTION.clauseRef} (L-section effective flange width, ${continuity.label})")
+        codeNotes.add("ECP 203: clause 6-3-1-8, ${FlangeEquation.L_SECTION.clauseRef} (L-section effective flange width, ${continuity.label})")
         codeNotes.add(flange.note)
 
         if (beff < flangeWidth) {
@@ -720,7 +720,7 @@ class ECPAdvancedBeam {
         }
         val spanToDepthRatio = span * 1000.0 / depth
 
-        codeNotes.add("ECP 203-2025 6-2-6 (printed pp.6-40, 6-41): Deep Beam Design")
+        codeNotes.add("ECP 203 6-2-6 (printed pp.6-40, 6-41): Deep Beam Design")
         codeNotes.add("L/d = ${"%.2f".format(spanToDepthRatio)} ${if (spanToDepthRatio < 4.0) "→ Deep Beam (L/d < 4)" else "→ NOT a Deep Beam (L/d ≥ 4)"}")
 
         if (spanToDepthRatio >= 4.0) {
@@ -810,7 +810,7 @@ class ECPAdvancedBeam {
             stirrupSpacing = spacing_v,
             isSafe = isShearSafe,
             utilizationRatio = Vu / maxVn,
-            codeNotes = listOf("Deep beam shear per ECP 203-2025 6-2-6 (printed pp.6-40, 6-41)")
+            codeNotes = listOf("Deep beam shear per ECP 203 6-2-6 (printed pp.6-40, 6-41)")
         )
 
         // ── الانحراف غير حرج للكمرات العميقة ──
@@ -822,7 +822,7 @@ class ECPAdvancedBeam {
             ratio = 0.0,
             isSafe = true,
             message = "الانحراف غير حرج للكمرة العميقة (L/d < 4)",
-            recommendation = "Deflection is not critical for deep beams per ECP 203-2025 6-2-6"
+            recommendation = "Deflection is not critical for deep beams per ECP 203 6-2-6"
         )
 
         val flexureResult = ReinforcementResult(
@@ -1398,7 +1398,7 @@ class ECPAdvancedBeam {
                 stirrupAreaPerLeg = 0.0, stirrupSpacing = 200.0, additionalLongitudinalArea = 0.0,
                 longitudinalBars = 0, longitudinalDiameter = 0.0,
                 aoh = g.aoh, ao = g.ao, ph = g.ph, isSafe = true,
-                codeReference = "ECP 203-2025 Eq 4-28: qtu = ${"%.3f".format(r.qtu)} <= ${"%.3f".format(r.qtuNeglectLimit)} N/mm2, torsion neglected",
+                codeReference = "ECP 203 Eq 4-28: qtu = ${"%.3f".format(r.qtu)} <= ${"%.3f".format(r.qtuNeglectLimit)} N/mm2, torsion neglected",
                 warnings = warnings
             )
         }
@@ -1407,7 +1407,7 @@ class ECPAdvancedBeam {
             stirrupAreaPerLeg = PI * r.stirrupDia * r.stirrupDia / 4.0, stirrupSpacing = r.stirrupSpacing,
             additionalLongitudinalArea = r.aslDesign, longitudinalBars = r.longBars, longitudinalDiameter = r.longDia,
             aoh = g.aoh, ao = g.ao, ph = g.ph, isSafe = r.combinedOk,
-            codeReference = "ECP 203-2025 Eq 4-57, 4-58, 4-60, 4-62, 4-63 (printed 4-43 to 4-47)",
+            codeReference = "ECP 203 Eq 4-57, 4-58, 4-60, 4-62, 4-63 (printed 4-43 to 4-47)",
             warnings = warnings
         )
     }
@@ -1459,7 +1459,7 @@ class ECPAdvancedBeam {
             requiredLength = ld_final,
             availableLength = effectiveAvailable,
             isSafe = ld_final <= effectiveAvailable,
-            codeReference = "ECP 203-2025 4-2-5-1 (printed 4-50), section 4-2-5-1 (printed 4-50), Tables 4-7/4-8/4-9"
+            codeReference = "ECP 203 4-2-5-1 (printed 4-50), section 4-2-5-1 (printed 4-50), Tables 4-7/4-8/4-9"
         )
     }
 

@@ -85,7 +85,7 @@ class StripSampleUiTest {
         }
         k.step("4-sbc") {
             k.tapClickable(k.L("Saudi Code")); design("4")
-            k.expect("4", "SBC 304-CR-2018: a one-way shallow foundation (13.3.2.1)", "M+ 90 / M- 420 kN.m")
+            k.expect("4", "SBC 304: a one-way shallow foundation (13.3.2.1)", "M+ 90 / M- 420 kN.m")
             k.expectAbsent("4", "Rigid-method check (6-7-5-2)")
         }
         k.step("5-aci") {

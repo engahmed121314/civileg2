@@ -29,7 +29,7 @@ object SBC304Engine {
      */
     fun designBeamFlexure(input: ACI318Engine.ACIBeamFlexureInput): ACI318Engine.ACIBeamFlexureResult {
         val result = ACI318Engine.designBeamFlexure(input)
-        return result.copy(codeReference = "SBC 304-2018 Cl. 22.2")
+        return result.copy(codeReference = "SBC 304 Cl. 22.2")
     }
 
     /**
@@ -37,6 +37,6 @@ object SBC304Engine {
      */
     fun checkBeamShear(input: ACI318Engine.ACIBeamShearInput): ACI318Engine.ACIBeamShearResult {
         val result = ACI318Engine.checkBeamShear(input)
-        return result.copy(codeReference = "SBC 304-2018 Cl. 22.5")
+        return result.copy(codeReference = "SBC 304 Cl. 22.5")
     }
 }
