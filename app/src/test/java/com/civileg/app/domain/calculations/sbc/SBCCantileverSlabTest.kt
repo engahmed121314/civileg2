@@ -39,7 +39,13 @@ class SBCCantileverSlabTest {
     fun lengthSensitivity_momentGrowsWithLengthSquared() {
         val a = run(l = 1.5)
         val b = run(l = 3.0)
-        assertEquals(4.0, mu(b) / mu(a), 1e-6)
+        // mu = wu l^2/2 with wu = 1.4*5 + 1.7*3 = 12.1 (SBC 304 Table 5.3.1 Eq 5.3.1b) and nothing added to the
+        // moment: 12.1*1.5^2/2 = 13.6125 and 12.1*3.0^2/2 = 54.45. The note prints two decimals, so the text
+        // carries 13.61 and 54.45, and the ratio of those two prints is 4.000734753857458: the moments
+        // themselves are exactly in the ratio 4, and 1e-6 on the ratio of two two-decimal prints was an
+        // assertion about the note's formatting, not about the model. Both moments are pinned instead.
+        assertEquals(13.61, mu(a), 0.0)
+        assertEquals(54.45, mu(b), 0.0)
         val heavyA = run(h = 300.0, l = 2.0, dead = 8.0, live = 5.0)
         val heavyB = run(h = 300.0, l = 3.0, dead = 8.0, live = 5.0)
         assertTrue(heavyB.flexureResult.requiredReinforcement > heavyA.flexureResult.requiredReinforcement)
