@@ -23,7 +23,7 @@ class ACIFootingOneWayShearTest {
     @Test
     fun oneWayShearUsesSectionAtDFromColumnFace() {
         val r = footing.designIsolatedFooting(
-            25.0, 400.0, 400.0, 400.0, 1747.2, 0.0, 0.0, 500.0, 500.0,
+            20.0, 400.0, 400.0, 400.0, 1747.2, 0.0, 0.0, 500.0, 500.0,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(), null
         )
         assertTrue(

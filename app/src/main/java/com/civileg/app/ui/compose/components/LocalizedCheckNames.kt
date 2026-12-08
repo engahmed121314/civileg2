@@ -17,11 +17,16 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Sliding FS" to R.string.check_sliding_fs,
     "Bearing" to R.string.check_bearing,
     "Soil Bearing" to R.string.check_bearing,
+    "Minimum Thickness - 300 mm floor" to R.string.check_min_thickness_floor,
+    "Minimum Thickness - smaller column dimension" to R.string.check_min_thickness_column,
     "Stem Flexure" to R.string.check_stem_flexure,
     "Shear" to R.string.check_shear,
     "One-Way Shear" to R.string.check_one_way_shear,
     "Punching Shear" to R.string.check_punching_shear,
     "Flexure Steel" to R.string.check_flexure_steel,
+    // The isolated footing's steel row is named for the comparison it makes (provided against required), because its
+    // value is the provided steel and its limit is the requirement, the reverse of the rows above it.
+    "Reinforcement Provided vs Required" to R.string.check_reinf_provided_vs_required,
     "Strap Beam Shear" to R.string.check_strap_beam_shear,
     "Hoop Tension Stress" to R.string.check_hoop_tension,
     "Uplift Safety Factor" to R.string.check_uplift,

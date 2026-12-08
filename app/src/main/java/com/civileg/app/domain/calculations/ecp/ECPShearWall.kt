@@ -46,7 +46,7 @@ class ECPShearWall : ShearWallDesign {
         private const val RHO_V_MIN = 0.0025   // min vertical reinforcement ratio
         private const val RHO_H_MIN = 0.0025   // min horizontal reinforcement ratio
 
-        // ECP 203-2025 4-2-2-1-6 item (هـ), printed page 4-23: "يجب ألا تؤخذ قيمة إجهاد الخضوع لصلب
+        // ECP 203-2025 4-2-2-1-6 item (هـ): "يجب ألا تؤخذ قيمة إجهاد الخضوع لصلب
         // التسليح الجذعي أكبر من ٤٢٠ ن/مم2" - the yield stress of web reinforcement steel shall not be taken
         // greater than 420 N/mm2. One value, with no bar-type condition in that item.
         private const val FY_WEB_MAX = 420.0
@@ -155,8 +155,8 @@ class ECPShearWall : ShearWallDesign {
         }
         // shearOk follows the assessed check only: Eq 6-65 with the entered effective depth. No row ran, no pass.
         val shearOk = ws != null && ws.qu <= ws.qumax + 1e-9
-        codeNotes.add(String.format("Horizontal: %dΦ%d @ %d mm c/c (As = %.0f mm², req = %.0f mm²)",
-            horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
+        codeNotes.add(String.format("Horizontal: %s, both faces (As = %.0f mm², req = %.0f mm²)",
+            BarDensity.label(horzRebar.spacing.toDouble(), horzRebar.diameter.toDouble(), horzRebar.spacingAtMaximum),
             horzRebar.providedArea, horzRebar.requiredArea))
 
         // Minimum-steel ratios are met by construction (see minVerticalRatio / minHorizontalRatio).
@@ -197,7 +197,7 @@ class ECPShearWall : ShearWallDesign {
         }
         if (input.wallType != WallType.ORDINARY) {
             unassessed.add("Minimum flexural strength (6-8-3-4 c): the required strength is not computed on this page")
-            unassessed.add("End-zone tie diameter: not defined, so the 24 x tie diameter term of s0 is not applied (6-8-3-3-3 d)")
+            unassessed.add("End-zone tie diameter: not defined, so the 24 x tie diameter term of s0 in 6-8-2-3-2 is not applied (6-8-3-3-3 d)")
         }
         if (input.wallType == WallType.ORDINARY) {
             // ECP 203-2025 6-5-1-1 / 6-5-3: wall thickness >= 120 mm.
@@ -431,7 +431,7 @@ class ECPShearWall : ShearWallDesign {
         val Lw = input.wallLength
         val bw = input.wallThickness
         val fcu = input.fcu
-        // Capped at 420 N/mm2 for the shear steel only: ECP 203-2025 4-2-2-1-6 item (هـ), printed page 4-23.
+        // Capped at 420 N/mm2 for the shear steel only: ECP 203-2025 4-2-2-1-6 item (هـ).
         // The flexural and vertical steel of the wall keep the entered fyv.
         val fyv = minOf(input.fyv, FY_WEB_MAX)
         val Vu = input.shearForce       // kN
@@ -522,11 +522,14 @@ class ECPShearWall : ShearWallDesign {
         }
         val provAsBe = beBarCount * PI * beBarDia * beBarDia / 4
 
-        // Ties: 6-8-3-3-3 (d) refers to the column-tie rule of 6-8-2-2-3 (item أ):
+        // Ties: 6-8-3-3-3 (d) is a pure referral. It states no tie spacing of its own: the concentrated
+        // vertical bars are tied with ties meeting 6-8-2-3-2, and the whole spacing rule lives in that
+        // clause, item (ي):
         // s0 = min(bar-dia term, 24 x tie dia, half the smaller section dimension, 150 mm).
-        // The clause gives the bar-dia term as 8 x the smallest bar dia for 420 steel and 6 x for 500 steel,
-        // and states nothing between the two grades. The next-higher grade is used, as elsewhere in this
-        // package: 8 up to and including 420, 6 above it. The 6 branch is the smaller, tighter spacing.
+        // The referred column rule gives the bar-dia term as 8 x the smallest bar dia, flat, with no
+        // grade condition. The 8 at 420 steel / 6 at 500 steel split is the beam clause's (6-8-2-3-1 e),
+        // not this one: the app applies it here as its own conservative choice, since a spacing tighter
+        // than the clause demands is always permitted. The 6 branch is the smaller, tighter spacing.
         // The tie-diameter rule below is the app's: UNVERIFIED, listed in the patch notes.
         // The 24 x tie-diameter term is in the clause and is not applied because the tie diameter is not an
         // input: the value is an upper bound on s0.
@@ -612,14 +615,16 @@ class ECPShearWall : ShearWallDesign {
 
     /** Picks the smallest bar (from [dias], >= minDia) whose area at the maximum permitted spacing gives the
      *  required area per curtain; if none does, the largest bar at a reduced spacing. No spacing is invented. */
-    private fun pickCurtain(areaPerMeterPerCurtain: Double, sMax: Double, minDia: Double, dias: List<Double>): Pair<Double, Double> {
+    private fun pickCurtain(areaPerMeterPerCurtain: Double, sMax: Double, minDia: Double, dias: List<Double>): BarSelection {
         val ok = dias.filter { it >= minDia }
         for (dia in ok) {
-            if (PI * dia * dia / 4.0 * 1000.0 / sMax >= areaPerMeterPerCurtain) return Pair(dia, sMax)
+            // The minimum steel is met at the maximum spacing, so the spacing here is the code maximum and not a
+            // demand: the label says so, because a density printed beside it would otherwise read as a designed layout.
+            if (PI * dia * dia / 4.0 * 1000.0 / sMax >= areaPerMeterPerCurtain) return BarSelection(dia, sMax, true)
         }
         val dia = ok.last()
         val s = Math.floor(PI * dia * dia / 4.0 * 1000.0 / areaPerMeterPerCurtain / 5.0) * 5.0
-        return Pair(dia, s.coerceAtLeast(50.0))
+        return BarSelection(dia, s.coerceAtLeast(50.0), false)
     }
 
     /**
@@ -635,14 +640,17 @@ class ECPShearWall : ShearWallDesign {
         val reqTotal = minVerticalRatio(input) * bw * Lw                       // mm2
         val perCurtainPerM = minVerticalRatio(input) * bw * 1000.0 / 2.0         // mm2/m
         val sMax = if (input.wallType == WallType.ORDINARY) 250.0 else 200.0
-        val (dia, s) = pickCurtain(perCurtainPerM, sMax, 10.0, SMALL_BAR_DIAMETERS)
+        val sel = pickCurtain(perCurtainPerM, sMax, 10.0, SMALL_BAR_DIAMETERS)
+        val dia = sel.diameter
+        val s = sel.spacing
         val perCurtain = Math.floor((Lw - 2 * input.clearCover) / s).toInt() + 1
         val bars = 2 * perCurtain
         val prov = bars * PI * dia * dia / 4.0
         return RebarResult(
             bars = bars, diameter = dia.toInt(), spacing = s.toInt(),
             providedArea = prov, requiredArea = reqTotal,
-            ratio = if (reqTotal > 0) prov / reqTotal else 1.0
+            ratio = if (reqTotal > 0) prov / reqTotal else 1.0,
+            spacingAtMaximum = sel.spacingAtMaximum
         )
     }
 
@@ -684,13 +692,18 @@ class ECPShearWall : ShearWallDesign {
         val minDia = if (ordinary) max(8.0, 0.25 * vert.diameter) else 10.0
         val sMax = if (ordinary) min(15.0 * vert.diameter, 200.0) else 200.0
         val reqPerM = max(minHorizontalRatio(input), shearRatio) * bw * 1000.0   // mm2/m, both faces
-        val (dia, s) = pickCurtain(reqPerM / 2.0, sMax, minDia, listOf(8.0) + SMALL_BAR_DIAMETERS)
-        val perM = 2 * Math.ceil(1000.0 / s).toInt()
+        val sel = pickCurtain(reqPerM / 2.0, sMax, minDia, listOf(8.0) + SMALL_BAR_DIAMETERS)
+        val dia = sel.diameter
+        val s = sel.spacing
+        // Bars per metre of wall height, both faces: the density the layout delivers, not a rounded-up count. The
+        // printed label states it, so a reader cannot divide the wall length by a spacing and get a different number.
+        val perM = 2 * BarDensity.barsThatFit(s)
         val prov = 2.0 * PI * dia * dia / 4.0 * 1000.0 / s
         return RebarResult(
             bars = perM, diameter = dia.toInt(), spacing = s.toInt(),
             providedArea = prov, requiredArea = reqPerM,
-            ratio = if (reqPerM > 0) prov / reqPerM else 1.0
+            ratio = if (reqPerM > 0) prov / reqPerM else 1.0,
+            spacingAtMaximum = sel.spacingAtMaximum
         )
     }
 

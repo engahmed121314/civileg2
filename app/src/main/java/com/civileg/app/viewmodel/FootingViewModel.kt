@@ -205,8 +205,12 @@ class FootingViewModel @Inject constructor(
                 lengthMm = res.length,
                 thicknessMm = res.thickness,
                 coverMm = res.coverMm,
-                barDiaMm = res.barDiameter.toDouble(),
-                barSpacingMm = res.reinforcementBottom.spacing,
+                // The DXF sheet's mark 1 runs along the width (the short direction) and mark 2 along the length (the
+                // long one), the reverse of the screen drawing's axes, so each mark takes its own direction's bars.
+                barDiaMm = (res.barDiameterY ?: res.barDiameter).toDouble(),
+                barSpacingMm = res.spacingY ?: res.reinforcementBottom.spacing,
+                barDiaMmMark2 = res.barDiameter.toDouble(),
+                barSpacingMmMark2 = res.reinforcementBottom.spacing,
                 columnWidthMm = res.column1Size.first,
                 columnDepthMm = res.column1Size.second,
                 fyMpa = solved?.fy ?: 0.0,
@@ -218,9 +222,9 @@ class FootingViewModel @Inject constructor(
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Cover ${res.coverMm.toInt()} mm from the calc",
-                    "Bar values: SBC 304-CR-2018 Table 25.3.1 (90 deg hook 12 db, bend 6 db)",
-                    "Same bars both directions (the calc gives one spacing)",
-                    "Pile and footing calcs, bearing and punching are assessed on the result page, not by this drawing. Cut lengths PRELIMINARY; steel cost NOT ISSUED"
+                    footingBarValuesNote(res.code),
+                    "Each direction carries its own designed bars: mark 1 along the width, mark 2 along the length",
+                    "Pile and footing calcs, bearing and punching are assessed on the result page, not by this drawing. Cut lengths PRELIMINARY"
                 )
             )
         }
@@ -296,8 +300,8 @@ class FootingViewModel @Inject constructor(
                         rebarXDia = res.barDiameter.toDouble(),
                         rebarXSpacing = res.reinforcementBottom.spacing,
                         rebarYCount = res.barsY,
-                        rebarYDia = res.barDiameter.toDouble(),
-                        rebarYSpatial = res.reinforcementBottom.spacing,
+                        rebarYDia = (res.barDiameterY ?: res.barDiameter).toDouble(),
+                        rebarYSpatial = res.spacingY ?: res.reinforcementBottom.spacing,
                         footingType = res.type.displayName,
                         cover = res.coverMm,
                         soilPressureMax = res.soilPressure,
@@ -345,7 +349,11 @@ class FootingViewModel @Inject constructor(
                     "Bars X" to "${res.barsX} Ø${res.barDiameter}",
                     "Bars Y" to "${res.barsY} Ø${res.barDiameter}",
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
-                    "Bar bending schedule" to "cutting lengths (bends, hooks, anchorage, laps) have no verified code basis, so the schedule is not produced",
+                    // The row used to say the schedule is not produced, on a report whose drawing page prints it, and to say its
+                    // cutting lengths had no verified basis, which was untrue of the laps. It now states what each length rests
+                    // on and which part is the app's own, so a reviewer can check it instead of taking it on trust.
+                    "Bar bending schedule" to "issued on the drawing page of this report. A cut length is the bar cover to cover with a 90 deg hook of 12 db at each end; the hook is an app assumption and no clause is held for hook geometry",
+                    "Bar bending schedule laps" to "ECP design: 1.3 x the ECP 203-2025 4-2-5-4-1 development length (Eq 4-66 / 4-67, Tables 4-7 to 4-9) where a bar exceeds the 12 m stock, and a bar over 32 mm there is not lap spliced and the sheet says so. Non-ECP design: no lap is computed, so a bar longer than the stock is not split",
                     "Net bar lengths" to com.civileg.app.domain.calculations.utils.BbsGenerator.footingNetLengthNote(res),
                     "Steel Weight (${com.civileg.app.domain.calculations.base.FootingSteelBasis.NOTE})" to "${String.format("%.1f", res.steelWeight)} kg",
                     // Efficiency and Optimal were unassessed defaults (100% / Yes) printed beside an UNSAFE verdict
@@ -368,7 +376,8 @@ class FootingViewModel @Inject constructor(
                             notAssessed = it.notAssessed,
                             // The same sentence the card prints: the report is the copy that gets filed.
                             reason = it.reason,
-                            direction = it.direction
+                            direction = it.direction,
+                            basis = it.basis
                         )
                     },
                     isSafe = res.isSafe,
@@ -396,4 +405,17 @@ class FootingViewModel @Inject constructor(
             }
         }
     }
+}
+
+/**
+ * The drawing note that says where the hook and bend values come from. Only an SBC design may cite the SBC table;
+ * on an ECP or ACI design the same 12 db hook and 6 db bend are the app's own default, and the note says so
+ * instead of printing another code's table on a sheet whose cover names this one. No ECP clause is cited here
+ * because none is held for hook geometry.
+ */
+internal fun footingBarValuesNote(code: com.civileg.app.domain.entities.DesignCode): String {
+    if (code == com.civileg.app.domain.entities.DesignCode.SBC) {
+        return "Bar values: SBC 304-CR-2018 Table 25.3.1 (90 deg hook 12 db, bend 6 db)"
+    }
+    return "Bar values: 90 deg hook 12 db, bend 6 db. App assumption, not a code requirement"
 }

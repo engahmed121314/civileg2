@@ -101,10 +101,10 @@ fun ProfessionalColumnDrawing(
     InputGuard.positive("cover", cover)
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    // ECP 203-2020: φ = 0.87, min ρ = 0.008, γ_c = 1.5
-    // ACI 318-19:  φ = 0.65 (tied), 0.75 (spiral), min ρ = 0.01
-    // SBC 304-2018: adopts ACI φ factors with SBC material safety format
-    val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
+    // ECP 203: φ = 0.87, min ρ = 0.008, γ_c = 1.5
+    // ACI 318:  φ = 0.65 (tied), 0.75 (spiral), min ρ = 0.01
+    // SBC 304: adopts ACI φ factors with SBC material safety format
+    val codeLabel = designCode.version  // e.g. "ECP 203 (edition not verified)"
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
     val lbl = ColDwgLabels(
@@ -360,12 +360,16 @@ private fun DrawScope.draw3DElevation(
     // ── Ties (purple horizontal lines) ─────────────────────────────────
     if (zones.isNotEmpty()) {
         val covOff = cover.toFloat() * scale * 0.4f
-        zones.forEach { zone ->
+        zones.filter { it.spacing > 0.0 }.forEach { zone ->
             // Convert mm from bottom to screen coordinates (oy is top)
             val zStartScreen = oy + h - (zone.endLocation.toFloat() / colH.toFloat()) * h
             val zEndScreen = oy + h - (zone.startLocation.toFloat() / colH.toFloat()) * h
+            // A zone with no spacing has no tie level to step by: nothing is drawn for it. Stepping by a zero here
+            // left the loop below never advancing, which is a hang, not a wrong number. Unreachable from the column
+            // path today because the column engine builds no stirrup zones; kept for the next producer of zones,
+            // which would inherit the hang rather than a wrong number. Not dead code.
             val zStep = (zone.spacing.toFloat() / colH.toFloat()) * h
-            
+
             var ty = zEndScreen
             while (ty > zStartScreen + 1f) {
                 if (ty in oy..(oy + h)) {
@@ -379,7 +383,9 @@ private fun DrawScope.draw3DElevation(
             }
         }
     } else {
-        val numTies = (colH / tieSpacing).toInt().coerceIn(3, 20)
+        // No substituted tie count: a zero spacing draws no ties, where the 3..20 clamp used to draw 20 ties at a
+        // spacing the design never set.
+        val numTies = if (tieSpacing > 0.0) (colH / tieSpacing).toInt().coerceIn(3, 20) else 0
         val step = h / (numTies + 1)
         val covOff = cover.toFloat() * scale * 0.4f
         for (i in 1..numTies) {
@@ -576,8 +582,11 @@ private fun DrawScope.drawTieDetailInset(
     else drawTieDetailZoom(left + ip, top + ip, width - 2 * ip, height - 2 * ip - 20f,
         colW, colD, bars, tieDia, tieSpacing, cover, sectionType)
 
-    val spacingLabel = if (isSpiral) "pitch = ${spiralPitch.toInt()} mm" else "s = ${tieSpacing.toInt()} mm"
-    drawLabel(spacingLabel, left + width / 2f, top + height - 8f, 20f, true)
+    // The label is drawn only when there is a spacing to state; "s = 0 mm" would be a claim the design did not make.
+    if (isSpiral || tieSpacing > 0.0) {
+        val spacingLabel = if (isSpiral) "pitch = ${spiralPitch.toInt()} mm" else "s = ${tieSpacing.toInt()} mm"
+        drawLabel(spacingLabel, left + width / 2f, top + height - 8f, 20f, true)
+    }
     drawLabel(if (isSpiral) lbl.spiralDetail else lbl.tieDetail, left + 6f, top + 18f, 20f, false)
 }
 

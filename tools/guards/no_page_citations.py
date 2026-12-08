@@ -8,7 +8,9 @@ numbers and table numbers stay - they are how a check is traced to its source.
 The shapes a page citation takes in this repo:
 
     (printed p.3-5)      printed pp.6-61/6-62      p.16.1-26
-    PDF page 79          footer 5-3               p.169
+    PDF page 79          footer 5-3               printed page 4-23
+    printed 4-19         printed 4-43 to 4-47      PDF p.4-6
+    صفحة 4-10            صفحة 3-3               p.169
 
 The last shape is a bare "p." followed by digits. It was outside the guard
 until Dec 7, and ten files were carrying eighteen of them - the guard was
@@ -16,6 +18,11 @@ teaching the safe phrasings rather than the rule. A bare "p." with a letter
 after it (p.depth, p.weight) is a variable, not a citation, so the pattern
 needs digits; and a dotted or ranged number is left to the pattern below, so
 this one stops at a single number.
+
+The patterns are case-insensitive. They were case-sensitive, and lines were outside
+the guard because of a capital letter alone: "Printed page 4-58" (three lines in
+SlabBarDetailingTest), "Printed 6-61" (ECPTankFixAuditCTest) and the "P. 6-80" /
+"P. 6-84" note string in InclinedColumnElevation.
 
 Known pre-existing citations live in page_citations_baseline.json and must
 burn down. The guard fails on (a) any citation NOT in the baseline and (b) any
@@ -36,7 +43,20 @@ PATTERNS = [
     re.compile(r"footer\s+\d+[-\u2013]\d+"),
     re.compile(r"(?<![\w.])pp?\.\s*\d+(?:\.\d+)*-\d+"),
     re.compile(r"(?<![\w.])p\.\s?\d{1,3}(?![\d-])"),
+    # The same locator in the shapes the lanes actually write. Each of these
+    # requires a page shape, not merely the word "printed" before a number:
+    # the naive "printed <digits>" rule also matches the English verb ("they
+    # printed 0.00 / 0.00", "printed 13T16", "printed 60 db", a test named
+    # "takes the printed 0_65") and would fail the build on prose.
+    re.compile(r"printed\s+page\s*\d"),
+    re.compile(r"printed\s+\d+[-\u2013]\d+"),
+    re.compile(r"\u0635\u0641\u062d\u0629\s*\d+[-\u2013]\d+"),
+    re.compile(r"PDF\s+p(?:age|p)?\.?\s*\d"),
 ]
+
+# Case-insensitive, for every pattern above and any added later: a capital letter
+# alone ("Printed page 4-58", "P. 6-80") must not take a citation out of the guard.
+PATTERNS = [re.compile(p.pattern, p.flags | re.IGNORECASE) for p in PATTERNS]
 
 
 def cites():

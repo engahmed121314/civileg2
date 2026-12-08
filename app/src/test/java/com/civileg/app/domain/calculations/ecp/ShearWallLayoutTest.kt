@@ -29,6 +29,17 @@ class ShearWallLayoutTest {
         assertEquals(200, r.horizontalReinforcement.spacing)
     }
 
+    // The printed horizontal label states the density of the layout it describes, read against the spacing the result
+    // carries, and bars is the whole count that fits in a metre rather than a count rounded up.
+    @Test
+    fun horizontalLabelStatesTheDensityOfTheLayout() {
+        val r = engine.designWall(ShearWallInput(wallType = WallType.ORDINARY, wallLength = 4000.0, wallThickness = 1100.0, fy = 400.0))
+        val note = r.codeNotes.first { it.startsWith("Horizontal:") }
+        val spacing = r.horizontalReinforcement.spacing.toDouble()
+        assertTrue(note, note.contains("= ${"%.1f".format(2.0 * 1000.0 / spacing)}/m"))
+        assertEquals(2 * (1000.0 / spacing).toInt(), r.horizontalReinforcement.bars)
+    }
+
     @Test
     fun ordinaryLayoutFy400() {
         // 0.0045 x 300 x 1000 = 1350 -> 675 per curtain; 14 mm @ 250 = 615.8 < 675; 16 mm @ 250 = 804 >= 675
