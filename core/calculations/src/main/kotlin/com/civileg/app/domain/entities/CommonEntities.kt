@@ -80,10 +80,10 @@ data class ShearReinforcementResult(
  */
 @Parcelize
 data class CrackWidthCheckResult(
-    val calculatedWidth: Double = 0.0,
-    val allowableWidth: Double = 0.0,
-    val isSafe: Boolean = true,
-    val codeReference: String = ""
+    val calculatedWidth: Double,
+    val allowableWidth: Double,
+    val isSafe: Boolean,
+    val codeReference: String
 ) : Parcelable
 
 /**

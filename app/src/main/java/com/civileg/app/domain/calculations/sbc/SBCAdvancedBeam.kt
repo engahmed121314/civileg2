@@ -1505,15 +1505,10 @@ class SBCAdvancedBeam {
         effectiveDepth: Double = 0.0,
         width: Double = 250.0,
         isExterior: Boolean = false
-    ): CrackWidthCheckResult {
-        if (result.astProvided <= 0) {
-            return CrackWidthCheckResult(
-                calculatedWidth = 0.0,
-                allowableWidth = 0.30,
-                isSafe = true,
-                codeReference = "SBC 304: Section 24.5 (Crack Width Control - Hot/Arid Climate)"
-            )
-        }
+    ): CrackWidthCheckResult? {
+        // No steel, no crack width. This used to return 0.0 mm with isSafe = true and a clause
+        // reference beside it, which is a check that never ran reading as one that passed.
+        if (result.astProvided <= 0) return null
 
         val dEff = if (effectiveDepth > 0) effectiveDepth else (result.barDiameter * 50)
 

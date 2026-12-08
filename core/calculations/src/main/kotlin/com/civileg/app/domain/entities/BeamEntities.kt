@@ -104,6 +104,23 @@ data class AdvancedBeamResult(
     val codeNotes: List<String>
 )
 
+/**
+ * The page's verdict, in one place so the card and any sheet cannot disagree about it.
+ *
+ * Crack width is a check like any other. A design whose crack width was computed and exceeded the
+ * limit must not read as passing checks, and a design whose crack width was never computed - no bar
+ * layout, or a path that does not do the check - must not read as passing either. The verdict used
+ * to be flexure and shear and deflection only, so a beam could print passing checks with a crack
+ * width four times the limit in the card beside it.
+ */
+val AdvancedBeamResult.passesAllChecks: Boolean
+    get() = flexureResult.isSafe && shearResult.isSafe && deflectionCheck.isSafe &&
+        crackWidthCheck?.isSafe == true
+
+/** True when the crack width check did not run, so [passesAllChecks] cannot be a pass. */
+val AdvancedBeamResult.crackCheckIncomplete: Boolean
+    get() = crackWidthCheck == null
+
 enum class BeamSectionType(val displayName: String) {
     RECTANGULAR("Rectangular"),
     T_SECTION("T-Section"),
