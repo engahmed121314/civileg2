@@ -84,6 +84,23 @@ for f in $REQUIRED; do
   [ -s "$OUT/$f" ] || MISSING="$MISSING $f"
 done
 
+# Evidence from a step that threw. The harness catches the throw, records it and takes FAILED-<step>.png
+# and FAILED-<step>.txt at the moment of the failure (SampleKit.kt:393-399), then carries on with the next
+# step. Those files are the only thing that says what happened, and a gate that reports "missing
+# 01-page.png" and nothing else throws them away: the page reads as a page that produced nothing rather
+# than as a page that failed at the design tap. So the failing steps are named here, carried in result.txt
+# and in the step summary, and the verdict stays red - evidence is not completion.
+FAILED_STEPS=""
+for f in "$OUT"/FAILED-*.txt; do
+  [ -f "$f" ] || continue
+  ST=$(basename "$f" .txt); ST=${ST#FAILED-}
+  FAILED_STEPS="${FAILED_STEPS}${FAILED_STEPS:+,}${ST}"
+done
+FAILED_FILES=$(ls -1 "$OUT"/FAILED-* 2>/dev/null | wc -l | tr -d ' ')
+if [ -n "$FAILED_STEPS" ]; then
+  echo "::warning::the page threw in step(s): $FAILED_STEPS - see the FAILED-* frames and failures.txt in the artifact"
+fi
+
 # The sheet questions, answered from the files: does the notes block overlap itself or the drawing,
 # and does the schedule total row overlap a bar row. Printed for every page; the verdict is part of
 # the job only for the pages whose sheet is a tracked claim (SHEET_VERDICT_PAGES), so a defect found
@@ -127,6 +144,8 @@ fi
   echo "test_exit=$TEST_EXIT"
   echo "exit=$EXIT_CODE"
   echo "missing=${MISSING:-none}"
+  echo "failed_steps=${FAILED_STEPS:-none}"
+  echo "failed_files=${FAILED_FILES:-0}"
   echo "overlaps_exit=$OVERLAP_EXIT"
   echo "package=${PACKAGE:-unknown}"
   echo "ci_sha=${GITHUB_SHA:-unknown}"
