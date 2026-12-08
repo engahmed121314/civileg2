@@ -296,17 +296,31 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      * assertion reading the dump then reported "text not found" for a screen that showed the value.
      * Hence the wider swipes, the longer quiet tolerance, and the final jump to the last item so
      * the tail is captured even if the middle of the walk stalls.
+     *
+     * Each line carries the position the string was found at, and the lines are written in page order, because a
+     * dump is evidence for a row and a row is a label with the value under it. The returned text is the same list
+     * without coordinates: the input-change pair compares those, and a page that only moved its layout must not
+     * read as a page that responded.
      */
     fun dump(name: String): String {
-        val seen = LinkedHashSet<String>()
+        // text -> (top, left) in the page's own coordinates. A text seen at two scroll offsets - a sticky
+        // header, a column heading repeated down a table - keeps the topmost sighting, which is the one that
+        // orders the page.
+        val seen = LinkedHashMap<String, Pair<Float, Float>>()
+        fun sample() {
+            for ((t, pos) in positioned()) {
+                val have = seen[t]
+                if (have == null || pos.first < have.first) seen[t] = pos
+            }
+        }
         toTop()
         // Small steps, sampled after every one: a swipe over most of the viewport can carry a short
         // card - the utilization card is about one card tall - past the sample points between two
-        // reads, and its text then never enters the union even though it is on the page.
+        // reads, and its text then never enters the walk even though it is on the page.
         var quiet = 0
         for (pass in 0 until 220) {
             val before = seen.size
-            seen.addAll(allTexts().filter { it.isNotBlank() })
+            sample()
             quiet = if (seen.size == before) quiet + 1 else 0
             if (quiet >= 8) break
             smallUp()
@@ -319,12 +333,44 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
                 .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex) { it(5000) }
         }
         rule.waitForIdle()
-        seen.addAll(allTexts().filter { it.isNotBlank() })
+        sample()
         // Leave the page at the top: the next case's dump must not start from the bottom.
         toTop()
-        lastDump = seen.joinToString("\n")
-        File(out, "$name.txt").writeText(lastDump)
+        // Page order, top to bottom then left to right. A set of strings could not say which value sat under
+        // which label, and a page that prints the same label in two places collapsed into one line, so a row
+        // could not be cited at all - which is the shape of half the defects this ledger records.
+        val ordered = seen.entries.sortedWith(compareBy({ it.value.first }, { it.value.second }))
+        lastDump = ordered.joinToString("\n") { it.key }
+        write(
+            "$name.txt",
+            "# one line per distinct string, in page order. top and left are the node's own coordinates in the\n" +
+                "# page, not in the viewport, so the line under a label is the value that label carries.\n" +
+                "# A string that contains a newline continues on the following line with no top= prefix.\n" +
+                ordered.joinToString("\n") {
+                    "top=" + it.value.first.toInt() + " left=" + it.value.second.toInt() + " " + it.key
+                }
+        )
         return lastDump
+    }
+
+    /**
+     * Every string on screen with where it sits in the page's own coordinates: the scrollable's offset plus the
+     * node's top. boundsInRoot is the viewport's frame, so without the offset a card scrolled past and a card not
+     * yet reached read as the same position and the dump cannot be put back in order.
+     */
+    private fun positioned(): List<Pair<String, Pair<Float, Float>>> {
+        val offset = runCatching {
+            rule.onAllNodes(hasScrollAction())[0].fetchSemanticsNode()
+                .config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke() ?: 0f
+        }.getOrDefault(0f)
+        val rows = ArrayList<Pair<String, Pair<Float, Float>>>()
+        for (n in rule.onAllNodes(SemanticsMatcher("any") { true }).fetchSemanticsNodes()) {
+            val b = runCatching { n.boundsInRoot }.getOrNull() ?: continue
+            val texts = (n.config.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList()) +
+                (n.config.getOrNull(SemanticsProperties.EditableText)?.let { listOf(it.text) } ?: emptyList())
+            for (t in texts) if (t.isNotBlank()) rows.add(t to Pair(offset + b.top, b.left))
+        }
+        return rows
     }
 
     /** Texts currently composed, without scrolling. */
