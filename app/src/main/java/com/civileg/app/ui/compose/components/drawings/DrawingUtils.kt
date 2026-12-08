@@ -888,6 +888,29 @@ fun DrawScope.drawTextAnnotated(
     center: Boolean = false,
     bold: Boolean = false,
     rotation: Float = 0f
+) = drawTextAnnotatedStyled(text, x, y, color, size, center, bold, rotation)
+
+/**
+ * The same call with the parts a sheet's own type style needs: a typeface, a fake-bold flag and an optional
+ * shadow. The Arabic path is not something a sheet opts out of by asking for a style: text with Arabic
+ * characters still goes through the Arabic typeface and StaticLayout for reordering and shaping, whatever
+ * [typeface] says, because a sheet that draws its labels in monospace still has to reorder an Arabic callout.
+ */
+fun DrawScope.drawTextAnnotatedStyled(
+    text: String,
+    x: Float,
+    y: Float,
+    color: Color = DrawingColorDefaults.DimensionWhite,
+    size: Float = 22f,
+    center: Boolean = false,
+    bold: Boolean = false,
+    rotation: Float = 0f,
+    typeface: android.graphics.Typeface? = null,
+    fakeBold: Boolean = false,
+    shadowRadius: Float = 0f,
+    shadowDx: Float = 0f,
+    shadowDy: Float = 0f,
+    shadowColor: Int = 0
 ) {
     if (text.isBlank()) return
     drawContext.canvas.nativeCanvas.apply {
@@ -901,17 +924,21 @@ fun DrawScope.drawTextAnnotated(
                 this.isAntiAlias = true
                 this.textAlign = if (center) android.graphics.Paint.Align.CENTER
                                  else android.graphics.Paint.Align.LEFT
-                this.typeface = if (bold) {
+                this.typeface = typeface ?: if (bold) {
                     android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
                 } else {
                     android.graphics.Typeface.SANS_SERIF
+                }
+                this.isFakeBoldText = fakeBold
+                if (shadowRadius > 0f) {
+                    this.setShadowLayer(shadowRadius, shadowDx, shadowDy, shadowColor)
                 }
                 // Try to use Arabic-supporting font for Arabic text
                 if (hasArabic) {
                     this.typeface = try {
                         com.civileg.app.utils.ArabicFontProvider.getArabicTypeface(
                             com.civileg.app.CivilEGApplication.instance.applicationContext,
-                            bold = bold
+                            bold = bold || fakeBold
                         )
                     } catch (e: Exception) {
                         android.graphics.Typeface.SANS_SERIF
@@ -933,7 +960,7 @@ fun DrawScope.drawTextAnnotated(
             val tf = try {
                 com.civileg.app.utils.ArabicFontProvider.getArabicTypeface(
                     com.civileg.app.CivilEGApplication.instance.applicationContext,
-                    bold = bold
+                    bold = bold || fakeBold
                 )
             } catch (_: Exception) { null }
             val tp = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -943,6 +970,10 @@ fun DrawScope.drawTextAnnotated(
                 this.textAlign = if (center) android.graphics.Paint.Align.CENTER
                                  else android.graphics.Paint.Align.LEFT
                 this.typeface = tf ?: android.graphics.Typeface.SANS_SERIF
+                this.isFakeBoldText = fakeBold
+                if (shadowRadius > 0f) {
+                    this.setShadowLayer(shadowRadius, shadowDx, shadowDy, shadowColor)
+                }
             }
             val canvasW = if (this.width > 0) this.width.toFloat() else 1000f
             val layoutWidth = if (center) {
