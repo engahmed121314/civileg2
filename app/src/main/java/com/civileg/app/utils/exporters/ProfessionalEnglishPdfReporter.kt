@@ -312,7 +312,9 @@ object ProfessionalEnglishPdfReporter {
                                           reportType: ReportType,
                                           steps: List<CalculationStep>,
                                           allowDefaultSteps: Boolean = true,
-                                          heading: String = "2. Calculation Methodology & Verification") {
+                                          heading: String) {
+        // heading is required: the section number belongs to the caller, which takes it from the report's counter only
+        // when this section will print. A number written into this default used to disagree with the section's position.
         // A report whose engine ran none of the default steps gets no methodology section at all,
         // rather than an empty heading or a list of steps that were never executed.
         if (steps.isEmpty() && !allowDefaultSteps) return
@@ -737,7 +739,7 @@ object ProfessionalEnglishPdfReporter {
         if (check.limit.isNaN() || check.limit.isInfinite()) "---"
         else check.direction.symbol + String.format(Locale.US, "%.2f", check.limit)
 
-    private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String = "4. Safety Verification") {
+    private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String) {
         // A report with no checks has no safety section: no heading, no verdict banner, no line explaining what was
         // not assessed. The section either carries checks or it does not exist - a banner over an empty table is a
         // claim nothing produced, and a sentence about what was not assessed is still a hedge on a filed sheet.
@@ -888,7 +890,7 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    private fun addBoqSection(document: Document, rows: List<BoqRow>, incompleteReview: Boolean = false, sectionNumber: Int = 7) {
+    private fun addBoqSection(document: Document, rows: List<BoqRow>, incompleteReview: Boolean = false, sectionNumber: Int) {
         if (rows.isEmpty()) return
         document.add(sectionTitle("$sectionNumber. Bill of Quantities").setKeepWithNext(true))
         document.add(separator().setKeepWithNext(true))
@@ -910,8 +912,8 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    private fun addDrawingSection(document: Document, bitmap: Bitmap?, title: String, diagnostic: Boolean = false, heading: String = "5. Engineering Drawing") {
-        document.add(sectionTitle(if (diagnostic) "Captured Screen Review" else heading))
+    private fun addDrawingSection(document: Document, bitmap: Bitmap?, title: String, heading: String) {
+        document.add(sectionTitle(heading))
         document.add(separator())
 
         if (bitmap == null) {
@@ -1053,8 +1055,12 @@ object ProfessionalEnglishPdfReporter {
                 document.add(sectionTitle(sections.label("Calculation Scope - Incomplete Review")))
                 document.add(Paragraph("Legacy engine results are not verified to the selected reference edition. No design compliance or construction detailing is issued."))
             } else {
+                // A section that will not be printed does not take a number. The label was taken before the call, so a
+                // report whose engine ran no steps (defaultCalculationSteps = false) consumed 2 and printed 1, 3, 4.
+                val printsMethodology = calculationSteps.isNotEmpty() || defaultCalculationSteps
                 addCalculationMethodology(document, designCode, reportType, calculationSteps,
-                    defaultCalculationSteps, sections.label("Calculation Methodology & Verification"))
+                    defaultCalculationSteps,
+                    if (printsMethodology) sections.label("Calculation Methodology & Verification") else "")
             }
 
             // Results
@@ -1094,7 +1100,7 @@ object ProfessionalEnglishPdfReporter {
                 document.add(Paragraph("No adopted reinforcement geometry has been verified. No construction design is issued."))
                 if(config.includeDiagnosticDrawing && drawingBitmap != null) {
                     document.add(Paragraph("Captured screen review only. Unverified geometry and reinforcement, not for fabrication or construction."))
-                    addDrawingSection(document,drawingBitmap,"Captured screen review - NOT FOR CONSTRUCTION",diagnostic=true)
+                    addDrawingSection(document,drawingBitmap,"Captured screen review - NOT FOR CONSTRUCTION", heading = "Captured Screen Review")
                 }
             } else {
                 // The drawing section prints its heading even with no image, so it always takes a number.
