@@ -1728,10 +1728,30 @@ class CalculatorEngine @Inject constructor(
                 numBars = res.numberOfBars, diameter = res.barDiameter.toInt(),
                 spacing = (res.spacing ?: 200.0).toDouble(), weightKg = mainSteelWeight
             ),
+            // The tie layout is zones, not one spacing, so the drawing, the column schedule and the quantities read the
+            // same list: the confined length at the dense spacing at the head and the base, the rest at the ordinary
+            // spacing. Before this the list was empty on a column, which left the drawing with no band to draw and the
+            // schedule counting one tie for the whole member.
             stirrups = StirrupReinforcement(
                 diameter = res.tiesDiameter.toInt(),
                 spacing = tieSpacing,
-                weightKg = tieWeight
+                weightKg = tieWeight,
+                // The zone rows the page prints carry the tie the column actually has, not the zone type's defaults:
+                // the description is what the reader sees beside the zone's length.
+                zones = SeismicColumnConfinement.zones(memberLengthMm, tieSpacing, seismicZone).map {
+                    com.civileg.app.domain.entities.StirrupZone(
+                        name = it.name,
+                        startLocation = it.startLocation,
+                        endLocation = it.endLocation,
+                        spacing = it.spacing,
+                        numLegs = it.numLegs,
+                        diameter = res.tiesDiameter.toInt(),
+                        description = "T${res.tiesDiameter.toInt()} @ ${it.spacing.toInt()} mm"
+                    )
+                },
+                condensationZoneLength = seismicZone.confinedLengthMm,
+                spacingAtSupport = if (seismicZone.holds) seismicZone.tieSpacingMm else 0.0,
+                spacingAtMidspan = tieSpacing
             ),
             safetyChecks = listOfNotNull(
                 // No row at all when not assessed: a fabricated pass/fail row would be a verdict.

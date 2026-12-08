@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.column
 
 import com.civileg.app.domain.calculations.sbc.SBCColumn
+import com.civileg.app.domain.entities.StirrupZone
 
 /**
  * The confinement zone of a column of a special moment frame, and the tie spacing inside it.
@@ -47,5 +48,28 @@ object SeismicColumnConfinement {
             confinedLengthMm = SBCColumn.confinedLengthLo(depthMm, clearSpanMm),
             tieSpacingMm = SBCColumn.hoopSpacingLimit(minimumDimensionMm, smallestLongitudinalBarMm, hxMm)
         )
+    }
+
+    /**
+     * The column's tie layout over its height, as zones the drawing, the schedule and the quantities can all read.
+     *
+     * Without a zone the column has one zone over its full height at the ordinary spacing, which is what the drawing and
+     * the schedule used to have to invent because the list came back empty. With a zone, the confined length is taken at
+     * the head and the base at the dense spacing and the rest at the ordinary spacing. The confined length is capped at
+     * half the height: above that the two zones would overlap and the same tie would be counted twice.
+     *
+     * @param heightMm the column height the zones are laid out over
+     * @param normalSpacingMm the tie spacing outside the confined length
+     * @param zone the confined length and the spacing inside it, or [Zone] with [Zone.holds] false for no zone
+     */
+    fun zones(heightMm: Double, normalSpacingMm: Double, zone: Zone): List<StirrupZone> {
+        if (heightMm <= 0.0 || normalSpacingMm <= 0.0) return emptyList()
+        if (!zone.holds) return listOf(StirrupZone("full height", 0.0, heightMm, normalSpacingMm))
+        val lo = minOf(zone.confinedLengthMm, heightMm / 2.0)
+        val out = mutableListOf(StirrupZone("confined length, base", 0.0, lo, zone.tieSpacingMm))
+        val middle = heightMm - 2.0 * lo
+        if (middle > 0.0) out += StirrupZone("above the confined length", lo, lo + middle, normalSpacingMm)
+        out += StirrupZone("confined length, head", heightMm - lo, heightMm, zone.tieSpacingMm)
+        return out
     }
 }
