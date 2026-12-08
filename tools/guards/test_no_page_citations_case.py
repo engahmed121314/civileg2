@@ -31,6 +31,7 @@ MUST_CATCH = {
     "printed dotted page range": "// (Table B4.1b case 10, printed 16.1-18)",
     "printed page of a translation": "// 24.4.3.3 (printed 636 of the supplied translation).",
     "printed page over a slash": "// (printed 197/194): per metre of flight",
+    "printed page then a comma": "// (printed 150, clause 4-2-5-4-1)",
 }
 MUST_NOT = {
     "bare clause number": "ECP 6-8-1-3 (W)",
@@ -38,6 +39,8 @@ MUST_NOT = {
     "clause with item": "4-2-5-4-1 clause c: a splice",
     "year": "ECP 203-2025: lb from Eq. [4-66]",
     "variable p.depth": "val d = P.depth",
+    # Dec 8: a percentage written in two words is a percentage, not a page.
+    "percentage in two words": "// would have printed 150 per cent here.",
     "the verb, capitalised": "Printed copies are kept in the office",
     # Dec 8: the shapes the wider patterns must still leave alone.
     "the verb, decimal": "// formats \"%.2f\", so they printed 0.00 / 0.00.",
