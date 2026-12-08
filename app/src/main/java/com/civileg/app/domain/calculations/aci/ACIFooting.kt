@@ -327,7 +327,12 @@ class ACIFooting : FootingDesign {
         
         val finalSpacing = max(nominalSpacing, 100.0).coerceAtMost(maxSpacing)
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
-        val asProvided = actualBars * barArea
+        // The provided steel is the density the layout delivers over one metre, not a rounded count of bars per metre:
+        // at 111 mm centres the tenth bar sits at 1110 mm and does not exist, and counting it overstated the provided
+        // area by 11 percent (2010.62 against 1811.37 mm2/m on a 1700 mm2/m requirement). Same definition as the ECP
+        // and SBC footings and the drawing note. The chosen spacing does not move: it is formed from asRequired above,
+        // and this value feeds neither the utilization nor the verdict below.
+        val asProvided = barArea * 1000.0 / finalSpacing
         
         val utilization = (rhoCapped * b * d) / asRequired.coerceAtLeast(1.0)
         codeNotes.add(String.format("ACI 318M-14: %dØ%d @ %dmm", actualBars, barDiameter.toInt(), finalSpacing.toInt()))
