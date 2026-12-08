@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.livedata.observeAsState
+import com.civileg.app.shared.state.blocksResult
+import com.civileg.app.viewmodel.PileRunInputs
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.*
@@ -150,6 +152,53 @@ fun PileFoundationScreen(
     var showSoilParams by remember { mutableStateOf(true) }
     var showCapParams by remember { mutableStateOf(true) }
     var showAdvanced by remember { mutableStateOf(false) }
+
+    // The run the form would start right now, built with the same defaults the design button uses, so the
+    // comparison is against what the engine would actually receive. A blank field becomes 0.0 here, which cannot
+    // equal a real run's input, so a half-typed form blocks the result instead of leaving the previous one on screen.
+    val runOnScreen = PileRunInputs(
+        input = PileInput(
+            pileType = selectedPileType,
+            pileDiameter = pileDiameter.toDoubleOrNull() ?: 0.0,
+            pileLength = pileLength.toDoubleOrNull() ?: 0.0,
+            numberOfPiles = numberOfPiles.toIntOrNull() ?: 0,
+            spacing = spacing.toDoubleOrNull() ?: 3.0,
+            axialLoad = axialLoad.toDoubleOrNull() ?: 0.0,
+            lateralLoad = lateralLoad.toDoubleOrNull() ?: 0.0,
+            momentLoad = momentLoad.toDoubleOrNull() ?: 0.0,
+            fcu = fcu.toDoubleOrNull() ?: 0.0,
+            fy = fy.toDoubleOrNull() ?: 0.0,
+            fyp = fyp.toDoubleOrNull() ?: (fy.toDoubleOrNull() ?: 0.0),
+            soilType = selectedSoilType,
+            cu = cu.toDoubleOrNull() ?: 50.0,
+            phi = phi.toDoubleOrNull() ?: 30.0,
+            gammaSoil = gammaSoil.toDoubleOrNull() ?: 18.0,
+            waterTableDepth = waterTableDepth.toDoubleOrNull() ?: 5.0,
+            embedmentDepth = embedmentDepth.toDoubleOrNull() ?: 1.5,
+            safetyFactor = safetyFactor.toDoubleOrNull() ?: 3.0,
+            pileGroupPattern = selectedPattern,
+            eccentricityX = eccentricityX.toDoubleOrNull() ?: 0.0,
+            eccentricityY = eccentricityY.toDoubleOrNull() ?: 0.0,
+            scourDepth = scourDepth.toDoubleOrNull() ?: 0.0,
+            capConcreteCover = capCover.toDoubleOrNull() ?: 75.0,
+            columnWidth = columnWidth.toDoubleOrNull() ?: 400.0,
+            columnLength = columnLength.toDoubleOrNull() ?: 400.0,
+            loadCase = selectedLoadCase,
+            soilModulusEsMpa = soilModulusEs.toDoubleOrNull() ?: 0.0,
+            allowableSettlementMm = allowableSettlement.toDoubleOrNull() ?: 0.0,
+            settlingLayerDepth = settlingLayerDepth.toDoubleOrNull()
+        ),
+        code = selectedCode
+    )
+    // The result is only valid for the run it came from, and the view model keeps that run beside the result. Any
+    // later edit to any field, the code included, clears the result rather than leaving numbers under a form that
+    // no longer describes them.
+    val snapshot by viewModel.snapshot.observeAsState()
+    LaunchedEffect(runOnScreen, snapshot, result) {
+        if (result != null && snapshot.blocksResult(runOnScreen)) {
+            viewModel.clearResult()
+        }
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
