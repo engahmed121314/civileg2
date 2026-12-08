@@ -681,7 +681,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val h = input.slabThickness
         val wD = wDead
         val wDL = wDead + input.liveLoad
-        val fctr = if (input.fy <= 500.0) 0.6 * sqrt(input.fcu) else 0.37 * sqrt(input.fcu)   // Eq 4-71-b/c
+        val fctr = fctrMpa(input.fcu, input.fy)                                                // Eq 4-71-b/c
         val limitSpan = max(input.lx, input.ly)           // 4-3-1-2: long span for flat slabs
         val continuousBothEnds = input.panelType == PanelType.INTERIOR
 
@@ -1070,6 +1070,14 @@ class ECPFlatSlab : FlatSlabDesign {
      * Ec = 4400 sqrt(fcu) (4-1-1-1). Values per 1-m strip; midspan Ie over the whole
      * span (conservative for continuous panels, cf. Eqs 4-72-a/b, p.4-61).
      */
+    /**
+     * Modulus of rupture used for Mcr: ECP 203-2025 Eqs [4-71-b] and [4-71-c] give
+     * 0.6 sqrt(fcu) for steel not above 500 N/mm2 and 0.37 sqrt(fcu) above it.
+     * One function for both call sites so the two branches cannot diverge again.
+     */
+    private fun fctrMpa(fcu: Double, fy: Double): Double =
+        if (fy <= 500.0) 0.6 * sqrt(fcu) else 0.37 * sqrt(fcu)
+
     override fun checkDeflection(
         span: Double, slabThickness: Double,
         fcu: Double, fy: Double,
@@ -1079,7 +1087,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val Ec = 4400.0 * sqrt(fcu)
         val Ig = 1000.0 * slabThickness.pow(3) / 12.0
         val n = ES / Ec
-        val fctr = 0.6 * sqrt(fcu)                                 // Eq 4-71-b
+        val fctr = fctrMpa(fcu, fy)                                // Eq 4-71-b/c
         val Mcr = fctr * Ig / (slabThickness / 2.0) / 1e6          // kN.m/m, Eq 4-71-a
         // Icr: cracked transformed section of the 1-m strip (b = 1000), neutral axis x from b x^2/2 = n As (d - x);
         // not above Ig.
