@@ -306,8 +306,15 @@ class ECPFlatSlab : FlatSlabDesign {
             slabThickness = input.slabThickness, dropThickness = if (dropOk) input.dropThickness else 0.0,
             columnWidth = input.columnWidth, columnDepth = input.columnDepth,
             cover = input.clearCover, panelType = input.panelType, edgeOffsetMm = input.edgeOffsetMm,
-            longSpanMm = max(input.lx, input.ly), shortSpanMm = min(input.lx, input.ly)
+            longSpanMm = max(input.lx, input.ly), shortSpanMm = min(input.lx, input.ly),
+            // The bars the strips above chose. Before this the depth came from a fixed 12 mm literal that no
+            // design had to honour.
+            barDiameterX = dirX.colTop.diameter.toDouble()
         )
+        codeNotes.add(String.format(
+            fsT("الثقب: d = h - الغطاء - نصف سيخ X المختار (%.0f مم) = %.0f مم؛ سيخ Y (%.0f مم) أعمق بسيخ كامل ولا يدخل في هذا العمق",
+                "Punching d = h - cover - half the chosen X bar (%.0f mm) = %.0f mm; the Y bar (%.0f mm) sits one full bar deeper and is not in this depth"),
+            dirX.colTop.diameter.toDouble(), punchingResult.d, dirY.colTop.diameter.toDouble()))
         val studsDesigned = punchingResult.needsReinforcement && punchingResult.vsProvided > 0.0
         // With studs the governing capacity is the reinforced one (Eq 4-47-a: 0.12 ls sqrt(fcu/gc) + qsup, capped at qsup-max Eq 4-47-c); the concrete-only Vc (Eq 4-46) is information.
         val punchUtil = if (studsDesigned) punchingResult.vu / punchingResult.vsProvided else punchingResult.utilizationRatio
@@ -888,7 +895,8 @@ class ECPFlatSlab : FlatSlabDesign {
         slabThickness: Double, dropThickness: Double,
         columnWidth: Double, columnDepth: Double,
         cover: Double, panelType: PanelType, edgeOffsetMm: Double?,
-        longSpanMm: Double? = null, shortSpanMm: Double? = null
+        longSpanMm: Double? = null, shortSpanMm: Double? = null,
+        barDiameterX: Double = ASSUMED_BAR_DIA
     ): FlatSlabDesign.PunchingShearResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -897,7 +905,9 @@ class ECPFlatSlab : FlatSlabDesign {
         InputGuard.positive("columnDepth", columnDepth)
 
         val h = slabThickness + max(dropThickness, 0.0)
-        val d = h - cover - ASSUMED_BAR_DIA / 2.0
+        // The depth belongs to the bar the design chose, not to a literal: X bars are the outer layer, so the
+        // depth to that layer's centroid is h - cover - dbX/2. The Y bars sit one full bar deeper.
+        val d = h - cover - barDiameterX / 2.0
         // Critical section at d/2 from the loaded area (Fig 4-13). A side that runs out to a free edge stops d/2
         // from the column face, so it enters as c + d/2; only a side that passes right round the column carries
         // the full c + d. Interior: bo = 2 (c1 + d) + 2 (c2 + d). Edge, with the free edge taken perpendicular to
