@@ -248,7 +248,7 @@ class ECPStaircaseTest {
     }
 
     @Test
-    fun `ECP minimum main steel is assessed per 6-2-1-3-2 and the issued steel meets it`() {
+    fun `ECP minimum main steel is assessed per 6-2-1-2-3 and the issued steel meets it`() {
         for (fy in listOf(240.0, 360.0, 400.0)) {
             val result = stair.designStaircase(defaultInput(fy = fy))
             val row = result.safetyChecks.single { it.name.startsWith("Minimum main steel") }

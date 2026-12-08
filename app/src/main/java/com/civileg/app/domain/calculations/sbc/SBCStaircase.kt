@@ -281,7 +281,7 @@ class SBCStaircase : StaircaseDesign {
 
         // Distribution bars are shrinkage and temperature steel: SBC 304-CR-18 7.6.4.1 sends one-way slabs to 24.4,
         // Table 24.4.3.2 (printed 197): same ratios as Table 7.6.1.1, on Ag. The earlier 20% of main steel is the
-        // ECP 203 rule (6-2-1-3-2 item 7); no SBC clause supplies it, so it is not used.
+        // ECP 203 rule (6-2-1-2-3 item 7); no SBC clause supplies it, so it is not used.
         // Area is mm2 per metre of flight length; bars run across the width, spacing is along the flight.
         val distAreaFinal = distributionAreaPerM(input.fy, waistThickness)
         val distributionRebar = selectDistBars(distAreaFinal, waistThickness)

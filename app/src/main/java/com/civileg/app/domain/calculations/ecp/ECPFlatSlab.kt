@@ -31,7 +31,7 @@ import com.civileg.app.domain.entities.CheckDirection
  *  - Punching reinforcement: Eq 4-47-a/b/c, fy <= 350, h >= 250 mm (p.4-27 to 4-29)
  *  - Moment-transfer shear (simplified): Eq 6-25, beta = 1.15 / 1.30 / 1.50 (6-2-5-7-3); the 6-2-5-7-2 waiver is
  *    evaluated in EcpMomentTransferWaiver and stated on the page
- *  - Min. steel: 6-2-1-3-2 item 1: 0.6/fy and 0.25 % (mild) or 0.15-0.18 % (high grade) of Ac,
+ *  - Min. steel: 6-2-1-2-3 item 1: 0.6/fy and 0.25 % (mild) or 0.15-0.18 % (high grade) of Ac,
  *    through EcpMinSteel.ratioSlab
  *  - Max. bar spacing 200 mm: 6-2-1-3-4-a (p.6-9)
  *  - Flexure: K-method with Kmax from Table 4-1 (via ECPBeam.kMax), z <= 0.95 d (4-2-1-2-4-أ)
@@ -983,7 +983,7 @@ class ECPFlatSlab : FlatSlabDesign {
     ): FlatSlabDesign.ReinforcementDesign =
         designReinforcementH(moment, fcu, fy, effectiveDepth, stripWidth, effectiveDepth + cover + ASSUMED_BAR_DIA / 2.0)
 
-    /** Min. steel ratio on the actual concrete area b x h: 6-2-1-3-2 item 1, taken from the shared
+    /** Min. steel ratio on the actual concrete area b x h: 6-2-1-2-3 item 1, taken from the shared
      *  [EcpMinSteel] rule: max(0.6/fy, 0.25 % mild | 0.15-0.18 % high grade). The clause is written for solid slabs
      *  and is applied to the flat slab exactly as before; the value is unchanged. */
     fun minSteelRatio(fcu: Double, fy: Double): Double = EcpMinSteel.ratioSlab(fcu, fy)
