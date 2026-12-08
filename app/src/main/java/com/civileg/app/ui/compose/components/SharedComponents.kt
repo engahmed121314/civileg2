@@ -130,6 +130,15 @@ fun DesignCodeSelectorRow(
 // ============================================================================
 
 /**
+ * The text the utilization gauge shows. A ratio is printed only when the engine assessed it; otherwise the gauge
+ * says the ratio was not computed, in the reader's language, and no number is shown.
+ */
+internal fun utilizationGaugeText(ratio: Double, ratioAssessed: Boolean, arabic: Boolean): String = when {
+    !ratioAssessed || !ratio.isFinite() -> if (arabic) "لم تُحسب النسبة" else "ratio not computed"
+    else -> "${(ratio * 100).toInt()}%"
+}
+
+/**
  * Professional circular progress indicator with utilization percentage
  * and color-coded status text.
  */
@@ -141,7 +150,9 @@ fun UtilizationGauge(
     strokeWidth: Int = 6,
     ratioAssessed: Boolean = false
 ) {
-    val ratioAvailable = ratio.isFinite()
+    // A ratio is only shown when the engine assessed it. A finite number is not enough: an unassessed result
+    // carries a stand-in 0.0, and printing "0%" for it reads as a measured utilization.
+    val ratioAvailable = ratio.isFinite() && ratioAssessed
     val color = DesignSystem.statusColor(ratio, ratioAssessed)
     val animatedRatio by animateFloatAsState(
         targetValue = if (ratioAvailable) ratio.coerceIn(0f, 1.2f) else 0f,
@@ -154,14 +165,18 @@ fun UtilizationGauge(
             progress = { animatedRatio },
             modifier = Modifier.size(size.dp),
             strokeWidth = strokeWidth.dp,
-            color = color,
+            color = if (ratioAvailable) color else MaterialTheme.colorScheme.surfaceVariant,
             trackColor = MaterialTheme.colorScheme.surfaceVariant
         )
+        // No number and no arc when the ratio was not assessed: the ring is a bare track and the text says so in
+        // the reader's language.
         AppText(
-            if (ratioAvailable) "${(ratio * 100).toInt()}%" else "--",
-            fontWeight = FontWeight.Bold,
-            fontSize = 12.sp,
-            color = color
+            utilizationGaugeText(ratio.toDouble(), ratioAvailable, com.civileg.app.utils.LocaleHelper.isArabic()),
+            fontWeight = if (ratioAvailable) FontWeight.Bold else FontWeight.Normal,
+            fontSize = if (ratioAvailable) 12.sp else 8.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = if (ratioAvailable) 1 else 2,
+            color = if (ratioAvailable) color else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
