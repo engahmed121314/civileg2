@@ -9,7 +9,8 @@ import org.junit.Test
 
 /**
  * The isolated footing sheet used to print one reference string on every step. A step that used no clause
- * carried the shear equation, and the bearing step carried the K limit. Each step now carries its own.
+ * carried the shear equation, and the bearing step carried the K limit. Each step now carries its own, and no
+ * step is left blank: a blank reference is indistinguishable from a step that used a clause and lost it.
  */
 class FootingStepReferenceTest {
 
@@ -21,11 +22,12 @@ class FootingStepReferenceTest {
     ).calculationSteps.associateBy { it.stepNumber }
 
     @Test
-    fun `an ECP footing step that uses no clause carries no clause`() {
+    fun `every ECP footing step carries the reference that governs it, and none is blank`() {
         val steps = ecpSteps()
-        assertEquals("", steps.getValue(1).codeReference)
-        assertEquals("", steps.getValue(2).codeReference)
-        assertEquals("", steps.getValue(5).codeReference)
+        (1..5).forEach { n -> assertTrue("step $n carries no reference", steps.getValue(n).codeReference.isNotBlank()) }
+        assertTrue(steps.getValue(1).codeReference, steps.getValue(1).codeReference.contains("6-7-1 item 1"))
+        assertTrue(steps.getValue(2).codeReference, steps.getValue(2).codeReference.contains("app default"))
+        assertTrue(steps.getValue(5).codeReference, steps.getValue(5).codeReference.contains("6-7-2"))
     }
 
     @Test
