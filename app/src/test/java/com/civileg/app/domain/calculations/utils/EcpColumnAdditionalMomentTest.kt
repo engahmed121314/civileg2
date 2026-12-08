@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.*
 import org.junit.Test

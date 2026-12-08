@@ -164,8 +164,9 @@ class ACIShearWallTest {
 
     @Test
     fun calculateShearStrength_specialWallPinsTheEngineForm() {
-        val shear = wall.calculateShearStrength(defaultInput(wallType = WallType.SPECIAL))
-            ?: fail("a special wall still returns the engine's own form")
+        val shearOrNull = wall.calculateShearStrength(defaultInput(wallType = WallType.SPECIAL))
+        assertNotNull("a special wall still returns the engine's own form", shearOrNull)
+        val shear = shearOrNull!!
         // Hand check from ACIShearWall.calculateShearStrength, ACI 18.10.4.1 form as the engine writes it,
         // f'c = 0.8 x 30 = 24 MPa, Lw = 4000 mm, bw = 300 mm, d = 0.8 Lw = 3200 mm, Nu = 5000 kN:
         //   Acv = 300 x 3200 = 960,000 mm2, axialFactor = 1 + 5,000,000 / (4 x 960,000) = 2.30208,
@@ -190,10 +191,12 @@ class ACIShearWallTest {
 
     @Test
     fun calculateShearStrength_thickerWall_higherShearCapacity() {
-        val thin = wall.calculateShearStrength(defaultInput(wallType = WallType.SPECIAL, wallThickness = 200.0))
-            ?: fail("a special wall still returns the engine's own form")
-        val thick = wall.calculateShearStrength(defaultInput(wallType = WallType.SPECIAL, wallThickness = 400.0))
-            ?: fail("a special wall still returns the engine's own form")
+        val thinOrNull = wall.calculateShearStrength(defaultInput(wallType = WallType.SPECIAL, wallThickness = 200.0))
+        assertNotNull("a special wall still returns the engine's own form", thinOrNull)
+        val thin = thinOrNull!!
+        val thickOrNull = wall.calculateShearStrength(defaultInput(wallType = WallType.SPECIAL, wallThickness = 400.0))
+        assertNotNull("a special wall still returns the engine's own form", thickOrNull)
+        val thick = thickOrNull!!
         val thinTotal = thin.first + thin.second
         val thickTotal = thick.first + thick.second
         assertTrue("Thicker wall should have higher shear capacity", thickTotal > thinTotal)

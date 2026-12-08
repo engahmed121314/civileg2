@@ -4,7 +4,7 @@ import com.civileg.app.domain.*
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 /**
@@ -45,16 +45,18 @@ class ECP2025WallShearTest {
         // Lw=3000, bw=250, d=2400, N=4000 kN > 0.05*30*750000=1.125e6 N; hw/Lw=1 -> ac=0.18
         // Vc = 0.724486*250*2400/1000 = 434.69 kN
         val w = ECPShearWall()
-        val shear = w.calculateShearStrength(input(WallType.SPECIAL, 4000.0, 500.0))
-            ?: fail("a ductile wall has a sourced 6-8-3-5 value")
+        val shearOrNull = w.calculateShearStrength(input(WallType.SPECIAL, 4000.0, 500.0))
+        assertNotNull("a ductile wall has a sourced 6-8-3-5 value", shearOrNull)
+        val shear = shearOrNull!!
         assertEquals(434.69, shear.first, 0.01)
         // cap 2.459675*250*2400/1000 = 1475.8 kN
         assertEquals(1475.81, w.maxWallShearKn(input(WallType.SPECIAL, 4000.0, 500.0)), 0.01)
     }
 
     @Test fun engineSpecialWallSmallAxialGivesNoConcrete() {
-        val shear = ECPShearWall().calculateShearStrength(input(WallType.SPECIAL, 500.0, 500.0))
-            ?: fail("a ductile wall has a sourced 6-8-3-5 value")
+        val shearOrNull = ECPShearWall().calculateShearStrength(input(WallType.SPECIAL, 500.0, 500.0))
+        assertNotNull("a ductile wall has a sourced 6-8-3-5 value", shearOrNull)
+        val shear = shearOrNull!!
         // Zero, not null: 6-8-3-5 c neglects the concrete term below 0.05 fcu Ac, and a neglected term
         // is a value the print gives, not a missing one.
         assertEquals(0.0, shear.first, 0.0)

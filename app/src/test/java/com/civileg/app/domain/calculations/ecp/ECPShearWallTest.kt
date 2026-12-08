@@ -183,10 +183,12 @@ class ECPShearWallTest {
     @Test
     fun `calculateShearStrength_thickerDuctileWall_higherShearCapacity`() {
         // A ductile wall carries the sourced 6-8-3-5 value; an ordinary wall returns null, above.
-        val thin = wall.calculateShearStrength(defaultInput(wallType = WallType.SPECIAL, wallThickness = 200.0))
-            ?: fail("a ductile wall has a sourced 6-8-3-5 value")
-        val thick = wall.calculateShearStrength(defaultInput(wallType = WallType.SPECIAL, wallThickness = 400.0))
-            ?: fail("a ductile wall has a sourced 6-8-3-5 value")
+        val thinOrNull = wall.calculateShearStrength(defaultInput(wallType = WallType.SPECIAL, wallThickness = 200.0))
+        assertNotNull("a ductile wall has a sourced 6-8-3-5 value", thinOrNull)
+        val thin = thinOrNull!!
+        val thickOrNull = wall.calculateShearStrength(defaultInput(wallType = WallType.SPECIAL, wallThickness = 400.0))
+        assertNotNull("a ductile wall has a sourced 6-8-3-5 value", thickOrNull)
+        val thick = thickOrNull!!
         val thinTotal = thin.first + thin.second
         val thickTotal = thick.first + thick.second
         assertTrue("Thicker wall should have higher shear capacity", thickTotal > thinTotal)

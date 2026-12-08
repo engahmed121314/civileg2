@@ -15,7 +15,7 @@ import org.junit.Test
  */
 class WaffleRefusalCarryTest {
 
-    private fun slab(code: DesignCode, type: CalculatorEngine.SlabType) = CalculatorEngine().designSlab(
+    private fun slab(code: DesignCode, type: CalculatorEngine.SlabType) = testCalculatorEngine().designSlab(
         lx = 6.0, ly = 6.0, deadLoad = 4.0, liveLoad = 3.0, fcu = 25.0, fy = 360.0, ts = 450.0,
         preferredDiameter = 12, code = code, type = type, ribWidth = 120.0, ribSpacing = 600.0
     )

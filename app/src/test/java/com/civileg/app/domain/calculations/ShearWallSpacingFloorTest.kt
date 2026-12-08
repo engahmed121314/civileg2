@@ -49,8 +49,9 @@ class ShearWallSpacingFloorTest {
 
     @Test
     fun aci_phi8CannotMeetTheMinimumAtTheFloor_phi10Does() {
-        val aciShear = ACIShearWall().calculateShearStrength(input(800.0, WallType.SPECIAL))
-            ?: fail("a special wall still returns the engine's own form")
+        val aciShearOrNull = ACIShearWall().calculateShearStrength(input(800.0, WallType.SPECIAL))
+        assertNotNull("a special wall still returns the engine's own form", aciShearOrNull)
+        val aciShear = aciShearOrNull!!
         val vc = aciShear.first
         val vs = aciShear.second
         // The ratio this section needs, from the engine's own Vc: Vs required is nominal here, so
@@ -72,8 +73,9 @@ class ShearWallSpacingFloorTest {
 
     @Test
     fun sbc_phi8CannotMeetTheMinimumAtTheFloor_phi10Does() {
-        val sbcShear = SBCShearWall().calculateShearStrength(input(800.0))
-            ?: fail("SBC 304 11.5.4.6 row (a) is printed for a wall, so the value must be present")
+        val sbcShearOrNull = SBCShearWall().calculateShearStrength(input(800.0))
+        assertNotNull("SBC 304 11.5.4.6 row (a) is printed for a wall, so the value must be present", sbcShearOrNull)
+        val sbcShear = sbcShearOrNull!!
         val vc = sbcShear.first
         val vs = sbcShear.second
         // SBC sizes against the factored demand: (Vu - 0.75 Vc) x 1000 / (0.75 x fyv x d).
@@ -93,8 +95,9 @@ class ShearWallSpacingFloorTest {
 
     @Test
     fun aci_noDiameterMeetsTheMinimum_largestBarAtTheFloorIsReported() {
-        val aciShear = ACIShearWall().calculateShearStrength(input(3000.0, WallType.SPECIAL))
-            ?: fail("a special wall still returns the engine's own form")
+        val aciShearOrNull = ACIShearWall().calculateShearStrength(input(3000.0, WallType.SPECIAL))
+        assertNotNull("a special wall still returns the engine's own form", aciShearOrNull)
+        val aciShear = aciShearOrNull!!
         val vc = aciShear.first
         val vs = aciShear.second
         val required = maxOf((3000.0 / 0.75 - vc) * 1000.0 / (fyv * d), minRatio)
@@ -108,8 +111,9 @@ class ShearWallSpacingFloorTest {
 
     @Test
     fun sbc_noDiameterMeetsTheMinimum_largestBarAtTheFloorIsReported() {
-        val sbcShear = SBCShearWall().calculateShearStrength(input(3000.0))
-            ?: fail("SBC 304 11.5.4.6 row (a) is printed for a wall, so the value must be present")
+        val sbcShearOrNull = SBCShearWall().calculateShearStrength(input(3000.0))
+        assertNotNull("SBC 304 11.5.4.6 row (a) is printed for a wall, so the value must be present", sbcShearOrNull)
+        val sbcShear = sbcShearOrNull!!
         val vc = sbcShear.first
         val vs = sbcShear.second
         val required = maxOf((3000.0 - 0.75 * vc) * 1000.0 / (0.75 * fyv * d), minRatio)

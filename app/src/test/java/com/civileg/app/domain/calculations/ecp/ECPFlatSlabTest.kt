@@ -41,7 +41,7 @@ class ECPFlatSlabTest {
     ) = FlatSlabInput(
         panelType, designMethod, lx, ly, slabThickness,
         dropThickness, 0.0, 0.0, columnWidth, columnDepth,
-        fcu, fy, liveLoad, floorFinish, 10, clearCover, 3.0
+        fcu, fy, liveLoad, floorFinish, clearCover, 3.0
     )
 
     // ═══════════════════════════════════════════════════════════════
