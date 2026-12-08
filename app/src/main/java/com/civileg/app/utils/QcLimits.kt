@@ -55,34 +55,4 @@ object QcLimits {
 
     fun boltSpacingMin(d: Double): QcLimit = QcLimit(2.66 * d, "mm", "AISC 360-22 §J3.3")
 
-    fun developmentLength(d: Double, fy: Double, fcu: Double, code: DesignCode): QcLimit = when (code) {
-        DesignCode.ECP -> QcLimit(
-            0.5 * fy / Math.sqrt(fcu) * d,
-            "mm",
-            "${code.version} preliminary estimate; detailed anchorage provisions are not modeled"
-        )
-        DesignCode.ACI -> QcLimit(
-            0.5 * fy / Math.sqrt(fcu) * d,
-            "mm",
-            "${code.version} preliminary estimate; detailed anchorage provisions are not modeled"
-        )
-        DesignCode.SBC -> QcLimit(
-            0.5 * fy / Math.sqrt(fcu) * d,
-            "mm",
-            "${code.version} preliminary estimate; detailed anchorage provisions are not modeled"
-        )
-    }
-
-    fun lapSpliceLength(d: Double, fy: Double, fcu: Double, code: DesignCode, spliceClass: String): QcLimit {
-        require(spliceClass == "A" || spliceClass == "B") {
-            "Unsupported splice class: $spliceClass"
-        }
-        val ld = developmentLength(d, fy, fcu, code).value
-        val factor = if (spliceClass == "A") 1.0 else 1.3
-        return QcLimit(
-            factor * ld,
-            "mm",
-            "${code.version} preliminary class $spliceClass splice estimate; detailing provisions are not modeled"
-        )
-    }
 }
