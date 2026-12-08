@@ -567,9 +567,9 @@ class CorrectedEquationsTest {
         val width = 10.0      // m
 
         val pw1 = WindPressureAtHeight(height = 3.0, velocity = 20.0,
-            dynamicPressure = 0.5, externalPressure = 0.4, internalPressure = 0.1, netPressure = 0.3)
+            dynamicPressure = 0.5, externalPressure = 0.4, internalPressure = 0.1, netPressure = 0.3, kzUsed = 1.0)
         val pw2 = WindPressureAtHeight(height = 6.0, velocity = 25.0,
-            dynamicPressure = 0.8, externalPressure = 0.6, internalPressure = 0.16, netPressure = 0.44)
+            dynamicPressure = 0.8, externalPressure = 0.6, internalPressure = 0.16, netPressure = 0.44, kzUsed = 1.0)
 
         val leewardPressures = listOf(0.2, 0.3) // |pl| values
 
@@ -935,20 +935,29 @@ class CorrectedEquationsTest {
     }
 
     // =====================================================================
-    // SECTION 24: Wind terrain height multiplier k2
+    // SECTION 24: Wind terrain factor — one model, the one the result used
     // =====================================================================
 
     @Test
-    fun windTerrainMultiplier() {
-        val windCalc = WindLoadCalculator()
+    fun windKzUsedIsTheSbcExposureKz() {
+        // The page used to carry a second terrain model (a power-law k2 = (z/10)^alpha off the terrain enum)
+        // beside the SBC exposure Kz the pressures came from. The power-law model is gone: the Kz behind each
+        // pressure is the SBC 301 Table 27-2 Kz of the mapped exposure, and the same value drives Vz and qz.
+        val r = WindLoadCalculator().calculate(WindLoadInput(basicWindSpeed = 30.0, terrainCategory = TerrainCategory.SUBURBAN,
+            buildingHeight = 20.0, buildingWidth = 15.0, buildingDepth = 10.0, numberOfFloors = 4,
+            topographyFactor = 1.0, openingsInWindward = false, naturalFrequency = 1.0, dampingRatio = 0.02))
 
-        // At z=10m, SUBURBAN: k2 = (10/10)^0.22 = 1.0
-        val k2_10 = windCalc.getTerrainHeightMultiplier(TerrainCategory.SUBURBAN, 10.0)
-        assertEquals("k2 at z=10m suburban = 1.0", 1.0, k2_10, 0.01)
-
-        // At z=20m, SUBURBAN: k2 = (20/10)^0.22 = 2^0.22 = 1.165
-        val k2_20 = windCalc.getTerrainHeightMultiplier(TerrainCategory.SUBURBAN, 20.0)
-        assertEquals("k2 at z=20m suburban", 2.0.pow(0.22), k2_20, 0.01)
+        // Suburban maps to exposure B, so every Kz is the exposure B Kz (0.72 at 10 m, not 1.00).
+        assertEquals("exposure B Kz at the roof", SbcWind301.kz(SbcExposure.B, 20.0), r.kzAtTop, 1e-9)
+        assertTrue("result names the exposure: ${r.exposureLabel}", r.exposureLabel.contains("Exposure B"))
+        for (p in r.pressureDistribution) {
+            assertEquals("Kz printed at z=${p.height}", SbcWind301.kz(SbcExposure.B, p.height), p.kzUsed, 1e-9)
+            assertEquals(
+                "qz at z=${p.height} comes from the printed Kz (Eq 27-1)",
+                0.613 * p.kzUsed * 1.0 * SbcWind301.KD_BUILDING_MWFRS * 30.0 * 30.0 / 1000.0,
+                p.dynamicPressure, 1e-9
+            )
+        }
     }
 
     // =====================================================================

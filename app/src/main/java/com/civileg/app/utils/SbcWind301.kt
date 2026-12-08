@@ -46,7 +46,11 @@ object SbcWind301 {
 
     /** Eq 27-1 in kN/m2. */
     fun qz(exposure: SbcExposure, z: Double, v: Double, kzt: Double = 1.0, kd: Double = KD_BUILDING_MWFRS): Double =
-        0.613 * kz(exposure, z) * kzt * kd * v * v / 1000.0
+        qzFromKz(kz(exposure, z), v, kzt, kd)
+
+    /** Eq 27-1 in kN/m2 from an already computed Kz, so one Kz value drives both Vz and qz. */
+    fun qzFromKz(kz: Double, v: Double, kzt: Double = 1.0, kd: Double = KD_BUILDING_MWFRS): Double =
+        0.613 * kz * kzt * kd * v * v / 1000.0
 
     /** Leeward wall Cp, Figure 27-2: L/B 0-1 -> -0.5, 2 -> -0.3, >=4 -> -0.2, linear between. */
     fun cpLeeward(lOverB: Double): Double = when {

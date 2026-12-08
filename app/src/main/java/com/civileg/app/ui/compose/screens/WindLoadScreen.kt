@@ -462,6 +462,11 @@ private fun BasisCard(result: WindLoadResult) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             AppText(result.gustFactorBasis, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))
+            AppText(result.exposureLabel, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))
+            AppText(
+                "Kz at H = %.2f (SBC 301 Table 27-2)".format(result.kzAtTop),
+                style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+            )
         }
     }
 }
@@ -482,11 +487,12 @@ private fun PressureTable(pressures: List<WindPressureAtHeight>) {
                 modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                AppText(stringResource(R.string.seismic_floor), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
-                AppText(stringResource(R.string.wind_tbl_z), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1.2f))
-                AppText(stringResource(R.string.wind_tbl_vz), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1.2f))
-                AppText(stringResource(R.string.dynamic_pressure_pz), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1.3f))
-                AppText(stringResource(R.string.net_pressure_pnet), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1.2f))
+                AppText(stringResource(R.string.seismic_floor), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(0.8f))
+                AppText(stringResource(R.string.wind_tbl_z), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
+                AppText(stringResource(R.string.wind_tbl_kz), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(0.9f))
+                AppText(stringResource(R.string.wind_tbl_vz), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
+                AppText(stringResource(R.string.dynamic_pressure_pz), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1.1f))
+                AppText(stringResource(R.string.net_pressure_pnet), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
             }
             HorizontalDivider()
             pressures.forEachIndexed { idx, p ->
@@ -494,12 +500,13 @@ private fun PressureTable(pressures: List<WindPressureAtHeight>) {
                     modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    AppText("${idx + 1}", style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace), modifier = Modifier.weight(1f))
-                    AppText("%.1f".format(p.height), style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace), modifier = Modifier.weight(1.2f))
-                    AppText("%.1f".format(p.velocity), style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace), modifier = Modifier.weight(1.2f))
-                    AppText("%.3f".format(p.dynamicPressure), style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace), modifier = Modifier.weight(1.3f))
+                    AppText("${idx + 1}", style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace), modifier = Modifier.weight(0.8f))
+                    AppText("%.1f".format(p.height), style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace), modifier = Modifier.weight(1f))
+                    AppText("%.2f".format(p.kzUsed), style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace), modifier = Modifier.weight(0.9f))
+                    AppText("%.1f".format(p.velocity), style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace), modifier = Modifier.weight(1f))
+                    AppText("%.3f".format(p.dynamicPressure), style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace), modifier = Modifier.weight(1.1f))
                     val netColor = if (p.netPressure >= 0) PressurePositive else PressureNegative
-                    AppText("%.3f".format(p.netPressure), style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = netColor, fontWeight = FontWeight.Medium), modifier = Modifier.weight(1.2f))
+                    AppText("%.3f".format(p.netPressure), style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = netColor, fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
                 }
                 if (idx < pressures.lastIndex) HorizontalDivider(thickness = 0.5.dp, color = Color.LightGray)
             }
