@@ -367,7 +367,7 @@ item {
                                 fy = nFy!!,
                                 liveLoad = nLive!!,
                                 floorFinish = nFin!!,
-                                numberOfFloors = 10, clearCover = nCover!!,
+                                clearCover = nCover!!,
                                 storyHeight = 3.0, designCode = designCode, edgeOffsetMm = nEdge
                             )
                         },

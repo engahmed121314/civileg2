@@ -37,7 +37,6 @@ data class FlatSlabInput(
     val fy: Double = 400.0,            // MPa
     val liveLoad: Double = 3.0,        // kN/m2
     val floorFinish: Double = 2.0,     // kN/m2
-    val numberOfFloors: Int = 10,
     val clearCover: Double = 25.0,     // mm
     val storyHeight: Double = 3.0,     // m
     /** Clear distance in mm from the column face to the free edge, for the edge and corner outer punching section
