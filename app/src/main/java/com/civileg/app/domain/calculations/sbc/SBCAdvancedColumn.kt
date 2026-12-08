@@ -157,13 +157,13 @@ class SBCAdvancedColumn : ColumnDesign {
                 axialLoad = axialLoad, moment = momentX,
                 widthMm = width, depthMm = depth,
                 effectiveLengthMm = effectiveLength, fcPrime = fcPrime,
-                reinforcementAreaMm2 = firstPass.astProvided
+                reinforcementAreaMm2 = firstPass.astProvided, coverMm = cover
             )
             val axisY = calculateSlendernessEffect(
                 axialLoad = axialLoad, moment = momentY,
                 widthMm = depth, depthMm = width,
                 effectiveLengthMm = effectiveLength, fcPrime = fcPrime,
-                reinforcementAreaMm2 = firstPass.astProvided
+                reinforcementAreaMm2 = firstPass.astProvided, coverMm = cover
             )
             if (!axisX.stable || !axisY.stable) {
                 secondOrderStable = false
@@ -587,8 +587,9 @@ class SBCAdvancedColumn : ColumnDesign {
      * input, so it is 1.0, the value the columns page uses: it is the smallest (EI)eff and so the largest delta,
      * the conservative end of a quantity that is not an input.
      *
-     * d' = cover + 10 mm with the 50 mm SBC cover, the same allowance the columns page makes for SBC
-     * (CalculatorEngine.columnMomentMagnifier), so one section under one pair returns the same delta on both pages.
+     * d' = cover + 10 mm, with the cover this design is drawn with: [coverMm] is the value set once at the top of
+     * [designAdvancedColumn] (50 mm in a seismic zone, 40 mm otherwise), so the (EI)eff behind the delta is the
+     * section the page shows. A design has one cover.
      *
      * @return [SecondOrderAxis] — the factor, the design moment and whether a finite factor exists at all.
      */
@@ -599,15 +600,17 @@ class SBCAdvancedColumn : ColumnDesign {
         depthMm: Double,               // h, the section side in the plane of bending
         effectiveLengthMm: Double,     // k Lu, mm
         fcPrime: Double,               // MPa
-        reinforcementAreaMm2: Double   // mm², the steel that enters Ise
+        reinforcementAreaMm2: Double,  // mm², the steel that enters Ise
+        coverMm: Double                // mm, the cover this design is drawn with; d' = cover + 10
     ): SecondOrderAxis {
         val ig = widthMm * depthMm * depthMm * depthMm / 12.0 // عزم القصور الذاتي (mm⁴)
 
         // معامل مرونة الخرسانة: Ec = 4700 × √fc' (SBC 304-CR-18 19.2.2.1)
         val ec = 4700.0 * sqrt(fcPrime)
 
-        // Es Ise: the provided steel about the section centroid, bars split equally between the two faces.
-        val dPrime = SBC_COVER_CORROSIVE + 10.0
+        // Es Ise: the provided steel about the section centroid, bars split equally between the two faces, at the
+        // design's own cover: d' = cover + 10 mm.
+        val dPrime = coverMm + 10.0
         val d = depthMm - dPrime
         val steelInertia = reinforcementAreaMm2 / 2.0 * ((d - dPrime) / 2.0).pow(2) * 2.0
 
