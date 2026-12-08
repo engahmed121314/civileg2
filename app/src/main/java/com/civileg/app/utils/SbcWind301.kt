@@ -61,6 +61,9 @@ object SbcWind301 {
     }
     const val CP_WINDWARD = 0.8
     const val CP_SIDE = -0.7
+    /** The shape basis the Cp values assume; printed on the result sheet so a non-rectangular building is not
+     *  silently analysed as a rectangular one. */
+    const val CP_BASIS = "Cp: rectangular enclosed building, SBC 301 Figure 27-2 (windward +0.8, side -0.7, leeward by L/B, roof most negative)"
 
     /**
      * Most negative roof Cp of Figure 27-2 (use with qh). theta < 10 deg: h/L <= 0.5 gives -0.9 (0 to h/2, windward edge), h/L >= 1 gives -1.3 (0 to h/2),
