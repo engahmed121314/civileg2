@@ -2,6 +2,7 @@ package com.civileg.app.utils
 
 
 import com.civileg.app.domain.calculations.beam.RcDevelopmentLength
+import com.civileg.app.domain.calculations.column.SpliceCondition
 import kotlin.math.*
 
 /**
@@ -364,13 +365,15 @@ object RebarCalculator {
      *
      * Tension: ACI 318 and SBC 304 Table 25.5.2.1 give Class A as 1.0 ld and Class B as 1.3 ld, neither
      * less than 300 mm; ECP 203-2025 4-2-5-4-1 gives 1.3 lb, with a relaxation to 1.0 lb. Both codes make the
-     * shorter class conditional on two numbers this form does not ask for, so the class here is the user's
-     * choice and the note says the condition was not checked. Adding those inputs is its own row.
+     * shorter class conditional on As provided being at least twice As required and 50 per cent or less of the
+     * bars spliced within the lap length, so the class is read off those numbers by SpliceCondition and not
+     * chosen here. Blank inputs leave Class B, the longer class.
      *
      * Compression: the length is ColumnLap's, the app's one implementation of it, so this tool and the
      * column page cannot report different lengths for the same bar. SBC 304-CR-18 25.5.5.1 states it from
-     * fy, db and f'c, all of which this form has; the 10.7.5.2.1 tie and spiral reductions are not taken,
-     * which is the longer side. ECP's compression lap clause is not held in readable form, so that branch
+     * fy, db and f'c, all of which this form has. The 10.7.5.2.1 tie reduction is taken only where
+     * SpliceCondition finds the tie effective area of both directions at least 0.0015 h s; the spiral
+     * reduction needs the spirals checked against 25.7.3, which is not done here, so it is not taken. ECP's compression lap clause is not held in readable form, so that branch
      * reports the reason and no number: a lap is not a development length, and this app does not take a
      * compression lap from another code.
      */
@@ -381,14 +384,15 @@ object RebarCalculator {
         lapType: LapType,
         code: DesignCode,
         isTopBar: Boolean = false,
-        spliceClass: String = "B" // "A" or "B"
+        conditions: SpliceCondition.Inputs = SpliceCondition.Inputs()
     ): LapSpliceResult {
         val ld = when (code) {
             DesignCode.ECP_203 -> developmentLengthECP(diameterMm, fy, fcu, isTopBar).modifiedLd
             DesignCode.ACI_318, DesignCode.SBC_304 ->
                 developmentLengthAciSbc(diameterMm, fy, fcu, code, isTopBar).modifiedLd
         }
-        val classA = spliceClass == "A"
+        val tensionClass = SpliceCondition.tensionClass(conditions)
+        val columnReduction = SpliceCondition.columnReduction(conditions)
 
         return when (lapType) {
             LapType.TENSION -> {
@@ -399,14 +403,15 @@ object RebarCalculator {
                     fyMpa = fy,
                     fcuMpa = fcu,
                     ldMm = ld,
-                    spliceClass = spliceClass,
+                    spliceClass = tensionClass.spliceClass,
+                    conditionBasis = tensionClass.basis,
                     ldBasis = "the development length of the same bar"
                 )
                 LapSpliceResult(
                     lapLength = tension.lengthMm,
                     lapType = LapType.TENSION,
                     basicLd = ld,
-                    modifier = if (classA) 1.0 else 1.3,
+                    modifier = if (tension.spliceClass == SpliceCondition.CLASS_A) 1.0 else 1.3,
                     code = code,
                     assessed = tension.assessed,
                     clause = tension.clause,
@@ -421,9 +426,11 @@ object RebarCalculator {
                     fyMpa = fy,
                     fcuMpa = fcu,
                     ldMm = ld,
-                    tiedColumn = true,
-                    tieAreaMeetsReduction = false,
+                    tiedColumn = conditions.sectionForm == SpliceCondition.SectionForm.TIED,
+                    tieAreaMeetsReduction = columnReduction.taken,
                     specialMomentFrame = false,
+                    spiralMeets2573 = false,
+                    conditionBasis = columnReduction.basis,
                     ldBasis = "the development length of the same bar"
                 )
                 LapSpliceResult(

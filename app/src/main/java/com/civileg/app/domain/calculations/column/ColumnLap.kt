@@ -68,6 +68,10 @@ object ColumnLap {
      *        As provided at least twice As required and 50 per cent or less of the bars spliced within the
      *        lap length; neither number is an input here, so Class B is the default and the note says so.
      *        Ignored for a compression lap.
+     * @param spiralMeets2573 true only where the spirals throughout the lap have been checked against 25.7.3,
+     *        which the 0.75 of 10.7.5.2.1(b) needs. False leaves the lap at its full length.
+     * @param conditionBasis the caller's sentence on why the class or the reduction is what it is, with the
+     *        numbers it used. Blank leaves the rule's own default sentence in the note.
      * @param ldBasis where [ldMm] came from, in the caller's words, so the printed note says which helper and
      *        which conversion produced the development length and not only the lap. Empty leaves it out.
      */
@@ -82,6 +86,8 @@ object ColumnLap {
         tieAreaMeetsReduction: Boolean = false,
         specialMomentFrame: Boolean = false,
         spliceClass: String = "B",
+        spiralMeets2573: Boolean = true,
+        conditionBasis: String = "",
         ldBasis: String = ""
     ): Result {
         require(barDiameterMm > 0.0) { "Bar diameter must be positive." }
@@ -96,11 +102,12 @@ object ColumnLap {
         // read off the two supplied prints; the ACI label carries no edition, the app's rule for a code family.
         val clauseDoc = if (code == DesignCode.ACI) "ACI 318" else "SBC 304-CR-18"
         val classA = spliceClass == "A"
-        val classNote = if (classA)
+        val defaultClassNote = if (classA)
             "Class A chosen: the shorter class needs As provided at least twice As required and 50 per cent or " +
                 "less of the bars spliced within the lap length, and neither number is entered here"
         else
             "Class B: the percentage of bars spliced at one section is not entered, so 100 % is assumed"
+        val classNote = conditionBasis.ifBlank { defaultClassNote }
         val ldNote = if (ldBasis.isNotBlank()) " ld = ${fmt(ldMm)} mm from $ldBasis." else ""
 
         if (code == DesignCode.ECP) {
@@ -179,14 +186,21 @@ object ColumnLap {
             length *= 4.0 / 3.0
             steps.append("; f'c = 0.8 fcu = ${fmt(0.8 * fcuMpa)} MPa is below 21 MPa, increased by one third = ${fmt(length)} mm")
         }
-        var factorNote = "no 10.7.5.2.1 reduction taken: the tie effective area of 0.0015 h s is not checked on this page"
-        if (!tiedColumn) {
-            length *= 0.75
-            factorNote = "0.75 for a spiral column, 10.7.5.2.1(b)"
-        } else if (tieAreaMeetsReduction) {
-            length *= 0.83
-            factorNote = "0.83 for a tied column, 10.7.5.2.1(a), the tie effective area being checked"
+        // 10.7.5.2.1's two factors. A spiral column takes 0.75 only where its spirals satisfy 25.7.3
+        // throughout the lap, and a tied column takes 0.83 only where the tie effective area has been checked;
+        // neither is taken otherwise, which leaves the longer length.
+        val factor = when {
+            !tiedColumn && spiralMeets2573 -> 0.75
+            tiedColumn && tieAreaMeetsReduction -> 0.83
+            else -> 1.0
         }
+        length *= factor
+        val defaultFactorNote = when (factor) {
+            0.75 -> "0.75 for a spiral column, 10.7.5.2.1(b)"
+            0.83 -> "0.83 for a tied column, 10.7.5.2.1(a), the tie effective area being checked"
+            else -> "no 10.7.5.2.1 reduction taken: the tie effective area of 0.0015 h s is not checked on this page"
+        }
+        val factorNote = conditionBasis.ifBlank { defaultFactorNote }
         length = maxOf(length, MIN_LAP_MM)
         steps.append("; $factorNote; floored at 300 mm = ${fmt(length)} mm")
         return Result(
