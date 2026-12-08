@@ -134,7 +134,12 @@ class ECPFlatSlab : FlatSlabDesign {
         val codeNotes = mutableListOf<String>()
         val safetyChecks = mutableListOf<SafetyCheckItem>()
 
-        codeNotes.add(fsT("ECP 203-2025 §6-5: تصميم البلاطة المسطحة", "ECP 203-2025 §6-5: Flat Slab Design"))
+        // Section number from the scan's contents pages: PDF 15 (صفحة رقم ط) lists 6-2-5-7 to 6-2-5-10 on printed
+        // 6-26 to 6-32, so the flat-slab material is a sub-section of 6-2-5; PDF 16 (صفحة رقم ي) puts 6-5 الحوائط
+        // (walls) at printed 6-53, then 6-6 وصلات الكمرات والأعمدة at 6-57 and 6-7 الأساسات at 6-61. The page number
+        // is taken from the body, where 6-2-5 begins on printed 6-6: the contents runs a page early on at least one
+        // sub-section. This note cited 6-5, the walls section, for the whole flat-slab design.
+        codeNotes.add(fsT("ECP 203 §6-2-5: تصميم البلاطة المسطحة", "ECP 203 §6-2-5: Flat Slab Design"))
         codeNotes.add(fsT("الطريقة: ${input.designMethod.displayName}", "Method: ${input.designMethod.displayName}"))
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 
