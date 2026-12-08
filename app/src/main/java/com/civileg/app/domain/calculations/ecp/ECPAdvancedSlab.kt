@@ -375,13 +375,13 @@ class ECPAdvancedSlab {
         )
     }
 
-    private fun getCodeReference(slab: SlabType): String = when (slab) {
-        is SlabType.Solid -> CodeReference.ECP.SLAB_ONE_WAY
-        is SlabType.TwoWay -> CodeReference.ECP.SLAB_TWO_WAY
-        is SlabType.Hordi -> "ECP 203: Section 6.4 (Hollow Block)"
-        is SlabType.PostTensioned -> "ECP 203: Section 9 (Prestressed Concrete)"
-        else -> CodeReference.ECP.SLAB_ONE_WAY
-    }
+    /**
+     * The note this page carries about the code. It names the checks the page ran and says ECP 203 was not applied
+     * to them: no section number, because a number next to a check the app did not apply reads as a citation for
+     * the numbers on the cards, and no hedge, because a hedge is the same claim in weaker words. The per-type
+     * section strings this replaced were not clauses this app has read.
+     */
+    private fun getCodeReference(slab: SlabType): String = "Flexure and shear: ECP 203 was not applied to this slab"
 
     private fun designSolidSlab(slab: SlabType.Solid, fcu: Double, fy: Double, totalLoad: Double, loadCombination: LoadCombination): SlabDesignResult {
         return baseSlab.designOneWaySlab(fcu, fy, slab.thickness, slab.shortSpan * 1000, 

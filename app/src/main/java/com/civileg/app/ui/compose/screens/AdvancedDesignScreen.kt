@@ -9,6 +9,7 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
+import com.civileg.app.ui.compose.components.localizedEngineNote
 import com.civileg.app.ui.theme.onColorFor
 
 import androidx.compose.foundation.background
@@ -1843,12 +1844,14 @@ private fun NotesCard(warnings: List<String>, notes: List<String>) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (warnings.isNotEmpty()) {
                 AppText(AdvancedLocale.loc("\u2066Warnings / \u2067تحذيرات\u2069\u2069"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
-                warnings.forEach { AppTextBlock("• $it", style = MaterialTheme.typography.bodySmall) }
+                warnings.forEach { AppTextBlock("• ${localizedEngineNote(it)}", style = MaterialTheme.typography.bodySmall) }
                 HorizontalDivider()
             }
             if (notes.isNotEmpty()) {
                 AppText(AdvancedLocale.loc("\u2066Notes / \u2067ملاحظات\u2069\u2069"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                notes.forEach { AppTextBlock("• $it", style = MaterialTheme.typography.bodySmall) }
+                // Engine notes are written in English; the localiser maps the ones it knows to the ar and en
+                // resources and passes the rest through, so nothing is hidden.
+                notes.forEach { AppTextBlock("• ${localizedEngineNote(it)}", style = MaterialTheme.typography.bodySmall) }
             }
         }
     }
