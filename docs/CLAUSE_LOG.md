@@ -532,3 +532,29 @@ Still open, and not settled by this read: the file's negative about §4-4-9, tha
 the number is not on printed 4-65 or 4-66 and that 4-66 carries 4-3-1-1-2 and then
 opens the cracking section. That waits on the 4-66 read and stays as the file
 wrote it until then.
+### Repair record - `ECP2020JoistRules.kt`, and the shapes the guard cannot see
+
+This file did not still carry pages when it was picked up. An earlier pass had
+already taken them out mechanically and left the sentences holding the hole, so
+the repair is prose, not locators: thirteen comments rewritten to name the clause,
+table, figure or equation and nothing else. No calculation, constant or signature
+changed. `Eq4-9` and `Eq4-29` are spelled `Eq 4-9` and `Eq 4-29` now, matching the
+rest of the code.
+
+The guard counted two lines in this file, both `printed..6-15`, and passed the
+other fourteen sites as clean. That is the finding worth keeping: a pattern that
+only looks for a page number reads a mangled comment as no citation at all. The
+shapes found, sixteen sites across thirteen comments, are the candidates for the
+next widening:
+
+| shape | as it stood | sites |
+| --- | --- | --- |
+| orphaned bracket after the word | `printed (, verified against the page render)` | 8 |
+| double period and a surviving page tail | `printed..6-15 (`, `printed..6-15.` | 2 |
+| preposition left governing an empty bracket | `Figs 7-2a/b on (, verified against` | 1 |
+| dangling sentence tail | `general notes, printed.`, `max(40φ, 300 mm) on).` | 2 |
+| the word used as if it still located something | `Eq 4-66 printed, Eq 4-67,`, `(printed, Fig 6-4`, `as printed.` | 3 |
+
+A rule for these cannot be "the word printed appears": it is the bracket, the
+double period and the trailing preposition that mark the damage, and each shape
+above needs its own rule about what follows the word.
