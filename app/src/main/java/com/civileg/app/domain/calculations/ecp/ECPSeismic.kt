@@ -16,7 +16,7 @@ import kotlin.math.*
  *  - فئات التربة A-D ومعاملات طيف النوع (1) S, TB, TC, TD (Table 8-3): المذكرة
  *  - معامل الأهمية γI (فئات I..IV = 1.40/1.20/1.00/0.80): المذكرة
  *  - Fb = Sd(T1) × λ × W/g والدور T1 = Ct H^(3/4) وجدول Ct: المذكرة
- *  - معامل التصحيح λ = 0.85 عند T1 < 2TC وعدد الأدوار > 2 وإلا 1.00 (شرط الأدوار من مصدر ثانوي: 17WCEE 2b-0064 §4.2؛ المذكرة تذكر شرط الدور فقط)
+ *  - معامل التصحيح λ = 0.85 عند T1 <= 2TC وعدد الأدوار > 2 وإلا 1.00 (البند 8-7-3-2-2 من ECP 201-2012)
  *  - توزيع القوى Fi = Fb × wiHi / ΣwiHi: المذكرة
  *  - المثال المحلول (أسوان، 8 أدوار، Fb = 960.85 kN): المذكرة — متجه اختبار ذهبي
  *
@@ -32,9 +32,9 @@ class ECPSeismic(
     /** Ct of T1 = Ct × H^0.75 by structural system (ECP 201-2012). Default: RC moment frames. */
     private val ct: Double = 0.075,
     /**
-     * Number of storeys above foundation. lambda = 0.85 applies only for T1 < 2TC AND more than
-     * 2 storeys (secondary source: 17WCEE paper 2b-0064, sec 4.2, describing ECP 2011;
-     * ECP 201-2012 shows only the period test). null = unknown: lambda = 1.00 (conservative).
+     * Number of storeys above foundation. lambda = 0.85 applies only for T1 <= 2TC AND more than
+     * 2 storeys, both printed in ECP 201-2012 clause 8-7-3-2-2. null = unknown: lambda = 1.00
+     * (conservative).
      */
     private val storeys: Int? = null,
     /**
@@ -83,7 +83,7 @@ class ECPSeismic(
 
     /**
      * حساب القص القاعدي (Base Shear) وفقاً لطيف الاستجابة التصميمي Sd(T)
-     * Fb = Sd(T1) × λ × W/g مع Sd بوحدات g (ECP 201 Eq. 8-13)
+     * Fb = Sd(T1) × λ × W/g مع Sd بوحدات g (ECP 201 البند 8-7-3-2-2، Eq. 8-16)
      */
     override fun calculateBaseShear(
         totalWeight: Double,
@@ -127,10 +127,10 @@ class ECPSeismic(
             )
         }
 
-        // Sd(T1) بوحدات g — Eq. 8-13
+        // Sd(T1) بوحدات g — Eqs 8-11 إلى 8-14 (البند 8-4-2-5)
         val sdValue = calculateSd(period, ag, importanceFactor, params, rDesign)
 
-        // معامل التصحيح λ — المذكرة: T1 < 2TC → 0.85، وإلا 1.00
+        // معامل التصحيح λ — البند 8-7-3-2-2: T1 <= 2TC وعدد الأدوار > 2 → 0.85، وإلا 1.00
         val lambda = if (period < 2.0 * params.tc && (storeys ?: 0) > 2) 0.85 else 1.00
         if (storeys == null && period < 2.0 * params.tc) {
             governing += Warn(
@@ -186,7 +186,7 @@ class ECPSeismic(
         )
     }
 
-    /** الطيف التصميمي Sd(T) بوحدات g — Eq. 8-13 (المذكرة). */
+    /** الطيف التصميمي Sd(T) بوحدات g — Eqs 8-11 إلى 8-14 (البند 8-4-2-5). */
     private fun calculateSd(t: Double, ag: Double, i: Double, p: SoilParameters, r: Double): Double {
         val common = ag * i * p.s
         val rEff = r.coerceAtLeast(1.0)
@@ -200,7 +200,7 @@ class ECPSeismic(
     }
 
     /**
-     * الطيف التصميمي Sd(T) عند دور معطى — نفس معادلة القص القاعدي (Eq. 8-13)،
+     * الطيف التصميمي Sd(T) عند دور معطى — Eqs 8-11 إلى 8-14 (البند 8-4-2-5)،
      * حتى يطابق المنحنى المعروض الرقم المستخدم في الحساب.
      */
     fun designSpectrumSd(
