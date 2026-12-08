@@ -16,13 +16,46 @@ import java.util.Locale
  * screenshots, full-page text dumps, real PDF export and DXF pickup. Failures inside a step are collected so
  * one run reports every case; call finish() at the end of the test to assert them together.
  */
-class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folder: String) {
+class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, private val folder: String) {
     val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     val context: Context get() = instrumentation.targetContext
     val out = File(context.filesDir, "drawing-samples/$folder").apply { mkdirs() }
     private val documents: File = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)!!.apply { mkdirs() }
     val failures = ArrayList<String>()
     var lastDump: String = ""
+
+    /**
+     * The build every artifact came from, read once from the instrumentation argument CI passes.
+     *
+     * A file forwarded without its manifest still names its tree, so a row written from it can be checked
+     * by anyone who has the repository. Before this, a dump that travelled on its own was a row nobody
+     * could anchor: run 48076371437's page text arrived here with its build known only from a log line.
+     */
+    val sha: String = InstrumentationRegistry.getArguments().getString(SHA_ARG) ?: "unknown"
+    val shaSource: String =
+        if (sha == "unknown") "not supplied: CI did not pass GITHUB_SHA as " + SHA_ARG
+        else "instrumentation argument " + SHA_ARG
+
+    /** The lines every text artifact starts with: which build, which page folder, which device, when. */
+    private fun header(name: String): String =
+        "# sha=" + sha + "\n" +
+            "# sha_source=" + shaSource + "\n" +
+            "# artifact=" + name + "\n" +
+            "# folder=" + folder + "\n" +
+            "# captured_ms=" + System.currentTimeMillis() + "\n" +
+            "# device=" + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL +
+            " sdk=" + android.os.Build.VERSION.SDK_INT +
+            " density=" + context.resources.displayMetrics.densityDpi + "\n"
+
+    /**
+     * Writes a text artifact with its header. Every text file this kit produces goes through here, because
+     * the one thing that cannot be recovered after a run is which tree the file came from.
+     */
+    fun write(name: String, body: String): File {
+        val f = File(out, name)
+        f.writeText(header(name) + body)
+        return f
+    }
 
     private fun localized(l: Locale): Context {
         val c = Configuration(context.resources.configuration); c.setLocale(l)
@@ -225,7 +258,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
 
     /** Records a finding with no frame beside it. A missing card must leave no frame of its own. */
     fun noteOnly(name: String, reason: String) {
-        File(out, "$name-note.txt").writeText(reason)
+        write("$name-note.txt", reason)
     }
 
     /**
@@ -323,7 +356,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         // Leave the page at the top: the next case's dump must not start from the bottom.
         toTop()
         lastDump = seen.joinToString("\n")
-        File(out, "$name.txt").writeText(lastDump)
+        write("$name.txt", lastDump)
         return lastDump
     }
 
@@ -398,7 +431,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
     }
     fun finish() {
-        File(out, "failures.txt").writeText(if (failures.isEmpty()) "none" else failures.joinToString("\n"))
+        write("failures.txt", if (failures.isEmpty()) "none" else failures.joinToString("\n"))
         if (failures.isNotEmpty()) throw AssertionError(failures.joinToString("\n"))
     }
     fun declineDonation() {
@@ -423,9 +456,19 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         rule.waitForIdle()
         // Written only when a recovery happened, so the file's absence means nothing was recovered.
         if (recovered) {
-            File(out, "recovered.txt").appendText(
+            val recoveredFile = File(out, "recovered.txt")
+            if (!recoveredFile.exists()) recoveredFile.appendText(header("recovered.txt"))
+            recoveredFile.appendText(
                 "open " + homeStringName + ": the exact-match tap missed, the substring tap opened the page\n"
             )
         }
+    }
+
+    companion object {
+        /**
+         * Instrumentation argument carrying GITHUB_SHA, so every artifact names the tree that produced it.
+         * PageArtifactTest reads the same constant; there is one spelling of it in the suite.
+         */
+        const val SHA_ARG = "pageArtifactSha"
     }
 }
