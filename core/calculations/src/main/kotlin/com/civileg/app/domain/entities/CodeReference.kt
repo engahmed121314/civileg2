@@ -74,7 +74,7 @@ object CodeReference {
         const val SLAB_COVER = "ECP 203: Section 4-1-4 (Slabs ≥ 25mm) (clause not verified)"
 
         // السماكات الدنيا والتسليح الأدنى للبلاطات
-        const val SLAB_MIN_THICKNESS = "ECP 203: Section 6-3-1 (Minimum Thickness) (clause not verified)"
+        const val SLAB_MIN_THICKNESS = "ECP 203: Sections 6-2-1-2-1 and 6-2-1-3-2 (Minimum Thickness, one-way and two-way) (clause not verified)"
         const val SLAB_MIN_STEEL = "ECP 203: Section 6-1-3 (Shrinkage Reinforcement ≥ 0.15%) (clause not verified)"
 
         // السلالم (بلاطة مائلة أحادية الاتجاه)
@@ -83,18 +83,18 @@ object CodeReference {
         const val STAIRCASE_DEFLECTION = "ECP 203-2025: §4-3 Table 4-10 + Eq. 4-81 (verified, printed 4-65)"
 
         // البلاطات اللاكمرية (Flat Slabs)
-        const val FLAT_SLAB_METHOD = "ECP 203: Section 6-5 (Empirical Method) (clause not verified)"
-        const val FLAT_SLAB_PUNCHING = "ECP 203: Section 6-5 (Punching Shear — Two-Way Shear) (clause not verified)"
+        const val FLAT_SLAB_METHOD = "ECP 203: Section 6-2-5 (Flat Slabs) (clause not verified)"
+        const val FLAT_SLAB_PUNCHING = "ECP 203: Section 4-2-2-3 (Punching Shear — Two-Way Shear) (clause not verified)"
 
         // البلاطات المفرغة (Waffle) والهوردي (Hordi/Joist)
         const val WAFFLE_SLAB = "ECP 203: Section 6-6 (Paneled/Ribbed Slabs) (clause not verified)"
-        const val HORDI_JOIST_SLAB = "ECP 203: Section 6-1-2 (Hollow-Block / Ribbed Slabs) (clause not verified)"
+        const val HORDI_JOIST_SLAB = "ECP 203: Section 6-2-2 (Hollow-Block / Ribbed Slabs) (clause not verified)"
 
         // القواعد الشداد
-        const val STRAP_FOOTING = "ECP 203: Section 7-2 (Strap Footings) (clause not verified)"
+        const val STRAP_FOOTING = "ECP 203: Section 6-7 (Foundations — Strap Footings) (clause not verified)"
 
         // حوائط القص — الانحناء داخل المستوى
-        const val SHEAR_WALL_FLEXURE = "ECP 203: Section 8-3 (Shear Walls — In-Plane Flexure) (clause not verified)"
+        const val SHEAR_WALL_FLEXURE = "ECP 203: Section 6-5, 6-5-2-1-1 (Shear Walls — In-Plane Flexure) (clause not verified)"
     }
     
     // === الكود الأمريكي ACI 318 ===
