@@ -254,7 +254,7 @@ object CodeReference {
 
         // ── P4-4 (§9.38): بنود العناصر المتبقية — SBC 304 يتبع ترقيم ACI 318-14 ──
         // توليفات الأحمال
-        const val LOAD_COMBINATION = "SBC 304: Section 5.3.1 (1.2D + 1.6L) (clause not verified)"
+        const val LOAD_COMBINATION = "SBC 304: Table 5.3.1 Eq 5.3.1b (1.4D + 1.7L)"
 
         // الأغطية الخرسانية (بيئة السعودية الحارة/المالحة)
         const val BEAM_COVER = "SBC 304-CR 2018 Table 20.6.1.3.1 (beams: 40 mm not exposed; 50 mm exposed to weather for Dia 18 to 50, 40 mm for Dia 16 and smaller; 75 mm cast against ground)"
