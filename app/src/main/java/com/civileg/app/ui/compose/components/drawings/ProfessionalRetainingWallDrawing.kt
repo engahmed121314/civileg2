@@ -68,6 +68,8 @@ fun ProfessionalRetainingWallDrawing(
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
     resultSummary: DrawingResultSummary? = null,
+    mainRebarCount: Int = 0,
+    baseRebarCount: Int = 0,
     modifier: Modifier = Modifier
 ) {
     // ── InputGuard: validate key dimensions before drawing ─────────────────
@@ -216,7 +218,8 @@ fun ProfessionalRetainingWallDrawing(
             drawReinforcementTable(
                 cw, ch, mainRebarDia, mainRebarSpacing,
                 distRebarDia, distRebarSpacing,
-                baseRebarDia, baseRebarSpacing, wallHeight
+                baseRebarDia, baseRebarSpacing, wallHeight,
+                mainRebarCount, baseRebarCount
             )
         }
 
