@@ -54,6 +54,17 @@ class ECP2025ConcreteShearTest {
             ECP2025ConcreteShear.punchingQcup(30.0, 300.0, 4000.0, 600.0, 300.0), 1e-12)
     }
 
+    @Test fun elongatedLoadedAreaIsGovernedByEq446b() {
+        // Loaded area 800 x 300, d 500, fcu 30, b0 4200. lambda_s = min(1, (1000/500)^0.25) = 1.
+        // root = sqrt(30/1.5) = 4.472136.
+        // (a) = 0.8 (4 x 500 / 4200 + 0.2) root = 2.41921
+        // (b) = 0.316 (0.5 + 300/800) root = 1.23655   <- governs
+        // (c) = 0.316 root = 1.41319
+        // Entered long side first on purpose: Eq 4-46-b takes a as the smaller side and b as the longer.
+        assertEquals(1.23655, ECP2025ConcreteShear.punchingQcup(30.0, 500.0, 4200.0, 800.0, 300.0), 1e-4)
+        assertEquals(1.23655, ECP2025ConcreteShear.punchingQcup(30.0, 500.0, 4200.0, 300.0, 800.0), 1e-4)
+    }
+
     @Test fun invalidGeometryGivesZeroCapacity() {
         assertEquals(0.0, ECP2025ConcreteShear.punchingQcup(30.0, 0.0, 3600.0, 400.0, 400.0), 0.0)
     }
