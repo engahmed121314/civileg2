@@ -274,6 +274,12 @@ class SBCPileFoundation : PileFoundationDesign {
         if (capResult.flexureOverReinforced) warnings.add(
             "Cap flexure: still over-reinforced at the 2500 mm thickness limit; the section cannot be reinforced within the singly-reinforced limit (SBC 304 / ACI 318-14 Rn method). No cap steel is issued - increase the cap thickness or the concrete strength."
         )
+        // PILE-CHK-3: a numeric pile punching failure is stated with the cap warnings, the way the ECP and ACI pages state it,
+        // so the failure is on the page and not only in one row on the screen. A refused pile punching is not a numeric
+        // failure: it is carried by the cap notes instead, and restating it here would print a stress that was never computed.
+        if (capResult.pilePunchingRefusal == null && !capResult.pilePunchingOk) warnings.add(
+            "Pile punching %.2f > %.2f MPa".format(capResult.pilePunchingStress, capResult.pilePunchingCapacity)
+        )
 
         if (!axialOk) warnings.add(String.format(
             "Pile axial %.0f kN per pile (load %.0f + dragload %.0f) > allowable %.0f kN per pile",
