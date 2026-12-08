@@ -35,22 +35,39 @@ class HordiNoNotAssessedTest {
             SlabSupportCondition.UNSPECIFIED to ordinary,
             SlabSupportCondition.SIMPLY_SUPPORTED to DeflectionLoadingApplicability.UNDECLARED
         )
+        // Both spellings the app can print: the English phrase and the Arabic one the page shows in its own locale.
+        val banned = listOf("NOT ASSESSED", "\u063a\u064a\u0631 \u0645\u064f\u0642\u064a\u0651\u0645", "\u063a\u064a\u0631 \u0645\u0642\u064a\u0645")
+        var warningsSeen = 0
+        var notesSeen = 0
         DesignCode.entries.forEach { code ->
             cases.forEach { (support, loading) ->
                 val res = run(code, support, loading)
+                warningsSeen += res.warnings.size
+                notesSeen += res.codeNotes.size
                 res.warnings.forEach { warning ->
-                    assertTrue(
-                        "$code $support $loading: $warning",
-                        !warning.contains("NOT ASSESSED", ignoreCase = true)
-                    )
+                    banned.forEach { phrase ->
+                        assertTrue("$code $support $loading: $warning", !warning.contains(phrase, ignoreCase = true))
+                    }
                 }
                 res.codeNotes.forEach { note ->
-                    assertTrue(
-                        "$code $support $loading: $note",
-                        !note.contains("NOT ASSESSED", ignoreCase = true)
-                    )
+                    banned.forEach { phrase ->
+                        assertTrue("$code $support $loading: $note", !note.contains(phrase, ignoreCase = true))
+                    }
                 }
             }
         }
+        // The guard above iterates two collections. A phrase absent from an empty list proves nothing, and an engine that
+        // emitted neither warnings nor notes would satisfy every assertion in the loop: the pair that has been changing on
+        // this page all night would go green by falling silent. So the sweep has to show that it read something.
+        assertTrue(
+            "the sweep examined no warning and no code note across ${DesignCode.entries.size} codes and ${cases.size} " +
+                "selections: the absence of the phrase was proved over nothing",
+            warningsSeen + notesSeen > 0
+        )
+        assertTrue(
+            "the sweep examined $warningsSeen warning(s) and $notesSeen code note(s): the clause rows this guard is " +
+                "about are the code notes, and none was read",
+            notesSeen > 0
+        )
     }
 }
