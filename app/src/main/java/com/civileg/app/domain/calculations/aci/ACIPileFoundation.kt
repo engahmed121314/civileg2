@@ -372,7 +372,11 @@ class ACIPileFoundation : PileFoundationDesign {
     // ══════════════════════════════════════════════════════════════
 
     override fun designPileCap(input: PileCapInput): PileCapResult {
-        InputGuard.positive("axialLoad", input.axialLoad.coerceAtLeast(1.0))
+        // No clamp here: this load is multiplied into the factored load and the two moments below and is
+        // never divided by, so a zero or negative value has nothing to protect. Clamping it turned the guard
+        // into a tautology - the substitution made the value positive, the guard passed on its own output, and
+        // the cap was sized and given a verdict for a load nobody entered.
+        InputGuard.positive("axialLoad", input.axialLoad)
         InputGuard.positive("numberOfPiles", input.numberOfPiles)
         InputGuard.positive("pileDiameter", input.pileDiameter)
         InputGuard.positive("fcu", input.fcu)
