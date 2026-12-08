@@ -23,7 +23,7 @@ import org.junit.Test
  *        FIXED/PINNED  2800 -> 3500 mm   (k 0.80 -> 1.00)
  *        PINNED/PINNED 3500 -> 3500 mm   (k 1.00 unchanged)
  *        FREE/FIXED    7000 -> 7000 mm   (k 2.00 unchanged, the end factor stands above the floor)
- *  - ECP 203-2025 6-4-5-1: that clause defines end cases 1 to 4 and takes H0/H from Table 6-10-أ for braced
+ *  - ECP 203 6-4-5-1: that clause defines end cases 1 to 4 and takes H0/H from Table 6-10-أ for braced
  *    columns and Table 6-10-ب for unbraced ones. Braced:
  *    case 1 over 1 = 0.75, case 1 over 2 = 0.80, case 3 over 3 = 1.00. Unbraced: case 1 over 1 = 1.20, case 4
  *    over 1 = 2.20. Case 4 is a free end, a cantilever; the braced table carries no row or column for it, so that
