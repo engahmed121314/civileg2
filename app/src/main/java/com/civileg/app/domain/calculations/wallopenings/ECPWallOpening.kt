@@ -187,6 +187,22 @@ class ECPWallOpening : WallOpeningDesign {
 
         // ارتفاع العتب = شريط الحائط فوق الفتحة حتى قمة الحائط
         val h = inputs.wallHeightMm - inputs.openingFromBaseMm - inputs.openingHeightMm
+        // ارتفاع العتب لا بد أن يترك عمقاً فعالاً موجباً لأصغر أسياخ يجرّبها المحرك (كانة 8، سيخ 12)، وإلا فلا
+        // مقطع يُصمَّم ولا نسبة تُحسب: يُرفض عند المدخل، ويُسمّى في السبب كل ما أنتجه.
+        val minStirrupDia = STIRRUP_DIAS.first()
+        val minBarDia = BAR_DIAS.first()
+        val minEffectiveDepthMm = h - cover - minStirrupDia - minBarDia / 2.0
+        InputGuard.require(
+            minEffectiveDepthMm > 0.0,
+            "Lintel depth h = wallHeight ${fmt(inputs.wallHeightMm)} - openingFromBase " +
+                "${fmt(inputs.openingFromBaseMm)} - openingHeight ${fmt(inputs.openingHeightMm)} = ${fmt(h)} mm " +
+                "leaves no effective depth: d = h - cover ${fmt(cover)} - stirrup ${fmt(minStirrupDia)} - " +
+                "bar ${fmt(minBarDia)}/2 = ${fmt1(minEffectiveDepthMm)} mm. Reduce the opening height or raise " +
+                "the wall / ارتفاع العتب h = ارتفاع الحائط ${fmt(inputs.wallHeightMm)} - منسوب الفتحة " +
+                "${fmt(inputs.openingFromBaseMm)} - ارتفاع الفتحة ${fmt(inputs.openingHeightMm)} = ${fmt(h)} مم " +
+                "لا يترك عمقاً فعالاً: d = h - الغطاء ${fmt(cover)} - الكانة ${fmt(minStirrupDia)} - " +
+                "السيخ ${fmt(minBarDia)}/2 = ${fmt1(minEffectiveDepthMm)} مم. قلّل ارتفاع الفتحة أو ارفع الحائط"
+        )
         // دعامات العتب هما قطاعا الحائط على جانبي الفتحة؛ مركزا الارتكاز في منتصف كل قطاع
         val pierLeft = offset
         val pierRight = inputs.wallLengthMm - offset - clear
