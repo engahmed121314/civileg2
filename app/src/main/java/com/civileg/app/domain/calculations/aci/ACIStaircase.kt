@@ -312,6 +312,16 @@ class ACIStaircase : StaircaseDesign {
             description = "ACI 318M-14 22.5.5.1(a): Vc = 0.17 lambda sqrt(fc') b d, lambda = 1.0; slab flight without stirrups. Fails when stirrups would be needed (not designed for a slab flight)"
         ))
 
+        // The yield strength used for shear reinforcement is capped at 420 MPa. The limit is printed in both code
+        // sources this app carries: SBC 304-CR-18 Table 20.2.2.4a (stirrups, ties and hoops in deformed bars) and
+        // ECP 203-2025 clause 4-2-2-1-6-1 item (هـ). No ACI print is held, so no ACI clause number is cited here;
+        // the cap can only reduce the capacity credited, never increase it. The flexural steel below keeps the
+        // entered fy, which both of those tables allow above 420 for ordinary members.
+        val fyt = minOf(input.fy, 420.0)
+        if (input.fy > 420.0) {
+            codeNotes.add("Shear reinforcement designed with fyt = 420 MPa: the entered fy = ${input.fy.toInt()} MPa is above the 420 MPa limit for shear reinforcement")
+        }
+
         val requiredStirrups: String
         val stirrupDiameter: Double
         val stirrupSpacing: Double
@@ -320,10 +330,10 @@ class ACIStaircase : StaircaseDesign {
             // No stirrups needed for slabs in many cases
             // But ACI requires minimum shear reinforcement when Vu > 0.5φVc
             if ((Vu / 1000.0) > phiVc * 0.5) {
-                // Minimum shear reinforcement per ACI 9.6.3
+                // Minimum shear reinforcement per ACI 9.6.3, on fyt capped at 420 MPa
                 val minAvs = max(
-                    0.062 * sqrt(fc) * b / input.fy,
-                    0.35 * b / input.fy
+                    0.062 * sqrt(fc) * b / fyt,
+                    0.35 * b / fyt
                 ) * 1000.0  // mm²/m
 
                 stirrupDiameter = 10.0
@@ -341,8 +351,8 @@ class ACIStaircase : StaircaseDesign {
         } else {
             // Calculate required stirrups
             val Vs = ((Vu / 1000.0) - phiVc) / PHI_SHEAR  // kN
-            val asvRequired = Vs * 1000.0 / (input.fy * d) * 1000.0  // mm²/m
-            val minAvs = max(0.062 * sqrt(fc) * b / input.fy, 0.35 * b / input.fy) * 1000.0
+            val asvRequired = Vs * 1000.0 / (fyt * d) * 1000.0  // mm²/m
+            val minAvs = max(0.062 * sqrt(fc) * b / fyt, 0.35 * b / fyt) * 1000.0
             val asvFinal = max(asvRequired, minAvs)
 
             stirrupDiameter = 10.0
