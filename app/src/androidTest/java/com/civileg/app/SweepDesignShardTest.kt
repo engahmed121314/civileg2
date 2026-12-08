@@ -114,10 +114,6 @@ class SweepDesignShardTest {
         val ADVANCED: List<SweepCase> =
             advCoded.flatMap { (id, en, ar) ->
                 listOf("ECP", "SBC", "ACI").map { code ->
-                    // What the frame depends on: the frame page restores its autosaved draft on open and autosaves on every
-                    // edit, so the first advanced_design case in this shard frames a blank model and each later one frames
-                    // whatever the case before it left in the draft. That is a frame this case did not type, and it is the
-                    // one case in the sweep where that is true.
                     SweepCase(pageId = "advanced_design", screen = "advanced_design/" + id, route = "advanced_design",
                         code = code, caseId = "advanced_design-" + id + "-" + code.lowercase(),
                         openFrom = "design_hub", cards = listOf("home_advanced_design"),
@@ -195,7 +191,26 @@ class SweepDesignShardTest {
     @Test(timeout = 900_000) fun page_seismic() = s.page(SEISMIC)
     @Test(timeout = 1_200_000) fun page_steel() = s.page(STEEL) { steelTabs(it) }
     @Test(timeout = 1_200_000) fun page_frame_analysis() = s.page(FRAME) { frameTabs(it) }
-    @Test(timeout = 1_800_000) fun page_advanced_design() = s.page(ADVANCED)
+    /**
+     * The frame page restores its autosaved draft on open (FrameAnalysisViewModel.init calls restoreDraft) and writes the
+     * draft back on every edit, so without clearing first the frame would show whatever the previous advanced_design case
+     * left behind rather than what this case typed. Clearing at the start of the case fixes it in both directions: the
+     * frame is this case's own work, and the case's own autosave cannot pollute the next one. The clear is read back, so a
+     * silent failure to clear fails here rather than passing as a page with an empty model.
+     */
+    @Test(timeout = 1_800_000) fun page_advanced_design() = s.page(ADVANCED) { c ->
+        s.openPage(c)
+        val before = kit.screenTexts()
+        kit.tap(kit.R_("frame_clear_all"))
+        val after = kit.screenTexts()
+        if (before == after) {
+            throw AssertionError(
+                "advanced_design: tapping Clear all changed nothing on the page, so the restored draft may still be " +
+                    "loaded and this case's frame would be the previous case's work"
+            )
+        }
+        s.runGeneric(c, open = false)
+    }
     @Test(timeout = 900_000) fun quality_concrete_group() = s.page(QC_CONCRETE)
     @Test(timeout = 1_200_000) fun quality_ground_group() = s.page(QC_GROUND)
     @Test(timeout = 600_000) fun quality_infra_group() = s.page(QC_INFRA)
