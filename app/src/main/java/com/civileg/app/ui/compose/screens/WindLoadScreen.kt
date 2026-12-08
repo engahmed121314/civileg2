@@ -98,7 +98,6 @@ fun WindLoadScreen(
     var buildingWidth by remember { mutableStateOf(viewModel.buildingWidth.value ?: "15.0") }
     var buildingDepth by remember { mutableStateOf(viewModel.buildingDepth.value ?: "10.0") }
     var roofSlope by remember { mutableStateOf(viewModel.roofSlope.value ?: "0.0") }
-    var importanceFactor by remember { mutableStateOf(viewModel.importanceFactor.value ?: "1.0") }
     var topographyFactor by remember { mutableStateOf(viewModel.topographyFactor.value ?: "1.0") }
     var numberOfFloors by remember { mutableStateOf(viewModel.numberOfFloors.value ?: "5") }
     var naturalFrequency by remember { mutableStateOf(viewModel.naturalFrequency.value ?: "1.0") }
@@ -112,7 +111,6 @@ fun WindLoadScreen(
         viewModel.buildingWidth.postValue(buildingWidth)
         viewModel.buildingDepth.postValue(buildingDepth)
         viewModel.roofSlope.postValue(roofSlope)
-        viewModel.importanceFactor.postValue(importanceFactor)
         viewModel.topographyFactor.postValue(topographyFactor)
         viewModel.numberOfFloors.postValue(numberOfFloors)
         viewModel.naturalFrequency.postValue(naturalFrequency)
@@ -138,7 +136,7 @@ fun WindLoadScreen(
                     IconButton(onClick = {
                         viewModel.resetToDefaults()
                         basicWindSpeed = "30.0"; buildingHeight = "20.0"; buildingWidth = "15.0"
-                        buildingDepth = "10.0"; roofSlope = "0.0"; importanceFactor = "1.0"
+                        buildingDepth = "10.0"; roofSlope = "0.0"
                         topographyFactor = "1.0"; numberOfFloors = "5"; naturalFrequency = "1.0"
                         dampingRatio = "0.02"; hasOpenings = false; isFlexible = false
                     }) {
@@ -218,11 +216,6 @@ fun WindLoadScreen(
                     OutlinedTextField(
                         value = numberOfFloors, onValueChange = { numberOfFloors = it; syncToVm() },
                         label = { AppText(stringResource(R.string.wind_floors)) }, modifier = Modifier.weight(1f),
-                        textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp)
-                    )
-                    OutlinedTextField(
-                        value = importanceFactor, onValueChange = { importanceFactor = it; syncToVm() },
-                        label = { AppText(stringResource(R.string.wind_importance)) }, modifier = Modifier.weight(1f),
                         textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp)
                     )
                     OutlinedTextField(
