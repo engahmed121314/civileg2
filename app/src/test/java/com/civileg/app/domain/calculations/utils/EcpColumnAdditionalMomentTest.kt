@@ -53,12 +53,14 @@ class EcpColumnAdditionalMomentTest {
     }
 
     @Test fun aboveTable68LimitFailsAsRow() {
-        // Braced, fixed/pinned: alpha1 = 1.0 and alpha2 = 10.0. Eq 6-33a gives Ho (0.7 + 0.05 x 11) = 1.25 x 9500 =
-        // 11875 mm and 6-33b gives Ho (0.85 + 0.05 x 1) = 0.90 x 9500 = 8550 mm; the smaller governs and it is under the
-        // Ho cap Eq 6-33 prints (clause 6-4-5-1), so He = 8550 mm and lambda_b = 8550 / 300 = 28.5.
-        val r = run(800.0, 50.0, 0.0, 9500.0)
+        // Braced, fixed/pinned: alpha1 = 1.0 and alpha2 = 10.0. Eq 6-33a gives Ho (0.7 + 0.05 x 11) = 1.25 Ho and
+        // 6-33b gives Ho (0.85 + 0.05 x 1) = 0.90 Ho; the smaller governs and it is under the Ho cap Eq 6-33 prints
+        // (clause 6-4-5-1), so He = 0.90 x 12000 = 10800 mm and lambda_b = 10800 / 300 = 36.0, above the braced ceiling
+        // of 30. Lu is 12000 rather than 9500 because at 9500 the same pair gives He 8550 and lambda 28.5, inside the
+        // ceiling: the input has to exercise the case this test is named for, so the input moves, not the test's meaning.
+        val r = run(800.0, 50.0, 0.0, 12000.0)
         val row = r.safetyChecks.first { it.name.contains("Table 6-8") }
-        assertEquals(28.5, row.value, 0.01)
+        assertEquals(36.0, row.value, 0.01)
         assertEquals(30.0, row.limit, 1e-9)
         assertFalse(row.isSafe)
         assertFalse(r.isSafe)

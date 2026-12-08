@@ -26,6 +26,8 @@ class ColumnRowPresenceTest {
         // 6-33b gives Ho (0.85 + 0.05 x 10) = 1.35 x 9500 = 12825 mm; the smaller governs, and Eq 6-33 prints each
         // <= H0 (clause 6-4-5-1), so He is capped at Ho = 9500 mm rather than 12825. lambda_b = 9500/300 = 31.667 > the
         // braced ceiling of 30. The 42.75 this test used to expect is the uncapped 12825/300, which the cap does not allow.
+        // The basis line this test asserts therefore states He = 9500 mm and not 12825: the cap applies, so the assertion
+        // states the capped He the clause requires, rather than following whatever number the engine happens to print.
         val r = engine.designColumn(
             width = 300.0, depth = 400.0, pu = 800.0, mx = 50.0, my = 0.0,
             fcu = 30.0, fy = 400.0, code = DesignCode.ECP,
