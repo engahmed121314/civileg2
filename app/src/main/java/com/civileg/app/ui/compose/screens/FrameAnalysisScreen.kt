@@ -58,6 +58,7 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.domain.frameview.FrameResultCsv
+import com.civileg.app.domain.frameview.FrameLoadCases
 import com.civileg.app.domain.frameview.FrameResultViews
 import com.civileg.app.domain.frameview.FrameTemplates
 import com.civileg.app.domain.frameview.FrameViewType
@@ -108,8 +109,8 @@ fun FrameAnalysisScreen(
     val designNotice by viewModel.designNotice.observeAsState()
     val modelLoadVersion by viewModel.modelLoadVersion.observeAsState(0)
     val diagramType by viewModel.activeDiagramType.observeAsState(DiagramType.BMD)
-    // The view pill row: the diagram views the canvas can draw today. REACT and CHECK join this row when their surfaces
-    // exist, so the row never offers a view that would paint nothing.
+    // The view pill row: the views the canvas can draw today. LOADS paints the model's own loads and needs no result;
+    // every other pill needs a solve, and the row shows it only when one exists.
     val resultViews = remember {
         listOf(
             FrameViewType.BMD,
@@ -122,6 +123,10 @@ fun FrameAnalysisScreen(
         )
     }
     var activeResultView by remember { mutableStateOf(FrameViewType.BMD) }
+    // The loads view is the one view that needs no result: it paints the model as it was entered. So before a solve the
+    // row offers that view alone, and every view that needs a result keeps the condition it had.
+    val modelHasLoads = memberLoads.isNotEmpty() || nodalLoads.isNotEmpty()
+    val shownResultView = if (result?.hasResults == true) activeResultView else FrameViewType.LOADS
     // Hoisted so the BMD/SFD/AFD chips are shown only where diagrams are actually drawn (view tab).
     var editorMode by rememberSaveable { mutableIntStateOf(0) }
     val selectedMemberId by viewModel.selectedMemberId.observeAsState()
@@ -268,7 +273,7 @@ fun FrameAnalysisScreen(
         },
         bottomBar = {
             // Diagram type selector (shown on Drawing tab when results exist)
-            if (result?.hasResults == true && selectedTab == 0 && editorMode == 1) {
+            if ((result?.hasResults == true || modelHasLoads) && selectedTab == 0 && editorMode == 1) {
                 Surface(
                     tonalElevation = 6.dp,
                     shadowElevation = 6.dp,
@@ -282,7 +287,10 @@ fun FrameAnalysisScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         for (type in resultViews) {
-                            val isSelected = activeResultView == type
+                            // A view that needs a solve is not offered before one exists. The loads view is the exception:
+                            // it draws the model, not a result.
+                            if (type != FrameViewType.LOADS && result?.hasResults != true) continue
+                            val isSelected = shownResultView == type
                             FilterChip(
                                 selected = isSelected,
                                 onClick = {
@@ -347,7 +355,8 @@ fun FrameAnalysisScreen(
                     0 -> DrawingTab(
                         modifier = Modifier.fillMaxSize(),
                         nodes, members, memberLoads, nodalLoads, result, diagramType, selectedMemberId, modelLoadVersion, viewModel,
-                        activeResultView = activeResultView,
+                        activeResultView = shownResultView,
+                        settings = settingsVal,
                         editorMode = editorMode, onEditorModeChange = { editorMode = it }
                     )
                     1 -> NodesTab(nodes, members, viewModel)
@@ -571,6 +580,7 @@ private fun DrawingTab(
     modelLoadVersion: Int,
     viewModel: FrameAnalysisViewModel,
     activeResultView: FrameViewType = FrameViewType.BMD,
+    settings: FrameAnalysisSettings = FrameAnalysisSettings(),
     editorMode: Int,
     onEditorModeChange: (Int) -> Unit
 ) {
@@ -734,6 +744,23 @@ private fun DrawingTab(
                 viewMode = viewMode,
                 frameView = activeResultView
             )
+
+            // The reference keeps the loads on a card over the canvas in this view: what was entered, then the
+            // combinations it will be factored into. It is the one card here that needs no result behind it.
+            if (activeResultView == FrameViewType.LOADS) {
+                val loadCases = FrameLoadCases.caseRows(memberLoads, nodalLoads, settings)
+                FrameLoadCasesCard(
+                    cases = loadCases,
+                    combinations = FrameLoadCases.combinationRows(
+                        settings = settings,
+                        result = result,
+                        enteredCases = loadCases.map { it.loadCase }
+                    ),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                )
+            }
 
             // Before a model exists the canvas has nothing to draw, so the start screen is what the user meets there.
             if (nodes.isEmpty()) {
