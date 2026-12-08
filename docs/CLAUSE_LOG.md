@@ -574,3 +574,27 @@ The specification for the rules: a rule for these cannot be "the word printed
 appears". It is the bracket, the double period and the trailing preposition that
 mark the damage, so each shape needs its own rule about what follows the word, and
 a file with no page number left in it can still fail every one of them.
+
+## SBC 304-CR-18 chapter 18 - column provisions, read on the held print
+
+Print held in the workspace: SBC304_CR_2018_full-6441f282.pdf, 284 PDF pages, printed page = PDF page - 19. Chapter 21
+of this print is STRENGTH REDUCTION FACTORS at printed page 168, so no 21.x number names a seismic column rule: the
+seismic column rules are chapter 18. Every row below was read on the page (clause text and the printed folio on the same
+page), not carried over from ACI 318 because the digits looked alike.
+
+| ID | Clause / value | Printed page | Status |
+|---|---|---|---|
+| SC-01 | 18.7.2.1(a): the shortest cross-sectional dimension, measured through the centroid, is at least 300 mm; (b) the ratio of the shortest to the perpendicular dimension is at least 0.4 | 137 | Verified (primary) |
+| SC-02 | 18.7.4.1: Ast at least 0.01Ag and not more than 0.06Ag | 137 | Verified (primary) |
+| SC-03 | 18.7.4.3: lap splices permitted only within the centre half of the member length, designed as tension laps, enclosed per 18.7.5.2 and 18.7.5.3. The clause confines laps to the centre half; it does not ban them in the hinge zone | 137 | Verified (primary) |
+| SC-04 | 18.7.5.1: lo is the greatest of the column depth at the joint face, one-sixth of the clear span, and 450 mm | 137 | Verified (primary) |
+| SC-05 | 18.7.5.2(f): where Pu > 0.3Ag fc' (or fc' > 70 MPa) in a column with rectilinear hoops, every longitudinal bar or bundle around the perimeter of the core needs support from a hoop corner or a seismic hook, and hx is not over 200 mm. A detailing trigger, not a limit on Pu | 138 | Verified (primary) |
+| SC-06 | 18.7.5.3: spacing not over the least of one-quarter of the minimum column dimension, 6db of the smallest longitudinal bar, and so = 100 + (350 - hx)/3, with so not over 150 mm and need not be below 100 mm | 138 | Verified (primary) |
+| SC-07 | 18.7.5.4: amount of transverse reinforcement per Table 18.7.5.4 (spiral, circular hoop and rectilinear hoop rows), with kf per Eq (18.7.5.4a) and kn per Eq (18.7.5.4b) | 138; table on 149 | Verified (primary) |
+| SC-08 | 18.7.5.5: beyond lo, spiral or hoop reinforcement per 25.7.2 to 25.7.4 with spacing not over the lesser of 6db of the smallest longitudinal bar and 150 mm | 138 | Verified (primary) |
+| SC-09 | 18.8.5.1: ldh for a bar terminating in a standard hook, Eq (18.8.5.1), at least the greater of 8db and 150 mm for normal-weight concrete | 139 | Verified (primary) |
+| SC-10 | 18.8.5.3: ld for a straight bar terminating at a joint is at least 2.5 times the length of 18.8.5.1, or 3.25 times where the concrete cast in one lift beneath the bar exceeds 300 mm | 140 | Verified (primary) |
+| SC-11 | 1.25 x ld appears in the print once: 18.10.2.3(b), development lengths of longitudinal reinforcement of a special structural WALL are 1.25 times the values calculated for fy in tension where yielding is likely under lateral displacement | 141 | Verified (primary). It is a WALL requirement. The print carries no 1.25 x ld rule for a column |
+| SC-12 | 16db appears in the print only as a SPACING limit: 9.7.6.4.3 bundled bars, 10.7.6.1.3 prestressed columns, 22.6.7.1(d) stirrups in slabs and footings, 23.6.3.1(c) strut ties, 25.7.2.1 column tie spacing. The compression development minimum is 200 mm, 25.4.9.1(b) | 71, 79, 178, 189, 206; 204 | Verified (primary) |
+| SC-13 | SBCAdvancedColumn applies ld = max(1.25 ld, 16 db) for a seismic bar. Neither factor has a column home in the print: 1.25 x ld is 18.10.2.3(b), a wall clause, and 16db is a spacing limit rather than a development length. The value is left exactly as it is; the rule is recorded here as an app assumption, to be settled with the print open | n/a | **NOT SOURCED**. Flagged, value unchanged |
+
