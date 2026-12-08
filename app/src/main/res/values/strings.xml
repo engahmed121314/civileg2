@@ -3668,6 +3668,8 @@
     <string name="project_page_no_designs">No saved designs in this project yet</string>
     <string name="project_page_saved_designs">Saved designs</string>
     <string name="project_page_pages">Project pages</string>
+    <!-- Shared by every page that shows a result: the inputs on screen are not the ones the result was computed from. -->
+    <string name="result_stale_inputs_changed">Out of date: an input changed after this run. Press Calculate to update.</string>
     <string name="stored_result_note">This is the stored result, as saved. It is not recomputed.</string>
     <string name="stored_result_unreadable">The stored result could not be read.</string>
     <string name="project_page_status_safe">Checks passed</string>
