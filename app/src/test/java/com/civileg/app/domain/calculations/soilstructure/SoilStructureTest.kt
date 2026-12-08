@@ -49,8 +49,9 @@ class SoilStructureTest {
     fun verticalEquilibriumAveragePressure() {
         val res = ECPSoilStructure().design(baseInputs)
         val area = (baseInputs.foundationLengthMm / 1000.0) * (baseInputs.foundationWidthMm / 1000.0)
-        val expectedAvg = baseInputs.columnLoadKN / area
-        assertEquals("average pressure must equal P/A", expectedAvg, res.bearing.averagePressureKpa, 0.01)
+        // N = column 500 + footing 25 x 20 x 0.4 = 200 + soil over it 18 x 20 x 0.1 = 36 -> 736 kN over 20 m2.
+        val expectedAvg = (baseInputs.columnLoadKN + 200.0 + 36.0) / area
+        assertEquals("average pressure must equal N/A", expectedAvg, res.bearing.averagePressureKpa, 0.01)
     }
 
     @Test
@@ -146,20 +147,22 @@ class SoilStructureTest {
 
     @Test
     fun handCheckSmallEccentricity() {
-        // A=20, pavg=25, Z=4*25/6=16.667, dP=6 -> 31 / 19 ; FS_ot = 500*2.5/100 = 12.5
+        // N=736 (column 500 + footing 200 + soil over 36), A=20, pavg=36.8, Z=4*25/6=16.667, dP=6 -> 42.8 / 30.8
+        // FS_ot = 736*2.5/100 = 18.4
         val res = ECPSoilStructure().design(baseInputs)
-        assertEquals(31.0, res.maxSoilPressureKpa, 0.01)
-        assertEquals(19.0, res.minSoilPressureKpa, 0.01)
-        assertEquals(12.5, res.stability.factorOfSafetyOverturning, 0.001)
+        assertEquals(42.8, res.maxSoilPressureKpa, 0.01)
+        assertEquals(30.8, res.minSoilPressureKpa, 0.01)
+        assertEquals(18.4, res.stability.factorOfSafetyOverturning, 0.001)
     }
 
     @Test
     fun handCheckPartialContact() {
-        // L=3,B=2,P=600,M=420 -> e=0.7 > L/6=0.5 ; contact=3*(1.5-0.7)=2.4 ; qmax=2*600/(2*2.4)=250
+        // L=3,B=2,P=600,M=420. Footing 25 x 6 x 0.4 = 60, soil over 18 x 6 x 0.1 = 10.8, N = 670.8.
+        // e = 420/670.8 = 0.626 > L/6 = 0.5 ; contact = 3*(1.5-0.626) = 2.622 ; qmax = 2*670.8/(2*2.622) = 255.9
         val res = ECPSoilStructure().design(baseInputs.copy(
             foundationLengthMm = 3000.0, foundationWidthMm = 2000.0,
             columnLoadKN = 600.0, momentKNm = 420.0, soilBearingCapacityKpa = 300.0))
-        assertEquals(250.0, res.maxSoilPressureKpa, 0.01)
+        assertEquals(255.87, res.maxSoilPressureKpa, 0.01)
         assertEquals(0.0, res.minSoilPressureKpa, 0.0001)
         assertFalse("outside kern must not pass", res.bearing.isSafe)
     }
@@ -168,16 +171,16 @@ class SoilStructureTest {
     fun slidingOnlyWhenHorizontalForceGiven() {
         val none = ECPSoilStructure().design(baseInputs)
         assertTrue(none.stability.factorOfSafetySliding.isInfinite())
-        // P tan30 / H = 500*0.57735/100 = 2.887
+        // N tan30 / H = 736*0.57735/100 = 4.249
         val withH = ECPSoilStructure().design(baseInputs.copy(horizontalForceKN = 100.0))
-        assertEquals(2.887, withH.stability.factorOfSafetySliding, 0.001)
+        assertEquals(4.249, withH.stability.factorOfSafetySliding, 0.001)
     }
 
     @Test
     fun fsValuesDoNotAffectVerdict() {
-        // H=1000 -> sliding FS = 500*0.57735/1000 = 0.289 (info only), bearing+kern pass -> still safe
+        // H=1000 -> sliding FS = 736*0.57735/1000 = 0.425 (info only), bearing+kern pass -> still safe
         val res = ECPSoilStructure().design(baseInputs.copy(horizontalForceKN = 1000.0))
-        assertEquals(0.289, res.stability.factorOfSafetySliding, 0.001)
+        assertEquals(0.425, res.stability.factorOfSafetySliding, 0.001)
         assertTrue(res.bearingChecksPass)
         assertFalse("must not be an unqualified safe", res.isSafe)
         assertTrue(res.verdict.contains("غير مكتمل"))
@@ -188,7 +191,7 @@ class SoilStructureTest {
     fun verdictIsBearingAndNoTensionOnly() {
         val over = ECPSoilStructure().design(baseInputs.copy(soilBearingCapacityKpa = 20.0))
         assertFalse(over.isSafe)
-        assertFalse(over.bearingChecksPass) // qmax 31 > 20
+        assertFalse(over.bearingChecksPass) // qmax 42.8 > 20
         assertTrue("failure outranks incomplete", over.verdict.startsWith("غير آمن") && !over.verdict.contains("غير مكتمل"))
     }
 }

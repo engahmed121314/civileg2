@@ -1,6 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
-import com.civileg.app.domain.calculations.sbc.SBCColumn
+import com.civileg.app.domain.calculations.column.SeismicColumnConfinement
 import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.utils.SettingsManager
 import com.civileg.app.utils.SteelTables
@@ -285,6 +285,8 @@ class CalculatorEngine @Inject constructor(
         val utilizationRatio: Double = 0.0,
         val isDuctile: Boolean = true,
         val confinementLength: Double = 0.0,
+        /** Tie spacing inside [confinementLength], SBC 304-CR-18 18.7.5.3; 0.0 when the app holds no zone for the code. */
+        val confinementTieSpacing: Double = 0.0,
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         val warnings: List<String> = emptyList(),
         /** English twin of [warnings], one string per warning at the same position; every export reads this. */
@@ -1706,16 +1708,61 @@ class CalculatorEngine @Inject constructor(
 
         val isSafe = res.isSafe && axialSafe && momentSafe && ratioSafe && secondOrderWithinLimit
 
+        // Each code's own text gives the pair: SBC 304-CR-18 18.7.5.1 the confined length and 18.7.5.3 the spacing
+        // inside it, ECP 203-2025 6-8-1-3 (و) the length and 6-8-2-2-3 (أ) the spacing. Both are computed once, in
+        // SeismicColumnConfinement, so the page, the drawing and the schedule cannot disagree about either number.
+        // hx is not recorded by any layout in this result, so the SBC spacing is taken at so's 100 mm floor, which is
+        // never above the so a known hx would give. ACI carries no zone: its print in hand is the inch edition, so a
+        // metric limit there would be a conversion rather than a printed value.
+        val seismicZone = when {
+            !isSeismic -> SeismicColumnConfinement.Zone(0.0, 0.0)
+            domainCode == DesignCode.SBC -> SeismicColumnConfinement.sbc(
+                depthMm = maxOf(width, depth),
+                minimumDimensionMm = minOf(width, depth),
+                clearSpanMm = memberLengthMm,
+                smallestLongitudinalBarMm = res.barDiameter.toDouble()
+            )
+            domainCode == DesignCode.ECP -> SeismicColumnConfinement.ecp(
+                clearHeightMm = memberLengthMm,
+                largerSectionMm = maxOf(width, depth),
+                smallerSectionMm = minOf(width, depth),
+                smallestLongitudinalBarMm = res.barDiameter.toDouble(),
+                tieDiameterMm = res.tiesDiameter,
+                fyMpa = fy
+            )
+            else -> SeismicColumnConfinement.Zone(0.0, 0.0)
+        }
+
         return ColumnResult(
             width = width, depth = depth, pu = puDesign, mx = designMx, my = designMy,
             reinforcement = ReinforcementBar(
                 numBars = res.numberOfBars, diameter = res.barDiameter.toInt(),
                 spacing = (res.spacing ?: 200.0).toDouble(), weightKg = mainSteelWeight
             ),
+            // The tie layout is zones, not one spacing, so the drawing, the column schedule and the quantities read the
+            // same list: the confined length at the dense spacing at the head and the base, the rest at the ordinary
+            // spacing. Before this the list was empty on a column, which left the drawing with no band to draw and the
+            // schedule counting one tie for the whole member.
             stirrups = StirrupReinforcement(
                 diameter = res.tiesDiameter.toInt(),
                 spacing = tieSpacing,
-                weightKg = tieWeight
+                weightKg = tieWeight,
+                // The zone rows the page prints carry the tie the column actually has, not the zone type's defaults:
+                // the description is what the reader sees beside the zone's length.
+                zones = SeismicColumnConfinement.zones(memberLengthMm, tieSpacing, seismicZone).map {
+                    com.civileg.app.domain.entities.StirrupZone(
+                        name = it.name,
+                        startLocation = it.startLocation,
+                        endLocation = it.endLocation,
+                        spacing = it.spacing,
+                        numLegs = it.numLegs,
+                        diameter = res.tiesDiameter.toInt(),
+                        description = "T${res.tiesDiameter.toInt()} @ ${it.spacing.toInt()} mm"
+                    )
+                },
+                condensationZoneLength = seismicZone.confinedLengthMm,
+                spacingAtSupport = if (seismicZone.holds) seismicZone.tieSpacingMm else 0.0,
+                spacingAtMidspan = tieSpacing
             ),
             safetyChecks = listOfNotNull(
                 // No row at all when not assessed: a fabricated pass/fail row would be a verdict.
@@ -1770,11 +1817,11 @@ class CalculatorEngine @Inject constructor(
             momentCapacity = minOf(mxCapacity, myCapacity),
             utilizationRatio = if (!axialAssessed) biaxialUtilization else maxOf(biaxialUtilization, puDesign / axialCapacity),
             isDuctile = isSafe && ratioSafe,
-            // Seismic: SBC 304-CR-18 18.7.5.1, the greatest of the depth, one-sixth of the clear span and 450 mm.
-            // No other code's value is held, so ACI and ECP leave it at 0.0 (not computed). Nothing reads this field.
-            confinementLength = if (isSeismic) {
-                if (domainCode == DesignCode.SBC) SBCColumn.confinedLengthLo(max(width, depth), memberLengthMm) else 0.0
-            } else max(6.0 * res.barDiameter, 300.0),
+            // SBC 304-CR-18 18.7.5.1 and 18.7.5.3, from SeismicColumnConfinement; 0.0 for ACI and ECP, which the page
+            // states rather than filling with a number the app does not hold. Off the seismic branch the field keeps the
+            // ordinary 6db floor it has always carried.
+            confinementLength = if (isSeismic) seismicZone.confinedLengthMm else max(6.0 * res.barDiameter, 300.0),
+            confinementTieSpacing = if (isSeismic) seismicZone.tieSpacingMm else 0.0,
             warnings = warnings,
             warningsEn = warningsEn,
             axialAssessed = axialAssessed,
@@ -2732,7 +2779,7 @@ class CalculatorEngine @Inject constructor(
                 add(
                     if (supportCondition == com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
                         "Support condition: not declared. The analysis is the simply-supported one-way strip (M+ = wl²/8, ECP 203-2025 Eq 6-4a); the Table 4-10 deflection waiver is off and the 6-2-1-2-1 minimum thickness keeps its simply-supported value. No support top steel is designed"
-                    else "Support condition (declared): ${com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.label(supportCondition)}. It drives the Table 4-10 deflection waiver (clear span/t 25/28/31, Eq 4-81, printed 4-60), the 6-2-1-2-1 minimum thickness (L/30, L/35, L/40, printed 6-4) and the crank ends. The ANALYSIS is still the simply-supported one-way strip: M+ = wl²/8 (Eq 6-4a) and NO support negative moment is designed (Eq 6-4b/6-4c are not implemented), so no support top steel follows from this selection"
+                    else "Support condition (declared): ${com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.label(supportCondition)}. It drives the Table 4-10 deflection waiver (clear span/t 25/28/31, Eq 4-81), the 6-2-1-2-1 minimum thickness (L/30, L/35, L/40) and the crank ends. The ANALYSIS is still the simply-supported one-way strip: M+ = wl²/8 (Eq 6-4a) and NO support negative moment is designed (Eq 6-4b/6-4c are not implemented), so no support top steel follows from this selection"
                 )
                 // Two whole sentences: what happened to the check, then the engine's own line with its
                 // clause and numbers. The verdict word is gone and the clause is not duplicated here.

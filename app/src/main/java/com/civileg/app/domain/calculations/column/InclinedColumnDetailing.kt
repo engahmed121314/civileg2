@@ -44,6 +44,48 @@ object InclinedColumnDetailing {
         val lapSplicesPermitted: Boolean
     ) : Parcelable
 
+    /**
+     * L0, mm: the largest of Ho/6, the larger section dimension and 500 mm, with the term that governed.
+     * 6-8-1-3 (و).
+     *
+     * Both an inclined member and a vertical one read this function, so the two cannot be given different confined
+     * lengths for the same column.
+     */
+    fun criticalLength(clearHeightAlongAxisMm: Double, largerSectionMm: Double): Pair<CriticalBasis, Double> {
+        val candidates = listOf(
+            CriticalBasis.HO_OVER_SIX to clearHeightAlongAxisMm / 6.0,
+            CriticalBasis.SECTION_SIDE to largerSectionMm,
+            CriticalBasis.FIVE_HUNDRED_MM to 500.0
+        )
+        return candidates.maxByOrNull { it.second }!!
+    }
+
+    /**
+     * so, mm: the tie spacing inside the critical region, 6-8-2-2-3 (أ).
+     *
+     * 8 x the smallest longitudinal bar for a 420 grade, 6 x for a 500 grade. The clause gives no value for a grade
+     * between the two; the smaller coefficient is taken there, which is the safe side. That choice is a reading, not
+     * a value read off the page.
+     */
+    fun tieSpacingInsideZone(
+        smallestBarMm: Double,
+        tieDiameterMm: Double,
+        smallerSectionMm: Double,
+        fyMpa: Double
+    ): Double {
+        val barCoefficient = when {
+            fyMpa >= 500.0 -> 6.0
+            fyMpa <= 420.0 -> 8.0
+            else -> 6.0
+        }
+        return minOf(
+            barCoefficient * smallestBarMm,
+            24.0 * tieDiameterMm,
+            smallerSectionMm / 2.0,
+            150.0
+        )
+    }
+
     fun design(
         clearHeightAlongAxisMm: Double,
         largerSectionMm: Double,
@@ -59,29 +101,8 @@ object InclinedColumnDetailing {
         require(tieDiameterMm > 0.0) { "The tie diameter must be positive." }
         require(fyMpa > 0.0) { "The steel yield strength must be positive." }
 
-        val hoOverSix = clearHeightAlongAxisMm / 6.0
-        val candidates = listOf(
-            CriticalBasis.HO_OVER_SIX to hoOverSix,
-            CriticalBasis.SECTION_SIDE to largerSectionMm,
-            CriticalBasis.FIVE_HUNDRED_MM to 500.0
-        )
-        val (basis, criticalLength) = candidates.maxByOrNull { it.second }!!
-
-        // 6-8-2-2-6 (أ): 8 x the smallest longitudinal bar for a 420 grade, 6 x for a 500 grade. The clause
-        // gives no value for a grade between the two; the smaller coefficient is taken there, which is the safe side.
-        // That choice is a reading, not a value read off the page.
-        val barCoefficient = when {
-            fyMpa >= 500.0 -> 6.0
-            fyMpa <= 420.0 -> 8.0
-            else -> 6.0
-        }
-        val barTerm = barCoefficient * smallestBarMm
-        val so = minOf(
-            barTerm,
-            24.0 * tieDiameterMm,
-            smallerSectionMm / 2.0,
-            150.0
-        )
+        val (basis, criticalLength) = criticalLength(clearHeightAlongAxisMm, largerSectionMm)
+        val so = tieSpacingInsideZone(smallestBarMm, tieDiameterMm, smallerSectionMm, fyMpa)
         return Result(
             criticalLengthMm = criticalLength,
             criticalBasis = basis,

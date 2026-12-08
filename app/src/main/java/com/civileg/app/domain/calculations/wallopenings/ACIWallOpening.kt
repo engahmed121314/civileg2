@@ -37,6 +37,11 @@ class ACIWallOpening : WallOpeningDesign {
                 pDeepSpacing = "9.9.4.3, ACI 318M-14",
                 pTrim = "11.7.5.1, ACI 318M-14",
                 pTwoLayers = "11.7.2.3, ACI 318M-14",
+                // 11.7.2.3 as quoted, not verified: the metric print of this lane is not held. The inch print says
+                // 10 in., and this file already takes the metric edition's conversions of 18 in. (450 mm) and 12 in.
+                // (300 mm) in the same clause family, so 250 mm is kept rather than converted here.
+                twoLayerMinThicknessMm = 250.0,
+                twoLayerThresholdText = "250 mm (as quoted, not verified)",
                 pWallMin = "Table 11.6.1, ACI 318M-14",
                 pWallSpacing = "11.7.2.1 / 11.7.3.1, ACI 318M-14",
                 pLambda = "Table 19.2.4.2, ACI 318M-14"
