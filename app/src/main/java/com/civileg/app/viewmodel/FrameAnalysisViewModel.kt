@@ -182,6 +182,26 @@ class FrameAnalysisViewModel @Inject constructor(
     private val _result = MutableLiveData<FrameAnalysisResult?>()
     val result: LiveData<FrameAnalysisResult?> get() = _result
 
+    /** The combination the page is showing, or null for the base solve. */
+    private val _selectedCombination = MutableLiveData<String?>(null)
+    val selectedCombination: LiveData<String?> get() = _selectedCombination
+
+    /**
+     * What every result surface reads: the base solve, or the chosen combination's own solve. Both sources are the
+     * same analysis, so selecting a combination changes no number and runs no design.
+     */
+    val displayResult: LiveData<FrameAnalysisResult?> = MediatorLiveData<FrameAnalysisResult?>().apply {
+        val recompute = {
+            value = _result.value?.forCombination(_selectedCombination.value)
+        }
+        addSource(_result) { recompute() }
+        addSource(_selectedCombination) { recompute() }
+    }
+
+    fun selectCombination(name: String?) {
+        _selectedCombination.value = name
+    }
+
     private val _isLoading = MutableLiveData(false)
     val isLoading: LiveData<Boolean> get() = _isLoading
 
@@ -863,6 +883,8 @@ class FrameAnalysisViewModel @Inject constructor(
                         concreteDesignResults = concreteDesignResults,
                         steelDesignResults = steelDesignResults
                     )
+                    // A new solve has new combinations; a name carried over from the last one may not exist in it.
+                    _selectedCombination.value = null
                     _concreteResults.value = concreteDesignResults
                     _steelResults.value = steelDesignResults
                 }
@@ -923,6 +945,7 @@ class FrameAnalysisViewModel @Inject constructor(
         _steelResults.value = emptyList()
         _errorMessage.value = null
         _selectedMemberId.value = null
+        _selectedCombination.value = null
         modelerSceneView = null
     }
 
@@ -951,7 +974,9 @@ class FrameAnalysisViewModel @Inject constructor(
                     memberLoads = ml,
                     slabs = slabs,
                     dimensions = dims,
-                    result = res,
+                    // The retained per-combination solves are memory-only: the saved record is never read back with a
+                    // result (loadFrameDesign re-solves), so writing them would multiply the row for nothing.
+                    result = res.copy(combinationSolves = emptyList()),
                     designCode = st.designCode.displayName,
                     steelFy = _steelFy.value ?: 355.0,
                     // A saved record carries the verdict its members reached, not a constant. An unassessed member

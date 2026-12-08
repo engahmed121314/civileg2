@@ -3,6 +3,7 @@ package com.civileg.app.ui.compose.screens
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -99,7 +100,8 @@ fun FrameAnalysisScreen(
     val memberLoads by viewModel.memberLoads.observeAsState(emptyList())
     val settingsVal by viewModel.settings.observeAsState(FrameAnalysisSettings())
     val steelFyVal by viewModel.steelFy.observeAsState(355.0)
-    val result by viewModel.result.observeAsState()
+    // Every surface reads the displayed result: the base solve, or the combination chosen in the selector.
+    val result by viewModel.displayResult.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val errorMsg by viewModel.errorMessage.observeAsState()
     val validationIssues by viewModel.validationIssues.observeAsState(emptyList())
@@ -1550,20 +1552,68 @@ private fun ResultsTab(
     val nodes by viewModel.nodes.observeAsState(emptyList())
     val members by viewModel.members.observeAsState(emptyList())
     val settings by viewModel.settings.observeAsState(FrameAnalysisSettings())
-    ResultsTab(
-        result = result,
-        concreteResults = concreteResults,
-        steelResults = steelResults,
-        selectedMemberId = selectedMemberId,
-        nodes = nodes,
-        members = members,
-        combinations = settings.loadCombinations,
-        settings = settings,
-        onJointTypeChange = { viewModel.setJointLoadingType(it) },
-        onBracingChange = { viewModel.setColumnBracing(it) },
-        onBracingChangeMinor = { viewModel.setColumnBracingMinor(it) },
-        onOutOfPlaneHeChange = { id, he -> viewModel.setMemberOutOfPlaneHe(id, he) }
-    )
+    val selectedCombination by viewModel.selectedCombination.observeAsState()
+    Column(modifier = Modifier.fillMaxSize()) {
+        // One chip per solved combination, plus the base solve. Nothing here is offered that the solver did not solve.
+        val solved = result?.combinationSolves?.map { it.combination }.orEmpty()
+        if (solved.isNotEmpty()) {
+            CombinationSelector(
+                combinations = solved,
+                selected = selectedCombination,
+                onSelect = { viewModel.selectCombination(it) }
+            )
+        }
+        Box(modifier = Modifier.weight(1f)) {
+            ResultsTab(
+                result = result,
+                concreteResults = concreteResults,
+                steelResults = steelResults,
+                selectedMemberId = selectedMemberId,
+                nodes = nodes,
+                members = members,
+                combinations = settings.loadCombinations,
+                settings = settings,
+                onJointTypeChange = { viewModel.setJointLoadingType(it) },
+                onBracingChange = { viewModel.setColumnBracing(it) },
+                onBracingChangeMinor = { viewModel.setColumnBracingMinor(it) },
+                onOutOfPlaneHeChange = { id, he -> viewModel.setMemberOutOfPlaneHe(id, he) }
+            )
+        }
+    }
+}
+
+/**
+ * The combinations the analysis solved, with the base solve first. Selecting one shows that combination's own results;
+ * the base solve is the unfactored model solve that the page has always shown.
+ */
+@Composable
+private fun CombinationSelector(
+    combinations: List<String>,
+    selected: String?,
+    onSelect: (String?) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        FilterChip(
+            selected = selected == null,
+            onClick = { onSelect(null) },
+            label = { AppText(stringResource(R.string.frame_combination_base), fontSize = 11.sp) },
+            modifier = Modifier.padding(end = 4.dp)
+        )
+        for (name in combinations) {
+            FilterChip(
+                selected = selected == name,
+                onClick = { onSelect(name) },
+                label = { AppText(name, fontSize = 11.sp) },
+                modifier = Modifier.padding(end = 4.dp)
+            )
+        }
+    }
 }
 
 @Composable

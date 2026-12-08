@@ -1450,6 +1450,7 @@
     <string name="frame_no_nodal_loads">لا توجد أحمال عقد</string>
     <string name="frame_member_loads">أحمال الأعضاء</string>
     <string name="frame_no_member_loads">لا توجد أحمال أعضاء</string>
+    <string name="frame_combination_base">الحل الأساسي (غير مُعامَل)</string>
     <string name="frame_result_displacements">الإزاحات</string>
     <string name="frame_result_reactions">ردود الأفعال</string>
     <string name="frame_result_concrete_design">تصميم الخرسانة</string>
