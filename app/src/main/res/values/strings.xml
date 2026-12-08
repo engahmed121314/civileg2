@@ -2851,6 +2851,8 @@
     <string name="st_sup_unspec" formatted="false">Not declared</string>
     <string name="st_sup_simple" formatted="false">Simply supported</string>
     <string name="st_sup_cont" formatted="false">Continuous over landing</string>
+    <string name="st_sup_no_condition" formatted="false">A cantilever or spiral step has no support condition: every step cantilevers from the wall or the central column, so there is nothing here to declare.</string>
+    <string name="st_sup_not_used" formatted="false">(not used by this model)</string>
     <string name="st_declare_landing" formatted="false">Declare landing dimensions</string>
     <string name="st_landing_len" formatted="false">Landing length (mm)</string>
     <string name="st_landing_w" formatted="false">Landing width (mm)</string>

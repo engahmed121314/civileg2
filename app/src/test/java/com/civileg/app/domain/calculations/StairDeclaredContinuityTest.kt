@@ -110,6 +110,17 @@ class StairDeclaredContinuityTest {
     }
 
     @Test
+    fun `the step models read no support condition, so the page must not offer one`() {
+        val ecp = ECPStaircase()
+        for (type in listOf(StairType.CANTILEVER, StairType.SPIRAL)) {
+            for (support in StairSupportCondition.values()) {
+                val r = ecp.designStaircase(input(type, support))
+                assertEquals("$type $support", StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, r.analysisStatus)
+            }
+        }
+    }
+
+    @Test
     fun `no support condition declared still takes the conservative simply supported flight`() {
         for ((lane, engine) in lanes) {
             val r = engine.designStaircase(input(StairType.STRAIGHT, StairSupportCondition.UNSPECIFIED))
