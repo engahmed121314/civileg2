@@ -347,9 +347,10 @@ fun SeismicScreen(
                 fundamentalPeriod = baseShearResult.fundamentalPeriod.takeIf { it > 0.0 }
             )
 
-            // Sa at T1 (same spectrum the base shear used)
+            // Sa at T1 from the same design spectrum the base shear came from: the same R, reduced to
+            // 85% while the limited-ductility detailing is not confirmed (ECP 203-2025 clause 6-8-2-1).
             val saAtT = if (ecpEngine != null) {
-                ecpEngine.designSpectrumSd(T, zone, soil, I, R)
+                ecpEngine.designSpectrumSd(T, zone, soil, I, ecpDesignR)
             } else {
                 designer.getResponseSpectrum(
                     period = T, dampingRatio = 0.05,
