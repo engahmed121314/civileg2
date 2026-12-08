@@ -226,6 +226,12 @@ fun StairScreen(
                                         type == CalculatorEngine.StairType.SPIRAL) {
                                         supportCondition = StairSupportCondition.UNSPECIFIED
                                     }
+                                    // The landing dimensions are read by the double-flight landing
+                                    // design only: a declaration made under another type must not be
+                                    // inherited by a double flight later.
+                                    if (type != CalculatorEngine.StairType.DOUBLE_FLIGHT) {
+                                        landingDeclared = false
+                                    }
                                     expandedType = false
                                 }
                             )
@@ -285,17 +291,22 @@ fun StairScreen(
                             )
                         }
                     }
-                    Row(
-                        modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = landingDeclared, role = Role.Checkbox, onValueChange = { landingDeclared = it; viewModel.clearResult() }),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(checked = landingDeclared, onCheckedChange = null)
-                        AppText(stringResource(R.string.st_declare_landing))
-                    }
-                    if (landingDeclared) {
-                        ValidatedNumberField(form, "landingLength", landingLength, stringResource(R.string.st_landing_len), { landingLength = it; touch("landingLength") })
-                        ValidatedNumberField(form, "landingWidth", landingWidth, stringResource(R.string.st_landing_w), { landingWidth = it; touch("landingWidth") })
-                        ValidatedNumberField(form, "landingThickness", landingThickness, stringResource(R.string.st_landing_t), { landingThickness = it; touch("landingThickness") })
+                    // Only the double flight designs a landing slab from these numbers. Offered for
+                    // every type, they were collected and discarded on the others, and a set entered
+                    // under another type was read by a later double flight.
+                    if (selectedType == CalculatorEngine.StairType.DOUBLE_FLIGHT) {
+                        Row(
+                            modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = landingDeclared, role = Role.Checkbox, onValueChange = { landingDeclared = it; viewModel.clearResult() }),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = landingDeclared, onCheckedChange = null)
+                            AppText(stringResource(R.string.st_declare_landing))
+                        }
+                        if (landingDeclared) {
+                            ValidatedNumberField(form, "landingLength", landingLength, stringResource(R.string.st_landing_len), { landingLength = it; touch("landingLength") })
+                            ValidatedNumberField(form, "landingWidth", landingWidth, stringResource(R.string.st_landing_w), { landingWidth = it; touch("landingWidth") })
+                            ValidatedNumberField(form, "landingThickness", landingThickness, stringResource(R.string.st_landing_t), { landingThickness = it; touch("landingThickness") })
+                        }
                     }
                     Row(
                         modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = manualSteel, role = Role.Checkbox, onValueChange = { manualSteel = it; viewModel.clearResult() }),
@@ -349,6 +360,9 @@ fun StairScreen(
                     label = stringResource(R.string.stair_design_now),
                     onClick = {
                         viewModel.clearResult() // never leave a stale result on screen
+                        // The landing dimensions belong to the double-flight landing design; no other
+                        // type reads them, so they are neither validated nor passed on another type.
+                        val useLanding = landingDeclared && selectedType == CalculatorEngine.StairType.DOUBLE_FLIGHT
                         // Physical input checks only. Unverified legacy UI cutoffs are not code limits.
                         val checked = FormValidator.validate(
                             listOf(
@@ -360,7 +374,7 @@ fun StairScreen(
                                 FieldSpec("fcu", fcu, FieldKind.POSITIVE),
                                 FieldSpec("fy", fy, FieldKind.POSITIVE),
                                 FieldSpec("stairWidth", stairWidth, FieldKind.POSITIVE)
-                            ) + (if (landingDeclared) listOf(
+                            ) + (if (useLanding) listOf(
                                 FieldSpec("landingLength", landingLength, FieldKind.POSITIVE),
                                 FieldSpec("landingWidth", landingWidth, FieldKind.POSITIVE),
                                 FieldSpec("landingThickness", landingThickness, FieldKind.POSITIVE)
@@ -415,9 +429,9 @@ fun StairScreen(
                             code = selectedCode,
                             stairWidthMm = checked.value("stairWidth"),
                             supportCondition = supportCondition,
-                            landingLengthMm = if (landingDeclared) checked.value("landingLength") else null,
-                            landingWidthMm = if (landingDeclared) checked.value("landingWidth") else null,
-                            landingThicknessMm = if (landingDeclared) checked.value("landingThickness") else null,
+                            landingLengthMm = if (useLanding) checked.value("landingLength") else null,
+                            landingWidthMm = if (useLanding) checked.value("landingWidth") else null,
+                            landingThicknessMm = if (useLanding) checked.value("landingThickness") else null,
                             manualMainDia = if (manualSteel) checked.value("botDia").toInt() else null,
                             manualMainSpacing = if (manualSteel) checked.value("botSp") else null,
                             manualTopDia = if (manualSteel) checked.value("topDia").toInt() else null,
