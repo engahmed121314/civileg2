@@ -1,0 +1,81 @@
+package com.civileg.app.domain.calculations.utils
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The two ratios the engine stores, pinned where they decide: at the limit and one step past it.
+ *
+ * Both are pure functions taking the two numbers that make the ratio, which is the point of the seam.
+ * A test can hand in 320 kPa against a 200 kPa allowable and read 1.6 back; before the seam the only
+ * way to reach the ratio was to let the engine size a footing and then assert the ratio equalled what
+ * the same function returned.
+ */
+class RatioSeamsTest {
+
+    // ── soil pressure: q / q_allow ─────────────────────────────────────────
+
+    @Test
+    fun `soil pressure at the allowable is exactly the limit`() {
+        assertEquals(1.0, RatioSeams.soilPressure(200.0, 200.0), 0.0)
+    }
+
+    @Test
+    fun `soil pressure one step past the allowable is above the limit and is not banded`() {
+        // 320 / 200 = 1.6. The removed 0.0..1.5 clamp would have printed this as 150 per cent.
+        assertEquals(1.6, RatioSeams.soilPressure(320.0, 200.0), 1e-12)
+        assertTrue(
+            "a ratio above 1.0 is a failure and must read above 1.0",
+            RatioSeams.soilPressure(320.0, 200.0) > 1.0
+        )
+    }
+
+    @Test
+    fun `soil pressure below the allowable is below the limit`() {
+        assertEquals(0.5, RatioSeams.soilPressure(100.0, 200.0), 0.0)
+    }
+
+    @Test
+    fun `soil pressure at the verdict threshold reads the verdict threshold`() {
+        // The strap footing verdict refuses q above soil x 1.001; at exactly that pressure the ratio is 1.001.
+        assertEquals(1.001, RatioSeams.soilPressure(200.2, 200.0), 1e-12)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `a zero allowable soil pressure has no ratio and is refused`() {
+        RatioSeams.soilPressure(100.0, 0.0)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `a negative allowable soil pressure has no ratio and is refused`() {
+        RatioSeams.soilPressure(100.0, -50.0)
+    }
+
+    // ── steel fit: As,req / As,prov ────────────────────────────────────────
+
+    @Test
+    fun `steel fit at the required area is exactly the limit`() {
+        assertEquals(1.0, RatioSeams.steelFit(1200.0, 1200.0), 0.0)
+    }
+
+    @Test
+    fun `steel fit one step short of the required area is above the limit`() {
+        assertEquals(1.2, RatioSeams.steelFit(1200.0, 1000.0), 1e-12)
+    }
+
+    @Test
+    fun `steel fit on a lightly loaded slab reads its real fit, not the old floor`() {
+        // 48 / 1200 = 0.04. The removed 0.1 floor printed this as a tenth of the way to the limit.
+        assertEquals(0.04, RatioSeams.steelFit(48.0, 1200.0), 1e-12)
+    }
+
+    @Test
+    fun `steel fit divides by one when the provided area is zero`() {
+        assertEquals(1200.0, RatioSeams.steelFit(1200.0, 0.0), 1e-12)
+        assertTrue(
+            "the floor is on the divisor, so a zero provided area gives a finite quotient",
+            RatioSeams.steelFit(1200.0, 0.0).isFinite()
+        )
+    }
+}
