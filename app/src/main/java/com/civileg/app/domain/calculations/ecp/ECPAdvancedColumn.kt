@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.ecp
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.PunchingPerimeter
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.base.ColumnEffectiveLength
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
@@ -36,21 +37,6 @@ data class InteractionDiagramPoint(
     val isTensionControlled: Boolean  // εt ≥ εy ?
 )
 
-/**
- * نتيجة تصنيف النحافة (Short vs Long Column)
- * Result of slenderness classification per ECP 203
- */
-data class ColumnSlendernessResult(
-    val slendernessRatio: Double,    // λ = K×L/r
-    val kFactor: Double,             // effective length factor K
-    val radiusOfGyration: Double,    // r in mm
-    val shortColumnLimit: Double,    // 15 (rectangular) or 12 (circular)
-    val isShortColumn: Boolean,      // true if λ ≤ limit
-    val isLongColumn: Boolean,       // true if λ > limit
-    val effectiveLength: Double,     // K×L in mm
-    val notes: List<String>          // explanatory notes in Arabic/English
-)
-
 class ECPAdvancedColumn : ColumnDesign {
     
     private val baseDesign = ECPColumn()
@@ -71,7 +57,8 @@ class ECPAdvancedColumn : ColumnDesign {
         hasCap: Boolean,
         inventory: RebarInventory?,
         loadCombination: LoadCombination,
-        columnPlacement: ColumnPlacement
+        columnPlacement: ColumnPlacement,
+        braced: Boolean = true
     ): AdvancedColumnResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -94,10 +81,16 @@ class ECPAdvancedColumn : ColumnDesign {
         // المساحة الكلية
         val Ag = columnType.getGrossArea()
         
-        // طول العمود الفعال
-        val k = max(endConditions.topCondition.effectiveLengthFactor,
-                   endConditions.bottomCondition.effectiveLengthFactor)
+        // طول الانبعاج الفعال — ECP 203-2025 6-4-5-1-3, Tables 6-10-أ (braced) and 6-10-ب (unbraced): H0/H by the end
+        // cases of that clause. The app's own EndCondition is mapped to those cases in ColumnEffectiveLength, and the
+        // note prints the cases it used so the mapping can be checked.
+        val topCase = ColumnEffectiveLength.ecpEndCase(endConditions.topCondition)
+        val bottomCase = ColumnEffectiveLength.ecpEndCase(endConditions.bottomCondition)
+        val hoOverH = ColumnEffectiveLength.ecpHoOverH(braced, topCase, bottomCase)
+            ?: throw IllegalArgumentException(ColumnEffectiveLength.ecpRefusal(braced, topCase, bottomCase))
+        val k = hoOverH
         val effectiveLength = k * unsupportedLength * 1000  // mm
+        codeNotes.add(ColumnEffectiveLength.ecpNote(braced, topCase, bottomCase, hoOverH, effectiveLength))
         
         // نصف القطر الدوراني (Radius of Gyration)
         val radiusOfGyration = when (columnType) {
@@ -114,9 +107,9 @@ class ECPAdvancedColumn : ColumnDesign {
         }
         // Table 6-7, braced, each section type on its own definition (6-4-4): lambda_t / lambda_b 15, lambda_D 12, general lambda_i 50.
         val limit = when (columnType) {
-            is ColumnType.Rectangular -> EcpColumnRules.shortLimitLambdaT(true)
-            is ColumnType.Circular -> EcpColumnRules.shortLimitLambdaD(true)
-            else -> EcpColumnRules.shortLimitLambdaI(true)
+            is ColumnType.Rectangular -> EcpColumnRules.shortLimitLambdaT(braced)
+            is ColumnType.Circular -> EcpColumnRules.shortLimitLambdaD(braced)
+            else -> EcpColumnRules.shortLimitLambdaI(braced)
         }
         
         val isSlender = slendernessRatio > limit
@@ -223,8 +216,10 @@ class ECPAdvancedColumn : ColumnDesign {
             val aboveX = lambdaX > limit + 1e-12
             val aboveY = lambdaY > limit + 1e-12
             val inside = !aboveX && !aboveY
-            val ratioRow = EcpColumnRules.lambdaExtension(circular, braced = true, loadRatio = loadRatio)
-            val topRow = EcpColumnRules.lambdaExtension(circular, braced = true, loadRatio = 0.0)
+            // The Table 6-9 rows that permit the higher slenderness of Table 6-8 also come in a braced and an unbraced
+            // column, so they follow the same state as the limits above.
+            val ratioRow = EcpColumnRules.lambdaExtension(circular, braced = braced, loadRatio = loadRatio)
+            val topRow = EcpColumnRules.lambdaExtension(circular, braced = braced, loadRatio = 0.0)
             val topRatio = topRow?.maxLoadRatio ?: 0.50
             val eOverTOk = eOverTX <= EcpColumnRules.extensionEccentricityLimit &&
                 eOverTY <= EcpColumnRules.extensionEccentricityLimit
@@ -761,148 +756,6 @@ class ECPAdvancedColumn : ColumnDesign {
     // ──────────────────────────────────────────────────────────────────────────────
 
     /**
-     * تصميم عمود دائري حلزوني حسب الكود المصري ECP 203 البند 4-2-6
-     *
-     * يستخدم معامل φ = 0.75 بدلاً من 0.65 للأعمدة العادية
-     *
-     * @param fcu مقاومة الخرسانة (MPa)
-     * @param fy  إجهاد خضوع الحديد (MPa)
-     * @param diameter قطر العمود (mm)
-     * @param axialLoad الحمل المحوري (kN)
-     * @param moment العزم (kN.m)
-     * @param unsupportedLength الطول غير المدعوم (m)
-     * @param endConditions ظروف التثبيت
-     * @param inventory مخزون الحديد (اختياري)
-     * @param loadCombination مجموعة التحميل
-     * @return AdvancedColumnResult مع ملاحظات الحلزون
-     */
-    fun designSpiralColumn(
-        fcu: Double,
-        fy: Double,
-        diameter: Double,               // mm
-        axialLoad: Double,              // kN
-        moment: Double,                 // kN.m
-        unsupportedLength: Double,      // m
-        endConditions: ColumnEndConditions,
-        inventory: RebarInventory?,
-        loadCombination: LoadCombination
-    ): AdvancedColumnResult {
-        // ── InputGuard (ADR-010) — ECP 203 ──
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("diameter", diameter)
-        InputGuard.nonNegative("axialLoad", axialLoad)
-        InputGuard.notNull("loadCombination", loadCombination)
-
-        val warnings = mutableListOf<String>()
-        val codeNotes = mutableListOf<String>()
-
-        // معامل أمان للأعمدة الحلزونية: α_spiral = 0.85 (ECP 203 — sole reduction, no separate φ)
-        val ALPHA_SPIRAL = 0.85
-        codeNotes.add("ECP 203 البند 4-2-6: عمود حلزوني (Spiral Column)")
-        codeNotes.add(String.format("معامل التخفيض α_spiral = %.2f (بدل 0.80 للأعمدة العادية)", ALPHA_SPIRAL))
-
-        val Ag = PI * diameter * diameter / 4.0
-        val cover = COVER
-        val dSpiral = 8.0  // قطر الحلزون الافتراضي (mm)
-        val coreDiameter = diameter - 2.0 * cover
-        val Ac = PI * coreDiameter * coreDiameter / 4.0  // مساحة اللب
-
-        // ── حساب التسليح الطولي المطلوب ──
-        val b = diameter
-        val h = diameter
-        val columnType = ColumnType.Circular(diameter)
-
-        // delegate to base for reinforcement sizing
-        val reinforcementResult = baseDesign.calculateReinforcement(
-            fcu, fy, b, h, axialLoad, moment, 0.0, loadCombination
-        )
-
-        // ── نسبة التسليح الحلزوني المطلوبة ──
-        // ρs ≥ 0.45 × (Ag/Ac - 1) × (0.67×fcu/(γc × fy/γs))
-        val concreteDesignStress = 0.67 * fcu / GAMMA_C
-        val steelDesignStress = fy / GAMMA_S
-        val rhoSRequired = 0.45 * (Ag / Ac - 1.0) * (concreteDesignStress / steelDesignStress)
-
-        // ── حساب مساحة الحلزون لكل لفة ──
-        val asSpiral = PI * dSpiral * dSpiral / 4.0  // mm²
-
-        // ── حساب أقصى تباعد للالحلزون ──
-        // s ≤ min(75mm, (D_core - 2×db_spiral) / 6)
-        val sMax1 = 75.0
-        val sMax2 = (coreDiameter - 2.0 * dSpiral) / 6.0
-        val sMax = min(sMax1, sMax2)
-
-        // ── حساب التباعد المطلوب ──
-        // ρs = 4 × as × π × (D_core - db) / (s × π × D_core²)
-        // Simplified: s = 4 × as × (D_core - db) / (ρs × D_core²)
-        // More directly: s = volume_of_spiral_per_turn / (ρs × Ac)
-        val sRequired = if (rhoSRequired > 0) {
-            4.0 * asSpiral * (coreDiameter - dSpiral) / (rhoSRequired * coreDiameter * coreDiameter)
-        } else 75.0
-
-        val sProvided = sRequired.coerceIn(25.0, sMax)
-
-        codeNotes.add(String.format("المساحة الكلية Ag = %.0f mm², مساحة اللب Ac = %.0f mm²", Ag, Ac))
-        codeNotes.add(String.format("نسبة التسليح الحلزوني المطلوبة ρs = %.4f", rhoSRequired))
-        codeNotes.add(String.format("قطر الحلزون = %.0f mm, التباعد = %.0f mm (أقصى = %.0f mm)", dSpiral, sProvided, sMax))
-
-        if (sRequired > sMax) {
-            warnings.add(String.format("⚠️ التباعد المطلوب للحلزون (%.0f mm) يزيد عن الحد الأقصى (%.0f mm)", sRequired, sMax))
-            warnings.add("   يُنصح بزيادة قطر الحلزون أو قطر العمود")
-        }
-
-        // ── فحص الحد الأدنى للمسافة الخالية بين الحلزونات ──
-        val clearSpacing = sProvided - dSpiral
-        if (clearSpacing < 25.0) {
-            codeNotes.add(String.format("⚠️ المسافة الخالية بين الحلزونات = %.0f mm < 25 mm — تقليل تباعد الحلزون", clearSpacing))
-        }
-
-        // ── Slenderness check ──
-        val k = max(endConditions.topCondition.effectiveLengthFactor,
-                   endConditions.bottomCondition.effectiveLengthFactor)
-        val effectiveLength = k * unsupportedLength * 1000.0
-        val slendernessRatio = effectiveLength / diameter  // lambda_D = He/D (6-4-4)
-        val isSlender = slendernessRatio > EcpColumnRules.shortLimitLambdaD(true)  // Table 6-7 lambda_D braced 12
-        if (isSlender) {
-            warnings.add(String.format("⚠️ عمود حلزوني نحيف! λ = %.1f > %.0f — يجب مراعاة تأثيرات الدرجة الثانية", slendernessRatio, EcpColumnRules.shortLimitLambdaD(true)))
-        }
-
-        // ── Axial capacity with spiral φ ──
-        val axialCapacity = calculateAxialCapacityWithPhi(fcu, fy, Ag, reinforcementResult.astProvided, ALPHA_SPIRAL)
-
-        // ── Moment capacity (approximate for circular) ──
-        val dEff = diameter - cover - STIRRUP_DIA
-        val muCap = reinforcementResult.astProvided * (fy / GAMMA_S) * 0.8 * dEff / 1e6
-
-        codeNotes.add(String.format("القدرة المحورية (مع α=%.2f) = %.1f kN", ALPHA_SPIRAL, axialCapacity))
-        codeNotes.add(String.format("تباعد الكانات الحلزونية s = %.0f mm", sProvided))
-
-        val inventoryAnalysis = inventory?.let { inv ->
-            analyzeInventory(reinforcementResult, unsupportedLength, inv)
-        }
-
-        return AdvancedColumnResult(
-            columnType = columnType,
-            axialCapacity = axialCapacity,
-            momentCapacityX = muCap,
-            momentCapacityY = muCap,
-            slendernessRatio = slendernessRatio,
-            isSlender = isSlender,
-            effectiveLength = effectiveLength,
-            reinforcementResult = reinforcementResult,
-            inventoryAnalysis = inventoryAnalysis,
-            biaxialCheck = null,  // circular columns don't have biaxial bending
-            punchingCheck = null,
-            warnings = warnings,
-            codeNotes = codeNotes,
-            steelWeightPerMeter = reinforcementResult.astProvided * 7850.0 / 1e6 +
-                                   (4.0 * asSpiral * PI * coreDiameter / max(sProvided, 1.0)) * 7850.0 / 1e6,
-            concreteVolumePerMeter = Ag / 1e6
-        )
-    }
-
-    /**
      * حساب القدرة المحورية مع معامل تخفيض مخصص
      * Axial capacity with a custom reduction factor (α=0.80 tied, α=0.85 spiral)
      * The factor is the SOLE reduction — material safety factors (γc, γs) are already inside.
@@ -921,125 +774,6 @@ class ECPAdvancedColumn : ColumnDesign {
     // 4) تصنيف العمود: قصير أم طويل  —  ECP 203-2025 6-4-4 / 6-4-5 (Tables 6-7 and 6-8)
     //    Short Column vs Long Column Classification
     // ──────────────────────────────────────────────────────────────────────────────
-
-    /**
-     * تصنيف العمود إلى قصير أو طويل حسب نسبة النحافة
-     * Classifies the column as short or long based on slenderness ratio per ECP 203
-     *
-     * @param unsupportedLength الطول غير المدعوم (m)
-     * @param width  عرض المقطع (mm)
-     * @param depth  عمق المقطع (mm)
-     * @param endConditions ظروف التثبيت
-     * @param columnType نوع العمود
-     * @return ColumnSlendernessResult
-     */
-    fun checkShortColumnVsLongColumn(
-        unsupportedLength: Double,
-        width: Double,
-        depth: Double,
-        endConditions: ColumnEndConditions,
-        columnType: ColumnType
-    ): ColumnSlendernessResult {
-        // ── InputGuard (ADR-010) — ECP 203 ──
-        InputGuard.positive("unsupportedLength", unsupportedLength)
-        InputGuard.positive("width", width)
-        InputGuard.positive("depth", depth)
-        InputGuard.notNull("columnType", columnType)
-
-        val notes = mutableListOf<String>()
-
-        // ── K factor: max of top and bottom conditions ──
-        val kFactor = max(
-            endConditions.topCondition.effectiveLengthFactor,
-            endConditions.bottomCondition.effectiveLengthFactor
-        )
-        // No ECP 203 clause read here tabulates k by end condition. Taking the larger of the two end factors is this
-        // app's own rule, not a code value, and the note says so rather than implying a clause behind it.
-        notes.add(String.format(
-            "معامل الطول الفعال K = %.2f (max of top=%.2f, bottom=%.2f) - قاعدة التطبيق: لا يوجد بند في ECP 203 يحدد K بحسب ظروف النهايات / the app's rule: no ECP 203 clause read here tabulates K by end condition",
-            kFactor,
-            endConditions.topCondition.effectiveLengthFactor,
-            endConditions.bottomCondition.effectiveLengthFactor
-        ))
-
-        // ── Radius of Gyration r ──
-        val radiusOfGyration = when (columnType) {
-            is ColumnType.Circular -> columnType.diameter / 4.0
-            is ColumnType.Rectangular -> EcpColumnRules.radiusRect(min(columnType.width, columnType.depth))
-            is ColumnType.LShaped -> columnType.thickness / sqrt(12.0)
-            is ColumnType.TShaped -> min(columnType.webWidth, columnType.flangeThickness) / sqrt(12.0)
-            is ColumnType.Composite -> min(columnType.concreteWidth, columnType.concreteDepth) / sqrt(12.0)
-            is ColumnType.Tubular -> (columnType.outerDiameter + columnType.innerDiameter) / 8.0
-        }
-
-        notes.add(String.format("نصف القطر الدوراني r = %.1f mm", radiusOfGyration))
-
-        // ── Effective length and slenderness ratio ──
-        val effectiveLength = kFactor * unsupportedLength * 1000.0  // mm
-        // Table 6-7 (braced): lambda_t / lambda_b = He/t vs 15, lambda_D = He/D vs 12; other sections lambda_i = He/i vs 50. No conversion.
-        val slendernessRatio = when (columnType) {
-            is ColumnType.Rectangular -> effectiveLength / min(columnType.width, columnType.depth)
-            is ColumnType.Circular -> effectiveLength / columnType.diameter
-            else -> effectiveLength / radiusOfGyration
-        }
-
-        // ── Short column limits per ECP 203 ──
-        val shortColumnLimit = when (columnType) {
-            is ColumnType.Rectangular -> EcpColumnRules.shortLimitLambdaT(true)
-            is ColumnType.Circular -> EcpColumnRules.shortLimitLambdaD(true)
-            else -> EcpColumnRules.shortLimitLambdaI(true)
-        }
-
-        val isShortColumn = slendernessRatio <= shortColumnLimit
-        val isLongColumn = !isShortColumn
-
-        notes.add(String.format("الطول الفعال KL = %.0f mm (%.2f m)", effectiveLength, effectiveLength / 1000.0))
-        notes.add(String.format("نسبة النحافة λ = %.1f", slendernessRatio))
-        notes.add(String.format("حد العمود القصير λ_lim = %.0f (%s)", 
-            shortColumnLimit,
-            if (columnType is ColumnType.Circular) "دائري" else "مستطيل"
-        ))
-        // The limit above is the braced-building one of Table 6-7 (lambda_t / lambda_b 15, lambda_D 12, lambda_i 50). This
-        // page takes no braced/unbraced input, so the braced limit is the app's assumption and not the clause's selection.
-        notes.add(
-            "حد العمود القصير المستخدم هو حد المبنى المقيد (الجدول 6-7): هذه الصفحة لا تأخذ مدخلاً للمبنى المقيد أو غير " +
-                "المقيد، فاختيار الحد المقيد افتراض من التطبيق وليس اختياراً من البند. " +
-                "The short-column limit used is the braced-building one of Table 6-7: this page takes no braced/unbraced " +
-                "input, so choosing the braced limit is the app's assumption, not the clause's selection."
-        )
-
-        if (isShortColumn) {
-            notes.add("✅ العمود قصير (Short Column) — لا حاجة للعزمة الإضافية / Short column: the additional moment of 6-4-5-2 does not apply")
-        } else {
-            notes.add(
-                "⚠️ العمود طويل (Long Column): نسبة النحافة أعلى من حد الجدول 6-7، فتُطبق طريقة العزمة الإضافية في البند " +
-                    "6-4-5-2 (الجدول 6-8 هو حدها الأعلى). " +
-                    "⚠️ Long column: lambda is above the Table 6-7 short-column limit, so the additional-moment method of " +
-                    "ECP 203-2025 6-4-5-2 applies, with Table 6-8 as its upper limit."
-            )
-        }
-
-        // ── Additional checks ──
-        if (slendernessRatio > 100.0) {
-            notes.add(String.format("⚠️ نسبة النحافة عالية جداً (λ=%.1f > 100) — يُنصح بإعادة النظر في تصميم النظام الإنشائي", slendernessRatio))
-        }
-
-        // ── End condition recommendations ──
-        if (isLongColumn && kFactor > 0.9) {
-            notes.add("💡 لتحسين الأداء: يمكن تقليل K بتثبيت أفضل للأطراف (مثال: Fixed-Fixed → K=0.65)")
-        }
-
-        return ColumnSlendernessResult(
-            slendernessRatio = slendernessRatio,
-            kFactor = kFactor,
-            radiusOfGyration = radiusOfGyration,
-            shortColumnLimit = shortColumnLimit,
-            isShortColumn = isShortColumn,
-            isLongColumn = isLongColumn,
-            effectiveLength = effectiveLength,
-            notes = notes
-        )
-    }
 
     // ──────────────────────────────────────────────────────────────────────────────
     // 5) فحص الانحناء الثنائي المحسّن (Enhanced Biaxial Bending Check)

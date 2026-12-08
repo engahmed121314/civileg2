@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.calculations.base.ColumnEffectiveLength
+import com.civileg.app.domain.calculations.base.SeismicColumnDimensions
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.PunchingPerimeter
@@ -14,7 +16,7 @@ import kotlin.math.*
  *
  * يشمل:
  * - تحقيق النحافة (Slenderness) بمعاملات K معدلة للبناء السعودي
- * - متطلبات الأعمدة الزلزالية (SBC 304-CR-18 الباب 18)
+ * - متطلبات الأعمدة الزلزالية (SBC 304-CR-18 18.7)
  * - منحنى التفاعل (P-M Interaction Diagram)
  * - الانحناء الثنائي المحور (Biaxial Bending)
  * - الاعتبارات البيئية (غطاء corrosive للمناطق الساحلية)
@@ -30,7 +32,6 @@ class SBCAdvancedColumn : ColumnDesign {
         private const val PHI_SPIRAL = 0.75
         private const val SBC_COVER_NORMAL = 40.0       // mm - البيئة العادية
         private const val SBC_COVER_CORROSIVE = 50.0    // mm - المناطق الساحلية (جدة، الدمام)
-        private const val SBC_MIN_DIM_SEISMIC = 300.0   // mm - SBC 304-CR-18 18.7.2.1(a)
         private const val SBC_MAX_AXIAL_RATIO_SEISMIC = 0.30  // من Ag×fc'
         private const val BETA_1_DEFAULT = 0.85
         private const val EPSILON_CU = 0.003
@@ -280,7 +281,7 @@ class SBCAdvancedColumn : ColumnDesign {
         codeNotes.add("φ = $phi (${if (isSpiral) "حلزوني" else "مربوط"})")
         codeNotes.add("الغطاء الخرساني = ${String.format("%.0f", cover)} mm")
         if (isSeismicZone) {
-            codeNotes.add("SBC 304-CR-18 الباب 18: متطلبات العمود في المناطق الزلزالية مُطبقة")
+            codeNotes.add("SBC 304-CR-18 18.7: متطلبات الأعمدة الزلزالية مُطبقة")
         }
         codeNotes.add("السقف المتصل: ${connectedSlab.displayName}")
         if (hasCap) codeNotes.add("رأس عمود مُقدم — مقاومة قص اختراق محسنة")
@@ -328,11 +329,11 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     // =========================================================================
-    // 2. متطلبات الأعمدة الزلزالية (SBC 304-CR-18 الباب 18)
+    // 2. متطلبات الأعمدة الزلزالية (SBC 304-CR-18 18.7)
     // =========================================================================
 
     /**
-     * فحص متطلبات العمود في المناطق الزلزالية حسب SBC 304-CR-18 الباب 18
+     * فحص متطلبات العمود في المناطق الزلزالية حسب SBC 304-CR-18 18.7
      * - أقل بُعد للعمود: 300mm
      * - Pu above 0.30 Ag fc' is a detailing trigger (18.7.5.2(f)), not a limit
      * - قيود وصل التراكب في مناطق المفصل اللدن
@@ -357,28 +358,30 @@ class SBCAdvancedColumn : ColumnDesign {
         codeNotes.add("SBC 304-CR-18 18.7: the special moment frame column requirements are applied")
 
         val Ag = columnType.getGrossArea()
-        val minDim = getMinimumDimension(columnType)
+        // The two dimensional limits of 18.7.2.1 are the same two numbers in SBC 304-CR-18 and ACI 318M-14, so the rule
+        // is read from one place (SeismicColumnDimensions) and this engine only words the result. A divergence between
+        // the two engines on this clause would be a defect, not a code difference.
+        val dims = SeismicColumnDimensions.evaluate(
+            minDimensionMm = SeismicColumnDimensions.minimumDimensionMm(columnType),
+            perpendicularDimensionMm = SeismicColumnDimensions.perpendicularDimensionMm(columnType)
+        )
+        val minDim = dims.minDimensionMm
 
         // minimum dimension (SBC 304-CR-18 18.7.2.1(a))
-        if (minDim < SBC_MIN_DIM_SEISMIC) {
+        if (!dims.minDimensionPasses) {
             warnings.add("⚠️ البُعد الأقل للعمود (${String.format("%.0f", minDim)} mm) أقل من الحد الأدنى الزلزالي " +
-                    "(${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm) — SBC 304-CR-18 18.7.2.1(a)")
+                    "(${String.format("%.0f", SeismicColumnDimensions.MIN_DIMENSION_MM)} mm) — SBC 304-CR-18 18.7.2.1(a)")
         } else {
-            codeNotes.add("SBC 304-CR-18 18.7.2.1(a): البُعد الأقل = ${String.format("%.0f", minDim)} mm ≥ ${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm ✓")
+            codeNotes.add("SBC 304-CR-18 18.7.2.1(a): البُعد الأقل = ${String.format("%.0f", minDim)} mm ≥ ${String.format("%.0f", SeismicColumnDimensions.MIN_DIMENSION_MM)} mm ✓")
         }
 
         // 18.7.2.1(b): the ratio of the shortest cross-sectional dimension to the perpendicular one is at least 0.4.
         // The ratio is only defined where the section has two dimensions; a circular or tubular section has 1.0 by
         // geometry, and an L or T section needs a read of which dimensions the clause means, so neither is checked.
-        val perpendicularDim = when (columnType) {
-            is ColumnType.Rectangular -> maxOf(columnType.width, columnType.depth)
-            is ColumnType.Composite -> maxOf(columnType.concreteWidth, columnType.concreteDepth)
-            is ColumnType.Circular -> columnType.diameter
-            else -> 0.0
-        }
+        val perpendicularDim = dims.perpendicularDimensionMm ?: 0.0
         if (perpendicularDim > 0.0) {
-            val dimRatio = minDim / perpendicularDim
-            if (dimRatio < 0.4) {
+            val dimRatio = dims.ratio ?: 0.0
+            if (dims.ratioPasses == false) {
                 warnings.add("⚠️ نسبة البُعد الأقل (${String.format("%.0f", minDim)} mm) إلى البُعد العمودي " +
                         "(${String.format("%.0f", perpendicularDim)} mm) = ${String.format("%.2f", dimRatio)} أقل من 0.4 — SBC 304-CR-18 18.7.2.1(b)")
             } else {
@@ -417,7 +420,7 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     /**
-     * تصميم حصر التسليح العرضي في المناطق الزلزالية حسب SBC 304-CR-18 الباب 18
+     * تصميم حصر التسليح العرضي في المناطق الزلزالية حسب SBC 304-CR-18 18.7
      *
      * - spacing in lo: 18.7.5.3; amount: Table 18.7.5.4; lo: 18.7.5.1; beyond lo: 18.7.5.5 (SBC 304-CR-18)
      *
@@ -1234,11 +1237,11 @@ class SBCAdvancedColumn : ColumnDesign {
      * stated as "SBC adjustments" in a comment; SBC 304-CR-18 carries no such table. They were also the permissive
      * direction - a k below 1.0 understates the slenderness and so the moment magnification.
      */
-    private fun getSBCEffectiveLengthFactor(endConditions: ColumnEndConditions): Double {
-        val kTop = endConditions.topCondition.effectiveLengthFactor
-        val kBottom = endConditions.bottomCondition.effectiveLengthFactor
-        return max(1.0, max(kTop, kBottom))
-    }
+    private fun getSBCEffectiveLengthFactor(endConditions: ColumnEndConditions): Double =
+        ColumnEffectiveLength.kNotBelowOne(
+            endConditions.topCondition.effectiveLengthFactor,
+            endConditions.bottomCondition.effectiveLengthFactor
+        )
 
     /**
      * حساب نصف القطر الدوراني (Radius of Gyration)
@@ -1280,16 +1283,8 @@ class SBCAdvancedColumn : ColumnDesign {
     /**
      * الحصول على أقل بُعد للعمود
      */
-    private fun getMinimumDimension(columnType: ColumnType): Double {
-        return when (columnType) {
-            is ColumnType.Rectangular -> min(columnType.width, columnType.depth)
-            is ColumnType.Circular -> columnType.diameter
-            is ColumnType.LShaped -> columnType.thickness
-            is ColumnType.TShaped -> min(columnType.webWidth, columnType.flangeThickness)
-            is ColumnType.Composite -> min(columnType.concreteWidth, columnType.concreteDepth)
-            is ColumnType.Tubular -> columnType.outerDiameter - columnType.innerDiameter
-        }
-    }
+    private fun getMinimumDimension(columnType: ColumnType): Double =
+        SeismicColumnDimensions.minimumDimensionMm(columnType)
 
     /**
      * حساب طول التطوير (Development Length) حسب SBC 304 Section 12 / ACI 318 Chapter 25
@@ -1332,8 +1327,7 @@ class SBCAdvancedColumn : ColumnDesign {
 
         val ld = max(ldBasic, ldMin)
 
-        // في المناطق الزلزالية: SBC 304-CR-18 18.7.4.3
-        // ld_seismic = 1.25 × ld (للأسياخ في الضغط في مناطق المفصل اللدن)
+        // في المناطق الزلزالية: ld = max(1.25 × ld, 16 × db) للأسياخ في مناطق المفصل اللدن
         return if (isSeismic) {
             max(ld * 1.25, 16.0 * barDiameter)
         } else {
