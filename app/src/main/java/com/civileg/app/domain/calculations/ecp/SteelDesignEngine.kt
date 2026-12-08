@@ -20,6 +20,7 @@ class SteelDesignEngine {
         //   قص 0.85    — §5.2.2، الصفحة المطبوعة 5-7 ("phi_v = 0.85" للجذوع غير المقواة)
         //   شد 0.85 خضوع / 0.70 تمزق — §3.1.1، الصفحة المطبوعة 3-1
         private const val PHI_BENDING = 0.85      // معامل المقاومة للانحناء - ECP 205 §5.1.2، ص 5-2
+        // معامل الضغط ومنحنى الانبعاج كلاهما من §4.2.1: المعامل 0.80، والمنحنى معادلتا 4.2 و4.3 — لا 0.658^λc² ولا 0.877Fe
         private const val PHI_COMPRESSION = 0.80  // معامل المقاومة للضغط - ECP 205 §4.2.1، ص 4-1
         private const val PHI_SHEAR = 0.85        // معامل المقاومة للقص - ECP 205 §5.2.2، ص 5-7
         /**
@@ -581,22 +582,25 @@ class SteelDesignEngine {
     }
 
     /**
-     * حساب إجهاد الانبعاج الحرج
-     * AISC Table 4-14 / ECP 205
+     * حساب إجهاد الانبعاج الحرج — ECP 205 LRFD §4.2.1، الصفحة المطبوعة 4-1
+     *
+     * Eqs. 4.2 and 4.3 as printed:
+     *   lambda_c <= 1.1  ->  Fcr = Fy (1 - 0.384 lambda_c^2)      (4.2)
+     *   lambda_c >  1.1  ->  Fcr = 0.648 Fy / lambda_c^2          (4.3)
+     * with lambda_c = sqrt(Fy / Fe) (Eq. 4.4) and Fe = pi^2 E / (KL/r)^2 (Eq. 4.5).
+     *
+     * These are the code's own forms. This function used AISC's 0.658^(Fy/Fe) and 0.877 Fe
+     * until now, and the elastic branch of AISC sits far above ECP's 0.648/lambda_c^2, so the
+     * substitution overstated every ECP column: about 5 per cent at lambda_c = 0.96 and about
+     * 26 per cent at lambda_c = 1.5 before the resistance factor is applied.
      */
     private fun calculateFcr(lambda: Double, fy: Double): Double {
-        val Fe = PI * PI * E_STEEL / (lambda * lambda) // Euler buckling stress
-        val Fy = fy
-
-        return when {
-            lambda <= 4.71 * sqrt(E_STEEL / Fy) -> {
-                // Inelastic buckling
-                0.658.pow(Fy / Fe) * Fy
-            }
-            else -> {
-                // Elastic buckling
-                0.877 * Fe
-            }
+        val Fe = PI * PI * E_STEEL / (lambda * lambda) // إجهاد أويلر — معادلة 4.5
+        val lambdaC = sqrt(fy / Fe)                    // معامل النحافة — معادلة 4.4
+        return if (lambdaC <= 1.1) {
+            fy * (1.0 - 0.384 * lambdaC * lambdaC)     // معادلة 4.2
+        } else {
+            0.648 * fy / (lambdaC * lambdaC)           // معادلة 4.3
         }
     }
 
