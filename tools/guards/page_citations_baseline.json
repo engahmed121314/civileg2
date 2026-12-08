@@ -1,20 +1,7 @@
 {
   "app/src/main/java/com/civileg/app/domain/calculations/BeamDesignEngine_Part2.kt": 2,
-  "app/src/main/java/com/civileg/app/domain/calculations/ConcreteFrameDesign.kt": 1,
-  "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIRetainingWall.kt": 1,
-  "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIStaircase.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/base/SlabSupportCondition.kt": 3,
-  "app/src/main/java/com/civileg/app/domain/calculations/detailing/SlabBarDetailing.kt": 2,
-  "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECP2025FlexureLimits.kt": 1,
-  "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPAdvancedColumn.kt": 2,
-  "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPDoublyReinforcedBeam.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPFlatSlab.kt": 15,
-  "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCBeam.kt": 2,
-  "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCFooting.kt": 1,
-  "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCRetainingWall.kt": 1,
-  "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCShearWall.kt": 1,
-  "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt": 2,
-  "app/src/main/java/com/civileg/app/utils/ElementDxfDrawings.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/ConcreteFrameStirrupLegsTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/CorrectedEquationsTest.kt": 2,
   "app/src/test/java/com/civileg/app/domain/calculations/EcpSteelPhiTest.kt": 1,
@@ -69,8 +56,5 @@
   "app/src/test/java/com/civileg/app/domain/calculations/utils/ColumnAxialDomainTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/wallopenings/WallOpeningTest.kt": 2,
   "app/src/test/java/com/civileg/app/domain/entities/FrameComboEcpTest.kt": 1,
-  "app/src/test/java/com/civileg/app/domain/entities/FrameComboSbcAciTest.kt": 1,
-  "core/calculations/src/main/kotlin/com/civileg/core/engine/rc/ecp/ECP203Engine.kt": 1,
-  "core/calculations/src/main/kotlin/com/civileg/core/engineering/StrapFootingDesignEngine.kt": 1,
-  "core/calculations/src/main/kotlin/com/civileg/core/engineering/UnifiedRetainingWallDesign.kt": 1
+  "app/src/test/java/com/civileg/app/domain/entities/FrameComboSbcAciTest.kt": 1
 }
