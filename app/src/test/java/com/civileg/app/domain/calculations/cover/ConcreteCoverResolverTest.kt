@@ -14,7 +14,7 @@ class ConcreteCoverResolverTest {
     // ── ECP ───────────────────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `ECP foundation in contact with water is 35 mm, Table 2-21, printed 2-32`() {
+    fun `ECP foundation in contact with water is 35 mm, Table 2-21`() {
         val reinforced = EcpCover.cover(EcpEnvironment.NEAR_CONTINUOUS_WETTING)
         assertEquals(35, reinforced.millimetres)
         assertEquals("Table 2-21", reinforced.table)
