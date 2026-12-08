@@ -85,6 +85,7 @@ import com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab
 import com.civileg.app.domain.entities.AdvancedBeamResult
 import com.civileg.app.domain.entities.crackCheckIncomplete
 import com.civileg.app.domain.entities.passesAllChecks
+import com.civileg.app.domain.entities.BeamBarEnd
 import com.civileg.app.domain.entities.BeamSectionType
 import com.civileg.app.domain.entities.BeamType
 import com.civileg.app.domain.entities.AdvancedColumnResult
@@ -158,6 +159,10 @@ private class AdvancedFormState {
     var bDepth by mutableStateOf("600")
     var bSupportC1 by mutableStateOf("")
     var bSupportC2 by mutableStateOf("")
+    // The bar end shape the development length is computed for. It is the engineer's choice: ECP 203-2025 Table
+    // 4-7 gives a straight bar alpha 1.00 and each hook 0.75, and SBC 304-CR-18 25.4.3.1 gives a hooked bar a
+    // length of its own. A default is not a design decision, so this is a control with the table's own options.
+    var bBarEnd by mutableStateOf(BeamBarEnd.STRAIGHT)
     var bFcu by mutableStateOf("30")
     var bFy by mutableStateOf("400")
     var bDead by mutableStateOf("20")
@@ -339,7 +344,8 @@ private fun AdvancedFormState.pileSignature() = inputSignature(
 )
 
 private fun AdvancedFormState.beamSignature() = inputSignature(
-    beamCode, beamKind, beamCombo, bSpan, bWidth, bDepth, bSupportC1, bSupportC2, bFcu, bFy, bDead, bLive
+    beamCode, beamKind, beamCombo, bSpan, bWidth, bDepth, bSupportC1, bSupportC2, bFcu, bFy, bDead, bLive,
+    bBarEnd
 )
 
 private fun AdvancedFormState.columnSignature() = inputSignature(
@@ -492,13 +498,16 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
             when (form.beamCode) {
                 DesignCode.ECP -> ECPAdvancedBeam().designBeam(
                     beamType, BeamSectionType.RECTANGULAR, fcu, fy, dead, live, width, depth,
-                    inventory = null, loadCombination = form.beamCombo
+                    inventory = null, loadCombination = form.beamCombo,
+                    supportC1Mm = form.bSupportC1.numOrNull(),
+                    barEnd = form.bBarEnd
                 )
                 DesignCode.SBC -> SBCAdvancedBeam().designBeam(
                     beamType, BeamSectionType.RECTANGULAR, fcu, fy, dead, live, width, depth,
                     inventory = null, loadCombination = form.beamCombo,
                     supportC1Mm = form.bSupportC1.numOrNull(),
-                    supportC2Mm = form.bSupportC2.numOrNull()
+                    supportC2Mm = form.bSupportC2.numOrNull(),
+                    barEnd = form.bBarEnd
                 )
                 DesignCode.ACI -> ACIAdvancedBeam().designBeam(
                     beamType, BeamSectionType.RECTANGULAR, fcu, fy, dead, live, width, depth,
@@ -923,6 +932,24 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
             NumField("Column c2 across beam (mm, blank = width)", form.bSupportC2, Modifier.weight(1f)) { form.bSupportC2 = it }
         }
     }
+    // One option per row of the table that decides the length, not a boolean: ECP 203-2025 Table 4-7 gives a
+    // straight bar alpha 1.00 and a 90, 135 or 180 degree hook or a loop 0.75, and SBC 304-CR-18 25.4.3.1 replaces
+    // ld with ldh at a hook. ACI has no control here because its engine does not model the end shape yet, so the
+    // option would be a choice nothing reads.
+    if (form.beamCode != DesignCode.ACI) {
+        item {
+            AppText(
+                AdvancedLocale.loc("\u2066Bar end shape / \u2067شكل نهاية السيخ\u2069\u2069"),
+                style = MaterialTheme.typography.bodySmall
+            )
+            CodeChips(
+                options = BeamBarEnd.entries.toList(),
+                selected = form.bBarEnd,
+                label = { AdvancedLocale.loc(barEndLabel(it)) },
+                onSelected = { form.bBarEnd = it }
+            )
+        }
+    }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NumField("fcu (MPa)", form.bFcu, Modifier.weight(1f)) { form.bFcu = it }
@@ -984,6 +1011,36 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
                 } else {
                     ResultRow("Calculated", "%.3f mm".format(cw.calculatedWidth), bold = true)
                     ResultRow("Allowable", "%.3f mm".format(cw.allowableWidth))
+                }
+            }
+        }
+        item {
+            // No support entered, no available embedment, and no card: the same rule the deflection card follows,
+            // so nothing here can read as a verdict on a length nobody chose. The model and the end shape are on
+            // the row because the two codes answer this with different models, and a bare number would invite a
+            // reader to think one of them is wrong.
+            val dl = r.developmentLengthCheck?.takeIf { it.availableLength != null }
+            if (dl != null) {
+                ResultCard("\u2066Development length / \u2067طول التثبيت\u2069\u2069") {
+                    ResultRow("\u2066Model / \u2067النموذج\u2069\u2069", dl.model)
+                    ResultRow("\u2066Bar end / \u2067نهاية السيخ\u2069\u2069", dl.endShape)
+                    ResultRow("\u2066Required / \u2067المطلوب\u2069\u2069", "%.0f mm".format(dl.requiredLength), bold = true)
+                    ResultRow("\u2066Available at the support / \u2067المتاح عند الارتكاز\u2069\u2069", "%.0f mm".format(dl.availableLength!!))
+                    dl.isSafe?.let { ResultRow("Check passed?", yesNo(it), bold = true) }
+                    dl.condition?.let { AppTextBlock(it, style = MaterialTheme.typography.bodySmall) }
+                }
+            } else if (form.beamCode == DesignCode.ACI) {
+                // A stated absence, not a guessed number. ACI 318's hooked-bar provisions are not SBC's, and this
+                // app carries no ACI 318 copy to read, so no ACI model is offered and no ACI length is printed.
+                // A reader can act on the gap; a number taken from memory is the one thing worse than it.
+                ResultCard("\u2066Development length / \u2067طول التثبيت\u2069\u2069") {
+                    AppTextBlock(
+                        AdvancedLocale.loc(
+                            "\u2066This app has no ACI 318 copy to read, so no ACI hooked-bar model is offered and no development length is printed for ACI. / " +
+                                "\u2067لا يوجد في هذا التطبيق نسخة من الكود الأمريكي ACI 318 للرجوع إليها، ولذلك لا يُعرض نموذج لطول التثبيت بالخطاف حسب ACI ولا يُطبع طول تثبيت لهذا الكود.\u2069\u2069"
+                        ),
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
         }
@@ -1143,6 +1200,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         }
         item { NotesCard(r.warnings, r.codeNotes) }
     }
+}
+
+private fun barEndLabel(end: BeamBarEnd): String = when (end) {
+    BeamBarEnd.STRAIGHT -> "\u2066Straight / \u2067مستقيم\u2069\u2069"
+    BeamBarEnd.HOOK_90 -> "\u206690 degree hook / \u2067خطاف ٩٠ درجة\u2069\u2069"
+    BeamBarEnd.HOOK_135 -> "\u2066135 degree hook / \u2067خطاف ١٣٥ درجة\u2069\u2069"
+    BeamBarEnd.HOOK_180 -> "\u2066180 degree hook / \u2067خطاف ١٨٠ درجة\u2069\u2069"
+    BeamBarEnd.LOOP -> "\u2066Loop / \u2067حلقة\u2069\u2069"
 }
 
 private fun columnPositionLabel(position: ColumnPosition): String = when (position) {

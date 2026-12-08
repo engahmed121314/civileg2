@@ -88,7 +88,9 @@ class SBCAdvancedBeam {
         loadCombination: LoadCombination,
         isCorrosiveEnvironment: Boolean = false,
         supportC1Mm: Double? = null,  // supporting column dimension parallel to the beam (mm), null = beam width
-        supportC2Mm: Double? = null   // supporting column dimension perpendicular to the beam (mm), null = beam width
+        supportC2Mm: Double? = null,  // supporting column dimension perpendicular to the beam (mm), null = beam width
+        /** The bar end shape the development length is computed for: SBC 304-CR-18 25.4.3. */
+        barEnd: BeamBarEnd = BeamBarEnd.STRAIGHT
     ): AdvancedBeamResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.notNull("beamType", beamType)
@@ -238,7 +240,10 @@ class SBCAdvancedBeam {
         )
 
         // === التحقق من طول التثبيت (Development Length) - SBC 304 البند 12 ===
-        val devLength = checkDevelopmentLength(flexureResult, fcPrime, fy)
+        val devLength = checkDevelopmentLength(
+            flexureResult, fcPrime, fy,
+            supportC1Mm?.let { (it - SBC_COVER_CORROSIVE).coerceAtLeast(0.0) }, barEnd
+        )
 
         // === تجميع مراجع الكود ===
         codeNotes.add(CodeReference.SBC.BEAM_FLEXURE)
@@ -1570,7 +1575,9 @@ class SBCAdvancedBeam {
         result: ReinforcementResult,
         fcPrime: Double,
         fy: Double,
-        availableLength: Double? = null
+        availableLength: Double? = null,
+        end: BeamBarEnd = BeamBarEnd.STRAIGHT,
+        isCompressionBar: Boolean = false
     ): DevelopmentLengthCheckResult {
         // حساب طول التثبيت باستخدام SBCBeam (مستقل — يطبق SBC 304 §12 مع تحويل fcu→fc داخلياً)
         val ldBottom = baseBeam.calculateDevelopmentLength(
@@ -1596,6 +1603,47 @@ class SBCAdvancedBeam {
         // نستخدم القيمة الأكبر
         val ldRequired = maxOf(ldBottomGalv, ldTopGalv)
 
+        // 25.4.1.2 (printed 201): hooks and heads shall not be used to develop bars in compression. The app
+        // designs the tension face, so this guard is here so that a caller cannot get a hooked length on a
+        // compression bar by passing the wrong flag.
+        if (isCompressionBar && end.isHooked) {
+            return DevelopmentLengthCheckResult(
+                requiredLength = 0.0,
+                availableLength = availableLength,
+                isSafe = null,
+                codeReference = "SBC 304-CR-18 25.4.1.2 (printed 201)",
+                model = "SBC 304-CR-18 25.4.1.2: a hook is not permitted on a compression bar",
+                endShape = end.label,
+                condition = "Hooks and heads shall not be used to develop bars in compression (25.4.1.2). " +
+                    "A straight bar is required on this face."
+            )
+        }
+
+        // A straight bar is developed by ld, 25.4.2. A bar ending in a standard hook has its own length, ldh,
+        // 25.4.3.1 (printed 202): the greatest of (a) 0.24 fy ψe ψc ψr / (λ √f'c) db, (b) 8 db, (c) 150 mm.
+        // ψe, ψc and ψr are taken as 1.0, the unreduced values of Table 25.4.3.2 (printed 213): 1.2 would be an
+        // epoxy-coated bar, 0.7 a hook with side cover at least 65 mm and 50 mm beyond the hook, 0.8 a hook
+        // enclosed in ties at s ≤ 3db. 25.4.1.4 caps √f'c at 8.3 MPa.
+        if (end.isHooked) {
+            // One implementation of 25.4.3.1 in the tree, not a second copy of the same arithmetic beside it:
+            // RcDevelopmentLength.sbcHookTension is that formula with the same psi_e, psi_c and psi_r at 1.0 and
+            // the same sqrt f'c cap at 8.3 MPa.
+            val ldh = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.sbcHookTension(
+                fcPrimeMpa = fcPrime, fyMpa = fy, dbMm = result.barDiameter
+            )
+            return DevelopmentLengthCheckResult(
+                requiredLength = ldh,
+                availableLength = availableLength,
+                isSafe = availableLength?.let { ldh <= it },
+                codeReference = "SBC 304-CR-18 25.4.3.1 (printed 202), Table 25.4.3.2 (printed 213)",
+                model = "SBC 304-CR-18 25.4.3.1: ldh for a bar ending in a standard hook, a separate length from ld",
+                endShape = end.label,
+                condition = "25.4.3.3: where both the side cover and the top or bottom cover to the hook are " +
+                    "under 65 mm, the hook shall be enclosed along ldh within ties or stirrups at s <= 3db, the " +
+                    "first tie within 2db of the outside of the bend"
+            )
+        }
+
         // The available anchorage belongs to the support, not to the span. Half the span is not available
         // anchorage: it is always far larger than Ld on any beam anyone builds, so the check could not fail.
         // With no caller supplying the support, the required length is reported and the check says it was
@@ -1605,6 +1653,8 @@ class SBCAdvancedBeam {
             requiredLength = ldRequired,
             availableLength = availableLength,
             isSafe = availableLength?.let { ldRequired <= it },
+            model = "SBC 304-CR-18 25.4.2: ld for a straight bar",
+            endShape = end.label,
             codeReference = "SBC 304: Section 12 (Ld_bot=${"%.0f".format(ldBottom)}mm, " +
                     "Ld_top=${"%.0f".format(ldTop)}mm, Galv: ×1.1, " +
                     "Ld_req=${"%.0f".format(ldRequired)}mm)"

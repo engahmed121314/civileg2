@@ -96,8 +96,31 @@ data class DevelopmentLengthCheckResult(
     val availableLength: Double? = null,
     /** The verdict, or null when the available length is unknown. A check that did not run has no verdict. */
     val isSafe: Boolean? = null,
-    val codeReference: String = ""
+    val codeReference: String = "",
+    /** Which model produced [requiredLength], in the code's own terms: ECP scales Ld by the bar end shape,
+     *  SBC uses a separate hooked-bar length ldh. Two codes printing different numbers for the same beam is
+     *  correct only if the row says which model each used. */
+    val model: String = "",
+    /** The bar end shape the length was computed for, named as the code's table names it. */
+    val endShape: String = "",
+    /** A condition the code attaches to this length that the app cannot check, stated rather than assumed. */
+    val condition: String? = null
 ) : Parcelable
+
+/**
+ * The bar end shapes ECP 203-2025 Table 4-7 (printed 4-52) gives a factor for, in the table's own order.
+ * A 135 degree hook and a loop are separate rows of that table and are not the same drawing.
+ */
+enum class BeamBarEnd(val label: String) {
+    STRAIGHT("straight end"),
+    HOOK_180("180 degree hook"),
+    HOOK_90("90 degree hook"),
+    HOOK_135("135 degree hook"),
+    LOOP("loop");
+
+    /** True for every end shape the table draws as a hook or a loop. */
+    val isHooked: Boolean get() = this != STRAIGHT
+}
 
 /**
  * نتائج التحقق من الثقب (Punching Shear)

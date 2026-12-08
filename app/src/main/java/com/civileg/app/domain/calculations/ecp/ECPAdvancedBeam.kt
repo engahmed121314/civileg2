@@ -63,7 +63,12 @@ class ECPAdvancedBeam {
         width: Double,        // mm
         depth: Double,        // mm
         inventory: RebarInventory?,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        /** Supporting column dimension parallel to the beam (mm). Null means the engineer did not enter it,
+         *  and the development length check then reports no verdict rather than a length nobody chose. */
+        supportC1Mm: Double? = null,
+        /** The bar end shape the development length is computed for: ECP 203-2025 Table 4-7. */
+        barEnd: BeamBarEnd = BeamBarEnd.STRAIGHT
     ): AdvancedBeamResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -116,7 +121,10 @@ class ECPAdvancedBeam {
         val crackWidth = checkCrackWidth(flexureResult, fcu, maxMoment)
         
         // التحقق من طول التماسك (Development Length)
-        val devLength = checkDevelopmentLength(flexureResult, fcu, fy)
+        val devLength = checkDevelopmentLength(
+            flexureResult, fcu, fy,
+            supportC1Mm?.let { (it - COVER).coerceAtLeast(0.0) }, barEnd
+        )
         
         codeNotes.add(CodeReference.ECP.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ECP.BEAM_SHEAR)
@@ -1425,11 +1433,26 @@ class ECPAdvancedBeam {
         )
     }
     
-    private fun checkDevelopmentLength(result: ReinforcementResult, fcu: Double, fy: Double, availableLength: Double? = null): DevelopmentLengthCheckResult {
+    private fun checkDevelopmentLength(
+        result: ReinforcementResult,
+        fcu: Double,
+        fy: Double,
+        availableLength: Double? = null,
+        end: BeamBarEnd = BeamBarEnd.STRAIGHT
+    ): DevelopmentLengthCheckResult {
         // ECP 203-2025 البند ٤-٢-٥-٤-١، المعادلتان (٤-٦٦) و(٤-٦٧) والجداول ٤-٧ إلى ٤-٩: the shared RcDevelopmentLength.ecpTension.
         // Replaces fbd = 0.3*sqrt(fcu) (no gammaC, no beta, minimum 10 phi) which over-stated Ld.
         val db = result.barDiameter
-        val ld_final = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, db).length
+        val ldStraight = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, db).length
+        // ECP 203-2025 Table 4-7 (printed 4-52): alpha is 1.00 for a straight end and 0.75 for a 90, 135 or 180
+        // degree hook or a loop, in tension. The same table gives 1.00 in compression for every end shape, so a
+        // hook buys nothing there; this path designs tension bars and takes the tension column.
+        val alpha = if (end.isHooked) 0.75 else 1.00
+        // 4-2-5-1-ج (printed 4-51): the length shall not be less than the greater of 40 phi and 300 mm for a
+        // ribbed bar (35 phi and 400 mm are the smooth-bar line of the same item). At D20 that minimum is 800 mm,
+        // which governs over 0.75 x Ld - which is why a hooked D20 on a 600 mm column still fails.
+        val minimum = maxOf(40.0 * db, 300.0)
+        val ld_final = maxOf(alpha * ldStraight, minimum)
         // The available anchorage belongs to the support, not to the bar. With no caller supplying one this
         // used to invent 1.5 x Ld, which made the check unfalsifiable: every section passed against a length
         // nobody entered. No caller supplies one today, so the required length is reported and the check says
@@ -1438,7 +1461,12 @@ class ECPAdvancedBeam {
             requiredLength = ld_final,
             availableLength = availableLength,
             isSafe = availableLength?.let { ld_final <= it },
-            codeReference = "ECP 203-2025 4-2-5-1 (printed 4-50), section 4-2-5-1 (printed 4-50), Tables 4-7/4-8/4-9"
+            codeReference = "ECP 203-2025 4-2-5-1, Eq [4-66] (printed 4-50), Table 4-7 (printed 4-52), item ج (printed 4-51)",
+            model = "ECP: Ld = alpha x Ld(straight end), alpha from Table 4-7",
+            endShape = end.label,
+            condition = if (end.isHooked) {
+                "measured from the critical section to the start of the bend, 4-2-5-1-أ"
+            } else null
         )
     }
 
