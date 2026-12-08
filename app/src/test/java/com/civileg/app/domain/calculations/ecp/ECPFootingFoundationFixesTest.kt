@@ -11,10 +11,7 @@ class ECPFootingFoundationFixesTest {
     private val footing = ECPFooting()
 
     private fun design(axial: Double = 1500.0, mx: Double = 0.0, my: Double = 0.0, sbc: Double = 200.0, depth: Double = 500.0) =
-        footing.designIsolatedFooting(
-            25.0, 360.0, 400.0, 400.0, axial, mx, my, sbc, depth,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
-        )
+        footing.designIsolatedFooting(25.0, 360.0, 400.0, 400.0, axial / 3.0, axial / 3.0, mx, my, sbc, depth, LoadCombination.DEAD_LIVE, BoundaryConstraints())
 
     @Test
     fun biaxialMomentAddsBothEccentricities() {
@@ -60,10 +57,7 @@ class ECPFootingFoundationFixesTest {
     // X fails only because the section is at d/2: it passes at d. It would pass at d/2 only for d >= 343 mm, far above the 313-316 mm range of the bar choices.
     @Test
     fun oneWayShearIsTakenAtHalfDepthFromColumnFace() {
-        val r = footing.designIsolatedFooting(
-            25.0, 360.0, 300.0, 300.0, 1500.0, 0.0, 0.0, 209.375, 375.0,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints(), 1000.0
-        )
+        val r = footing.designIsolatedFooting(25.0, 360.0, 300.0, 300.0, 1500.0 / 3.0, 1500.0 / 3.0, 0.0, 0.0, 209.375, 375.0, LoadCombination.DEAD_LIVE, BoundaryConstraints(), )
         assertEquals(375.0, r.requiredThickness, 1e-9)
         assertEquals(2150.0, r.requiredWidth, 1e-9)
         assertEquals(2350.0, r.requiredLength, 1e-9)
@@ -76,10 +70,7 @@ class ECPFootingFoundationFixesTest {
     // Vc = 0.6532*2.35*0.341*1000 = 523 kN, Vu at d/2 = 296.9*2.35*(0.875-0.1705) = 492 kN.
     @Test
     fun thicknessIsRaisedToTheSmallerColumnSide() {
-        val r = footing.designIsolatedFooting(
-            25.0, 360.0, 400.0, 400.0, 1500.0, 0.0, 0.0, 209.375, 375.0,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints(), 1000.0
-        )
+        val r = footing.designIsolatedFooting(25.0, 360.0, 400.0, 400.0, 1500.0 / 3.0, 1500.0 / 3.0, 0.0, 0.0, 209.375, 375.0, LoadCombination.DEAD_LIVE, BoundaryConstraints(), )
         assertEquals(400.0, r.requiredThickness, 1e-9)
         assertTrue(r.warnings.any { it.contains("Thickness raised from 375 to 400") })
         assertTrue(r.warnings.none { it.contains("قص أحادي X") })

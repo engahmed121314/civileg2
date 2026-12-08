@@ -54,8 +54,8 @@ class CombinedFootingAciSbcBarCountHandCheckTest {
     private val engine = CalculatorEngine(mockk(relaxed = true))
 
     private fun design(code: DesignCode) = when (code) {
-        DesignCode.ACI -> ACIFooting().designCombinedFooting(30.0, 400.0, 1500.0, 1000.0, 3000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0)
-        else -> SBCFooting().designCombinedFooting(30.0, 400.0, 1500.0, 1000.0, 3000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0)
+        DesignCode.ACI -> ACIFooting().designCombinedFooting(30.0, 400.0, 1500.0 / 2.8, 1500.0 / 2.8, 1000.0 / 2.8, 1000.0 / 2.8, 3000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0)
+        else -> SBCFooting().designCombinedFooting(30.0, 400.0, 1500.0 / 3.1, 1500.0 / 3.1, 1000.0 / 3.1, 1000.0 / 3.1, 3000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0)
     }
 
     private fun checkSbcEngine() {
@@ -100,10 +100,7 @@ class CombinedFootingAciSbcBarCountHandCheckTest {
     }
 
     private fun checkScreen(code: DesignCode) {
-        val s = engine.calculateFooting(
-            CalculatorEngine.FootingType.COMBINED, 1500.0, 30.0, 400.0, 200.0, 400.0, 400.0, code,
-            p2 = 1000.0, distance = 3000.0
-        )
+        val s = engine.calculateFooting(CalculatorEngine.FootingType.COMBINED, 1500.0 / 3.0, 1500.0 / 3.0, 30.0, 400.0, 200.0, 400.0, 400.0, deadLoad2 = 1000.0 / 3.0, liveLoad2 = 1000.0 / 3.0, distance = 3000.0)
         val sbc = code == DesignCode.SBC  // factor 1.55: B = 1900, see SBC LANE above
         assertEquals(if (sbc) 16 else 17, s.barsX)
         assertEquals(if (sbc) 38 else 34, s.barsY)

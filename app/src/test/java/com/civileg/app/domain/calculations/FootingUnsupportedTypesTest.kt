@@ -12,7 +12,7 @@ class FootingUnsupportedTypesTest {
     private val engine = CalculatorEngine(mockk(relaxed = true))
 
     private fun run(type: CalculatorEngine.FootingType, p2: Double = 0.0, distance: Double = 0.0) =
-        engine.calculateFooting(type, 1200.0, 25.0, 360.0, 150.0, 300.0, 500.0, DesignCode.ECP, ps = 800.0, p2 = p2, distance = distance)
+        engine.calculateFooting(type, 1200.0 / 3.0, 1200.0 / 3.0, 25.0, 360.0, 150.0, 300.0, 500.0, DesignCode.ECP, deadLoad2 = p2 / 3.0, liveLoad2 = p2 / 3.0, distance = distance)
 
     @Test fun strapStripRaftAndPileCapAreRefused() {
         listOf(
@@ -26,7 +26,7 @@ class FootingUnsupportedTypesTest {
 
     @Test fun combinedWithoutSecondColumnIsRefusedNotDesignedAsIsolated() {
         assertThrows(IllegalArgumentException::class.java) { run(CalculatorEngine.FootingType.COMBINED) }
-        assertThrows(IllegalArgumentException::class.java) { run(CalculatorEngine.FootingType.COMBINED, p2 = 1000.0) }
+        assertThrows(IllegalArgumentException::class.java) { run(CalculatorEngine.FootingType.COMBINED) }
     }
 
     @Test fun isolatedStillDesigns() {

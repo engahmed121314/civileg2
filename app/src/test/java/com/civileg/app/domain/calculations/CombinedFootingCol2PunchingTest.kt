@@ -45,16 +45,10 @@ class CombinedFootingCol2PunchingTest {
         val footing = ACIFooting()
 
         // Case A: col2 same as col1 (400x400)
-        val resultSame = footing.designCombinedFooting(
-            FCU, FY, P1, P2, DIST, SBC, DEPTH, LC,
-            COL1_W, COL1_D, 400.0, 400.0
-        )
+        val resultSame = footing.designCombinedFooting(FCU, FY, P1 / 2.8, P1 / 2.8, P2 / 2.8, P2 / 2.8, DIST, SBC, DEPTH, LC, COL1_W, COL1_D, 400.0, 400.0)
 
         // Case B: col2 much smaller (200x200) — should change punching behavior
-        val resultSmall = footing.designCombinedFooting(
-            FCU, FY, P1, P2, DIST, SBC, DEPTH, LC,
-            COL1_W, COL1_D, 200.0, 200.0
-        )
+        val resultSmall = footing.designCombinedFooting(FCU, FY, P1 / 2.8, P1 / 2.8, P2 / 2.8, P2 / 2.8, DIST, SBC, DEPTH, LC, COL1_W, COL1_D, 200.0, 200.0)
 
         // If col2 dimensions were ignored (bug), both results would be identical.
         // With the fix, different col2 dimensions should produce different isSafe results
@@ -76,16 +70,10 @@ class CombinedFootingCol2PunchingTest {
         val footing = ACIFooting()
 
         // Large col2 (600x600) — safer punching
-        val resultLarge = footing.designCombinedFooting(
-            FCU, FY, P1, P2, DIST, SBC, DEPTH, LC,
-            COL1_W, COL1_D, 600.0, 600.0
-        )
+        val resultLarge = footing.designCombinedFooting(FCU, FY, P1 / 2.8, P1 / 2.8, P2 / 2.8, P2 / 2.8, DIST, SBC, DEPTH, LC, COL1_W, COL1_D, 600.0, 600.0)
 
         // Very small col2 (150x150) — more critical punching
-        val resultTiny = footing.designCombinedFooting(
-            FCU, FY, P1, P2, DIST, SBC, DEPTH, LC,
-            COL1_W, COL1_D, 150.0, 150.0
-        )
+        val resultTiny = footing.designCombinedFooting(FCU, FY, P1 / 2.8, P1 / 2.8, P2 / 2.8, P2 / 2.8, DIST, SBC, DEPTH, LC, COL1_W, COL1_D, 150.0, 150.0)
 
         // Tiny col2 should have higher utilization ratio (more stressed)
         assertTrue(
@@ -103,15 +91,9 @@ class CombinedFootingCol2PunchingTest {
     fun ecpFooting_differentCol2Dimensions_differentPunchingResult() {
         val footing = ECPFooting()
 
-        val resultSame = footing.designCombinedFooting(
-            FCU, FY, P1, P2, DIST, SBC, DEPTH, LC,
-            COL1_W, COL1_D, 400.0, 400.0
-        )
+        val resultSame = footing.designCombinedFooting(FCU, FY, P1 / 3.0, P1 / 3.0, P2 / 3.0, P2 / 3.0, DIST, SBC, DEPTH, LC, COL1_W, COL1_D, 400.0, 400.0)
 
-        val resultSmall = footing.designCombinedFooting(
-            FCU, FY, P1, P2, DIST, SBC, DEPTH, LC,
-            COL1_W, COL1_D, 200.0, 200.0
-        )
+        val resultSmall = footing.designCombinedFooting(FCU, FY, P1 / 3.0, P1 / 3.0, P2 / 3.0, P2 / 3.0, DIST, SBC, DEPTH, LC, COL1_W, COL1_D, 200.0, 200.0)
 
         assertNotEquals(
             "ECP: Punching shear utilization should differ when col2 dimensions change",
@@ -128,15 +110,9 @@ class CombinedFootingCol2PunchingTest {
     fun sbcFooting_differentCol2Dimensions_differentPunchingResult() {
         val footing = SBCFooting()
 
-        val resultSame = footing.designCombinedFooting(
-            FCU, FY, P1, P2, DIST, SBC, DEPTH, LC,
-            COL1_W, COL1_D, 400.0, 400.0
-        )
+        val resultSame = footing.designCombinedFooting(FCU, FY, P1 / 3.1, P1 / 3.1, P2 / 3.1, P2 / 3.1, DIST, SBC, DEPTH, LC, COL1_W, COL1_D, 400.0, 400.0)
 
-        val resultSmall = footing.designCombinedFooting(
-            FCU, FY, P1, P2, DIST, SBC, DEPTH, LC,
-            COL1_W, COL1_D, 200.0, 200.0
-        )
+        val resultSmall = footing.designCombinedFooting(FCU, FY, P1 / 3.1, P1 / 3.1, P2 / 3.1, P2 / 3.1, DIST, SBC, DEPTH, LC, COL1_W, COL1_D, 200.0, 200.0)
 
         // SBC now checks col2 punching — different col2 dims should give different results
         assertNotEquals(
@@ -151,16 +127,10 @@ class CombinedFootingCol2PunchingTest {
         val footing = SBCFooting()
 
         // With large col2 — should be safe
-        val resultSafe = footing.designCombinedFooting(
-            FCU, FY, P1, P2, DIST, SBC, DEPTH, LC,
-            COL1_W, COL1_D, 600.0, 600.0
-        )
+        val resultSafe = footing.designCombinedFooting(FCU, FY, P1 / 3.1, P1 / 3.1, P2 / 3.1, P2 / 3.1, DIST, SBC, DEPTH, LC, COL1_W, COL1_D, 600.0, 600.0)
 
         // With very small col2 under heavy load — more likely unsafe
-        val resultCritical = footing.designCombinedFooting(
-            FCU, FY, P1, 5000.0, DIST, SBC, DEPTH, LC,
-            COL1_W, COL1_D, 150.0, 150.0
-        )
+        val resultCritical = footing.designCombinedFooting(FCU, FY, P1 / 3.1, P1 / 3.1, 5000.0 / 3.1, 5000.0 / 3.1, DIST, SBC, DEPTH, LC, COL1_W, COL1_D, 150.0, 150.0)
 
         // The isSafe flag should reflect col2 punching (previously it didn't check col2 at all)
         // At minimum, the critical case should have higher utilization
@@ -181,18 +151,9 @@ class CombinedFootingCol2PunchingTest {
         val ecp = ECPFooting()
         val sbc = SBCFooting()
 
-        val aciResult = aci.designCombinedFooting(
-            FCU, FY, P1, P2, DIST, SBC, DEPTH, LC,
-            COL1_W, COL1_D, 300.0, 300.0
-        )
-        val ecpResult = ecp.designCombinedFooting(
-            FCU, FY, P1, P2, DIST, SBC, DEPTH, LC,
-            COL1_W, COL1_D, 300.0, 300.0
-        )
-        val sbcResult = sbc.designCombinedFooting(
-            FCU, FY, P1, P2, DIST, SBC, DEPTH, LC,
-            COL1_W, COL1_D, 300.0, 300.0
-        )
+        val aciResult = aci.designCombinedFooting(FCU, FY, P1 / 2.8, P1 / 2.8, P2 / 2.8, P2 / 2.8, DIST, SBC, DEPTH, LC, COL1_W, COL1_D, 300.0, 300.0)
+        val ecpResult = ecp.designCombinedFooting(FCU, FY, P1 / 3.0, P1 / 3.0, P2 / 3.0, P2 / 3.0, DIST, SBC, DEPTH, LC, COL1_W, COL1_D, 300.0, 300.0)
+        val sbcResult = sbc.designCombinedFooting(FCU, FY, P1 / 3.1, P1 / 3.1, P2 / 3.1, P2 / 3.1, DIST, SBC, DEPTH, LC, COL1_W, COL1_D, 300.0, 300.0)
 
         // All three should produce valid results
         assertTrue("ACI width > 0", aciResult.requiredWidth > 0)

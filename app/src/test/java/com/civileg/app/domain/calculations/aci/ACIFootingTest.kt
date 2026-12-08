@@ -52,10 +52,7 @@ class ACIFootingTest {
 
     @Test
     fun designIsolatedFooting_validInputs_producesResult() {
-        val result = footing.designIsolatedFooting(
-            FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
-        )
+        val result = footing.designIsolatedFooting(FCU, FY, COL_W, COL_D, AXIAL / 2.8, AXIAL / 2.8, 0.0, 0.0, SBC, FOOTING_D, LoadCombination.DEAD_LIVE, BoundaryConstraints())
         assertNotNull(result)
         assertTrue("Width must be positive", result.requiredWidth > 0)
         assertTrue("Length must be positive", result.requiredLength > 0)
@@ -64,19 +61,13 @@ class ACIFootingTest {
 
     @Test
     fun designIsolatedFooting_validInputs_soilPressurePositive() {
-        val result = footing.designIsolatedFooting(
-            FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
-        )
+        val result = footing.designIsolatedFooting(FCU, FY, COL_W, COL_D, AXIAL / 2.8, AXIAL / 2.8, 0.0, 0.0, SBC, FOOTING_D, LoadCombination.DEAD_LIVE, BoundaryConstraints())
         assertTrue("Soil pressure must be positive", result.soilPressure > 0)
     }
 
     @Test
     fun designIsolatedFooting_validInputs_footingLargerThanColumn() {
-        val result = footing.designIsolatedFooting(
-            FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
-        )
+        val result = footing.designIsolatedFooting(FCU, FY, COL_W, COL_D, AXIAL / 2.8, AXIAL / 2.8, 0.0, 0.0, SBC, FOOTING_D, LoadCombination.DEAD_LIVE, BoundaryConstraints())
         assertTrue("Footing width must exceed column width",
             result.requiredWidth > COL_W)
         assertTrue("Footing length must exceed column depth",
@@ -85,14 +76,8 @@ class ACIFootingTest {
 
     @Test
     fun designIsolatedFooting_higherLoad_largerFooting() {
-        val resultLow = footing.designIsolatedFooting(
-            FCU, FY, COL_W, COL_D, 500.0, 0.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
-        )
-        val resultHigh = footing.designIsolatedFooting(
-            FCU, FY, COL_W, COL_D, 2000.0, 0.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
-        )
+        val resultLow = footing.designIsolatedFooting(FCU, FY, COL_W, COL_D, 500.0 / 2.8, 500.0 / 2.8, 0.0, 0.0, SBC, FOOTING_D, LoadCombination.DEAD_LIVE, BoundaryConstraints())
+        val resultHigh = footing.designIsolatedFooting(FCU, FY, COL_W, COL_D, 2000.0 / 2.8, 2000.0 / 2.8, 0.0, 0.0, SBC, FOOTING_D, LoadCombination.DEAD_LIVE, BoundaryConstraints())
         val areaLow = resultLow.requiredWidth * resultLow.requiredLength
         val areaHigh = resultHigh.requiredWidth * resultHigh.requiredLength
         assertTrue("Higher load should require larger footing area", areaHigh > areaLow)
@@ -100,10 +85,7 @@ class ACIFootingTest {
 
     @Test
     fun designIsolatedFooting_reinforcementProvided() {
-        val result = footing.designIsolatedFooting(
-            FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
-        )
+        val result = footing.designIsolatedFooting(FCU, FY, COL_W, COL_D, AXIAL / 2.8, AXIAL / 2.8, 0.0, 0.0, SBC, FOOTING_D, LoadCombination.DEAD_LIVE, BoundaryConstraints())
         assertTrue("Required reinforcement must be positive",
             result.reinforcement.astRequired > 0)
         assertTrue("Provided reinforcement must be positive",
@@ -116,42 +98,27 @@ class ACIFootingTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun designIsolatedFooting_negativeFcu_throwsException() {
-        footing.designIsolatedFooting(
-            -25.0, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
-        )
+        footing.designIsolatedFooting(-25.0, FY, COL_W, COL_D, AXIAL / 2.8, AXIAL / 2.8, 0.0, 0.0, SBC, FOOTING_D, LoadCombination.DEAD_LIVE, BoundaryConstraints())
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun designIsolatedFooting_zeroFy_throwsException() {
-        footing.designIsolatedFooting(
-            FCU, 0.0, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
-        )
+        footing.designIsolatedFooting(FCU, 0.0, COL_W, COL_D, AXIAL / 2.8, AXIAL / 2.8, 0.0, 0.0, SBC, FOOTING_D, LoadCombination.DEAD_LIVE, BoundaryConstraints())
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun designIsolatedFooting_zeroColumnWidth_throwsException() {
-        footing.designIsolatedFooting(
-            FCU, FY, 0.0, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
-        )
+        footing.designIsolatedFooting(FCU, FY, 0.0, COL_D, AXIAL / 2.8, AXIAL / 2.8, 0.0, 0.0, SBC, FOOTING_D, LoadCombination.DEAD_LIVE, BoundaryConstraints())
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun designIsolatedFooting_zeroSBC_throwsException() {
-        footing.designIsolatedFooting(
-            FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, 0.0, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
-        )
+        footing.designIsolatedFooting(FCU, FY, COL_W, COL_D, AXIAL / 2.8, AXIAL / 2.8, 0.0, 0.0, 0.0, FOOTING_D, LoadCombination.DEAD_LIVE, BoundaryConstraints())
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun designIsolatedFooting_zeroFootingDepth_throwsException() {
-        footing.designIsolatedFooting(
-            FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, 0.0,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
-        )
+        footing.designIsolatedFooting(FCU, FY, COL_W, COL_D, AXIAL / 2.8, AXIAL / 2.8, 0.0, 0.0, SBC, 0.0, LoadCombination.DEAD_LIVE, BoundaryConstraints())
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -278,10 +245,7 @@ class ACIFootingTest {
      */
     @Test
     fun designIsolatedFooting_goldenVector_squareNoMoment() {
-        val result = footing.designIsolatedFooting(
-            25.0, 400.0, 400.0, 400.0, 1500.0, 0.0, 0.0, 200.0, 600.0,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
-        )
+        val result = footing.designIsolatedFooting(25.0, 400.0, 400.0, 400.0, 1500.0 / 2.8, 1500.0 / 2.8, 0.0, 0.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, BoundaryConstraints())
         assertEquals(2450.0, result.requiredWidth, 1.0)
         assertEquals(2450.0, result.requiredLength, 1.0)
         assertEquals(178.50, result.soilPressure, 0.01)
@@ -297,10 +261,7 @@ class ACIFootingTest {
 
     @Test
     fun designCombinedFooting_validInputs_producesResult() {
-        val result = footing.designCombinedFooting(
-            FCU, FY, 600.0, 400.0, 4000.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, COL_W, COL_D
-        )
+        val result = footing.designCombinedFooting(FCU, FY, 600.0 / 2.8, 600.0 / 2.8, 400.0 / 2.8, 400.0 / 2.8, 4000.0, SBC, FOOTING_D, LoadCombination.DEAD_LIVE, COL_W, COL_D)
         assertNotNull(result)
         assertTrue("Width must be positive", result.requiredWidth > 0)
         assertTrue("Length must be positive", result.requiredLength > 0)
@@ -315,10 +276,7 @@ class ACIFootingTest {
      */
     @Test
     fun designCombinedFooting_goldenVector_symmetric() {
-        val result = footing.designCombinedFooting(
-            30.0, 400.0, 1400.0, 1400.0, 3000.0, 200.0, 700.0,
-            LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0
-        )
+        val result = footing.designCombinedFooting(30.0, 400.0, 1400.0 / 2.8, 1400.0 / 2.8, 1400.0 / 2.8, 1400.0 / 2.8, 3000.0, 200.0, 700.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0)
         assertEquals(3700.0, result.requiredLength, 1.0)
         assertEquals(2750.0, result.requiredWidth, 1.0)
         assertEquals(196.56, result.soilPressure, 0.01)
@@ -348,10 +306,7 @@ class ACIFootingTest {
      */
     @Test
     fun designCombinedFooting_goldenVector_unequalLoads() {
-        val result = footing.designCombinedFooting(
-            25.0, 400.0, 2000.0, 900.0, 3600.0, 150.0, 800.0,
-            LoadCombination.DEAD_LIVE, 500.0, 500.0, 400.0, 400.0
-        )
+        val result = footing.designCombinedFooting(25.0, 400.0, 2000.0 / 2.8, 2000.0 / 2.8, 900.0 / 2.8, 900.0 / 2.8, 3600.0, 150.0, 800.0, LoadCombination.DEAD_LIVE, 500.0, 500.0, 400.0, 400.0)
         assertEquals(5665.5, result.requiredLength, 0.5)
         assertEquals(2450.0, result.requiredWidth, 1.0)
         assertEquals(149.23, result.soilPressure, 0.01)
@@ -365,18 +320,12 @@ class ACIFootingTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun designCombinedFooting_zeroDistance_throwsException() {
-        footing.designCombinedFooting(
-            FCU, FY, 600.0, 400.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, COL_W, COL_D
-        )
+        footing.designCombinedFooting(FCU, FY, 600.0 / 2.8, 600.0 / 2.8, 400.0 / 2.8, 400.0 / 2.8, 0.0, SBC, FOOTING_D, LoadCombination.DEAD_LIVE, COL_W, COL_D)
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun designCombinedFooting_zeroSBC_throwsException() {
-        footing.designCombinedFooting(
-            FCU, FY, 600.0, 400.0, 4000.0, 0.0, FOOTING_D,
-            LoadCombination.DEAD_LIVE, COL_W, COL_D
-        )
+        footing.designCombinedFooting(FCU, FY, 600.0 / 2.8, 600.0 / 2.8, 400.0 / 2.8, 400.0 / 2.8, 4000.0, 0.0, FOOTING_D, LoadCombination.DEAD_LIVE, COL_W, COL_D)
     }
 
     // ══════════════════════════════════════════════════════════════════════

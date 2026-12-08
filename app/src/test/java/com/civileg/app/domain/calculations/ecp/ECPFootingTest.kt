@@ -34,10 +34,7 @@ class ECPFootingTest {
         my: Double = 0.0,
         sbc: Double = 200.0,
         depth: Double = 400.0
-    ) = footing.designIsolatedFooting(
-        fcu, fy, colW, colD, axial, mx, my, sbc, depth,
-        LoadCombination.DEAD_LIVE, BoundaryConstraints()
-    )
+    ) = footing.designIsolatedFooting(fcu, fy, colW, colD, axial / 3.0, axial / 3.0, mx, my, sbc, depth, LoadCombination.DEAD_LIVE, BoundaryConstraints())
 
     // ═══════════════════════════════════════════════════════════════
     // 1. Happy path — isolated footing
@@ -241,10 +238,7 @@ class ECPFootingTest {
 
     @Test
     fun `designCombinedFooting_validInputs_producesResult`() {
-        val result = footing.designCombinedFooting(
-            25.0, 360.0, 600.0, 800.0, 5000.0, 200.0, 500.0,
-            LoadCombination.DEAD_LIVE
-        )
+        val result = footing.designCombinedFooting(25.0, 360.0, 600.0 / 3.0, 600.0 / 3.0, 800.0 / 3.0, 800.0 / 3.0, 5000.0, 200.0, 500.0, LoadCombination.DEAD_LIVE)
         assertTrue("Width > 0", result.requiredWidth > 0)
         assertTrue("Length > 0", result.requiredLength > 0)
     }
