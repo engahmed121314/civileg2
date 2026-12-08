@@ -8,8 +8,6 @@ import com.civileg.app.domain.calculations.ValidationNotes
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +43,7 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.beam.BeamNoteArabic
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.BeamViewModel
+import com.civileg.app.ui.compose.components.WrappingChipRow
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.ui.compose.components.common.BoqTableCard
@@ -447,9 +446,8 @@ fun BeamScreen(
                 val sheet = viewSheet
                 if (sheet != null) Column(Modifier.fillMaxSize()) {
                     if (showCutChips) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp)
+                        WrappingChipRow(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
                         ) {
                             sectionCuts.forEachIndexed { i, cut ->
                                 FilterChip(
