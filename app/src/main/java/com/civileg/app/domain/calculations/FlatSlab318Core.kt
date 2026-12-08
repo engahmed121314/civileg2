@@ -48,7 +48,20 @@ internal class FlatSlab318Core(
         const val ES = 200000.0
         const val STEEL_UNIT_WEIGHT = 7850.0
         const val ASSUMED_BAR_DIA = 12.0  // d = h - cover - 6 assumes phi12
-        const val FYT_MAX = 550.0         // Table 20.2.2.4a, "other" row
+        // 420 MPa: Table 20.2.2.4a on printed 162, Shear usage, the stirrups, ties, hoops row for a deformed bar.
+        // This was 550.0 with the comment "Table 20.2.2.4a, other row", and the table has no such row for this
+        // steel. It prints three 550s and none of them is other shear reinforcement: the Flexure, axial force,
+        // shrinkage and temperature row under application "Other"; the lateral support and confinement row under
+        // "Other"; and the welded plain wire and welded deformed wire row inside the Shear usage, where deformed
+        // bars are printed as not permitted. The headed studs this file sizes (20.5.1 on printed 160 requires
+        // ASTM A1044) have no row in the table at all, and 22.6.3.2 on printed 177 sends the fyt used to calculate
+        // vs to the limits in 20.2.2.4, so the punching path lands on the same table. What the print supports for
+        // deformed shear reinforcement is 420 and nothing above it. The honest gap: it does not print a stud row,
+        // so this is "550 has no basis in this table", not "the table forbids 550 for studs". Anyone who wants 550
+        // back needs the clause that grants it, and it is not in 20.2.2.4, 20.5 or 22.6.3. The cap is inert at
+        // fy 420, so the common grade is untouched; at fy 500 the stud vs was credited 19 per cent high and the
+        // 22.6.8.3 minimum was relaxed by the same factor.
+        const val FYT_MAX = 420.0
         const val MAX_STUD_LINES = 12
     }
 
