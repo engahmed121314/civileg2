@@ -364,6 +364,64 @@ fun ColumnScreen(
             }
 
             item {
+                // ECP concrete cover. Both questions are required and neither is preselected: the class of the tension
+                // surface decides the cover from Table 4-13 and the maximum crack width from Table 4-12, and the Table
+                // 2-21 condition sets the durability floor of clause 2-4-3-2-7 that the cover is compared against. A
+                // cover read from a class nobody chose is a fabricated input, and on a cover it stays silent.
+                if (uiState.designCode == DesignCode.ECP) {
+                    val arabic = com.civileg.app.utils.LocaleHelper.isArabic()
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            AppText(
+                                stringResource(R.string.column_cover_inputs_title),
+                                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            AppText(stringResource(R.string.column_cover_class_question), style = MaterialTheme.typography.labelMedium)
+                            ChipRow {
+                                com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries.forEach { cls ->
+                                    FilterChip(
+                                        selected = uiState.exposureClass == cls,
+                                        onClick = { viewModel.updateExposureClass(if (uiState.exposureClass == cls) null else cls) },
+                                        label = {
+                                            AppText(
+                                                "${cls.number} - " + (if (arabic) cls.labelAr else cls.labelEn),
+                                                fontSize = AppFontSize.Caption
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            AppText(stringResource(R.string.column_cover_condition_question), style = MaterialTheme.typography.labelMedium)
+                            ChipRow {
+                                com.civileg.app.domain.calculations.exposure.EcpCarbonationCondition.entries.forEach { condition ->
+                                    FilterChip(
+                                        selected = uiState.durabilityCondition == condition,
+                                        onClick = {
+                                            viewModel.updateDurabilityCondition(
+                                                if (uiState.durabilityCondition == condition) null else condition
+                                            )
+                                        },
+                                        label = {
+                                            AppText(
+                                                if (arabic) condition.labelAr else condition.labelEn,
+                                                fontSize = AppFontSize.Caption
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
                 FormErrorSummary(form)
                 AppButton(
                     label = stringResource(R.string.column_design_now),
@@ -382,6 +440,26 @@ fun ColumnScreen(
                         text = uiState.errors.joinToString("\n"),
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.fillMaxWidth().testTag("column_calc_errors")
+                    )
+                }
+            }
+
+            // The cover questions hold the design back until they are answered. The reason is printed here, where the
+            // engineer is looking, not in a log: a refusal nobody sees is a tap that looks dead.
+            uiState.coverRefusal?.let { refusal ->
+                item {
+                    val arabic = com.civileg.app.utils.LocaleHelper.isArabic()
+                    AppText(
+                        text = when (refusal) {
+                            is com.civileg.app.viewmodel.CoverRefusal.ExposureClassMissing ->
+                                stringResource(R.string.column_cover_class_missing)
+                            is com.civileg.app.viewmodel.CoverRefusal.DurabilityConditionMissing ->
+                                stringResource(R.string.column_cover_condition_missing)
+                            is com.civileg.app.viewmodel.CoverRefusal.RuleRefused ->
+                                if (arabic) refusal.reasonAr else refusal.reasonEn
+                        },
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.fillMaxWidth().testTag("column_cover_refusal")
                     )
                 }
             }
