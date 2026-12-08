@@ -28,8 +28,9 @@ class ACIStaircase : StaircaseDesign {
     companion object {
         private const val PHI_FLEXURE = 0.9
         private const val PHI_SHEAR = 0.75
-        private const val GAMMA_D = 1.2       // معامل حمل الميت
-        private const val GAMMA_L = 1.6       // معامل حمل الحي
+        // من CodeProvisions لا من نسخة محلية: ACI 318 البند 5.3.1 هو 1.2D + 1.6L
+        private val GAMMA_D = CodeProvisions.forCode(DesignCode.ACI).loadFactorDead
+        private val GAMMA_L = CodeProvisions.forCode(DesignCode.ACI).loadFactorLive
         private const val COVER_INTERIOR = 38.0  // mm
         private const val COVER_EXTERIOR = 50.0  // mm
         const val MIN_WAIST = 125.0     // mm (5" minimum practical)
