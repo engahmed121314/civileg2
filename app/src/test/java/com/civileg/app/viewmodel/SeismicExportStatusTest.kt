@@ -27,7 +27,49 @@ class SeismicExportStatusTest {
         assertFalse(c[0].passed)
         assertFalse("must read as FAIL, not NOT ASSESSED", c[0].notAssessed)
         assertTrue(SeismicExportStatus.checks(30.0, 48.8, true).isEmpty())
-        assertTrue(SeismicExportStatus.checks(30.0, null, null).isEmpty())
+        // This line used to assert that a null limit printed no row at all, which was the defect: SDC A has no
+        // Table 12-1 limit, and the page said nothing about it. The row now carries the clause statement.
+        assertEquals(1, SeismicExportStatus.checks(30.0, null, null).size)
+    }
+
+    @Test fun heightLimitState_mapsTheNullableOnce() {
+        assertEquals(SeismicExportStatus.HeightLimitState.PASS, SeismicExportStatus.heightLimitState(true))
+        assertEquals(SeismicExportStatus.HeightLimitState.FAIL, SeismicExportStatus.heightLimitState(false))
+        assertEquals(SeismicExportStatus.HeightLimitState.NOT_APPLICABLE, SeismicExportStatus.heightLimitState(null))
+    }
+
+    @Test fun aLimitThatDoesNotApplyIsNeitherAPassNorAFailure() {
+        // Verdict stays INCOMPLETE: nothing was checked, so nothing can have passed.
+        assertEquals(SeismicExportStatus.Verdict.INCOMPLETE,
+            SeismicExportStatus.verdict(SeismicExportStatus.HeightLimitState.NOT_APPLICABLE))
+        assertEquals(SeismicExportStatus.Verdict.FAIL,
+            SeismicExportStatus.verdict(SeismicExportStatus.HeightLimitState.FAIL))
+        assertEquals(SeismicExportStatus.Verdict.INCOMPLETE,
+            SeismicExportStatus.verdict(SeismicExportStatus.HeightLimitState.PASS))
+        // The drawing keeps its one flag: only a real failure turns its posture word to REVIEW.
+        assertTrue(SeismicExportStatus.drawingIsSafe(SeismicExportStatus.HeightLimitState.NOT_APPLICABLE))
+        assertFalse(SeismicExportStatus.drawingIsSafe(SeismicExportStatus.HeightLimitState.FAIL))
+        // The report flag is never a pass for a limit that was not compared.
+        assertFalse(SeismicExportStatus.reportIsSafe(SeismicExportStatus.HeightLimitState.NOT_APPLICABLE))
+        assertTrue(SeismicExportStatus.reportIsSafe(SeismicExportStatus.HeightLimitState.PASS))
+    }
+
+    @Test fun sdcA_rowCarriesTheClauseStatement_andNoNumber() {
+        val c = SeismicExportStatus.checks(30.0, null, null)
+        assertEquals(1, c.size)
+        val row = c[0]
+        assertTrue("must be a not-assessed row, not a verdict", row.notAssessed)
+        assertTrue("the row must name the table", row.reference!!.contains("Table 12-1"))
+        assertTrue("no limit may be printed", row.limit.isNaN())
+        assertTrue("the reason is the clause statement", row.reason == SeismicExportStatus.SDC_A_NO_HEIGHT_LIMIT)
+        assertTrue("the reason names SDC A and Table 12-1",
+            row.reason!!.contains("SDC A") && row.reason!!.contains("Table 12-1"))
+        // The status column and the reason column, as the PDF prints them.
+        val printed = Reporter.SafetyCheck(row.name, row.calculated, row.limit, row.unit, row.passed,
+            row.reference, row.notAssessed, reason = row.reason)
+        assertEquals("DID NOT RUN", Reporter.safetyStatusLabel(printed))
+        assertEquals(SeismicExportStatus.SDC_A_NO_HEIGHT_LIMIT, Reporter.safetyReasonLabel(printed))
+        assertEquals("PRELIMINARY", Reporter.statusBannerKind(listOf(printed), isSafe = false, assessmentPending = true))
     }
 
     @Test fun archivedFlagIsNeverPass_butStatusIsExplicit() {
@@ -81,7 +123,7 @@ class SeismicExportStatusTest {
 
     private fun toReporter(heightOk: Boolean?, limit: Double?) =
         SeismicExportStatus.checks(60.0, limit, heightOk).map {
-            Reporter.SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed)
+            Reporter.SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, reason = it.reason)
         }
 
     @Test fun pdfStatus_failedHeight_isFailNotPreliminary() {

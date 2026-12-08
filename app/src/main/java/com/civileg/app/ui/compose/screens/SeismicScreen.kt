@@ -983,6 +983,10 @@ fun SeismicScreen(
                                         // Fallback (§9.10): generate the elevation + force distribution
                                         // chart + response spectrum from the real result values when no
                                         // capture area has been composed yet.
+                                        // The height limit is three states, not two: SDC A has no Table 12-1
+                                        // limit, and that must not read as a pass or a failure anywhere here.
+                                        val heightState = com.civileg.app.viewmodel.SeismicExportStatus
+                                            .heightLimitState(res.sbcElf?.heightLimitOk)
                                         val drawingBitmap = if (capturedBitmap != null) {
                                             capturedBitmap
                                         } else try {
@@ -994,7 +998,8 @@ fun SeismicScreen(
                                                 baseShear = res.baseShearResult.baseShear,
                                                 fundamentalPeriod = res.fundamentalPeriod,
                                                 spectralAccel = res.spectralAccel,
-                                                isSafe = res.sbcElf?.heightLimitOk != false
+                                                isSafe = com.civileg.app.viewmodel.SeismicExportStatus
+                                                    .drawingIsSafe(heightState)
                                             )
                                         } catch (e: Exception) {
                                             android.util.Log.e("SeismicScreen", "Drawing gen failed", e)
@@ -1011,7 +1016,8 @@ fun SeismicScreen(
                                             safetyChecks = com.civileg.app.viewmodel.SeismicExportStatus.checks(
                                                 totalHeight, res.sbcElf?.heightLimit, res.sbcElf?.heightLimitOk
                                             ),
-                                            isSafe = res.sbcElf?.heightLimitOk != false,
+                                            isSafe = com.civileg.app.viewmodel.SeismicExportStatus
+                                                .reportIsSafe(heightState),
                                             drawingBitmap = drawingBitmap,
                                             fileName = "Seismic_Report_${System.currentTimeMillis()}",
                                             assessmentPending = com.civileg.app.viewmodel.SeismicExportStatus.assessmentPending(res.baseShearResult)
