@@ -15,7 +15,8 @@ import kotlin.math.sqrt
  *    coefficients, with "No. 19 and smaller" where SBC says "Dia 20 and smaller".
  *
  * Scope limits (the caller must say so wherever a result is shown):
- *  - Straight deformed bars in tension. No bundled bars, no epoxy coating, no lightweight concrete, no headed bars.
+ *  - Straight bars in tension and in compression, ribbed or plain. No bundled bars, no epoxy coating, no
+ *    lightweight concrete, no headed bars.
  *  - It is a length from the code formula. It does not check available anchorage, curtailment, or detailing.
  */
 object RcDevelopmentLength {
@@ -23,6 +24,12 @@ object RcDevelopmentLength {
     /** ECP 203-2020 material factors used by the development-length equation, section 4-2-5-1 printed 4-50. */
     const val ECP_GAMMA_S = 1.15
     const val ECP_GAMMA_C = 1.5
+
+    /**
+     * Bar surface. Table 4-8 (printed 4-53) gives beta by surface for both directions: tension 0.75 ribbed and
+     * 1.00 plain; compression 0.45 ribbed and 0.70 plain.
+     */
+    enum class BarSurface { DEFORMED, PLAIN }
 
     data class Result(
         /** Development length from the code formula, before the code minimum. */
@@ -60,6 +67,40 @@ object RcDevelopmentLength {
             minimum = minimum,
             basis = "ECP 203-2020 Eq. 4-66, printed 4-50: alpha=$endShapeAlpha, beta=0.75 (deformed), eta=$eta, " +
                 "fbu=0.30*sqrt(fcu/1.5); minimum max(40 phi, 300 mm)"
+        )
+    }
+
+    /**
+     * ECP 203/2025 compression development length, section 4-2-5-1 (printed 4-50).
+     *
+     * The print has no separate compression equation. Table 4-8 (printed 4-53) gives the compression surface
+     * coefficient, 0.45 for a ribbed bar and 0.70 for a plain one, and Eq [4-66] with that coefficient and Eq [4-67]
+     * for fbu is the compression length. The item (ج) minimum of printed 4-51 is written for tension or compression:
+     * max(40 phi, 300 mm) ribbed, max(35 phi, 400 mm) plain. 4-2-5-2 (printed 4-53) anchors compression steel by this
+     * length. Eta is defined for horizontal bars in tension only, so it does not enter here.
+     *
+     * Table 4-9 (printed 4-53) tabulates the same rule and is what fixes the coefficient: at fcu 25 it prints 40 phi
+     * for fy 500, which is 0.45*(500/1.15)/(4*1.2247) = 39.9 phi, and 40 phi for fy 400/420, where the formula gives
+     * 33.5 phi and the 40 phi minimum is what governs; the plain grade prints 35 phi, which is its minimum.
+     */
+    fun ecpCompression(
+        fcuMpa: Double, fyMpa: Double, dbMm: Double,
+        surface: BarSurface = BarSurface.DEFORMED
+    ): Result {
+        require(fcuMpa > 0 && fyMpa > 0 && dbMm > 0) { "fcu, fy and db must be positive" }
+        val fbu = 0.30 * sqrt(fcuMpa / ECP_GAMMA_C)
+        val plain = surface == BarSurface.PLAIN
+        val beta = if (plain) 0.70 else 0.45
+        val formula = beta * (fyMpa / ECP_GAMMA_S) / (4.0 * fbu) * dbMm
+        val minimum = if (plain) max(35.0 * dbMm, 400.0) else max(40.0 * dbMm, 300.0)
+        return Result(
+            formulaLength = formula,
+            length = max(formula, minimum),
+            minimum = minimum,
+            basis = "ECP 203/2025 Eq. 4-66 with the Table 4-8 compression coefficient: beta=$beta (" +
+                (if (plain) "plain bar, compression" else "ribbed bar, compression") +
+                "), fbu=0.30*sqrt(fcu/1.5); minimum " +
+                (if (plain) "max(35 phi, 400 mm)" else "max(40 phi, 300 mm)")
         )
     }
 
