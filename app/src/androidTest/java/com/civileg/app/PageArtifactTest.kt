@@ -238,10 +238,20 @@ class PageArtifactTest {
         k.dump("01-page")
         k.shot("01-page")
 
-        k.step("pdf") { pdfStep(k) }
+        // The drawing first, then the report: the report's export opens the platform share sheet, and a
+        // DXF click that lands on that sheet writes nothing and reads as a page that cannot export. Each
+        // export also starts from a settled foreground, so no step inherits the previous step's sheet.
         k.step("dxf") { dxfStep(k, hasText("DXF")) }
+        k.settleForeground()
+        k.step("pdf") { pdfStep(k) }
 
         k.step("input change") {
+            // Re-open the page before probing it. The export steps recover the foreground by going back,
+            // which can leave the app on the hub; a probe that measures another screen finds no editable
+            // field and reports it as a page with no inputs.
+            k.settleForeground()
+            k.open("home_seismic")
+            k.waitVisible(k.R_("seismic_calc_button"))
             val editable = SemanticsMatcher("editable text") { node ->
                 node.config.getOrNull(SemanticsProperties.EditableText) != null
             }
