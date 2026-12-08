@@ -14,11 +14,14 @@ import kotlin.math.*
 class SteelDesignEngine {
 
     companion object {
-        // معاملات المقاومة المستخدمة في هذا المحرك: انحناء 0.85، ضغط 0.80، شد خضوع 0.85 / تمزق 0.70
-        // (وليست قيم AISC 0.90). لا نسخة من ECP 205 متاحة للتحقق منها، فهي مثبتة كما هي في هذا الملف
-        private const val PHI_BENDING = 0.85      // معامل المقاومة للانحناء - ECP 205-LRFD
-        private const val PHI_COMPRESSION = 0.80  // معامل المقاومة للضغط - ECP 205-LRFD
-        private const val PHI_SHEAR = 0.9         // معامل المقاومة للقص - لم يرد في المصادر المفتوحة لـ ECP 205؛ محتفظ بقيمة AISC
+        // معاملات المقاومة مقروءة من نص ECP 205 LRFD (الطبعة الأولى 2008، قرار 359/2007)، لا من مرجع ثانوي:
+        //   انحناء 0.85 — §5.1.2، الصفحة المطبوعة 5-2 ("shall be taken for all limit states as phi_b = 0.85")
+        //   ضغط 0.80  — §4.2.1، الصفحة المطبوعة 4-1 ("Where phi_c = 0.80")
+        //   قص 0.85    — §5.2.2، الصفحة المطبوعة 5-7 ("phi_v = 0.85" للجذوع غير المقواة)
+        //   شد 0.85 خضوع / 0.70 تمزق — §3.1.1، الصفحة المطبوعة 3-1
+        private const val PHI_BENDING = 0.85      // معامل المقاومة للانحناء - ECP 205 §5.1.2، ص 5-2
+        private const val PHI_COMPRESSION = 0.80  // معامل المقاومة للضغط - ECP 205 §4.2.1، ص 4-1
+        private const val PHI_SHEAR = 0.85        // معامل المقاومة للقص - ECP 205 §5.2.2، ص 5-7
         /**
          * E and G as ECP 205 LRFD section 1.3.2 prints them: E = 2100 t/cm2 and G = 810 t/cm2, at 98.0665 MPa per t/cm2, which is
          * 205,939.65 and 79,433.87 MPa; taken as 205,939 and 79,434. This is the code's number. It is not 200000 or 77000, and nobody should
@@ -168,7 +171,7 @@ class SteelDesignEngine {
 
     /**
      * فحص قدرة القص
-     * Vn = 0.6 × Fy × Aw (Aw = d × tw)
+     * Vn = 0.6 × Fy × Aw (Aw = d × tw) — ECP 205 §5.2.1 و §5.2.2، الصفحة المطبوعة 5-7
      */
     fun checkBeamShear(
         Vu: Double,           // kN - القوة القصية التصميمية
@@ -178,9 +181,11 @@ class SteelDesignEngine {
         // ── InputGuard (ADR-010) — ECP 205 ──
         InputGuard.notNull("section", section)
         InputGuard.notNull("grade", grade)
-        // [FIX] Shear area uses web depth (h - 2tf), not full depth
-        val hw = (section.h - 2 * section.tf).coerceAtLeast(0.001)
-        val Aw = hw * section.tw // mm² - مساحة الجذع
+        // ECP 205 §5.2.1 (printed 5-7): "The web area Aw shall be taken as the overall depth d times the
+        // web thickness tw". The clear depth between flanges is a different quantity, used for the web
+        // slenderness h/tw that selects the Cv band, and it must not be used for the area.
+        val hw = (section.h - 2 * section.tf).coerceAtLeast(0.001) // clear web depth, for h/tw only
+        val Aw = section.h * section.tw // mm² - مساحة الجذع = العمق الكلي × سماكة الجذع (ECP 205 §5.2.1)
         // [FIX] Web shear-buckling reduction Cv (ECP 205 / AISC G2). Cv = 1 for stocky webs,
         // reduces Vn for slender unstiffened webs (h/tw above the inelastic-buckling limit).
         val hOverTw = hw / section.tw.coerceAtLeast(0.001)
@@ -193,6 +198,7 @@ class SteelDesignEngine {
             else -> 1.51 * kShear * E_STEEL / (hOverTw * hOverTw * fyOf(section, grade))
         }
         val Vn = 0.6 * fyOf(section, grade) * Aw * Cv / 1000.0 // kN
+        // ECP 205 §5.2.2 (printed 5-7): design shear strength of unstiffened webs is phi_v Vn, phi_v = 0.85.
         val phiVn = PHI_SHEAR * Vn
         val ratio = Vu / phiVn
 
