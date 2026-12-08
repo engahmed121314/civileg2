@@ -91,6 +91,7 @@ class PageArtifactTest {
         }
 
         k.step("dxf") {
+            if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
                 k.failures += "DXF: no .dxf file appeared in the app documents folder"
@@ -204,6 +205,7 @@ class PageArtifactTest {
         }
 
         k.step("dxf") {
+            if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
                 k.failures += "DXF: no .dxf file appeared in the app documents folder"
@@ -337,8 +339,28 @@ class PageArtifactTest {
         }
     }
 
+    /**
+     * True when the page offers no export control at all, in which case the failure is recorded here.
+     *
+     * A page with no export button is a different failure from an export that ran and wrote nothing, and
+     * tapping a matcher that matches nothing surfaces as a matcher error, which reads as a broken test
+     * rather than as a page that cannot produce the drawing its contract asks for. Run 48076371437 is the
+     * case this is written for: seismic had a button that wrote nothing, and once that button came off the
+     * same absence would have been reported as a matcher error inside the tap.
+     */
+    private fun dxfButtonMissing(k: SampleKit, name: String, button: SemanticsMatcher): Boolean {
+        rule.waitForIdle()
+        if (rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) return false
+        File(k.out, name + ".txt").writeText(
+            "file=none\nreason=the page offers no export button, and its contract still asks for " + name + "\n"
+        )
+        k.failures += "DXF: the page offers no export button, and its contract still asks for " + name
+        return true
+    }
+
     /** The page's exported DXF: taps its export button and records what the drawing contains. */
     private fun dxfStep(k: SampleKit, button: SemanticsMatcher) {
+        if (dxfButtonMissing(k, "03-drawing", button)) return
         val dxf = exportDxf(k, "03-drawing", button)
         if (dxf == null) {
             k.failures += "DXF: no .dxf file appeared in the app documents folder"
@@ -660,6 +682,7 @@ class PageArtifactTest {
         k.step("pdf") { pdfStep(k, "02-report") }
 
         k.step("dxf") {
+            if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
                 k.failures += "DXF: no .dxf file appeared in the app documents folder"
