@@ -664,10 +664,13 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                         finishesInstalledAt = form.slFinishesAt
                     ) else null
                 )
+                // SBC 304-CR-18 Table 20.6.1.3.1 gives cover by exposure condition and bar size, and
+                // this page has no exposure input yet, so it names the one row it is entitled to: not exposed to
+                // weather, slabs/joists/walls, Dia 36 bar and smaller, 20 mm. The engine has no default of its own.
                 DesignCode.SBC -> if (form.slabKind == SlabKind.CANTILEVER) {
                     val c = type as SlabType.OneWay
-                    SBCAdvancedSlab().designCantileverKind(c.thickness, c.span, form.slSpan2.num("back span"), c.width, fcu, fy, dead, live, form.slabCombo)
-                } else SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo, hotClimateDeflectionFactor = form.slHotDeflection.num("hot-climate deflection multiplier"))
+                    SBCAdvancedSlab().designCantileverKind(c.thickness, c.span, form.slSpan2.num("back span"), c.width, fcu, fy, dead, live, form.slabCombo, coverRow = SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER)
+                } else SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo, coverRow = SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER, hotClimateDeflectionFactor = form.slHotDeflection.num("hot-climate deflection multiplier"))
                 DesignCode.ACI -> ACIAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
             }
         }.onSuccess {

@@ -44,7 +44,7 @@ class AdvancedSlabCodeDivergenceTest {
 
         val ecpRes = ecpEngine.designSlab(slabType, fcu, fy, dl, ll, null, LoadCombination.DEAD_LIVE)
         val aciRes = aciEngine.designSlab(slabType, fcu, fy, dl, ll, null, LoadCombination.DEAD_LIVE)
-        val sbcRes = sbcEngine.designSlab(slabType, fcu, fy, dl, ll, null, LoadCombination.DEAD_LIVE, false, 1.15)
+        val sbcRes = sbcEngine.designSlab(slabType, fcu, fy, dl, ll, null, LoadCombination.DEAD_LIVE, SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER, 1.15)
 
         assertNotNull(ecpRes)
         assertNotNull(aciRes)

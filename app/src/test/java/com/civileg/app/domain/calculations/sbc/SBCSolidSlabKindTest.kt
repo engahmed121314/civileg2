@@ -14,7 +14,7 @@ class SBCSolidSlabKindTest {
     private fun supports(e: EdgeCondition = EdgeCondition.SIMPLY_SUPPORTED) = SlabSupportConditions(e, e, e, e)
 
     private fun design(h: Double = 200.0, lx: Double = 5.0, ly: Double = 5.0, fc: Double = 30.0, dead: Double = 7.0, live: Double = 3.0) =
-        engine.designSlab(SlabType.Solid(h, lx, ly, supports()), fc, 420.0, dead, live, null, LoadCombination.DEAD_LIVE, false, 1.15)
+        engine.designSlab(SlabType.Solid(h, lx, ly, supports()), fc, 420.0, dead, live, null, LoadCombination.DEAD_LIVE, SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER, 1.15)
 
     @Test
     fun agreesWithTheMainPageEngine() {

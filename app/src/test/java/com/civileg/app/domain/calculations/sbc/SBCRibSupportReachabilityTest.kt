@@ -40,7 +40,7 @@ class SBCRibSupportReachabilityTest {
         liveLoad = 3.0,
         inventory = null,
         loadCombination = LoadCombination.DEAD_LIVE,
-        isCorrosiveEnvironment = false
+        coverRow = SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER
     )
 
     @Test
