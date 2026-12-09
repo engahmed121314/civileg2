@@ -43,7 +43,7 @@ class LimitDirectionCensusTest {
         "domain/calculations/ecp/ECPRetainingWall.kt" to 3,
         "domain/calculations/ecp/ECPShearWall.kt" to 2,
         "domain/calculations/ecp/ECPStaircase.kt" to 6,
-        "domain/calculations/ecp/ECPTank.kt" to 1,
+        "domain/calculations/ecp/ECPTank.kt" to 5,
         "domain/calculations/sbc/SBCRetainingWall.kt" to 2,
         "domain/calculations/sbc/SBCStaircase.kt" to 2,
         "domain/calculations/sbc/SBCTank.kt" to 3,
