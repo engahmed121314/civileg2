@@ -39,6 +39,7 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.compose.components.WrappingChipRow
+import com.civileg.app.ui.compose.components.CollapsibleCard
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.utils.ConcreteMixDesigner
 import com.civileg.app.utils.ConcreteMixDesigner.CementType
@@ -455,10 +456,16 @@ fun ConcreteMixScreen(
                     MixProportionBarChart(result = result)
                 }
 
-                // Notes
+                // Notes. The mix reads correctly from the numbers above and the preliminary notice under them;
+                // these lines are the why, so they sit behind the arrow with their count on the header rather
+                // than open at the foot of the page. The notice stays on the sheet: it is the verdict caveat.
                 if (result.notes.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(4.dp))
-                    SectionCard(title = stringResource(R.string.mix_design_notes)) {
+                    CollapsibleCard(
+                        title = stringResource(R.string.mix_design_notes),
+                        subtitle = "${result.notes.size}",
+                        initiallyExpanded = false
+                    ) {
                         result.notes.forEach { note ->
                             AppText(
                                 text = "• $note",
