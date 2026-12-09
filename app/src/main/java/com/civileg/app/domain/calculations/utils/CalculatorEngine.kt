@@ -3416,6 +3416,11 @@ class CalculatorEngine @Inject constructor(
                 DesignCode.ACI -> "Reference supplied: ACI 318M-14; equation coverage incomplete"
                 DesignCode.SBC -> "Reference supplied: SBC 304-CR-2018; equation coverage incomplete"
             }
+            // The factored-load row prints the pair the selected code's stair engine actually applies, read from
+            // the same object the engines read. It printed 1.2D + 1.6L for every non-ECP code, so an SBC stair
+            // sheet stated a combination the SBC engine never used (it applies 1.4D + 1.7L, SBC 304-CR-2018
+            // Table 5.3.1 Eq 5.3.1b).
+            val gravity = CodeProvisions.forCode(code)
             val steps = listOf(
                 CalculationStep(
                     stepNumber = 1, title = "Geometry",
@@ -3426,7 +3431,8 @@ class CalculatorEngine @Inject constructor(
                 ),
                 CalculationStep(
                     stepNumber = 2, title = "Factored Load",
-                    formula = if(code == DesignCode.ECP) "wu = 1.4*DL/cos(theta) + 1.6*LL" else "wu = 1.2*DL/cos(theta) + 1.6*LL",
+                    formula = "wu = " + "%.1f".format(java.util.Locale.US, gravity.loadFactorDead) +
+                        "*DL/cos(theta) + " + "%.1f".format(java.util.Locale.US, gravity.loadFactorLive) + "*LL",
                     formulaWithValues = "wu = ${"%.2f".format(result.horizontalLoad)} kN/m2",
                     result = "${"%.2f".format(result.horizontalLoad)}", unit = "kN/m2",
                     codeReference = ref
