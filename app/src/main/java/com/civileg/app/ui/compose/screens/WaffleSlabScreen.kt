@@ -30,6 +30,7 @@ import com.civileg.app.domain.*
 import com.civileg.app.ui.compose.components.*
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.app.viewmodel.WaffleSlabViewModel
+import com.civileg.app.viewmodel.ProjectViewModel
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
@@ -47,6 +48,8 @@ import com.civileg.app.ui.theme.onColorFor
 @Composable
 fun WaffleSlabScreen(
     viewModel: WaffleSlabViewModel = hiltViewModel(),
+    projectViewModel: ProjectViewModel = hiltViewModel(),
+    projectId: Long = -1L,
     onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -74,6 +77,14 @@ fun WaffleSlabScreen(
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val errorMsg by viewModel.error.observeAsState()
+
+    // Save into a project: the view model and the repository could do it, but nothing on this
+    // screen ever asked, so a waffle design could not be kept from the page that designs it.
+    val projects by projectViewModel.allProjects.observeAsState(emptyList())
+    var showSaveDialog by remember { mutableStateOf(false) }
+    var selectedProjectId by remember { mutableLongStateOf(projectId) }
+    val defaultWaffleName = stringResource(R.string.waffle_slab_title)
+    var designName by remember { mutableStateOf(defaultWaffleName) }
 
     LaunchedEffect(lx, ly, ribSpacing, ribWidth, ribHeight, toppingThickness, fcu, fy, liveLoad, deadLoad, clearCover, designCode, supportCase, spanBasis, supportWidth) {
         viewModel.clearResult()
@@ -376,10 +387,10 @@ fun WaffleSlabScreen(
                                 icon = Icons.Default.PictureAsPdf
                             )
                             AppButton(
-                                label = "Save",
-                                onClick = { /* save */ },
+                                label = stringResource(R.string.save),
+                                onClick = { showSaveDialog = true },
                                 modifier = Modifier.weight(1f),
-                                enabled = false,
+                                enabled = result != null,
                                 style = AppButtonStyle.Outline,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
@@ -418,6 +429,62 @@ fun WaffleSlabScreen(
                 }
             }
         }
+    }
+
+    if (showSaveDialog) {
+        AlertDialog(
+            onDismissRequest = { showSaveDialog = false },
+            title = { AppText(stringResource(R.string.save_design_in_project)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = designName,
+                        onValueChange = { designName = it },
+                        label = { AppText(stringResource(R.string.slab_name_hint)) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    AppText(stringResource(R.string.select_project), style = MaterialTheme.typography.labelMedium)
+                    if (projects.isEmpty()) {
+                        AppText(stringResource(R.string.no_projects_available), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        projects.forEach { project ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = selectedProjectId == project.id,
+                                    onClick = { selectedProjectId = project.id }
+                                )
+                                AppText(project.name, modifier = Modifier.padding(start = 8.dp))
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                AppButton(
+                    label = stringResource(R.string.save),
+                    fillMaxWidth = false,
+                    enabled = projects.any { it.id == selectedProjectId },
+                    onClick = {
+                        viewModel.saveDesign(selectedProjectId, designName)
+                        showSaveDialog = false
+                    }
+                )
+            },
+            dismissButton = {
+                AppButton(
+                    label = stringResource(R.string.cancel),
+                    onClick = { showSaveDialog = false },
+                    style = AppButtonStyle.Text,
+                    fillMaxWidth = false
+                )
+            }
+        )
     }
 }
 
