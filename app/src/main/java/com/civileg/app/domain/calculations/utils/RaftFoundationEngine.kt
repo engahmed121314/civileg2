@@ -36,6 +36,26 @@ import kotlin.math.sqrt
  * centre line is the larger moment, so it is the safe side. ECP 203-2025 6-7-5 covers combined footings and rafts.
  */
 object RaftFoundationEngine {
+
+    /**
+     * Why the inputs were refused. The page renders its own wording from this and never from the English sentence,
+     * so a refusal reaches an Arabic screen in Arabic. Adding a value here breaks the exhaustive `when` in
+     * RaftMessages, which is what makes a new refusal without Arabic text a compile error rather than a leak.
+     */
+    enum class RaftProblem {
+        RAFT_DIMENSIONS, THICKNESS, NO_COLUMNS, MATERIALS, SOIL_BEARING,
+        COLUMN_SIZE, COLUMN_LOADS, COLUMN_OUTSIDE, MIN_DEPTH, BEARING_BELOW_SELF_WEIGHT, PUNCHING_EDGES
+    }
+
+    /**
+     * A refused input. [message] stays English: it is the calc text, the log line and what the existing tests read.
+     * [problem] and [columnIndex] are what the screen uses to say the same thing in the user's language.
+     */
+    class RaftInputException(
+        val problem: RaftProblem,
+        val columnIndex: Int?,
+        englishMessage: String
+    ) : IllegalArgumentException(englishMessage)
     private const val CONCRETE_UNIT_WEIGHT = 25.0 // kN/m3
     private const val ASSUMED_BAR_MM = 20.0       // d is taken with this bar; the result states it
     private const val LINE_TOLERANCE_MM = 500.0   // columns closer than this in one direction are one column line
@@ -135,28 +155,31 @@ object RaftFoundationEngine {
         val b = input.raftWidthMm
         val l = input.raftLengthMm
         val h = input.thicknessMm
-        require(b > 0 && l > 0) { "Raft width and length must be greater than zero." }
-        require(h > 0) { "Raft thickness must be greater than zero." }
-        require(input.columns.isNotEmpty()) { "Add at least one column." }
-        require(input.fcu > 0 && input.fy > 0) { "fcu and fy must be greater than zero." }
-        require(input.soilAllowableKpa > 0) { "Allowable soil bearing must be greater than zero." }
+        fun refuse(problem: RaftProblem, column: Int? = null, english: String): Nothing =
+            throw RaftInputException(problem, column, english)
+
+        if (!(b > 0 && l > 0)) refuse(RaftProblem.RAFT_DIMENSIONS, english = "Raft width and length must be greater than zero.")
+        if (!(h > 0)) refuse(RaftProblem.THICKNESS, english = "Raft thickness must be greater than zero.")
+        if (input.columns.isEmpty()) refuse(RaftProblem.NO_COLUMNS, english = "Add at least one column.")
+        if (!(input.fcu > 0 && input.fy > 0)) refuse(RaftProblem.MATERIALS, english = "fcu and fy must be greater than zero.")
+        if (!(input.soilAllowableKpa > 0)) refuse(RaftProblem.SOIL_BEARING, english = "Allowable soil bearing must be greater than zero.")
         input.columns.forEachIndexed { i, c ->
-            require(c.widthMm > 0 && c.depthMm > 0) { "Column ${i + 1}: size must be greater than zero." }
-            require(c.puKn > 0 && c.psKn > 0) { "Column ${i + 1}: factored load Pu and service load Ps must both be greater than zero." }
-            require(c.xMm - c.widthMm / 2.0 >= 0 && c.xMm + c.widthMm / 2.0 <= b && c.yMm - c.depthMm / 2.0 >= 0 && c.yMm + c.depthMm / 2.0 <= l) {
-                "Column ${i + 1} is not inside the raft outline."
+            if (!(c.widthMm > 0 && c.depthMm > 0)) refuse(RaftProblem.COLUMN_SIZE, i, "Column ${i + 1}: size must be greater than zero.")
+            if (!(c.puKn > 0 && c.psKn > 0)) refuse(RaftProblem.COLUMN_LOADS, i, "Column ${i + 1}: factored load Pu and service load Ps must both be greater than zero.")
+            if (!(c.xMm - c.widthMm / 2.0 >= 0 && c.xMm + c.widthMm / 2.0 <= b && c.yMm - c.depthMm / 2.0 >= 0 && c.yMm + c.depthMm / 2.0 <= l)) {
+                refuse(RaftProblem.COLUMN_OUTSIDE, i, "Column ${i + 1} is not inside the raft outline.")
             }
         }
         val engine = CalculationFactory.getFootingDesign(input.code)
         val cover = input.coverMm ?: engine.getMinCover()
         val dPunch = h - cover - ASSUMED_BAR_MM
-        require(dPunch > 0) { "Raft thickness is not larger than cover plus bar allowance; increase the thickness." }
+        if (!(dPunch > 0)) refuse(RaftProblem.MIN_DEPTH, english = "Raft thickness is not larger than cover plus bar allowance; increase the thickness.")
         val notes = ArrayList<String>()
         notes += "Method: conventional (rigid) strip method, statics only; d uses bar D${ASSUMED_BAR_MM.toInt()} (X bars outer layer, Y bars inner layer)."
 
         // 1. Service pressure
         val netAllow = input.soilAllowableKpa - CONCRETE_UNIT_WEIGHT * h / 1000.0
-        require(netAllow > 0) { "Allowable bearing is not larger than the raft self-weight pressure; enter a larger allowable bearing or a smaller thickness." }
+        if (!(netAllow > 0)) refuse(RaftProblem.BEARING_BELOW_SELF_WEIGHT, english = "Allowable bearing is not larger than the raft self-weight pressure; enter a larger allowable bearing or a smaller thickness.")
         val service = Plane(input.columns.map { Triple(it.psKn, it.xMm, it.yMm) }, b, l)
         val factored = Plane(input.columns.map { Triple(it.puKn, it.xMm, it.yMm) }, b, l)
         fun corners(p: Plane) = listOf(p.q(0.0, 0.0), p.q(b, 0.0), p.q(b, l), p.q(0.0, l))
@@ -174,7 +197,7 @@ object RaftFoundationEngine {
             val y1 = c.yMm + c.depthMm / 2.0 + dPunch / 2.0
             val cx0 = max(x0, 0.0); val cx1 = min(x1, b); val cy0 = max(y0, 0.0); val cy1 = min(y1, l)
             val missing = listOf(x0 < 0, x1 > b, y0 < 0, y1 > l).count { it }
-            require(missing <= 2) { "Column ${i + 1}: the punching section is cut by more than two raft edges; the raft is too small around this column." }
+            if (!(missing <= 2)) refuse(RaftProblem.PUNCHING_EDGES, i, "Column ${i + 1}: the punching section is cut by more than two raft edges; the raft is too small around this column.")
             val w = cx1 - cx0
             val hh = cy1 - cy0
             var bo = 0.0
