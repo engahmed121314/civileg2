@@ -104,19 +104,26 @@ object DxfLayoutLint {
             values += raw[i + 1].trimEnd('\r')
             i += 2
         }
-        // Keep only the ENTITIES section.
-        var start = -1
-        var end = codes.size
+        // ENTITIES and BLOCKS. A dimension's geometry now lives in an anonymous block (*Dn) that the DIMENSION
+        // entity references, so a lint that read ENTITIES alone would have stopped checking every dimension on
+        // every sheet - the check would still run and still pass, which is the worst kind of guard.
+        val ranges = ArrayList<IntArray>()
+        var opened = -1
         for (k in codes.indices) {
-            if (codes[k] == 2 && values[k].trim() == "ENTITIES" && k > 0 && codes[k - 1] == 0 && values[k - 1].trim() == "SECTION") { start = k + 1 }
-            else if (start >= 0 && codes[k] == 0 && values[k].trim() == "ENDSEC") { end = k; break }
+            val isSectionStart = codes[k] == 2 && k > 0 && codes[k - 1] == 0 && values[k - 1].trim() == "SECTION"
+            if (isSectionStart && (values[k].trim() == "ENTITIES" || values[k].trim() == "BLOCKS")) opened = k + 1
+            else if (opened >= 0 && codes[k] == 0 && values[k].trim() == "ENDSEC") {
+                ranges.add(intArrayOf(opened, k))
+                opened = -1
+            }
         }
         val texts = ArrayList<TextItem>()
         val lines = ArrayList<Seg>()
         val circles = ArrayList<Circle>()
         val polys = ArrayList<Poly>()
-        if (start < 0) return Parsed(texts, lines, circles, polys)
+        if (ranges.isEmpty()) return Parsed(texts, lines, circles, polys)
 
+        fun collect(start: Int, end: Int) {
         var k = start
         while (k < end) {
             if (codes[k] != 0) { k++; continue }
@@ -153,6 +160,8 @@ object DxfLayoutLint {
             }
             k = j
         }
+        }
+        ranges.forEach { collect(it[0], it[1]) }
         return Parsed(texts, lines, circles, polys)
     }
 
