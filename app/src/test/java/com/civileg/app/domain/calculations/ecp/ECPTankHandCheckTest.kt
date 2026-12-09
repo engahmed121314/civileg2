@@ -37,6 +37,18 @@ class ECPTankHandCheckTest {
         assertEquals(35.0, r.coverMm, 1e-9)
     }
 
+    @Test fun theCoverOnTheSheetSaysWhatItRestsOn() {
+        // The sheet prints a cover number, so it says where that number comes from and which face it was read for: a
+        // number that is the greater of two printed statements and does not say so cannot be told from a guess. The
+        // Arabic twin of this paragraph was dropped from the recommendations when this line went in: the page shows the
+        // notes group as well, so keeping both printed the same statement on the face twice. The second assertion is
+        // here so a later lane reads the deletion as a decision and not as something lost.
+        assertTrue("the cover reading is on the sheet: " + r.codeRefs,
+            r.codeRefs.any { it.startsWith("COVER:") && it.contains("CONSERVATIVE DECISION") && it.contains("25 mm") })
+        assertTrue("and no second copy of it in the recommendations: " + r.recommendations,
+            r.recommendations.none { it.startsWith("الغطاء") })
+    }
+
     @Test fun wallVerticalSteel() {
         // The flexural area is 589.0; the Table 6-14 floor (0.20% of b·t on the face) is 600 and governs the selection.
         assertEquals(600.0, r.wallReinforcement.astRequired, 0.5)

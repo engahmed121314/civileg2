@@ -264,11 +264,23 @@ class ECPTank : TankDesign {
 
         // 9. التوصيات
         recommendations.add("استخدام SBR أو Water-stop في المفاصل الإنشائية")
-        recommendations.add("الغطاء ${tankCover(fcu).toInt()}mm: يحكمه صف البلل شبه المستمر والجفاف في جدول 2-21 (نسبة ماء/أسمنت 0.55، أسمنت 350 كجم/م3، مقاومة 30، غطاء 35 و45 لسابقة الإجهاد)، وهو أكبر من غطاء التحكم في الشروخ (جدول 4-13، القسم 3) وأكبر منه عند كل مقاومة يقبلها المحرك. تطبيق ${tankCover(fcu).toInt()}mm على كل الأوجه قرار من التطبيق (محافظ) لأن النص قُرئ على أنه يخص وجه الماء فقط، ووجه خزان ممتلئ دائمًا يقع تحت صف البلل الدائم في الجدول نفسه ويعطي 25 مم. القيمة لخزانات المياه العذبة من القسم 3 فقط.")
         recommendations.add("معالجة بمياه نظيفة لمدة 7 أيام على الأقل")
         recommendations.add("اختبار التسريب قبل الردم (للخزانات تحت الأرض)")
         if (isUnderground) recommendations.add("توفير طبقة ردم نظيفة حول الخزان")
         if (wallThickness > 350) recommendations.add("اعتبار استخدام سائل إضافي بلاستيكي (Superplasticizer) للقذف")
+
+        // The cover the engine applies is printed on the sheet and in the report, so the reading behind it goes on the
+        // printable channel, printNotes, with the clause lines. It used to be a line in the group above as well, in
+        // Arabic, which put the same paragraph on the page twice; the page shows this line in the notes group, and the
+        // rest of that group stays advice. An app decision that explains a number on the sheet is printed in the
+        // sheet's language; the app's advice to the user has no English twin and stays on the page.
+        printNotes.add(
+            "COVER: THE ${tankCover(fcu).toInt()} mm IS SET BY THE SEMI-CONTINUOUS WETTING AND DRYING ROW OF TABLE 2-21, " +
+                "AND IT IS ABOVE THE CRACK-CONTROL COVER OF TABLE 4-13 AT EVERY CONCRETE STRENGTH THIS ENGINE ACCEPTS. " +
+                "APPLYING IT TO EVERY FACE IS THE APP'S CONSERVATIVE DECISION, NOT A CODE RULE FOR ALL FACES: THE TEXT " +
+                "WAS READ AS THE WATER FACE ONLY, WHERE THE PERMANENTLY WET ROW OF THE SAME TABLE GIVES 25 mm. THE VALUE " +
+                "IS FOR FRESH-WATER TANKS, FROM SECTION 3 ONLY."
+        )
 
         // The clause lines the sheet and the report print: only rules this run applied, plus the models that are the
         // app's or the design notes' own. Each is a clause or table number, never a page. The statements the engine used
