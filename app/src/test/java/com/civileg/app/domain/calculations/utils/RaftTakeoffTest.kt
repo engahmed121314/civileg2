@@ -2,6 +2,8 @@ package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -32,5 +34,19 @@ class RaftTakeoffTest {
         assertEquals(6.0 * 3.0 * 0.6, boq[0].quantity, 1e-9)
         assertEquals(res.steelWeightKg, boq[1].quantity, 1e-6)
         assertEquals(2.0 * (6.0 + 3.0) * 0.6, boq[2].quantity, 1e-9)
+    }
+
+    @Test fun barsAreCutToTheStockTheUserEntered() {
+        val res = RaftFoundationEngine.design(input)
+        val stock = input.copy(stockLengthMm = 2000.0)
+        val cut = RaftTakeoff.bbs(stock, res)
+        // The raft is 6 m across, so a 5.9 m bar cannot come out of a 2 m stock in one piece.
+        assertTrue(cut.all { it.lengthA <= 2000.0 })
+        // The laps are steel: the cut schedule weighs more than the plan-length schedule.
+        assertTrue(cut.sumOf { it.totalWeightKg } > RaftTakeoff.bbs(input, res).sumOf { it.totalWeightKg })
+        // No stock length entered: plan lengths as before, and the schedule says the cut was not calculated.
+        assertEquals(6000.0 - 2 * 50.0, RaftTakeoff.bbs(input, res).first { it.barMark == "X1-B" }.totalLengthPerBar, 1e-9)
+        assertNotNull(RaftTakeoff.cutNote(input))
+        assertNull(RaftTakeoff.cutNote(stock))
     }
 }
