@@ -86,18 +86,21 @@ fun WallOpeningScreen(
     val error by viewModel.error.observeAsState()
     val context = LocalContext.current
 
-    var wallHeightMm by rememberSaveable { mutableStateOf("3000") }
-    var wallThicknessMm by rememberSaveable { mutableStateOf("250") }
-    var openingWidthMm by rememberSaveable { mutableStateOf("1000") }
-    var openingHeightMm by rememberSaveable { mutableStateOf("2000") }
-    var openingFromBaseMm by rememberSaveable { mutableStateOf("800") }
-    var wallLengthMm by rememberSaveable { mutableStateOf("5000") }
-    var fcu by rememberSaveable { mutableStateOf("25") }
-    var fy by rememberSaveable { mutableStateOf("360") }
-    var loadAboveOpeningKNm by rememberSaveable { mutableStateOf("20") }
+    // Required inputs start blank: a prefilled field is a number the user did not enter, and the design
+    // would run on it. The old prefilled set (3000/250/1000/2000/800/5000/25/360/20/25) designed an opening
+    // nobody asked for. Blank leaves the Calculate button disabled and names the field (validateWallOpeningInputs).
+    var wallHeightMm by rememberSaveable { mutableStateOf("") }
+    var wallThicknessMm by rememberSaveable { mutableStateOf("") }
+    var openingWidthMm by rememberSaveable { mutableStateOf("") }
+    var openingHeightMm by rememberSaveable { mutableStateOf("") }
+    var openingFromBaseMm by rememberSaveable { mutableStateOf("") }
+    var wallLengthMm by rememberSaveable { mutableStateOf("") }
+    var fcu by rememberSaveable { mutableStateOf("") }
+    var fy by rememberSaveable { mutableStateOf("") }
+    var loadAboveOpeningKNm by rememberSaveable { mutableStateOf("") }
     // Blank = opening centered along the wall. Cover per ECP 203-2025 Table 2-21.
     var openingOffsetLeftMm by rememberSaveable { mutableStateOf("") }
-    var coverMm by rememberSaveable { mutableStateOf("25") }
+    var coverMm by rememberSaveable { mutableStateOf("") }
     // Explicit basis confirmation: no PASS verdict until the user ticks this.
     var loadBasisConfirmed by rememberSaveable { mutableStateOf(false) }
     var selectedCode by rememberSaveable { mutableStateOf(defaultDesignCode()) }
