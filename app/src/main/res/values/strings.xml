@@ -1740,6 +1740,7 @@
     <string name="soil_title">Soil Bearing Capacity</string>
     <string name="wind_title">Wind Load Analysis</string>
     <string name="wind_geometry_section">Building Geometry</string>
+    <string name="wind_shape_not_a_coefficient">Plan shape is not a pressure coefficient in SBC 301-CR-2018. A building with an unusual plan is designed by the wind tunnel procedure or documented literature, which this engine does not do.</string>
     <string name="wind_height">Building Height (m)</string>
     <string name="wind_width">Building Width (m)</string>
     <string name="wind_depth">Building Depth (m)</string>

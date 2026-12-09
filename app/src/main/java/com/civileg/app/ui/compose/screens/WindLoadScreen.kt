@@ -169,6 +169,13 @@ fun WindLoadScreen(
 
             // ---- Building geometry ----
             SectionCard(title = stringResource(R.string.wind_geometry_section)) {
+                // Where the plan-shape selector used to be. The shape is a gate on this procedure, not a coefficient.
+                AppText(
+                    stringResource(R.string.wind_shape_not_a_coefficient),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = buildingHeight, onValueChange = { buildingHeight = it; syncToVm() },

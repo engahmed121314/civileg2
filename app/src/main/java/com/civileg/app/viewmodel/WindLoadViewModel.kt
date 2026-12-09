@@ -352,17 +352,10 @@ class WindLoadViewModel @Inject constructor(
                 val input = buildInput()
                 // The sheet the screen shows. The page's own PdfDrawingGenerator bitmap remains only as the fallback
                 // for a result the sheet cannot be built for, so the PDF and the DXF file carry the same drawing.
+                // One drawing, and only one: the sheet. There is no second, hand-drawn bitmap behind it to disagree
+                // with it, so a result the sheet cannot be built for exports a report with no drawing at all.
                 val sheet = buildDxfDrawing()
                 val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(sheet)
-                    ?: com.civileg.app.shared.reporting.PdfDrawingGenerator.generateWindLoadDrawing(
-                        basicSpeed = input.basicWindSpeed,
-                        height = input.buildingHeight,
-                        width = input.buildingWidth,
-                        depth = input.buildingDepth,
-                        qzMax = res.designWindPressure,
-                        baseShear = res.totalBaseShear,
-                        buildingShape = input.buildingShape.name
-                    )
 
                 val inputsMap = mapOf(
                     "Basic Wind Speed (V)" to "${input.basicWindSpeed} m/s",

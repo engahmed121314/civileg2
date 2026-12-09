@@ -13,12 +13,6 @@ enum class TerrainCategory(val label: String, val powerExponent: Double, val des
     URBAN("Urban", 0.33, "Urban areas with closely spaced obstructions")
 }
 
-enum class BuildingShape(val label: String) {
-    RECTANGULAR("Rectangular"),
-    CIRCULAR("Circular"),
-    L_SHAPED("L-Shaped")
-}
-
 enum class RoofType(val label: String) {
     FLAT("Flat"),
     GABLED("Gabled"),
@@ -35,7 +29,6 @@ data class WindLoadInput(
     val buildingHeight: Double = 20.0,       // m (h)
     val buildingWidth: Double = 15.0,        // m (b) – along wind
     val buildingDepth: Double = 10.0,        // m (d) – across wind
-    val buildingShape: BuildingShape = BuildingShape.RECTANGULAR,
     val roofType: RoofType = RoofType.FLAT,
     val roofSlope: Double = 0.0,             // degrees (for pitched roofs)
     val importanceFactor: Double = 1.0,      // k1

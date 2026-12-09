@@ -1742,6 +1742,7 @@
     <string name="soil_title">قدرة تحمل التربة</string>
     <string name="wind_title">تحليل أحمال الرياح</string>
     <string name="wind_geometry_section">أبعاد المنشأ</string>
+    <string name="wind_shape_not_a_coefficient">شكل المسقط ليس معامل ضغط في SBC 301-CR-2018. المنشأ ذو المسقط غير المنتظم يُصمَّم بنفق الرياح أو بمراجع موثقة، وهذا المحرك لا يفعل ذلك.</string>
     <string name="wind_height">ارتفاع المبنى (م)</string>
     <string name="wind_width">عرض المبنى (م)</string>
     <string name="wind_depth">عمق المبنى (م)</string>

@@ -2300,6 +2300,8 @@ object ElementDxfDrawings {
         val block = listOf(
             "WIND LOAD PER $codeLabel" to th * 1.0,
             "MWFRS DIRECTIONAL PROCEDURE, ${if (partiallyEnclosed) "PARTIALLY ENCLOSED" else "ENCLOSED"} BUILDING" to ttx,
+            "PLAN SHAPE IS NOT A PRESSURE COEFFICIENT IN $codeLabel; AN UNUSUAL PLAN" to ttx,
+            "NEEDS THE WIND TUNNEL PROCEDURE OR DOCUMENTED LITERATURE." to ttx,
             "THE PRESSURES ARE THE CODE'S COEFFICIENTS APPLIED TO THE ENTERED" to ttx,
             "SPEED, NOT A WIND-TUNNEL OR CFD RESULT." to ttx,
             "NO DIMENSION ON THIS SHEET IS A CUTTING LENGTH." to ttx,
