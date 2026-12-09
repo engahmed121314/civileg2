@@ -120,6 +120,23 @@ fun RetainingWallScreen(
     val rwErrFcu = stringResource(R.string.rw_err_fcu)
     val rwErrFy = stringResource(R.string.rw_err_fy)
 
+    // One wall length, one bar schedule and one steel total for the whole page. The BOQ rows, both drawing cards and the
+    // invisible PDF capture area read these three, so a wall cannot print one number on the page and another in its PDF.
+    // res.steelWeight is only the per-metre stem-main-bar estimate; it is shown with its own label when no schedule exists.
+    val wallLengthM = wallLength.toDoubleOrNull() ?: 10.0
+    val bbsEntries = remember(result, wallLengthM) {
+        result?.let { res ->
+            runCatching {
+                BbsGenerator.generateRetainingWallBbs(
+                    mark = "RW1",
+                    result = res,
+                    wallLengthM = wallLengthM
+                )
+            }.getOrDefault(emptyList())
+        }.orEmpty()
+    }
+    val scheduleSteelKg = bbsEntries.sumOf { it.totalWeightKg }.takeIf { bbsEntries.isNotEmpty() }
+
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
@@ -254,19 +271,6 @@ fun RetainingWallScreen(
                     if (!wallNotes.isEmpty) ValidationWarningsCard(wallNotes)
                 }
 
-
-                // One steel total on the page: the bar schedule (whole wall), the same number the BOQ table and the PDF print. res.steelWeight is only
-                // the per-metre stem-main-bar estimate, shown with its own label when no schedule can be built.
-                val bbsEntries = runCatching {
-                    BbsGenerator.generateRetainingWallBbs(
-                        mark = "RW1",
-                        result = res,
-                        wallLengthM = wallLength.toDoubleOrNull() ?: 10.0
-                    )
-                }.getOrDefault(emptyList())
-                val scheduleSteelKg = bbsEntries.sumOf { it.totalWeightKg }.takeIf { bbsEntries.isNotEmpty() }
-                // One wall length for the schedule, the BOQ rows and the drawing, so the three cannot disagree.
-                val wallLengthM = wallLength.toDoubleOrNull() ?: 10.0
 
                 val ecoColor = when {
                     res.utilizationRatio > 1.0 -> Color.Red
