@@ -1930,7 +1930,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 ResultRow("As required", "%.0f mm²/m".format(r.flexureResult.requiredReinforcement), bold = true)
                 ResultRow("As provided", "%.0f mm²/m".format(r.flexureResult.providedReinforcement))
                 ResultRow("Bars", "Ø${r.flexureResult.barDiameter.toInt()} @ ${r.flexureResult.barSpacing.toInt()} mm")
-                ResultRow("Min thickness", "%.0f mm".format(r.flexureResult.minThickness))
+                // Required against provided, not a lone number: the reader should not have to hold the slab
+                // thickness in their head to see that the minimum is not met.
+                ResultRow(
+                    "Min thickness",
+                    "%.0f mm required / %.0f mm provided".format(
+                        r.flexureResult.minThickness, form.slThickness.num("thickness")
+                    )
+                )
                 ResultRow("Utilization", "%.2f".format(r.flexureResult.utilizationRatio))
             }
         }
