@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.platform.app.InstrumentationRegistry
 import com.civileg.app.domain.calculations.exposure.EcpCarbonationCondition
 import com.civileg.app.domain.calculations.exposure.EcpExposureClass
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -38,8 +39,18 @@ class DesignPagesUiTest {
     @get:Rule
     val rule = createAndroidComposeRule<MainActivity>()
 
+    @After
+    fun restoreSuiteLanguage() {
+        LanguagePin.restore(rule.activity)
+        rule.waitForIdle()
+    }
+
     @Before
     fun dismissDonationPromptIfShown() {
+        // This class asserts the Arabic page, so it pins Arabic instead of relying on the fresh-install default.
+        // The stored language is process state that outlives a test class: another class in the same run may have
+        // pinned English, and the restore puts back the language the SUITE started in, not the one this class found.
+        LanguagePin.pin(rule.activity, "ar")
         rule.waitForIdle()
         val decline = arString(R.string.donation_decline)
         if (rule.onAllNodesWithText(decline).fetchSemanticsNodes().isNotEmpty()) {
