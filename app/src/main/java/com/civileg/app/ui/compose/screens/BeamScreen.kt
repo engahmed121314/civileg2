@@ -913,6 +913,18 @@ private fun BeamNotesCard(warnings: List<String>, notes: List<String>, prelimina
     if (warningsAr.isEmpty() && notesAr.isEmpty() && !preliminary) return
     var expanded by remember { mutableStateOf(false) }
     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
+    // The verdict above is a design result, not an approval to build, and a reader who never opens this
+    // card would take it for one. So this sentence is on the sheet, above the arrow, while the notes it
+    // points at stay behind it. It came out of the closed card by the test: would a reader who never opens
+    // the mark read the result wrong? Yes, so it cannot be hidden.
+    if (preliminary) {
+        AppTextBlock(
+            stringResource(R.string.beam_result_not_acceptance),
+            modifier = Modifier.padding(top = 4.dp),
+            fontSize = AppFontSize.Small,
+            color = MaterialTheme.colorScheme.error
+        )
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -952,11 +964,6 @@ private fun BeamNotesCard(warnings: List<String>, notes: List<String>, prelimina
     }
     if (expanded) {
         Column(modifier = Modifier.padding(top = 4.dp)) {
-            // The sentence the shear block used to print in the middle of the results. It is a statement
-            // about the whole result, so it lives with the other statements about the whole result.
-            if (preliminary) {
-                AppTextBlock("• " + stringResource(R.string.beam_result_not_acceptance), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
-            }
             warningsAr.forEach { warning ->
                 AppTextBlock("• $warning", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
             }
