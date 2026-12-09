@@ -50,7 +50,11 @@ data class ShearWallInput(
     val couplingBeamShear: Double? = null,
     /** Effective depth d (mm) of the wall section for the shear stress qu = Q/(bw d), ECP 203-2025 Eq 4-24
      *. The code gives no wall-specific d, so the user enters it. null = wall shear not assessed. */
-    val shearDepth: Double? = null
+    val shearDepth: Double? = null,
+    /** ECP ductile walls: bars in the concentrated steel at EACH end, and their diameter (mm). null = not entered, so the
+     *  flexure of a ductile wall does not run. The zone length they are spread over is [endZoneLength] (0 = not entered). */
+    val endBarCount: Int? = null,
+    val endBarDiameter: Double? = null
 )
 
 // ══════════════════════════════════════════════════════════════
@@ -83,7 +87,6 @@ data class ShearWallResult(
     val boundaryElementType: BoundaryElementType?,
     val boundaryElementReinforcement: RebarResult?,
     // Shear
-    val shearOk: Boolean,
     val shearCapacity: Double,             // kN
     val concreteShearCapacity: Double,     // kN
     val steelShearCapacity: Double,        // kN

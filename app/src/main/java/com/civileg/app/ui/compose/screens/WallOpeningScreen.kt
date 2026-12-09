@@ -179,6 +179,23 @@ fun WallOpeningScreen(
                 )
             }
 
+            // ECP only: the print has no clause for an opening in a wall. One banner on the page, so a clean pass
+            // carries no warning card and the cards that do appear are about the design.
+            if (selectedCode == DesignCode.ECP) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        AppText(
+                            text = com.civileg.app.domain.calculations.wallopenings.ECPWallOpening.COVERAGE_STATEMENT_AR,
+                            modifier = Modifier.padding(12.dp),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+
             // حالة إجهاد الحائط تختار صف جدول 6-14. الافتراضي "حاكم": يُؤخذ الصف الحاكم ويُسمّى على اللوحة.
             item {
                 CodeSelectorChips(
@@ -262,7 +279,7 @@ fun WallOpeningScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     DesignInputField(
                         value = fcu,
-                        // The strength field is labeled per code family: ECP designs on f'cu (cube),
+                        // The strength field is labeled per code family: ECP designs on fcu (cube, no prime),
                         // ACI/SBC design on f'c (cylinder). Same variable, honest label - no invented conversion.
                         label = stringResource(if (selectedCode == DesignCode.ECP) R.string.sw_fcu else R.string.wo_fc_cylinder),
                         onValueChange = { fcu = it },
@@ -502,6 +519,8 @@ fun WallOpeningScreen(
                             stirrupDia = res.lintel?.stirrupDiaMm ?: 0.0,
                             stirrupLegs = res.lintel?.stirrupLegs ?: 0,
                             stirrupSpacing = res.lintel?.stirrupSpacingMm ?: 0.0,
+                            openingTrimDia = res.openingReinforcement.barDiameterMm,
+                            openingTrimCount = res.openingReinforcement.numberOfBars,
                             verticalMeshSpacing = res.lintel?.verticalMeshSpacingMm ?: 0.0,
                             verticalRowEn = res.lintel?.verticalRowEn ?: "",
                             horizontalMeshDia = res.lintel?.horizontalMeshDiaMm ?: 0.0,
@@ -728,8 +747,9 @@ internal fun validateWallOpeningInputs(
 private fun WallOpeningDesign.Result.steelUtilization(): Double {
     // ECP engine: worst of flexure, shear and steel demand/capacity (WallOpeningDesign.LintelDetail.utilization).
     lintel?.let { return it.utilization }
+    // The opening trim bars are a detailing note with no clause behind them, so they are not part of
+    // the utilization the status banner reads: nothing was required of them to be satisfied.
     val groups = listOf(
-        openingReinforcement,
         headerBeamReinforcement,
         sillReinforcement,
         verticalReinforcementEachSide
