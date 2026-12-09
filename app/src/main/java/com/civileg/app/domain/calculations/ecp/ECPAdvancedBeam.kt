@@ -661,12 +661,15 @@ class ECPAdvancedBeam {
     }
 
     // ═══════════════════════════════════════════════════════════════════
-    //  3. تصميم كمرة عميقة - Deep Beam Design per ECP 203-2025 Section 6-2-6 (printed pp.6-40, 6-41)
+    //  3. تصميم كمرة عميقة - Deep Beam Design per ECP 203 4-2-2-7
     // ═══════════════════════════════════════════════════════════════════
 
     /**
-     * تصميم كمرة عميقة حسب الكود المصري ECP 203-2025 البند 6-2-6
-     * معيار الكمرة العميقة: L/d < 4 (البحر الصافي / العمق الكلي)
+     * تصميم كمرة عميقة حسب الكود المصري ECP 203 البند 4-2-2-7.
+     * معيار الكمرة العميقة في 4-2-2-7-1-أ: l/h لا تزيد على 1.25 للكمرات البسيطة الارتكاز، وعلى 2.5 للكمرات المستمرة
+     * وكذلك للكمرات المحملة على سطحها العلوي أو داخل عمقها. النسبة على العمق الكلي h لا على العمق الفعال d،
+     * والكمرة المستمرة هي الأوسع لا الأضيق. والبند 6-3-1-1-ب يحيل الكمرات التي تزيد نسبتها على هذين الحدين إلى
+     * طريقة الضاغط والشداد في 4-2-2-7 و4-2-2-6.
      * 
      * @param span m - البحر
      * @param width mm - عرض الكمرة
@@ -718,13 +721,21 @@ class ECPAdvancedBeam {
                     "(d = ${"%.1f".format(d)} mm), so no shear capacity can be formed. Enter a larger depth."
             )
         }
+        // l/h: 4-2-2-7-1-أ compares the span to the overall depth h, which is what this ratio is (depth is the overall
+        // depth entered on the page). This function designs the simply supported case, so the bound is 1.25.
         val spanToDepthRatio = span * 1000.0 / depth
 
-        codeNotes.add("ECP 203-2025 6-2-6 (printed pp.6-40, 6-41): Deep Beam Design")
-        codeNotes.add("L/d = ${"%.2f".format(spanToDepthRatio)} ${if (spanToDepthRatio < 4.0) "→ Deep Beam (L/d < 4)" else "→ NOT a Deep Beam (L/d ≥ 4)"}")
+        codeNotes.add("Deep beam design per ECP 203 4-2-2-7")
+        codeNotes.add(
+            "l/h = ${"%.2f".format(spanToDepthRatio)}: ECP 203 4-2-2-7-1 puts a simply supported deep beam at l/h not " +
+                "over 1.25 (a continuous one at 2.5)"
+        )
 
-        if (spanToDepthRatio >= 4.0) {
-            warnings.add("تحذير: L/d = ${"%.2f".format(spanToDepthRatio)} ≥ 4 - هذا ليس كمرة عميقة! استخدم تصميم الكمرات العادية")
+        if (spanToDepthRatio > 1.25) {
+            warnings.add(
+                "تحذير: l/h = ${"%.2f".format(spanToDepthRatio)} يزيد على 1.25 - البند 4-2-2-7-1 يجعل هذا الحد للكمرات " +
+                    "البسيطة الارتكاز، والبند 6-3-1-1-ب يحيل ما يزيد عليه إلى طريقة الضاغط والشداد"
+            )
         }
 
         // ── تصميم الانحناء بطريقة Strut-and-Tie المبسطة ──
@@ -736,7 +747,7 @@ class ECPAdvancedBeam {
         val leverArm = d * 0.5
         var astFlexure = Mu / (fsDesign * leverArm)
 
-        // حد أدنى للتسليح الطولي (ECP 203-2025 6-2-6-4-أ: نسبة التسليح الرئيسي لا تقل عما ورد في 4-2-1-2-4-ج)
+        // حد أدنى للتسليح الطولي: 0.0025 من مساحة المقطع. لا بند مقروء خلف هذه النسبة، فهي قيمة التطبيق لا اقتباس من الكود.
         val Ag = width * d
         val minLongSteel = 0.0025 * Ag
         astFlexure = max(astFlexure, minLongSteel)
@@ -810,7 +821,7 @@ class ECPAdvancedBeam {
             stirrupSpacing = spacing_v,
             isSafe = isShearSafe,
             utilizationRatio = Vu / maxVn,
-            codeNotes = listOf("Deep beam shear per ECP 203-2025 6-2-6 (printed pp.6-40, 6-41)")
+            codeNotes = listOf("Deep beam shear per ECP 203 4-2-2-7")
         )
 
         // ── الانحراف غير حرج للكمرات العميقة ──
@@ -821,8 +832,8 @@ class ECPAdvancedBeam {
             allowableDeflection = span * 1000.0 / 250.0,
             ratio = 0.0,
             isSafe = true,
-            message = "الانحراف غير حرج للكمرة العميقة (L/d < 4)",
-            recommendation = "Deflection is not critical for deep beams per ECP 203-2025 6-2-6"
+            message = "الانحراف غير حرج للكمرة العميقة (ECP 203 4-2-2-7)",
+            recommendation = "Deflection is not critical for deep beams per ECP 203 4-2-2-7"
         )
 
         val flexureResult = ReinforcementResult(
@@ -841,13 +852,12 @@ class ECPAdvancedBeam {
             )
         )
 
-        codeNotes.add("Deep beam design per ECP 203 §4-2-1-4 (l/d ≤ 4 for continuous, ≤ 5 for simple)")
         codeNotes.add("As_flexure = ${numBars}Ø${selectedDia.toInt()} (${"%.0f".format(astProvided)} mm²)")
 
         val beamType = BeamType.SimplySupported(span)
         return AdvancedBeamResult(
             beamType = beamType,
-            sectionType = BeamSectionType.DEEP_BEAM, // ECP 203 §4-2-1-4
+            sectionType = BeamSectionType.DEEP_BEAM, // ECP 203 4-2-2-7
             flexureResult = flexureResult,
             shearResult = shearResult,
             deflectionCheck = deflectionResult,
