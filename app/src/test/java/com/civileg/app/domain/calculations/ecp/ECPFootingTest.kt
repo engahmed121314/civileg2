@@ -36,7 +36,8 @@ class ECPFootingTest {
         depth: Double = 400.0
     ) = footing.designIsolatedFooting(
         fcu, fy, colW, colD, axial, mx, my, sbc, depth,
-        LoadCombination.DEAD_LIVE, BoundaryConstraints()
+        LoadCombination.DEAD_LIVE, BoundaryConstraints(),
+        axial / 1.5
     )
 
     // ═══════════════════════════════════════════════════════════════
@@ -243,7 +244,9 @@ class ECPFootingTest {
     fun `designCombinedFooting_validInputs_producesResult`() {
         val result = footing.designCombinedFooting(
             25.0, 360.0, 600.0, 800.0, 5000.0, 200.0, 500.0,
-            LoadCombination.DEAD_LIVE
+            LoadCombination.DEAD_LIVE,
+            serviceAxialLoad1 = 600.0 / 1.5,
+            serviceAxialLoad2 = 800.0 / 1.5
         )
         assertTrue("Width > 0", result.requiredWidth > 0)
         assertTrue("Length > 0", result.requiredLength > 0)

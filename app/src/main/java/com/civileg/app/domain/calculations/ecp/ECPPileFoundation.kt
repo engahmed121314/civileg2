@@ -519,7 +519,7 @@ class ECPPileFoundation : PileFoundationDesign {
         layout.note?.let { warnings.add(it) }
         if (PileCapStatics.hasUplift(reactions)) warnings.add("A pile reaction is negative (uplift); it is left out of the section moments and shears")
         val notes = mutableListOf<String>()
-        notes.add("Loads are service loads factored by $lf, the upper bound of 1.4D + 1.6L (no dead/live split is input)")
+        notes.add("Loads are service loads factored by $lf, which is at or above 1.4D + 1.6L (ECP 203 Eq 3-1) because no dead/live split is an input")
         notes.add("Deep-beam (strut-and-tie) model: ECP 203-2025 6-7-2-4 permits a pile cap to be designed by a strut-and-tie (space-truss) model (6-7-2-4-1, 6-7-2-4-3); where pile centres are more than 3 pile diameters apart the main tie steel is spread over 1.5 pile diameters about each pile axis (6-7-2-4-2). This page does not implement strut-and-tie, so it applies an app rule of its own, with no ECP cite: " +
             (if (spacing > 3.0 * Dp) "the spacing here is %.1f diameters, above 3, so the beam-shear and flexure checks below apply".format(spacing / Dp)
              else "the spacing here is %.1f diameters, 3 or less, so the cap rows are left out of the verdict and this page does not design the cap in that case".format(spacing / Dp)))

@@ -122,7 +122,8 @@ class SBCFootingColumnTest {
             AXIAL_LOAD, 0.0, 0.0,
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
-            BoundaryConstraints()
+            BoundaryConstraints(),
+            AXIAL_LOAD / 1.55
         )
         assertNotNull(result)
         assertTrue(result.requiredWidth > 0)
@@ -137,7 +138,8 @@ class SBCFootingColumnTest {
             800.0, 0.0, 0.0,  // moderate load
             300.0, FOOTING_DEPTH,  // high soil capacity
             LoadCombination.DEAD_LIVE,
-            BoundaryConstraints()
+            BoundaryConstraints(),
+            800.0 / 1.55
         )
         assertTrue("Soil pressure should be below capacity", result.soilPressure <= 300.0 * 1.1)
     }
@@ -149,7 +151,8 @@ class SBCFootingColumnTest {
             AXIAL_LOAD, 0.0, 0.0,
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
-            BoundaryConstraints()
+            BoundaryConstraints(),
+            AXIAL_LOAD / 1.55
         )
         assertNotNull(result.punchingShearCheck)
         assertTrue(result.punchingShearCheck.criticalPerimeter > 0)
@@ -162,14 +165,16 @@ class SBCFootingColumnTest {
             800.0, 0.0, 0.0,
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
-            BoundaryConstraints()
+            BoundaryConstraints(),
+            800.0 / 1.55
         )
         val heavy = footing.designIsolatedFooting(
             FCU, FY, COLUMN_WIDTH, COLUMN_DEPTH,
             3000.0, 0.0, 0.0,
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
-            BoundaryConstraints()
+            BoundaryConstraints(),
+            3000.0 / 1.55
         )
         assertTrue("Larger load → larger footing area",
             heavy.requiredWidth * heavy.requiredLength > light.requiredWidth * light.requiredLength)
@@ -313,7 +318,9 @@ class SBCFootingColumnTest {
             FCU, FY, 1500.0, 1000.0, 5000.0,
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
-            COLUMN_WIDTH, COLUMN_DEPTH, COLUMN_WIDTH, COLUMN_DEPTH
+            COLUMN_WIDTH, COLUMN_DEPTH, COLUMN_WIDTH, COLUMN_DEPTH,
+            serviceAxialLoad1 = 1500.0 / 1.55,
+            serviceAxialLoad2 = 1000.0 / 1.55
         )
         assertNotNull(result)
         assertTrue(result.requiredWidth > 0)
@@ -326,7 +333,9 @@ class SBCFootingColumnTest {
             0.0, FY, 1500.0, 1000.0, 5000.0,
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
-            COLUMN_WIDTH, COLUMN_DEPTH, COLUMN_WIDTH, COLUMN_DEPTH
+            COLUMN_WIDTH, COLUMN_DEPTH, COLUMN_WIDTH, COLUMN_DEPTH,
+            serviceAxialLoad1 = 1500.0 / 1.55,
+            serviceAxialLoad2 = 1000.0 / 1.55
         )
     }
 

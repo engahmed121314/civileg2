@@ -115,13 +115,15 @@ class ECPCombinedFooting {
      * @param footingThickness Footing thickness (mm), default 500
      * @param fcu Concrete compressive strength (MPa)
      * @param fy Steel yield strength (MPa)
-     * @param serviceLoadFactor Factor the caller used to turn service loads into the ultimate p1/p2;
-     *        service loads are recovered with this same factor (default ~1.5 average DL+LL).
+     * @param serviceP1 Service load of column 1, kN, as entered or formed by the page.
+     * @param serviceP2 Service load of column 2, kN.
      * @return CombinedFootingResult
      */
     fun design(
         p1: Double,
         p2: Double,
+        serviceP1: Double,
+        serviceP2: Double,
         col1Width: Double,
         col1Depth: Double,
         col2Width: Double,
@@ -130,8 +132,7 @@ class ECPCombinedFooting {
         soilBearingCapacity: Double,
         footingThickness: Double = 500.0,
         fcu: Double = 25.0,
-        fy: Double = 360.0,
-        serviceLoadFactor: Double = (GAMMA_G + GAMMA_Q) / 2.0
+        fy: Double = 360.0
     ): CombinedFootingResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -145,10 +146,12 @@ class ECPCombinedFooting {
         overReinforced = false
 
         // ==================== 1. Service Loads ====================
-        // Recover service loads with the same factor the caller used to ultimate them (~1.5 average DL+LL by default).
-        val avgFactor = serviceLoadFactor
-        val p1Service = p1 / avgFactor
-        val p2Service = p2 / avgFactor
+        // Taken as given. There is no factor here to recover one from the other: an average factor assumes dead equals live,
+        // and a caller that holds only a factored load is refused by FootingLoadInput before it reaches this engine.
+        InputGuard.positive("serviceP1", serviceP1)
+        InputGuard.positive("serviceP2", serviceP2)
+        val p1Service = serviceP1
+        val p2Service = serviceP2
         val totalService = p1Service + p2Service
         val totalUltimate = p1 + p2
 
@@ -226,7 +229,8 @@ class ECPCombinedFooting {
         val qMax = qSoilUlt + momentAboutBase / sectionModulus
         val qMin = max(qSoilUlt - momentAboutBase / sectionModulus, 0.0)
 
-        // Check soil bearing capacity at ultimate (approximately SBC * avgFactor)
+        // Check soil bearing capacity at ultimate. The 1.5 is the app's own ultimate-to-allowable ratio: ECP 203 gives an
+        // allowable pressure and no ultimate one, so this warning is an app assumption, not a clause.
         val ultSBC = soilBearingCapacity * 1.5
         if (qMax > ultSBC) {
             warnings.add("Max soil pressure ${String.format("%.1f", qMax)} kN/m^2 may exceed capacity - verify SBC at ultimate level")
@@ -428,9 +432,10 @@ class ECPCombinedFooting {
 
         // ==================== 14. Final Safety Assessment ====================
         if (overReinforced) warnings.add("Flexure: K exceeds Rmax/gamma_c (ECP 203-2025 Eq 4-4, Table 4-1) in at least one section; increase the thickness")
-        // Bearing at service level: the ultimate qMax divided by the same factor that made the ultimate loads, against the net
-        // allowable SBC (allowable minus footing weight) that sized the plan area. Ultimate pressure is never compared with the allowable.
-        val qMaxService = qMax / avgFactor
+        // Bearing at service level: the ultimate qMax scaled by the ratio of the service loads to the factored loads that made
+        // it, against the net allowable SBC (allowable minus footing weight) that sized the plan area. Ultimate pressure is never
+        // compared with the allowable. The ratio is the caller's own two numbers, not an average factor.
+        val qMaxService = qMax * (totalService / totalUltimate)
         val bearingSafe = qMaxService <= netSBC + 1e-9
         if (!bearingSafe) warnings.add("Service soil pressure ${String.format("%.1f", qMaxService)} kN/m^2 exceeds the net allowable ${String.format("%.1f", netSBC)} kN/m^2 - enlarge the footing")
         val isSafe = oneWayShearSafe && punchingCol1Safe && punchingCol2Safe
@@ -762,6 +767,8 @@ class ECPCombinedFooting {
      *
      * @param p1 Ultimate load column 1 (kN)
      * @param p2 Ultimate load column 2 (kN)
+     * @param serviceP1 Service load of column 1 (kN), passed to [design] - never derived from [p1]
+     * @param serviceP2 Service load of column 2 (kN)
      * @param col1Width Column 1 width (mm)
      * @param col1Depth Column 1 depth (mm)
      * @param col2Width Column 2 width (mm)
@@ -774,6 +781,8 @@ class ECPCombinedFooting {
     fun estimateMinimumThickness(
         p1: Double,
         p2: Double,
+        serviceP1: Double,
+        serviceP2: Double,
         col1Width: Double,
         col1Depth: Double,
         col2Width: Double,
@@ -791,6 +800,7 @@ class ECPCombinedFooting {
         for (i in 0..20) {
             val result = design(
                 p1 = p1, p2 = p2,
+                serviceP1 = serviceP1, serviceP2 = serviceP2,
                 col1Width = col1Width, col1Depth = col1Depth,
                 col2Width = col2Width, col2Depth = col2Depth,
                 distanceBetweenColumns = distanceBetweenColumns,

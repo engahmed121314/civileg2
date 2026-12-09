@@ -19,6 +19,8 @@ class ECPCombinedFootingTest {
         val result = engine.design(
             p1 = 500.0,
             p2 = 600.0,
+            serviceP1 = 500.0 / 1.5,
+            serviceP2 = 600.0 / 1.5,
             col1Width = 300.0,
             col1Depth = 300.0,
             col2Width = 300.0,
@@ -44,6 +46,8 @@ class ECPCombinedFootingTest {
         engine.design(
             p1 = 500.0,
             p2 = 600.0,
+            serviceP1 = 500.0 / 1.5,
+            serviceP2 = 600.0 / 1.5,
             col1Width = 300.0,
             col1Depth = 300.0,
             col2Width = 300.0,

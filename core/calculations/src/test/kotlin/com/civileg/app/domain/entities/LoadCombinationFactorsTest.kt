@@ -15,12 +15,11 @@ class LoadCombinationFactorsTest {
         // Eq[3-4]: U = 0.8(1.4D+1.6L+1.6W) = 1.12D+1.28L+1.28W
         val (d, l) = LoadCombination.DEAD_LIVE_WIND.getLoadFactors(DesignCode.ECP)
         assertEquals(1.12, d, 1e-9); assertEquals(1.28, l, 1e-9)
-        assertEquals(1.12, LoadCombination.DEAD_LIVE_WIND.getFactorForCode(DesignCode.ECP), 1e-9)
     }
     @Test fun ecpEarthquakeUsesEq35AndEq37() {
         val (d, l) = LoadCombination.DEAD_LIVE_EARTHQUAKE.getLoadFactors(DesignCode.ECP)
         assertEquals(1.12, d, 1e-9); assertEquals(0.25, l, 1e-9) // Eq[3-5], alpha=0.25 residential
-        assertEquals(0.9, LoadCombination.DEAD_EARTHQUAKE.getFactorForCode(DesignCode.ECP), 1e-9) // Eq[3-7]
+        assertEquals(0.9, LoadCombination.DEAD_EARTHQUAKE.getLoadFactors(DesignCode.ECP).first, 1e-9) // Eq[3-7]
     }
     @Test fun sbcDefaultGravityIs14D17L() {
         // SBC 304 Table 5.3.1: default 1.4D+1.7L; 1.2D+1.6L only with approved special inspection
@@ -32,6 +31,19 @@ class LoadCombinationFactorsTest {
         val (d, l) = LoadCombination.DEAD_LIVE.getLoadFactors(DesignCode.ACI)
         assertEquals(1.2, d, 1e-9); assertEquals(1.6, l, 1e-9)
     }
+    /**
+     * Dead Load Only is 1.4D in every code the app designs to: ECP [3-1], SBC 304 Table 5.3.1 case (a) and ACI 318-19
+     * 5.3.1 case (1). ACI read 1.2D here, which is the dead term of 1.2D + 1.6L rather than a combination of its own,
+     * and the column page takes Pu = gammaD x D and Mu = gammaD x M_D from this pair, so an ACI column designed on
+     * Dead Load Only was carried at 1.2D.
+     */
+    @Test fun deadOnlyIs14DInEveryCode() {
+        assertEquals(1.4, LoadCombination.DEAD_ONLY.getLoadFactors(DesignCode.ECP).first, 1e-9)
+        assertEquals(1.4, LoadCombination.DEAD_ONLY.getLoadFactors(DesignCode.ACI).first, 1e-9)
+        assertEquals(1.4, LoadCombination.DEAD_ONLY.getLoadFactors(DesignCode.SBC).first, 1e-9)
+        assertEquals(0.0, LoadCombination.DEAD_ONLY.getLoadFactors(DesignCode.ACI).second, 1e-9)
+    }
+
     @Test fun ecpListIncludesWind() {
         assertTrue(LoadCombination.getByCode(DesignCode.ECP).contains(LoadCombination.DEAD_LIVE_WIND))
     }

@@ -31,9 +31,9 @@ class ACIAdvancedSlabDropPunchingTest {
     fun columnSectionUsesTheColumnSizeAndTheDropDepth() {
         val p = design(SlabType.FlatSlab(200.0, 150.0, 2000.0, 6.0, 6.0, 400.0)).punchingShearCheck!!
         assertEquals(2896.0, p.criticalPerimeter, 1e-6)     // 4(400 + 324), not 4(2000 + 324) = 9296
-        assertEquals(695.326, p.appliedShear, 0.01)
+        assertEquals(675.46, p.appliedShear, 0.01)
         assertEquals(1516.92, p.shearCapacity, 0.1)
-        assertEquals(0.6112, p.utilizationRatio, 1e-3)
+        assertEquals(0.5937, p.utilizationRatio, 1e-3)
         assertTrue(p.isSafe)
     }
 
@@ -43,7 +43,7 @@ class ACIAdvancedSlabDropPunchingTest {
         val outer = p.warnings.first { it.startsWith("Section outside the drop") }
         assertTrue(outer, outer.contains("d = 174 mm"))      // slab depth, not 324
         assertTrue(outer, outer.contains("bo = 8696 mm"))
-        assertTrue(outer, outer.contains("Vu = 613.0 kN"))
+        assertTrue(outer, outer.contains("Vu = 595.5 kN"))
         assertTrue(outer, outer.contains("1722.9 kN"))
     }
 
@@ -58,9 +58,9 @@ class ACIAdvancedSlabDropPunchingTest {
     fun aSmallDropMakesTheOuterSectionGovern() {
         val p = design(SlabType.FlatSlab(200.0, 150.0, 1200.0, 6.0, 6.0, 400.0)).punchingShearCheck!!
         assertEquals(5496.0, p.criticalPerimeter, 1e-6)      // 4(1200 + 174)
-        assertEquals(668.598, p.appliedShear, 0.01)
+        assertEquals(649.495, p.appliedShear, 0.01)
         assertEquals(1270.12, p.shearCapacity, 0.1)
-        assertEquals(0.7019, p.utilizationRatio, 1e-3)
+        assertEquals(0.6818, p.utilizationRatio, 1e-3)
         assertTrue(p.warnings.any { it.startsWith("Governing section: outside the drop") })
     }
 

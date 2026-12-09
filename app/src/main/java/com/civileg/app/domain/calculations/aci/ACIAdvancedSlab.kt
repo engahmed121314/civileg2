@@ -83,8 +83,9 @@ class ACIAdvancedSlab {
         codeNotes.add(String.format("φ_flexure=%.1f, φ_shear=%.1f (ACI 21.2.1)", PHI_FLEXURE, PHI_SHEAR))
 
         // الحمل التصميمي: ACI 5.3.1 → U = 1.2D + 1.6L
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ACI)
-        codeNotes.add(String.format("wu = 1.2D + 1.6L = %.1f kN/m²", totalLoad))
+        val loads = GoverningGravityLoad.of(loadCombination, DesignCode.ACI, deadLoad, liveLoad)
+        val totalLoad = loads.factoredKn
+        codeNotes.add("wu = ${loads.combination} = ${String.format("%.1f", totalLoad)} kN/m²")
 
         // β₁ حسب ACI 22.2.2.4.1
         val beta1 = computeBeta1(fcPrime)

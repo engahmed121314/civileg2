@@ -88,7 +88,10 @@ class FootingViewModel @Inject constructor(
         blindingThicknessM: Double,
         column: com.civileg.app.utils.ColumnStarterData? = null,
         /** Combined footing depth, mm, from the screen's thickness field. */
-        combinedThickness: Double = 600.0
+        combinedThickness: Double = 600.0,
+        // Combined footing loads as entered, per column: dead and live, and the service load for the typed-factored door.
+        dead1: Double? = null, live1: Double? = null, service1: Double? = null,
+        dead2: Double? = null, live2: Double? = null, service2: Double? = null
     ) {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -122,7 +125,9 @@ class FootingViewModel @Inject constructor(
                     distance = distance,
                     maxLeft = maxLeft,
                     maxRight = maxRight,
-                    combinedThickness = combinedThickness
+                    combinedThickness = combinedThickness,
+                    dead1 = dead1, live1 = live1, service1 = service1,
+                    dead2 = dead2, live2 = live2, service2 = service2
                 )
                 
                 // Validate Footing

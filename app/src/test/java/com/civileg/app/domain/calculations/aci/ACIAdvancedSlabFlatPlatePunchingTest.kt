@@ -30,10 +30,10 @@ class ACIAdvancedSlabFlatPlatePunchingTest {
     fun theDemandIsPositiveAndOfTheRightMagnitude() {
         val p = design().punchingShearCheck!!
         assertTrue("demand must be positive, was ${p.appliedShear}", p.appliedShear > 0.0)
-        assertEquals(699.1, p.appliedShear, 0.2)
+        assertEquals(679.17, p.appliedShear, 0.2)
         assertEquals(2296.0, p.criticalPerimeter, 1e-6)
         assertEquals(645.9, p.shearCapacity, 0.2)
-        assertEquals(1.443, p.utilizationRatio, 2e-3)
+        assertEquals(1.4021, p.utilizationRatio, 2e-3)
         assertFalse("a 200 mm flat plate on a 6 m panel with a 400 mm column is over the ACI punching limit", p.isSafe)
     }
 
@@ -51,6 +51,6 @@ class ACIAdvancedSlabFlatPlatePunchingTest {
         val small = design(panel = 5.0).punchingShearCheck!!
         val large = design(panel = 8.0).punchingShearCheck!!
         assertTrue(large.appliedShear > small.appliedShear)
-        assertEquals(19.6 * (64.0 - 0.3295), large.appliedShear, 0.3)
+        assertEquals(19.04 * (64.0 - 0.3295), large.appliedShear, 0.3)
     }
 }

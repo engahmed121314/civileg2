@@ -471,7 +471,7 @@ class EngineeringDetailExpansionTest {
         // Hand calculation: P_service = P / factor; A = P_service / (q_allow - 25 kN/m3 * t); ratio = sqrt(colT/colB * 1.2);
         // B = sqrt(A/ratio), L = ratio*B, each rounded UP to 50 mm. t = 0.6 m (the engine's initial depth).
         // Earlier B = A/ratio gave B*L = A^2/ratio: 22.9 m2 for an 8 m2 requirement.
-        val factor = com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(DesignCode.ECP)
+        val factor = 1.5
         for ((p, soil, colB, colT) in listOf(
             listOf(1200.0, 150.0, 300.0, 600.0), listOf(1200.0, 250.0, 300.0, 600.0),
             listOf(800.0, 100.0, 400.0, 400.0), listOf(2000.0, 200.0, 300.0, 500.0)
@@ -497,7 +497,8 @@ class EngineeringDetailExpansionTest {
             fcu = 25.0, fy = 360.0, columnWidth = 300.0, columnDepth = 600.0, axialLoad = 1200.0, momentX = 0.0, momentY = 0.0,
             soilBearingCapacity = 150.0, footingDepth = 600.0,
             loadCombination = com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE,
-            constraints = com.civileg.app.domain.calculations.base.BoundaryConstraints()
+            constraints = com.civileg.app.domain.calculations.base.BoundaryConstraints(),
+            serviceAxialLoad = 1200.0 / 1.5
         )
         val d = Regex("d=([0-9]+) mm").find(res.codeNotes.first { it.contains("d=") && it.startsWith("B=") })!!.groupValues[1].toDouble()
         val dia = res.reinforcement.barDiameter

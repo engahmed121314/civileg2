@@ -5,6 +5,9 @@ import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
 import com.civileg.app.domain.entities.CheckDirection
+import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.GoverningGravityLoad
+import com.civileg.app.domain.entities.LoadCombination
 
  /**
  * تصميم السلالم حسب الكود الأمريكي ACI 318
@@ -28,9 +31,7 @@ class ACIStaircase : StaircaseDesign {
     companion object {
         private const val PHI_FLEXURE = 0.9
         private const val PHI_SHEAR = 0.75
-        // من CodeProvisions لا من نسخة محلية: ACI 318 البند 5.3.1 هو 1.2D + 1.6L
-        private val GAMMA_D = CodeProvisions.forCode(DesignCode.ACI).loadFactorDead
-        private val GAMMA_L = CodeProvisions.forCode(DesignCode.ACI).loadFactorLive
+
         private const val COVER_INTERIOR = 38.0  // mm
         private const val COVER_EXTERIOR = 50.0  // mm
         const val MIN_WAIST = 125.0     // mm (5" minimum practical)
@@ -151,12 +152,22 @@ class ACIStaircase : StaircaseDesign {
         ))
 
         // ========== 3. الأحمال ==========
-        // ACI: w = 1.2×dead/cos(θ) + 1.6×live (projected horizontally)
-        val horizontalLoad = GAMMA_D * input.deadLoad / cosTheta.coerceAtLeast(0.1) + GAMMA_L * input.liveLoad
+        // ACI 318 §5.3.1 gravity: the greater of U = 1.4D and U = 1.2D + 1.6L, with the dead load
+        // taken per horizontal projection (dead/cos θ). The page carries no load-combination input, so
+        // both combinations are formed from the entered dead and live loads and the governing one is
+        // used and printed. The fixed 1.2D + 1.6L this replaced was the pair's dead coefficient reused
+        // as a stand-alone factor: it under-designed the flight whenever L < 0.125 D, where 1.4D governs.
+        val gravity = GoverningGravityLoad.of(
+            LoadCombination.DEAD_LIVE,
+            DesignCode.ACI,
+            input.deadLoad / cosTheta.coerceAtLeast(0.1),
+            input.liveLoad
+        )
+        val horizontalLoad = gravity.factoredKn
         val factoredOnSlope = horizontalLoad * cosTheta
 
         codeNotes.add("Factored horizontal load = ${String.format("%.2f", horizontalLoad)} kN/m²")
-        codeNotes.add("Load factors: 1.2D + 1.6L per ACI 318")
+        codeNotes.add("Load factors: ${gravity.combination} per ACI 318 §5.3.1, the greater of 1.4D and 1.2D + 1.6L (this page has no combination input, so both are formed and the governing one is used)")
 
         // ========== 4. التحليل الإنشائي ==========
         val span = input.span

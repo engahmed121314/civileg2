@@ -46,7 +46,7 @@ class CombinedFootingViewModelTest {
     @Test
     fun `calculate with valid ECP inputs returns non-null result`() {
         val result = ecpCombinedFooting.design(
-            p1 = defaultP1, p2 = defaultP2,
+            p1 = defaultP1, p2 = defaultP2, serviceP1 = defaultP1 / 1.5, serviceP2 = defaultP2 / 1.5,
             col1Width = defaultCol1W, col1Depth = defaultCol1D,
             col2Width = defaultCol2W, col2Depth = defaultCol2D,
             distanceBetweenColumns = defaultDistance,
@@ -70,7 +70,9 @@ class CombinedFootingViewModelTest {
             footingDepth = defaultThickness,
             loadCombination = LoadCombination.DEAD_LIVE,
             columnWidth = defaultCol1W, columnDepth = defaultCol1D,
-            col2Width = defaultCol2W, col2Depth = defaultCol2D
+            col2Width = defaultCol2W, col2Depth = defaultCol2D,
+            serviceAxialLoad1 = defaultP1 / 1.4,
+            serviceAxialLoad2 = defaultP2 / 1.4
         )
         assertNotNull("ACI combined footing result should not be null", result)
     }
@@ -81,7 +83,7 @@ class CombinedFootingViewModelTest {
     @Test(expected = IllegalArgumentException::class)
     fun `calculate with zero soil bearing capacity throws error`() {
         ecpCombinedFooting.design(
-            p1 = defaultP1, p2 = defaultP2,
+            p1 = defaultP1, p2 = defaultP2, serviceP1 = defaultP1 / 1.5, serviceP2 = defaultP2 / 1.5,
             col1Width = defaultCol1W, col1Depth = defaultCol1D,
             col2Width = defaultCol2W, col2Depth = defaultCol2D,
             distanceBetweenColumns = defaultDistance,
@@ -97,7 +99,7 @@ class CombinedFootingViewModelTest {
     @Test(expected = IllegalArgumentException::class)
     fun `calculate with zero distance between columns throws error`() {
         ecpCombinedFooting.design(
-            p1 = defaultP1, p2 = defaultP2,
+            p1 = defaultP1, p2 = defaultP2, serviceP1 = defaultP1 / 1.5, serviceP2 = defaultP2 / 1.5,
             col1Width = defaultCol1W, col1Depth = defaultCol1D,
             col2Width = defaultCol2W, col2Depth = defaultCol2D,
             distanceBetweenColumns = 0.0,
@@ -113,7 +115,7 @@ class CombinedFootingViewModelTest {
     @Test
     fun `result has positive footing length`() {
         val result = ecpCombinedFooting.design(
-            p1 = defaultP1, p2 = defaultP2,
+            p1 = defaultP1, p2 = defaultP2, serviceP1 = defaultP1 / 1.5, serviceP2 = defaultP2 / 1.5,
             col1Width = defaultCol1W, col1Depth = defaultCol1D,
             col2Width = defaultCol2W, col2Depth = defaultCol2D,
             distanceBetweenColumns = defaultDistance,
@@ -130,7 +132,7 @@ class CombinedFootingViewModelTest {
     @Test
     fun `result has positive footing width`() {
         val result = ecpCombinedFooting.design(
-            p1 = defaultP1, p2 = defaultP2,
+            p1 = defaultP1, p2 = defaultP2, serviceP1 = defaultP1 / 1.5, serviceP2 = defaultP2 / 1.5,
             col1Width = defaultCol1W, col1Depth = defaultCol1D,
             col2Width = defaultCol2W, col2Depth = defaultCol2D,
             distanceBetweenColumns = defaultDistance,
@@ -147,7 +149,7 @@ class CombinedFootingViewModelTest {
     @Test
     fun `result has positive qMax`() {
         val result = ecpCombinedFooting.design(
-            p1 = defaultP1, p2 = defaultP2,
+            p1 = defaultP1, p2 = defaultP2, serviceP1 = defaultP1 / 1.5, serviceP2 = defaultP2 / 1.5,
             col1Width = defaultCol1W, col1Depth = defaultCol1D,
             col2Width = defaultCol2W, col2Depth = defaultCol2D,
             distanceBetweenColumns = defaultDistance,
@@ -164,7 +166,7 @@ class CombinedFootingViewModelTest {
     @Test
     fun `result contains isSafe boolean`() {
         val result = ecpCombinedFooting.design(
-            p1 = defaultP1, p2 = defaultP2,
+            p1 = defaultP1, p2 = defaultP2, serviceP1 = defaultP1 / 1.5, serviceP2 = defaultP2 / 1.5,
             col1Width = defaultCol1W, col1Depth = defaultCol1D,
             col2Width = defaultCol2W, col2Depth = defaultCol2D,
             distanceBetweenColumns = defaultDistance,
@@ -182,7 +184,7 @@ class CombinedFootingViewModelTest {
     @Test
     fun `result has positive concrete volume`() {
         val result = ecpCombinedFooting.design(
-            p1 = defaultP1, p2 = defaultP2,
+            p1 = defaultP1, p2 = defaultP2, serviceP1 = defaultP1 / 1.5, serviceP2 = defaultP2 / 1.5,
             col1Width = defaultCol1W, col1Depth = defaultCol1D,
             col2Width = defaultCol2W, col2Depth = defaultCol2D,
             distanceBetweenColumns = defaultDistance,
@@ -199,7 +201,7 @@ class CombinedFootingViewModelTest {
     @Test
     fun `result contains warnings list`() {
         val result = ecpCombinedFooting.design(
-            p1 = defaultP1, p2 = defaultP2,
+            p1 = defaultP1, p2 = defaultP2, serviceP1 = defaultP1 / 1.5, serviceP2 = defaultP2 / 1.5,
             col1Width = defaultCol1W, col1Depth = defaultCol1D,
             col2Width = defaultCol2W, col2Depth = defaultCol2D,
             distanceBetweenColumns = defaultDistance,
@@ -223,7 +225,9 @@ class CombinedFootingViewModelTest {
             footingDepth = defaultThickness,
             loadCombination = LoadCombination.DEAD_LIVE,
             columnWidth = defaultCol1W, columnDepth = defaultCol1D,
-            col2Width = defaultCol2W, col2Depth = defaultCol2D
+            col2Width = defaultCol2W, col2Depth = defaultCol2D,
+            serviceAxialLoad1 = defaultP1 / 1.55,
+            serviceAxialLoad2 = defaultP2 / 1.55
         )
         assertNotNull("SBC combined footing result should not be null", result)
         assertTrue("Footing width should be positive", result.requiredWidth > 0)
@@ -232,7 +236,7 @@ class CombinedFootingViewModelTest {
     @Test
     fun `ECP result has steel weight and reinforcement strings`() {
         val result = ecpCombinedFooting.design(
-            p1 = defaultP1, p2 = defaultP2,
+            p1 = defaultP1, p2 = defaultP2, serviceP1 = defaultP1 / 1.5, serviceP2 = defaultP2 / 1.5,
             col1Width = defaultCol1W, col1Depth = defaultCol1D,
             col2Width = defaultCol2W, col2Depth = defaultCol2D,
             distanceBetweenColumns = defaultDistance,
@@ -248,7 +252,7 @@ class CombinedFootingViewModelTest {
     @Test
     fun `ECP result has shear checks`() {
         val result = ecpCombinedFooting.design(
-            p1 = defaultP1, p2 = defaultP2,
+            p1 = defaultP1, p2 = defaultP2, serviceP1 = defaultP1 / 1.5, serviceP2 = defaultP2 / 1.5,
             col1Width = defaultCol1W, col1Depth = defaultCol1D,
             col2Width = defaultCol2W, col2Depth = defaultCol2D,
             distanceBetweenColumns = defaultDistance,
@@ -282,7 +286,7 @@ class CombinedFootingViewModelTest {
     @Test(expected = IllegalArgumentException::class)
     fun `calculate with zero fcu throws error`() {
         ecpCombinedFooting.design(
-            p1 = defaultP1, p2 = defaultP2,
+            p1 = defaultP1, p2 = defaultP2, serviceP1 = defaultP1 / 1.5, serviceP2 = defaultP2 / 1.5,
             col1Width = defaultCol1W, col1Depth = defaultCol1D,
             col2Width = defaultCol2W, col2Depth = defaultCol2D,
             distanceBetweenColumns = defaultDistance,

@@ -135,9 +135,19 @@ class CombinedFootingViewModel @Inject constructor(
                     "ECP" -> {
                         // Use specialized ECP combined footing engine
                         val designer: ECPCombinedFooting = CalculationFactory.getECPCombinedFootingSpecialized()
+                        // This view model is not reached by any screen and holds no service load. Until its own row decides what
+                        // it is, it refuses through the same rule the pages use rather than inventing a ratio between the loads.
+                        val pair1 = com.civileg.app.domain.entities.FootingLoadInput.resolve(
+                            DesignCode.valueOf(state.designCode), factoredKn = p1
+                        )
+                        val pair2 = com.civileg.app.domain.entities.FootingLoadInput.resolve(
+                            DesignCode.valueOf(state.designCode), factoredKn = p2
+                        )
                         val result = designer.design(
                             p1 = p1,
                             p2 = p2,
+                            serviceP1 = pair1.serviceKn,
+                            serviceP2 = pair2.serviceKn,
                             col1Width = c1w,
                             col1Depth = c1d,
                             col2Width = c2w,

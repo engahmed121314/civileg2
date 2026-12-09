@@ -13,13 +13,14 @@ class ECPFootingFoundationFixesTest {
     private fun design(axial: Double = 1500.0, mx: Double = 0.0, my: Double = 0.0, sbc: Double = 200.0, depth: Double = 500.0) =
         footing.designIsolatedFooting(
             25.0, 360.0, 400.0, 400.0, axial, mx, my, sbc, depth,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(),
+            axial / 1.5
         )
 
     @Test
     fun biaxialMomentAddsBothEccentricities() {
         val r = design(mx = 150.0, my = 150.0)
-        val factor = LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
+        val factor = 1.5
         val p = 1500.0 / factor
         val e = 150.0 / factor / p
         val b = r.requiredWidth / 1000.0

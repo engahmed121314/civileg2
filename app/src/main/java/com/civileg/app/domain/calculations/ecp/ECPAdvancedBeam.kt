@@ -93,7 +93,10 @@ class ECPAdvancedBeam {
         val codeNotes = mutableListOf<String>()
         
         // الحمل الكلي الموزع (Ultimate Load)
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
+        val loads = GoverningGravityLoad.of(loadCombination, DesignCode.ECP, deadLoad, liveLoad)
+        val totalLoad = loads.factoredKn
+        // The sheet showed moments and steel whose demand came from a load it never printed.
+        codeNotes.add("Wu = ${loads.combination} = ${String.format("%.2f", totalLoad)} kN/m")
         
         // حساب القوى القصوى بناءً على نوع الكمرة
         val maxMoment = beamType.getMaxMoment(totalLoad)
@@ -270,7 +273,10 @@ class ECPAdvancedBeam {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
+        val loads = GoverningGravityLoad.of(loadCombination, DesignCode.ECP, deadLoad, liveLoad)
+        val totalLoad = loads.factoredKn
+        // The sheet showed moments and steel whose demand came from a load it never printed.
+        codeNotes.add("Wu = ${loads.combination} = ${String.format("%.2f", totalLoad)} kN/m")
         val maxMoment = beamType.getMaxMoment(totalLoad)
         val maxShear = beamType.getMaxShear(totalLoad)
 
@@ -504,7 +510,10 @@ class ECPAdvancedBeam {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
+        val loads = GoverningGravityLoad.of(loadCombination, DesignCode.ECP, deadLoad, liveLoad)
+        val totalLoad = loads.factoredKn
+        // The sheet showed moments and steel whose demand came from a load it never printed.
+        codeNotes.add("Wu = ${loads.combination} = ${String.format("%.2f", totalLoad)} kN/m")
         val maxMoment = beamType.getMaxMoment(totalLoad)
         val maxShear = beamType.getMaxShear(totalLoad)
 
@@ -707,7 +716,10 @@ class ECPAdvancedBeam {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
+        val loads = GoverningGravityLoad.of(loadCombination, DesignCode.ECP, deadLoad, liveLoad)
+        val totalLoad = loads.factoredKn
+        // The sheet showed moments and steel whose demand came from a load it never printed.
+        codeNotes.add("Wu = ${loads.combination} = ${String.format("%.2f", totalLoad)} kN/m")
         val maxMoment = totalLoad * span * span / 8  // kN.m (بسيطة الدعم)
         val maxShear = totalLoad * span / 2          // kN
 
@@ -912,7 +924,8 @@ class ECPAdvancedBeam {
         InputGuard.notNull("loadCombination", loadCombination)
 
         val results = mutableListOf<AdvancedBeamResult>()
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
+        val loads = GoverningGravityLoad.of(loadCombination, DesignCode.ECP, deadLoad, liveLoad)
+        val totalLoad = loads.factoredKn
         val d = depth - COVER
 
         code_notes@ for (i in spans.indices) {
@@ -1031,6 +1044,7 @@ class ECPAdvancedBeam {
 
                 codeNotes.add("ECP 203: Section 4-2 (Continuous Beam)")
                 codeNotes.add("Span ${i + 1}: $description")
+                codeNotes.add("Wu = ${loads.combination} = ${"%.2f".format(totalLoad)} kN/m")
                 codeNotes.add("Moment coefficient = $coeff (wL² = ${"%.1f".format(wL2)} kN.m)")
                 codeNotes.add("M_design = ${"%.2f".format(absMoment)} kN.m")
 
