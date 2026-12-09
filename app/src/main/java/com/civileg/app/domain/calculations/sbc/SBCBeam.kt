@@ -187,7 +187,7 @@ class SBCBeam : BeamDesign {
         }
 
         // ── اختيار الأسياخ ──
-        // Candidates are ES 262-2/2021 Table 2 (printed 8) diameters: 12, 16, 20, 25, 28, 32, plus 22, which
+        // Candidates are the ES 262-2/2021 Table 8 diameters: 12, 16, 20, 25, 28, 32, plus 22, which
         // clause 5 permits by agreement between producer and purchaser. 19 and 29 were ASTM No. 6 and No. 9
         // carried over in millimetres; ES 262 prints neither and no Saudi producer rolls them.
         val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0, 28.0, 32.0)

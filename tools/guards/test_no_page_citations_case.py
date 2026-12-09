@@ -9,7 +9,7 @@ from pathlib import Path
 
 spec = importlib.util.spec_from_file_location("g", Path(__file__).with_name("no_page_citations.py"))
 g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
-hit = lambda s: any(p.search(s) for p in g.PATTERNS)
+hit = g.is_citation
 
 MUST_CATCH = {
     "capital P, page, range": "Printed page 4-58, clause c",
@@ -31,6 +31,9 @@ MUST_CATCH = {
     "printed dotted page range": "// (Table B4.1b case 10, printed 16.1-18)",
     "printed page of a translation": "// 24.4.3.3 (printed 636 of the supplied translation).",
     "printed page over a slash": "// (printed 197/194): per metre of flight",
+    # Dec 9: the table-number shape that turned master red must still be caught
+    # when the parenthetical carries no reference word - 48 there is a page.
+    "page after a table name, no reference word in the parentheses": "// SBC 304-CR-18 Table 7.6.1.1 (printed 48): As,min",
 }
 MUST_NOT = {
     "bare clause number": "ECP 6-8-1-3 (W)",
@@ -51,6 +54,10 @@ MUST_NOT = {
     "plate girder section name": "plateGirder(\"PG 600x250x12x8\", 600.0, 250.0, 12.0, 8.0),",
     "a load called P": " * Case A: P 600, D 600, 3.5 D, embedment 15 m",
     "PDF layout comment": "// === Page 1: Frame Geometry + Drawing ===",
+    # Dec 9: a number printed for a table, figure or equation is not a page.
+    "table number in the same parenthetical": "// (Table 2 printed 8) diameters: 12, 16, 20",
+    "table number, Arabic": "// (\u062c\u062f\u0648\u0644 2 \u0645\u0637\u0628\u0648\u0639 8)",
+    "figure number": "// (Fig. 4 printed 6): the critical section",
 }
 bad = []
 for name, s in MUST_CATCH.items():

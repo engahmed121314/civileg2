@@ -470,7 +470,7 @@ class SBCStaircase : StaircaseDesign {
 
     /**
      * اختيار أسياخ رئيسية
-     * Candidates are ES 262-2/2021 Table 2 (printed 8) diameters: 12, 16, 20, 25, 28, 32, plus 22, which clause 5
+     * Candidates are the ES 262-2/2021 Table 8 diameters: 12, 16, 20, 25, 28, 32, plus 22, which clause 5
      * permits by agreement between producer and purchaser. 19 and 29 were ASTM No. 6 and No. 9 in millimetres; ES
      * 262 prints neither and no Saudi producer rolls them.
      */
