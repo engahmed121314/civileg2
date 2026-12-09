@@ -1222,8 +1222,17 @@
     <string name="mbbs_no_schedule_rows">None of the saved designs in this project produces a bar schedule.</string>
     <string name="beam_bbs_unavailable_title">Bar bending schedule not issued</string>
     <string name="beam_bbs_unavailable_body">Cutting lengths depend on hook, anchorage, lap and bend rules of the selected code edition. Those rules are not verified yet, so no cutting lengths or bar weights are shown, and the drawing and PDF omit the schedule. Bar counts, diameters and stirrup spacing above are unaffected.</string>
+    <string name="beam_bbs_unavailable_members">Not scheduled: %1$s</string>
     <string name="column_bbs_lap_not_issued_title">Column bars: no lap splice issued</string>
     <string name="column_bbs_lap_not_issued_body">A lap length is a function of the concrete and steel strengths, and a saved column design does not record the strengths it was designed with. The main bars in this schedule are one story height each, so the steel is short of one lap per bar. The bar count, diameters and ties are unaffected.</string>
+    <string name="slab_bbs_not_issued_title">Slab schedule not issued for a saved slab</string>
+    <string name="slab_bbs_not_issued_body">A slab schedule is a panel: it needs the spans, cover and crank setting the design ran on, and the saved rows listed below do not carry them. No slab schedule is issued for those members, so the project steel is short of their bars until the slab is saved again from its page.</string>
+    <string name="slab_bbs_gap_row">%1$s: %2$s</string>
+    <string name="slab_bbs_gap_no_panel">its saved row has no spans or cover</string>
+    <string name="slab_bbs_gap_no_crank">its saved row predates the saved crank setting</string>
+    <string name="slab_bbs_lap_not_issued_title">Slab bars: no lap splice issued</string>
+    <string name="slab_bbs_lap_not_issued_body">A lap length is a function of the concrete and steel strengths, and this saved slab design does not record the strengths it was designed with. Its bars are one panel length each, so the steel is short of one lap per bar. The bar count, diameters and spacing are unaffected.</string>
+    <string name="slab_bbs_lap_members">Not lapped: %1$s</string>
     <string name="beam_section_unsafe">Section is Unsafe</string>
     <string name="section_high_utilization">Utilization above 90%</string>
     <string name="beam_section_ideal">Ideal Section</string>

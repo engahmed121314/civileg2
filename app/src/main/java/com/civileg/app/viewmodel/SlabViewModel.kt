@@ -161,7 +161,15 @@ class SlabViewModel @Inject constructor(
         viewModelScope.launch {
             val inputs = lastInputs
             if (inputs != null) {
-                repository.saveSlabDesign(projectId, name, result, inputs.lx, inputs.ly, inputs.fcu, inputs.fy)
+                // The same three values this page's own schedule is built from, so a project schedule rebuilt from
+                // the row has the bars the sheet has: the field-crank toggle, the support width the clear span is
+                // measured from, and the declared support system that sets the crank ends.
+                repository.saveSlabDesign(
+                    projectId, name, result, inputs.lx, inputs.ly, inputs.fcu, inputs.fy,
+                    crankBottomBars = crankBottomBars,
+                    columnSizeMm = inputs.columnSize,
+                    supportCondition = slabSupportCondition.name
+                )
             } else {
                 repository.saveSlabDesign(projectId, name, result)
             }

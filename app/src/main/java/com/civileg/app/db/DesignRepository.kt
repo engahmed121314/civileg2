@@ -122,9 +122,19 @@ class DesignRepository @Inject constructor(
         beamDao.insertBeam(beam)
     }
 
+    /**
+     * Saves a slab design, including the field-crank setting the schedule is built from.
+     *
+     * [crankBottomBars], [columnSizeMm] and [supportCondition] are what the page needs to build the crank: the toggle,
+     * the support width the clear span is measured from, and the support system that sets the crank ends. They are
+     * nullable so a caller that does not know them writes nothing at all: the presence of the crankBottomBars key is
+     * the record that the setting was known when the row was saved, so a row without it is a row that predates the
+     * field, never a slab that was saved with the crank off. The project schedule reads the same three values.
+     */
     suspend fun saveSlabDesign(
         projectId: Long, name: String, result: CalculatorEngine.SlabResult,
-        spanX: Double = 4.0, spanY: Double = 5.0, fcu: Double = 25.0, fy: Double = 360.0
+        spanX: Double = 4.0, spanY: Double = 5.0, fcu: Double = 25.0, fy: Double = 360.0,
+        crankBottomBars: Boolean? = null, columnSizeMm: Double? = null, supportCondition: String? = null
     ) {
         val inputData = JSONObject().apply {
             put("spanX", spanX)
@@ -138,6 +148,11 @@ class DesignRepository @Inject constructor(
             put("assessment", result.assessment.name)   // COMPLETE / INCOMPLETE / FAIL: the saved boolean alone cannot tell incomplete from failed
             put("coverMm", result.coverMm)
             put("deflectionConditionsConfirmed", result.deflectionConditionsConfirmed)
+            // The crank the page drew. Written only when the caller knows it: an absent key means the row predates
+            // this field, and the project schedule counts such a row instead of issuing a straight bar for a cranked slab.
+            if (crankBottomBars != null) put("crankBottomBars", crankBottomBars)
+            if (columnSizeMm != null) put("columnSizeMm", columnSizeMm)
+            if (supportCondition != null) put("supportCondition", supportCondition)
             // User-entered unit prices: their presence is what marks the saved cost as priced (see Design.costWithheld()).
             if (result.unitPriceConcrete != null && result.unitPriceSteel != null) { put("unitPriceConcrete", result.unitPriceConcrete); put("unitPriceSteel", result.unitPriceSteel) }
             // Hollow block: the bond-aware classifier decides the saved assessment (replaces the generic slab value above).

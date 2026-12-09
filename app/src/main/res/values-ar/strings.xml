@@ -1218,8 +1218,17 @@
     <string name="mbbs_no_schedule_rows">لا يوجد تصميم محفوظ في هذا المشروع يُنتج جدول تفريد حديد.</string>
     <string name="beam_bbs_unavailable_title">جدول تفريد الحديد غير مُصدَر</string>
     <string name="beam_bbs_unavailable_body">أطوال القطع تعتمد على اشتراطات الخطاطيف والتثبيت والوصلات والتكسيح في إصدار الكود المختار، وهذه الاشتراطات لم يتم التحقق منها بعد، لذلك لا تُعرض أطوال قطع ولا أوزان حديد، ويخلو الرسم وملف PDF من الجدول. أعداد الأسياخ وأقطارها وتباعد الكانات أعلاه لا تتأثر.</string>
+    <string name="beam_bbs_unavailable_members">غير مجدولة: %1$s</string>
     <string name="column_bbs_lap_not_issued_title">حديد الأعمدة: لا يوجد وصلة تراكب</string>
     <string name="column_bbs_lap_not_issued_body">طول وصلة التراكب دالة في مقاومة الخرسانة والحديد، والتصميم المحفوظ للعمود لا يسجل المقاومة التي صُمم بها. الأسياخ الرئيسية في هذا الجدول بطول دور واحد لكل سيخ، أي أن الحديد أقل بمقدار وصلة تراكب واحدة لكل سيخ. عدد الأسياخ وأقطارها والكانات لا تتأثر.</string>
+    <string name="slab_bbs_not_issued_title">جدول تسليح البلاطة غير مُصدَر لبلاطة محفوظة</string>
+    <string name="slab_bbs_not_issued_body">جدول تسليح البلاطة يخص بلاطة كاملة: يحتاج البحرين والغطاء وإعداد التكسيح الذي صُممت عليه، والسجلات المحفوظة أدناه لا تحملها، لذلك لا يُصدر لها جدول، ويقل حديد المشروع بمقدار حديدها حتى تُحفظ البلاطة مرة أخرى من صفحتها.</string>
+    <string name="slab_bbs_gap_row">%1$s: %2$s</string>
+    <string name="slab_bbs_gap_no_panel">سجلها المحفوظ بلا بحرين أو غطاء</string>
+    <string name="slab_bbs_gap_no_crank">سجلها المحفوظ أقدم من حفظ إعداد التكسيح</string>
+    <string name="slab_bbs_lap_not_issued_title">حديد البلاطة: لا يوجد وصلة تراكب</string>
+    <string name="slab_bbs_lap_not_issued_body">طول وصلة التراكب دالة في مقاومة الخرسانة والحديد، والتصميم المحفوظ للبلاطة لا يسجل المقاومة التي صُممت بها. أسياخها بطول البلاطة لكل سيخ، أي أن الحديد أقل بمقدار وصلة تراكب واحدة لكل سيخ. عدد الأسياخ وأقطارها وتباعدها لا تتأثر.</string>
+    <string name="slab_bbs_lap_members">بدون تراكب: %1$s</string>
     <string name="beam_section_unsafe">القطاع غير آمن</string>
     <string name="section_high_utilization">استغلال أعلى من 90%</string>
     <string name="beam_section_ideal">قطاع مثالي</string>

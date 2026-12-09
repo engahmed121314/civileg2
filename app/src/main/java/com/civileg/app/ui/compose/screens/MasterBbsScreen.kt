@@ -27,6 +27,7 @@ import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.domain.calculations.utils.BbsEntry
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.MasterBbsViewModel
+import com.civileg.app.viewmodel.SlabScheduleGapReason
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -39,8 +40,10 @@ fun MasterBbsScreen(
 ) {
     val allEntries by viewModel.bbsEntries.observeAsState(emptyList())
     val isLoading by viewModel.isLoading.observeAsState(false)
-    val beamsWithoutSchedule by viewModel.beamsWithoutSchedule.observeAsState(0)
+    val beamsWithoutSchedule by viewModel.beamsWithoutSchedule.observeAsState(emptyList())
     val columnsWithoutLap by viewModel.columnsWithoutLap.observeAsState(0)
+    val slabsWithoutSchedule by viewModel.slabsWithoutSchedule.observeAsState(emptyList())
+    val slabsWithoutLap by viewModel.slabsWithoutLap.observeAsState(emptyList())
     val designCount by viewModel.designCount.observeAsState(0)
     val errorMessage by viewModel.errorMessage.observeAsState()
 
@@ -87,12 +90,17 @@ fun MasterBbsScreen(
                     AppText(stringResource(R.string.mbbs_subtitle), style = MaterialTheme.typography.bodyMedium)
                 }
 
-                if (beamsWithoutSchedule > 0) {
+                if (beamsWithoutSchedule.isNotEmpty()) {
                     item {
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f))) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 AppText(stringResource(R.string.beam_bbs_unavailable_title), fontWeight = FontWeight.Bold)
                                 AppText(stringResource(R.string.beam_bbs_unavailable_body), style = MaterialTheme.typography.bodySmall)
+                                AppText(
+                                    stringResource(R.string.beam_bbs_unavailable_members, beamsWithoutSchedule.joinToString(", ")),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }
@@ -104,6 +112,44 @@ fun MasterBbsScreen(
                             Column(modifier = Modifier.padding(16.dp)) {
                                 AppText(stringResource(R.string.column_bbs_lap_not_issued_title), fontWeight = FontWeight.Bold)
                                 AppText(stringResource(R.string.column_bbs_lap_not_issued_body), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+
+                if (slabsWithoutSchedule.isNotEmpty()) {
+                    item {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f))) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                AppText(stringResource(R.string.slab_bbs_not_issued_title), fontWeight = FontWeight.Bold)
+                                AppText(stringResource(R.string.slab_bbs_not_issued_body), style = MaterialTheme.typography.bodySmall)
+                                slabsWithoutSchedule.forEach { gap ->
+                                    AppText(
+                                        stringResource(
+                                            R.string.slab_bbs_gap_row,
+                                            gap.name,
+                                            stringResource(slabGapReasonRes(gap.reason))
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (slabsWithoutLap.isNotEmpty()) {
+                    item {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f))) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                AppText(stringResource(R.string.slab_bbs_lap_not_issued_title), fontWeight = FontWeight.Bold)
+                                AppText(stringResource(R.string.slab_bbs_lap_not_issued_body), style = MaterialTheme.typography.bodySmall)
+                                AppText(
+                                    stringResource(R.string.slab_bbs_lap_members, slabsWithoutLap.joinToString(", ")),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }
@@ -124,7 +170,15 @@ fun MasterBbsScreen(
                         BbsListItem(entry)
                     }
                 } else {
-                    if (designCount == 0 || beamsWithoutSchedule == 0) {
+                    // A notice above that already names the members with no rows says everything a "no rows" line
+                    // would say, and printing both is a contradiction: the line reads as an empty project beside a
+                    // card listing the members that produced nothing. One condition, so the line prints only when
+                    // nothing above has explained the absence.
+                    val namedAbove = beamsWithoutSchedule.isNotEmpty() ||
+                        columnsWithoutLap > 0 ||
+                        slabsWithoutSchedule.isNotEmpty() ||
+                        slabsWithoutLap.isNotEmpty()
+                    if (!namedAbove) {
                         item {
                             Box(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
                                 AppText(stringResource(if (designCount == 0) R.string.mbbs_no_data else R.string.mbbs_no_schedule_rows), color = Color.Gray)
@@ -151,4 +205,10 @@ fun BbsListItem(entry: BbsEntry) {
             }
         }
     }
+}
+
+/** The row fact that stops a saved slab's project schedule, as the line the notice prints. */
+private fun slabGapReasonRes(reason: SlabScheduleGapReason): Int = when (reason) {
+    SlabScheduleGapReason.NO_PANEL -> R.string.slab_bbs_gap_no_panel
+    SlabScheduleGapReason.NO_CRANK_SETTING -> R.string.slab_bbs_gap_no_crank
 }
