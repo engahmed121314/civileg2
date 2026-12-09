@@ -1404,6 +1404,13 @@ class CalculatorEngine @Inject constructor(
             else -> SlendernessClass.Short
         }
         val isSlender = slendernessClass != SlendernessClass.Short
+        // ECP 203-2025 6-4-5-3 is the method for a building NOT laterally restrained: Madd = P delta_av (Eq 6-40) with
+        // delta_av = sum(delta)/n (Eq 6-41), n the number of columns in the storey and each delta that column's Eq 6-37
+        // value. This engine holds neither the storey column count nor a sibling column's delta, so an unbraced slender
+        // column is given the 6-4-5-2 member value below and the sway quantity is not computed at all. The result says
+        // that instead of passing on a number the code does not ask for: one row that did not run, with the reason in
+        // both languages and the clause named.
+        val swayMethodNotComputed = domainCode == DesignCode.ECP && isSlender && bracing == ColumnBracing.Unbraced
         // One statement of where He came from, used by the warnings and by the page's basis line.
         val heBasis = when {
             domainCode != DesignCode.ECP -> ""
@@ -1775,6 +1782,13 @@ class CalculatorEngine @Inject constructor(
             warn += com.civileg.app.domain.calculations.Warn(w, columnEnglishTwin(w, res.warningsEn?.getOrNull(i)))
         }
         extraWarnings.forEach { warn += com.civileg.app.domain.calculations.Warn(it, it) }
+        if (swayMethodNotComputed) {
+            warn += com.civileg.app.domain.calculations.Warn(
+                display = "الكود المصري 203-2025 البند 6-4-5-3: العمود مصرَّح بأنه غير مقيد جانبياً، فيسري عليه أسلوب المباني غير المقيدة، وفيه العزم الإضافي Madd = P × δav (المعادلة 6-40) حيث δav = مجموع δ مقسوماً على n (المعادلة 6-41)، و n هو عدد أعمدة الدور. لم يُحسب ذلك: الصفحة لا تأخذ عدد أعمدة الدور ولا انبعاج الأعمدة المجاورة، فالعزم الإضافي في هذه النتيجة هو قيمة البند 6-4-5-2 حيث δ = λ² t / 2000 (المعادلة 6-37-أ) وليس قيمة البند 6-4-5-3. الحكم مقيد بذلك وليس قبولاً مطلقاً.",
+                en = "ECP 203-2025 6-4-5-3: the column is declared unbraced, so the method for buildings not laterally restrained applies, with Madd = P x delta_av (Eq 6-40) and delta_av = sum(delta)/n (Eq 6-41), n the number of columns in the storey. That was not computed: the page takes no storey column count and no adjacent column's deflection, so the additional moment in this result is the 6-4-5-2 member value, delta = lambda^2 t / 2000 (Eq 6-37a), and not the 6-4-5-3 quantity. This verdict is qualified by that and is not a bare pass.",
+                basis = "ECP 203-2025 6-4-5-3"
+            )
+        }
         val warnDistinct = warn.distinctBy { it.display }
         val warnings = warnDistinct.map { it.display }
         val warningsEn = warnDistinct.map { it.en }
@@ -1809,6 +1823,16 @@ class CalculatorEngine @Inject constructor(
                     DesignSafetyCheck(
                         "Slender upper limit (Table 6-8); 6-4-5-ب relaxation to Table 6-9-أ not applied (primary moments from external loads, e/t not above 0.05, ultimate load within the tabulated ratio)",
                         slenderness, ecpMaxSlenderness, "", withinEcpMaxSlenderness
+                    ) else null,
+                // A row that did not run, not a note: the sway method the code names for this column was not computed,
+                // so no consumer may read this result as an unqualified pass. Never a fabricated pass or fail: notAssessed
+                // is the third state the checks card already prints as DID NOT RUN.
+                if (swayMethodNotComputed)
+                    DesignSafetyCheck(
+                        "Sway second-order method (ECP 203-2025 6-4-5-3, Eq 6-40 and 6-41): storey column count n and each column's delta",
+                        0.0, 0.0, "", false,
+                        notAssessed = true,
+                        reason = "ECP 203-2025 6-4-5-3 computes Madd = P x delta_av with delta_av = sum(delta)/n (Eq 6-41), n the number of columns in the storey and each delta that column's Eq 6-37 value. Neither n nor an adjacent column's delta is an input here, so this method did not run and the additional moment in this result is the 6-4-5-2 member value (Eq 6-37a)."
                     ) else null
             ),
             isSafe = isSafe,
