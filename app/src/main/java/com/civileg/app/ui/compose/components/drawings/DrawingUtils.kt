@@ -1518,10 +1518,11 @@ fun DrawScope.drawResultSummaryStrip(
         "CONC: %.2f m3".format(summary.concreteVolume),
         x + width * 0.38f, y + rowHeight + small * 1.05f, color, small
     )
-    drawTextAnnotated(
-        "STEEL: %.1f kg".format(summary.steelWeight),
-        x + width * 0.67f, y + rowHeight + small * 1.05f, color, small
-    )
+    // Only a figure whose own basis sentence describes a quantity is printed (DrawingResultSummary.steelIsQuantity);
+    // an indicative ratio or a per-metre figure leaves this cell empty rather than printing as if it were a total.
+    summary.steelLine?.let { steel ->
+        drawTextAnnotated(steel, x + width * 0.67f, y + rowHeight + small * 1.05f, color, small)
+    }
 }
 
 /**
@@ -1539,7 +1540,7 @@ fun DrawScope.drawSheetAnnotations(
     val blockWidth = cfg.titleBlockWidth
     val small = cfg.annotationTextSmall
     if (summary != null) {
-        val stripY = if (stackedSummary) y - small * 1.35f * SUMMARY_STRIP_ROWS - small * 0.4f else y - small * 2.7f
+        val stripY = if (stackedSummary) y - small * 1.35f * stackedSummaryStripRows(summary) - small * 0.4f else y - small * 2.7f
         drawResultSummaryStrip(
             summary = summary,
             x = x,
@@ -1577,12 +1578,8 @@ private fun DrawScope.drawStackedResultSummaryStrip(
 ) {
     val small = cfg.annotationTextSmall
     val rowHeight = small * 1.35f
-    val height = rowHeight * SUMMARY_STRIP_ROWS
     val statusColor = if (summary.listedChecksFailed || !summary.codeAcceptanceComplete) DrawingColorDefaults.UnsafeRed else if (summary.isSafe) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
     val pad = small * 0.4f
-
-    drawRect(Color(0x22FFFFFF), Offset(x, y), Size(width, height))
-    drawRect(borderColor, Offset(x, y), Size(width, height), style = Stroke(cfg.strokeTable))
 
     val status = if (summary.listedChecksFailed) "UNSAFE" else if (!summary.codeAcceptanceComplete) "UNVERIFIED" else if (summary.isSafe) "SAFE" else "UNSAFE"
     // Nov 29 rule: a check that is not computed is not counted or named on the sheet; the plain note carries it.
@@ -1591,22 +1588,28 @@ private fun DrawScope.drawStackedResultSummaryStrip(
     val checks = if (total == 0) "CHECKS: N/A"
         else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS"
     // One short line per row: the old two-row layout put STATUS, UTIL and CODE side by side and they overprinted each other.
-    val lines = listOf(
-        "STATUS: $status",
-        checks,
-        summary.utilizationText ?: "UTIL: ${summary.utilizationPercent}",
-        if (summary.designCodeLabel.isNotBlank()) "CODE: ${summary.designCodeLabel}" else "",
-        "CONC: %.2f m3".format(summary.concreteVolume),
-        "STEEL: %.1f kg".format(summary.steelWeight)
-    )
+    // The steel row exists only when the figure may be printed as a quantity, and the box is sized from the rows that are
+    // actually drawn, so an absent figure leaves no empty bordered row and the arrow above it keeps its place.
+    val lines = buildList {
+        add("STATUS: $status")
+        add(checks)
+        add(summary.utilizationText ?: "UTIL: ${summary.utilizationPercent}")
+        add(if (summary.designCodeLabel.isNotBlank()) "CODE: ${summary.designCodeLabel}" else "")
+        add("CONC: %.2f m3".format(summary.concreteVolume))
+        summary.steelLine?.let { add(it) }
+    }
+    val height = rowHeight * lines.size
+
+    drawRect(Color(0x22FFFFFF), Offset(x, y), Size(width, height))
+    drawRect(borderColor, Offset(x, y), Size(width, height), style = Stroke(cfg.strokeTable))
+
     lines.forEachIndexed { i, text ->
         if (i > 0) drawLine(borderColor, Offset(x, y + rowHeight * i), Offset(x + width, y + rowHeight * i), cfg.strokeDefault)
         drawTextAnnotated(text, x + pad, y + rowHeight * i + small * 1.05f, if (i == 0) statusColor else color, small, bold = i == 0)
     }
 }
 
-/** Rows in the result summary strip (one short text line per row). */
-const val SUMMARY_STRIP_ROWS = 6
+/** Sheet-block text and the strip row counts live beside the summary they describe, in DrawingResultSummary.kt. */
 
 
 /**
@@ -1630,26 +1633,12 @@ fun DrawScope.drawMeasuredSheetBlock(
     val small = cfg.annotationTextSmall
     val rowHeight = small * 1.35f
     val pad = small * 0.5f
-    val us = java.util.Locale.US
-    val lines = mutableListOf<Pair<String, Boolean>>() // text, bold/status row
     var statusColor = color
     if (summary != null) {
-        val status = if (summary.listedChecksFailed) "UNSAFE" else if (summary.acceptanceIncomplete) "UNVERIFIED" else if (summary.isSafe) "SAFE" else "UNSAFE"
         statusColor = if (summary.listedChecksFailed || !summary.codeAcceptanceComplete) DrawingColorDefaults.UnsafeRed
             else if (summary.isSafe) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
-        // Nov 29 rule: a check that is not computed is not counted or named on the sheet; the plain note carries it.
-    val total = summary.safetyChecks.size - summary.notAssessedCheckCount
-        val passed = total - summary.failedCheckCount
-        lines += "STATUS: $status" to true
-        lines += (if (total == 0) "CHECKS: N/A"
-            else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS") to false
-        lines += (summary.utilizationText ?: String.format(us, "UTIL: %.1f%%", summary.utilizationRatio * 100.0)) to false
-        lines += String.format(us, "CONC: %.2f m3", summary.concreteVolume) to false
-        lines += String.format(us, "STEEL: %.1f kg", summary.steelWeight) to false
     }
-    lines += "CivilEG - $drawingTitle" to true
-    if (designCode.isNotBlank()) lines += "CODE: $designCode" to false
-    lines += "SCALE: NTS" to false
+    val lines = sheetBlockLines(summary, drawingTitle, designCode)
 
     val paint = android.graphics.Paint().apply { textSize = small; isAntiAlias = true }
     val boldPaint = android.graphics.Paint().apply {

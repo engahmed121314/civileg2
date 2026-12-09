@@ -265,6 +265,8 @@ fun RetainingWallScreen(
                     )
                 }.getOrDefault(emptyList())
                 val scheduleSteelKg = bbsEntries.sumOf { it.totalWeightKg }.takeIf { bbsEntries.isNotEmpty() }
+                // One wall length for the schedule, the BOQ rows and the drawing, so the three cannot disagree.
+                val wallLengthM = wallLength.toDoubleOrNull() ?: 10.0
 
                 val ecoColor = when {
                     res.utilizationRatio > 1.0 -> Color.Red
@@ -356,7 +358,6 @@ fun RetainingWallScreen(
                     item { BbsTableCard(bbsEntries, title = "Retaining Wall Bar Bending Schedule") }
                 }
 
-                val wallLengthM = wallLength.toDoubleOrNull() ?: 10.0
                 val boqRows = runCatching {
                     BoqEstimator.retainingWallRows(
                         res, wallLengthM, "RW1",
@@ -516,7 +517,7 @@ fun RetainingWallScreen(
                                 maxBearingPressure = res.maxBearingPressure,
                                 allowableBearingPressure = 200.0,
                                 viewMode = selectedViewMode,
-                                resultSummary = retainingWallDrawingSummary(res),
+                                resultSummary = retainingWallDrawingSummary(res, wallLengthM, scheduleSteelKg),
                                 modifier = Modifier.fillMaxWidth()
                             )
                             }
@@ -566,7 +567,7 @@ fun RetainingWallScreen(
                         maxBearingPressure = res.maxBearingPressure,
                         allowableBearingPressure = 200.0,
                         viewMode = 0,
-                        resultSummary = retainingWallDrawingSummary(res),
+                        resultSummary = retainingWallDrawingSummary(res, wallLengthM, scheduleSteelKg),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

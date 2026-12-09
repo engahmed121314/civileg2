@@ -452,15 +452,4 @@ fun ProfessionalCombinedFootingDrawing(
     }
 }
 
-/** Greedy word wrap by character count (pure, unit-tested). */
-internal fun wrapNote(text: String, maxChars: Int): List<String> {
-    val out = mutableListOf<String>()
-    var cur = StringBuilder()
-    for (word in text.split(' ')) {
-        if (cur.isNotEmpty() && cur.length + 1 + word.length > maxChars) { out.add(cur.toString()); cur = StringBuilder() }
-        if (cur.isNotEmpty()) cur.append(' ')
-        cur.append(word)
-    }
-    if (cur.isNotEmpty()) out.add(cur.toString())
-    return out
-}
+/* wrapNote lives beside the sheet block text, in DrawingResultSummary.kt. */
