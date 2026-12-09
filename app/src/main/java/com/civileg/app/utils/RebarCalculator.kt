@@ -113,6 +113,8 @@ object RebarCalculator {
         val coverToBarCenter: Double,
         val isAcceptable: Boolean,
         val limitingCrackWidth: Double,
+        /** The code the width was computed under. The sheet prints this, not the page's selector. */
+        val code: DesignCode,
         val notes: List<String>
     )
 
@@ -690,8 +692,12 @@ object RebarCalculator {
     // ══════════════════════════════════════════════════════════════
 
     /**
-     * Simplified crack width calculation.
-     * wk = 3.4 * εm * acr
+     * Crack width, computed under ECP 203 only.
+     *
+     * wk = 3.4 * εm * acr, with the spacing and diameter limits below taken from the same code's crack control
+     * table. ACI 318 and SBC 304 crack control are not implemented here: their rules are different (ACI 318 24.3.2
+     * sizes the spacing from the service stress and the cover, it does not compute a width), so this function does
+     * not accept a code and the result carries ECP 203 whatever the page's selector says.
      *
      * where:
      *   εm = mean steel strain allowing for tension stiffening
@@ -764,6 +770,7 @@ object RebarCalculator {
             coverToBarCenter = coverToBarCenter,
             isAcceptable = isAcceptable,
             limitingCrackWidth = limitingWidth,
+            code = DesignCode.ECP_203,
             notes = notes
         )
     }

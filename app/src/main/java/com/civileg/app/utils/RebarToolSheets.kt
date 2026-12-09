@@ -145,7 +145,7 @@ object RebarToolSheets {
             val a = solved.crackArgs
             if (r == null || a == null) null else ElementDxfDrawings.rebarCrackSheet(
                 title = "CRACK WIDTH",
-                codeLabel = "THE CODE THE PAGE SELECTED",
+                codeLabel = codeLabel(r.code),
                 diameterMm = a.diameterMm,
                 crackWidthMm = r.crackWidth,
                 limitingWidthMm = r.limitingCrackWidth,
