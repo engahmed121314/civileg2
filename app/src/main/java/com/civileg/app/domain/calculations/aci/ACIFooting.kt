@@ -6,6 +6,7 @@ import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.ReinforcementResult
+import com.civileg.app.domain.entities.ServiceLoads
 import com.civileg.app.domain.entities.ShearCheckResult
 import kotlin.math.*
 
@@ -23,19 +24,21 @@ class ACIFooting : FootingDesign {
         fy: Double,
         columnWidth: Double,
         columnDepth: Double,
-        axialLoad: Double,
+        deadLoad: Double,
+        liveLoad: Double,
         momentX: Double,
         momentY: Double,
         soilBearingCapacity: Double,
         footingDepth: Double,
         loadCombination: LoadCombination,
-        constraints: BoundaryConstraints,
-        serviceAxialLoad: Double?
+        constraints: BoundaryConstraints
     ): FootingDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("columnWidth", columnWidth)
         InputGuard.positive("columnDepth", columnDepth)
+        InputGuard.positive("deadLoad", deadLoad)
+        InputGuard.nonNegative("liveLoad", liveLoad)
         InputGuard.positive("soilBearingCapacity", soilBearingCapacity)
         InputGuard.positive("footingDepth", footingDepth)
         val warnings = mutableListOf<String>()
@@ -46,12 +49,18 @@ class ACIFooting : FootingDesign {
             warnings.add("ACI 318: Minimum footing thickness is 300mm")
         }
 
-        // 2. تحويل الأحمال للخدمة (لحساب أبعاد القاعدة)
+        // 2. حمل الخدمة من الحملين المُدخلين، والحمل التصميمي منهما إلى الأمام — لا قسمة على معامل
+        val loads = ServiceLoads(deadLoad, liveLoad)
+        val P_service = loads.total
+        // Strength checks run on the factored load this code makes from the same two numbers. ACI keeps 1.2D + 1.6L,
+        // the repo's pair: no ACI copy is held, so no clause is cited for it. It is an output of the split, not an input.
+        val axialLoad = loadCombination.factored(DesignCode.ACI, loads)
+        // Moments: the parameter is a total, not a service value, and this divides it to get one. That is the same
+        // construction this change removed for the axial load, kept only because no page collects a footing moment
+        // (the entry point calls this with 0.0), so no user is behind the division yet. If a footing moment field
+        // ever appears it must be split into D and L moments the same way the axial load now is, never divided
+        // back out of a total.
         val factor = loadCombination.getFactorForCode(DesignCode.ACI)
-        require(serviceAxialLoad == null || (momentX == 0.0 && momentY == 0.0)) {
-            "Moments are not supported together with an entered service load: the service and factored moment components are not available, and dividing by a load factor is not a grounded conversion."
-        }
-        val P_service = serviceAxialLoad ?: (axialLoad / factor)
         val Mx_service = momentX / factor
         val My_service = momentY / factor
 
@@ -105,7 +114,7 @@ class ACIFooting : FootingDesign {
         }
 
         // Factored soil pressure for flexure and one-way shear design (ultimate level)
-        val q_factored = if (serviceAxialLoad != null && A_actual > 0) axialLoad / A_actual else q_avg * factor
+        val q_factored = if (A_actual > 0) axialLoad / A_actual else 0.0
 
         // 8. السمك الفعال
         val d = footingDepth - getMinCover() - 10.0
@@ -351,8 +360,10 @@ class ACIFooting : FootingDesign {
     override fun designCombinedFooting(
         fcu: Double,
         fy: Double,
-        axialLoad1: Double,
-        axialLoad2: Double,
+        deadLoad1: Double,
+        liveLoad1: Double,
+        deadLoad2: Double,
+        liveLoad2: Double,
         distanceBetweenColumns: Double,
         soilBearingCapacity: Double,
         footingDepth: Double,
@@ -364,7 +375,13 @@ class ACIFooting : FootingDesign {
     ): FootingDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
-        InputGuard.atLeastOne("axialLoad1" to axialLoad1, "axialLoad2" to axialLoad2)
+        // Both columns carry their own split. A zero dead load is refused rather than read as "no load": on this
+        // input contract a zero is indistinguishable from a field the user left blank, and the old atLeastOne
+        // relaxation let one column's load stand in for a missing one.
+        InputGuard.positive("deadLoad1", deadLoad1)
+        InputGuard.nonNegative("liveLoad1", liveLoad1)
+        InputGuard.positive("deadLoad2", deadLoad2)
+        InputGuard.nonNegative("liveLoad2", liveLoad2)
         InputGuard.positive("distanceBetweenColumns", distanceBetweenColumns)
         InputGuard.positive("soilBearingCapacity", soilBearingCapacity)
         InputGuard.positive("footingDepth", footingDepth)
@@ -374,9 +391,14 @@ class ACIFooting : FootingDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         val code = DesignCode.ACI
-        val factor = loadCombination.getFactorForCode(code)
-        val p1Working = axialLoad1 / factor
-        val p2Working = axialLoad2 / factor
+        // Service loads place the resultant and size the plan; the factored loads the statics run on come forward
+        // from the same four numbers (ACI 318: 1.2D + 1.6L, the repo's pair). Nothing is divided back.
+        val loads1 = ServiceLoads(deadLoad1, liveLoad1)
+        val loads2 = ServiceLoads(deadLoad2, liveLoad2)
+        val p1Working = loads1.total
+        val p2Working = loads2.total
+        val axialLoad1 = loadCombination.factored(code, loads1)
+        val axialLoad2 = loadCombination.factored(code, loads2)
         val totalWorkingLoad = p1Working + p2Working
 
         // ── Step 1: resultant of (working) column loads, from column 1 centerline ──

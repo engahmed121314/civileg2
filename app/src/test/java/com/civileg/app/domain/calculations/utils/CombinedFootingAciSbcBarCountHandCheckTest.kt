@@ -54,8 +54,8 @@ class CombinedFootingAciSbcBarCountHandCheckTest {
     private val engine = CalculatorEngine(mockk(relaxed = true))
 
     private fun design(code: DesignCode) = when (code) {
-        DesignCode.ACI -> ACIFooting().designCombinedFooting(30.0, 400.0, 1500.0, 1000.0, 3000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0)
-        else -> SBCFooting().designCombinedFooting(30.0, 400.0, 1500.0, 1000.0, 3000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0)
+        DesignCode.ACI -> ACIFooting().designCombinedFooting(30.0, 400.0, 1500.0 / 2.8, 1500.0 / 2.8, 1000.0 / 2.8, 1000.0 / 2.8, 3000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0)
+        else -> SBCFooting().designCombinedFooting(30.0, 400.0, 1500.0 / 3.1, 1500.0 / 3.1, 1000.0 / 3.1, 1000.0 / 3.1, 3000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0)
     }
 
     private fun checkSbcEngine() {
@@ -100,9 +100,13 @@ class CombinedFootingAciSbcBarCountHandCheckTest {
     }
 
     private fun checkScreen(code: DesignCode) {
+        // The same D.L. / L.L. split the engine design above uses: the code's own average factor, ACI (1.2 + 1.6) / 2 = 1.4,
+        // SBC (1.4 + 1.7) / 2 = 1.55, so a halved split of 1500 / 1000 kN reproduces the 1500 / 1000 kN factored loads and
+        // the 1071.4 / 714.3 kN (ACI) and 967.7 / 645.2 kN (SBC) working loads these counts were pinned on.
+        val f = if (code == DesignCode.ACI) 2.8 else 3.1
         val s = engine.calculateFooting(
-            CalculatorEngine.FootingType.COMBINED, 1500.0, 30.0, 400.0, 200.0, 400.0, 400.0, code,
-            p2 = 1000.0, distance = 3000.0
+            CalculatorEngine.FootingType.COMBINED, 1500.0 / f, 1500.0 / f, 30.0, 400.0, 200.0, 400.0, 400.0, code,
+            deadLoad2 = 1000.0 / f, liveLoad2 = 1000.0 / f, distance = 3000.0
         )
         val sbc = code == DesignCode.SBC  // factor 1.55: B = 1900, see SBC LANE above
         assertEquals(if (sbc) 16 else 17, s.barsX)

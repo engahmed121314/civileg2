@@ -12,22 +12,32 @@ import com.civileg.app.domain.entities.ShearCheckResult
 interface FootingDesign {
     
     /**
-     * تصميم قاعدة منفصلة تحت عمود مع مراعاة حدود الجار
+     * تصميم قاعدة منفصلة تحت عمود مع مراعاة حدود الجار.
+     *
+     * Loads are the two service loads the page collects, dead and live, in kN. The service load the plan and the
+     * bearing check use is their sum, D.L. + L.L., and the factored load the strength checks use is built forward
+     * from them by the selected code's combination ([LoadCombination.factored]). Neither is derived from the other
+     * and neither is recovered by dividing a factored load: there is no factored load on this interface.
+     *
+     * A call without a dead load refuses ([ServiceLoads] guard); a call that leaves either half out is refused by
+     * the page's own input contract before it reaches here.
      */
     fun designIsolatedFooting(
         fcu: Double,
         fy: Double,
         columnWidth: Double,      // mm
         columnDepth: Double,      // mm
-        axialLoad: Double,        // kN
-        momentX: Double,          // kN.m
-        momentY: Double,          // kN.m
+        deadLoad: Double,         // kN, D.L. service load entered on the page
+        liveLoad: Double,         // kN, L.L. service load entered on the page
+        /** kN.m. Still a factored-level moment: no page collects moments, so a service moment has no input yet and
+         *  the engines reach it as moment / combination factor. That division is not grounded and is named in the
+         *  change report; it needs service moment inputs before an isolated-footing-under-moment page ships. */
+        momentX: Double,
+        momentY: Double,
         soilBearingCapacity: Double, // kPa
         footingDepth: Double,     // mm
         loadCombination: LoadCombination,
-        constraints: BoundaryConstraints = BoundaryConstraints(),
-        /** Explicit unfactored (service) column load in kN. When null the legacy conversion axialLoad / combination factor is used. */
-        serviceAxialLoad: Double? = null
+        constraints: BoundaryConstraints = BoundaryConstraints()
     ): FootingDesignResult
 
     /**
@@ -56,13 +66,19 @@ interface FootingDesign {
     ): ReinforcementResult
 
     /**
-     * تصميم قاعدة مشتركة لعمودين
+     * تصميم قاعدة مشتركة لعمودين.
+     *
+     * Each column carries its own D.L. and L.L. in kN: four numbers, because the two columns do not share a load
+     * split. The service loads that place the resultant and size the plan are D.L. + L.L. per column; the factored
+     * loads the strength checks use come forward from the same four numbers by the selected code's combination.
      */
     fun designCombinedFooting(
         fcu: Double,
         fy: Double,
-        axialLoad1: Double,
-        axialLoad2: Double,
+        deadLoad1: Double,             // kN, D.L. on column 1
+        liveLoad1: Double,             // kN, L.L. on column 1
+        deadLoad2: Double,             // kN, D.L. on column 2
+        liveLoad2: Double,             // kN, L.L. on column 2
         distanceBetweenColumns: Double, // mm
         soilBearingCapacity: Double,
         footingDepth: Double,

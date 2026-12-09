@@ -117,13 +117,7 @@ class SBCFootingColumnTest {
 
     @Test
     fun `isolated footing - normal case returns valid result`() {
-        val result = footing.designIsolatedFooting(
-            FCU, FY, COLUMN_WIDTH, COLUMN_DEPTH,
-            AXIAL_LOAD, 0.0, 0.0,
-            SOIL_CAPACITY, FOOTING_DEPTH,
-            LoadCombination.DEAD_LIVE,
-            BoundaryConstraints()
-        )
+        val result = footing.designIsolatedFooting(FCU, FY, COLUMN_WIDTH, COLUMN_DEPTH, AXIAL_LOAD / 3.1, AXIAL_LOAD / 3.1, 0.0, 0.0, SOIL_CAPACITY, FOOTING_DEPTH, LoadCombination.DEAD_LIVE, BoundaryConstraints())
         assertNotNull(result)
         assertTrue(result.requiredWidth > 0)
         assertTrue(result.requiredLength > 0)
@@ -132,58 +126,30 @@ class SBCFootingColumnTest {
 
     @Test
     fun `isolated footing - soil pressure below capacity for safe design`() {
-        val result = footing.designIsolatedFooting(
-            FCU, FY, COLUMN_WIDTH, COLUMN_DEPTH,
-            800.0, 0.0, 0.0,  // moderate load
-            300.0, FOOTING_DEPTH,  // high soil capacity
-            LoadCombination.DEAD_LIVE,
-            BoundaryConstraints()
-        )
+        val result = footing.designIsolatedFooting(FCU, FY, COLUMN_WIDTH, COLUMN_DEPTH, 800.0 / 3.1, 800.0 / 3.1, 0.0, 0.0, // moderate load
+            300.0, FOOTING_DEPTH, // high soil capacity
+            LoadCombination.DEAD_LIVE, BoundaryConstraints())
         assertTrue("Soil pressure should be below capacity", result.soilPressure <= 300.0 * 1.1)
     }
 
     @Test
     fun `isolated footing - punching shear check populated`() {
-        val result = footing.designIsolatedFooting(
-            FCU, FY, COLUMN_WIDTH, COLUMN_DEPTH,
-            AXIAL_LOAD, 0.0, 0.0,
-            SOIL_CAPACITY, FOOTING_DEPTH,
-            LoadCombination.DEAD_LIVE,
-            BoundaryConstraints()
-        )
+        val result = footing.designIsolatedFooting(FCU, FY, COLUMN_WIDTH, COLUMN_DEPTH, AXIAL_LOAD / 3.1, AXIAL_LOAD / 3.1, 0.0, 0.0, SOIL_CAPACITY, FOOTING_DEPTH, LoadCombination.DEAD_LIVE, BoundaryConstraints())
         assertNotNull(result.punchingShearCheck)
         assertTrue(result.punchingShearCheck.criticalPerimeter > 0)
     }
 
     @Test
     fun `isolated footing - larger load results in larger footing`() {
-        val light = footing.designIsolatedFooting(
-            FCU, FY, COLUMN_WIDTH, COLUMN_DEPTH,
-            800.0, 0.0, 0.0,
-            SOIL_CAPACITY, FOOTING_DEPTH,
-            LoadCombination.DEAD_LIVE,
-            BoundaryConstraints()
-        )
-        val heavy = footing.designIsolatedFooting(
-            FCU, FY, COLUMN_WIDTH, COLUMN_DEPTH,
-            3000.0, 0.0, 0.0,
-            SOIL_CAPACITY, FOOTING_DEPTH,
-            LoadCombination.DEAD_LIVE,
-            BoundaryConstraints()
-        )
+        val light = footing.designIsolatedFooting(FCU, FY, COLUMN_WIDTH, COLUMN_DEPTH, 800.0 / 3.1, 800.0 / 3.1, 0.0, 0.0, SOIL_CAPACITY, FOOTING_DEPTH, LoadCombination.DEAD_LIVE, BoundaryConstraints())
+        val heavy = footing.designIsolatedFooting(FCU, FY, COLUMN_WIDTH, COLUMN_DEPTH, 3000.0 / 3.1, 3000.0 / 3.1, 0.0, 0.0, SOIL_CAPACITY, FOOTING_DEPTH, LoadCombination.DEAD_LIVE, BoundaryConstraints())
         assertTrue("Larger load → larger footing area",
             heavy.requiredWidth * heavy.requiredLength > light.requiredWidth * light.requiredLength)
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun `isolated footing - zero fcu throws`() {
-        footing.designIsolatedFooting(
-            0.0, FY, COLUMN_WIDTH, COLUMN_DEPTH,
-            AXIAL_LOAD, 0.0, 0.0,
-            SOIL_CAPACITY, FOOTING_DEPTH,
-            LoadCombination.DEAD_LIVE,
-            BoundaryConstraints()
-        )
+        footing.designIsolatedFooting(0.0, FY, COLUMN_WIDTH, COLUMN_DEPTH, AXIAL_LOAD / 3.1, AXIAL_LOAD / 3.1, 0.0, 0.0, SOIL_CAPACITY, FOOTING_DEPTH, LoadCombination.DEAD_LIVE, BoundaryConstraints())
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -309,12 +275,7 @@ class SBCFootingColumnTest {
 
     @Test
     fun `combined footing - normal case returns valid result`() {
-        val result = footing.designCombinedFooting(
-            FCU, FY, 1500.0, 1000.0, 5000.0,
-            SOIL_CAPACITY, FOOTING_DEPTH,
-            LoadCombination.DEAD_LIVE,
-            COLUMN_WIDTH, COLUMN_DEPTH, COLUMN_WIDTH, COLUMN_DEPTH
-        )
+        val result = footing.designCombinedFooting(FCU, FY, 1500.0 / 3.1, 1500.0 / 3.1, 1000.0 / 3.1, 1000.0 / 3.1, 5000.0, SOIL_CAPACITY, FOOTING_DEPTH, LoadCombination.DEAD_LIVE, COLUMN_WIDTH, COLUMN_DEPTH, COLUMN_WIDTH, COLUMN_DEPTH)
         assertNotNull(result)
         assertTrue(result.requiredWidth > 0)
         assertTrue(result.requiredLength > 0)
@@ -322,12 +283,7 @@ class SBCFootingColumnTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun `combined footing - zero fcu throws`() {
-        footing.designCombinedFooting(
-            0.0, FY, 1500.0, 1000.0, 5000.0,
-            SOIL_CAPACITY, FOOTING_DEPTH,
-            LoadCombination.DEAD_LIVE,
-            COLUMN_WIDTH, COLUMN_DEPTH, COLUMN_WIDTH, COLUMN_DEPTH
-        )
+        footing.designCombinedFooting(0.0, FY, 1500.0 / 3.1, 1500.0 / 3.1, 1000.0 / 3.1, 1000.0 / 3.1, 5000.0, SOIL_CAPACITY, FOOTING_DEPTH, LoadCombination.DEAD_LIVE, COLUMN_WIDTH, COLUMN_DEPTH, COLUMN_WIDTH, COLUMN_DEPTH)
     }
 
     // ══════════════════════════════════════════════════════════════════════

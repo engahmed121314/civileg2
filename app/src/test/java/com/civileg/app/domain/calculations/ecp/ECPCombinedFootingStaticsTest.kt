@@ -10,7 +10,8 @@ class ECPCombinedFootingStaticsTest {
 
     private fun run(p1: Double, p2: Double, dist: Double = 4000.0, t: Double = 700.0) = engine.design(
         p1 = p1, p2 = p2, col1Width = 400.0, col1Depth = 400.0, col2Width = 400.0, col2Depth = 400.0,
-        distanceBetweenColumns = dist, soilBearingCapacity = 200.0, footingThickness = t, fcu = 25.0, fy = 400.0
+        distanceBetweenColumns = dist, soilBearingCapacity = 200.0, footingThickness = t, fcu = 25.0, fy = 400.0,
+        serviceP1 = p1 / 1.5, serviceP2 = p2 / 1.5
     )
 
     @Test
@@ -31,7 +32,8 @@ class ECPCombinedFootingStaticsTest {
     fun footingWeightAboveAllowableBearingIsRejected() {
         engine.design(
             p1 = 500.0, p2 = 600.0, col1Width = 300.0, col1Depth = 300.0, col2Width = 300.0, col2Depth = 300.0,
-            distanceBetweenColumns = 4000.0, soilBearingCapacity = 10.0, footingThickness = 800.0, fcu = 25.0, fy = 400.0
+            distanceBetweenColumns = 4000.0, soilBearingCapacity = 10.0, footingThickness = 800.0, fcu = 25.0, fy = 400.0,
+            serviceP1 = 500.0 / 1.5, serviceP2 = 600.0 / 1.5
         )
     }
 }

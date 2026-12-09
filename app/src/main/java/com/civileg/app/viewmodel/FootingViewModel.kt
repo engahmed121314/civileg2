@@ -1,6 +1,8 @@
 package com.civileg.app.viewmodel
 
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.LoadCombination
+import com.civileg.app.domain.entities.ServiceLoads
 
 import android.content.Context
 import androidx.lifecycle.LiveData
@@ -54,7 +56,8 @@ class FootingViewModel @Inject constructor(
     /** Everything the shown result was solved with. BOQ, PDF and save read this, never live UI fields. */
     data class FootingSolvedInputs(
         val type: CalculatorEngine.FootingType,
-        val pu: Double, val ps: Double?, val pu2: Double, val distanceMm: Double,
+        /** The two service loads the page entered, kN: dead and live for column 1, and the same for column 2 of a combined footing. */
+        val deadLoad: Double, val liveLoad: Double, val deadLoad2: Double, val liveLoad2: Double, val distanceMm: Double,
         val fcu: Double, val fy: Double, val soil: Double,
         val colB: Double, val colT: Double,
         val code: DesignCode,
@@ -69,8 +72,8 @@ class FootingViewModel @Inject constructor(
 
     fun calculateFooting(
         type: CalculatorEngine.FootingType,
-        p: Double,
-        ps: Double?,
+        deadLoad: Double,
+        liveLoad: Double,
         fcu: Double,
         fy: Double,
         soil: Double,
@@ -79,7 +82,8 @@ class FootingViewModel @Inject constructor(
         code: DesignCode,
         preferredDiameter: Int,
         preferredSpacing: Double,
-        p2: Double,
+        deadLoad2: Double,
+        liveLoad2: Double,
         distance: Double,
         maxLeft: Double?,
         maxRight: Double?,
@@ -90,7 +94,8 @@ class FootingViewModel @Inject constructor(
         /** Combined footing depth, mm, from the screen's thickness field. */
         combinedThickness: Double = 600.0
     ) {
-        InputGuard.positive("p", p)
+        InputGuard.positive("deadLoad", deadLoad)
+        InputGuard.nonNegative("liveLoad", liveLoad)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("soil", soil)
@@ -108,8 +113,8 @@ class FootingViewModel @Inject constructor(
             try {
                 val res = calculatorEngine.calculateFooting(
                     type = type,
-                    p = p,
-                    ps = ps,
+                    deadLoad = deadLoad,
+                    liveLoad = liveLoad,
                     fcu = fcu,
                     fy = fy,
                     soil = soil,
@@ -118,7 +123,8 @@ class FootingViewModel @Inject constructor(
                     code = code,
                     preferredDiameter = preferredDiameter,
                     preferredSpacing = preferredSpacing,
-                    p2 = p2,
+                    deadLoad2 = deadLoad2,
+                    liveLoad2 = liveLoad2,
                     distance = distance,
                     maxLeft = maxLeft,
                     maxRight = maxRight,
@@ -127,13 +133,13 @@ class FootingViewModel @Inject constructor(
                 
                 // Validate Footing
                 val report = CalculationValidator.validate(res)
-                val dlReport = CalculationValidator.inspectDeadLoadConsistency("FOOTING", mapOf("width" to colB, "depth" to colT), p)
+                val dlReport = CalculationValidator.inspectDeadLoadConsistency("FOOTING", mapOf("width" to colB, "depth" to colT), deadLoad)
                 
                 val combinedWarnings = report.warnings + dlReport.warnings
                 _validationReport.value = report.copy(warnings = combinedWarnings)
                 
                 _solvedInputs.value = FootingSolvedInputs(
-                    type, p, ps, p2, distance, fcu, fy, soil, colB, colT, code,
+                    type, deadLoad, liveLoad, deadLoad2, liveLoad2, distance, fcu, fy, soil, colB, colT, code,
                     preferredDiameter, preferredSpacing, maxLeft, maxRight,
                     excavationDepthM, workingSpaceM, blindingThicknessM, column
                 )
@@ -306,12 +312,20 @@ class FootingViewModel @Inject constructor(
                     // Basis, stated because the number alone misdescribes itself: the entered Pu is the FACTORED load on every type. The single
                     // footing uses it for strength and takes Ps for the plan and bearing; the combined footing now hands it to the engine as
                     // factored too (before that change the combined design multiplied it by 1.5 a second time). Ps stays the unfactored load.
-                    (if (isCombined) "Entered axial load Pu1 (factored)" else "Entered axial load Pu (factored)")
-                        to "${String.format("%.1f", solved.pu)} kN",
-                    "Entered service load Ps (service)" to (solved.ps?.let { "${String.format("%.1f", it)} kN" } ?: "not entered (combined or legacy record: basis unknown)")
+                    // The two entered service loads, both halves, and the two values the design derives from them. The old lines printed
+                    // a factored Pu as if it were the entered load and a Ps that the combined path never collected at all.
+                    (if (isCombined) "Entered dead load D.L.1" else "Entered dead load D.L.")
+                        to "${String.format("%.1f", solved.deadLoad)} kN",
+                    (if (isCombined) "Entered live load L.L.1" else "Entered live load L.L.")
+                        to "${String.format("%.1f", solved.liveLoad)} kN",
+                    "Service load Ps = D.L. + L.L." to "${String.format("%.1f", solved.deadLoad + solved.liveLoad)} kN",
+                    "Factored load Pu from D.L. + L.L. (${codeName})" to
+                        "${String.format("%.1f", LoadCombination.DEAD_LIVE.factored(solved.code, ServiceLoads(solved.deadLoad, solved.liveLoad)))} kN"
                 ) + (if (isCombined) mapOf(
-                    // The second column load drives the combined design (resultant position, plan length, hogging moment) and was never printed.
-                    "Entered axial load Pu2 (factored)" to "${String.format("%.1f", solved.pu2)} kN"
+                    // The second column's split drives the combined design (resultant position, plan length, hogging moment) and was never printed.
+                    "Entered dead load D.L.2" to "${String.format("%.1f", solved.deadLoad2)} kN",
+                    "Entered live load L.L.2" to "${String.format("%.1f", solved.liveLoad2)} kN",
+                    "Service load Ps2 = D.L.2 + L.L.2" to "${String.format("%.1f", solved.deadLoad2 + solved.liveLoad2)} kN"
                 ) else emptyMap())
                 val resultsMap = mapOf(
                     "Reinforcement" to res.reinforcementBottom.barString,

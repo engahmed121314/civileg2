@@ -108,7 +108,7 @@ fun Plan2DScreen(
                     FilterChip(
                         selected = kind == PlanElementKind.FOOTING && selectedId == t.id,
                         onClick = { viewModel.selectType(PlanElementKind.FOOTING, t.id) },
-                        label = { Text("\u2066" + stringResource(R.string.plan2d_chip_footing, t.id, t.pKn.toInt().toString()) + "\u2069") }
+                        label = { Text("\u2066" + stringResource(R.string.plan2d_chip_footing, t.id, t.deadKn.toInt().toString(), t.liveKn.toInt().toString()) + "\u2069") }
                     )
                 }
             }
@@ -173,8 +173,8 @@ private fun TypeEditor(
 ) {
     var b by remember { mutableStateOf("300") }
     var d by remember { mutableStateOf("600") }
-    var pu by remember { mutableStateOf("1200") }
-    var ps by remember { mutableStateOf("850") }
+    var dl by remember { mutableStateOf("700") }
+    var ll by remember { mutableStateOf("500") }
     var soil by remember { mutableStateOf("150") }
     var fcu by remember { mutableStateOf("30") }
     var fy by remember { mutableStateOf("400") }
@@ -186,10 +186,10 @@ private fun TypeEditor(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             num(b, stringResource(R.string.plan2d_f_b), Modifier.weight(1f)) { b = it }
             num(d, stringResource(R.string.plan2d_f_h), Modifier.weight(1f)) { d = it }
-            num(pu, stringResource(R.string.plan2d_f_pu), Modifier.weight(1f)) { pu = it }
+            num(dl, stringResource(R.string.plan2d_f_dl), Modifier.weight(1f)) { dl = it }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            num(ps, stringResource(R.string.plan2d_f_service), Modifier.weight(1f)) { ps = it }
+            num(ll, stringResource(R.string.plan2d_f_ll), Modifier.weight(1f)) { ll = it }
             num(soil, stringResource(R.string.plan2d_f_soil), Modifier.weight(1f)) { soil = it }
             num(fcu, stringResource(R.string.plan2d_f_fcu), Modifier.weight(1f)) { fcu = it }
             num(fy, stringResource(R.string.plan2d_f_fy), Modifier.weight(1f)) { fy = it }
@@ -201,13 +201,16 @@ private fun TypeEditor(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick = {
-                val v = listOf(b, d, pu, fcu, fy).map { it.toDoubleOrNull() }
+                val v = listOf(b, d, dl, fcu, fy).map { it.toDoubleOrNull() }
                 if (v.any { it == null || it <= 0.0 }) err = errColumn
                 else { err = null; onAddColumn(ColumnTypeDef(nextColumnId, nextColumnId, v[0]!!, v[1]!!, v[2]!!, v[3]!!, v[4]!!, code)) }
             }) { Text(stringResource(R.string.plan2d_add_column_type)) }
             OutlinedButton(onClick = {
-                val v = listOf(b, d, pu, ps, soil, fcu, fy).map { it.toDoubleOrNull() }
-                if (v.any { it == null || it <= 0.0 }) err = errFooting
+                // D.L. and L.L. are both required: a blank is refused, never read as zero. L.L. may be zero; D.L. may not.
+                val v = listOf(b, d, dl, ll, soil, fcu, fy).map { it.toDoubleOrNull() }
+                val bad = v.any { it == null } || v[0]!! <= 0.0 || v[1]!! <= 0.0 || v[2]!! <= 0.0 ||
+                    v[3]!! < 0.0 || v[4]!! <= 0.0 || v[5]!! <= 0.0 || v[6]!! <= 0.0
+                if (bad) err = errFooting
                 else { err = null; onAddFooting(FootingTypeDef(nextFootingId, nextFootingId, v[2]!!, v[3]!!, v[4]!!, v[0]!!, v[1]!!, v[5]!!, v[6]!!, code)) }
             }) { Text(stringResource(R.string.plan2d_add_footing_type)) }
         }

@@ -31,7 +31,7 @@ object TrialRunManager {
         val footingEngine = ECPFooting()
         val footing = footingEngine.designIsolatedFooting(
             fcu = 25.0, fy = 360.0, columnWidth = 300.0, columnDepth = 600.0,
-            axialLoad = 1200.0, momentX = 0.0, momentY = 0.0,
+            deadLoad = 700.0, liveLoad = 500.0, momentX = 0.0, momentY = 0.0,
             soilBearingCapacity = 200.0, footingDepth = 600.0,
             loadCombination = LoadCombination.DEAD_LIVE,
             constraints = BoundaryConstraints(maxLeft = null, maxRight = null, maxTop = null, maxBottom = null)
