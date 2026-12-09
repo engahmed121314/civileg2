@@ -49,7 +49,6 @@ import com.civileg.app.ui.compose.components.drawings.ProfessionalFootingDrawing
 import com.civileg.app.ui.compose.components.drawings.ProfessionalCombinedFootingDrawing
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.viewmodel.ProjectViewModel
-import com.civileg.app.viewmodel.CombinedFootingViewModel
 import com.civileg.app.utils.LocaleHelper
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
