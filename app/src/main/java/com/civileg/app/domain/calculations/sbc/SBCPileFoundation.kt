@@ -268,10 +268,17 @@ class SBCPileFoundation : PileFoundationDesign {
         // PILE-02: spacing below the printed minimum keeps the page out of SAFE (the warning text stays).
         val overallSafe = axialOk && lateralOk && (settlement.computed && settlement.isOk) && pileReinf.isSafe &&
             !capModelNA && capResult.punchingShearOk && capResult.beamShearOk && !capResult.flexureOverReinforced &&
+            capResult.pilePunchingOk &&
             concreteUtil <= 1.0 &&
             inputPrompts.isEmpty() && !com.civileg.app.domain.pileSpacingBlocksSafety(input)
         if (capResult.flexureOverReinforced) warnings.add(
             "Cap flexure: still over-reinforced at the 2500 mm thickness limit; the section cannot be reinforced within the singly-reinforced limit (SBC 304 / ACI 318-14 Rn method). No cap steel is issued - increase the cap thickness or the concrete strength."
+        )
+        // PILE-CHK-3: a numeric pile punching failure is stated with the cap warnings, the way the ECP and ACI pages state it,
+        // so the failure is on the page and not only in one row on the screen. A refused pile punching is not a numeric
+        // failure: it is carried by the cap notes instead, and restating it here would print a stress that was never computed.
+        if (capResult.pilePunchingRefusal == null && !capResult.pilePunchingOk) warnings.add(
+            "Pile punching %.2f > %.2f MPa".format(capResult.pilePunchingStress, capResult.pilePunchingCapacity)
         )
 
         if (!axialOk) warnings.add(String.format(
@@ -463,7 +470,7 @@ class SBCPileFoundation : PileFoundationDesign {
             beamOk = beamShearStress <= beamShearCapacity
 
             // ── Pile punching: governing pile through the cap, section d/2 from the pile (ACI 22.6.4.1), same stress limits ──
-            pilePunch = PileCapStatics.pilePunching(layout, reactions, dPile, dCap, capWidth, capLength) { perim, sides ->
+            pilePunch = PileCapStatics.pilePunching(layout, reactions, dPile, dCap, capWidth, capLength, cite = "SBC 304") { perim, sides ->
                 val beta1 = 1.0  // equivalent square pile
                 val alphaS = when (sides) { 0 -> 40.0; 1 -> 30.0; else -> 20.0 }
                 PHI_SHEAR * minOf(0.33, 0.17 * (1.0 + 2.0 / beta1), 0.083 * (2.0 + alphaS * dCap / perim)) * sqrt(fpc)
@@ -488,9 +495,12 @@ class SBCPileFoundation : PileFoundationDesign {
             asReqY = fy.first; asMinY = fy.second
             overReinforced = fx.third || fy.third
 
-            if ((punchOk && beamOk && pileOk && !overReinforced) || capThickness >= maxCapThickness) break
+            // A refused pile punching cannot be cleared by thickness, so the loop ends where the refusal starts instead of
+            // spending the rest of the search on an answer that does not exist and reporting the last number it tried.
+            if ((punchOk && beamOk && pileOk && !overReinforced) || pilePunch?.refusal != null || capThickness >= maxCapThickness) break
             capThickness += 50.0
         }
+        pilePunch?.refusal?.let { notes.add(it) }
 
         // Select bars: first diameter whose required count lands a spacing within 100..300 mm
         fun selectBars(asReq: Double, asMin: Double, b: Double): RebarDetail {
@@ -559,6 +569,7 @@ class SBCPileFoundation : PileFoundationDesign {
             pilePunchingOk = pilePunch?.ok ?: true,
             pilePunchingStress = pilePunch?.stressMpa ?: 0.0,
             pilePunchingCapacity = pilePunch?.capacityMpa ?: 0.0,
+            pilePunchingRefusal = pilePunch?.refusal,
             flexureOverReinforced = overReinforced
         )
     }
