@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
-import com.civileg.app.domain.calculations.base.BeamSteelBasis
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.beam.BeamNoteArabic
 import com.civileg.app.domain.calculations.utils.BbsGenerator
@@ -46,8 +45,8 @@ import com.civileg.app.viewmodel.BeamViewModel
 import com.civileg.app.ui.compose.components.common.DesignProgressRow
 import com.civileg.app.ui.compose.components.WrappingChipRow
 import com.civileg.app.ui.compose.components.common.BbsTableCard
-import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.ui.compose.components.common.BoqTableCard
+import com.civileg.app.ui.compose.components.common.CalcInfoRow
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.drawings.beamDrawingSummary
 import com.civileg.app.ui.compose.components.drawings.ProfessionalBeamDrawing
@@ -61,6 +60,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
+import com.civileg.app.ui.compose.components.CollapsibleCard
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
@@ -293,7 +293,7 @@ fun BeamScreen(
                     BoqEstimator.beamRows(res, "B1")
                 }.getOrDefault(emptyList())
                 if (res.codeAcceptanceComplete && boqRows.isNotEmpty()) {
-                    item { BoqTableCard(boqRows, title = "Beam Bill of Quantities") }
+                    item { BoqTableCard(boqRows, title = stringResource(R.string.beam_boq_title)) }
                 }
                 
                 item {
@@ -326,7 +326,7 @@ fun BeamScreen(
                                         Spacer(Modifier.width(8.dp))
                                         AppText(
                                             if (!res.isSafe) stringResource(R.string.beam_section_unsafe)
-                                            else if (!res.codeAcceptanceComplete) "نتيجة أولية: مراجعة اشتراطات الكود غير مكتملة"
+                                            else if (!res.codeAcceptanceComplete) stringResource(R.string.beam_notes_preliminary)
                                             else if (res.utilizationRatio > 0.9) stringResource(R.string.section_high_utilization)
                                             else if (res.utilizationRatio > 0.4) stringResource(R.string.beam_section_ideal)
                                             else stringResource(R.string.beam_section_large),
@@ -402,8 +402,16 @@ fun BeamScreen(
                 }
 
                 item {
-                    AppText(stringResource(R.string.column_equations_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    BeamFormulasCard()
+                    // The five formulas are the why of the numbers above them. Closed by default: nobody on
+                    // site needs the derivation to read the result, and the reader who does wants it one tap
+                    // away rather than deleted.
+                    CollapsibleCard(
+                        title = stringResource(R.string.column_equations_title),
+                        icon = Icons.Default.Functions,
+                        initiallyExpanded = false
+                    ) {
+                        BeamFormulasCard()
+                    }
                 }
 
                 item {
@@ -678,8 +686,11 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             ResultRow(stringResource(R.string.beam_deflection), "${"%.2f".format(result.deflection)} mm")
             ResultRow(stringResource(R.string.beam_allowable_deflection), "${"%.2f".format(result.allowableDeflection)} mm")
             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(result.concreteVolume)} m³")
-            ResultRow(stringResource(R.string.beam_steel_weight), "${"%.1f".format(result.steelWeight)} kg")
-            SteelBasisNote(BeamSteelBasis.NOTE, R.string.beam_steel_basis)
+            ResultRow(
+                stringResource(R.string.beam_steel_weight),
+                "${"%.1f".format(result.steelWeight)} kg",
+                note = stringResource(R.string.beam_steel_basis)
+            )
             
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
             result.safetyChecks.forEach { check ->
@@ -697,7 +708,6 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
                         color = if(check.passed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
                     if (!check.passed) AppText(BeamNoteArabic.redesign(check.redesign), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
                 }
-                if (!result.codeAcceptanceComplete) AppText(stringResource(R.string.beam_result_not_acceptance), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
             }
 
             BeamNotesCard(
@@ -764,6 +774,11 @@ private fun BeamNotesCard(warnings: List<String>, notes: List<String>, prelimina
     }
     if (expanded) {
         Column(modifier = Modifier.padding(top = 4.dp)) {
+            // The sentence the shear block used to print in the middle of the results. It is a statement
+            // about the whole result, so it lives with the other statements about the whole result.
+            if (preliminary) {
+                AppTextBlock("• " + stringResource(R.string.beam_result_not_acceptance), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
+            }
             warningsAr.forEach { warning ->
                 AppTextBlock("• $warning", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
             }
@@ -814,10 +829,20 @@ private fun BentUpRows(bent: com.civileg.app.domain.calculations.beam.BeamBentUp
     AppText(stringResource(R.string.beam_bent_title), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
     when (bent.status) {
         com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED -> {
-            ResultRow(stringResource(R.string.beam_bent_title), stringResource(R.string.beam_bent_bars_format, bent.bentBars.size, bent.barDiaMm.toInt(), bent.angleDeg.toInt()))
-            bent.bentBars.forEach { bar ->
-                AppText(stringResource(R.string.beam_bent_crossing_format, "%.0f".format(Locale.US, bar.midDepthMm)), fontSize = AppFontSize.Small)
-            }
+            // The crossings, the cap, the basis and the stirrup rule are four sentences about one number.
+            // They move behind its mark instead of sitting under it on every screen.
+            val bentDetail = (bent.bentBars.map { bar ->
+                stringResource(R.string.beam_bent_crossing_format, "%.0f".format(Locale.US, bar.midDepthMm))
+            } + listOfNotNull(
+                if (bent.capGoverned) stringResource(R.string.beam_bent_cap_note) else null,
+                BeamNoteArabic.bentBasis(bent).takeIf { it.isNotBlank() },
+                stringResource(R.string.beam_bent_stirrups_note)
+            )).joinToString("\n")
+            ResultRow(
+                stringResource(R.string.beam_bent_title),
+                stringResource(R.string.beam_bent_bars_format, bent.bentBars.size, bent.barDiaMm.toInt(), bent.angleDeg.toInt()),
+                note = bentDetail
+            )
             // The bars sit at one end of a propped cantilever and at both ends of the other cases, so the label follows the result.
             ResultRow(
                 stringResource(
@@ -826,10 +851,7 @@ private fun BentUpRows(bent: com.civileg.app.domain.calculations.beam.BeamBentUp
                 ),
                 stringResource(R.string.beam_bent_shear_format, bent.shearKn)
             )
-            if (bent.capGoverned) AppText(stringResource(R.string.beam_bent_cap_note), fontSize = AppFontSize.Tiny)
             ResultRow(stringResource(R.string.beam_bent_anchorage_label), stringResource(R.string.beam_bent_anchorage_format, Math.ceil(bent.anchorageBeyondAxisMm).toInt()))
-            AppText(BeamNoteArabic.bentBasis(bent), fontSize = AppFontSize.Tiny)
-            AppText(stringResource(R.string.beam_bent_stirrups_note), fontSize = AppFontSize.Tiny)
         }
         com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.NONE_POSSIBLE ->
             // The engine's own cause (bar count, bars the moment needs, section depth) says what to change; the
@@ -841,14 +863,23 @@ private fun BentUpRows(bent: com.civileg.app.domain.calculations.beam.BeamBentUp
     }
 }
 
+/**
+ * One result line. The number stays on the sheet; the sentence that explains it goes behind the row's
+ * own exclamation mark, so the reader who wants the why is one tap from it and the reader standing on
+ * site is not made to read it.
+ */
 @Composable
-private fun ResultRow(label: String, value: String) {
+private fun ResultRow(label: String, value: String, note: String? = null) {
     com.civileg.app.ui.components.ContentDirection(label) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        AppText(label, fontSize = AppFontSize.Body)
-        AppText(value, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body)
+        if (note.isNullOrBlank()) {
+            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                AppText(label, fontSize = AppFontSize.Body)
+                AppText(value, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body)
+            }
+        } else {
+            CalcInfoRow(label = label, value = value, note = note, bold = true)
+        }
     }
-}
 }
 
 @Composable

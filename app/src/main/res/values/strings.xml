@@ -3945,4 +3945,5 @@
     <string name="chk_reason_st_no_restraint_not_designed">No restraint is credited: each flight is analysed simply supported (M = wL²/8); the landing slab is not designed in this lane</string>
     <string name="chk_reason_st_continuity_refused">The support is declared continuous over the landing, and no continuous-flight analysis model is implemented: the hogging moment at the landing is not computed, so the top steel over the landing is not designed. Declaring the stair simply supported gives the conservative flight design, but no landing top steel either: the landing\'s top reinforcement must be designed separately, outside this page, because neither analysis on this page produces it.</string>
     <string name="chk_reason_st_no_model_for">No implemented analysis model for</string>
+    <string name="beam_boq_title">Beam bill of quantities</string>
 </resources>
