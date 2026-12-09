@@ -223,8 +223,32 @@ fun BeamScreen(
             item {
                 AppText(stringResource(R.string.beam_material_props), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "fcu", fcu, stringResource(R.string.beam_fcu_mpa), { fcu = it; touch("fcu") }, Modifier.weight(1f))
-                    ValidatedNumberField(form, "fy", fy, stringResource(R.string.beam_fy_mpa), { fy = it; touch("fy") }, Modifier.weight(1f))
+                    // The two numbers the engine already refuses outside a range, and the range was nowhere
+                    // on the page. 15 to 80 MPa and 200 to 700 MPa are BeamDesignEngine's own InputGuard
+                    // ranges, quoted here rather than invented; the field still lets a wrong number be typed,
+                    // the form refuses it on submit, and the engine refuses it again.
+                    BoundedInputField(
+                        value = fcu,
+                        label = stringResource(R.string.beam_fcu_mpa),
+                        min = 15.0,
+                        max = 80.0,
+                        step = 5.0,
+                        unit = "",
+                        onValueChange = { fcu = it; touch("fcu") },
+                        modifier = Modifier.weight(1f),
+                        issue = form.issues["fcu"]?.reasonText()
+                    )
+                    BoundedInputField(
+                        value = fy,
+                        label = stringResource(R.string.beam_fy_mpa),
+                        min = 200.0,
+                        max = 700.0,
+                        step = 20.0,
+                        unit = "",
+                        onValueChange = { fy = it; touch("fy") },
+                        modifier = Modifier.weight(1f),
+                        issue = form.issues["fy"]?.reasonText()
+                    )
                 }
             }
 
@@ -243,8 +267,10 @@ fun BeamScreen(
                         val checked = FormValidator.validate(listOf(
                             FieldSpec("width",width,FieldKind.POSITIVE),FieldSpec("height",height,FieldKind.POSITIVE),
                             FieldSpec("span",span,FieldKind.POSITIVE),FieldSpec("deadLoad",deadLoad,FieldKind.NON_NEGATIVE),
-                            FieldSpec("liveLoad",liveLoad,FieldKind.NON_NEGATIVE),FieldSpec("fcu",fcu,FieldKind.POSITIVE),
-                            FieldSpec("fy",fy,FieldKind.POSITIVE),FieldSpec("barDiameter",barDiameter,FieldKind.POSITIVE_INT)
+                            FieldSpec("liveLoad",liveLoad,FieldKind.NON_NEGATIVE),
+                            FieldSpec("fcu",fcu,FieldKind.POSITIVE,min=15.0,max=80.0),
+                            FieldSpec("fy",fy,FieldKind.POSITIVE,min=200.0,max=700.0),
+                            FieldSpec("barDiameter",barDiameter,FieldKind.POSITIVE_INT)
                         ))
                         form.apply(checked)
                         if (!checked.isValid) {
