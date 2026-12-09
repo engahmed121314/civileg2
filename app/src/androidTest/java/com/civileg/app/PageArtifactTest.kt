@@ -643,6 +643,18 @@ class PageArtifactTest {
         // dropdowns and its numbers in PileInputField. A read against a real 01-page dump beats a guess.
         "pile" -> PageSpec(open = "home_pile", design = "pile_design_button")
         "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse")
+        // Five pages that export a report and had no id here until this commit: ConcreteMix,
+        // RebarTool, SoilStructure, WallOpening, WindLoad. None of the five declares a testTag on
+        // master, so the case cannot name a design control or a driven input for any of them. It
+        // opens the page, dumps and shoots it, runs the PDF and DXF steps against whatever the page
+        // has, and fails at DESIGN and INPUT CHANGE. That is the page's real state: a red on the
+        // list, not a capture that opens a page and reports success while containing nothing. Add a
+        // design tag to a page and its entry here gains the id.
+        "rebar_tool" -> PageSpec(open = "home_rebar_tool")
+        "concrete_mix" -> PageSpec(open = "home_concrete_mix")
+        "soil_structure" -> PageSpec(open = "home_soil_structure")
+        "wall_opening" -> PageSpec(open = "home_wall_opening")
+        "wind_load" -> PageSpec(open = "home_wind_load")
         else -> throw AssertionError(
             "no artifact case is wired for page '" + id + "': add it to specFor() in PageArtifactTest " +
                 "and to the matrix in .github/workflows/page-artifacts.yml"
