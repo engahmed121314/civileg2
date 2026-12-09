@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import com.civileg.app.ui.compose.components.SafetyChecksCard
 import com.civileg.app.ui.compose.components.cardRow
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -640,12 +641,12 @@ fun StairScreen(
                             mark = "ST1",
                             result = res,
                             stairWidthMm = res.stairWidthMm,
-                            stepBarDiaMm = stepDia.toDoubleOrNull() ?: 0.0,
-                            stepBarSpacingMm = stepSp.toDoubleOrNull() ?: 0.0,
-                            cageDiaMm = cageDia.toDoubleOrNull() ?: 0.0,
-                            cageSpacingMm = cageSp.toDoubleOrNull() ?: 0.0,
-                            cageHeightMm = cageH.toDoubleOrNull() ?: 0.0,
-                            cageLengthMm = cageL.toDoubleOrNull() ?: 0.0
+                            stepBarDiaMm = stepDia.parseUserDouble() ?: 0.0,
+                            stepBarSpacingMm = stepSp.parseUserDouble() ?: 0.0,
+                            cageDiaMm = cageDia.parseUserDouble() ?: 0.0,
+                            cageSpacingMm = cageSp.parseUserDouble() ?: 0.0,
+                            cageHeightMm = cageH.parseUserDouble() ?: 0.0,
+                            cageLengthMm = cageL.parseUserDouble() ?: 0.0
                         )
                     }.getOrDefault(emptyList())
                     if (bbsEntries.isNotEmpty() && res.analysisStatus != com.civileg.app.domain.calculations.base.StairAnalysisStatus.UNSUPPORTED_CASE) {

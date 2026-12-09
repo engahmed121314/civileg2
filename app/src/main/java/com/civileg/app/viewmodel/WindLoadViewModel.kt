@@ -1,5 +1,7 @@
 package com.civileg.app.viewmodel
 
+import com.civileg.app.domain.validation.parseUserDouble
+import com.civileg.app.domain.validation.parseUserInt
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -75,7 +77,7 @@ class WindLoadViewModel @Inject constructor(
 
     private fun MutableLiveData<String>.doubleValue(default: Double = 0.0): Double {
         return try {
-            value?.toDoubleOrNull() ?: default
+            value?.parseUserDouble() ?: default
         } catch (_: NumberFormatException) {
             default
         }
@@ -83,7 +85,7 @@ class WindLoadViewModel @Inject constructor(
 
     private fun MutableLiveData<String>.intValue(default: Int = 1): Int {
         return try {
-            value?.toIntOrNull() ?: default
+            value?.parseUserInt() ?: default
         } catch (_: NumberFormatException) {
             default
         }
@@ -95,33 +97,33 @@ class WindLoadViewModel @Inject constructor(
 
     private fun buildInput(): WindLoadInput {
         // Rule 1.4: loud failures — validate before any maths (ADR-010)
-        InputGuard.positive("basicWindSpeed", basicWindSpeed.value?.toDoubleOrNull() ?: 30.0)
-        InputGuard.positive("buildingHeight", buildingHeight.value?.toDoubleOrNull() ?: 20.0)
-        InputGuard.positive("buildingWidth", buildingWidth.value?.toDoubleOrNull() ?: 15.0)
-        InputGuard.positive("buildingDepth", buildingDepth.value?.toDoubleOrNull() ?: 10.0)
-        InputGuard.positive("importanceFactor", importanceFactor.value?.toDoubleOrNull() ?: 1.0)
-        InputGuard.positive("topographyFactor", topographyFactor.value?.toDoubleOrNull() ?: 1.0)
-        InputGuard.positive("numberOfFloors", numberOfFloors.value?.toIntOrNull() ?: 5)
-        InputGuard.positive("naturalFrequency", naturalFrequency.value?.toDoubleOrNull() ?: 1.0)
-        InputGuard.positive("dampingRatio", dampingRatio.value?.toDoubleOrNull() ?: 0.02)
-        InputGuard.inRange("dampingRatio", dampingRatio.value?.toDoubleOrNull() ?: 0.02, 0.001, 0.1)
+        InputGuard.positive("basicWindSpeed", basicWindSpeed.value?.parseUserDouble() ?: 30.0)
+        InputGuard.positive("buildingHeight", buildingHeight.value?.parseUserDouble() ?: 20.0)
+        InputGuard.positive("buildingWidth", buildingWidth.value?.parseUserDouble() ?: 15.0)
+        InputGuard.positive("buildingDepth", buildingDepth.value?.parseUserDouble() ?: 10.0)
+        InputGuard.positive("importanceFactor", importanceFactor.value?.parseUserDouble() ?: 1.0)
+        InputGuard.positive("topographyFactor", topographyFactor.value?.parseUserDouble() ?: 1.0)
+        InputGuard.positive("numberOfFloors", numberOfFloors.value?.parseUserInt() ?: 5)
+        InputGuard.positive("naturalFrequency", naturalFrequency.value?.parseUserDouble() ?: 1.0)
+        InputGuard.positive("dampingRatio", dampingRatio.value?.parseUserDouble() ?: 0.02)
+        InputGuard.inRange("dampingRatio", dampingRatio.value?.parseUserDouble() ?: 0.02, 0.001, 0.1)
 
         return WindLoadInput(
-            basicWindSpeed      = basicWindSpeed.value?.toDoubleOrNull() ?: 30.0,
+            basicWindSpeed      = basicWindSpeed.value?.parseUserDouble() ?: 30.0,
             terrainCategory    = terrainCategory.value ?: TerrainCategory.SUBURBAN,
-            buildingHeight     = buildingHeight.value?.toDoubleOrNull() ?: 20.0,
-            buildingWidth      = buildingWidth.value?.toDoubleOrNull() ?: 15.0,
-            buildingDepth      = buildingDepth.value?.toDoubleOrNull() ?: 10.0,
+            buildingHeight     = buildingHeight.value?.parseUserDouble() ?: 20.0,
+            buildingWidth      = buildingWidth.value?.parseUserDouble() ?: 15.0,
+            buildingDepth      = buildingDepth.value?.parseUserDouble() ?: 10.0,
             buildingShape      = buildingShape.value ?: BuildingShape.RECTANGULAR,
             roofType           = roofType.value ?: RoofType.FLAT,
-            roofSlope          = roofSlope.value?.toDoubleOrNull() ?: 0.0,
-            importanceFactor   = importanceFactor.value?.toDoubleOrNull() ?: 1.0,
-            topographyFactor   = topographyFactor.value?.toDoubleOrNull() ?: 1.0,
-            numberOfFloors     = numberOfFloors.value?.toIntOrNull() ?: 5,
+            roofSlope          = roofSlope.value?.parseUserDouble() ?: 0.0,
+            importanceFactor   = importanceFactor.value?.parseUserDouble() ?: 1.0,
+            topographyFactor   = topographyFactor.value?.parseUserDouble() ?: 1.0,
+            numberOfFloors     = numberOfFloors.value?.parseUserInt() ?: 5,
             openingsInWindward = openingsInWindward.value ?: false,
             isFlexibleStructure = isFlexibleStructure.value ?: false,
-            naturalFrequency   = naturalFrequency.value?.toDoubleOrNull() ?: 1.0,
-            dampingRatio       = dampingRatio.value?.toDoubleOrNull() ?: 0.02
+            naturalFrequency   = naturalFrequency.value?.parseUserDouble() ?: 1.0,
+            dampingRatio       = dampingRatio.value?.parseUserDouble() ?: 0.02
         )
     }
 

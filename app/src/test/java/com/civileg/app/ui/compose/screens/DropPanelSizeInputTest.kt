@@ -26,9 +26,14 @@ class DropPanelSizeInputTest {
 
     @Test
     fun thePageNormalisationAppliesBeforeTheConversion() {
-        // A decimal comma and an Arabic-Indic digit both reach the function as 2 metres.
-        assertEquals(2500.0, dropPanelSizeMm("2,5"), 1e-9)
+        // An Arabic-Indic digit reaches the function as 2 metres.
         assertEquals(2000.0, dropPanelSizeMm("\u0662"), 1e-9)
+        assertEquals(2500.0, dropPanelSizeMm("2.5"), 1e-9)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun aCommaIsGroupingSoTwoCommaFiveIsRefusedNotReadAsTwoAndAHalf() {
+        dropPanelSizeMm("2,5")
     }
 
     @Test(expected = IllegalArgumentException::class)
