@@ -455,6 +455,24 @@
     <!-- BOQ -->
     <string name="boq_title">حصر كميات التصميم</string>
     <string name="boq_subtitle">المقدر الذكي Pro</string>
+    <string name="takeoff_title">حصر الكميات</string>
+    <string name="takeoff_add_row">إضافة صف</string>
+    <string name="takeoff_add_sheet">إضافة شيت</string>
+    <string name="takeoff_item_no">رقم البند</string>
+    <string name="takeoff_description">البند</string>
+    <string name="takeoff_note">ملاحظات</string>
+    <string name="takeoff_addition">اضافة</string>
+    <string name="takeoff_deduction">خصم</string>
+    <string name="takeoff_additions_total">اجمالي الاضافة</string>
+    <string name="takeoff_deductions_total">اجمالي الخصم</string>
+    <string name="takeoff_net_total">الصافي</string>
+    <string name="takeoff_unit_m3">م³</string>
+    <string name="takeoff_deductions_exceed">الخصم أكبر من الاضافة، فالشيت لا يعطي صافيا.</string>
+    <string name="takeoff_refused_rows">%1$d صف غير محسوب</string>
+    <string name="takeoff_missing">ناقص: %1$s</string>
+    <string name="takeoff_no_rows">لا توجد صفوف بعد. أضف صفا للبدء.</string>
+    <string name="takeoff_nothing_measured">لا يوجد محسوب على هذا الشيت بعد.</string>
+    <string name="takeoff_delete_row">حذف الصف</string>
     <string name="boq_what_to_calculate">ماذا تريد أن تحسب اليوم؟</string>
     <string name="boq_currency">العملة</string>
     <string name="boq_full_project">مشروع كامل</string>
