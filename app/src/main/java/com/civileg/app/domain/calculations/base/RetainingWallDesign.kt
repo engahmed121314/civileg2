@@ -53,7 +53,14 @@ data class RetainingWallResult(
     /** Heel top steel the cantilever moment alone needs, mm2/m, before the minimum-steel floor; heelAs above this means the minimum governs. */
     val heelAsFlexure: Double,
     val safetyChecks: List<WallSafetyCheck>,
-    val codeNotes: List<String>
+    val codeNotes: List<String>,
+    /**
+     * The minimum-steel statements this engine applied, one per element, each naming every rule it carried
+     * with its clause and which one governed on this section. Empty on an engine whose minimum steel has not
+     * been read against its printed code (ACI, SBC): the page then prints no minimum-steel statement rather
+     * than a generic one.
+     */
+    val minSteelStatements: List<String> = emptyList()
 )
 
 data class WallSafetyCheck(

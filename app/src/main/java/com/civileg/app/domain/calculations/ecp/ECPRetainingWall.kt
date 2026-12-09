@@ -15,8 +15,6 @@ class ECPRetainingWall : RetainingWallDesign {
         private const val LOAD_FACTOR_DEAD = 1.4
         private const val LOAD_FACTOR_LIVE = 1.6
         private const val COVER_EARTH = 50.0
-        // Lower bound only; actual minimum includes 0.26√fcu/fy term (applied at usage sites)
-        private const val MIN_STEEL_RATIO = 0.0013
         // رملي: 1.5/1.5 - طيني (متماسك): 2.0/2.0
         // (قيم ممارسة جيوتقنية، ليست بند كود)
         private const val OT_FS_GRANULAR = 1.5
@@ -24,6 +22,31 @@ class ECPRetainingWall : RetainingWallDesign {
         private const val OT_FS_COHESIVE = 2.0
         private const val SLIDE_FS_COHESIVE = 2.0
         private const val CRACK_WIDTH_LIMIT = 0.3
+
+        /**
+         * Horizontal bars that satisfy 6-5-2-2-2: not smaller than [minDiameter], spaced at most
+         * [maxSpacing] (so at least ceil(1000 / maxSpacing) bars per metre), covering [requiredArea], and at
+         * most 12 bars. The arrangement with the least steel that meets all four wins, which is why this is
+         * not selectBars: selectBars takes the fewest bars, and 4 phi 18 at 250 mm is fewer bars than the
+         * 200 mm spacing the clause allows.
+         */
+        fun selectDistributionBars(requiredArea: Double, minDiameter: Double, maxSpacing: Double): Pair<Int, Int> {
+            val minCount = ceil(1000.0 / maxSpacing).toInt()
+            var best: Pair<Int, Int>? = null
+            var bestArea = Double.MAX_VALUE
+            for (dia in intArrayOf(10, 12, 13, 16, 18, 20, 22, 25, 28, 32)) {
+                if (dia < minDiameter) continue
+                val perBar = PI * (dia / 2.0).pow(2)
+                val count = max(minCount, ceil(requiredArea / perBar).toInt())
+                if (count > 12) continue
+                val provided = count * perBar
+                if (provided < bestArea - 1e-9) {
+                    bestArea = provided
+                    best = Pair(count, dia)
+                }
+            }
+            return best ?: RetainingWallDesign.selectBars(requiredArea)
+        }
     }
 
     override fun designRetainingWall(input: RetainingWallInput): RetainingWallResult {
@@ -177,14 +200,27 @@ class ECPRetainingWall : RetainingWallDesign {
         val K = Mu * 1e6 / (fcu * b * d * d)
         val z = d * (0.5 + sqrt(max(0.0, 0.25 - K / 0.893)))
         val As = Mu * 1e6 / (fy / GAMMA_S * z)
-        val AsMin = max(0.26 * sqrt(fcu) / fy, MIN_STEEL_RATIO) * b * d
+        // ECP 203-2025 minimum steel for the stem: the wall minima of 6-5-2-2 on the gross Ac and Eq (4-9) of
+        // 4-2-1-2-4-c on b x d, both carried and the greater governing (EcpWallMinSteel holds the rules and the
+        // sentence the page prints). The 0.26 sqrt(fcu)/fy form that stood here has no printed sentence behind
+        // it in the 2025 text and is gone.
+        val stemMin = EcpWallMinSteel.stem(fcu, fy, b, d, tBase * 1000.0)
+        val AsMin = stemMin.area
         val AsReq = max(As, AsMin)
 
         val (numBars, barDia) = RetainingWallDesign.selectBars(AsReq)
         val AsProvided = numBars * PI * (barDia / 2.0).pow(2)
-        // ECP 203: distribution steel = 0.25% of b×d (min for walls)
-        val distAsMin = 0.0025 * b * d
-        val distBars = RetainingWallDesign.selectBars(distAsMin).let { "${it.first}\u03A6${it.second}" }
+        // ECP 203-2025 6-5-2-2-2 (printed 6-62): the horizontal steel is 0.30% of the gross Ac for ordinary mild
+        // steel and 0.25% for high-grade ribbed steel; the bar is not smaller than 0.25 x the vertical bar
+        // diameter and not less than 8 mm; the spacing is not more than 15 x the vertical bar diameter or 200 mm.
+        // The line that stood here applied the high-grade 0.25% to b x d, had no 0.30% branch at fy = 240, and
+        // left the bar and spacing rules unchecked - which is how 4 phi 18 at 250 mm passed a 200 mm limit.
+        val distAsMin = EcpWallMinSteel.horizontalRatio(fy) * b * (tBase * 1000.0)
+        val distMinDia = EcpWallMinSteel.horizontalMinDiameter(barDia)
+        val distMaxSpacing = EcpWallMinSteel.horizontalMaxSpacing(barDia)
+        val (distNum, distDia) = selectDistributionBars(distAsMin, distMinDia, distMaxSpacing)
+        val distSpacing = 1000.0 / distNum
+        val distBars = "${distNum}\u03A6${distDia}"
 
         // Shear check
         val qu = Vu * 1000 / (b * d)
@@ -208,7 +244,9 @@ class ECPRetainingWall : RetainingWallDesign {
         val toeK = toeMomentU * 1e6 / (fcu * b * toeD * toeD)
         val toeZ = toeD * (0.5 + sqrt(max(0.0, 0.25 - toeK / 0.893)))
         val toeAs = toeMomentU * 1e6 / (fy / GAMMA_S * toeZ)
-        val toeAsFinal = max(toeAs, max(0.26 * sqrt(fcu) / fy, MIN_STEEL_RATIO) * b * toeD)
+        // ECP 203-2025 6-7-1-1 item 2 for the foundation minimum, carried with Eq (4-9), the greater governing.
+        val toeMin = EcpWallMinSteel.footing(fcu, fy, b, toeD, tFooting * 1000.0, "Toe bottom")
+        val toeAsFinal = max(toeAs, toeMin.area)
         val toeBars = RetainingWallDesign.selectBars(toeAsFinal)
         val toeRebarStr = "${toeBars.first}\u03A6${toeBars.second}"
 
@@ -224,7 +262,8 @@ class ECPRetainingWall : RetainingWallDesign {
         val heelK = heelMoment * 1e6 / (fcu * b * heelD * heelD)
         val heelZ = heelD * (0.5 + sqrt(max(0.0, 0.25 - heelK / 0.893)))
         val heelAs = heelMoment * 1e6 / (fy / GAMMA_S * heelZ)
-        val heelAsFinal = max(heelAs, max(0.26 * sqrt(fcu) / fy, MIN_STEEL_RATIO) * b * heelD)
+        val heelMin = EcpWallMinSteel.footing(fcu, fy, b, heelD, tFooting * 1000.0, "Heel top")
+        val heelAsFinal = max(heelAs, heelMin.area)
         val heelBars = RetainingWallDesign.selectBars(heelAsFinal)
         val heelRebarStr = "${heelBars.first}\u03A6${heelBars.second}"
 
@@ -237,6 +276,11 @@ class ECPRetainingWall : RetainingWallDesign {
                 "Max: ${"%.1f".format(maxBearing)} kN/m\u00B2 <= ${"%.1f".format(input.soilBearingCapacity)}"),
             WallSafetyCheck("Stem Flexure", AsProvided >= AsReq, AsProvided, AsReq,
                 "As=${"%.0f".format(AsProvided)} >= Req=${"%.0f".format(AsReq)} mm\u00B2/m", direction = CheckDirection.MINIMUM),
+            WallSafetyCheck("Stem Dist. Bar", distDia >= distMinDia, distDia.toDouble(), distMinDia,
+                "Horizontal bar ${distDia} mm >= ${"%.0f".format(distMinDia)} mm (0.25 x the vertical ${barDia} mm, and not less than 8 mm; ECP 203-2025 6-5-2-2-2)",
+                direction = CheckDirection.MINIMUM),
+            WallSafetyCheck("Stem Dist. Spacing", distSpacing <= distMaxSpacing, distSpacing, distMaxSpacing,
+                "Horizontal spacing ${"%.0f".format(distSpacing)} mm <= ${"%.0f".format(distMaxSpacing)} mm (15 x the vertical ${barDia} mm, capped at 200 mm; ECP 203-2025 6-5-2-2-2)"),
             WallSafetyCheck("Shear", !needStirrups, qu, qcu,
                 "qu=${"%.2f".format(qu)} <= qcu=${"%.2f".format(qcu)} N/mm\u00B2")
         )
@@ -245,9 +289,14 @@ class ECPRetainingWall : RetainingWallDesign {
         val notes = mutableListOf(
             "ECP 203: \u03B3c=${GAMMA_C}, \u03B3s=${GAMMA_S}",
             "Ka = ${"%.3f".format(Ka)} (Rankine)",
-            "Cover = ${COVER_EARTH}mm (earth contact)",
-            "Min steel = ${"%.4f".format(MIN_STEEL_RATIO)} (${MIN_STEEL_RATIO * 100}%)"
+            "Cover = ${COVER_EARTH}mm (earth contact)"
         )
+        // The minimum actually applied, element by element, with the clause that governed it. The old line here
+        // printed "Min steel = 0.0013 (0.13%)" - the constant lower bound - while the minimum applied was the
+        // 0.26 sqrt(fcu)/fy term, so the note stated a number the page did not use.
+        notes.add(stemMin.statement)
+        notes.add(toeMin.statement)
+        notes.add(heelMin.statement)
         if (hWater > 0) notes.add("Water table at ${"%.1f".format(zwt)}m - hydrostatic pressure included")
         notes.add(CodeReference.ECP.RW_LATERAL_EARTH)
         notes.add(CodeReference.ECP.RW_STABILITY)
@@ -263,7 +312,8 @@ class ECPRetainingWall : RetainingWallDesign {
             toeAs = toeAsFinal, toeAsFlexure = toeAs,
             heelMoment = heelMoment, heelShear = heelShear, heelRebar = heelRebarStr,
             heelAs = heelAsFinal, heelAsFlexure = heelAs,
-            safetyChecks = checks, codeNotes = notes
+            safetyChecks = checks, codeNotes = notes,
+            minSteelStatements = listOf(stemMin.statement, toeMin.statement, heelMin.statement)
         )
     }
 }
