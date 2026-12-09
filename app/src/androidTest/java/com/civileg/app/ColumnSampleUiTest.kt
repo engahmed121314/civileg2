@@ -90,6 +90,10 @@ class ColumnSampleUiTest {
             // this case asserts, so if it ever comes back the first expectation fails with a reason.
             k.expectAbsent("1", "No design yet")
             k.export("1-ecp-default", k.L("PDF Report"))
+            // Diagnostic only, no assertion: the export is what is being measured, so the screen immediately after
+            // the tap says which way it went - a "PDF Error" line means the writer threw, an unchanged page means
+            // the export never started.
+            k.dump("1-after-export")
         }
         k.step("2-ecp-axial-governs") {
             k.setField("Dead Load D (kN)", "400"); k.setField("Live Load L (kN)", "400"); design("2")
