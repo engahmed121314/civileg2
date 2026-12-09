@@ -46,6 +46,8 @@ fun ProfessionalPileDrawing(
     capRebarDia: Int,              // mm
     capRebarCount: Int,
     soilType: String,
+    /** Clear cover the pile section was detailed to, mm; 0 = not recorded, and then no bar ring is drawn. */
+    cover: Double = 0.0,
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
     resultSummary: DrawingResultSummary? = null,
@@ -59,7 +61,9 @@ fun ProfessionalPileDrawing(
     InputGuard.positive("pileSpacing", pileSpacing)
     InputGuard.positive("capWidth", capWidth)
     InputGuard.positive("capThickness", capThickness)
-    InputGuard.positive("cover", 75.0) // default cover for piles
+    // The cover comes off the result. A result that does not record one carries 0, and the section then draws
+    // no bar ring: a ring placed at 75 mm would be a drawing of a cover nobody entered.
+    InputGuard.nonNegative("cover", cover)
 
     // ── Code-reference annotation ──────────────────────────────────────────
     // ECP 203: pile capacity per ECP 202, shaft resistance fs
@@ -327,20 +331,22 @@ fun ProfessionalPileDrawing(
                 drawCircle(color = Color(0x33AAAAAA), radius = hr, center = Offset(pileCX, pileCY), style = Stroke(width = 0.5f))
             }
 
-            // Longitudinal reinforcement bars
-            val barDrawR = (longitDia / 2.0 * secScale).toFloat().coerceIn(2f, 6f)
-            val coverPx = (75.0 * secScale).toFloat()
-            val barCircleR = pileDrawR - coverPx
-            for (i in 0 until longitBars) {
-                val angle = 2.0 * PI * i / longitBars
-                val bx = (pileCX + (barCircleR * cos(angle))).toFloat()
-                val by = (pileCY + (barCircleR * sin(angle))).toFloat()
-                drawRebarCircle(bx, by, longitDia.toFloat(), secScale * 0.5f, rebarColor)
-            }
+            // Longitudinal reinforcement bars, at the cover the design used.
+            if (cover > 0.0) {
+                val barDrawR = (longitDia / 2.0 * secScale).toFloat().coerceIn(2f, 6f)
+                val coverPx = (cover * secScale).toFloat()
+                val barCircleR = pileDrawR - coverPx
+                for (i in 0 until longitBars) {
+                    val angle = 2.0 * PI * i / longitBars
+                    val bx = (pileCX + (barCircleR * cos(angle))).toFloat()
+                    val by = (pileCY + (barCircleR * sin(angle))).toFloat()
+                    drawRebarCircle(bx, by, longitDia.toFloat(), secScale * 0.5f, rebarColor)
+                }
 
-            // Ties (stirrup)
-            val tieR = barCircleR + barDrawR + 2f
-            drawCircle(color = stirrupColor, radius = tieR, center = Offset(pileCX, pileCY), style = Stroke(width = 1.2f))
+                // Ties (stirrup)
+                val tieR = barCircleR + barDrawR + 2f
+                drawCircle(color = stirrupColor, radius = tieR, center = Offset(pileCX, pileCY), style = Stroke(width = 1.2f))
+            }
 
             // Diameter dimension
             drawHorizontalDimension(

@@ -12,7 +12,6 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.PileFoundationDesign
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.GenericSafetyCheck
-import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -39,9 +38,6 @@ class PileFoundationViewModel @Inject constructor(
 
     private val _errorMessage = MutableLiveData<String?>()
     val errorMessage: LiveData<String?> = _errorMessage
-
-    @Volatile
-    var pendingDrawingBitmap: android.graphics.Bitmap? = null
 
 
     var excavationDepthM: Double = 0.0
@@ -85,7 +81,6 @@ class PileFoundationViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             _isLoading.value = true
-            pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
                 // Rule 1.4: loud failures — validate before any maths (ADR-010)
                 InputGuard.positive("pileDiameter", pileDiameter)
@@ -180,7 +175,7 @@ class PileFoundationViewModel @Inject constructor(
             capBarDiaMm = cap.flexuralReinforcement.diameter.toDouble(),
             capBarSpacingMm = cap.flexuralReinforcement.spacing.toDouble(),
             pileLengthMm = res.pileLengthM * 1000.0,
-            coverMm = 75.0,
+            coverMm = res.coverMm,
             mainBarDiaMm = reinf.longitudinalDiameter.toDouble(),
             mainBarCount = reinf.longitudinalBars,
             tieDiaMm = reinf.tiesDiameter.toDouble(),
@@ -188,7 +183,12 @@ class PileFoundationViewModel @Inject constructor(
             // The sheet carries the engine's warnings: what changes how a reader uses this drawing (an
             // assumption, a refusal, a not-assessed state). The code notes are the derivation trail and
             // belong in the report, not on the drawing. Until now the sheet printed neither.
-            warnings = res.warnings
+            warnings = res.warnings,
+            // The cover on the sheet is the one the pile section was detailed to, named as that and not left to
+            // read as the cover entered on the page: on every code the page's cover field governs the cap.
+            notes = if (res.coverMm > 0.0) listOf(
+                "Clear cover ${res.coverMm.toInt()} mm is the value the pile section was detailed to"
+            ) else emptyList()
         )
     }
 
@@ -251,29 +251,19 @@ class PileFoundationViewModel @Inject constructor(
 
                 val safetyChecks = pileSafetyChecks(res)
 
-                val composeBitmap = pendingDrawingBitmap
-                pendingDrawingBitmap = null
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: composeBitmap ?: try {
-                    PdfDrawingGenerator.generatePileDrawing(
-                        pileDiameter = res.pileDiameterMm,
-                        pileLength = res.pileLengthM,
-                        numberOfPiles = res.numberOfPiles,
-                        pileSpacing = group.spacing,
-                        pattern = group.pattern,
-                        capWidth = cap.capWidth,
-                        capLength = cap.capLength,
-                        capThickness = cap.capThickness,
-                        columnWidth = res.columnWidth,
-                        columnLength = res.columnLength,
-                        longitBars = reinf.longitudinalBars,
-                        longitDia = reinf.longitudinalDiameter,
-                        tiesDia = reinf.tiesDiameter,
-                        tiesSpacing = reinf.tiesSpacing,
-                        capRebarDia = cap.flexuralReinforcement.diameter,
-                        capRebarCount = cap.flexuralReinforcement.bars,
-                        soilType = res.soilType
-                    )
-                } catch (e: Exception) { e.printStackTrace(); null }
+                // The drawing in the report is the sheet, rendered from the same vector the DXF export writes, so
+                // the PDF and the DXF are one drawing. This used to be a three-deep fallback: the sheet, then an
+                // invisible capture of the on-screen card, then an iText drawing - three different drawings, the
+                // last two printed without a word when the sheet could not be rendered. A document that quietly
+                // substitutes a different drawing describes a design nobody made, so a failure is reported instead.
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing())
+                if (drawingBitmap == null) {
+                    withContext(Dispatchers.Main) {
+                        _error.value = "The drawing sheet could not be rendered, so the report carries no drawing. " +
+                            "The design and its numbers are unaffected. / تعذر رسم اللوحة، لذا لا يحتوي التقرير على رسم. " +
+                            "التصميم وأرقامه لم تتأثر."
+                    }
+                }
 
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم خوازيق",

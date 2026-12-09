@@ -354,6 +354,11 @@ class ECPPileFoundation : PileFoundationDesign {
             lateralLoad = input.lateralLoad,
             columnWidth = input.columnWidth,
             columnLength = input.columnLength,
+            // The cover the pile SECTION was detailed to. On this engine that is PILE_COVER, the constant the
+            // reinforcement design uses for d, d' and the bar layout - not the cover entered on the page, which
+            // reaches the cap's effective depth only. Carried so the card and the sheet print the value the design
+            // used instead of a literal of their own.
+            coverMm = PILE_COVER,
             capacityResult = capacityResult,
             groupResult = groupResult,
             settlementResult = settlementResult,

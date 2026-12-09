@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -41,12 +40,10 @@ import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalPileDrawing
 import com.civileg.app.ui.compose.components.drawings.pileDrawingSummary
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
-import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.viewmodel.PileFoundationViewModel
-import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
@@ -56,6 +53,9 @@ import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 
 @OptIn(ExperimentalMaterial3Api::class)
+/** The view-mode index that shows the export sheet. It is the page's default, and the four card modes follow it. */
+private const val PILE_SHEET_VIEW_MODE = 4
+
 @Composable
 fun PileFoundationScreen(
     viewModel: PileFoundationViewModel = hiltViewModel(),
@@ -67,16 +67,10 @@ fun PileFoundationScreen(
     val isExporting by viewModel.isExporting.observeAsState(false)
     val error by viewModel.error.observeAsState()
 
-    // PDF drawing capture: the export embeds the view that is on screen right now.
-    val pdfCaptureLayer = ComposeDrawingCaptureUtil.rememberDrawingCaptureLayer()
-    val captureScope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    val config = LocalConfiguration.current
-    val screenWidthPx = (config.screenWidthDp * density.density).toInt()
-    val screenHeightPx = (config.screenHeightDp * density.density).toInt()
-    // Hoisted out of the drawing item so the invisible capture area (below the list) can
-    // render the same tab the user has selected.
-    var selectedViewMode by remember { mutableStateOf(0) }
+    // The page opens on the sheet, because the sheet is what the export writes. A fifth tab he has to think to
+    // tap would only make the fix possible; opening on it means the first drawing he sees is the one that leaves
+    // the office, and the four interactive modes stay one tap away.
+    var selectedViewMode by remember { mutableStateOf(PILE_SHEET_VIEW_MODE) }
 
     // Show errors via Snackbar
     val snackbarHostState = remember { SnackbarHostState() }
@@ -942,15 +936,7 @@ fun PileFoundationScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
                             label = stringResource(R.string.pile_pdf_report),
-                            onClick = {
-                                captureScope.launch {
-                                    val captureBitmap = try {
-                                        pdfCaptureLayer.captureToAndroidBitmap()
-                                    } catch (_: Exception) { null }
-                                    viewModel.pendingDrawingBitmap = captureBitmap
-                                    viewModel.exportToPdf(context) { }
-                                }
-                            },
+                            onClick = { viewModel.exportToPdf(context) { } },
                             modifier = Modifier.weight(1f),
                             enabled = !isExporting,
                             loading = isExporting,
@@ -968,11 +954,17 @@ fun PileFoundationScreen(
                         title = stringResource(R.string.pile_detail_drawing),
                         subtitle = stringResource(R.string.pile_drawing_sub),
                         drawingHeightDp = drawingHeight,
-                        viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.view_section), stringResource(R.string.view_elevation)),
+                        viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.view_section), stringResource(R.string.view_elevation), stringResource(R.string.drawing_view_sheet)),
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
                         drawingContent = {
-                            ProfessionalPileDrawing(
+                            // The sheet view is the drawing the DXF and PDF exports write, drawn by the same vector
+                            // code: what he sees here is what leaves the office. The other four modes are the
+                            // interactive card, one tap away.
+                            val sheet = remember(res) { viewModel.buildDxfDrawing() }
+                            if (selectedViewMode == PILE_SHEET_VIEW_MODE && sheet != null) {
+                                com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                            } else ProfessionalPileDrawing(
                                 pileDiameter = res.pileDiameterMm,
                                 pileLength = res.pileLengthM,
                                 numberOfPiles = res.numberOfPiles,
@@ -990,7 +982,10 @@ fun PileFoundationScreen(
                                 capRebarDia = cap.flexuralReinforcement.diameter,
                                 capRebarCount = cap.flexuralReinforcement.bars,
                                 soilType = res.soilType,
-                                viewMode = selectedViewMode,
+                                cover = res.coverMm,
+                                // A missing sheet still has to draw something; the card's "all" view is the honest
+                                // stand-in, and it is the card's numbers, not a second drawing of the sheet's.
+                                viewMode = if (selectedViewMode == PILE_SHEET_VIEW_MODE) 0 else selectedViewMode,
                                 designCode = calculatedCode,
                                 resultSummary = pileDrawingSummary(res),
                                 modifier = Modifier.fillMaxWidth()
@@ -1003,45 +998,10 @@ fun PileFoundationScreen(
             item { Spacer(modifier = Modifier.height(32.dp)) }
         }
 
-        // Invisible duplicate of the on-screen drawing, rendered at the selected view mode, so
-        // the exported PDF shows exactly what the user is looking at. The ViewModel still falls
-        // back to PdfDrawingGenerator.generatePileDrawing when no capture is available.
-        result?.let { res ->
-            val cap = res.capResult
-            val group = res.groupResult
-            val reinf = res.pileReinforcement
-            ComposeDrawingCaptureUtil.DrawingCaptureArea(
-                captureLayer = pdfCaptureLayer,
-                widthPx = screenWidthPx,
-                heightPx = screenHeightPx
-            ) {
-                Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                    ProfessionalPileDrawing(
-                        pileDiameter = res.pileDiameterMm,
-                        pileLength = res.pileLengthM,
-                        numberOfPiles = res.numberOfPiles,
-                        pileSpacing = group.spacing,
-                        pattern = group.pattern,
-                        capWidth = cap.capWidth,
-                        capLength = cap.capLength,
-                        capThickness = cap.capThickness,
-                        columnWidth = res.columnWidth,
-                        columnLength = res.columnLength,
-                        longitBars = reinf.longitudinalBars,
-                        longitDia = reinf.longitudinalDiameter,
-                        tiesDia = reinf.tiesDiameter,
-                        tiesSpacing = reinf.tiesSpacing,
-                        capRebarDia = cap.flexuralReinforcement.diameter,
-                        capRebarCount = cap.flexuralReinforcement.bars,
-                        soilType = res.soilType,
-                        viewMode = selectedViewMode,
-                        designCode = calculatedCode,
-                        resultSummary = pileDrawingSummary(res),
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-        }
+        // There is no invisible second drawing on this page any more. It existed so the PDF could be built from a
+        // capture of the card, with a comment claiming the PDF then showed what the user was looking at - which was
+        // never true, because the export renders the sheet first. The report now carries the sheet, and the sheet is
+        // a view on this page, so the two cannot part company.
         // Loading overlay
         if (isLoading) {
             Box(

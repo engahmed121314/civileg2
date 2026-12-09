@@ -23,6 +23,12 @@ data class PileDesignResult(
     val lateralLoad: Double = 0.0,
     val columnWidth: Double = 400.0,
     val columnLength: Double = 400.0,
+    /**
+     * Clear cover the pile section was detailed to, mm: the value entered on the page and used by the engine.
+     * 0 = not recorded (a result saved before this field existed). The card and the sheet then omit the cover
+     * rather than assume one, because a drawing that assumes it is drawing a design nobody made.
+     */
+    val coverMm: Double = 0.0,
 
     // ── Single pile capacity ──
     val capacityResult: PileCapacityResult,

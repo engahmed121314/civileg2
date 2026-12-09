@@ -564,6 +564,7 @@
     <string name="design_caution">تنبيه: تصميم مبدئي فقط</string>
     <string name="consultant_ratio">نسبة الاستخدام للفحوص المُقيَّمة</string>
     <string name="view_elevation">واجهة</string>
+    <string name="drawing_view_sheet">اللوحة</string>
     <string name="view_section">قطاع</string>
     <string name="view_reinforcement">تسليح</string>
     <string name="save_design_in_project">حفظ في خزنة المشاريع</string>
