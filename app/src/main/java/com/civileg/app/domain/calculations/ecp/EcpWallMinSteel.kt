@@ -13,10 +13,10 @@ import kotlin.math.sqrt
  *
  * Two rules are carried on every element and the greater governs, because the code states the minimum in two
  * places and neither one exempts the other:
- *  - the element's own clause: 6-5-2-2 with its items for the wall (printed 6-61 and 6-62), 6-7-1-1 item 2
- *    for the foundation (printed 6-69). Both state their percentages of the ACTUAL gross concrete area
+ *  - the element's own clause: 6-5-2-2 with its items for the wall, 6-7-1-1 item 2
+ *    for the foundation. Both state their percentages of the ACTUAL gross concrete area
  *    Ac = b x t.
- *  - 4-2-1-2-4-c item 1 with Eq (4-9), mu_min = 0.225 sqrt(fcu)/fy and not less than 1.1/fy (printed 4-10),
+ *  - 4-2-1-2-4-c item 1 with Eq (4-9), mu_min = 0.225 sqrt(fcu)/fy and not less than 1.1/fy,
  *    whose ratio is As/(b d). That is the basis ECPBeam and ECPFooting already use, with the same separation
  *    of the two areas they record: Eq (4-9) on b x d, the percentage floors on the gross Ac.
  *
@@ -28,7 +28,7 @@ import kotlin.math.sqrt
  * faces together are not less than 0.40% of Ac.
  * Foundation, 6-7-1-1 item 2: the same percentages of Ac, and at least five 12 mm bars per metre.
  *
- * Horizontal steel, 6-5-2-2-2 (printed 6-62): 0.30% of Ac for ordinary mild steel and 0.25% for high-grade
+ * Horizontal steel, 6-5-2-2-2: 0.30% of Ac for ordinary mild steel and 0.25% for high-grade
  * ribbed steel; the bar is not smaller than 0.25 x the vertical bar diameter and not less than 8 mm; the
  * spacing is not more than 15 x the vertical bar diameter or 200 mm.
  *

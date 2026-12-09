@@ -13,9 +13,9 @@ import kotlin.math.sqrt
 /**
  * ECP 203 minimum steel for the retaining wall, read from the printed code. Both rules are carried on
  * every element and the greater governs:
- *  - 6-5-2-2 with Table (6-14) for the stem (printed 6-61 and 6-62), on the gross Ac = b x t;
- *  - 6-7-1-1 item 2 for the toe and heel (printed 6-69), on Ac, plus five 12 mm bars per metre;
- *  - 4-2-1-2-4-c item 1 with Eq (4-9) (printed 4-10), mu_min = 0.225 sqrt(fcu)/fy not less than 1.1/fy, on
+ *  - 6-5-2-2 with Table (6-14) for the stem, on the gross Ac = b x t;
+ *  - 6-7-1-1 item 2 for the toe and heel, on Ac, plus five 12 mm bars per metre;
+ *  - 4-2-1-2-4-c item 1 with Eq (4-9), mu_min = 0.225 sqrt(fcu)/fy not less than 1.1/fy, on
  *    b x d - the basis ECPBeam and ECPFooting already use.
  * The 0.26 sqrt(fcu)/fy form these sites used to carry appears on no printed page.
  *

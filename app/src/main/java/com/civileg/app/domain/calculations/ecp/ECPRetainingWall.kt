@@ -210,7 +210,7 @@ class ECPRetainingWall : RetainingWallDesign {
 
         val (numBars, barDia) = RetainingWallDesign.selectBars(AsReq)
         val AsProvided = numBars * PI * (barDia / 2.0).pow(2)
-        // ECP 203 6-5-2-2-2 (printed 6-62): the horizontal steel is 0.30% of the gross Ac for ordinary mild
+        // ECP 203 6-5-2-2-2: the horizontal steel is 0.30% of the gross Ac for ordinary mild
         // steel and 0.25% for high-grade ribbed steel; the bar is not smaller than 0.25 x the vertical bar
         // diameter and not less than 8 mm; the spacing is not more than 15 x the vertical bar diameter or 200 mm.
         // The line that stood here applied the high-grade 0.25% to b x d, had no 0.30% branch at fy = 240, and
