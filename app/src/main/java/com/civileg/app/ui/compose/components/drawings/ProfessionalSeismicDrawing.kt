@@ -407,7 +407,7 @@ fun ProfessionalSeismicDrawing(
             w - cfg.titleBlockWidth - cfg.margin,
             h - cfg.titleBlockHeight - cfg.margin,
             cfg,
-            "CivilEG", "Seismic Detail", "1:100", "S-001", codeLabel,
+            savedProjectName(), "Seismic Detail", "1:100", "S-001", codeLabel,
             C.DimensionWhite, C.ExtensionGray
         )
     }

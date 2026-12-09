@@ -3243,7 +3243,7 @@ private fun ProjectSettingsDialog(onDismiss: () -> Unit) {
     val prefs = remember { context.getSharedPreferences("project_settings", Context.MODE_PRIVATE) }
     var projectName by remember { mutableStateOf(prefs.getString("project_name", "") ?: "") }
     var engineerName by remember { mutableStateOf(prefs.getString("engineer_name", "") ?: "") }
-    var companyName by remember { mutableStateOf(prefs.getString("company_name", "Civil EG") ?: "Civil EG") }
+    var companyName by remember { mutableStateOf(prefs.getString("company_name", "") ?: "") }
 
     AlertDialog(
         onDismissRequest = onDismiss,

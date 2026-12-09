@@ -1006,11 +1006,26 @@ fun DrawScope.drawTextAnnotatedStyled(
 }
 
 /**
+ * The project name the drawing title blocks print: the one the user saved, empty where he has not filled it in.
+ *
+ * One source decides it - the same project_settings preferences the DXF and PDF title blocks read - so the on-screen
+ * sheet and the exported one cannot disagree. A sheet with no saved project prints the label and nothing after it, and
+ * never a name the user did not enter: a placeholder that reads as data is worse than an empty field, because the
+ * client reading the drawing cannot tell it was never filled in.
+ */
+internal fun savedProjectName(): String = runCatching {
+    com.civileg.app.CivilEGApplication.instance
+        .getSharedPreferences("project_settings", android.content.Context.MODE_PRIVATE)
+        .getString("project_name", "")
+        .orEmpty()
+}.getOrDefault("")
+
+/**
  * Draw a title block (drawing title box at bottom-right of engineering drawings).
  */
 fun DrawScope.drawTitleBlock(
     x: Float, y: Float, width: Float, height: Float,
-    projectName: String = "CivilEG",
+    projectName: String = savedProjectName(),
     drawingTitle: String = "Structural Drawing",
     scale: String = "NTS",
     drawingNo: String = "1",
@@ -1433,7 +1448,7 @@ fun DrawScope.drawAlignmentGrid(
 fun DrawScope.drawResponsiveTitleBlock(
     x: Float, y: Float,
     cfg: DrawingDimensionsConfig,
-    projectName: String = "CivilEG",
+    projectName: String = savedProjectName(),
     drawingTitle: String = "Structural Drawing",
     scale: String = "NTS",
     drawingNo: String = "1",
@@ -1647,7 +1662,7 @@ fun DrawScope.drawMeasuredSheetBlock(
         lines += String.format(us, "CONC: %.2f m3", summary.concreteVolume) to false
         lines += String.format(us, "STEEL: %.1f kg", summary.steelWeight) to false
     }
-    lines += "CivilEG - $drawingTitle" to true
+    lines += drawingTitle to true
     if (designCode.isNotBlank()) lines += "CODE: $designCode" to false
     lines += "SCALE: NTS" to false
 
