@@ -186,7 +186,10 @@ class ECPShearWall : ShearWallDesign {
         val unassessed = mutableListOf<String>()
         // The same sentence the flexure row carries, word for word: the page prints one statement per fact, and
         // this entry exists to keep the verdict short of safe, not to be a second copy on the screen.
-        if (flex == null) unassessed.add(flexReason)
+        // flexureFor returns its reason only when it could not form the capacity (the second element is null on the
+        // formed path), so the list takes it only when it exists: a blank string where a clause belongs is the same
+        // defect as a placeholder, one step quieter. The row keeps its nullable reason and prints nothing without one.
+        if (flex == null && flexReason != null) unassessed.add(flexReason)
         // A Pu above the force at a = Lw leaves the block model with no equilibrium depth. That is not the section being
         // wholly in compression: it is a case this model does not carry, so the check fails with the comparison it can
         // make, instead of a stress state being read into it. The row is the model's own bound, named as a bound.
@@ -196,6 +199,9 @@ class ECPShearWall : ShearWallDesign {
         if (!pMaxKn.isNaN()) {
             safetyChecks.add(ShearWallSafetyCheck(
                 "Axial load within what the block model carries in compression (ECP 4-2-1-1)", input.axialLoad, pMaxKn, "kN", false))
+        }
+        if (input.wallType == WallType.COUPLED) {
+            unassessed.add("Coupling beam (ECP 6-8-3-7): the beam shear demand is not computed for this page")
         }
         if (input.wallType == WallType.COUPLED) {
             unassessed.add("Coupling beam (ECP 6-8-3-7): the beam shear demand is not computed for this page")
