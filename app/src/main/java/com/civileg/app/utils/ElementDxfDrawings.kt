@@ -906,7 +906,7 @@ object ElementDxfDrawings {
             // The clause is ECP's, read at the page: 6-2-1-2-4 item 9, top mesh in slabs thicker than 160 mm.
             // An SBC or ACI sheet prints the geometry sentence with no clause and no ECP threshold rather than
             // another code's rule.
-            val topMeshBasis = if (isEcp) ", slab thicker than 160 mm, ECP 203 6-2-1-2-4 item 9" else ""
+            val topMeshBasis = if (code == DesignCode.ECP) ", slab thicker than 160 mm, ECP 203 6-2-1-2-4 item 9" else ""
             slabNotes += "Top mesh marks 3 and 4 (${fmt(topDiaMm)} mm at ${fmt(topSpacingMm)} mm each way$topMeshBasis) are shown in the section and the schedule, not in the plan"
         }
         slabNotes += if (code == DesignCode.SBC)
