@@ -90,7 +90,10 @@ class PageArtifactTest {
             }
         }
 
-        k.step("dxf") {
+        if (s.noDxf) {
+            k.write("03-drawing.txt",
+                "file=none\nreason=the page has no DXF control: it draws on screen and passes no drawing to the exporter\n")
+        } else k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
@@ -204,7 +207,10 @@ class PageArtifactTest {
             }
         }
 
-        k.step("dxf") {
+        if (s.noDxf) {
+            k.write("03-drawing.txt",
+                "file=none\nreason=the page has no DXF control: it draws on screen and passes no drawing to the exporter\n")
+        } else k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
@@ -553,7 +559,10 @@ class PageArtifactTest {
         val changeLabel: String? = null,
         val changeSub: Boolean = false,
         val changeFrom: String = "",
-        val changeTo: String = ""
+        val changeTo: String = "",
+        /** The page draws on screen and exports no drawing. Declared here so the case says so once,
+         *  instead of the gate reading a page's silence as a page's failure. */
+        val noDxf: Boolean = false
     )
 
     /** The page ids of this batch, each with the recipe its case runs. */
@@ -630,7 +639,9 @@ class PageArtifactTest {
         "waffle_slab" -> PageSpec(
             open = "home_waffle_slab", design = "waffle_slab_design_button",
             labels = listOf("Lx (mm)" to "5000", "Ly (mm)" to "6000"),
-            changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500"
+            changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500",
+            // WaffleSlabScreen calls viewModel.exportToPdf only: the page has no DXF control to find.
+            noDxf = true
         )
         "strap_footing" -> PageSpec(
             open = "home_strap_footing", design = "calculate",
@@ -660,7 +671,9 @@ class PageArtifactTest {
         "hordi_slab" -> PageSpec(
             open = "home_hordi_slab", design = "hordi_slab_design_button",
             pickLabel = "Support condition (deflection check)", pickOption = "Simply supported",
-            changeFrom = "the page default support condition", changeTo = "Simply supported"
+            changeFrom = "the page default support condition", changeTo = "Simply supported",
+            // HordiSlabScreen offers hordi_btn_export_pdf only: no DXF control on the page.
+            noDxf = true
         )
         // Left for the first run's dumps: the steel page is seventeen fields with labels split between
         // stringResource and a literal parameter, and the pile page keeps its selectors in read-only
@@ -721,7 +734,10 @@ class PageArtifactTest {
 
         k.step("pdf") { pdfStep(k, "02-report") }
 
-        k.step("dxf") {
+        if (s.noDxf) {
+            k.write("03-drawing.txt",
+                "file=none\nreason=the page has no DXF control: it draws on screen and passes no drawing to the exporter\n")
+        } else k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
