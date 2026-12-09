@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.utils.RaftFoundationEngine.Input
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,7 +40,10 @@ class RaftFoundationEngineTest {
     )
 
     @Test fun ecpStripMomentsAreAtTheColumnCentreAndTopAtMidSpan() {
-        val r = RaftFoundationEngine.design(input(DesignCode.ECP))
+        // 6-7-5-2 selects the method before there is a strip design to read: Esoil 5 MPa gives Kr 1.467 / 0.733,
+        // RIGID by condition (a) (the hand check is in ecpKrNeedsBothDirections).
+        val r = RaftFoundationEngine.design(input(DesignCode.ECP).copy(esoilMpa = 5.0))
+        assertNull(r.stripRefusal)
         val x = r.strips.first { it.axis == RaftFoundationEngine.Axis.X }
         assertEquals(1.0, x.pressureScale, 1e-6)
         assertEquals(200.0, x.mBottomKnM, 0.5)

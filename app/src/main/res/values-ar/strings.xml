@@ -3598,6 +3598,7 @@
     <string name="raft_cover_optional">الغطاء (اختياري)</string>
     <string name="raft_esoil_optional">معامل مرونة التربة Esoil (MPa، اختياري)</string>
     <string name="raft_subgrade_optional">معامل رد فعل التربة K (kN/m3، اختياري)</string>
+    <string name="raft_stock_required">طول سيخ التوريد (مم) - يحدد أطوال الأسياخ وعدد وصلات التراكب ووزن الحديد</string>
     <string name="raft_rigidity_not_rigid">غير جاسئة: شرطا 6-7-5-2 غير متحققين</string>
     <string name="raft_rigidity_enter_esoil">أدخل معامل التربة Esoil لاستكمال فحص الجساءة</string>
     <string name="raft_rigidity_enter_k">أدخل معامل الرد K لاستكمال فحص الجساءة</string>

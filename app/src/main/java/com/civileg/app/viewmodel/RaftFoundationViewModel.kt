@@ -124,7 +124,8 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                     "Raft" to "${inp.raftWidthMm.toInt()} x ${inp.raftLengthMm.toInt()} x ${inp.thicknessMm.toInt()} mm",
                     "Allowable Soil Pressure" to "${inp.soilAllowableKpa} kPa",
                     "fcu / fy" to "${inp.fcu} / ${inp.fy} MPa"
-                ) + (inp.esoilMpa?.let { mapOf("Soil modulus Esoil" to "$it MPa") } ?: emptyMap()) +
+                ) + (inp.stockLengthMm?.let { mapOf("Stock bar length" to "$it mm") } ?: emptyMap()) +
+                    (inp.esoilMpa?.let { mapOf("Soil modulus Esoil" to "$it MPa") } ?: emptyMap()) +
                     (inp.subgradeKnM3?.let { mapOf("Subgrade modulus K" to "$it kN/m3") } ?: emptyMap()) +
                     inp.columns.mapIndexed { i, c ->
                     "Column ${i + 1}" to "x=${c.xMm.toInt()} y=${c.yMm.toInt()} ${c.widthMm.toInt()}x${c.depthMm.toInt()} mm, Pu=${c.puKn} kN, Ps=${c.psKn} kN"
@@ -135,7 +136,8 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                     "Service pressure corners" to res.serviceCornerPressuresKpa.joinToString(" / ") { "%.1f".format(it) } + " kPa",
                     "Allowable net of self-weight" to "%.1f kPa".format(res.allowableNetKpa),
                     "Concrete Volume" to "%.2f m3".format(res.concreteVolumeM3),
-                    "Steel Weight (estimate)" to "%.0f kg".format(res.steelWeightKg)
+                    // With no strip design or no stock length there is no schedule, and a tonnage is priced off the schedule.
+                    "Steel Weight (estimate)" to if (res.strips.isEmpty() || inp.stockLengthMm == null) "withheld - see the note" else "%.0f kg".format(res.steelWeightKg)
                 ) + (if (res.isSafe || !res.checksOk) mapOf("Verdict" to (if (res.isSafe) "SAFE" else "NOT SAFE")) else emptyMap<String, String>()
                 ) + res.strips.map {
                     "Strip ${it.axis.name}${it.index} (b=${it.bandWidthMm.toInt()} mm)" to "bottom ${barText(it.bottom)}, top ${barText(it.top)}, M+ ${"%.0f".format(it.mBottomKnM)} / M- ${"%.0f".format(it.mTopKnM)} kN.m"

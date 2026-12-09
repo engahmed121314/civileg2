@@ -56,7 +56,11 @@ object RaftFoundationEngine {
         /** Soil modulus of elasticity, MPa. Needed for the ECP 203-2025 6-7-5-2 rigidity check, condition (a). Null = not entered. */
         val esoilMpa: Double? = null,
         /** Subgrade modulus K, kN/m3. Needed for the 6-7-5-2 spacing condition (b). Null = not entered. */
-        val subgradeKnM3: Double? = null
+        val subgradeKnM3: Double? = null,
+        /** Stock length the bars are cut from, mm. The schedule is cut into laps at the code lap length, so the tonnage
+         *  depends on it. Null = not entered: the bar schedule and the quantities are withheld, never cut to a length
+         *  nobody gave. */
+        val stockLengthMm: Double? = null
     )
 
     enum class RigidStatus { NOT_REQUIRED, RIGID, NOT_RIGID, NOT_ASSESSED }
@@ -110,7 +114,10 @@ object RaftFoundationEngine {
         val isSafe: Boolean,
         val notes: List<String>,
         val rigidity: Rigidity,
-        val checksOk: Boolean
+        val checksOk: Boolean,
+        /** Set when the strip design was not produced. 6-7-5-2 selects the method, so until it is settled there are no
+         *  moments, no steel and no quantities to report; the geometry, the pressure, the punching and the verdict are. */
+        val stripRefusal: String? = null
     )
 
     private class Plane(loads: List<Triple<Double, Double, Double>>, val b: Double, val l: Double) {
@@ -195,10 +202,25 @@ object RaftFoundationEngine {
             PunchingResult(i + 1, missing, bo, net, applied, cap, applied <= cap)
         }
 
-        // 3 and 5. Strips in both directions
+        // 6-7-5-2 is not a caveat on the method, it is what chooses the method: while it cannot run, the strip design is not
+        // produced at all. Geometry, contact pressure, punching, the rigidity check and the lifting verdict are.
+        val rigidity = rigidityCheck(input)
+        val stripRefusal: String? = if (input.code == DesignCode.ECP && rigidity.status == RigidStatus.NOT_ASSESSED)
+            "Strip design withheld: ECP 203 6-7-5-2 decides whether the rigid method applies, and it cannot run until " +
+                when {
+                    rigidity.krX == null && rigidity.needsK && rigidity.beta == null -> "Esoil and K are entered."
+                    rigidity.krX == null -> "Esoil is entered."
+                    else -> "K is entered."
+                } + " Moments, steel, the bar schedule and the quantities are not issued from a method the code has not selected yet."
+        else null
+        if (stripRefusal != null) notes += stripRefusal
+        if (input.stockLengthMm == null) notes +=
+            "Bar schedule and quantities withheld: enter the stock length the bars are cut from. Bar lengths, lap count and the tonnage all follow it."
+
+        // 3 and 5. Strips in both directions, only when the method that produces them is settled.
         val strips = ArrayList<StripResult>()
         var steelKg = 0.0
-        for (axis in Axis.entries) {
+        if (stripRefusal == null) for (axis in Axis.entries) {
             val coord = { c: Column -> if (axis == Axis.X) c.yMm else c.xMm }       // position across the band
             val along = { c: Column -> if (axis == Axis.X) c.xMm else c.yMm }       // position along the band
             val alongSize = { c: Column -> if (axis == Axis.X) c.widthMm else c.depthMm }
@@ -279,13 +301,12 @@ object RaftFoundationEngine {
         val thicknessOk = h >= minT
         val volume = b * l * h / 1e9
         val checksOk = bearingOk && contactOk && thicknessOk && punching.all { it.ok } && strips.all { it.oneWayOk && it.bottom.isSafe && it.top.isSafe }
-        val rigidity = rigidityCheck(input)
         if (rigidity.note.isNotBlank()) notes += rigidity.note
         // A known numeric failure is a failure whatever the rigidity status says; the rigid method only gives SAFE when 6-7-5-2 is met (ECP).
         val safe = checksOk && (rigidity.status == RigidStatus.RIGID || rigidity.status == RigidStatus.NOT_REQUIRED)
         return Result(
             input.code, h, cover, dPunch, sc, fc, netAllow, bearingOk, contactOk,
-            strips, punching, thicknessOk, minT, volume, steelKg, safe, notes, rigidity, checksOk
+            strips, punching, thicknessOk, minT, volume, steelKg, safe, notes, rigidity, checksOk, stripRefusal
         )
     }
 
