@@ -1219,7 +1219,7 @@ class SBCAdvancedSlab {
         return CrackWidthCheckResult(
             calculatedWidth = crackWidth,
             allowableWidth = allowable,
-            isSafe = isSafe,
+            clause = "SBC 304 §8.7",
             codeReference = "SBC 304 §8.7"
         )
     }

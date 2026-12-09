@@ -13,7 +13,7 @@ import kotlin.math.*
  * compression steel is added to increase the moment capacity.
  *
  * Key equations:
- * - K_bal uses strain compatibility per ECP 203-2025 §4-2-1-2-4-أ (printed pp.4-4, 4-5)
+ * - K_bal uses strain compatibility per ECP 203-2025 §4-2-1-2-4-أ
  * - R = Mu / (fcu/γc × b × d²)
  * - If R > R_bal -> need compression steel
  * - As' = (Mu - Mu_bal) / (fy/γs × (d - d'))
@@ -360,10 +360,11 @@ class ECPDoublyReinforcedBeam {
             }
         }
         if (compBarDia > 0 && asCompressionValue > 0) {
-            // The app implements no ECP compression-development rule. Rather than keep the fabricated bond stress on
-            // this branch, it is measured against the tension length, which is the longer of the two, so this warning
-            // can fire more often and never less. The compression rule is its own row.
-            val laComp = RcDevelopmentLength.ecpTension(fcu, fy, compBarDia.toDouble()).length
+            // Compression steel is anchored by the compression length of 4-2-5-1 and 4-2-5-2: Eq 4-66 with the
+            // compression coefficient of Table 4-8 (0.45 ribbed, 0.70 plain) and the item (ج) minimum.
+            // Measuring it with the tension length over-stated it by the ratio of the two coefficients, 67 per cent
+            // at fy 500 where the 40 phi minimum governs at 640 mm against the tension formula's 1065 mm.
+            val laComp = RcDevelopmentLength.ecpCompression(fcu, fy, compBarDia.toDouble()).length
             if (laComp > d * 0.6) {
                 warnings.add("Compression development length L_a = ${String.format("%.0f", laComp)} mm - verify anchorage")
             }

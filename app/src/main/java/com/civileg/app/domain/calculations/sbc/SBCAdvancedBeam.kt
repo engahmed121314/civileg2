@@ -823,7 +823,13 @@ class SBCAdvancedBeam {
             momentDiagram = generateMomentDiagram(BeamType.SimplySupported(span), totalLoad),
             shearDiagram = generateShearDiagram(BeamType.SimplySupported(span), totalLoad),
             inventoryAnalysis = null,
-            crackWidthCheck = null,
+            crackWidthCheck = CrackWidthCheckResult(
+                calculatedWidth = null,
+                allowableWidth = 0.30,
+                notComputed = CrackWidthNotComputedReason.OUT_OF_SCOPE_FOR_SECTION,
+                codeReference = "SBC 304: Section 24.5 (Crack Width Control - Hot/Arid Climate)",
+                clause = "SBC 304 Section 24.5"
+            ),
             developmentLengthCheck = null,
             warnings = warnings,
             codeNotes = codeNotes + "SBC 304 §18.10 (Deep Beam Design)"
@@ -1508,10 +1514,21 @@ class SBCAdvancedBeam {
     ): CrackWidthCheckResult {
         if (result.astProvided <= 0) {
             return CrackWidthCheckResult(
-                calculatedWidth = 0.0,
+                calculatedWidth = null,
                 allowableWidth = 0.30,
-                isSafe = true,
-                codeReference = "SBC 304: Section 24.5 (Crack Width Control - Hot/Arid Climate)"
+                notComputed = CrackWidthNotComputedReason.NO_PROVIDED_STEEL,
+                codeReference = "SBC 304: Section 24.5 (Crack Width Control - Hot/Arid Climate)",
+                clause = "SBC 304 Section 24.5"
+            )
+        }
+        // No service moment, no crack to measure. This used to return 0.000 mm, which read as a pass on the page.
+        if (moment <= 0.0) {
+            return CrackWidthCheckResult(
+                calculatedWidth = null,
+                allowableWidth = 0.30,
+                notComputed = CrackWidthNotComputedReason.ZERO_SERVICE_MOMENT,
+                codeReference = "SBC 304: Section 24.5 (Crack Width Control - Hot/Arid Climate)",
+                clause = "SBC 304 Section 24.5"
             )
         }
 
@@ -1557,12 +1574,11 @@ class SBCAdvancedBeam {
         // SBC: 0.30 مم للعناصر الداخلية (بدلاً من 0.41 ACI)
         //      0.25 مم للعناصر الخارجية في البيئة المالحة
         val allowableWidth = if (isExterior) 0.25 else 0.30
-        val isSafe = crackWidth <= allowableWidth
 
         return CrackWidthCheckResult(
             calculatedWidth = crackWidth,
             allowableWidth = allowableWidth,
-            isSafe = isSafe,
+            clause = "SBC 304 Section 24.5",
             codeReference = "SBC 304: Section 24.5 (z=${"%.0f".format(z)} kip/in, " +
                     "hot-climate factor=${"%.2f".format(hotClimateFactor)}, " +
                     "limit=${if (isExterior) 0.25 else 0.30}mm)"

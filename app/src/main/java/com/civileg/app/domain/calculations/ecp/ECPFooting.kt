@@ -485,7 +485,12 @@ class ECPFooting : FootingDesign {
 
         // The engine exposes bar selections as display strings ("31Φ22" / "None"); parse them back
         // for the ReinforcementResult counts. The format is owned by ECPCombinedFooting.selectFootingBars.
-        fun barsToReinforcement(asTotalCm2: Double, bars: String, note: String): ReinforcementResult {
+        fun barsToReinforcement(
+            asTotalCm2: Double,
+            bars: String,
+            note: String,
+            spacing: Double = 0.0
+        ): ReinforcementResult {
             val req = asTotalCm2 * 100.0  // cm^2 -> mm^2
             val parts = bars.split("Φ")
             val n = parts.getOrNull(0)?.toIntOrNull() ?: 0
@@ -498,6 +503,10 @@ class ECPFooting : FootingDesign {
                 numberOfBars = n,
                 tiesDiameter = 0.0,
                 tiesSpacing = 0.0,
+                // The spacing the design placed the bars at. Left at its 0.0 default this field told every caller the
+                // design set no spacing, and the page filled the gap with its own preferred 150 mm: a number no
+                // design produced, printed in the schedule beside a count the design did produce.
+                spacing = spacing,
                 isSafe = prov + 1e-9 >= req,
                 utilizationRatio = if (prov > 0) req / prov else 0.0,
                 codeNotes = listOf(note)
@@ -506,7 +515,8 @@ class ECPFooting : FootingDesign {
 
         val reinfBottom = barsToReinforcement(
             r.longBottomAs, r.longBottomBars,
-            "ECP combined: longitudinal bottom steel (overhang positive moment), spread across footing width"
+            "ECP combined: longitudinal bottom steel (overhang positive moment), spread across footing width",
+            spacing = r.longBottomBarSpacing
         )
         val reinfTop = if (r.longTopAs > 0) barsToReinforcement(
             r.longTopAs, r.longTopBars,
@@ -531,13 +541,20 @@ class ECPFooting : FootingDesign {
                 else listOf("ECP: punching shear fails at ${if (!r.punchingCol1Safe) "column 1" else "column 2"} - increase thickness")
         )
 
-        val codeNotes = listOf(
+        val codeNotes = listOfNotNull(
             "ECP 203 combined footing via ECPCombinedFooting (exact statics)",
             String.format("Resultant from Col-1: %.0f mm", r.centroidFromCol1 * 1000),
             String.format("L=%.0f mm, B=%.0f mm, t=%.0f mm, d=%.0f mm",
                 r.footingLength * 1000, r.footingWidth * 1000, r.footingThickness, r.effectiveDepth),
             String.format("Bottom: %s, Top: %s, Transverse: %s", r.longBottomBars, r.longTopBars, r.transBottomBars),
-            String.format("One-way shear Vu=%.1f kN vs Vc=%.1f kN", r.oneWayShearVu, r.oneWayShearVc)
+            String.format("One-way shear Vu=%.1f kN vs Vc=%.1f kN", r.oneWayShearVu, r.oneWayShearVc),
+            // What the printed spacing rests on, stated where the number is. The band the selector holds (100 to 200 mm)
+            // is the engine's own and carries no clause, and the cover is an app value: the note says both rather than
+            // letting a bare number read as if a clause had set it.
+            if (r.longBottomBarSpacing > 0.0) String.format(
+                "Bottom steel %s at %.1f mm centres: the spacing is the layout this design determines across the footing width at the %.0f mm cover the engine assumes, an app value for which no ECP 203 footing-cover clause is held. The selector's 100 to 200 mm band is the engine's own and carries no clause.",
+                r.longBottomBars, r.longBottomBarSpacing, ECPCombinedFooting.MIN_COVER
+            ) else null
         )
 
         return FootingDesignResult(

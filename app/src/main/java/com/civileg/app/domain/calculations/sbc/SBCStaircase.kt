@@ -165,17 +165,33 @@ class SBCStaircase : StaircaseDesign {
         // one-way slabs with two or more spans, not a stair flight over a landing). The conservative simply
         // supported wL²/8 is therefore used and the result is marked as an unverified model, never as implemented.
         val caseSupported = input.stairType == StairType.STRAIGHT || input.stairType == StairType.DOG_LEG
+        // Declared continuity is refused, never replaced: this lane has no continuous-flight model,
+        // so designing the flight simply supported and printing the declared continuity beside it
+        // would tell a reader the continuity was used when it was discarded.
+        val continuityRefused = caseSupported &&
+            input.supportCondition == StairSupportCondition.CONTINUOUS_OVER_LANDING
         val analysisStatus = when {
             !caseSupported -> StairAnalysisStatus.UNSUPPORTED_CASE
+            continuityRefused -> StairAnalysisStatus.UNSUPPORTED_CASE
             input.stairType == StairType.STRAIGHT && input.supportCondition == StairSupportCondition.SIMPLY_SUPPORTED ->
                 StairAnalysisStatus.CASE_MODEL_IMPLEMENTED
             else -> StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED
         }
-        when (analysisStatus) {
-            StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> codeNotes.add(
+        val caseModelReason = when {
+            continuityRefused -> STAIR_CONTINUITY_REFUSAL
+            !caseSupported -> "No implemented analysis model for ${input.stairType}"
+            analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> "Implemented analysis model for this stair case"
+            input.stairType == StairType.DOG_LEG -> "No restraint is credited: each flight is analysed simply " +
+                "supported (M = wL²/8); the landing slab is not designed in this lane"
+            else -> "No support condition is declared: the flight is analysed simply supported (M = wL²/8) " +
+                "and no restraint is credited, so this is the conservative design for the span moment"
+        }
+        when {
+            continuityRefused -> codeNotes.add(STAIR_CONTINUITY_REFUSAL)
+            analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> codeNotes.add(
                 "Case model: single flight, simply supported one-way inclined strip, M = wL²/8 on the horizontal projection"
             )
-            StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED -> codeNotes.add(
+            analysisStatus == StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED -> codeNotes.add(
                 "Case model: analyzed simply supported (M = wL²/8). Declared support ${input.supportCondition}" +
                     (if (input.stairType == StairType.DOG_LEG) " and landing continuity" else "") +
                     " is not used in the analysis: the flight is taken simply supported"
@@ -187,7 +203,7 @@ class SBCStaircase : StaircaseDesign {
             value = if (caseSupported) 1.0 else 0.0, limit = 1.0, unit = "",
             isSafe = analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
             notAssessed = analysisStatus != StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
-            description = if (caseSupported) "Analysis model available for this stair case (see status for verification level)" else "No implemented analysis model for ${input.stairType}"
+            description = caseModelReason
         ))
         if (input.stairType == StairType.DOG_LEG) {
             codeNotes.add("The landing slab itself and the top steel over the landing are NOT designed by this engine")
