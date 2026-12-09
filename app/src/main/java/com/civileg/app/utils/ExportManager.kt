@@ -180,6 +180,9 @@ class ExportManager(private val context: Context) {
         /** FALSE when the engine behind this report runs none of the default slab calculation steps. */
         defaultCalculationSteps: Boolean = true
     ): ExportBundle {
+        // The title block comes from the saved project record, and from nowhere else: when nothing has been saved the
+        // fields print blank. The record is the one the project settings screen writes.
+        val savedProject = context.getSharedPreferences("project_settings", Context.MODE_PRIVATE)
         val pdfFile = try {
             ProfessionalEnglishPdfReporter.generateReportLegacy(
                 titleAr = titleAr,
@@ -202,6 +205,9 @@ class ExportManager(private val context: Context) {
                 assessmentPending = assessmentPending,
                 defaultCalculationSteps = defaultCalculationSteps,
                 calculationNotes = calculationNotes,
+                projectName = savedProject.getString("project_name", "").orEmpty(),
+                engineerName = savedProject.getString("engineer_name", "").orEmpty(),
+                companyName = savedProject.getString("company_name", "").orEmpty(),
                 bbsRows = bbsEntries.map { entry ->
                     ProfessionalEnglishPdfReporter.BbsRow(
                         memberMark = entry.memberMark,

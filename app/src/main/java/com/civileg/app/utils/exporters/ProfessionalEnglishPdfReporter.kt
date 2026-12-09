@@ -112,9 +112,11 @@ object ProfessionalEnglishPdfReporter {
     )
 
     data class ReportConfig(
-        val projectName: String = "Civil EG Project",
-        val engineerName: String = "Structural Engineer",
-        val companyName: String = "Civil EG",
+        /** The saved project record's title block. Blank when nothing has been saved: a sheet that looks filled in
+         *  when it is not is worse than a blank line, so no placeholder is ever printed here. */
+        val projectName: String = "",
+        val engineerName: String = "",
+        val companyName: String = "",
         val projectNumber: String = "",
         val date: String = SimpleDateFormat("dd MMM yyyy", Locale.US).format(Date()),
         val revision: String = "Rev. A",
@@ -1172,7 +1174,11 @@ object ProfessionalEnglishPdfReporter {
         defaultCalculationSteps: Boolean = true,
         /** Steps the engine wrote as text lines, printed under the methodology heading as text. Distinct
          *  from [calculationSteps] on purpose: a text line has no formula/value split to fill a step row. */
-        calculationNotes: List<String> = emptyList()
+        calculationNotes: List<String> = emptyList(),
+        /** The saved project record's title block; blank when nothing is saved, never a placeholder. */
+        projectName: String = "",
+        engineerName: String = "",
+        companyName: String = ""
     ): File? {
         val convertedChecks = safetyChecks.map {
             SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational, reason = it.reason, direction = it.direction)
@@ -1213,7 +1219,8 @@ object ProfessionalEnglishPdfReporter {
             calculationNotes = calculationNotes,
             bbsRows = bbsRows,
             boqRows = boqRows,
-            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes, designWarnings = designWarnings),
+            config = ReportConfig(projectName = projectName, engineerName = engineerName, companyName = companyName,
+                incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes, designWarnings = designWarnings),
             outputPath = outputPath
         )
     }
