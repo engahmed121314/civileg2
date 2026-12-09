@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -45,7 +46,7 @@ internal fun parseSiteNumber(raw: String): Double? {
             else -> sb.append(ch)
         }
     }
-    val v = sb.toString().toDoubleOrNull() ?: return null
+    val v = sb.toString().parseUserDouble() ?: return null
     return if (v.isFinite()) v else null
 }
 

@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.ValidationNotes
@@ -123,7 +124,7 @@ fun RetainingWallScreen(
     // One wall length, one bar schedule and one steel total for the whole page. The BOQ rows, both drawing cards and the
     // invisible PDF capture area read these three, so a wall cannot print one number on the page and another in its PDF.
     // res.steelWeight is only the per-metre stem-main-bar estimate; it is shown with its own label when no schedule exists.
-    val wallLengthM = wallLength.toDoubleOrNull() ?: 10.0
+    val wallLengthM = wallLength.parseUserDouble() ?: 10.0
     val bbsEntries = remember(result, wallLengthM) {
         result?.let { res ->
             runCatching {
@@ -219,13 +220,13 @@ fun RetainingWallScreen(
                 AppButton(
                     label = stringResource(R.string.rw_analyze),
                     onClick = {
-                        val h = height.toDoubleOrNull()
-                        val wl = wallLength.toDoubleOrNull()
-                        val sd = soilDensity.toDoubleOrNull()
-                        val fa = frictionAngle.toDoubleOrNull()
-                        val sc = surcharge.toDoubleOrNull()
-                        val fcuVal = fcu.toDoubleOrNull()
-                        val fyVal = fy.toDoubleOrNull()
+                        val h = height.parseUserDouble()
+                        val wl = wallLength.parseUserDouble()
+                        val sd = soilDensity.parseUserDouble()
+                        val fa = frictionAngle.parseUserDouble()
+                        val sc = surcharge.parseUserDouble()
+                        val fcuVal = fcu.parseUserDouble()
+                        val fyVal = fy.parseUserDouble()
 
                         val errorMsg = when {
                             h == null || h <= 0 -> rwErrAllPositive
@@ -243,8 +244,8 @@ fun RetainingWallScreen(
                             return@AppButton
                         }
 
-                        viewModel.excavationDepthM = excavationDepth.toDoubleOrNull() ?: 0.0
-                        viewModel.backfillWidthM = trenchWidth.toDoubleOrNull() ?: 1.0
+                        viewModel.excavationDepthM = excavationDepth.parseUserDouble() ?: 0.0
+                        viewModel.backfillWidthM = trenchWidth.parseUserDouble() ?: 1.0
                         viewModel.calculateRetainingWallPro(
                             height = h!!,
                             soilDensity = sd!!,

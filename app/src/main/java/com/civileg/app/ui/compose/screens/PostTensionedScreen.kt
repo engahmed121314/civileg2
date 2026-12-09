@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
+import com.civileg.app.domain.validation.parseUserInt
 import com.civileg.app.ui.responsive.dimens
 
 import androidx.compose.foundation.background
@@ -226,20 +228,20 @@ fun PostTensionedScreen(
                     onClick = {
                         val input = PostTensionedInput(
                             elementType = elementType,
-                            span = span.toDoubleOrNull() ?: 0.0,
-                            width = width.toDoubleOrNull() ?: 0.0,
-                            depth = depth.toDoubleOrNull() ?: 0.0,
-                            fcu = fcu.toDoubleOrNull() ?: 0.0,
-                            fy = fy.toDoubleOrNull() ?: 0.0,
-                            fpk = fpk.toDoubleOrNull() ?: 0.0,
-                            fp01k = fp01k.toDoubleOrNull() ?: 0.0,
+                            span = span.parseUserDouble() ?: 0.0,
+                            width = width.parseUserDouble() ?: 0.0,
+                            depth = depth.parseUserDouble() ?: 0.0,
+                            fcu = fcu.parseUserDouble() ?: 0.0,
+                            fy = fy.parseUserDouble() ?: 0.0,
+                            fpk = fpk.parseUserDouble() ?: 0.0,
+                            fp01k = fp01k.parseUserDouble() ?: 0.0,
                             tendonType = tendonType,
-                            numTendons = numTendons.toIntOrNull() ?: 1,
+                            numTendons = numTendons.parseUserInt() ?: 1,
                             tendonArea = tendonType.areaMm2,
-                            deadLoad = deadLoad.toDoubleOrNull() ?: 0.0,
-                            liveLoad = liveLoad.toDoubleOrNull() ?: 0.0,
+                            deadLoad = deadLoad.parseUserDouble() ?: 0.0,
+                            liveLoad = liveLoad.parseUserDouble() ?: 0.0,
                             supportType = supportType,
-                            cover = cover.toDoubleOrNull() ?: 40.0,
+                            cover = cover.parseUserDouble() ?: 40.0,
                             designCode = designCode,
                             exposureClass = exposureClass
                         )

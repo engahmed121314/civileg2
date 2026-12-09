@@ -35,8 +35,19 @@ class FormValidatorTest {
     @Test fun arabicDigitsAndDecimalMarksParse() {
         assertEquals(12.5, FormValidator.parseNumber("١٢٫٥")!!, 0.0)
         assertEquals(12.5, FormValidator.parseNumber("۱۲.۵")!!, 0.0)
-        assertEquals(12.5, FormValidator.parseNumber("12,5")!!, 0.0)
         assertEquals(1500.0, FormValidator.parseNumber("1.5e3")!!, 0.0)
+    }
+
+    @Test fun aCommaGroupsThousandsInThreesAndIsNeverADecimalMark() {
+        // A comma on a construction app is grouping: 1,500 mm is fifteen hundred millimetres.
+        assertEquals(1500.0, FormValidator.parseNumber("1,500")!!, 0.0)
+        assertEquals(1234567.0, FormValidator.parseNumber("1,234,567")!!, 0.0)
+        assertEquals(1500.5, FormValidator.parseNumber("1,500.5")!!, 0.0)
+        assertEquals(1500.0, FormValidator.parseNumber("\u0661\u066C\u0665\u0660\u0660")!!, 0.0)
+        // Any other grouping is refused rather than guessed at: 1,5 must never become 1.5 or 15.
+        for (bad in listOf("1,5", "1,50", "1,2345", "12,5000", "1,500,50", "1.500,5", ",500", "1,,500")) {
+            assertNull("'$bad' must not parse", FormValidator.parseNumber(bad))
+        }
     }
 
     @Test fun kindRules() {

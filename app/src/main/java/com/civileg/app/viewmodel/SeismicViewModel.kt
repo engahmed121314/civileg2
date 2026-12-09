@@ -1,5 +1,6 @@
 package com.civileg.app.viewmodel
 
+import com.civileg.app.domain.validation.parseUserDouble
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.lifecycle.LiveData
@@ -170,7 +171,7 @@ class SeismicViewModel @Inject constructor(
                     val fundPeriod = state.spectrumValues.maxByOrNull { it.spectralAcceleration }?.period ?: 0.0
                     val spectralAccel = state.spectrumValues.maxOfOrNull { it.spectralAcceleration } ?: 0.0
                     com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSeismicDrawing(
-                        totalHeight = state.buildingHeight.toDoubleOrNull() ?: 0.0,
+                        totalHeight = state.buildingHeight.parseUserDouble() ?: 0.0,
                         numFloors = state.floorHeights.size,
                         floorForces = state.forceDistribution,
                         spectrumValues = state.spectrumValues,

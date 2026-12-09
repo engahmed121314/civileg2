@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.components.editor
 
+import com.civileg.app.domain.validation.parseUserDouble
 import androidx.compose.foundation.layout.Arrangement
 import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
@@ -83,9 +84,9 @@ fun NodalLoadDialog(
                 style = AppButtonStyle.Text,
                 fillMaxWidth = false,
                 onClick = {
-                    val fx = fxStr.toDoubleOrNull() ?: 0.0
-                    val fy = fyStr.toDoubleOrNull() ?: 0.0
-                    val mz = mzStr.toDoubleOrNull() ?: 0.0
+                    val fx = fxStr.parseUserDouble() ?: 0.0
+                    val fy = fyStr.parseUserDouble() ?: 0.0
+                    val mz = mzStr.parseUserDouble() ?: 0.0
                     onConfirm(NodalLoad(nodeId, fx, fy, mz, loadCase))
                 }
             )
@@ -163,8 +164,8 @@ fun MemberLoadDialog(
                 style = AppButtonStyle.Text,
                 fillMaxWidth = false,
                 onClick = {
-                    val v = valStr.toDoubleOrNull() ?: 0.0
-                    val p = posStr.toDoubleOrNull() ?: 0.0
+                    val v = valStr.parseUserDouble() ?: 0.0
+                    val p = posStr.parseUserDouble() ?: 0.0
                     onConfirm(selectedType, v, p, loadCase)
                 }
             )
