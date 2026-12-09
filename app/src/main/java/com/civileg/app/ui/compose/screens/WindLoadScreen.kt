@@ -79,7 +79,6 @@ fun WindLoadScreen(
     val result by viewModel.result.observeAsState()
     val isCalculating by viewModel.isCalculating.observeAsState(false)
     val selectedTerrain by viewModel.terrainCategory.observeAsState(TerrainCategory.SUBURBAN)
-    val selectedShape by viewModel.buildingShape.observeAsState(BuildingShape.RECTANGULAR)
     val selectedRoofType by viewModel.roofType.observeAsState(RoofType.FLAT)
 
     // Local text-field state
@@ -170,21 +169,6 @@ fun WindLoadScreen(
 
             // ---- Building geometry ----
             SectionCard(title = stringResource(R.string.wind_geometry_section)) {
-                AppText(stringResource(R.string.wind_shape), style = MaterialTheme.typography.labelMedium)
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    BuildingShape.entries.forEach { bs ->
-                        FilterChip(
-                            selected = selectedShape == bs,
-                            onClick = { viewModel.onShapeSelected(bs) },
-                            label = { AppText(windShapeLabel(bs), fontSize = 11.sp) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = buildingHeight, onValueChange = { buildingHeight = it; syncToVm() },
@@ -693,15 +677,6 @@ private fun windTerrainLabel(tc: TerrainCategory): String = stringResource(
         TerrainCategory.OPEN_TERRAIN -> R.string.wind_terrain_open
         TerrainCategory.SUBURBAN -> R.string.wind_terrain_suburban
         TerrainCategory.URBAN -> R.string.wind_terrain_urban
-    }
-)
-
-@Composable
-private fun windShapeLabel(bs: BuildingShape): String = stringResource(
-    when (bs) {
-        BuildingShape.RECTANGULAR -> R.string.wind_shape_rect
-        BuildingShape.CIRCULAR -> R.string.wind_shape_circ
-        BuildingShape.L_SHAPED -> R.string.wind_shape_l
     }
 )
 

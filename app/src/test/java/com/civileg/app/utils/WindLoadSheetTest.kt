@@ -33,11 +33,7 @@ class WindLoadSheetTest {
         )
     }
 
-    private fun sheet(
-        partiallyEnclosed: Boolean = false,
-        shapeLabel: String = "Rectangular",
-        notes: List<String> = emptyList()
-    ) =
+    private fun sheet(partiallyEnclosed: Boolean = false, notes: List<String> = emptyList()) =
         ElementDxfDrawings.windLoadSheet(
             title = "WIND LOAD (SBC 301)",
             codeLabel = "SBC 301-CR-2018",
@@ -47,7 +43,7 @@ class WindLoadSheetTest {
             extWindwardKpa = 0.65, extLeewardKpa = -0.32, extSideKpa = -0.45, extRoofKpa = -0.58,
             internalKpa = 0.11, netWindwardKpa = 0.54, netLeewardKpa = -0.21,
             baseShearKn = 123.4, overturningKnM = 1234.5,
-            importanceEntered = 1.0, buildingShapeLabel = shapeLabel, partiallyEnclosed = partiallyEnclosed,
+            importanceEntered = 1.0, partiallyEnclosed = partiallyEnclosed,
             storeys = storeys(), notes = notes
         )
 
@@ -137,16 +133,6 @@ class WindLoadSheetTest {
         assertTrue(t.contains("NO DIMENSION ON THIS SHEET IS A CUTTING LENGTH."))
         assertTrue(t.contains("ARROWS ARE SCALED AGAINST THE LARGEST NET PRESSURE ON THE SHEET;"))
         assertTrue(t.contains("AN ARROW LENGTH IS A PRESSURE, NOT A FORCE."))
-    }
-
-    @Test
-    fun `a shape the calculation does not read is named as not read`() {
-        // The page offers Circular and L-Shaped, and calculate() reads neither: the coefficients are the rectangular
-        // ones whatever is chosen. A rectangular entry gets no line, because the coefficients do belong to it.
-        assertTrue(texts(render()).none { it.startsWith("THE PRESSURE COEFFICIENTS ARE THE CODE'S FOR A RECTANGULAR") })
-        val t = texts(DxfExporter().renderToString(sheet(shapeLabel = "Circular")))
-        assertTrue(t.contains("THE PRESSURE COEFFICIENTS ARE THE CODE'S FOR A RECTANGULAR BUILDING;"))
-        assertTrue(t.contains("THE SHAPE ENTERED (CIRCULAR) DOES NOT CHANGE THEM."))
     }
 
     @Test

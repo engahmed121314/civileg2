@@ -299,7 +299,7 @@ object DxfLintCases {
                 extWindwardKpa = 0.65, extLeewardKpa = -0.32, extSideKpa = -0.45, extRoofKpa = -0.58,
                 internalKpa = 0.11, netWindwardKpa = 0.54, netLeewardKpa = -0.21,
                 baseShearKn = 123.4, overturningKnM = 1234.5,
-                importanceEntered = 1.0, buildingShapeLabel = "L-Shaped", partiallyEnclosed = false,
+                importanceEntered = 1.0, partiallyEnclosed = false,
                 storeys = (1..5).map {
                     ElementDxfDrawings.WindStorey(
                         level = it, heightM = 4.0 * it, velocityMs = 30.0 + it,
@@ -318,7 +318,7 @@ object DxfLintCases {
                 extWindwardKpa = 1.92, extLeewardKpa = -0.74, extSideKpa = -1.29, extRoofKpa = -1.66,
                 internalKpa = 0.33, netWindwardKpa = 1.59, netLeewardKpa = -0.41,
                 baseShearKn = 2450.7, overturningKnM = 98432.1,
-                importanceEntered = 1.15, buildingShapeLabel = "Rectangular", partiallyEnclosed = false,
+                importanceEntered = 1.15, partiallyEnclosed = false,
                 storeys = (1..25).map {
                     ElementDxfDrawings.WindStorey(
                         level = it, heightM = 4.0 * it, velocityMs = 40.0 + 0.4 * it,

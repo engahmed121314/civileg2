@@ -2223,8 +2223,6 @@ object ElementDxfDrawings {
         overturningKnM: Double,
         /** The importance factor the page had entered. The calculation does not apply it; the sheet says so. */
         importanceEntered: Double,
-        /** The building shape the page had entered. The calculation does not read it, and the sheet says so. */
-        buildingShapeLabel: String,
         partiallyEnclosed: Boolean,
         /** One row per storey, lowest first. */
         storeys: List<WindStorey>,
@@ -2315,12 +2313,7 @@ object ElementDxfDrawings {
             "BASE SHEAR ${f1(baseShearKn)} kN   OVERTURNING MOMENT ${f1(overturningKnM)} kNm" to ttx,
             "IMPORTANCE FACTOR ${f2(importanceEntered)} ENTERED, NOT APPLIED:" to ttx,
             "THIS CODE CARRIES THE RISK CATEGORY IN THE ULTIMATE WIND SPEED V." to ttx
-        ) + if (buildingShapeLabel.isNotBlank() && !buildingShapeLabel.equals("Rectangular", true)) listOf(
-            // The page offers a shape selector and the calculation does not read it. Printing nothing would let a
-            // reader believe the coefficients were adjusted for the shape entered.
-            "THE PRESSURE COEFFICIENTS ARE THE CODE'S FOR A RECTANGULAR BUILDING;" to ttx,
-            "THE SHAPE ENTERED (${buildingShapeLabel.uppercase(java.util.Locale.US)}) DOES NOT CHANGE THEM." to ttx
-        ) else emptyList()
+        )
         val blockW = block.maxOf { it.first.length * it.second * 0.62 }
         var by = y - th * 2.0
         for ((text, h) in block) {
