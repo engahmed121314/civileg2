@@ -1334,6 +1334,7 @@
     <string name="rebar_input_params">بيانات المدخلات</string>
     <string name="rebar_bar_len_label">طول السيخ (م)</string>
     <string name="rebar_qty_label">الكمية</string>
+    <string name="rebar_export_pdf">تصدير تقرير PDF (هذا التبويب)</string>
     <string name="rebar_calc_button">حساب الحديد</string>
     <string name="rebar_weight_m">الوزن (كجم/م)</string>
     <string name="rebar_total_weight_label">إجمالي الوزن (كجم)</string>

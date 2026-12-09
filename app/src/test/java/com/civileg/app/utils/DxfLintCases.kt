@@ -372,5 +372,46 @@ object DxfLintCases {
         }
     )
 
-    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + plan + other + seismic + wind + concreteMix
+    // ---- Rebar tool: one sheet per tab ----
+    private val rebar = listOf(
+        LintCase("rebar weight 16 mm 12.0 m x 40") {
+            ElementDxfDrawings.rebarWeightSheet(
+                "REBAR WEIGHT TAKE-OFF", "MASS FROM THE BAR'S NOMINAL MASS PER METRE",
+                16.0, 12.0, 40, 1.5783, 480.0, 757.58,
+                notes = listOf("REVIEW ONLY - A WEIGHT TAKE-OFF, NOT A CUTTING LIST")
+            )
+        },
+        LintCase("rebar development length 16 mm ACI bottom bar") {
+            ElementDxfDrawings.rebarDevLengthSheet(
+                "DEVELOPMENT LENGTH", "ACI 318", 16.0, 360.0, 25.0, false, 1.0,
+                920.0, 920.0, 1.0, 1.0, 1.0,
+                notes = listOf("REVIEW ONLY - A DEVELOPMENT LENGTH, NOT A FABRICATION DETAIL")
+            )
+        },
+        LintCase("rebar lap splice 16 mm tension") {
+            ElementDxfDrawings.rebarLapSheet(
+                "LAP SPLICE LENGTH", "ACI 318", 16.0, "TENSION", 640.0, 1.0, 640.0,
+                notes = listOf("REVIEW ONLY - A LAP LENGTH, NOT A FABRICATION DETAIL")
+            )
+        },
+        LintCase("rebar schedule beam two marks") {
+            ElementDxfDrawings.rebarScheduleSheet(
+                "BAR BENDING SCHEDULE", "MASS FROM THE BAR'S NOMINAL MASS PER METRE", "BEAM",
+                listOf(
+                    ElementDxfDrawings.RebarScheduleRow("1", 16, 40, 5.00, 200.00, 1.5783, 315.66, "straight", "bottom main"),
+                    ElementDxfDrawings.RebarScheduleRow("2", 10, 80, 4.00, 320.00, 0.6165, 197.29, "stirrup", "stirrups")
+                ),
+                120, 512.95,
+                notes = listOf("REVIEW ONLY - A SCHEDULE, NOT A CUTTING LIST")
+            )
+        },
+        LintCase("rebar crack width 16 mm at 150 mm") {
+            ElementDxfDrawings.rebarCrackSheet(
+                "CRACK WIDTH", "THE CODE THE PAGE SELECTED", 16.0, 0.28, 0.30, true, 200.0, 150.0, 50.0,
+                notes = listOf("REVIEW ONLY - A CRACK WIDTH CHECK, NOT A SERVICEABILITY VERDICT FOR THE MEMBER")
+            )
+        }
+    )
+
+    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + plan + other + seismic + wind + concreteMix + rebar
 }

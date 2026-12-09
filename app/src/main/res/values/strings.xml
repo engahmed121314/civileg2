@@ -1339,6 +1339,7 @@
     <string name="rebar_input_params">Input Parameters</string>
     <string name="rebar_bar_len_label">Bar Length (m)</string>
     <string name="rebar_qty_label">Quantity</string>
+    <string name="rebar_export_pdf">Export PDF report (this tab)</string>
     <string name="rebar_calc_button">Calculate Rebar</string>
     <string name="rebar_weight_m">Weight (kg/m)</string>
     <string name="rebar_total_weight_label">Total Weight (kg)</string>

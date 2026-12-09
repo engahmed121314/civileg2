@@ -226,14 +226,24 @@ private fun WeightCalculatorTab(viewModel: RebarToolViewModel) {
             val context = androidx.compose.ui.platform.LocalContext.current
 
             AppButton(
-                label = "تصدير تقرير PDF برو (3 قطاعات)",
-                onClick = { viewModel.exportToPdf(context, barDiameter = r.diameter) },
+                label = stringResource(R.string.rebar_export_pdf),
+                onClick = { viewModel.exportToPdf(context) },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 icon = Icons.Default.PictureAsPdf,
                 containerOverride = MaterialTheme.colorScheme.tertiary,
                 contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary),
                 fontWeight = FontWeight.Bold
             )
+
+            viewModel.buildDxfDrawing()?.let { sheet ->
+                Card(shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(2.dp)) {
+                    Box(modifier = Modifier.fillMaxWidth().height(520.dp).padding(8.dp)) {
+                        com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                    }
+                }
+            }
+
+
 
             Card(
                 shape = RoundedCornerShape(16.dp),
@@ -360,14 +370,24 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
             val context = androidx.compose.ui.platform.LocalContext.current
 
             AppButton(
-                label = "تصدير تقرير PDF برو (3 قطاعات)",
-                onClick = { viewModel.exportToPdf(context, barDiameter = diameter.toDoubleOrNull() ?: 16.0) },
+                label = stringResource(R.string.rebar_export_pdf),
+                onClick = { viewModel.exportToPdf(context) },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 icon = Icons.Default.PictureAsPdf,
                 containerOverride = MaterialTheme.colorScheme.tertiary,
                 contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary),
                 fontWeight = FontWeight.Bold
             )
+
+            viewModel.buildDxfDrawing()?.let { sheet ->
+                Card(shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(2.dp)) {
+                    Box(modifier = Modifier.fillMaxWidth().height(520.dp).padding(8.dp)) {
+                        com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                    }
+                }
+            }
+
+
 
             Card(
                 shape = RoundedCornerShape(16.dp),
@@ -487,14 +507,24 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
             val context = androidx.compose.ui.platform.LocalContext.current
 
             AppButton(
-                label = "تصدير تقرير PDF برو (3 قطاعات)",
-                onClick = { viewModel.exportToPdf(context, barDiameter = diameter.toDoubleOrNull() ?: 16.0) },
+                label = stringResource(R.string.rebar_export_pdf),
+                onClick = { viewModel.exportToPdf(context) },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 icon = Icons.Default.PictureAsPdf,
                 containerOverride = MaterialTheme.colorScheme.tertiary,
                 contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary),
                 fontWeight = FontWeight.Bold
             )
+
+            viewModel.buildDxfDrawing()?.let { sheet ->
+                Card(shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(2.dp)) {
+                    Box(modifier = Modifier.fillMaxWidth().height(520.dp).padding(8.dp)) {
+                        com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                    }
+                }
+            }
+
+
 
             Card(
                 shape = RoundedCornerShape(16.dp),
@@ -695,6 +725,26 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
 
         // Schedule result
         result?.let { r ->
+            val context = androidx.compose.ui.platform.LocalContext.current
+
+            AppButton(
+                label = stringResource(R.string.rebar_export_pdf),
+                onClick = { viewModel.exportToPdf(context) },
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                icon = Icons.Default.PictureAsPdf,
+                containerOverride = MaterialTheme.colorScheme.tertiary,
+                contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary),
+                fontWeight = FontWeight.Bold
+            )
+
+            viewModel.buildDxfDrawing()?.let { sheet ->
+                Card(shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(2.dp)) {
+                    Box(modifier = Modifier.fillMaxWidth().height(520.dp).padding(8.dp)) {
+                        com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                    }
+                }
+            }
+
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f))
@@ -800,6 +850,26 @@ private fun CrackWidthTab(viewModel: RebarToolViewModel) {
         }
 
         result?.let { r ->
+            val context = androidx.compose.ui.platform.LocalContext.current
+
+            AppButton(
+                label = stringResource(R.string.rebar_export_pdf),
+                onClick = { viewModel.exportToPdf(context) },
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                icon = Icons.Default.PictureAsPdf,
+                containerOverride = MaterialTheme.colorScheme.tertiary,
+                contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary),
+                fontWeight = FontWeight.Bold
+            )
+
+            viewModel.buildDxfDrawing()?.let { sheet ->
+                Card(shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(2.dp)) {
+                    Box(modifier = Modifier.fillMaxWidth().height(520.dp).padding(8.dp)) {
+                        com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                    }
+                }
+            }
+
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(

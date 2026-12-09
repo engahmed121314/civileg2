@@ -2537,6 +2537,309 @@ object ElementDxfDrawings {
         )
     }
 
+    // ══════════════════════════════════════════════════════════════════════════════════════════════
+    //  Rebar tool sheets: one per tab, each the drawing of that tab's own calculation and nothing else
+    // ══════════════════════════════════════════════════════════════════════════════════════════════
+
+    /** One row of the bar bending schedule as the calculation produced it. */
+    data class RebarScheduleRow(
+        val mark: String,
+        val diameterMm: Int,
+        val numberOfBars: Int,
+        val barLengthM: Double,
+        val totalLengthM: Double,
+        val weightPerMeter: Double,
+        val totalWeight: Double,
+        val shape: String,
+        val description: String
+    )
+
+    /** Draws a block of lines from [topY] downwards and returns the y after the last line. */
+    private fun DxfExporter.sheetLines(x: Double, topY: Double, lines: List<Pair<String, Double>>): Double {
+        var y = topY
+        for ((text, h) in lines) {
+            addText(x, y, text, h, "TEXT")
+            y -= h * 1.9
+        }
+        return y
+    }
+
+    /**
+     * Rebar weight sheet: the bar at its entered length with the length dimensioned, and the mass the calculation
+     * reports for the quantity entered.
+     *
+     * The mass is the nominal d^2/162.2 per metre the calculation uses, not a weighed mass, and the sheet says so;
+     * the bar is drawn at its entered length and nothing on the sheet is a cutting length.
+     */
+    fun rebarWeightSheet(
+        title: String,
+        codeLabel: String,
+        diameterMm: Double,
+        lengthM: Double,
+        quantity: Int,
+        weightPerMeter: Double,
+        totalLengthM: Double,
+        totalWeightKg: Double,
+        notes: List<String> = emptyList()
+    ): DxfDrawable = DxfDrawable { ex ->
+        fun f0(v: Double) = String.format(java.util.Locale.US, "%.0f", v)
+        fun f2(v: Double) = String.format(java.util.Locale.US, "%.2f", v)
+        fun f3(v: Double) = String.format(java.util.Locale.US, "%.3f", v)
+
+        val barLen = (lengthM * 1000.0).coerceAtLeast(1000.0)
+        val th = (barLen / 75.0).coerceIn(15.0, 150.0)
+        val tx = th * 0.9
+        val ttx = th * 0.8
+        val barY = th * 4.0
+
+        // The bar at its entered length, with its length dimensioned under it.
+        ex.addLine2D(0.0, barY, barLen, barY, "0_REBAR_BOTTOM")
+        ex.addLine2D(0.0, barY, -th * 1.2, barY + th * 1.2, "0_REBAR_BOTTOM")
+        ex.addLine2D(barLen, barY, barLen + th * 1.2, barY + th * 1.2, "0_REBAR_BOTTOM")
+        ex.addText(0.0, barY + th * 1.8, "DIA ${f0(diameterMm)} mm BAR, ${f2(lengthM)} m", tx, "TEXT")
+        ex.addDimensionH(0.0, barLen, barY - th * 3.0, "L = ${f2(lengthM)} m", offset = th * 1.6)
+
+        val tableX = barLen + th * 6.0
+        var ty = barY + th * 6.0
+        ty = ex.sheetLines(tableX, ty, listOf(
+            "WEIGHT TAKE-OFF PER $codeLabel" to th,
+            "DIAMETER ${f0(diameterMm)} mm" to ttx,
+            "MASS PER METRE ${f3(weightPerMeter)} kg/m, FROM d2/162.2" to ttx,
+            "LENGTH EACH ${f2(lengthM)} m   QUANTITY $quantity" to ttx,
+            "TOTAL LENGTH ${f2(totalLengthM)} m   TOTAL MASS ${f2(totalWeightKg)} kg" to ttx,
+            "THE MASS IS THE NOMINAL MASS PER METRE TIMES THE LENGTH," to ttx,
+            "NOT A WEIGHED MASS AND NOT A DELIVERY QUANTITY." to ttx
+        ))
+        val blockW = 58 * ttx * 0.62
+        ex.notes(
+            title,
+            maxOf(tableX + blockW + th * 2.0, barLen + th * 4.0),
+            barY + th * 8.0,
+            "REBAR WEIGHT, DIA ${f0(diameterMm)} mm, $quantity x ${f2(lengthM)} m, $codeLabel",
+            "",
+            notes
+        )
+    }
+
+    /**
+     * Development length sheet: the bar embedded in its block from the critical section to its end, L_d dimensioned
+     * on the drawing, and the modifiers the calculation applied written as a ladder from basic to modified.
+     */
+    fun rebarDevLengthSheet(
+        title: String,
+        codeLabel: String,
+        diameterMm: Double,
+        fyMpa: Double,
+        fcuMpa: Double,
+        isTopBar: Boolean,
+        excessRatio: Double,
+        basicLdMm: Double,
+        modifiedLdMm: Double,
+        topBarModifier: Double,
+        confinementModifier: Double,
+        excessModifier: Double,
+        notes: List<String> = emptyList()
+    ): DxfDrawable = DxfDrawable { ex ->
+        fun f0(v: Double) = String.format(java.util.Locale.US, "%.0f", v)
+        fun f2(v: Double) = String.format(java.util.Locale.US, "%.2f", v)
+
+        val cover = 40.0
+        val blockW = modifiedLdMm + cover * 3.0
+        val blockH = maxOf(400.0, diameterMm * 8.0)
+        val th = (blockW / 75.0).coerceIn(15.0, 150.0)
+        val tx = th * 0.9
+        val ttx = th * 0.8
+
+        // The block and the bar in it. The critical section is the left face; L_d runs from there to the bar end.
+        ex.addPolyline(
+            listOf(0.0 to 0.0, blockW to 0.0, blockW to blockH, 0.0 to blockH),
+            "BUILDING", closed = true
+        )
+        val barY = cover + diameterMm / 2.0
+        ex.addLine2D(0.0, barY, modifiedLdMm, barY, "0_REBAR_BOTTOM")
+        ex.addText(0.0, blockH + th * 1.4, "BAR DIA ${f0(diameterMm)} mm IN ITS BLOCK", tx, "TEXT")
+        ex.addDimensionH(0.0, modifiedLdMm, -th * 2.0, "L_d = ${f0(modifiedLdMm)} mm", offset = th * 1.6)
+        ex.addDimensionH(0.0, blockW, -th * 6.0, "BLOCK ${f0(blockW)} mm SHOWN, NOT A MEMBER SIZE", offset = th * 1.6)
+
+        val tableX = blockW + th * 6.0
+        ex.sheetLines(tableX, blockH + th * 1.4, listOf(
+            "DEVELOPMENT LENGTH PER $codeLabel" to th,
+            "f_y ${f0(fyMpa)} MPa   f_cu ${f0(fcuMpa)} MPa   BAR DIA ${f0(diameterMm)} mm" to ttx,
+            (if (isTopBar) "TOP BAR: CONCRETE CAST BELOW THE BAR, eta = ${f2(topBarModifier)}"
+            else "BOTTOM BAR: NO CONCRETE CAST BELOW THE BAR, eta = ${f2(topBarModifier)}") to ttx,
+            "BASIC L_d ${f0(basicLdMm)} mm   x CONFINEMENT ${f2(confinementModifier)}   x EXCESS ${f2(excessModifier)}" to ttx,
+            "MODIFIED L_d ${f0(modifiedLdMm)} mm, THE LONGER OF THE MODIFIED LENGTH AND THE MINIMUM" to ttx,
+            "EXCESS REINFORCEMENT RATIO ${f2(excessRatio)} ENTERED" to ttx,
+            "L_d IS THE CODE'S DEVELOPMENT LENGTH FOR THIS BAR AND THESE MATERIALS;" to ttx,
+            "IT IS NOT A CUTTING LENGTH AND IT CARRIES NO HOOK OR LAP ALLOWANCE." to ttx
+        ))
+        ex.notes(
+            title,
+            maxOf(tableX + 70 * ttx * 0.62 + th * 2.0, blockW + th * 4.0),
+            blockH + th * 6.0,
+            "DEVELOPMENT LENGTH, DIA ${f0(diameterMm)} mm, $codeLabel",
+            "",
+            notes
+        )
+    }
+
+    /**
+     * Lap splice sheet: two bars lapped over the splice length, the overlap dimensioned on the drawing, and the
+     * basic length and modifier the calculation used written beside it.
+     */
+    fun rebarLapSheet(
+        title: String,
+        codeLabel: String,
+        diameterMm: Double,
+        lapTypeLabel: String,
+        basicLdMm: Double,
+        modifier: Double,
+        lapLengthMm: Double,
+        notes: List<String> = emptyList()
+    ): DxfDrawable = DxfDrawable { ex ->
+        fun f0(v: Double) = String.format(java.util.Locale.US, "%.0f", v)
+        fun f2(v: Double) = String.format(java.util.Locale.US, "%.2f", v)
+
+        val th = (lapLengthMm / 75.0).coerceIn(15.0, 150.0)
+        val tx = th * 0.9
+        val ttx = th * 0.8
+        val tail = lapLengthMm * 0.45
+        val gap = maxOf(120.0, diameterMm * 4.0)
+
+        // Two bars side by side, overlapping over the splice length.
+        val y1 = 0.0
+        val y2 = gap
+        ex.addLine2D(0.0, y1, lapLengthMm + tail, y1, "0_REBAR_BOTTOM")
+        ex.addLine2D(lapLengthMm - tail, y2, lapLengthMm * 2.0 - tail, y2, "0_REBAR_BOTTOM")
+        ex.addText(0.0, y1 - th * 2.2, "BAR 1", tx, "TEXT")
+        ex.addText(lapLengthMm * 2.0 - tail - th * 4.0, y2 + th * 0.8, "BAR 2", tx, "TEXT")
+        ex.addDimensionH(0.0, lapLengthMm, y1 - th * 4.6, "L_s = ${f0(lapLengthMm)} mm", offset = th * 1.6)
+        ex.addText(0.0, y2 + th * 3.0, "LAP SPLICE, $lapTypeLabel", tx, "TEXT")
+
+        val tableX = lapLengthMm * 2.0 + th * 6.0
+        ex.sheetLines(tableX, y2 + th * 3.0, listOf(
+            "LAP SPLICE PER $codeLabel" to th,
+            "BAR DIA ${f0(diameterMm)} mm   SPLICE TYPE $lapTypeLabel" to ttx,
+            "BASIC L_d ${f0(basicLdMm)} mm   MODIFIER ${f2(modifier)}" to ttx,
+            "LAP LENGTH ${f0(lapLengthMm)} mm = BASIC L_d x MODIFIER" to ttx,
+            "THE LAP IS THE CODE'S SPLICE LENGTH FOR THIS BAR AND TYPE;" to ttx,
+            "IT IS NOT A CUTTING LENGTH AND IT CARRIES NO BEND ALLOWANCE." to ttx
+        ))
+        ex.notes(
+            title,
+            maxOf(tableX + 70 * ttx * 0.62 + th * 2.0, lapLengthMm * 2.0 + th * 4.0),
+            y2 + th * 6.0,
+            "LAP SPLICE, DIA ${f0(diameterMm)} mm, $lapTypeLabel, $codeLabel",
+            "",
+            notes
+        )
+    }
+
+    /**
+     * Bar bending schedule sheet: the schedule as the calculation produced it, row for row, and the sentence that
+     * says what a schedule is not - bars are scheduled, not cut.
+     */
+    fun rebarScheduleSheet(
+        title: String,
+        codeLabel: String,
+        elementLabel: String,
+        rows: List<RebarScheduleRow>,
+        totalBars: Int,
+        totalWeightKg: Double,
+        notes: List<String> = emptyList()
+    ): DxfDrawable = DxfDrawable { ex ->
+        fun f2(v: Double) = String.format(java.util.Locale.US, "%.2f", v)
+
+        val th = 80.0
+        val ttx = th * 0.8
+        val rowPitch = ttx * 1.9
+        val cols = listOf(0.0, th * 6.0, th * 11.0, th * 16.0, th * 24.0, th * 33.0, th * 41.0, th * 50.0)
+        val header = listOf("MARK", "DIA", "No.", "LENGTH m", "TOTAL m", "kg/m", "TOTAL kg", "SHAPE")
+        var y = 0.0
+        ex.addText(0.0, y + th * 2.4, "BAR BENDING SCHEDULE PER $codeLabel", th, "TEXT")
+        ex.addText(0.0, y + th * 0.8, "ELEMENT $elementLabel   $totalBars BARS   TOTAL ${f2(totalWeightKg)} kg", ttx, "TEXT")
+        y -= rowPitch
+        header.forEachIndexed { i, h -> ex.addText(cols[i], y, h, ttx, "TEXT") }
+        y -= rowPitch
+        for (r in rows) {
+            ex.addText(cols[0], y, r.mark, ttx, "TEXT")
+            ex.addText(cols[1], y, "${r.diameterMm}", ttx, "TEXT")
+            ex.addText(cols[2], y, "${r.numberOfBars}", ttx, "TEXT")
+            ex.addText(cols[3], y, f2(r.barLengthM), ttx, "TEXT")
+            ex.addText(cols[4], y, f2(r.totalLengthM), ttx, "TEXT")
+            ex.addText(cols[5], y, f2(r.weightPerMeter), ttx, "TEXT")
+            ex.addText(cols[6], y, f2(r.totalWeight), ttx, "TEXT")
+            ex.addText(cols[7], y, r.shape, ttx, "TEXT")
+            y -= rowPitch
+        }
+        y = ex.sheetLines(0.0, y - th * 0.5, listOf(
+            "TOTAL BARS $totalBars   TOTAL MASS ${f2(totalWeightKg)} kg" to ttx,
+            "BARS ARE SCHEDULED, NOT CUT: NO CUTTING LENGTH, NO BEND DEDUCTION" to ttx,
+            "AND NO LAP ALLOWANCE IS INCLUDED IN ANY LENGTH ON THIS SHEET." to ttx
+        ))
+        val sheetW = maxOf(cols[7] + th * 10.0, 74 * ttx * 0.62 + th * 2.0)
+        ex.notes(title, sheetW, th * 4.0, "BAR BENDING SCHEDULE, $elementLabel, $codeLabel", "", notes)
+    }
+
+    /**
+     * Crack width sheet: the section with the bars at their spacing and the crack at one bar, the widths dimensioned,
+     * and the calculated width printed beside the limit the calculation compared it with.
+     */
+    fun rebarCrackSheet(
+        title: String,
+        codeLabel: String,
+        diameterMm: Double,
+        crackWidthMm: Double,
+        limitingWidthMm: Double,
+        acceptable: Boolean,
+        steelStressMpa: Double,
+        barSpacingMm: Double,
+        coverToCentreMm: Double,
+        notes: List<String> = emptyList()
+    ): DxfDrawable = DxfDrawable { ex ->
+        fun f0(v: Double) = String.format(java.util.Locale.US, "%.0f", v)
+        fun f2(v: Double) = String.format(java.util.Locale.US, "%.2f", v)
+
+        val width = maxOf(barSpacingMm * 4.0, 800.0)
+        val height = maxOf(coverToCentreMm * 3.0, 400.0)
+        val th = (width / 75.0).coerceIn(15.0, 150.0)
+        val tx = th * 0.9
+        val ttx = th * 0.8
+
+        // The section: concrete outline, bars at the entered spacing, and a crack at the first bar.
+        ex.addPolyline(listOf(0.0 to 0.0, width to 0.0, width to height, 0.0 to height), "BUILDING", closed = true)
+        val barY = height - coverToCentreMm
+        var bx = barSpacingMm / 2.0
+        while (bx < width) {
+            ex.addCircle(bx, barY, diameterMm / 2.0, "0_REBAR_BOTTOM")
+            bx += barSpacingMm
+        }
+        val crackX = barSpacingMm / 2.0
+        ex.addLine2D(crackX, height, crackX, barY + diameterMm / 2.0, "0_ANNOTATIONS")
+        ex.addDimensionH(barSpacingMm / 2.0, barSpacingMm * 1.5, -th * 2.0, "SPACING ${f0(barSpacingMm)} mm", offset = th * 1.6)
+        ex.addDimensionV(height, barY, width + th * 1.6, "COVER TO CENTRE ${f0(coverToCentreMm)} mm", offset = th * 1.6)
+        ex.addText(0.0, height + th * 1.4, "SECTION WITH THE CRACK AT THE FIRST BAR", tx, "TEXT")
+
+        val tableX = width + th * 12.0
+        ex.sheetLines(tableX, height + th * 1.4, listOf(
+            "CRACK WIDTH PER $codeLabel" to th,
+            "BAR DIA ${f0(diameterMm)} mm   STEEL STRESS ${f0(steelStressMpa)} MPa" to ttx,
+            "w_k ${f2(crackWidthMm)} mm   LIMIT ${f2(limitingWidthMm)} mm" to ttx,
+            (if (acceptable) "THE CALCULATION FINDS w_k WITHIN THE LIMIT IT APPLIED."
+            else "THE CALCULATION FINDS w_k ABOVE THE LIMIT IT APPLIED.") to ttx,
+            "THE CRACK IS DRAWN AT ITS POSITION, NOT AT ITS WIDTH: A WIDTH" to ttx,
+            "OF TENTHS OF A MILLIMETRE CANNOT BE DRAWN TO SCALE ON THIS SHEET." to ttx
+        ))
+        ex.notes(
+            title,
+            maxOf(tableX + 74 * ttx * 0.62 + th * 2.0, width + th * 6.0),
+            height + th * 6.0,
+            "CRACK WIDTH, DIA ${f0(diameterMm)} mm, $codeLabel",
+            "",
+            notes
+        )
+    }
+
     /** Bars of one retaining wall / tank element per metre run: diameter in mm and number of bars per metre (the calc's own bar selection). */
     data class BarsPerM(val diaMm: Double, val countPerM: Int)
 
