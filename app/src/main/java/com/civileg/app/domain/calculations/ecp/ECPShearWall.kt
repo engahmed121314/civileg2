@@ -231,7 +231,7 @@ class ECPShearWall : ShearWallDesign {
                         "Tension-side vertical steel (Table 6-14, bending)", asT, rhoT * Lw * bw, "mm2", asT >= rhoT * Lw * bw - 1e-9,
                         direction = CheckDirection.MINIMUM))
                 }
-                null -> {}
+                null -> codeNotes.add("Table 6-14: the stress state of a flanged wall is not derived (flexure of a flanged section is not modelled), so the bending row's tension-side ratio is not checked; the total of 0.40 % holds in both rows that can apply and is checked above.")
             }
         }
 
@@ -371,12 +371,33 @@ class ECPShearWall : ShearWallDesign {
         }
     }
 
+    /** The concentrated end steel of a ductile wall as flexure layers, from the bars the user enters: [ShearWallInput.endBarCount] bars of
+     *  [ShearWallInput.endBarDiameter] at each end, spread evenly over the zone length [ShearWallInput.endZoneLength] measured from the
+     *  wall end, first bar at the cover and last at the zone edge less the cover, two bars per station (one per face).
+     *  null = any of the three not entered, or a zone that does not fit. No value is supplied for the user. */
+    internal fun endZoneLayers(input: ShearWallInput): List<Pair<Double, Double>>? {
+        if (input.wallType == WallType.ORDINARY) return null
+        val n = input.endBarCount ?: return null
+        val dia = input.endBarDiameter ?: return null
+        val zone = input.endZoneLength
+        if (n < 2 || dia <= 0.0 || zone <= 2 * input.clearCover || zone > input.wallLength / 2.0) return null
+        val stations = (n + 1) / 2
+        val areaPerStation = n * PI * dia * dia / 4.0 / stations
+        val xs = (0 until stations).map { i ->
+            if (stations > 1) input.clearCover + i * (zone - 2 * input.clearCover) / (stations - 1) else input.clearCover
+        }
+        val left = xs.map { Pair(it, areaPerStation) }
+        val right = xs.map { Pair(input.wallLength - it, areaPerStation) }
+        return left + right
+    }
+
     private fun flexureFor(input: ShearWallInput): Pair<FlexureResult?, String?> {
         if (input.flangeThickness > 0.0) return Pair(null, "L/T flanged wall section is not modelled")
-        if (input.wallType != WallType.ORDINARY) {
-            return Pair(null, "ductile wall: bar coordinates of the concentrated end steel are not specified (ECP Fig 6-43 gives area only)")
+        val endLayers = endZoneLayers(input)
+        if (input.wallType != WallType.ORDINARY && endLayers == null) {
+            return Pair(null, "ductile wall: the end-zone bars are not entered (number per end, diameter and zone length), so the layout the flexure runs on is not known")
         }
-        val r = solveFlexure(input.wallLength, input.wallThickness, input.fcu, input.fy, layersFor(input), input.axialLoad * 1000.0)
+        val r = solveFlexure(input.wallLength, input.wallThickness, input.fcu, input.fy, layersFor(input) + (endLayers ?: emptyList()), input.axialLoad * 1000.0)
             ?: return Pair(null, "axial load is above the range solved (near pure compression, the e0 = 0.002 rule of 4-2-1-1 item 7 is not applied)")
         return Pair(r, null)
     }
@@ -526,6 +547,9 @@ class ECPShearWall : ShearWallDesign {
         val Lw = input.wallLength
         val bw = input.wallThickness
         // End-zone length c/2 (Fig 6-42) is reported from the flexural neutral axis (result.neutralAxisDepth).
+        val bn = input.endBarCount
+        val bd = input.endBarDiameter
+        val entered = endZoneLayers(input) != null && bn != null && bd != null
 
         // ECP 203-2025 6-8-3-3-3 (c): concentrated vertical steel at each wall end
         // >= 0.2 % of the gross wall concrete area inside the critical zone (>= 0.1 % outside it).
@@ -541,6 +565,8 @@ class ECPShearWall : ShearWallDesign {
             val n = ceil(reqAsBe / (PI * dia * dia / 4)).toInt().coerceAtLeast(4)
             if (n <= 12) { beBarDia = dia; beBarCount = n; break }
         }
+        // The bars the user entered replace the suggested ones, so the row, the flexure and the drawing read the same steel.
+        if (entered) { beBarCount = bn!!; beBarDia = bd!! }
         val provAsBe = beBarCount * PI * beBarDia * beBarDia / 4
 
         // Ties: 6-8-3-3-3 (d) is a pure referral. It states no tie spacing of its own: the concentrated
@@ -644,7 +670,7 @@ class ECPShearWall : ShearWallDesign {
      *  No result from the flexure solve means the axial load is above the force at a = Lw, the whole section in compression. */
     internal fun tableState(input: ShearWallInput, flex: FlexureResult?): TableState? = when {
         input.flangeThickness > 0.0 -> null
-        flex == null -> TableState.COMPRESSION
+        flex == null -> TableState.COMPRESSION   // Pu above the force at a = Lw (c = Lw/0.8): the block covers the whole depth, the section is wholly in compression
         flex.c >= input.wallLength -> TableState.COMPRESSION
         else -> TableState.BENDING
     }

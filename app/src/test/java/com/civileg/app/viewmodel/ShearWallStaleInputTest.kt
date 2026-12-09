@@ -21,6 +21,10 @@ class ShearWallStaleInputTest {
         assertTrue(shown.copy(shearForce = "900").inputsChanged())
         assertTrue(shown.copy(designCode = "SBC").inputsChanged())
         assertTrue(shown.copy(shearDepth = "3200").inputsChanged())
+        // The end-zone bars feed the flexure, so editing any of the three clears a shown result.
+        assertTrue(shown.copy(endBarCount = "12").inputsChanged())
+        assertTrue(shown.copy(endBarDiameter = "16").inputsChanged())
+        assertTrue(shown.copy(endZoneLength = "800").inputsChanged())
     }
 }
 

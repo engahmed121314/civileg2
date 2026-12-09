@@ -227,6 +227,24 @@ fun ShearWallScreen(
                 }
             }
 
+            if (uiState.wallType != WallType.ORDINARY && uiState.designCode == "ECP") {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        DesignInputField(uiState.endBarCount, "End bars per end - optional",
+                            { viewModel.updateEndZone(count = it) }, Modifier.weight(1f), isError = uiState.endZoneError)
+                        DesignInputField(uiState.endBarDiameter, "End bar dia (mm) - optional",
+                            { viewModel.updateEndZone(diameter = it) }, Modifier.weight(1f), isError = uiState.endZoneError)
+                    }
+                }
+                item {
+                    DesignInputField(uiState.endZoneLength, "End zone length (mm) - optional",
+                        { viewModel.updateEndZone(length = it) }, Modifier.fillMaxWidth(),
+                        isError = uiState.endZoneError,
+                        supportingText = if (uiState.endZoneError) "Enter all three, or leave all blank"
+                            else "Concentrated end steel (6-8-3-3-3). Without these three the flexure of a ductile wall is not calculated")
+                }
+            }
+
             // ── Loads ───────────────────────────────────────────────
             item { DesignSectionHeader(stringResource(R.string.sw_loads_section), Icons.Default.ArrowDownward) }
 
