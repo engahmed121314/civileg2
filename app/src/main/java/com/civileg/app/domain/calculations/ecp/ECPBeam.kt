@@ -91,7 +91,7 @@ class ECPBeam : BeamDesign {
         if (K > K_bal) {
             val limitMoment = K_bal * fcu * width * effectiveDepth * effectiveDepth / 1e6
             return ReinforcementResult.notAssessed(
-                reason = "The section cannot be singly reinforced: Mu = ${"%.1f".format(designMoment)} kN·m is above the singly reinforced limit ${"%.1f".format(limitMoment)} kN·m for fcu = ${"%.0f".format(fcu)} N/mm² and fy = ${"%.0f".format(fy)} N/mm² (${ECP2025FlexureLimits.TABLE_NAME}, ECP 203 4-2-1-2-4-د). Compression steel is required and this design does not provide it.",
+                reason = "The section cannot be singly reinforced: Mu = ${"%.1f".format(designMoment)} kN·m is above the singly reinforced limit ${"%.1f".format(limitMoment)} kN·m for fcu = ${"%.0f".format(fcu)} N/mm² and fy = ${"%.0f".format(fy)} N/mm² (limit ${ECP2025FlexureLimits.TABLE_NAME} in ECP 203 4-2-1-2-ج; compression steel per ECP 203 4-2-1-2-4-د). Compression steel is required and this design does not provide it.",
                 check = "Flexural steel (singly reinforced limit)"
             )
         }
