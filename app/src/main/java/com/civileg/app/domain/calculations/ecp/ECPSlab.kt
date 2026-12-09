@@ -176,7 +176,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         // As = Mu / (fy/γs × z) حسب ECP 203
         var astRequired = if (fs > 0 && leverArm > 0) Mu / (fs * leverArm) else 0.0 // mm²/m
         
-        // Min. steel on the actual concrete area b x h: ECP 203-2025 6-2-1-3-2 item 1,
+        // Min. steel on the actual concrete area b x h: ECP 203-2025 6-2-1-2-3 item 1,
         // max(0.6/fy, 0.25% mild | 0.15-0.18% high grade), in the shared [EcpMinSteel] rule.
         val minSteel = EcpMinSteel.slabArea(fcu, fy, width, slabThickness)
         if (astRequired < minSteel) {
