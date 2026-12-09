@@ -45,6 +45,8 @@ import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
+import com.civileg.app.ui.compose.components.CollapsibleCard
+import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalTankDrawing
 import com.civileg.app.ui.compose.components.drawings.tankDrawingSummary
@@ -537,6 +539,29 @@ fun TankScreen(
                             // states its reason; dropping it made the page read as a tank design with nothing left out.
                             rows = res.safetyChecks.map { it.cardRow() }
                         )
+                    }
+                }
+
+                // The engine's own words, behind the arrow: the warnings it raised, in the Arabic the page shows and the
+                // DXF prints in English, and the clause lines TankSheet.codeNotes feeds to the DXF and to the report's
+                // design notes. Neither list reached the page before: the result and the checks stay on the face, and a
+                // statement nobody can read on the page is not on the page. Same lists as the exports, so the page
+                // cannot state something the sheet does not.
+                item {
+                    val engineWarnings = remember(res) { res.warnings }
+                    val designNotes = remember(res) { com.civileg.app.utils.TankSheet.codeNotes(res) }
+                    CollapsibleCard(
+                        title = stringResource(R.string.tk_notes_title),
+                        icon = Icons.Default.Description,
+                        subtitle = stringResource(R.string.tk_notes_subtitle),
+                        badge = (engineWarnings.size + designNotes.size).toString()
+                    ) {
+                        engineWarnings.forEach { warning ->
+                            AppTextBlock("\u2022 $warning", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
+                        }
+                        designNotes.forEach { note ->
+                            AppTextBlock("\u2022 $note", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
 
