@@ -274,6 +274,25 @@ class ECPStaircaseTest {
         assertEquals(maxOf(0.6 / 400.0, 0.0018) * 1000.0 * strong.effectiveDepth, strongRow.limit, 1e-6)
     }
 
+    @Test
+    fun `the printed steel class names the floor the design actually used`() {
+        // 240 MPa is the plain-bar grade, so the 0.25 per cent floor applies and the sheet must say so.
+        val mild = stair.designStaircase(defaultInput(fy = 240.0, fcu = 25.0))
+            .safetyChecks.single { it.name.startsWith("Minimum main steel") }
+        assertTrue("240 MPa takes the mild floor", mild.description.contains("0.25% mild"))
+
+        // 280 MPa lies between the 240 plain-bar grade and the 350 ribbed grades, so it takes the high-strength
+        // floor. The sheet used to print 280 here and name the mild floor, which the design had not used.
+        val between = stair.designStaircase(defaultInput(fy = 280.0, fcu = 25.0))
+            .safetyChecks.single { it.name.startsWith("Minimum main steel") }
+        assertFalse("280 MPa does not take the mild floor", between.description.contains("0.25% mild"))
+        assertTrue("280 MPa names the high-strength floor", between.description.contains("high-strength"))
+
+        // The threshold the sentence reads is the one the ratio uses.
+        assertEquals(240.0, EcpMinSteel.MILD_STEEL_MAX_FY, 0.0)
+        assertEquals(EcpMinSteel.floorRatio(25.0, 280.0), EcpMinSteel.floorRatio(25.0, 350.0), 1e-12)
+    }
+
     // ═══════════════════════════════════════════════════════════════
     // 6. ECP 203-2025 Table 4-1 flexure cap (was unconservative K_bal)
     // ═══════════════════════════════════════════════════════════════
