@@ -228,6 +228,14 @@ object FrameColumnDesigner {
                     "out-of-plane lambda_b = ${fmt(lambdaOut)} is above the Table 6-8 limit of ${fmt(outMaxLimit)}: " +
                         "the column is not permitted at this section and this minor-axis effective length"
                 )
+                // The code has a route past this limit and this page does not take it. Name the clause and what it
+                // requires, and print no number for a relief that was not computed: the same sentence the columns page
+                // carries for the same limit, so one column reads the same way on both pages.
+                if (ecp) add(
+                    "ECP 203 6-4-5-ب relaxes the Table 6-8 limit to Table 6-9-أ, which needs primary moments from " +
+                        "external loads, an e/t not above 0.05 and an ultimate load not above the tabulated " +
+                        "Pu,applied/Pu ratio. Not applied here: this page takes no relief above Table 6-8."
+                )
             }
             return FrameColumnDesign(
                 memberId = member.id, assessed = true,
