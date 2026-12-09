@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import com.civileg.app.db.DesignRepository
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -98,10 +100,12 @@ class StrapFootingViewModel @Inject constructor(
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val res = calculatorEngine.calculateStrapFooting(
-                    col1Load, col2Load, distance, col1W, col1D, col2W, col2D,
-                    soil, fcu, fy, code, preferredDiameter, strapWidth
-                )
+                val res = withContext(Dispatchers.Default) {
+                    calculatorEngine.calculateStrapFooting(
+                        col1Load, col2Load, distance, col1W, col1D, col2W, col2D,
+                        soil, fcu, fy, code, preferredDiameter, strapWidth
+                    )
+                }
                 _result.value = res
                 _error.value = null
                 _errorMessage.value = null

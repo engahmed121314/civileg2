@@ -14,6 +14,8 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter
 import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import android.graphics.Bitmap
 import com.civileg.app.domain.entities.GenericSafetyCheck
@@ -81,16 +83,18 @@ class RetainingWallViewModel @Inject constructor(
             this@RetainingWallViewModel.wallLengthM = wallLengthM
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
-                val res = calculatorEngine.designRetainingWall(
-                    height = height,
-                    soilDensity = soilDensity,
-                    frictionAngle = frictionAngle,
-                    surcharge = surcharge,
-                    fcu = fcu,
-                    fy = fy,
-                    preferredDiameter = preferredDiameter,
-                    code = code
-                )
+                val res = withContext(Dispatchers.Default) {
+                    calculatorEngine.designRetainingWall(
+                        height = height,
+                        soilDensity = soilDensity,
+                        frictionAngle = frictionAngle,
+                        surcharge = surcharge,
+                        fcu = fcu,
+                        fy = fy,
+                        preferredDiameter = preferredDiameter,
+                        code = code
+                    )
+                }
                 
                 // Validate Retaining Wall
                 val report = CalculationValidator.validateRetainingWall(res)
