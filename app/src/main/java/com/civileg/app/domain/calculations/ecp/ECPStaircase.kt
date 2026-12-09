@@ -394,7 +394,7 @@ class ECPStaircase : StaircaseDesign {
             name = "Minimum main steel (§6-2-1-2-3)",
             value = mainRebarArea, limit = minSteelArea, unit = "mm²/m",
             isSafe = mainRebarArea >= minSteelArea,
-            description = "§6-2-1-2-3 item 1: ratio ≥ max(0.6/fy = ${"%.3f".format(0.6 / input.fy * 100)}%, ${if (input.fy <= EcpMinSteel.MILD_STEEL_MAX_FY) "0.25% mild" else "0.15/0.18% high-strength by fcu"} floor) of b×d; required ${"%.0f".format(minSteelArea)} mm²/m, provided ${"%.0f".format(mainRebarArea)} mm²/m. Steel class taken from fy = ${"%.0f".format(input.fy)} MPa", direction = CheckDirection.MINIMUM
+            description = "§6-2-1-2-3 item 1: ratio ≥ max(0.6/fy = ${"%.3f".format(0.6 / input.fy * 100)}%, floor ${"%.2f".format(EcpMinSteel.floorRatio(input.fcu, input.fy) * 100)}% (${if (input.fy <= EcpMinSteel.MILD_STEEL_MAX_FY) "mild steel" else "high-strength steel, by fcu"})) of b×d; required ${"%.0f".format(minSteelArea)} mm²/m, provided ${"%.0f".format(mainRebarArea)} mm²/m. Steel class taken from fy = ${"%.0f".format(input.fy)} MPa", direction = CheckDirection.MINIMUM
         ))
         val rho = mainRebarArea / (b * d)
 

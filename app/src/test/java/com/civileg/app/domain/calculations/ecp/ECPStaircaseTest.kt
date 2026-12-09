@@ -279,14 +279,21 @@ class ECPStaircaseTest {
         // 240 MPa is the plain-bar grade, so the 0.25 per cent floor applies and the sheet must say so.
         val mild = stair.designStaircase(defaultInput(fy = 240.0, fcu = 25.0))
             .safetyChecks.single { it.name.startsWith("Minimum main steel") }
-        assertTrue("240 MPa takes the mild floor", mild.description.contains("0.25% mild"))
+        assertTrue("240 MPa takes the mild floor", mild.description.contains("floor 0.25% (mild steel)"))
 
         // 280 MPa lies between the 240 plain-bar grade and the 350 ribbed grades, so it takes the high-strength
         // floor. The sheet used to print 280 here and name the mild floor, which the design had not used.
         val between = stair.designStaircase(defaultInput(fy = 280.0, fcu = 25.0))
             .safetyChecks.single { it.name.startsWith("Minimum main steel") }
-        assertFalse("280 MPa does not take the mild floor", between.description.contains("0.25% mild"))
-        assertTrue("280 MPa names the high-strength floor", between.description.contains("high-strength"))
+        assertFalse("280 MPa does not take the mild floor", between.description.contains("mild steel"))
+        assertTrue("280 MPa names the high-strength floor", between.description.contains("high-strength steel"))
+        assertTrue("280 MPa prints the floor it used", between.description.contains("floor 0.15%"))
+
+        // fcu 45 puts the high-grade floor at 0.18 per cent, and the sentence must print the number the ratio used
+        // rather than one of the two the old words spelled out.
+        val strong = stair.designStaircase(defaultInput(fy = 400.0, fcu = 45.0))
+            .safetyChecks.single { it.name.startsWith("Minimum main steel") }
+        assertTrue("fcu 45 prints 0.18", strong.description.contains("floor 0.18% (high-strength steel"))
 
         // The threshold the sentence reads is the one the ratio uses.
         assertEquals(240.0, EcpMinSteel.MILD_STEEL_MAX_FY, 0.0)
