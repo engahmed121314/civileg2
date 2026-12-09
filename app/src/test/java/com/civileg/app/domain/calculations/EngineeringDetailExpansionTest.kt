@@ -113,7 +113,12 @@ class EngineeringDetailExpansionTest {
         // all {} on an empty list is true, so the strip rows are proven to exist before the verdict is read off them.
         val flexureRows = r.safetyChecks
             .filter { it.name.contains("Col-strip") || it.name.contains("Mid-strip") }
-        assertTrue("the strip filter matched no flexure row, so the overall-safety assertion below proves nothing", flexureRows.isNotEmpty())
+        // Counted from ECPFlatSlab's flexGroups list (X and Y, column and middle strip, top and bottom = 8), never
+        // executed: CI is the first test of the number. 8 and not "non-empty": a filter that quietly loses seven of
+        // the eight rows would still leave a verdict that looks checked.
+        assertEquals("the strip filter must match all eight flexure rows: ${r.safetyChecks.map { it.name }}", 8, flexureRows.size)
+        assertEquals("rows by prefix, column strip", 4, flexureRows.count { it.name.contains("Col-strip") })
+        assertEquals("rows by prefix, middle strip", 4, flexureRows.count { it.name.contains("Mid-strip") })
         val flexureOk = flexureRows.all { it.passed }
         assertTrue("if any flexure check fails, overall must be unsafe", flexureOk || !r.isSafe)
     }

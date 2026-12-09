@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.entities.BarBondClass
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -42,6 +43,27 @@ class HordiNoNotAssessedTest {
             cases.forEach { (support, loading) ->
                 val res = run(code, support, loading)
                 assertTrue("$code $support $loading: the engine returned no code notes to check", res.codeNotes.isNotEmpty())
+                // Relational, no executed constant: the run's own serviceability flag says which deflection row it owes.
+                // Not run -> a missing-input warning that names the deflection check, and it is listed among the warnings.
+                // Run -> a "Deflection deemed-to-satisfy" line, as a note (pass) or as a warning (failed).
+                // Deleting every warning and note therefore fails on this named row, not on a total nobody has executed.
+                if (!res.serviceabilityAssessed) {
+                    val owed = res.missingInputWarnings.orEmpty().filter { it.contains("deflection check", ignoreCase = true) }
+                    assertTrue("$code $support $loading: deflection did not run but no missing-input warning names it", owed.isNotEmpty())
+                    assertTrue("$code $support $loading: the missing-input deflection warning is absent from the warnings", owed.all { it in res.warnings })
+                } else {
+                    assertTrue(
+                        "$code $support $loading: deflection ran but no 'Deflection deemed-to-satisfy' line exists",
+                        (res.codeNotes + res.warnings).any { it.contains("Deflection deemed-to-satisfy") }
+                    )
+                }
+                if (support == SlabSupportCondition.UNSPECIFIED) {
+                    assertFalse("$code: an unspecified support must not run the deflection check", res.serviceabilityAssessed)
+                }
+                if (loading == ordinary && support == SlabSupportCondition.SIMPLY_SUPPORTED) {
+                    // Counted from the engines, never executed: a declared simply-supported, ordinary case runs the check.
+                    assertTrue("$code: a declared simply-supported ordinary case must run the deflection check", res.serviceabilityAssessed)
+                }
                 warningsSeen += res.warnings.size
                 res.warnings.forEach { warning ->
                     assertTrue(
