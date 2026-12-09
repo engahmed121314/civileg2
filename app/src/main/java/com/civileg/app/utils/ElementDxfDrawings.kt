@@ -293,13 +293,17 @@ object ElementDxfDrawings {
         // Shapes panel and schedule
         val barLen = spanMm - 2.0 * coverMm
         val shapes = ArrayList<BarShape>()
-        // Cut lengths are the drawn bar length: no lap splice is added. This sheet does not know the design code and fcu is a cube strength,
-        // so no development or lap length is computed here (see the termination notes).
+        // Every code goes through the same entry: ECP and SBC split to the 12 m stock with their own lap rules and
+        // their own bar-size limits, ACI states the bar instead of inventing a splice. Top bars take eta = 1.3 when
+        // the beam is deeper than 300 mm (SBC 304-CR-2018 25.4.2.4 top-bar factor).
+        // The ECP note below still reads the same flag it always did; it is now only a note flag, the split itself
+        // comes from stockWire.
         val ecpLaps = code == "ECP" && fyMpa > 0.0 && fcuMpa > 0.0
-        // ECP only: bars longer than the 12 m stock are split with 1.3 x lb laps (ECP 203-2025 4-2-5-4-1). Top bars take eta = 1.3 when the beam is deeper than 300 mm.
         val topBarsEta = depthMm > 300.0
-        val split1 = if (ecpLaps) StockSplice.stockSplit(barLen, bottomDiaMm, fyMpa, fcuMpa, 0.0, false) else null
-        val split2 = if (ecpLaps && topCount > 0 && topDiaMm > 0.0) StockSplice.stockSplit(barLen, topDiaMm, fyMpa, fcuMpa, 0.0, topBarsEta) else null
+        val wireBottom = StockSplice.stockWire(code, "1", barLen, bottomDiaMm, fyMpa, fcuMpa, 0.0, false)
+        val wireTop = if (topCount > 0 && topDiaMm > 0.0) StockSplice.stockWire(code, "2", barLen, topDiaMm, fyMpa, fcuMpa, 0.0, topBarsEta) else (null to null)
+        val split1 = wireBottom.first
+        val split2 = wireTop.first
         // One takeoff for the beam: the rows below, the schedule total, the results card and the BOQ all read
         // these lines, so a weight can no longer be computed one way here and another way in the BOQ.
         val takeoff = BeamSteelTakeoff.of(
@@ -374,8 +378,10 @@ object ElementDxfDrawings {
                 (if (topCount > 0 && topDiaMm > 0.0) ", top dia ${fmt(topDiaMm)} = ${fmt(StockSplice.lapEcp(topDiaMm, fyMpa, fcuMpa, topBarsEta))} mm" else "") +
                 (if (split1 == null && split2 == null) "; every bar fits the ${fmt(StockSplice.STOCK_MM)} mm stock length, no splice added" else "; bars over ${fmt(StockSplice.STOCK_MM)} mm are split with this lap and the cut length includes it")
             if (bottomDiaMm > 32.0 || (topCount > 0 && topDiaMm > 32.0)) termNotes += "ECP: bars over 32 mm may not be lap spliced; use couplers or welding (not drawn)"
+        } else if (code == "SBC" && fyMpa > 0.0 && fcuMpa > 0.0) {
+            termNotes += "Bar schedule: a bar longer than the 12 m stock is split with a Class B tension lap (SBC 304-CR-2018 25.5.2.1, Table 25.5.2.1); its row gives the lap, the segments and the strength the lap was computed from"
         } else {
-            termNotes += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED)"
+            termNotes += "Bar schedule: a bar longer than the 12 m stock is stated on its row; no splice length is computed on this sheet, and the detailer provides the splice"
         }
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
         if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 4 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x $stirrupSets stirrups); no hooks or bends are included in mark 4, the detailer adds them"
@@ -762,7 +768,9 @@ object ElementDxfDrawings {
         /** Shared slab detailing groups with their code context. When both are set the panel renders the
          * shared helper's scheduled lists (stock splits, laps, cranks); null/null keeps the geometric schedule. */
         slabGroups: List<com.civileg.app.domain.calculations.detailing.SlabBarDetailing.Group>? = null,
-        slabCtx: com.civileg.app.domain.calculations.detailing.SlabBarDetailing.CodeContext? = null
+        slabCtx: com.civileg.app.domain.calculations.detailing.SlabBarDetailing.CodeContext? = null,
+        /** The design code the page designed with, "ECP", "ACI" or "SBC". Blank keeps the old strength-field guess for callers that pass nothing. */
+        designCode: String = ""
     ): DxfDrawable = DxfDrawable { ex ->
         require(lxMm > 0 && lyMm > 0 && thicknessMm > 0 && mainDiaMm > 0 && mainSpacingMm > 0)
         val sec = if (secDiaMm > 0.0 && secSpacingMm > 0.0) secDiaMm else mainDiaMm
@@ -851,19 +859,25 @@ object ElementDxfDrawings {
             shapes += scheduledShapes(slabPlan, slabGroups, slabCtx, mapOf("1" to spM, "2" to spS, "3" to topSpacingMm, "4" to topSpacingMm))
         } else {
             // ECP pages pass cube fcu with fcCylMpa = 0 (see the fcCylMpa doc): the ECP path splits bars longer than
-            // the 12 m stock with ECP lap splices and prints the segment line; the f'c path (SBC/ACI) is unchanged.
-            val slabCode = if (fcCylMpa <= 0.0) "ECP" else "SBC"
-            val wire1 = StockSplice.ecpStockWire(slabCode, "1", lenMain, mainDiaMm, fyMpa, fcuMpa, false)
-            val wire2 = StockSplice.ecpStockWire(slabCode, "2", lenSec, sec, fyMpa, fcuMpa, false)
-            shapes += BarShape("1", listOf(0.0 to 0.0, lenMain to 0.0), mainDiaMm, spM, nMain, cutMm = wire1.first?.totalCutMm ?: StockSplice.withLaps(lenMain, mainDiaMm, fyMpa, fcCylMpa, false).first, stock = wire1.first, basis = listOfNotNull(wire1.second))
-            shapes += BarShape("2", listOf(0.0 to 0.0, lenSec to 0.0), sec, spS, nSec, cutMm = wire2.first?.totalCutMm ?: StockSplice.withLaps(lenSec, sec, fyMpa, fcCylMpa, false).first, stock = wire2.first, basis = listOfNotNull(wire2.second))
+            // the 12 m stock with ECP lap splices and prints the segment line. SBC splits with its own Class B lap and
+            // prints it; ACI gets no splice length and the row states the bar instead.
+            // The design code the page designed with, not a string guessed from the strength fields: an ACI slab
+            // used to reach this line as "SBC" and would have taken an SBC Class B lap under an ACI heading.
+            val slabCode = if (designCode.isNotBlank()) designCode else if (fcCylMpa <= 0.0) "ECP" else "SBC"
+            // fcPrimeMpa is left 0 so the SBC lap is computed from 0.8 fcu with the conversion printed on the row:
+            // this page carries fcu, and fcCylMpa is documented as a cylinder strength but is filled with fcu by the
+            // caller. Treating a cube strength as f'c would shorten the lap, which is the unconservative direction.
+            val wire1 = StockSplice.stockWire(slabCode, "1", lenMain, mainDiaMm, fyMpa, fcuMpa, 0.0, false)
+            val wire2 = StockSplice.stockWire(slabCode, "2", lenSec, sec, fyMpa, fcuMpa, 0.0, false)
+            shapes += BarShape("1", listOf(0.0 to 0.0, lenMain to 0.0), mainDiaMm, spM, nMain, cutMm = wire1.first?.totalCutMm ?: lenMain, stock = wire1.first, basis = listOfNotNull(wire1.second))
+            shapes += BarShape("2", listOf(0.0 to 0.0, lenSec to 0.0), sec, spS, nSec, cutMm = wire2.first?.totalCutMm ?: lenSec, stock = wire2.first, basis = listOfNotNull(wire2.second))
             if (hasTop) {
                 val nTop3 = kotlin.math.floor((lyMm - 2.0 * coverMm) / topSpacingMm).toInt() + 1
                 val nTop4 = kotlin.math.floor((lxMm - 2.0 * coverMm) / topSpacingMm).toInt() + 1
-                val wire3 = StockSplice.ecpStockWire(slabCode, "3", lenMain, topDiaMm, fyMpa, fcuMpa, false)
-                val wire4 = StockSplice.ecpStockWire(slabCode, "4", lenSec, topDiaMm, fyMpa, fcuMpa, false)
-                shapes += BarShape("3", listOf(0.0 to 0.0, lenMain to 0.0), topDiaMm, topSpacingMm, nTop3, cutMm = wire3.first?.totalCutMm ?: StockSplice.withLaps(lenMain, topDiaMm, fyMpa, fcCylMpa, false).first, stock = wire3.first, basis = listOfNotNull(wire3.second))
-                shapes += BarShape("4", listOf(0.0 to 0.0, lenSec to 0.0), topDiaMm, topSpacingMm, nTop4, cutMm = wire4.first?.totalCutMm ?: StockSplice.withLaps(lenSec, topDiaMm, fyMpa, fcCylMpa, false).first, stock = wire4.first, basis = listOfNotNull(wire4.second))
+                val wire3 = StockSplice.stockWire(slabCode, "3", lenMain, topDiaMm, fyMpa, fcuMpa, 0.0, false)
+                val wire4 = StockSplice.stockWire(slabCode, "4", lenSec, topDiaMm, fyMpa, fcuMpa, 0.0, false)
+                shapes += BarShape("3", listOf(0.0 to 0.0, lenMain to 0.0), topDiaMm, topSpacingMm, nTop3, cutMm = wire3.first?.totalCutMm ?: lenMain, stock = wire3.first, basis = listOfNotNull(wire3.second))
+                shapes += BarShape("4", listOf(0.0 to 0.0, lenSec to 0.0), topDiaMm, topSpacingMm, nTop4, cutMm = wire4.first?.totalCutMm ?: lenSec, stock = wire4.first, basis = listOfNotNull(wire4.second))
             }
         }
         barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
@@ -1207,9 +1221,10 @@ object ElementDxfDrawings {
         val pathL = listOf(0.0 to hookLeg, 0.0 to 0.0, barLenL to 0.0, barLenL to hookLeg)
         val cutW = Detailing.cutLength(pathW, barDiaMm)
         val cutL = Detailing.cutLength(pathL, barDiaMm)
-        // ECP: a bar longer than the 12 m stock splits with ECP lap splices (segment line printed in the panel); other codes unchanged.
-        val wire1 = StockSplice.ecpStockWire(code, "1", cutW, barDiaMm, fyMpa, fcuMpa, false)
-        val wire2 = StockSplice.ecpStockWire(code, "2", cutL, barDiaMm, fyMpa, fcuMpa, false)
+        // Every code goes through the same entry: ECP and SBC split to the 12 m stock with their own lap rules and
+        // their own bar-size limits, ACI states the bar instead of inventing a splice.
+        val wire1 = StockSplice.stockWire(code, "1", cutW, barDiaMm, fyMpa, fcuMpa, 0.0, false)
+        val wire2 = StockSplice.stockWire(code, "2", cutL, barDiaMm, fyMpa, fcuMpa, 0.0, false)
         val shapes = ArrayList<BarShape>()
         shapes += BarShape("1", pathW, barDiaMm, sp, nW, cutMm = wire1.first?.totalCutMm ?: cutW, stock = wire1.first, basis = listOfNotNull(wire1.second))
         shapes += BarShape("2", pathL, barDiaMm, sp, nL, cutMm = wire2.first?.totalCutMm ?: cutL, stock = wire2.first, basis = listOfNotNull(wire2.second))
@@ -1635,11 +1650,11 @@ object ElementDxfDrawings {
         topBar: SheetBar,
         transverseBar: SheetBar,
         notes: List<String>,
-        /** Steel yield in MPa; with [fcuMpa] and code = "ECP" the schedule splits bars over the 12 m stock with ECP lap splices. */
+        /** Steel yield in MPa; with [fcuMpa] and a code that has a lap rule the schedule splits bars over the 12 m stock (ECP and SBC, each with its own lap). */
         fyMpa: Double = 0.0,
         /** Cube strength fcu in MPa (ECP pages). */
         fcuMpa: Double = 0.0,
-        /** Selected design code; "ECP" + [fyMpa] > 0 + [fcuMpa] > 0 engages the ECP stock-split laps. Any other value keeps the sheet unchanged. */
+        /** Selected design code: ECP and SBC split a bar over the 12 m stock with their own lap rule and bar-size limit, ACI states the bar on its row. */
         code: String = "SBC"
     ): DxfDrawable = DxfDrawable { ex ->
         require(lengthMm > 0 && widthMm > 0 && thicknessMm > 0)
@@ -1735,10 +1750,11 @@ object ElementDxfDrawings {
         // REINFORCEMENT DETAILING: straight bars cover to cover, cut lengths as scheduled.
         val longLen = lengthMm - 2 * coverMm
         val transLen = widthMm - 2 * coverMm
-        // ECP: a bar longer than the 12 m stock splits with ECP lap splices (segment line printed in the panel); other codes unchanged.
-        val wire1 = StockSplice.ecpStockWire(code, "1", longLen, bottomBar.diaMm, fyMpa, fcuMpa, false)
-        val wire2 = StockSplice.ecpStockWire(code, "2", longLen, topBar.diaMm, fyMpa, fcuMpa, false)
-        val wire3 = StockSplice.ecpStockWire(code, "3", transLen, transverseBar.diaMm, fyMpa, fcuMpa, false)
+        // Every code goes through the same entry: ECP and SBC split to the 12 m stock with their own lap rules and
+        // their own bar-size limits, ACI states the bar instead of inventing a splice.
+        val wire1 = StockSplice.stockWire(code, "1", longLen, bottomBar.diaMm, fyMpa, fcuMpa, 0.0, false)
+        val wire2 = StockSplice.stockWire(code, "2", longLen, topBar.diaMm, fyMpa, fcuMpa, 0.0, false)
+        val wire3 = StockSplice.stockWire(code, "3", transLen, transverseBar.diaMm, fyMpa, fcuMpa, 0.0, false)
         val shapes = listOf(
             BarShape(mark = "1", path = listOf(0.0 to 0.0, longLen to 0.0), diameterMm = bottomBar.diaMm, spacingMm = bottomBar.spacingMm, count = bottomBar.count, cutMm = wire1.first?.totalCutMm ?: 0.0, stock = wire1.first, basis = listOfNotNull(wire1.second)),
             BarShape(mark = "2", path = listOf(0.0 to 0.0, longLen to 0.0), diameterMm = topBar.diaMm, spacingMm = topBar.spacingMm, count = topBar.count, cutMm = wire2.first?.totalCutMm ?: 0.0, stock = wire2.first, basis = listOfNotNull(wire2.second)),
@@ -2546,11 +2562,11 @@ object ElementDxfDrawings {
         topBars: Int, topDiaMm: Double,
         bottomBars: Int, bottomDiaMm: Double,
         stirrupDiaMm: Double, stirrupSpacingMm: Double,
-        /** Steel yield in MPa; with [fcuMpa] and code = "ECP" the schedule splits bars over the 12 m stock with ECP lap splices. */
+        /** Steel yield in MPa; with [fcuMpa] and a code that has a lap rule the schedule splits bars over the 12 m stock (ECP and SBC, each with its own lap). */
         fyMpa: Double = 0.0,
         /** Cube strength fcu in MPa (ECP pages). */
         fcuMpa: Double = 0.0,
-        /** Selected design code; "ECP" + [fyMpa] > 0 + [fcuMpa] > 0 engages the ECP stock-split laps. Any other value keeps the sheet unchanged. */
+        /** Selected design code: ECP and SBC split a bar over the 12 m stock with their own lap rule and bar-size limit, ACI states the bar on its row. */
         code: String = "SBC"
     ): DxfDrawable = DxfDrawable { ex ->
         val c = coverMm
@@ -2626,21 +2642,22 @@ object ElementDxfDrawings {
 
         // SCHEDULE
         val shapes = mutableListOf<BarShape>()
-        // ECP: a bar longer than the 12 m stock splits with ECP lap splices (segment line printed in the panel); other codes unchanged.
+        // Every code goes through the same entry: ECP and SBC split to the 12 m stock with their own lap rules and
+        // their own bar-size limits, ACI states the bar instead of inventing a splice.
         fun pad(markX: String, markY: String, p: StrapPad) {
             if (p.bars < 1) return
             val lx = p.lengthMm - 2 * c
             val ly = p.widthMm - 2 * c
-            val wx = StockSplice.ecpStockWire(code, markX, lx, p.diaMm, fyMpa, fcuMpa, false)
-            val wy = StockSplice.ecpStockWire(code, markY, ly, p.diaMm, fyMpa, fcuMpa, false)
+            val wx = StockSplice.stockWire(code, markX, lx, p.diaMm, fyMpa, fcuMpa, 0.0, false)
+            val wy = StockSplice.stockWire(code, markY, ly, p.diaMm, fyMpa, fcuMpa, 0.0, false)
             shapes += BarShape(markX, listOf(0.0 to 0.0, lx to 0.0), p.diaMm, p.spacingMm, p.bars, cutMm = wx.first?.totalCutMm ?: lx, stock = wx.first, basis = listOfNotNull(wx.second))
             shapes += BarShape(markY, listOf(0.0 to 0.0, ly to 0.0), p.diaMm, p.spacingMm, p.bars, cutMm = wy.first?.totalCutMm ?: ly, stock = wy.first, basis = listOfNotNull(wy.second))
         }
         pad("1", "2", pad1)
         pad("3", "4", pad2)
         val lb = distanceMm - 2 * c
-        val wire5 = StockSplice.ecpStockWire(code, "5", lb, topDiaMm, fyMpa, fcuMpa, false)
-        val wire6 = StockSplice.ecpStockWire(code, "6", lb, bottomDiaMm, fyMpa, fcuMpa, false)
+        val wire5 = StockSplice.stockWire(code, "5", lb, topDiaMm, fyMpa, fcuMpa, 0.0, false)
+        val wire6 = StockSplice.stockWire(code, "6", lb, bottomDiaMm, fyMpa, fcuMpa, 0.0, false)
         if (topBars > 0) shapes += BarShape("5", listOf(0.0 to 0.0, lb to 0.0), topDiaMm, 0.0, topBars, cutMm = wire5.first?.totalCutMm ?: lb, stock = wire5.first, basis = listOfNotNull(wire5.second))
         if (bottomBars > 0) shapes += BarShape("6", listOf(0.0 to 0.0, lb to 0.0), bottomDiaMm, 0.0, bottomBars, cutMm = wire6.first?.totalCutMm ?: lb, stock = wire6.first, basis = listOfNotNull(wire6.second))
         if (stirrupDiaMm > 0.0 && stirrupSpacingMm > 0.0) {
@@ -3424,13 +3441,15 @@ object ElementDxfDrawings {
         val barLen = lxMm - 2.0 * coverMm
         val shapes = ArrayList<BarShape>()
         // ECP works from cube fcu directly, so a bar longer than the 12 m stock splits with ECP lap splices
-        // (segment line printed in the panel). SBC/ACI keep the plain cut: no f'c is entered on this page.
-        val ribCode = if (code == com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP) "ECP" else "SBC"
-        val wire1 = StockSplice.ecpStockWire(ribCode, "1", barLen, bottomDiaMm, fyMpa, fcuMpa, false)
+        // (segment line printed in the panel). The rib page's own code enum carries one non-ECP value covering SBC
+        // and ACI together, so a non-ECP rib bar is stated on its row and given no lap: the sheet cannot tell SBC
+        // from ACI here, and an SBC lap printed under an ACI heading would be a wrong citation, not a conservative one.
+        val ribCode = if (code == com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP) "ECP" else "SBC_ACI"
+        val wire1 = StockSplice.stockWire(ribCode, "1", barLen, bottomDiaMm, fyMpa, fcuMpa, 0.0, false)
         shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, bottomCount * nRibsX, cutMm = wire1.first?.totalCutMm ?: barLen, stock = wire1.first, basis = listOfNotNull(wire1.second))
         if (hasY) {
             val barLenY = lyMm - 2.0 * coverMm
-            val wire3 = StockSplice.ecpStockWire(ribCode, "3", barLenY, bottomDiaYMm, fyMpa, fcuMpa, false)
+            val wire3 = StockSplice.stockWire(ribCode, "3", barLenY, bottomDiaYMm, fyMpa, fcuMpa, 0.0, false)
             shapes += BarShape("3", listOf(0.0 to 0.0, barLenY to 0.0), bottomDiaYMm, 0.0, bottomCountY * nRibsY, cutMm = wire3.first?.totalCutMm ?: barLenY, stock = wire3.first, basis = listOfNotNull(wire3.second))
         }
         if (withStir) {

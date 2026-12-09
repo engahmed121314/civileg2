@@ -91,4 +91,57 @@ object StockSplice {
         val sp = stockSplit(cut, db, fyMpa, 0.0, fcPrimeMpa, top) ?: return cut to 0
         return sp.totalCutMm to sp.laps
     }
+
+    /** Largest bar diameter that may be lap spliced, SBC 304-CR-2018 25.5.1.1: bars larger than Dia 36 take welded or mechanical splices. Separate from [MAX_LAP_DIA_MM] because the two codes set different limits. */
+    const val MAX_LAP_DIA_SBC_MM = 36.0
+
+    /** Cube-to-cylinder conversion the app uses when a page holds only fcu: f'c = 0.8 fcu. A convention, not a clause, so [stockWire] prints it with the row. */
+    const val FC_FROM_FCU = 0.8
+
+    /** A number printed the way the sheets print it: whole where it is whole, one decimal otherwise. */
+    private fun fmt(v: Double): String =
+        if (kotlin.math.abs(v - Math.round(v).toDouble()) < 0.05) Math.round(v).toString() else String.format(java.util.Locale.US, "%.1f", v)
+
+    /**
+     * SBC Class B tension lap, SBC 304-CR-2018 25.5.2.1 with Table 25.5.2.1: the greater of 1.3 ld and 300 mm.
+     * Class B is the class because a stock split puts every splice of the bar at one section, so 100 per cent of the
+     * bars are spliced within the required lap length. ld is 25.4.2.1(a) by Table 25.4.2.2, which is [ld].
+     */
+    fun lapSbc(db: Double, fyMpa: Double, fcPrimeMpa: Double, top: Boolean): Double =
+        maxOf(1.3 * ld(db, fyMpa, fcPrimeMpa, top), 300.0)
+
+    /**
+     * Production wiring of one bar to the 12 m stock, for every code. Returns the split to schedule and the line the
+     * sheet prints with the row, or null to null for a bar that fits the stock.
+     *  - ECP splits with [lapEcp] and refuses a lap over [MAX_LAP_DIA_MM] (ECP 203-2025 4-2-5-4-1).
+     *  - SBC splits with [lapSbc] and refuses a lap over [MAX_LAP_DIA_SBC_MM] (SBC 304-CR-2018 25.5.1.1), and the row
+     *    states the class, the clause and the strength the lap was computed from.
+     *  - ACI computes nothing: no ACI reference is held in this app, and a splice length is not something to invent.
+     *    The row says the bar as drawn is longer than the stock and the splice is left to the detailer.
+     */
+    fun stockWire(code: String, mark: String, requiredMm: Double, db: Double, fyMpa: Double, fcuMpa: Double, fcPrimeMpa: Double, top: Boolean): Pair<StockSplit?, String?> {
+        if (requiredMm <= STOCK_MM || fyMpa <= 0.0) return null to null
+        val head = "MARK " + mark + " Ø" + Math.round(db) + ": BAR " + Math.round(requiredMm) + " mm LONGER THAN THE 12 m STOCK; "
+        if (code == "ECP") {
+            if (fcuMpa <= 0.0) return null to (head + "NO LAP SPLICE IS COMPUTED (no concrete strength on this record)")
+            if (db > MAX_LAP_DIA_MM) {
+                return null to (head + "LAP SPLICES NOT PERMITTED OVER Ø" + Math.round(MAX_LAP_DIA_MM) + " (ECP 203-2025 4-2-5-4-1): WELDED OR MECHANICAL SPLICES, SEGMENTATION NOT COMPUTED")
+            }
+            return stockSplit(requiredMm, db, fyMpa, fcuMpa, 0.0, top) to null
+        }
+        if (code == "SBC") {
+            val fcGiven = fcPrimeMpa > 0.0
+            val fc = if (fcGiven) fcPrimeMpa else FC_FROM_FCU * fcuMpa
+            if (fc <= 0.0) return null to (head + "NO LAP SPLICE IS COMPUTED (no concrete strength on this record)")
+            if (db > MAX_LAP_DIA_SBC_MM) {
+                return null to (head + "LAP SPLICES NOT PERMITTED OVER Dia " + Math.round(MAX_LAP_DIA_SBC_MM) + " (SBC 304-CR-2018 25.5.1.1): WELDED OR MECHANICAL SPLICES, SEGMENTATION NOT COMPUTED")
+            }
+            val split = stockSplit(requiredMm, db, fyMpa, 0.0, fc, top)
+            val strength = if (fcGiven) "f'c = " + fmt(fc) + " MPa (the value entered)" else "f'c = 0.8 x " + fmt(fcuMpa) + " = " + fmt(fc) + " MPa (f'c is derived from the fcu = " + fmt(fcuMpa) + " MPa entered, fcu being a cube strength)"
+            val rule = "SBC 304-CR-2018 25.5.2.1, Table 25.5.2.1: Class B tension lap = greater of 1.3 ld and 300 mm, the class that applies because a stock split lands every splice at one section (100 per cent spliced); ld by 25.4.2.1(a) from Table 25.4.2.2; " + strength
+            return split to rule
+        }
+        // ACI and any code without a splice rule in hand: the bar is stated, not spliced.
+        return null to (head + "NO SPLICE IS COMPUTED ON THIS SHEET: THE BAR AS DRAWN CANNOT BE SUPPLIED IN ONE PIECE, AND THE SPLICE IS LEFT TO THE DETAILER")
+    }
 }
