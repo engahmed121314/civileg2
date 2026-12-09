@@ -2,6 +2,7 @@ package com.civileg.app
 
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -163,6 +164,24 @@ class DesignPagesUiTest {
         rule.onNodeWithText(arString(R.string.frame_title)).assertIsDisplayed()
     }
 
+    /**
+     * Type into the field that carries a label.
+     *
+     * A labelled OutlinedTextField does not carry its own label as text: DesignInputField renders the label as a
+     * separate AppText inside the field's decoration box, so the node with the text-set action never has the label in
+     * its own text. The matcher has to look at the descendants, which is the shape SampleKit.setField already uses.
+     *
+     * The scroll is not decoration either. The width field sits below the cover questions on the column page, and a
+     * LazyColumn does not compose what is off screen, so an uncomposed field is not a missing field - it is below the
+     * fold. If a phone user has to scroll to reach the width field, that is worth knowing, and this line is where it
+     * shows up.
+     */
+    private fun typeIntoLabelledField(@StringRes label: Int, value: String) {
+        val text = arString(label)
+        scrollToText(text)
+        rule.onNode(hasSetTextAction() and hasAnyDescendant(hasText(text))).performTextReplacement(value)
+    }
+
     @Test
     fun columnDesign_enterValues_producesResult() {
         // Navigate: bottom tab -> Design Hub -> column card.
@@ -174,15 +193,9 @@ class DesignPagesUiTest {
 
         // Enter section width and moderate service loads (D 300, L 100 give Pu = 1.4 x 300 + 1.6 x 100 = 580 kN
         // for ECP, inside what 400x300 can carry, so a real result must appear).
-        rule.onNode(
-            hasSetTextAction() and hasText(arString(R.string.column_width_t_mm))
-        ).performTextReplacement("400")
-        rule.onNode(
-            hasSetTextAction() and hasText(arString(R.string.column_dead_load_d))
-        ).performTextReplacement("300")
-        rule.onNode(
-            hasSetTextAction() and hasText(arString(R.string.column_live_load_l))
-        ).performTextReplacement("100")
+        typeIntoLabelledField(R.string.column_width_t_mm, "400")
+        typeIntoLabelledField(R.string.column_dead_load_d, "300")
+        typeIntoLabelledField(R.string.column_live_load_l, "100")
 
         // Run the design.
         val designNow = arString(R.string.column_design_now)
@@ -207,15 +220,9 @@ class DesignPagesUiTest {
         // 400x300 with D 1200, L 500 (Pu = 1.4 x 1200 + 1.6 x 500 = 2480 kN) needs more steel than fits the perimeter at 70 mm clear
         // spacing (the design reference), so the page must SAY that
         // instead of failing silently.
-        rule.onNode(
-            hasSetTextAction() and hasText(arString(R.string.column_width_t_mm))
-        ).performTextReplacement("400")
-        rule.onNode(
-            hasSetTextAction() and hasText(arString(R.string.column_dead_load_d))
-        ).performTextReplacement("1200")
-        rule.onNode(
-            hasSetTextAction() and hasText(arString(R.string.column_live_load_l))
-        ).performTextReplacement("500")
+        typeIntoLabelledField(R.string.column_width_t_mm, "400")
+        typeIntoLabelledField(R.string.column_dead_load_d, "1200")
+        typeIntoLabelledField(R.string.column_live_load_l, "500")
 
         val designNow = arString(R.string.column_design_now)
         scrollToText(designNow)
