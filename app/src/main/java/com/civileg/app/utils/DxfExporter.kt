@@ -23,6 +23,20 @@ import com.civileg.app.domain.calculations.utils.BbsEntry
 class DxfExporter {
 
     companion object {
+        /**
+         * An exporter that prints the user's saved project and engineer in every title block.
+         *
+         * One place decides where those two fields come from, so every export path names the same source: the project
+         * settings the user filled in, empty where he has not filled them.
+         */
+        fun forExport(context: android.content.Context): DxfExporter {
+            val prefs = context.getSharedPreferences("project_settings", android.content.Context.MODE_PRIVATE)
+            return DxfExporter().apply {
+                sheetProject = prefs.getString("project_name", "").orEmpty()
+                sheetEngineer = prefs.getString("engineer_name", "").orEmpty()
+            }
+        }
+
         private const val TAG = "DxfExporter"
         private const val DXF_VERSION = "AC1027"
         private const val MODEL_SPACE_BLOCK_RECORD = "1F"
@@ -108,17 +122,198 @@ class DxfExporter {
     }
 
     private val entities = StringBuilder()
-    private class PendingDim(val x: Double, val y: Double, val text: String, val ext: Double, val layer: String, val vertical: Boolean)
-    private val pendingDims = mutableListOf<PendingDim>()
 
-    /** Writes the queued dimension texts at a height of at least [minHeight], so they scale with the sheet like the notes. */
+    /**
+     * One dimension waiting to be written as a DIMENSION entity.
+     *
+     * The measured points are [x1]/[y1] and [x2]/[y2]: they sit on the element side, where the extension lines
+     * start. [base] is the coordinate of the dimension line itself - a y for a horizontal dimension, an x for a
+     * vertical one - so the two together carry both the measurement and the offset the call sites already passed.
+     */
+    private class DimRequest(
+        val x1: Double, val y1: Double,
+        val x2: Double, val y2: Double,
+        val base: Double,
+        val text: String,
+        val layer: String,
+        val vertical: Boolean
+    )
+
+    private val pendingDims = mutableListOf<DimRequest>()
+
+    /**
+     * An anonymous block `*Dn` that a DIMENSION entity references and that holds the geometry the dimension draws.
+     *
+     * The block is built here rather than left for the reader to regenerate: some readers draw nothing from a
+     * dimension whose block is empty, and because the block is built from the style's own numbers the style is
+     * what drew it rather than a decoration on the file.
+     */
+    private class DimBlock(
+        val name: String,
+        val recordHandle: String,
+        val blockHandle: String,
+        val endHandle: String,
+        val body: String
+    )
+
+    private val dimBlocks = mutableListOf<DimBlock>()
+
+    /** The scales whose DIMSTYLE record the drawn dimensions reference, so the table carries every one it uses. */
+    private val dimScalesUsed = linkedSetOf<Int>()
+
+    /** The annotation text height the sheet draws its dimensions at, mm; 0 until a sheet states one. */
+    private var dimMinHeight = 0.0
+
+    /**
+     * Writes every queued dimension as a DIMENSION entity that names its RBCT DIM style and references an anonymous
+     * block holding what it draws, so the number on the paper is tied to the thing it measures and stays readable to
+     * a machine. The old exploded form - free lines plus a free TEXT - is gone, not kept alongside: two paths for one
+     * dimension is how a drawing starts disagreeing with itself.
+     *
+     * [minHeight] is the sheet's annotation text height, and it fixes the drawing scale: the style used is the RBCT
+     * member whose paper text (2.5 mm) is that height, so the dimension text comes out the same size as the sheet's
+     * other text. The block's text height is DIMTXT x DIMSCALE by construction, and a test holds it there.
+     */
     fun flushDimensionText(minHeight: Double) {
-        for (d in pendingDims) {
-            val h = maxOf((d.ext * 0.28).coerceAtLeast(12.0), minHeight)
-            if (d.vertical) addText(d.x - h * 0.4, d.y - d.text.length * h * 0.3, d.text, h, d.layer, rotation = 90.0)
-            else addText(d.x - d.text.length * h * 0.3, d.y + h * 0.4, d.text, h, d.layer)
-        }
+        if (pendingDims.isEmpty()) return
+        // A sheet states its annotation height once; the safety flush at the end of the document asks with 0 and
+        // must use the same scale, or the last dimensions would come out at a different size from the rest.
+        if (minHeight > 0.0) dimMinHeight = minHeight
+        val scale = if (dimMinHeight > 0.0)
+            Math.round(dimMinHeight / RbctDimStyles.PAPER_TEXT_MM).toInt().coerceAtLeast(1) else 1
+        val style = RbctDimStyles.at(scale)
+        dimScalesUsed.add(scale)
+        // The block name runs from the count already written, so a sheet that flushes twice does not reuse *D1.
+        pendingDims.forEach { d -> writeDimension(d, style, "*D" + (dimBlocks.size + 1)) }
         pendingDims.clear()
+    }
+
+    /** Writes one dimension: its anonymous block first (so the entity can name it), then the DIMENSION itself. */
+    private fun writeDimension(d: DimRequest, style: RbctDimStyle, blockName: String) {
+        val t = style.textHeight          // model units: 2.5 mm of paper at the sheet's scale
+        val arrow = style.arrow
+        val half = arrow / 4.0            // arrowhead width either side of the line
+        val gap = style.gap
+        val beyond = style.extensionBeyond
+        val start = style.offsetFromOrigin
+        val layer = layerOf(d.layer)
+        val recordHandle = nextHandle()
+        val blockHandle = nextHandle()
+        val endHandle = nextHandle()
+        val body = StringBuilder()
+
+        fun entity(type: String): StringBuilder {
+            body.append("0\n").append(type).append('\n')
+            body.append("5\n").append(nextHandle()).append('\n')
+            body.append("330\n").append(recordHandle).append('\n')
+            body.append("100\nAcDbEntity\n")
+            body.append("8\n").append(layer).append('\n')
+            return body
+        }
+
+        fun blockLine(ax: Double, ay: Double, bx: Double, by: Double) {
+            entity("LINE").append("100\nAcDbLine\n")
+            body.append("10\n").append(fmt(ax)).append("\n20\n").append(fmt(ay)).append("\n30\n0\n")
+            body.append("11\n").append(fmt(bx)).append("\n21\n").append(fmt(by)).append("\n31\n0\n")
+        }
+
+        /** A filled arrowhead with its tip at ([tipX], [tipY]) and its body running towards ([dx], [dy]). */
+        fun blockArrow(tipX: Double, tipY: Double, dx: Double, dy: Double) {
+            entity("SOLID").append("100\nAcDbTrace\n")
+            val bx = tipX + dx * arrow
+            val by = tipY + dy * arrow
+            val nx = -dy * half
+            val ny = dx * half
+            body.append("10\n").append(fmt(tipX)).append("\n20\n").append(fmt(tipY)).append("\n30\n0\n")
+            body.append("11\n").append(fmt(bx + nx)).append("\n21\n").append(fmt(by + ny)).append("\n31\n0\n")
+            body.append("12\n").append(fmt(bx - nx)).append("\n22\n").append(fmt(by - ny)).append("\n32\n0\n")
+            body.append("13\n").append(fmt(tipX)).append("\n23\n").append(fmt(tipY)).append("\n33\n0\n")
+        }
+
+        fun blockText(x: Double, y: Double, text: String, height: Double, rotation: Double) {
+            entity("TEXT").append("100\nAcDbText\n")
+            body.append("10\n").append(fmt(x)).append("\n20\n").append(fmt(y)).append("\n30\n0\n")
+            body.append("40\n").append(fmt(height)).append('\n')
+            body.append("1\n").append(ascii(text)).append('\n')
+            body.append("50\n").append(fmt(rotation)).append('\n')
+            body.append("7\n").append(OfficeTextStyles.WORKING).append('\n')
+            body.append("100\nAcDbText\n")
+        }
+
+        // Which way the dimension line lies from the element: +1 when the element is below/left of it.
+        val dir = if (d.vertical) (if (d.base >= d.x1) 1.0 else -1.0) else (if (d.base >= d.y1) 1.0 else -1.0)
+        // The style's offset from the origin is 3x the paper text height, which on a sheet drawn at 1:34 is 255 mm
+        // of model while the dimension line itself is often only 60 mm from the element. Taken literally the
+        // extension line would start past the dimension line and run backwards, so the gap is capped at half the
+        // distance available: the style still sets it wherever there is room for it.
+        val elementGap = minOf(start, kotlin.math.abs(d.base - (if (d.vertical) d.x1 else d.y1)) * 0.5)
+
+        val mid = if (d.vertical) (d.y1 + d.y2) / 2.0 else (d.x1 + d.x2) / 2.0
+        val measurement = if (d.vertical) kotlin.math.abs(d.y2 - d.y1) else kotlin.math.abs(d.x2 - d.x1)
+
+        val textX: Double
+        val textY: Double
+        // The text keeps the side and the clearance it has always had on these sheets - above a horizontal dimension
+        // line and left of a vertical one, one gap clear of the line - because a side that flips with the element's
+        // side is a reading error waiting to happen, and because the gap is the style's own DIMGAP.
+        val textOffset = gap
+        if (d.vertical) {
+            // Extension lines from each measured point towards the dimension line, a gap at the element end and a
+            // small overshoot past the line, both from the style.
+            blockLine(d.x1 + dir * elementGap, d.y1, d.base + dir * beyond, d.y1)
+            blockLine(d.x2 + dir * elementGap, d.y2, d.base + dir * beyond, d.y2)
+            blockLine(d.base, d.y1, d.base, d.y2)
+            blockArrow(d.base, d.y1, 0.0, 1.0)
+            blockArrow(d.base, d.y2, 0.0, -1.0)
+            textX = d.base - textOffset
+            textY = mid - d.text.length * t * 0.3
+            blockText(textX, textY, d.text, t, 90.0)
+        } else {
+            blockLine(d.x1, d.y1 + dir * elementGap, d.x1, d.base + dir * beyond)
+            blockLine(d.x2, d.y2 + dir * elementGap, d.x2, d.base + dir * beyond)
+            blockLine(d.x1, d.base, d.x2, d.base)
+            blockArrow(d.x1, d.base, 1.0, 0.0)
+            blockArrow(d.x2, d.base, -1.0, 0.0)
+            textX = mid - d.text.length * t * 0.3
+            textY = d.base + textOffset
+            blockText(textX, textY, d.text, t, 0.0)
+        }
+
+        dimBlocks.add(DimBlock(blockName, recordHandle, blockHandle, endHandle, body.toString()))
+
+        val dimX = if (d.vertical) d.base else mid
+        val dimY = if (d.vertical) mid else d.base
+        header("DIMENSION", d.layer)
+        entities.append("100\nAcDbDimension\n")
+        entities.append("280\n0\n")
+        entities.append("2\n").append(blockName).append('\n')
+        entities.append("10\n").append(fmt(dimX)).append("\n20\n").append(fmt(dimY)).append("\n30\n0\n")
+        entities.append("11\n").append(fmt(textX)).append("\n21\n").append(fmt(textY)).append("\n31\n0\n")
+        entities.append("70\n32\n")                       // rotated, with the anonymous block above
+        entities.append("71\n5\n")                         // text at middle centre
+        entities.append("42\n").append(fmt(measurement)).append('\n')
+        entities.append("1\n").append(ascii(d.text)).append('\n')
+        entities.append("3\n").append(style.name).append('\n')
+        entities.append("13\n").append(fmt(d.x1)).append("\n23\n").append(fmt(d.y1)).append("\n33\n0\n")
+        entities.append("14\n").append(fmt(d.x2)).append("\n24\n").append(fmt(d.y2)).append("\n34\n0\n")
+        entities.append("50\n").append(if (d.vertical) "90" else "0").append('\n')
+        entities.append("100\nAcDbRotatedDimension\n")
+
+        // The dimension draws itself now, so the sheet's extents have to follow it: both measured points, both
+        // ends of the dimension line, and the text.
+        updateBounds(d.x1, d.y1)
+        updateBounds(d.x2, d.y2)
+        if (d.vertical) {
+            updateBounds(d.base, d.y1)
+            updateBounds(d.base, d.y2)
+            updateBounds(textX - t, textY)
+            updateBounds(textX, textY + d.text.length * t * 0.62)
+        } else {
+            updateBounds(d.x1, d.base)
+            updateBounds(d.x2, d.base)
+            updateBounds(textX, textY)
+            updateBounds(textX + d.text.length * t * 0.62, textY + t)
+        }
     }
 
     /**
@@ -152,6 +347,10 @@ class DxfExporter {
         currentLayer = "0"
         handleCounter = FIRST_ENTITY_HANDLE
         layerHandleCounter = FIRST_LAYER_HANDLE
+        pendingDims.clear()
+        dimBlocks.clear()
+        dimScalesUsed.clear()
+        dimMinHeight = 0.0
         minX = Double.POSITIVE_INFINITY
         maxX = Double.NEGATIVE_INFINITY
         minY = Double.POSITIVE_INFINITY
@@ -315,7 +514,8 @@ class DxfExporter {
 
     fun addText(
         x: Double, y: Double, text: String,
-        height: Double = 100.0, layer: String = "TEXT", rotation: Double = 0.0
+        height: Double = 100.0, layer: String = "TEXT", rotation: Double = 0.0,
+        style: String = OfficeTextStyles.WORKING
     ) {
         val value = ascii(text)
         if (value.isBlank()) return
@@ -325,7 +525,7 @@ class DxfExporter {
         entities.append("40\n").append(fmt(height.coerceAtLeast(0.1))).append('\n')
         entities.append("1\n").append(value).append('\n')
         entities.append("50\n").append(fmt(rotation)).append('\n')
-        entities.append("7\n").append(OfficeTextStyles.WORKING).append('\n')
+        entities.append("7\n").append(style).append('\n')
         if (kotlin.math.abs(rotation - 90.0) < 1.0) {
             // Vertical text runs upward from (x, y) with its glyph height to the left of x.
             updateBounds(x - height, y)
@@ -336,9 +536,22 @@ class DxfExporter {
         }
     }
 
+    /**
+     * A view title, a level or a section mark: the same text entity as [addText], set in the office's ROMANS style.
+     *
+     * The nine ASD templates keep two styles for their sheets: arial_5.ttf for notes and dimensions, and ROMANS
+     * (romans.shx, width factor 0.8) for the titles of views, the levels and the section marks. The style names the
+     * role of the text, so it is chosen at the call site and never by the size of the string.
+     */
+    fun addViewTitle(
+        x: Double, y: Double, text: String,
+        height: Double = 100.0, layer: String = "TEXT", rotation: Double = 0.0
+    ) = addText(x, y, text, height, layer, rotation, OfficeTextStyles.ROMANS)
+
     fun addMText(
         x: Double, y: Double, text: String,
-        height: Double = 100.0, layer: String = "TEXT", width: Double = 1000.0
+        height: Double = 100.0, layer: String = "TEXT", width: Double = 1000.0,
+        style: String = OfficeTextStyles.WORKING
     ) {
         val value = ascii(text)
         if (value.isBlank()) return
@@ -350,7 +563,7 @@ class DxfExporter {
         entities.append("71\n1\n")
         entities.append("72\n1\n")
         entities.append("1\n").append(value).append('\n')
-        entities.append("7\n").append(OfficeTextStyles.WORKING).append('\n')
+        entities.append("7\n").append(style).append('\n')
         entities.append("50\n0\n")
         updateBounds(x, y)
         updateBounds(x + width, y + height * 2)
@@ -391,42 +604,41 @@ class DxfExporter {
     }
 
     /**
-     * Horizontal dimension line at [y] between [x1] and [x2].
-     * Extension lines run from the dimension line towards the element by [offset].
+     * Horizontal dimension between [x1] and [x2], its dimension line at [y] and the element it measures [offset]
+     * away from that line, which is where the extension lines start.
+     *
+     * The dimension is queued, not drawn: [flushDimensionText] writes it as one DIMENSION entity with its own
+     * anonymous block. The signature is the one the sheets already call.
      */
     fun addDimensionH(
         x1: Double, x2: Double, y: Double, text: String,
         layer: String = "DIMENSIONS", offset: Double = 60.0
     ) {
-        val ext = kotlin.math.abs(offset)
-        addLine2D(x1, y, x1, y + ext, layer)
-        addLine2D(x2, y, x2, y + ext, layer)
-        addLine2D(x1, y, x2, y, layer)
-        val tick = ext * 0.2
-        addLine2D(x1, y, x1 + tick, y + tick * 0.7, layer)
-        addLine2D(x1, y, x1 + tick, y - tick * 0.7, layer)
-        addLine2D(x2, y, x2 - tick, y + tick * 0.7, layer)
-        addLine2D(x2, y, x2 - tick, y - tick * 0.7, layer)
-        val mid = (x1 + x2) / 2.0
-        pendingDims.add(PendingDim(mid, y, text, ext, layer, false))
+        val elementY = y + offset
+        pendingDims.add(DimRequest(x1, elementY, x2, elementY, y, text, layer, vertical = false))
+        updateBounds(minOf(x1, x2), minOf(y, elementY))
+        updateBounds(maxOf(x1, x2), maxOf(y, elementY))
     }
 
-    /** Vertical dimension line at [x] between [y1] and [y2] (see [addDimensionH]). */
+    /** Vertical dimension at [x] between [y1] and [y2], the element [offset] away from the dimension line. */
     fun addDimensionV(
         y1: Double, y2: Double, x: Double, text: String,
         layer: String = "DIMENSIONS", offset: Double = 60.0
     ) {
-        val ext = kotlin.math.abs(offset)
-        addLine2D(x, y1, x + ext, y1, layer)
-        addLine2D(x, y2, x + ext, y2, layer)
-        addLine2D(x, y1, x, y2, layer)
-        val tick = ext * 0.2
-        addLine2D(x, y1, x + tick * 0.7, y1 + tick, layer)
-        addLine2D(x, y1, x - tick * 0.7, y1 + tick, layer)
-        addLine2D(x, y2, x + tick * 0.7, y2 - tick, layer)
-        addLine2D(x, y2, x - tick * 0.7, y2 - tick, layer)
-        pendingDims.add(PendingDim(x, (y1 + y2) / 2.0, text, ext, layer, true))
+        val elementX = x + offset
+        pendingDims.add(DimRequest(elementX, y1, elementX, y2, x, text, layer, vertical = true))
+        updateBounds(minOf(x, elementX), minOf(y1, y2))
+        updateBounds(maxOf(x, elementX), maxOf(y1, y2))
     }
+
+    /**
+     * The project and the engineer a sheet prints when the sheet itself does not name them.
+     *
+     * Set from the user's saved project settings at the export entry point, so a title block carries what he entered
+     * and stays empty when he has entered nothing. Never a default written by the app.
+     */
+    var sheetProject: String = ""
+    var sheetEngineer: String = ""
 
     /** Draws a bordered drawing sheet with a compact title block in the lower-right corner. */
     fun addSheetFrame(
@@ -434,10 +646,14 @@ class DxfExporter {
         contentHeight: Double,
         title: String,
         subtitle: String = "",
-        scaleText: String = "AS SHOWN",
-        project: String = "CIVIL EG",
+        /** The plotted scale as a ratio ("1:100"), or "NTS". A scale that is not a number is NTS, never a phrase. */
+        scaleText: String = "NTS",
+        /** The project this sheet belongs to. Empty when the caller has none: the app never signs its own name here. */
+        project: String = "",
         date: String = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date()),
-        extraBottom: Double = 0.0
+        extraBottom: Double = 0.0,
+        /** The engineer of record. Empty until the user fills it in: never defaulted to the app or to his name. */
+        engineer: String = ""
     ) {
         val pad = (maxOf(contentWidth, contentHeight) * 0.08).coerceIn(40.0, 260.0)
         val blockWidth = (contentWidth * 0.55).coerceIn(150.0, 2100.0)
@@ -507,8 +723,19 @@ class DxfExporter {
                 addText(bx + blockWidth * 0.02, y, s, h, "TITLE")
             }
         }
-        addText(bx + blockWidth * 0.02, by + blockHeight * 0.13, project, titleHeight * 0.56, "TITLE")
-        addText(bx + blockWidth * 0.57, by + blockHeight * 0.13, "SCALE: $scaleText", titleHeight * 0.56, "TITLE")
+        // The fields a client reads first. A label with nothing after it is the honest state of a field nobody
+        // supplied, so both rows always print and stay empty until someone fills them.
+        fun fieldLine(label: String, value: String): String =
+            if (value.isBlank()) "$label:" else "$label: $value"
+        fun fieldHeight(s: String): Double =
+            minOf(titleHeight * 0.56, blockWidth * 0.50 / (s.length.coerceAtLeast(1) * 0.62))
+        val projectLine = fieldLine("PROJECT", project.ifBlank { sheetProject })
+        addText(bx + blockWidth * 0.02, by + blockHeight * 0.13, projectLine, fieldHeight(projectLine), "TITLE")
+        val engineerLine = fieldLine("ENGINEER", engineer.ifBlank { sheetEngineer })
+        addText(bx + blockWidth * 0.02, by + blockHeight * 0.30, engineerLine, fieldHeight(engineerLine), "TITLE")
+        // "AS SHOWN" says neither a number nor NTS; the DO NOT SCALE note below already covers the honest case.
+        val scaleLine = if (scaleText.contains(':')) scaleText else "NTS"
+        addText(bx + blockWidth * 0.57, by + blockHeight * 0.13, "SCALE: $scaleLine", titleHeight * 0.56, "TITLE")
         addText(bx + blockWidth * 0.57, by + blockHeight * 0.52, "DATE: $date", titleHeight * 0.56, "TITLE")
 
         // Drawing notes area (left of the title block)
@@ -868,27 +1095,39 @@ class DxfExporter {
         // proportions the nine templates record (arrow = text height, offset from origin = 3x, extension beyond
         // the line = 0.05x, gap = 0.5x, baseline spacing = 0.14x, centre mark = text height), green dimension and
         // extension lines and yellow text (RbctDimStyles).
+        // The five office scales, plus the sheet's own scale when it is not one of them: a sheet whose annotation
+        // height puts it at 1:16 gets a 1:16 record rather than the nearest office scale, so its dimension text is
+        // the same size as the rest of its text.
+        val dimStyleRecords = RbctDimStyles.family + dimScalesUsed
+            .filter { used -> RbctDimStyles.family.none { it.scale == used } }
+            .sorted()
+            .map { RbctDimStyles.at(it) }
         append("0\nTABLE\n2\nDIMSTYLE\n5\n").append(DIMSTYLE_TABLE).append('\n')
-        append("330\n0\n100\nAcDbSymbolTable\n70\n").append(RbctDimStyles.family.size + 1).append('\n')
-        append("100\nAcDbDimStyleTable\n71\n").append(RbctDimStyles.family.size + 1).append('\n')
+        append("330\n0\n100\nAcDbSymbolTable\n70\n").append(dimStyleRecords.size + 1).append('\n')
+        append("100\nAcDbDimStyleTable\n71\n").append(dimStyleRecords.size + 1).append('\n')
         // Standard stays so a dimension created without a style still resolves.
         append("0\nDIMSTYLE\n105\n40\n330\n").append(DIMSTYLE_TABLE).append('\n')
         append("100\nAcDbSymbolTableRecord\n100\nAcDbDimStyleTableRecord\n2\nStandard\n70\n0\n")
-        RbctDimStyles.family.forEachIndexed { i, dim ->
+        val paper = RbctDimStyles.PAPER_TEXT_MM
+        dimStyleRecords.forEachIndexed { i, dim ->
             append("0\nDIMSTYLE\n105\n").append((0x41 + i).toString(16).uppercase(Locale.US)).append('\n')
             append("330\n").append(DIMSTYLE_TABLE).append('\n')
             append("100\nAcDbSymbolTableRecord\n100\nAcDbDimStyleTableRecord\n")
             append("2\n").append(dim.name).append('\n')
             append("70\n0\n")
-            append("40\n0.0\n")                          // DIMSCALE: no overall scale; the values are at the drawing scale
-            append("41\n").append(fmt(dim.arrow)).append('\n')            // DIMASZ
-            append("42\n").append(fmt(dim.extensionBeyond)).append('\n')  // DIMEXE
-            append("43\n").append(fmt(dim.baselineSpacing)).append('\n')  // DIMDLI
-            append("44\n").append(fmt(dim.offsetFromOrigin)).append('\n') // DIMEXO
+            // DIMSCALE carries the drawing scale and every other length is the paper value, so the product is what
+            // lands on the model: 2.5 mm of text at 1:20 is 50 mm on a 1:1 drawing. Writing 0 here, as this record
+            // used to, means "scale to the viewport" - undefined in model space - and a dimension would have printed
+            // at 2.5 mm on a 6 m beam, i.e. invisible.
+            append("40\n").append(dim.scale).append('\n')                 // DIMSCALE
+            append("41\n").append(fmt(paper)).append('\n')                // DIMASZ
+            append("42\n").append(fmt(0.05 * paper)).append('\n')         // DIMEXE
+            append("43\n").append(fmt(0.14 * paper)).append('\n')         // DIMDLI
+            append("44\n").append(fmt(3.0 * paper)).append('\n')          // DIMEXO
             append("45\n0.0\n")                          // DIMRND: rounding off
-            append("140\n").append(fmt(dim.textHeight)).append('\n')      // DIMTXT
-            append("141\n").append(fmt(dim.centreMark)).append('\n')      // DIMCEN
-            append("147\n").append(fmt(dim.gap)).append('\n')             // DIMGAP
+            append("140\n").append(fmt(paper)).append('\n')               // DIMTXT
+            append("141\n").append(fmt(paper)).append('\n')               // DIMCEN
+            append("147\n").append(fmt(0.5 * paper)).append('\n')         // DIMGAP
             append("271\n0\n")                           // DIMDEC: no decimal places
             append("272\n0\n")                           // DIMTDEC
             append("176\n3\n")                           // DIMCLRD: green dimension line
@@ -900,7 +1139,7 @@ class DxfExporter {
 
         // ── BLOCK_RECORD ───────────────────────────────────────────────────
         append("0\nTABLE\n2\nBLOCK_RECORD\n5\n").append(BLOCK_RECORD_TABLE).append('\n')
-        append("330\n0\n100\nAcDbSymbolTable\n70\n2\n")
+        append("330\n0\n100\nAcDbSymbolTable\n70\n").append(2 + dimBlocks.size).append('\n')
         append("0\nBLOCK_RECORD\n5\n").append(MODEL_SPACE_BLOCK_RECORD).append('\n')
         append("330\n").append(BLOCK_RECORD_TABLE).append('\n')
         append("100\nAcDbSymbolTableRecord\n100\nAcDbBlockTableRecord\n")
@@ -909,6 +1148,12 @@ class DxfExporter {
         append("330\n").append(BLOCK_RECORD_TABLE).append('\n')
         append("100\nAcDbSymbolTableRecord\n100\nAcDbBlockTableRecord\n")
         append("2\n*Paper_Space\n")
+        dimBlocks.forEach { b ->
+            append("0\nBLOCK_RECORD\n5\n").append(b.recordHandle).append('\n')
+            append("330\n").append(BLOCK_RECORD_TABLE).append('\n')
+            append("100\nAcDbSymbolTableRecord\n100\nAcDbBlockTableRecord\n")
+            append("2\n").append(b.name).append('\n')
+        }
         append("0\nENDTAB\n")
 
         append("0\nENDSEC\n")
@@ -931,6 +1176,22 @@ class DxfExporter {
         append("0\nENDBLK\n5\n").append(PAPER_SPACE_ENDBLK).append('\n')
         append("330\n").append(PAPER_SPACE_BLOCK_RECORD).append('\n')
         append("100\nAcDbEntity\n8\n0\n100\nAcDbBlockEnd\n")
+
+        // The anonymous blocks the dimensions reference: real geometry, built from the dimension style's own
+        // numbers, so a reader that does not regenerate dimensions still shows the dimension.
+        dimBlocks.forEach { b ->
+            append("0\nBLOCK\n5\n").append(b.blockHandle).append('\n')
+            append("330\n").append(b.recordHandle).append('\n')
+            append("100\nAcDbEntity\n8\n0\n100\nAcDbBlockBegin\n")
+            append("2\n").append(b.name).append('\n')
+            append("70\n1\n")                       // 1 = anonymous block
+            append("10\n0\n20\n0\n30\n0\n")
+            append("3\n").append(b.name).append("\n1\n\n")
+            append(b.body)
+            append("0\nENDBLK\n5\n").append(b.endHandle).append('\n')
+            append("330\n").append(b.recordHandle).append('\n')
+            append("100\nAcDbEntity\n8\n0\n100\nAcDbBlockEnd\n")
+        }
         append("0\nENDSEC\n")
     }
 
@@ -1007,8 +1268,7 @@ class DxfExporter {
                 contentWidth = widthMm,
                 contentHeight = lengthMm,
                 title = "SITE GENERAL LAYOUT",
-                subtitle = "Column positions and footing outlines",
-                scaleText = "1:100"
+                subtitle = "Column positions and footing outlines"
             )
             ex.addPolyline(
                 listOf(0.0 to 0.0, widthMm to 0.0, widthMm to lengthMm, 0.0 to lengthMm),

@@ -27,8 +27,10 @@ class SBCStaircase : StaircaseDesign {
     companion object {
         private const val PHI_FLEXURE = 0.9
         private const val PHI_SHEAR = 0.75
-        private const val GAMMA_D = 1.4       // SBC 304-CR-2018 Table 5.3.1, Eq 5.3.1b
-        private const val GAMMA_L = 1.7       // SBC 304-CR-2018 Table 5.3.1, Eq 5.3.1b
+        // Read from CodeProvisions rather than typed here: SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L, and
+        // the reduced 1.2D + 1.6L of footnote [1] needs a special inspection professional the app cannot record.
+        private val GAMMA_D = CodeProvisions.forCode(DesignCode.SBC).loadFactorDead
+        private val GAMMA_L = CodeProvisions.forCode(DesignCode.SBC).loadFactorLive
         private const val COVER_INTERIOR = 40.0   // mm - SBC (أعلى من ACI)
         private const val COVER_EXTERIOR = 65.0   // mm - بيئة مالحة
         private const val COVER_COASTAL = 75.0    // mm - مناطق ساحلية

@@ -455,6 +455,24 @@
     <!-- BOQ -->
     <string name="boq_title">حصر كميات التصميم</string>
     <string name="boq_subtitle">المقدر الذكي Pro</string>
+    <string name="takeoff_title">حصر الكميات</string>
+    <string name="takeoff_add_row">إضافة صف</string>
+    <string name="takeoff_add_sheet">إضافة شيت</string>
+    <string name="takeoff_item_no">رقم البند</string>
+    <string name="takeoff_description">البند</string>
+    <string name="takeoff_note">ملاحظات</string>
+    <string name="takeoff_addition">إضافة</string>
+    <string name="takeoff_deduction">خصم</string>
+    <string name="takeoff_additions_total">إجمالي الإضافة</string>
+    <string name="takeoff_deductions_total">إجمالي الخصم</string>
+    <string name="takeoff_net_total">الصافي</string>
+    <string name="takeoff_unit_m3">م³</string>
+    <string name="takeoff_deductions_exceed">الخصم أكبر من الإضافة، فالشيت لا يعطي صافيا.</string>
+    <string name="takeoff_refused_rows">%1$d صف غير محسوب</string>
+    <string name="takeoff_missing">ناقص: %1$s</string>
+    <string name="takeoff_no_rows">لا توجد صفوف بعد. أضف صفا للبدء.</string>
+    <string name="takeoff_nothing_measured">لا يوجد محسوب على هذا الشيت بعد.</string>
+    <string name="takeoff_delete_row">حذف الصف</string>
     <string name="boq_what_to_calculate">ماذا تريد أن تحسب اليوم؟</string>
     <string name="boq_currency">العملة</string>
     <string name="boq_full_project">مشروع كامل</string>
@@ -861,7 +879,7 @@
     <string name="sw_shear_force">قوة القص Vu (kN)</string>
     <string name="sw_bending_moment">عزم الانحناء Mu (kN.m)</string>
     <string name="sw_materials_section">خصائص المواد</string>
-    <string name="sw_fcu">f\'cu (ميجاباسكال)</string>
+    <string name="sw_fcu">fcu (ميجاباسكال)</string>
     <string name="sw_fc_cyl">f\'c (أسطوانة) (ميجاباسكال)</string>
     <string name="wo_fc_cylinder">f\'c (أسطوانة) (ميجاباسكال)</string>
     <string name="sw_fy">fy (ميجاباسكال)</string>
@@ -3604,6 +3622,7 @@
     <string name="raft_cover_optional">الغطاء (اختياري)</string>
     <string name="raft_esoil_optional">معامل مرونة التربة Esoil (MPa، اختياري)</string>
     <string name="raft_subgrade_optional">معامل رد فعل التربة K (kN/m3، اختياري)</string>
+    <string name="raft_stock_required">طول سيخ التوريد (مم) - يحدد أطوال الأسياخ وعدد وصلات التراكب ووزن الحديد</string>
     <string name="raft_rigidity_not_rigid">غير جاسئة: شرطا 6-7-5-2 غير متحققين</string>
     <string name="raft_rigidity_enter_esoil">أدخل معامل التربة Esoil لاستكمال فحص الجساءة</string>
     <string name="raft_rigidity_enter_k">أدخل معامل الرد K لاستكمال فحص الجساءة</string>
@@ -3899,4 +3918,5 @@
     <string name="beam_stirrup_branches">%1$d فرع</string>
     <string name="steel_anchor_bolt_dia">قطر البرغي (mm)</string>
     <string name="steel_anchor_hole_dia">قطر الخرم (mm)</string>
+    <string name="slab_no_design_produced">لم يُنتج تصميم</string>
 </resources>

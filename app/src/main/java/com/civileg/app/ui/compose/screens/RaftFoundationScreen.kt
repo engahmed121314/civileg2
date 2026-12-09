@@ -63,6 +63,8 @@ fun RaftFoundationScreen(
     var cover by remember { mutableStateOf("") } // blank = the selected code's minimum cover
     var esoil by remember { mutableStateOf("") } // blank = not entered; feeds only the ECP 6-7-5-2 rigidity check
     var subgrade by remember { mutableStateOf("") }
+    // The stock length the bars are cut from. Blank = not entered: the bar schedule, the lap count and the tonnage are withheld.
+    var stock by remember { mutableStateOf("") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     // The strength entry is fcu (cube) for ECP and f'c (cylinder) for SBC/ACI; no conversion is applied, so switching between them clears it.
     var strengthNotice by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
@@ -76,7 +78,8 @@ fun RaftFoundationScreen(
     }
     fun currentForm() = RaftFormParser.Form(
         raftB, raftL, thickness, soil, fcu, fy, cover, esoil, subgrade, selectedCode,
-        columns.map { RaftFormParser.ColumnText(it.x, it.y, it.w, it.d, it.pu, it.ps) }
+        columns.map { RaftFormParser.ColumnText(it.x, it.y, it.w, it.d, it.pu, it.ps) },
+        stock = stock
     )
     // An edited input makes the shown result stale: drop it so it cannot be read or exported as the new case.
     val signature = RaftFormParser.signature(currentForm())
@@ -120,6 +123,12 @@ fun RaftFoundationScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StrapInputField(esoil, stringResource(R.string.raft_esoil_optional), { esoil = it }, Modifier.weight(1f))
                     StrapInputField(subgrade, stringResource(R.string.raft_subgrade_optional), { subgrade = it }, Modifier.weight(1f))
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Decides the bar lengths, the lap count and the tonnage; with it blank the schedule and the quantities are withheld.
+                    StrapInputField(stock, stringResource(R.string.raft_stock_required), { stock = it }, Modifier.weight(1f))
                 }
             }
             item {

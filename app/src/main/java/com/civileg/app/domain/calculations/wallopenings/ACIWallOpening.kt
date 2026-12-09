@@ -35,7 +35,6 @@ class ACIWallOpening : WallOpeningDesign {
                 pDeepLimit = "9.9.2.1, ACI 318M-14",
                 pDeepReinf = "9.9.3.1, ACI 318M-14",
                 pDeepSpacing = "9.9.4.3, ACI 318M-14",
-                pTrim = "11.7.5.1, ACI 318M-14",
                 pTwoLayers = "11.7.2.3, ACI 318M-14",
                 pWallMin = "Table 11.6.1, ACI 318M-14",
                 pWallSpacing = "11.7.2.1 / 11.7.3.1, ACI 318M-14",

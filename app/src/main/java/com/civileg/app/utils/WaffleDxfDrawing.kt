@@ -120,7 +120,7 @@ object WaffleDxfDrawing {
         }
         ex.addDimensionH(0.0, lx, planY - dimBand * 0.35, "Lx ${f0(lx)}", "DIMENSIONS", dimBand * 0.25)
         ex.addDimensionV(planY, planTop, lx + w * 0.02, "Ly ${f0(ly)}", "DIMENSIONS", w * 0.02)
-        ex.addText(0.0, planTop + dimBand * 0.75, "PLAN: ${if (layoutDrawn) "$nx x $ny voids of ${f0(e)} mm, ribs ${f0(bw)} mm wide" else "layout not assessed"}", th * 0.8, "TEXT")
+        ex.addViewTitle(0.0, planTop + dimBand * 0.75, "PLAN: ${if (layoutDrawn) "$nx x $ny voids of ${f0(e)} mm, ribs ${f0(bw)} mm wide" else "layout not assessed"}", th * 0.8, "TEXT")
 
         // ── Sections of the internal ribs ──
         val depth = h + ts
@@ -219,7 +219,6 @@ object WaffleDxfDrawing {
             contentHeight = hTotal,
             title = "WAFFLE SLAB REVIEW SHEET",
             subtitle = "Lx ${f0(lx)} x Ly ${f0(ly)} mm",
-            scaleText = "AS SHOWN",
             extraBottom = extra
         )
         var ny0 = -th * 2.0

@@ -16,13 +16,46 @@ import java.util.Locale
  * screenshots, full-page text dumps, real PDF export and DXF pickup. Failures inside a step are collected so
  * one run reports every case; call finish() at the end of the test to assert them together.
  */
-class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folder: String) {
+class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, private val folder: String) {
     val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     val context: Context get() = instrumentation.targetContext
     val out = File(context.filesDir, "drawing-samples/$folder").apply { mkdirs() }
     private val documents: File = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)!!.apply { mkdirs() }
     val failures = ArrayList<String>()
     var lastDump: String = ""
+
+    /**
+     * The build every artifact came from, read once from the instrumentation argument CI passes.
+     *
+     * A file forwarded without its manifest still names its tree, so a row written from it can be checked
+     * by anyone who has the repository. Before this, a dump that travelled on its own was a row nobody
+     * could anchor: run 48076371437's page text arrived here with its build known only from a log line.
+     */
+    val sha: String = InstrumentationRegistry.getArguments().getString(SHA_ARG) ?: "unknown"
+    val shaSource: String =
+        if (sha == "unknown") "not supplied: CI did not pass GITHUB_SHA as " + SHA_ARG
+        else "instrumentation argument " + SHA_ARG
+
+    /** The lines every text artifact starts with: which build, which page folder, which device, when. */
+    private fun header(name: String): String =
+        "# sha=" + sha + "\n" +
+            "# sha_source=" + shaSource + "\n" +
+            "# artifact=" + name + "\n" +
+            "# folder=" + folder + "\n" +
+            "# captured_ms=" + System.currentTimeMillis() + "\n" +
+            "# device=" + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL +
+            " sdk=" + android.os.Build.VERSION.SDK_INT +
+            " density=" + context.resources.displayMetrics.densityDpi + "\n"
+
+    /**
+     * Writes a text artifact with its header. Every text file this kit produces goes through here, because
+     * the one thing that cannot be recovered after a run is which tree the file came from.
+     */
+    fun write(name: String, body: String): File {
+        val f = File(out, name)
+        f.writeText(header(name) + body)
+        return f
+    }
 
     private fun localized(l: Locale): Context {
         val c = Configuration(context.resources.configuration); c.setLocale(l)
@@ -225,7 +258,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
 
     /** Records a finding with no frame beside it. A missing card must leave no frame of its own. */
     fun noteOnly(name: String, reason: String) {
-        File(out, "$name-note.txt").writeText(reason)
+        write("$name-note.txt", reason)
     }
 
     /**
@@ -296,17 +329,32 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      * assertion reading the dump then reported "text not found" for a screen that showed the value.
      * Hence the wider swipes, the longer quiet tolerance, and the final jump to the last item so
      * the tail is captured even if the middle of the walk stalls.
+     *
+     * Each line carries the position the string was found at, and the lines are written in page order, because a
+     * dump is evidence for a row and a row is a label with the value under it. The returned text is the same list
+     * without coordinates: the input-change pair compares those, and a page that only moved its layout must not
+     * read as a page that responded.
      */
     fun dump(name: String): String {
-        val seen = LinkedHashSet<String>()
+        // text -> (top, left) in the page's own coordinates. A text seen at two scroll offsets - a sticky
+        // header, a column heading repeated down a table - keeps the topmost sighting, which is the one that
+        // orders the page.
+        val seen = LinkedHashMap<String, Pair<Float, Float>?>()
+        fun sample() {
+            for ((t, pos) in positioned()) {
+                val have = seen[t]
+                if (pos != null && (have == null || pos.first < have.first)) seen[t] = pos
+                else if (!seen.containsKey(t)) seen[t] = null
+            }
+        }
         toTop()
         // Small steps, sampled after every one: a swipe over most of the viewport can carry a short
         // card - the utilization card is about one card tall - past the sample points between two
-        // reads, and its text then never enters the union even though it is on the page.
+        // reads, and its text then never enters the walk even though it is on the page.
         var quiet = 0
         for (pass in 0 until 220) {
             val before = seen.size
-            seen.addAll(allTexts().filter { it.isNotBlank() })
+            sample()
             quiet = if (seen.size == before) quiet + 1 else 0
             if (quiet >= 8) break
             smallUp()
@@ -319,12 +367,55 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
                 .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex) { it(5000) }
         }
         rule.waitForIdle()
-        seen.addAll(allTexts().filter { it.isNotBlank() })
+        sample()
         // Leave the page at the top: the next case's dump must not start from the bottom.
         toTop()
-        lastDump = seen.joinToString("\n")
-        File(out, "$name.txt").writeText(lastDump)
+        // Page order, top to bottom then left to right. A set of strings could not say which value sat under
+        // which label, and a page that prints the same label in two places collapsed into one line, so a row
+        // could not be cited at all - which is the shape of half the defects this ledger records.
+        // A string whose node reported no bounds has no place in page order, so it is listed last, kept and
+        // marked rather than dropped.
+        val ordered = seen.entries.sortedWith(
+            compareBy({ it.value?.first ?: Float.MAX_VALUE }, { it.value?.second ?: Float.MAX_VALUE })
+        )
+        lastDump = ordered.joinToString("\n") { it.key }
+        write(
+            "$name.txt",
+            "# one line per distinct string, in page order. top and left are the node's own coordinates in the\n" +
+                "# page, not in the viewport, so the line under a label is the value that label carries.\n" +
+                "# A string whose node reported no bounds is kept and marked bounds=missing, and is listed last:\n" +
+                "# a text that vanished because its node could not be measured makes a page read clean when it is not.\n" +
+                "# A string that contains a newline continues on the following line with no top= prefix.\n" +
+                ordered.joinToString("\n") {
+                    val at = it.value
+                    if (at == null) "bounds=missing " + it.key
+                    else "top=" + at.first.toInt() + " left=" + at.second.toInt() + " " + it.key
+                }
+        )
         return lastDump
+    }
+
+    /**
+     * Every string on screen with where it sits in the page's own coordinates: the scrollable's offset plus the
+     * node's top. boundsInRoot is the viewport's frame, so without the offset a card scrolled past and a card not
+     * yet reached read as the same position and the dump cannot be put back in order.
+     *
+     * A node that reports no bounds is kept with a null position rather than skipped. Dropping it would lose its
+     * text from the dump, and a dump that is missing a text reads as a page that does not print it.
+     */
+    private fun positioned(): List<Pair<String, Pair<Float, Float>?>> {
+        val offset = runCatching {
+            rule.onAllNodes(hasScrollAction())[0].fetchSemanticsNode()
+                .config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke() ?: 0f
+        }.getOrDefault(0f)
+        val rows = ArrayList<Pair<String, Pair<Float, Float>?>>()
+        for (n in rule.onAllNodes(SemanticsMatcher("any") { true }).fetchSemanticsNodes()) {
+            val b = runCatching { n.boundsInRoot }.getOrNull()
+            val texts = (n.config.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList()) +
+                (n.config.getOrNull(SemanticsProperties.EditableText)?.let { listOf(it.text) } ?: emptyList())
+            for (t in texts) if (t.isNotBlank()) rows.add(t to b?.let { Pair(offset + it.top, it.left) })
+        }
+        return rows
     }
 
     /** Texts currently composed, without scrolling. */
@@ -398,7 +489,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
     }
     fun finish() {
-        File(out, "failures.txt").writeText(if (failures.isEmpty()) "none" else failures.joinToString("\n"))
+        write("failures.txt", if (failures.isEmpty()) "none" else failures.joinToString("\n"))
         if (failures.isNotEmpty()) throw AssertionError(failures.joinToString("\n"))
     }
     fun declineDonation() {
@@ -423,9 +514,19 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         rule.waitForIdle()
         // Written only when a recovery happened, so the file's absence means nothing was recovered.
         if (recovered) {
-            File(out, "recovered.txt").appendText(
+            val recoveredFile = File(out, "recovered.txt")
+            if (!recoveredFile.exists()) recoveredFile.appendText(header("recovered.txt"))
+            recoveredFile.appendText(
                 "open " + homeStringName + ": the exact-match tap missed, the substring tap opened the page\n"
             )
         }
+    }
+
+    companion object {
+        /**
+         * Instrumentation argument carrying GITHUB_SHA, so every artifact names the tree that produced it.
+         * PageArtifactTest reads the same constant; there is one spelling of it in the suite.
+         */
+        const val SHA_ARG = "pageArtifactSha"
     }
 }

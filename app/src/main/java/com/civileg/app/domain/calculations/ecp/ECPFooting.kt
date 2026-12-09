@@ -22,6 +22,10 @@ import kotlin.math.*
 class ECPFooting : FootingDesign {
 
     companion object {
+        /** Scope of the isolated-footing punching check, carried on the check itself so the card and the report both say
+         *  it. Not a failure and not a pass: the check is narrower than the row it sits on. */
+        const val PUNCHING_INTERIOR_ONLY =
+            "The punching check covers an interior column; an edge or corner column is not checked here."
         private const val GAMMA_C = 1.5
         private const val GAMMA_S = 1.15
         private const val GAMMA_CONCRETE = 25.0 // kN/m³
@@ -194,23 +198,30 @@ class ECPFooting : FootingDesign {
         val Mu_x_per_m = Mu_x / (L / 1000.0)
         val Mu_y_per_m = Mu_y / (B / 1000.0)
 
-        // 8. Effective depth from the bar diameter actually selected. The layout applies one diameter both ways, with the
-        // short-direction layer lower: d_x = t - cover - dia/2, d_y = t - cover - dia - dia/2. Shear and punching use the mean.
-        // (Layer order is an engine convention, not a verified clause. Earlier code assumed a fixed 10 mm allowance.)
+        // 8. Effective depth from the bar diameter actually selected in each direction. The layout puts the short
+        // direction in the lower layer and the long direction above it, so d_x = t - cover - phi_x/2 and
+        // d_y = t - cover - phi_x - phi_y/2. Shear and punching use the mean of the two, (d_x + d_y)/2, which with one
+        // diameter both ways is t - cover - phi: the mean deduction is phi. The previous 0.75 phi deduction came from
+        // averaging the two depths as if the upper layer sat phi/2 lower rather than phi, so it overstated d by phi/4,
+        // and both the one-way and the punching capacity grow with d. (Layer order is an engine convention, not a
+        // verified clause.)
         val cover = getMinCover()
-        var barDia = 12.0
-        var reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - barDia / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
-        var reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - 1.5 * barDia).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
+        var phiX = 12.0
+        var phiY = 12.0
+        var reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
+        var reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX - phiY / 2.0).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
         var stable = false
         for (iter in 0 until 5) {
-            val selected = max(reinfX.barDiameter, reinfY.barDiameter)
-            if (selected == barDia) { stable = true; break }
-            barDia = selected
-            reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - barDia / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
-            reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - 1.5 * barDia).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
+            if (reinfX.barDiameter == phiX && reinfY.barDiameter == phiY) { stable = true; break }
+            phiX = reinfX.barDiameter
+            phiY = reinfY.barDiameter
+            reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
+            reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX - phiY / 2.0).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
         }
         if (!stable) warnings.add("Bar diameter did not settle with the effective depth; flexure result is not consistent with the layout")
-        val d = footingDepth - cover - 0.75 * barDia
+        val dX = footingDepth - cover - phiX / 2.0
+        val dY = footingDepth - cover - phiX - phiY / 2.0
+        val d = (dX + dY) / 2.0
         if (d <= 0) {
             warnings.add("Effective depth ≤ 0 — increase footing thickness")
         }
@@ -288,7 +299,12 @@ class ECPFooting : FootingDesign {
                 && reinfX.isSafe
                 && reinfY.isSafe,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            // The punching row reads as a verdict for any column, and the check behind it is the interior perimeter. A
+            // column at an edge or a corner needs a shorter section and a different alpha (4-2-2-3), and this page has no
+            // input that says where the column sits, so every footing it can produce is the interior case. Said as scope,
+            // not as a fault: nothing here is for the user to fix.
+            assessmentIncomplete = listOf(PUNCHING_INTERIOR_ONLY)
         )
     }
 
@@ -750,50 +766,12 @@ class ECPFooting : FootingDesign {
         } ?: 16.0
     }
 
-    /**
-     * Calculate punching shear critical perimeter for different column positions
-     * per ECP 203 §4-2-2-3
-     *
-     * @param columnWidth column dimension c1 (mm)
-     * @param columnDepth column dimension c2 (mm)
-     * @param effectiveDepth effective depth d (mm)
-     * @param isEdgeColumn true if column is at slab/footing edge
-     * @param isCornerColumn true if column is at corner
-     * @return critical perimeter bo (mm)
-     */
-    fun calculatePunchingPerimeter(
-        columnWidth: Double,
-        columnDepth: Double,
-        effectiveDepth: Double,
-        isEdgeColumn: Boolean = false,
-        isCornerColumn: Boolean = false
-    ): Double {
-        InputGuard.positive("columnWidth", columnWidth)
-        InputGuard.positive("columnDepth", columnDepth)
-        InputGuard.positive("effectiveDepth", effectiveDepth)
-
-        // ECP 203 §4-2-2-3: Critical section at d/2 from column face
-        val c1 = columnWidth
-        val c2 = columnDepth
-        val d = effectiveDepth
-
-        val bo = when {
-            isCornerColumn -> {
-                // Corner column: two-sided perimeter
-                (c1 + d) + (c2 + d)
-            }
-            isEdgeColumn -> {
-                // Edge column: three-sided perimeter
-                c1 + 2.0 * d + 2.0 * (c2 + d)
-            }
-            else -> {
-                // Interior column: four-sided perimeter
-                2.0 * (c1 + c2) + 4.0 * d
-            }
-        }
-        InputGuard.finite("punchingPerimeter", bo)
-        return bo
-    }
+    // No punching-perimeter helper stands here. ECP 203-2025 4-2-2-3 draws the critical section at d/2 from the
+    // column faces, so the length of the drawn shapes is: interior 2(c1 + d) + 2(c2 + d), edge c1 + 2c2 + 2d, corner
+    // c1 + c2 + d. The helper that stood here returned c1 + 2c2 + 4d for an edge column and c1 + c2 + 2d for a corner
+    // column, neither of which is a drawn shape, and nothing called it: this page takes no column-position input, so it
+    // has no way to say a column sits at an edge or a corner. The perimeter in use is built where the margins are known
+    // (ECPCombinedFooting) and is truncated at the footing edge there.
 
     /**
      * ترتيب الركائز في القبعة

@@ -109,7 +109,7 @@ fun SiteLayoutScreen() {
                 onClick = {
                     try {
                         siteError = null
-                        val dxfExporter = DxfExporter()
+                        val dxfExporter = DxfExporter.forExport(context)
                         val file = dxfExporter.exportSiteLayout(
                             columns,
                             plotWidth.toDoubleOrNull() ?: 20.0,

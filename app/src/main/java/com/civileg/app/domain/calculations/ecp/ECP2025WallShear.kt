@@ -6,9 +6,10 @@ import kotlin.math.sqrt
  * ECP 203-2025 wall shear stresses.
  *  Eq 6-65: qumax = 0.9 ac sqrt(fcu/gc) + mu_st fy/gs <= 0.55 sqrt(fcu/gc)
  *   ac = 0.18 for hw/Lw <= 1.5; 0.133 for hw/Lw >= 2; linear between.
- *  6-8-3-5-c: concrete shear ignored in critical zones when axial compression under the
- *   seismic combination is below 0.05 fcu Ac. Applied here to the whole wall (conservative), and the app's
- *   axial load is assumed to be that combination: UNVERIFIED.
+ *  6-8-3-5-c: in a critical zone the concrete term is NEGLECTED when the maximum axial compression
+ *   under the earthquake combination is not less than 0.05 fcu Ac; below that it is credited. Applied
+ *   here to the whole wall (conservative), and the app's axial load is assumed to be that combination:
+ *   UNVERIFIED.
  *  Ordinary walls: Eq 4-30/4-31, cracked qcu = 0.12 sqrt(fcu/gc), dc = 1+0.07 Pu/Ac <= 1.5.
  */
 object ECP2025WallShear {
@@ -23,9 +24,11 @@ object ECP2025WallShear {
 
     fun maxShearStress(fcu: Double, gc: Double): Double = 0.55 * sqrt(fcu / gc)
 
-    /** Concrete term of Eq 6-65, N/mm2. nuN in N (compression positive), acMm2 gross area. */
+    /** Concrete term of Eq 6-65, N/mm2. nuN in N (compression positive), acMm2 gross area.
+     *  6-8-3-5 c neglects it when the maximum axial compression is NOT LESS THAN 0.05 fcu Ac, so the
+     *  threshold itself falls on the neglected side; below it the concrete term is credited. */
     fun ductileConcreteStress(fcu: Double, hw: Double, lw: Double, nuN: Double, acMm2: Double, gc: Double): Double {
-        if (nuN < 0.05 * fcu * acMm2) return 0.0
+        if (nuN >= 0.05 * fcu * acMm2) return 0.0
         return 0.9 * alphaC(hw, lw) * sqrt(fcu / gc)
     }
 

@@ -181,7 +181,7 @@ jobs:
         if: always()
         run: |
           OUT="app/build/page-artifacts/${{ matrix.page }}"
-          for f in result.txt failures.txt 08-fields.txt 08-direction.txt 06-input-change.txt 04-overlaps.txt; do
+          for f in result.txt failures.txt 08-fields.txt 08-direction.txt 06-input-change.txt 04-overlaps.txt 03-drawing.txt 02-report.txt; do
             echo "::group::page ${{ matrix.page }} $f"
             if [ -s "$OUT/$f" ]; then cat "$OUT/$f"; else echo "(absent or empty)"; fi
             echo "::endgroup::"
@@ -228,6 +228,58 @@ jobs:
               echo "::error::the checker exited $CODE, which is not a verdict"
               exit 1 ;;
           esac
+
+      # The sheet is counted from what it prints, not from the code that drew it, so the exported DXF is
+      # read back here: every TEXT/MTEXT/ATTRIB with the coordinates it sits at, appended to the page's own
+      # 03-drawing.txt rather than replacing what the instrument wrote, plus a raster of the drawing. The
+      # text entities are what let a sheet row be counted; the raster is the only evidence for an overlap
+      # or a block drawn on top of itself, and both have shipped this week.
+      - name: Read the sheet back and draw it
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          if [ ! -s "$OUT/03-drawing.dxf" ]; then
+            echo "no 03-drawing.dxf for ${{ matrix.page }}: nothing to read back"
+            exit 0
+          fi
+          python3 -m pip install --quiet 'ezdxf==1.4.5' 'matplotlib==3.10.9'
+          {
+            echo ""
+            echo "# --- read back from 03-drawing.dxf by tools/ci/dxf-sheet.py ---"
+            python3 tools/ci/dxf-sheet.py "$OUT/03-drawing.dxf" "$OUT/03-drawing.png"
+          } | tee -a "$OUT/03-drawing.txt"
+
+      # The report is the artifact the reader prints, and the page's own 02-report.txt held a byte count and a
+      # page count: no report row could be closed from it. The text is appended to that file and one image per
+      # page is written beside it, so a column that is empty, a line that is canned under every step and a table
+      # that runs off the sheet can be seen without opening the PDF on a device.
+      - name: Read the report back
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          if [ ! -s "$OUT/02-report.pdf" ]; then
+            echo "no 02-report.pdf for ${{ matrix.page }}: nothing to read back"
+            exit 0
+          fi
+          command -v pdftotext >/dev/null || { echo "::error::pdftotext is missing: the report cannot be read"; exit 1; }
+          command -v pdftoppm >/dev/null || { echo "::error::pdftoppm is missing: the report cannot be drawn"; exit 1; }
+          {
+            echo ""
+            echo "# --- read back from 02-report.pdf by the workflow (pdftotext -layout) ---"
+            pdftotext -layout "$OUT/02-report.pdf" -
+          } | tee -a "$OUT/02-report.txt"
+          # A report with no text layer is a scan, and a scan cannot be counted or checked: say so and fail
+          # rather than append nothing and leave a file that reads like a report nobody had a question about.
+          LINES=$(pdftotext -layout "$OUT/02-report.pdf" - 2>/dev/null | grep -c '[^[:space:]]' || true)
+          echo "report text lines=$LINES"
+          if [ "${LINES:-0}" -eq 0 ]; then
+            echo "::error::the report has no text layer: nothing in it can be read, so nothing in it can be checked"
+            exit 1
+          fi
+          pdftoppm -r 110 -png -l 12 "$OUT/02-report.pdf" "$OUT/02-report-page"
+          ls -l "$OUT"/02-report-page*.png
 
       - name: Upload the page artifact
         if: always()

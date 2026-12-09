@@ -61,8 +61,13 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      # The androidTest Kotlin task is named explicitly rather than left to the assemble task's own
+      # dependencies. It is the task that broke a lane at 19:26 with one unresolved reference, and a job
+      # whose log never shows its name makes "did this gate compile the tests" a question someone has to
+      # answer from a job title. Naming it costs nothing: assembleFreeDebugAndroidTest already depends on
+      # it, so the graph is the same and the log now proves what ran.
       - name: Compile debug variant and androidTest sources
-        run: ./gradlew assembleFreeDebug assembleFreeDebugAndroidTest --no-daemon
+        run: ./gradlew assembleFreeDebug assembleFreeDebugAndroidTest :app:compileFreeDebugAndroidTestKotlin --no-daemon
 
   # ─── Job 2: Lint Check ────────────────────────────────────────────────
   lint:

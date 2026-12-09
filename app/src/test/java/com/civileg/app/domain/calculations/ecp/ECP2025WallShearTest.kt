@@ -21,14 +21,19 @@ class ECP2025WallShearTest {
     }
 
     @Test fun ductileConcreteTermAndCap() {
-        // 0.9*0.18*4.472136 = 0.724486
-        assertEquals(0.724486, ECP2025WallShear.ductileConcreteStress(30.0, 1000.0, 2000.0, 2e6, 6e5, 1.5), 1e-5)
+        // Below the threshold the concrete term is credited: 0.9*0.18*4.472136 = 0.724486.
+        // 0.05*30*600000 = 900000 N; 800000 N is below it.
+        assertEquals(0.724486, ECP2025WallShear.ductileConcreteStress(30.0, 1000.0, 2000.0, 8e5, 6e5, 1.5), 1e-5)
         assertEquals(2.459675, ECP2025WallShear.maxShearStress(30.0, 1.5), 1e-5)  // 0.55*root
     }
 
-    @Test fun ductileConcreteIgnoredBelowFivePercent() {
-        // 0.05*30*600000 = 900000 N; 800000 N below it
-        assertEquals(0.0, ECP2025WallShear.ductileConcreteStress(30.0, 1000.0, 2000.0, 8e5, 6e5, 1.5), 0.0)
+    @Test fun ductileConcreteNeglectedAtAndAboveFivePercent() {
+        // 6-8-3-5 c neglects the concrete term when the axial compression is NOT LESS THAN 0.05 fcu Ac:
+        // the threshold itself is on the neglected side, and everything above it stays there.
+        assertEquals(0.0, ECP2025WallShear.ductileConcreteStress(30.0, 1000.0, 2000.0, 9e5, 6e5, 1.5), 0.0)
+        assertEquals(0.0, ECP2025WallShear.ductileConcreteStress(30.0, 1000.0, 2000.0, 2e6, 6e5, 1.5), 0.0)
+        // one newton below the threshold the term is credited, so the pair pins the direction
+        assertTrue(ECP2025WallShear.ductileConcreteStress(30.0, 1000.0, 2000.0, 9e5 - 1.0, 6e5, 1.5) > 0.0)
     }
 
     @Test fun ordinaryUsesCrackedWithDeltaC() {
@@ -39,19 +44,20 @@ class ECP2025WallShearTest {
     private fun input(type: WallType, n: Double, v: Double) = ShearWallInput(
         type, 3000.0, 250.0, 3000.0, 1, n, v, 1000.0, 30.0, 400.0, 400.0, 25.0)
 
-    @Test fun engineSpecialWallVcAndCap() {
-        // Lw=3000, bw=250, d=2400, N=4000 kN > 0.05*30*750000=1.125e6 N; hw/Lw=1 -> ac=0.18
-        // Vc = 0.724486*250*2400/1000 = 434.69 kN
+    @Test fun engineSpecialWallNeglectsConcreteAboveThreshold() {
+        // Lw=3000, bw=250, Ac=750000 mm2; 0.05*30*750000 = 1.125e6 N = 1125 kN. N=4000 kN is above it, so
+        // the concrete term is neglected (6-8-3-5 c) and Vc = 0 whatever hw/Lw gives for ac.
         val w = ECPShearWall()
         val (vc, _) = w.calculateShearStrength(input(WallType.SPECIAL, 4000.0, 500.0))
-        assertEquals(434.69, vc, 0.01)
-        // cap 2.459675*250*2400/1000 = 1475.8 kN
+        assertEquals(0.0, vc, 0.0)
+        // cap 2.459675*250*2400/1000 = 1475.8 kN, which the concrete term does not move
         assertEquals(1475.81, w.maxWallShearKn(input(WallType.SPECIAL, 4000.0, 500.0)), 0.01)
     }
 
-    @Test fun engineSpecialWallSmallAxialGivesNoConcrete() {
+    @Test fun engineSpecialWallSmallAxialCreditsConcrete() {
+        // N=500 kN is below the 1125 kN threshold: hw/Lw=1 -> ac=0.18, Vc = 0.724486*250*2400/1000 = 434.69 kN
         val (vc, _) = ECPShearWall().calculateShearStrength(input(WallType.SPECIAL, 500.0, 500.0))
-        assertEquals(0.0, vc, 0.0)
+        assertEquals(434.69, vc, 0.01)
     }
 
     @Test fun engineOrdinaryWallVc() {

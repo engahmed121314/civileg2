@@ -23,8 +23,6 @@ import com.civileg.app.domain.calculations.base.SeismicZone
 import com.civileg.app.domain.calculations.base.SoilType
 import com.civileg.app.domain.calculations.base.SeismicDesign
 import com.civileg.app.domain.entities.LoadCombination
-import com.civileg.app.domain.ShearWallInput
-import com.civileg.app.domain.ShearWallResult
 import com.civileg.app.domain.FlatSlabInput
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PileInput
@@ -459,7 +457,14 @@ class CalculatorEngine @Inject constructor(
         /** Explicit three-state status for storage and lists: a false "safe" flag alone cannot tell a known failure from an incomplete assessment. */
         val assessment: SlabAssessment
             get() = when {
-                !isSafe -> SlabAssessment.FAIL
+                // An assessed check that failed is a failure, and only that is. A result whose engine produced no
+                // design at all (the ACI and SBC waffle paths) reports assessedFailure = false with isSafe = false,
+                // and it must not read as a failed design: nothing was attempted, so nothing failed.
+                assessedFailure == true -> SlabAssessment.FAIL
+                // Legacy payloads did not carry assessedFailure. A stored false isSafe keeps the meaning it had when
+                // it was written, so it still reads as FAIL rather than being downgraded on reopen.
+                !isSafe && assessedFailure == null -> SlabAssessment.FAIL
+                !isSafe -> SlabAssessment.NOT_ATTEMPTED
                 !serviceabilityAssessed -> SlabAssessment.INCOMPLETE
                 else -> SlabAssessment.COMPLETE
             }
@@ -469,7 +474,11 @@ class CalculatorEngine @Inject constructor(
     }
 
     /** FAIL = a computed check fails (outranks everything); INCOMPLETE = every computed check passes but a required check is not assessed; COMPLETE = all required checks done and passing. */
-    enum class SlabAssessment { COMPLETE, INCOMPLETE, FAIL }
+    /** COMPLETE = every computed check passed and serviceability was assessed; INCOMPLETE = work was attempted and
+     *  some checks did not run; FAIL = an assessed check failed; NOT_ATTEMPTED = the engine produced no design, so
+     *  there is nothing to pass or fail. NOT_ATTEMPTED is a distinct state on purpose: a design nobody attempted is
+     *  not the same fact as one where some checks ran, and a list must be able to tell them apart without prose. */
+    enum class SlabAssessment { COMPLETE, INCOMPLETE, FAIL, NOT_ATTEMPTED }
 
     @Parcelize
     data class StairResult(
@@ -1047,6 +1056,11 @@ class CalculatorEngine @Inject constructor(
         val bay = inputs.baySpacing
         val length = inputs.length
 
+        // The portal frame's gravity pair, from CodeProvisions: SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L
+        // (the reduced 1.2D + 1.6L of footnote [1] needs a special inspection professional the app cannot record),
+        // ECP 1.4D + 1.6L, ACI 1.2D + 1.6L. This path had no code branch at all, so every portal frame, an SBC one
+        // included, was sized on 1.2D + 1.6L whichever code the user had selected.
+        val gravity = CodeProvisions.forCode(inputs.code)
         // No default column: none entered means the column is not designed (the former HEA 300 was an unchecked assumption).
         val colSection: SteelSectionType? = inputs.overrideColumnSection
         // Default rafter: the lightest IPE that passes deflection (L/250, service live load) and the flexure and
@@ -1055,7 +1069,7 @@ class CalculatorEngine @Inject constructor(
         val rafSection = inputs.overrideRafterSection ?: run {
             fun ipe(sp: com.civileg.app.utils.SteelTables.SectionProperties) = SteelSectionType.ISection(
                 h = sp.depth, bf = sp.width, tf = sp.tf, tw = sp.tw, grade = SteelGrade.ST37, customName = sp.name)
-            val wuSel = (1.2 * inputs.deadLoad + 1.6 * inputs.liveLoad) * inputs.baySpacing
+            val wuSel = (gravity.loadFactorDead * inputs.deadLoad + gravity.loadFactorLive * inputs.liveLoad) * inputs.baySpacing
             val mSel = wuSel * inputs.span.pow(2) / 8.0
             val vSel = wuSel * inputs.span / 2.0
             val allowSel = inputs.span * 1000.0 / 250.0
@@ -1070,7 +1084,7 @@ class CalculatorEngine @Inject constructor(
         // No default purlin: none entered means purlins are not designed.
         val purlinSection: SteelSectionType? = inputs.overridePurlinSection
 
-        val wu = (1.2 * inputs.deadLoad + 1.6 * inputs.liveLoad) * bay
+        val wu = (gravity.loadFactorDead * inputs.deadLoad + gravity.loadFactorLive * inputs.liveLoad) * bay
         val rafterLen = sqrt((span / 2.0).pow(2) + (ridge - eave).pow(2))
         val maxMoment = wu * span.pow(2) / 8.0
         val maxShear = wu * span / 2.0
@@ -2037,10 +2051,13 @@ class CalculatorEngine @Inject constructor(
         val selfWeight = if (autoIncludeSelfWeight) 25.0 * (width / 1000.0) * (height / 1000.0) else 0.0
         val wDl = deadLoad + selfWeight
         val wLl = liveLoad
-        val wu = when (code) {
-            DesignCode.ECP -> 1.4 * wDl + 1.6 * wLl
-            DesignCode.ACI, DesignCode.SBC -> 1.2 * wDl + 1.6 * wLl
-        }
+        // The gravity pair comes from CodeProvisions and nowhere else. SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b is
+        // 1.4D + 1.7L; the reduced 1.2D + 1.6L of footnote [1] to (5.3.1b) is allowed only with a special inspection
+        // professional approved by the authority having jurisdiction, which this app neither records nor asks, so SBC
+        // does not share ACI's pair. This line held its own copy, and that copy is how an SBC beam page came to be
+        // designed on the light pair while every SBC slab was already on the table's.
+        val gravity = CodeProvisions.forCode(code)
+        val wu = gravity.loadFactorDead * wDl + gravity.loadFactorLive * wLl
 
         val lM = span
 
@@ -2589,6 +2606,9 @@ class CalculatorEngine @Inject constructor(
                     steelWeight = steelW,
                     cost = costVal,
                     serviceabilityAssessed = false,
+                    // The ACI and SBC waffle engines produce no panel design; the ECP one does. Report that honestly
+                    // so the verdict reader can tell "nothing attempted" from "a check failed".
+                    assessedFailure = if (waffleResult.assessed) !waffleResult.isSafe else false,
                     warnings = waffleResult.warnings,
                     safetyChecks = waffleResult.safetyChecks.map {
                         DesignSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, direction = it.direction)
@@ -3056,7 +3076,7 @@ class CalculatorEngine @Inject constructor(
             DesignSafetyCheck("Flexure Steel", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
         )
 
-        val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (footing: Eq 4-29 shear, Eq 4-44/4-46 punching on net force, Table 4-1 K limit; plan size and bearing not compared)" else codeNoteRef(domainCode)
+        val ref = if (domainCode == DesignCode.ECP) "ECP 203 Eq 4-29 (one-way shear), Eq 4-44/4-46 (punching on net force), Table 4-1 (K limit)" else codeNoteRef(domainCode)
         val pService: Double = ps
         val steps = listOf(
             CalculationStep(
@@ -3191,34 +3211,48 @@ class CalculatorEngine @Inject constructor(
             "The depth is too small: the section cannot take the moment (K > K_bal), so the required steel area was not computed"
         )
         fun depthTooSmall(label: String) = res.flexureDepthTooSmall.contains(label)
-        val safetyChecks = listOf(
-            DesignSafetyCheck("Soil Bearing - Footing 1", q1, soil, "kPa",
-                isSafe = res.reactionsComputed && q1 <= soil * 1.001,
-                notAssessed = !res.reactionsComputed, reason = if (res.reactionsComputed) null else reactionReason),
-            DesignSafetyCheck("Soil Bearing - Footing 2", q2, soil, "kPa",
-                isSafe = res.reactionsComputed && q2 <= soil * 1.001,
-                notAssessed = !res.reactionsComputed, reason = if (res.reactionsComputed) null else reactionReason),
-            DesignSafetyCheck("Punching Shear - Footing 1", res.punchingShear1, res.punchingCapacity1, "kN",
-                isSafe = res.footing1ThicknessSatisfied && res.punchingShear1 <= res.punchingCapacity1,
-                notAssessed = !res.footing1ThicknessSatisfied, reason = if (res.footing1ThicknessSatisfied) null else thicknessReason),
-            DesignSafetyCheck("Punching Shear - Footing 2", res.punchingShear2, res.punchingCapacity2, "kN",
-                isSafe = res.footing2ThicknessSatisfied && res.punchingShear2 <= res.punchingCapacity2,
-                notAssessed = !res.footing2ThicknessSatisfied, reason = if (res.footing2ThicknessSatisfied) null else thicknessReason),
-            DesignSafetyCheck("Strap Beam Flexure (As)", res.strapAsRequired, res.strapAsProvided, "mm²",
-                isSafe = !depthTooSmall("Strap beam") && res.strapAsRequired <= res.strapAsProvided,
-                notAssessed = depthTooSmall("Strap beam"), reason = if (depthTooSmall("Strap beam")) depthReason else null),
-            DesignSafetyCheck("Strap Beam Shear", res.strapShear, res.strapShearCapacity, "kN", res.strapShear <= res.strapShearCapacity),
-            // Footing flexure steel is judged by the engine (reinforcement.isSafe); it was missing from this verdict.
-            DesignSafetyCheck("Flexure Steel - Footing 1", res.footing1.reinforcement.areaProvided, res.footing1.reinforcement.areaRequired, "mm²",
-                isSafe = !depthTooSmall("Footing 1") && res.footing1.reinforcement.isSafe,
-                notAssessed = depthTooSmall("Footing 1"), reason = if (depthTooSmall("Footing 1")) depthReason else null,
-                direction = CheckDirection.MINIMUM),
-            DesignSafetyCheck("Flexure Steel - Footing 2", res.footing2.reinforcement.areaProvided, res.footing2.reinforcement.areaRequired, "mm²",
-                isSafe = !depthTooSmall("Footing 2") && res.footing2.reinforcement.isSafe,
-                notAssessed = depthTooSmall("Footing 2"), reason = if (depthTooSmall("Footing 2")) depthReason else null,
-                direction = CheckDirection.MINIMUM)
-        )
-        val isSafe = safetyChecks.all { it.isSafe } && res.isSafe
+        // One check object per fact, read where it belongs. This list used to be built once and handed to BOTH pads and
+        // to the strap beam, so a pad's own checks carried the other pad's punching and the strap beam's flexure and
+        // shear, and the screen and the PDF showed them as its own.
+        val bearing1 = DesignSafetyCheck("Soil Bearing - Footing 1", q1, soil, "kPa",
+            isSafe = res.reactionsComputed && q1 <= soil * 1.001,
+            notAssessed = !res.reactionsComputed, reason = if (res.reactionsComputed) null else reactionReason)
+        val bearing2 = DesignSafetyCheck("Soil Bearing - Footing 2", q2, soil, "kPa",
+            isSafe = res.reactionsComputed && q2 <= soil * 1.001,
+            notAssessed = !res.reactionsComputed, reason = if (res.reactionsComputed) null else reactionReason)
+        val punching1 = DesignSafetyCheck("Punching Shear - Footing 1", res.punchingShear1, res.punchingCapacity1, "kN",
+            isSafe = res.footing1ThicknessSatisfied && res.punchingShear1 <= res.punchingCapacity1,
+            notAssessed = !res.footing1ThicknessSatisfied, reason = if (res.footing1ThicknessSatisfied) null else thicknessReason)
+        val punching2 = DesignSafetyCheck("Punching Shear - Footing 2", res.punchingShear2, res.punchingCapacity2, "kN",
+            isSafe = res.footing2ThicknessSatisfied && res.punchingShear2 <= res.punchingCapacity2,
+            notAssessed = !res.footing2ThicknessSatisfied, reason = if (res.footing2ThicknessSatisfied) null else thicknessReason)
+        val strapFlexureCheck = DesignSafetyCheck("Strap Beam Flexure (As)", res.strapAsRequired, res.strapAsProvided, "mm²",
+            isSafe = !depthTooSmall("Strap beam") && res.strapAsRequired <= res.strapAsProvided,
+            notAssessed = depthTooSmall("Strap beam"), reason = if (depthTooSmall("Strap beam")) depthReason else null)
+        val strapShearCheck = DesignSafetyCheck("Strap Beam Shear", res.strapShear, res.strapShearCapacity, "kN", res.strapShear <= res.strapShearCapacity)
+        // Footing flexure steel is judged by the engine (reinforcement.isSafe); it was missing from this verdict.
+        val flexure1 = DesignSafetyCheck("Flexure Steel - Footing 1", res.footing1.reinforcement.areaProvided, res.footing1.reinforcement.areaRequired, "mm²",
+            isSafe = !depthTooSmall("Footing 1") && res.footing1.reinforcement.isSafe,
+            notAssessed = depthTooSmall("Footing 1"), reason = if (depthTooSmall("Footing 1")) depthReason else null,
+            direction = CheckDirection.MINIMUM)
+        val flexure2 = DesignSafetyCheck("Flexure Steel - Footing 2", res.footing2.reinforcement.areaProvided, res.footing2.reinforcement.areaRequired, "mm²",
+            isSafe = !depthTooSmall("Footing 2") && res.footing2.reinforcement.isSafe,
+            notAssessed = depthTooSmall("Footing 2"), reason = if (depthTooSmall("Footing 2")) depthReason else null,
+            direction = CheckDirection.MINIMUM)
+
+        // Each pad's verdict is its own rows, and its own flexure row is among them: a pad used to read safe off bearing
+        // and punching alone while its own flexure row failed, and a row the engine could not assess reads false here.
+        val footing1Checks = listOf(bearing1, punching1, flexure1)
+        val footing2Checks = listOf(bearing2, punching2, flexure2)
+        val strapChecks = listOf(strapFlexureCheck, strapShearCheck)
+        val footing1Safe = footing1Checks.all { it.isSafe }
+        val footing2Safe = footing2Checks.all { it.isSafe }
+        val strapSafe = strapChecks.all { it.isSafe }
+        // One verdict for the design, read from the three group verdicts above. The core's own isSafe rests on the same
+        // facts (bearing, punching, flexure, shear), so it is not recomputed here a third time; keeping it in the and-chain
+        // would let the aggregate read safe over a row the card shows as not assessed.
+        val safetyChecks = footing1Checks + footing2Checks + strapChecks
+        val isSafe = footing1Safe && footing2Safe && strapSafe
         val utilization = maxOf(
             if (soil > 0) maxOf(q1, q2) / soil else 0.0,
             if (res.punchingCapacity1 > 0) res.punchingShear1 / res.punchingCapacity1 else 0.0,
@@ -3226,11 +3260,6 @@ class CalculatorEngine @Inject constructor(
             if (res.strapAsProvided > 0) res.strapAsRequired / res.strapAsProvided else 0.0,
             if (res.strapShearCapacity > 0) res.strapShear / res.strapShearCapacity else 0.0
         ).coerceAtLeast(0.0) // not capped: a ratio above 1.0 is a failure and is shown as computed
-
-        // The same two flags the rows carry: a footing whose reaction was substituted, or whose thickness never
-        // satisfied punching, does not read safe on the strength of the substituted numbers.
-        val footing1Safe = res.reactionsComputed && res.footing1ThicknessSatisfied && q1 <= soil * 1.001 && res.punchingShear1 <= res.punchingCapacity1
-        val footing2Safe = res.reactionsComputed && res.footing2ThicknessSatisfied && q2 <= soil * 1.001 && res.punchingShear2 <= res.punchingCapacity2
 
         return StrapFootingResult(
             code = code,
@@ -3252,7 +3281,7 @@ class CalculatorEngine @Inject constructor(
                 // refuses anything past soil * 1.001, so a 0.0..1.5 clamp could only ever hide the one case
                 // it was written for - a footing the engine could not size down. Print the real ratio.
                 utilizationRatio = if (soil > 0) q1 / soil else 0.0,
-                safetyChecks = safetyChecks
+                safetyChecks = footing1Checks
             ),
             footing2 = FootingResult(
                 type = FootingType.ISOLATED, width = res.footing2.width, length = res.footing2.length, thickness = res.footing2.thickness,
@@ -3269,7 +3298,7 @@ class CalculatorEngine @Inject constructor(
                 barsY = res.footing2.reinforcement.numberOfBars,
                 barDiameter = res.footing2.reinforcement.barDiameter.toInt(),
                 utilizationRatio = if (soil > 0) q2 / soil else 0.0,
-                safetyChecks = safetyChecks
+                safetyChecks = footing2Checks
             ),
             strapBeamWidth = res.strapBeam.width,
             strapBeamDepth = res.strapBeam.depth,
@@ -3435,6 +3464,9 @@ class CalculatorEngine @Inject constructor(
             } else quantityReview.netFlightSteelKg
             val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
+            // The pair this sheet prints, from the same object the stair engine reads, so the row cannot state a
+            // combination the calculation did not apply.
+            val stairGravity = CodeProvisions.forCode(code)
             val ref = when (code) {
                 DesignCode.ECP -> "Reference supplied: ECP 203-2025 (scanned); stair equation coverage incomplete"
                 DesignCode.ACI -> "Reference supplied: ACI 318M-14; equation coverage incomplete"
@@ -3450,7 +3482,11 @@ class CalculatorEngine @Inject constructor(
                 ),
                 CalculationStep(
                     stepNumber = 2, title = "Factored Load",
-                    formula = if(code == DesignCode.ECP) "wu = 1.4*DL/cos(theta) + 1.6*LL" else "wu = 1.2*DL/cos(theta) + 1.6*LL",
+                    // Derived, never typed: this line printed 1.2*DL/cos + 1.6*LL for every non-ECP code while
+                    // SBCStaircase computes GAMMA_D 1.4 / GAMMA_L 1.7 (SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b), so
+                    // an SBC stair sheet stated the lighter pair for a design done on the heavier one.
+                    formula = "wu = " + String.format(java.util.Locale.US, "%.1f", stairGravity.loadFactorDead) +
+                        "*DL/cos(theta) + " + String.format(java.util.Locale.US, "%.1f", stairGravity.loadFactorLive) + "*LL",
                     formulaWithValues = "wu = ${"%.2f".format(result.horizontalLoad)} kN/m2",
                     result = "${"%.2f".format(result.horizontalLoad)}", unit = "kN/m2",
                     codeReference = ref
@@ -4138,83 +4174,6 @@ class CalculatorEngine @Inject constructor(
     //  These functions connect the UI layer to the CalculationFactory
     //  routing that was already in place but never bridged.
     // ══════════════════════════════════════════════════════════════
-
-    /**
-     * Shear Wall Design — delegates to code-specific engine via CalculationFactory.
-     * Covers: flexural design, shear design, boundary elements, coupling beams, slenderness.
-     */
-    fun designShearWall(input: ShearWallInput, code: DesignCode = DesignCode.ECP): ShearWallResult {
-        InputGuard.positive("wallLength", input.wallLength)
-        InputGuard.positive("wallThickness", input.wallThickness)
-        InputGuard.positive("wallHeight", input.wallHeight)
-        InputGuard.positive("fcu", input.fcu)
-        InputGuard.positive("fy", input.fy)
-
-        val domainCode = code
-        val engine = CalculationFactory.getShearWallDesign(domainCode)
-        val res = engine.designWall(input)
-        return res.copy(calculationSteps = shearWallSteps(input, res, code))
-    }
-
-    private fun shearWallSteps(
-        input: ShearWallInput,
-        res: ShearWallResult,
-        code: DesignCode
-    ): List<CalculationStep> {
-        val ref = codeNoteRef(code)
-        return listOf(
-            CalculationStep(
-                stepNumber = 1, title = "Slenderness",
-                formula = "λ = hw / lw",
-                formulaWithValues = "λ = ${"%.2f".format(res.slendernessRatio)} vs limit",
-                result = if (res.slendernessOk) "OK" else "Slender — stability check required",
-                unit = "", codeReference = ref, isPass = res.slendernessOk,
-                status = if (res.slendernessOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            ),
-            CalculationStep(
-                stepNumber = 2, title = "Flexural Demand",
-                formula = "Mu ≤ φMn",
-                formulaWithValues = "Mu = ${"%.1f".format(input.bendingMoment)} kN·m vs φMn = ${"%.1f".format(res.momentCapacity)} kN·m",
-                result = if (res.flexuralOk) "OK" else "Increase reinforcement", unit = "kN·m",
-                codeReference = ref, isPass = res.flexuralOk,
-                status = if (res.flexuralOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            ),
-            CalculationStep(
-                stepNumber = 3, title = "Vertical Reinforcement",
-                formula = "As = M / (0.87fy·j·d)",
-                formulaWithValues = "As = ${"%.0f".format(res.verticalReinforcement.requiredArea)} mm² → ${res.verticalReinforcement.barString}",
-                result = res.verticalReinforcement.barString, unit = "mm²",
-                codeReference = ref
-            ),
-            CalculationStep(
-                stepNumber = 4, title = "Shear Demand",
-                formula = "Vu ≤ Vc + Vs",
-                formulaWithValues = "Vu = ${"%.1f".format(input.shearForce)} kN vs Vn = ${"%.1f".format(res.shearCapacity)} kN",
-                result = if (res.shearOk) "OK" else "Increase horizontal steel", unit = "kN",
-                codeReference = ref, isPass = res.shearOk,
-                status = if (res.shearOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            ),
-            CalculationStep(
-                stepNumber = 5, title = "Horizontal Reinforcement",
-                formula = "Ash = Vs·s / (fy·d)",
-                formulaWithValues = "Ash = ${"%.0f".format(res.horizontalReinforcement.requiredArea)} mm² → ${res.horizontalReinforcement.barString}",
-                result = res.horizontalReinforcement.barString, unit = "mm²",
-                codeReference = ref
-            ),
-            CalculationStep(
-                stepNumber = 6, title = "Boundary Element",
-                formula = if (code == DesignCode.ACI) "" else "Compression strain / confinement demand",
-                formulaWithValues = if (code == DesignCode.ACI)
-                    "The boundary element was not designed: the special boundary element provisions of ACI 318 18.10.6.3 are not implemented in this version."
-                else "Type = ${res.boundaryElementType?.displayName ?: "not specified"}",
-                result = if (code == DesignCode.ACI) "" else if (res.isSafe) "SAFE" else "UNSAFE", unit = "",
-                codeReference = ref,
-                isPass = code != DesignCode.ACI && res.isSafe,
-                status = if (code == DesignCode.ACI) StepStatus.INFO
-                    else if (res.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            )
-        )
-    }
 
     /**
      * Pile Foundation Design — delegates to code-specific engine via CalculationFactory.

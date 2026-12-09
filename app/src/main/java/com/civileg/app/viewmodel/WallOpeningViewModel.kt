@@ -131,14 +131,16 @@ class WallOpeningViewModel @Inject constructor(
                     stirrupDia = res.lintel?.stirrupDiaMm ?: 0.0,
                     stirrupLegs = res.lintel?.stirrupLegs ?: 0,
                     stirrupSpacing = res.lintel?.stirrupSpacingMm ?: 0.0,
+                    trimBarDia = res.openingReinforcement.barDiameterMm,
+                    trimBarCount = res.openingReinforcement.numberOfBars,
                     vMeshDia = res.lintel?.verticalMeshDiaMm ?: 0.0,
                     vMeshSpacing = res.lintel?.verticalMeshSpacingMm ?: 0.0,
                     hMeshDia = res.lintel?.horizontalMeshDiaMm ?: 0.0,
                     hMeshSpacing = res.lintel?.horizontalMeshSpacingMm ?: 0.0,
                     spanToDepth = res.lintel?.spanToDepth ?: 0.0,
                     codeLabel = code.version,
-                    // The input is f'cu on ECP and f'c (cylinder) on ACI/SBC; label it honestly.
-                    fcLabel = if (code == DesignCode.ECP) "f'cu" else "f'c"
+                    // The input is fcu on ECP (cube strength, no prime) and f'c (cylinder) on ACI/SBC; label it honestly.
+                    fcLabel = if (code == DesignCode.ECP) "fcu" else "f'c"
                 )
 
                 val inputsMap = mapOf(
@@ -177,6 +179,10 @@ class WallOpeningViewModel @Inject constructor(
                 // reader through this row; exportWarnings keeps the Arabic display list off the PDF.
                 val exportedWarnings = exportWarnings(res.warnings, res.warningsEn)
                 resultsMap["Warnings"] = if (exportedWarnings.isEmpty()) "none" else exportedWarnings.joinToString("; ")
+                // The ECP coverage statement is page-level, so it is no longer among the warnings; the report carries it here.
+                if (code == DesignCode.ECP) {
+                    resultsMap["Code coverage"] = com.civileg.app.domain.calculations.wallopenings.ECPWallOpening.COVERAGE_STATEMENT_EN
+                }
 
                 val directory = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
                 directory.mkdirs()
