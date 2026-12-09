@@ -199,7 +199,8 @@ class SBCSlab : SlabDesign {
             requiredThickness = adjustedMin,
             providedThickness = providedThickness,
             isSafe = met,
-            deflectionRatio = 0.8,
+            // No deflection is computed here, so the field carries no value rather than a plausible one.
+            deflectionRatio = Double.NaN,
             recommendation = if (met)
                 String.format("SBC 304 minimum thickness (adjusted for fy=%.0f): %.0f mm provided against %.0f mm required", fy, providedThickness, adjustedMin)
             else

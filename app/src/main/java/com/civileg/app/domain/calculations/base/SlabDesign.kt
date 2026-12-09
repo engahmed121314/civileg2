@@ -79,6 +79,9 @@ data class ThicknessCheckResult(
     val requiredThickness: Double,
     val providedThickness: Double,
     val isSafe: Boolean,
+    /** Not computed by the thickness check. The table minimum in the three codes is a thickness rule, not a
+     *  deflection calculation, and checkSlabThickness runs none, so this carries NaN instead of a plausible
+     *  number. A caller that needs the ratio has to compute the deflection and fill it in. */
     val deflectionRatio: Double,
     val recommendation: String
 )

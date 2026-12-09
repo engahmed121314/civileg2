@@ -389,14 +389,14 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
 
         InputGuard.positive("providedThickness", providedThickness)
         val minThickness = getMinSlabThickness(span, supportCondition)
-        
-        val deflectionRatio = if (providedThickness > 0) minThickness / providedThickness else 2.0
-        
+
         return ThicknessCheckResult(
             requiredThickness = minThickness,
             providedThickness = providedThickness,
             isSafe = providedThickness >= minThickness,
-            deflectionRatio = deflectionRatio,
+            // minThickness / providedThickness is a thickness ratio, not a deflection ratio, and no deflection is
+            // computed here; the field carries no value rather than a number under the wrong name.
+            deflectionRatio = Double.NaN,
             recommendation = if (providedThickness < minThickness) 
                 "Increase thickness to ${minThickness.toInt()} mm" 
                 else "Thickness adequate"

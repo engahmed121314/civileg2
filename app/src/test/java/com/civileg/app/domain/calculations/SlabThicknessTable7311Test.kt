@@ -41,6 +41,9 @@ class SlabThicknessTable7311Test {
 
         val atMinimum = aci.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 420.0, 200.0, false)
         assertTrue("a slab exactly at the minimum meets it", atMinimum.isSafe)
+
+        // The thickness check computes no deflection, so the ratio must not arrive as a plausible number.
+        assertTrue("the deflection ratio is not computed by this check", below.deflectionRatio.isNaN())
     }
 
     /** Span 6000 mm: l/20 = 300.0, l/24 = 250.0, l/28 = 214.2857, l/10 = 600.0. */
