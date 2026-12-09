@@ -118,7 +118,9 @@ object PdfExportHelper {
         isSafe: Boolean = true,
         drawingBitmap: android.graphics.Bitmap? = null,
         fileName: String,
-        assessmentPending: Boolean = false
+        assessmentPending: Boolean = false,
+        /** The page's own notes printed under the results, so the sheet carries the basis the screen states. */
+        designNotes: List<String> = emptyList()
     ): String? {
         return try {
             val directory = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
@@ -136,6 +138,7 @@ object PdfExportHelper {
                 safetyChecks = safetyChecks,
                 isSafe = isSafe,
                 assessmentPending = assessmentPending,
+                designNotes = designNotes,
                 drawingBitmap = drawingBitmap,
                 outputPath = file.absolutePath
             ).pdfFile
@@ -164,11 +167,12 @@ object PdfExportHelper {
         isSafe: Boolean = true,
         drawingBitmap: android.graphics.Bitmap? = null,
         fileName: String,
-        assessmentPending: Boolean = false
+        assessmentPending: Boolean = false,
+        designNotes: List<String> = emptyList()
     ): String? = withContext(Dispatchers.IO) {
         exportDesignReport(
             context, title, subtitle, designType, inputs, results,
-            safetyChecks, isSafe, drawingBitmap, fileName, assessmentPending
+            safetyChecks, isSafe, drawingBitmap, fileName, assessmentPending, designNotes
         )
     }
 

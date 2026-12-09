@@ -1073,7 +1073,8 @@ fun SeismicScreen(
                                             isSafe = res.sbcElf?.heightLimitOk != false,
                                             drawingBitmap = drawingBitmap,
                                             fileName = "Seismic_Report_${System.currentTimeMillis()}",
-                                            assessmentPending = com.civileg.app.viewmodel.SeismicExportStatus.assessmentPending(res.baseShearResult)
+                                            assessmentPending = com.civileg.app.viewmodel.SeismicExportStatus.assessmentPending(res.baseShearResult),
+                                            designNotes = listOf(seismicStatementOfBasis)
                                         )
                                         if (filePath == null) {
                                             android.widget.Toast.makeText(context, labelError, android.widget.Toast.LENGTH_LONG).show()
@@ -1494,6 +1495,22 @@ private fun ResultRow(label: String, value: String) {
 }
 
 @Composable
+/**
+ * What the sheet says about itself. The screen states which quantities are code quantities, which are the app's own
+ * arithmetic, and what it did not check; without this the sheet printed a base shear and a reference line and nothing
+ * about either, which reads as a finished design. It is a statement of basis, not a verdict: no status, no banner.
+ */
+private val seismicStatementOfBasis =
+    "Statement of basis: code quantities are the zone factor a_g (8-4-1, Tables 8-2-a and 8-2-b), the soil factor S " +
+        "(Table 8-3), the importance factor I (8-7-6, Table 8-9), the design spectrum Sd(T1) (8-4-2-5) and the base " +
+        "shear Fb = Sd(T1) x lambda x W / g with lambda from 8-7-3-2-2, distributed as Fi by 8-7-3-2-3 Eq. 8-18. " +
+        "Derived by the app from those and not printed by a clause: the storey shear (running sum of Fi), the " +
+        "overturning moment (sum of Fi hi), the V/W ratio and the roof displacement estimate. The fundamental period " +
+        "T = Ct H^0.75, its Ct values and the response modification factor R are the engineer's typed or the app's own " +
+        "values, with no clause cited. Not checked here: interstorey drift (8-8-3-2 needs storey displacements from an " +
+        "analysis), stability and second-order effects (8-8-2-2, 8-8-2-3), torsional effects (8-7-2, 8-7-3-2-4). No " +
+        "verdict is stated."
+
 private fun FormulaItem(formula: String) {
     AppText(
         text = formula,
