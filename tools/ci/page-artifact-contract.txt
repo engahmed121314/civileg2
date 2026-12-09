@@ -32,6 +32,9 @@
 #   seismic           writes all but 03-drawing.dxf: SeismicViewModel.buildDxfDrawing() returns null
 #   frame, wall_opening, quality_engineer
 #                     draw on screen and export a PDF, and export no DXF
+#   waffle_slab, hordi_slab
+#                     export a PDF and no DXF: WaffleSlabScreen and HordiSlabScreen offer no DXF control,
+#                     so 03-drawing.dxf is off their lines below rather than a red they cannot clear
 #   advanced_design   computes eight result modules on screen, has no view model and no export at all
 #   the other fourteen
 #                     have a DXF path and no case yet
@@ -49,9 +52,9 @@ shear_wall       01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-
 stairs           01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 tank             01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 steel            01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
-hordi_slab       01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+hordi_slab       01-page.png 02-report.pdf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 flat_slab        01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
-waffle_slab      01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+waffle_slab      01-page.png 02-report.pdf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 post_tensioned   01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 seismic          01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 frame            01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt

@@ -90,7 +90,10 @@ class PageArtifactTest {
             }
         }
 
-        k.step("dxf") {
+        if (s.noDxf) {
+            k.write("03-drawing.txt",
+                "file=none\nreason=the page has no DXF control: it draws on screen and passes no drawing to the exporter\n")
+        } else k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
@@ -204,7 +207,10 @@ class PageArtifactTest {
             }
         }
 
-        k.step("dxf") {
+        if (s.noDxf) {
+            k.write("03-drawing.txt",
+                "file=none\nreason=the page has no DXF control: it draws on screen and passes no drawing to the exporter\n")
+        } else k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
@@ -327,6 +333,11 @@ class PageArtifactTest {
 
     /** The page's exported PDF: taps the shared report button and records whether the file is readable. */
     private fun pdfStep(k: SampleKit, name: String = "02-report") {
+        // The report button is rendered inside the result block, so a page that never reached a result has
+        // no button to tap. Tapping a matcher that matches nothing surfaces as a matcher timeout, which
+        // reads as a broken test rather than as a page that produced no result - so the absence is reported
+        // as an absence, and 08-result.txt says whether the design ran and what it showed.
+        if (exportButtonMissing(k, name, "pdf_report")) return
         val pdf = k.export(name, k.R_("pdf_report"))
         if (pdf != null) {
             val pages = pdfPageCount(pdf)
@@ -348,13 +359,32 @@ class PageArtifactTest {
      * case this is written for: seismic had a button that wrote nothing, and once that button came off the
      * same absence would have been reported as a matcher error inside the tap.
      */
+    /**
+     * True when the page offers no export control for [name], in which case the failure is recorded here.
+     *
+     * The control is rendered with the result on every page that has one, so "absent" and "the page never
+     * reached a result" are the same observation. 08-result.txt, written by the design step, says which it
+     * was: whether the design produced new text at all, and what the first of that text was.
+     */
+    private fun exportButtonMissing(k: SampleKit, name: String, resource: String): Boolean =
+        exportButtonMissing(k, name, k.R_(resource))
+
     private fun dxfButtonMissing(k: SampleKit, name: String, button: SemanticsMatcher): Boolean {
+        rule.waitForIdle()
+        if (rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) return false
+        // Scroll before concluding the control is absent. The DXF control lives on the drawing card, which
+        // sits below the form on every page that has one, so a check that only looks at what is composed
+        // reads a control below the fold as a control that is not there. Run 48305237486 is the case this is
+        // written for: flat_slab was reported as having no export button while FlatSlabScreen passes
+        // onExportDxf to InteractiveDrawingScreen, which renders the button whenever it is non-null.
+        runCatching { k.scrollTo(button) }
         rule.waitForIdle()
         if (rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) return false
         k.write(name + ".txt",
             "file=none\nreason=the page offers no export button, and its contract still asks for " + name + "\n"
         )
-        k.failures += "DXF: the page offers no export button, and its contract still asks for " + name
+        k.failures += "DXF: the page offers no export button after a full scroll, and its contract still asks for " +
+            name + " (see 08-result.txt for what the design step showed)"
         return true
     }
 
@@ -529,7 +559,10 @@ class PageArtifactTest {
         val changeLabel: String? = null,
         val changeSub: Boolean = false,
         val changeFrom: String = "",
-        val changeTo: String = ""
+        val changeTo: String = "",
+        /** The page draws on screen and exports no drawing. Declared here so the case says so once,
+         *  instead of the gate reading a page's silence as a page's failure. */
+        val noDxf: Boolean = false
     )
 
     /** The page ids of this batch, each with the recipe its case runs. */
@@ -606,7 +639,9 @@ class PageArtifactTest {
         "waffle_slab" -> PageSpec(
             open = "home_waffle_slab", design = "waffle_slab_design_button",
             labels = listOf("Lx (mm)" to "5000", "Ly (mm)" to "6000"),
-            changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500"
+            changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500",
+            // WaffleSlabScreen calls viewModel.exportToPdf only: the page has no DXF control to find.
+            noDxf = true
         )
         "strap_footing" -> PageSpec(
             open = "home_strap_footing", design = "calculate",
@@ -636,7 +671,9 @@ class PageArtifactTest {
         "hordi_slab" -> PageSpec(
             open = "home_hordi_slab", design = "hordi_slab_design_button",
             pickLabel = "Support condition (deflection check)", pickOption = "Simply supported",
-            changeFrom = "the page default support condition", changeTo = "Simply supported"
+            changeFrom = "the page default support condition", changeTo = "Simply supported",
+            // HordiSlabScreen offers hordi_btn_export_pdf only: no DXF control on the page.
+            noDxf = true
         )
         // Left for the first run's dumps: the steel page is seventeen fields with labels split between
         // stringResource and a literal parameter, and the pile page keeps its selectors in read-only
@@ -660,9 +697,16 @@ class PageArtifactTest {
 
         val design = designMatcher(k, s)
         val beforeDesign = k.screenTexts()
+        var designed = false
+        var appeared = "none"
         if (design != null) {
             k.tap(design)
             val moved = runCatching { k.waitTextChanged(beforeDesign, 120000) }.isSuccess
+            designed = moved
+            if (moved) {
+                appeared = (k.screenTexts() - beforeDesign).filter { it.isNotBlank() }
+                    .joinToString(" | ").take(300)
+            }
             if (!moved) {
                 k.failures += "DESIGN " + (s.design ?: s.designText) +
                     ": the page showed the same text after the design tap within 120s"
@@ -670,6 +714,15 @@ class PageArtifactTest {
         } else {
             k.failures += "DESIGN: no design control is declared for this page, so the case could not ask it to design"
         }
+        // What the design did, in one place, because every export failure downstream is a question about it:
+        // "no result because nothing was entered" and "no result because the design refused or threw" are
+        // different findings, and a harness that treats both as "keep waiting" loses the signal that a page
+        // is broken. A refusal shows text - the page says why - and that text is what this records.
+        k.write("08-result.txt",
+            "design=" + (s.design ?: s.designText ?: "none") + "\n" +
+                "produced_new_text=" + designed + "\n" +
+                "first_new_text=" + appeared + "\n"
+        )
         k.dump("01-page")
         k.shot("01-page")
 
@@ -681,7 +734,10 @@ class PageArtifactTest {
 
         k.step("pdf") { pdfStep(k, "02-report") }
 
-        k.step("dxf") {
+        if (s.noDxf) {
+            k.write("03-drawing.txt",
+                "file=none\nreason=the page has no DXF control: it draws on screen and passes no drawing to the exporter\n")
+        } else k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {

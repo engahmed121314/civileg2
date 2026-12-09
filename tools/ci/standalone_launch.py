@@ -640,8 +640,8 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
             if prefix in SWEEP_ONLY:
                 sweep(prefix + "-res", 10); continue
             for kind, words in (("pdf", ["تقرير PDF", "PDF Report", "Export PDF", "تصدير تقرير التصميم", "تصدير تقرير"]), ("dxf", ["DXF (AutoCAD)", "DXF"])):
-                if kind == "dxf" and prefix in ("ex-fs", "ex-waffle", "ex-hordi"):
-                    continue  # these three pages have no DXF button
+                if kind == "dxf" and prefix in ("ex-waffle", "ex-hordi"):
+                    continue  # these two pages have no DXF control; flat slab does, and it is tapped
                 hit = find_tap(words, prefix + "-" + kind + "-find", passes=2, steps=26)
                 log.append((prefix + "_" + kind + "_tap", hit)); time.sleep(6 if kind == "pdf" else 3)
                 shot(prefix + "-" + kind + "-after"); dump(prefix + "-" + kind + "-after")
