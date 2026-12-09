@@ -2,6 +2,8 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.beam.BeamBarLayout
+import com.civileg.app.domain.calculations.beam.DoublyReinforcedResultMapping
+import com.civileg.app.domain.calculations.beam.RcDevelopmentLength
 import com.civileg.app.domain.calculations.beam.BeamRowFit
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
@@ -90,6 +92,16 @@ class ECPBeam : BeamDesign {
         if (K > K_bal) {
             warnings.add("Section is over the single-reinforcement limit (K=${"%.4f".format(K)} > K_max=${"%.4f".format(K_bal)} = Rmax/gamma_c, ECP 203-2025 Table 4-1 and Eq 4-4; fy between table rows interpolated). Compression steel required (Eq 4-6, 4-7) ")
             codeNotes.add(CodeReference.ECP.BEAM_REINFORCEMENT_MAX)
+            // ECP 203-2025 4-2-1-2-4-د: past the single-reinforcement limit the section is designed with compression
+            // steel (Eq 4-6, 4-7). The beam page asks this function, so the doubly reinforced design is made here and
+            // returned from here; before this the warning above was the whole answer and the section went to the page
+            // with tension steel only.
+            val doubly = calculateDoublyReinforcedBeam(designMoment, width, totalDepth, fcu, fy)
+            val compressionDia = DoublyReinforcedResultMapping.compressionDiameterMm(doubly)
+            // ECP 203 4-2-5-1 Eq 4-66 in compression for the bars the design chose.
+            val compressionLd = if (compressionDia > 0)
+                RcDevelopmentLength.ecpCompression(fcu, fy, compressionDia).length else 0.0
+            return DoublyReinforcedResultMapping.toReinforcementResult(doubly, compressionLd, warnings, codeNotes)
         }
         
         // حساب ذراع العزم الداخلي: z = d × (0.5 + √(0.25 - K/0.893)) حسب ECP 203 K-method

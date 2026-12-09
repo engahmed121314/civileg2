@@ -2,10 +2,11 @@ package com.civileg.app.domain.calculations.beam
 
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.round
 import kotlin.math.sqrt
 
 /**
- * Tension development and lap lengths of deformed bars, transcribed from the primary code texts.
+ * Development, lap and bundle lengths of reinforcing bars, transcribed from the primary code texts.
  *
  * Sources (checked against page images / text, not recall):
  *  - ECP 203-2020 (5th update) section 4-2-5-1, Eq. [4-66], Tables 4-7, 4-8, 4-9 (consistency),
@@ -15,8 +16,15 @@ import kotlin.math.sqrt
  *    coefficients, with "No. 19 and smaller" where SBC says "Dia 20 and smaller".
  *
  * Scope limits (the caller must say so wherever a result is shown):
- *  - Straight bars in tension and in compression, ribbed or plain. No bundled bars, no epoxy coating, no
- *    lightweight concrete, no headed bars.
+ *  - ECP: straight bars in tension and in compression, ribbed or plain.
+ *  - SBC / ACI: deformed bars in tension (25.4.2) and in compression (25.4.9), and the bundled-bar increase of
+ *    25.6.1.5, which the caller applies to whichever of those two lengths it prints. Chapter 25 develops deformed
+ *    bars and deformed wires only: it prints no development length for a plain round bar, so this object returns
+ *    none for one on that side and no length is borrowed from another code to fill the gap.
+ *  - Not modelled, left to the caller: 25.6.1.1's limit of four bars in a bundle (enforced in the factor),
+ *    25.6.1.3 (a bar larger than Dia 36 is not bundled in a beam), 25.6.1.6 (the equivalent bar diameter used for
+ *    spacing and cover, which is not used for the development length), 25.6.1.7 (lap splices of bundled bars),
+ *    25.4.10.1's As,required/As,provided reduction, lightweight concrete, headed bars.
  *  - It is a length from the code formula. It does not check available anchorage, curtailment, or detailing.
  */
 object RcDevelopmentLength {
@@ -170,6 +178,65 @@ object RcDevelopmentLength {
     /** SBC 304-CR-2018 Table 25.5.2.1 tension lap: Class A = 1.0 ld, Class B = 1.3 ld, both not less than 300 mm. */
     fun aciSbcTensionLap(ld: Double, classB: Boolean = true): Double =
         max(if (classB) 1.3 * ld else ld, 300.0)
+
+    /**
+     * SBC 304-CR-2018 25.4.9 / ACI 318M-14 25.4.9, deformed bars in compression, normalweight concrete (lambda = 1).
+     * 25.4.9.1: ldc is the greater of (a) the length from 25.4.9.2 and (b) 200 mm.
+     * 25.4.9.2: (a) (0.24 fy psi_r / (lambda sqrt(fc'))) db and (b) 0.043 fy psi_r db; the greater of the two.
+     * 25.4.9.3 refers the modification factors to Table 25.4.9.3 and permits psi_r to be taken as 1.0.
+     * [confiningFactor] is that psi_r: 0.75 where the bar is enclosed by a spiral, a circular continuously wound tie
+     * with db 6 mm or more at 100 mm pitch, Dia 12 ties at 100 mm on center, or hoops at 100 mm on center; 1.0 in
+     * every other case the table lists, and 1.0 is what a caller passes when it cannot show the confinement.
+     * sqrt(fc') is not more than 8.3 MPa, as 25.4.1.4 requires of the development equations.
+     *
+     * The 200 mm minimum of 25.4.9.1(b) is a floor on the answer and is reported as [Result.minimum] when it
+     * governs, so a section that is short on the formula still prints 200 mm rather than a shorter number.
+     */
+    fun aciSbcCompression(
+        fcPrimeMpa: Double, fyMpa: Double, dbMm: Double,
+        confiningFactor: Double = 1.0
+    ): Result {
+        require(fcPrimeMpa > 0 && fyMpa > 0 && dbMm > 0) { "fc', fy and db must be positive" }
+        require(confiningFactor > 0.0) { "the confining factor must be positive" }
+        val sqrtFc = min(sqrt(fcPrimeMpa), 8.3)
+        val a = 0.24 * fyMpa * confiningFactor / sqrtFc * dbMm
+        val b = 0.043 * fyMpa * confiningFactor * dbMm
+        val formula = max(a, b)
+        val minimum = 200.0
+        return Result(
+            formulaLength = formula,
+            length = max(formula, minimum),
+            minimum = minimum,
+            basis = "SBC 304-CR-2018 / ACI 318M-14 25.4.9.2 in compression: greater of " +
+                "0.24 fy psi_r/(lambda sqrt(fc')) db = ${round(a * 10.0) / 10.0} mm and " +
+                "0.043 fy psi_r db = ${round(b * 10.0) / 10.0} mm, " +
+                "psi_r=${if (confiningFactor == 1.0) "1.0 (not shown confined)" else confiningFactor.toString()}, " +
+                "lambda=1; 25.4.9.1(b) minimum 200 mm"
+        )
+    }
+
+    /**
+     * SBC 304-CR-2018 25.6.1.5 / ACI 318M-14 25.6.1.5: the development length of an individual bar within a bundle,
+     * in tension or in compression, is that of the individual bar increased 20 percent for a three-bar bundle and
+     * 33 percent for a four-bar bundle. One and two bars take 1.0.
+     * 25.6.1.1 limits a bundle to four bars in any one bundle, so a larger count is refused here rather than given
+     * a factor this code does not print.
+     *
+     * This returns the factor only. The caller multiplies the length it is going to print, because the factor
+     * applies to whichever of [aciSbcTension] and [aciSbcCompression] that length came from, and to the lap splice
+     * of 25.6.1.7 as well.
+     */
+    fun aciSbcBundledFactor(barsInBundle: Int): Double {
+        require(barsInBundle in 1..4) {
+            "SBC 304-CR-2018 / ACI 318M-14 25.6.1.1 limits a bundle to four bars in any one bundle; " +
+                "$barsInBundle is not a bundle this code defines"
+        }
+        return when (barsInBundle) {
+            3 -> 1.20
+            4 -> 1.33
+            else -> 1.0
+        }
+    }
 
     /**
      * SBC 304-CR-2018 25.4.3.1 standard hook, tension (Table 25.4.3.2; read on the scan; matches this formula): the greatest of (0.24 fy psi_e psi_c psi_r /(lambda sqrt(fc'))) db,

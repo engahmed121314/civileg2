@@ -142,7 +142,13 @@ class CalculatorEngine @Inject constructor(
         val description: String = "",
         val weightKg: Double = 0.0,
         val barLength: Double = 0.0,
-        val shapeCode: Int = 0
+        val shapeCode: Int = 0,
+        /** mm2 - compression steel the section needs; 0 for a singly reinforced design. */
+        val compressionSteelAreaMm2: Double = 0.0,
+        /** The compression bars as "3Ø16", empty when the design needs none. */
+        val compressionBarString: String = "",
+        /** mm - development length of the compression bars; 0 when there is none. */
+        val compressionLdMm: Double = 0.0
     ) : Parcelable {
         val barString: String get() = if (numBars > 0) "${numBars}Ø${diameter}" else if (spacing > 0) "${(1000/spacing).toInt()}Ø${diameter}/m'" else description
         val area: Double get() = if (numBars > 0) numBars * PI * (diameter.toDouble() / 2.0).pow(2.0) else if (spacing > 0) (1000.0/spacing) * PI * (diameter.toDouble() / 2.0).pow(2.0) else 0.0
@@ -2408,11 +2414,18 @@ class CalculatorEngine @Inject constructor(
             codeAcceptanceComplete = false,
             reinforcementBottom = ReinforcementBar(
                 numBars = bottomRes.numberOfBars, diameter = bottomRes.barDiameter.toInt(),
-                weightKg = bottomBarWeight
+                weightKg = bottomBarWeight,
+                // The compression steel of the sagging design sits at the top face; the card and the sheet read it here.
+                compressionSteelAreaMm2 = bottomRes.compressionSteelRequired,
+                compressionBarString = bottomRes.compressionBarString ?: "",
+                compressionLdMm = bottomRes.compressionDevelopmentLengthMm
             ),
             reinforcementTop = ReinforcementBar(
                 numBars = topRes.numberOfBars, diameter = topRes.barDiameter.toInt(),
-                weightKg = topBarWeight
+                weightKg = topBarWeight,
+                compressionSteelAreaMm2 = topRes.compressionSteelRequired,
+                compressionBarString = topRes.compressionBarString ?: "",
+                compressionLdMm = topRes.compressionDevelopmentLengthMm
             ),
             stirrups = StirrupReinforcement(
                 diameter = stirrupDia.toInt(), spacing = stirrupSpacing,

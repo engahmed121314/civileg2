@@ -146,6 +146,10 @@ object BeamNoteArabic {
             return "أقل حديد بطريقة تقريبية: max(0.26√f'cu/fy, 0.0013)×b×d " +
                 "(افتراض تطبيقي وليس اشتراطاً من الكود)"
         }
+        if (text.startsWith("The bar rows and the effective depth do not settle")) {
+            return "صفوف الأسياخ وعمق المقطع الفعّال لا يستقران: المقطع صغير على هذا العزم. كبِّر المقطع؛ " +
+                "الأرقام المعروضة ليست تصميماً"
+        }
         if (text.startsWith("Doubly reinforced section - compression steel required")) {
             return "مقطع بتسليح مزدوج — مطلوب حديد ضغط (ECP 203-2025 البند 4-2-1-1 (د))"
         }
