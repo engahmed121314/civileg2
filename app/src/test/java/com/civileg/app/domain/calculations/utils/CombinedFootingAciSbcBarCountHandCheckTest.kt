@@ -55,12 +55,16 @@ class CombinedFootingAciSbcBarCountHandCheckTest {
 
     private fun design(code: DesignCode) = when (code) {
         DesignCode.ACI -> ACIFooting().designCombinedFooting(30.0, 400.0, 1500.0, 1000.0, 3000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0,
+            // ACI's own average, the mean of its pair 1.2 and 1.6: 1500 / 1.4 = 1071.4 and 1000 / 1.4 = 714.3 kN.
             serviceAxialLoad1 = 1500.0 / 1.4,
             serviceAxialLoad2 = 1000.0 / 1.4
         )
         else -> SBCFooting().designCombinedFooting(30.0, 400.0, 1500.0, 1000.0, 3000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0,
-            serviceAxialLoad1 = 1500.0 / 1.4,
-            serviceAxialLoad2 = 1000.0 / 1.4
+            // SBC's own averaged factor is 1.55, the average of its pair 1.4 and 1.7, and it is the factor this
+            // class's SBC lane derivation uses: (1500 + 1000) / 1.55 = 1612.9 kN working load. The / 1.4 that stood
+            // here was ACI's average applied to an SBC case, which is the mistake this sweep exists to remove.
+            serviceAxialLoad1 = 1500.0 / 1.55,
+            serviceAxialLoad2 = 1000.0 / 1.55
         )
     }
 
@@ -106,9 +110,13 @@ class CombinedFootingAciSbcBarCountHandCheckTest {
     }
 
     private fun checkScreen(code: DesignCode) {
+        // The service loads are the code's own, typed beside the factored ones: SBC's average is 1.55 and ACI's
+        // is 1.4, the mean of each code's pair. The engine no longer divides to recover them.
+        val serviceFactor = if (code == DesignCode.SBC) 1.55 else 1.4
         val s = engine.calculateFooting(
             CalculatorEngine.FootingType.COMBINED, 1500.0, 30.0, 400.0, 200.0, 400.0, 400.0, code,
-            p2 = 1000.0, distance = 3000.0
+            p2 = 1000.0, distance = 3000.0,
+            service1 = 1500.0 / serviceFactor, service2 = 1000.0 / serviceFactor
         )
         val sbc = code == DesignCode.SBC  // factor 1.55: B = 1900, see SBC LANE above
         assertEquals(if (sbc) 16 else 17, s.barsX)
