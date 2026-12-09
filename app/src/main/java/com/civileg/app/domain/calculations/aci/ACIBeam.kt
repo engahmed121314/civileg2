@@ -45,21 +45,25 @@ class ACIBeam : BeamDesign {
         
         // Calculate reinforcement ratio ρ
         val m = if (fc > 0) fy / (0.85 * fc) else 0.0
-        val rho = if (m > 0 && (1 - 2 * m * Rn / fy) >= 0) {
-            (1 - sqrt(1 - 2 * m * Rn / fy)) / m
-        } else {
-            0.0
-        }
-        
         // Check maximum reinforcement (tension-controlled limit) - ACI 21.2.2
         val beta1 = calculateBeta1(fc)
         // ρ_max_tc (tension-controlled): εt ≥ 0.005 → c/d ≤ 0.375
         // ρ_max_tc = 0.85β1(fc'/fy) × 0.375
         val rhoMaxTc = 0.85 * beta1 * (fc / fy) * 0.375
-        if (rho > rhoMaxTc) {
-            warnings.add("Section exceeds tension-controlled limit (ρ > ρmax_tc) - εt < 0.005")
-            codeNotes.add(CodeReference.ACI.BEAM_REINFORCEMENT_MAX)
-        }
+        // The moment at that ratio, through the same block this engine sizes with, is the singly reinforced limit.
+        val asAtRhoMax = rhoMaxTc * width * effectiveDepth
+        val aAtRhoMax = if (fc > 0) asAtRhoMax * fy / (0.85 * fc * width) else 0.0
+        val singlyLimit = PHI_FLEXURE * asAtRhoMax * fy * (effectiveDepth - aAtRhoMax / 2) / 1e6
+        fun refusal() = ReinforcementResult.notAssessed(
+            reason = "The section cannot be singly reinforced: Mu = ${"%.1f".format(designMoment)} kN·m is above the singly reinforced limit ${"%.1f".format(singlyLimit)} kN·m for f'c = ${"%.0f".format(fc)} N/mm² and fy = ${"%.0f".format(fy)} N/mm². Compression steel is required and this design does not provide it.",
+            check = "Flexural steel (singly reinforced limit)"
+        )
+        // A negative argument means the section cannot carry the moment on tension steel alone. This used to set
+        // rho = 0.0, after which minimum steel filled the row: a number the section did not earn, printed silently.
+        val rootArgument = if (m > 0) 1 - 2 * m * Rn / fy else -1.0
+        if (rootArgument < 0.0) return refusal()
+        val rho = (1 - sqrt(rootArgument)) / m
+        if (rho > rhoMaxTc) return refusal()
         
         // Required reinforcement area
         var astRequired = rho * width * effectiveDepth

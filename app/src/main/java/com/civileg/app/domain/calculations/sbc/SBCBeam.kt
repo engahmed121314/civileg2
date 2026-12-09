@@ -153,20 +153,25 @@ class SBCBeam : BeamDesign {
 
         // ── حساب نسبة التسليح ρ بطريقة Rn-ρ ──
         val m = if (fc > 0) fy / (0.85 * fc) else 0.0
-        val rho = if (m > 0 && (1 - 2 * m * Rn / fy) >= 0) {
-            (1 - sqrt(1 - 2 * m * Rn / fy)) / m
-        } else {
-            0.0
-        }
+        val beta1 = calculateBeta1(fc)
+        val rhoMaxTc = 0.85 * beta1 * (fc / fy) * 0.375
+        // The moment at that ratio, through the same block this engine sizes with, is the singly reinforced limit.
+        val asAtRhoMax = rhoMaxTc * width * effectiveDepth
+        val aAtRhoMax = if (fc > 0) asAtRhoMax * fy / (0.85 * fc * width) else 0.0
+        val singlyLimit = PHI_FLEXURE * asAtRhoMax * fy * (effectiveDepth - aAtRhoMax / 2) / 1e6
+        fun refusal() = ReinforcementResult.notAssessed(
+            reason = "The section cannot be singly reinforced: Mu = ${"%.1f".format(designMoment)} kN·m is above the singly reinforced limit ${"%.1f".format(singlyLimit)} kN·m for f'c = ${"%.0f".format(fc)} N/mm² and fy = ${"%.0f".format(fy)} N/mm². Compression steel is required and this design does not provide it.",
+            check = "Flexural steel (singly reinforced limit)"
+        )
+        // A negative argument means the section cannot carry the moment on tension steel alone. This used to set
+        // rho = 0.0, after which minimum steel filled the row: a number the section did not earn, printed silently.
+        val rootArgument = if (m > 0) 1 - 2 * m * Rn / fy else -1.0
+        if (rootArgument < 0.0) return refusal()
+        val rho = (1 - sqrt(rootArgument)) / m
 
         // ── فحص أقصى تسليح: المقاطع المحكومة بالشد εt ≥ 0.005، φ = 0.90 طبقاً للبند 21.2.2 وجدول 21.2.2 (مطبوع ص.169)،
         // وعندها c/dt = 0.375. الحد الأدنى للانفعال في الكمرات هو εt ≥ 0.004 طبقاً للبند 9.3.3.1 (مطبوع ص.67) ──
-        val beta1 = calculateBeta1(fc)
-        val rhoMaxTc = 0.85 * beta1 * (fc / fy) * 0.375
-        if (rho > rhoMaxTc) {
-            warnings.add("SBC 304 §21.2.2 / جدول 21.2.2: المقطع يتجاوز حد المقاطع المحكومة بالشد εt ≥ 0.005 (ρ > ρmax,tc)")
-            codeNotes.add(CodeReference.SBC.BEAM_REINFORCEMENT_MAX)
-        }
+        if (rho > rhoMaxTc) return refusal()
 
         // ── مساحة التسليح المطلوبة ──
         var astRequired = rho * width * effectiveDepth

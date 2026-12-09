@@ -213,7 +213,13 @@ class CalculatorEngine @Inject constructor(
         val shearCodeReview: @RawValue BeamShearCodeReview.Review? = null,
         val codeAcceptanceComplete: Boolean = false,
         /** Bent-up bars of a simply supported beam, placed by code rules; stirrups above are NOT reduced for them. */
-        val bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null
+        val bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null,
+        /**
+         * Set when the flexural steel could not be designed because the section cannot be singly reinforced. The
+         * card prints this reason in place of steel, capacity and a verdict, and the flexure rows read as checks
+         * that did not run rather than as failures with a number beside them.
+         */
+        val notAssessedReason: String? = null
     ) : Parcelable
 
     @Parcelize
@@ -2264,9 +2270,13 @@ class CalculatorEngine @Inject constructor(
             val nominal = res.astProvided * (if (code == DesignCode.ECP) fy / 1.15 else fy) * lever / 1e6
             return if (code == DesignCode.ECP) nominal else 0.9 * nominal
         }
-        val topCapacity = capacityOf(topRes, topMoment, effectiveDepth)
-        val bottomCapacity = capacityOf(bottomRes, bottomMoment, effectiveDepth)
-        val flexureSafe = topRes.isSafe && bottomRes.isSafe && topMoment <= topCapacity + 1e-6 && bottomMoment <= bottomCapacity + 1e-6
+        // A section the engine refused has no steel, so it has no capacity and no ratio. Those numbers are not
+        // formed at all rather than left at zero for a reader to mistake for a design.
+        val flexureRefusal = topRes.notAssessedReason ?: bottomRes.notAssessedReason
+        val topCapacity = if (flexureRefusal == null) capacityOf(topRes, topMoment, effectiveDepth) else 0.0
+        val bottomCapacity = if (flexureRefusal == null) capacityOf(bottomRes, bottomMoment, effectiveDepth) else 0.0
+        val flexureSafe = flexureRefusal == null && topRes.isSafe && bottomRes.isSafe &&
+            topMoment <= topCapacity + 1e-6 && bottomMoment <= bottomCapacity + 1e-6
 
         val concreteVolume = (width / 1000.0) * (height / 1000.0) * span
         // The stirrup inputs are resolved once, here, and the same three values go into the takeoff and onto the
@@ -2323,8 +2333,14 @@ class CalculatorEngine @Inject constructor(
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
         val safetyChecks = listOf(
-            DesignSafetyCheck("Flexure - Top", topMoment, topCapacity, "kN·m", topMoment <= topCapacity + 1e-6),
-            DesignSafetyCheck("Flexure - Bottom", bottomMoment, bottomCapacity, "kN·m", bottomMoment <= bottomCapacity + 1e-6),
+            if (flexureRefusal == null)
+                DesignSafetyCheck("Flexure - Top", topMoment, topCapacity, "kN·m", topMoment <= topCapacity + 1e-6)
+            else
+                DesignSafetyCheck("Flexure - Top", 0.0, 0.0, "kN·m", isSafe = false, notAssessed = true, reason = flexureRefusal),
+            if (flexureRefusal == null)
+                DesignSafetyCheck("Flexure - Bottom", bottomMoment, bottomCapacity, "kN·m", bottomMoment <= bottomCapacity + 1e-6)
+            else
+                DesignSafetyCheck("Flexure - Bottom", 0.0, 0.0, "kN·m", isSafe = false, notAssessed = true, reason = flexureRefusal),
             DesignSafetyCheck("Shear Capacity", vu, totalShearCapacity, "kN", shearSafe),
             DesignSafetyCheck("Deflection Check", defCheck.calculatedDeflection, defCheck.allowableDeflection, "mm", defCheck.isSafe)
         )
@@ -2371,11 +2387,17 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 4, title = "Flexural Steel",
                 formula = "As = Mu / (fy·lever arm)",
-                formulaWithValues = "Top: ${"%.0f".format(topRes.astRequired)} → ${"%.0f".format(topRes.astProvided)} mm²; Bottom: ${"%.0f".format(bottomRes.astRequired)} → ${"%.0f".format(bottomRes.astProvided)} mm²",
-                result = "Top ${topRes.numberOfBars}Ø${topRes.barDiameter.toInt()} · Bottom ${bottomRes.numberOfBars}Ø${bottomRes.barDiameter.toInt()}", unit = "mm²",
+                formulaWithValues = if (flexureRefusal != null) "Not assessed: $flexureRefusal"
+                    else "Top: ${"%.0f".format(topRes.astRequired)} → ${"%.0f".format(topRes.astProvided)} mm²; Bottom: ${"%.0f".format(bottomRes.astRequired)} → ${"%.0f".format(bottomRes.astProvided)} mm²",
+                result = if (flexureRefusal != null) "" else "Top ${topRes.numberOfBars}Ø${topRes.barDiameter.toInt()} · Bottom ${bottomRes.numberOfBars}Ø${bottomRes.barDiameter.toInt()}",
+                unit = "mm²",
                 codeReference = ref,
                 isPass = flexureSafe,
-                status = if (flexureSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                status = when {
+                    flexureRefusal != null -> StepStatus.WARNING
+                    flexureSafe -> StepStatus.CHECK_PASS
+                    else -> StepStatus.CHECK_FAIL
+                }
             ),
             CalculationStep(
                 stepNumber = 5, title = "Shear Reinforcement",
@@ -2438,7 +2460,7 @@ class CalculatorEngine @Inject constructor(
             steelRatio = rho,
             deflection = defCheck.calculatedDeflection,
             allowableDeflection = defCheck.allowableDeflection,
-            utilizationRatio = maxOf(
+            utilizationRatio = if (flexureRefusal != null) 0.0 else maxOf(
                 topMoment / max(topCapacity, 1e-9),
                 bottomMoment / max(bottomCapacity, 1e-9),
                 vu / max(totalShearCapacity, 1e-9),
@@ -2448,7 +2470,8 @@ class CalculatorEngine @Inject constructor(
             warnings = warnings + "\u062a\u0631\u0643\u064a\u0628 \u0627\u0644\u0623\u062d\u0645\u0627\u0644 \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0641\u064a \u0627\u0644\u062a\u0635\u0645\u064a\u0645: " + loadCombination.description,
             codeNotes = codeNotes + "Design load combination applied: " + loadCombination.description + " (" + loadCombination.name + ")",
             calculationSteps = steps,
-            bentUp = bentUp
+            bentUp = bentUp,
+            notAssessedReason = flexureRefusal
         )
     }
 

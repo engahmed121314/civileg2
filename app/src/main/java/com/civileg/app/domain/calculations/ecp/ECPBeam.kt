@@ -85,25 +85,24 @@ class ECPBeam : BeamDesign {
         // K_bal ديناميكي حسب fcu و fy (ECP 203-2025 البند 4-2-1-2-4-ب، مطبوع ص.4-5)
         val K_bal = calculateKBal(fcu, fy)
         
-        // التحقق من أن المقطع غير مفرط التسليح
-        // ECP 203-2025 4-2-1-2-4-د: when K > K_bal, doubly-reinforced design is required
+        // ECP 203-2025 4-2-1-2-4-د: above K_max the section needs compression steel, which this design does not
+        // provide, so the row is refused instead of designed. It used to carry on and, once the lever-arm
+        // discriminant went non-positive, size the steel from a fabricated z = 0.7 d.
         if (K > K_bal) {
-            warnings.add("Section is over the single-reinforcement limit (K=${"%.4f".format(K)} > K_max=${"%.4f".format(K_bal)} = Rmax/gamma_c, ECP 203-2025 Table 4-1 and Eq 4-4; fy between table rows interpolated). Compression steel required (Eq 4-6, 4-7) ")
-            codeNotes.add(CodeReference.ECP.BEAM_REINFORCEMENT_MAX)
+            val limitMoment = K_bal * fcu * width * effectiveDepth * effectiveDepth / 1e6
+            return ReinforcementResult.notAssessed(
+                reason = "The section cannot be singly reinforced: Mu = ${"%.1f".format(designMoment)} kN·m is above the singly reinforced limit ${"%.1f".format(limitMoment)} kN·m for fcu = ${"%.0f".format(fcu)} N/mm² and fy = ${"%.0f".format(fy)} N/mm² (${ECP2025FlexureLimits.TABLE_NAME}, ECP 203 4-2-1-2-4-د). Compression steel is required and this design does not provide it.",
+                check = "Flexural steel (singly reinforced limit)"
+            )
         }
         
         // حساب ذراع العزم الداخلي: z = d × (0.5 + √(0.25 - K/0.893)) حسب ECP 203 K-method
         // 0.893 = γc/(2×0.67) = 1.5/1.34 — the mathematically correct divisor
         val K_DIVISOR = 0.893
+        // The refusal above leaves K <= K_bal, and K_bal is below the value that drives this discriminant to zero
+        // for every grade in the table, so the lever arm is always the printed one and there is no fallback to make.
         val discriminant = 0.25 - K / K_DIVISOR
-        var leverArm = if (discriminant > 0) {
-            effectiveDepth * (0.5 + sqrt(discriminant))
-        } else {
-            // ECP 203-2025 4-2-1-2-4-د: when the discriminant <= 0, the section is over-reinforced.
-            // Use maximum lever arm = 0.7d as safe fallback
-            warnings.add("Lever arm discriminant ≤ 0 — using z = 0.7d (doubly-reinforced required)")
-            effectiveDepth * 0.7
-        }
+        var leverArm = effectiveDepth * (0.5 + sqrt(discriminant))
         // ECP 203-2025 4-2-1-2-4-أ: a/d not less than 0.1, i.e. lever arm z not more than 0.95 d
         leverArm = min(leverArm, 0.95 * effectiveDepth)
         InputGuard.finite("leverArm", leverArm)
