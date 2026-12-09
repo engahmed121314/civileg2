@@ -13,7 +13,7 @@ object EcpMinSteel {
      * The plain-bar grade of clause 2-5-2-1, 240 N/mm2: at or below it the 0.25 per cent floor applies.
      *
      * Named rather than written into each condition, because a screen that says "0.25% mild" has to agree with the
-     * ratio the engine used. When this number was written twice, the stair page printed 280 while the function
+     * ratio the engine used. When this number was written twice, the stair page showed 280 while the function
      * switched at 240, so on a 280 MPa bar the sheet named a floor the design had not used.
      */
     const val MILD_STEEL_MAX_FY = 240.0
