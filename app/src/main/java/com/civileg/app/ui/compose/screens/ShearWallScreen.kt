@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.calculations.shearwall.ShearWallNoteArabic
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.compose.foundation.background
@@ -359,7 +360,7 @@ fun ShearWallScreen(
                                 Text("PRELIMINARY",
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                 result.unassessed.forEach { reason ->
-                                    Text(reason, style = MaterialTheme.typography.bodySmall)
+                                    Text(ShearWallNoteArabic.reason(reason), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -377,7 +378,7 @@ fun ShearWallScreen(
                                 Icon(Icons.Default.Warning, contentDescription = null,
                                     tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(8.dp))
-                                AppTextBlock(warning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                                AppTextBlock(ShearWallNoteArabic.reason(warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
@@ -483,8 +484,10 @@ fun ShearWallScreen(
                     }
                 }
 
-                // Code Notes
-                if (result.codeNotes.isNotEmpty()) {
+                // Code Notes: the engine notes are English because the same engines feed the exports, so the
+                // page shows the worded ones and a line nobody has worded yet is caught by the coverage test.
+                val codeNotesAr = remember(result.codeNotes) { ShearWallNoteArabic.notes(result.codeNotes) }
+                if (codeNotesAr.isNotEmpty()) {
                     item { DesignSectionHeader("Code Notes", Icons.Outlined.Description) }
 
                     item {
@@ -495,7 +498,7 @@ fun ShearWallScreen(
                             )
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
-                                result.codeNotes.forEach { note ->
+                                codeNotesAr.forEach { note ->
                                     AppTextBlock(note, style = MaterialTheme.typography.labelSmall,
                                         fontFamily = FontFamily.Monospace,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -622,7 +625,7 @@ private fun SafetyCheckRow(check: ShearWallSafetyCheck) {
         )
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-            AppText(check.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+            AppText(ShearWallNoteArabic.checkName(check.name), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
             AppText(
                 "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
