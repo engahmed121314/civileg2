@@ -47,11 +47,6 @@ import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.viewmodel.ShearWallUiState
 import com.civileg.app.viewmodel.inputsChanged
 import com.civileg.app.viewmodel.ShearWallViewModel
-import com.civileg.app.utils.ComposeDrawingCaptureUtil
-import com.civileg.app.utils.captureToAndroidBitmap
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalConfiguration
-import kotlinx.coroutines.launch
 import kotlin.math.max
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,12 +58,6 @@ fun ShearWallScreen(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
 
-    val pdfCaptureLayer = ComposeDrawingCaptureUtil.rememberDrawingCaptureLayer()
-    val scope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    val config = LocalConfiguration.current
-    val screenWidthPx = (config.screenWidthDp * density.density).toInt()
-    val screenHeightPx = (config.screenHeightDp * density.density).toInt()
 
     Scaffold(
         topBar = {
@@ -533,33 +522,12 @@ fun ShearWallScreen(
                     }
                 }
 
-                // Invisible capture layer for PDF export
-                item {
-                    ComposeDrawingCaptureUtil.DrawingCaptureArea(
-                        captureLayer = pdfCaptureLayer,
-                        widthPx = screenWidthPx,
-                        heightPx = screenHeightPx
-                    ) {
-                        Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                            ShearWallSheet(uiState, result)
-                        }
-                    }
-                }
-
                 // Export Buttons
                 item {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
                             label = stringResource(R.string.sw_export_pdf),
-                            onClick = {
-                                scope.launch {
-                                    val captureBitmap = try {
-                                        pdfCaptureLayer.captureToAndroidBitmap()
-                                    } catch (_: Exception) { null }
-                                    viewModel.pendingDrawingBitmap = captureBitmap
-                                    viewModel.exportToPdf(context) { /* done */ }
-                                }
-                            },
+                            onClick = { viewModel.exportToPdf(context) { /* done */ } },
                             modifier = Modifier.weight(1f),
                             fontWeight = FontWeight.Bold,
                             icon = Icons.Default.PictureAsPdf

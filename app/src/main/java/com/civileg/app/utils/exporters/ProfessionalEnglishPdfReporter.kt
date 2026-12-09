@@ -933,13 +933,28 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    private fun addDrawingSection(document: Document, bitmap: Bitmap?, title: String, diagnostic: Boolean = false, heading: String = "5. Engineering Drawing") {
+    /**
+     * What the drawing section prints when it has no image. A page that generates its own drawing passes its own
+     * sentence, so a failed render is reported in words the reader can act on instead of the generic line that sends
+     * them to a screen which now generates the drawing for them.
+     */
+    internal fun drawingSectionNote(missingNote: String?): String = missingNote
+        ?: "No drawing image was supplied for this report. Export from the element screen to include the generated detail drawing."
+
+    private fun addDrawingSection(
+        document: Document,
+        bitmap: Bitmap?,
+        title: String,
+        diagnostic: Boolean = false,
+        heading: String = "5. Engineering Drawing",
+        missingNote: String? = null
+    ) {
         document.add(sectionTitle(if (diagnostic) "Captured Screen Review" else heading))
         document.add(separator())
 
         if (bitmap == null) {
             document.add(Paragraph().add(text(
-                "No drawing image was supplied for this report. Export from the element screen to include the generated detail drawing.",
+                drawingSectionNote(missingNote),
                 createPdfFont(), 9f, SECONDARY
             )).setTextAlignment(TextAlignment.CENTER))
             document.add(emptyLine())
@@ -1058,7 +1073,9 @@ object ProfessionalEnglishPdfReporter {
         bbsRows: List<BbsRow> = emptyList(),
         boqRows: List<BoqRow> = emptyList(),
         config: ReportConfig = ReportConfig(),
-        outputPath: String
+        outputPath: String,
+        /** Printed under the drawing heading when there is no drawing, in place of the generic line. */
+        drawingMissingNote: String? = null
     ): File? {
         return try {
             val (pdfDoc, document, _) = createDocument(outputPath)
@@ -1127,7 +1144,8 @@ object ProfessionalEnglishPdfReporter {
                 // The drawing section prints its heading even with no image, so it always takes a number.
                 addDrawingSection(
                     document, drawingBitmap, "$title - Engineering Detail",
-                    heading = sections.label("Engineering Drawing")
+                    heading = sections.label("Engineering Drawing"),
+                    missingNote = drawingMissingNote
                 )
             }
 
@@ -1203,7 +1221,9 @@ object ProfessionalEnglishPdfReporter {
         defaultCalculationSteps: Boolean = true,
         /** Steps the engine wrote as text lines, printed under the methodology heading as text. Distinct
          *  from [calculationSteps] on purpose: a text line has no formula/value split to fill a step row. */
-        calculationNotes: List<String> = emptyList()
+        calculationNotes: List<String> = emptyList(),
+        /** Printed under the drawing heading when there is no drawing, in place of the generic line. */
+        drawingMissingNote: String? = null
     ): File? {
         val convertedChecks = safetyChecks.map {
             SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational, reason = it.reason, direction = it.direction)
@@ -1245,6 +1265,7 @@ object ProfessionalEnglishPdfReporter {
             bbsRows = bbsRows,
             boqRows = boqRows,
             config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes, designWarnings = designWarnings),
+            drawingMissingNote = drawingMissingNote,
             outputPath = outputPath
         )
     }
