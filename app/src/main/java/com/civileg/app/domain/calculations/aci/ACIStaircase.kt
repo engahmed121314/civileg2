@@ -152,7 +152,9 @@ class ACIStaircase : StaircaseDesign {
 
         // ========== 3. الأحمال ==========
         // ACI: w = 1.2×dead/cos(θ) + 1.6×live (projected horizontally)
-        val horizontalLoad = GAMMA_D * input.deadLoad / cosTheta.coerceAtLeast(0.1) + GAMMA_L * input.liveLoad
+        // Dead load is per square metre in plan, as the page asks for it; dividing by cos(theta) again
+        // counted the slope twice. See the ECP engine for the full note.
+        val horizontalLoad = GAMMA_D * input.deadLoad + GAMMA_L * input.liveLoad
         val factoredOnSlope = horizontalLoad * cosTheta
 
         codeNotes.add("Factored horizontal load = ${String.format("%.2f", horizontalLoad)} kN/m²")

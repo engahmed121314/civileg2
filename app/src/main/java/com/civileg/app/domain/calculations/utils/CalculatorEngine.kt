@@ -3462,7 +3462,7 @@ class CalculatorEngine @Inject constructor(
                     // SBCStaircase computes GAMMA_D 1.4 / GAMMA_L 1.7 (SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b), so
                     // an SBC stair sheet stated the lighter pair for a design done on the heavier one.
                     formula = "wu = " + String.format(java.util.Locale.US, "%.1f", stairGravity.loadFactorDead) +
-                        "*DL/cos(theta) + " + String.format(java.util.Locale.US, "%.1f", stairGravity.loadFactorLive) + "*LL",
+                        "*DL + " + String.format(java.util.Locale.US, "%.1f", stairGravity.loadFactorLive) + "*LL",
                     formulaWithValues = "wu = ${"%.2f".format(result.horizontalLoad)} kN/m2",
                     result = "${"%.2f".format(result.horizontalLoad)}", unit = "kN/m2",
                     codeReference = ref
