@@ -47,7 +47,10 @@ sealed interface CheckCardRow {
         val unit: String,
         val isSafe: Boolean,
         val informational: Boolean = false,
-        val percent: Boolean = false
+        val percent: Boolean = false,
+        /** Decimals for the pair when [percent] is false. A row whose quantity is known to fewer decimals than the
+         *  card's two passes its own count, so one formatter does not print precision the engine does not have. */
+        val decimals: Int = 2
     ) : CheckCardRow
 
     /**
@@ -87,12 +90,14 @@ fun verdictRow(name: String, verdict: String, state: CheckRowState): CheckCardRo
  * them, and formatted with a fixed locale so an Arabic locale does not swap the digits. A unitless ratio prints as
  * a percentage pair.
  */
-fun checkNumbers(value: Double, limit: Double, unit: String, percent: Boolean = false): String =
+fun checkNumbers(value: Double, limit: Double, unit: String, percent: Boolean = false, decimals: Int = 2): String =
     if (percent) {
         "\u2066${String.format(Locale.US, "%.1f", value * 100.0)}% / " +
             "${String.format(Locale.US, "%.0f", limit * 100.0)}%\u2069"
     } else {
-        "\u2066${String.format(Locale.US, "%.2f", value)} / ${String.format(Locale.US, "%.2f", limit)} $unit\u2069"
+        val digits = decimals.coerceAtLeast(0)
+        "\u2066${String.format(Locale.US, "%.${digits}f", value)} / " +
+            "${String.format(Locale.US, "%.${digits}f", limit)} $unit\u2069"
     }
 
 /**
@@ -100,7 +105,7 @@ fun checkNumbers(value: Double, limit: Double, unit: String, percent: Boolean = 
  * that did not run (the card prints the reason instead, and a row with no numbers has no text to put beside them).
  */
 fun CheckCardRow.numbersText(): String = when (this) {
-    is CheckCardRow.Ran -> checkNumbers(value, limit, unit, percent)
+    is CheckCardRow.Ran -> checkNumbers(value, limit, unit, percent, decimals)
     is CheckCardRow.RanVerdict -> verdict
     is CheckCardRow.DidNotRun -> ""
 }

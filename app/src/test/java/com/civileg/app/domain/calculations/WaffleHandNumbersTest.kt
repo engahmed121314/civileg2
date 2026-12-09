@@ -130,6 +130,9 @@ class WaffleHandNumbersTest {
         assertEquals("\u206699.1% / 100%\u2069", checkNumbers(0.9911, 1.0, "", percent = true))
         assertEquals("\u2066300.00 / 250.00 mm\u2069", checkNumbers(300.0, 250.0, "mm"))
         assertEquals("\u206671.35 / 41.03 kN.m\u2069", checkNumbers(71.35, 41.03, "kN.m"))
+        // A row whose quantity is known to fewer decimals passes its own count: the formatter does not flatten every
+        // row to the card's two.
+        assertEquals("\u2066300.0 / 250.0 mm\u2069", checkNumbers(300.0, 250.0, "mm", decimals = 1))
 
         // With a 250 mm rib the gate opens, and the shear row exists for the rib that has a capacity:
         // wu = 1.4 (3.0 + 25 x 0.300 = 7.50) + 1.6 x 3.0 = 19.50 kN/m2; w = 19.50 x 0.2370 x 0.6 = 2.7722 kN/m;
