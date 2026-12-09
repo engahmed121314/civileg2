@@ -744,6 +744,8 @@ class ECPCombinedFooting {
      *
      * @param p1 Ultimate load column 1 (kN)
      * @param p2 Ultimate load column 2 (kN)
+     * @param serviceP1 Service load of column 1 (kN), passed to [design] - never derived from [p1]
+     * @param serviceP2 Service load of column 2 (kN)
      * @param col1Width Column 1 width (mm)
      * @param col1Depth Column 1 depth (mm)
      * @param col2Width Column 2 width (mm)
@@ -756,6 +758,8 @@ class ECPCombinedFooting {
     fun estimateMinimumThickness(
         p1: Double,
         p2: Double,
+        serviceP1: Double,
+        serviceP2: Double,
         col1Width: Double,
         col1Depth: Double,
         col2Width: Double,
@@ -773,6 +777,7 @@ class ECPCombinedFooting {
         for (i in 0..20) {
             val result = design(
                 p1 = p1, p2 = p2,
+                serviceP1 = serviceP1, serviceP2 = serviceP2,
                 col1Width = col1Width, col1Depth = col1Depth,
                 col2Width = col2Width, col2Depth = col2Depth,
                 distanceBetweenColumns = distanceBetweenColumns,
