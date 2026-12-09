@@ -525,7 +525,7 @@ class ECPCombinedFooting {
             val eqMin = ECPFooting.minFootingSteelRatio(fcu, fy) * b * d
             if (sectionH > 0.0) max(eqMin, ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionH)) else eqMin
         } else {
-            max(0.26 * sqrt(fcu) / fy, 0.0013) * b * d  // ECP 203 §4-2-1-2 (fixed: added missing sqrt)
+            EcpMinSteel.ratioEq49(fcu, fy) * b * d  // ECP 203-2025 Eq 4-9 through the shared rule
         }
 
         asRequired = max(asRequired, asMin)

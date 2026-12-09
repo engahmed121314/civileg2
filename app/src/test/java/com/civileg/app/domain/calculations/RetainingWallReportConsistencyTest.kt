@@ -23,7 +23,7 @@ import kotlin.math.tan
  *   M_unf   = ka·γ·stemH³/6 + ka·q·stemH²/2 = 46.656 + 21.600 = 68.256 kN·m/m
  *   Mu      = 1.6 × 68.256 = 109.21 kN·m/m                     (matches the report's Step 2)
  *   d       = 400 − 50 − 8 = 342 mm
- *   As,min  = 0.26·√fcu/fy · b · d = 0.00325 × 1000 × 342 = 1111.5 mm²/m  (governs over As(Mu) = 960)
+ *   As,min  = Eq 4-9 · b · d = 0.0028125 × 1000 × 342 = 961.875 mm²/m  (governs over As(Mu) = 960)
  *   Pa      = 0.5·ka·γ·H² + ka·q·H = 48.0 + 13.333 = 61.33 kN/m
  *   Vu      = 1.6 × (ka·γ·stemH²/2 + ka·q·stemH) = 1.6 × 50.88 = 81.41 kN/m
  *   qu      = Vu/(b·d) = 0.238 MPa  vs  qcu = 0.16·√(fcu/1.5) = 0.653 MPa (Eq 4-29)
@@ -64,8 +64,8 @@ class RetainingWallReportConsistencyTest {
         assertEquals(16, r.stemReinforcement.diameter)
         assertEquals("check value = steel on the sheet", r.stemReinforcement.area, flexure.value, 1e-9)
         assertEquals("6Ø16 = 1206.4 mm2/m, not the 1231.5 the report printed", 1206.37, flexure.value, 0.01)
-        assertEquals("As,min governs: 0.26*sqrt(25)/400*1000*342", 1111.5, flexure.limit, 0.01)
-        assertTrue("1206.4 >= 1111.5 passes", flexure.isSafe)
+        assertEquals("As,min governs: 0.225*sqrt(25)/400*1000*342", 961.875, flexure.limit, 0.01)
+        assertTrue("1206.4 >= 961.9 passes", flexure.isSafe)
         assertEquals("mm²/m", flexure.unit)
     }
 
@@ -99,8 +99,8 @@ class RetainingWallReportConsistencyTest {
         assertFalse("no Greek capital phi (drops out of the PDF font)", step3.result.contains('\u03A6'))
         assertFalse(step3.formulaWithValues.contains('\u03A6'))
         assertTrue("prints the drawn bars", step3.result.contains("6\u00D816"))
-        // As,min = 0.26*sqrt(25)/400 * 1000 * 342 = 1111.5 exactly; "%.0f" rounds half up, so the line prints 1112 (the safety row keeps 1111.5).
-        assertTrue("states the required area (1111.5 prints as 1112)", step3.formulaWithValues.contains("As,req = 1112"))
+        // As,min = 0.225*sqrt(25)/400 * 1000 * 342 = 961.875 exactly; "%.0f" rounds half up, so the line prints 962 (the safety row keeps 961.875).
+        assertTrue("states the required area (961.875 prints as 962)", step3.formulaWithValues.contains("As,req = 962"))
         assertTrue("states the provided area", step3.formulaWithValues.contains("provided"))
     }
 

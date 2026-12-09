@@ -1,5 +1,6 @@
 package com.civileg.app.domain.entities
 
+import com.civileg.app.domain.calculations.ecp.EcpMinSteel
 import kotlin.math.max
 import kotlin.math.sqrt
 
@@ -12,7 +13,7 @@ import kotlin.math.sqrt
  *
  * الصيغ مطابقة للمحركات المُدقّقة والمختبرة (ECPBeam / ACIBeam / SBCBeam):
  *  - ECP: طريقة المعاملات الجزئية (γc = 1.5، γs = 1.15) وإجهاد القص الخرساني
- *    qcu = 0.24·√(fcu/γc) وتسليح أدنى ρmin = max(0.26√fcu/fy, 0.0013).
+ *    qcu = 0.24·√(fcu/γc) وتسليح أدنى ρmin وفق ECP 203-2025 معادلة 4-9 عبر EcpMinSteel.ratioEq49.
  *  - ACI/SBC: طريقة معامل الاختزال φ (انحناء 0.9، ق) مع كتلة إجهاد
  *    Whitney، وتسليح أدنى max(0.25√f'c/fy, 1.4/fy)، ومقاومة قص خرسانية
  *    Vc = 0.17·√f'c·b·d (f'c = 0.8·fcu تحويل مكعب→أسطوانة).
@@ -109,13 +110,14 @@ object CodeProvisions {
 
     /**
      * التسليح الأدنى للكمرات (نسبة من b·d):
-     *  - ECP 203 §4-2-2-1 (كما في ECPBeam المُدقّق): ρmin = max(0.26·√fcu/fy, 0.0013)
+     *  - ECP 203-2025 4-2-1-2-ج معادلة 4-9 (كما في ECPBeam المُدقّق): ρmin = 0.225√fcu/fy بحد أدنى 1.1/fy
+     *    مع نسب الحد الأدنى للبند، عبر [EcpMinSteel.ratioEq49]
      *  - ACI 318 §9.6.1.2 / SBC 304 §9.6.1: ρmin = max(0.25·√f'c/fy, 1.4/fy)
      * @param fcu مقاومة المكعب (MPa) — تُحوَّل داخلياً للأسطوانة في ACI/SBC
      */
     fun beamRhoMin(code: DesignCode, fcu: Double, fy: Double): Double {
         return if (code == DesignCode.ECP) {
-            max(0.26 * sqrt(fcu) / fy, 0.0013)
+            EcpMinSteel.ratioEq49(fcu, fy)
         } else {
             val fc = 0.8 * fcu // مكعب → أسطوانة
             max(0.25 * sqrt(fc) / fy, 1.4 / fy)

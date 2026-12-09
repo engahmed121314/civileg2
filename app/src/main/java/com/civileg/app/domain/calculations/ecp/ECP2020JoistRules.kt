@@ -95,7 +95,7 @@ object ECP2020JoistRules {
         require(listOf(fcu, fy, webWidth, depth, effectiveDepth).all { it.isFinite() && it > 0 })
         require(effectiveDepth < depth)
         require(calculatedArea.isFinite() && calculatedArea >= 0)
-        val equationArea = max(0.225 * sqrt(fcu) / fy, 1.1 / fy) * webWidth * effectiveDepth
+        val equationArea = EcpMinSteel.eq49(fcu, fy) * webWidth * effectiveDepth
         // ECP 203-2025 (4-2-1-2-ح-1): plain/mild 0.25%; high-grade 0.15% (fcu <= 30), 0.18% (fcu >= 40), linear between.
         val floorRatio = if (!deformed) 0.0025 else when {
             fcu <= 30.0 -> 0.0015

@@ -27,10 +27,10 @@ class ECPFooting : FootingDesign {
         // معاملات التحميل حسب ECP 203-2025 معادلة 3-3 (صفحة 3-3): 1.4.D + 1.6.L
         private const val GAMMA_G = 1.4   // الحمل الميت
         private const val GAMMA_Q = 1.6   // الحمل الحي
-        // حد ادنى نسبة التسليح في القواعد ECP 203-2025 البند 4-2-1-2-ج معادلة 4-9 (صفحة 4-10)
-        // μmin = max(0.225√fcu/fy, 1.1/fy, floor) — floors: 0.25% mild (fy≤280), 0.15% fcu≤30 / 0.18% fcu≥40 high-grade (linear between)
-        fun minFootingSteelRatio(fcu: Double, fy: Double): Double =
-            maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, ECPBeam.muMinFloor(fcu, fy))
+        // حد ادنى نسبة التسليح في القواعد ECP 203-2025 البند 4-2-1-2-ج معادلة 4-9. The rule itself is
+        // [EcpMinSteel.ratioEq49]: Eq 4-9 with the clause's floors (0.25% mild; 0.15% at fcu <= 30,
+        // 0.18% at fcu >= 40, linear between), read here as one ratio on b x d.
+        fun minFootingSteelRatio(fcu: Double, fy: Double): Double = EcpMinSteel.ratioEq49(fcu, fy)
         // أقل سماكة للقواعد ECP 203
         private const val MIN_THICKNESS = 300.0 // mm (ECP 203-2025 6-7-1 item 5, printed; pile caps 400 mm)
     }

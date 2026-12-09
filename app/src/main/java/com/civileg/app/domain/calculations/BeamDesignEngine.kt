@@ -455,6 +455,8 @@ object BeamDesignEngine {
 
         // Min/Max reinforcement
         val asMinVal = when(code) {
+            // ECP 203-2025 Eq 4-9 through the one definition; the ACI/SBC line below is their own
+            // clause (9.6.1.2) and does not move.
             DesignCode.ECP -> EcpMinSteel.beamArea(fcu, fy, b, d)
             else -> max(0.25 * sqrt(fcu * 0.8) / fy, 1.4 / fy) * b * d
         }
