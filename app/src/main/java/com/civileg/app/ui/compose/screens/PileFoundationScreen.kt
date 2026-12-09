@@ -789,10 +789,16 @@ fun PileFoundationScreen(
                         ResultRow(stringResource(R.string.pile_shaft_res), "${"%.1f".format(capacity.shaftResistance)} kN")
                         ResultRow(stringResource(R.string.pile_end_bearing), "${"%.1f".format(capacity.endBearingResistance)} kN")
                         ResultRow(stringResource(R.string.pile_fos), "${"%.1f".format(capacity.fs)}")
-                        ResultRow(stringResource(R.string.pile_load_per_pile), "${"%.1f".format(res.axialLoad / res.numberOfPiles)} kN")
+                        // PILE-LOAD-1: two numbers for one quantity was the defect. The card names both - the
+                        // average the group rows use, and the governing pile the axial check is made against -
+                        // and the design axial is the governing pile plus its own dragload, the number the safety
+                        // card and the sheet check. The average is never the design basis.
+                        val perPile = PilePerPileLoads.of(res)
+                        ResultRow(stringResource(R.string.pile_load_per_pile), "${"%.1f".format(perPile.averageKn)} kN")
+                        ResultRow(stringResource(R.string.pile_governing_pile_load), "${"%.1f".format(perPile.governingKn)} kN")
                         if (res.negativeSkinFriction > 0.01) {
-                            ResultRow(stringResource(R.string.pile_dragload), "${"%.1f".format(res.negativeSkinFriction)} kN")
-                            ResultRow(stringResource(R.string.pile_design_axial), "${"%.1f".format(res.axialLoad / res.numberOfPiles + res.negativeSkinFriction)} kN")
+                            ResultRow(stringResource(R.string.pile_dragload), "${"%.1f".format(perPile.dragloadKn)} kN")
+                            ResultRow(stringResource(R.string.pile_design_axial), "${"%.1f".format(perPile.designAxialKn)} kN")
                         }
                     }
                 }

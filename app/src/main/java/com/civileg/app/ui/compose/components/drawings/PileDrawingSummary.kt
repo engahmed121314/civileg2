@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.components.drawings
 
 import com.civileg.app.domain.PileDesignResult
+import com.civileg.app.domain.PilePerPileLoads
 import com.civileg.app.domain.entities.GenericSafetyCheck
 
 /**
@@ -25,11 +26,10 @@ fun pileDrawingSummary(result: PileDesignResult): DrawingResultSummary {
     // printed demand divided by the printed allowable reproduces the printed ratio (959.209 / 207.345
     // = 4.62615). governingPileLoadKn is 0 on a result assembled without the distribution - a caller
     // that builds a PileDesignResult by hand - and there the average is the only per-pile load known.
-    val averageLoadPerPile = result.axialLoad / result.numberOfPiles
-    val loadPerPile = if (result.governingPileLoadKn > 0.0) result.governingPileLoadKn else averageLoadPerPile
+    val perPile = PilePerPileLoads.of(result)
     // PILE-02: same allowable the engine verdict uses (group capacity, block failure included, per pile).
     val allowablePerPile = result.groupResult.groupCapacity / result.numberOfPiles
-    val axialDemandPerPile = loadPerPile + result.negativeSkinFriction
+    val axialDemandPerPile = perPile.designAxialKn
     // PILE-C2 (pile-02 form): the app's own rule, with no ECP cite - at or below 3D spacing this page
     // treats the cap as a stocky element and its shear rows are omitted (the plain strut-and-tie note
     // rides in the warnings the sheet prints).

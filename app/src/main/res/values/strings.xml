@@ -720,7 +720,8 @@
     <string name="pile_allowable_cap">Allowable Capacity</string>
     <string name="pile_shaft_res">Shaft Resistance</string>
     <string name="pile_end_bearing">End Bearing</string>
-    <string name="pile_load_per_pile">Load / Pile</string>
+    <string name="pile_load_per_pile">Load per pile (average)</string>
+    <string name="pile_governing_pile_load">Governing pile load</string>
     <string name="pile_group_eff_card">Group Efficiency</string>
     <string name="pile_indiv_cap">Individual Capacity</string>
     <string name="pile_group_cap">Group Capacity</string>
