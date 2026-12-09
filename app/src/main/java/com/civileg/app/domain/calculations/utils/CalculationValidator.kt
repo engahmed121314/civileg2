@@ -353,8 +353,11 @@ object CalculationValidator {
             else -> 0.0
         }
 
-        // Logic check: if reported DL is significantly lower than self-weight
-        if (reportedDL > 0 && reportedDL < selfWeight * 0.95) {
+        // Logic check: if reported DL is significantly lower than self-weight. A slab is the exception: its own
+        // weight is exact (t x 25), not an estimate from assumed dimensions, and the sentence printed for it says
+        // a total cannot sit below the slab's own weight. The comparison has to mean exactly that.
+        val tolerance = if (memberType == "SLAB") 1.0 else 0.95
+        if (reportedDL > 0 && reportedDL < selfWeight * tolerance) {
             // A slab warning has to carry the comparison, not a caution: the design runs on the dead
             // load as entered, so the engineer checks the entered value against the slab's own weight.
             when (memberType) {

@@ -32,7 +32,9 @@ class SlabAdvancedClosedInvariantTest {
         Case("one-way solid", lx = 2.5, ly = 7.0),
         Case("thick two-way solid", ts = 250.0, lx = 6.0, ly = 7.5, dead = 8.0),
         Case("hordi", type = CalculatorEngine.SlabType.HOLLOW_BLOCK, ts = 250.0, lx = 6.0, ly = 7.0),
-        Case("waffle", type = CalculatorEngine.SlabType.WAFFLE, ts = 300.0, lx = 7.0, ly = 8.0)
+        // A waffle panel's own weight is the full depth: 300 mm is 7.5 kN/m2. Its typed total therefore has to
+        // sit above that, which 6.0 does not - that input is impossible and is tested on its own below.
+        Case("waffle", type = CalculatorEngine.SlabType.WAFFLE, ts = 300.0, lx = 7.0, ly = 8.0, dead = 9.0)
     )
 
     private fun call(code: DesignCode, c: Case, deadIncludesSelfWeight: Boolean?) = runCatching {
@@ -67,6 +69,19 @@ class SlabAdvancedClosedInvariantTest {
                 }
             }
         }
+    }
+
+    /** A total below the panel's own weight cannot be designed, and the refusal still reports what it was given. */
+    @Test fun aTotalBelowThePanelsOwnWeightIsRefusedAndStillReportsTheFigure() {
+        val c = Case("waffle below its own weight", type = CalculatorEngine.SlabType.WAFFLE, ts = 300.0, dead = 6.0)
+        val r = call(DesignCode.ECP, c, true).getOrThrow()
+        assertTrue("a total below the panel's own weight must not design", !r.isSafe)
+        assertEquals("the refusal reports the total it was given, not zero", 6.0, r.deadLoadUsedKnM2, 1e-9)
+        assertEquals("and the panel's own weight it was compared with", 7.5, r.slabSelfWeightKnM2, 1e-9)
+        assertTrue(
+            "the refusal has to name the comparison that failed",
+            r.suggestions.any { it.contains("below this panel's own weight") }
+        )
     }
 
     @Test fun theSwitchAddsTheSlabsOwnWeightAndNothingElse() {

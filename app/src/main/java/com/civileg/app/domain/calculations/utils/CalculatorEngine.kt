@@ -2497,11 +2497,13 @@ class CalculatorEngine @Inject constructor(
             }
         }
 
+        // One number for the whole page: what the design runs on, and what the page prints. Both are computed
+        // before the try so a refused design still reports the figures it was asked to use, not zeros.
+        val ownWeightKnM2 = slabSelfWeightKnM2(ts)
+        val deadLoadUsed = if (deadIncludesSelfWeight) deadLoad else deadLoad + ownWeightKnM2
+
         return try {
             val domainCode = code
-            // One number for the whole page: what the design runs on, and what the page prints.
-            val ownWeightKnM2 = slabSelfWeightKnM2(ts)
-            val deadLoadUsed = if (deadIncludesSelfWeight) deadLoad else deadLoad + ownWeightKnM2
             
             if (type == SlabType.HOLLOW_BLOCK) {
                 val hordiDesign = CalculationFactory.getHordiSlabDesign(domainCode)
@@ -2575,6 +2577,15 @@ class CalculatorEngine @Inject constructor(
             }
 
             if (type == SlabType.WAFFLE) {
+                // The panel's own weight is exact and is part of any total, so a typed total below it is
+                // impossible input rather than a superimposed load of zero. Say that here, instead of handing the
+                // waffle engine a negative dead load, which it refuses with a message about a parameter the
+                // engineer never typed.
+                require(deadLoadUsed >= ownWeightKnM2) {
+                    "The typed total dead load ${"%.2f".format(deadLoadUsed)} kN/m2 is below this panel's own " +
+                        "weight ${"%.2f".format(ownWeightKnM2)} kN/m2 (${"%.0f".format(ts)} mm x 25 kN/m3). " +
+                        "A total includes the panel, so it cannot sit below it: check the figure."
+                }
                 val waffleDesign = CalculationFactory.getWaffleSlabDesign(domainCode)
 
                 val waffleInput = WaffleSlabDesign.WaffleSlabInput(
@@ -2887,6 +2898,8 @@ class CalculatorEngine @Inject constructor(
         } catch (e: Exception) {
             // ADR-010: لا تُرجع isSafe=true عند الفشل — loud failure, no silent safe
             SlabResult(thickness = ts, isSafe = false, code = code, type = type,
+                deadLoadUsedKnM2 = deadLoadUsed, slabSelfWeightKnM2 = ownWeightKnM2,
+                deadIncludesSelfWeight = deadIncludesSelfWeight,
                 suggestions = listOf("Calculation failed: ${e.message?.take(200) ?: "Unknown error"} / فشل الحساب"))
         }
     }
