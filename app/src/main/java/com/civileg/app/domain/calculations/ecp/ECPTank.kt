@@ -709,6 +709,14 @@ class ECPTank : TankDesign {
     internal fun betaCrTabulated(fy: Double): Boolean = fy == 240.0 || fy == 350.0 || fy == 420.0
 
     /** betaCr for a tabulated fy only. Any other fy returns 1.0 (no crack-control reduction, indicative: the fy applicability check fails). */
+    /**
+     * betaCr for a tabulated fy only. Any other fy returns 1.0 (no crack-control reduction, indicative: the fy applicability check fails).
+     *
+     * The rows are steps on a maximum bar diameter, so a bar takes the first row whose diameter covers it. A bar above the
+     * largest row (32 mm in both tables) has no row at all and is refused rather than given the last row's value: the print
+     * gives no beta there, and a borrowed one would lower the steel. Latent today - the flexure loop only tries 12 to 25 mm -
+     * and refused anyway so it cannot become a silent value later.
+     */
     internal fun betaCr(dia: Double, fy: Double): Double {
         val rows: List<Pair<Double, Double>> = when (fy) {
             240.0 -> listOf(16.0 to 1.00, 20.0 to 0.84, 32.0 to 0.69)
@@ -716,7 +724,12 @@ class ECPTank : TankDesign {
             420.0 -> listOf(10.0 to 0.92, 12.0 to 0.83, 18.0 to 0.75, 22.0 to 0.67, 25.0 to 0.58, 32.0 to 0.50)
             else -> return 1.0
         }
-        return (rows.firstOrNull { it.first >= dia } ?: rows.last()).second
+        val row = rows.firstOrNull { it.first >= dia }
+            ?: throw IllegalArgumentException(
+                "beta_cr has no row for a ${dia.toInt()} mm bar: the tables stop at ${rows.last().first.toInt()} mm, " +
+                    "and a value from the last row would be a beta the print does not give"
+            )
+        return row.second
     }
 
     internal class FlexureDesign(
