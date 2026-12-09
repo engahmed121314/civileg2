@@ -181,7 +181,10 @@ class ECPShearWall : ShearWallDesign {
         val unassessed = mutableListOf<String>()
         // The same sentence the flexure row carries, word for word: the page prints one statement per fact, and
         // this entry exists to keep the verdict short of safe, not to be a second copy on the screen.
-        if (flex == null) unassessed.add(flexReason)
+        // flexureFor returns its reason only when it could not form the capacity (the second element is null on the
+        // formed path), so the list takes it only when it exists: a blank string where a clause belongs is the same
+        // defect as a placeholder, one step quieter. The row keeps its nullable reason and prints nothing without one.
+        if (flex == null && flexReason != null) unassessed.add(flexReason)
         if (input.wallType == WallType.ORDINARY) {
             // ECP 203-2025 prints no shear strength clause for a reinforced ordinary wall: 6-5-2 sets
             // minimum steel only, and the wall shear equation (6-8-3-5) is the seismic shear wall rule.
