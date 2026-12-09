@@ -1471,7 +1471,14 @@ object ElementDxfDrawings {
     }
 
     /** One strip band of a raft: tag, position across the raft, width, and the calc's bars of the bottom and top mats. */
-    data class RaftBand(val tag: String, val alongX: Boolean, val startMm: Double, val widthMm: Double, val bottom: SheetBar, val top: SheetBar)
+    /**
+     * One strip of the raft sheet. [bottomSplicesMm] and [topSplicesMm] are splice centres from the bar start, empty when
+     * no stock length was entered and nothing is cut; the sheet marks them with a tick on the bar they belong to.
+     */
+    data class RaftBand(
+        val tag: String, val alongX: Boolean, val startMm: Double, val widthMm: Double, val bottom: SheetBar, val top: SheetBar,
+        val bottomSplicesMm: List<Double> = emptyList(), val topSplicesMm: List<Double> = emptyList()
+    )
 
     /**
      * Raft detailing sheet: plan with every band's bottom bars at their true spacing, circled bar marks tied to the schedule,
@@ -1518,6 +1525,9 @@ object ElementDxfDrawings {
             ex.hLine(coverMm, yt, widthMm - coverMm, "REBAR")
             barMark(ex, coverMm + th * 1.2, yb + th * 1.1, markOf[xb.tag + "B"].toString(), th)
             barMark(ex, coverMm + th * 1.2, yt - th * 0.2, markOf[xb.tag + "T"].toString(), th)
+            // Splice ticks on the bars they belong to: the cut is at these centres, lap either side.
+            xb.bottomSplicesMm.forEach { c -> ex.vLine(coverMm + c, yb - th * 0.9, yb + th * 0.9, "REBAR") }
+            xb.topSplicesMm.forEach { c -> ex.vLine(coverMm + c, yt - th * 0.9, yt + th * 0.9, "REBAR") }
             yBands.forEach { cb ->
                 val gap = if (cb.bottom.count > 1) (cb.widthMm - 2 * coverMm) / (cb.bottom.count - 1) else 0.0
                 var i = 0
@@ -1542,6 +1552,8 @@ object ElementDxfDrawings {
             ex.hLine(coverMm, tt, lengthMm - coverMm, "REBAR")
             barMark(ex, coverMm + th * 1.2, bb + th * 1.1, markOf[yb.tag + "B"].toString(), th)
             barMark(ex, coverMm + th * 1.2, tt - th * 0.2, markOf[yb.tag + "T"].toString(), th)
+            yb.bottomSplicesMm.forEach { c -> ex.hLine(coverMm + c - th * 0.9, bb, coverMm + c + th * 0.9, "REBAR") }
+            yb.topSplicesMm.forEach { c -> ex.hLine(coverMm + c - th * 0.9, tt, coverMm + c + th * 0.9, "REBAR") }
             xBands.forEach { cb ->
                 val gap = if (cb.bottom.count > 1) (cb.widthMm - 2 * coverMm) / (cb.bottom.count - 1) else 0.0
                 var i = 0
@@ -1569,6 +1581,7 @@ object ElementDxfDrawings {
                 ex.hLine(coverMm, b.startMm + coverMm + i * gap, widthMm - coverMm, "REBAR")
                 i += thinStep(b.bottom.count)
             }
+            b.bottomSplicesMm.forEach { c -> ex.vLine(coverMm + c, b.startMm + coverMm, b.startMm + b.widthMm - coverMm, "REBAR") }
             barMark(ex, coverMm + th * 1.2, b.startMm + coverMm + th * 1.1, markOf[b.tag + "B"].toString(), th)
             ex.addText(coverMm + th * 2.8, b.startMm + coverMm + th * 0.3, "${b.tag} BOTTOM ${barCallout(b.bottom)}", th * 0.8, "TEXT")
         }
@@ -1579,6 +1592,7 @@ object ElementDxfDrawings {
                 ex.vLine(b.startMm + coverMm + i * gap, coverMm, lengthMm - coverMm, "REBAR")
                 i += thinStep(b.bottom.count)
             }
+            b.bottomSplicesMm.forEach { c -> ex.hLine(b.startMm + coverMm, coverMm + c, b.startMm + b.widthMm - coverMm, "REBAR") }
             barMark(ex, b.startMm + b.widthMm - coverMm - th * 1.2, lengthMm - coverMm - th * 0.4, markOf[b.tag + "B"].toString(), th)
             ex.addText(b.startMm + coverMm + th * 0.3, lengthMm - coverMm - th * 1.6, "${b.tag} BOTTOM ${barCallout(b.bottom)}", th * 0.8, "TEXT")
         }

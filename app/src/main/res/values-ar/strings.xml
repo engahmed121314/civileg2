@@ -3620,6 +3620,7 @@
     <string name="raft_concrete_volume">حجم الخرسانة</string>
     <string name="raft_steel_weight">وزن الحديد (تقدير)</string>
     <string name="raft_steel_weight_includes_laps">وزن الحديد (شامل وصلات التراكب)</string>
+    <string name="raft_boq_steel_includes_laps">شامل وصلات التراكب</string>
     <string name="raft_punching">قص الاختراق</string>
     <string name="raft_strips">الشرائح (تسليح لكل متر عرض)</string>
     <string name="raft_bottom_top">سفلي / علوي</string>

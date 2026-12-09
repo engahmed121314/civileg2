@@ -3617,6 +3617,7 @@
     <string name="raft_concrete_volume">Concrete volume</string>
     <string name="raft_steel_weight">Steel weight (estimate)</string>
     <string name="raft_steel_weight_includes_laps">Steel weight (includes lap splices)</string>
+    <string name="raft_boq_steel_includes_laps">includes lap splices</string>
     <string name="raft_punching">Punching shear</string>
     <string name="raft_strips">Strips (steel per metre width)</string>
     <string name="raft_bottom_top">Bottom / top</string>

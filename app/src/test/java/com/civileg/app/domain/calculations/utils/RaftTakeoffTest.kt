@@ -49,4 +49,16 @@ class RaftTakeoffTest {
         assertTrue(RaftTakeoff.cutNotCalculated(input))
         assertTrue(!RaftTakeoff.cutNotCalculated(stock))
     }
+
+    @Test fun theSheetGetsTheSpliceCentresOnlyWhenABarIsCut() {
+        val res = RaftFoundationEngine.design(input)
+        val len = 6000.0 - 2 * res.coverMm
+        // No stock length: nothing is cut, so there is nothing to mark.
+        assertTrue(RaftTakeoff.spliceCentres(input, len, 16.0, false).isEmpty())
+        // A 2 m stock on a 5.9 m bar: the centres are inside the bar and strictly increasing.
+        val centres = RaftTakeoff.spliceCentres(input.copy(stockLengthMm = 2000.0), len, 16.0, false)
+        assertTrue(centres.isNotEmpty())
+        assertTrue(centres.all { it > 0.0 && it < len })
+        assertEquals(centres.sorted(), centres)
+    }
 }

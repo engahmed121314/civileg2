@@ -50,17 +50,26 @@ object RaftTakeoff {
         return StockSplice.stockSplit(len, db, input.fy, if (ecp) input.fcu else 0.0, if (ecp) 0.0 else input.fcu, top, stock)
     }
 
+    /** Splice centres along one band's bars, from the bar start, when a stock length is entered; empty when nothing is cut. */
+    fun spliceCentres(input: RaftFoundationEngine.Input, len: Double, db: Double, top: Boolean): List<Double> =
+        splitOf(input, len, db, top)?.spliceCentres ?: emptyList()
+
     /**
      * True while no stock length is entered. The page and the schedule print R.string.raft_cut_not_calculated for it,
      * so the sentence lives in the string resources and not here.
      */
     fun cutNotCalculated(input: RaftFoundationEngine.Input): Boolean = input.stockLengthMm == null
 
-    fun boq(input: RaftFoundationEngine.Input, res: RaftFoundationEngine.Result, mark: String = "Raft"): List<BoqRow> {
+    /**
+     * [steelNote] travels with the steel row, so the reader knows what the weight includes without opening the schedule.
+     * The caller supplies it in the user's language; this object issues no sentences of its own.
+     */
+    fun boq(input: RaftFoundationEngine.Input, res: RaftFoundationEngine.Result, mark: String = "Raft", steelNote: String? = null): List<BoqRow> {
         val edgeFormwork = 2.0 * (input.raftWidthMm + input.raftLengthMm) * input.thicknessMm / 1e6
+        val steelDescription = "Reinforcement steel - $mark" + (steelNote?.let { ", $it" } ?: "")
         return listOf(
             BoqRow("1", "Concrete - $mark", "m3", res.concreteVolumeM3),
-            BoqRow("2", "Reinforcement steel - $mark", "kg", bbs(input, res).sumOf { it.totalWeightKg }),
+            BoqRow("2", steelDescription, "kg", bbs(input, res).sumOf { it.totalWeightKg }),
             BoqRow("3", "Formwork - raft edges", "m2", edgeFormwork)
         )
     }

@@ -17,7 +17,10 @@ class RaftStockStringsTest {
     private fun value(xml: File, key: String): String? =
         Regex("<string name=\"$key\">(.*?)</string>").find(xml.readText())?.groupValues?.get(1)
 
-    private val keys = listOf("raft_stock_length_optional", "raft_cut_not_calculated", "raft_steel_weight_includes_laps")
+    private val keys = listOf(
+        "raft_stock_length_optional", "raft_cut_not_calculated",
+        "raft_steel_weight_includes_laps", "raft_boq_steel_includes_laps"
+    )
 
     @Test
     fun bothLanguagesCarryTheStockLengthStrings() {
