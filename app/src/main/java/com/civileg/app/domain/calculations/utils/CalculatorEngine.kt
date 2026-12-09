@@ -457,7 +457,14 @@ class CalculatorEngine @Inject constructor(
         /** Explicit three-state status for storage and lists: a false "safe" flag alone cannot tell a known failure from an incomplete assessment. */
         val assessment: SlabAssessment
             get() = when {
-                !isSafe -> SlabAssessment.FAIL
+                // An assessed check that failed is a failure, and only that is. A result whose engine produced no
+                // design at all (the ACI and SBC waffle paths) reports assessedFailure = false with isSafe = false,
+                // and it must not read as a failed design: nothing was attempted, so nothing failed.
+                assessedFailure == true -> SlabAssessment.FAIL
+                // Legacy payloads did not carry assessedFailure. A stored false isSafe keeps the meaning it had when
+                // it was written, so it still reads as FAIL rather than being downgraded on reopen.
+                !isSafe && assessedFailure == null -> SlabAssessment.FAIL
+                !isSafe -> SlabAssessment.NOT_ATTEMPTED
                 !serviceabilityAssessed -> SlabAssessment.INCOMPLETE
                 else -> SlabAssessment.COMPLETE
             }
@@ -467,7 +474,11 @@ class CalculatorEngine @Inject constructor(
     }
 
     /** FAIL = a computed check fails (outranks everything); INCOMPLETE = every computed check passes but a required check is not assessed; COMPLETE = all required checks done and passing. */
-    enum class SlabAssessment { COMPLETE, INCOMPLETE, FAIL }
+    /** COMPLETE = every computed check passed and serviceability was assessed; INCOMPLETE = work was attempted and
+     *  some checks did not run; FAIL = an assessed check failed; NOT_ATTEMPTED = the engine produced no design, so
+     *  there is nothing to pass or fail. NOT_ATTEMPTED is a distinct state on purpose: a design nobody attempted is
+     *  not the same fact as one where some checks ran, and a list must be able to tell them apart without prose. */
+    enum class SlabAssessment { COMPLETE, INCOMPLETE, FAIL, NOT_ATTEMPTED }
 
     @Parcelize
     data class StairResult(
@@ -2587,6 +2598,9 @@ class CalculatorEngine @Inject constructor(
                     steelWeight = steelW,
                     cost = costVal,
                     serviceabilityAssessed = false,
+                    // The ACI and SBC waffle engines produce no panel design; the ECP one does. Report that honestly
+                    // so the verdict reader can tell "nothing attempted" from "a check failed".
+                    assessedFailure = if (waffleResult.assessed) !waffleResult.isSafe else false,
                     warnings = waffleResult.warnings,
                     safetyChecks = waffleResult.safetyChecks.map {
                         DesignSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, direction = it.direction)
