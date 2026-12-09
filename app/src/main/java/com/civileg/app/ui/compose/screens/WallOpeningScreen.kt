@@ -55,6 +55,7 @@ import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.ui.compose.components.CodeSelectorChips
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.DesignInputField
+import com.civileg.app.ui.compose.components.common.BoundedInputField
 import com.civileg.app.ui.compose.components.DesignResultRow
 import com.civileg.app.ui.compose.components.DesignSectionHeader
 import com.civileg.app.ui.compose.components.DesignStatusBanner
@@ -303,14 +304,35 @@ fun WallOpeningScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DesignInputField(
-                        value = openingOffsetLeftMm,
-                        label = stringResource(R.string.wo_opening_offset_left),
-                        onValueChange = { openingOffsetLeftMm = it },
-                        modifier = Modifier.weight(1f),
-                        isError = validation.errors.containsKey(Field.OFFSET_LEFT),
-                        supportingText = validation.errors[Field.OFFSET_LEFT]
-                    )
+                    // The offset is the one input on this page whose floor and ceiling are both real and both
+                    // the page's own: zero puts the opening at the left end, and the opening has to finish
+                    // inside the wall, so the ceiling is the wall length minus the opening width. Both are
+                    // computed from what is typed above; when either is not a number yet there is no ceiling
+                    // to state, and the field falls back to a plain one rather than quoting a guess.
+                    val wallLen = wallLengthMm.trim().toDoubleOrNull()
+                    val openW = openingWidthMm.trim().toDoubleOrNull()
+                    val maxOffset = if (wallLen != null && openW != null && wallLen > openW) wallLen - openW else null
+                    if (maxOffset != null) {
+                        BoundedInputField(
+                            value = openingOffsetLeftMm,
+                            label = stringResource(R.string.wo_opening_offset_left),
+                            min = 0.0,
+                            max = maxOffset,
+                            unit = "mm",
+                            onValueChange = { openingOffsetLeftMm = it },
+                            modifier = Modifier.weight(1f),
+                            issue = validation.errors[Field.OFFSET_LEFT]
+                        )
+                    } else {
+                        DesignInputField(
+                            value = openingOffsetLeftMm,
+                            label = stringResource(R.string.wo_opening_offset_left),
+                            onValueChange = { openingOffsetLeftMm = it },
+                            modifier = Modifier.weight(1f),
+                            isError = validation.errors.containsKey(Field.OFFSET_LEFT),
+                            supportingText = validation.errors[Field.OFFSET_LEFT]
+                        )
+                    }
                     DesignInputField(
                         value = coverMm,
                         label = stringResource(R.string.wo_cover),
