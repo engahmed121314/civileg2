@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.PanelType
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.calculations.slab.EcpStripServiceability
 import com.civileg.app.domain.entities.*
@@ -69,7 +70,7 @@ class ECPAdvancedSlab {
         // thinner there (d from the slab's own depth) and the loaded perimeter is the drop's plan size. The solid-slab
         // page checks both under ECP 203-2025 4-2-2-3; this page has to as well, or a drop result reads as having
         // checked a section it never looked at.
-        val dropEdge = if (slabType is SlabType.FlatSlab) checkPunchingOutsideDrop(slabType, fcu, totalLoad) else null
+        val dropEdge = if (slabType is SlabType.FlatSlab) checkPunchingOutsideDrop(slabType, fcu, fy, totalLoad) else null
         // A refusal is not a failed check: it travels in the structured missing-input field the verdict readers
         // use, so it cannot be read as "the slab failed" and cannot be lost among ordinary warnings.
         val flexureFinal = if (dropEdge?.refusal == null) flexureResult else flexureResult.copy(
@@ -340,7 +341,7 @@ class ECPAdvancedSlab {
      * cites for the same section). d there is the slab's own depth, not the drop's, and the loaded perimeter is the
      * drop's plan size. dropPanelSize is a single square value on this page, so it is used in both directions.
      */
-    private fun checkPunchingOutsideDrop(slab: SlabType.FlatSlab, fcu: Double, qu: Double): DropEdgeCheck {
+    private fun checkPunchingOutsideDrop(slab: SlabType.FlatSlab, fcu: Double, fy: Double, qu: Double): DropEdgeCheck {
         val dOut = slab.thickness - 20.0 - 10.0
         if (dOut <= 0.0) {
             return DropEdgeCheck(
@@ -362,21 +363,25 @@ class ECPAdvancedSlab {
         }
         val panelAreaM2 = slab.panelLength * slab.panelWidth
         val insideAreaM2 = (slab.dropPanelSize + dOut) * (slab.dropPanelSize + dOut) / 1e6
-        if (panelAreaM2 <= insideAreaM2) {
-            return DropEdgeCheck(
-                result = null,
-                refusal = String.format(
-                    java.util.Locale.US,
-                    "Punching at the drop edge: the entered panel %.2f m2 does not exceed the area inside the drop-edge perimeter %.2f m2 (drop %.0f mm, d = %.0f mm), so no demand can be formed and the check is refused / مساحة البلاطة %.2f م2 لا تتجاوز المساحة داخل محيط حد لوحة السقوط %.2f م2، لذلك لا يمكن تكوين قوة اختراق والفحص مرفوض",
-                    panelAreaM2, insideAreaM2, slab.dropPanelSize, dOut, panelAreaM2, insideAreaM2
-                ),
-                notes = emptyList()
-            )
+        // One refusal, one wording: the same function the solid-slab page uses decides whether this section can be
+        // formed, so the two pages cannot describe the same refusal differently (ECP 203-2025 4-2-2-3).
+        dropEdgeRefusal(panelAreaM2, insideAreaM2, slab.dropPanelSize, dOut)?.let { refusal ->
+            return DropEdgeCheck(result = null, refusal = refusal, notes = emptyList())
         }
         val vu = qu * (panelAreaM2 - insideAreaM2)                  // kN, panel less the load inside the perimeter
         val bo = 4.0 * (slab.dropPanelSize + dOut)                  // mm, d/2 outside the drop edge
-        val capacity = 0.316 * sqrt(fcu / 1.5)                      // MPa, same expression as the column section
-        val vc = capacity * bo * dOut / 1000.0                      // kN
+        // The capacity comes from the shared engine the solid-slab page uses, so the two pages cannot drift apart on
+        // the section both of them check (ECP 203-2025 4-2-2-3). A 24 mm cover reproduces this page's own d = h - 30 mm
+        // (20 mm cover plus a 10 mm half-bar), so the section is the one this page described before this change; what
+        // changes is only where the capacity comes from. bo is 4 x (drop + d) on both routes for a square drop on an
+        // interior panel.
+        val shared = ECPFlatSlab().punchingCheck(
+            vu = vu, fcu = fcu, fy = fy,
+            slabThickness = slab.thickness, dropThickness = 0.0,
+            columnWidth = slab.dropPanelSize, columnDepth = slab.dropPanelSize,
+            cover = 24.0, panelType = PanelType.INTERIOR, edgeOffsetMm = null
+        )
+        val vc = shared.vc
         val util = if (vc > 0.0) vu / vc else Double.POSITIVE_INFINITY
         val isSafe = vu <= vc
         val notes = mutableListOf<String>()

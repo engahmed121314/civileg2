@@ -423,8 +423,6 @@ class ECPFlatSlab : FlatSlabDesign {
                     fsT("المقطع الخارجي على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b، Fig 4-14): bo = %.0f mm، السعة = %.1f kN مقابل Vu = %.1f kN -> %s",
                         "Outer section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): bo = %.0f mm, capacity = %.1f kN against Vu = %.1f kN -> %s"),
                     outerBo, outerVc, punchingResult.vu, outerStatus))
-            } else {
-                codeNotes.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14): NOT ASSESSED (غير مُقيَّم)", "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): NOT ASSESSED"))
             }
             val positionNote = when (input.panelType) {
                 PanelType.INTERIOR -> fsT("عمود داخلي: المقطع الخارجي مضلّع بأربعة رؤوس على d/2 بعد أطراف الأذرع", "Interior column: the outer outline is the four-vertex polygon d/2 beyond the arm ends")
@@ -472,19 +470,28 @@ class ECPFlatSlab : FlatSlabDesign {
         if (dropOk) {
             val dOut = input.slabThickness - input.clearCover - ASSUMED_BAR_DIA / 2.0
             val inside = (input.dropSizeX + dOut) / 1000.0 * (input.dropSizeY + dOut) / 1000.0
-            val vuOut = max(0.0, (q - wu * inside * share)) * betaM
-            val outer = punchingCheck(
-                vu = vuOut, fcu = input.fcu, fy = input.fy,
-                slabThickness = input.slabThickness, dropThickness = 0.0,
-                columnWidth = input.dropSizeX, columnDepth = input.dropSizeY,
-                cover = input.clearCover, panelType = input.panelType, edgeOffsetMm = input.edgeOffsetMm
-            )
-            outerOk = outer.isSafe && !outer.needsReinforcement
-            safetyChecks.add(SafetyCheckItem("Punching outside drop panel", outer.vu, outer.vc, "kN", outerOk))
-            codeNotes.add(String.format(
-                fsT("الثقب خارج لوحة السقوط: Vu=%.1f kN (Q ناقص الحمل داخل محيط d/2، x beta)، Vc=%.1f kN، bo=%.0f mm، d=%.0f mm -> %s", "Punching outside drop: Vu=%.1f kN (Q less load inside the d/2 perimeter, x beta), Vc=%.1f kN, bo=%.0f mm, d=%.0f mm -> %s"),
-                outer.vu, outer.vc, outer.bo, outer.d, if (outerOk) "OK" else fsT("FAIL (يجب زيادة سماكة البلاطة أو أبعاد لوحة السقوط؛ لا تُوفَّر مسامير القص خارج لوحة السقوط)", "FAIL (slab thickness or drop size must increase; studs not provided outside the drop)")))
-            if (!outerOk) warn(warnList, "فشل القص الثاقب خارج لوحة السقوط (المقطع الحرج الثاني، ECP 203-2025 4-2-2-3): كبّر لوحة السقوط أو زِد سماكة البلاطة", "Punching shear FAILED outside the drop panel (second critical section, ECP 203-2025 4-2-2-3): enlarge the drop or thicken the slab")
+            // A demand can only be formed when the panel is larger than the area inside the perimeter d/2
+            // outside the drop edge. When it is not, the subtraction goes negative and max(0.0, ...) used to turn a
+            // section that was never formed into a passing row with zero demand. It is refused instead, naming the
+            // clause the section belongs to (ECP 203-2025 4-2-2-3).
+            val refusalOut = dropEdgeRefusal(lxM * lyM, inside, input.dropSizeX, dOut)
+            if (refusalOut != null) {
+                codeNotes.add(refusalOut)
+            } else {
+                val vuOut = max(0.0, (q - wu * inside * share)) * betaM
+                val outer = punchingCheck(
+                    vu = vuOut, fcu = input.fcu, fy = input.fy,
+                    slabThickness = input.slabThickness, dropThickness = 0.0,
+                    columnWidth = input.dropSizeX, columnDepth = input.dropSizeY,
+                    cover = input.clearCover, panelType = input.panelType, edgeOffsetMm = input.edgeOffsetMm
+                )
+                outerOk = outer.isSafe && !outer.needsReinforcement
+                safetyChecks.add(SafetyCheckItem("Punching outside drop panel", outer.vu, outer.vc, "kN", outerOk))
+                codeNotes.add(String.format(
+                    fsT("الثقب خارج لوحة السقوط: Vu=%.1f kN (Q ناقص الحمل داخل محيط d/2، x beta)، Vc=%.1f kN، bo=%.0f mm، d=%.0f mm -> %s", "Punching outside drop: Vu=%.1f kN (Q less load inside the d/2 perimeter, x beta), Vc=%.1f kN, bo=%.0f mm, d=%.0f mm -> %s"),
+                    outer.vu, outer.vc, outer.bo, outer.d, if (outerOk) "OK" else fsT("FAIL (يجب زيادة سماكة البلاطة أو أبعاد لوحة السقوط؛ لا تُوفَّر مسامير القص خارج لوحة السقوط)", "FAIL (slab thickness or drop size must increase; studs not provided outside the drop)")))
+                if (!outerOk) warn(warnList, "فشل القص الثاقب خارج لوحة السقوط (المقطع الحرج الثاني، ECP 203-2025 4-2-2-3): كبّر لوحة السقوط أو زِد سماكة البلاطة", "Punching shear FAILED outside the drop panel (second critical section, ECP 203-2025 4-2-2-3): enlarge the drop or thicken the slab")
+            }
         }
         if (!punchingResult.isSafe) {
             warn(warnList, "فشل القص الثاقب (ECP 203-2025 4-2-2-3): زِد السماكة أو أبعاد العمود، أو أضف لوحة سقوط (وأعد فحص مقطعها الخارجي)، أو عدّل التسليح", "Punching shear FAILED (ECP 203-2025 4-2-2-3): increase thickness or column size, add a drop panel (re-check its outer section), or revise reinforcement")
@@ -611,12 +618,10 @@ class ECPFlatSlab : FlatSlabDesign {
         val overallSafe = !knownFail && applicable && !item3bOpen
         val naParts = mutableListOf<String>()
         if (!applicable) naParts.add(fsT("الطريقة التجريبية (ECP 203-2025 6-2-5-5-a) غير قابلة للتطبيق (", "the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (") + notApplicableReasons.joinToString(", ") + fsT("); لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "); strip moments, flexure and deflection are not computed"))
-        if (item3bOpen) naParts.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14) غير مُقيَّم (البند 3-ب)", "the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed"))
         val notAssessedReason = if (!knownFail && naParts.isNotEmpty()) fsT("غير مُقيَّم: ", "Not assessed: ") + naParts.joinToString("; ") else null
         // English mirror for the English-only PDF report (the string above follows the device locale).
         val naPartsEn = mutableListOf<String>()
         if (!applicable) naPartsEn.add("the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (" + notApplicableReasonsEn.joinToString(", ") + "); strip moments, flexure and deflection are not computed")
-        if (item3bOpen) naPartsEn.add("the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed")
         val notAssessedReasonEn = if (!knownFail && naPartsEn.isNotEmpty()) "Not assessed: " + naPartsEn.joinToString("; ") else null
         // Wording: the basis names the member that governs, the same string on the screen and in the report.
         // It never labels the set of checks that ran: a check that cannot be formed is left out of the
@@ -1226,4 +1231,29 @@ class ECPFlatSlab : FlatSlabDesign {
         val gravity = CodeProvisions.forCode(DesignCode.ECP)
         return gravity.loadFactorDead * deadLoad + gravity.loadFactorLive * liveLoad
     }
+}
+
+/**
+ * The one place that decides whether the second critical section at the drop edge can be formed at all.
+ *
+ * The section is the perimeter d/2 outside the drop edge, and its demand is the panel load less the load inside
+ * that perimeter (ECP 203-2025 4-2-2-3, the clause both the solid-slab and the advanced page cite for it). When the
+ * panel is not larger than the area inside the perimeter there is no section to check, and returning null here is
+ * what keeps a caller from printing a passing row for a section it never formed.
+ */
+internal fun dropEdgeRefusal(
+    panelAreaM2: Double,
+    insideAreaM2: Double,
+    dropSizeMm: Double,
+    effectiveDepthMm: Double
+): String? {
+    if (panelAreaM2 > insideAreaM2) return null
+    return String.format(
+        java.util.Locale.US,
+        fsT(
+            "الثقب عند حد لوحة السقوط: مساحة البلاطة %.2f م2 لا تتجاوز المساحة داخل محيط المقطع الحرج الثاني %.2f م2 (لوحة السقوط %.0f mm، d = %.0f mm)، فلا يمكن تكوين قوة اختراق والفحص مرفوض (ECP 203-2025 4-2-2-3)",
+            "Punching at the drop edge: the panel %.2f m2 does not exceed the area inside the drop-edge perimeter %.2f m2 (drop %.0f mm, d = %.0f mm), so no demand can be formed and the check is refused (ECP 203-2025 4-2-2-3)"
+        ),
+        panelAreaM2, insideAreaM2, dropSizeMm, effectiveDepthMm
+    )
 }
