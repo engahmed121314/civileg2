@@ -39,6 +39,12 @@ class PileFoundationViewModel @Inject constructor(
     private val _errorMessage = MutableLiveData<String?>()
     val errorMessage: LiveData<String?> = _errorMessage
 
+    /** Surface an input problem found by the screen; no result is shown and nothing is calculated. */
+    fun reportInputError(message: String) {
+        _result.value = null
+        _error.value = message
+    }
+
 
     var excavationDepthM: Double = 0.0
     var workingSpaceM: Double = 0.5

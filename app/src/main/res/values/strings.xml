@@ -730,6 +730,7 @@
     <string name="pile_ex">ex (m)</string>
     <string name="pile_ey">ey (m)</string>
     <string name="pile_scour">Scour Depth (m)</string>
+    <string name="pile_input_refusal">Check these fields, each needs a number: %1$s. Nothing was calculated and no design is shown.</string>
     <string name="pile_design_button">Design Foundation</string>
     <string name="pile_designing">Designing...</string>
     <string name="pile_safe">Design is SAFE</string>

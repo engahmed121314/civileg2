@@ -727,6 +727,7 @@
     <string name="pile_ex">ex (م)</string>
     <string name="pile_ey">ey (م)</string>
     <string name="pile_scour">عمق النحر (م)</string>
+    <string name="pile_input_refusal">تحقق من هذه الحقول، كل حقل يحتاج رقماً: %1$s. لم يتم حساب شيء ولم يظهر أي تصميم.</string>
     <string name="pile_design_button">تصميم الأساسات العميقة</string>
     <string name="pile_designing">جاري التصميم...</string>
     <string name="pile_safe">التصميم آمن</string>

@@ -43,6 +43,8 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.captureToAndroidBitmap
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.BoqEstimator
+import com.civileg.app.domain.calculations.pile.PileField
+import com.civileg.app.domain.calculations.pile.PileInputCheck
 import com.civileg.app.viewmodel.PileFoundationViewModel
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
@@ -609,56 +611,105 @@ fun PileFoundationScreen(
 
             // ─── DESIGN BUTTON ────────────────────────────────────
             item {
-                val inputValid = axialLoad.toDoubleOrNull()?.let { it > 0 } == true
-                        && pileDiameter.toDoubleOrNull()?.let { it > 0 } == true
-                        && pileLength.toDoubleOrNull()?.let { it > 0 } == true
-                        && fcu.toDoubleOrNull()?.let { it > 0 } == true
-                        && fy.toDoubleOrNull()?.let { it > 0 } == true
-                        && numberOfPiles.toIntOrNull()?.let { it > 0 } == true
-
+                // Every field on the page is required and refused by name when it is not a number. The parse
+                // defaults that used to stand behind these arguments - cu 50 kPa, phi 30, gamma 18, water table
+                // 5 m, embedment 1.5 m, safety factor 3, cap cover 75 mm, column 400x400 - were reachable, because
+                // the button only checked six fields: a cleared soil field designed on a number the app chose and
+                // printed a sheet that looked computed. Now nothing is calculated unless every field the page shows
+                // parses, and the message names the ones that did not.
                 AppButton(
                     label = stringResource(R.string.pile_design_button),
                     onClick = {
-                        if (!inputValid) return@AppButton
-                        viewModel.excavationDepthM = excavationDepth.toDoubleOrNull() ?: 0.0
-                        viewModel.workingSpaceM = workingSpace.toDoubleOrNull() ?: 0.5
-                        viewModel.blindingThicknessM = blindingThickness.toDoubleOrNull() ?: 0.0
+                        val refused = mutableListOf<String>()
+                        // The rules live in PileInputCheck, which is pure Kotlin and tested on the JVM: this page
+                        // keeps the field order and the names, the check keeps what "valid" means.
+                        fun req(labelRes: Int, raw: String, rule: PileField.Rule): Double? {
+                            val v = PileInputCheck.valueOf(PileField(labelRes, raw, rule))
+                            if (v == null) refused += context.getString(labelRes)
+                            return v
+                        }
+                        val nDia = req(R.string.pile_diameter, pileDiameter, PileField.Rule.POSITIVE)
+                        val nLen = req(R.string.pile_length, pileLength, PileField.Rule.POSITIVE)
+                        val nPiles = req(R.string.pile_num_piles, numberOfPiles, PileField.Rule.WHOLE_AT_LEAST_ONE)
+                        val nSpacing = req(R.string.pile_spacing_dia, spacing, PileField.Rule.POSITIVE)
+                        val nAxial = req(R.string.pile_axial_load, axialLoad, PileField.Rule.NON_NEGATIVE)
+                        val nLateral = req(R.string.pile_lateral_load, lateralLoad, PileField.Rule.NON_NEGATIVE)
+                        val nMoment = req(R.string.pile_moment_load, momentLoad, PileField.Rule.NON_NEGATIVE)
+                        val nFcu = req(if (selectedCode == DesignCode.ECP) R.string.pile_fcu else R.string.slab_fc_cylinder_label, fcu, PileField.Rule.POSITIVE)
+                        val nFy = req(R.string.pile_fy_cap, fy, PileField.Rule.POSITIVE)
+                        val nFyp = req(R.string.pile_fy_pile, fyp, PileField.Rule.POSITIVE)
+                        val nGamma = req(R.string.pile_gamma, gammaSoil, PileField.Rule.POSITIVE)
+                        val nWater = req(R.string.pile_water_table, waterTableDepth, PileField.Rule.NON_NEGATIVE)
+                        val nEmbed = req(R.string.pile_embedment, embedmentDepth, PileField.Rule.NON_NEGATIVE)
+                        val nFos = req(R.string.pile_fos, safetyFactor, PileField.Rule.POSITIVE)
+                        val nEx = req(R.string.pile_ex, eccentricityX, PileField.Rule.ANY)
+                        val nEy = req(R.string.pile_ey, eccentricityY, PileField.Rule.ANY)
+                        val nScour = req(R.string.pile_scour, scourDepth, PileField.Rule.NON_NEGATIVE)
+                        val nCapCover = req(R.string.pile_conc_cover, capCover, PileField.Rule.POSITIVE)
+                        val nColW = req(R.string.pile_col_width, columnWidth, PileField.Rule.POSITIVE)
+                        val nColL = req(R.string.pile_col_length, columnLength, PileField.Rule.POSITIVE)
+                        val nExcav = req(R.string.boq_excavation_depth, excavationDepth, PileField.Rule.NON_NEGATIVE)
+                        val nWork = req(R.string.boq_working_space, workingSpace, PileField.Rule.NON_NEGATIVE)
+                        val nBlind = req(R.string.boq_blinding_thickness, blindingThickness, PileField.Rule.NON_NEGATIVE)
+                        // cu is on the page for clay and rock only, phi for sand only. The field that is shown is
+                        // required; the other is passed as absent, never as the text sitting in its box, because
+                        // that text survives a soil switch and would otherwise reach a design it was not typed for.
+                        val strength = PileInputCheck.strengthsFor(
+                            soilType = selectedSoilType,
+                            cuText = cu,
+                            phiText = phi,
+                            cuLabelRes = if (selectedSoilType == SoilType.ROCK) R.string.pile_qu_rock else R.string.pile_cu,
+                            phiLabelRes = R.string.pile_phi
+                        )
+                        if (strength.refused.isNotEmpty()) refused += strength.refused.map { context.getString(it) }
+                        val nCu = strength.cu
+                        val nPhi = strength.phi
+                        if (refused.isNotEmpty()) {
+                            viewModel.reportInputError(context.getString(R.string.pile_input_refusal, refused.joinToString(", ")))
+                            return@AppButton
+                        }
+                        viewModel.excavationDepthM = nExcav!!
+                        viewModel.workingSpaceM = nWork!!
+                        viewModel.blindingThicknessM = nBlind!!
                         calculatedCode = selectedCode
                         viewModel.designPileFoundation(
                             pileType = selectedPileType,
-                            pileDiameter = pileDiameter.toDouble()!!,
-                            pileLength = pileLength.toDouble()!!,
-                            numberOfPiles = numberOfPiles.toInt()!!,
-                            spacing = spacing.toDouble() ?: 3.0,
-                            axialLoad = axialLoad.toDouble()!!,
-                            lateralLoad = lateralLoad.toDoubleOrNull() ?: 0.0,
-                            momentLoad = momentLoad.toDoubleOrNull() ?: 0.0,
-                            fcu = fcu.toDouble()!!,
-                            fy = fy.toDouble()!!,
-                            fyp = fyp.toDoubleOrNull() ?: fy.toDouble()!!,
+                            pileDiameter = nDia!!,
+                            pileLength = nLen!!,
+                            numberOfPiles = nPiles!!.toInt(),
+                            spacing = nSpacing!!,
+                            axialLoad = nAxial!!,
+                            lateralLoad = nLateral!!,
+                            momentLoad = nMoment!!,
+                            fcu = nFcu!!,
+                            fy = nFy!!,
+                            fyp = nFyp!!,
                             soilType = selectedSoilType,
-                            cu = cu.toDoubleOrNull() ?: 50.0,
-                            phi = phi.toDoubleOrNull() ?: 30.0,
-                            gammaSoil = gammaSoil.toDoubleOrNull() ?: 18.0,
-                            waterTableDepth = waterTableDepth.toDoubleOrNull() ?: 5.0,
-                            embedmentDepth = embedmentDepth.toDoubleOrNull() ?: 1.5,
-                            safetyFactor = safetyFactor.toDoubleOrNull() ?: 3.0,
+                            cu = nCu!!,
+                            phi = nPhi!!,
+                            gammaSoil = nGamma!!,
+                            waterTableDepth = nWater!!,
+                            embedmentDepth = nEmbed!!,
+                            safetyFactor = nFos!!,
                             loadCase = selectedLoadCase,
                             pileGroupPattern = selectedPattern,
-                            eccentricityX = eccentricityX.toDoubleOrNull() ?: 0.0,
-                            eccentricityY = eccentricityY.toDoubleOrNull() ?: 0.0,
-                            scourDepth = scourDepth.toDoubleOrNull() ?: 0.0,
-                            capConcreteCover = capCover.toDoubleOrNull() ?: 75.0,
-                            columnWidth = columnWidth.toDoubleOrNull() ?: 400.0,
-                            columnLength = columnLength.toDoubleOrNull() ?: 400.0,
+                            eccentricityX = nEx!!,
+                            eccentricityY = nEy!!,
+                            scourDepth = nScour!!,
+                            capConcreteCover = nCapCover!!,
+                            columnWidth = nColW!!,
+                            columnLength = nColL!!,
                             code = selectedCode,
-                            soilModulusEsMpa = soilModulusEs.toDoubleOrNull() ?: 0.0,
-                            allowableSettlementMm = allowableSettlement.toDoubleOrNull() ?: 0.0,
-                            settlingLayerDepth = settlingLayerDepth.toDoubleOrNull()
+                            // The three settlement fields are the only optional ones on the page: blank means not
+                            // entered, and the engine reports the settlement row as not assessed rather than
+                            // inventing a modulus.
+                            soilModulusEsMpa = soilModulusEs.toDoubleOrNull()?.takeIf { it > 0.0 } ?: 0.0,
+                            allowableSettlementMm = allowableSettlement.toDoubleOrNull()?.takeIf { it > 0.0 } ?: 0.0,
+                            settlingLayerDepth = settlingLayerDepth.toDoubleOrNull()?.takeIf { it > 0.0 }
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isLoading && inputValid,
+                    enabled = !isLoading,
                     loading = isLoading,
                     icon = Icons.Default.Engineering
                 )
