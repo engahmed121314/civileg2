@@ -3938,4 +3938,18 @@
     <string name="steel_anchor_bolt_dia">Bolt diameter (mm)</string>
     <string name="steel_anchor_hole_dia">Hole diameter (mm)</string>
     <string name="slab_no_design_produced">No design produced</string>
+    <string name="hordi_in_dead">Dead load, total (kN/m²)</string>
+    <string name="hordi_in_live">Live load (kN/m²)</string>
+    <string name="hordi_computed_wu">Design load</string>
+    <string name="hordi_computed_moment">Moment per rib</string>
+    <string name="hordi_computed_shear">Shear per rib</string>
+    <string name="hordi_designed_from">Designed from</string>
+    <string name="hordi_from_computed">computed</string>
+    <string name="hordi_from_entry">your entry</string>
+    <string name="hordi_advanced">Advanced</string>
+    <string name="hordi_manual_forces">Use my own moment and shear</string>
+    <string name="hordi_override_marked">Typed M %1$s vs computed %2$s kN.m, typed V %3$s vs computed %4$s kN</string>
+    <string name="hordi_unit_kn_m2">kN/m²</string>
+    <string name="hordi_unit_knm">kN.m</string>
+    <string name="hordi_unit_kn">kN</string>
 </resources>

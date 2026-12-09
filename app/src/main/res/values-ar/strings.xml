@@ -3945,4 +3945,18 @@
     <string name="steel_anchor_bolt_dia">قطر البرغي (mm)</string>
     <string name="steel_anchor_hole_dia">قطر الخرم (mm)</string>
     <string name="slab_no_design_produced">لم يُنتج تصميم</string>
+    <string name="hordi_in_dead">الحمل الميت الكلي (kN/m²)</string>
+    <string name="hordi_in_live">الحمل الحي (kN/m²)</string>
+    <string name="hordi_computed_wu">حمل التصميم</string>
+    <string name="hordi_computed_moment">العزوم لكل عصب</string>
+    <string name="hordi_computed_shear">القص لكل عصب</string>
+    <string name="hordi_designed_from">التصميم بناءً على</string>
+    <string name="hordi_from_computed">المحسوب</string>
+    <string name="hordi_from_entry">مدخلك</string>
+    <string name="hordi_advanced">خيارات متقدمة</string>
+    <string name="hordi_manual_forces">استخدم عزم وقص من عندي</string>
+    <string name="hordi_override_marked">المدخل M %1$s مقابل المحسوب %2$s kN.m، والمدخل V %3$s مقابل %4$s kN</string>
+    <string name="hordi_unit_kn_m2">kN/m²</string>
+    <string name="hordi_unit_knm">kN.m</string>
+    <string name="hordi_unit_kn">kN</string>
 </resources>
