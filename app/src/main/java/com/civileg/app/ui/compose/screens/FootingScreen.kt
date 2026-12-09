@@ -613,6 +613,14 @@ fun FootingScreen(
                     }
                 }
 
+                if (res.warnings.isNotEmpty()) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            res.warnings.forEach { AppText(it, style = MaterialTheme.typography.bodySmall) }
+                        }
+                    }
+                }
+
                 item {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
