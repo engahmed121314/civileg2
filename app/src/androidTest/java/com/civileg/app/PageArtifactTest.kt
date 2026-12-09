@@ -572,7 +572,9 @@ class PageArtifactTest {
         )
         "raft" -> PageSpec(
             open = "raft_title", design = "calculate",
-            labels = listOf("Length L (mm, y)" to "3000", "Cover (optional)" to "50"),
+            // A 6000 mm stock on a 6000 x 3000 raft: the X bars (5900) are cut and the Y bars (2900) are not,
+            // so one sheet shows the splice ticks and the uncut rows together.
+            labels = listOf("Length L (mm, y)" to "3000", "Cover (optional)" to "50", "Stock bar length (mm, optional)" to "6000"),
             rows = listOf(
                 Triple("x (mm)", 0, "1000"), Triple("x (mm)", 1, "5000"),
                 Triple("y (mm)", 0, "1500"), Triple("y (mm)", 1, "1500"),
