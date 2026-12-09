@@ -390,14 +390,60 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         } finally { instrumentation.removeMonitor(monitor) }
     }
 
+    /** Steps whose first attempt was killed by a System UI ANR and were re-run once after dismissing it. */
+    val anrRetried = ArrayList<String>()
+
+    /**
+     * Dismiss a System UI or launcher ANR, keeping the process alive the way DrawingSampleUiTest does.
+     *
+     * A frozen System UI covers the window, so a scroll or a tap never lands and the step times out with a
+     * message naming the control it could not find - a control that is there. Returns true only when a
+     * dialog was actually dismissed, so the caller can retry once and say which of the two it was.
+     */
+    private fun dismissSystemAnr(): Boolean {
+        val root = instrumentation.uiAutomation.rootInActiveWindow ?: return false
+        val launcher = root.findAccessibilityNodeInfosByText("Pixel Launcher isn't responding").isNotEmpty()
+        val systemUi = root.findAccessibilityNodeInfosByText("System UI isn't responding").isNotEmpty()
+        if (!launcher && !systemUi) return false
+        val action = if (systemUi) "Wait" else "Close app"
+        root.findAccessibilityNodeInfosByText(action).firstOrNull()
+            ?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+        android.os.SystemClock.sleep(1000)
+        return true
+    }
+
+    private fun describe(name: String, t: Throwable) =
+        "STEP $name: " + t.javaClass.simpleName + ": " + (t.message?.take(300) ?: "") +
+            " [last: " + last.take(200) + "]"
+
     fun step(name: String, block: () -> Unit) {
         try { block() } catch (t: Throwable) {
-            failures += "STEP $name: ${t.javaClass.simpleName}: ${t.message?.take(300)} [last: ${last.take(200)}]"
+            // One retry after a System UI ANR. A step that fails again after the dialog is gone is recorded
+            // as an emulator fault, not a page verdict: the run has not shown the page to be wrong, and a red
+            // that turns out to be the emulator is worth having only if it says so.
+            if (dismissSystemAnr()) {
+                anrRetried += name
+                try {
+                    block()
+                    return
+                } catch (again: Throwable) {
+                    failures += "EMULATOR: System UI ANR was dismissed and the step re-run once, and it failed " +
+                        "again, so this is not a page verdict - " + describe(name, again)
+                    runCatching { shot("FAILED-$name") }
+                    runCatching { dump("FAILED-$name") }
+                    return
+                }
+            }
+            failures += describe(name, t)
             runCatching { shot("FAILED-$name") }
             runCatching { dump("FAILED-$name") }
         }
     }
     fun finish() {
+        if (anrRetried.isNotEmpty()) {
+            File(out, "anr-retried.txt").writeText(
+                "System UI ANR dismissed and the step re-run once:\n" + anrRetried.joinToString("\n") + "\n")
+        }
         File(out, "failures.txt").writeText(if (failures.isEmpty()) "none" else failures.joinToString("\n"))
         if (failures.isNotEmpty()) throw AssertionError(failures.joinToString("\n"))
     }
