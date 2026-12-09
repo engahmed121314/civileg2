@@ -1,0 +1,4 @@
+{
+  "writers": 23,
+  "_why": "The number of export writers no_arabic_in_exports discovers on master. A floor, not an exact count, so adding a writer is not a red. If the guard discovers fewer, a file has moved out of the hint list or into an excluded directory, and a PDF path is unchecked."
+}

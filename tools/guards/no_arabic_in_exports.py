@@ -15,6 +15,7 @@ Two things are allowed. Test sources, because a test may legitimately name Arabi
 works. And the DXF character-mapping table in FrameDxfBuilder, where the Arabic characters are the
 input to a translation rather than text printed to a user.
 """
+import json
 import sys
 import re
 import pathlib
@@ -82,6 +83,35 @@ def discover(repo_root):
     return found
 
 
+FLOOR_FILE = pathlib.Path(__file__).with_name("export_writers_floor.json")
+
+# What a checkout of this repository has and a throwaway tree a test built does not.
+REPO_MARKERS = ("settings.gradle.kts", "app/build.gradle.kts")
+
+
+def writer_floor(repo_root):
+    """The fewest writers this guard must find, or None when the floor does not apply.
+
+    A floor and not an exact count: adding a writer must not redden this. A writer disappearing
+    from the selection is the failure worth catching, because it is silent - the guard passes,
+    and the only thing that changed is a number nobody is reading.
+
+    A missing floor file is only allowed where the floor does not apply - a throwaway tree a test
+    built. On this repository the floor is required: deleting the file would otherwise turn the
+    tripwire off and leave the guard green, which is the same silent pass one step removed.
+    """
+    try:
+        return int(json.loads(FLOOR_FILE.read_text(encoding="utf-8"))["writers"])
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    if any((repo_root / marker).exists() for marker in REPO_MARKERS):
+        print(f"FAIL: export writer floor file is missing ({FLOOR_FILE.name}).")
+        print("Without it this guard cannot tell that a writer stopped being discovered, so it "
+              "would pass while a PDF path went unchecked.")
+        sys.exit(1)
+    return None
+
+
 def main():
     repo_root = pathlib.Path(__file__).resolve().parent.parent.parent
     files = discover(repo_root)
@@ -93,6 +123,13 @@ def main():
             for line_no, content in violations:
                 print(f"  Line {line_no}: {content}")
             total += len(violations)
+
+    floor = writer_floor(repo_root)
+    if floor is not None and len(files) < floor:
+        print(f"FAIL: checked {len(files)} export writer(s), below the floor of {floor}.")
+        print("A writer missing from the selection means a file moved out of the hint list or into an "
+              "excluded directory, and either way a PDF path is now unchecked.")
+        sys.exit(1)
 
     print(f"Checked {len(files)} export writer(s), discovered by path and by the output API they use:")
     for rel_path in files:
