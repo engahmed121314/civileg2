@@ -713,7 +713,7 @@ object RebarCalculator {
      * would give, which makes the width larger, so the tool errs towards reporting a crack rather
      * than towards passing one. The note on the result says so.
      *
-     * fs is capped when a cap is supplied. The code points at Table (م1-1) in the Elastic Method
+     * fs is capped when a cap is supplied. The code points at Table (1-م-1) in the Elastic Method
      * appendix for the grade's allowable working stress, so with no cap the width is computed from
      * the service stress itself and the result carries the reason the cap was not applied.
      */

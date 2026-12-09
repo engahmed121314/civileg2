@@ -135,7 +135,7 @@ object EcpcCrackWidth {
     /**
      * Said on the row when the code's limit on fs was not applied. The code requires fs not to exceed
      * the allowable working stress for the steel grade, which the Elastic Method appendix prints as
-     * Table (م1-1): 140, 200, 220 and 230 MPa for grades 24, 35, 40 and 42, the same for every
+     * Table (1-م-1): 140, 200, 220 and 230 MPa for grades 24, 35, 40 and 42, the same for every
      * concrete class in the table. A grade the table does not list has no printed allowable stress,
      * and none may be interpolated for it. The sentence itself lives in the string resources, so the
      * row exists in both languages.
@@ -199,7 +199,7 @@ object EcpcCrackWidth {
         val steelStressMpa: Double,
         /**
          * The code's limit on fs, MPa, when the caller holds it. Optional: the code points at
-         * Table (م1-1) in the Elastic Method appendix for the grade's allowable working stress, so a
+         * Table (1-م-1) in the Elastic Method appendix for the grade's allowable working stress, so a
          * caller that holds the grade's value passes it here; when none is passed the width is
          * computed from the service stress itself and the result carries [CapNote.LIMIT_PRINTED_NOT_APPLIED].
          */
