@@ -239,8 +239,14 @@ fun StrapFootingScreen(
                         colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A2E))
                     ) {
                         Column {
+                            // The card shows the sheet the PDF and the DXF export carry - the same object, not a
+                            // second drawing of the same footing. ElementDxfDrawings.strapFootingSheet draws the
+                            // elevation, both pads and the strap on one sheet and takes no part parameter, so the
+                            // four view chips have nothing to switch between while it is shown; they stay for the
+                            // fallback, which appears only when the view model has no sheet to give.
+                            val strapSheet = remember(res) { viewModel.buildDxfDrawing() }
                             // View mode selector
-                            Row(
+                            if (strapSheet == null) Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
@@ -252,7 +258,10 @@ fun StrapFootingScreen(
                                     )
                                 }
                             }
-                            ProfessionalStrapFootingDrawing(
+                            if (strapSheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(
+                                strapSheet, Modifier.fillMaxWidth().height(drawingHeight.dp)
+                            )
+                            else ProfessionalStrapFootingDrawing(
                                 footing1Length = res.footing1.length,
                                 footing1Width = res.footing1.width,
                                 footing1Thickness = res.footing1.thickness,
@@ -290,7 +299,13 @@ fun StrapFootingScreen(
                         heightPx = screenHeightPx
                     ) {
                         Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                            ProfessionalStrapFootingDrawing(
+                            // Captures the surface the card shows, so the bitmap the PDF falls back to cannot be a
+                            // different drawing from the one on screen.
+                            val captureSheet = remember(res) { viewModel.buildDxfDrawing() }
+                            if (captureSheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(
+                                captureSheet, Modifier.fillMaxWidth().height(drawingHeight.dp)
+                            )
+                            else ProfessionalStrapFootingDrawing(
                                 footing1Length = res.footing1.length,
                                 footing1Width = res.footing1.width,
                                 footing1Thickness = res.footing1.thickness,
