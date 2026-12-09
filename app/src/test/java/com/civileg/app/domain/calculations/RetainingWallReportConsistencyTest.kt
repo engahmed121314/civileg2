@@ -23,7 +23,11 @@ import kotlin.math.tan
  *   M_unf   = ka·γ·stemH³/6 + ka·q·stemH²/2 = 46.656 + 21.600 = 68.256 kN·m/m
  *   Mu      = 1.6 × 68.256 = 109.21 kN·m/m                     (matches the report's Step 2)
  *   d       = 400 − 50 − 8 = 342 mm
- *   As,min  = 0.26·√fcu/fy · b · d = 0.00325 × 1000 × 342 = 1111.5 mm²/m  (governs over As(Mu) = 960)
+ *   As,min  = the greater of the rules the printed code carries for a wall, each read from its clause:
+ *             6-5-2-2-1 total vertical 0.50% of A_c,req (the provided Ac) = 0.005 × 1000 × 400 = 2000 both
+ *             faces, 1000 per face; Table (6-14) bending row 0.15% of Ac = 600 per face; both faces together
+ *             0.40% of Ac = 800 per face; 4-2-1-2-4-c Eq (4-9) on b·d = max(0.225·√25/400, 1.1/400) × 1000 × 342
+ *             = 961.9. Governing 1000 (over As(Mu) = 960).
  *   Pa      = 0.5·ka·γ·H² + ka·q·H = 48.0 + 13.333 = 61.33 kN/m
  *   Vu      = 1.6 × (ka·γ·stemH²/2 + ka·q·stemH) = 1.6 × 50.88 = 81.41 kN/m
  *   qu      = Vu/(b·d) = 0.238 MPa  vs  qcu = 0.16·√(fcu/1.5) = 0.653 MPa (Eq 4-29)
@@ -59,13 +63,13 @@ class RetainingWallReportConsistencyTest {
     fun `stem flexure row values the drawn bars, and passes iff they cover the requirement`() {
         val r = ecpReportCase()
         val flexure = check(r, "Stem Flexure")
-        // The sheet draws 6Ø16 (preferred diameter), not the engine's internal 2Φ28.
-        assertEquals(6, r.stemReinforcement.numBars)
+        // The sheet draws the preferred diameter, not the engine's internal pick.
+        assertEquals(5, r.stemReinforcement.numBars)
         assertEquals(16, r.stemReinforcement.diameter)
         assertEquals("check value = steel on the sheet", r.stemReinforcement.area, flexure.value, 1e-9)
-        assertEquals("6Ø16 = 1206.4 mm2/m, not the 1231.5 the report printed", 1206.37, flexure.value, 0.01)
-        assertEquals("As,min governs: 0.26*sqrt(25)/400*1000*342", 1111.5, flexure.limit, 0.01)
-        assertTrue("1206.4 >= 1111.5 passes", flexure.isSafe)
+        assertEquals("5Ø16 = 1005.3 mm2/m, not the 1231.5 the report printed", 1005.31, flexure.value, 0.01)
+        assertEquals("As,min governs: 6-5-2-2-1 total vertical 0.50% of Ac, 1000 mm2/m per face", 1000.0, flexure.limit, 0.01)
+        assertTrue("1005.3 >= 1000 passes", flexure.isSafe)
         assertEquals("mm²/m", flexure.unit)
     }
 
@@ -100,7 +104,7 @@ class RetainingWallReportConsistencyTest {
         assertFalse(step3.formulaWithValues.contains('\u03A6'))
         assertTrue("prints the drawn bars", step3.result.contains("6\u00D816"))
         // As,min = 0.26*sqrt(25)/400 * 1000 * 342 = 1111.5 exactly; "%.0f" rounds half up, so the line prints 1112 (the safety row keeps 1111.5).
-        assertTrue("states the required area (1111.5 prints as 1112)", step3.formulaWithValues.contains("As,req = 1112"))
+        assertTrue("states the required area (the governing 1000)", step3.formulaWithValues.contains("As,req = 1000"))
         assertTrue("states the provided area", step3.formulaWithValues.contains("provided"))
     }
 
@@ -130,12 +134,14 @@ class RetainingWallReportConsistencyTest {
         val bbs = com.civileg.app.domain.calculations.utils.BbsGenerator.generateRetainingWallBbs("RW1", r, 10.0)
         val vert = bbs.first { it.barMark == "01" }
         assertEquals("(4000 - 2 x 50) + 12 x 16", 4092.0, vert.totalLengthPerBar, 1e-6)
-        // 02 is the engine's distribution design (report case: 0.0025 x 1000 x 342 = 855 mm2/m -> 2 phi 25/m),
-        // one face over the stem height (4000 - 400 base = 3600), exactly what the sheet draws as layer 4:
-        // (3600 - 100) / 500 + 1 = 8 bars, straight 10000 - 2 x 50.
+        // 02 is the engine's distribution design: 6-5-2-2-2 gives 0.25% of the gross Ac at fy 400, so
+        // 0.0025 x 1000 x 400 = 1000 mm2/m, and the same clause caps the spacing at 15 x the vertical bar or
+        // 200 mm - which is 5 phi 16/m at 200 mm, where the old 0.25% of b x d gave 2 phi 25/m at 500 mm.
+        // One face over the stem height (4000 - 400 base = 3600), exactly what the sheet draws as layer 4:
+        // (3600 - 100) / 200 + 1 = 18 bars, straight 10000 - 2 x 50.
         val dist = bbs.first { it.barMark == "02" }
-        assertEquals("distribution bars come from stemDistribution, not the main bar spec", 25, dist.diameter)
-        assertEquals("one face, layers over the stem", 8, dist.count)
+        assertEquals("distribution bars come from stemDistribution, not the main bar spec", 16, dist.diameter)
+        assertEquals("one face, layers over the stem", 18, dist.count)
         assertEquals("horizontal stem bars: 10000 - 2 x 50, straight", 9900.0, dist.totalLengthPerBar, 1e-6)
         val base = bbs.first { it.barMark == "03" }.totalLengthPerBar
         assertEquals("base bar: 2000 - 2 x 50, never longer than the base", 1900.0, base, 1e-6)
