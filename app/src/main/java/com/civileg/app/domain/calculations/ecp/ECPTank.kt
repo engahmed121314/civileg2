@@ -448,7 +448,7 @@ class ECPTank : TankDesign {
         safetyChecks: MutableList<TankSafetyCheck>
     ): ReinforcementResult {
         val b = 1000.0
-        if (!isCircular) return designRectBase(L, B, hW, fcu, fy, baseThickness, wallThickness, warnList, codeNotes)
+        if (!isCircular) return designRectBase(L, B, hW, fcu, fy, baseThickness, wallThickness, warnList, codeNotes, safetyChecks)
         val d = baseThickness - tankCover(fcu) - 8.0
 
         // حمولة القاعدة: وزن الماء + الوزن الذاتي، كناتئ من وجه الجدار (نموذج محافظ؛ قاعدة الخزان الأرضي على التربة
@@ -627,7 +627,7 @@ class ECPTank : TankDesign {
      */
     private fun designRectBase(
         L: Double, B: Double, hW: Double, fcu: Double, fy: Double, baseThickness: Double, wallThickness: Double,
-        warnList: MutableList<Warn>, codeNotes: MutableList<String>
+        warnList: MutableList<Warn>, codeNotes: MutableList<String>, safetyChecks: MutableList<TankSafetyCheck>
     ): ReinforcementResult {
         val cover = tankCover(fcu)
         val ls = min(L, B)
@@ -643,6 +643,18 @@ class ECPTank : TankDesign {
         val m = max(supportM, spanM)
         val des = designWaterFlexure(m * LOAD_FACTOR_RECT * 1e6, fcu, fy, baseThickness, cover, rhoMinFace)
         val barsPerMeter = ceil(1000.0 / des.spacing).toInt()
+        if (supportGoverns) {
+            // The base carries one bar set, placed on the face whose moment governs, so when the top face governs these are
+            // the bars on the drawing and the greater of the two printed top-face minima is a limit that can be checked
+            // against them rather than only described in a note. When the bottom face governs the top face carries no
+            // designed bars in this model, and a row about bars the drawing does not show is worse than the note.
+            safetyChecks.add(TankSafetyCheck(
+                "Base Top Face Steel", des.asProvided / (1000.0 * baseThickness) * 100.0, rhoMinFace * 100.0, "%",
+                des.asProvided >= rhoMinFace * 1000.0 * baseThickness - 1e-6,
+                "ECP 203-2025 clause 4-3-2-7: top face of the base, the greater of item 1's linear relation and the 0.25% the item 2 chart draws for the top steel of a slab on soil",
+                direction = CheckDirection.MINIMUM
+            ))
+        }
         if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى للقاعدة ρmin = ${"%.3f".format(des.rhoMin * 100)}% (ECP 203-2025)")
         codeNotes.add("Base floor: wf = ${"%.2f".format(wf)} kN/m², α = ${"%.2f".format(alpha)}, M_span = ${"%.2f".format(spanM)}, M_support = ${"%.2f".format(supportM)} kN.m/m (the tank design notes)")
         codeNotes.add("Base: ${barsPerMeter}Ø${des.dia.toInt()} @ ${des.spacing.toInt()}mm (each way), βcr = ${"%.2f".format(des.beta)}")
