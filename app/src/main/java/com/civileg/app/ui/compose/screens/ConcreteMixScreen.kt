@@ -40,6 +40,7 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.compose.components.WrappingChipRow
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.ui.compose.components.drawings.DxfSheetView
 import com.civileg.app.utils.ConcreteMixDesigner
 import com.civileg.app.utils.ConcreteMixDesigner.CementType
 import com.civileg.app.utils.ConcreteMixDesigner.Exposure
@@ -432,7 +433,8 @@ fun ConcreteMixScreen(
                 val context = androidx.compose.ui.platform.LocalContext.current
 
                 AppButton(
-                    label = "تصدير تقرير PDF برو (3 قطاعات)",
+                    // The export is one sheet, not three views: the label names what the file carries.
+                    label = stringResource(R.string.mix_export_pdf),
                     onClick = { viewModel.exportToPdf(context, slump = slumpValue) },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     icon = Icons.Default.PictureAsPdf,
@@ -449,10 +451,20 @@ fun ConcreteMixScreen(
                     style = MaterialTheme.typography.bodySmall
                 )
 
-                // Mix Proportion Bar Chart
+                // The sheet the PDF and the DXF file carry, on the screen as well: one drawing, three surfaces.
+                // The Compose proportion chart is the fallback for a result the sheet cannot be built for.
                 Spacer(modifier = Modifier.height(4.dp))
-                SectionCard(title = stringResource(R.string.mix_proportion_chart)) {
-                    MixProportionBarChart(result = result)
+                val sheet = remember(result) { viewModel.buildDxfDrawing() }
+                if (sheet != null) {
+                    SectionCard(title = stringResource(R.string.mix_sheet_title)) {
+                        Card(modifier = Modifier.fillMaxWidth().height(520.dp)) {
+                            DxfSheetView(sheet, Modifier.fillMaxSize())
+                        }
+                    }
+                } else {
+                    SectionCard(title = stringResource(R.string.mix_proportion_chart)) {
+                        MixProportionBarChart(result = result)
+                    }
                 }
 
                 // Notes

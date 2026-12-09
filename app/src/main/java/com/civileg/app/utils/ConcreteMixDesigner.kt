@@ -295,26 +295,52 @@ object ConcreteMixDesigner {
      * Water-cement ratio vs compressive strength (ACI Table 9.5.1).
      * Non-air-entrained concrete, approximate.
      */
+    /**
+     * ACI Table 9.5.1 as this app holds it: required average strength (MPa) and the w/c that row allows.
+     *
+     * The table is a list of rows, not a curve. Between two rows the app interpolates, and [wcRatioBracket] says which
+     * two rows a value came from, so a sheet can print that the table states no value for the strength in hand.
+     */
+    val WC_TABLE: List<Pair<Double, Double>> = listOf(
+        15.0 to 0.70,
+        20.0 to 0.62,
+        25.0 to 0.55,
+        30.0 to 0.50,
+        35.0 to 0.45,
+        40.0 to 0.42,
+        45.0 to 0.38,
+        50.0 to 0.35
+    )
+
     fun selectWCRatio(requiredStrength: Double): Double {
-        // Data points: (strength MPa, w/c ratio)
-        val data = listOf(
-            15.0 to 0.70,
-            20.0 to 0.62,
-            25.0 to 0.55,
-            30.0 to 0.50,
-            35.0 to 0.45,
-            40.0 to 0.42,
-            45.0 to 0.38,
-            50.0 to 0.35
-        )
-        return interpolate(data, requiredStrength).coerceIn(0.30, 0.70)
+        return interpolate(WC_TABLE, requiredStrength).coerceIn(0.30, 0.70)
+    }
+
+    /**
+     * The two rows [selectWCRatio] interpolated between, or null when [requiredStrength] is itself a tabulated row or
+     * falls outside the table. A caller uses this to say that the printed w/c is the app's interpolation and not a
+     * value the table states.
+     */
+    fun wcRatioBracket(requiredStrength: Double): Pair<Pair<Double, Double>, Pair<Double, Double>>? {
+        val rows = WC_TABLE.sortedBy { it.first }
+        if (rows.any { kotlin.math.abs(it.first - requiredStrength) < 1e-9 }) return null
+        val lower = rows.lastOrNull { it.first < requiredStrength } ?: return null
+        val upper = rows.firstOrNull { it.first > requiredStrength } ?: return null
+        return lower to upper
     }
 
     /**
      * Mixing water content selection (ACI Table 9.5.3).
      * Non-air-entrained concrete, approximate values.
      */
-    fun selectWaterContent(slump: Double, maxAggSize: Double): Double {
+    fun selectWaterContent(slump: Double, maxAggSize: Double): Double =
+        waterContentUnclamped(slump, maxAggSize).coerceIn(MIN_WATER_CONTENT, MAX_WATER_CONTENT)
+
+    /**
+     * The water content before the calculation's own 130..230 kg/m3 limit. A sheet that prints the limited value says
+     * what it was limited from; the limit is the app's range, not a row of the code's table.
+     */
+    fun waterContentUnclamped(slump: Double, maxAggSize: Double): Double {
         // Base water for 75-100mm slump, 20mm agg = 185 kg/m³
         // Adjustments per ACI
         val baseFor20mm = 185.0
@@ -334,8 +360,12 @@ object ConcreteMixDesigner {
             else -> 0.60
         }
 
-        return (baseFor20mm * aggFactor * (1.0 + slumpAdjust)).coerceIn(130.0, 230.0)
+        return baseFor20mm * aggFactor * (1.0 + slumpAdjust)
     }
+
+    /** The limits [selectWaterContent] applies, named so a sheet can say when one of them set the number. */
+    val MIN_WATER_CONTENT: Double = 130.0
+    val MAX_WATER_CONTENT: Double = 230.0
 
     /**
      * Estimated air content for non-air-entrained concrete (ACI Table 9.5.4).
@@ -357,9 +387,12 @@ object ConcreteMixDesigner {
      * Volume of coarse aggregate per unit volume of concrete (ACI Table 9.5.5).
      * Depends on max aggregate size and fineness modulus of fine aggregate.
      */
-    fun selectCoarseAggregateVolume(maxAggSize: Double, fm: Double): Double {
-        // Table: rows = max agg size, columns = FM of fine agg (2.4 to 3.0)
-        val table = mapOf(
+    /**
+     * ACI Table 9.5.5 as this app holds it: rows are the maximum aggregate size, columns the fineness modulus of the
+     * fine aggregate from 2.4 to 3.2. [COARSE_TABLE_SIZES] says which sizes have a row, so a sheet can print that a
+     * size between two rows is the app's interpolation and not a tabulated row.
+     */
+    private val COARSE_VOLUME_TABLE: Map<Double, List<Double>> = mapOf(
             10.0 to listOf(0.50, 0.48, 0.46, 0.44, 0.42),
             12.5 to listOf(0.59, 0.57, 0.55, 0.53, 0.51),
             20.0 to listOf(0.66, 0.64, 0.62, 0.60, 0.58),
@@ -367,7 +400,13 @@ object ConcreteMixDesigner {
             40.0 to listOf(0.76, 0.74, 0.72, 0.70, 0.68),
             50.0 to listOf(0.78, 0.76, 0.74, 0.72, 0.70),
             75.0 to listOf(0.81, 0.79, 0.77, 0.75, 0.73)
-        )
+    )
+
+    /** The maximum aggregate sizes [COARSE_VOLUME_TABLE] has a row for, ascending. */
+    val COARSE_TABLE_SIZES: List<Double> = COARSE_VOLUME_TABLE.keys.sorted()
+
+    fun selectCoarseAggregateVolume(maxAggSize: Double, fm: Double): Double {
+        val table = COARSE_VOLUME_TABLE
 
         // FM columns: 2.4, 2.6, 2.8, 3.0, 3.2
         val fmValues = listOf(2.4, 2.6, 2.8, 3.0, 3.2)

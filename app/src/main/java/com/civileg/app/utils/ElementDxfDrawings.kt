@@ -2334,6 +2334,209 @@ object ElementDxfDrawings {
         )
     }
 
+    /** One trial batch of a concrete mix: the quantities the calculation's batch carries, in kg for the batch size shown. */
+    data class ConcreteMixBatch(
+        val batchSizeM3: Double,
+        val cement: Double,
+        val water: Double,
+        val fineAgg: Double,
+        val coarseAgg: Double,
+        val admixture: Double,
+        val waterCorrection: Double
+    )
+
+    /**
+     * Concrete mix design sheet: the proportions the calculation produced as a bar chart and a batch table, the
+     * strength and exposure facts the mix was built to, and the block that names the code whose tables were applied.
+     *
+     * Every number is the calculation's: the four masses are its own cement, water, fine and coarse contents, the bar
+     * heights are those masses against the largest of them, the batch column is its trial batch, and the strengths,
+     * the w/c, the air content and the unit weight are its result rows. The sheet says what the numbers are not: the
+     * strengths are the code's table entries for the w/c chosen, not a test result, and the batch quantities are for
+     * the batch size shown, not an order quantity and not a yield allowance.
+     */
+    /** The two code-table rows a mix value was interpolated between, so the sheet can name them. */
+    data class MixTableBracket(
+        val lowerStrengthMpa: Double,
+        val lowerValue: Double,
+        val upperStrengthMpa: Double,
+        val upperValue: Double
+    )
+
+    fun concreteMixSheet(
+        title: String,
+        /** The code whose tables the engine applied, e.g. "ACI 211.1". */
+        codeLabel: String,
+        targetStrengthMpa: Double,
+        requiredStrengthMpa: Double,
+        waterCementRatio: Double,
+        /** The w/c after the admixture's water reduction; printed only when it differs from the entered one. */
+        effectiveWcRatio: Double,
+        /** The table rows the w/c was interpolated between, or null when f'cr is a tabulated row. */
+        wcBracket: MixTableBracket?,
+        /** The exposure maximum when it, not the table, set the w/c; null when the table's row was used as it stands. */
+        wcLimitedByExposureTo: Double?,
+        /** The exposure minimum when it, not water/w/c, set the cement content; null when the quotient was used. */
+        cementRaisedToExposureMinimum: Double?,
+        /** The water content before the calculation's own 130..230 kg/m3 range; null when the range did not bind. */
+        waterContentBeforeLimit: Double?,
+        /** True when the aggregate size is a row of the coarse aggregate table rather than between two rows. */
+        coarseSizeTabulated: Boolean,
+        cementContent: Double,
+        waterContent: Double,
+        fineAggContent: Double,
+        coarseAggContent: Double,
+        airContentPct: Double,
+        admixtureContent: Double,
+        unitWeight: Double,
+        mixRatio: String,
+        cementTypeLabel: String,
+        exposureLabel: String,
+        /** The slump the result was built with, and whether the page entered it or the calculation set it. */
+        slumpMm: Double,
+        slumpEntered: Boolean,
+        batch: ConcreteMixBatch?,
+        /** Explanation lines printed in the sheet's notes block; the block grows to hold every one, none is cut. */
+        notes: List<String> = emptyList()
+    ): DxfDrawable = DxfDrawable { ex ->
+        fun f1(v: Double) = String.format(java.util.Locale.US, "%.1f", v)
+        fun f2(v: Double) = String.format(java.util.Locale.US, "%.2f", v)
+        fun f3(v: Double) = String.format(java.util.Locale.US, "%.3f", v)
+
+        val th = 80.0
+        val tx = th * 0.9
+        val ttx = th * 0.8
+        val barW = 700.0
+        val barPitch = 1200.0
+        val barMax = 2400.0
+
+        val masses = listOf(
+            "CEMENT" to cementContent,
+            "WATER" to waterContent,
+            "FINE AGG" to fineAggContent,
+            "COARSE AGG" to coarseAggContent
+        )
+        val totalMass = cementContent + waterContent + fineAggContent + coarseAggContent
+        val maxMass = masses.maxOfOrNull { it.second }?.coerceAtLeast(1e-9) ?: 1e-9
+
+        // Four bars, one per constituent, heights in proportion to the masses. A bar height is a mass against the
+        // largest of them: not a volume, not a delivered quantity.
+        ex.addLine2D(-th * 0.5, 0.0, masses.size * barPitch - (barPitch - barW) + th * 0.5, 0.0, "BUILDING")
+        masses.forEachIndexed { i, (label, mass) ->
+            val x = i * barPitch
+            val h = barMax * mass / maxMass
+            ex.addPolyline(listOf(x to 0.0, x + barW to 0.0, x + barW to h, x to h), "BUILDING", closed = true)
+            ex.addText(x, h + th * 0.4, f1(mass), tx, "TEXT")
+            ex.addText(x, -th * 1.5, label, tx, "TEXT")
+            val pct = if (totalMass > 0) mass / totalMass * 100.0 else 0.0
+            ex.addText(x, -th * 2.5, "${f1(pct)} %", tx, "TEXT")
+        }
+        ex.addText(0.0, barMax + th * 2.2, "PROPORTIONS BY MASS, kg per m3 OF CONCRETE", th * 1.1, "TEXT")
+
+        // Batch table to the right: the calculation's own trial batch, row for row.
+        val tableX = masses.size * barPitch - (barPitch - barW) + th * 5.0
+        val cMass = tableX + th * 13.0
+        val cBatch = tableX + th * 23.0
+        val rowPitch = ttx * 1.9
+        var ty = barMax
+        ex.addText(tableX, ty, "CONSTITUENT", ttx, "TEXT")
+        ex.addText(cMass, ty, "kg/m3", ttx, "TEXT")
+        ex.addText(cBatch, ty, "kg PER ${f2(batch?.batchSizeM3 ?: 0.0)} m3", ttx, "TEXT")
+        ty -= rowPitch
+        val rows = listOf(
+            Triple("CEMENT", cementContent, batch?.cement),
+            Triple("WATER", waterContent, batch?.water),
+            Triple("FINE AGG", fineAggContent, batch?.fineAgg),
+            Triple("COARSE AGG", coarseAggContent, batch?.coarseAgg)
+        ) + if (admixtureContent > 0.0) listOf(Triple("ADMIXTURE", admixtureContent, batch?.admixture)) else emptyList()
+        for ((label, perM3, perBatch) in rows) {
+            ex.addText(tableX, ty, label, ttx, "TEXT")
+            ex.addText(cMass, ty, f1(perM3), ttx, "TEXT")
+            ex.addText(cBatch, ty, if (perBatch != null) f1(perBatch) else "NOT GIVEN", ttx, "TEXT")
+            ty -= rowPitch
+        }
+        ex.addText(tableX, ty, "TOTAL", ttx, "TEXT")
+        ex.addText(cMass, ty, f1(totalMass), ttx, "TEXT")
+        ex.addText(
+            cBatch, ty,
+            if (batch != null) f1(batch.cement + batch.water + batch.fineAgg + batch.coarseAgg + batch.admixture) else "NOT GIVEN",
+            ttx, "TEXT"
+        )
+        if (batch != null && batch.waterCorrection != 0.0) {
+            ty -= rowPitch
+            ex.addText(tableX, ty, "WATER CORRECTION", ttx, "TEXT")
+            ex.addText(cBatch, ty, f1(batch.waterCorrection), ttx, "TEXT")
+        }
+
+        // The block that says whose numbers these are, which were entered and which the calculation chose, and what
+        // they are not. A number the app chose never reads as a number the user chose.
+        val block = mutableListOf<Pair<String, Double>>()
+        block += "MIX DESIGN PER $codeLabel" to th * 1.0
+        block += "f'c TARGET ${f1(targetStrengthMpa)} MPa ENTERED   f'cr REQUIRED ${f1(requiredStrengthMpa)} MPa COMPUTED" to ttx
+        block += if (wcBracket != null) {
+            "W/C ${f3(waterCementRatio)} INTERPOLATED BETWEEN ${f2(wcBracket.lowerValue)} AT ${f1(wcBracket.lowerStrengthMpa)} MPa AND ${f2(wcBracket.upperValue)} AT ${f1(wcBracket.upperStrengthMpa)} MPa" to ttx
+        } else {
+            "W/C ${f3(waterCementRatio)} FROM THE TABLE ROW FOR f'cr = ${f1(requiredStrengthMpa)} MPa" to ttx
+        }
+        if (wcBracket != null) {
+            block += "THE TABLE STATES NO W/C FOR f'cr = ${f1(requiredStrengthMpa)} MPa: THIS IS THE APP'S INTERPOLATION" to ttx
+        }
+        if (wcLimitedByExposureTo != null) {
+            block += "THE EXPOSURE LIMITED THE W/C TO ${f3(wcLimitedByExposureTo)}" to ttx
+        }
+        if (kotlin.math.abs(effectiveWcRatio - waterCementRatio) > 1e-9) {
+            block += "EFFECTIVE W/C WITH THE ADMIXTURE ${f3(effectiveWcRatio)}" to ttx
+        }
+        block += if (cementRaisedToExposureMinimum != null) {
+            "CEMENT ${f1(cementContent)} kg/m3 RAISED BY THE EXPOSURE TO ITS MINIMUM ${f1(cementRaisedToExposureMinimum)} kg/m3" to ttx
+        } else {
+            "CEMENT ${f1(cementContent)} kg/m3 FROM THE WATER CONTENT AND THE W/C" to ttx
+        }
+        block += if (waterContentBeforeLimit != null) {
+            "WATER ${f1(waterContent)} kg/m3 LIMITED FROM ${f1(waterContentBeforeLimit)} kg/m3 BY THE APP'S ${f1(ConcreteMixDesigner.MIN_WATER_CONTENT)}..${f1(ConcreteMixDesigner.MAX_WATER_CONTENT)} RANGE" to ttx
+        } else {
+            "WATER ${f1(waterContent)} kg/m3 FROM THE ENTERED SLUMP AND AGGREGATE SIZE" to ttx
+        }
+        block += if (slumpEntered) {
+            "SLUMP ${f1(slumpMm)} mm ENTERED" to ttx
+        } else {
+            "SLUMP ${f1(slumpMm)} mm SET BY THE CALCULATION, NOT ENTERED" to ttx
+        }
+        block += "EXPOSURE $exposureLabel ENTERED   CEMENT TYPE $cementTypeLabel ENTERED" to ttx
+        block += "AIR ${f1(airContentPct)} % FROM THE CODE'S TABLE FOR THE AGGREGATE SIZE, NOT ENTERED OR MEASURED" to ttx
+        block += (if (coarseSizeTabulated) {
+            "COARSE AGGREGATE VOLUME FRACTION FROM THE TABLE ROW FOR THE AGGREGATE SIZE"
+        } else {
+            "COARSE AGGREGATE VOLUME FRACTION INTERPOLATED BETWEEN TWO TABULATED SIZES"
+        }) to ttx
+        block += "UNIT WEIGHT ${f1(unitWeight)} kg/m3 IS THE SUM OF THE FOUR MASSES" to ttx
+        block += "MIX RATIO (CEMENT : FINE : COARSE) $mixRatio" to ttx
+        if (admixtureContent > 0.0) {
+            block += "ADMIXTURE ${f1(admixtureContent)} kg/m3 OR L/m3: THE CALCULATION DOES NOT STATE WHICH" to ttx
+        }
+        block += "THE PROPORTIONS ARE THE CODE'S TABLE ENTRIES APPLIED TO THE ENTERED" to ttx
+        block += "MATERIALS BY THE ABSOLUTE VOLUME METHOD, NOT A TRIAL-MIX RESULT." to ttx
+        block += "THE BATCH QUANTITIES ARE FOR THE BATCH SIZE SHOWN, NOT AN ORDER" to ttx
+        block += "QUANTITY AND NOT A YIELD ALLOWANCE." to ttx
+
+        var by = -th * 4.5
+        for ((text, h) in block) {
+            ex.addText(0.0, by, text, h, "TEXT")
+            by -= h * 1.9
+        }
+
+        val blockW = block.maxOf { it.first.length * it.second * 0.62 }
+        val sheetW = maxOf(tableX + th * 31.0, blockW + th * 2.0)
+        ex.notes(
+            title,
+            sheetW,
+            barMax + th * 4.0,
+            "CONCRETE MIX, $cementTypeLabel, $exposureLabel, f'c ${f1(targetStrengthMpa)} MPa, $codeLabel",
+            "",
+            notes
+        )
+    }
+
     /** Bars of one retaining wall / tank element per metre run: diameter in mm and number of bars per metre (the calc's own bar selection). */
     data class BarsPerM(val diaMm: Double, val countPerM: Int)
 

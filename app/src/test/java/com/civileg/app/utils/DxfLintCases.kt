@@ -331,5 +331,46 @@ object DxfLintCases {
         }
     )
 
-    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + plan + other + seismic + wind
+    // ---- Concrete mix ----
+    // The sheet from the concrete mix page: four proportion bars, the trial batch table and the block that says which
+    // numbers were entered and which the calculation chose. Two cases: a plain mix, and one with an admixture, an
+    // exposure limit that bound and a w/c between two table rows.
+    private val concreteMix = listOf(
+        LintCase("concrete mix 400 180 700 1100") {
+            ElementDxfDrawings.concreteMixSheet(
+                title = "CONCRETE MIX DESIGN", codeLabel = "ACI 211.1",
+                targetStrengthMpa = 30.0, requiredStrengthMpa = 38.5,
+                waterCementRatio = 0.432, effectiveWcRatio = 0.432,
+                wcBracket = ElementDxfDrawings.MixTableBracket(35.0, 0.45, 40.0, 0.42),
+                wcLimitedByExposureTo = null, cementRaisedToExposureMinimum = null,
+                waterContentBeforeLimit = null, coarseSizeTabulated = true,
+                cementContent = 400.0, waterContent = 180.0, fineAggContent = 700.0, coarseAggContent = 1100.0,
+                airContentPct = 2.0, admixtureContent = 0.0, unitWeight = 2380.0,
+                mixRatio = "1 : 1.75 : 2.75",
+                cementTypeLabel = "Ordinary Portland Cement", exposureLabel = "Severe",
+                slumpMm = 100.0, slumpEntered = true,
+                batch = ElementDxfDrawings.ConcreteMixBatch(0.05, 20.0, 9.0, 35.0, 55.0, 0.0, 0.0),
+                notes = listOf("REVIEW ONLY - NOT A FABRICATION OR A BATCHING INSTRUCTION")
+            )
+        },
+        LintCase("concrete mix admixture, exposure limits, interpolated w/c") {
+            ElementDxfDrawings.concreteMixSheet(
+                title = "CONCRETE MIX DESIGN", codeLabel = "ACI 211.1",
+                targetStrengthMpa = 40.0, requiredStrengthMpa = 47.2,
+                waterCementRatio = 0.362, effectiveWcRatio = 0.325,
+                wcBracket = ElementDxfDrawings.MixTableBracket(45.0, 0.38, 50.0, 0.35),
+                wcLimitedByExposureTo = 0.45, cementRaisedToExposureMinimum = 350.0,
+                waterContentBeforeLimit = 255.3, coarseSizeTabulated = false,
+                cementContent = 550.0, waterContent = 199.0, fineAggContent = 640.0, coarseAggContent = 1080.0,
+                airContentPct = 1.0, admixtureContent = 11.0, unitWeight = 2469.0,
+                mixRatio = "1 : 1.16 : 1.96",
+                cementTypeLabel = "Sulfate Resisting Cement", exposureLabel = "Very Severe (aggressive)",
+                slumpMm = 150.0, slumpEntered = true,
+                batch = ElementDxfDrawings.ConcreteMixBatch(0.05, 27.5, 9.95, 32.0, 54.0, 0.55, 1.2),
+                notes = listOf("REVIEW ONLY - NOT A FABRICATION OR A BATCHING INSTRUCTION", "Superplasticizer: water -20%, effective w/c = 0.325")
+            )
+        }
+    )
+
+    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + plan + other + seismic + wind + concreteMix
 }
