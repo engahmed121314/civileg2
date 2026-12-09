@@ -1285,7 +1285,9 @@ object ElementDxfDrawings {
         }
         if (dowelsOk) {
             val dbC = cdat.barDiaMm
-            val hookCite = if (code == "SBC") "SBC 304-CR-2018 Table 25.3.1" else "no clause cited: this sheet holds no $code text to verify the hook extension"
+            // No sentence about what we hold or do not hold: on an ECP record that claim would be false, since the ECP
+            // print of record is on the shelf. A code we do not cite gets a plain blank.
+            val hookCite = if (code == "SBC") "SBC 304-CR-2018 Table 25.3.1" else "clause not cited"
             anchorNotes += "Column dowels ${cdat.barCount} Ø${fmt(dbC)} from the column data, run down to the top of the mesh with a 90 deg hook at the foot, leg " + fmt(hookLegMm) + " mm (12 db, $hookCite)" + (if (hookFits) "" else ": 12 db = ${fmt(12.0 * dbC)} mm does not fit between the dowel and the footing edge, leg drawn shortened") + ". Bend radius not drawn; PRELIMINARY"
             if (lapMm != null) anchorNotes += "Dowel lap above the footing: ls = ${fmt(lapMm)} mm (SBC 304-CR-2018 25.5.5.1(a), compression lap, fy up to 420 MPa)"
             if (code == "ACI") anchorNotes += "Dowel lap above the footing: ACI 318 requires a compression lap; the length is not printed here because we hold no ACI text to verify a value. No clause cited."
