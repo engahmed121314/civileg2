@@ -71,6 +71,7 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.compose.components.common.isArabicUi
 import com.civileg.app.ui.compose.components.normalizeNumericInput
+import com.civileg.app.ui.theme.AppFontSize
 
 /**
  * The takeoff sheet page: the office's sheets as tabs, one card per row with the sheet's own field set, the line that
@@ -159,7 +160,7 @@ fun TakeoffSheetContent(
                     AppText(
                         stringResource(R.string.takeoff_no_rows),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp
+                        fontSize = AppFontSize.Medium
                     )
                 }
             }
@@ -209,12 +210,12 @@ private fun SheetConventionHeader(sheet: TakeoffSheet, convention: TakeoffConven
             if (arabic) sheet.labelAr else sheet.labelEn,
             role = AppTextRole.Headline,
             fontWeight = FontWeight.Bold,
-            fontSize = 16.sp
+            style = MaterialTheme.typography.titleMedium
         )
         if (note.isNotBlank()) {
             AppText(
                 note,
-                fontSize = 12.sp,
+                fontSize = AppFontSize.Small,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp)
             )
@@ -254,7 +255,15 @@ private fun TakeoffRowCard(
                     onValueChange = onItemNo,
                     modifier = Modifier.width(64.dp)
                 )
-                Spacer(Modifier.width(8.dp))
+                // A rule between the number and the item: two captions above two boxes side by side read as one
+                // caption over the wrong box once the item box is wide, and the rule ends that.
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 6.dp, vertical = 12.dp)
+                        .width(1.dp)
+                        .height(28.dp)
+                        .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                )
                 TakeoffTextCell(
                     label = stringResource(R.string.takeoff_description),
                     value = row.description,
@@ -296,20 +305,20 @@ private fun TakeoffRowCard(
                 FilterChip(
                     selected = row.kind == TakeoffRowKind.ADDITION,
                     onClick = { onKind(TakeoffRowKind.ADDITION) },
-                    label = { AppText(stringResource(R.string.takeoff_addition), fontSize = 12.sp) }
+                    label = { AppText(stringResource(R.string.takeoff_addition), fontSize = AppFontSize.Small) }
                 )
                 Spacer(Modifier.width(6.dp))
                 FilterChip(
                     selected = row.kind == TakeoffRowKind.DEDUCTION,
                     onClick = { onKind(TakeoffRowKind.DEDUCTION) },
-                    label = { AppText(stringResource(R.string.takeoff_deduction), fontSize = 12.sp) }
+                    label = { AppText(stringResource(R.string.takeoff_deduction), fontSize = AppFontSize.Small) }
                 )
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AppText(
                     stringResource(R.string.takeoff_note),
-                    fontSize = 11.sp,
+                    fontSize = AppFontSize.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.width(52.dp)
                 )
@@ -325,9 +334,13 @@ private fun TakeoffRowCard(
             // instead of printing a smaller number.
             when (quantity) {
                 is RowQuantity.Measured -> AppText(
-                    text = quantity.basis,
+                    // One unit on the page: the Arabic reader compares this line with the totals under it.
+                    text = if (arabic) quantity.basis.replace(
+                        " m3",
+                        " \u2066" + stringResource(R.string.takeoff_unit_m3) + "\u2069"
+                    ) else quantity.basis,
                     role = AppTextRole.Result,
-                    fontSize = 13.sp,
+                    fontSize = AppFontSize.Medium,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.End,
                     modifier = Modifier.fillMaxWidth()
@@ -339,7 +352,7 @@ private fun TakeoffRowCard(
                     AppText(
                         text = stringResource(R.string.takeoff_missing, missing),
                         role = AppTextRole.Result,
-                        fontSize = 12.sp,
+                        fontSize = AppFontSize.Small,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -364,7 +377,7 @@ private fun TakeoffTotalsCard(result: TakeoffSheetResult) {
             if (result.state == SheetState.EMPTY) {
                 AppText(
                     stringResource(R.string.takeoff_nothing_measured),
-                    fontSize = 12.sp,
+                    fontSize = AppFontSize.Small,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
@@ -384,7 +397,7 @@ private fun TakeoffTotalsCard(result: TakeoffSheetResult) {
                     AppText(
                         stringResource(R.string.takeoff_deductions_exceed),
                         color = MaterialTheme.colorScheme.error,
-                        fontSize = 12.sp,
+                        fontSize = AppFontSize.Small,
                         fontWeight = FontWeight.Bold
                     )
                 } else {
@@ -398,7 +411,7 @@ private fun TakeoffTotalsCard(result: TakeoffSheetResult) {
                     AppText(
                         stringResource(R.string.takeoff_refused_rows, result.refusedCount),
                         color = MaterialTheme.colorScheme.error,
-                        fontSize = 11.sp
+                        fontSize = AppFontSize.Caption
                     )
                 }
             }
@@ -411,13 +424,15 @@ private fun TotalLine(label: String, value: Double, emphasised: Boolean = false)
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         AppText(
             label,
-            fontSize = 12.sp,
+            fontSize = AppFontSize.Small,
             fontWeight = if (emphasised) FontWeight.Bold else FontWeight.Normal,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f)
         )
         AppText(
-            text = "${TakeoffSheetCalculator.number(value)} ${stringResource(R.string.takeoff_unit_m3)}",
+            // LRI ... PDI: without the isolate an RTL paragraph pulls the superscript of م³ to the far side of the
+            // number and the unit prints as "م 1.92 ³".
+            text = "\u2066${TakeoffSheetCalculator.number(value)} ${stringResource(R.string.takeoff_unit_m3)}\u2069",
             role = AppTextRole.Result,
             fontSize = if (emphasised) 15.sp else 13.sp,
             fontWeight = if (emphasised) FontWeight.Bold else FontWeight.Normal,
@@ -447,7 +462,7 @@ private fun TakeoffNumberCell(
             onValueChange = onValueChange,
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = 14.sp,
+                fontSize = AppFontSize.Body,
                 color = MaterialTheme.colorScheme.onSurface
             ),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -483,7 +498,7 @@ private fun TakeoffTextCell(
             onValueChange = onValueChange,
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = 14.sp,
+                fontSize = AppFontSize.Body,
                 color = MaterialTheme.colorScheme.onSurface
             ),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
@@ -507,7 +522,7 @@ private fun CellLabel(label: String, unit: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         AppText(
             label,
-            fontSize = 10.sp,
+            fontSize = AppFontSize.Tiny,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -516,7 +531,7 @@ private fun CellLabel(label: String, unit: String) {
             Spacer(Modifier.width(2.dp))
             AppText(
                 unit,
-                fontSize = 10.sp,
+                fontSize = AppFontSize.Tiny,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 maxLines = 1
             )
