@@ -6,11 +6,10 @@ import org.junit.Test
 
 /**
  * The minimum-steel note names ECP 203/2025 4-2-1-2-4 item ج, the item headed minimum steel in sections in
- * flexure, which carries Eq 4-9 and its percentage floors. The heading is printed that way on page 4-4 of
- * ECP 203/2025 (PDF page 90), and item 1 on the same page is the one that gives the floors. The warning and
- * the Arabic wording carried ح, which is not an item of that clause.
+ * flexure, which carries Eq 4-9 and its percentage floors. Item 1 of that clause is the one that gives the
+ * floors. The warning and the Arabic wording carried ح, which is not an item of that clause.
  *
- * The second half is the substance of the same page: Eq 4-9's mu is a ratio on b x d, while the floors are a
+ * The second half is the substance of the same item: Eq 4-9's mu is a ratio on b x d, while the floors are a
  * share of the actual concrete area Ac. The Arabic wording used to say the ratios were all on b x d, which
  * contradicts the clause and the engine after the Ac change; it is checked here so it cannot come back.
  */
