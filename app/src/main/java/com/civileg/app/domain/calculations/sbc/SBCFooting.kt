@@ -41,6 +41,7 @@ class SBCFooting : FootingDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        codeNotes.add(coverNote())
         
         // 1. تحويل الأحمال للخدمة (لحساب أبعاد القاعدة)
         val factor = loadCombination.getFactorForCode(DesignCode.SBC)
@@ -304,6 +305,7 @@ class SBCFooting : FootingDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        codeNotes.add(coverNote())
         
         // SBC 304 / ACI 318: K-method
         // K = Mu / (f'c × b × d²) - SBC uses f'c ≈ 0.67×fcu/γc (equivalent concrete stress)
@@ -422,6 +424,7 @@ class SBCFooting : FootingDesign {
         // SBC 304 closely follows ACI 318 - inverted-beam statics (SBC-COMB-1..4 port)
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        codeNotes.add(coverNote())
         val p1Working = axialLoad1 / loadCombination.getFactorForCode(DesignCode.SBC)
         val p2Working = axialLoad2 / loadCombination.getFactorForCode(DesignCode.SBC)
         val totalWorkingLoad = p1Working + p2Working
@@ -619,7 +622,7 @@ class SBCFooting : FootingDesign {
             punchingShearCheck = punchingCheck,
             isSafe = soilPressure <= soilBearingCapacity,
             warnings = listOf("SBC: raft moments and punching require a plate analysis per 13.3.4.3; result covers bearing and minimum reinforcement only / عزوم وقص اختراق اللبشة يحتاجان تحليل صفيحة حسب 13.3.4.3؛ النتيجة للتحمل والحد الأدنى للتسليح فقط"),
-            codeNotes = listOf("SBC 304-CR-18 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only")
+            codeNotes = listOf("SBC 304-CR-18 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only", coverNote())
         )
     }
 
@@ -641,6 +644,7 @@ class SBCFooting : FootingDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        codeNotes.add(coverNote())
         
         // ترتيب الركائز
         val rows = ceil(sqrt(numberOfPiles.toDouble())).toInt()
@@ -712,6 +716,16 @@ class SBCFooting : FootingDesign {
     }
 
     override fun getMinFootingThickness(): Double = 300.0
+    /**
+     * The cover line every footing result carries: the value, where it was cited from, and - in the same
+     * breath - that this app has not read that table. The constant is the app's own (CLAUSE_LOG F-06); a sheet
+     * that cited the table as though it had been read would undo the labelling in the one place a user sees it.
+     */
+    private fun coverNote(): String = String.format(
+        "Cover %.0f mm: the app's own value for concrete cast against ground, cited as SBC 304 Table 20.6.1.3.1, which this app has not read - not a code figure. It stays until that table is read and logged (CLAUSE_LOG F-06).",
+        getMinCover()
+    )
+
     /**
      * A value the app carries, not a code figure it can show: 75 mm for concrete cast against ground, cited in
      * this engine's comment as SBC 304-CR-18 Table 20.6.1.3.1. That table is cited across several engines with

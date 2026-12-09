@@ -663,6 +663,7 @@ class ECPPileFoundation : PileFoundationDesign {
             capWidth = capWidth,
             capLength = capLength,
             capThickness = capThickness,
+            coverMm = input.cover,
             punchingShearOk = punchingOk,
             punchingShearStress = punchingStress,
             punchingShearCapacity = punchingCapacity,
@@ -1128,7 +1129,10 @@ class ECPPileFoundation : PileFoundationDesign {
             ratio = ratio,
             minRatioApplied = asRequired < asMin,
             gammaBrace = gammaBrace,
-            steelDemandIncreasePct = steelDemandIncreasePct
+            steelDemandIncreasePct = steelDemandIncreasePct,
+            // The cover this shaft ran on, which is this engine's own PILE_COVER and not the cap's input cover:
+            // the two results carry their own numbers so a reader can see them differ instead of assuming they agree.
+            coverMm = PILE_COVER
         )
     }
 

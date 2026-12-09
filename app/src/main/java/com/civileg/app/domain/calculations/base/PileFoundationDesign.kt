@@ -79,6 +79,9 @@ data class PileCapResult(
     val capWidth: Double,                // mm
     val capLength: Double,               // mm
     val capThickness: Double,            // mm
+    /** The clear cover this cap design ran on, mm, stamped by the lane that designed it. The page's cover reaches the
+     *  cap through the lane's input; a reader must not have to re-derive it from the drawing or from a constant. */
+    val coverMm: Double,
     val punchingShearOk: Boolean,
     val punchingShearStress: Double,     // MPa
     val punchingShearCapacity: Double,   // MPa

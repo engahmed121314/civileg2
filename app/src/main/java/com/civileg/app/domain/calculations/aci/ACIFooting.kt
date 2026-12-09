@@ -40,6 +40,7 @@ class ACIFooting : FootingDesign {
         InputGuard.positive("footingDepth", footingDepth)
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        codeNotes.add(coverNote())
 
         // 1. فحص السمك الأدنى
         if (footingDepth < MIN_THICKNESS) {
@@ -277,6 +278,7 @@ class ACIFooting : FootingDesign {
         InputGuard.positive("effectiveDepth", effectiveDepth)
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        codeNotes.add(coverNote())
         
         // ACI 318 طريقة Rn-ρ (التعادل)
         val Mu = designMoment * 1e6  // N.mm/m
@@ -373,6 +375,7 @@ class ACIFooting : FootingDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        codeNotes.add(coverNote())
         val code = DesignCode.ACI
         val factor = loadCombination.getFactorForCode(code)
         val p1Working = axialLoad1 / factor
@@ -564,7 +567,7 @@ class ACIFooting : FootingDesign {
             punchingShearCheck = punchingCheck,
             isSafe = soilPressure <= soilBearingCapacity,
             warnings = listOf("ACI: raft moments and punching require a plate analysis per 13.3.4.3; result covers bearing and minimum reinforcement only"),
-            codeNotes = listOf("ACI 318-14 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only")
+            codeNotes = listOf("ACI 318-14 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only", coverNote())
         )
     }
 
@@ -582,6 +585,7 @@ class ACIFooting : FootingDesign {
         InputGuard.positive("pileDiameter", pileDiameter)
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        codeNotes.add(coverNote())
         
         // ترتيب الركائز
         val rows = ceil(sqrt(numberOfPiles.toDouble())).toInt()
@@ -653,6 +657,16 @@ class ACIFooting : FootingDesign {
     }
 
     override fun getMinFootingThickness(): Double = 300.0
+    /**
+     * The cover line every footing result carries: the value, where it was cited from, and - in the same
+     * breath - that this app has not read that table. The constant is the app's own (CLAUSE_LOG F-06); a sheet
+     * that cited the table as though it had been read would undo the labelling in the one place a user sees it.
+     */
+    private fun coverNote(): String = String.format(
+        "Cover %.0f mm: the app's own value for concrete cast against ground, cited as ACI 318M Table 20.6.1.3.1, which this app has not read - not a code figure. It stays until that table is read and logged (CLAUSE_LOG F-06).",
+        getMinCover()
+    )
+
     /**
      * A value the app carries, not a code figure it can show: 75 mm for concrete cast against ground, cited in
      * this engine's comment as SBC 304-CR-18 Table 20.6.1.3.1. That table is cited across several engines with

@@ -181,7 +181,8 @@ class DrawingCoerceGuardTest {
                 ProfessionalPileDrawing(
                     pileDiameter = 600.0, pileLength = 18.0, numberOfPiles = 4,
                     pileSpacing = 1800.0, pattern = "2x2", capWidth = 3000.0,
-                    capLength = 3000.0, capThickness = 1000.0, columnWidth = 500.0,
+                    capLength = 3000.0, capThickness = 1000.0, pileCoverMm = 75.0,
+                    columnWidth = 500.0,
                     columnLength = 500.0, longitBars = 12, longitDia = 18,
                     tiesDia = 10, tiesSpacing = 200, capRebarDia = 16,
                     capRebarCount = 10, soilType = "Dense Sand"

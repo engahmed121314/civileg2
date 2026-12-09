@@ -82,7 +82,12 @@ data class PileReinforcementResult(
     /** ECP 203-2025 3-2-1-2 case (ب) eccentricity brace on the material factors (gamma_c = 1.5 x brace, gamma_s = 1.15 x brace). 1.0 on the other codes, at Pu = 0 and at e/t >= 0.5. */
     val gammaBrace: Double = 1.0,
     /** How much the case-(ب) brace raised the shaft steel demand versus the flat factors, in per cent; null when the brace is 1.0 or the flat demand was zero (no meaningful percentage). */
-    val steelDemandIncreasePct: Double? = null
+    val steelDemandIncreasePct: Double? = null,
+    /** The clear cover this shaft design ran on, mm, stamped by the lane that designed it. It is the value the
+     *  effective depth was formed from, which is not always the cap's cover: a lane whose shaft carries its own
+     *  constant reports that constant here, so the two results state their own numbers instead of agreeing by
+     *  construction. */
+    val coverMm: Double
 ) {
     val barString: String
         get() = if (longitudinalBars > 0) {

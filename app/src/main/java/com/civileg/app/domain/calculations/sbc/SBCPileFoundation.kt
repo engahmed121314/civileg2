@@ -543,6 +543,7 @@ class SBCPileFoundation : PileFoundationDesign {
             capWidth = capWidth,
             capLength = capLength,
             capThickness = capThickness,
+            coverMm = input.cover,
             punchingShearOk = punchOk,
             punchingShearStress = punchStress,
             punchingShearCapacity = punchCapacity,
@@ -869,7 +870,8 @@ class SBCPileFoundation : PileFoundationDesign {
             tiesDiameter = tieDia.toInt(),
             tiesSpacing = tieSpacing,
             isSafe = isSafe,
-            ratio = ratio
+            ratio = ratio,
+            coverMm = cover
         )
     }
 }

@@ -101,6 +101,7 @@ class BoqEstimatorTest {
             ),
             capResult = com.civileg.app.domain.calculations.base.PileCapResult(
                 capWidth = 2400.0, capLength = 2400.0, capThickness = 800.0,
+                coverMm = 75.0,  // a fixture value: this test is about the quantities, not the cover
                 punchingShearOk = true, punchingShearStress = 1.2, punchingShearCapacity = 2.0,
                 beamShearOk = true, beamShearStress = 0.8, beamShearCapacity = 1.5,
                 flexuralReinforcement = com.civileg.app.domain.calculations.base.RebarDetail(
@@ -112,7 +113,8 @@ class BoqEstimatorTest {
             lateralCapacity = 200.0, lateralUtilizationRatio = 0.4,
             negativeSkinFriction = 0.0,
             pileReinforcement = com.civileg.app.domain.PileReinforcementResult(
-                8, 20, 2513.0, 2000.0, 8, 200, true, 0.01
+                8, 20, 2513.0, 2000.0, 8, 200, true, 0.01,
+                coverMm = 75.0  // a fixture value: this test is about the quantities, not the cover
             ),
             isSafe = true, utilizationRatio = 0.8
         )
