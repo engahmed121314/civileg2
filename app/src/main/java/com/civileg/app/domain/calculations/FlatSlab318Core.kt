@@ -659,9 +659,25 @@ internal class FlatSlab318Core(
             else assessedMembers.firstOrNull { it.second == assessedMaxUtil }?.first
         val knownFail = (punchAssessed && !punchRes.isSafe) || punchCertainFail || !outerOk || !minThkOk || (applicable && (!flexOk || !deflOk))
         val overallSafe = !knownFail && applicable && punchAssessed
+        // Each part is written once: the same sentence is the reason on the row it belongs to, so the row and the
+        // result-level sentence cannot drift apart.
+        val ddmReason = if (!applicable) fsT("طريقة التصميم المباشر (8.10.2) غير قابلة للتطبيق (", "the direct design method (8.10.2) does not apply (") + reasons.joinToString(", ") + fsT("), لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "), so strip moments, flexure and deflection are not computed") else null
+        val punchReason = if (!punchAssessed) fsT("الثقب عند عمود طرفي/ركني لم يُحسب: اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح", "punching at an edge/corner column is not assessed: the moment-transfer sign convention is not fixed in the supplied SBC 304 text") else null
         val naParts = mutableListOf<String>()
-        if (!applicable) naParts.add(fsT("طريقة التصميم المباشر (8.10.2) غير قابلة للتطبيق (", "the direct design method (8.10.2) does not apply (") + reasons.joinToString(", ") + fsT("), لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "), so strip moments, flexure and deflection are not computed"))
-        if (!punchAssessed) naParts.add(fsT("الثقب عند عمود طرفي/ركني لم يُحسب: اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح", "punching at an edge/corner column is not assessed: the moment-transfer sign convention is not fixed in the supplied SBC 304 text"))
+        if (ddmReason != null) naParts.add(ddmReason)
+        if (punchReason != null) naParts.add(punchReason)
+        // A check the engine could not form says so on its own row, with the reason and no numbers. A punching
+        // placeholder in particular must not travel up as a verdict with a pair beside it.
+        for (i in safetyChecks.indices) {
+            val n = safetyChecks[i].name
+            val reason = when {
+                ddmReason != null && (n.startsWith("Col-strip") || n.startsWith("Mid-strip") ||
+                    n.startsWith("Deflection") || n.startsWith("Live deflection")) -> ddmReason
+                punchReason != null && n.startsWith("Punching") -> punchReason
+                else -> null
+            }
+            if (reason != null) safetyChecks[i] = safetyChecks[i].copy(notAssessed = true, reason = reason)
+        }
         val notAssessed = if (!knownFail && naParts.isNotEmpty()) fsT("لم يُحسب: ", "Not assessed: ") + naParts.joinToString("; ") else null
 
         val punchingReinf = if (punchAssessed && punchRes.needsReinforcement && punchRes.studDia > 0) {

@@ -616,14 +616,12 @@ item {
                     item {
                         SafetyChecksCard(
                             title = stringResource(R.string.safety_checks),
-                            // Every check the engine produced, in its order, plus the result-level item it could not
-                            // assess. A row that did not run prints the reason and no numbers, so a check that was
-                            // left out can never read as a pass.
-                            rows = res.safetyChecks.map { it.cardRow() } + listOfNotNull(
-                                res.notAssessedReason?.let {
-                                    verdictRow(stringResource(R.string.check_not_assessed), it, CheckRowState.DID_NOT_RUN)
-                                }
-                            )
+                            // Every check the engine produced, in its order. A check the engine could not form is
+                            // marked on its own row, which prints the reason and no numbers, so a check that was left
+                            // out can never read as a pass. The result-level sentence still stands above the card as
+                            // the notice; it is not repeated here as a row, because each of its parts is already on
+                            // the row it belongs to.
+                            rows = res.safetyChecks.map { it.cardRow() }
                         )
                     }
 
