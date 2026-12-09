@@ -1122,7 +1122,7 @@ fun SeismicScreen(
                             AppText(stringResource(R.string.seismic_reference_equations), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(4.dp))
                             FormulaItem(stringResource(R.string.seismic_formula_period))
-                            FormulaItem("Fi = (Wi × hi) / Σ(Wj × hj) × Fb  (8-7-3-2-3, Eq. 8-18)")
+                            FormulaItem("Fi = (Wi × hi) / Σ(Wj × hj) × Fb")
                             FormulaItem(stringResource(R.string.seismic_formula_v))
                             FormulaItem(stringResource(R.string.seismic_formula_mot))
                         }
@@ -1501,15 +1501,15 @@ private fun ResultRow(label: String, value: String) {
  * about either, which reads as a finished design. It is a statement of basis, not a verdict: no status, no banner.
  */
 private val seismicStatementOfBasis =
-    "Statement of basis: code quantities are the zone factor a_g (8-4-1, Tables 8-2-a and 8-2-b), the soil factor S " +
-        "(Table 8-3), the importance factor I (8-7-6, Table 8-9), the design spectrum Sd(T1) (8-4-2-5) and the base " +
-        "shear Fb = Sd(T1) x lambda x W / g with lambda from 8-7-3-2-2, distributed as Fi by 8-7-3-2-3 Eq. 8-18. " +
-        "Derived by the app from those and not printed by a clause: the storey shear (running sum of Fi), the " +
-        "overturning moment (sum of Fi hi), the V/W ratio and the roof displacement estimate. The fundamental period " +
-        "T = Ct H^0.75, its Ct values and the response modification factor R are the engineer's typed or the app's own " +
-        "values, with no clause cited. Not checked here: interstorey drift (8-8-3-2 needs storey displacements from an " +
-        "analysis), stability and second-order effects (8-8-2-2, 8-8-2-3), torsional effects (8-7-2, 8-7-3-2-4). No " +
-        "verdict is stated."
+    "Statement of basis: code quantities are the zone factor a_g (8-4-1, Table 8-2-a), the soil factor S " +
+        "(Table 8-3), the importance factor I (8-7-6) and the response modification factor R (Annex 8-A) as entered, " +
+        "the design spectrum Sd(T1) (8-4-2-5, Eqs. 8-11 to 8-14) and the base shear Fb = Sd(T1) x lambda x W / g " +
+        "(8-7-3-2-2, Eq. 8-16), distributed to the floors in proportion to their height. The fundamental period " +
+        "T1 = Ct H^0.75 is Annex 8-B Eq. 8-1; the Ct values are the app's own, with no clause behind them. Derived by " +
+        "the app and not printed by a clause: the storey shear (running sum of Fi), the overturning moment " +
+        "(sum of Fi hi), the V/W ratio and the roof displacement estimate. Not checked here: interstorey drift " +
+        "(8-8-3-2 needs storey displacements from an analysis), stability and second-order effects (8-8-1, Eq. 8-28), " +
+        "torsional effects (8-7-2 Eq. 8-15 and the amplification of Eq. 8-20). No verdict is stated."
 
 private fun FormulaItem(formula: String) {
     AppText(

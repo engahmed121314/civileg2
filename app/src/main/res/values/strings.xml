@@ -926,9 +926,9 @@
     <string name="seismic_pdf_title">Seismic Analysis Report</string>
     <string name="seismic_reference_equations">Reference Equations</string>
     <string name="seismic_formula_period">Fundamental Period: T = Ct * H^0.75</string>
-    <string name="seismic_formula_v">Base Shear: Fb = Sd(T1) * λ * W / g  (8-7-3-2-2)</string>
+    <string name="seismic_formula_v">Base Shear: Fb = Sd(T1) * λ * W / g  (8-7-3-2-2, Eq. 8-16)</string>
     <string name="seismic_formula_mot">Overturning Moment (derived from Fi): Mo = Σ (Fi * hi)</string>
-    <string name="seismic_derived_columns_note">Shear and moment columns are the app\'s running totals of Fi; Fi itself is 8-7-3-2-3 Eq. 8-18.</string>
+    <string name="seismic_derived_columns_note">Shear and moment columns are the app\'s running totals of Fi; Fi itself is the height-proportional share of Fb.</string>
     <string name="seismic_vw_ratio_label">V/W ratio (app\'s own ratio, not a code quantity)</string>
     <string name="seismic_save_dialog_title">Save Seismic Analysis</string>
     <string name="seismic_design_name_hint">Project/Analysis Name</string>
