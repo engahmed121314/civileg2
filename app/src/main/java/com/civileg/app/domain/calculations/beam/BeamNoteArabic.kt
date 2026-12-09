@@ -54,7 +54,7 @@ object BeamNoteArabic {
             return "مميز ذراع العزم ≤ 0 — يُستخدم z = 0.7d (ECP 203-2025 البند 4-2-1-2-4-د؛ مطلوب تسليح مزدوج)"
         }
         if (text.startsWith("Minimum reinforcement applied per ECP 203-2025")) {
-            return "طُبِّق أقل حديد وفق ECP 203-2025 البند 4-2-1-2-4-ح فقرة 1 ومعادلة 4-9 (النسب على b×d)"
+            return "طُبِّق أقل حديد وفق ECP 203-2025 البند 4-2-1-2-ج فقرة 1 ومعادلة 4-9 (النسب على b×d)"
         }
 
         // ── Bar layout: an app rule, said as one ──
@@ -299,6 +299,7 @@ object BeamNoteArabic {
         "Flexure - Bottom" -> "العزم — سفلي"
         "Shear Capacity" -> "سعة القص"
         "Deflection Check" -> "فحص الترخيم"
+        "Crack Width" -> "عرض الشرخ"
         "Maximum section shear" -> "أقصى قص للمقطع"
         "Web steel per unit length" -> "حديد الويب لكل متر"
         "Link diameter" -> "قطر الكانة"
