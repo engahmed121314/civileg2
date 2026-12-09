@@ -214,7 +214,9 @@ fun StairScreen(
                         shape = RoundedCornerShape(12.dp)
                     )
                     ExposedDropdownMenu(expanded = expandedType, onDismissRequest = { expandedType = false }) {
-                        CalculatorEngine.StairType.values().forEach { type ->
+                        // Only the types this code's lane analyses: a choice that computes nothing
+                        // is a page offering what it cannot honour.
+                        CalculatorEngine.StairType.analysedTypes(selectedCode).forEach { type ->
                             DropdownMenuItem(
                                 text = { AppText(type.displayName) },
                                 onClick = {
@@ -359,7 +361,24 @@ fun StairScreen(
                         // Entered bars are applied on the ECP lane only; on another code they would
                         // refuse the whole run, so the block is cleared with the lane.
                         if (it != DesignCode.ECP) manualSteel = false
+                        // The type list is per code. A type the new code does not analyse must not
+                        // carry over from the previous one, and its declarations go with it.
+                        if (selectedType !in CalculatorEngine.StairType.analysedTypes(it)) {
+                            selectedType = CalculatorEngine.StairType.analysedTypes(it).first()
+                            supportCondition = StairSupportCondition.UNSPECIFIED
+                            landingDeclared = false
+                        }
                         selectedCode = it
+                    }
+                    val notInThisVersion = CalculatorEngine.StairType.values()
+                        .filterNot { it in CalculatorEngine.StairType.analysedTypes(selectedCode) }
+                    if (notInThisVersion.isNotEmpty()) {
+                        // Named, not hidden: the engineer sees which types this version does not
+                        // design on this code instead of finding out after a run.
+                        AppText(
+                            stringResource(R.string.st_types_not_in_version) + " " +
+                                notInThisVersion.joinToString(stringResource(R.string.st_list_separator)) { it.displayName }
+                        )
                     }
                 )
             }
@@ -622,6 +641,14 @@ fun StairScreen(
                                 if (stepModelResult) declaredSupport + " " + stringResource(R.string.st_sup_not_used)
                                 else declaredSupport
                             )
+                            // A conservative fallback is stated, not silent: a design that did not
+                            // credit the landing restraint must not read as one that did.
+                            if (res.analysisStatus == com.civileg.app.domain.calculations.base.StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED) {
+                                ResultRow(
+                                    stringResource(R.string.st_conservative_label),
+                                    stringResource(R.string.st_sup_conservative)
+                                )
+                            }
                             if (designUsable) {
                             ResultRow(stringResource(R.string.stair_slab_thickness), "${res.thickness.toInt()} mm")
                             ResultRow(stringResource(R.string.stair_main_reinforcement), res.reinforcement.barString)

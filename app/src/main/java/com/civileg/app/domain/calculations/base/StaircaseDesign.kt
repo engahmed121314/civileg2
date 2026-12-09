@@ -12,7 +12,20 @@ enum class StairType(val displayName: String) {
     SPIRAL("Spiral Stair"),
     OPEN_WELL("Open Well Stair"),
     /** Steps cantilever from a wall or spine over the stair width. */
-    CANTILEVER("Cantilever Stair")
+    CANTILEVER("Cantilever Stair");
+
+    companion object {
+        /**
+         * The types a lane analyses at all, by code. A type outside this set has no analysis model on
+         * that lane, so a page must not offer it: a choice that computes nothing is a page offering
+         * what it cannot honour. ACI and SBC carry the straight and dog-leg cases only.
+         */
+        fun analysedBy(code: com.civileg.app.domain.entities.DesignCode): Set<StairType> = when (code) {
+            com.civileg.app.domain.entities.DesignCode.ECP -> values().toSet()
+            com.civileg.app.domain.entities.DesignCode.ACI,
+            com.civileg.app.domain.entities.DesignCode.SBC -> setOf(STRAIGHT, DOG_LEG)
+        }
+    }
 }
 
 /**

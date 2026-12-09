@@ -2872,6 +2872,10 @@
     <string name="st_cage_sp" formatted="false">تباعد قفص الكانات (مم)، اختياري</string>
     <string name="st_no_model" formatted="false">تغطي هذه الصفحة القلبة الواحدة والقلبتين.</string>
     <string name="st_calc_failed" formatted="false">فشل الحساب. لا يصدر رسم ولا كميات ولا تقرير لهذه المحاولة. راجع المدخلات وأعد المحاولة.</string>
+    <string name="st_types_not_in_version">غير مصممة في هذا الإصدار:</string>
+    <string name="st_conservative_label">تصميم تحفظي</string>
+    <string name="st_list_separator">، </string>
+    <string name="st_sup_conservative">لا تُحتسب استمرارية البسطة، لذا تُصمم كل قلبة كبسيطة الإسناد.</string>
     <string name="st_refusal_record">حفظ سجل الرفض</string>
     <string name="st_cage_dia" formatted="false">قطر سيخ قفص الكانات (مم)، اختياري، فارغ = بدون بند في الجدول</string>
     <string name="st_step_dia" formatted="false">قطر سيخ الدرجة (مم)، اختياري، فارغ = بدون أسياخ درج</string>
