@@ -125,7 +125,7 @@ fun Plan2DScreen(
                         val drawing = viewModel.dxfBuilder()
                         val bbs = table?.bbs.orEmpty()
                         val file = drawing?.let {
-                            DxfExporter().exportDxf(it, File(context.cacheDir, "Plan_2D.dxf").absolutePath, bbs)
+                            DxfExporter.forExport(context).exportDxf(it, File(context.cacheDir, "Plan_2D.dxf").absolutePath, bbs)
                         }
                         if (file != null) ExportUtils.openFile(context, file, "application/dxf")
                         else exportError = dxfFailed
