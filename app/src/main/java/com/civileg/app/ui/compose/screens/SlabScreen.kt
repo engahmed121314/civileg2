@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.compose.components.common.DesignProgressRow
 import com.civileg.app.ui.compose.components.CheckCardRow
+import com.civileg.app.ui.compose.components.verdictRow
 import com.civileg.app.ui.compose.components.CheckRowState
 import com.civileg.app.ui.compose.components.SafetyChecksCard
 import com.civileg.app.ui.compose.components.cardRow
@@ -706,12 +707,12 @@ fun SlabScreen(
                             val bondMissing = !res.bondClassAssessed
                             val serviceabilityMissing = !res.serviceabilityAssessed
                             val checkFailed = res.assessedFailure ?: !res.isSafe
-                            rows += CheckCardRow(
+                            rows += verdictRow(
                                 stringResource(R.string.slab_material_assessment),
                                 if (bondMissing) HordiVerdict.BOND_NOT_ASSESSED else declaredLabel,
                                 if (bondMissing) CheckRowState.DID_NOT_RUN else CheckRowState.PASS
                             )
-                            rows += CheckCardRow(
+                            rows += verdictRow(
                                 stringResource(R.string.slab_serviceability_deflection),
                                 if (serviceabilityMissing) HordiVerdict.DEFLECTION_NOT_ASSESSED else assessedLabel,
                                 if (serviceabilityMissing) CheckRowState.DID_NOT_RUN else CheckRowState.PASS
@@ -723,7 +724,7 @@ fun SlabScreen(
                                 checkFailed -> CheckRowState.FAIL
                                 else -> CheckRowState.DID_NOT_RUN
                             }
-                            rows += CheckCardRow(
+                            rows += verdictRow(
                                 stringResource(R.string.slab_engineering_acceptance),
                                 when (acceptanceState) {
                                     CheckRowState.PASS -> acceptedLabel

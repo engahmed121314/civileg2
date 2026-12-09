@@ -25,14 +25,21 @@ import com.civileg.app.ui.components.AppText
 private val PASS_COLOR = Color(0xFF2E7D32)
 private val FAIL_COLOR = Color(0xFFC62828)
 private val DID_NOT_RUN_COLOR = Color(0xFFEF6C00)
+private val INFO_COLOR = Color(0xFF546E7A)
 
 /**
  * The safety card of the results pages, in one place, so every page states a check the same way.
  *
- * A check that did not run is not removed and it is not a verdict either: the row prints the check's name, the
- * reason it did not run, and what is missing (an input the designer has not entered) or which clause could not be
- * read. The reason comes from the engine, so it names the clause with its code (ECP 203, ACI 318, SBC 304) or says
- * the rule is the app's own. The mapping from an engine check to a row is in [CheckCardRow] and `cardRow`.
+ * The three cases of [CheckCardRow] are the three things a row can say:
+ *
+ *  - [CheckCardRow.Ran] prints the numbers the check produced;
+ *  - [CheckCardRow.RanVerdict] prints the word the page read off the result;
+ *  - [CheckCardRow.DidNotRun] prints the check's name, the reason it did not run, and what is missing (an input the
+ *    designer has not entered) or which clause could not be read - and no numbers, because it has none.
+ *
+ * A check that did not run is not removed and it is not a verdict either. The reason comes from the engine, so it
+ * names the clause with its code (ECP 203, ACI 318, SBC 304) or says the rule is the app's own; the sentences the
+ * app knows in Arabic are translated beside the names, in [localizedCheckReason].
  *
  * @param rows every check the engine produced, unassessed ones included.
  * @param notes reasons that belong to the result rather than to one check (for example a footing-level condition
@@ -61,10 +68,23 @@ fun SafetyChecksCard(
             )
             Spacer(modifier = Modifier.height(8.dp))
             rows.forEach { row ->
-                val accent = when (row.state) {
-                    CheckRowState.PASS -> PASS_COLOR
-                    CheckRowState.FAIL -> FAIL_COLOR
-                    CheckRowState.DID_NOT_RUN -> DID_NOT_RUN_COLOR
+                val accent = when (row) {
+                    is CheckCardRow.Ran -> when {
+                        row.informational -> INFO_COLOR
+                        row.isSafe -> PASS_COLOR
+                        else -> FAIL_COLOR
+                    }
+                    is CheckCardRow.RanVerdict -> if (row.isSafe) PASS_COLOR else FAIL_COLOR
+                    is CheckCardRow.DidNotRun -> DID_NOT_RUN_COLOR
+                }
+                val mark = when (row) {
+                    is CheckCardRow.Ran -> when {
+                        row.informational -> "i"
+                        row.isSafe -> "✓"
+                        else -> "✗"
+                    }
+                    is CheckCardRow.RanVerdict -> if (row.isSafe) "✓" else "✗"
+                    is CheckCardRow.DidNotRun -> "–"
                 }
                 Row(
                     modifier = Modifier
@@ -73,11 +93,7 @@ fun SafetyChecksCard(
                     verticalAlignment = Alignment.Top
                 ) {
                     AppText(
-                        when (row.state) {
-                            CheckRowState.PASS -> "✓"
-                            CheckRowState.FAIL -> "✗"
-                            CheckRowState.DID_NOT_RUN -> "–"
-                        },
+                        mark,
                         color = accent,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
@@ -89,18 +105,22 @@ fun SafetyChecksCard(
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium
                         )
-                        if (row.state == CheckRowState.DID_NOT_RUN) {
-                            AppText(
-                                "$didNotRunLabel ${row.detail.ifBlank { noReason }}",
+                        when (row) {
+                            is CheckCardRow.DidNotRun -> AppText(
+                                "$didNotRunLabel ${localizedCheckReason(row.reason).ifBlank { noReason }}",
                                 fontSize = 11.sp,
                                 color = accent
                             )
-                        } else if (row.detail.isNotBlank()) {
-                            AppText(
-                                row.detail,
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            else -> {
+                                val detail = row.numbersText()
+                                if (detail.isNotBlank()) {
+                                    AppText(
+                                        detail,
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
                         }
                     }
                 }

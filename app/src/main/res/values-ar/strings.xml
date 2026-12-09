@@ -3996,4 +3996,5 @@
     <string name="stair_unit_kn_m2">kN/m²</string>
     <string name="stair_landing_own_weight">وزن بلاطة البسطة الذي يضيفه التطبيق</string>
     <string name="stair_landing_finishes">التشطيبات المتبقية للبسطة من الرقم أعلاه</string>
+    <!-- مفردات كارت الأمان، مرة واحدة: صف لم يُحسب يطبع السبب ولا يطبع أرقامًا، وجُمل نموذج تحليل السلم هي التي تصل إلى ذلك الصف. -->
 </resources>

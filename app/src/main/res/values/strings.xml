@@ -3989,4 +3989,6 @@
     <string name="stair_unit_kn_m2">kN/m²</string>
     <string name="stair_landing_own_weight">Landing slab weight the app adds</string>
     <string name="stair_landing_finishes">Landing finishes left from the figure above</string>
+    <!-- Safety card vocabulary, settled once. A check that did not run prints its reason and no numbers; the stair
+         case-model sentences are the ones that reach that row, so their Arabic twins live beside the check names. -->
 </resources>
