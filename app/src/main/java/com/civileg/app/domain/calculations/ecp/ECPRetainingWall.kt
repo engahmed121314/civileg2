@@ -175,6 +175,7 @@ class ECPRetainingWall : RetainingWallDesign {
         val K = Mu * 1e6 / (fcu * b * d * d)
         val z = d * (0.5 + sqrt(max(0.0, 0.25 - K / 0.893)))
         val As = Mu * 1e6 / (fy / GAMMA_S * z)
+        // ECP 203-2025 Eq 4-9 through the shared rule (stem, b x d)
         val AsMin = EcpMinSteel.ratioEq49(fcu, fy) * b * d
         val AsReq = max(As, AsMin)
 
@@ -244,8 +245,8 @@ class ECPRetainingWall : RetainingWallDesign {
             "ECP 203: \u03B3c=${GAMMA_C}, \u03B3s=${GAMMA_S}",
             "Ka = ${"%.3f".format(Ka)} (Rankine)",
             "Cover = ${COVER_EARTH}mm (earth contact)",
-            // The minimum the code prints, not a constant: Eq 4-9, max(0.225 sqrt(fcu)/fy, 1.1/fy).
-            "Min steel = ${"%.4f".format(EcpMinSteel.ratioEq49(fcu, fy))} (${"%.2f".format(EcpMinSteel.ratioEq49(fcu, fy) * 100)}%)"
+            "Min steel = ${"%.4f".format(EcpMinSteel.ratioEq49(fcu, fy))} " +
+                "(${"%.2f".format(EcpMinSteel.ratioEq49(fcu, fy) * 100)}% of b\u00D7d, ECP 203-2025 Eq 4-9)"
         )
         if (hWater > 0) notes.add("Water table at ${"%.1f".format(zwt)}m - hydrostatic pressure included")
         notes.add(CodeReference.ECP.RW_LATERAL_EARTH)

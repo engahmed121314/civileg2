@@ -455,9 +455,9 @@ object BeamDesignEngine {
 
         // Min/Max reinforcement
         val asMinVal = when(code) {
-            // ECP 203-2025 Eq 4-9: mu_min = max(0.225 sqrt(fcu)/fy, 1.1/fy). The 0.26 that stood here had no basis
-            // in the code, and EcpMinSteel holds the expression for the whole app.
-            DesignCode.ECP -> EcpMinSteel.ratioEq49(fcu, fy) * b * d
+            // ECP 203-2025 Eq 4-9 through the one definition; the ACI/SBC line below is their own
+            // clause (9.6.1.2) and does not move.
+            DesignCode.ECP -> EcpMinSteel.beamArea(fcu, fy, b, d)
             else -> max(0.25 * sqrt(fcu * 0.8) / fy, 1.4 / fy) * b * d
         }
         val asMaxVal = 0.04 * b * d // 4% max (ECP), ACI similar
