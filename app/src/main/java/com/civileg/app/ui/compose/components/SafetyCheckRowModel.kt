@@ -2,6 +2,10 @@ package com.civileg.app.ui.compose.components
 
 import com.civileg.app.domain.SafetyCheckItem
 import com.civileg.app.domain.ShearWallSafetyCheck
+import com.civileg.app.domain.calculations.deepbeam.DeepBeamCheck
+import com.civileg.app.domain.calculations.pilegroup.PileGroupCheck
+import com.civileg.app.domain.calculations.settlement.SettlementCheck
+import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.checkReasonText
 import java.util.Locale
@@ -158,3 +162,38 @@ fun ShearWallSafetyCheck.cardRow(): CheckCardRow =
             percent = unit.isBlank()
         )
     }
+
+/**
+ * The quality engineer's shared check type. It carries the third state and the reason the engine wrote, so the row is
+ * built from it exactly as the flat slab's is.
+ */
+fun GenericSafetyCheck.cardRow(): CheckCardRow =
+    if (notAssessed) {
+        CheckCardRow.DidNotRun(name, checkReasonText(reason.orEmpty()))
+    } else {
+        CheckCardRow.Ran(
+            name = name,
+            value = calculated,
+            limit = limit,
+            unit = unit,
+            isSafe = passed,
+            informational = informational,
+            percent = unit.isBlank()
+        )
+    }
+
+/*
+ * The advanced-design pages' three check types. None of these engines has a check it cannot form: each builds its
+ * list from comparisons it has already computed, so the type has no third state to carry and nothing here invents
+ * one. The rows are still built here rather than on the page, so the pair is formatted once and the day one of those
+ * engines grows an unassessed check, the field belongs on the type rather than in a screen.
+ */
+
+fun DeepBeamCheck.cardRow(): CheckCardRow =
+    CheckCardRow.Ran(name, calculated, limit, unit, passed, percent = unit.isBlank())
+
+fun PileGroupCheck.cardRow(): CheckCardRow =
+    CheckCardRow.Ran(name, calculated, limit, unit, passed, percent = unit.isBlank())
+
+fun SettlementCheck.cardRow(): CheckCardRow =
+    CheckCardRow.Ran(name, calculated, limit, unit, passed, percent = unit.isBlank())
