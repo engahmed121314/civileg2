@@ -384,8 +384,12 @@ class ECPFooting : FootingDesign {
         val asFinal = max(asRequired, asMin)
 
         // 5. اختيار القضبان
-        // Engine layout floor 100mm; satisfies the code min clear spacing max(bar dia, 1.5 x max aggregate)
-        // per ECP 203-2025 §7-3-2-7-1 (printed 7-6).
+        // Engine layout floor, 100 mm centre to centre. This is the engine's own layout floor, not the code's
+        // minimum clear spacing: ECP 203-2025 §7-3-3-1 (printed 7-6) sets a clear distance, the greater of the
+        // equivalent group diameter, 1.5 x the larger aggregate + 15 mm, and the cover per Table 4-13. At 100 mm
+        // centres the clear distance is 100 minus the bar diameter, so the floor meets 7-3-3-1 for ordinary bar
+        // and aggregate sizes and does not above roughly 46 mm aggregate with 16 mm bars, or 35 mm with 32 mm
+        // bars. The clear-spacing check itself is not implemented in this lane.
         val minSpacing = 100.0
         // A bar size whose spacing would fall below the minimum cannot be clamped up to it: that delivers less steel
         // than required (1131 provided vs 1143 required in the default case). Step the diameter up instead.
@@ -400,8 +404,8 @@ class ECPFooting : FootingDesign {
         val nominalBars = ceil(asFinal / barArea).toInt()
         val nominalSpacing = floor(1000.0 / nominalBars)
 
-        // 6. المسافة بين القضبان — slab max spacing per ECP 203-2025 §7-3-2-7 (printed 7-7), which defers
-        // slabs to §6-2-1-2-4 (2018 cite §7-1-3-3 superseded)
+        // 6. المسافة بين القضبان — slab max spacing per ECP 203-2025 §7-3-3-2 (printed 7-7), which defers
+        // slabs to §4-2-1-2-6 (2018 cite §7-1-3-3 superseded)
         val maxSpacing = min(250.0, min(3.0 * d, 750.0))
         val finalSpacing = nominalSpacing.coerceIn(minSpacing, maxSpacing)
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
