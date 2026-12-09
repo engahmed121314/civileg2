@@ -305,7 +305,10 @@ class ACIFooting : FootingDesign {
         val rhoMax = 0.025  // ACI 318 الحد الأقصى
 
         val rhoCapped = rho.coerceAtMost(rhoMax)
-        val asRequired = max(rhoCapped * b * d, asMin)
+        // Flexure and the minimum are kept apart as well as combined: the row that reports the limit names which of the
+        // two governed, and it cannot do that from their maximum alone.
+        val asFlexure = rhoCapped * b * d
+        val asRequired = max(asFlexure, asMin)
         
         // اختيار القضبان
         val availableBars = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
@@ -338,6 +341,8 @@ class ACIFooting : FootingDesign {
         
         return ReinforcementResult(
             astRequired = asRequired,
+            astFlexure = asFlexure,
+            astMin = asMin,
             astProvided = asProvided,
             barDiameter = barDiameter,
             numberOfBars = actualBars,

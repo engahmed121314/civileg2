@@ -371,7 +371,7 @@ class ECPFooting : FootingDesign {
         val z = ECP2025Flexure.leverArm(K, d)
 
         // 3. As = Mu / (fy/gamma_s * z)
-        val asRequired = Mu / (fy / GAMMA_S * z)
+        val asFlexure = Mu / (fy / GAMMA_S * z)
 
         // 4. الحد الأدنى للتسليح (ECP 203-2025 البند 4-2-1-2-ج معادلة 4-9 صفحة 4-10) via minFootingSteelRatio
         // (floors 0.25% mild steel, 0.15%-0.18% high grade).
@@ -381,7 +381,9 @@ class ECPFooting : FootingDesign {
         val asMin = max(eqMin, if (sectionThickness != null) ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionThickness)
                               else ECP2025FootingRules.MIN_BARS_AS_PER_M)
 
-        val asFinal = max(asRequired, asMin)
+        // The requirement is the greater of flexure and the code minimum, and both are carried on the result: a row
+        // that reports only the flexural figure shows the smaller number as the limit, which is what it did.
+        val asRequired = max(asFlexure, asMin)
 
         // 5. اختيار القضبان
         // Engine layout floor 100mm; satisfies the code min clear spacing max(bar dia, 1.5 x max aggregate)
@@ -389,15 +391,15 @@ class ECPFooting : FootingDesign {
         val minSpacing = 100.0
         // A bar size whose spacing would fall below the minimum cannot be clamped up to it: that delivers less steel
         // than required (1131 provided vs 1143 required in the default case). Step the diameter up instead.
-        var barDiameter = selectBarDiameter(asFinal)
+        var barDiameter = selectBarDiameter(asRequired)
         for (cand in listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)) {
             if (cand < barDiameter) continue
             barDiameter = cand
             val a1 = PI * cand * cand / 4.0
-            if (floor(1000.0 / ceil(asFinal / a1).toInt()) >= minSpacing) break
+            if (floor(1000.0 / ceil(asRequired / a1).toInt()) >= minSpacing) break
         }
         val barArea = PI * barDiameter * barDiameter / 4.0
-        val nominalBars = ceil(asFinal / barArea).toInt()
+        val nominalBars = ceil(asRequired / barArea).toInt()
         val nominalSpacing = floor(1000.0 / nominalBars)
 
         // 6. المسافة بين القضبان — slab max spacing per ECP 203-2025 §7-3-2-7 (printed 7-7), which defers
@@ -423,6 +425,8 @@ class ECPFooting : FootingDesign {
 
         return ReinforcementResult(
             astRequired = asRequired,
+            astFlexure = asFlexure,
+            astMin = asMin,
             astProvided = asProvided,
             barDiameter = barDiameter,
             numberOfBars = actualBars,

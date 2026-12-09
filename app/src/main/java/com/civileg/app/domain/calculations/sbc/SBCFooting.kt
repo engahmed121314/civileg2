@@ -383,6 +383,8 @@ class SBCFooting : FootingDesign {
         
         return ReinforcementResult(
             astRequired = asRequired,
+            astFlexure = asFlexure,
+            astMin = asMinGross,
             astProvided = asProvided,
             barDiameter = barDiameter,
             numberOfBars = actualBars,

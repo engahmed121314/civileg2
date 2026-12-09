@@ -61,6 +61,9 @@ fun SafetyChecksCard(
             )
             Spacer(modifier = Modifier.height(8.dp))
             rows.forEach { row ->
+                // The note is engine English until it goes through the note rules, which carry its Arabic twin.
+                val detailText = if (row.note.isBlank()) row.detail
+                    else listOf(row.detail, localizedEngineNote(row.note)).filter { it.isNotBlank() }.joinToString(" · ")
                 val accent = when (row.state) {
                     CheckRowState.PASS -> PASS_COLOR
                     CheckRowState.FAIL -> FAIL_COLOR
@@ -95,9 +98,9 @@ fun SafetyChecksCard(
                                 fontSize = 11.sp,
                                 color = accent
                             )
-                        } else if (row.detail.isNotBlank()) {
+                        } else if (detailText.isNotBlank()) {
                             AppText(
-                                row.detail,
+                                detailText,
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

@@ -174,7 +174,13 @@ class CalculatorEngine @Inject constructor(
          */
         val reason: String? = null,
         /** Which way the row passes against [limit]: MINIMUM when the limit is a floor (provided >= required). */
-        val direction: CheckDirection = CheckDirection.CAPACITY
+        val direction: CheckDirection = CheckDirection.CAPACITY,
+        /**
+         * [note] is printed beside the numbers on a check that RAN: which of two requirements set the limit, where a
+         * check has more than one. It is not [reason], which belongs to a check that did not run; the pages that set a
+         * description on a running check do not want it repeated in the numbers cell.
+         */
+        val note: String? = null
     ) : Parcelable
 
     @Parcelize
@@ -3029,7 +3035,37 @@ class CalculatorEngine @Inject constructor(
                 isSafe = res.punchingShearCheck.isSafe && res.punchingShearCheck.assessed,
                 notAssessed = !res.punchingShearCheck.assessed,
                 reason = res.punchingShearCheck.notAssessedReason.orEmpty()),
-            DesignSafetyCheck("Flexure Steel", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
+            // The limit is the governing requirement, the greater of the flexural requirement and the code minimum, and
+            // the row names which one set it. The row used to compare the provided steel against the flexural figure
+            // alone, which on a lightly loaded footing is the smaller of the two: it printed a 2.05x margin where the
+            // delivered steel was 1.07x the limit that actually set the bars. The unit is per metre, as the numbers are.
+            run {
+                val flexural = res.reinforcement.astFlexure
+                val minimum = res.reinforcement.astMin
+                val known = flexural > 0.0 || minimum > 0.0
+                val governsMinimum = minimum > flexural + 1e-9
+                DesignSafetyCheck(
+                    name = "Reinforcement Steel",
+                    value = res.reinforcement.astProvided,
+                    limit = if (known) maxOf(flexural, minimum) else res.reinforcement.astRequired,
+                    unit = "mm²/m",
+                    isSafe = res.reinforcement.isSafe,
+                    direction = CheckDirection.MINIMUM,
+                    // Both requirements are in the note, with the governing one named: a margin is then read against
+                    // the limit that set it, and the number that did not govern is not mistaken for room to spare.
+                    note = when {
+                        !known -> null
+                        governsMinimum -> "limit is the minimum steel " +
+                            String.format(java.util.Locale.US, "%.0f", minimum) +
+                            " mm²/m; the flexural requirement is " +
+                            String.format(java.util.Locale.US, "%.0f", flexural) + " mm²/m"
+                        else -> "limit is the flexural requirement " +
+                            String.format(java.util.Locale.US, "%.0f", flexural) +
+                            " mm²/m; the minimum steel is " +
+                            String.format(java.util.Locale.US, "%.0f", minimum) + " mm²/m"
+                    }
+                )
+            }
         )
 
         val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (footing: Eq 4-29 shear, Eq 4-44/4-46 punching on net force, Table 4-1 K limit; plan size and bearing not compared)" else codeNoteRef(domainCode)
@@ -3068,8 +3104,11 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 5, title = "Flexural Steel",
                 formula = "As = M / (0.87fy·j·d)",
-                formulaWithValues = "As,req = ${"%.0f".format(res.reinforcement.astRequired)} mm² → As,prov = ${"%.0f".format(res.reinforcement.astProvided)} mm²",
-                result = "${numBarsX}Ø${barDia} @ ${"%.0f".format(spacing)} mm", unit = "mm²",
+                // The minimum and the governing requirement are printed beside the provided steel: a step that shows
+                // only the flexural figure hides the requirement that set the bars. The wording is notation only, so
+                // the step reads the same in either language and the row's note carries the explanation.
+                formulaWithValues = "As,min = ${"%.0f".format(res.reinforcement.astMin)} mm²/m → As,req = ${"%.0f".format(res.reinforcement.astRequired)} mm²/m → As,prov = ${"%.0f".format(res.reinforcement.astProvided)} mm²/m",
+                result = "${numBarsX}Ø${barDia} @ ${"%.0f".format(spacing)} mm", unit = "mm²/m",
                 codeReference = ref, isPass = res.reinforcement.isSafe,
                 status = if (res.reinforcement.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             )

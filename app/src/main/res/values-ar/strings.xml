@@ -2723,6 +2723,9 @@
     <string name="check_one_way_shear">القص باتجاه واحد</string>
     <string name="check_punching_shear">القص الثاقب</string>
     <string name="check_flexure_steel">حديد الانحناء</string>
+    <string name="check_reinforcement_steel">حديد التسليح</string>
+    <string name="note_ft_limit_min">الحد هو الحد الأدنى للتسليح %1$s مم²/م؛ ومطلوب الانحناء %2$s مم²/م</string>
+    <string name="note_ft_limit_flexure">الحد هو مطلوب الانحناء %1$s مم²/م؛ والحد الأدنى للتسليح %2$s مم²/م</string>
     <string name="check_strap_beam_shear">قص كمرة الشد</string>
     <string name="check_hoop_tension">إجهاد الشد الحلقي</string>
     <string name="check_uplift">عامل أمان الطفو</string>

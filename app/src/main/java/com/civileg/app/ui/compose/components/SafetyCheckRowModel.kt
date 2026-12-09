@@ -26,7 +26,13 @@ enum class CheckRowState { PASS, FAIL, DID_NOT_RUN }
 data class CheckCardRow(
     val name: String,
     val detail: String,
-    val state: CheckRowState
+    val state: CheckRowState,
+    /**
+     * The engine's statement of which requirement set the row's limit, on a check that ran. Carried apart from
+     * [detail] so the card can put it through the note rules and show it in the page's language; the numbers stay in
+     * [detail].
+     */
+    val note: String = ""
 )
 
 /** The one place a check becomes a pass, a failure or a check that did not run. */
@@ -46,5 +52,8 @@ fun checkNumbers(value: Double, limit: Double, unit: String): String =
 fun CalculatorEngine.DesignSafetyCheck.cardRow(): CheckCardRow = CheckCardRow(
     name = name,
     detail = if (notAssessed) checkReasonText(reason.orEmpty()) else checkNumbers(value, limit, unit),
-    state = checkRowState(isSafe, notAssessed)
+    state = checkRowState(isSafe, notAssessed),
+    // A check with more than one requirement says beside its numbers which one set the limit, so a margin is read
+    // against the limit that produced it rather than the smaller of two.
+    note = if (notAssessed) "" else note.orEmpty()
 )

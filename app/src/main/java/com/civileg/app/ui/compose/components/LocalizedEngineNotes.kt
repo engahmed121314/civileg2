@@ -24,6 +24,9 @@ internal val noteRules: List<NoteRule> = listOf(
     NoteRule(Regex("""^(\d+)mm ties @ (\d+)mm c/c$"""), R.string.note_col_ties),
     NoteRule(Regex("""^Vu \(([\d.]+) kN\) ≤ Vc → Concrete alone sufficient$"""), R.string.note_col_concrete_alone),
     NoteRule(Regex("""^Minimum reinforcement applied$"""), R.string.note_min_reinf_applied),
+    // Footing steel row: which of the two requirements set the limit, with both numbers in the sentence.
+    NoteRule(Regex("""^limit is the minimum steel ([\d.]+) mm²/m; the flexural requirement is ([\d.]+) mm²/m$"""), R.string.note_ft_limit_min),
+    NoteRule(Regex("""^limit is the flexural requirement ([\d.]+) mm²/m; the minimum steel is ([\d.]+) mm²/m$"""), R.string.note_ft_limit_flexure),
     NoteRule(Regex("""^WARNING: Reinforcement exceeds maximum limit! Consider increasing section size\.$"""), R.string.note_reinf_exceeds_max),
     NoteRule(Regex("""^OUTSIDE FORMULA DOMAIN: e=([\d.]+) mm exceeds max\(0\.05t, 20 mm\)=([\d.]+) mm\..*$""", RegexOption.DOT_MATCHES_ALL), R.string.note_col_outside_domain),
     NoteRule(Regex("""^ECP 203-2025 4-2-1-3 \(ج\), Eq 4-12-a \(valid for e <= max\(0\.05t, 20 mm\)\)$"""), R.string.note_col_axial_ref),

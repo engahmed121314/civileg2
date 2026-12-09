@@ -30,7 +30,13 @@ data class ReinforcementResult(
     /** With the marker: the real ratio when the engine could still form one, else null. */
     override val utilizationMeasuredRatio: Double? = null,
     /** With the marker: the failed or not-formed check by name with its clause, so an n/a is never anonymous. */
-    override val utilizationMarkerCheck: String? = null
+    override val utilizationMarkerCheck: String? = null,
+    /** The flexural requirement alone, mm²/m, before the code minimum is applied; 0 where the engine does not report it.
+     *  Carried apart from [astRequired] so a page can name which of the two set the limit instead of printing the
+     *  smaller one as if it were the limit. */
+    val astFlexure: Double = 0.0,
+    /** The code minimum steel for the section, mm²/m; 0 where the engine does not report it. */
+    val astMin: Double = 0.0
 ) : Parcelable, UtilizationBearing {
     val barString: String get() = if (numberOfBars > 0) "${numberOfBars}Ø${barDiameter.toInt()}" else if (spacing > 0) "${(1000/spacing).toInt()}Ø${barDiameter.toInt()}/m" else description
 
