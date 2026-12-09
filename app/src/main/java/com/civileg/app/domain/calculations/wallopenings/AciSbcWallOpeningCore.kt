@@ -39,7 +39,10 @@ import kotlin.math.sqrt
  *  - Deep-beam dimensional limit Vu <= phi*0.83*sqrt(fc')*bw*d: 9.9.2.1  ACI / SBC
  *  - Deep-beam distributed reinforcement 0.0025 each way: 9.9.3.1 ...... ACI / SBC
  *  - Deep-beam spacing <= min(d/5, 300): 9.9.4.3 ....................... ACI / SBC
- *  - Opening trim bars (2 Dia16 two-layer, 1 Dia16 single-layer): 11.7.5.1 ACI / SBC
+ *  - Opening trim bars: at least 2 Dia16 around the opening, extending 600 mm beyond the
+ *    corners or anchored to develop fy at the corners. The clause number is not cited here
+ *    or on the sheet: the text was read from a public sample of a later printing, not from a
+ *    copy this repository holds.
  *  - Two layers required for walls thicker than 250 mm: 11.7.2.3 ....... ACI / SBC
  *  - Wall minimum ratios: Table 11.6.1 (condition: 11.6.1) ............. ACI / SBC
  *  - Wall bar spacing <= min(3h, 450): 11.7.2.1 / 11.7.3.1 ............. ACI / SBC
@@ -267,8 +270,13 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         val hSpacing = min(meshCap, floorTo5(area(hDia) * 1000.0 / asHFace))
         steps.add("Wall mesh ($meshRef): vertical ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} mm2/m per face -> T${vDia.toInt()}@${fmt(vSpacing)}; horizontal ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} mm2/m per face -> T${hDia.toInt()}@${fmt(hSpacing)}")
 
-        // ── opening trim bars: 11.7.5.1 ───────────────────────────────────
-        val trimBars = if (twoLayers) 2 else 1
+        // ── opening trim bars: two bars minimum, no layer condition ───────────────────────────────────
+        // Two bars minimum, with no layer condition: a wall of 250 mm or less takes the same two
+        // bars as a thicker wall. The previous form gave a single-layer wall one bar, half the
+        // minimum, and the row never stated the extension or the corner anchorage that comes with
+        // it. The clause number is kept off the sheet and out of the row: it was read from a public
+        // sample of a later printing, not from a text this repository holds.
+        val trimBars = 2
         val trim = WallOpeningDesign.ReinforcementResult(
             barDiameterMm = 16.0,
             numberOfBars = trimBars,
@@ -277,7 +285,7 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             areaRequiredMm2 = trimBars * area(16.0),
             isSafe = true
         )
-        steps.add("Opening trim (${lane.pTrim}): ${trimBars}T16 around the opening on each side, anchored to develop fy at the corners")
+        steps.add("Opening trim: ${trimBars}T16 around the opening, each bar extending at least 600 mm beyond the corners or anchored to develop fy at the corners")
 
         codeNotes.add("${lane.codeName}: the strength input on this screen is the cylinder strength fc' (MPa); no cube-to-cylinder conversion is applied on this lane.")
         codeNotes.add("Analysis model (not a code provision): simply supported lintel strip over the opening, span L = min(pier c/c, Ln + d), uniform factored load; the user confirms the factored load basis on screen.")
