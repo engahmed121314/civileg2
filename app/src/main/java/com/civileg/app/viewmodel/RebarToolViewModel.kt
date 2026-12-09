@@ -56,6 +56,8 @@ class RebarToolViewModel : ViewModel() {
             InputGuard.positive("quantity", quantity.toDouble())
 
             val result = RebarCalculator.totalWeight(diameter, length, quantity)
+            weightDiameterMm = diameter
+            weightBarLengthM = length
             _weightResult.value = result
         } catch (e: IllegalArgumentException) {
             _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
@@ -104,6 +106,7 @@ class RebarToolViewModel : ViewModel() {
                     diameter, fy, fcu, code, isTopBar, clearCoverMm, clearSpacingMm, excessRatio
                 )
             }
+            devDiameterMm = diameter
             _devLengthResult.value = result
         } catch (e: IllegalArgumentException) {
             _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
@@ -145,6 +148,7 @@ class RebarToolViewModel : ViewModel() {
             val result = RebarCalculator.lapSpliceLength(
                 diameter, fy, fcu, lapType, code, isTopBar, spliceClass
             )
+            lapDiameterMm = diameter
             _lapResult.value = result
         } catch (e: IllegalArgumentException) {
             _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
@@ -305,10 +309,22 @@ class RebarToolViewModel : ViewModel() {
         }
     }
 
+    // ── The inputs each result was computed from ──
+    // The report and the sheet draw these, not the text fields. A field cleared after a calculation used to make the
+    // export fall back to 16 mm and print a development length for a bar nobody entered.
+    private var weightDiameterMm: Double? = null
+    private var weightBarLengthM: Double? = null
+    private var devDiameterMm: Double? = null
+    private var lapDiameterMm: Double? = null
+
     // ── Bar table ──
     fun getBarTable(): List<BarProperties> = RebarCalculator.getAllBarProperties()
 
     fun clearResults() {
+        weightDiameterMm = null
+        weightBarLengthM = null
+        devDiameterMm = null
+        lapDiameterMm = null
         _weightResult.value = null
         _devLengthResult.value = null
         _lapResult.value = null
@@ -316,33 +332,99 @@ class RebarToolViewModel : ViewModel() {
         _crackResult.value = null
     }
 
-    /** Export Rebar Calculations report to PDF with 3-view engineering drawings. */
-    fun exportToPdf(context: android.content.Context, barDiameter: Double = 16.0, onComplete: (java.io.File?) -> Unit = {}) {
+    /**
+     * The page's sheet: the lengths this page computed, as one drawing for the screen, the PDF and the DXF file. Null
+     * when nothing has been calculated, so no surface can print a sheet for a run that did not happen.
+     */
+    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val dev = _devLengthResult.value
         val lap = _lapResult.value
         val weight = _weightResult.value
+        val schedule = _scheduleResult.value
+        val crack = _crackResult.value
+        if (dev == null && lap == null && weight == null && schedule == null && crack == null) return null
+        val devDia = devDiameterMm
+        val lapDia = lapDiameterMm
+        return com.civileg.app.utils.ElementDxfDrawings.rebarSheet(
+            title = "REBAR DETAILING",
+            dev = if (dev != null && devDia != null) com.civileg.app.utils.ElementDxfDrawings.RebarDevBlock(
+                diameterMm = devDia,
+                basicLdMm = dev.basicLd,
+                modifiedLdMm = dev.modifiedLd,
+                topBarModifier = dev.topBarModifier,
+                confinementModifier = dev.confinementModifier,
+                excessRebarModifier = dev.excessRebarModifier,
+                codeName = dev.code.name
+            ) else null,
+            lap = if (lap != null && lapDia != null) com.civileg.app.utils.ElementDxfDrawings.RebarLapBlock(
+                diameterMm = lapDia,
+                lapLengthMm = lap.lapLength,
+                basicLdMm = lap.basicLd,
+                modifier = lap.modifier,
+                lapTypeName = lap.lapType.name,
+                codeName = lap.code.name
+            ) else null,
+            weight = weight?.let {
+                com.civileg.app.utils.ElementDxfDrawings.RebarWeightBlock(
+                    diameterMm = it.diameter,
+                    barLengthM = weightBarLengthM ?: 0.0,
+                    quantity = it.quantity,
+                    weightPerMeterKg = it.weightPerMeter,
+                    totalLengthM = it.totalLength,
+                    totalWeightKg = it.totalWeight
+                )
+            },
+            schedule = schedule?.items?.map {
+                com.civileg.app.utils.ElementDxfDrawings.RebarScheduleRow(
+                    mark = it.mark, diameterMm = it.diameter, count = it.numberOfBars,
+                    barLengthM = it.barLength, totalLengthM = it.totalLength,
+                    totalWeightKg = it.totalWeight, shape = it.shape
+                )
+            } ?: emptyList(),
+            scheduleElement = schedule?.elementType?.name ?: "",
+            scheduleTotalBars = schedule?.totalBars ?: 0,
+            scheduleTotalKg = schedule?.totalWeight ?: 0.0,
+            crack = crack?.let {
+                com.civileg.app.utils.ElementDxfDrawings.RebarCrackBlock(
+                    crackWidthMm = it.crackWidth, limitMm = it.limitingCrackWidth,
+                    steelStressMpa = it.steelStress, barSpacingMm = it.barSpacing,
+                    coverToCentreMm = it.coverToBarCenter, acceptable = it.isAcceptable
+                )
+            },
+            notes = listOf(
+                "Every length on this sheet is the calc result for the diameter printed beside it. A block that did not run is not drawn: an empty section means that calculation was not made, not that its answer is zero.",
+                "Bar shapes are not detailed here. This app computes development, lap and takeoff lengths; it does not compute a hook tail or a bend diameter for a longitudinal bar, so none is drawn.",
+                "Weights are the calc's: unit weight from the bar diameter, totals from the lengths and counts printed."
+            )
+        )
+    }
 
-        val barDia = barDiameter
-        val devL = dev?.modifiedLd ?: 0.0
-        val lapL = lap?.lapLength ?: 0.0
-        val wPerM = weight?.weightPerMeter ?: (barDia * barDia / 162.0)
-        val codeName = dev?.code?.name ?: lap?.code?.name ?: "ECP 203"
+    fun exportToDxf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
+        com.civileg.app.utils.DxfQuickExport.export(
+            context = context, drawing = buildDxfDrawing(), baseName = "Rebar", scope = viewModelScope, onComplete = onComplete
+        )
+    }
+
+    /** Export this page's sheet as a PDF: the page's own drawing, rendered into the report. */
+    fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
+        val dev = _devLengthResult.value
+        val lap = _lapResult.value
+        val weight = _weightResult.value
+        val schedule = _scheduleResult.value
+        val crack = _crackResult.value
+        val codeName = dev?.code?.name ?: lap?.code?.name
 
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
-                val drawingBitmap = com.civileg.app.shared.reporting.PdfDrawingGenerator.generateRebarToolDrawing(
-                    barDia = barDia,
-                    devLength = devL,
-                    lapLength = lapL,
-                    weightPerM = wPerM,
-                    codeName = codeName
-                )
+                val drawing = buildDxfDrawing()
 
-                val inputsMap = mutableMapOf(
-                    "Bar Diameter (Ø)" to "$barDia mm",
-                    "Design Code" to codeName,
-                    "Unit Weight" to "${"%.3f".format(wPerM)} kg/m"
-                )
+                // Only what was entered: no default code, no diameter nobody typed, no unit weight derived from a
+                // fallback bar. A row that would have to be invented is left out.
+                val inputsMap = mutableMapOf<String, String>()
+                codeName?.let { inputsMap["Design Code"] = it }
+                (devDiameterMm ?: lapDiameterMm ?: weightDiameterMm)?.let { inputsMap["Bar Diameter (Ø)"] = "$it mm" }
+                weight?.let { inputsMap["Unit Weight"] = "%.3f".format(it.weightPerMeter) + " kg/m" }
+                schedule?.let { inputsMap["Schedule Element"] = it.elementType.name }
 
                 val resultsMap = mutableMapOf<String, String>()
                 dev?.let {
@@ -355,6 +437,15 @@ class RebarToolViewModel : ViewModel() {
                 }
                 weight?.let {
                     resultsMap["Total Bar Weight"] = "${"%.2f".format(it.totalWeight)} kg"
+                }
+                schedule?.let {
+                    resultsMap["Schedule Total Bars"] = "${it.totalBars}"
+                    resultsMap["Schedule Total Weight"] = "${"%.2f".format(it.totalWeight)} kg"
+                }
+                crack?.let {
+                    resultsMap["Crack Width"] = "${"%.3f".format(it.crackWidth)} mm"
+                    resultsMap["Limiting Crack Width"] = "${"%.3f".format(it.limitingCrackWidth)} mm"
+                    resultsMap["Crack Verdict"] = if (it.isAcceptable) "Within the limit" else "Exceeds the limit"
                 }
 
                 val directory = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
@@ -371,7 +462,7 @@ class RebarToolViewModel : ViewModel() {
                     // No check list: this report asserts no verdict, and the reporter prints no safety section when
                     // the checks are empty. False states "not asserted safe" rather than claiming one.
                     isSafe = false,
-                    drawingBitmap = drawingBitmap,
+                    drawing = drawing,
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: a bar schedule computes no calculation steps.
                     defaultCalculationSteps = false,

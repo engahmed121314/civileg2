@@ -223,17 +223,7 @@ private fun WeightCalculatorTab(viewModel: RebarToolViewModel) {
 
         // Results
         result?.let { r ->
-            val context = androidx.compose.ui.platform.LocalContext.current
-
-            AppButton(
-                label = "تصدير تقرير PDF برو (3 قطاعات)",
-                onClick = { viewModel.exportToPdf(context, barDiameter = r.diameter) },
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                icon = Icons.Default.PictureAsPdf,
-                containerOverride = MaterialTheme.colorScheme.tertiary,
-                contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary),
-                fontWeight = FontWeight.Bold
-            )
+            RebarExportSection(viewModel)
 
             Card(
                 shape = RoundedCornerShape(16.dp),
@@ -357,17 +347,7 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
         }
 
         result?.let { r ->
-            val context = androidx.compose.ui.platform.LocalContext.current
-
-            AppButton(
-                label = "تصدير تقرير PDF برو (3 قطاعات)",
-                onClick = { viewModel.exportToPdf(context, barDiameter = diameter.toDoubleOrNull() ?: 16.0) },
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                icon = Icons.Default.PictureAsPdf,
-                containerOverride = MaterialTheme.colorScheme.tertiary,
-                contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary),
-                fontWeight = FontWeight.Bold
-            )
+            RebarExportSection(viewModel)
 
             Card(
                 shape = RoundedCornerShape(16.dp),
@@ -484,17 +464,7 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
         }
 
         result?.let { r ->
-            val context = androidx.compose.ui.platform.LocalContext.current
-
-            AppButton(
-                label = "تصدير تقرير PDF برو (3 قطاعات)",
-                onClick = { viewModel.exportToPdf(context, barDiameter = diameter.toDoubleOrNull() ?: 16.0) },
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                icon = Icons.Default.PictureAsPdf,
-                containerOverride = MaterialTheme.colorScheme.tertiary,
-                contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary),
-                fontWeight = FontWeight.Bold
-            )
+            RebarExportSection(viewModel)
 
             Card(
                 shape = RoundedCornerShape(16.dp),
@@ -695,6 +665,7 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
 
         // Schedule result
         result?.let { r ->
+            RebarExportSection(viewModel)
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f))
@@ -800,6 +771,7 @@ private fun CrackWidthTab(viewModel: RebarToolViewModel) {
         }
 
         result?.let { r ->
+            RebarExportSection(viewModel)
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(
@@ -847,6 +819,39 @@ private fun CrackWidthTab(viewModel: RebarToolViewModel) {
 
 // ═══════════════════════════════════════════════════════════════
 //  SHARED COMPONENTS
+/**
+ * The sheet this page computed, and the two exports that carry it: the PDF report renders the same drawing the screen
+ * shows, and the DXF writes that drawing at true model units. One row per tab, so a tab whose result is on screen can be
+ * exported from where it is read. Nothing renders when no calculation has run.
+ */
+@Composable
+private fun RebarExportSection(viewModel: RebarToolViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val weight by viewModel.weightResult.collectAsState()
+    val dev by viewModel.devLengthResult.collectAsState()
+    val lap by viewModel.lapResult.collectAsState()
+    val schedule by viewModel.scheduleResult.collectAsState()
+    val crack by viewModel.crackResult.collectAsState()
+    val sheet = remember(weight, dev, lap, schedule, crack) { viewModel.buildDxfDrawing() }
+    if (sheet == null) return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(modifier = Modifier.fillMaxWidth().height(420.dp)) {
+            com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppButton(
+                label = stringResource(R.string.export_pdf),
+                onClick = { viewModel.exportToPdf(context) { file -> if (file != null) com.civileg.app.utils.ExportUtils.openPdf(context, file) } },
+                modifier = Modifier.weight(1f), icon = Icons.Default.PictureAsPdf
+            )
+            AppButton(
+                label = "DXF", onClick = { viewModel.exportToDxf(context) },
+                modifier = Modifier.weight(1f), style = AppButtonStyle.Outline, fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
 // ═══════════════════════════════════════════════════════════════
 @Composable
 private fun InputField(
