@@ -3329,7 +3329,7 @@
     <string name="ed_status_zoom">Zoom: %1$s× | Grid: %2$s</string>
     <string name="ed_status_counts">Joints: %1$s | Members: %2$s | %3$s</string>
     <string name="slab_exposure_cover">Exposure class (ECP 203-2025 Table 4-13): cover %1$s mm</string>
-    <string name="slab_deflection_condition_note">Deflection check can be skipped only if (ECP 203-2025 4-3-1-3-1): normal building, uniform non-heavy loads, nothing carried by the slab that deflection can damage (brittle partitions, finishes)</string>
+    <string name="slab_deflection_condition_note">The deflection calculation may be dispensed with for rectangular beams, one-way slabs and cantilevers where the building is ordinary and the loads uniform and not heavy, the live load does not exceed 5 kN/m2, spans are under 6 m, cantilevers do not exceed 2 m, and the clear span to overall depth ratio is within Table 4-10 (ECP 203 4-3-1-3-4). Where any of them is not met, the deflection is calculated and compared with its limit.</string>
     <string name="slab_not_confirmed">Not confirmed</string>
     <string name="slab_confirmed">Confirmed</string>
     <string name="slab_material_assessment">Material assessment (bar surface/bond)</string>
@@ -3389,7 +3389,7 @@
     <string name="hordi_review_card_title">ECP 203-2025 partial case review</string>
     <string name="slab_fc_cylinder_label">f\'c (cylinder) (MPa)</string>
     <string name="slab_asmin_governs">As,min governs</string>
-    <string name="slab_deflection_condition_note_sbc">The deflection calculation can be skipped for a one-way slab only if (SBC 304-CR-18 7.3.1.1): the slab does not support and is not attached to partitions or other construction likely to be damaged by large deflections. A two-way slab always needs the deflection calculation.</string>
+    <string name="slab_deflection_condition_note_sbc">For a solid nonprestressed slab not supporting or attached to construction likely to be damaged by large deflections, the minimum thickness of Table 7.3.1.1 may be used instead of calculating the deflection (SBC 304 7.3.1.1). Where the thickness is below that table, or the slab carries such construction, the deflection is calculated and compared with the limits of 24.2 (SBC 304 7.3.2.1).</string>
     <string name="slab_price_concrete">Concrete price per m³ (optional)</string>
     <string name="slab_price_steel">Steel price per kg (optional)</string>
     <string name="slab_cost_enter_prices">Enter unit prices</string>
