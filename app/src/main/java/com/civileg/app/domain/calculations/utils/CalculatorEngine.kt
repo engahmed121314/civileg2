@@ -112,6 +112,18 @@ class CalculatorEngine @Inject constructor(
         val displayName: String
             get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
 
+        /**
+         * The types this code's lane analyses at all. A type outside this list has no analysis model
+         * on that lane, so the page must not offer it: a choice that computes nothing is a page
+         * offering what it cannot honour.
+         */
+        fun analysedTypes(code: DesignCode): List<StairType> {
+            // One source of truth: the domain enum says which types a lane analyses, and this maps it
+            // back to the page's own type list so the two cannot drift apart.
+            val analysed = com.civileg.app.domain.calculations.base.StairType.analysedBy(code)
+            return values().filter { it.toDomain() in analysed }
+        }
+
         fun toDomain(): com.civileg.app.domain.calculations.base.StairType = when(this) {
             SINGLE_FLIGHT -> com.civileg.app.domain.calculations.base.StairType.STRAIGHT
             DOUBLE_FLIGHT -> com.civileg.app.domain.calculations.base.StairType.DOG_LEG
