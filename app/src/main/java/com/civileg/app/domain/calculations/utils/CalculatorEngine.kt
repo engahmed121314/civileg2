@@ -38,6 +38,11 @@ import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.calculations.base.FootingDesignResult
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign
+// Two types in this app are called TankResult: this one, the engine's design result, and the nested
+// CalculatorEngine.TankResult that the screen, the optimizer and the saved record use. Inside this class the bare name
+// means the nested one, so a helper that takes the engine's result has to say so - without the alias the declaration
+// silently took the nested type and the call site failed to compile.
+import com.civileg.app.domain.calculations.base.TankResult as TankDesignResult
 import com.civileg.core.engineering.StrapFootingDesignEngine
 import kotlinx.parcelize.Parcelize
 import kotlinx.parcelize.RawValue
@@ -3534,7 +3539,7 @@ class CalculatorEngine @Inject constructor(
      * 466.7 mm, where the engine takes the greater. The card says which was taken, because a reader who checks the code
      * will find the other statement and would otherwise read the app as having taken the wrong one.
      */
-    private fun baseTopFaceStatement(res: TankResult): String =
+    private fun baseTopFaceStatement(res: TankDesignResult): String =
         if (res.baseThickness < 466.7) {
             "; base top face: two printed statements for a slab on the ground (clause 4-3-2-7: the linear relation " +
                 "in item 1 against the chart in item 2 at 0.25% for the top steel), the greater taken"
