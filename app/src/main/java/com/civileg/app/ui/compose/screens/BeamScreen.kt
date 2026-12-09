@@ -298,9 +298,12 @@ fun BeamScreen(
                 }
                 
                 item {
+                    // A check that did not run is not a check that passed: the verdict reads preliminary while any
+                    // listed check has no result, whatever the completeness flag says.
+                    val verdictIncomplete = !res.codeAcceptanceComplete || res.safetyChecks.any { it.notAssessed }
                     val ecoColor = when {
                         !res.isSafe -> Color.Red
-                        !res.codeAcceptanceComplete -> Color(0xFFFF9800)
+                        verdictIncomplete -> Color(0xFFFF9800)
                         res.utilizationRatio > 0.9 -> Color(0xFFFF9800)
                         res.utilizationRatio > 0.4 -> Color(0xFF4CAF50)
                         else -> Color(0xFF2196F3)
@@ -319,7 +322,7 @@ fun BeamScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            if (res.isSafe && res.codeAcceptanceComplete) Icons.Default.Verified
+                                            if (res.isSafe && !verdictIncomplete) Icons.Default.Verified
                                             else Icons.Default.Dangerous, 
                                             contentDescription = null, 
                                             tint = ecoColor
@@ -327,7 +330,7 @@ fun BeamScreen(
                                         Spacer(Modifier.width(8.dp))
                                         AppText(
                                             if (!res.isSafe) stringResource(R.string.beam_section_unsafe)
-                                            else if (!res.codeAcceptanceComplete) "نتيجة أولية: مراجعة اشتراطات الكود غير مكتملة"
+                                            else if (verdictIncomplete) "نتيجة أولية: مراجعة اشتراطات الكود غير مكتملة"
                                             else if (res.utilizationRatio > 0.9) stringResource(R.string.section_high_utilization)
                                             else if (res.utilizationRatio > 0.4) stringResource(R.string.beam_section_ideal)
                                             else stringResource(R.string.beam_section_large),
@@ -354,7 +357,7 @@ fun BeamScreen(
                                             progress = { animatedRatio },
                                             modifier = Modifier.size(60.dp),
                                             strokeWidth = 6.dp,
-                                            color = if (res.isSafe && !res.codeAcceptanceComplete) Color(0xFF757575) else ecoColor,
+                                            color = if (res.isSafe && verdictIncomplete) Color(0xFF757575) else ecoColor,
                                             trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                         )
                                         AppText(

@@ -2351,7 +2351,17 @@ class CalculatorEngine @Inject constructor(
             else
                 DesignSafetyCheck("Flexure - Bottom", 0.0, 0.0, "kN·m", isSafe = false, notAssessed = true, reason = flexureRefusal),
             DesignSafetyCheck("Shear Capacity", vu, totalShearCapacity, "kN", shearSafe),
-            DesignSafetyCheck("Deflection Check", defCheck.calculatedDeflection, defCheck.allowableDeflection, "mm", defCheck.isSafe)
+            DesignSafetyCheck("Deflection Check", defCheck.calculatedDeflection, defCheck.allowableDeflection, "mm", defCheck.isSafe),
+            // The print's crack-width expression needs two inputs this page does not hold: the exposure section, which
+            // fixes the allowable width, and the steel stress at the cracking moment, which needs the concrete tensile
+            // strength the beam engine does not form. Neither is assumed: the check is listed, it did not run, and the
+            // row says which inputs are missing. A beam with no crack-width result is not a beam that passed one.
+            DesignSafetyCheck(
+                "Crack Width", 0.0, 0.0, "mm", isSafe = false, notAssessed = true,
+                reason = "Crack width is not computed on this page: the exposure section, which fixes the allowable " +
+                    "width, and the steel stress at the cracking moment, which needs the concrete tensile strength, " +
+                    "are not inputs the beam design holds."
+            )
         )
 
         val warnings = (topRes.warnings + bottomRes.warnings + shearRes.warnings + defCheck.warnings +
