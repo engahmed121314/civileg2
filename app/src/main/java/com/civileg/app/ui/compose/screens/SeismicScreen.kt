@@ -686,12 +686,7 @@ fun SeismicScreen(
                 // ── Base Shear Card with Utilization Bar ──────────────────────
                 item {
                     val utilization = (res.baseShearResult.baseShear / (totalWeight.toDoubleOrNull() ?: 5000.0)).coerceIn(0.0, 1.0)
-                    val utilColor = when {
-                        utilization > 0.3 -> Color(0xFFE53935)
-                        utilization > 0.15 -> Color(0xFFFF9800)
-                        utilization > 0.05 -> Color(0xFF4CAF50)
-                        else -> Color(0xFF2196F3)
-                    }
+                    val utilColor = MaterialTheme.colorScheme.onSurfaceVariant  // No clause prints a base-shear coefficient: no band, no colour verdict.
 
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f)),
@@ -760,7 +755,7 @@ fun SeismicScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    AppText("V/W ratio", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    AppText(stringResource(R.string.seismic_vw_ratio_label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     AppText("${"%.3f".format(utilization)}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = utilColor)
                                 }
 
@@ -906,6 +901,16 @@ fun SeismicScreen(
                                 Spacer(Modifier.weight(2f))
                             }
 
+                            // The shear and moment columns are this app's running totals of Fi. No held clause prints
+                            // a storey shear or an overturning moment, so the table says where they come from instead
+                            // of standing as a third code output.
+                            AppText(
+                                stringResource(R.string.seismic_derived_columns_note),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
+
                             // What the vertical distribution rests on. The exponent k is a function of the period;
                             // where the page had no period to give, the line says the T <= 0.5 s form was assumed.
                             res.floorForces.firstOrNull()?.exponentBasis?.takeIf { it.isNotBlank() }?.let { basis ->
@@ -1007,7 +1012,16 @@ fun SeismicScreen(
                                     labelHeight to "${"%.1f".format(totalHeight)} m",
                                     labelWeight to "${totalWeight} kN",
                                     labelImportance to (res.sbcElf?.let { "%.2f".format(it.ie) } ?: importanceFactor),
-                                    labelReduction to (res.sbcElf?.let { "${it.r}" } ?: reductionFactor),
+                                    // The sheet prints the R its own base shear was computed at. With the limited-ductility
+                                    // detailing unconfirmed the engine computes at 85% of the typed value, and a sheet showing
+                                    // the typed 5.00 over a base shear computed at 4.25 cannot be reproduced from the page.
+                                    labelReduction to (res.sbcElf?.let { "${it.r}" } ?: if (detailingMet) {
+                                        "%.2f".format(res.baseShearResult.responseModification)
+                                    } else {
+                                        "%.2f (85%% of the typed %s: limited-ductility detailing of ECP 203-2025 6-8-2-2 not confirmed; 6-8-2-1 allows the reduction only where the structure is analysed and detailed to chapters 3, 4, 6 and 7)".format(
+                                            res.baseShearResult.responseModification, reductionFactor
+                                        )
+                                    }),
                                     labelBaseShear to "${"%.2f".format(res.baseShearResult.baseShear)} kN",
                                     labelPeriod to "${"%.3f".format(res.fundamentalPeriod)} sec",
                                     labelSpectral to "${"%.4f".format(res.spectralAccel)} g",
@@ -1106,9 +1120,8 @@ fun SeismicScreen(
                         Column(modifier = Modifier.padding(12.dp)) {
                             AppText(stringResource(R.string.seismic_reference_equations), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(4.dp))
-                            FormulaItem("V = Sd(T₁) × W")
                             FormulaItem(stringResource(R.string.seismic_formula_period))
-                            FormulaItem("Fi = (Wi × hi) / Σ(Wj × hj) × V")
+                            FormulaItem("Fi = (Wi × hi) / Σ(Wj × hj) × Fb  (8-7-3-2-3, Eq. 8-18)")
                             FormulaItem(stringResource(R.string.seismic_formula_v))
                             FormulaItem(stringResource(R.string.seismic_formula_mot))
                         }

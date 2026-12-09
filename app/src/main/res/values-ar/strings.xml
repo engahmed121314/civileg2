@@ -898,7 +898,7 @@
     <string name="seismic_est_height">ارتفاع المبنى التقديري ≈ %.1f م</string>
     <string name="seismic_calc_button">تحليل القص عند القاعدة</string>
     <string name="seismic_results">نتائج التحليل الزلزالي</string>
-    <string name="seismic_base_shear_v">القص عند القاعدة (V)</string>
+    <string name="seismic_base_shear_v">القص عند القاعدة (Fb)</string>
     <string name="seismic_fundamental_period">الزمن الدوري الأساسي (T)</string>
     <string name="seismic_spectral_accel">العجلة الطيفية (Sd)</string>
     <string name="seismic_zone_factor">معامل المنطقة (ag)</string>
@@ -923,8 +923,10 @@
     <string name="seismic_pdf_title">تقرير التحليل الزلزالي</string>
     <string name="seismic_reference_equations">المعادلات المرجعية</string>
     <string name="seismic_formula_period">الزمن الدوري: T = Ct * H^0.75</string>
-    <string name="seismic_formula_v">القص القاعدي: V = (Sd(T1) * W * λ) / g</string>
-    <string name="seismic_formula_mot">عزم الانقلاب: Mo = Σ (Fi * hi)</string>
+    <string name="seismic_formula_v">القص القاعدي: Fb = Sd(T1) * λ * W / g  (8-7-3-2-2)</string>
+    <string name="seismic_formula_mot">عزم الانقلاب (مشتق من Fi): Mo = Σ (Fi * hi)</string>
+    <string name="seismic_derived_columns_note">عمودا القص والعزم مجموعان تراكميان من Fi داخل التطبيق؛ وعمود Fi نفسه من البند 8-7-3-2-3 معادلة 8-18.</string>
+    <string name="seismic_vw_ratio_label">نسبة V/W (نسبة حسابية داخل التطبيق، وليست مقداراً من الكود)</string>
     <string name="seismic_save_dialog_title">حفظ التحليل الزلزالي</string>
     <string name="seismic_design_name_hint">اسم المشروع/التحليل</string>
 

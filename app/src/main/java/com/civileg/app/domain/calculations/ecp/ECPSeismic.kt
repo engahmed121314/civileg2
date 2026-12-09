@@ -16,7 +16,7 @@ import kotlin.math.*
  *  - فئات التربة A-D ومعاملات طيف النوع (1) S, TB, TC, TD (Table 8-3): المذكرة
  *  - معامل الأهمية γI (فئات I..IV = 1.40/1.20/1.00/0.80): المذكرة
  *  - Fb = Sd(T1) × λ × W/g والدور T1 = Ct H^(3/4) وجدول Ct: المذكرة
- *  - معامل التصحيح λ = 0.85 عند T1 < 2TC وعدد الأدوار > 2 وإلا 1.00 (شرط الأدوار من مصدر ثانوي: 17WCEE 2b-0064 §4.2؛ المذكرة تذكر شرط الدور فقط)
+ *  - معامل التصحيح λ = 0.85 عند T1 ≤ 2TC وعدد الأدوار > 2 وإلا 1.00 (8-7-3-2-2)
  *  - توزيع القوى Fi = Fb × wiHi / ΣwiHi: المذكرة
  *  - حد الإزاحة الكلية المسموح H/500 إلى H/600 (اشتراطات الاستعمالية): المذكرة
  *  - المثال المحلول (أسوان، 8 أدوار، Fb = 960.85 kN): المذكرة — متجه اختبار ذهبي
@@ -85,7 +85,7 @@ class ECPSeismic(
 
     /**
      * حساب القص القاعدي (Base Shear) وفقاً لطيف الاستجابة التصميمي Sd(T)
-     * Fb = Sd(T1) × λ × W/g مع Sd بوحدات g (ECP 201 Eq. 8-13)
+     * Fb = Sd(T1) × λ × W/g مع Sd بوحدات g (ECP 201 8-7-3-2-2)
      */
     override fun calculateBaseShear(
         totalWeight: Double,
@@ -129,12 +129,12 @@ class ECPSeismic(
             )
         }
 
-        // Sd(T1) بوحدات g — Eq. 8-13
+        // Sd(T1) بوحدات g — 8-4-2-5 (Eqs 8-11 to 8-14)
         val sdValue = calculateSd(period, ag, importanceFactor, params, rDesign)
 
-        // معامل التصحيح λ — المذكرة: T1 < 2TC → 0.85، وإلا 1.00
-        val lambda = if (period < 2.0 * params.tc && (storeys ?: 0) > 2) 0.85 else 1.00
-        if (storeys == null && period < 2.0 * params.tc) {
+        // معامل التصحيح λ — 8-7-3-2-2: T1 ≤ 2TC وأكثر من دورين → 0.85، وإلا 1.00
+        val lambda = if (period <= 2.0 * params.tc && (storeys ?: 0) > 2) 0.85 else 1.00
+        if (storeys == null && period <= 2.0 * params.tc) {
             governing += Warn(
                 "لم يُدخل عدد الأدوار: λ = 1.00 قيمة احتياطية غير مخفَّضة، وليست إثباتًا لانطباق الشرط (تخفيض 0.85 يشترط T1 < 2TC وأكثر من دورين)",
                 "Number of storeys not supplied: lambda = 1.00 is an unreduced fallback, not a verified applicability finding (0.85 needs T1 < 2TC and more than 2 storeys)"
@@ -143,7 +143,7 @@ class ECPSeismic(
 
         // lambda 1.00 with T1 < 2TC means the 0.85 reduction was NOT applied because the storey count
         // is unknown or <= 2: an unreduced fallback, not a verified applicability finding.
-        val lambdaNote = if (lambda == 1.00 && period < 2.0 * params.tc) " unreduced fallback, storeys unknown or <= 2; applicability not verified" else ""
+        val lambdaNote = if (lambda == 1.00 && period <= 2.0 * params.tc) " unreduced fallback, storeys unknown or <= 2; applicability not verified" else ""
         val baseShear = sdValue * lambda * totalWeight
 
         // ── الإزاحة الكلية المقدرة (نموذج المذبذب المكافئ من الطيف التصميمي) ──
@@ -171,7 +171,7 @@ class ECPSeismic(
             soilFactor = params.s,
             importanceFactor = importanceFactor,
             responseModification = rDesign,
-            calculationFormula = "V = Sd(T1) × λ × W  (λ = ${"%.2f".format(lambda)}${lambdaNote}, T1 = ${"%.3f".format(period)} s, Ct = ${"%.3f".format(ct)})",
+            calculationFormula = "Fb = Sd(T1) × λ × W / g  (λ = ${"%.2f".format(lambda)}${lambdaNote}, T1 = ${"%.3f".format(period)} s, Ct = ${"%.3f".format(ct)})",
             codeReference = CodeReference.ECP.SEISMIC_BASE_SHEAR,
             warnings = notes.map { it.display }, warningsEn = notes.map { it.en },
             governingWarnings = governing.map { it.display }, governingWarningsEn = governing.map { it.en },
