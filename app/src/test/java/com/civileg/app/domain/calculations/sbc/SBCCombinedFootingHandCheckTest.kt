@@ -1,7 +1,10 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.calculations.testCalculatorEngine
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -80,8 +83,10 @@ class SBCCombinedFootingHandCheckTest {
         // width 800: both side margins 200 < d/2: no verified method -> assessed = false, reason given (neither PASS nor FAIL)
         f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1500.0, 276.85, 750.0, 800.0).let {
             assertEquals(false, it.assessed)
-            // isSafe is not pinned: SBC footing punching answers isSafe = true for a case it declined to check, which is an open row
-            // in its own right, and a test that pins today's answer would break the moment that row is settled.
+            // Pinned now that the row is settled: the check itself keeps isSafe = true in the documented sense (nothing
+            // failed, which is NOT a pass); what a declined check must never do is leave the design verdict SAFE, and
+            // ordinaryGeometryDeclinesPunchingAndTheDesignIsNotSafe pins that end of it.
+            assertEquals(true, it.isSafe)
             val reason = it.notAssessedReason.orEmpty()
             assertTrue(reason.isNotBlank() && reason.contains("SBC 304 22.6.5.3"))
         }
@@ -112,5 +117,34 @@ class SBCCombinedFootingHandCheckTest {
         f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 750.0, 800.0).let { assertEquals(false, it.assessed) }
         // the hand case design has one cut at col 2 only and nothing unassessed
         assertEquals(emptyList<String>(), r.assessmentIncomplete)
+    }
+
+    // Reachable on ordinary numbers, not extreme ones: 400 mm columns 3.0 m apart, 620 kN factored and 400 kN
+    // service each, 300 kPa soil, 500 mm depth. Working loads 800 kN -> L = 2(1500 + 350) = 3700 mm,
+    // W = ceil(800/300 x 1e6 / 3700 / 50) x 50 = 750 mm, d = 500 - 75 - 10 = 415: side margin (750 - 400)/2 = 175
+    // < d/2 = 207.5, and each end overhang 350 - 200 = 150 < 207.5, so every column's perimeter is cut by three
+    // edges and the engine declines the check on both. Entered through the engine's own dispatch, not the footing
+    // engine alone, so the screen-to-engine mapping is on the path too.
+    @Test fun ordinaryGeometryDeclinesPunchingAndTheDesignIsNotSafe() {
+        val res = testCalculatorEngine().designCombinedFooting(
+            fcu = 30.0, fy = 400.0,
+            axialLoad1 = 620.0, axialLoad2 = 620.0,
+            distanceBetweenColumns = 3000.0,
+            soilBearingCapacity = 300.0,
+            footingDepth = 500.0,
+            code = DesignCode.SBC,
+            columnWidth = 400.0, columnDepth = 400.0,
+            col2Width = 400.0, col2Depth = 400.0,
+            serviceAxialLoad1 = 400.0, serviceAxialLoad2 = 400.0
+        )
+        assertEquals(3700.0, res.requiredLength, 0.1)
+        assertEquals(750.0, res.requiredWidth, 0.1)
+        assertFalse("the engine declined this column's punching check at this geometry", res.punchingShearCheck.assessed)
+        assertTrue(
+            "nothing failed: the check keeps isSafe true in the documented sense, which is not a pass",
+            res.punchingShearCheck.isSafe
+        )
+        assertTrue(res.assessmentIncomplete.any { it.contains("Column 1") && it.contains("SBC 304 22.6.5.3") })
+        assertFalse("a check the engine declined cannot leave the design SAFE", res.isSafe)
     }
 }

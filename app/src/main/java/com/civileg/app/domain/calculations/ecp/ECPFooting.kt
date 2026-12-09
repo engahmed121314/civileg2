@@ -266,7 +266,9 @@ class ECPFooting : FootingDesign {
                 && q_min >= 0
                 && Vu_x <= Vc_x
                 && Vu_y <= Vc_y
-                && punchingCheck.isSafe
+                // A declined check is not a pass: this engine has no unassessed punching path today, and the guard is
+                // here so a later one cannot leave the design SAFE (the rule the SBC combined path and the flat slab use).
+                && punchingCheck.isSafe && punchingCheck.assessed
                 && reinfX.isSafe
                 && reinfY.isSafe,
             warnings = warnings,

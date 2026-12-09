@@ -181,7 +181,9 @@ class SBCFooting : FootingDesign {
             punchingShearCheck = punchingCheck,
             isSafe = q_max <= soilBearingCapacity && q_min >= 0
                 && Vu_x <= Vc_x && Vu_y <= Vc_y
-                && punchingCheck.isSafe
+                // A declined check is not a pass: this engine has no unassessed punching path today, and the guard is
+                // here so a later one cannot leave the design SAFE (the rule the SBC combined path and the flat slab use).
+                && punchingCheck.isSafe && punchingCheck.assessed
                 && reinfX.isSafe
                 && reinfY.isSafe,
             warnings = warnings,
@@ -541,14 +543,18 @@ class SBCFooting : FootingDesign {
         val punching2 = checkPunchingAtFootingEnd(fcu, col2Depth, col2Width, effectiveDepth, axialLoad2, qu,
             (lengthM - a2) * 1000.0 - col2Depth / 2.0, footingWidth)
 
-        // Unassessed punching (assessed = false) is not a failure and not a pass: isSafe covers computed checks only and the
-        // reasons travel in assessmentIncomplete. A computed punching failure at the other column still gives isSafe = false.
+        // Unassessed punching (assessed = false) is not a failure and not a pass: the check keeps isSafe = true in the
+        // documented sense (nothing failed) and its reason travels in assessmentIncomplete. The DESIGN verdict cannot be
+        // true on a check the engine declined, so the assessed flag is required below - the same rule the flat slab
+        // follows (ECPFlatSlabPunchingVerdictTest: a not-assessed check is never reported safe). A computed punching
+        // failure at the other column still gives isSafe = false.
         val incomplete = listOfNotNull(punching1.notAssessedReason?.let { "Column 1: $it" }, punching2.notAssessedReason?.let { "Column 2: $it" })
         val shownPunching = listOf(punching1, punching2).let { l ->
             l.firstOrNull { it.assessed && !it.isSafe } ?: l.firstOrNull { !it.assessed } ?: l.maxByOrNull { it.utilizationRatio }!!
         }
         val isSafe = maxSoilPressure <= soilBearingCapacity * 1.05 &&  // allow 5% over for rounding
-                     punching1.isSafe && punching2.isSafe &&
+                     punching1.isSafe && punching1.assessed &&
+                     punching2.isSafe && punching2.assessed &&
                      isOneWayShearSafe &&
                      bottomReinf.isSafe &&
                      (topReinf?.isSafe ?: true)
