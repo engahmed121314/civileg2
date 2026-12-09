@@ -1546,17 +1546,22 @@ class CalculatorEngine @Inject constructor(
         // Load-contour check for biaxial bending. ECP 203-2025 6-4-6 item 5 (Eq 6-47) takes its exponent alpha_c from
         // Table 6-12-ج against Pu,applied/Pu, Pu being the column's axial resistance from Eq 4-12-a: a property of the
         // section and its steel, formed here whether or not the axial verdict row is assessed. ACI and SBC keep 1.5.
-        val contourPuCapacityKn = if (domainCode == DesignCode.ECP)
+        val contourPuCapacityKn = if (domainCode == DesignCode.ECP && !isCircular)
             engine.calculateAxialCapacity(
                 fcu = fcu, fy = fy, width = width, depth = axialDepth,
                 reinforcementArea = res.astProvided, loadCombination = LoadCombination.DEAD_LIVE
             ) else 0.0
         val contourRatio = if (contourPuCapacityKn > 0.0) puDesign / contourPuCapacityKn else Double.NaN
-        val contourRow = if (domainCode == DesignCode.ECP) EcpColumnRules.alphaC(contourRatio) else null
+        val contourRow = if (domainCode == DesignCode.ECP && !isCircular) EcpColumnRules.alphaC(contourRatio) else null
         // A check whose exponent the table does not give is refused, never given the 1.5 default: the reason is
         // reported on the page instead of a verdict.
         val contourRefusal = when {
             domainCode != DesignCode.ECP -> null
+            // The print offers the 6-4-6 method for a rectangular section only; for any other shape its route is the
+            // strain-compatibility method, which the app does not implement with the neutral axis at an angle. Refused
+            // rather than checked on an equivalent square the print does not give.
+            isCircular ->
+                "this section is not rectangular. The 6-4-6 method is offered for rectangular sections only, and biaxial design of other shapes is by strain compatibility, which this page does not perform"
             !(contourPuCapacityKn > 0.0) ->
                 "the Eq 4-12-a axial resistance could not be formed for this section and steel, so the Table 6-12-ج ratio Pu,applied/Pu has no denominator"
             contourRow == null ->

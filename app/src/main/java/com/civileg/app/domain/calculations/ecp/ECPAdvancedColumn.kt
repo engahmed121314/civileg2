@@ -449,6 +449,17 @@ class ECPAdvancedColumn : ColumnDesign {
     // Mux0 and Muy0 are the uniaxial capacities of the section WITH THE STEEL PROVIDED at the actual Pu, taken from the
     // P-M interaction of ECPColumn; a = alpha_n(Pu/Po) with Po the axial capacity of the same section and steel.
     internal fun checkBiaxialAtActualSteel(type: ColumnType, Pu: Double, Mx: Double, My: Double, fcu: Double, fy: Double, astProvided: Double): BiaxialCheckResult {
+        // The print offers the 6-4-6 method for a rectangular section only; for any other shape its route is the
+        // strain-compatibility method. The app does not implement strain compatibility with the neutral axis at an
+        // angle, so a non-rectangular section is refused rather than checked on an equivalent square.
+        if (type !is ColumnType.Rectangular) {
+            return BiaxialCheckResult(
+                mxRatio = 0.0, myRatio = 0.0, interactionFactor = 2.0, isSafe = false,
+                formula = "ECP 203-2025: not assessed - this section is not rectangular. The 6-4-6 load contour is " +
+                    "offered for rectangular sections only, and biaxial design of other shapes is by strain " +
+                    "compatibility, which this page does not perform"
+            )
+        }
         val (b, h) = when (type) {
             is ColumnType.Rectangular -> type.width to type.depth
             is ColumnType.Circular -> type.diameter to type.diameter

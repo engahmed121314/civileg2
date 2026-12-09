@@ -88,4 +88,30 @@ class ECPColumnBiaxialContourTest {
             r.warnings.any { it.contains("6-4-6") || it.contains("Eq 6-47") }
         )
     }
+
+    @Test
+    fun `a circular section refuses the biaxial check instead of checking an equivalent square`() {
+        // The print offers the 6-4-6 method for a rectangular section only; for any other shape its route is strain
+        // compatibility, which this app does not implement with the neutral axis at an angle. So a circular section
+        // under a biaxial pair is not assessed, and the steel shown is the 6-4-7 minimum rather than a contour number.
+        val r = column.calculateReinforcement(30.0, 420.0, 400.0, 400.0, 1200.0, 90.0, 90.0, LoadCombination.DEAD_LIVE, true)
+        assertFalse("a circular section must not report a biaxial pass", r.isSafe)
+        assertTrue(
+            "the refusal says the section is not rectangular: ${r.codeNotes}",
+            r.codeNotes.any { it.contains("this section is not rectangular") }
+        )
+        assertTrue(
+            "nothing claims the contour sized the steel: ${r.codeNotes}",
+            r.codeNotes.none { it.contains("steel from the 6-4-6 load contour") }
+        )
+    }
+
+    @Test
+    fun `the same section checked as rectangular still gets a contour verdict`() {
+        // The refusal is the shape's, not the demand's: the identical dimensions and demand as a rectangular section
+        // are sized and checked by the contour.
+        val rect = run(400.0, 400.0, 1200.0, 90.0, 90.0)
+        assertTrue("the rectangular case must still be assessed: ${rect.codeNotes}", rect.isSafe)
+        assertTrue(rect.codeNotes.any { it.contains("steel from the 6-4-6 load contour") })
+    }
 }
