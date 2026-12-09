@@ -71,6 +71,7 @@ import com.civileg.app.domain.calculations.ecp.SteelBasePlateDesign
 import com.civileg.app.domain.calculations.steel.SteelCodeEdition
 import com.civileg.app.domain.calculations.ecp.WeldDesignResult
 import com.civileg.app.domain.entities.*
+import com.civileg.app.ui.compose.components.common.DesignProgressRow
 import com.civileg.app.ui.compose.components.PremiumDesignSystem
 import com.civileg.app.ui.compose.components.PremiumSectionHeader
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
@@ -192,32 +193,10 @@ fun SteelDesignScreen(
     }
 
     if (isLoading) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Card(
-                modifier = Modifier.padding(16.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(48.dp),
-                        strokeWidth = 4.dp,
-                        color = Color(0xFF1565C0)
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    AppText(
-                        stringResource(R.string.steel_calculating),
-                        fontSize = AppFontSize.Body,
-                        color = Color.Gray
-                    )
-                }
-            }
-        }
+        DesignProgressRow(
+            label = stringResource(R.string.steel_calculating),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
     }
 }
 
@@ -2759,12 +2738,10 @@ fun SteelStructureAndBOMTab(
             .verticalScroll(rememberScrollState())
     ) {
         if (isLoading) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(modifier = Modifier.size(40.dp), strokeWidth = 4.dp)
-            }
+            DesignProgressRow(
+                label = stringResource(R.string.loading),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
         } else {
             ScrollableTabRow(selectedTabIndex = selectedSubTab, edgePadding = 16.dp) {
                 subTabs.forEachIndexed { index, title ->

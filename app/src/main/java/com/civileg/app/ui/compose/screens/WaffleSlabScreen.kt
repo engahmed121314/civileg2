@@ -30,6 +30,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.domain.*
+import com.civileg.app.ui.compose.components.common.DesignProgressRow
 import com.civileg.app.ui.compose.components.*
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.app.viewmodel.WaffleSlabViewModel
@@ -416,28 +417,10 @@ fun WaffleSlabScreen(
 
             // Loading overlay
             if (isLoading) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Card(
-                        modifier = Modifier.padding(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(48.dp),
-                                strokeWidth = 4.dp,
-                                color = Color(0xFF1565C0)
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            AppText(stringResource(R.string.waffle_slab_calculating), fontSize = 14.sp, color = Color.Gray)
-                        }
-                    }
-                }
+                DesignProgressRow(
+                    label = stringResource(R.string.waffle_slab_calculating),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
             }
         }
     }
