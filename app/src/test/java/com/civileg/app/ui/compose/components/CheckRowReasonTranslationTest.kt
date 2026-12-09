@@ -36,6 +36,19 @@ class CheckRowReasonTranslationTest {
         landingLengthMm = 1200.0, landingWidthMm = 1200.0, landingThicknessMm = 150.0
     )
 
+    /**
+     * The flat-slab reasons are built at run time (they carry the list of why the empirical method did not apply), so
+     * they can never be map entries. The engines write them with fsT, which already follows the device locale: an
+     * Arabic sentence is not a miss, and the map's miss rule must not blank it.
+     */
+    @Test
+    fun `an Arabic reason is not a translation miss`() {
+        val arabic = "لم يُحسب: الطريقة التجريبية (ECP 203-2025 6-2-5-5-a) غير قابلة للتطبيق"
+        assertTrue(reasonAlreadyArabic(arabic))
+        assertNull(checkReasonTranslation(arabic))
+        assertTrue(!reasonAlreadyArabic("the punching section d/2 beyond the reinforced zone is not assessed"))
+    }
+
     @Test
     fun `every reason the stair engines put on a row that did not run has an Arabic twin`() {
         val misses = linkedSetOf<String>()
