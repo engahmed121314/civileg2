@@ -15,6 +15,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.platform.app.InstrumentationRegistry
+import com.civileg.app.domain.calculations.exposure.EcpCarbonationCondition
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -36,8 +39,18 @@ class DesignPagesUiTest {
     @get:Rule
     val rule = createAndroidComposeRule<MainActivity>()
 
+    @After
+    fun restoreSuiteLanguage() {
+        LanguagePin.restore(rule.activity)
+        rule.waitForIdle()
+    }
+
     @Before
     fun dismissDonationPromptIfShown() {
+        // This class asserts the Arabic page, so it pins Arabic instead of relying on the fresh-install default.
+        // The stored language is process state that outlives a test class: another class in the same run may have
+        // pinned English, and the restore puts back the language the SUITE started in, not the one this class found.
+        LanguagePin.pin(rule.activity, "ar")
         rule.waitForIdle()
         val decline = arString(R.string.donation_decline)
         if (rule.onAllNodesWithText(decline).fetchSemanticsNodes().isNotEmpty()) {
@@ -85,6 +98,33 @@ class DesignPagesUiTest {
         }
     }
 
+    /**
+     * The column page asks for the tension-face exposure class and the Table 2-21 condition before it will
+     * design, and neither is preselected. These are the page's own first class and first condition row. The
+     * chip label is a Kotlin string on the enum, not a resource, so it is matched in either language rather
+     * than against the device's.
+     */
+    private fun answerCover() {
+        val cls = EcpExposureClass.FIRST
+        val condition = EcpCarbonationCondition.SEVERE_DRYNESS
+        clickAnyOf("${cls.number} - ${cls.labelEn}", "${cls.number} - ${cls.labelAr}")
+        clickAnyOf(condition.labelEn, condition.labelAr)
+    }
+
+    private fun clickAnyOf(en: String, ar: String, timeoutMs: Long = 15_000) {
+        val m = hasText(en) or hasText(ar)
+        rule.waitUntil(timeoutMs) {
+            runCatching {
+                val scrollables = rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size
+                for (i in 0 until scrollables) {
+                    runCatching { rule.onAllNodes(hasScrollAction())[i].performScrollToNode(m) }
+                }
+            }
+            rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onAllNodes(m)[0].performClick()
+    }
+
     @Test
     fun home_bottomNavigationIsVisible() {
         rule.waitForIdle()
@@ -130,6 +170,7 @@ class DesignPagesUiTest {
         rule.waitForIdle()
         rule.onAllNodesWithText(arString(R.string.home_column))[0].performClick()
         rule.waitForIdle()
+        answerCover()
 
         // Enter section width and moderate service loads (D 300, L 100 give Pu = 1.4 x 300 + 1.6 x 100 = 580 kN
         // for ECP, inside what 400x300 can carry, so a real result must appear).
@@ -161,6 +202,7 @@ class DesignPagesUiTest {
         rule.waitForIdle()
         rule.onAllNodesWithText(arString(R.string.home_column))[0].performClick()
         rule.waitForIdle()
+        answerCover()
 
         // 400x300 with D 1200, L 500 (Pu = 1.4 x 1200 + 1.6 x 500 = 2480 kN) needs more steel than fits the perimeter at 70 mm clear
         // spacing (the design reference), so the page must SAY that

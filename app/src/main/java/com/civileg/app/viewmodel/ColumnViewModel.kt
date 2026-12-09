@@ -9,6 +9,13 @@ import androidx.lifecycle.viewModelScope
 import com.civileg.app.db.DesignRepository
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.utils.BoqEstimator
+import com.civileg.app.domain.calculations.exposure.CoverOutcome
+import com.civileg.app.domain.calculations.exposure.EcpCarbonationCondition
+import com.civileg.app.domain.calculations.exposure.CoverInputMissing
+import com.civileg.app.domain.calculations.exposure.CoverInputsOutcome
+import com.civileg.app.domain.calculations.exposure.EcpColumnCover
+import com.civileg.app.domain.calculations.exposure.EcpCoverInputs
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter
 import com.civileg.app.domain.calculations.ValidationNotes
@@ -65,6 +72,17 @@ data class ColumnUiState(
     val hasCap: Boolean = false,                  // FIX: column capital
     val designCode: DesignCode = DesignCode.ECP,
     val loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
+    /**
+     * ECP 203 Table 4-11 exposure class of the tension surface, 1 to 4. Null means the page has not been
+     * answered: there is no default, because a cover read from a class nobody chose is a fabricated input, and on a
+     * cover it stays silent because 40 mm looks plausible.
+     */
+    val exposureClass: EcpExposureClass? = null,
+    /**
+     * ECP 203 Table 2-21 environmental condition: the durability floor of clause 2-4-3-2-7, which the Table 4-13
+     * cover is compared against. Null means the page has not been answered.
+     */
+    val durabilityCondition: EcpCarbonationCondition? = null,
     val preferredDiameter: String = "16",
     val manualNumBars: String = "",
     val autoOptimize: Boolean = true,
@@ -72,6 +90,8 @@ data class ColumnUiState(
     val isLoading: Boolean = false,
     val isExporting: Boolean = false,
     val errors: List<String> = emptyList(),
+    /** Why the design is held back for its cover inputs, or null. The screen prints it in the user's language. */
+    val coverRefusal: CoverRefusal? = null,
     val validationReport: CalculationValidator.ValidationReport? = null,
     /** Outcome of the last Design attempt; the screen anchors each issue to its field. */
     val validation: com.civileg.app.domain.validation.ValidationResult? = null,
@@ -224,6 +244,18 @@ class ColumnViewModel @Inject constructor(
     // result, so the row the engineer reads and the numbers behind it cannot disagree. See the designColumn calls below:
     // the page's two choices are passed straight through, and a blank choice is passed as null, never as a default.
 
+    /** The exposure class of the tension surface. No default: answering it, or clearing it, re-runs the design. */
+    fun updateExposureClass(exposureClass: EcpExposureClass?) {
+        _uiState.update { it.copy(exposureClass = exposureClass) }
+        calculate()
+    }
+
+    /** The Table 2-21 environmental condition. No default: answering it, or clearing it, re-runs the design. */
+    fun updateDurabilityCondition(condition: EcpCarbonationCondition?) {
+        _uiState.update { it.copy(durabilityCondition = condition) }
+        calculate()
+    }
+
     fun updateDesignCode(code: DesignCode) {
         _uiState.update {
             val validCombos = LoadCombination.getByCode(code)
@@ -313,6 +345,52 @@ class ColumnViewModel @Inject constructor(
         val manualBars = checked.valueOrNull("manualNumBars")?.toInt()
         // Pu from the combination of the selected code (factors and clauses are in LoadCombination.getLoadFactors).
         val adjustedPu = gammaD * deadKn + gammaL * liveKn
+        // ── Concrete cover ──
+        // ECP reads its cover from Table 4-13, by the exposure class of the tension surface and fcu, and clause
+        // 2-4-3-2-7 makes the durability floor of Table 2-21 apply at the same time, the larger governing. Both
+        // questions are required and neither is defaulted: an unanswered page designs nothing and says which question
+        // is open, because the alternative is a flat 40 mm that no table gives.
+        val coverOutcome: CoverOutcome.Cover? =
+            if (state.designCode == DesignCode.ECP) {
+                // Which question is still open is a pure function with its own test, not a null check buried here: a
+                // guard nothing compiles and no test can fail is a guard nobody knows exists.
+                val coverInputs = when (
+                    val resolved = EcpCoverInputs.resolve(state.exposureClass, state.durabilityCondition, fcuVal)
+                ) {
+                    is CoverInputsOutcome.Missing -> {
+                        _uiState.update {
+                            it.copy(
+                                result = null, snapshot = null, validationReport = null, validation = null,
+                                errors = emptyList(),
+                                coverRefusal = when (resolved.missing) {
+                                    CoverInputMissing.ExposureClass -> CoverRefusal.ExposureClassMissing
+                                    CoverInputMissing.DurabilityCondition -> CoverRefusal.DurabilityConditionMissing
+                                }
+                            )
+                        }
+                        return
+                    }
+                    is CoverInputsOutcome.Ready -> resolved.inputs
+                }
+                when (val outcome = EcpColumnCover.cover(
+                    exposureClass = coverInputs.exposureClass,
+                    fcuNmm2 = coverInputs.fcuNmm2,
+                    largestBarDiaMm = dia.toDouble(),
+                    durability = coverInputs.durability
+                )) {
+                    is CoverOutcome.Cover -> outcome
+                    is CoverOutcome.Refused -> {
+                        _uiState.update {
+                            it.copy(
+                                result = null, snapshot = null, validationReport = null, validation = null,
+                                errors = emptyList(),
+                                coverRefusal = CoverRefusal.RuleRefused(outcome.reasonEn, outcome.reasonAr)
+                            )
+                        }
+                        return
+                    }
+                }
+            } else null
         val snap = ColumnCalcSnapshot(
             widthMm = w, depthMm = d, heightM = h, fcu = fcuVal, fy = fyVal,
             deadLoad = deadKn, liveLoad = liveKn, mx = mxVal, my = myVal,
@@ -342,13 +420,14 @@ class ColumnViewModel @Inject constructor(
                     hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = dia,
                     autoOptimize = true, manualNumBars = null, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
-                    inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal
+                    inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
+                    cover = coverOutcome
                 )
                 val fitIn = com.civileg.app.domain.calculations.column.ColumnBarFit.Input(
                     code = if (engineCode == DesignCode.ECP) com.civileg.app.domain.calculations.column.ColumnBarFit.Code.ECP
                            else com.civileg.app.domain.calculations.column.ColumnBarFit.Code.SBC_ACI,
                     widthMm = w, depthMm = d, circular = state.isCircular,
-                    coverMm = com.civileg.app.domain.calculations.column.ColumnCover.mm(engineCode),
+                    coverMm = coverOutcome?.mm ?: com.civileg.app.domain.calculations.column.ColumnCover.mm(engineCode),
                     tieDiaMm = auto.stirrups.diameter.toDouble(),
                     asRequiredMm2 = auto.astRequiredMm2,
                     maxSteelMm2 = auto.maxReinforcementArea
@@ -403,7 +482,8 @@ class ColumnViewModel @Inject constructor(
                     hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = useDia,
                     autoOptimize = false, manualNumBars = useBars, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
-                    inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal
+                    inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
+                    cover = coverOutcome
                 )
                 
                 // Validate consistency & Dead Load (Axial logic)
@@ -414,6 +494,7 @@ class ColumnViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         result = res, validationReport = report.copy(warnings = combinedWarnings), errors = emptyList(), validation = null,
+                        coverRefusal = null,
                         autoOptimize = if (mode == RebarMode.CURRENT) it.autoOptimize else false,
                         preferredDiameter = if (mode == RebarMode.CURRENT) it.preferredDiameter else useDia.toString(),
                         manualNumBars = if (mode == RebarMode.CURRENT) it.manualNumBars else useBars.toString(),
@@ -473,7 +554,10 @@ class ColumnViewModel @Inject constructor(
     fun buildDxfDrawing(context: Context, part: Int = 0): com.civileg.app.utils.DxfDrawable? {
         if (_uiState.value.resultIsStale) return null
         val res = _uiState.value.result ?: return null
-        val cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(res.code)
+        // The section on the sheet is the section the design built: the cover it used, not the flat default for the
+        // code. The card and the PDF print that cover with the table and row that decided it, and the sheet drawing
+        // the same section is built from the same number.
+        val cover = res.effectiveCoverMm
         val snap = _uiState.value.snapshot
         // An inclined member is drawn at its angle. The elevation comes from the design's own numbers through
         // InclinedColumnElevation and reaches every output through the same scene, so the sheet, the DXF and the PDF cannot
@@ -668,6 +752,10 @@ class ColumnViewModel @Inject constructor(
                 }
                 val resultsMap = mutableMapOf(
                     "Status" to out.status.label,
+                    // The cover the section was built from, with the table and row that decided it: a bare number
+                    // cannot tell the reader whether the app chose it or the code did.
+                    "Concrete Cover" to String.format(java.util.Locale.US, "%.0f", out.coverMm) + " mm" +
+                        (out.coverBasis?.let { " ($it)" } ?: ""),
                     "Axial Capacity" to out.axialCapacityText,
                     "Reinforcement" to res.reinforcement.barString,
                     "Stirrups" to if (res.shearOnAxisKn > 0.0) "${res.stirrups.description} (from the column rules, not from the shear above)" else res.stirrups.description,
@@ -696,8 +784,8 @@ class ColumnViewModel @Inject constructor(
                         resultsMap["Tie Distribution Zone ${i+1}"] = "${zone.name}: ${zone.description} [${String.format("%.1f", (zone.endLocation-zone.startLocation)/1000.0)}m]"
                     }
                 }
-                if (!res.assessmentComplete) {
-                    resultsMap["Assessment status"] = "PRELIMINARY - NOT FULLY CHECKED: the moment capacity is not confirmed for this column; the moment capacity basis line gives the reason."
+                com.civileg.app.domain.calculations.column.ColumnOutputModel.assessmentStatusRow(res)?.let {
+                    resultsMap["Assessment status"] = it
                 }
                 res.shearDesign?.let {
                     resultsMap["Shear design basis"] = "ECP 203/2025 4-2-2-1 as written: q_u [4-24], q_umax [4-27], q_cu [4-30] raised by the axial factor \u03b4c of [4-31], q_su [4-33], A_st/s [4-34], \u03bc_min [4-40]. 4-2-2-1 is written for beams, and the two components of the section shear are combined on the section because the code is silent on an inclined column, not because it says so."
@@ -814,4 +902,17 @@ class ColumnViewModel @Inject constructor(
         _uiState.value = if (fresh.loadCombination in offered) fresh
         else fresh.copy(loadCombination = offered.first())
     }
+}
+
+/**
+ * Why the column design is held back for its cover inputs. The screen turns each into a sentence in the user's
+ * language, because a refusal that lives only in a log is a refusal the engineer never sees.
+ */
+sealed class CoverRefusal {
+    /** The exposure class of the tension surface (ECP 203 Table 4-11) is not chosen. */
+    object ExposureClassMissing : CoverRefusal()
+    /** The environmental condition (ECP 203 Table 2-21) is not chosen. */
+    object DurabilityConditionMissing : CoverRefusal()
+    /** The cover rule itself refused and carries its own reason in both languages. */
+    data class RuleRefused(val reasonEn: String, val reasonAr: String) : CoverRefusal()
 }

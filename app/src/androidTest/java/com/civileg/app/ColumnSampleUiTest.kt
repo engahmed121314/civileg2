@@ -4,7 +4,9 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.core.os.LocaleListCompat
+import org.junit.After
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -30,6 +32,34 @@ class ColumnSampleUiTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
     private val k by lazy { SampleKit(rule, "column") }
 
+    /**
+     * The expectations in this class are English, so the class pins English. It restores the language the SUITE
+     * started in, not the one it found when it began: the stored language is process state that outlives the class,
+     * so a class that restores "what I found" hands the next class whatever the class before it chose.
+     */
+    @Before
+    fun pinEnglish() {
+        LanguagePin.pin(rule.activity, "en")
+        rule.waitForIdle()
+    }
+
+    @After
+    fun restoreSuiteLanguage() {
+        LanguagePin.restore(rule.activity)
+        rule.waitForIdle()
+    }
+
+    /**
+     * The page will not design until the tension-face exposure class and the Table 2-21 condition are answered,
+     * and neither is preselected: a cover read from a class nobody chose is a number the engineer did not enter.
+     * These two are the page's own first class and first condition row. The chip label is a Kotlin string on the
+     * enum, not a resource, and the language is pinned to English above, so it is matched as written.
+     */
+    private fun answerCover() {
+        k.tapClickable(hasText("1 - first"))
+        k.tapClickable(hasText("severe dryness, relative humidity below 30 percent"))
+    }
+
     private fun design(case: String) {
         // Waiting on "PDF Report" is satisfied by the previous case's screen; wait for the
         // screen itself to move so the dump cannot read a pre-design state (same pattern as FlatSlab).
@@ -42,18 +72,39 @@ class ColumnSampleUiTest {
     }
 
     @Test fun columnOwnerCases() {
+        // The expectations below are English: an engine note is printed in English and the clause note is
+        // localized, so a device that came up in Arabic would render the clause note in Arabic and this test would
+        // report a failure about the device rather than about the page. Pin the language through the app's own
+        // switch, which is what SettingsScreen calls: it writes the key the page reads for its own labels and it
+        // re-derives the activity's resources in attachBaseContext. AppCompatDelegate cannot do that here, because
+        // MainActivity wraps its base context with LocaleHelper and the stored language wins.
         k.open("home_column_biaxial")
         k.step("1-ecp-default") {
             k.tapClickable(k.L("Egyptian Code (ECP)"))
+            answerCover()
             k.setField("Width (t) mm", "300"); k.setField("Depth (t) mm", "300")
             k.setField("Column Height (m)", "3.0"); k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350")
             design("1")
-            k.expect("1", "Eq 4-12-a", "required As = 1260 mm2")
+            // The engine settles which note this case prints: at e = e_min the Eq 4-12-a demand is 1049 mm2 and the
+            // P-M check needs 1260 mm2, so the P-M figure governs and the Eq 4-12-a demand note is not printed.
+            // ECPColumn prints that note only when the axial steel binds (axialSteelBinding), which it does not here.
+            k.expect("1", "steel from the P-M interaction", "required As = 1260 mm2")
+            k.expectAbsent("1", "axial load needs As")
+            // With both cover questions answered the refusal is gone; the result card below is what the rest of
+            // this case asserts, so if it ever comes back the first expectation fails with a reason.
+            k.expectAbsent("1", "No design yet")
             k.export("1-ecp-default", k.L("PDF Report"))
+            // Diagnostic only, no assertion: the export is what is being measured, so the screen immediately after
+            // the tap says which way it went - a "PDF Error" line means the writer threw, an unchanged page means
+            // the export never started.
+            k.dump("1-after-export")
         }
         k.step("2-ecp-axial-governs") {
             k.setField("Dead Load D (kN)", "400"); k.setField("Live Load L (kN)", "400"); design("2")
-            k.expect("2", "Eq 4-12-a", "required As = 1890 mm2")
+            // Same at 1209 kN: Eq 4-12-a alone gives 1628 mm2, the P-M check needs 1890, so 1890 is the figure printed
+            // and the Eq 4-12-a demand note is not. ECPColumnAxialSteelTest pins the 1890 from the engine.
+            k.expect("2", "steel from the P-M interaction", "required As = 1890 mm2")
+            k.expectAbsent("2", "axial load needs As")
             k.expectAbsent("2", "needs As = 1049 mm2", "required As = 1260 mm2")
             k.export("2-ecp-axial-governs", k.L("PDF Report"))
         }

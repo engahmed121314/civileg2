@@ -364,6 +364,64 @@ fun ColumnScreen(
             }
 
             item {
+                // ECP concrete cover. Both questions are required and neither is preselected: the class of the tension
+                // surface decides the cover from Table 4-13 and the maximum crack width from Table 4-12, and the Table
+                // 2-21 condition sets the durability floor of clause 2-4-3-2-7 that the cover is compared against. A
+                // cover read from a class nobody chose is a fabricated input, and on a cover it stays silent.
+                if (uiState.designCode == DesignCode.ECP) {
+                    val arabic = com.civileg.app.utils.LocaleHelper.isArabic()
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            AppText(
+                                stringResource(R.string.column_cover_inputs_title),
+                                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            AppText(stringResource(R.string.column_cover_class_question), style = MaterialTheme.typography.labelMedium)
+                            ChipRow {
+                                com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries.forEach { cls ->
+                                    FilterChip(
+                                        selected = uiState.exposureClass == cls,
+                                        onClick = { viewModel.updateExposureClass(if (uiState.exposureClass == cls) null else cls) },
+                                        label = {
+                                            AppText(
+                                                "${cls.number} - " + (if (arabic) cls.labelAr else cls.labelEn),
+                                                fontSize = AppFontSize.Caption
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            AppText(stringResource(R.string.column_cover_condition_question), style = MaterialTheme.typography.labelMedium)
+                            ChipRow {
+                                com.civileg.app.domain.calculations.exposure.EcpCarbonationCondition.entries.forEach { condition ->
+                                    FilterChip(
+                                        selected = uiState.durabilityCondition == condition,
+                                        onClick = {
+                                            viewModel.updateDurabilityCondition(
+                                                if (uiState.durabilityCondition == condition) null else condition
+                                            )
+                                        },
+                                        label = {
+                                            AppText(
+                                                if (arabic) condition.labelAr else condition.labelEn,
+                                                fontSize = AppFontSize.Caption
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
                 FormErrorSummary(form)
                 AppButton(
                     label = stringResource(R.string.column_design_now),
@@ -382,6 +440,26 @@ fun ColumnScreen(
                         text = uiState.errors.joinToString("\n"),
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.fillMaxWidth().testTag("column_calc_errors")
+                    )
+                }
+            }
+
+            // The cover questions hold the design back until they are answered. The reason is printed here, where the
+            // engineer is looking, not in a log: a refusal nobody sees is a tap that looks dead.
+            uiState.coverRefusal?.let { refusal ->
+                item {
+                    val arabic = com.civileg.app.utils.LocaleHelper.isArabic()
+                    AppText(
+                        text = when (refusal) {
+                            is com.civileg.app.viewmodel.CoverRefusal.ExposureClassMissing ->
+                                stringResource(R.string.column_cover_class_missing)
+                            is com.civileg.app.viewmodel.CoverRefusal.DurabilityConditionMissing ->
+                                stringResource(R.string.column_cover_condition_missing)
+                            is com.civileg.app.viewmodel.CoverRefusal.RuleRefused ->
+                                if (arabic) refusal.reasonAr else refusal.reasonEn
+                        },
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.fillMaxWidth().testTag("column_cover_refusal")
                     )
                 }
             }
@@ -668,11 +746,11 @@ fun ColumnScreen(
                                     result.reinforcement.numBars,
                                     result.reinforcement.diameter.toDouble(),
                                     result.columnType.contains("CIRCULAR", ignoreCase = true),
-                                    com.civileg.app.domain.calculations.column.ColumnCover.mm(result.code)
+                                    result.effectiveCoverMm
                                 ),
                                 tieDia = result.stirrups.diameter.toDouble(),
                                 tieSpacing = result.stirrups.spacing.toDouble(),
-                                cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(result.code),
+                                cover = result.effectiveCoverMm,
                                 isSpiral = false,
                                 sectionType = if (result.columnType.contains("CIRCULAR", ignoreCase = true)) "Circular" else "Rectangular",
                                 zones = result.stirrups.zones.map { com.civileg.app.domain.entities.StirrupZone(it.name, it.startLocation, it.endLocation, it.spacing, it.numLegs, it.diameter, it.description) },
@@ -713,11 +791,11 @@ fun ColumnScreen(
                             result.reinforcement.numBars,
                             result.reinforcement.diameter.toDouble(),
                             result.columnType.contains("CIRCULAR", ignoreCase = true),
-                            com.civileg.app.domain.calculations.column.ColumnCover.mm(result.code)
+                            result.effectiveCoverMm
                         ),
                         tieDia = result.stirrups.diameter.toDouble(),
                         tieSpacing = result.stirrups.spacing.toDouble(),
-                        cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(result.code),
+                        cover = result.effectiveCoverMm,
                         isSpiral = false,
                         sectionType = if (result.columnType.contains("CIRCULAR", ignoreCase = true)) "Circular" else "Rectangular",
                         zones = result.stirrups.zones.map { StirrupZone(it.name, it.startLocation, it.endLocation, it.spacing, it.numLegs, it.diameter, it.description) },
@@ -821,38 +899,63 @@ fun ColumnScreen(
 
 @Composable
 private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
+    // The card reads the same three states the sheet's Status row and the PDF print, and nothing else. It used to read
+    // confirmedSafe (isSafe && assessmentComplete), which is false for every SBC and ACI column because the moment
+    // model is confirmed for ECP only: every one of them was painted red with a warning icon whether it passed or
+    // failed, while the title on the same card printed the sheet's PRELIMINARY. One function decides, so the card
+    // cannot disagree with the sheet it sits above.
+    val status = com.civileg.app.domain.calculations.column.ColumnStatus.of(result)
+    val container = when (status) {
+        com.civileg.app.domain.calculations.column.ColumnStatus.SAFE ->
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+        com.civileg.app.domain.calculations.column.ColumnStatus.FAIL ->
+            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
+        com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY ->
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+    }
+    val tone = when (status) {
+        com.civileg.app.domain.calculations.column.ColumnStatus.SAFE -> MaterialTheme.colorScheme.primary
+        com.civileg.app.domain.calculations.column.ColumnStatus.FAIL -> MaterialTheme.colorScheme.error
+        com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
     Card(
-        colors = CardDefaults.cardColors(
-            containerColor = if (result.confirmedSafe)
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-            else
-                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
-        ),
+        colors = CardDefaults.cardColors(containerColor = container),
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    if (result.confirmedSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                    when (status) {
+                        com.civileg.app.domain.calculations.column.ColumnStatus.SAFE -> Icons.Default.CheckCircle
+                        com.civileg.app.domain.calculations.column.ColumnStatus.FAIL -> Icons.Default.Warning
+                        com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY -> Icons.Default.Info
+                    },
                     contentDescription = null,
-                    tint = if (result.confirmedSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    tint = tone
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 AppText(
-                    when (com.civileg.app.domain.calculations.column.ColumnStatus.of(result)) {
+                    when (status) {
                         com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY -> ""
                         com.civileg.app.domain.calculations.column.ColumnStatus.SAFE -> stringResource(R.string.column_section_safe)
                         com.civileg.app.domain.calculations.column.ColumnStatus.FAIL -> stringResource(R.string.column_section_unsafe_label)
                     },
                     fontWeight = FontWeight.Bold,
-                    color = if (result.confirmedSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    color = tone
                 )
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
             
             ResultDataRow(stringResource(R.string.column_applied_pu), "${String.format("%.1f", result.appliedAxial)} kN")
             ResultDataRow(stringResource(R.string.column_axial_capacity), result.axialCapacityLabel)
+            // The cover the section was built from, with the table and row that decided it: a bare number cannot tell
+            // the reader whether the app chose it or the code did.
+            ResultDataRow(
+                stringResource(R.string.cover_label),
+                String.format(java.util.Locale.US, "%.0f", result.effectiveCoverMm) + " mm" +
+                    (result.coverBasis?.let { " ($it)" } ?: "")
+            )
             if (!result.slendernessAssessed) {
                 // Not assessed is a state of its own: printing a lambda and a "short" tag from a result that was never
                 // checked is the failure this row exists to prevent. The sentence is built from string resources, so it

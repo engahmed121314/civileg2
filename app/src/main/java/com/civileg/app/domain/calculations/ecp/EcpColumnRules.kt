@@ -120,6 +120,59 @@ object EcpColumnRules {
         }
 
     /**
+     * The maximum longitudinal steel of clause 6-4-7 item (ب) as a decision, with the note the page prints.
+     *
+     * [position] is null when the caller has not asked the engineer where the column sits. That is not a middle
+     * column: the strictest of the four figures bounds the search, and the note says the figure is a bound rather
+     * than this column's limit, so a page that never asked cannot read as having applied the clause.
+     *
+     * [atLap] is null when the caller cannot know whether the section is at a lap splice. The position figure then
+     * applies and the note says the 8 per cent allowance was not applied, because assuming "not at a lap" is the
+     * same guess as the figure it would leave in place.
+     */
+    data class MaxSteelRule(val ratio: Double, val note: String, val positionKnown: Boolean)
+
+    fun maxSteelRule(position: Position?, atLap: Boolean?): MaxSteelRule = when {
+        position == null -> MaxSteelRule(
+            0.04,
+            "ECP 203-2025 6-4-7 (ب): the maximum longitudinal steel is 4 per cent of the concrete section for a " +
+                "middle column, 5 for an edge column, 6 for a corner column and 8 in a lap-splice region. The column " +
+                "position was not entered, so the strictest figure (4 per cent) bounds the steel here; it is not this " +
+                "column's limit, and the 5, 6 and 8 per cent figures are not available until the position is given.",
+            positionKnown = false
+        )
+        atLap == true -> MaxSteelRule(
+            0.08,
+            "ECP 203-2025 6-4-7 (ب): the section is at a lap splice, where the maximum longitudinal steel is " +
+                "8 per cent of the concrete section.",
+            positionKnown = true
+        )
+        else -> {
+            val figure = when (position) {
+                Position.MIDDLE -> "4 per cent, a middle column"
+                Position.EDGE -> "5 per cent, an edge column"
+                Position.CORNER -> "6 per cent, a corner column"
+            }
+            val lap = if (atLap == null)
+                " Whether the section is at a lap splice is not known to this page, so the 8 per cent allowance " +
+                    "of that clause was not applied."
+            else ""
+            MaxSteelRule(
+                maxSteelRatio(position),
+                "ECP 203-2025 6-4-7 (ب): the maximum longitudinal steel is $figure.$lap",
+                positionKnown = true
+            )
+        }
+    }
+
+    /** The clause's three positions in this enum's terms. The app's own position input is ColumnPosition. */
+    fun positionOf(columnPosition: com.civileg.app.domain.calculations.ColumnPosition): Position = when (columnPosition) {
+        com.civileg.app.domain.calculations.ColumnPosition.INTERIOR -> Position.MIDDLE
+        com.civileg.app.domain.calculations.ColumnPosition.EDGE -> Position.EDGE
+        com.civileg.app.domain.calculations.ColumnPosition.CORNER -> Position.CORNER
+    }
+
+    /**
      * Min steel, tied columns. requiredConcreteArea is the hand-calculated required area;
      * ASSUMPTION: the app has no such quantity, callers pass Ag, so the 0.6%-of-actual floor equals 0.6% Ag.
      * Within Table 6-7: 0.80% of required area, not below 0.60% of actual area.

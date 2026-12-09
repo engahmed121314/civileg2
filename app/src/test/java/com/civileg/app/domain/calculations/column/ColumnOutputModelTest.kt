@@ -7,6 +7,8 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine.StirrupReinfor
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -72,5 +74,53 @@ class ColumnOutputModelTest {
         val text = ColumnOutputModel.from(result()).bbsStatusText
         assertFalse(text.contains("PRELIMINARY"))
         assertTrue(text.contains("52.3 kg"))
+    }
+
+    @Test fun aPassingSbcColumnIsPreliminaryAndNotConfirmedSoTheCardCannotPaintItRed() {
+        // assessmentComplete is false for every SBC and ACI column (the moment model is confirmed for ECP only), so
+        // confirmedSafe is false for all of them. The card read that flag and painted every one of them red with a
+        // warning icon; the status the sheet prints is what the card reads now, and it is not FAIL.
+        val r = result(isSafe = true, complete = false, code = DesignCode.SBC)
+        assertFalse(r.confirmedSafe)
+        assertEquals(ColumnStatus.PRELIMINARY, ColumnStatus.of(r))
+    }
+
+    @Test fun theSheetRowAndTheCardReadOneStatusForEveryState() {
+        val cases = listOf(
+            result() to ColumnStatus.SAFE,
+            result(
+                checks = listOf(DesignSafetyCheck("Biaxial Moment", 120.0, 100.0, "%", false)),
+                isSafe = false, complete = false
+            ) to ColumnStatus.FAIL,
+            result(isSafe = false, complete = true) to ColumnStatus.FAIL,
+            result(isSafe = true, complete = false) to ColumnStatus.PRELIMINARY,
+            result(isSafe = false, axialAssessed = false) to ColumnStatus.PRELIMINARY
+        )
+        for ((r, expected) in cases) {
+            // from() builds the Status row the sheet and the PDF print; the card reads ColumnStatus.of directly.
+            assertEquals(expected, ColumnOutputModel.from(r).status)
+            assertEquals(expected, ColumnStatus.of(r))
+        }
+    }
+
+    @Test fun aFailedCheckSuppressesTheAssessmentRowSoOnlyOneVerdictPrints() {
+        // A check that ran and failed does not become less true because the moment model was never confirmed. With
+        // both printed the reader has no way to tell which line is the verdict, so the assessment row stays out.
+        val failing = result(
+            checks = listOf(DesignSafetyCheck("Biaxial Moment", 120.0, 100.0, "%", false)),
+            isSafe = false, complete = false
+        )
+        assertEquals(ColumnStatus.FAIL, ColumnStatus.of(failing))
+        assertNull(ColumnOutputModel.assessmentStatusRow(failing))
+    }
+
+    @Test fun theAssessmentRowPrintsOnlyWhileSomethingIsPendingAndNothingFailed() {
+        assertNull(ColumnOutputModel.assessmentStatusRow(result()))
+        assertNull(ColumnOutputModel.assessmentStatusRow(result(isSafe = false, complete = true)))
+        val pending = ColumnOutputModel.assessmentStatusRow(result(isSafe = true, complete = false))
+        assertNotNull(pending)
+        assertTrue(pending!!.startsWith("PRELIMINARY - NOT FULLY CHECKED"))
+        // A pending result whose axial value is outside the formula's domain has nothing failed: the row prints.
+        assertNotNull(ColumnOutputModel.assessmentStatusRow(result(isSafe = false, complete = false, axialAssessed = false)))
     }
 }

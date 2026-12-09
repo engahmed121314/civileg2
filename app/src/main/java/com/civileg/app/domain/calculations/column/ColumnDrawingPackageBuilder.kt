@@ -27,11 +27,15 @@ object ColumnDrawingPackageBuilder {
         val b = result.columnWidth
         val t = result.columnDepth
         val h = if (result.totalHeight > 0) result.totalHeight else 3000.0
-        val cover = if (result.cover > 0) result.cover else 40.0
+        // The cover the section is drawn from is the one the design was built from. There is no 40 to fall back on:
+        // a drawing at a cover the design did not use is a drawing of a different column, so a result that carries
+        // none is refused by name here, the way the sheet refuses rather than printing an empty page.
+        val cover = result.cover
 
         InputGuard.positive("columnWidth", b)
         InputGuard.positive("columnDepth", t)
         InputGuard.positive("totalHeight", h)
+        InputGuard.positive("cover", cover)
 
         val barCount = if (result.finalBarCount > 0) result.finalBarCount else 6
         val barDia = if (result.finalBarDia > 0) result.finalBarDia else 18
