@@ -315,7 +315,8 @@ class DxfExporter {
 
     fun addText(
         x: Double, y: Double, text: String,
-        height: Double = 100.0, layer: String = "TEXT", rotation: Double = 0.0
+        height: Double = 100.0, layer: String = "TEXT", rotation: Double = 0.0,
+        style: String = OfficeTextStyles.WORKING
     ) {
         val value = ascii(text)
         if (value.isBlank()) return
@@ -325,7 +326,7 @@ class DxfExporter {
         entities.append("40\n").append(fmt(height.coerceAtLeast(0.1))).append('\n')
         entities.append("1\n").append(value).append('\n')
         entities.append("50\n").append(fmt(rotation)).append('\n')
-        entities.append("7\n").append(OfficeTextStyles.WORKING).append('\n')
+        entities.append("7\n").append(style).append('\n')
         if (kotlin.math.abs(rotation - 90.0) < 1.0) {
             // Vertical text runs upward from (x, y) with its glyph height to the left of x.
             updateBounds(x - height, y)
@@ -336,9 +337,22 @@ class DxfExporter {
         }
     }
 
+    /**
+     * A view title, a level or a section mark: the same text entity as [addText], set in the office's ROMANS style.
+     *
+     * The nine ASD templates keep two styles for their sheets: arial_5.ttf for notes and dimensions, and ROMANS
+     * (romans.shx, width factor 0.8) for the titles of views, the levels and the section marks. The style names the
+     * role of the text, so it is chosen at the call site and never by the size of the string.
+     */
+    fun addViewTitle(
+        x: Double, y: Double, text: String,
+        height: Double = 100.0, layer: String = "TEXT", rotation: Double = 0.0
+    ) = addText(x, y, text, height, layer, rotation, OfficeTextStyles.ROMANS)
+
     fun addMText(
         x: Double, y: Double, text: String,
-        height: Double = 100.0, layer: String = "TEXT", width: Double = 1000.0
+        height: Double = 100.0, layer: String = "TEXT", width: Double = 1000.0,
+        style: String = OfficeTextStyles.WORKING
     ) {
         val value = ascii(text)
         if (value.isBlank()) return
@@ -350,7 +364,7 @@ class DxfExporter {
         entities.append("71\n1\n")
         entities.append("72\n1\n")
         entities.append("1\n").append(value).append('\n')
-        entities.append("7\n").append(OfficeTextStyles.WORKING).append('\n')
+        entities.append("7\n").append(style).append('\n')
         entities.append("50\n0\n")
         updateBounds(x, y)
         updateBounds(x + width, y + height * 2)
