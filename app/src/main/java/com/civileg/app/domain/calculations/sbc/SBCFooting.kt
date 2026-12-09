@@ -409,7 +409,9 @@ class SBCFooting : FootingDesign {
         columnWidth: Double,
         columnDepth: Double,
         col2Width: Double,   // col2 width passed from ViewModel
-        col2Depth: Double    // col2 depth passed from ViewModel
+        col2Depth: Double,   // col2 depth passed from ViewModel
+        serviceAxialLoad1: Double?,
+        serviceAxialLoad2: Double?
     ): FootingDesignResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fcu", fcu)
@@ -426,8 +428,11 @@ class SBCFooting : FootingDesign {
         // SBC 304 closely follows ACI 318 - inverted-beam statics (SBC-COMB-1..4 port)
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        val p1Working = axialLoad1 / loadCombination.getFactorForCode(DesignCode.SBC)
-        val p2Working = axialLoad2 / loadCombination.getFactorForCode(DesignCode.SBC)
+        // Working loads come from the pair each column was given, never from dividing the factored load.
+        val loads1 = FootingLoadInput.resolve(DesignCode.SBC, factoredKn = axialLoad1, serviceKn = serviceAxialLoad1)
+        val loads2 = FootingLoadInput.resolve(DesignCode.SBC, factoredKn = axialLoad2, serviceKn = serviceAxialLoad2)
+        val p1Working = loads1.serviceKn
+        val p2Working = loads2.serviceKn
         val totalWorkingLoad = p1Working + p2Working
 
         // Resultant of working loads from column 1 centerline

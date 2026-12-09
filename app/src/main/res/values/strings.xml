@@ -1399,6 +1399,12 @@
     <string name="footing_pu1_label">Axial Load Pu1 (kN)</string>
     <string name="footing_soil_label">Soil Capacity (kN/m²)</string>
     <string name="footing_pu2_label">Axial Load Pu2 (kN)</string>
+    <string name="footing_dead1_label">Dead Load D1 (kN, service)</string>
+    <string name="footing_live1_label">Live Load L1 (kN, service)</string>
+    <string name="footing_ps1_label">Service Load Ps1 (kN, unfactored)</string>
+    <string name="footing_dead2_label">Dead Load D2 (kN, service)</string>
+    <string name="footing_live2_label">Live Load L2 (kN, service)</string>
+    <string name="footing_ps2_label">Service Load Ps2 (kN, unfactored)</string>
     <string name="footing_distance_label">Distance (m)</string>
     <string name="footing_boundary_label">Boundary Condition</string>
     <string name="footing_max_left_label">Max Left (m)</string>

@@ -441,11 +441,10 @@ class ECPFooting : FootingDesign {
     // COMB-ECP-ROUTE-1: route through the specialized ECPCombinedFooting (exact statics: bottom steel
     // at the overhangs, TOP steel at the zero-shear point between columns, transverse strips, punching
     // perimeter truncated at the footing edge, one-way shear at d/2 from the column face).
-    // Interface loads are FACTORED (ultimate), the same convention as the SBC/ACI combined ports and the
-    // isolated footing, and the contract LoadCombination.getFactorForCode documents: P_service = P_factored / factor.
-    // This path used to multiply the interface load by the factor and hand the same factor to the engine to
-    // recover service, which designed the plan and the steel for 1.5x the Pu the field is labelled with.
-    // The factor is still handed to the engine so its service-level recovery is exact for any load combination.
+    // Each column arrives as a pair: the factored load it is designed for and the service load the plan and the bearing
+    // check use. Neither is derived from the other. The engine used to be handed one factored load and the combination's
+    // average factor, and recovered service by dividing; this path used to multiply by that factor first, which designed
+    // the plan and the steel for 1.5x the Pu the field is labelled with. Both are gone.
     override fun designCombinedFooting(
         fcu: Double,
         fy: Double,
@@ -458,7 +457,9 @@ class ECPFooting : FootingDesign {
         columnWidth: Double,
         columnDepth: Double,
         col2Width: Double,   // col2 width passed from ViewModel
-        col2Depth: Double    // col2 depth passed from ViewModel
+        col2Depth: Double,   // col2 depth passed from ViewModel
+        serviceAxialLoad1: Double?,
+        serviceAxialLoad2: Double?
     ): FootingDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -470,11 +471,18 @@ class ECPFooting : FootingDesign {
         InputGuard.positive("columnWidth", columnWidth)
         InputGuard.positive("columnDepth", columnDepth)
 
-        val factor = loadCombination.getFactorForCode(DesignCode.ECP)
+        // Each column's pair comes from its own entered loads; nothing is divided by a load factor.
+        val loads1 = FootingLoadInput.resolve(DesignCode.ECP, factoredKn = axialLoad1, serviceKn = serviceAxialLoad1)
+        val loads2 = FootingLoadInput.resolve(DesignCode.ECP, factoredKn = axialLoad2, serviceKn = serviceAxialLoad2)
+        val totalService = loads1.serviceKn + loads2.serviceKn
+        val totalFactored = loads1.factoredKn + loads2.factoredKn
+        val serviceRatio = totalService / totalFactored
         val r = ECPCombinedFooting().design(
-            // Factored in, recovered as service inside the engine (serviceLoadFactor = factor). Never factored twice.
-            p1 = axialLoad1,
-            p2 = axialLoad2,
+            // Factored in with the service loads beside them: the engine does not recover one from the other.
+            p1 = loads1.factoredKn,
+            p2 = loads2.factoredKn,
+            serviceP1 = loads1.serviceKn,
+            serviceP2 = loads2.serviceKn,
             col1Width = columnWidth,
             col1Depth = columnDepth,
             col2Width = col2Width,
@@ -483,8 +491,7 @@ class ECPFooting : FootingDesign {
             soilBearingCapacity = soilBearingCapacity,
             footingThickness = footingDepth,
             fcu = fcu,
-            fy = fy,
-            serviceLoadFactor = factor
+            fy = fy
         )
 
         // The engine exposes bar selections as display strings ("31Φ22" / "None"); parse them back
@@ -568,8 +575,8 @@ class ECPFooting : FootingDesign {
             requiredThickness = r.footingThickness,
             // r.qMax is the ULTIMATE pressure (factored loads). Bearing is compared with the allowable (service) SBC, as the
             // SBC and ACI combined engines do, so the service pressure is reported: qMax / the load factor that made p1, p2.
-            soilPressure = r.qMax / factor,
-            maxSoilPressure = r.qMax / factor,
+            soilPressure = r.qMax * serviceRatio,
+            maxSoilPressure = r.qMax * serviceRatio,
             reinforcement = reinfBottom,
             punchingShearCheck = punching,
             // One-way shear (ECP 203-2025 6-7-2-3-2, printed): carried so the screen can name the check that failed instead of only

@@ -318,7 +318,9 @@ class SBCFootingColumnTest {
             FCU, FY, 1500.0, 1000.0, 5000.0,
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
-            COLUMN_WIDTH, COLUMN_DEPTH, COLUMN_WIDTH, COLUMN_DEPTH
+            COLUMN_WIDTH, COLUMN_DEPTH, COLUMN_WIDTH, COLUMN_DEPTH,
+            serviceAxialLoad1 = 1500.0 / LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC),
+            serviceAxialLoad2 = 1000.0 / LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC)
         )
         assertNotNull(result)
         assertTrue(result.requiredWidth > 0)
@@ -331,7 +333,9 @@ class SBCFootingColumnTest {
             0.0, FY, 1500.0, 1000.0, 5000.0,
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
-            COLUMN_WIDTH, COLUMN_DEPTH, COLUMN_WIDTH, COLUMN_DEPTH
+            COLUMN_WIDTH, COLUMN_DEPTH, COLUMN_WIDTH, COLUMN_DEPTH,
+            serviceAxialLoad1 = 1500.0 / LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC),
+            serviceAxialLoad2 = 1000.0 / LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC)
         )
     }
 

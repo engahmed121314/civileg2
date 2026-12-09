@@ -36,10 +36,10 @@ object FootingLoadInput {
         liveKn: Double? = null
     ): Resolved {
         require(deadKn == null || liveKn != null) {
-            "liveLoadKn: a dead load was entered without a live load. Enter both, or enter neither and type the factored and service loads."
+            "liveLoadKn: a dead load was entered without a live load. Enter both, or enter neither and type the factored and service loads. / أدخل الاثنين، أو لا تُدخل أيًّا منهما واكتب الحمل المضروب وحمل الخدمة معًا."
         }
         require(liveKn == null || deadKn != null) {
-            "deadLoadKn: a live load was entered without a dead load. Enter both, or enter neither and type the factored and service loads."
+            "deadLoadKn: a live load was entered without a dead load. Enter both, or enter neither and type the factored and service loads. / أدخل الاثنين، أو لا تُدخل أيًّا منهما واكتب الحمل المضروب وحمل الخدمة معًا."
         }
         if (deadKn != null && liveKn != null) {
             val formed = GoverningGravityLoad.of(code, deadKn, liveKn)
@@ -53,12 +53,14 @@ object FootingLoadInput {
             return Resolved(formed.factoredKn, formed.serviceKn, formed.combination)
         }
         requireNotNull(factoredKn) {
-            "axialLoad: enter the dead and live loads, or type the factored load with the service load beside it"
+            "axialLoad: enter the dead and live loads, or type the factored load with the service load beside it / " +
+                "أدخل الحمل الميت والحي، أو اكتب الحمل المضروب وحمل الخدمة معه"
         }
         requireNotNull(serviceKn) {
             "serviceAxialLoad: a typed factored load of ${"%.1f".format(factoredKn)} kN needs the service load typed beside " +
                 "it. The app does not derive it by dividing by an average load factor, because that factor assumes dead " +
-                "equals live and would size the footing on a ratio you did not enter."
+                "equals live and would size the footing on a ratio you did not enter. / التطبيق لا يقسم حملًا على معامل متوسط " +
+                "يفترض تساوي الحمل الميت والحي، لأن ذلك يقيس القاعدة على نسبة لم تُدخلها."
         }
         require(factoredKn.isFinite() && factoredKn > 0.0) { "axialLoad: the factored load must be a positive number (got $factoredKn)" }
         require(serviceKn.isFinite() && serviceKn > 0.0) { "serviceAxialLoad: the service load must be a positive number (got $serviceKn)" }

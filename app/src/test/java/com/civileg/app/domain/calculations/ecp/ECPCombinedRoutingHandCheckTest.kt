@@ -10,7 +10,8 @@ import org.junit.Test
  * COMB-ECP-ROUTE-1: ECPFooting.designCombinedFooting now delegates to the specialized
  * ECPCombinedFooting. Interface loads are FACTORED (ultimate), as in the SBC/ACI combined ports and in
  * LoadCombination.getFactorForCode's contract (P_service = P_factored / factor); the same factor is handed to the
- * engine via serviceLoadFactor so it recovers service exactly. This path used to multiply by the factor as well.
+ * engine its service loads as entered, so the recovery is exact rather than an average. This path used to multiply by a
+ * factor as well, which designed the plan and the steel for 1.5x the Pu the field is labelled with.
  *
  * Hand case A (DEAD_LIVE, factor 1.5): factored P1=3600, P2=2400 kN (= 2400/1600 service x 1.5), S=3.0m,
  * cols 400x400, t=800, SBC=200 kPa, fcu=25, fy=360:
@@ -35,8 +36,10 @@ class ECPCombinedRoutingHandCheckTest {
         fcu = 25.0, fy = 360.0, axialLoad1 = 3600.0, axialLoad2 = 2400.0,
         distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0, footingDepth = 800.0,
         loadCombination = LoadCombination.DEAD_LIVE,
-        columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0
-    )
+        columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0,
+            serviceAxialLoad1 = 3600.0 / LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP),
+            serviceAxialLoad2 = 2400.0 / LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
+        )
 
     @Test fun handCaseAGeometryAndPressure() {
         assertEquals(7850.0, r.requiredLength, 0.1)
@@ -66,7 +69,7 @@ class ECPCombinedRoutingHandCheckTest {
             p1 = 2400.0 * 1.5, p2 = 1600.0 * 1.5,
             col1Width = 400.0, col1Depth = 400.0, col2Width = 400.0, col2Depth = 400.0,
             distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0,
-            footingThickness = 800.0, fcu = 25.0, fy = 360.0, serviceLoadFactor = 1.5
+            footingThickness = 800.0, fcu = 25.0, fy = 360.0, serviceP1 = 2400.0, serviceP2 = 1600.0
         )
         assertEquals(direct.footingLength * 1000, r.requiredLength, 0.01)
         assertEquals(direct.footingWidth * 1000, r.requiredWidth, 0.01)
@@ -78,12 +81,14 @@ class ECPCombinedRoutingHandCheckTest {
 
     @Test fun deadOnlyThreadsTheSameFactor() {
         // DEAD_ONLY (factor 1.4): the same SERVICE loads (2400/1600 -> factored 3360/2240) give the same dimensions (service sizing),
-        // lower ultimate pressure -> less bottom steel. Verifies serviceLoadFactor threading.
+        // lower ultimate pressure -> less bottom steel. Verifies the service loads are threaded, not recovered from a factor.
         val rd = ECPFooting().designCombinedFooting(
             fcu = 25.0, fy = 360.0, axialLoad1 = 3360.0, axialLoad2 = 2240.0,
             distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0, footingDepth = 800.0,
             loadCombination = LoadCombination.DEAD_ONLY,
-            columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0
+            columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0,
+            serviceAxialLoad1 = 3360.0 / LoadCombination.DEAD_ONLY.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP),
+            serviceAxialLoad2 = 2240.0 / LoadCombination.DEAD_ONLY.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
         )
         assertEquals(7850.0, rd.requiredLength, 0.1)
         assertEquals(3150.0, rd.requiredWidth, 0.1)
@@ -98,7 +103,9 @@ class ECPCombinedRoutingHandCheckTest {
             fcu = 25.0, fy = 360.0, axialLoad1 = 2250.0, axialLoad2 = 2250.0,  // 1500/1500 service x 1.5
             distanceBetweenColumns = 4000.0, soilBearingCapacity = 200.0, footingDepth = 600.0,
             loadCombination = LoadCombination.DEAD_LIVE,
-            columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0
+            columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0,
+            serviceAxialLoad1 = 2250.0 / LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP),
+            serviceAxialLoad2 = 2250.0 / LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
         )
         assertEquals(6700.0, rb.requiredLength, 0.1)
         assertEquals(2700.0, rb.requiredWidth, 0.1)

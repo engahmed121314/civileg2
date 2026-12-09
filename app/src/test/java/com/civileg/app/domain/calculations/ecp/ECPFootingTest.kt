@@ -244,7 +244,9 @@ class ECPFootingTest {
     fun `designCombinedFooting_validInputs_producesResult`() {
         val result = footing.designCombinedFooting(
             25.0, 360.0, 600.0, 800.0, 5000.0, 200.0, 500.0,
-            LoadCombination.DEAD_LIVE
+            LoadCombination.DEAD_LIVE,
+            serviceAxialLoad1 = 600.0 / LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP),
+            serviceAxialLoad2 = 800.0 / LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
         )
         assertTrue("Width > 0", result.requiredWidth > 0)
         assertTrue("Length > 0", result.requiredLength > 0)

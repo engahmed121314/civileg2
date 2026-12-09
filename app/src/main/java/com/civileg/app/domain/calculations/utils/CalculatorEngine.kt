@@ -2856,8 +2856,14 @@ class CalculatorEngine @Inject constructor(
         numPiles: Int = 4, pileDia: Double = 500.0, pileCapacity: Double = 500.0,
         /** Explicit unfactored (service) column load, kN. Required for the single-column plan/bearing design; never derived from [p]. */
         ps: Double? = null,
+        /** Unfactored (service) load of column 2, kN, for the combined footing. Required with [ps] when [type] is COMBINED; never derived from [p2]. */
+        ps2: Double? = null,
         /** Requested depth of the COMBINED footing, mm, from the screen's thickness field. The engine may raise it to its code minimum. */
-        combinedThickness: Double = 600.0
+        combinedThickness: Double = 600.0,
+        // Combined footing loads as entered, per column. Dead and live are the page's default door; the service load is the
+        // second door's companion to a typed factored load in [p] / [p2].
+        dead1: Double? = null, live1: Double? = null, service1: Double? = null,
+        dead2: Double? = null, live2: Double? = null, service2: Double? = null
     ): FootingResult {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -2893,15 +2899,33 @@ class CalculatorEngine @Inject constructor(
         val initialDepth = if (type == FootingType.COMBINED) combinedThickness else 600.0
 
         if (type == FootingType.COMBINED && p2 > 0.0 && distance > 0.0) {
+            // Each column's two loads, decided here. When the user entered dead and live, that is the door the page took and
+            // the factored field, which opens with a default in it, does not veto the pair he just entered. Otherwise the
+            // factored field is the door, and it is only accepted with the service load typed beside it.
+            val pair1 = FootingLoadInput.resolve(
+                domainCode,
+                factoredKn = if (dead1 != null && live1 != null) null else p,
+                serviceKn = service1,
+                deadKn = dead1,
+                liveKn = live1
+            )
+            val pair2 = FootingLoadInput.resolve(
+                domainCode,
+                factoredKn = if (dead2 != null && live2 != null) null else p2,
+                serviceKn = service2,
+                deadKn = dead2,
+                liveKn = live2
+            )
             val combinedRes = footingEngine.designCombinedFooting(
                 fcu = fcu, fy = fy,
-                axialLoad1 = p, axialLoad2 = p2,
+                axialLoad1 = pair1.factoredKn, axialLoad2 = pair2.factoredKn,
                 distanceBetweenColumns = distance,
                 soilBearingCapacity = soil,
                 footingDepth = initialDepth,
                 loadCombination = LoadCombination.DEAD_LIVE,
                 columnWidth = colB, columnDepth = colT,
-                col2Width = colB, col2Depth = colT
+                col2Width = colB, col2Depth = colT,
+                serviceAxialLoad1 = pair1.serviceKn, serviceAxialLoad2 = pair2.serviceKn
             )
             val widthM = combinedRes.requiredWidth / 1000.0
             val lengthM = combinedRes.requiredLength / 1000.0
@@ -4313,7 +4337,11 @@ class CalculatorEngine @Inject constructor(
         columnWidth: Double = 400.0,
         columnDepth: Double = 400.0,
         col2Width: Double = 400.0,
-        col2Depth: Double = 400.0
+        col2Depth: Double = 400.0,
+        /** Service load of column 1, kN. Never derived from [axialLoad1]: the app does not divide by an average load factor. */
+        serviceAxialLoad1: Double? = null,
+        /** Service load of column 2, kN. */
+        serviceAxialLoad2: Double? = null
     ): FootingDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -4332,7 +4360,8 @@ class CalculatorEngine @Inject constructor(
             footingDepth = footingDepth,
             loadCombination = LoadCombination.DEAD_LIVE,
             columnWidth = columnWidth, columnDepth = columnDepth,
-            col2Width = col2Width, col2Depth = col2Depth
+            col2Width = col2Width, col2Depth = col2Depth,
+            serviceAxialLoad1 = serviceAxialLoad1, serviceAxialLoad2 = serviceAxialLoad2
         )
     }
 

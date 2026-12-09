@@ -46,7 +46,7 @@ class CombinedFootingViewModelTest {
     @Test
     fun `calculate with valid ECP inputs returns non-null result`() {
         val result = ecpCombinedFooting.design(
-            p1 = defaultP1, p2 = defaultP2,
+            p1 = defaultP1, p2 = defaultP2, serviceP1 = defaultP1 / 1.5, serviceP2 = defaultP2 / 1.5,
             col1Width = defaultCol1W, col1Depth = defaultCol1D,
             col2Width = defaultCol2W, col2Depth = defaultCol2D,
             distanceBetweenColumns = defaultDistance,
@@ -70,7 +70,9 @@ class CombinedFootingViewModelTest {
             footingDepth = defaultThickness,
             loadCombination = LoadCombination.DEAD_LIVE,
             columnWidth = defaultCol1W, columnDepth = defaultCol1D,
-            col2Width = defaultCol2W, col2Depth = defaultCol2D
+            col2Width = defaultCol2W, col2Depth = defaultCol2D,
+            serviceAxialLoad1 = defaultP1 / LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI),
+            serviceAxialLoad2 = defaultP2 / LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI)
         )
         assertNotNull("ACI combined footing result should not be null", result)
     }
@@ -223,7 +225,9 @@ class CombinedFootingViewModelTest {
             footingDepth = defaultThickness,
             loadCombination = LoadCombination.DEAD_LIVE,
             columnWidth = defaultCol1W, columnDepth = defaultCol1D,
-            col2Width = defaultCol2W, col2Depth = defaultCol2D
+            col2Width = defaultCol2W, col2Depth = defaultCol2D,
+            serviceAxialLoad1 = defaultP1 / LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC),
+            serviceAxialLoad2 = defaultP2 / LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC)
         )
         assertNotNull("SBC combined footing result should not be null", result)
         assertTrue("Footing width should be positive", result.requiredWidth > 0)

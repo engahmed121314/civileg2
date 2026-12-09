@@ -1394,6 +1394,12 @@
     <string name="footing_pu1_label">حمل محوري Pu1 (kN)</string>
     <string name="footing_soil_label">قدرة التربة (kN/m²)</string>
     <string name="footing_pu2_label">حمل محوري Pu2 (kN)</string>
+    <string name="footing_dead1_label">الحمل الميت D1 (kN، خدمة)</string>
+    <string name="footing_live1_label">الحمل الحي L1 (kN، خدمة)</string>
+    <string name="footing_ps1_label">حمل الخدمة Ps1 (kN، غير مضروب)</string>
+    <string name="footing_dead2_label">الحمل الميت D2 (kN، خدمة)</string>
+    <string name="footing_live2_label">الحمل الحي L2 (kN، خدمة)</string>
+    <string name="footing_ps2_label">حمل الخدمة Ps2 (kN، غير مضروب)</string>
     <string name="footing_distance_label">المسافة (م)</string>
     <string name="footing_boundary_label">شروط الحدود</string>
     <string name="footing_max_left_label">أقصى يسار (م)</string>

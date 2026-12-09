@@ -365,7 +365,9 @@ class ACIFooting : FootingDesign {
         columnWidth: Double,
         columnDepth: Double,
         col2Width: Double,   // col2 width passed from ViewModel
-        col2Depth: Double    // col2 depth passed from ViewModel
+        col2Depth: Double,   // col2 depth passed from ViewModel
+        serviceAxialLoad1: Double?,
+        serviceAxialLoad2: Double?
     ): FootingDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -378,10 +380,11 @@ class ACIFooting : FootingDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        val code = DesignCode.ACI
-        val factor = loadCombination.getFactorForCode(code)
-        val p1Working = axialLoad1 / factor
-        val p2Working = axialLoad2 / factor
+        // Working loads come from the pair each column was given, never from dividing the factored load.
+        val loads1 = FootingLoadInput.resolve(DesignCode.ACI, factoredKn = axialLoad1, serviceKn = serviceAxialLoad1)
+        val loads2 = FootingLoadInput.resolve(DesignCode.ACI, factoredKn = axialLoad2, serviceKn = serviceAxialLoad2)
+        val p1Working = loads1.serviceKn
+        val p2Working = loads2.serviceKn
         val totalWorkingLoad = p1Working + p2Working
 
         // ── Step 1: resultant of (working) column loads, from column 1 centerline ──
