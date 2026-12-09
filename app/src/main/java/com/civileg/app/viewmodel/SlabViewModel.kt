@@ -202,8 +202,13 @@ class SlabViewModel @Inject constructor(
                 reviewNotes = (if (res.code == DesignCode.ACI) listOf("ACI 318-14 evaluated from SBC 304-CR-18 text") else emptyList()) + listOf(
                     "Bottom mesh of a simply supported slab only, as calculated; support top steel, continuity, curtailment and bent-up bars are not designed or drawn",
                     coverNote,
-                    if (res.code == DesignCode.ECP) "Bars straight, clear length less cover; a bar longer than the 12 m stock length (an app assumption, not a code requirement) splits with ECP lap splices (ECP 203 4-2-5-4-1), drawn in the BAR SHAPES panel"
-                    else "Bars straight, clear length less cover; laps only above the 12 m stock length (an app assumption, not a code requirement), SBC 304 Table 25.5.2.1",
+                    // One lap sentence per code. An ACI sheet names the code and prints no table number: no ACI 318
+                    // print is in hand, and the values it shows come from the SBC 304-CR-18 text, which says so above.
+                    when (res.code) {
+                        DesignCode.ECP -> "Bars straight, clear length less cover; a bar longer than the 12 m stock length (an app assumption, not a code requirement) splits with ECP lap splices (ECP 203 4-2-5-4-1), drawn in the BAR SHAPES panel"
+                        DesignCode.SBC -> "Bars straight, clear length less cover; laps only above the 12 m stock length (an app assumption, not a code requirement), SBC 304 Table 25.5.2.1"
+                        DesignCode.ACI -> "Bars straight, clear length less cover; laps only above the 12 m stock length (an app assumption, not a code requirement), ACI 318"
+                    },
                     // Never claim "not issued" next to a number: with both user unit prices the line is the cost; without them the original wording stays.
                     if (res.unitPriceConcrete != null && res.unitPriceSteel != null)
                         "Cost " + String.format(java.util.Locale.US, "%,.2f", res.cost) + " from user-entered unit prices (concrete " + String.format(java.util.Locale.US, "%,.2f", res.unitPriceConcrete) + " per m3, steel " + String.format(java.util.Locale.US, "%,.2f", res.unitPriceSteel) + " per kg)"

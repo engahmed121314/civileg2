@@ -893,10 +893,27 @@ object ElementDxfDrawings {
             val reqM = Detailing.minRatio(fyMpa) * 1000.0 * thicknessMm
             val provMain = Math.PI * mainDiaMm * mainDiaMm / 4.0 * 1000.0 / mainSpacingMm
             val provSec = Math.PI * secDiaMm * secDiaMm / 4.0 * 1000.0 / secSpacingMm
-            slabNotes += "Minimum steel (SBC 304-CR-2018 Table 7.6.1.1 for one-way, Table 8.6.1.1 for two-way, same ratios): required ${fmt(reqM)} mm2/m; main provided ${fmt(provMain)}: " + (if (provMain >= reqM) "OK" else "BELOW MINIMUM") + "; secondary provided ${fmt(provSec)}: " + if (provSec >= reqM) "OK" else "BELOW MINIMUM"
+            // The table numbers are SBC's. An ACI sheet keeps the comparison and names the code with no table
+            // number: no ACI 318 print is in hand, and a table number nobody read is an inference dressed as a citation.
+            val minSteelBasis = when (code) {
+                DesignCode.SBC -> " (SBC 304 Table 7.6.1.1 for one-way, Table 8.6.1.1 for two-way, same ratios)"
+                DesignCode.ACI -> " (ACI 318)"
+                DesignCode.ECP -> ""
+            }
+            slabNotes += "Minimum steel$minSteelBasis: required ${fmt(reqM)} mm2/m; main provided ${fmt(provMain)}: " + (if (provMain >= reqM) "OK" else "BELOW MINIMUM") + "; secondary provided ${fmt(provSec)}: " + if (provSec >= reqM) "OK" else "BELOW MINIMUM"
         }
-        if (hasTop) slabNotes += "Top mesh marks 3 and 4 (${fmt(topDiaMm)} mm at ${fmt(topSpacingMm)} mm each way, slab thicker than 160 mm, ECP 203-2025 6-2-1-2-3 item 9) are shown in the section and the schedule, not in the plan"
-        slabNotes += "Bar termination: all bars run full length to the supports, which exceeds the one third / one fourth of the positive bars that must enter the support (7.7.3.8.1-2); no cut-offs are drawn, so the extension rule of 7.7.3.3 (greater of d and 12 db) does not arise"
+        if (hasTop) {
+            // The clause is ECP's, read at the page: 6-2-1-2-4 item 9, top mesh in slabs thicker than 160 mm.
+            // An SBC or ACI sheet prints the geometry sentence with no clause and no ECP threshold rather than
+            // another code's rule.
+            val topMeshBasis = if (code == DesignCode.ECP) ", slab thicker than 160 mm, ECP 203 6-2-1-2-4 item 9" else ""
+            slabNotes += "Top mesh marks 3 and 4 (${fmt(topDiaMm)} mm at ${fmt(topSpacingMm)} mm each way$topMeshBasis) are shown in the section and the schedule, not in the plan"
+        }
+        slabNotes += if (code == DesignCode.SBC)
+            "Bar termination: all bars run full length to the supports, which exceeds the one third / one fourth of the positive bars that must enter the support (SBC 304 7.7.3.8.1-2); no cut-offs are drawn, so the extension rule of 7.7.3.3 (greater of d and 12 db) does not arise"
+        else
+            // 7.7.3.8.1-2 and 7.7.3.3 are SBC numbers. Without an SBC clause the note says what the drawing does.
+            "Bar termination: all bars run full length to the supports; no cut-offs are drawn, so no extension rule arises"
         ex.notes(title, panelLeft + panelW, H, "${fmt(lxMm)} x ${fmt(lyMm)} x ${fmt(thicknessMm)}", "", reviewNotes + slabNotes)
     }
 

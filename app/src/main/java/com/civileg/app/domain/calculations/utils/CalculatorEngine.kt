@@ -436,7 +436,7 @@ class CalculatorEngine @Inject constructor(
         val coverMm: Double = 0.0,
         /** Exposure class (ECP 203-2025 Table 4-13) the cover was taken for; 0 = not applicable/not recorded. */
         val exposureClass: Int = 0,
-        /** Top mesh required for t > 160 mm (ECP 203-2025 6-2-1-2-3 item 9): provided bar, spacing 0 = none. */
+        /** Top mesh required for t > 160 mm (ECP 203 6-2-1-2-4 item 9): provided bar, spacing 0 = none. */
         val topMeshBar: ReinforcementBar = ReinforcementBar(),
         val topMeshRequired: Double = 0.0,
         /** SBC/ACI two-way: the long direction carries no designed moment and As,min governs (Table 8.6.1.1). False for every one-way slab and for ECP, so the page never says "As,min governs" where it is not true. */
@@ -2767,7 +2767,7 @@ class CalculatorEngine @Inject constructor(
                     else add("One-way: bar spacing at most min(3h, 450) (7.7.2.3) and the Table 24.3.2 crack-control limit with fs = 2/3 fy (24.3.2.1); secondary steel As,min with spacing at most min(4h, 300) (24.4.3.3)")
                 }
                 if (isEcp) add("Effective depth d = t - cover - db/2 with cover ${"%.0f".format(slabCover)} mm (Table 4-13, exposure class $exposureClass) and db = $preferredDiameter mm; long-span layer d lower by one db (the design reference)")
-                if (topMeshReq > 0.0) add("Top mesh (t > 160 mm, ECP 203-2025 6-2-1-2-3 item 9): required ${"%.0f".format(topMeshReq)} mm2/m each way, provided ${topDia}@${"%.0f".format(topSpacing)} mm")
+                if (topMeshReq > 0.0) add("Top mesh (t > 160 mm, ECP 203 6-2-1-2-4 item 9): required ${"%.0f".format(topMeshReq)} mm2/m each way, provided ${topDia}@${"%.0f".format(topSpacing)} mm")
             }
 
             val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (solid slab: Table 4-1 K limit, 6-2-1-2-3 minimum steel, Eq 6-6 minimum thickness; shear Eq 4-29 concrete only; secondary steel 6-2-1-2-3 item 7)" else codeNoteRef(domainCode)
