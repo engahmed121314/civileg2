@@ -1401,6 +1401,7 @@
     <string name="footing_rebar_options">خيارات الحديد</string>
     <string name="footing_bar_diameter">القطر (مم)</string>
     <string name="footing_bar_spacing">المسافة (مم)</string>
+    <string name="footing_rebar_selected">التسليح</string>
     <string name="footing_design_now">تصميم القاعدة الآن</string>
     <string name="slab_results">نتائج التصميم</string>
     <string name="footing_safe_economical">آمن واقتصادي</string>
