@@ -179,21 +179,29 @@ object PileCapStatics {
     /** Governing punching check of a pile through the cap (the pile pushes up through the cap, reaction = Vu). */
     data class PilePunch(
         val pileIndex: Int, val sidesCut: Int, val perimeterMm: Double,
-        val vuKn: Double, val stressMpa: Double, val capacityMpa: Double
+        val vuKn: Double, val stressMpa: Double, val capacityMpa: Double,
+        /** Why the pile's punching was not assessed. Set instead of a stress and a capacity, never beside them: the critical
+         *  section has no closed perimeter inside the cap, so there is no number to report and nothing to pass or fail. */
+        val refusal: String? = null
     ) {
-        val ok: Boolean get() = stressMpa <= capacityMpa
-        val ratio: Double get() = if (capacityMpa > 0) stressMpa / capacityMpa else Double.POSITIVE_INFINITY
+        val assessed: Boolean get() = refusal == null
+        val ok: Boolean get() = assessed && stressMpa <= capacityMpa
+        val ratio: Double get() = if (!assessed) 0.0 else if (capacityMpa > 0) stressMpa / capacityMpa else Double.POSITIVE_INFINITY
     }
 
     /**
      * Pile punching: the pile is taken as the square of equal area (side D*sqrt(pi)/2, an app simplification), the critical
      * section lies d/2 outside its faces (ACI 318M-14 22.6.4.1: perimeter at d/2 from the edges of reaction areas), clipped by the
      * cap outline of [capW] x [capL] centred on the pile layout's bounding box. Vu = the pile reaction. [capacity] gives the
-     * shear stress capacity in MPa for a perimeter and the number of cut sides (0 interior, 1 edge, 2 or more corner). Three or
-     * more cut sides, or no perimeter left, fail. Returns the governing pile (largest stress/capacity), null when no pile is in compression.
+     * shear stress capacity in MPa for a perimeter and the number of cut sides (0 interior, 1 edge, 2 or more corner), and [cite]
+     * names the clause the section shapes come from. Three or more cut sides, or no perimeter left, are refused with a reason and
+     * with no stress, no capacity and no ratio: what is left of the section is not a closed perimeter, so there is nothing to
+     * check and nothing to report as a number. Returns the refused pile first if there is one, otherwise the governing pile
+     * (largest stress/capacity), null when no pile is in compression.
      */
     fun pilePunching(
         l: Layout, r: List<Double>, dPileMm: Double, d: Double, capW: Double, capL: Double,
+        cite: String = "ECP 203 4-2-2-3",
         capacity: (perimeter: Double, sides: Int) -> Double
     ): PilePunch? {
         val cx = (l.piles.maxOf { it.x } + l.piles.minOf { it.x }) / 2.0
@@ -217,8 +225,25 @@ object PileCapStatics {
             if (x1 <= hx) bo += hh
             if (y0 >= -hy) bo += w
             if (y1 <= hy) bo += w
-            val pp = if (sides > 2 || bo <= 0.0) PilePunch(i, sides, bo, vu, Double.POSITIVE_INFINITY, 0.0)
-            else PilePunch(i, sides, bo, vu, vu * 1000.0 / (bo * d), capacity(bo, sides))
+            // Three or four cut sides, or nothing of the section inside the cap: no closed perimeter exists, so the check is
+            // refused with the geometry that is missing and with no stress, no capacity and no ratio behind it. An invented
+            // number here would be printed as a check result, and a pass would be a green on a check that never ran.
+            if (sides > 2 || bo <= 0.0) {
+                // The section at d/2 reaches past the cap outline on the sides it leaves, and that overhang is measured here, so the
+                // refusal states a distance the app computed rather than what a code's figure is drawn to show. It holds in any
+                // code, and no capacity can be stated without a closed perimeter in any of them.
+                val overhang = maxOf(-(x0 + hx), x1 - hx, -(y0 + hy), y1 - hy)
+                return PilePunch(
+                    i, sides, 0.0, vu, 0.0, 0.0,
+                    refusal = ("Pile punching at pile %d is not assessed: the critical section at d/2 from its faces is %.0f mm square "
+                        + "(equivalent pile side %.0f mm + d %.0f mm) in a cap %.0f x %.0f mm, and it leaves the cap on %s, reaching "
+                        + "%.0f mm past the cap outline on its widest side, so what is left is not a closed perimeter. No capacity "
+                        + "can be stated for this pile under %s: widen the cap, reduce the pile diameter, or move the pile inboard.")
+                        .format(i + 1, 2 * half, 2 * half - d, d, capW, capL,
+                            if (bo <= 0.0) "every side" else "$sides of its four sides", overhang, cite)
+                )
+            }
+            val pp = PilePunch(i, sides, bo, vu, vu * 1000.0 / (bo * d), capacity(bo, sides))
             if (best == null || pp.ratio > best.ratio) best = pp
         }
         return best

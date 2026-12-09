@@ -77,8 +77,9 @@ class FlatSlabDxfSheetTest {
             )
         )
         // The concrete line, verbatim: the verdict word, then what did not run in the clause's own words. The sheet
-        // never prints the phrase that used to label these rows, and never a verdict word on its own.
-        assertTrue("missing verdict line", dxf.contains("VERDICT: INCOMPLETE - " + reason))
+        // never prints the phrase that used to label these rows, and never a verdict word on its own. The word
+        // is NOT CALCULATED because it says what the reader is holding; INCOMPLETE described the app, not the sheet.
+        assertTrue("missing verdict line", dxf.contains("VERDICT: NOT CALCULATED - " + reason))
         assertFalse("the retired label must not appear on a sheet", dxf.contains("NOT ASSESSED"))
     }
 

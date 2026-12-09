@@ -31,6 +31,18 @@ class ECPFooting : FootingDesign {
         // μmin = max(0.225√fcu/fy, 1.1/fy, floor) — floors: 0.25% mild (fy≤280), 0.15% fcu≤30 / 0.18% fcu≥40 high-grade (linear between)
         fun minFootingSteelRatio(fcu: Double, fy: Double): Double =
             maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, ECPBeam.muMinFloor(fcu, fy))
+
+        /**
+         * The layout drawn for both directions: the direction whose governing requirement is larger. The short
+         * direction is the lower bar layer at d = t - cover - db/2, so its Eq 4-9 minimum is the larger of the two.
+         * Choosing by the flexural demand instead drew a mesh below the short direction's minimum (ECP capture:
+         * 16 mm at 100 mm, 2010.6 mm2/m, against 2060.5 in the short direction).
+         */
+        internal fun governingReinforcement(
+            shortDirection: ReinforcementResult,
+            longDirection: ReinforcementResult
+        ): ReinforcementResult =
+            if (shortDirection.astRequired >= longDirection.astRequired) shortDirection else longDirection
         // أقل سماكة للقواعد ECP 203
         private const val MIN_THICKNESS = 300.0 // mm (ECP 203-2025 6-7-1 item 5, printed; pile caps 400 mm)
     }
@@ -232,7 +244,7 @@ class ECPFooting : FootingDesign {
         }
 
         // 14. التسليح الرئيسي = الأكبر
-        val mainReinf = if (reinfX.astRequired >= reinfY.astRequired) reinfX else reinfY
+        val mainReinf = governingReinforcement(reinfX, reinfY)
 
         codeNotes.add("ECP 203: Isolated Footing Design")
         codeNotes.add(CodeReference.ECP.FOOTING_BEARING)
@@ -413,13 +425,19 @@ class ECPFooting : FootingDesign {
             warnings.add(String.format("نسبة التسليح %.1f%% تتجاوز الحد الأقصى", rho * 100))
         }
 
-        val utilization = asRequired / asProvided
+        // The requirement this result reports, and the verdict below compares, is the governing one:
+        // As = max(As,flexure, As,min), the shape the SBC and ACI footing engines already use (SBCFooting:
+        // asRequired = max(asFlexure, asMinGross); ACIFooting: asRequired = max(rhoCapped * b * d, asMin)). It used to be
+        // the raw flexural demand, so a footing whose steel is minimum-governed printed that minimum in no row at all
+        // and read green while the drawing sheet reported the same mesh below it (ECP capture: row limit 1019.69 mm2/m,
+        // minimum 2060.5, provided 2010.6).
+        val utilization = asFinal / asProvided
         codeNotes.add(String.format("%s: %d dia %d @ %dmm", 
             direction.name, actualBars, barDiameter.toInt(), finalSpacing.toInt()
         ))
 
         return ReinforcementResult(
-            astRequired = asRequired,
+            astRequired = asFinal,
             astProvided = asProvided,
             barDiameter = barDiameter,
             numberOfBars = actualBars,
@@ -687,109 +705,7 @@ class ECPFooting : FootingDesign {
         )
     }
 
-    // ===================== قبعة الركائز Pile Cap =====================
-    override fun designPileCap(
-        fcu: Double,
-        fy: Double,
-        pileLoad: Double,
-        numberOfPiles: Int,
-        pileDiameter: Double,
-        columnLoads: Double
-    ): FootingDesignResult {
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("pileLoad", pileLoad)
-        InputGuard.positive("numberOfPiles", numberOfPiles)
-        InputGuard.positive("pileDiameter", pileDiameter)
-        InputGuard.positive("columnLoads", columnLoads)
-
-        val warnings = mutableListOf<String>()
-        val codeNotes = mutableListOf<String>()
-        val pileLayout = when {
-            numberOfPiles <= 1 -> PileLayout.ONE
-            numberOfPiles <= 2 -> PileLayout.TWO
-            numberOfPiles <= 4 -> PileLayout.FOUR
-            numberOfPiles <= 6 -> PileLayout.SIX
-            else -> PileLayout.NINE
-        }
-
-        // 2. أبعاد القبعة - المسافة بين الركائز >= 3x قطر الركيزة
-        val spacing = max(3.0 * pileDiameter, 750.0)
-        val edgeDist = pileDiameter + 100.0
-
-        val capW = when (pileLayout) {
-            PileLayout.ONE -> pileDiameter + 2 * edgeDist
-            PileLayout.TWO, PileLayout.FOUR -> spacing + 2 * edgeDist
-            PileLayout.SIX, PileLayout.NINE -> 2 * spacing + 2 * edgeDist
-        }.let { ceil(it / 50.0) * 50.0 }
-
-        val capL = when (pileLayout) {
-            PileLayout.ONE, PileLayout.TWO -> pileDiameter + 2 * edgeDist
-            PileLayout.FOUR -> spacing + 2 * edgeDist
-            PileLayout.SIX, PileLayout.NINE -> 2 * spacing + 2 * edgeDist
-        }.let { ceil(it / 50.0) * 50.0 }
-
-        // 3. السمك الأدنى: max(spacing/3, 400mm)
-        val minThickness = max(spacing / 3.0, 400.0)
-        val capThickness = ceil(minThickness / 50.0) * 50.0
-        val d = capThickness - getMinCover() - 10.0
-
-        // 4. فحص قص الاختراق عند العمود
-        val colSize = 400.0
-        val punchingResult = checkPunchingShear(
-            fcu, colSize, colSize, d, columnLoads, LoadCombination.DEAD_LIVE
-        )
-
-        // 5. فحص قص الركيزة (One-way shear at pile perimeter)
-        val pilePerimeter = PI * pileDiameter
-        val loadPerPile = columnLoads / numberOfPiles
-        val pileShearStress = (loadPerPile * 1000.0) / (pilePerimeter * d)
-        val pileShearCap = 0.316 * sqrt(fcu / GAMMA_C)
-
-        if (pileShearStress > pileShearCap) {
-            warnings.add("قص الركيزة يتجاوز القدرة - زِد سمك القبعة")
-        }
-
-        // 6. عزم الانحناء (ناتئ من وجه العمود لوسط الركيزة)
-        val projection = (spacing / 2.0 + pileDiameter / 2.0 - colSize / 2.0) / 1000.0
-        val Mu = loadPerPile * projection
-
-        // 7. تصميم التسليح
-        val reinf = calculateFootingReinforcement(
-            fcu, fy, capW, capL, d, Mu / (capW / 1000.0), FootingDirection.SHORT
-        )
-
-        // 8. فحص زاوية الخرسانة المضغوطة (Truss Analogy - min 40 deg)
-        val strutAngle = atan2(d, projection * 1000.0) * 180.0 / PI
-        if (strutAngle < 40.0) {
-            warnings.add("زاوية الخرسانة المضغوطة أقل من 40 درجة - زِد السمك")
-        }
-
-        codeNotes.add("ECP 203: Pile Cap (Truss Analogy)")
-        codeNotes.add(String.format("Layout: %s (%d piles)", pileLayout.name, numberOfPiles))
-        codeNotes.add(String.format("Spacing: %.0f mm (3x pile dia)", spacing))
-        codeNotes.add(String.format("Strut angle: %.1f deg (min 40)", strutAngle))
-        codeNotes.add(String.format("Load/pile: %.0f kN", loadPerPile))
-        codeNotes.add(String.format("Bottom: %s", reinf.barString))
-
-        return FootingDesignResult(
-            code = DesignCode.ECP,
-            requiredWidth = capW,
-            requiredLength = capL,
-            requiredThickness = capThickness,
-            soilPressure = loadPerPile,
-            maxSoilPressure = pileLoad,
-            reinforcement = reinf,
-            punchingShearCheck = punchingResult,
-            isSafe = punchingResult.isSafe
-                && pileShearStress <= pileShearCap
-                && strutAngle >= 40.0,
-            warnings = warnings,
-            codeNotes = codeNotes
-        )
-    }
-
-    // ===================== طرق مساعدة =====================
+        // ===================== طرق مساعدة =====================
     override fun getMinFootingThickness(): Double = MIN_THICKNESS
 
     override fun getMinCover(): Double = 50.0

@@ -141,7 +141,7 @@ object EcpColumnRules {
     fun tieMinDia(largestBarDia: Double): Double = max(8.0, largestBarDia / 4.0)
 
     /**
-     * Table 6-12-c: alpha_n by Pu/Po: <=0.40: 1.20, 0.6: 1.25, 0.8: 1.30, 1.0: 1.40.
+     * Table 6-12-ج: alpha_n by Pu/Po: <=0.40: 1.20, 0.6: 1.25, 0.8: 1.30, 1.0: 1.40.
      * ASSUMPTION: linear interpolation between tabulated points (interpolation wording not read).
      */
     fun alphaN(puOverPo: Double): Double {

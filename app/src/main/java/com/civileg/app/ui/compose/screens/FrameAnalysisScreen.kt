@@ -1561,6 +1561,7 @@ private fun ResultsTab(
         if (solved.isNotEmpty()) {
             CombinationSelector(
                 combinations = solved,
+                settings = settings.loadCombinations,
                 selected = selectedCombination,
                 onSelect = { viewModel.selectCombination(it) }
             )
@@ -1591,9 +1592,14 @@ private fun ResultsTab(
 @Composable
 private fun CombinationSelector(
     combinations: List<String>,
+    settings: List<LoadCombinationFrame>,
     selected: String?,
     onSelect: (String?) -> Unit
 ) {
+    // The chip prints the name in the page's language; the stored name stays the identity, so selection and the
+    // per-combination results still match on the value the engine recorded.
+    val arabic = com.civileg.app.utils.LocaleHelper.isArabic()
+    fun label(name: String): String = settings.firstOrNull { it.name == name }?.displayName(arabic) ?: name
     WrappingChipRow(
         modifier = Modifier
             .fillMaxWidth()
@@ -1609,7 +1615,7 @@ private fun CombinationSelector(
             FilterChip(
                 selected = selected == name,
                 onClick = { onSelect(name) },
-                label = { AppText(name, fontSize = 11.sp) },
+                label = { AppText(label(name), fontSize = 11.sp) },
                 modifier = Modifier.padding(end = 4.dp)
             )
         }
@@ -1815,7 +1821,7 @@ private fun GoverningCombinationLines(
     @Composable
     fun label(name: String): String {
         val c = combinations.firstOrNull { it.name == name } ?: return name
-        val base = if (!arabic && c.nameEn.isNotBlank()) c.nameEn else c.name
+        val base = c.displayName(arabic)
         return if (c.requiresSpecialCheck) base + " " + stringResource(R.string.frame_combo_special_check) else base
     }
     AppText(stringResource(R.string.frame_governing_moment, label(moment)), fontSize = 10.sp, color = Color.Gray)

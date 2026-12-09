@@ -668,4 +668,11 @@ data class LoadCombinationFrame(
     val wlFactor: Double,
     val nameEn: String = "",                    // English name for the PDF and English UI; empty = use [name]
     val requiresSpecialCheck: Boolean = false   // true: allowed only with an approved special check; the UI must say so
-) : Parcelable
+) : Parcelable {
+    /**
+     * The name to print on a page in [arabic]. The stored [name] carries the citation in the language it was written in -
+     * the ECP defaults cite "مع.3-1" there and "Eq 3-1" in [nameEn] - so an English page that prints [name] shows an
+     * Arabic citation inside an English label. A name the modeler typed has no [nameEn] and prints as typed.
+     */
+    fun displayName(arabic: Boolean): String = if (!arabic && nameEn.isNotBlank()) nameEn else name
+}

@@ -291,7 +291,7 @@ class ACIStaircase : StaircaseDesign {
         }
 
         // Distribution bars are shrinkage and temperature steel only: ACI 318-14 7.6.4.1 (one-way slabs) sends to
-        // 24.4, ratio per Table 24.4.3.2. The earlier "20% of main" is the ECP 203 rule (6-2-1-3-2 item 7); no ACI
+        // 24.4, ratio per Table 24.4.3.2. The earlier "20% of main" is the ECP 203 rule (6-2-1-2-3 item 7); no ACI
         // clause supplies it, so it is not used.
         // ACI 318-14 Table 24.4.3.2: same ratios as Table 7.6.1.1,
         // 0.0020 for fy < 420, else greater of 0.0018x420/fy and 0.0014. A flat 0.0018 under-provided for fy < 420.
@@ -515,7 +515,7 @@ class ACIStaircase : StaircaseDesign {
      * the bars run across the stair width and the stated spacing is along the flight (same convention as
      * ECP and as the quantity review). Spacing may not exceed the lesser of 5h and 450 mm,
      * ACI 318-14 24.4.3.3 (printed 636 of the supplied translation). The earlier "at least 4 bars" floor was
-     * an ECP rule (6-2-1-3-2 item 7), not ACI, and the earlier spacing of width/count was across the width.
+     * an ECP rule (6-2-1-2-3 item 7), not ACI, and the earlier spacing of width/count was across the width.
      */
     internal fun selectDistBars(requiredAreaPerM: Double, hMm: Double): String {
         val maxSpacing = min(5.0 * hMm, 450.0)

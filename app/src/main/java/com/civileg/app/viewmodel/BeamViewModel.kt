@@ -334,7 +334,7 @@ class BeamViewModel @Inject constructor(
                     "Width" to "${res.width} mm",
                     "Depth" to "${res.depth} mm",
                     "Support" to lastSupportType.displayNameEn,
-                    "f'cu" to "${lastFcu} MPa",
+                    "fcu" to "${lastFcu} MPa",
                     "fy" to "${lastFy} MPa",
                     "Dead Load" to "${lastDeadLoad} kN/m",
                     "Live Load" to "${lastLiveLoad} kN/m",

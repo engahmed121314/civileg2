@@ -27,7 +27,7 @@ object EcpMinSteel {
         max(max(0.225 * sqrt(fcu) / fy, 1.1 / fy), floorRatio(fcu, fy))
 
     /**
-     * Slabs and stairs, ECP 203-2025 6-2-1-3-2 item 1: the main-direction ratio is not
+     * Slabs and stairs, ECP 203-2025 6-2-1-2-3 item 1: the main-direction ratio is not
      * less than 0.6/fy of the actual concrete area Ac, and not less than 0.25% of Ac for ordinary mild
      * steel or, for high-grade ribbed steel, 0.15% at fcu <= 30 N/mm2 and 0.18% at fcu >= 40.
      * Item 3 of 4-2-1-2-4 makes the slab minimum the ratio of 4-2-1-2-4-3 for
@@ -38,6 +38,6 @@ object EcpMinSteel {
     /** As,min for a beam section on b x d (Eq 4-9). */
     fun beamArea(fcu: Double, fy: Double, b: Double, d: Double): Double = ratioEq49(fcu, fy) * b * d
 
-    /** As,min for a slab on the actual concrete area b x h (6-2-1-3-2). */
+    /** As,min for a slab on the actual concrete area b x h (6-2-1-2-3). */
     fun slabArea(fcu: Double, fy: Double, b: Double, h: Double): Double = ratioSlab(fcu, fy) * b * h
 }

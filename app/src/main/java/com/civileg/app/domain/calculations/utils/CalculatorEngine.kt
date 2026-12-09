@@ -1718,7 +1718,7 @@ class CalculatorEngine @Inject constructor(
         // English already. One pair list, so warnings and warningsEn stay index-parallel by construction.
         val warn = mutableListOf<com.civileg.app.domain.calculations.Warn>()
         res.warnings.forEachIndexed { i, w ->
-            warn += com.civileg.app.domain.calculations.Warn(w, res.warningsEn?.getOrElse(i) { w } ?: w)
+            warn += com.civileg.app.domain.calculations.Warn(w, columnEnglishTwin(w, res.warningsEn?.getOrNull(i)))
         }
         extraWarnings.forEach { warn += com.civileg.app.domain.calculations.Warn(it, it) }
         val warnDistinct = warn.distinctBy { it.display }
@@ -4447,3 +4447,20 @@ val DesignCode.displayNameEn: String
 /** Locale-aware label for a design code, matching the previous nested-enum text. */
 val DesignCode.localizedName: String
     get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
+
+/**
+ * The English side of one column warning, for the pair list the result carries.
+ *
+ * A warning that has an English twin keeps it. A warning whose text is Arabic and has no twin prints behind
+ * a marker naming its language, so the export keeps the text and the reader knows what they are reading. It
+ * is never handed on bare: an Arabic line under an English sheet reads as correct to everyone who does not
+ * read Arabic, which is the one defect a reader cannot catch.
+ */
+internal fun columnEnglishTwin(display: String, english: String?): String = when {
+    english != null -> english
+    display.any { it.code in 0x0600..0x06FF } -> NOT_ENGLISH_WARNING + display
+    else -> display
+}
+
+/** The marker a column warning carries when it has no English text of its own. */
+internal const val NOT_ENGLISH_WARNING = "[ARABIC, no English text] "

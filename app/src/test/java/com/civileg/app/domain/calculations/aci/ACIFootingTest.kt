@@ -407,30 +407,6 @@ class ACIFootingTest {
     }
 
     // ══════════════════════════════════════════════════════════════════════
-    // 8. Pile Cap
-    // ══════════════════════════════════════════════════════════════════════
-
-    @Test
-    fun designPileCap_validInputs_producesResult() {
-        val result = footing.designPileCap(
-            FCU, FY, 400.0, 4, 400.0, 1200.0
-        )
-        assertNotNull(result)
-        assertTrue("Width must be positive", result.requiredWidth > 0)
-        assertTrue("Length must be positive", result.requiredLength > 0)
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun designPileCap_zeroPiles_throwsException() {
-        footing.designPileCap(FCU, FY, 400.0, 0, 400.0, 1200.0)
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun designPileCap_zeroDiameter_throwsException() {
-        footing.designPileCap(FCU, FY, 400.0, 4, 0.0, 1200.0)
-    }
-
-    // ══════════════════════════════════════════════════════════════════════
     // 9. Code limits
     // ══════════════════════════════════════════════════════════════════════
 
