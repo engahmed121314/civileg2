@@ -15,9 +15,14 @@ package com.civileg.app.domain.calculations.shearwall
  */
 object ShearWallNoteArabic {
 
-    /** Lines that are not shown: citation-only headers and the old "clause not verified" placeholders. */
+    /**
+     * Lines that are not shown. The ECP citation constant is one: it names section 8-3, which is not the wall
+     * section of this print, and it carries a disclaimer on a line the user reads as the basis of the result.
+     * The page is not left silent by dropping it: its own header names clause 6-8 and its shear note names
+     * Eq 6-65 and 6-8-3-5 c.
+     */
     private val HIDDEN = listOf(
-        Regex("""^(ECP 203|ACI 318|SBC 304|ECP 205).*\(clause not verified\)$"""),
+        Regex("""^ECP 203: Section 8-3 \(Shear Walls\) \(clause not verified\)$"""),
         Regex("""^Code:.*$""")
     )
 
@@ -177,6 +182,9 @@ object ShearWallNoteArabic {
         rule("""^SBC 304 §6-7: Shear Wall Design$""") { "SBC 304 بند 6-7: تصميم حوائط القص" },
         rule("""^SBC 304: 11\.5\.4 in-plane shear of walls$""") {
             "SBC 304: بند 11.5.4 — القص في مستوى الحوائط"
+        },
+        rule("""^ACI 318: Section 11\.5 \(Wall Shear\) \(clause not verified\)$""") {
+            "ACI 318: بند 11.5 (قص الحوائط)"
         },
         rule("""^SBC 304 Table 21\.2\.1: φ_flex = (\S+), φ_shear = (\S+), φ_tied = (\S+) - SBC 304 has no γc/γs material factors$""") {
             "SBC 304 جدول 21.2.1: φ_flex = ${it.groupValues[1]}، φ_shear = ${it.groupValues[2]}، φ_tied = ${it.groupValues[3]} — " +
