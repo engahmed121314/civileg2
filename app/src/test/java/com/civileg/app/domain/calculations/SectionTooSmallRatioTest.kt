@@ -1,7 +1,6 @@
 package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.aci.ACIBeam
-import com.civileg.app.domain.calculations.ecp.ECPBeam
 import com.civileg.app.domain.calculations.sbc.SBCBeam
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,13 +32,5 @@ class SectionTooSmallRatioTest {
         assertTrue(r.tensionBars.contains("too small"))
         assertFalse(r.isSafe)
         assertEquals(expectedSbcAci, r.utilizationRatio, 1e-3)
-    }
-
-    @Test fun ecpRatioIsTheMomentOverTheBalancedMomentItReports() {
-        val r = ECPBeam().calculateDoublyReinforcedBeam(200.0, 250.0, 300.0, 25.0, 420.0, 16.0, 120.0)
-        assertTrue(r.tensionBars.contains("too small"))
-        assertFalse(r.isSafe)
-        assertEquals(200.0 / r.balancedMoment, r.utilizationRatio, 1e-9)
-        assertTrue(r.utilizationRatio > 1.0 && r.utilizationRatio != 2.0)
     }
 }

@@ -65,7 +65,8 @@ class SBCDoublyReinforcedBeam {
      * @param b beam width (mm), @param h total depth (mm)
      * @param fcu cube strength (MPa); f'c = 0.8 fcu (app rule)
      * @param fy steel yield (MPa)
-     * @param cover cover to the bar surface (mm), @param tensionBarDia / compBarDia assumed bar diameters (mm)
+     * @param cover clear cover to the stirrup (mm), @param tensionBarDia / compBarDia assumed bar diameters (mm),
+     *   @param stirrupDia stirrup diameter (mm). d and d' are formed from those three by the ACI engine.
      */
     fun design(
         mu: Double,
@@ -75,14 +76,16 @@ class SBCDoublyReinforcedBeam {
         fy: Double,
         cover: Double = 50.0,
         tensionBarDia: Int = 20,
-        compBarDia: Int = 16
+        compBarDia: Int = 16,
+        stirrupDia: Double = 8.0
     ): DoublyReinforcedBeamResult {
         InputGuard.positive("mu", mu)
         InputGuard.positive("b", b)
         InputGuard.positive("h", h)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
-        val r = engine.design(mu, b, h, 0.8 * fcu, fy, cover, tensionBarDia, compBarDia)
+        InputGuard.positive("stirrupDia", stirrupDia)
+        val r = engine.design(mu, b, h, fPrimeFromFcu(fcu), fy, cover, tensionBarDia, compBarDia, stirrupDia)
         val kBal = calculateKBal(fcu, fy)
         val k = mu * 1e6 / (fcu * b * r.d * r.d)
         return DoublyReinforcedBeamResult(
@@ -98,6 +101,13 @@ class SBCDoublyReinforcedBeam {
             warnings = r.warnings
         )
     }
+
+    /**
+     * The app's one conversion from the cube strength the page collects to the cylinder strength the ACI engine
+     * takes: f'c = 0.8 fcu. It lives here so no caller of the engine can pass a cube strength where a cylinder
+     * strength belongs - the same section and moment give a different As' on the two strengths, silently.
+     */
+    private fun fPrimeFromFcu(fcu: Double): Double = 0.8 * fcu
 
     /** Minimum reinforcement ratio, app value (0.15%); not checked against a printed SBC 304 page. */
     fun getMinReinforcementRatio(fy: Double): Double {
