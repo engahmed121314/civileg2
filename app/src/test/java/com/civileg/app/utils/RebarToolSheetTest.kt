@@ -69,6 +69,7 @@ class RebarToolSheetTest {
     private val crack = CrackWidthResult(
         crackWidth = 0.28, meanStrain = 0.00071, effectiveModularRatio = 7.5, steelStress = 200.0,
         barSpacing = 150.0, coverToBarCenter = 50.0, isAcceptable = true, limitingCrackWidth = 0.30,
+        code = DesignCode.ECP_203,
         notes = listOf("ECP 203 Eq 4-108 applied to the entered stress")
     )
     private val crackArgs = RebarToolSheets.CrackArgs(
@@ -186,6 +187,16 @@ class RebarToolSheetTest {
         has(4, "THE CALCULATION FINDS w_k WITHIN THE LIMIT IT APPLIED.")
         has(4, "SPACING 150 mm")
         has(4, "COVER TO CENTRE 50 mm")
+    }
+
+    @Test
+    fun `the crack sheet names the code the result carries, not the page's selector`() {
+        has(4, "CRACK WIDTH PER ECP 203")
+        val aci = solved.copy(crack = crack.copy(code = DesignCode.ACI_318))
+        val t = DxfLayoutLint.parse(
+            DxfExporter().renderToString(RebarToolSheets.sheetFor(4, aci)!!)
+        ).texts.map { it.text }
+        assertTrue("the label follows the result's code", t.contains("CRACK WIDTH PER ACI 318"))
     }
 
     @Test

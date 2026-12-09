@@ -484,12 +484,17 @@ class RebarToolViewModel : ViewModel() {
                         "Limiting Width" to "${f2(r.limitingCrackWidth)} mm"
                     ),
                     results = mapOf(
+                        "Code Applied" to com.civileg.app.utils.RebarToolSheets.codeLabel(r.code),
                         "Steel Stress" to "${f0(r.steelStress)} MPa",
                         "Calculated w_k" to "${f2(r.crackWidth)} mm",
                         "Limit Applied" to "${f2(r.limitingCrackWidth)} mm",
                         "Within the Limit" to if (r.isAcceptable) "Yes" else "No"
                     ),
-                    notes = r.notes
+                    notes = r.notes + listOf(
+                        "The crack width equation and the spacing and diameter limits applied are ECP 203's. " +
+                            "The page's design code selector does not change this calculation, and no ACI 318 or " +
+                            "SBC 304 crack width rule is implemented here."
+                    )
                 )
             }
             else -> null

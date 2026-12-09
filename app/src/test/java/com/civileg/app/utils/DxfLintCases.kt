@@ -407,7 +407,7 @@ object DxfLintCases {
         },
         LintCase("rebar crack width 16 mm at 150 mm") {
             ElementDxfDrawings.rebarCrackSheet(
-                "CRACK WIDTH", "THE CODE THE PAGE SELECTED", 16.0, 0.28, 0.30, true, 200.0, 150.0, 50.0,
+                "CRACK WIDTH", "ECP 203", 16.0, 0.28, 0.30, true, 200.0, 150.0, 50.0,
                 notes = listOf("REVIEW ONLY - A CRACK WIDTH CHECK, NOT A SERVICEABILITY VERDICT FOR THE MEMBER")
             )
         }
