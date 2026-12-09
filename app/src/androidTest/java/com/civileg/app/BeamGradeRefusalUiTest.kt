@@ -33,12 +33,23 @@ class BeamGradeRefusalUiTest {
         return ctx.createConfigurationContext(c).getString(id)
     }
 
-    /** Open the beam page from the design hub and wait for its Design button. */
+    /**
+     * Open the beam page from the design hub and stop once its first section is on screen.
+     *
+     * The arrival wait reads the page's first item and does not scroll: the Design button is the last item of the
+     * page's LazyColumn, so waiting for it here would never be satisfied, and scrolling to it would hide the very
+     * question [theGradeControlIsOnThePageWhenItOpens] asks. Each test scrolls to what it needs after this.
+     */
     private fun openBeamPage() {
         rule.waitForIdle()
+        // The one-time sponsorship prompt is up from the third launch of an install and swallows the first click.
+        if (rule.onAllNodesWithText(ar(R.string.donation_decline)).fetchSemanticsNodes().isNotEmpty())
+            rule.onNodeWithText(ar(R.string.donation_decline)).performClick()
         rule.onNodeWithText(ar(R.string.nav_design_hub)).performClick()
+        reveal(hasText(ar(R.string.home_beam)))
+        rule.onNodeWithText(ar(R.string.home_beam)).performClick()
         rule.waitUntil(20000) {
-            runCatching { rule.onAllNodesWithText(ar(R.string.beam_design_now)).fetchSemanticsNodes().isNotEmpty() }
+            runCatching { rule.onAllNodesWithText(ar(R.string.beam_section_support)).fetchSemanticsNodes().isNotEmpty() }
                 .getOrDefault(false)
         }
         rule.waitForIdle()
