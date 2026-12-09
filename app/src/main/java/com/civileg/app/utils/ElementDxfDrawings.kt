@@ -2148,7 +2148,15 @@ object ElementDxfDrawings {
             ex.addDimensionH(ox, ox + b, secBot - th * 2.2, "b = ${fmt(b)}", offset = th * 2.0)
             ex.addDimensionV(secBot, secTop, ox + b + th * 3.0, "h = ${fmt(hSec)}", offset = th * 2.0)
         } else {
-            ex.addText(ox, secTop - th * 1.4, "NO LINTEL SECTION FROM THIS CALCULATION", tx, "TEXT")
+            // No lintel section to draw: say so, wrapped into the column the section would have filled. As one line the
+            // sentence runs under the schedule beside it, and the layout lint reports the collision.
+            val schX0 = ox + b + th * 7.0
+            val room = (schX0 - ox - th * 1.5).coerceAtLeast(th * 6.0)
+            com.civileg.app.domain.drawing.SheetText
+                .wrapNote("NO LINTEL SECTION FROM THIS CALCULATION", com.civileg.app.domain.drawing.SheetText.charsFor(room, tx))
+                .forEachIndexed { i, lineText ->
+                    ex.addText(ox, secTop - th * 1.4 - i * tx * 1.7, lineText, tx, "TEXT")
+                }
         }
 
         // View 3, beside the section: the schedule. One line per item the calculation selected, nothing invented.
