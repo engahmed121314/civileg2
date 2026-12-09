@@ -1406,6 +1406,7 @@
     <string name="footing_rebar_options">Rebar Options</string>
     <string name="footing_bar_diameter">Diameter (mm)</string>
     <string name="footing_bar_spacing">Spacing (mm)</string>
+    <string name="footing_rebar_selected">Rebar</string>
     <string name="footing_design_now">Design Footing Now</string>
     <string name="slab_results">Design Results</string>
     <string name="footing_safe_economical">Safe &amp; Economical</string>
