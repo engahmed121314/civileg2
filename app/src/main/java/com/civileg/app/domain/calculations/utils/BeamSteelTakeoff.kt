@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.calculations.detailing.StockSplice
 import com.civileg.app.utils.ElementDxfDrawings.Detailing
 import kotlin.math.ceil
 
@@ -48,7 +49,7 @@ object BeamSteelTakeoff {
         val count: Int,
         val spacingMm: Double = 0.0,
         /** Stock split with lap splices when the cut length includes them (drawn and labelled on the sheet). */
-        val stock: Detailing.StockSplit? = null
+        val stock: StockSplice.StockSplit? = null
     ) {
         val lengthM: Double get() = cutMm / 1000.0 * count
         val kg: Double get() = Detailing.kgPerM(diameterMm) * lengthM
@@ -118,8 +119,8 @@ object BeamSteelTakeoff {
         // the same rule the sheet's shapes use. Top bars take eta = 1.3 when the beam is deeper than 300 mm.
         val ecpLaps = code == "ECP" && fyMpa > 0.0 && fcuMpa > 0.0
         val topEta = depthMm > 300.0
-        val split1 = if (ecpLaps) Detailing.stockSplit(barLen, bottomDiaMm, fyMpa, fcuMpa, 0.0, false) else null
-        val split2 = if (ecpLaps && topCount > 0 && topDiaMm > 0.0) Detailing.stockSplit(barLen, topDiaMm, fyMpa, fcuMpa, 0.0, topEta) else null
+        val split1 = if (ecpLaps) StockSplice.stockSplit(barLen, bottomDiaMm, fyMpa, fcuMpa, 0.0, false) else null
+        val split2 = if (ecpLaps && topCount > 0 && topDiaMm > 0.0) StockSplice.stockSplit(barLen, topDiaMm, fyMpa, fcuMpa, 0.0, topEta) else null
 
         val sSup = supportSpacingMm
         val sMid = midResolved
