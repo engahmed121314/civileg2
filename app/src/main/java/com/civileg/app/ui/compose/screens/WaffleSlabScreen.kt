@@ -31,6 +31,10 @@ import com.civileg.app.ui.compose.components.*
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.app.viewmodel.WaffleSlabViewModel
 import com.civileg.app.viewmodel.ProjectViewModel
+import com.civileg.app.domain.calculations.utils.BbsGenerator
+import com.civileg.app.domain.calculations.utils.BoqEstimator
+import com.civileg.app.ui.compose.components.common.BbsTableCard
+import com.civileg.app.ui.compose.components.common.BoqTableCard
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
@@ -367,6 +371,26 @@ fun WaffleSlabScreen(
                     // Code Notes
                     if (res.codeNotes.isNotEmpty()) {
                         item { FormulaCard(res.codeNotes, title = stringResource(R.string.waffle_slab_design_calculations)) }
+                    }
+
+                    // The two tables the PDF files. Built from the same calls the export makes
+                    // (WaffleSlabViewModel:229 and :234), from the same input object, so the page and the
+                    // filed report cannot disagree about a quantity or a bar.
+                    val solvedInput = viewModel.lastCalculatedInput
+                    if (solvedInput != null) {
+                        val bbsEntries = runCatching {
+                            BbsGenerator.generateWaffleSlabBbs(
+                                "WS1", res, solvedInput.lx, solvedInput.ly, solvedInput.ribSpacing,
+                                solvedInput.solidHeadSize, solvedInput.clearCover
+                            )
+                        }.getOrDefault(emptyList())
+                        item { BbsTableCard(bbsEntries, title = stringResource(R.string.slab_bbs_title)) }
+                        item {
+                            BoqTableCard(
+                                BoqEstimator.waffleSlabRows(res, solvedInput.lx / 1000.0, solvedInput.ly / 1000.0, "WS1"),
+                                title = stringResource(R.string.slab_boq_title)
+                            )
+                        }
                     }
 
                     // Export & Save
