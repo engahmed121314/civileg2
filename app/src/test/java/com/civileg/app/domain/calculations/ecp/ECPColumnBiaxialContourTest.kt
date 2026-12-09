@@ -104,6 +104,27 @@ class ECPColumnBiaxialContourTest {
             "nothing claims the contour sized the steel: ${r.codeNotes}",
             r.codeNotes.none { it.contains("steel from the 6-4-6 load contour") }
         )
+        assertTrue(
+            "the refusal says the interaction capacity is not computed: ${r.codeNotes}",
+            r.codeNotes.any { it.contains("interaction capacity of a circular section is not computed") }
+        )
+    }
+
+    @Test
+    fun `a circular section refuses the uniaxial moment row too, not only a biaxial pair`() {
+        // The page does not compute a circular section's interaction capacity at all: the diagram behind it is built over
+        // a rectangle of side D, which overestimates the concrete by about 27 per cent. So a single moment above the
+        // 6-4-3 minimum is refused as well, and the steel shown is the 6-4-7 minimum.
+        val r = column.calculateReinforcement(30.0, 420.0, 400.0, 400.0, 1200.0, 90.0, 0.0, LoadCombination.DEAD_LIVE, true)
+        assertFalse("a circular section must not report a moment pass", r.isSafe)
+        assertTrue(
+            "the refusal names the missing integration: ${r.codeNotes}",
+            r.codeNotes.any { it.contains("interaction capacity of a circular section is not computed") }
+        )
+        assertTrue(
+            "the steel shown is the 6-4-7 minimum: ${r.codeNotes}",
+            r.codeNotes.any { it.contains("6-4-7 minimum") }
+        )
     }
 
     @Test

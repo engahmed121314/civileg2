@@ -1528,13 +1528,15 @@ class CalculatorEngine @Inject constructor(
         }
         val rowsForMx = placement.points?.let { pts -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.rows(pts.map { it.second }, barAreaMm2) }
         val rowsForMy = placement.points?.let { pts -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.rows(pts.map { it.first }, barAreaMm2) }
-        val mxCapacity = columnMomentCapacity(
+        // A circular section's capacities are not derived: the app would be forming them from an equivalent square the
+        // print does not give, and an unconservative number printed as a capacity is worse than no number.
+        val mxCapacity = if (isCircular) 0.0 else columnMomentCapacity(
             code = domainCode, width = momentWidth, depth = momentDepth,
             reinforcementArea = res.astProvided, barDiameter = res.barDiameter,
             fcu = fcu, fy = fy, axialKn = puDesign,
             gammaC = ecpFactorsX.gammaC, gammaS = ecpFactorsX.gammaS, steelRows = rowsForMx
         )
-        val myCapacity = columnMomentCapacity(
+        val myCapacity = if (isCircular) 0.0 else columnMomentCapacity(
             code = domainCode, width = momentDepth, depth = momentWidth,
             reinforcementArea = res.astProvided, barDiameter = res.barDiameter,
             fcu = fcu, fy = fy, axialKn = puDesign,
@@ -1568,7 +1570,7 @@ class CalculatorEngine @Inject constructor(
             // strain-compatibility method, which the app does not implement with the neutral axis at an angle. Refused
             // rather than checked on an equivalent square the print does not give.
             isCircular ->
-                "this section is not rectangular. The 6-4-6 method is offered for rectangular sections only, and biaxial design of other shapes is by strain compatibility, which this page does not perform"
+                "the interaction capacity of a circular section is not computed by this page, so no moment capacity is claimed for it: the axial capacity and the 6-4-7 minimum are reported instead"
             !(contourPuCapacityKn > 0.0) ->
                 "the Eq 4-12-a axial resistance could not be formed for this section and steel, so the Table 6-12-ج ratio Pu,applied/Pu has no denominator"
             contourRow == null ->
@@ -1773,7 +1775,8 @@ class CalculatorEngine @Inject constructor(
             safetyChecks = listOfNotNull(
                 // No row at all when not assessed: a fabricated pass/fail row would be a verdict.
                 if (axialAssessed) DesignSafetyCheck("Axial Capacity", puDesign, axialCapacity, "kN", axialSafe) else null,
-                DesignSafetyCheck("Biaxial Moment", biaxialUtilization * 100.0, 100.0, "%", momentSafe),
+                DesignSafetyCheck("Biaxial Moment", if (contourRefusal != null) 0.0 else biaxialUtilization * 100.0,
+                    100.0, "%", momentSafe, notAssessed = contourRefusal != null, reason = contourRefusal),
                 DesignSafetyCheck("Reinforcement Ratio", reinforcementPercent,
                     maxReinforcementRatio * 100.0, "%", ratioSafe, direction = CheckDirection.MINIMUM),
                 // Always present: lambda is computed for every ECP column. When the bracing condition or the end condition
@@ -1821,7 +1824,9 @@ class CalculatorEngine @Inject constructor(
             maxReinforcementArea = maxReinforcement,
             reinforcementRatio = reinforcementPercent,
             momentCapacity = minOf(mxCapacity, myCapacity),
-            utilizationRatio = if (!axialAssessed) biaxialUtilization else maxOf(biaxialUtilization, puDesign / axialCapacity),
+            utilizationRatio = if (contourRefusal != null) {
+                if (axialCapacity > 0.0) puDesign / axialCapacity else 0.0
+            } else if (!axialAssessed) biaxialUtilization else maxOf(biaxialUtilization, puDesign / axialCapacity),
             isDuctile = isSafe && ratioSafe,
             // Seismic: SBC 304-CR-18 18.7.5.1, the greatest of the depth, one-sixth of the clear span and 450 mm.
             // No other code's value is held, so ACI and ECP leave it at 0.0 (not computed). Nothing reads this field.

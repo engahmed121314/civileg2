@@ -124,6 +124,12 @@ class ECPColumn : ColumnDesign {
         // angle. A non-rectangular section under a biaxial pair is therefore refused here instead of being designed on
         // an equivalent square the print does not give.
         val biaxialRefused = biaxial && circular
+        // A circular section's interaction capacity is not computed by this page at all. The diagram behind it is built
+        // over a rectangular outline, and a rectangle of side D standing in for a circle of pi D squared over four
+        // overestimates the concrete by about 27 per cent, on the unconservative side. Until the integration is written
+        // over the circular outline, a circular section reports its axial capacity and the 6-4-7 minimum and claims no
+        // moment capacity, for a uniaxial demand and a biaxial pair alike.
+        val circularMomentNotComputed = circular
         // The axis a uniaxial design is made about. When both moments are below their minimum no direction is left to
         // follow, so the section is designed for Pu x e_min about the deeper side, the larger of the two minimums
         // (4-2-1-3 item ج); that choice of side is the app's, and the note below says so.
@@ -202,7 +208,7 @@ class ECPColumn : ColumnDesign {
         var requiredSteelArea = minSteel
         var pmFound = false
         var trial = minSteel
-        while (trial <= maxSteel + 1e-9 && !biaxialRefused) {
+        while (trial <= maxSteel + 1e-9 && !biaxialRefused && !circularMomentNotComputed) {
             val satisfied = if (biaxial) {
                 (contour(trial) as? EcpColumnRules.LoadContour.Formed)?.passed == true
             } else pmCheck(trial).first
@@ -242,8 +248,16 @@ class ECPColumn : ColumnDesign {
             codeNotes.add(
                 "ECP 203-2025: this section is not rectangular. The 6-4-6 method is offered for rectangular sections " +
                     "only, and biaxial design of other shapes is by strain compatibility, which this page does not " +
-                    "perform. The reinforcement shown is the 6-4-7 minimum, not a design for Mx = " +
+                    "perform. The interaction capacity of a circular section is not computed by this page at all, so " +
+                    "no moment capacity is claimed. The reinforcement shown is the 6-4-7 minimum, not a design for Mx = " +
                     "%.1f".format(abs(momentX)) + " kN.m and My = " + "%.1f".format(abs(momentY)) + " kN.m"
+            )
+        } else if (circularMomentNotComputed) {
+            codeNotes.add(
+                "ECP 203-2025: the interaction capacity of a circular section is not computed by this page. The axial " +
+                    "capacity from Eq 4-12-a and the 6-4-7 minimum are reported, and no moment capacity is claimed for " +
+                    "the applied Mx = " + "%.1f".format(abs(momentX)) + " kN.m and My = " +
+                    "%.1f".format(abs(momentY)) + " kN.m"
             )
         } else if (!pmFound) {
             // Eq 4-12-a demand above the 4% maximum is reported as it is (never clamped to the maximum), so the page can state
@@ -262,6 +276,9 @@ class ECPColumn : ColumnDesign {
             if (biaxialRefused)
                 "ECP 203-2025: reinforcement of " + "%.0f".format(requiredSteelArea) + " mm2 is the 6-4-7 minimum, not " +
                     "a design for the biaxial pair (biaxial bending is not assessed on a non-rectangular section)"
+            else if (circularMomentNotComputed)
+                "ECP 203-2025: reinforcement of " + "%.0f".format(requiredSteelArea) + " mm2 is the 6-4-7 minimum, not " +
+                    "a design for the applied moments (no moment capacity is computed for a circular section)"
             else if (biaxial)
                 "ECP 203-2025: steel from the 6-4-6 load contour at Pu=" + "%.0f".format(axialLoad) + " kN, Mx = " +
                     "%.1f".format(abs(momentX)) + " kN.m and My = " + "%.1f".format(abs(momentY)) +
@@ -320,8 +337,8 @@ class ECPColumn : ColumnDesign {
         }
         
         // Final check with the bars actually provided: the same check the steel was sized by.
-        val finalContour = if (biaxial && !biaxialRefused) contour(astProvided) else null
-        val (pmSafe, momentUtilization) = if (biaxialRefused) false to 2.0 else when (finalContour) {
+        val finalContour = if (biaxial && !biaxialRefused && !circularMomentNotComputed) contour(astProvided) else null
+        val (pmSafe, momentUtilization) = if (biaxialRefused || circularMomentNotComputed) false to 2.0 else when (finalContour) {
             is EcpColumnRules.LoadContour.Formed -> finalContour.passed to finalContour.utilization
             is EcpColumnRules.LoadContour.NotFormed -> {
                 warnEn(warn, "FAIL: the ECP 203-2025 6-4-6 load contour (Eq 6-47) could not be formed: " + finalContour.reason + ".")
@@ -341,7 +358,7 @@ class ECPColumn : ColumnDesign {
         val momentIsMarker = momentUtilization == 2.0 && !pmSafe
         // A refused biaxial row has no utilization: the ratio reported is the axial one, which was measured, and the page
         // prints the refusal text in place of a utilization (ColumnResult.momentNotAssessedReason).
-        val utilizationRatio = if (biaxialRefused) axialUtilization
+        val utilizationRatio = if (biaxialRefused || circularMomentNotComputed) axialUtilization
             else if (momentIsMarker && axialUtilization > 1.0) axialUtilization
             else max(axialUtilization, momentUtilization)
         
