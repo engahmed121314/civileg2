@@ -22,6 +22,18 @@ if [ -n "${SWEEP_SHARD:-}" ]; then
   RUNNER_ARGS="$RUNNER_ARGS -Pandroid.testInstrumentationRunnerArguments.sweepShard=${SWEEP_SHARD}"
   echo "sweep shard ${SWEEP_SHARD}"
 fi
+# Every sample this run writes names the commit it came from. Without this the suite's header
+# records sha=unknown and sha_source "not supplied", and a page proof quoted from the artifact
+# cannot be tied to the tree that produced it - which is the one thing the artifact exists for.
+# The retry below reuses RUNNER_ARGS, so both attempts carry it.
+RUNNER_ARGS="$RUNNER_ARGS -Pandroid.testInstrumentationRunnerArguments.pageArtifactSha=${GITHUB_SHA:-unknown}"
+# The sweep index states the base its work is measured against. The workflow fills SWEEP_BASE_SHA
+# from the event - the pull request's base on a pull_request run, the previous master head on a
+# push - and passes nothing on any other event, where the suite records "NOT SUPPLIED" rather than
+# a value that means something else.
+if [ -n "${SWEEP_BASE_SHA:-}" ]; then
+  RUNNER_ARGS="$RUNNER_ARGS -Pandroid.testInstrumentationRunnerArguments.sweepBaseSha=${SWEEP_BASE_SHA}"
+fi
 ./gradlew connectedFreeDebugAndroidTest $RUNNER_ARGS -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon
 TEST_EXIT=$?
 # The emulator sometimes does not launch the Activity ("No compose hierarchies found").
