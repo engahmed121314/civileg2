@@ -920,7 +920,8 @@ class ECPAdvancedBeam {
         InputGuard.notNull("loadCombination", loadCombination)
 
         val results = mutableListOf<AdvancedBeamResult>()
-        val totalLoad = GoverningGravityLoad.of(loadCombination, DesignCode.ECP, deadLoad, liveLoad).factoredKn
+        val loads = GoverningGravityLoad.of(loadCombination, DesignCode.ECP, deadLoad, liveLoad)
+        val totalLoad = loads.factoredKn
         val d = depth - COVER
 
         code_notes@ for (i in spans.indices) {
@@ -1034,6 +1035,7 @@ class ECPAdvancedBeam {
 
                 codeNotes.add("ECP 203: Section 4-2 (Continuous Beam)")
                 codeNotes.add("Span ${i + 1}: $description")
+                codeNotes.add("Wu = ${loads.combination} = ${"%.2f".format(totalLoad)} kN/m")
                 codeNotes.add("Moment coefficient = $coeff (wL² = ${"%.1f".format(wL2)} kN.m)")
                 codeNotes.add("M_design = ${"%.2f".format(absMoment)} kN.m")
 
