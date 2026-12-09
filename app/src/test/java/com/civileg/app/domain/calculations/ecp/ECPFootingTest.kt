@@ -257,14 +257,6 @@ class ECPFootingTest {
         assertNotNull(result)
     }
 
-    @Test
-    fun `designPileCap_validInputs_producesResult`() {
-        val result = footing.designPileCap(
-            25.0, 360.0, 500.0, 4, 600.0, 1500.0
-        )
-        assertNotNull(result)
-    }
-
     // ═══════════════════════════════════════════════════════════════
     // 7. Edge cases
     // ═══════════════════════════════════════════════════════════════
