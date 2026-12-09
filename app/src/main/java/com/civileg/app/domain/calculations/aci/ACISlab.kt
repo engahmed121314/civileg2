@@ -117,8 +117,8 @@ class ACISlab : SlabDesign {
         fcu: Double,
         fy: Double,
         slabThickness: Double,
-        shortSpan: Double,
-        longSpan: Double,
+        shortSpanMm: Double,
+        longSpanMm: Double,
         supportConditions: SlabSupportConditions,
         totalLoad: Double,
         loadCombination: LoadCombination
@@ -126,16 +126,22 @@ class ACISlab : SlabDesign {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("slabThickness", slabThickness)
-        InputGuard.positive("shortSpan", shortSpan)
-        InputGuard.positive("longSpan", longSpan)
+        InputGuard.positive("shortSpanMm", shortSpanMm)
+        InputGuard.positive("longSpanMm", longSpanMm)
+        // The spans are millimetres, as the / 1000 below says. A caller that hands over metres sends a number
+        // under 100 and used to get a design for a panel a thousand times too small: Rn rounded to zero, the
+        // steel fell back to As,min and the minimum thickness came out at 0.3 mm. It fails by name now.
+        require(shortSpanMm >= 100.0 && longSpanMm >= 100.0) {
+            "two-way slab spans are millimetres: got shortSpanMm=$shortSpanMm, longSpanMm=$longSpanMm"
+        }
         InputGuard.positive("totalLoad", totalLoad)
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
         val fc_prime = 0.8 * fcu
         val effectiveDepth = slabThickness - getMinCover() - 6.0
-        val ly = longSpan / 1000.0  // m
-        val lx = shortSpan / 1000.0  // m
+        val ly = longSpanMm / 1000.0  // m
+        val lx = shortSpanMm / 1000.0  // m
         val ratio = ly / lx  // يجب أن يكون ≥ 1.0
 
         // معاملات العزم حسب ACI 318 الجدول 8.10.2.2 (Direct Design Method)
@@ -172,9 +178,9 @@ class ACISlab : SlabDesign {
         val Mu_short = max(Mu_short_pos, Mu_short_neg)
         val Mu_long = max(Mu_long_pos, Mu_long_neg)
 
-        val shortRes = designOneWaySlab(fcu, fy, slabThickness, shortSpan, Mu_short, q * lx / 2.0, loadCombination)
+        val shortRes = designOneWaySlab(fcu, fy, slabThickness, shortSpanMm, Mu_short, q * lx / 2.0, loadCombination)
             .let { it.copy(codeNotes = it.codeNotes + CodeReference.ACI.SLAB_TWO_WAY) }
-        val longRes = designOneWaySlab(fcu, fy, slabThickness, longSpan, Mu_long, q * lx / 3.0, loadCombination)
+        val longRes = designOneWaySlab(fcu, fy, slabThickness, longSpanMm, Mu_long, q * lx / 3.0, loadCombination)
             .let { it.copy(codeNotes = it.codeNotes + CodeReference.ACI.SLAB_TWO_WAY) }
 
         codeNotes.add("ACI 318: Two-Way Slab (Direct Design Method)")

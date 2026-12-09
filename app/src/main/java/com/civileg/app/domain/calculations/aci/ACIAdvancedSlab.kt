@@ -1020,7 +1020,10 @@ class ACIAdvancedSlab {
     ): SlabDesignResult {
         val result = baseSlab.designTwoWaySlab(
             fcPrime / 0.8, fy, slab.thickness,
-            slab.shortSpan, slab.longSpan,
+            // The page enters spans in metres and the base engine takes millimetres, the conversion the solid
+            // path above and the one-way path below already make. Without it a 6.0 m panel reached the engine
+            // as 6 mm: Rn rounded to zero, the steel fell back to As,min, minimum thickness 0.3 mm.
+            slab.shortSpan * 1000.0, slab.longSpan * 1000.0,
             slab.supportConditions, totalLoad, loadCombination
         )
         return result.shortDirection

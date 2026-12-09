@@ -28,8 +28,8 @@ interface SlabDesign {
         fcu: Double,
         fy: Double,
         slabThickness: Double,
-        shortSpan: Double,          // mm
-        longSpan: Double,           // mm
+        shortSpanMm: Double,        // mm: every caller converts before it calls; the name is the contract
+        longSpanMm: Double,         // mm
         supportConditions: SlabSupportConditions,
         totalLoad: Double,          // kN/m²
         loadCombination: LoadCombination
