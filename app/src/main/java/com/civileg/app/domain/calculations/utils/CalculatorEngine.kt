@@ -3776,7 +3776,11 @@ class CalculatorEngine @Inject constructor(
             mu = if (tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank) res.maxMomentWall * 1.4 else res.maxMomentWall,
             calculationSteps = steps,
             utilizationRatio = tankUtilization,
-            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,  // ECP: the one tank cover (Table 2-21 over Table 4-13); otherwise MIN_COVER of ACITank/SBCTank
+            // The cover the engine designed with, or 0 when it recorded none. This line used to substitute 50 mm for a
+            // missing cover, which put a number on the sheet that the result did not carry. Each engine records its own
+            // now (ECP the one cover of Table 2-21 over Table 4-13, ACI and SBC their water-face cover), and a record
+            // saved before that carries 0, which the sheet answers by refusing the section rather than inventing one.
+            coverMm = res.coverMm,
             wallVerticalBar = if (isCircularWall) tiesBar else wallBar,
             wallHorizontalBar = if (isCircularWall) wallBar else tiesBar,
             warnings = res.warnings,

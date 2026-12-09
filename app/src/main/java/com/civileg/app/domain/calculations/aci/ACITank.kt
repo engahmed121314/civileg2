@@ -143,7 +143,12 @@ class ACITank : TankDesign {
             "FLUID LOAD FACTOR 1.40: ACI 318-14 5.3.7(a).",
             "WALL MINIMUM STEEL: ACI 318-14 TABLE 11.6.1 (LONGITUDINAL ON GROSS AREA).",
             "FLEXURAL MINIMUM: ACI 318-14 9.6.1.2.",
-            "CRACK CONTROL BY BAR SPACING: ACI 318-14 TABLE 24.3.2."
+            "CRACK CONTROL BY BAR SPACING: ACI 318-14 TABLE 24.3.2.",
+            // One number cannot speak for both faces: the design's bar depth uses the water-face cover, and the drawing
+            // shows that cover on every face, so the sheet says which face the number belongs to and what the other takes.
+            "COVER: THE 50 mm DRAWN IS THE COVER THE DESIGN USED FOR THE WATER FACE, AND THE DRAWING SHOWS IT ON EVERY " +
+                "FACE; THE EXTERIOR FACE TAKES 40 mm. NEITHER VALUE NAMES A VERIFIED TANK CLAUSE: ACI 350 IS NOT " +
+                "VERIFIED HERE, SO THIS IS THE ENGINE'S OWN COVER."
         )
 
         return TankResult(
@@ -179,6 +184,7 @@ class ACITank : TankDesign {
             ),
             safetyChecks = safetyChecks,
             warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
+            coverMm = MIN_COVER,
             codeRefs = codeRefs
         )
     }

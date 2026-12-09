@@ -136,7 +136,11 @@ class SBCTank : TankDesign {
             "FLUID LOAD FACTOR 1.40: SBC 304-CR-18 5.3.7(a).",
             "WALL MINIMUM STEEL: SBC 304 TABLE 11.6.1 (LONGITUDINAL ON GROSS AREA).",
             "FLEXURAL MINIMUM: SBC 304-CR-18 9.6.1.2.",
-            "CRACK CONTROL BY BAR SPACING: SBC 304 TABLE 24.3.2."
+            "CRACK CONTROL BY BAR SPACING: SBC 304 TABLE 24.3.2.",
+            // Same rule as the ACI engine: the drawn cover is the water-face cover the design used, and the sheet says
+            // so instead of letting one number stand for both faces. This engine records no exterior value.
+            "COVER: THE 50 mm DRAWN IS THE COVER THE DESIGN USED FOR THE WATER FACE, AND THE DRAWING SHOWS IT ON EVERY " +
+                "FACE. THE ENGINE RECORDS NO SEPARATE EXTERIOR COVER, AND NO TANK CLAUSE IS VERIFIED FOR IT."
         )
 
         return TankResult(
@@ -172,6 +176,7 @@ class SBCTank : TankDesign {
             ),
             safetyChecks = safetyChecks,
             warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
+            coverMm = MIN_COVER,
             codeRefs = codeRefs
         )
     }

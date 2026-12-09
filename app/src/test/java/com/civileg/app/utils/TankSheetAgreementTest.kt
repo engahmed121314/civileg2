@@ -32,6 +32,29 @@ class TankSheetAgreementTest {
         DxfExporter().renderToString(TankSheet.drawing(res)!!)
 
     @Test
+    fun aTankWhoseEngineRecordsACoverDrawsItAndSaysWhichFaceItBelongsTo() {
+        // The ACI and SBC tank engines design with a 50 mm water-face cover and used to record none, so the mapping
+        // filled in a 50 of its own. They record it now, and the sheet says which face the drawn number belongs to,
+        // because one number cannot speak for both faces.
+        val aci = design(DesignCode.ACI)
+        assertEquals(50.0, aci.coverMm, 1e-9)
+        assertNotNull("the sheet draws the section the result carries", TankSheet.drawing(aci))
+        assertTrue("and says which face the drawn cover belongs to: " + aci.codeRefs,
+            aci.codeRefs.orEmpty().any { it.startsWith("COVER:") && it.contains("WATER FACE") && it.contains("40 mm") })
+        val sbc = design(DesignCode.SBC)
+        assertEquals(50.0, sbc.coverMm, 1e-9)
+        assertTrue("SBC records its water-face cover and says so: " + sbc.codeRefs,
+            sbc.codeRefs.orEmpty().any { it.startsWith("COVER:") && it.contains("WATER FACE") })
+    }
+
+    @Test
+    fun aRecordWithNoRecordedCoverDrawsNoSectionRatherThanAFallback() {
+        // The mapping substitutes nothing, so a record saved before the engines recorded a cover carries 0 and the sheet
+        // refuses the section instead of drawing a number the result does not hold.
+        assertNull("no cover, no section", TankSheet.drawing(design(DesignCode.ECP).copy(coverMm = 0.0)))
+    }
+
+    @Test
     fun ecpTank_sheetNamesTheClausesTheEngineApplied() {
         val res = design(DesignCode.ECP)
         val s = sheet(res)
