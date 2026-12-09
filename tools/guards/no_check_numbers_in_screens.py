@@ -24,7 +24,12 @@ holds that shape in place:
   4. exactly one composable named `SafetyCheckRow` exists in the app, it lives in the shared components, and it takes
      a `CheckCardRow` parameter - a page that writes its own check-row renderer is flagged, whichever package it sits
      in, because that is how the third state got lost the first time;
-  5. no call site passes the old two-state arguments (`label =`, `detail =`) to it.
+  5. no call site passes the old two-state arguments (`label =`, `detail =`) to it;
+  6. no screen package declares a check type of its own, and no composable in a screen package takes a check type as
+     a parameter. A page that receives a check has to turn it into a row through the model, which is the only place
+     the third state can be attached; a page that receives a check and draws it can drop the state without touching
+     anything this file scans for in rules 1-3. A composable that takes a `CheckCardRow` is not flagged: it already
+     holds a row, so it cannot lose the state, and the column page's own renderer is of that shape.
 
 What it does NOT catch: a page that builds a row through `verdictRow()` and then formats its own text around it, a row
 whose numbers were already formatted somewhere else and arrive as a string, or a renderer with a different name. A
@@ -41,6 +46,12 @@ ROOTS = ["app/src/main/java/com/civileg/app/ui/compose/screens"]
 APP_ROOT = "app/src/main/java"
 SHARED_ROW_FILE = "app/src/main/java/com/civileg/app/ui/compose/components/SharedComponents.kt"
 ROW_RENDERER = "fun SafetyCheckRow("
+SCREEN_ROOT = "app/src/main/java/com/civileg/app/ui/compose/screens"
+# A check type is one whose name ends in Check. These are the row model's own vocabulary, not a check: a composable
+# that takes one of them already holds a row.
+ROW_VOCABULARY = {"CheckCardRow", "CheckRowState", "CheckDirection", "CheckCardRows"}
+CHECK_TYPE_DECL = re.compile(r"\b(?:data\s+)?class\s+(\w+Check)\b")
+CHECK_PARAM = re.compile(r"\b(\w+Check)\b")
 OLD_ROW_ARGUMENTS = ("label =", "detail =")
 EXTS = {".kt"}
 SKIP_DIRS = {"build", ".gradle", ".git"}
@@ -72,6 +83,44 @@ def kotlin_files():
             yield path
 
 
+def screen_check_type_problems():
+    """Rule 6: a screen package neither declares a check type nor takes one as a parameter."""
+    problems = []
+    for path in sorted(Path(SCREEN_ROOT).rglob("*.kt")):
+        if any(part in SKIP_DIRS for part in path.parts):
+            continue
+        lines = path.read_text(encoding="utf-8", errors="replace").split("\n")
+        for index, line in enumerate(lines):
+            if comment_line(line):
+                continue
+            declaration = CHECK_TYPE_DECL.search(line)
+            if declaration:
+                problems.append(
+                    f"{path}:{index + 1}: declares its own check type ({declaration.group(1)}); "
+                    f"a check is the engine's type, turned into a row by SafetyCheckRowModel.kt"
+                )
+            if "fun " not in line or "(" not in line:
+                continue
+            # The parameter list may run over several lines; read until it closes.
+            header = "\n".join(lines[index:index + 12])
+            params = header[header.find("("):]
+            depth = 0
+            for position, char in enumerate(params):
+                depth += char == "("
+                depth -= char == ")"
+                if depth == 0:
+                    params = params[: position + 1]
+                    break
+            for found in CHECK_PARAM.finditer(params):
+                if found.group(1) in ROW_VOCABULARY:
+                    continue
+                problems.append(
+                    f"{path}:{index + 1}: takes a check type as a parameter ({found.group(1)}); "
+                    f"take a CheckCardRow and let the model build it"
+                )
+    return problems
+
+
 def renderer_problems():
     """Rules 4 and 5: one check-row renderer, in the shared components, taking the model's row."""
     problems = []
@@ -90,10 +139,13 @@ def renderer_problems():
                 params = params[: params.find(")") + 1] if ")" in params else params
                 declarations.append((path, lineno, params))
             if "SafetyCheckRow(" in line and ROW_RENDERER not in line:
-                if any(arg in line for arg in OLD_ROW_ARGUMENTS):
+                # The call may be spread over several lines, so the arguments are read with it.
+                call = "\n".join(text.split("\n")[lineno - 1:lineno + 7])
+                call = call[: call.find(")") + 1] if ")" in call else call
+                if any(arg in call for arg in OLD_ROW_ARGUMENTS):
                     problems.append(
                         f"{path}:{lineno}: passes the old two-state arguments to SafetyCheckRow; "
-                        f"pass a CheckCardRow from cardRow()/ranRow()/verdictRow()"
+                        f"pass a CheckCardRow from cardRow()/verdictRow()"
                     )
     if len(declarations) != 1:
         for path, lineno, _ in declarations:
@@ -142,6 +194,7 @@ def main():
                 )
 
     problems.extend(renderer_problems())
+    problems.extend(screen_check_type_problems())
 
     if problems:
         print("A page builds or formats a safety-check row instead of rendering the shared model:")
