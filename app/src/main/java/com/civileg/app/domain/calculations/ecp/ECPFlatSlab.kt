@@ -232,11 +232,13 @@ class ECPFlatSlab : FlatSlabDesign {
 
         // ── 5. Effective depths (phi12 assumed, as before) ────────────
         val dSlab = input.slabThickness - input.clearCover - ASSUMED_BAR_DIA / 2.0
-        val dropOk = input.dropThickness > 0 && input.dropSizeX >= input.lx / 3.0 && input.dropSizeY >= input.ly / 3.0 &&
+        // 6-2-5-2 item د: the drop is not thinner than t/4, extends at least a sixth of the larger bay in each
+        // direction from the column axes, and no more than a quarter of the smaller-dimension bay.
+        val dropOk = input.dropThickness > 0 && input.dropSizeX >= input.lx / 6.0 && input.dropSizeY >= input.ly / 6.0 &&
             input.dropThickness >= input.slabThickness / 4.0 &&
-            input.dropSizeX <= lMin / 2.0 + 1e-6 && input.dropSizeY <= lMin / 2.0 + 1e-6
+            input.dropSizeX <= lMin / 4.0 + 1e-6 && input.dropSizeY <= lMin / 4.0 + 1e-6
         if (input.dropThickness > 0 && !dropOk) {
-            warn(warnList, "لوحة السقوط لا تحقق 6-2-5-2-d: السماكة أسفل البلاطة >= t/4، والامتداد >= L/6 على كل جانب و<= L/4 من البحر الأصغر (أو الامتداد غير مُدخَل). تُهمَل لوحة السقوط في الانحناء.", "Drop panel does not meet 6-2-5-2-d: thickness below slab >= t/4, extent >= L/6 each side and <= L/4 of the smaller span (or extent not given). Drop is ignored for flexure.")
+            warn(warnList, "لوحة السقوط لا تحقق 6-2-5-2-d: السماكة أسفل البلاطة >= t/4، والامتداد >= سُدس البحر الأكبر في كل اتجاه و<= رُبع البحر الأصغر (أو الامتداد غير مُدخَل). تُهمَل لوحة السقوط في الانحناء.", "Drop panel does not meet 6-2-5-2-d: thickness below slab >= t/4, extent >= a sixth of the larger bay in each direction and <= a quarter of the smaller bay (or extent not given). Drop is ignored for flexure.")
         }
         val dNeg = if (dropOk) dSlab + input.dropThickness else dSlab
         val dPos = dSlab
