@@ -69,9 +69,9 @@ object ShearWallNoteArabic {
         rule("""^\s*BE( rebar)?: (\d+)Φ(\d+) @ (\d+) mm$""") {
             "تسليح العنصر الحدي: ${it.groupValues[2]}Φ${it.groupValues[3]} @ ${it.groupValues[4]} مم"
         },
-        rule("""^Wall shear \(ECP 203 Eq 6-65\), critical zone: qu = 1\.25 Q/\(bw d\) = (\S+) N/mm2; concrete term 0\.9 ac sqrt\(fcu/gc\) = (\S+) \(ac = (\S+), hw/Lw = (\S+)(.*?)\); mu_st = (\S+); qumax = (\S+) N/mm2\. Vu entered is taken as the shear from earthquake loads\.(, Pu >= 0\.05 fcu Ac: concrete term neglected, 6-8-3-5 c)?$""") {
+        rule("""^Wall shear \(ECP 203 Eq 6-65\), critical zone: qu = 1\.25 Q/\(bw d\) = (\S+) N/mm2; concrete term 0\.9 ac sqrt\(fcu/gc\) = (\S+) \(ac = (\S+), hw/Lw = (\S+)(.*?)\); mu_st = (\S+); qumax = (\S+) N/mm2\. Vu entered is taken as the shear from earthquake loads\.(, Pu >= 0\.05 fcu Ac: concrete term neglected, 6-8-3-5 \(أ\) with Eq 6-65)?$""") {
             val neglected = if (it.groupValues[5].contains("neglected") || it.groupValues[8].isNotEmpty()) {
-                "، Pu ≥ 0.05 fcu Ac: أُهمل حد الخرسانة طبقاً للبند 6-8-3-5 ج"
+                "، Pu ≥ 0.05 fcu Ac: أُهمل حد الخرسانة طبقاً للبند 6-8-3-5 (أ) ومعادلة 6-65"
             } else ""
             "قص الحائط (ECP 203 معادلة 6-65)، المنطقة الحرجة: qu = 1.25 Q/(bw d) = ${it.groupValues[1]} نيوتن/مم²؛ " +
                 "حد الخرسانة 0.9 ac √(fcu/gc) = ${it.groupValues[2]} (ac = ${it.groupValues[3]}، hw/Lw = ${it.groupValues[4]}$neglected)؛ " +
