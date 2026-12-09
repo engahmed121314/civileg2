@@ -18,6 +18,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas as ComposeCanvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.toArgb
@@ -72,6 +73,9 @@ import com.civileg.app.domain.calculations.steel.SteelCodeEdition
 import com.civileg.app.domain.calculations.ecp.WeldDesignResult
 import com.civileg.app.domain.entities.*
 import com.civileg.app.ui.compose.components.common.DesignProgressRow
+import com.civileg.app.ui.compose.components.common.BoundedInputField
+import com.civileg.app.ui.compose.components.common.CalcInfoRow
+import com.civileg.app.ui.compose.components.CollapsibleCard
 import com.civileg.app.ui.compose.components.PremiumDesignSystem
 import com.civileg.app.ui.compose.components.PremiumSectionHeader
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
@@ -217,7 +221,6 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
     var roofSlope by rememberSaveable { mutableStateOf("10") }
     var deadLoad by rememberSaveable { mutableStateOf("0.25") }
     var liveLoad by rememberSaveable { mutableStateOf("0.60") }
-    var windSpeed by rememberSaveable { mutableStateOf("") } // no default: entered only, not used by any calculation
     var columnPick by rememberSaveable { mutableStateOf("") }
     var purlinPick by rememberSaveable { mutableStateOf("") }
     var bracePick by rememberSaveable { mutableStateOf("") }
@@ -283,31 +286,51 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                         SteelInputField(deadLoad, stringResource(R.string.steel_dl_knm2), { deadLoad = it }, Modifier.weight(1f))
                         SteelInputField(liveLoad, stringResource(R.string.steel_ll_knm2), { liveLoad = it }, Modifier.weight(1f))
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(windSpeed, stringResource(R.string.steel_wind_kmh), { windSpeed = it }, Modifier.weight(1f))
-                        SteelInputField(roofSlope, stringResource(R.string.steel_roof_slope_deg), { roofSlope = it }, Modifier.weight(1f))
-                    }
-                    AppText("Members: an entered section is NOT a checked design. Column: axial and shear only. Purlin: no check. Brace: issued only if its checks pass.", fontSize = AppFontSize.Caption)
-                    WarehouseSectionPicker("Column section (none = not designed)", columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten().map { it.name }) { columnPick = it }
-                    WarehouseSectionPicker("Purlin section (none = not designed)", purlinPick, com.civileg.app.utils.SteelTables.upnSections.map { it.name }) { purlinPick = it }
-                    WarehouseSectionPicker("Brace section (none = bracing not issued)", bracePick, com.civileg.app.utils.SteelTables.angleSections.map { it.name }) { bracePick = it }
-                    SteelInputField(soilBearing, stringResource(R.string.steel_soil_bearing), { soilBearing = it }, Modifier.fillMaxWidth())
-                    SteelInputField(bracedBaysText, stringResource(R.string.steel_braced_bays), { bracedBaysText = it }, Modifier.fillMaxWidth())
-                    SteelInputField(bracingLoad, stringResource(R.string.steel_brace_lateral_load), { bracingLoad = it }, Modifier.fillMaxWidth())
-                    if (selectedCode == DesignCode.ACI || selectedCode == DesignCode.ECP) {
-                        SteelInputField(braceFy, stringResource(R.string.steel_brace_fy), { braceFy = it }, Modifier.fillMaxWidth())
-                        SteelInputField(braceFu, stringResource(R.string.steel_brace_fu), { braceFu = it }, Modifier.fillMaxWidth())
-                        SteelInputField(braceAe, stringResource(R.string.steel_brace_ae), { braceAe = it }, Modifier.fillMaxWidth())
-                    } else {
-                        // The brace tension check runs on ECP 205 and on AISC 360 only. Under the third selection the
-                        // engine has no sourced steel code text, so Fy, Fu and Ae are not taken and the brace is not
-                        // issued; the fields are absent and this line says why, rather than vanishing silently.
-                        AppText(
-                            stringResource(R.string.steel_brace_sbc_not_checked),
-                            fontSize = AppFontSize.Caption,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    SteelInputField(roofSlope, stringResource(R.string.steel_roof_slope_deg), { roofSlope = it }, Modifier.fillMaxWidth())
+                }
+            }
+        }
+
+        // Everything in this block is optional: leaving a field empty stops the check behind it and
+        // assumes nothing. It used to sit open in the same card as the loads, so a user entering four
+        // numbers for a shed also had to read ten fields that stop a check rather than start one.
+        item {
+            CollapsibleCard(
+                title = stringResource(R.string.steel_optional_inputs),
+                subtitle = stringResource(R.string.steel_optional_inputs_hint),
+                icon = Icons.Default.Tune,
+                initiallyExpanded = false
+            ) {
+                AppText("Members: an entered section is NOT a checked design. Column: axial and shear only. Purlin: no check. Brace: issued only if its checks pass.", fontSize = AppFontSize.Caption)
+                WarehouseSectionPicker("Column section (none = not designed)", columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten().map { it.name }) { columnPick = it }
+                WarehouseSectionPicker("Purlin section (none = not designed)", purlinPick, com.civileg.app.utils.SteelTables.upnSections.map { it.name }) { purlinPick = it }
+                WarehouseSectionPicker("Brace section (none = bracing not issued)", bracePick, com.civileg.app.utils.SteelTables.angleSections.map { it.name }) { bracePick = it }
+                SteelInputField(soilBearing, stringResource(R.string.steel_soil_bearing), { soilBearing = it }, Modifier.fillMaxWidth())
+                SteelInputField(bracedBaysText, stringResource(R.string.steel_braced_bays), { bracedBaysText = it }, Modifier.fillMaxWidth())
+                SteelInputField(bracingLoad, stringResource(R.string.steel_brace_lateral_load), { bracingLoad = it }, Modifier.fillMaxWidth())
+                if (selectedCode == DesignCode.ACI || selectedCode == DesignCode.ECP) {
+                    // 200 to 700 MPa is the range the steel engine already refuses outside of
+                    // (InputGuard.inRange("steelFy", steelFy, 200.0, 700.0), SteelFrameDesign.kt).
+                    BoundedInputField(
+                        value = braceFy,
+                        label = stringResource(R.string.steel_brace_fy),
+                        min = 200.0,
+                        max = 700.0,
+                        step = 10.0,
+                        unit = "MPa",
+                        onValueChange = { braceFy = it }
+                    )
+                    SteelInputField(braceFu, stringResource(R.string.steel_brace_fu), { braceFu = it }, Modifier.fillMaxWidth())
+                    SteelInputField(braceAe, stringResource(R.string.steel_brace_ae), { braceAe = it }, Modifier.fillMaxWidth())
+                } else {
+                    // The brace tension check runs on ECP 205 and on AISC 360 only. Under the third selection the
+                    // engine has no sourced steel code text, so Fy, Fu and Ae are not taken and the brace is not
+                    // issued; the fields are absent and this line says why, rather than vanishing silently.
+                    AppText(
+                        stringResource(R.string.steel_brace_sbc_not_checked),
+                        fontSize = AppFontSize.Caption,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -379,16 +402,14 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
             // Calculation Trace (Detailed for English Report)
             if (res.calculationTrace.isNotEmpty()) {
                 item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+                    CollapsibleCard(
+                        title = stringResource(R.string.steel_engineering_calc_trace),
+                        icon = Icons.Default.Functions,
+                        badge = res.calculationTrace.size.toString(),
+                        initiallyExpanded = false
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            AppText(stringResource(R.string.steel_engineering_calc_trace), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = AppFontSize.Small)
-                            Spacer(Modifier.height(8.dp))
-                            res.calculationTrace.forEach { step ->
-                                AppTextBlock("• $step", fontSize = AppFontSize.Caption, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(vertical = 2.dp))
-                            }
+                        res.calculationTrace.forEach { step ->
+                            AppTextBlock("• $step", fontSize = AppFontSize.Caption, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(vertical = 2.dp))
                         }
                     }
                 }
@@ -447,15 +468,15 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                 )
             }
 
-            item { StructuralAnalysisVisualizer(lastWarehouseInputs(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, liveLoad, windSpeed, numberOfStories, selectedCode), res) }
-            item { SteelWarehouseVisualizer(lastWarehouseInputs(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, liveLoad, windSpeed, numberOfStories, selectedCode), res, pdfCaptureLayer, screenWidthPx, screenHeightPx) }
+            item { StructuralAnalysisVisualizer(lastWarehouseInputs(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, liveLoad, numberOfStories, selectedCode), res) }
+            item { SteelWarehouseVisualizer(lastWarehouseInputs(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, liveLoad, numberOfStories, selectedCode), res, pdfCaptureLayer, screenWidthPx, screenHeightPx) }
         }
     }
 }
 
 private fun lastWarehouseInputs(
     span: String, spacing: String, height: String, length: String, slope: String,
-    dl: String, ll: String, ws: String, stories: Int = 1,
+    dl: String, ll: String, stories: Int = 1,
     code: DesignCode = DesignCode.ECP
 ): SteelWarehouseInputs {
     val s = span.parseUserDouble() ?: 20.0
@@ -482,61 +503,98 @@ private fun lastWarehouseInputs(
 
 @Composable
 fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f))) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AppText(stringResource(R.string.steel_design_summary), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            ResultRow(stringResource(R.string.steel_total_weight) + " (PARTIAL, APPROXIMATE: ${res.weightBasis}; plate-model areas, excludes connections, bracing and undesigned members)", "${String.format("%.1f", res.totalWeight)} Tons")
-            ResultRow(stringResource(R.string.steel_weight_m2) + " (PARTIAL)", "${String.format("%.1f", res.weightPerM2)} kg/m\u00B2")
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The verdict and the four numbers the design turns on stay on the page. Everything else,
+        // including the per-member weights and the list of what this page does not design, is one tap
+        // away: it used to be a single card of about twenty rows with its caveats written inside the
+        // row labels, which is how a summary reads as a paragraph.
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f))) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                AppText(stringResource(R.string.steel_design_summary), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                // One verdict. A failing check outranks everything; a pass is only PRELIMINARY while anything is not designed.
+                CalcInfoRow(
+                    label = stringResource(R.string.steel_status),
+                    value = if (!res.safetyStatus) stringResource(R.string.steel_status_unsafe)
+                            else "PRELIMINARY: checks run pass; structural design NOT complete",
+                    valueColor = if (res.safetyStatus) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error,
+                    bold = true,
+                    note = if (res.notDesigned.isEmpty()) null
+                           else "A pass covers only the checks this page runs. The members and checks it does not design are listed under the detail, and the design is not complete while that list is not empty."
+                )
+                CalcInfoRow(stringResource(R.string.steel_max_moment), "${String.format("%.1f", res.mainFrame.maxMoment)} kN.m")
+                CalcInfoRow(stringResource(R.string.steel_max_shear), "${String.format("%.1f", res.mainFrame.maxShear)} kN")
+                CalcInfoRow(stringResource(R.string.steel_max_axial), "${String.format("%.1f", res.mainFrame.maxAxial)} kN")
+                CalcInfoRow(
+                    label = stringResource(R.string.steel_deflection),
+                    value = "${String.format("%.1f", res.mainFrame.maxDeflection)} / ${String.format("%.0f", res.mainFrame.allowableDeflection)} mm"
+                )
+                if (res.mainFrame.utilizationMoment > 0.0 || res.mainFrame.utilizationShear > 0.0 || res.mainFrame.utilizationAxial > 0.0) {
+                    Spacer(Modifier.height(4.dp))
+                    UtilizationBar(stringResource(R.string.steel_max_moment), res.mainFrame.utilizationMoment)
+                    UtilizationBar(stringResource(R.string.steel_max_shear), res.mainFrame.utilizationShear)
+                    if (res.mainFrame.columnSection != null) UtilizationBar(stringResource(R.string.steel_max_axial), res.mainFrame.utilizationAxial)
+                }
+            }
+        }
+
+        CollapsibleCard(
+            title = stringResource(R.string.steel_result_detail),
+            subtitle = stringResource(R.string.steel_result_detail_hint),
+            icon = Icons.Default.FormatListBulleted,
+            initiallyExpanded = false
+        ) {
+            CalcInfoRow(
+                label = stringResource(R.string.steel_total_weight),
+                value = "${String.format("%.1f", res.totalWeight)} Tons",
+                note = "PARTIAL, APPROXIMATE. Covers ${res.weightBasis}; plate-model areas, excludes connections, bracing and undesigned members."
+            )
+            CalcInfoRow(
+                label = stringResource(R.string.steel_weight_m2),
+                value = "${String.format("%.1f", res.weightPerM2)} kg/m\u00B2",
+                note = "PARTIAL: the same basis as the total weight above."
+            )
             // Sections and per-member weights actually used by the analysis (tons).
-            res.materialTakeoff.forEach { (k, v) -> ResultRow(k, "${String.format("%.2f", v)} Tons") }
-            ResultRow("Base plate / anchor bolts", "Not computed (not designed)")
+            res.materialTakeoff.forEach { (k, v) -> CalcInfoRow(k, "${String.format("%.2f", v)} Tons") }
+            CalcInfoRow("Base plate / anchor bolts", "Not computed (not designed)")
             res.footingPreliminary?.let { f ->
                 if (f.issued) {
-                    ResultRow("Footing plan (PRELIMINARY)", "${f.squareSideMm.toInt()} x ${f.squareSideMm.toInt()} mm")
-                    ResultRow("Service load per column", "${String.format("%.1f", f.serviceLoadPerColumnKn)} kN")
-                    AppText("Gravity only. Uplift, horizontal thrust, overturning, sliding, thickness and reinforcement: not computed.", fontSize = AppFontSize.Caption)
-                } else ResultRow("Footing plan", f.reason ?: "NOT ISSUED")
+                    CalcInfoRow(
+                        label = "Footing plan (PRELIMINARY)",
+                        value = "${f.squareSideMm.toInt()} x ${f.squareSideMm.toInt()} mm",
+                        note = "Gravity only. Uplift, horizontal thrust, overturning, sliding, thickness and reinforcement: not computed."
+                    )
+                    CalcInfoRow("Service load per column", "${String.format("%.1f", f.serviceLoadPerColumnKn)} kN")
+                } else CalcInfoRow("Footing plan", f.reason ?: "NOT ISSUED")
             }
             res.bracing?.let { br ->
                 if (br.issued) {
                     // The steel reference is the edition the bracing engine actually ran on, read from the one shared string.
-                    AppText(if (res.resultsByCode == DesignCode.ACI.displayName) "Selected design code: ${res.resultsByCode}. Steel reference: ${SteelCodeEdition.of(DesignCode.ACI)}, tension yielding/rupture (D2) only. Everything else on this sheet is geometry and statics." else if (res.resultsByCode == DesignCode.ECP.displayName) "Selected design code: ${res.resultsByCode}. Steel reference: ${SteelCodeEdition.of(DesignCode.ECP)}, tension yielding/fracture (3.1.1) and slenderness limit (Table 2.3) only. Everything else on this sheet is geometry and statics." else "Selected design code: ${res.resultsByCode}. No sourced steel code text is available for this code: geometry and statics only.", fontSize = AppFontSize.Caption)
-                    ResultRow("X-bracing B1 (bays ${br.bracedBays.joinToString(",")}${if (br.usedDefaultBays) ", default" else ""})", "${br.sectionName}, ${br.braceCount} diagonals")
-                    ResultRow("Brace length / angle", "${String.format("%.2f", br.lengthM)} m / ${String.format("%.1f", br.angleDeg)} deg")
-                    ResultRow("Bracing weight (geometry only)", "${String.format("%.0f", br.totalWeightKg)} kg")
-                    br.tensionCheck?.let { ResultRow(if (res.resultsByCode == DesignCode.ACI.displayName) "AISC D2 tension check" else "ECP 205 tension check", "$it (N / phi Pn = ${String.format(java.util.Locale.US, "%.3f", br.tensionUtilisation ?: 0.0)})") }
-                    br.slendernessCheck?.let { ResultRow("Slenderness vs 300 (Table 2.3)", it) }
-                    ResultRow("Brace force (tension-only)", br.braceForceKn?.let { "${String.format("%.1f", it)} kN" } ?: "Not computed (enter H)")
+                    val codeNote = if (res.resultsByCode == DesignCode.ACI.displayName) "Selected design code: ${res.resultsByCode}. Steel reference: ${SteelCodeEdition.of(DesignCode.ACI)}, tension yielding/rupture (D2) only. Everything else on this sheet is geometry and statics." else if (res.resultsByCode == DesignCode.ECP.displayName) "Selected design code: ${res.resultsByCode}. Steel reference: ${SteelCodeEdition.of(DesignCode.ECP)}, tension yielding/fracture (3.1.1) and slenderness limit (Table 2.3) only. Everything else on this sheet is geometry and statics." else "Selected design code: ${res.resultsByCode}. No sourced steel code text is available for this code: geometry and statics only."
+                    CalcInfoRow(
+                        label = "X-bracing B1 (bays ${br.bracedBays.joinToString(",")}${if (br.usedDefaultBays) ", default" else ""})",
+                        value = "${br.sectionName}, ${br.braceCount} diagonals",
+                        note = codeNote
+                    )
+                    CalcInfoRow("Brace length / angle", "${String.format("%.2f", br.lengthM)} m / ${String.format("%.1f", br.angleDeg)} deg")
+                    CalcInfoRow("Bracing weight (geometry only)", "${String.format("%.0f", br.totalWeightKg)} kg")
+                    br.tensionCheck?.let { CalcInfoRow(if (res.resultsByCode == DesignCode.ACI.displayName) "AISC D2 tension check" else "ECP 205 tension check", "$it (N / phi Pn = ${String.format(java.util.Locale.US, "%.3f", br.tensionUtilisation ?: 0.0)})") }
+                    br.slendernessCheck?.let { CalcInfoRow("Slenderness vs 300 (Table 2.3)", it) }
+                    CalcInfoRow("Brace force (tension-only)", br.braceForceKn?.let { "${String.format("%.1f", it)} kN" } ?: "Not computed (enter H)")
                     br.lines.forEach { AppTextBlock(it, fontSize = AppFontSize.Caption) }
                     val bmp = remember(br) { com.civileg.app.shared.reporting.PdfDrawingGenerator.generateBracingDrawing(br) }
                     androidx.compose.foundation.Image(bmp.asImageBitmap(), contentDescription = "X-bracing elevation", modifier = Modifier.fillMaxWidth())
                 } else {
-                    ResultRow("X-bracing", br.reason ?: "NOT ISSUED")
+                    CalcInfoRow("X-bracing", br.reason ?: "NOT ISSUED")
                     br.lines.forEach { AppTextBlock(it, fontSize = AppFontSize.Caption) }
                 }
             }
             if (res.mainFrame.floorBeamSection != null) {
-                ResultRow(stringResource(R.string.steel_intermediate_floor_beam), res.mainFrame.floorBeamSection.sectionName)
-                ResultRow(stringResource(R.string.steel_floor_beam_moment), "${String.format("%.1f", res.mainFrame.floorBeamMaxMoment)} kN.m")
+                CalcInfoRow(stringResource(R.string.steel_intermediate_floor_beam), res.mainFrame.floorBeamSection.sectionName)
+                CalcInfoRow(stringResource(R.string.steel_floor_beam_moment), "${String.format("%.1f", res.mainFrame.floorBeamMaxMoment)} kN.m")
             }
-            // One verdict. A failing check outranks everything; a pass is only PRELIMINARY while anything is not designed.
-            ResultRow(stringResource(R.string.steel_status), if (!res.safetyStatus) stringResource(R.string.steel_status_unsafe) else "PRELIMINARY: checks run pass; structural design NOT complete")
             if (res.notDesigned.isNotEmpty()) {
                 AppText("Not designed or not checked:", fontSize = AppFontSize.Caption, fontWeight = FontWeight.Bold)
                 res.notDesigned.forEach { AppText("- $it", fontSize = AppFontSize.Caption) }
-            }
-            ResultRow(stringResource(R.string.steel_max_moment), "${String.format("%.1f", res.mainFrame.maxMoment)} kN.m")
-            ResultRow(stringResource(R.string.steel_max_shear), "${String.format("%.1f", res.mainFrame.maxShear)} kN")
-            ResultRow(stringResource(R.string.steel_max_axial), "${String.format("%.1f", res.mainFrame.maxAxial)} kN")
-            ResultRow(
-                stringResource(R.string.steel_deflection),
-                "${String.format("%.1f", res.mainFrame.maxDeflection)} / ${String.format("%.0f", res.mainFrame.allowableDeflection)} mm"
-            )
-            if (res.mainFrame.utilizationMoment > 0.0 || res.mainFrame.utilizationShear > 0.0 || res.mainFrame.utilizationAxial > 0.0) {
-                Spacer(Modifier.height(4.dp))
-                UtilizationBar(stringResource(R.string.steel_max_moment), res.mainFrame.utilizationMoment)
-                UtilizationBar(stringResource(R.string.steel_max_shear), res.mainFrame.utilizationShear)
-                if (res.mainFrame.columnSection != null) UtilizationBar(stringResource(R.string.steel_max_axial), res.mainFrame.utilizationAxial)
             }
         }
     }
@@ -1186,16 +1244,14 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
             val flexRes = res.detailedResults["flexRes"] as? SteelFlexuralResult
             if (flexRes != null && flexRes.calculationTrace.isNotEmpty()) {
                 item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+                    CollapsibleCard(
+                        title = stringResource(R.string.steel_calculation_trace),
+                        icon = Icons.Default.Functions,
+                        badge = flexRes.calculationTrace.size.toString(),
+                        initiallyExpanded = false
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            AppText(stringResource(R.string.steel_calculation_trace), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.height(8.dp))
-                            flexRes.calculationTrace.forEach { step ->
-                                AppTextBlock("• $step", fontSize = AppFontSize.Caption, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(vertical = 2.dp))
-                            }
+                        flexRes.calculationTrace.forEach { step ->
+                            AppTextBlock("• $step", fontSize = AppFontSize.Caption, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(vertical = 2.dp))
                         }
                     }
                 }
@@ -1484,6 +1540,26 @@ fun BoltDesignTab(viewModel: SteelViewModel) {
         item {
             Card(elevation = CardDefaults.cardElevation(2.dp)) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Standard diameters from the app own bolt table (SteelDictionary.boltData), so the
+                    // picker offers only sizes the report can name, and the field below still takes any
+                    // other value: the capacity is computed from d, the table is what the schedule prints.
+                    val standardBoltDiameters = remember {
+                        com.civileg.app.utils.SteelDictionary.boltData.keys
+                            .mapNotNull { it.removePrefix("M").toIntOrNull() }
+                            .sorted()
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                    ) {
+                        standardBoltDiameters.forEach { dia ->
+                            FilterChip(
+                                selected = boltDia.trim().toDoubleOrNull()?.toInt() == dia,
+                                onClick = { boltDia = dia.toString() },
+                                label = { AppText("M$dia") }
+                            )
+                        }
+                    }
                     SteelInputField(boltDia, stringResource(R.string.steel_bolt_diameter_hint), { boltDia = it }, Modifier.fillMaxWidth())
                     SteelInputField(boltCount, stringResource(R.string.steel_bolt_count_hint), { boltCount = it }, Modifier.fillMaxWidth())
                     
@@ -2801,7 +2877,6 @@ fun SteelStructureAndBOMTab(
 
 @Composable
 fun SteelResultCard(res: SteelMemberResult) {
-    var showFormulas by remember { mutableStateOf(false) }
     // A member the code does not cover has no capacities, ratio or status to show: the card says it was not designed and why.
     res.refusal?.let { reason ->
         Card(modifier = Modifier.fillMaxWidth()) {
@@ -2814,27 +2889,34 @@ fun SteelResultCard(res: SteelMemberResult) {
     }
     
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                AppText(stringResource(R.string.steel_detailed_design_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                IconButton(onClick = { showFormulas = !showFormulas }) {
-                    Icon(if (showFormulas) Icons.Default.VisibilityOff else Icons.Default.Functions, contentDescription = null, modifier = Modifier.size(20.dp))
-                }
-            }
-            
-            ResultRow(stringResource(R.string.steel_axial_capacity_label), "${String.format("%.1f", res.axialCapacity)} kN")
-            if (showFormulas) FormulaText("\u03A6Pn = \u03A6 \u00B7 Fcr \u00B7 Ag")
-            
-            ResultRow(stringResource(R.string.steel_moment_capacity_label), "${String.format("%.1f", res.flexuralCapacity)} kN.m")
-            if (showFormulas) FormulaText("\u03A6Mn = \u03A6 \u00B7 Fy \u00B7 Zx")
-            
-            ResultRow(stringResource(R.string.steel_shear_capacity_label), "${String.format("%.1f", res.shearCapacity)} kN")
-            if (showFormulas) FormulaText("\u03A6Vn = \u03A6 \u00B7 0.6 \u00B7 Fy \u00B7 Aw")
-            
-            ResultRow(stringResource(R.string.steel_utilization_ratio_label), "${(res.utilizationRatio * 100).toInt()}%")
-            ResultRow(
-                stringResource(R.string.status),
-                stringResource(if (res.isSafe) R.string.steel_status_safe else R.string.steel_status_unsafe)
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppText(stringResource(R.string.steel_detailed_design_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            // Each capacity carries the formula it came from behind its own exclamation mark, instead of
+            // a Functions icon at the top of the card that showed all four formulas at once.
+            CalcInfoRow(
+                label = stringResource(R.string.steel_axial_capacity_label),
+                value = "${String.format("%.1f", res.axialCapacity)} kN",
+                note = "\u03A6Pn = \u03A6 \u00B7 Fcr \u00B7 Ag"
+            )
+            CalcInfoRow(
+                label = stringResource(R.string.steel_moment_capacity_label),
+                value = "${String.format("%.1f", res.flexuralCapacity)} kN.m",
+                note = "\u03A6Mn = \u03A6 \u00B7 Fy \u00B7 Zx"
+            )
+            CalcInfoRow(
+                label = stringResource(R.string.steel_shear_capacity_label),
+                value = "${String.format("%.1f", res.shearCapacity)} kN",
+                note = "\u03A6Vn = \u03A6 \u00B7 0.6 \u00B7 Fy \u00B7 Aw"
+            )
+            CalcInfoRow(
+                label = stringResource(R.string.steel_utilization_ratio_label),
+                value = "${(res.utilizationRatio * 100).toInt()}%"
+            )
+            CalcInfoRow(
+                label = stringResource(R.string.status),
+                value = stringResource(if (res.isSafe) R.string.steel_status_safe else R.string.steel_status_unsafe),
+                valueColor = if (res.isSafe) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error,
+                bold = true
             )
         }
     }
