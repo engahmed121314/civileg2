@@ -223,14 +223,14 @@ class SBCFootingColumnTest {
 
     @Test
     fun `axial capacity - SBC 304 formula correctness`() {
-        // Manual calculation:
-        // fc' = 0.8 * 30 = 24 MPa
+        // Manual calculation, f'c taken as entered (no 0.8 cube-to-cylinder factor):
+        // fc' = 30 MPa
         // Ag = 400*400 = 160000 mm²
         // Ast = 2400 mm² (0.015 * Ag = within 8% limit)
-        // Pn = 0.85*24*(160000-2400) + 420*2400 = 3,211,200 + 1,008,000 = 4,219,200 N
-        // φPn = 0.65 * 0.80 * 4,219,200 / 1000 = 2,194.0 kN
+        // Pn = 0.85*30*(160000-2400) + 420*2400 = 4,018,800 + 1,008,000 = 5,026,800 N
+        // φPn = 0.65 * 0.80 * 5,026,800 / 1000 = 2,613.9 kN
         val capacity = column.calculateAxialCapacity(30.0, 420.0, 400.0, 400.0, 2400.0, LoadCombination.DEAD_LIVE)
-        val fcPrime = 0.8 * 30.0
+        val fcPrime = 30.0
         val Ag = 400.0 * 400.0
         val Ast = 2400.0
         val expected = 0.65 * 0.80 * (0.85 * fcPrime * (Ag - Ast) + 420.0 * Ast) / 1000.0

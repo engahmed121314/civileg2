@@ -17,7 +17,7 @@ import kotlin.math.*
  * - متطلبات الأعمدة الزلزالية (SBC 304-CR-18 الباب 18)
  * - منحنى التفاعل (P-M Interaction Diagram)
  * - الانحناء الثنائي المحور (Biaxial Bending)
- * - الاعتبارات البيئية (غطاء corrosive للمناطق الساحلية)
+ * - الغطاء: قرار التطبيق وفق SBC 304-CR-18 20.6.1.4.1، الذي يطلب زيادة الغطاء في البيئة التآكلية دون أن يطبع قيمة
  * - فحص القص الاختراقي (Punching Shear)
  */
 class SBCAdvancedColumn : ColumnDesign {
@@ -29,7 +29,7 @@ class SBCAdvancedColumn : ColumnDesign {
         private const val PHI_TIED = 0.65
         private const val PHI_SPIRAL = 0.75
         private const val SBC_COVER_NORMAL = 40.0       // mm - البيئة العادية
-        private const val SBC_COVER_CORROSIVE = 50.0    // mm - المناطق الساحلية (جدة، الدمام)
+        private const val SBC_COVER_CORROSIVE = 50.0    // mm - قرار التطبيق للبيئة التآكلية وفق 20.6.1.4.1؛ الجدول يطبع 50 مم للسطح المكشوف بأسياخ 18 حتى 50 و40 مم لغير المكشوف
         private const val SBC_MIN_DIM_SEISMIC = 300.0   // mm - SBC 304-CR-18 18.7.2.1(a)
         private const val SBC_MAX_AXIAL_RATIO_SEISMIC = 0.30  // من Ag×fc'
         private const val BETA_1_DEFAULT = 0.85
@@ -97,9 +97,9 @@ class SBCAdvancedColumn : ColumnDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        // تحويل مقاومة المكعب إلى مقاومة الأسطوانة
-        val fcPrime = 0.8 * fcu
-        codeNotes.add("SBC 304: fc' = 0.8 × fcu = 0.8 × $fcu = ${String.format("%.1f", fcPrime)} MPa")
+        // المقاومة كما تُدخَل: لا معامل تحويل من fcu، فالكود لا يطبع قاعدة تحويل
+        val fcPrime = fcu
+        codeNotes.add("SBC 304: fc' = ${String.format("%.1f", fcPrime)} MPa (as entered)")
 
         // المساحة الكلية للمقطع
         val Ag = columnType.getGrossArea()
@@ -278,7 +278,12 @@ class SBCAdvancedColumn : ColumnDesign {
         // ===== 8. ملاحظات الكود النهائية =====
         codeNotes.add("SBC 304: Section 10 — تصميم عناصر الضغط")
         codeNotes.add("φ = $phi (${if (isSpiral) "حلزوني" else "مربوط"})")
-        codeNotes.add("الغطاء الخرساني = ${String.format("%.0f", cover)} mm")
+        codeNotes.add(
+            "الغطاء الخرساني = ${String.format("%.0f", cover)} mm" +
+                if (isSeismicZone)
+                    " (قرار التطبيق وفق SBC 304-CR-18 20.6.1.4.1؛ الجدول يطبع 40 مم لغير المكشوف و50 مم للمكشوف بأسياخ 18 حتى 50)"
+                else " (جدول 20.6.1.3.1، غير مكشوف)"
+        )
         if (isSeismicZone) {
             codeNotes.add("SBC 304-CR-18 الباب 18: متطلبات العمود في المناطق الزلزالية مُطبقة")
         }
@@ -465,8 +470,8 @@ class SBCAdvancedColumn : ColumnDesign {
 
         // ===== 2. Amount of transverse reinforcement: Table 18.7.5.4 =====
         // bc and Ach are measured to the outside edges of the transverse reinforcement (the clause's notation), so
-        // they come from the clear cover alone. fc' = 0.8 fcu is the app's cube-to-cylinder conversion, not a code value.
-        val fcPrime = 0.8 * fcu
+        // they come from the clear cover alone. f'c is taken as entered, with no cube-to-cylinder factor.
+        val fcPrime = fcu
         val fyt = fy // the transverse steel is taken at the same fy as the longitudinal steel on this page
         val trigger = axialLoadKn * 1000.0 > 0.3 * Ag * fcPrime
         val highStrength = fcPrime > 70.0
@@ -587,7 +592,7 @@ class SBCAdvancedColumn : ColumnDesign {
      * input, so it is 1.0, the value the columns page uses: it is the smallest (EI)eff and so the largest delta,
      * the conservative end of a quantity that is not an input.
      *
-     * d' = cover + 10 mm with the 50 mm SBC cover, the same allowance the columns page makes for SBC
+     * d' = cover + 10 mm with the app's 50 mm seismic-zone cover, the same allowance the columns page makes for SBC
      * (CalculatorEngine.columnMomentMagnifier), so one section under one pair returns the same delta on both pages.
      *
      * @return [SecondOrderAxis] — the factor, the design moment and whether a finite factor exists at all.
@@ -660,7 +665,7 @@ class SBCAdvancedColumn : ColumnDesign {
         isSpiral: Boolean = false,
         cover: Double = SBC_COVER_NORMAL
     ): List<InteractionDiagramPoint> {
-        val fcPrime = 0.8 * fcu
+        val fcPrime = fcu
         val phi = if (isSpiral) PHI_SPIRAL else PHI_TIED
         val (b, h) = getColumnDimensions(columnType)
 
@@ -825,8 +830,8 @@ class SBCAdvancedColumn : ColumnDesign {
 
         val (b, h) = getColumnDimensions(type)
         val Ag = b * h
-        // BUG FIX: use actual fc' from fcu conversion instead of recovering from PnCapacity
-        val fcPrime = 0.8 * fcu
+        // fc' is the entered strength, not a value recovered from a capacity
+        val fcPrime = fcu
         val phi = if (isSpiral) PHI_SPIRAL else PHI_TIED
 
         val ast = if (As > 0.0) As else 0.01 * Ag
@@ -1159,7 +1164,7 @@ class SBCAdvancedColumn : ColumnDesign {
         isSpiral: Boolean,
         As: Double = 0.0
     ): Double {
-        val fcPrime = 0.8 * fcu
+        val fcPrime = fcu
         val phi = if (isSpiral) PHI_SPIRAL else PHI_TIED
         val alpha = if (isSpiral) 0.85 else 0.80 // SBC 304 / ACI 22.4.2.2 Pn,max limit
         val ast = if (As > 0.0) As.coerceAtMost(Ag * 0.08) else 0.01 * Ag
@@ -1315,8 +1320,8 @@ class SBCAdvancedColumn : ColumnDesign {
         isSeismic: Boolean = false,
         fcu: Double = 40.0
     ): Double {
-        // BUG FIX: compute actual fc' from fcu instead of hardcoded 30.0
-        val fcPrime = 0.8 * fcu
+        // fc' is the entered strength, not a fixed 30.0
+        val fcPrime = fcu
 
         // معاملات التعديل (ACI 25.4.2.4)
         val psiT = 1.0  // أسياخ سفلية (ليست علوية)

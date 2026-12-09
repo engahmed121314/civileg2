@@ -200,7 +200,9 @@ fun ColumnScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "fcu", uiState.fcu, stringResource(R.string.column_fcu_label), { form.clear("fcu"); viewModel.updateInputs(fcu = it) }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "fcu", uiState.fcu, stringResource(
+                        if (uiState.designCode == DesignCode.ECP) R.string.column_fcu_label else R.string.column_fc_label
+                    ), { form.clear("fcu"); viewModel.updateInputs(fcu = it) }, Modifier.weight(1f))
                     ValidatedNumberField(form, "fy", uiState.fy, stringResource(R.string.column_fy_label), { form.clear("fy"); viewModel.updateInputs(fy = it) }, Modifier.weight(1f))
                 }
             }
