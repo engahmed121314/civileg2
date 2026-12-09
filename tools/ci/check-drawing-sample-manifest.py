@@ -15,6 +15,7 @@ from pathlib import Path
 # manifest, so adding a design-page sample cannot silently evade the ratchet.
 NON_PAGE_OUTPUT_FOLDERS = {
     "flatslab-na",
+    "hordi",
     "quicktools",
     "reachability",
     "typography",

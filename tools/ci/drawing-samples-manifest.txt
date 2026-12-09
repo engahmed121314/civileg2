@@ -7,4 +7,3 @@ column column png,pdf,txt
 raft raft png,pdf,txt
 strip strip png,pdf,txt
 flat_slab flatslab png,pdf,txt
-hordi hordi png,txt

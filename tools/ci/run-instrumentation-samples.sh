@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Preserve instrumentation status and extract debug-app-owned files directly.
+# With set +e, each guard must exit on failure so a later success cannot mask it.
 set +e
 # SWEEP_CLASS limits the run to one sweep shard class; SWEEP_SHARD is what the shard classes gate on.
 # With neither set, every sweep shard class skips itself (ShardGate in SweepSupport.kt).
