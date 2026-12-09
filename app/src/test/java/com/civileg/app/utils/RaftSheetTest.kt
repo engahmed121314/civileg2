@@ -1,6 +1,7 @@
 package com.civileg.app.utils
 
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class RaftSheetTest {
@@ -42,5 +43,41 @@ class RaftSheetTest {
         // Six marks: X1 bottom/top, Y1 bottom/top, Y2 bottom/top, scheduled cover to cover (5900 / 2900 cut lengths).
         assertTrue(d.contains("5900"))
         assertTrue(d.contains("2900"))
+    }
+
+    /**
+     * The sheet renders geometry, not an empty page.
+     *
+     * This is the evidence for deleting the captured bitmap that used to stand behind the raft page's PDF export. The
+     * capture was never set by anything - the raft screen has no capture area - so the field was a dead link, and the
+     * only thing it could ever have covered for was a sheet that renders empty or throws. An empty sheet is what a
+     * report with no drawing looks like, and nobody would see it: the export simply omits the page.
+     */
+    @Test fun theSheetDrawsGeometryNotAnEmptyPage() {
+        val d = sheet()
+        val start = d.indexOf("2\nENTITIES")
+        assertTrue("no ENTITIES section", start >= 0)
+        val e = d.substring(start, d.indexOf("0\nENDSEC\n", start))
+        fun count(entity: String) = Regex("\n0\n$entity\n").findAll(e).count()
+        assertTrue("no LINE entities", count("LINE") > 0)
+        assertTrue("no TEXT entities", count("TEXT") > 0)
+        // A plan, two sections and a detailing panel is hundreds of entities; 50 catches a sheet that renders almost
+        // nothing without pinning a number that a drawing change would break.
+        assertTrue("too few entities", count("LINE") + count("CIRCLE") + count("TEXT") > 50)
+    }
+
+    /**
+     * A design cannot reach a result with a zero thickness, so this is the shape of a defect: the sheet throws while
+     * it renders rather than drawing an empty page the export would silently leave out.
+     */
+    @Test fun aZeroThicknessRefusesInsteadOfDrawingNothing() {
+        try {
+            DxfExporter().renderToString(
+                ElementDxfDrawings.raftSheet("RAFT", 6000.0, 3000.0, 0.0, 50.0, cols, bands(), listOf("note one"))
+            )
+            fail("a zero thickness drew a sheet instead of refusing")
+        } catch (e: IllegalArgumentException) {
+            assertTrue("refused for the wrong reason: ${e.message}", e.message?.contains("requirement") == true)
+        }
     }
 }

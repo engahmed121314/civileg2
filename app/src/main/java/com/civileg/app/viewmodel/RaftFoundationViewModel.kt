@@ -1,7 +1,6 @@
 package com.civileg.app.viewmodel
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.os.Environment
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -34,9 +33,6 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
     /** What the shown result was solved with: the drawing, DXF and PDF read this, never the live fields. */
     private var solved: RaftFoundationEngine.Input? = null
 
-    @Volatile
-    var pendingDrawingBitmap: Bitmap? = null
-
     fun reportInputError(message: String) {
         _result.value = null
         solved = null
@@ -47,7 +43,6 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
         _result.value = null
         _error.value = null
         solved = null
-        pendingDrawingBitmap = null
     }
 
     fun calculate(input: RaftFoundationEngine.Input) {
@@ -69,7 +64,18 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         val inp = solved ?: return null
-        return ElementDxfDrawings.raftSheet(
+        return sheetFor(res, inp)
+    }
+
+    /**
+     * The sheet for one design, built from the result and the inputs it was solved with. The export calls this with
+     * the pair it read at the start, so an input change during the export cannot take the drawing out from under it -
+     * which is the one thing the captured bitmap used to cover for.
+     */
+    private fun sheetFor(
+        res: RaftFoundationEngine.Result,
+        inp: RaftFoundationEngine.Input
+    ): com.civileg.app.utils.DxfDrawable = ElementDxfDrawings.raftSheet(
             title = "RAFT FOUNDATION (${inp.code.name})",
             widthMm = inp.raftWidthMm, lengthMm = inp.raftLengthMm, thicknessMm = inp.thicknessMm, coverMm = res.coverMm,
             columns = inp.columns.map { Triple(it.xMm, it.yMm, Pair(it.widthMm, it.depthMm)) },
@@ -100,7 +106,6 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                     }
             ) + res.notes
         )
-    }
 
     fun exportToDxf(context: Context, onComplete: (File?) -> Unit = {}) {
         com.civileg.app.utils.DxfQuickExport.export(
@@ -116,8 +121,14 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
             try {
                 val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
                 val file = File(dir, "Raft_${System.currentTimeMillis()}.pdf")
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap
-                pendingDrawingBitmap = null
+                // The report carries the sheet, or it says it could not. There is no captured bitmap behind this:
+                // the page has no capture, so the field this used to fall back to was never set by anything.
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(sheetFor(res, inp))
+                if (drawingBitmap == null) {
+                    _error.value = "PDF not produced: the drawing could not be rendered. The design is unaffected"
+                    onComplete(null)
+                    return@launch
+                }
                 val codeName = when (inp.code) { DesignCode.ACI -> "ACI 318"; DesignCode.SBC -> "SBC 304"; else -> "ECP 203" }
                 val inputs = linkedMapOf(
                     "Design Code" to codeName,
