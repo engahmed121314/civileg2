@@ -323,12 +323,13 @@ fun WaffleSlabScreen(
                     res.ribDesignY?.let { rib -> item {
                         ResultDataCard(stringResource(R.string.wfs_y), ribRows(rib), icon = Icons.Default.ViewColumn, accentColor = if (rib.isSafe) Color(0xFF546E7A) else Color(0xFFE53935))
                     } }
-                    // Safety Checks List
+                    // Safety checks: the same card and the same row model as every other results page.
                     if (res.safetyChecks.isNotEmpty()) {
                         item {
-                            SafetyCheckList(res.safetyChecks.map {
-                                Triple(localizedCheckName(it.name), WaffleSlabDesign.checkRowText(it.calculated, it.limit, it.unit), it.passed)
-                            })
+                            SafetyChecksCard(
+                                title = stringResource(R.string.safety_checks),
+                                rows = res.safetyChecks.map { it.cardRow() }
+                            )
                         }
                     }
 

@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""The check-row guard's own test: the shapes the guard exists for must fail it, and a clean page must pass.
+
+Run from the repository root: python tools/guards/test_no_check_numbers_in_screens_case.py
+"""
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+GUARD = Path(__file__).resolve().parent / "no_check_numbers_in_screens.py"
+SCREENS = "app/src/main/java/com/civileg/app/ui/compose/screens"
+
+# The flat-slab page before the row model was adopted: it formats a check's value/limit pair itself and never passes
+# the not-assessed state, so a check the engine left unassessed printed numbers and a failure mark.
+OLD_FLAT_SLAB = '''package com.civileg.app.ui.compose.screens
+
+fun rows(res: Any) {
+    SafetyCheckRow(localizedCheckName(it.name), String.format("%.1f / %.1f %s", it.calculated, it.limit, it.unit), it.passed, it.informational)
+}
+'''
+
+# The same page after the migration: it maps the engine's checks to the shared row model and renders them.
+CLEAN_PAGE = '''package com.civileg.app.ui.compose.screens
+
+fun rows(res: Any) {
+    SafetyChecksCard(title = "Safety checks", rows = res.safetyChecks.map { it.cardRow() })
+}
+'''
+
+CASES = [
+    ("the old flat-slab row (formats the pair, drops the third state)", OLD_FLAT_SLAB, 1),
+    ("a page that builds a DidNotRun row itself", '''package com.civileg.app.ui.compose.screens
+
+fun row() = CheckCardRow.DidNotRun("Punching Shear", "no reason")
+''', 1),
+    ("a page that calls the formatter directly", '''package com.civileg.app.ui.compose.screens
+
+fun text(v: Double, l: Double) = checkNumbers(v, l, "kPa")
+''', 1),
+    ("a migrated page", CLEAN_PAGE, 0),
+]
+
+
+def main():
+    failures = 0
+    for name, body, expected in CASES:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / SCREENS / "Sample.kt"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(body, encoding="utf-8")
+            run = subprocess.run(
+                [sys.executable, str(GUARD)], cwd=tmp, capture_output=True, text=True
+            )
+        if run.returncode != expected:
+            failures += 1
+            print(f"FAIL: {name}: expected exit {expected}, got {run.returncode}")
+            print(run.stdout.strip())
+            print(run.stderr.strip())
+        else:
+            print(f"ok: {name}")
+    if failures:
+        print(f"\n{failures} case(s) failed.")
+        return 1
+    print("\nAll cases pass: the guard fails the old shape and passes the migrated one.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

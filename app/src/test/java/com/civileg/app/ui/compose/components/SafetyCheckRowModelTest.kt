@@ -9,7 +9,8 @@ import org.junit.Test
 
 /**
  * The safety card's row model. A page can lie about a check in three ways: drop the row, show it as a pass, or
- * print a bare "NOT ASSESSED". Each of those is a test here.
+ * print a bare "NOT ASSESSED". Each of those is a test here, and so is the shape the sealed type exists to prevent:
+ * a row that says it did not run while carrying the numbers the engine left behind.
  */
 class SafetyCheckRowModelTest {
 
@@ -24,14 +25,16 @@ class SafetyCheckRowModelTest {
     fun aCheckThatDidNotRunKeepsARow() {
         // The engines leave isSafe = true on an unassessed check ("nothing failed"), so the state must not follow isSafe.
         val row = check("Punching Shear", isSafe = true, notAssessed = true, reason = "a reason").cardRow()
-        assertEquals(CheckRowState.DID_NOT_RUN, row.state)
+        assertTrue("a not-assessed check must be a row that did not run", row is CheckCardRow.DidNotRun)
         assertEquals("Punching Shear", row.name)
     }
 
     @Test
     fun anAssessedCheckIsAPassOrAFailure() {
-        assertEquals(CheckRowState.PASS, check("Flexure Steel", isSafe = true, notAssessed = false).cardRow().state)
-        assertEquals(CheckRowState.FAIL, check("Flexure Steel", isSafe = false, notAssessed = false).cardRow().state)
+        val pass = check("Flexure Steel", isSafe = true, notAssessed = false).cardRow()
+        val fail = check("Flexure Steel", isSafe = false, notAssessed = false).cardRow()
+        assertTrue(pass is CheckCardRow.Ran && pass.isSafe)
+        assertTrue(fail is CheckCardRow.Ran && !fail.isSafe)
     }
 
     @Test
@@ -57,7 +60,7 @@ class SafetyCheckRowModelTest {
     }
 
     @Test
-    fun noRowDetailPrintsTheVerdictWording() {
+    fun noRowReasonPrintsTheVerdictWording() {
         val reasons = listOf(
             "NOT ASSESSED: weight/buoyancy ratio computed",
             "NOT ASSESSED as a tank: SBC 304-CR-18 1.4.8 excludes tanks and reservoirs",
@@ -65,22 +68,41 @@ class SafetyCheckRowModelTest {
         )
         reasons.forEach { reason ->
             val row = check("Code Scope", isSafe = false, notAssessed = true, reason = reason).cardRow()
-            assertFalse(row.detail, row.detail.contains("NOT ASSESSED"))
-            assertTrue(row.detail, row.detail.isNotBlank())
+            val text = (row as CheckCardRow.DidNotRun).reason
+            assertFalse(text, text.contains("NOT ASSESSED"))
+            assertTrue(text, text.isNotBlank())
         }
     }
 
     @Test
     fun anAssessedRowPrintsItsNumbers() {
         val row = CalculatorEngine.DesignSafetyCheck("Soil Bearing", 180.0, 200.0, "kPa", true).cardRow()
-        assertEquals("\u2066180.00 / 200.00 kPa\u2069", row.detail)
+        assertEquals("\u2066180.00 / 200.00 kPa\u2069", row.numbersText())
+    }
+
+    @Test
+    fun aRowThatDidNotRunHasNoNumbersToPrint() {
+        // The engines keep the computed value on a check they could not assess; the row must not carry it.
+        val row = check("Punching Shear", isSafe = true, notAssessed = true, reason = "no perimeter formed").cardRow()
+        assertEquals("", row.numbersText())
     }
 
     @Test
     fun aRecordSavedBeforeTheReasonExistedStillGetsARow() {
         // Results are stored as JSON: a result saved by an older build has no reason field, so it reads back as null.
         val row = check("Punching Shear", isSafe = true, notAssessed = true, reason = null).cardRow()
-        assertEquals(CheckRowState.DID_NOT_RUN, row.state)
-        assertEquals("", row.detail)
+        assertTrue(row is CheckCardRow.DidNotRun)
+        assertEquals("", (row as CheckCardRow.DidNotRun).reason)
+    }
+
+    @Test
+    fun aVerdictRowCanNeverBecomeANumberRow() {
+        // The pages that state a row from a result (the hollo-block slab's declared/assessed lines) go through here,
+        // so a page cannot hand the card a value pair dressed as a verdict.
+        val didNotRun = verdictRow("Material class", "bond class not declared", CheckRowState.DID_NOT_RUN)
+        assertTrue(didNotRun is CheckCardRow.DidNotRun)
+        assertEquals("", didNotRun.numbersText())
+        val passed = verdictRow("Material class", "declared", CheckRowState.PASS)
+        assertTrue(passed is CheckCardRow.RanVerdict && passed.isSafe)
     }
 }

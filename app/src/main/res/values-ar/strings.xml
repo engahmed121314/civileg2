@@ -3896,4 +3896,11 @@
     <string name="beam_stirrup_branches">%1$d فرع</string>
     <string name="steel_anchor_bolt_dia">قطر البرغي (mm)</string>
     <string name="steel_anchor_hole_dia">قطر الخرم (mm)</string>
+    <!-- مفردات كارت الأمان، مرة واحدة: صف لم يُحسب يطبع السبب ولا يطبع أرقامًا، وجُمل نموذج تحليل السلم هي التي تصل إلى ذلك الصف. -->
+    <string name="chk_reason_st_model_implemented">النموذج التحليلي المُنفَّذ هو الحالة المُعلنة</string>
+    <string name="chk_reason_st_no_support">لا يوجد شرط استناد مُعلن: القلبة تُحلَّل بسيطة الاستناد (M = wL²/8) ولا يُعتمد أي تقييد، فهو التصميم الآمن لعزم البحر.</string>
+    <string name="chk_reason_st_no_restraint_designed">لا يُعتمد أي تقييد: كل قلبة تُحلَّل بسيطة الاستناد (M = wL²/8)، وبلاطة البسطة تُصمَّم منفصلة.</string>
+    <string name="chk_reason_st_no_restraint_not_designed">لا يُعتمد أي تقييد: كل قلبة تُحلَّل بسيطة الاستناد (M = wL²/8)، وبلاطة البسطة لا تُصمَّم في هذا المسار.</string>
+    <string name="chk_reason_st_continuity_refused">الاستناد مُعلن مستمرًا على البسطة، ولا يوجد نموذج تحليل لقلبة مستمرة: عزم السلب عند البسطة لا يُحسب، فالحديد العلوي عند البسطة لا يُصمَّم. الإعلان ببسيط الاستناد يعطي تصميم القلبة الآمن، لكنه لا يعطي حديدًا علويًا للبسطة: حديد البسطة العلوي يُصمَّم منفصلًا خارج هذه الصفحة، لأن أي تحليل فيها لا ينتجه.</string>
+    <string name="chk_reason_st_no_model_for">لا يوجد نموذج تحليل منفَّذ للنوع</string>
 </resources>
