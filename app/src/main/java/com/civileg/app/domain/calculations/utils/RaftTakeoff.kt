@@ -50,11 +50,11 @@ object RaftTakeoff {
         return StockSplice.stockSplit(len, db, input.fy, if (ecp) input.fcu else 0.0, if (ecp) 0.0 else input.fcu, top, stock)
     }
 
-    /** What the schedule and the sheet print while no stock length is entered; null once one is. */
-    fun cutNote(input: RaftFoundationEngine.Input): String? =
-        if (input.stockLengthMm == null)
-            "Bars are issued at their plan length. The cut to stock length is not calculated because no stock length was entered."
-        else null
+    /**
+     * True while no stock length is entered. The page and the schedule print R.string.raft_cut_not_calculated for it,
+     * so the sentence lives in the string resources and not here.
+     */
+    fun cutNotCalculated(input: RaftFoundationEngine.Input): Boolean = input.stockLengthMm == null
 
     fun boq(input: RaftFoundationEngine.Input, res: RaftFoundationEngine.Result, mark: String = "Raft"): List<BoqRow> {
         val edgeFormwork = 2.0 * (input.raftWidthMm + input.raftLengthMm) * input.thicknessMm / 1e6

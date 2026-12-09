@@ -13,7 +13,9 @@ object RaftFormParser {
         /** Blank = not entered; both feed only the ECP 203-2025 6-7-5-2 rigidity check. */
         val esoil: String, val subgrade: String,
         val code: DesignCode,
-        val columns: List<ColumnText>
+        val columns: List<ColumnText>,
+        /** Blank = not entered: no bar is cut and the schedule says the cut was not calculated. Never defaulted. */
+        val stock: String = ""
     )
 
     enum class Problem { FIELDS, COLUMNS }
@@ -31,8 +33,10 @@ object RaftFormParser {
         val cover = if (f.cover.isBlank()) null else positive(f.cover)
         val esoil = if (f.esoil.isBlank()) null else positive(f.esoil)
         val subgrade = if (f.subgrade.isBlank()) null else positive(f.subgrade)
+        val stock = if (f.stock.isBlank()) null else positive(f.stock)
         if (b == null || l == null || t == null || soil == null || fcu == null || fy == null || (f.cover.isNotBlank() && cover == null)
-            || (f.esoil.isNotBlank() && esoil == null) || (f.subgrade.isNotBlank() && subgrade == null)) {
+            || (f.esoil.isNotBlank() && esoil == null) || (f.subgrade.isNotBlank() && subgrade == null)
+            || (f.stock.isNotBlank() && stock == null)) {
             return Parsed.Rejected(Problem.FIELDS)
         }
         if (f.columns.isEmpty()) return Parsed.Rejected(Problem.COLUMNS)
@@ -43,11 +47,11 @@ object RaftFormParser {
             if (x == null || y == null || w == null || d == null || pu == null || ps == null) return Parsed.Rejected(Problem.COLUMNS)
             RaftFoundationEngine.Column(x, y, w, d, pu, ps)
         }
-        return Parsed.Ok(RaftFoundationEngine.Input(b, l, t, cols, soil, fcu, fy, f.code, cover, esoil, subgrade))
+        return Parsed.Ok(RaftFoundationEngine.Input(b, l, t, cols, soil, fcu, fy, f.code, cover, esoil, subgrade, stock))
     }
 
     /** Every value the shown result depends on. The screen drops the result when this changes, so an edited input never leaves a stale design. */
     fun signature(f: Form): List<String> =
-        listOf(f.raftB, f.raftL, f.thickness, f.soil, f.fcu, f.fy, f.cover, f.esoil, f.subgrade, f.code.name) +
+        listOf(f.raftB, f.raftL, f.thickness, f.soil, f.fcu, f.fy, f.cover, f.esoil, f.subgrade, f.stock, f.code.name) +
             f.columns.flatMap { listOf(it.x, it.y, it.w, it.d, it.pu, it.ps) } + f.columns.size.toString()
 }

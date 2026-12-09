@@ -3594,6 +3594,8 @@
     <string name="raft_cover_optional">Cover (optional)</string>
     <string name="raft_esoil_optional">Soil modulus Esoil (MPa, optional)</string>
     <string name="raft_subgrade_optional">Subgrade modulus K (kN/m3, optional)</string>
+    <string name="raft_stock_length_optional">Stock bar length (mm, optional)</string>
+    <string name="raft_cut_not_calculated">Bars are issued at their plan length. The cut to stock length is not calculated because no stock length was entered.</string>
     <string name="raft_rigidity_not_rigid">Not rigid: 6-7-5-2 conditions are not met</string>
     <string name="raft_rigidity_enter_esoil">Enter the soil modulus Esoil to complete the rigidity check</string>
     <string name="raft_rigidity_enter_k">Enter the subgrade modulus K to complete the rigidity check</string>
@@ -3614,6 +3616,7 @@
     <string name="raft_min_thickness">Minimum thickness</string>
     <string name="raft_concrete_volume">Concrete volume</string>
     <string name="raft_steel_weight">Steel weight (estimate)</string>
+    <string name="raft_steel_weight_includes_laps">Steel weight (includes lap splices)</string>
     <string name="raft_punching">Punching shear</string>
     <string name="raft_strips">Strips (steel per metre width)</string>
     <string name="raft_bottom_top">Bottom / top</string>

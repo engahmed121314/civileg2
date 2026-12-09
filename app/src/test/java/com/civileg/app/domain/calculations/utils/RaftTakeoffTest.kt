@@ -2,8 +2,6 @@ package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,6 +21,8 @@ class RaftTakeoffTest {
         val bbs = RaftTakeoff.bbs(input, res)
         assertEquals(res.strips.size * 2, bbs.size)
         assertTrue(bbs.all { it.count >= 2 && it.totalWeightKg > 0.0 })
+        // Equal only because no stock length is entered: the engine estimate and the schedule are both plan lengths.
+        // The equality is not a property of the schedule, it is the no-cut case, so a stock length breaks it by design.
         assertEquals(res.steelWeightKg, bbs.sumOf { it.totalWeightKg }, 1e-6)
         val x1 = bbs.first { it.barMark == "X1-B" }
         assertEquals(6000.0 - 2 * 50.0, x1.totalLengthPerBar, 1e-9)
@@ -46,7 +46,7 @@ class RaftTakeoffTest {
         assertTrue(cut.sumOf { it.totalWeightKg } > RaftTakeoff.bbs(input, res).sumOf { it.totalWeightKg })
         // No stock length entered: plan lengths as before, and the schedule says the cut was not calculated.
         assertEquals(6000.0 - 2 * 50.0, RaftTakeoff.bbs(input, res).first { it.barMark == "X1-B" }.totalLengthPerBar, 1e-9)
-        assertNotNull(RaftTakeoff.cutNote(input))
-        assertNull(RaftTakeoff.cutNote(stock))
+        assertTrue(RaftTakeoff.cutNotCalculated(input))
+        assertTrue(!RaftTakeoff.cutNotCalculated(stock))
     }
 }

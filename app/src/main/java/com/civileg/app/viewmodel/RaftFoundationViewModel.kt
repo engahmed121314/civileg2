@@ -25,6 +25,10 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
     private val _result = MutableLiveData<RaftFoundationEngine.Result?>()
     val result: LiveData<RaftFoundationEngine.Result?> = _result
 
+    /** The input the shown result was solved with, so a surface can print a number derived from it rather than from the live fields. */
+    private val _solvedInput = MutableLiveData<RaftFoundationEngine.Input?>()
+    val solvedInput: LiveData<RaftFoundationEngine.Input?> = _solvedInput
+
     private val _error = MutableLiveData<String?>()
     val error: LiveData<String?> = _error
 
@@ -40,6 +44,7 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
     fun reportInputError(message: String) {
         _result.value = null
         solved = null
+        _solvedInput.value = null
         _error.value = message
     }
 
@@ -47,6 +52,7 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
         _result.value = null
         _error.value = null
         solved = null
+        _solvedInput.value = null
         pendingDrawingBitmap = null
     }
 
@@ -54,10 +60,12 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
         try {
             val res = RaftFoundationEngine.design(input)
             solved = input
+            _solvedInput.value = input
             _result.value = res
             _error.value = null
         } catch (e: IllegalArgumentException) {
             solved = null
+            _solvedInput.value = null
             _result.value = null   // a failed attempt must not leave the previous design on screen
             _error.value = e.message ?: fsT("تحقق من المدخلات", "Check the inputs")
         }
