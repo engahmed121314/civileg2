@@ -57,7 +57,8 @@ class ECPFootingFoundationFixesTest {
     // d = 375 - 50 - 0.75*12 = 316 (a larger bar changes d by < 3 mm). cantX = 0.925, cantY = 1.025, qcu = 0.16*sqrt(25/1.5) = 0.6532 MPa.
     // X: Vc = 0.6532*2.35*0.316*1000 = 485 kN. Vu at d/2 = 296.9*2.35*(0.925-0.158) = 535 kN > Vc (at d: 296.9*2.35*(0.925-0.316) = 425 kN, passing).
     // Y: Vc = 0.6532*2.15*0.316*1000 = 444 kN. Vu at d/2 = 296.9*2.15*(1.025-0.158) = 553 kN > Vc (at d: 296.9*2.15*(1.025-0.316) = 453 kN, also over).
-    // X fails only because the section is at d/2: it passes at d. It would pass at d/2 only for d >= 343 mm, far above the 313-316 mm range of the bar choices.
+    // X fails only because the section is at d/2: it passes at d. It would pass at d/2 only for d >= 343 mm, far above the
+    // 300-313 mm the bar choices give at t = 375 (d = t - cover - phi, one diameter both ways: 313 mm at 12, 300 mm at 25).
     @Test
     fun oneWayShearIsTakenAtHalfDepthFromColumnFace() {
         val r = footing.designIsolatedFooting(
@@ -72,8 +73,10 @@ class ECPFootingFoundationFixesTest {
         assertEquals(false, r.isSafe)
     }
 
-    // 400 mm column with t = 375: the thickness is raised to 400 (6-7-1 item 5, printed), d = 341 and the X shear then passes:
-    // Vc = 0.6532*2.35*0.341*1000 = 523 kN, Vu at d/2 = 296.9*2.35*(0.875-0.1705) = 492 kN.
+    // 400 mm column with t = 375: the thickness is raised to 400 (6-7-1 item 5), and the X shear then passes. This case
+    // selects 12 mm one way and 14 mm the other, so the mean effective depth is (d_x + d_y)/2 with
+    // d_x = 400 - 50 - 12/2 = 344 mm and d_y = 400 - 50 - 12 - 14/2 = 331 mm, d = 337.5 mm:
+    // Vc = 0.6532*2.35*0.3375*1000 = 518.1 kN, Vu at d/2 = 296.9*2.35*(0.875-0.16875) = 492.8 kN.
     @Test
     fun thicknessIsRaisedToTheSmallerColumnSide() {
         val r = footing.designIsolatedFooting(

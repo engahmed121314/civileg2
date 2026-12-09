@@ -705,7 +705,17 @@ object ProfessionalEnglishPdfReporter {
     internal fun statusBannerText(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean): String =
         when (statusBannerKind(safetyChecks, isSafe, assessmentPending)) {
             "FAIL" -> if (assessmentPending) "STATUS: FAIL - a checked limit is not met. Other required checks did not run; each one gives its reason below." else "STATUS: UNSAFE - Design Review Required"
-            "PENDING" -> "STATUS: PRELIMINARY - NOT FULLY CHECKED. The overall result is not confirmed; individual checks below are shown as calculated."
+            // Two different situations shared one sentence, so the band read the same whether a check never ran or every
+            // check ran and only the standing basis hedge kept the result unconfirmed - which taught a reader to skip the
+            // one case that matters. The band now says which of the two it is, and names the checks that did not run.
+            "PENDING" -> {
+                val didNotRun = safetyChecks.filter { it.notAssessed }.map { it.name }
+                if (didNotRun.isNotEmpty())
+                    "STATUS: PRELIMINARY - SOME CHECKS DID NOT RUN (" + didNotRun.joinToString(", ") +
+                        "). The overall result is not confirmed; each of those checks gives its reason below."
+                else
+                    "STATUS: PRELIMINARY - EVERY CHECK RAN; THE BASIS IS NOT YET AUDITED. The overall result is not confirmed: the constants and demand model behind these checks are not yet audited, and the checks below are shown as calculated."
+            }
             "SAFE" -> "STATUS: SAFE - Design Complies with Code"
             else -> "STATUS: UNSAFE - Design Review Required"
         }
