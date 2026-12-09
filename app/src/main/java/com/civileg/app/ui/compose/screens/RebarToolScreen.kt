@@ -1,6 +1,8 @@
 package com.civileg.app.ui.compose.screens
 
 
+import com.civileg.app.domain.validation.parseUserDouble
+import com.civileg.app.domain.validation.parseUserInt
 import androidx.compose.foundation.background
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -189,7 +191,7 @@ private fun WeightCalculatorTab(viewModel: RebarToolViewModel) {
                 }
                 // What the standard says about the chosen diameter: the table's own area and mass for the
                 // twelve diameters it prints, and the by-agreement wording for 18, 22, 36 and anything else.
-                diameter.toIntOrNull()?.let { d ->
+                diameter.parseUserInt()?.let { d ->
                     Spacer(Modifier.height(8.dp))
                     AppText(
                         com.civileg.app.utils.Es262RebarTable.rowLabel(d),
@@ -211,9 +213,9 @@ private fun WeightCalculatorTab(viewModel: RebarToolViewModel) {
                 AppButton(
                     label = stringResource(R.string.rebar_calc_button),
                     onClick = {
-                        val d = diameter.toDoubleOrNull() ?: return@AppButton
-                        val l = length.toDoubleOrNull() ?: return@AppButton
-                        val q = quantity.toIntOrNull() ?: return@AppButton
+                        val d = diameter.parseUserDouble() ?: return@AppButton
+                        val l = length.parseUserDouble() ?: return@AppButton
+                        val q = quantity.parseUserInt() ?: return@AppButton
                         viewModel.calculateWeight(d, l, q)
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -337,10 +339,10 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
                 AppButton(
                     label = stringResource(R.string.rebar_calc_button),
                     onClick = {
-                        val d = diameter.toDoubleOrNull() ?: return@AppButton
-                        val f1 = fy.toDoubleOrNull() ?: return@AppButton
-                        val f2 = fcu.toDoubleOrNull() ?: return@AppButton
-                        val er = excessRatio.toDoubleOrNull() ?: return@AppButton
+                        val d = diameter.parseUserDouble() ?: return@AppButton
+                        val f1 = fy.parseUserDouble() ?: return@AppButton
+                        val f2 = fcu.parseUserDouble() ?: return@AppButton
+                        val er = excessRatio.parseUserDouble() ?: return@AppButton
                         val c = when (code) {
                             "ECP 203" -> DesignCode.ECP_203
                             "SBC 304" -> DesignCode.SBC_304
@@ -348,7 +350,7 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
                         }
                         viewModel.calculateDevelopmentLength(
                             d, f1, f2, isTopBar,
-                            clearCover.toDoubleOrNull(), clearSpacing.toDoubleOrNull(), er, c
+                            clearCover.parseUserDouble(), clearSpacing.parseUserDouble(), er, c
                         )
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -361,7 +363,7 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
 
             AppButton(
                 label = "تصدير تقرير PDF برو (3 قطاعات)",
-                onClick = { viewModel.exportToPdf(context, barDiameter = diameter.toDoubleOrNull() ?: 16.0) },
+                onClick = { viewModel.exportToPdf(context, barDiameter = diameter.parseUserDouble() ?: 16.0) },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 icon = Icons.Default.PictureAsPdf,
                 containerOverride = MaterialTheme.colorScheme.tertiary,
@@ -467,9 +469,9 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
                 AppButton(
                     label = stringResource(R.string.rebar_calc_button),
                     onClick = {
-                        val d = diameter.toDoubleOrNull() ?: return@AppButton
-                        val f1 = fy.toDoubleOrNull() ?: return@AppButton
-                        val f2 = fcu.toDoubleOrNull() ?: return@AppButton
+                        val d = diameter.parseUserDouble() ?: return@AppButton
+                        val f1 = fy.parseUserDouble() ?: return@AppButton
+                        val f2 = fcu.parseUserDouble() ?: return@AppButton
                         val lt = if (lapType == "Tension") LapType.TENSION else LapType.COMPRESSION
                         val c = when (code) {
                             "ECP 203" -> DesignCode.ECP_203
@@ -488,7 +490,7 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
 
             AppButton(
                 label = "تصدير تقرير PDF برو (3 قطاعات)",
-                onClick = { viewModel.exportToPdf(context, barDiameter = diameter.toDoubleOrNull() ?: 16.0) },
+                onClick = { viewModel.exportToPdf(context, barDiameter = diameter.parseUserDouble() ?: 16.0) },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 icon = Icons.Default.PictureAsPdf,
                 containerOverride = MaterialTheme.colorScheme.tertiary,
@@ -601,17 +603,17 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
                             label = stringResource(R.string.rebar_gen_schedule),
                             onClick = {
                                 viewModel.generateBeamSchedule(
-                                    beamW.toDoubleOrNull() ?: return@AppButton,
-                                    beamD.toDoubleOrNull() ?: return@AppButton,
-                                    beamL.toDoubleOrNull() ?: return@AppButton,
-                                    spans.toIntOrNull() ?: return@AppButton,
-                                    topDia.toIntOrNull() ?: return@AppButton,
-                                    topCnt.toIntOrNull() ?: return@AppButton,
-                                    beamBotDia.toIntOrNull() ?: return@AppButton,
-                                    beamBotCnt.toIntOrNull() ?: return@AppButton,
-                                    stirDia.toIntOrNull() ?: return@AppButton,
-                                    stirSp.toDoubleOrNull() ?: return@AppButton,
-                                    cover.toDoubleOrNull() ?: return@AppButton
+                                    beamW.parseUserDouble() ?: return@AppButton,
+                                    beamD.parseUserDouble() ?: return@AppButton,
+                                    beamL.parseUserDouble() ?: return@AppButton,
+                                    spans.parseUserInt() ?: return@AppButton,
+                                    topDia.parseUserInt() ?: return@AppButton,
+                                    topCnt.parseUserInt() ?: return@AppButton,
+                                    beamBotDia.parseUserInt() ?: return@AppButton,
+                                    beamBotCnt.parseUserInt() ?: return@AppButton,
+                                    stirDia.parseUserInt() ?: return@AppButton,
+                                    stirSp.parseUserDouble() ?: return@AppButton,
+                                    cover.parseUserDouble() ?: return@AppButton
                                 )
                             },
                             modifier = Modifier.fillMaxWidth()
@@ -641,16 +643,16 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
                             label = stringResource(R.string.rebar_gen_schedule),
                             onClick = {
                                 viewModel.generateSlabSchedule(
-                                    slabL.toDoubleOrNull() ?: return@AppButton,
-                                    slabW.toDoubleOrNull() ?: return@AppButton,
-                                    slabT.toDoubleOrNull() ?: return@AppButton,
-                                    bsDia.toIntOrNull() ?: return@AppButton,
-                                    bsSp.toDoubleOrNull() ?: return@AppButton,
-                                    blDia.toIntOrNull() ?: return@AppButton,
-                                    blSp.toDoubleOrNull() ?: return@AppButton,
-                                    tsDia.toIntOrNull() ?: return@AppButton,
-                                    tsSp.toDoubleOrNull() ?: return@AppButton,
-                                    cover.toDoubleOrNull() ?: return@AppButton
+                                    slabL.parseUserDouble() ?: return@AppButton,
+                                    slabW.parseUserDouble() ?: return@AppButton,
+                                    slabT.parseUserDouble() ?: return@AppButton,
+                                    bsDia.parseUserInt() ?: return@AppButton,
+                                    bsSp.parseUserDouble() ?: return@AppButton,
+                                    blDia.parseUserInt() ?: return@AppButton,
+                                    blSp.parseUserDouble() ?: return@AppButton,
+                                    tsDia.parseUserInt() ?: return@AppButton,
+                                    tsSp.parseUserDouble() ?: return@AppButton,
+                                    cover.parseUserDouble() ?: return@AppButton
                                 )
                             },
                             modifier = Modifier.fillMaxWidth()
@@ -676,14 +678,14 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
                             label = stringResource(R.string.rebar_gen_schedule),
                             onClick = {
                                 viewModel.generateColumnSchedule(
-                                    colW.toDoubleOrNull() ?: return@AppButton,
-                                    colD.toDoubleOrNull() ?: return@AppButton,
-                                    colH.toDoubleOrNull() ?: return@AppButton,
-                                    mainDia.toIntOrNull() ?: return@AppButton,
-                                    mainCnt.toIntOrNull() ?: return@AppButton,
-                                    tieDia.toIntOrNull() ?: return@AppButton,
-                                    tieSp.toDoubleOrNull() ?: return@AppButton,
-                                    cover.toDoubleOrNull() ?: return@AppButton
+                                    colW.parseUserDouble() ?: return@AppButton,
+                                    colD.parseUserDouble() ?: return@AppButton,
+                                    colH.parseUserDouble() ?: return@AppButton,
+                                    mainDia.parseUserInt() ?: return@AppButton,
+                                    mainCnt.parseUserInt() ?: return@AppButton,
+                                    tieDia.parseUserInt() ?: return@AppButton,
+                                    tieSp.parseUserDouble() ?: return@AppButton,
+                                    cover.parseUserDouble() ?: return@AppButton
                                 )
                             },
                             modifier = Modifier.fillMaxWidth()
@@ -787,11 +789,11 @@ private fun CrackWidthTab(viewModel: RebarToolViewModel) {
                     label = stringResource(R.string.rebar_calc_crack),
                     onClick = {
                         viewModel.calculateCrackWidth(
-                            steelStress.toDoubleOrNull() ?: return@AppButton,
-                            barDiameter.toDoubleOrNull() ?: return@AppButton,
-                            barSpacing.toDoubleOrNull() ?: return@AppButton,
-                            coverToCenter.toDoubleOrNull() ?: return@AppButton,
-                            limitingWidth.toDoubleOrNull() ?: return@AppButton
+                            steelStress.parseUserDouble() ?: return@AppButton,
+                            barDiameter.parseUserDouble() ?: return@AppButton,
+                            barSpacing.parseUserDouble() ?: return@AppButton,
+                            coverToCenter.parseUserDouble() ?: return@AppButton,
+                            limitingWidth.parseUserDouble() ?: return@AppButton
                         )
                     },
                     modifier = Modifier.fillMaxWidth()

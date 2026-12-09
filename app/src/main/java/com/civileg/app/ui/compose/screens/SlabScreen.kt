@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -345,7 +346,7 @@ fun SlabScreen(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (selectedCode == DesignCode.ECP) {
-                            val fcuNow = fcu.toDoubleOrNull() ?: 25.0
+                            val fcuNow = fcu.parseUserDouble() ?: 25.0
                             val coverNow = com.civileg.app.domain.calculations.ecp.ECPSlab.slabCover(exposureClass, fcuNow)
                             AppText(stringResource(R.string.slab_exposure_cover, "%.0f".format(java.util.Locale.US, coverNow)), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

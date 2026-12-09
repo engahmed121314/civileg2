@@ -1,5 +1,6 @@
 package com.civileg.app.viewmodel
 
+import com.civileg.app.domain.validation.parseUserDouble
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.lifecycle.LiveData
@@ -105,17 +106,17 @@ class CombinedFootingViewModel @Inject constructor(
 
     fun calculate() {
         val state = _uiState.value
-        val p1 = state.p1.toDoubleOrNull() ?: return
-        val p2 = state.p2.toDoubleOrNull() ?: return
-        val c1w = state.col1Width.toDoubleOrNull() ?: return
-        val c1d = state.col1Depth.toDoubleOrNull() ?: return
-        val c2w = state.col2Width.toDoubleOrNull() ?: return
-        val c2d = state.col2Depth.toDoubleOrNull() ?: return
-        val dist = state.distanceBetweenColumns.toDoubleOrNull() ?: return
-        val qAll = state.soilBearingCapacity.toDoubleOrNull() ?: return
-        val tFtg = state.footingThickness.toDoubleOrNull() ?: 500.0
-        val fcu = state.fcu.toDoubleOrNull() ?: 25.0
-        val fy = state.fy.toDoubleOrNull() ?: 360.0
+        val p1 = state.p1.parseUserDouble() ?: return
+        val p2 = state.p2.parseUserDouble() ?: return
+        val c1w = state.col1Width.parseUserDouble() ?: return
+        val c1d = state.col1Depth.parseUserDouble() ?: return
+        val c2w = state.col2Width.parseUserDouble() ?: return
+        val c2d = state.col2Depth.parseUserDouble() ?: return
+        val dist = state.distanceBetweenColumns.parseUserDouble() ?: return
+        val qAll = state.soilBearingCapacity.parseUserDouble() ?: return
+        val tFtg = state.footingThickness.parseUserDouble() ?: 500.0
+        val fcu = state.fcu.parseUserDouble() ?: 25.0
+        val fy = state.fy.parseUserDouble() ?: 360.0
 
         InputGuard.positive("p1", p1)
         InputGuard.positive("p2", p2)
@@ -290,11 +291,11 @@ class CombinedFootingViewModel @Inject constructor(
                 val drawingBitmap = pendingDrawingBitmap ?: try {
                     val eR = ecpRes
                     val fR = footingRes
-                    val c1wDraw = state.col1Width.toDoubleOrNull() ?: 400.0
-                    val c1dDraw = state.col1Depth.toDoubleOrNull() ?: 400.0
-                    val c2wDraw = state.col2Width.toDoubleOrNull() ?: 400.0
-                    val c2dDraw = state.col2Depth.toDoubleOrNull() ?: 400.0
-                    val distDraw = state.distanceBetweenColumns.toDoubleOrNull() ?: 5000.0
+                    val c1wDraw = state.col1Width.parseUserDouble() ?: 400.0
+                    val c1dDraw = state.col1Depth.parseUserDouble() ?: 400.0
+                    val c2wDraw = state.col2Width.parseUserDouble() ?: 400.0
+                    val c2dDraw = state.col2Depth.parseUserDouble() ?: 400.0
+                    val distDraw = state.distanceBetweenColumns.parseUserDouble() ?: 5000.0
                     if (eR != null) {
                         val longNums = Regex("\\d+").findAll(eR.longBottomBars).map { it.value.toInt() }.toList()
                         val longCount = longNums.getOrNull(0) ?: 8
