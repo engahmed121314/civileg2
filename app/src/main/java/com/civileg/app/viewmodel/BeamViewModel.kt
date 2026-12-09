@@ -7,6 +7,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.db.DesignRepository
+import com.civileg.app.domain.calculations.beam.BeamStrength
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter
@@ -339,7 +340,11 @@ class BeamViewModel @Inject constructor(
                     "Dead Load" to "${lastDeadLoad} kN/m",
                     "Live Load" to "${lastLiveLoad} kN/m",
                     "Design Code" to codeName
-                )
+                ) + listOfNotNull(
+                    // The strength the design ran on, next to the strength that was entered, so the report
+                    // cannot show one without the other. Absent when the result recorded none.
+                    BeamStrength.reportRow(res.code, lastFcu, res.designStrengthMpa)
+                ).toMap()
                 val resultsMap = mutableMapOf(
                     "Max Moment Mu" to "${String.format("%.2f", res.mu)} kN.m",
                     "Max Shear Vu" to "${String.format("%.2f", res.vu)} kN",

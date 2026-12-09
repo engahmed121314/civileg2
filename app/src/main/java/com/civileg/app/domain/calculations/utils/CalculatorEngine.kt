@@ -11,6 +11,7 @@ import com.civileg.app.domain.calculations.fsT
 import com.civileg.app.domain.calculations.SlendernessClassifier
 import com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
+import com.civileg.app.domain.calculations.beam.BeamStrength
 import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
 import com.civileg.app.domain.calculations.aci.SteelWindEngine
 import com.civileg.app.domain.calculations.base.RetainingWallInput
@@ -211,7 +212,17 @@ class CalculatorEngine @Inject constructor(
         val shearCodeReview: @RawValue BeamShearCodeReview.Review? = null,
         val codeAcceptanceComplete: Boolean = false,
         /** Bent-up bars of a simply supported beam, placed by code rules; stirrups above are NOT reduced for them. */
-        val bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null
+        val bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null,
+        /**
+         * The concrete strength this design ran on, MPa: f'c = 0.8 fcu for ACI 318 and SBC 304, fcu/gamma_c for
+         * ECP 203, from BeamStrength, which the engines also call. The page and the exported report read it, so
+         * the strength a reader is shown is the one the design used.
+         *
+         * Null means the result did not record one: a result saved before this field existed, or one built by a
+         * page whose engine does not set it. Null prints nothing. It is never a default, because a printed
+         * strength the design never used is worse than a blank.
+         */
+        val designStrengthMpa: Double? = null
     ) : Parcelable
 
     @Parcelize
@@ -2446,6 +2457,7 @@ class CalculatorEngine @Inject constructor(
             steelWeight = totalSteelWeight,
             cost = cost,
             code = code,
+            designStrengthMpa = BeamStrength.designStrengthMpa(code, fcu),
             appliedMoment = mu,
             appliedShear = vu,
             supportType = supportType,
