@@ -461,14 +461,19 @@ class ECPAdvancedColumn : ColumnDesign {
         val mx0 = baseDesign.uniaxialMomentCapacity(fcu, fy, b, h, astProvided, Pu, fx.gammaC, fx.gammaS)
         val my0 = baseDesign.uniaxialMomentCapacity(fcu, fy, h, b, astProvided, Pu, fy2.gammaC, fy2.gammaS)
         val po = calculateAxialCapacity(fcu, fy, type, b * h, astProvided)
-        val alpha = EcpColumnRules.alphaN(if (po > 0) Pu / po else 1.0)
-        val factor = if (mx0 > 0 && my0 > 0) {
+        // Table 6-12-ج prints alpha_c at four load ratios and gives nothing between them, so the row at or below the
+        // ratio is used. A ratio the table does not cover fails the check instead of taking a value it does not print.
+        val alphaRow = EcpColumnRules.alphaC(if (po > 0) Pu / po else Double.POSITIVE_INFINITY)
+        val alpha = alphaRow?.alphaC
+        val factor = if (mx0 > 0 && my0 > 0 && alpha != null) {
             (abs(Mx) / mx0).pow(alpha) + (abs(My) / my0).pow(alpha)
-        } else 2.0   // Pu above the capacity of the section: the check fails
+        } else 2.0   // Pu above the capacity of the section, or a load ratio Table 6-12-ج does not cover: the check fails
+        val alphaText = if (alpha != null) "%.2f".format(alpha) + " (Table 6-12-ج, " + alphaRow!!.label + ")"
+                        else "not given by Table 6-12-ج for Pu/Po = " + (if (po > 0) "%.2f".format(Pu / po) else "no capacity")
         return BiaxialCheckResult(
             abs(Mx), abs(My), factor,
             factor <= 1.0,
-            String.format("ECP 203-2025 Eq 6-47 with Table 6-12-ج, alpha=%.2f, Mux0 %.1f, Muy0 %.1f kN.m at Pu %.0f kN, steel provided %.0f mm2; Eq 3-16-a/b gamma_c %.3f / %.3f, gamma_s %.3f / %.3f (x / y axis)", alpha, mx0, my0, Pu, astProvided, fx.gammaC, fy2.gammaC, fx.gammaS, fy2.gammaS)
+            String.format("ECP 203-2025 Eq 6-47 with Table 6-12-ج, alpha=%s, Mux0 %.1f, Muy0 %.1f kN.m at Pu %.0f kN, steel provided %.0f mm2; Eq 3-16-a/b gamma_c %.3f / %.3f, gamma_s %.3f / %.3f (x / y axis)", alphaText, mx0, my0, Pu, astProvided, fx.gammaC, fy2.gammaC, fx.gammaS, fy2.gammaS)
         )
     }
 
@@ -1142,10 +1147,13 @@ class ECPAdvancedColumn : ColumnDesign {
         // (Mux/Mnx)^α + (Muy/Mny)^α ≤ 1
         // α = 1.0 for Pu ≈ 0, α → 2.0 for Pu → P平衡
         // Accurate α based on Pu/Po ratio
-        // ECP 203-2025 Table 6-12-ج: alpha_n from the table, replaces the Hsu fit
-        val alphaEffective = EcpColumnRules.alphaN(if (Po > 0) Pu / Po else 0.0)
+        // ECP 203-2025 Table 6-12-c: alpha_n from the table, replaces the Hsu fit
+        val alphaRow2 = EcpColumnRules.alphaC(if (Po > 0) Pu / Po else Double.POSITIVE_INFINITY)
+        val alphaEffective = alphaRow2?.alphaC
+        val alphaEffectiveText = if (alphaEffective != null) "%.2f".format(alphaEffective)
+                                 else "not given by Table 6-12-ج for Pu/Po = " + (if (Po > 0) "%.2f".format(Pu / Po) else "no capacity")
 
-        val contourFactor = if (Mnx > 0 && Mny > 0) {
+        val contourFactor = if (Mnx > 0 && Mny > 0 && alphaEffective != null) {
             (abs(Mx) / Mnx).pow(alphaEffective) + (abs(My) / Mny).pow(alphaEffective)
         } else 0.0
 
@@ -1164,7 +1172,7 @@ class ECPAdvancedColumn : ColumnDesign {
 
         val formula = buildString {
             append("Bresler + Load Contour (ECP 203 Sec 4.2.6)\n")
-            append(String.format("α(Hsu) = %.2f, Contour factor = %.3f\n", alphaEffective, contourFactor))
+            append(String.format("α = %s, Contour factor = %.3f\n", alphaEffectiveText, contourFactor))
             if (breslerSafe != contourSafe) {
                 append(String.format("Bresler: %s, Contour: %s", 
                     if (breslerSafe) "✅" else "❌",
