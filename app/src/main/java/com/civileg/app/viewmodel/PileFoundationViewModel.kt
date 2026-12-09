@@ -252,8 +252,11 @@ class PileFoundationViewModel @Inject constructor(
                 // PILE-CHK-1: engine warnings (spacing, diameter, dragload) are notes, not failed checks with 0/0 values.
                 // The rows below are the real demand/capacity checks the engine uses for its verdict.
                 val safetyChecks = mutableListOf<GenericSafetyCheck>()
-                val loadPerPileKn = res.axialLoad / res.numberOfPiles
-                val axialDemandKn = loadPerPileKn + res.negativeSkinFriction
+                // PILE-LOAD-1: the engine's axial check is made on the governing pile plus its dragload
+                // (ECPPileFoundation: axialDemandPerPile = maxAxialOnPile) and the sheet prints that number.
+                // This row used the average, so the card could read green on a demand smaller than the one the
+                // verdict was computed from.
+                val axialDemandKn = PilePerPileLoads.of(res).designAxialKn
                 // PILE-02: same allowable the verdict uses: group capacity (block failure included) per pile.
                 val axialCapKn = res.groupResult.groupCapacity / res.numberOfPiles
                 safetyChecks.add(
