@@ -3885,4 +3885,5 @@
     <string name="beam_stirrup_branches">%1$d branches</string>
     <string name="steel_anchor_bolt_dia">Bolt diameter (mm)</string>
     <string name="steel_anchor_hole_dia">Hole diameter (mm)</string>
+    <string name="slab_no_design_produced">No design produced</string>
 </resources>
