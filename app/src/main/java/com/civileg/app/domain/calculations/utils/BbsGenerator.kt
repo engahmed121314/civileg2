@@ -633,12 +633,18 @@ object BbsGenerator {
      *
      * Wall steel is counted per wall face for all four walls (two faces), with a
      * 40d anchorage into the base; base steel is provided in both directions.
+     *
+     * The base bars are cut on the cover the tank was designed with, not on a value of this function's own: a schedule
+     * that cuts at 40 mm on a tank designed at 25 mm describes bars the design did not ask for.
      */
     fun generateTankBbs(
         mark: String,
         result: TankResult,
-        coverMm: Double = 40.0
+        // 0 = use the cover the tank was designed with (result.coverMm), so the schedule cannot disagree with the calc.
+        coverMmOverride: Double = 0.0
     ): List<BbsEntry> {
+        // 40.0 is the fallback for a design saved before TankResult recorded its cover, not a cover this generator chooses.
+        val coverMm = if (coverMmOverride > 0.0) coverMmOverride else result.coverMm.takeIf { it > 0.0 } ?: 40.0
         InputGuard.notBlank("memberMark", mark)
         require(!result.type.name.contains("CIRCULAR")) {
             "Bar schedule for circular tanks is not implemented (hoop and radial layouts are not modelled); no schedule is issued."

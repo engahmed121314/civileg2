@@ -537,6 +537,45 @@ class BbsGeneratorTest {
         assertTrue(entries.drop(1).all { it.count > 0 && it.totalWeightKg > 0.0 })
     }
 
+    private fun tankResultWithCover(cover: Double) = TankResult(
+        type = TankType.UNDERGROUND,
+        length = 4.0,
+        width = 3.0,
+        height = 2.5,
+        wallThickness = 0.25,
+        baseThickness = 0.30,
+        wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+        baseReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+        isSafe = true,
+        concreteVolume = 12.0,
+        steelWeight = 600.0,
+        cost = 0.0,
+        code = DesignCode.ECP,
+        coverMm = cover
+    )
+
+    @Test
+    fun `tank bbs cuts base bars on the cover the tank was designed with`() {
+        // 4000 - 2 x 25 = 3950 along the length; bars across the width = floor((3000 - 50) / 200) + 1 = 15.
+        val entries = BbsGenerator.generateTankBbs("T2", tankResultWithCover(25.0))
+        val base = entries.first { it.barMark == "02" }
+        assertEquals(3950.0, base.lengthA, 1e-6)
+        assertEquals(15, base.count)
+    }
+
+    @Test
+    fun `tank bbs keeps 40 mm only for a result that carries no cover`() {
+        // A design saved before TankResult recorded its cover: 4000 - 2 x 40 = 3920.
+        val entries = BbsGenerator.generateTankBbs("T3", tankResultWithCover(0.0))
+        assertEquals(3920.0, entries.first { it.barMark == "02" }.lengthA, 1e-6)
+    }
+
+    @Test
+    fun `tank bbs cover override wins over the recorded cover`() {
+        val entries = BbsGenerator.generateTankBbs("T4", tankResultWithCover(25.0), coverMmOverride = 50.0)
+        assertEquals(3900.0, entries.first { it.barMark == "02" }.lengthA, 1e-6)
+    }
+
     @Test
     fun `retaining wall bbs schedules stem and base per wall length`() {
         val result = RetainingWallResult(
