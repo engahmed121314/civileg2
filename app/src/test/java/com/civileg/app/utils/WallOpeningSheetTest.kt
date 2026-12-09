@@ -82,7 +82,9 @@ class WallOpeningSheetTest {
     @Test
     fun `the opening is drawn where the calculation put it, at its entered size`() {
         val dxf = render()
-        val wall = segs(dxf, "WALLS")
+        // The WALLS layer carries the elevation and the lintel section under it. The elevation is the part drawn at
+        // y >= 0 - the sheet puts the wall's base on the baseline - so the section's panel is not the wall's bottom.
+        val wall = segs(dxf, "WALLS").filter { it.y1 >= -1e-6 && it.y2 >= -1e-6 }
         val wallLeft = wall.minOf { minOf(it.x1, it.x2) }
         val wallBottom = wall.minOf { minOf(it.y1, it.y2) }
         val opening = segs(dxf, "OPENINGS")

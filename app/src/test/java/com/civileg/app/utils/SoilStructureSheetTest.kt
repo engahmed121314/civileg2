@@ -83,17 +83,21 @@ class SoilStructureSheetTest {
         val baseY = baselineY(dxf, poly)
         val rightX = poly.pts.maxOf { it.first }
         val leftX = poly.pts.minOf { it.first }
-        val right = poly.pts.filter { abs(it.first - rightX) < 1e-6 }.maxOf { it.second }
-        val left = poly.pts.filter { abs(it.first - leftX) < 1e-6 }.maxOf { it.second }
+        // The edge height is the corner furthest from the baseline, not the highest one: a negative q_min puts its
+        // corner below the baseline, and maxOf would then return the baseline point and read the dip as zero.
+        val right = poly.pts.filter { abs(it.first - rightX) < 1e-6 }.maxBy { abs(it.second - baseY) }.second
+        val left = poly.pts.filter { abs(it.first - leftX) < 1e-6 }.maxBy { abs(it.second - baseY) }.second
         return (right - baseY) to (left - baseY)
     }
 
     private fun allowLineY(dxf: String, poly: DxfLayoutLint.Poly): Double {
         val baseY = baselineY(dxf, poly)
+        // The lowest line above the baseline: the reference line sits just over the q_max bar. maxOf here picked the
+        // plan's L dimension at the top of the sheet, which spans the same x range.
         return DxfLayoutLint.parse(dxf).lines.filter {
             it.layer == OfficeLayers.nameOf("DIMENSIONS") && abs(it.y1 - it.y2) < 1e-6 && it.y1 > baseY + 1e-6 &&
                 it.x1 <= poly.box.x0 + 1e-6 && it.x2 >= poly.box.x1 - 1e-6
-        }.maxOf { it.y1 }
+        }.minOf { it.y1 }
     }
 
     @Test
@@ -167,7 +171,11 @@ class SoilStructureSheetTest {
         val t = texts(render())
         assertTrue("footing thickness", t.contains("h = 600"))
         assertTrue("embedment depth", t.contains("D = 1500"))
-        assertTrue("the header line repeats the entered footing", t.any { it == "FOOTING 2500 x 2000 x 600 mm, EMBEDMENT 1500 mm" })
+        // The header is wrapped to the notes column, so it is read as the column reads it: the lines in order.
+        assertTrue(
+            "the header line repeats the entered footing",
+            t.joinToString(" ").contains("FOOTING 2500 x 2000 x 600 mm, EMBEDMENT 1500 mm")
+        )
     }
 
     // ── The plan ─────────────────────────────────────────────────────────────
