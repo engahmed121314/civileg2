@@ -351,6 +351,14 @@ class PageArtifactTest {
     private fun dxfButtonMissing(k: SampleKit, name: String, button: SemanticsMatcher): Boolean {
         rule.waitForIdle()
         if (rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) return false
+        // Scroll before concluding the control is absent. The DXF control lives on the drawing card, which
+        // sits below the form on every page that has one, so a check that only looks at what is composed
+        // reads a control below the fold as a control that is not there. Run 48305237486 is the case this is
+        // written for: flat_slab was reported as having no export button while FlatSlabScreen passes
+        // onExportDxf to InteractiveDrawingScreen, which renders the button whenever it is non-null.
+        runCatching { k.scrollTo(button) }
+        rule.waitForIdle()
+        if (rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) return false
         k.write(name + ".txt",
             "file=none\nreason=the page offers no export button, and its contract still asks for " + name + "\n"
         )
