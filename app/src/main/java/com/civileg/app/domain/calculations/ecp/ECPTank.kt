@@ -629,8 +629,13 @@ class ECPTank : TankDesign {
     /**
      * ECP 203-2025 Table 6-14, minimum percentage of vertical wall reinforcement, bending row.
      * The print's three columns are fy = 240, fy >= 350 with fcu >= 40, fy >= 350 with fcu <= 30, and the row gives the
-     * tension-face value: 0.25 %, 0.15 %, 0.18 %. A grade between 240 and 350 takes the mild column (onerous): an app
+     * tension-face value: 0.25 %, 0.18 %, 0.15 %. A grade between 240 and 350 takes the mild column (onerous): an app
      * decision, the print has no column for it.
+     *
+     * The clause behind this table states the same numbers for 30 < fcu < 40 as a linear relation between 0.15 and 0.18;
+     * this function still steps at fcu 40. The face minimum cannot reach that step today, because half of the 0.40 % the
+     * bending row's footnote requires of the two faces is 0.20 % and governs first, so the step is recorded here rather
+     * than changed without a decision.
      */
     internal fun table614TensionFace(fy: Double, fcu: Double): Double = when {
         // Bending row of the table, read off the print at 15x with each header above its own value: fy = 240 gives 0.25,
