@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.base.TankType
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType as EngTankType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -177,5 +178,25 @@ class ECPTankHandCheckTest {
             e.rhoMinSection3(200.0) < e.rhoMinSection3(400.0) &&
                 e.rhoMinSection3(400.0) < e.rhoMinSection3(600.0)
         )
+    }
+
+    @Test fun baseBottomMinimumIsItem2s015AtEveryThickness() {
+        // Clause 4-3-2-7 item هـ-2 gives the bottom face of a base cast on the ground 0.15 per cent of b.t at every
+        // thickness, while item هـ-1's ramp gives the face that carries the support moment its thickness-dependent
+        // minimum. Two rules, not one. The dashed 0.25 per cent line drawn on the same chart is a third rule and is not
+        // used on this base: if a slab-on-ground minimum is ever needed it gets its own case and its own constant, never
+        // this one, and never the ramp.
+        val e = ECPTank()
+        assertEquals("0.15% of b.t, the same at every thickness", 0.0015, ECPTank.BASE_BOTTOM_RHO_MIN, 1e-12)
+
+        // A base deep enough that the ramp would read 0.30% still takes 0.15% on its bottom face.
+        val deep = e.calculateTank(10000.0, 10000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
+        val note = deep.baseReinforcement.codeNotes.firstOrNull { it.startsWith("Base minimum steel:") }
+        assertNotNull("the base must say which face governs and at what ratio", note)
+        assertTrue(
+            "at 625 mm the bottom face still reads item هـ-2's 0.15%, not the ramp's 0.30%: $note",
+            note!!.contains("bottom face") && note.contains("item 2") && note.contains("0.15%")
+        )
+        assertFalse("the ramp's value must not reach the bottom face: $note", note.contains("0.300%"))
     }
 }
