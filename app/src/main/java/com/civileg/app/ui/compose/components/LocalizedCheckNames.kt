@@ -138,15 +138,34 @@ private val checkReasonPrefixes: List<Pair<String, Int>> = listOf(
 )
 
 /**
- * The Arabic twin of an engine's reason, for the card that prints it. A reason that is not listed comes back as the
- * engine wrote it, so a new engine sentence shows in English rather than vanishing from the card.
+ * The translation of an engine reason, as the resource to show and the trailing token the engine put after it (a stair
+ * type, say). Null when the sentence has no entry: a miss is a gap to fill, and CheckRowReasonTranslationTest fails on
+ * it for every reason the engines produce rather than letting an English sentence reach an Arabic screen.
+ *
+ * Not a composable, so a test can enumerate the engines' reasons against it.
+ */
+internal fun checkReasonTranslation(reason: String): Pair<Int, String>? {
+    checkReasonResources[reason]?.let { return it to "" }
+    val prefix = checkReasonPrefixes.firstOrNull { reason.startsWith(it.first) } ?: return null
+    return prefix.second to reason.removePrefix(prefix.first)
+}
+
+/**
+ * The Arabic twin of an engine's reason, for the card that prints it.
+ *
+ * A reason with no entry prints no sentence at all on an Arabic screen: the card keeps its لم يُحسب label and says
+ * nothing more. English inside the Arabic screen is the defect this exists to remove, so the miss is never papered
+ * over with the engine's English; CheckRowReasonTranslationTest is what makes the gap visible. On an English screen
+ * the engine's sentence is already the right language and is shown as written.
  */
 @Composable
 fun localizedCheckReason(reason: String): String {
-    checkReasonResources[reason]?.let { return stringResource(it) }
-    val prefix = checkReasonPrefixes.firstOrNull { reason.startsWith(it.first) }
-    if (prefix != null) return stringResource(prefix.second) + " " + reason.removePrefix(prefix.first)
-    return reason
+    val translation = checkReasonTranslation(reason)
+    if (translation != null) {
+        val suffix = translation.second
+        return if (suffix.isBlank()) stringResource(translation.first) else stringResource(translation.first) + " " + suffix
+    }
+    return if (androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar") "" else reason
 }
 
 /**
