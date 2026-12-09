@@ -181,6 +181,8 @@ class SlabViewModel @Inject constructor(
             else "Cover ${engineCover.toInt()} mm is the value used in the calculation"
             return com.civileg.app.utils.ElementDxfDrawings.slabSheet(
                 title = "SLAB ${inputs.type.displayNameEn}",
+                // The page's code, not an inference from the strength fields: the sheet read fcCylMpa > 0 as SBC.
+                code = res.code,
                 // The calc designs the SHORT span as the main direction whatever order the user typed the spans in.
                 lxMm = minOf(inputs.lx, inputs.ly) * 1000.0,
                 lyMm = maxOf(inputs.lx, inputs.ly) * 1000.0,

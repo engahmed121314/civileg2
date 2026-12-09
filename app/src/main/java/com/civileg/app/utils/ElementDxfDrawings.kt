@@ -2,6 +2,7 @@ package com.civileg.app.utils
 
 import com.civileg.app.domain.calculations.column.ColumnBarPlacement
 import com.civileg.app.domain.calculations.utils.BeamSteelTakeoff
+import com.civileg.app.domain.entities.DesignCode
 
 /**
  * ElementDxfDrawings — data-driven [DxfDrawable] factories for structural elements.
@@ -761,7 +762,10 @@ object ElementDxfDrawings {
         /** Shared slab detailing groups with their code context. When both are set the panel renders the
          * shared helper's scheduled lists (stock splits, laps, cranks); null/null keeps the geometric schedule. */
         slabGroups: List<com.civileg.app.domain.calculations.detailing.SlabBarDetailing.Group>? = null,
-        slabCtx: com.civileg.app.domain.calculations.detailing.SlabBarDetailing.CodeContext? = null
+        slabCtx: com.civileg.app.domain.calculations.detailing.SlabBarDetailing.CodeContext? = null,
+        /** The code the page designed this slab to. Required: the sheet used to infer it from fcCylMpa, which made
+         * every ACI slab an SBC one on the stock and lap branch. */
+        code: DesignCode
     ): DxfDrawable = DxfDrawable { ex ->
         require(lxMm > 0 && lyMm > 0 && thicknessMm > 0 && mainDiaMm > 0 && mainSpacingMm > 0)
         val sec = if (secDiaMm > 0.0 && secSpacingMm > 0.0) secDiaMm else mainDiaMm
@@ -849,20 +853,35 @@ object ElementDxfDrawings {
         if (slabPlan != null && slabGroups != null && slabCtx != null) {
             shapes += scheduledShapes(slabPlan, slabGroups, slabCtx, mapOf("1" to spM, "2" to spS, "3" to topSpacingMm, "4" to topSpacingMm))
         } else {
-            // ECP pages pass cube fcu with fcCylMpa = 0 (see the fcCylMpa doc): the ECP path splits bars longer than
-            // the 12 m stock with ECP lap splices and prints the segment line; the f'c path (SBC/ACI) is unchanged.
-            val slabCode = if (fcCylMpa <= 0.0) "ECP" else "SBC"
-            val wire1 = Detailing.ecpStockWire(slabCode, "1", lenMain, mainDiaMm, fyMpa, fcuMpa, false)
-            val wire2 = Detailing.ecpStockWire(slabCode, "2", lenSec, sec, fyMpa, fcuMpa, false)
-            shapes += BarShape("1", listOf(0.0 to 0.0, lenMain to 0.0), mainDiaMm, spM, nMain, cutMm = wire1.first?.totalCutMm ?: Detailing.withLaps(lenMain, mainDiaMm, fyMpa, fcCylMpa, false).first, stock = wire1.first, basis = listOfNotNull(wire1.second))
-            shapes += BarShape("2", listOf(0.0 to 0.0, lenSec to 0.0), sec, spS, nSec, cutMm = wire2.first?.totalCutMm ?: Detailing.withLaps(lenSec, sec, fyMpa, fcCylMpa, false).first, stock = wire2.first, basis = listOfNotNull(wire2.second))
+            // The design code comes from the page. It used to be inferred on this line from fcCylMpa, which turned
+            // every ACI slab into "SBC" on the stock and lap branch. The split only needs ECP against the f'c codes,
+            // because ACI and SBC take the same Class B splice (25.4.2 / 25.5.2.1).
+            val isEcp = code == DesignCode.ECP
+            val stockCode = if (isEcp) "ECP" else "SBC"
+            // An ECP bar takes an ECP lap or none. The SBC/ACI Class B formula is not a fallback for a code that did
+            // not write it, so where the ECP lap cannot be computed the bar keeps its clear length and the schedule
+            // says why, instead of printing another code's splice.
+            fun noEcpLap(mark: String, required: Double, wire: Pair<Detailing.StockSplit?, String?>): String? {
+                if (!isEcp || required <= Detailing.STOCK_MM || wire.first != null || wire.second != null) return null
+                val missing = ArrayList<String>()
+                if (fcuMpa <= 0.0) missing += "fcu"
+                if (fyMpa <= 0.0) missing += "fy"
+                val why = if (missing.isEmpty()) "THE ECP LAP IS NOT SHORTER THAN THE 12 m STOCK"
+                else missing.joinToString(" AND ") + " NOT SUPPLIED, AND THE ECP LAP NEEDS " + (if (missing.size == 2) "BOTH" else "IT")
+                return "MARK " + mark + ": BAR " + Math.round(required) + " mm LONGER THAN THE 12 m STOCK; " +
+                    "ECP LAP SPLICE NOT COMPUTED: " + why + ". NO SEGMENTATION DRAWN"
+            }
+            val wire1 = Detailing.ecpStockWire(stockCode, "1", lenMain, mainDiaMm, fyMpa, fcuMpa, false)
+            val wire2 = Detailing.ecpStockWire(stockCode, "2", lenSec, sec, fyMpa, fcuMpa, false)
+            shapes += BarShape("1", listOf(0.0 to 0.0, lenMain to 0.0), mainDiaMm, spM, nMain, cutMm = wire1.first?.totalCutMm ?: if (isEcp) lenMain else Detailing.withLaps(lenMain, mainDiaMm, fyMpa, fcCylMpa, false).first, stock = wire1.first, basis = listOfNotNull(wire1.second, noEcpLap("1", lenMain, wire1)))
+            shapes += BarShape("2", listOf(0.0 to 0.0, lenSec to 0.0), sec, spS, nSec, cutMm = wire2.first?.totalCutMm ?: if (isEcp) lenSec else Detailing.withLaps(lenSec, sec, fyMpa, fcCylMpa, false).first, stock = wire2.first, basis = listOfNotNull(wire2.second, noEcpLap("2", lenSec, wire2)))
             if (hasTop) {
                 val nTop3 = kotlin.math.floor((lyMm - 2.0 * coverMm) / topSpacingMm).toInt() + 1
                 val nTop4 = kotlin.math.floor((lxMm - 2.0 * coverMm) / topSpacingMm).toInt() + 1
-                val wire3 = Detailing.ecpStockWire(slabCode, "3", lenMain, topDiaMm, fyMpa, fcuMpa, false)
-                val wire4 = Detailing.ecpStockWire(slabCode, "4", lenSec, topDiaMm, fyMpa, fcuMpa, false)
-                shapes += BarShape("3", listOf(0.0 to 0.0, lenMain to 0.0), topDiaMm, topSpacingMm, nTop3, cutMm = wire3.first?.totalCutMm ?: Detailing.withLaps(lenMain, topDiaMm, fyMpa, fcCylMpa, false).first, stock = wire3.first, basis = listOfNotNull(wire3.second))
-                shapes += BarShape("4", listOf(0.0 to 0.0, lenSec to 0.0), topDiaMm, topSpacingMm, nTop4, cutMm = wire4.first?.totalCutMm ?: Detailing.withLaps(lenSec, topDiaMm, fyMpa, fcCylMpa, false).first, stock = wire4.first, basis = listOfNotNull(wire4.second))
+                val wire3 = Detailing.ecpStockWire(stockCode, "3", lenMain, topDiaMm, fyMpa, fcuMpa, false)
+                val wire4 = Detailing.ecpStockWire(stockCode, "4", lenSec, topDiaMm, fyMpa, fcuMpa, false)
+                shapes += BarShape("3", listOf(0.0 to 0.0, lenMain to 0.0), topDiaMm, topSpacingMm, nTop3, cutMm = wire3.first?.totalCutMm ?: if (isEcp) lenMain else Detailing.withLaps(lenMain, topDiaMm, fyMpa, fcCylMpa, false).first, stock = wire3.first, basis = listOfNotNull(wire3.second, noEcpLap("3", lenMain, wire3)))
+                shapes += BarShape("4", listOf(0.0 to 0.0, lenSec to 0.0), topDiaMm, topSpacingMm, nTop4, cutMm = wire4.first?.totalCutMm ?: if (isEcp) lenSec else Detailing.withLaps(lenSec, topDiaMm, fyMpa, fcCylMpa, false).first, stock = wire4.first, basis = listOfNotNull(wire4.second, noEcpLap("4", lenSec, wire4)))
             }
         }
         barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
