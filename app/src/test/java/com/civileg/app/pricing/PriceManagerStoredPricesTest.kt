@@ -71,6 +71,14 @@ class PriceManagerStoredPricesTest {
         assertEquals("{second bad", prefs.getString("material_prices_unreadable", null))
     }
 
+    @Test fun aMissingCategoryStaysMissingAfterASaveThatDoesNotTouchIt() {
+        store(JSONObject().put("conc_c25", entry(1111.0, category = null)).put("steel_16", entry(2222.0)))
+        PriceManager.updatePrice(context, "steel_16", 2300.0)
+        val conc = stored().getJSONObject("conc_c25")
+        assertFalse(conc.has("category"))
+        assertEquals(1111.0, conc.getDouble("price"), 0.0)
+    }
+
     @Test fun aMissingCategoryKeepsThePriceToo() {
         store(JSONObject().put("conc_c25", entry(1111.0, category = null)))
         assertEquals(1111.0, PriceManager.getAllPrices(context).getValue("conc_c25").price, 0.0)

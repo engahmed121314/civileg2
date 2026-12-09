@@ -23,7 +23,9 @@ data class MaterialPrice(
      * OTHER for grouping; a save writes this text back verbatim, so a later build that knows the category reads what
      * the user chose. The one place the in-memory value and the stored value are allowed to differ.
      */
-    val storedCategory: String? = null
+    val storedCategory: String? = null,
+    /** True when the stored entry had no category key. [category] reads OTHER, and a save leaves the key absent. */
+    val categoryAbsent: Boolean = false
 )
 
 enum class MaterialCategory {
@@ -161,7 +163,8 @@ object PriceManager {
             lastUpdated = obj.getLong("lastUpdated"),
             storedCategory = obj.optString("category", "").takeIf { raw ->
                 raw.isNotEmpty() && runCatching { MaterialCategory.valueOf(raw) }.isFailure
-            }
+            },
+            categoryAbsent = !obj.has("category")
         )
     } catch (e: Exception) {
         null
@@ -240,7 +243,8 @@ object PriceManager {
                 put("unit", price.unit)
                 put("unitAr", price.unitAr)
                 put("price", price.price)
-                put("category", price.storedCategory ?: price.category.name)
+                // Absent stays absent: OTHER here would record a choice the user never made.
+                if (!price.categoryAbsent) put("category", price.storedCategory ?: price.category.name)
                 put("lastUpdated", price.lastUpdated)
             }
             json.put(id, obj)
