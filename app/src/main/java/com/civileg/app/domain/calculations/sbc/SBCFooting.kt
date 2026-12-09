@@ -39,6 +39,14 @@ class SBCFooting : FootingDesign {
         InputGuard.notNull("loadCombination", loadCombination)
         InputGuard.notNull("constraints", constraints)
 
+        // Moments cannot be combined with an entered service load. The entered dead and live give a ratio that is
+        // grounded for the axial load and ungrounded for the moment: nobody entered the moment's load mix, so scaling
+        // the moment by the load's ratio is an assumption wearing a conversion's clothes. Refused rather than
+        // approximated, because a plausible moment is worse than a missing one.
+        require(serviceAxialLoad == null || (momentX == 0.0 && momentY == 0.0)) {
+            "Moments are not supported together with an entered service load: the service and factored moment components are not available, and dividing by a load factor is not a grounded conversion."
+        }
+
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         
