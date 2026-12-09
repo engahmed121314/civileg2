@@ -1401,6 +1401,7 @@
     <string name="footing_rebar_options">خيارات الحديد</string>
     <string name="footing_bar_diameter">القطر (مم)</string>
     <string name="footing_bar_spacing">المسافة (مم)</string>
+    <string name="footing_rebar_selected">التسليح</string>
     <string name="footing_design_now">تصميم القاعدة الآن</string>
     <string name="slab_results">نتائج التصميم</string>
     <string name="footing_safe_economical">آمن واقتصادي</string>
@@ -3836,7 +3837,7 @@
     <!-- بطاقة الأمان: الفحص الذي لم يُحسب يذكر سببه (ما ينقص أو أي بند لم يُقرأ)، ولا يُطبع حكم مجرد. -->
     <string name="check_did_not_run">لم يُحسب:</string>
     <string name="seismic_not_assessed">لم تُقيَّم في هذه الصفحة</string>
-    <string name="check_not_assessed">غير مُقيَّم</string>
+    <string name="check_not_assessed">غير محسوب</string>
     <string name="check_no_reason">لم يُسجَّل سبب لهذا الفحص، ولا يُذكر له بند من الكود المختار</string>
     <!-- Quantities page: the imported price table and the priced estimate -->
     <string name="boqws_import_price">استيراد جدول الأسعار</string>
