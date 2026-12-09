@@ -11,6 +11,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * One slab saved twice leaves one Design row, so the BOQ, ProjectSummary and the design count each see it once; two
@@ -20,6 +23,8 @@ import org.junit.Test
  * sums concreteVolume, steelWeight and cost over them, and the design count is their size). The ViewModels themselves
  * are not exercised here.
  */
+@RunWith(RobolectricTestRunner::class) // org.json is a throwing stub on the plain JVM unit-test classpath
+@Config(sdk = [34]) // Robolectric here supports up to SDK 35; the app targets 36
 class SlabRowInPlaceTest {
 
     private lateinit var designDao: FakeDesignDao
