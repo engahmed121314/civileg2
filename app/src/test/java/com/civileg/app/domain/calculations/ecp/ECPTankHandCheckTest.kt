@@ -216,6 +216,24 @@ class ECPTankHandCheckTest {
         assertTrue(sp.isSafe)
     }
 
+    /** The 6-5-2-2 total is a floor on the required hoop area, not only a row reported beside it. */
+    @Test fun circularHoopMinimumIsTheClauseTotal() {
+        val e = ECPTank()
+        assertEquals(0.30, e.horizontalTotalMin(240.0) * 100, 1e-12)
+        assertEquals(0.25, e.horizontalTotalMin(420.0) * 100, 1e-12)
+        // Same tank as the row above: b·t = 1000 x 350, and clause 6-5-2-2 asks 0.25 per cent of it at fy >= 350 as one
+        // total for the wall, not a value per face. The ring tension asks for more here, so the floor is pinned where it
+        // is a floor: the required total never falls below the clause total.
+        val c = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
+        val floorTotal = 0.0025 * 1000.0 * 350.0
+        assertTrue(
+            "required hoop total ${c.wallReinforcement.astRequired} is below the clause total $floorTotal",
+            c.wallReinforcement.astRequired >= floorTotal - 1e-9
+        )
+        assertTrue(c.wallReinforcement.codeNotes.any { it.contains("no separate minimum for the hoop") })
+        assertTrue(c.wallReinforcement.codeNotes.any { it.contains("الحد الأدنى لحديد الحلقات") })
+    }
+
     @Test fun circularIsNeverUnqualifiedSafe() {
         val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.CIRCULAR_GROUND)
         assertFalse(res.assessmentComplete)

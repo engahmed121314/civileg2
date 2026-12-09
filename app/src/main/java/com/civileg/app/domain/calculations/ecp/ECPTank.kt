@@ -440,7 +440,16 @@ class ECPTank : TankDesign {
         // the two faces is not less than 0.40 %. Hoop bars are the horizontal direction and keep the 4-3-2-7 basis.
         val rhoVertFace = rhoMinWallVerticalFace(wallThickness, fy, fcu)
         val asVertMinFace = rhoVertFace * b * wallThickness
-        asHoopRequired = max(asHoopRequired, 2.0 * rhoMinSection3(wallThickness) * b * wallThickness)
+        // The hoop minimum, as the clause prints it: one TOTAL for the wall's horizontal steel, 0.30 % of the gross section
+        // at fy 240 and 0.25 % at fy >= 350 (ECP 203-2025 clause 6-5-2-2, «التسليح الأفقي»), with the 4-3-2-7 band still
+        // applying to each of the two faces. Table 6-14 is titled for the VERTICAL steel of walls and prints no horizontal
+        // value, so it is not the authority here. The clause states no separate hoop minimum, so this total is the floor;
+        // where the ring tension asks for more, the design value governs.
+        val asHoopTotalMin = max(
+            horizontalTotalMin(fy) * b * wallThickness,
+            2.0 * rhoMinSection3(wallThickness) * b * wallThickness
+        )
+        asHoopRequired = max(asHoopRequired, asHoopTotalMin)
         asVerticalRequired = max(asVerticalRequired, asVertMinFace)
 
         // اختيار الأسياخ العمودية
@@ -449,8 +458,9 @@ class ECPTank : TankDesign {
         val vertBarsPerMeter = ceil(1000.0 / vertSpacing).toInt()
         val asVertProvided = (1000.0 / vertSpacing) * vertBarArea
 
-        // Two layers (inside and outside face). No clause read states how hoop tension steel is distributed between the
-        // faces, so the required total is split equally: an app decision with no clause behind it. Each layer is chosen alone.
+        // Two layers (inside and outside face). The clause prints one total and says nothing about layers: placing the
+        // steel on two faces is a detailing consequence of that total, and splitting it equally between them is an app
+        // decision with no clause behind it. Each layer is chosen alone.
         // ECP 203-2025 clause 6-5-2-2 governs these bars as the horizontal direction: the diameter is not less than 0.25 x
         // the vertical bar diameter and not less than 8 mm, and the spacing is not more than 15 x the vertical bar diameter
         // or 200 mm, whichever is smaller. Both are applied to the chosen bars, and the two layers are checked against the
@@ -468,7 +478,7 @@ class ECPTank : TankDesign {
         safetyChecks.add(TankSafetyCheck(
             "Wall Hoop Steel, Two Layers", rhoHoopTotal * 100.0, horizontalTotalMin(fy) * 100.0, "%",
             rhoHoopTotal >= horizontalTotalMin(fy) - 1e-9,
-            "ECP 203-2025 clause 6-5-2-2: total horizontal steel of the wall not less than 0.25% (fy >= 350) or 0.30% (fy 240) of b·t",
+            "ECP 203-2025 clause 6-5-2-2: total horizontal steel of the wall not less than 0.25% (fy >= 350) or 0.30% (fy 240) of b·t, the printed total used as the floor because the code prints no separate hoop minimum",
             direction = CheckDirection.MINIMUM
         ))
         safetyChecks.add(TankSafetyCheck(
@@ -492,7 +502,9 @@ class ECPTank : TankDesign {
         codeNotes.add("ECP 203-2025: hoop tension, loads per §3-2-1-1 Eq 3-3 note (printed 3-3); min steel clause 4-3-2-7 item 1; crack per Table 4-15 (printed 4-74)")
         codeNotes.add("Max Hoop Tension T = γw×H×R = ${String.format("%.1f", maxHoopTension)} kN/m")
         codeNotes.add("Hoop, two layers (inside and outside face), each: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm = ${"%.3f".format(asHoopLayer / (b * wallThickness) * 100)}%; both layers ${"%.3f".format(rhoHoopTotal * 100)}% of b·t (ECP 203-2025 clause 6-5-2-2: total not less than ${"%.2f".format(horizontalTotalMin(fy) * 100)}%, diameter not less than ${hoopDiaMin.toInt()} mm, spacing not more than ${hoopSpacingCap.toInt()} mm)")
-        codeNotes.add("The required hoop area is split equally between the two faces. This is an app decision: no clause read states how hoop tension steel is distributed between the two faces.")
+        codeNotes.add("Hoop minimum: ECP 203-2025 clause 6-5-2-2 «التسليح الأفقي» prints one total for the wall's horizontal steel - 0.30% of the gross section at fy 240, 0.25% at fy >= 350 - and the code prints no separate minimum for the hoop of a circular wall, so this clause is used as the floor. Table 6-14 is the vertical steel of walls and gives no horizontal value. Where the ring tension asks for more, the design value governs.")
+        codeNotes.add("الحد الأدنى لحديد الحلقات: البند ٦-٥-٢-٢ «التسليح الأفقي» يعطي نسبة كلية لتسليح الحائط الأفقي (٠.٣٠٪ عند fy 240 و٠.٢٥٪ عند fy ≥ 350)، ولا يعطي الكود حداً أدنى مستقلاً لحلقات الحائط الدائري، فيُستخدم هذا البند كحد أدنى. والجدول ٦-١٤ خاص بالتسليح الرأسي ولا يعطي قيمة أفقية. وإذا طلب شد الحلقة أكثر من ذلك يحكم التصميم.")
+        codeNotes.add("The clause prints one total for the wall's horizontal steel; the two layers are a detailing consequence of it, and splitting that total equally between the faces is an app decision: no clause read states how hoop tension steel is distributed between the two faces.")
         codeNotes.add("حديد الحلقات في طبقتين (الوجه الداخلي والخارجي)، كل طبقة: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm")
         codeNotes.add("المساحة الحلقية المطلوبة مقسومة بالتساوي بين الوجهين. هذا قرار من التطبيق: لم يُقرأ بند ينص على توزيع حديد شد الحلقات بين الوجهين")
         codeNotes.add("Vertical, each face: ${vertBarsPerMeter}Ø${vertBarDia.toInt()} @ ${vertSpacing.toInt()}mm = ${"%.3f".format(asVertProvided / (b * wallThickness) * 100)}%; minimum for the face ${"%.3f".format(rhoVertFace * 100)}% (ECP 203-2025 Table 6-14 bending row)")
