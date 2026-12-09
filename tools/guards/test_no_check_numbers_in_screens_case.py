@@ -55,6 +55,27 @@ fun text(v: Double, l: Double) = checkNumbers(v, l, "kPa")
 private fun SafetyCheckRow(check: Any) {
 }
 ''', 1),
+    ("a screen that declares its own check type", '''package com.civileg.app.ui.compose.screens
+
+private data class UiCheck(val name: String, val passed: Boolean)
+''', 1),
+    ("a screen composable that takes a check type", '''package com.civileg.app.ui.compose.screens
+
+@Composable
+fun ChecksCard(checks: List<DeepBeamCheck>) {
+}
+''', 1),
+    ("a call site passing the old arguments over several lines", '''package com.civileg.app.ui.compose.screens
+
+fun rows(checks: List<Any>) {
+    checks.forEach { check ->
+        SafetyCheckRow(
+            label = check.name,
+            passed = check.passed
+        )
+    }
+}
+''', 1),
     ("a call site still passing the old two-state arguments", '''package com.civileg.app.ui.compose.screens
 
 fun rows(checks: List<Any>) {
