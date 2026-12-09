@@ -1,6 +1,8 @@
 package com.civileg.app.ui.compose.components
 
 import com.civileg.app.domain.calculations.aci.ACIStaircase
+import com.civileg.app.domain.calculations.aci.NO_MN_RATIO
+import com.civileg.app.domain.calculations.aci.NO_PN_RATIO
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.calculations.base.StairType
 import com.civileg.app.domain.calculations.base.StaircaseDesign
@@ -41,6 +43,14 @@ class CheckRowReasonTranslationTest {
      * they can never be map entries. The engines write them with fsT, which already follows the device locale: an
      * Arabic sentence is not a miss, and the map's miss rule must not blank it.
      */
+    @Test
+    fun `the shear wall reasons for a capacity that is not positive have an Arabic twin`() {
+        // Both are arithmetic, not a code claim: the section gave no positive capacity, so there is no ratio. They
+        // are constants rather than built sentences, so the sweep below would not reach them.
+        assertNotNull(checkReasonTranslation(NO_MN_RATIO))
+        assertNotNull(checkReasonTranslation(NO_PN_RATIO))
+    }
+
     @Test
     fun `an Arabic reason is not a translation miss`() {
         val arabic = "لم يُحسب: الطريقة التجريبية (ECP 203-2025 6-2-5-5-a) غير قابلة للتطبيق"

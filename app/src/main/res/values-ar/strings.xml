@@ -3900,6 +3900,8 @@
     <string name="stp_service_load_area">حمل الخدمة ومساحة القاعدة</string>
     <string name="st_flex_basis_line" formatted="false">فحص انحناء واحد (%1$s)، وليس نسبة استغلال أو قبولًا للتصميم كله.</string>
     <string name="chk_reason_st_model_implemented">النموذج التحليلي المُنفَّذ هو الحالة المُعلنة</string>
+    <string name="chk_reason_sw_no_mn_ratio">φMn خرج غير موجب للمقطع المُدخل، فلا توجد نسبة Mu / φMn</string>
+    <string name="chk_reason_sw_no_pn_ratio">φPn خرج غير موجب للمقطع المُدخل، فلا توجد نسبة Pu / φPn</string>
     <string name="chk_reason_st_no_support">لا يوجد شرط استناد مُعلن: القلبة تُحلَّل بسيطة الاستناد (M = wL²/8) ولا يُعتمد أي تقييد، فهو التصميم الآمن لعزم البحر.</string>
     <string name="chk_reason_st_no_restraint_designed">لا يُعتمد أي تقييد: كل قلبة تُحلَّل بسيطة الاستناد (M = wL²/8)، وبلاطة البسطة تُصمَّم منفصلة.</string>
     <string name="chk_reason_st_no_restraint_not_designed">لا يُعتمد أي تقييد: كل قلبة تُحلَّل بسيطة الاستناد (M = wL²/8)، وبلاطة البسطة لا تُصمَّم في هذا المسار.</string>

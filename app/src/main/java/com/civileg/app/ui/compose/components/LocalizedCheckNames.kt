@@ -3,6 +3,8 @@ package com.civileg.app.ui.compose.components
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.R
+import com.civileg.app.domain.calculations.aci.NO_MN_RATIO
+import com.civileg.app.domain.calculations.aci.NO_PN_RATIO
 import com.civileg.app.domain.calculations.base.STAIR_CONTINUITY_REFUSAL
 
 /**
@@ -128,7 +130,10 @@ private val checkReasonResources: Map<String, Int> = mapOf(
         "designed on its own" to R.string.chk_reason_st_no_restraint_designed,
     "No restraint is credited: each flight is analysed simply supported (M = wL²/8); the landing slab is not " +
         "designed in this lane" to R.string.chk_reason_st_no_restraint_not_designed,
-    STAIR_CONTINUITY_REFUSAL to R.string.chk_reason_st_continuity_refused
+    STAIR_CONTINUITY_REFUSAL to R.string.chk_reason_st_continuity_refused,
+    // Shear wall: a capacity that came out not positive leaves no ratio to report. Arithmetic, not a code claim.
+    NO_MN_RATIO to R.string.chk_reason_sw_no_mn_ratio,
+    NO_PN_RATIO to R.string.chk_reason_sw_no_pn_ratio
 )
 
 /** "No analysis model is implemented for SPIRAL": the sentence is translated, the stair type keeps the engine's name. */
