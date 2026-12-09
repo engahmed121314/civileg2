@@ -61,7 +61,6 @@ class WindLoadViewModel @Inject constructor(
     val buildingShape = MutableLiveData(BuildingShape.RECTANGULAR)
     val roofType = MutableLiveData(RoofType.FLAT)
     val roofSlope = MutableLiveData("0.0")
-    val importanceFactor = MutableLiveData("1.0")
     val topographyFactor = MutableLiveData("1.0")
     val numberOfFloors = MutableLiveData("5")
     val openingsInWindward = MutableLiveData(false)
@@ -99,7 +98,6 @@ class WindLoadViewModel @Inject constructor(
         InputGuard.positive("buildingHeight", buildingHeight.value?.toDoubleOrNull() ?: 20.0)
         InputGuard.positive("buildingWidth", buildingWidth.value?.toDoubleOrNull() ?: 15.0)
         InputGuard.positive("buildingDepth", buildingDepth.value?.toDoubleOrNull() ?: 10.0)
-        InputGuard.positive("importanceFactor", importanceFactor.value?.toDoubleOrNull() ?: 1.0)
         InputGuard.positive("topographyFactor", topographyFactor.value?.toDoubleOrNull() ?: 1.0)
         InputGuard.positive("numberOfFloors", numberOfFloors.value?.toIntOrNull() ?: 5)
         InputGuard.positive("naturalFrequency", naturalFrequency.value?.toDoubleOrNull() ?: 1.0)
@@ -115,7 +113,6 @@ class WindLoadViewModel @Inject constructor(
             buildingShape      = buildingShape.value ?: BuildingShape.RECTANGULAR,
             roofType           = roofType.value ?: RoofType.FLAT,
             roofSlope          = roofSlope.value?.toDoubleOrNull() ?: 0.0,
-            importanceFactor   = importanceFactor.value?.toDoubleOrNull() ?: 1.0,
             topographyFactor   = topographyFactor.value?.toDoubleOrNull() ?: 1.0,
             numberOfFloors     = numberOfFloors.value?.toIntOrNull() ?: 5,
             openingsInWindward = openingsInWindward.value ?: false,
@@ -199,7 +196,6 @@ class WindLoadViewModel @Inject constructor(
         buildingShape.postValue(BuildingShape.RECTANGULAR)
         roofType.postValue(RoofType.FLAT)
         roofSlope.postValue("0.0")
-        importanceFactor.postValue("1.0")
         topographyFactor.postValue("1.0")
         numberOfFloors.postValue("5")
         openingsInWindward.postValue(false)
@@ -249,7 +245,6 @@ class WindLoadViewModel @Inject constructor(
                 buildingShape.postValue(BuildingShape.RECTANGULAR)
                 roofType.postValue(RoofType.GABLED)
                 roofSlope.postValue("15.0")
-                importanceFactor.postValue("1.0")
                 topographyFactor.postValue("1.0")
                 numberOfFloors.postValue("3")
                 openingsInWindward.postValue(false)
@@ -264,7 +259,6 @@ class WindLoadViewModel @Inject constructor(
                 buildingShape.postValue(BuildingShape.RECTANGULAR)
                 roofType.postValue(RoofType.FLAT)
                 roofSlope.postValue("0.0")
-                importanceFactor.postValue("1.0")
                 topographyFactor.postValue("1.0")
                 numberOfFloors.postValue("15")
                 openingsInWindward.postValue(false)
@@ -281,7 +275,6 @@ class WindLoadViewModel @Inject constructor(
                 buildingShape.postValue(BuildingShape.RECTANGULAR)
                 roofType.postValue(RoofType.GABLED)
                 roofSlope.postValue("10.0")
-                importanceFactor.postValue("0.9")
                 topographyFactor.postValue("1.0")
                 numberOfFloors.postValue("1")
                 openingsInWindward.postValue(true)
@@ -296,7 +289,6 @@ class WindLoadViewModel @Inject constructor(
                 buildingShape.postValue(BuildingShape.CIRCULAR)
                 roofType.postValue(RoofType.FLAT)
                 roofSlope.postValue("0.0")
-                importanceFactor.postValue("1.15")
                 topographyFactor.postValue("1.1")
                 numberOfFloors.postValue("25")
                 openingsInWindward.postValue(false)
@@ -330,8 +322,7 @@ class WindLoadViewModel @Inject constructor(
                     "Building Height (H)" to "${input.buildingHeight} m",
                     "Building Width (B)" to "${input.buildingWidth} m",
                     "Building Depth (L)" to "${input.buildingDepth} m",
-                    "Terrain Category" to input.terrainCategory.name,
-                    "Importance Factor (I)" to "${input.importanceFactor}"
+                    "Terrain Category" to input.terrainCategory.name
                 )
 
                 val resultsMap = mapOf(

@@ -38,7 +38,6 @@ data class WindLoadInput(
     val buildingShape: BuildingShape = BuildingShape.RECTANGULAR,
     val roofType: RoofType = RoofType.FLAT,
     val roofSlope: Double = 0.0,             // degrees (for pitched roofs)
-    val importanceFactor: Double = 1.0,      // k1
     val topographyFactor: Double = 1.0,      // k3
     val numberOfFloors: Int = 5,
     val openingsInWindward: Boolean = false,
@@ -119,10 +118,14 @@ class WindLoadCalculator {
         com.civileg.app.domain.calculations.InputGuard.positive("buildingDepth", input.buildingDepth)
         com.civileg.app.domain.calculations.InputGuard.positive("topographyFactor", input.topographyFactor)
         require(input.numberOfFloors >= 1) { "A wind pressure profile needs at least one storey; numberOfFloors was ${input.numberOfFloors}" }
-        // SBC 301-CR-2018, MWFRS Directional Procedure, enclosed / partially enclosed rigid or flexible building (see SbcWind301 for page cites).
+        // SBC 301-CR-2018, MWFRS Directional Procedure, enclosed / partially enclosed rigid or flexible building (see SbcWind301 for the clause cites).
         // Interpretation (labelled): building width = dimension normal to the wind (B), building depth = dimension parallel to the wind (L).
         // Terrain mapping to the code exposure is the user's selection approximated: sea coast -> D, open -> C, suburban and urban -> B.
-        // The importance factor k1 is not applied: SBC 301 takes the risk category into account through the ultimate wind speed V (26.5).
+        // No importance factor enters this chain, and the code is why: CHAPTER 26 lists the basic wind parameters as V
+        // (26.5, chosen from the wind speed map by risk category), Kd (26.6), exposure (26.7), Kzt (26.8), the gust
+        // factor (26.9), the enclosure classification (26.10) and GCpi (26.11). No importance factor appears anywhere
+        // in CHAPTER 26 to CHAPTER 31, and Table 1-3 assigns importance factors to earthquake only. Risk category
+        // reaches the load through V, which the user enters, so there is no factor here to apply.
         val exposure = when (input.terrainCategory) {
             TerrainCategory.SEA_COAST -> SbcExposure.D
             TerrainCategory.OPEN_TERRAIN -> SbcExposure.C
