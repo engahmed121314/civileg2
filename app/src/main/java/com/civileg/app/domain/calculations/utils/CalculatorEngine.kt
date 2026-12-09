@@ -1264,6 +1264,12 @@ class CalculatorEngine @Inject constructor(
          */
         bracing: ColumnBracing? = null, alpha1: Double? = null, alpha2: Double? = null,
         /**
+         * The engineer's own effective length out of plane, mm, when he supplies one. Null is the page's stated
+         * assumption: k = 1.0 out of plane, so He out of plane is Ho. It is a parameter and not a constant because an
+         * assumption the user cannot change is a default with a note attached to it.
+         */
+        outOfPlaneEffectiveLengthMm: Double? = null,
+        /**
          * Inclination of the member from vertical, in degrees, and whether it leans against the horizontal direction of
          * the frame. 0 is a vertical column and nothing below changes. For an inclined member the entered Pu is the
          * VERTICAL load and the entered clearHeight is the VERTICAL clear height: the design force is resolved onto the
@@ -1367,12 +1373,27 @@ class CalculatorEngine @Inject constructor(
         // The limits, the lambda comparison and the band come from the classifier's standalone entry, which asks
         // EcpColumnRules for the pair: the columns page and the frame page cannot drift apart on Table 6-7 or Table 6-8,
         // and no limit number is written in this engine.
-        val ecpCheck = if (domainCode == DesignCode.ECP)
+        // Two directions, each with the side it buckles about and its own He: 6-42 checks the slenderness ratio in each
+        // direction. In plane, He comes from Eq 6-33 / 6-34 on the in-plane end ratios and the side is the depth. Out of
+        // plane, He is the engineer's value when he gave one and Ho with k = 1.0 when he did not, and the side is the
+        // width. The worse of the two governs, and it is the one the rest of this engine classifies and magnifies.
+        //
+        // What this replaced was He in plane divided by min(width, depth): an in-plane length over the out-of-plane side.
+        // That is neither direction's slenderness, and it errs both ways - a wide shallow column read as more slender than
+        // it is and a deep narrow one as less - while looking exactly like a check.
+        val outOfPlaneHeMm = outOfPlaneEffectiveLengthMm ?: memberLengthMm
+        val ecpInPlane = if (domainCode == DesignCode.ECP)
             SlendernessClassifier.classifyStandalone(
-                hoMm = memberLengthMm, heMm = effectiveLengthMm,
-                tMm = if (isCircular) width else min(width, depth),
+                hoMm = memberLengthMm, heMm = effectiveLengthMm, tMm = if (isCircular) width else depth,
                 braced = bracedAssumed, exemptSmallAxial = ecpLowAxial, circular = isCircular
             ) else null
+        val ecpOutOfPlane = if (domainCode == DesignCode.ECP && !isCircular)
+            SlendernessClassifier.classifyStandalone(
+                hoMm = memberLengthMm, heMm = outOfPlaneHeMm, tMm = width,
+                braced = bracedAssumed, exemptSmallAxial = ecpLowAxial, circular = false
+            ) else null
+        val ecpGoverningOutOfPlane = ecpInPlane != null && ecpOutOfPlane != null && ecpOutOfPlane.lambda > ecpInPlane.lambda
+        val ecpCheck = if (ecpGoverningOutOfPlane) ecpOutOfPlane else ecpInPlane
         val slenderness = if (ecpCheck != null) ecpCheck.lambda else effectiveLengthMm / radiusOfGyration.coerceAtLeast(1.0)
         val slendernessLimit = if (ecpCheck != null) ecpCheck.shortLimit else 22.0
         // The band is the classifier's, except under 6-4-1 (ج) where the Tables do not apply and no slenderness effect is taken.
@@ -1716,10 +1737,17 @@ class CalculatorEngine @Inject constructor(
         val ecpMaxSlenderness = ecpCheck?.maxLimit ?: Double.MAX_VALUE
         val withinEcpMaxSlenderness = !(isSlender && domainCode == DesignCode.ECP) || slenderness <= ecpMaxSlenderness + 1e-9
         val secondOrderWithinLimit = secondOrderStable && withinSecondOrderLimit && withinEcpMaxSlenderness
+        // Both directions printed, with which one governs and where its He came from: a governing axis the engineer
+        // cannot see is the same as no check at all.
+        val slendernessTwoWayBasis = if (ecpInPlane == null || ecpOutOfPlane == null) "" else
+            "Both directions are checked (ECP 203-2025 6-42). In plane lambda = He ${"%.0f".format(effectiveLengthMm)} / t ${"%.0f".format(depth)} = ${"%.2f".format(ecpInPlane.lambda)} against Table 6-7 (limit ${"%.0f".format(ecpInPlane.shortLimit)}). Out of plane lambda = He ${"%.0f".format(outOfPlaneHeMm)} / b ${"%.0f".format(width)} = ${"%.2f".format(ecpOutOfPlane.lambda)} against Table 6-7 (limit ${"%.0f".format(ecpOutOfPlane.shortLimit)}), with He out of plane " +
+            (if (outOfPlaneEffectiveLengthMm != null) "entered by the engineer" else "taken as Ho, k = 1.0 out of plane, because no value was entered") +
+            ". The " + (if (ecpGoverningOutOfPlane) "out-of-plane" else "in-plane") + " direction governs."
         val extraWarnings = buildList {
             if (isSlender) {
                 add("Slender column (λ=${"%.1f".format(slenderness)} > ${"%.1f".format(slendernessLimit)})" + if (domainCode == DesignCode.ECP) ": additional moment Madd = Pu x delta added to M2 (ECP 203-2025 6-4-5-2); " + heBasis + "; M1 = M2 (single curvature) is the conservative case" else if (secondOrderStable) ": moments magnified by δ=${"%.2f".format(momentMagnifier)}" else "")
             }
+            if (slendernessTwoWayBasis.isNotEmpty()) add(slendernessTwoWayBasis)
             if (domainCode == DesignCode.ECP && !slendernessAssessed) add("The " + slendernessMissingKeys.joinToString(" and ") { if (it == ColumnSlendernessInputs.KEY_BRACING) "bracing condition (braced / unbraced)" else "end condition (alpha1 and alpha2 of Eq 6-35)" } + " was not entered, so this column is checked as braced with alpha not applied and the slenderness row is computed on that basis. " + heBasis + ".")
             if (inclined) add("Inclined column: theta = ${"%.2f".format(inclinationDeg)} deg from vertical, leaning ${if (leanAgainstH) "against" else "with"} the horizontal direction. ECP 203-2025 6-4-5 defines Ho between the restraining members of a VERTICAL column and does not define it for an inclined axis, so the member length is taken along the axis: ${"%.1f".format(memberLengthMm)} mm against ${"%.1f".format(clearHeight)} mm for the same vertical clear height, ${"%.1f".format(memberLengthMm - clearHeight)} mm longer. The entered axial force is vertical, so the design force is N = Nv cos(theta) = ${"%.1f".format(axialOnAxisKn)} kN and the vertical load alone puts V = Nv sin(theta) = ${"%.1f".format(abs(shearOnAxisKn))} kN of shear on the section.")
             if (ecpLowAxial) add("ECP 203-2025 6-4-1 (ج): Pu = ${"%.0f".format(puDesign)} kN does not exceed 0.04 fcu Ac = ${"%.0f".format(0.04 * fcu * grossArea / 1000.0)} kN, so Tables 6-7 and 6-8 do not apply to this column and no slenderness effect is added. λ = ${"%.1f".format(slenderness)} is shown for information only.")

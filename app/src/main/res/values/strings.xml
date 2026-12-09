@@ -2666,6 +2666,8 @@
     <string name="column_end_fixed_pinned">Fixed - Pinned</string>
     <string name="column_end_pinned_pinned">Pinned - Pinned</string>
     <string name="column_slenderness_alpha_note">alpha from Eq 6-35: 1 at a fixed end, 10 at a pinned end. The effective length comes from Eq 6-33 / 6-34 in EcpColumnRules.</string>
+    <string name="column_out_of_plane_he_label">Effective length out of plane, mm (optional)</string>
+    <string name="column_out_of_plane_he_note">Leave it blank to assume k = 1.0 out of plane, so He out of plane is the clear height. Enter a value when the column is restrained differently in that direction; the slenderness note then prints the value it used instead of the assumption.</string>
     <string name="column_slenderness_not_assessed">Not assessed</string>
     <string name="column_slenderness_missing_prefix">Not assessed: </string>
     <string name="column_slenderness_missing_suffix"> not entered.</string>

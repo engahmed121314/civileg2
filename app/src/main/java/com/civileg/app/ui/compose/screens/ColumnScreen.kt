@@ -343,6 +343,19 @@ fun ColumnScreen(
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
+                            // The second direction. Blank is the page's assumption (k = 1.0 out of plane, He = the clear
+                            // height) and the slenderness note prints that it was assumed; a value here replaces the
+                            // assumption and the note prints the value. An assumption the engineer cannot change is a
+                            // default with a note attached, so this field is what makes the note honest.
+                            AppText(stringResource(R.string.column_out_of_plane_he_label), style = MaterialTheme.typography.labelMedium)
+                            OutlinedTextField(
+                                value = uiState.outOfPlaneHeMm,
+                                onValueChange = { viewModel.updateInputs(outOfPlaneHeMm = it) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().testTag("column_out_of_plane_he")
+                            )
+                            AppText(stringResource(R.string.column_out_of_plane_he_note), style = MaterialTheme.typography.labelSmall)
+                            Spacer(Modifier.height(8.dp))
                             AppText(stringResource(R.string.column_slenderness_alpha_note), style = MaterialTheme.typography.labelSmall)
                         }
                     }
