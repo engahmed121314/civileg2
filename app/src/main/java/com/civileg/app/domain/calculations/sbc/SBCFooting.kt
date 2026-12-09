@@ -370,7 +370,10 @@ class SBCFooting : FootingDesign {
         
         val barArea = PI * barDiameter * barDiameter / 4.0
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
-        val asProvided = actualBars * barArea
+        // Provided steel per metre is the density the spacing delivers, barArea x 1000 / spacing. Counting the bar that closes
+        // the metre (ceil: 10 bars at 111 mm, where the tenth sits at 1110 mm) overstated the section by 11 %, and the
+        // drawing already printed the density. Engine, step text and drawing now read one number.
+        val asProvided = barArea * 1000.0 / finalSpacing
         if (asProvided + 1e-6 < asRequired) {
             warnings.add(String.format("SBC: spacing floor %.0fmm delivers %.0f mm2/m < required %.0f mm2/m - increase depth or width", finalSpacing, asProvided, asRequired))
         }
