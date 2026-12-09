@@ -98,7 +98,16 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Rib width >= 100 mm (8.8.1.2)" to R.string.wfc_sbc_width,
     "Overall rib depth <= 3.5 bw (8.8.1.3)" to R.string.wfc_sbc_depth,
     "Clear rib spacing <= 750 mm (8.8.1.4)" to R.string.wfc_sbc_clear,
-    "Topping over removable forms >= max(clear/12, 50 mm) (8.8.3.1)" to R.string.wfc_sbc_topping,
+    "Topping over removable forms >= max(clear/12, 50 mm) (8.8.3.1)" to R.string.wfc_sbc_topping
+    // Flat slab and waffle slab.
+    "Clear rib spacing <= 750 mm" to R.string.chk_name_wf_clear_spacing,
+    "Overall rib depth <= 3.5 bw" to R.string.chk_name_wf_rib_depth,
+    "Punching d/2 beyond the studs (Eq 4-46)" to R.string.chk_name_fs_punching_beyond,
+    "Rib width >= 100 mm" to R.string.chk_name_wf_rib_width,
+    "Topping over removable forms >= max(clear/12, 50 mm)" to R.string.chk_name_wf_topping,
+    "deflection (estimate)" to R.string.chk_name_fs_defl_estimate,
+    "minimum thickness (Table 6-3)" to R.string.chk_name_fs_min_thickness,
+    "punching shear" to R.string.chk_name_fs_punching,,
     // Shear wall, advanced design and the stair names the stair lanes still had in English.
     "Axial (Pu/φPn)" to R.string.chk_name_sw_axial_ratio,
     "Axial Pu <= phi Pn,max (ACI 318-14 via SBC 304 22.4.2.1)" to R.string.chk_name_sw_axial_aci,
@@ -140,7 +149,8 @@ private val checkNameResources: Map<String, Int> = mapOf(
  */
 private val checkNamePrefixes: List<Pair<String, Int>> = listOf(
     "Wall shear Vu <= phi Vn (" to R.string.chk_name_sw_shear_vn,
-    "Cross ties not required (" to R.string.chk_name_sw_cross_ties,
+    "Cross ties not required (" to R.string.chk_name_sw_cross_ties
+    "Rib " to R.string.chk_name_wf_rib_prefix,,
 )
 
 @Composable
