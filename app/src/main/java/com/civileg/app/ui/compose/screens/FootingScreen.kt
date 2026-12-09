@@ -51,9 +51,6 @@ import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.viewmodel.ProjectViewModel
 import com.civileg.app.viewmodel.CombinedFootingViewModel
 import com.civileg.app.utils.LocaleHelper
-import com.civileg.app.utils.ComposeDrawingCaptureUtil
-import com.civileg.app.utils.captureToAndroidBitmap
-import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
@@ -110,12 +107,7 @@ fun FootingScreen(
         }
     }
 
-    val pdfCaptureLayer = ComposeDrawingCaptureUtil.rememberDrawingCaptureLayer()
     val scope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    val config = LocalConfiguration.current
-    val screenWidthPx = (config.screenWidthDp * density.density).toInt()
-    val screenHeightPx = (config.screenHeightDp * density.density).toInt()
 
     var showSaveDialog by remember { mutableStateOf(false) }
     var selectedProjectId by remember { mutableLongStateOf(projectId) }
@@ -619,15 +611,7 @@ fun FootingScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
                             label = stringResource(R.string.pdf_report),
-                            onClick = {
-                                scope.launch {
-                                    val captureBitmap = try {
-                                        pdfCaptureLayer.captureToAndroidBitmap()
-                                    } catch (_: Exception) { null }
-                                    viewModel.pendingDrawingBitmap = captureBitmap
-                                    viewModel.exportToPdf(context) { file -> }
-                                }
-                            },
+                            onClick = { viewModel.exportToPdf(context) { file -> } },
                             modifier = Modifier.weight(1f),
                             enabled = !isExporting,
                             loading = isExporting,
@@ -673,12 +657,24 @@ fun FootingScreen(
                         title = stringResource(R.string.footing_drawing_title),
                         subtitle = stringResource(R.string.footing_reinforcement_detail),
                         drawingHeightDp = drawingHeight,
-                        viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.view_section), stringResource(R.string.view_reinforcement)),
+                        viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.view_section), stringResource(R.string.view_reinforcement), stringResource(R.string.footing_view_sheet)),
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
                         drawingContent = {
                             if (res.type == CalculatorEngine.FootingType.COMBINED) {
-                                ProfessionalCombinedFootingDrawing(
+                                // The fifth view is the sheet itself: the same drawing the PDF and the DXF carry, so the
+                                // screen shows what the report will. The Compose drawing keeps the plan, section and
+                                // reinforcement views, where it labels the model.
+                                val combinedSheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
+                                if (selectedViewMode == 4) {
+                                    if (combinedSheet != null) {
+                                        com.civileg.app.ui.compose.components.drawings.DxfSheetView(combinedSheet, Modifier.fillMaxSize())
+                                    } else AppText(
+                                        stringResource(R.string.footing_drawing_needs_solved_inputs),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(16.dp)
+                                    )
+                                } else ProfessionalCombinedFootingDrawing(
                                     footingLength = res.length.toDouble(),
                                     footingWidth = res.width.toDouble(),
                                     footingThickness = res.thickness.toDouble(),
@@ -744,83 +740,6 @@ fun FootingScreen(
                 }
             }
             item { Spacer(modifier = Modifier.height(32.dp)) }
-        }
-        // PDF drawing capture area (invisible, renders at viewMode=0)
-        result?.let { res ->
-            val footingTypeEnglish = footingDrawingTypeName(res.type)
-            val (col1XPos, col2XPos) = if (res.type == CalculatorEngine.FootingType.COMBINED) {
-                combinedColumnPositions(
-                    columnWidthMm = res.column1Size.first,
-                    distanceM = res.distanceBetweenColumns / 1000.0
-                )
-            } else {
-                Pair(0.0, 0.0)
-            }
-            ComposeDrawingCaptureUtil.DrawingCaptureArea(
-                captureLayer = pdfCaptureLayer,
-                widthPx = screenWidthPx,
-                heightPx = screenHeightPx
-            ) {
-                Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                    if (res.type == CalculatorEngine.FootingType.COMBINED) {
-                        ProfessionalCombinedFootingDrawing(
-                            footingLength = res.length.toDouble(),
-                            footingWidth = res.width.toDouble(),
-                            footingThickness = res.thickness.toDouble(),
-                            col1X = col1XPos,
-                            col1Width = res.column1Size.first,
-                            col1Depth = res.column1Size.second,
-                            col2X = col2XPos,
-                            col2Width = res.column1Size.first,
-                            col2Depth = res.column1Size.second,
-                            longBottomDia = res.barDiameter.toDouble(),
-                            longBottomCount = res.barsX,
-                            longTopDia = res.topBarDiameter.toDouble(),
-                            longTopCount = res.reinforcementTopX,
-                            transBottomDia = (res.transverseBarDiameter.takeIf { it > 0 } ?: res.barDiameter).toDouble(),
-                            transBottomCount = res.barsY,
-                            cover = res.coverMm,
-                            soilPressureMax = res.soilPressure,
-                            soilPressureMin = res.soilPressure,
-                            viewMode = 0,
-                            resultSummary = footingDrawingSummary(res),
-                            designCode = selectedCode,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    } else {
-                        run {
-                val solved = solvedInputs
-                val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
-                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
-                else if (solved != null) ProfessionalFootingDrawing(
-                            designCode = solved.code,
-                            footingType = footingTypeEnglish,
-                            footingLengthX = res.length.toDouble(),
-                            footingLengthY = res.width.toDouble(),
-                            footingThickness = res.thickness.toDouble(),
-                            columnWidth = res.column1Size.first,
-                            columnDepth = res.column1Size.second,
-                            rebarXDia = res.barDiameter.toDouble(),
-                            rebarXCount = res.barsX,
-                            rebarYDia = res.barDiameter.toDouble(),
-                            rebarYCount = res.barsY,
-                            cover = res.coverMm,
-                            rebarXSpacingMm = res.reinforcementBottom.spacing.toDouble(),
-                            rebarYSpacingMm = res.reinforcementBottom.spacing.toDouble(),
-                            col1X = col1XPos,
-                            col2X = col2XPos,
-                            soilPressureMax = res.soilPressure,
-                            soilPressureMin = res.soilPressure,
-                            column = solvedInputs?.column,
-                            fyMpa = solvedInputs?.fy ?: 0.0,
-                            viewMode = 0,
-                            resultSummary = footingDrawingSummary(res),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-            }
-                    }
-                }
-            }
         }
         // Loading overlay (single instance — the duplicate below was removed)
         if (isLoading) {

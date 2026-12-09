@@ -1429,6 +1429,7 @@
     <string name="footing_thickness_label2">السمك (t) مم</string>
     <string name="footing_drawing_title">مسقط التسليح</string>
     <string name="footing_reinforcement_detail">تفاصيل القطاع</string>
+    <string name="footing_view_sheet">اللوحة</string>
     <string name="slab_view_plan">مسقط أفقي</string>
     <string name="footing_name_hint">اسم القاعدة</string>
 

@@ -12,14 +12,12 @@ import com.civileg.app.db.DesignRepository
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter
-import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import com.civileg.app.domain.calculations.utils.CalculationValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import android.graphics.Bitmap
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
 import javax.inject.Inject
@@ -45,10 +43,6 @@ class FootingViewModel @Inject constructor(
     
     private val _validationReport = MutableLiveData<CalculationValidator.ValidationReport?>()
     val validationReport: LiveData<CalculationValidator.ValidationReport?> = _validationReport
-
-    /** Bitmap captured from Compose drawing for PDF export. Set by Screen before calling exportToPdf. */
-    @Volatile
-    var pendingDrawingBitmap: Bitmap? = null
 
     // Store actual inputs for save
     /** Everything the shown result was solved with. BOQ, PDF and save read this, never live UI fields. */
@@ -104,7 +98,6 @@ class FootingViewModel @Inject constructor(
 
         viewModelScope.launch {
             _isLoading.value = true
-            pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
                 val res = calculatorEngine.calculateFooting(
                     type = type,
@@ -153,7 +146,6 @@ class FootingViewModel @Inject constructor(
         _validationReport.value = null
         _error.value = null
         _solvedInputs.value = null
-        pendingDrawingBitmap = null
     }
 
     fun saveFooting(projectId: Long, name: String, result: CalculatorEngine.FootingResult) {
@@ -170,8 +162,19 @@ class FootingViewModel @Inject constructor(
     /** Standalone DXF sheet for the current footing design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
+        return sheetFor(res, _solvedInputs.value)
+    }
+
+    /**
+     * The sheet for one design, built from the result and the inputs it was solved with. The export calls this with
+     * the pair it read at the top, so an input change during the export cannot take the drawing out from under it -
+     * which is the one thing the captured Compose bitmap used to cover for.
+     */
+    private fun sheetFor(
+        res: CalculatorEngine.FootingResult,
+        solved: FootingSolvedInputs?
+    ): com.civileg.app.utils.DxfDrawable? {
         if (res.type == CalculatorEngine.FootingType.ISOLATED && res.length > 0.0 && res.reinforcementBottom.spacing > 0.0) {
-            val solved = _solvedInputs.value
             return com.civileg.app.utils.ElementDxfDrawings.footingSheet(
                 title = "FOOTING ${res.type.displayNameEn}",
                 widthMm = res.width,
@@ -256,28 +259,20 @@ class FootingViewModel @Inject constructor(
                 directory.mkdirs()
                 val file = File(directory, fileName)
 
-                // Generate drawing for PDF
-                // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
-                    PdfDrawingGenerator.generateFootingDrawing(
-                        footingLX = res.length,
-                        footingLY = res.width,
-                        footingThickness = res.thickness,
-                        colW = res.column1Size.second,
-                        colD = res.column1Size.first,
-                        rebarXCount = res.barsX,
-                        rebarXDia = res.barDiameter.toDouble(),
-                        rebarXSpacing = res.reinforcementBottom.spacing,
-                        rebarYCount = res.barsY,
-                        rebarYDia = res.barDiameter.toDouble(),
-                        rebarYSpatial = res.reinforcementBottom.spacing,
-                        footingType = res.type.displayName,
-                        cover = res.coverMm,
-                        soilPressureMax = res.soilPressure,
-                        soilPressureMin = res.soilPressure
-                    )
-                } catch (e: Exception) { e.printStackTrace(); null }
-                pendingDrawingBitmap = null  // consume after use
+                // The report carries the sheet, or it says it could not. Nothing else stands behind it now: this page
+                // offered a captured Compose drawing and, failing that, a drawing from the PDF drawing generator - two
+                // pictures that are not this sheet, either of which reached the report in its place without a word. The
+                // sheet is built from the result and inputs read at the top of the export, so an input change cannot
+                // null it.
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(sheetFor(res, solved))
+                if (drawingBitmap == null) {
+                    withContext(Dispatchers.Main) {
+                        _error.value = "PDF not produced: the drawing could not be rendered. The design is unaffected"
+                        _isExporting.value = false
+                    }
+                    onComplete(null)
+                    return@launch
+                }
 
                 val codeName = when(res.code) {
                     DesignCode.ACI -> "ACI 318"
