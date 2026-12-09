@@ -663,7 +663,6 @@
     <string name="wind_wind_terrain">Wind &amp; Terrain</string>
     <string name="wind_speed">Basic Speed</string>
     <string name="wind_terrain_cat">Terrain Category</string>
-    <string name="wind_shape">Building Shape</string>
     <string name="wind_floors">No. of Floors</string>
     <string name="wind_tbl_z">z (m)</string>
     <string name="wind_tbl_vz">Vz (m/s)</string>
@@ -3595,9 +3594,6 @@
     <string name="wind_terrain_open">Open Terrain</string>
     <string name="wind_terrain_suburban">Suburban</string>
     <string name="wind_terrain_urban">Urban</string>
-    <string name="wind_shape_rect">Rectangular</string>
-    <string name="wind_shape_circ">Circular</string>
-    <string name="wind_shape_l">L-Shaped</string>
     <string name="wind_roof_flat">Flat</string>
     <string name="wind_roof_gabled">Gabled</string>
     <string name="wind_roof_hip">Hip</string>
