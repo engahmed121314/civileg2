@@ -281,6 +281,12 @@ class ShearWallViewModel @Inject constructor(
             return
         }
 
+        // Pu is entered as compression. A wall in net tension is outside this page, so it says so here instead of failing in a guard.
+        if (axial < 0.0) {
+            _uiState.update { it.copy(errors = listOf("Pu is entered as a compression force (zero or more). A wall in net tension is outside this page and is not calculated. / القوة المحورية تدخل كضغط (صفر أو أكثر)، والحائط المعرض لشد صافٍ خارج نطاق هذه الصفحة ولم يتم حسابه")) }
+            return
+        }
+
         InputGuard.positive("wallLength", wallLen)
         InputGuard.positive("wallThickness", wallThk)
         InputGuard.positive("storyHeight", storyH)

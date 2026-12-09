@@ -12,8 +12,7 @@ import org.junit.Test
  * An ordinary ECP wall reaches a verdict.
  *
  * Every row the page carries is computed from the text the engine cites, so nothing is left open to hold
- * the page at PRELIMINARY. The ordinary shear note, the slenderness note, the table 6-14 envelope note and
- * the cross-tie note are gone; a grade with no column in the tables names the column it used instead of
+ * the page at PRELIMINARY. The ordinary shear note, the slenderness note, the cross-tie note are gone; a grade with no column in the tables names the column it used instead of
  * flagging the grade; and a wall the thickness rule does not cover no longer reports a failed slenderness
  * pair it never assessed.
  */

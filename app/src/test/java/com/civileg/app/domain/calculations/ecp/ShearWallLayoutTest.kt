@@ -11,7 +11,7 @@ import org.junit.Test
 
 /**
  * Hand calcs (ECP 203-2025): ductile 6-8-3-3-1/2 (0.25 %, bars >= 10, s <= 200);
- * ordinary Table 6-14 (fy >= 350: 0.45 %), 6-5-2-2-1 (s <= 250), 6-5-2-2-2 (horizontal).
+ * ordinary Table 6-14 (total 0.40 %), 6-5-2-2-1 (s <= 250), 6-5-2-2-2 (horizontal).
  */
 class ShearWallLayoutTest {
     private val engine = ECPShearWall()
@@ -31,9 +31,10 @@ class ShearWallLayoutTest {
 
     @Test
     fun ordinaryLayoutFy400() {
-        // 0.0045 x 300 x 1000 = 1350 -> 675 per curtain; 14 mm @ 250 = 615.8 < 675; 16 mm @ 250 = 804 >= 675
+        // Table 6-14, total of both faces 0.40 % in the compression row and as the floor of the bending row:
+        // 0.0040 x 300 x 1000 = 1200 -> 600 per curtain; 14 mm @ 250 = 615.8 >= 600
         val r = engine.designWall(ShearWallInput(wallType = WallType.ORDINARY, wallLength = 4000.0, wallThickness = 300.0, fy = 400.0))
-        assertEquals(16, r.verticalReinforcement.diameter)
+        assertEquals(14, r.verticalReinforcement.diameter)
         assertEquals(250, r.verticalReinforcement.spacing)
         assertEquals(32, r.verticalReinforcement.bars) // floor(3950/250)+1 = 16 per curtain
         // horizontal: fyv 250 < 350 -> 0.30 % -> 900/m -> 450 per curtain; s <= min(15x16, 200) = 200;

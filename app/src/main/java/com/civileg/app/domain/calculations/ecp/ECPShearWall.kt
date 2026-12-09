@@ -208,12 +208,31 @@ class ECPShearWall : ShearWallDesign {
             // A grade with no column in the tables takes the 240 column, which is the larger of the two and
             // therefore the conservative one; the note names the column the layout used.
             if (input.fy != 240.0 && input.fy < 350.0) {
-                codeNotes.add("Vertical steel minimum (Table 6-14): fy = %.0f MPa takes the 240 column, %.2f %% of the section".format(input.fy, minVerticalRatio(input) * 100.0))
+                codeNotes.add("Vertical steel minimum (Table 6-14): fy = %.0f MPa takes the 240 column, %.2f %% tension-side steel in bending".format(input.fy, tensionSideRatio(input) * 100.0))
             }
             if (input.fyv != 240.0 && input.fyv < 350.0) {
                 codeNotes.add("Horizontal steel minimum (6-5-2-2-2): fyv = %.0f MPa takes the 240 column, %.2f %% of the section".format(input.fyv, minHorizontalRatio(input) * 100.0))
             }
-            codeNotes.add("Vertical steel (Table 6-14): the envelope row of the stress-state table is used, the largest of its three rows.")
+            // Table 6-14 gives a minimum per stress state, and the section's own state selects the row. The all-tension row
+            // cannot apply: Pu is entered as compression. Total steel is 0.40 % in both remaining rows (compression, and
+            // the total floor of the bending row), so the layout does not depend on the state; the state only decides
+            // whether the bending row's tension-side ratio is also checked.
+            val totalPct = vertRebar.providedArea / (Lw * bw) * 100.0
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Vertical steel, total of both faces (Table 6-14)", totalPct, 0.40, "%", totalPct >= 0.40 - 1e-9,
+                direction = CheckDirection.MINIMUM))
+            when (tableState(input, flex)) {
+                TableState.COMPRESSION -> codeNotes.add("Table 6-14 row: section wholly in compression (c >= Lw), minimum 0.40 % of the section, total of both faces.")
+                TableState.BENDING -> {
+                    val rhoT = tensionSideRatio(input)
+                    val asT = layersFor(input).filter { it.first > c }.sumOf { it.second }
+                    codeNotes.add(String.format("Table 6-14 row: bending (c = %.0f mm < Lw), tension-side steel not less than %.2f %% of the section and the total not less than 0.40 %%.", c, rhoT * 100.0))
+                    safetyChecks.add(ShearWallSafetyCheck(
+                        "Tension-side vertical steel (Table 6-14, bending)", asT, rhoT * Lw * bw, "mm2", asT >= rhoT * Lw * bw - 1e-9,
+                        direction = CheckDirection.MINIMUM))
+                }
+                null -> {}
+            }
         }
 
         // ── Cross ties: 6-8-3-3-2 ج (ductile) / 6-5-2-2-2 (ordinary) ──
@@ -605,12 +624,30 @@ class ECPShearWall : ShearWallDesign {
      */
     /** Minimum vertical steel ratio (total of both faces), ECP 203-2025.
      *  Ductile walls: 6-8-3-3-1 0.25 %.
-     *  Ordinary walls: Table 6-14. The stress state (all tension / all compression / bending)
-     *  needs the flexural check, so the largest of the three rows is used (envelope):
-     *  fy = 240: 0.80 %; fy >= 350: 0.45 %. 240 < fy < 350 is not in the table; the 240 row is used. */
+     *  Ordinary walls: Table 6-14, 6-5-2-2-1. Rows by stress state: all tension 0.80 % (mild) or 0.45 %,
+     *  all compression 0.40 %, bending: tension-side ratio per [tensionSideRatio], total not less than 0.40 %.
+     *  Pu is entered as compression, so the all-tension row cannot apply and the total is 0.40 % in both rows left. */
     internal fun minVerticalRatio(input: ShearWallInput): Double =
-        if (input.wallType != WallType.ORDINARY) 0.0025
-        else if (input.fy >= 350.0) 0.0045 else 0.0080
+        if (input.wallType != WallType.ORDINARY) 0.0025 else 0.0040
+
+    /** Bending row of Table 6-14, 6-5-2-2-1: tension-side steel as a share of the section. Mild steel (fy = 240) 0.25 %;
+     *  fy >= 350: 0.15 % for fcu <= 30, 0.18 % for fcu >= 40, linear between. 240 < fy < 350 is not in the table: the 240 value. */
+    internal fun tensionSideRatio(input: ShearWallInput): Double =
+        if (input.fy < 350.0) 0.0025
+        else if (input.fcu <= 30.0) 0.0015
+        else if (input.fcu >= 40.0) 0.0018
+        else 0.0015 + (input.fcu - 30.0) / 10.0 * 0.0003
+
+    internal enum class TableState { COMPRESSION, BENDING }
+
+    /** The Table 6-14 row the section's own state selects. null = not derived (flanged wall: flexure is not modelled).
+     *  No result from the flexure solve means the axial load is above the force at a = Lw, the whole section in compression. */
+    internal fun tableState(input: ShearWallInput, flex: FlexureResult?): TableState? = when {
+        input.flangeThickness > 0.0 -> null
+        flex == null -> TableState.COMPRESSION
+        flex.c >= input.wallLength -> TableState.COMPRESSION
+        else -> TableState.BENDING
+    }
 
     /** Minimum horizontal steel ratio. Ductile: 6-8-3-3-1/2 0.25 %. Ordinary: 6-5-2-2-2:
      *  0.30 % for fy = 240, 0.25 % for fy >= 350 (240 < fy < 350 not in the clause: 0.30 % used). */
@@ -632,7 +669,7 @@ class ECPShearWall : ShearWallDesign {
 
     /**
      * Minimum-steel LAYOUT of the distributed vertical bars (two curtains, one per face).
-     * Not a capacity result: flexure is not assessed. Ordinary: Table 6-14 envelope, bars >= 10 mm,
+     * Not a capacity result: flexure is not assessed. Ordinary: Table 6-14 total 0.40 %, bars >= 10 mm,
      * spacing <= 250 mm (6-5-2-2-1). Ductile: 0.25 %, bars >= 10 mm, spacing <= 200 mm (6-8-3-3-1/2).
      */
     private fun designVerticalReinforcement(
