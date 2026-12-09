@@ -82,7 +82,7 @@ class WaffleScopeRegressionTest {
         assertEquals(15, sourceExample.nx)
         assertEquals(300.0, sourceExample.xxMm, 1e-9)
         assertEquals(0.0, r.steelWeight, 0.0)
-        assertTrue(BbsGenerator.generateWaffleSlabBbs("WS1",r,6000.0,7500.0,600.0,1000.0).isEmpty())
+        assertTrue(BbsGenerator.generateWaffleSlabBbs("WS1",r,6000.0,7500.0,600.0).isEmpty())
         assertTrue(BoqEstimator.waffleSlabRows(r,6.0,7.5).isEmpty())
     }
 

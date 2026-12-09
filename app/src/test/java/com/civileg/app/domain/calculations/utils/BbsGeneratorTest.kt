@@ -764,7 +764,7 @@ class BbsGeneratorTest {
         val result = com.civileg.app.domain.calculations.ecp.ECPWaffleSlabDesign().design(
             com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabInput(
                 supportCase = com.civileg.app.domain.calculations.base.WaffleSlabDesign.SupportCase.ON_BEAMS))
-        assertTrue(BbsGenerator.generateWaffleSlabBbs("WS1", result, 6000.0, 7500.0, 600.0, 1000.0).isEmpty())
+        assertTrue(BbsGenerator.generateWaffleSlabBbs("WS1", result, 6000.0, 7500.0, 600.0).isEmpty())
     }
 
     @Test

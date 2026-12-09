@@ -1040,8 +1040,8 @@ object BbsGenerator {
      * Generates a Bar Bending Schedule for a two-way waffle slab.
      *
      * Rib bottom bars are scheduled in both directions at the design flexural
-     * rebar, and the solid head gets top bars both ways. Topping mesh is covered
-     * by the solid-head schedule.
+     * rebar. No solid-head top bars and no topping mesh are scheduled: the design does
+     * not size either, so the schedule lists only the two rib bar marks.
      */
     fun generateWaffleSlabBbs(
         mark: String,
@@ -1049,7 +1049,6 @@ object BbsGenerator {
         lxMm: Double,
         lyMm: Double,
         ribSpacingMm: Double,
-        solidHeadSizeMm: Double,
         coverMm: Double = 25.0
     ): List<BbsEntry> {
         InputGuard.notBlank("memberMark", mark)

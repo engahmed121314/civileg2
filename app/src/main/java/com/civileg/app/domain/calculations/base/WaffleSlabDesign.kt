@@ -190,9 +190,6 @@ interface WaffleSlabDesign {
         val ribWidth: Double = 150.0,      // mm
         val ribHeight: Double = 300.0,     // mm
         val toppingThickness: Double = 50.0,  // mm
-        val solidHeadSize: Double = 1000.0,   // mm
-        val columnWidth: Double = 400.0,     // mm
-        val columnDepth: Double = 400.0,     // mm
         val fcu: Double = 30.0,            // MPa
         val fy: Double = 400.0,            // MPa
         val liveLoad: Double = 3.0,        // kN/m2

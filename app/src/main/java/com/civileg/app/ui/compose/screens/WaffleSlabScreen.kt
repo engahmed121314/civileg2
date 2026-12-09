@@ -273,9 +273,6 @@ fun WaffleSlabScreen(
                                 ribWidth = ribWidth.toDoubleOrNull() ?: Double.NaN,
                                 ribHeight = ribHeight.toDoubleOrNull() ?: Double.NaN,
                                 toppingThickness = toppingThickness.toDoubleOrNull() ?: Double.NaN,
-                                solidHeadSize = 0.0,
-                                columnWidth = 0.0,
-                                columnDepth = 0.0,
                                 fcu = fcu.toDoubleOrNull() ?: Double.NaN,
                                 fy = fy.toDoubleOrNull() ?: Double.NaN,
                                 liveLoad = liveLoad.toDoubleOrNull() ?: Double.NaN,
@@ -381,7 +378,7 @@ fun WaffleSlabScreen(
                         val bbsEntries = runCatching {
                             BbsGenerator.generateWaffleSlabBbs(
                                 "WS1", res, solvedInput.lx, solvedInput.ly, solvedInput.ribSpacing,
-                                solvedInput.solidHeadSize, solvedInput.clearCover
+                                solvedInput.clearCover
                             )
                         }.getOrDefault(emptyList())
                         item { BbsTableCard(bbsEntries, title = stringResource(R.string.slab_bbs_title)) }

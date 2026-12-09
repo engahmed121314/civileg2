@@ -16,7 +16,7 @@ import org.junit.Test
 class WaffleRefusalAndScopeTest {
     private fun input(case: SupportCase, code: DesignCode) = WaffleSlabInput(
         lx = 6000.0, ly = 6000.0, ribSpacing = 600.0, ribWidth = 120.0, ribHeight = 400.0,
-        toppingThickness = 75.0, solidHeadSize = 1000.0, columnWidth = 400.0, columnDepth = 400.0,
+        toppingThickness = 75.0,
         fcu = 25.0, fy = 360.0, liveLoad = 3.0, deadLoad = 4.0, clearCover = 25.0, designCode = code, supportCase = case
     )
 

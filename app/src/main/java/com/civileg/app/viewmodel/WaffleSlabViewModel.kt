@@ -55,9 +55,6 @@ class WaffleSlabViewModel @Inject constructor(
         ribWidth: Double,         // mm
         ribHeight: Double,        // mm
         toppingThickness: Double, // mm
-        solidHeadSize: Double,    // mm
-        columnWidth: Double,      // mm
-        columnDepth: Double,      // mm
         fcu: Double,              // MPa
         fy: Double,               // MPa
         liveLoad: Double,         // kN/m2
@@ -94,9 +91,6 @@ class WaffleSlabViewModel @Inject constructor(
                     ribWidth = ribWidth,
                     ribHeight = ribHeight,
                     toppingThickness = toppingThickness,
-                    solidHeadSize = solidHeadSize,
-                    columnWidth = columnWidth,
-                    columnDepth = columnDepth,
                     fcu = fcu,
                     fy = fy,
                     liveLoad = liveLoad,
@@ -228,7 +222,7 @@ class WaffleSlabViewModel @Inject constructor(
                     bbsEntries = runCatching {
                         com.civileg.app.domain.calculations.utils.BbsGenerator.generateWaffleSlabBbs(
                             "WS1", res, input.lx, input.ly, input.ribSpacing,
-                            input.solidHeadSize, input.clearCover
+                            input.clearCover
                         )
                     }.getOrDefault(emptyList()),
                     boqRows = com.civileg.app.domain.calculations.utils.BoqEstimator.waffleSlabRows(
