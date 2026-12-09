@@ -319,7 +319,20 @@ object ProfessionalEnglishPdfReporter {
         // A report whose engine ran none of the default steps gets no methodology section at all,
         // rather than an empty heading or a list of steps that were never executed.
         val defaults = if (steps.isEmpty() && allowDefaultSteps) getDefaultCalculationSteps(reportType, designCode) else emptyList()
-        if (steps.isEmpty() && notes.isEmpty() && defaults.isEmpty()) return
+        if (steps.isEmpty() && notes.isEmpty() && defaults.isEmpty()) {
+            // A report whose element has no default list (the tank: its engine writes its own steps) states that the
+            // result carries none, rather than borrowing a generic method and two limits the engine never applied.
+            if (reportType == ReportType.TANK) {
+                document.add(sectionTitle(heading))
+                document.add(separator())
+                document.add(Paragraph().add(text(
+                    "No calculation steps are recorded for this result. The report does not substitute a generic method: " +
+                        "the steps are the engine's own record of what it ran.",
+                    createPdfFont(), 10f, SECONDARY)))
+                document.add(emptyLine())
+            }
+            return
+        }
         document.add(sectionTitle(heading))
         document.add(separator())
         document.add(Paragraph().add(text("Applicable design basis: $designCode", createPdfFont(), 10f, SECONDARY)))
@@ -388,7 +401,7 @@ object ProfessionalEnglishPdfReporter {
         document.add(Paragraph(" "))  // spacing
     }
 
-    private fun getDefaultCalculationSteps(reportType: ReportType, designCode: String): List<CalculationStep> {
+    internal fun getDefaultCalculationSteps(reportType: ReportType, designCode: String): List<CalculationStep> {
         return when (reportType) {
             ReportType.BEAM -> listOf(
                 CalculationStep(1, "Load Combination",
@@ -514,31 +527,11 @@ object ProfessionalEnglishPdfReporter {
                     "$designCode Development",
                     "Bar development in footing")
             )
-            ReportType.TANK -> listOf(
-                CalculationStep(1, "Hydrostatic Pressure",
-                    "p = gamma_w * H (at base of wall)", "$designCode Liquid Pressure",
-                    "Maximum water pressure at base"),
-                CalculationStep(2, "Wall Moment",
-                    "M = (1/6) * gamma_w * H^3 (cantilever wall)",
-                    "$designCode Wall Bending",
-                    "Design moment at wall base"),
-                CalculationStep(3, "Wall Reinforcement",
-                    "As = M / (phi * fy * (d - a/2)) per meter",
-                    "$designCode Wall Flexure",
-                    "Vertical reinforcement for bending"),
-                CalculationStep(4, "Crack Width Control",
-                    "wk = 3 * epsilon_s * (d - c) / (1 + 2*(d-c)/(h-d))",
-                    "$designCode Serviceability",
-                    "Max crack width = 0.2mm (water-retaining)"),
-                CalculationStep(5, "Base Slab Design",
-                    "M_base = wu * L^2 / 8 or cantilever moment",
-                    "$designCode Base Design",
-                    "Base slab bending from soil/water pressure"),
-                CalculationStep(6, "Waterproofing Requirements",
-                    "Min. cover = 40mm ; wk <= 0.2mm",
-                    "$designCode Durability",
-                    "Enhanced durability for water-retaining")
-            )
+            // No default steps for the tank. The tank engine always writes its own, and this list printed a method the
+            // engine does not run: a crack-width formula with a 0.2 mm limit (section 3 is 0.15 mm, and the tank computes
+            // no width at all - it controls cracking by service steel stress) and a 40 mm minimum cover (the engine's cover
+            // is 35 mm from Table 2-21). A report with no steps says so instead; see addCalculationMethodology.
+            ReportType.TANK -> emptyList()
             ReportType.RETAINING_WALL -> listOf(
                 CalculationStep(1, "Active Earth Pressure Coefficient",
                     "Ka = (1 - sin(phi)) / (1 + sin(phi)) (Rankine)",

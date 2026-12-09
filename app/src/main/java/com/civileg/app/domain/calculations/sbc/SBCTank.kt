@@ -29,7 +29,6 @@ class SBCTank : TankDesign {
         private const val MIN_COVER = 50.0
         private const val MIN_WALL_THICKNESS = 200.0
         private const val MIN_BASE_THICKNESS = 250.0
-        private const val CRACK_WIDTH_LIMIT = 0.25
         // Table 11.6.1 (printed) cast-in-place walls, deformed bars <=16mm, fy>=420:
         // transverse (horizontal) 0.0020, longitudinal (vertical) 0.0012 of GROSS area;
         // fy<420 or bars >16mm: 0.0025 / 0.0015

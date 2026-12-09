@@ -57,6 +57,9 @@ class TankViewModel @Inject constructor(
         type: CalculatorEngine.TankType,
         capacity: Double,
         height: Double,
+        freeboardMm: Double,
+        allowableBearingKpa: Double?,
+        groundwaterLevelM: Double?,
         fcu: Double,
         fy: Double,
         preferredDiameter: Int,
@@ -64,6 +67,17 @@ class TankViewModel @Inject constructor(
     ) {
         InputGuard.positive("capacity", capacity)
         InputGuard.positive("height", height)
+        require(freeboardMm >= 0.0) { "Freeboard cannot be negative: the water depth it leaves decides the pressure." }
+        // Site values, refused rather than defaulted: the base bears on soil and an underground tank is buoyed by the
+        // water table. Neither has a code value, so a blank one must stop the design and say what it decides.
+        require(allowableBearingKpa != null && allowableBearingKpa > 0.0) {
+            "Allowable soil bearing (kN/m2) is required: the base bears on soil and it decides whether the base can carry the tank."
+        }
+        val underground = type == CalculatorEngine.TankType.UNDERGROUND ||
+            type == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND
+        require(!underground || (groundwaterLevelM != null && groundwaterLevelM >= 0.0)) {
+            "Groundwater level (m below the top of the tank) is required for an underground tank: it decides the uplift on the base."
+        }
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("preferredDiameter", preferredDiameter)
@@ -72,7 +86,11 @@ class TankViewModel @Inject constructor(
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
-                val res = calculatorEngine.designTank(type, capacity, height, fcu, fy, preferredDiameter, code)
+                val res = calculatorEngine.designTank(
+                    type, capacity, height, freeboardMm, fcu, fy, preferredDiameter, code,
+                    allowableBearingKpa = allowableBearingKpa,
+                    groundwaterLevelM = if (underground) groundwaterLevelM else null
+                )
                 
                 // Validate Tank Design
                 val report = CalculationValidator.validateTank(res)
@@ -99,9 +117,21 @@ class TankViewModel @Inject constructor(
         pendingDrawingBitmap = null
     }
 
-    // Legacy method
+    /**
+     * Legacy entry point with no freeboard and no site values: it passes the app's own 300 mm freeboard default, the
+     * number the page starts its field with. A ground tank still needs an allowable bearing, so this entry throws the
+     * engine's refusal for one; a caller that knows the tank's site values must use [calculateTankPro].
+     */
     fun calculateTank(type: CalculatorEngine.TankType, capacity: Double, height: Double, fcu: Double, fy: Double, code: com.civileg.app.domain.entities.DesignCode = com.civileg.app.ui.defaultDesignCode()) {
-        calculateTankPro(type, capacity, height, fcu, fy, 12, code)
+        calculateTankPro(type, capacity, height, DEFAULT_FREEBOARD_MM, null, null, fcu, fy, 12, code)
+    }
+
+    companion object {
+        /** The freeboard the page starts with, in mm. The app's own default: no code value is cited for it. */
+        const val DEFAULT_FREEBOARD_MM = 300.0
+
+        /** Printed where a saved design predates a field, instead of filling in a number it never recorded. */
+        const val NOT_RECORDED_EN = "Not recorded (saved before this field)"
     }
 
     fun saveTank(projectId: Long, name: String, result: CalculatorEngine.TankResult) {
@@ -161,8 +191,10 @@ class TankViewModel @Inject constructor(
                         verticalRebarSpacing = res.wallVerticalBar.spacing.toDouble(),
                         horizontalRebarDia = res.wallHorizontalBar.diameter.toDouble(),
                         horizontalRebarSpacing = res.wallHorizontalBar.spacing.toDouble(),
-                        waterLevel = res.height * 0.85,
-                        foundationDepth = if (res.type == CalculatorEngine.TankType.UNDERGROUND || res.type == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND) res.height * 0.3 else 0.0
+                        // The depth the design was run for, not a fraction of the height: this fallback used to draw a
+                        // water level at 0.85H, a number nothing in the design used.
+                        waterLevel = res.waterDepthMm / 1000.0,
+                        foundationDepth = 0.0
                     )
                 } catch (e: Exception) { null }
                 pendingDrawingBitmap = null  // consume after use
@@ -176,11 +208,13 @@ class TankViewModel @Inject constructor(
                 // Arabic device it put Arabic into the EN-only PDF, whose font drops the glyphs
                 // and prints just the hyphen. Always use displayNameEn here.
                 val tankTypeEn = res.type.displayNameEn
-                val inputsMap = mapOf(
+                val inputsMap = mutableMapOf(
                     "Tank Type" to tankTypeEn,
                     "Length" to "${String.format("%.2f", res.length)} m",
                     "Width" to "${String.format("%.2f", res.width)} m",
                     "Height" to "${String.format("%.2f", res.height)} m",
+                    "Allowable Bearing (site value)" to (res.allowableBearingKpa?.let { "${String.format("%.0f", it)} kN/m2" } ?: NOT_RECORDED_EN),
+                    "Freeboard" to if (res.waterDepthMm > 0.0) "${String.format("%.0f", res.height * 1000.0 - res.waterDepthMm)} mm" else NOT_RECORDED_EN,
                     "Wall Thickness" to "${String.format("%.0f", res.wallThickness)} mm",
                     "Base Thickness" to "${String.format("%.0f", res.baseThickness)} mm",
                     "Design Code" to codeName,
@@ -189,8 +223,14 @@ class TankViewModel @Inject constructor(
                     "Excavation Depth" to "$excavationDepthM m",
                     "Blinding Thickness" to "$blindingThicknessM m"
                 )
+                // Only an underground tank has a water table to report: on a ground tank the row would say nothing true.
+                if (res.type == CalculatorEngine.TankType.UNDERGROUND || res.type == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND) {
+                    inputsMap["Groundwater Level (site value)"] =
+                        res.groundwaterLevelM?.let { "${String.format("%.2f", it)} m below top" } ?: NOT_RECORDED_EN
+                }
                 val resultsMap = mutableMapOf(
                     "Capacity" to "${String.format("%.2f", res.capacity)} m³",
+                    "Water Depth (design)" to if (res.waterDepthMm > 0.0) "${String.format("%.0f", res.waterDepthMm)} mm" else NOT_RECORDED_EN,
                     "Water Pressure" to "${String.format("%.2f", res.waterPressure)} kN/m²",
                     "Design Moment" to "${String.format("%.1f", res.mu)} kN.m/m",
                     "Wall Reinforcement" to res.wallReinforcement.barString,

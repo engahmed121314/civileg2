@@ -8,6 +8,7 @@ import com.civileg.app.domain.calculations.base.TankDesign
 import com.civileg.app.domain.calculations.base.TankSteelBasis
 import com.civileg.app.domain.calculations.base.TankResult
 import com.civileg.app.domain.calculations.base.TankSafetyCheck
+import com.civileg.app.domain.calculations.base.TankSiteInputs
 import com.civileg.app.domain.calculations.base.TankType
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.ReinforcementResult
@@ -52,27 +53,45 @@ class ECPTank : TankDesign {
             doubleArrayOf(16.0, 140.0), doubleArrayOf(20.0, 120.0), doubleArrayOf(32.0, 100.0)
         )
 
-        /** إجهاد التشغيل المسموح (Tables 4-14/4-15, printed 4-74) مع استيفاء خطي بين أقطار الجدول */
-        internal fun allowableServiceStress(barDiameter: Double, fy: Double): Double {
-            val table = if (fy <= 300.0) CRACK_STRESS_MILD else CRACK_STRESS_HG
-            if (barDiameter <= table.first()[0]) return table.first()[1]
-            for (i in 1 until table.size) {
-                if (barDiameter <= table[i][0]) {
-                    val d1 = table[i - 1][0]; val s1 = table[i - 1][1]
-                    val d2 = table[i][0]; val s2 = table[i][1]
-                    return s1 + (s2 - s1) * (barDiameter - d1) / (d2 - d1)
-                }
+        /**
+         * إجهاد التشغيل المسموح من Tables 4-14/4-15، للأقطار والدرجات المجدولة فقط.
+         *
+         * The tables are printed for fy 240 (Table 4-14) and for fy 350 and 420 (Table 4-15). Any other grade has no
+         * printed table and returns null: the old code lent the high-strength column to every grade above 300, which gave
+         * fy 400 - the page's default - a limit the code never printed.
+         *
+         * The tables are steps on a maximum bar diameter per stress row, not a curve between them. A bar therefore takes
+         * the highest stress whose maximum diameter still covers it: 16 mm sits on the 18 mm row at 180, not on an
+         * interpolated 186.67. A bar above the largest tabulated diameter has no row at all and returns null rather than
+         * taking the last row's value.
+         */
+        internal fun allowableServiceStress(barDiameter: Double, fy: Double): Double? {
+            val table = when (fy) {
+                240.0 -> CRACK_STRESS_MILD
+                350.0, 420.0 -> CRACK_STRESS_HG
+                else -> return null
             }
-            return table.last()[1]
+            return table.firstOrNull { barDiameter <= it[0] }?.get(1)
         }
 
         private const val GAMMA_Q_WATER = 1.4 // ECP 203-2025 §3-2-1-1 Eq 3-3 note (printed 3-3): للسوائل المحصورة داخل عناصر محددة الأبعاد مثل الخزانات تُستبدل 1.60E بالقيمة 1.40E
     }
 
     /**
-     * The design for [type]. The only location the page asks about is whether the tank is underground: that decides the
-     * buoyancy ratio and the backfill recommendation. The elevated case (a tank standing on columns) has no model here,
-     * the page says so in words, and no branch below pretends to design one.
+     * The design with no site values: no bearing row and no uplift row, and the notes say both were not supplied. The
+     * page always passes them, through the overload below.
+     */
+    override fun calculateTank(
+        length: Double, width: Double, height: Double, waterDepth: Double,
+        fcu: Double, fy: Double, type: TankType
+    ): TankResult = calculateTank(length, width, height, waterDepth, fcu, fy, type, null)
+
+    /**
+     * The design for [type] with the site values a base on soil needs.
+     *
+     * The only location the page asks about is whether the tank is underground: that decides the buoyancy ratio and the
+     * backfill recommendation. The elevated case (a tank standing on columns) has no model here, the page says so in
+     * words, and no branch below pretends to design one.
      */
     override fun calculateTank(
         length: Double,     // mm
@@ -81,14 +100,25 @@ class ECPTank : TankDesign {
         waterDepth: Double, // mm
         fcu: Double,
         fy: Double,
-        type: TankType
+        type: TankType,
+        site: TankSiteInputs?
     ): TankResult {
+        val allowableBearingKpa = site?.allowableBearingKpa
+        val groundwaterLevelM = site?.groundwaterLevelM
         InputGuard.positive("length", length)
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
         InputGuard.positive("waterDepth", waterDepth)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
+
+        val isUnderground = type == TankType.RECTANGULAR_UNDERGROUND || type == TankType.CIRCULAR_UNDERGROUND
+        val isElevated = type == TankType.RECTANGULAR_ELEVATED || type == TankType.CIRCULAR_ELEVATED
+        // Every tank this page designs sits on soil: the page offers ground and underground only. The base therefore
+        // bears on soil and is checked against the user's allowable bearing, and an underground tank's buoyancy is taken
+        // from the groundwater level the user states. Both are site values; ECP 203-2025 has no tank chapter and prints
+        // neither, so when one is absent the row is not written and the notes say so - no value is assumed in its place.
+        val onSoil = !isElevated
 
         val warnList = mutableListOf<Warn>()
         val recommendations = mutableListOf<String>()
@@ -120,11 +150,16 @@ class ECPTank : TankDesign {
             baseThickness = max(min(L, B) / 16.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
         }
 
+        // Neither thickness is an ECP requirement: the print has no tank chapter and no wall-thickness rule for a tank.
+        codeNotes.add(
+            if (isCircular) "WALL AND BASE THICKNESS: t = H/12 AND tf = B/10 ARE THE APP'S OWN SIZING RULES, NOT ECP REQUIREMENTS."
+            else "WALL AND BASE THICKNESS: t = H/10 AND tf = Ls/16 (MIN 250 mm) ARE THE TANK DESIGN NOTES' RULES, NOT ECP REQUIREMENTS."
+        )
+
         // 3. حساب الإجهادات الهيدروستاتيكية
         val maxPressure = GAMMA_W * hW // kN/m² عند القاعدة
 
         // 4. تصميم الجدران حسب النوع
-        val isUnderground = type == TankType.RECTANGULAR_UNDERGROUND || type == TankType.CIRCULAR_UNDERGROUND
 
         if (!isCircular) {
             val hMax = max(H, hW)
@@ -140,16 +175,16 @@ class ECPTank : TankDesign {
                 "NOT ASSESSED for other grades: ECP 203-2025 Tables 4-14/4-15 exist for fy = 240, 350, 420 only; no interpolation; Section 3 needs fy <= 420",
                 notAssessed = !fyTabulated
             ))
-            // The base is designed as a floor slab carried on the four wall lines (the tank design notes). That model has a
-            // printed source for a floor spanning between walls; a base bearing on soil has none, and both the ground and
-            // the underground tank sit on soil. So the row names the model that produced the base steel and the app does
-            // not judge the base as a code check. It no longer depends on a location the user picks: the elevated case is
-            // off the page, and the two rows that used to gate on it went with it.
-            safetyChecks.add(TankSafetyCheck(
-                "Base Model (floor on wall supports)", 1.0, 1.0, "-", false,
-                "The base is designed as a floor slab carried on the four wall lines, the model the tank design notes print; a base bearing on soil has no sourced model in the references held, so the app does not judge the base",
-                notAssessed = true
-            ))
+            // The base model is stated on the sheet in words, and the checks it produces stand on their own: the bearing
+            // row carries the user's allowable, and the perimeter-strip moment carries the printed minimum steel. The row
+            // this replaces said the app does not judge the base at all, which stopped being true when those went in.
+            codeNotes.add(
+                if (onSoil) "BASE MODEL: THE BASE BEARS ON SOIL. THE SLAB IS DESIGNED FOR THE WALL'S BASE MOMENT AT THE PERIMETER PLUS THE PRINTED MINIMA, AND THE SOIL REACTION IS THE USER'S ALLOWABLE BEARING. THE MODEL IS THE APP'S, NOT A CODE RULE."
+                else "BASE MODEL: SUSPENDED FLOOR ON THE WALL LINES (TWO-WAY LOAD SHARE), THE TANK DESIGN NOTES' MODEL, NOT A CODE RULE."
+            )
+            if (onSoil && allowableBearingKpa == null) {
+                codeNotes.add("BASE BEARING: NO ALLOWABLE SOIL BEARING WAS SUPPLIED, SO NO BEARING ROW IS WRITTEN.")
+            }
             codeNotes.add("Exposure: water-retaining tank = Section 3 (ECP 203-2025 Table 4-11 item ج); seawater/aggressive exposure (Section 4) is not modelled")
         } else {
             safetyChecks.add(TankSafetyCheck(
@@ -167,7 +202,7 @@ class ECPTank : TankDesign {
         // 5. تصميم القاعدة
         val baseDesignResult = designBase(
             L, B, H, hW, fcu, fy, baseThickness, wallThickness,
-            isCircular, isUnderground, warnList, codeNotes, safetyChecks
+            isCircular, isUnderground, onSoil, allowableBearingKpa, warnList, codeNotes, safetyChecks
         )
 
         // 6. حساب الكميات
@@ -190,15 +225,32 @@ class ECPTank : TankDesign {
         // 8. التحقق من الرفع للخزانات تحت الأرض
         var upliftFS = 0.0
         if (isUnderground) {
-            val tankWeight = concreteVolume * CONCRETE_DENSITY
-            val upliftForce = L * B * H * GAMMA_W
-            upliftFS = tankWeight / upliftForce
-            // Computed forces stay informational: the 1.25 acceptance limit has no printed source, so no pass/fail is claimed.
-            safetyChecks.add(TankSafetyCheck(
-                "Uplift Safety Factor (informational)", upliftFS, 1.25, "-",
-                false, "NOT ASSESSED: weight/buoyancy ratio is computed (groundwater at the surface assumed); the 1.25 acceptance limit is an app value, not a code value",
-                notAssessed = true
-            ))
+            // The groundwater level is the user's, not an assumption: this used to be computed with the water table at
+            // the ground surface, a site condition nobody entered. The 1.25 limit stays the app's own, so the row still
+            // passes or fails nothing.
+            val level = groundwaterLevelM
+            if (level == null) {
+                codeNotes.add(
+                    "UPLIFT: NO GROUNDWATER LEVEL WAS SUPPLIED, SO NO UPLIFT ROW IS WRITTEN. THE WATER TABLE DECIDES THE " +
+                        "BUOYANCY ON AN UNDERGROUND BASE AND IT IS A SITE VALUE, NOT AN ASSUMPTION."
+                )
+            } else {
+                val tankWeight = concreteVolume * CONCRETE_DENSITY
+                val submerged = (H - level).coerceIn(0.0, H)
+                val upliftForce = L * B * submerged * GAMMA_W
+                if (upliftForce > 0.0) {
+                    upliftFS = tankWeight / upliftForce
+                    safetyChecks.add(TankSafetyCheck(
+                        "Uplift Safety Factor (informational)", upliftFS, 1.25, "-", false,
+                        "NOT ASSESSED: weight of the concrete over the buoyancy of the volume below the groundwater " +
+                            "level the user entered (${"%.2f".format(level)} m below the top of the tank); the 1.25 " +
+                            "acceptance limit is the app's own, not an ECP value",
+                        notAssessed = true
+                    ))
+                } else {
+                    codeNotes.add("Uplift: the groundwater level entered is at or below the base, so no uplift acts on it and no uplift row is written.")
+                }
+            }
         }
 
         val isSafe = safetyChecks.none { !it.isSafe && !it.notAssessed }
@@ -337,18 +389,21 @@ class ECPTank : TankDesign {
             shearCheck, "ECP 203-2025 Eq 4-29 (printed 4-19): Vu = 1.4·γw·h²/2 vs Vc = 0.16·√(fcu/γc)·b·d"
         ))
 
-        // Crack control by service steel stress limit, ECP 203-2025 Tables 4-14/4-15 (printed 4-74), unfactored moment
+        // Crack control by service steel stress limit, ECP 203-2025 Tables 4-14/4-15, unfactored moment
         val fsService = maxMoment * 1e6 / (asProvided * des.lever)
         val fsAllowable = allowableServiceStress(barDiameter, fy)
-        // Assessed only inside the stack's sourced scope: tabulated grade (fy 240/350/420) and wall height <= 3.0 m;
-        // outside it the row is shown but NOT ASSESSED (not a strength failure).
-        val crackAssessed = betaCrTabulated(fy) && max(H, hW) <= MAX_CANTILEVER_WALL_H + 1e-9
-        val crackSafe = fsService <= fsAllowable || !crackAssessed
-        safetyChecks.add(TankSafetyCheck(
-            "Service Steel Stress (Crack)", fsService, fsAllowable, "MPa",
-            fsService <= fsAllowable, "ECP 203-2025 Tables 4-14/4-15 (printed 4-74): service fs limit by bar diameter, exposure 3&4",
-            notAssessed = !crackAssessed
-        ))
+        // Assessed only where the print gives a row to assess against: a tabulated grade (fy 240/350/420), a bar the
+        // table covers, and a wall height inside the stack's sourced scope of 3.0 m. Outside it the row is not written at
+        // all - a row needs a limit, and the fy warning above already says crack control is indicative at this grade.
+        val crackAssessed = fsAllowable != null && max(H, hW) <= MAX_CANTILEVER_WALL_H + 1e-9
+        val crackSafe = !crackAssessed || fsService <= fsAllowable!!
+        if (fsAllowable != null) {
+            safetyChecks.add(TankSafetyCheck(
+                "Service Steel Stress (Crack)", fsService, fsAllowable, "MPa",
+                fsService <= fsAllowable, "ECP Tables 4-14/4-15: service fs limit by bar diameter, exposure 3&4; the tables print a row for fy 240, 350 and 420 only",
+                notAssessed = !crackAssessed
+            ))
+        }
 
         val rho = asProvided / (b * wallThickness)
         safetyChecks.add(TankSafetyCheck(
@@ -493,10 +548,19 @@ class ECPTank : TankDesign {
             "ECP 203-2025 clause 6-5-2-2: spacing not more than 15 x the vertical bar diameter or 200 mm, whichever is smaller"
         ))
 
-        // إجهاد تشغيل الحديد الحلقي (شد خدمة غير مضروب في معاملات) — التحكم في التشرخ Table 4-15 (printed 4-74)
+        // إجهاد تشغيل الحديد الحلقي (شد خدمة غير مضروب في معاملات) - التحكم في التشرخ Table 4-15
         val steelStress = maxHoopTension * 1000.0 / asHoopProvided // (kN/m -> N/m) / (mm²/m) = MPa
+        // Tables 4-14/4-15 print a limit for fy 240, 350 and 420 only. At another grade there is no printed limit for this
+        // bar, so nothing is compared and no pass is claimed: the stress is reported and a sentence says it was not
+        // assessed. The circular repair row gives this state its own row, which is why no second row is added here.
         val fsAllowable = allowableServiceStress(hoopBarDia, fy)
-        val isCrackSafe = steelStress <= fsAllowable
+        val isCrackSafe = fsAllowable?.let { steelStress <= it } ?: true
+        if (fsAllowable == null) {
+            warnList += Warn(
+                "fy = ${fy.toInt()} ليس في جداول إجهاد التشغيل (240/350/420): لم يتم تقييم إجهاد الحديد الحلقي",
+                "fy = ${fy.toInt()} is not in the service-stress tables (240/350/420): the hoop steel stress was not assessed"
+            )
+        }
 
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
         codeNotes.add("ECP 203-2025: hoop tension, loads per §3-2-1-1 Eq 3-3 note (printed 3-3); min steel clause 4-3-2-7 item 1; crack per Table 4-15 (printed 4-74)")
@@ -538,12 +602,17 @@ class ECPTank : TankDesign {
     private fun designBase(
         L: Double, B: Double, H: Double, hW: Double,
         fcu: Double, fy: Double, baseThickness: Double, wallThickness: Double,
-        isCircular: Boolean, isUnderground: Boolean,
+        isCircular: Boolean, isUnderground: Boolean, onSoil: Boolean, allowableBearingKpa: Double?,
         warnList: MutableList<Warn>, codeNotes: MutableList<String>,
         safetyChecks: MutableList<TankSafetyCheck>
     ): ReinforcementResult {
         val b = 1000.0
-        if (!isCircular) return designRectBase(L, B, hW, fcu, fy, baseThickness, wallThickness, warnList, codeNotes)
+        if (!isCircular) {
+            return designRectBase(
+                L, B, H, hW, fcu, fy, baseThickness, wallThickness,
+                onSoil, allowableBearingKpa, warnList, codeNotes, safetyChecks
+            )
+        }
         val d = baseThickness - tankCover(fcu) - 8.0
 
         // حمولة القاعدة: وزن الماء + الوزن الذاتي، كناتئ من وجه الجدار (نموذج محافظ؛ قاعدة الخزان الأرضي على التربة
@@ -605,6 +674,7 @@ class ECPTank : TankDesign {
             baseShearSafe, "ECP 203-2025 Eq 4-29 (printed 4-19): qsu = 0.16*sqrt(fcu/gamma_c) at d from wall face"
         ))
         if (!baseShearSafe) warnEn(warnList, "ECP 203: Base one-way shear FAILED — increase base thickness")
+        if (onSoil) addBaseBearingCheck(L, B, H, hW, baseThickness, wallThickness, true, allowableBearingKpa, safetyChecks)
 
         codeNotes.add("Base: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm (each way)")
 
@@ -690,6 +760,14 @@ class ECPTank : TankDesign {
     internal fun betaCrTabulated(fy: Double): Boolean = fy == 240.0 || fy == 350.0 || fy == 420.0
 
     /** betaCr for a tabulated fy only. Any other fy returns 1.0 (no crack-control reduction, indicative: the fy applicability check fails). */
+    /**
+     * betaCr for a tabulated fy only. Any other fy returns 1.0 (no crack-control reduction, indicative: the fy applicability check fails).
+     *
+     * The rows are steps on a maximum bar diameter, so a bar takes the first row whose diameter covers it. A bar above the
+     * largest row (32 mm in both tables) has no row at all and is refused rather than given the last row's value: the print
+     * gives no beta there, and a borrowed one would lower the steel. Latent today - the flexure loop only tries 12 to 25 mm -
+     * and refused anyway so it cannot become a silent value later.
+     */
     internal fun betaCr(dia: Double, fy: Double): Double {
         val rows: List<Pair<Double, Double>> = when (fy) {
             240.0 -> listOf(16.0 to 1.00, 20.0 to 0.84, 32.0 to 0.69)
@@ -697,7 +775,12 @@ class ECPTank : TankDesign {
             420.0 -> listOf(10.0 to 0.92, 12.0 to 0.83, 18.0 to 0.75, 22.0 to 0.67, 25.0 to 0.58, 32.0 to 0.50)
             else -> return 1.0
         }
-        return (rows.firstOrNull { it.first >= dia } ?: rows.last()).second
+        val row = rows.firstOrNull { it.first >= dia }
+            ?: throw IllegalArgumentException(
+                "beta_cr has no row for a ${dia.toInt()} mm bar: the tables stop at ${rows.last().first.toInt()} mm, " +
+                    "and a value from the last row would be a beta the print does not give"
+            )
+        return row.second
     }
 
     internal class FlexureDesign(
@@ -742,11 +825,14 @@ class ECPTank : TankDesign {
      * strip load alpha*wf over the short span Ls (alpha = r^4/(1+r^4), r = L/Ls, one-way alpha = 1 for r >= 2; both ends taken as simple, m = 1).
      * Support moment = wall base moment (gamma_w h^3/6); span moment = alpha*wf*Ls^2/8 - support moment. Mu = 1.4 M (ECP 203-2025 Eq 3-3),
      * governing of the two moments designed (one bar set used both ways), betaCr route, cover Table 4-13, rho_min.
-     * Floors on soil have no sourced model: the "Base Model Applicability" check fails and the steel below is indicative only.
+     * A base bearing on soil is a different model: the soil carries the floor, the slab is designed for the wall's base
+     * moment at the perimeter plus the printed minima, and the bearing pressure is checked against the user's allowable.
+     * The elevated floor keeps the span model and gains the one-way shear check this path never had.
      */
     private fun designRectBase(
-        L: Double, B: Double, hW: Double, fcu: Double, fy: Double, baseThickness: Double, wallThickness: Double,
-        warnList: MutableList<Warn>, codeNotes: MutableList<String>
+        L: Double, B: Double, H: Double, hW: Double, fcu: Double, fy: Double, baseThickness: Double, wallThickness: Double,
+        onSoil: Boolean, allowableBearingKpa: Double?,
+        warnList: MutableList<Warn>, codeNotes: MutableList<String>, safetyChecks: MutableList<TankSafetyCheck>
     ): ReinforcementResult {
         val cover = tankCover(fcu)
         val ls = min(L, B)
@@ -754,7 +840,10 @@ class ECPTank : TankDesign {
         val alpha = if (r >= 2.0) 1.0 else r.pow(4) / (1.0 + r.pow(4))
         val wf = baseThickness / 1000.0 * CONCRETE_DENSITY + GAMMA_W * hW
         val supportM = GAMMA_W * hW * hW * hW / 6.0
-        val spanM = alpha * wf * ls * ls / 8.0 - supportM
+        // A base bearing on soil has no span between the wall lines: the soil carries the floor, and the moment that
+        // designs the slab is the wall's base moment at the perimeter. The two-way span moment belongs to a suspended
+        // floor on the wall lines, which is the elevated case.
+        val spanM = if (onSoil) 0.0 else alpha * wf * ls * ls / 8.0 - supportM
         // One bar set, placed on the face whose moment governs, and the minimum that applies is that face's minimum:
         // clause 4-3-2-7 item 1 on the top face (support moment at the wall), item 2 (0.15% of b.t) on the bottom face.
         val supportGoverns = supportM >= spanM
@@ -762,6 +851,25 @@ class ECPTank : TankDesign {
         val m = max(supportM, spanM)
         val des = designWaterFlexure(m * LOAD_FACTOR_RECT * 1e6, fcu, fy, baseThickness, cover, rhoMinFace)
         val barsPerMeter = ceil(1000.0 / des.spacing).toInt()
+        if (onSoil) {
+            addBaseBearingCheck(L, B, H, hW, baseThickness, wallThickness, false, allowableBearingKpa, safetyChecks)
+        } else {
+            // The suspended floor carries the water and its own weight to the wall lines, so it gets the same one-way
+            // shear check the circular base has always had. This path had no shear row at all: the sheet showed a base
+            // design and no verification of it.
+            val d = baseThickness - cover - 8.0
+            val projection = ls / 2.0 - wallThickness / 2000.0
+            val shearArm = (projection - d / 1000.0).coerceAtLeast(0.0)
+            val baseVu = wf * shearArm
+            val qsu = 0.16 * sqrt(fcu / GAMMA_C)
+            val baseVc = qsu * 1000.0 * d / 1000.0
+            val baseShearSafe = baseVu <= baseVc
+            safetyChecks.add(TankSafetyCheck(
+                "Base One-Way Shear", baseVu, baseVc, "kN/m", baseShearSafe,
+                "ECP Eq 4-29: qsu = 0.16*sqrt(fcu/gamma_c) at d from the wall face; load = water + base self weight on the projection"
+            ))
+            if (!baseShearSafe) warnEn(warnList, "ECP 203: Base one-way shear FAILED — increase base thickness")
+        }
         if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى للقاعدة ρmin = ${"%.3f".format(des.rhoMin * 100)}% (ECP 203-2025)")
         codeNotes.add("Base floor: wf = ${"%.2f".format(wf)} kN/m², α = ${"%.2f".format(alpha)}, M_span = ${"%.2f".format(spanM)}, M_support = ${"%.2f".format(supportM)} kN.m/m (the tank design notes)")
         codeNotes.add("Base: ${barsPerMeter}Ø${des.dia.toInt()} @ ${des.spacing.toInt()}mm (each way), βcr = ${"%.2f".format(des.beta)}")
@@ -786,9 +894,33 @@ class ECPTank : TankDesign {
     }
 
     /**
-     * اختيار قطر السيخ المناسب
+     * The base bears on soil: the tank's own weight over its plan area, against the allowable bearing the user entered.
+     *
+     * No pressure distribution is assumed, because the print gives none for a tank base and a uniform average is the only
+     * thing equilibrium yields. The limit is the user's site value: ECP 203-2025 has no tank chapter and prints no
+     * allowable bearing, so the row says so rather than borrowing a clause.
      */
+    private fun addBaseBearingCheck(
+        L: Double, B: Double, H: Double, hW: Double, baseThickness: Double, wallThickness: Double,
+        isCircular: Boolean, allowableBearingKpa: Double?, safetyChecks: MutableList<TankSafetyCheck>
+    ) {
+        val allowable = allowableBearingKpa ?: return
+        val planArea = L * B
+        val water = GAMMA_W * hW * planArea
+        val base = CONCRETE_DENSITY * baseThickness / 1000.0 * planArea
+        val perimeter = if (isCircular) PI * min(L, B) else 2.0 * (L + B)
+        val walls = CONCRETE_DENSITY * wallThickness / 1000.0 * H * perimeter
+        val q = (water + base + walls) / planArea
+        safetyChecks.add(TankSafetyCheck(
+            "Base Bearing Pressure", q, allowable, "kN/m2", q <= allowable + 1e-9,
+            "the tank's water, base and wall weight over the plan area, with no pressure distribution assumed; the " +
+                "limit is the allowable soil bearing the user entered, a site value with no ECP clause"
+        ))
+    }
+
     /**
+     * اختيار قطر السيخ المناسب
+     *
      * Chooses diameter + spacing so provided steel is never below required:
      * smallest market diameter needing spacing >= 100mm after rounding DOWN to
      * 10mm. The previous count clamp coerceIn(.., 20) under-provided whenever

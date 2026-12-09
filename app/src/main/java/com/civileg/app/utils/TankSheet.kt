@@ -44,7 +44,9 @@ object TankSheet {
             wallHDiaMm = res.wallHorizontalBar.diameter.toDouble().takeIf { it > 0.0 },
             wallHSpacingMm = res.wallHorizontalBar.spacing.takeIf { it > 0.0 },
             view = view,
-            waterDepthMm = (res.height - 0.3) * 1000.0,   // the engine's water depth = height - 300 mm freeboard
+            // The depth the design was run for, off the result. The sheet used to recompute height - 300 mm here, which
+            // agreed with the engine only for as long as the engine's freeboard happened to be 300 mm.
+            waterDepthMm = res.waterDepthMm,
             basePressureKpa = res.waterPressure,
             codeRefs = codeNotes(res),
             warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)

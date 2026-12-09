@@ -105,6 +105,15 @@ fun TankScreen(
     var selectedType by remember { mutableStateOf<CalculatorEngine.TankType>(CalculatorEngine.TankType.RECTANGULAR_GROUND) }
     var capacity by remember { mutableStateOf("50.0") }
     var height by remember { mutableStateOf("3.5") }
+    // The depth from the top of the wall down to the water surface. It decides the pressure, so the user states it;
+    // 300 mm is the app's own starting value, not a code value, and it is on screen to be changed.
+    var freeboard by remember { mutableStateOf("300") }
+    // Site values. Both start blank: they are facts about the ground, not design choices, so the app has no business
+    // putting a number in them. A blank one stops the design and says what it decides.
+    var allowableBearing by remember { mutableStateOf("") }
+    var groundwaterLevel by remember { mutableStateOf("") }
+    val isUndergroundSelected = selectedType == CalculatorEngine.TankType.UNDERGROUND ||
+        selectedType == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND
     var fcu by remember { mutableStateOf("30") }
     var fy by remember { mutableStateOf("400") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
@@ -113,11 +122,14 @@ fun TankScreen(
     var excavationDepth by remember { mutableStateOf("2.0") }
     var blindingThickness by remember { mutableStateOf("0.1") }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
-    LaunchedEffect(selectedType, capacity, height, fcu, fy, selectedCode, excavationDepth, blindingThickness) { viewModel.clearResult() }
+    LaunchedEffect(selectedType, capacity, height, freeboard, allowableBearing, groundwaterLevel, fcu, fy, selectedCode, excavationDepth, blindingThickness) { viewModel.clearResult() }
 
     // Input validation states
     var capacityError by remember { mutableStateOf("") }
     var heightError by remember { mutableStateOf("") }
+    var freeboardError by remember { mutableStateOf("") }
+    var bearingError by remember { mutableStateOf("") }
+    var groundwaterError by remember { mutableStateOf("") }
     var fcuError by remember { mutableStateOf("") }
     var fyError by remember { mutableStateOf("") }
 
@@ -131,11 +143,17 @@ fun TankScreen(
     val tankErrMaxFcu = stringResource(R.string.tank_err_max_fcu)
     val tankErrMinFy = stringResource(R.string.tank_err_min_fy)
     val tankErrMaxFy = stringResource(R.string.tank_err_max_fy)
+    val tankErrFreeboard = stringResource(R.string.tank_err_freeboard)
+    val tankErrBearing = stringResource(R.string.tank_err_allowable_bearing)
+    val tankErrGroundwater = stringResource(R.string.tank_err_groundwater)
 
     val validateInputs: () -> Boolean = {
         var valid = true
         val cap = capacity.toDoubleOrNull()
         val h = height.toDoubleOrNull()
+        val fb = freeboard.toDoubleOrNull()
+        val qa = allowableBearing.toDoubleOrNull()
+        val gw = groundwaterLevel.toDoubleOrNull()
         val f = fcu.toDoubleOrNull()
         val y = fy.toDoubleOrNull()
         capacityError = when {
@@ -152,6 +170,26 @@ fun TankScreen(
             else -> ""
         }
         if (heightError.isNotEmpty()) valid = false
+        freeboardError = when {
+            fb == null -> tankErrInvalid
+            fb < 0.0 -> tankErrFreeboard
+            h != null && fb >= h * 1000.0 -> tankErrFreeboard
+            else -> ""
+        }
+        if (freeboardError.isNotEmpty()) valid = false
+        bearingError = when {
+            qa == null -> tankErrBearing
+            qa <= 0.0 -> tankErrBearing
+            else -> ""
+        }
+        if (bearingError.isNotEmpty()) valid = false
+        groundwaterError = when {
+            !isUndergroundSelected -> ""
+            gw == null -> tankErrGroundwater
+            gw < 0.0 -> tankErrGroundwater
+            else -> ""
+        }
+        if (groundwaterError.isNotEmpty()) valid = false
         fcuError = when {
             f == null -> tankErrInvalid
             f < 20.0 -> tankErrMinFcu
@@ -261,6 +299,31 @@ fun TankScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TankInputField(freeboard, stringResource(R.string.tank_freeboard_mm), { freeboard = it }, Modifier.weight(1f), freeboardError)
+                    Spacer(Modifier.weight(1f))
+                }
+                // The value in that field is the app's own choice, so the page says so instead of leaving a bare number
+                // beside the code-driven inputs: ECP 203-2025 has no freeboard rule for a tank.
+                AppText(
+                    stringResource(R.string.tank_freeboard_app_value),
+                    fontSize = AppFontSize.Small,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TankInputField(allowableBearing, stringResource(R.string.tank_allowable_bearing_kpa), { allowableBearing = it }, Modifier.weight(1f), bearingError)
+                    if (isUndergroundSelected) {
+                        TankInputField(groundwaterLevel, stringResource(R.string.tank_groundwater_level_m), { groundwaterLevel = it }, Modifier.weight(1f), groundwaterError)
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TankInputField(fcu, stringResource(R.string.tank_fcu_mpa), { fcu = it }, Modifier.weight(1f), fcuError)
                     TankInputField(fy, stringResource(R.string.tank_fy_mpa), { fy = it }, Modifier.weight(1f), fyError)
                 }
@@ -292,6 +355,13 @@ fun TankScreen(
                             type = selectedType,
                             capacity = capacity.toDoubleOrNull() ?: 50.0,
                             height = height.toDoubleOrNull() ?: 3.0,
+                            // No fallback: a blank freeboard is refused by validateInputs, because it is the depth that
+                            // decides the pressure and a silent 300 mm here is the defect this field exists to remove.
+                            freeboardMm = freeboard.toDoubleOrNull() ?: return@AppButton,
+                            // No fallback for a site value either: validateInputs refuses a blank one, and a default
+                            // here would put a bearing capacity on the design that nobody measured.
+                            allowableBearingKpa = allowableBearing.toDoubleOrNull() ?: return@AppButton,
+                            groundwaterLevelM = if (isUndergroundSelected) (groundwaterLevel.toDoubleOrNull() ?: return@AppButton) else null,
                             fcu = fcu.toDoubleOrNull() ?: 30.0,
                             fy = fy.toDoubleOrNull() ?: 400.0,
                             preferredDiameter = 12,
@@ -413,6 +483,12 @@ fun TankScreen(
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
+                            // The depth the tank was actually designed for: height minus the freeboard the user entered.
+                            ResultRow(
+                                stringResource(R.string.tank_water_depth_mm),
+                                if (res.waterDepthMm > 0.0) "${"%.0f".format(res.waterDepthMm)} mm"
+                                else stringResource(R.string.tank_water_depth_unrecorded)
+                            )
                             ResultRow(stringResource(R.string.tank_wall_thickness), "${res.wallThickness.toInt()} mm")
                             ResultRow(stringResource(R.string.tank_base_thickness), "${res.baseThickness.toInt()} mm")
                             ResultRow(stringResource(R.string.tank_max_water_pressure), "${"%.1f".format(res.waterPressure)} kN/m²")
@@ -540,7 +616,7 @@ fun TankScreen(
                                 height = res.height,
                                 wallThickness = res.wallThickness,
                                 baseThickness = res.baseThickness,
-                                waterLevel = res.height - 0.3, // metres: the engine's water depth = height - 300 mm freeboard
+                                waterLevel = res.waterDepthMm / 1000.0, // metres: the depth the design was run for
                                 verticalRebarDia = res.wallVerticalBar.diameter.toDouble(),
                                 verticalRebarSpacing = res.wallVerticalBar.spacing.toDouble(),
                                 horizontalRebarDia = res.wallHorizontalBar.diameter.toDouble(),
@@ -573,7 +649,7 @@ fun TankScreen(
                         height = res.height,
                         wallThickness = res.wallThickness,
                         baseThickness = res.baseThickness,
-                        waterLevel = res.height - 0.3, // metres: the engine's water depth = height - 300 mm freeboard
+                        waterLevel = res.waterDepthMm / 1000.0, // metres: the depth the design was run for
                         verticalRebarDia = res.wallVerticalBar.diameter.toDouble(),
                         verticalRebarSpacing = res.wallVerticalBar.spacing.toDouble(),
                         horizontalRebarDia = res.wallHorizontalBar.diameter.toDouble(),

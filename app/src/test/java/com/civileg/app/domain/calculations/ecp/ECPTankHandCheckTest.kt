@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.base.TankType
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType as EngTankType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -161,21 +162,55 @@ class ECPTankHandCheckTest {
         assertTrue(check(res, "Cantilever Wall Scope (h <= 3.0 m)").notAssessed)
     }
 
-    @Test fun baseOnSoilIsNotAssessedNotAFailure() {
-        val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
-        assertFalse(res.hasFailedCheck)
-        assertFalse(res.assessmentComplete)
-        assertTrue(check(res, "Base Model (floor on wall supports)").notAssessed)
+    @Test fun baseOnSoilCarriesTheBearingCheckAndStatesItsModel() {
+        // The base bears on soil, so it is judged: the bearing pressure against the user's allowable, and the model
+        // stated in words on the sheet. The row that said the app does not judge the base at all is gone.
+        val res = ECPTank().calculateTank(
+            5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND,
+            com.civileg.app.domain.calculations.base.TankSiteInputs(allowableBearingKpa = 150.0)
+        )
+        assertTrue("no row may still claim the base is not assessed: " + res.safetyChecks.map { it.name },
+            res.safetyChecks.none { it.name == "Base Model (floor on wall supports)" })
+        val bearing = check(res, "Base Bearing Pressure")
+        assertFalse("the bearing check is a real check against the user's value", bearing.notAssessed)
+        assertEquals(150.0, bearing.limit, 1e-9)
+        assertTrue("the model is stated on the sheet: " + res.codeRefs,
+            res.codeRefs.any { it.contains("BASE MODEL") && it.contains("NOT A CODE RULE") })
     }
 
-    @Test fun upliftIsInformationalNotAFailure() {
-        // The 1.25 limit has no printed source: the computed ratio is shown but never passes or fails the tank.
+    @Test fun aGroundTankWithNoAllowableBearingWritesNoBearingRow() {
+        // No site value, no row: the engine does not put a bearing capacity in its place. The page refuses the run
+        // before it gets here; this holds the engine to the same rule.
+        val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
+        assertTrue(res.safetyChecks.none { it.name == "Base Bearing Pressure" })
+        assertTrue("the absence is stated: " + res.codeRefs,
+            res.codeRefs.any { it.contains("NO ALLOWABLE SOIL BEARING WAS SUPPLIED") })
+    }
+
+    @Test fun upliftIsInformationalAndTakesTheGroundwaterLevelTheUserGave() {
+        // The 1.25 limit has no printed source, so the computed ratio never passes or fails the tank. The level it is
+        // computed from is the user's, not the ground surface the engine used to assume.
+        val shallow = ECPTank().calculateTank(
+            5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_UNDERGROUND,
+            com.civileg.app.domain.calculations.base.TankSiteInputs(allowableBearingKpa = 150.0, groundwaterLevelM = 0.5)
+        )
+        val deep = ECPTank().calculateTank(
+            5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_UNDERGROUND,
+            com.civileg.app.domain.calculations.base.TankSiteInputs(allowableBearingKpa = 150.0, groundwaterLevelM = 2.0)
+        )
+        val upShallow = check(shallow, "Uplift Safety Factor (informational)")
+        val upDeep = check(deep, "Uplift Safety Factor (informational)")
+        assertTrue(upShallow.notAssessed)
+        assertTrue(upShallow.value > 0.0)
+        assertTrue("a water table nearer the surface gives more uplift and a lower ratio", upShallow.value < upDeep.value)
+        assertFalse(shallow.hasFailedCheck)
+    }
+
+    @Test fun upliftWithNoGroundwaterLevelIsNotComputed() {
         val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_UNDERGROUND)
-        val up = check(res, "Uplift Safety Factor (informational)")
-        assertTrue(up.notAssessed)
-        assertTrue(up.value > 0.0)
-        assertFalse(res.hasFailedCheck)
-        assertFalse(res.assessmentComplete)
+        assertTrue(res.safetyChecks.none { it.name.startsWith("Uplift") })
+        assertTrue("the absence is stated: " + res.codeRefs,
+            res.codeRefs.any { it.contains("NO GROUNDWATER LEVEL WAS SUPPLIED") })
     }
 
     @Test fun actualStrengthFailureOutranksNotAssessed() {
@@ -191,7 +226,10 @@ class ECPTankHandCheckTest {
     @Test fun theEngineCarriesNoFloorSupportConfirmation() {
         val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine(io.mockk.mockk(relaxed = true))
         for (type in listOf(EngTankType.RECTANGULAR_GROUND, EngTankType.UNDERGROUND)) {
-            val res = eng.designTank(type, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0)
+            val res = eng.designTank(
+                type, capacity = 50.0, heightM = 3.0, freeboardMm = 300.0, fcu = 30.0, fy = 420.0,
+                allowableBearingKpa = 150.0, groundwaterLevelM = 1.5
+            )
             assertTrue(
                 "no confirmation row may remain for " + type + ": " + res.safetyChecks.map { it.name },
                 res.safetyChecks.none { it.name == "Floor Support Confirmation" }
@@ -242,9 +280,15 @@ class ECPTankHandCheckTest {
 
     @Test fun engineVerdictLabels() {
         val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine(io.mockk.mockk(relaxed = true))
-        val ground = eng.designTank(com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0)
-        assertEquals("NOT ASSESSED", ground.safetyCheck)
-        assertFalse(ground.codeAcceptanceComplete)
+        // A ground tank is now assessed: the base carries a bearing check against the user's value, and the model is
+        // stated on the sheet. Whether it passes is the numbers' business; what it may no longer do is read NOT ASSESSED
+        // on account of a base nobody judged.
+        val ground = eng.designTank(
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_GROUND,
+            capacity = 50.0, heightM = 3.0, freeboardMm = 300.0, fcu = 30.0, fy = 420.0, allowableBearingKpa = 150.0
+        )
+        assertNotEquals("NOT ASSESSED", ground.safetyCheck)
+        assertTrue(ground.codeAcceptanceComplete)
     }
 
     @Test fun betaCrAndRhoMinTables() {
@@ -253,6 +297,19 @@ class ECPTankHandCheckTest {
         assertEquals(0.75, e.betaCr(16.0, 420.0), 1e-9)   // 16 mm takes the 18 mm row
         assertEquals(0.93, e.betaCr(12.0, 350.0), 1e-9)
         assertEquals(1.00, e.betaCr(16.0, 240.0), 1e-9)
+        // The largest tabulated row still answers for a bar that fits it; above it there is no row and the call refuses
+        // instead of returning the last row's beta.
+        assertEquals(0.50, e.betaCr(32.0, 420.0), 1e-9)
+        assertEquals(0.69, e.betaCr(32.0, 240.0), 1e-9)
+        for ((dia, grade) in listOf(36.0 to 420.0, 40.0 to 240.0)) {
+            var refused = false
+            try {
+                e.betaCr(dia, grade)
+            } catch (ex: IllegalArgumentException) {
+                refused = true
+            }
+            assertTrue("betaCr($dia, $grade) must refuse a bar above the largest row", refused)
+        }
         assertFalse(e.betaCrTabulated(400.0))
         assertEquals(0.0015, e.rhoMinSection3(150.0), 1e-12)
         assertEquals(0.001875, e.rhoMinSection3(300.0), 1e-12)

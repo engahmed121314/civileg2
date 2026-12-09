@@ -15,7 +15,36 @@ interface TankDesign {
         fy: Double,
         type: TankType = TankType.RECTANGULAR
     ): TankResult
+
+    /**
+     * The same design with the site values a base on soil needs.
+     *
+     * The default implementation ignores them and runs the seven-argument design: an engine whose base is a member strip
+     * rather than a base bearing on soil has nothing to do with an allowable bearing. The ECP engine, whose page designs
+     * a base on soil, overrides this and writes the checks the site values decide.
+     */
+    fun calculateTank(
+        length: Double,
+        width: Double,
+        height: Double,
+        waterDepth: Double,
+        fcu: Double,
+        fy: Double,
+        type: TankType,
+        site: TankSiteInputs?
+    ): TankResult = calculateTank(length, width, height, waterDepth, fcu, fy, type)
 }
+
+/**
+ * The site values a base on soil needs, both the user's numbers: ECP 203-2025 has no tank chapter and prints neither an
+ * allowable bearing nor a freeboard, so neither has a code value to default to.
+ */
+data class TankSiteInputs(
+    /** Allowable soil bearing, kN/m2. */
+    val allowableBearingKpa: Double? = null,
+    /** Groundwater level, metres below the top of the tank. */
+    val groundwaterLevelM: Double? = null
+)
 
 enum class TankType {
     RECTANGULAR_GROUND, CIRCULAR_GROUND,

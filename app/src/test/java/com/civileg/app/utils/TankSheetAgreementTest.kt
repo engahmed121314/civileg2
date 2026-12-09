@@ -26,7 +26,7 @@ class TankSheetAgreementTest {
         code: DesignCode,
         type: CalculatorEngine.TankType = CalculatorEngine.TankType.RECTANGULAR_GROUND,
         fy: Double = 420.0
-    ) = engine.designTank(type, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = fy, code = code)
+    ) = engine.designTank(type, capacity = 50.0, heightM = 3.0, freeboardMm = 300.0, allowableBearingKpa = 150.0, fcu = 30.0, fy = fy, code = code)
 
     private fun sheet(res: CalculatorEngine.TankResult): String =
         DxfExporter().renderToString(TankSheet.drawing(res)!!)
