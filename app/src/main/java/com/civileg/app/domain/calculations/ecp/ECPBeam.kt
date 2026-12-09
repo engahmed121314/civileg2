@@ -127,7 +127,7 @@ class ECPBeam : BeamDesign {
         
         // تطبيق حدود التسليح
         val Ag = width * effectiveDepth
-        // ECP 203-2025 4-2-1-2-ج item 1: Eq 4-9's ratio is a ratio on b x d - mu is the same
+        // ECP 203-2025 4-2-1-2-4-ح item 1: Eq 4-9's ratio is a ratio on b x d - mu is the same
         // As/(b d) that Eq 4-5 prints - while the percentage floors on the same page are stated as a share of the
         // actual concrete area Ac, 0.25% for ordinary mild steel and 0.15% to 0.18% for high-grade ribbed steel.
         // Ac is the gross section b x h, so the two minimums are measured on different areas and the larger governs.
@@ -136,7 +136,7 @@ class ECPBeam : BeamDesign {
         val maxSteel = getMaxReinforcementRatioDynamic(fcu, fy) * Ag
         
         if (astRequired < minSteel) {
-            // ECP 203-2025 4-2-1-2-ج item 1: when the calculated steel is below the minimum, 1.3 x calculated may be
+            // ECP 203-2025 4-2-1-2-4-ح item 1: when the calculated steel is below the minimum, 1.3 x calculated may be
             // provided, and that relief may not exceed the Eq 4-9 value; separately the section's reinforcement ratio
             // may not fall below the percentage floors, which the same page states on Ac and not on b x d.
             // (The former cite, 4-1-2-2-h, does not appear in the 2025 text's minimum-steel clause.)
@@ -144,7 +144,7 @@ class ECPBeam : BeamDesign {
             val relief = max(floorSteel, min(minSteel, 1.3 * astRequired))
             astRequired = relief
             warnings.add(
-                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-ج item 1: Eq 4-9 on b x d, " +
+                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-ح item 1: Eq 4-9 on b x d, " +
                     "the percentage floor on the gross area Ac = b x h"
             )
         }
