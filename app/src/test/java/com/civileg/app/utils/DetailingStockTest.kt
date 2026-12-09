@@ -113,4 +113,17 @@ class DetailingStockTest {
         assertEquals(old.first, sp.totalCutMm, 1e-9)
         assertEquals(old.second, sp.laps)
     }
+
+    @Test
+    fun stockLengthIsTheArgumentNotTheConstant() {
+        // A 13 m bar cut to a 6 m stock: every segment fits the stock the caller named, and the cut carries the laps.
+        val six = StockSplice.stockSplit(13000.0, 16.0, 400.0, 30.0, 0.0, false, 6000.0)!!
+        assertTrue(six.segments.all { it <= 6000.0 })
+        assertEquals(13000.0 + six.laps * six.lapMm, six.totalCutMm, 1e-6)
+        // The same bar with the six-argument call the tree already makes is unchanged: 12 m stock, one lap at most.
+        val dflt = StockSplice.stockSplit(13000.0, 16.0, 400.0, 30.0, 0.0, false)!!
+        assertTrue(dflt.segments.all { it <= StockSplice.STOCK_MM })
+        // No stock length is no cut, not the default.
+        assertNull(StockSplice.stockSplit(13000.0, 16.0, 400.0, 30.0, 0.0, false, 0.0))
+    }
 }

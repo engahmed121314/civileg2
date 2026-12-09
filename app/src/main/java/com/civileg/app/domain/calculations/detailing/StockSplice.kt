@@ -56,11 +56,11 @@ object StockSplice {
         return stockSplit(requiredMm, db, fyMpa, fcuMpa, 0.0, top) to null
     }
 
-    /** Real cut of one bar that must cover [requiredMm]: segments of at most [STOCK_MM] joined by lap splices. */
+    /** Real cut of one bar that must cover [requiredMm]: segments of at most the stock length, joined by lap splices. */
     data class StockSplit(
         val lapMm: Double,
         val laps: Int,
-        /** Segment lengths in mm, each at most STOCK_MM, summing to requiredMm + laps x lapMm. */
+        /** Segment lengths in mm, each at most the stock length used, summing to requiredMm + laps x lapMm. */
         val segments: List<Double>,
         /** Splice centre positions in mm from the bar start. */
         val spliceCentres: List<Double>
@@ -72,17 +72,25 @@ object StockSplice {
      * Splits a bar of required length [requiredMm] into stock segments with laps. ECP (fcuMpa > 0) uses
      * [lapEcp]; SBC/ACI (fcPrimeMpa > 0) uses Class B = 1.3 ld (Table 25.5.2.1, at least 300 mm).
      * Null when no strength is known or the bar fits the stock: nothing is invented then.
+     *
+     * [stockMm] is the stock bar length the cut is made to. It defaults to [STOCK_MM] so every caller that existed
+     * before the raft page took a stock length keeps its behaviour unchanged. A caller whose stock length is a value
+     * the user entered passes it explicitly; it is never left to the default there, because a stock length the user did
+     * not enter must not decide a cut.
      */
-    fun stockSplit(requiredMm: Double, db: Double, fyMpa: Double, fcuMpa: Double, fcPrimeMpa: Double, top: Boolean): StockSplit? {
-        if (requiredMm <= STOCK_MM || fyMpa <= 0.0 || (fcuMpa <= 0.0 && fcPrimeMpa <= 0.0)) return null
+    fun stockSplit(
+        requiredMm: Double, db: Double, fyMpa: Double, fcuMpa: Double, fcPrimeMpa: Double, top: Boolean,
+        stockMm: Double = STOCK_MM
+    ): StockSplit? {
+        if (stockMm <= 0.0 || requiredMm <= stockMm || fyMpa <= 0.0 || (fcuMpa <= 0.0 && fcPrimeMpa <= 0.0)) return null
         val lap = if (fcuMpa > 0.0) lapEcp(db, fyMpa, fcuMpa, top) else maxOf(1.3 * ld(db, fyMpa, fcPrimeMpa, top), 300.0)
-        if (lap >= STOCK_MM) return null
-        val laps = kotlin.math.ceil((requiredMm - STOCK_MM) / (STOCK_MM - lap)).toInt()
+        if (lap >= stockMm) return null
+        val laps = kotlin.math.ceil((requiredMm - stockMm) / (stockMm - lap)).toInt()
         val segs = ArrayList<Double>()
         var remaining = requiredMm + laps * lap
-        while (remaining > STOCK_MM) { segs += STOCK_MM; remaining -= STOCK_MM }
+        while (remaining > stockMm) { segs += stockMm; remaining -= stockMm }
         segs += remaining
-        val centres = (1..laps).map { it * STOCK_MM - lap / 2.0 }
+        val centres = (1..laps).map { it * stockMm - lap / 2.0 }
         return StockSplit(lap, laps, segs, centres)
     }
 
