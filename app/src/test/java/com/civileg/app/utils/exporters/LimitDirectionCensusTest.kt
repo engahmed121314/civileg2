@@ -40,7 +40,11 @@ class LimitDirectionCensusTest {
         "domain/calculations/aci/ACITank.kt" to 3,
         "domain/calculations/base/WaffleBeamDesign.kt" to 3,
         "domain/calculations/ecp/ECPFlatSlab.kt" to 2,
-        "domain/calculations/ecp/ECPRetainingWall.kt" to 3,
+        // ECPRetainingWall.kt marks four floors: OT FS, Sliding FS, the stem flexure row (provided >= required)
+        // and the horizontal bar diameter (not smaller than 0.25 x the vertical bar and not less than 8 mm,
+        // ECP 203-2025 6-5-2-2-2). The fourth arrived with the printed minimum-steel rules. The horizontal
+        // SPACING row added beside it is a capacity (spacing <= limit), so it carries no mark and is not counted.
+        "domain/calculations/ecp/ECPRetainingWall.kt" to 4,
         // ECPShearWall.kt marks four floors, each a provided >= required comparison: wall thickness 120 mm (6-5-1-1),
         // vertical steel total of both faces >= 0.40 % (Table 6-14), the bending row's tension-side ratio (Table 6-14),
         // and the end-zone As,prov >= As,req. The middle two arrived with the stress-state row, and the value in both is
