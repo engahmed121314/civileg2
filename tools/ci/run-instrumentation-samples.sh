@@ -57,7 +57,8 @@ if [ -z "${SWEEP_SHARD:-}" ]; then
       test -s "app/build/toolbox-samples/$tool-$orientation.png" || exit 1
     done
   done
-  bash tools/ci/check-drawing-samples.sh app/build/drawing-samples tools/ci/drawing-samples-manifest.txt
+  bash tools/ci/check-drawing-samples.sh app/build/drawing-samples tools/ci/drawing-samples-manifest.txt || exit 1
+  python3 tools/ci/check-drawing-sample-manifest.py || exit 1
 else
   SHARD_DIR="app/build/drawing-samples/sweep/$SWEEP_SHARD"
   if [ ! -d "$SHARD_DIR" ] || [ -z "$(find "$SHARD_DIR" -type f -size +0c -print -quit)" ]; then
