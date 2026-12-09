@@ -200,7 +200,7 @@ class ECPRetainingWall : RetainingWallDesign {
         val K = Mu * 1e6 / (fcu * b * d * d)
         val z = d * (0.5 + sqrt(max(0.0, 0.25 - K / 0.893)))
         val As = Mu * 1e6 / (fy / GAMMA_S * z)
-        // ECP 203-2025 minimum steel for the stem: the wall minima of 6-5-2-2 on the gross Ac and Eq (4-9) of
+        // ECP 203 minimum steel for the stem: the wall minima of 6-5-2-2 on the gross Ac and Eq (4-9) of
         // 4-2-1-2-4-c on b x d, both carried and the greater governing (EcpWallMinSteel holds the rules and the
         // sentence the page prints). The 0.26 sqrt(fcu)/fy form that stood here has no printed sentence behind
         // it in the 2025 text and is gone.
@@ -210,7 +210,7 @@ class ECPRetainingWall : RetainingWallDesign {
 
         val (numBars, barDia) = RetainingWallDesign.selectBars(AsReq)
         val AsProvided = numBars * PI * (barDia / 2.0).pow(2)
-        // ECP 203-2025 6-5-2-2-2 (printed 6-62): the horizontal steel is 0.30% of the gross Ac for ordinary mild
+        // ECP 203 6-5-2-2-2 (printed 6-62): the horizontal steel is 0.30% of the gross Ac for ordinary mild
         // steel and 0.25% for high-grade ribbed steel; the bar is not smaller than 0.25 x the vertical bar
         // diameter and not less than 8 mm; the spacing is not more than 15 x the vertical bar diameter or 200 mm.
         // The line that stood here applied the high-grade 0.25% to b x d, had no 0.30% branch at fy = 240, and
@@ -244,7 +244,7 @@ class ECPRetainingWall : RetainingWallDesign {
         val toeK = toeMomentU * 1e6 / (fcu * b * toeD * toeD)
         val toeZ = toeD * (0.5 + sqrt(max(0.0, 0.25 - toeK / 0.893)))
         val toeAs = toeMomentU * 1e6 / (fy / GAMMA_S * toeZ)
-        // ECP 203-2025 6-7-1-1 item 2 for the foundation minimum, carried with Eq (4-9), the greater governing.
+        // ECP 203 6-7-1-1 item 2 for the foundation minimum, carried with Eq (4-9), the greater governing.
         val toeMin = EcpWallMinSteel.footing(fcu, fy, b, toeD, tFooting * 1000.0, "Toe bottom")
         val toeAsFinal = max(toeAs, toeMin.area)
         val toeBars = RetainingWallDesign.selectBars(toeAsFinal)
@@ -277,10 +277,10 @@ class ECPRetainingWall : RetainingWallDesign {
             WallSafetyCheck("Stem Flexure", AsProvided >= AsReq, AsProvided, AsReq,
                 "As=${"%.0f".format(AsProvided)} >= Req=${"%.0f".format(AsReq)} mm\u00B2/m", direction = CheckDirection.MINIMUM),
             WallSafetyCheck("Stem Dist. Bar", distDia >= distMinDia, distDia.toDouble(), distMinDia,
-                "Horizontal bar ${distDia} mm >= ${"%.0f".format(distMinDia)} mm (0.25 x the vertical ${barDia} mm, and not less than 8 mm; ECP 203-2025 6-5-2-2-2)",
+                "Horizontal bar ${distDia} mm >= ${"%.0f".format(distMinDia)} mm (0.25 x the vertical ${barDia} mm, and not less than 8 mm; ECP 203 6-5-2-2-2)",
                 direction = CheckDirection.MINIMUM),
             WallSafetyCheck("Stem Dist. Spacing", distSpacing <= distMaxSpacing, distSpacing, distMaxSpacing,
-                "Horizontal spacing ${"%.0f".format(distSpacing)} mm <= ${"%.0f".format(distMaxSpacing)} mm (15 x the vertical ${barDia} mm, capped at 200 mm; ECP 203-2025 6-5-2-2-2)"),
+                "Horizontal spacing ${"%.0f".format(distSpacing)} mm <= ${"%.0f".format(distMaxSpacing)} mm (15 x the vertical ${barDia} mm, capped at 200 mm; ECP 203 6-5-2-2-2)"),
             WallSafetyCheck("Shear", !needStirrups, qu, qcu,
                 "qu=${"%.2f".format(qu)} <= qcu=${"%.2f".format(qcu)} N/mm\u00B2")
         )

@@ -18,7 +18,7 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Bearing" to R.string.check_bearing,
     "Soil Bearing" to R.string.check_bearing,
     "Stem Flexure" to R.string.check_stem_flexure,
-    // Retaining wall horizontal (distribution) steel, ECP 203-2025 6-5-2-2-2: the bar size and the spacing.
+    // Retaining wall horizontal (distribution) steel, ECP 203 6-5-2-2-2: the bar size and the spacing.
     "Stem Dist. Bar" to R.string.check_stem_dist_bar,
     "Stem Dist. Spacing" to R.string.check_stem_dist_spacing,
     "Shear" to R.string.check_shear,

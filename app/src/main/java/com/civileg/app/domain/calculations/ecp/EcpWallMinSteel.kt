@@ -7,7 +7,7 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * The minimum flexural steel of the ECP 203-2025 retaining wall: the stem, which is a wall, and the toe and
+ * The minimum flexural steel of the ECP 203 retaining wall: the stem, which is a wall, and the toe and
  * heel, which are foundation elements. Every value here was read from the supplied scan of the code; the
  * clause numbers are the code's and no page number is printed in the app.
  *

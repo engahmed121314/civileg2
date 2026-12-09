@@ -4017,7 +4017,7 @@ class CalculatorEngine @Inject constructor(
                 formula = "Stem: greater of the 6-5-2-2 minima on Ac and 4-2-1-2-4-c Eq (4-9) on b x d. Toe and heel: greater of the 6-7-1-1 item 2 minima on Ac and Eq (4-9) on b x d",
                 formulaWithValues = res.minSteelStatements.joinToString(" "),
                 result = "The greater of the rules carried governs each element", unit = "mm\u00B2/m",
-                codeReference = "ECP 203-2025 6-5-2-2, Table (6-14), 6-5-2-2-1, 6-7-1-1 item 2, 4-2-1-2-4-c Eq (4-9)",
+                codeReference = "ECP 203 6-5-2-2, Table (6-14), 6-5-2-2-1, 6-7-1-1 item 2, 4-2-1-2-4-c Eq (4-9)",
                 status = StepStatus.INFO
             )
         )
