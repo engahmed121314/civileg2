@@ -3166,11 +3166,7 @@ private fun QcOutcomeCard(outcome: QualityControlEngine.QcOutcome?) {
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 outcome.checks.forEach { check ->
-                    QualityCheckRow(
-                        label = check.name,
-                        passed = check.passed,
-                        detail = qcCheckDetail(check)
-                    )
+                    SafetyCheckRow(check.cardRow())
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 Divider()
@@ -3192,35 +3188,6 @@ private fun QcOutcomeCard(outcome: QualityControlEngine.QcOutcome?) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error
             )
-        }
-    }
-}
-
-/** Compact formatting for check values, limits and units. */
-private fun fmtQc(v: Double): String = when {
-    v.isNaN() || v.isInfinite() -> "-"
-    abs(v) >= 1000.0 -> "%.0f".format(v)
-    abs(v) >= 10.0 -> "%.1f".format(v)
-    else -> "%.2f".format(v)
-}
-
-/** "calculated / limit unit | reference" line for a single QC check. */
-private fun qcCheckDetail(check: com.civileg.app.domain.entities.GenericSafetyCheck): String {
-    val reference = check.reference
-    val unit = check.unit
-    return if (unit.isBlank() || unit == "-") {
-        reference ?: ""
-    } else {
-        buildString {
-            append(fmtQc(check.calculated))
-            append(" / ")
-            append(fmtQc(check.limit))
-            append(" ")
-            append(unit)
-            if (!reference.isNullOrBlank()) {
-                append("  |  ")
-                append(reference)
-            }
         }
     }
 }

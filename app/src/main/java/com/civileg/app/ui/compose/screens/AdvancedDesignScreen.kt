@@ -2,6 +2,8 @@ package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.domain.validation.parseUserDouble
 import com.civileg.app.domain.validation.parseUserInt
+import com.civileg.app.ui.compose.components.SafetyChecksCard
+import com.civileg.app.ui.compose.components.cardRow
 import com.civileg.app.ui.responsive.dimens
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -129,14 +131,6 @@ private enum class AdvancedModule(val title: String, val titleAr: String) {
     PileGroup("Piles", "خوازيق"),
     Settlement("Settlement", "هبوط")
 }
-
-private data class UiCheck(
-    val name: String,
-    val calculated: Double,
-    val limit: Double,
-    val unit: String,
-    val passed: Boolean
-)
 
 /** أنواع الكمرات المدعومة في تبويب الكمرة المتقدمة. */
 private enum class BeamKind(val title: String) {
@@ -1420,7 +1414,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.deepContent(
                 ResultRow("Bearing capacity", "${fmt(result.bearingCapacity)} MPa")
             }
         }
-        item { ChecksCard(result.checks.map { UiCheck(it.name, it.calculated, it.limit, it.unit, it.passed) }) }
+        item {
+            SafetyChecksCard(
+                title = AdvancedLocale.loc("\u2066Design checks / \u2067فحوصات التصميم\u2069\u2069"),
+                rows = result.checks.map { it.cardRow() }
+            )
+        }
         item { NotesCard(result.warnings, result.notes) }
     }
 }
@@ -1514,7 +1513,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.pileContent(
                 ResultRow("Allowable settlement", "${fmt(result.allowableSettlement)} mm")
             }
         }
-        item { ChecksCard(result.checks.map { UiCheck(it.name, it.calculated, it.limit, it.unit, it.passed) }) }
+        item {
+            SafetyChecksCard(
+                title = AdvancedLocale.loc("\u2066Design checks / \u2067فحوصات التصميم\u2069\u2069"),
+                rows = result.checks.map { it.cardRow() }
+            )
+        }
         item { NotesCard(result.warnings, result.notes) }
     }
 }
@@ -1603,7 +1607,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settlementContent(
                 ResultRow("Time for 90% consolidation", "${fmt(result.timeFor90Consolidation)} years")
             }
         }
-        item { ChecksCard(result.checks.map { UiCheck(it.name, it.calculated, it.limit, it.unit, it.passed) }) }
+        item {
+            SafetyChecksCard(
+                title = AdvancedLocale.loc("\u2066Design checks / \u2067فحوصات التصميم\u2069\u2069"),
+                rows = result.checks.map { it.cardRow() }
+            )
+        }
         item { NotesCard(result.warnings, result.notes) }
     }
 }
@@ -2139,31 +2148,6 @@ private fun ResultRow(rawLabel: String, rawValue: String, bold: Boolean = false)
         )
     }
 }
-}
-
-@Composable
-private fun ChecksCard(checks: List<UiCheck>) {
-    if (checks.isEmpty()) return
-    Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            AppText(AdvancedLocale.loc("\u2066Design checks / \u2067فحوصات التصميم\u2069\u2069"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            HorizontalDivider()
-            checks.forEach { check ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        if (check.passed) Icons.Default.CheckCircle else Icons.Default.Warning,
-                        contentDescription = null,
-                        tint = if (check.passed) Color(0xFF2E7D32) else Color(0xFFC62828)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    AppText(
-                        "\u2066${check.name}: ${fmt(check.calculated)} / ${fmt(check.limit)} ${check.unit}\u2069",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-        }
-    }
 }
 
 @Composable
