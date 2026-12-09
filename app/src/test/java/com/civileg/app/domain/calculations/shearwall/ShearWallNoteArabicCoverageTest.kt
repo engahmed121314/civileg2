@@ -153,6 +153,25 @@ class ShearWallNoteArabicCoverageTest {
         assertTrue(min!!, min.contains("120") && min.contains("6-5-1-1"))
     }
 
+    /**
+     * Eq 6-65 is printed under 6-8-3-5 item (أ), and the item's letter is the whole point: an earlier string
+     * cited 6-8-3-5 c, which is a letter taken from the flexure item above it. This pins the citation so a
+     * later edit cannot drift it back.
+     */
+    @Test
+    fun `the wall shear note cites the item that carries Eq 6-65`() {
+        val note = ShearWallNoteArabic.note(
+            "Wall shear (ECP 203 Eq 6-65), critical zone: qu = 1.25 Q/(bw d) = 1.200 N/mm2; " +
+                "concrete term 0.9 ac sqrt(fcu/gc) = 0.900 (ac = 0.180, hw/Lw = 1.50, " +
+                "Pu >= 0.05 fcu Ac: concrete term neglected, 6-8-3-5 (أ) with Eq 6-65); " +
+                "mu_st = 0.0040; qumax = 3.500 N/mm2. Vu entered is taken as the shear from earthquake loads."
+        )
+        assertNotNull(note)
+        assertTrue(note!!, note.contains("6-8-3-5 (أ)"))
+        assertTrue(note, note.contains("6-65"))
+        assertTrue(note, !note.contains("6-8-3-5 ج"))
+    }
+
     @Test
     fun `the check names and the unassessed reasons are worded too`() {
         assertEquals(
