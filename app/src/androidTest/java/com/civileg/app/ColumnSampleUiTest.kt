@@ -79,7 +79,18 @@ class ColumnSampleUiTest {
         // reach their result keep the touch, because a touch is the only thing that proves the button is reachable.
         if (pressByAction) k.pressAction(k.L("Design Column Now")) else k.tapClickable(k.L("Design Column Now"))
         k.waitTextChanged(before)
-        if (waitFor != null) k.waitVisible(waitFor, 30000)
+        if (waitFor != null) {
+            // A result that never appears is dumped from the top, not from wherever the wait left the page. The wait
+            // swipes down looking for the card, so its dump covers the bottom of the form; the page's own reason for
+            // refusing - the "Required: ..." note and the field it names - sits at the top, above the window the
+            // failing dump covers. This dump is written before the failure is rethrown, so the artifact says why.
+            try {
+                k.waitVisible(waitFor, 30000)
+            } catch (e: AssertionError) {
+                k.toTop(); k.shot("$case-no-result-top"); k.dump("$case-no-result-top")
+                throw e
+            }
+        }
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
         k.shotCard("$case-results", k.R_("column_applied_pu"))
         k.shotCard("$case-boq", k.R_("column_boq_title"))
