@@ -416,6 +416,18 @@ fun ColumnScreen(
                     fontWeight = FontWeight.Bold,
                     icon = Icons.Default.Calculate
                 )
+                // The engineer presses this button at the bottom of a long form. The count above it says how many
+                // fields are wrong, not which one, and the page's own scroll to the first bad field starts from
+                // wherever he was reading. So the button names the field that stopped the design, in the same words
+                // that field carries, one line under the press.
+                uiState.validation?.firstInvalidId?.let { id ->
+                    val fieldLabel = ColumnFields.label[id]?.let { stringResource(it) } ?: id
+                    AppText(
+                        text = stringResource(R.string.column_design_refusal, fieldLabel),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("column_design_refusal")
+                    )
+                }
             }
 
             // Calculation failures that produce no result (e.g. no valid bar layout fits the

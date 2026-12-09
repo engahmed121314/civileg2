@@ -2597,6 +2597,7 @@
     <string name="validation_out_of_range">Must be between %1$s and %2$s</string>
     <string name="validation_invalid_combination">This value conflicts with other inputs</string>
     <string name="validation_summary">Fix %1$d field(s) marked in red</string>
+    <string name="column_design_refusal">Design stopped on: %1$s</string>
     <string name="tool_spirit_level">Spirit Level</string>
     <string name="tool_spirit_level_sub">Phone sensor level (flat, face up)</string>
     <string name="tool_ruler">Ruler</string>

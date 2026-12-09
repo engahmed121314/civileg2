@@ -2600,6 +2600,7 @@
     <string name="validation_out_of_range">يجب أن تكون القيمة بين %1$s و %2$s</string>
     <string name="validation_invalid_combination">هذه القيمة تتعارض مع مدخلات أخرى</string>
     <string name="validation_summary">صحّح %1$d من الخانات المعلّمة بالأحمر</string>
+    <string name="column_design_refusal">التصميم متوقف عند: %1$s</string>
     <string name="tool_spirit_level">ميزان مياه</string>
     <string name="tool_spirit_level_sub">ميزان بحساس الهاتف (مسطح، الشاشة لأعلى)</string>
     <string name="tool_ruler">مسطرة</string>
