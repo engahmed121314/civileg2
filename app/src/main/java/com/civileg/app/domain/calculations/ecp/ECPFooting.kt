@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.FootingLoadInput
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.ReinforcementResult
 import com.civileg.app.domain.entities.ShearCheckResult
@@ -54,7 +55,6 @@ class ECPFooting : FootingDesign {
         InputGuard.positive("fy", fy)
         InputGuard.positive("columnWidth", columnWidth)
         InputGuard.positive("columnDepth", columnDepth)
-        InputGuard.positive("axialLoad", axialLoad)
         InputGuard.positive("soilBearingCapacity", soilBearingCapacity)
         InputGuard.positive("footingDepth", footingDepth)
 
@@ -69,14 +69,18 @@ class ECPFooting : FootingDesign {
             warnings.add("Thickness raised from ${requestedDepth.toInt()} to ${footingDepth.toInt()} mm: ECP 203-2025 6-7-1 item 5 requires at least 300 mm and not less than the smaller column dimension (${min(columnWidth, columnDepth).toInt()} mm)")
         }
 
-        // 2. تحويل الأحمال للخدمة (لحساب أبعاد القاعدة)
-        val factor = loadCombination.getFactorForCode(DesignCode.ECP)
-        require(serviceAxialLoad == null || (momentX == 0.0 && momentY == 0.0)) {
-            "Moments are not supported together with an entered service load: the service and factored moment components are not available, and dividing by a load factor is not a grounded conversion."
-        }
-        val P_service = serviceAxialLoad ?: (axialLoad / factor)
-        val Mx_service = momentX / factor
-        val My_service = momentY / factor
+        // Loads. The factored and service pair comes from the entered dead and live loads, or from a typed
+        // pair; neither is divided by a load factor, because an averaged factor assumes dead equals live.
+        val loads = FootingLoadInput.resolve(
+            code = DesignCode.ECP,
+            factoredKn = axialLoad,
+            serviceKn = serviceAxialLoad
+        )
+        val P_service = loads.serviceKn
+        // Service moments scale with the service-to-factored ratio of the load that was entered or formed.
+        val momentScale = loads.serviceKn / loads.factoredKn
+        val Mx_service = momentX * momentScale
+        val My_service = momentY * momentScale
 
         // 3. حساب أبعاد القاعدة المنفصلة
         // A_req = P / (SBC - gamma_c * t) per ECP 203 §7-1
@@ -149,9 +153,9 @@ class ECPFooting : FootingDesign {
         val q_max = q_avg * (1 + bendX + bendY)
         val q_min = q_avg * (1 - bendX - bendY)
 
-        // Factored soil pressure for flexure and one-way shear design (ultimate level)
-        // With an explicit service load the factored pressure comes from the factored load, not from a ratio.
-        val q_factored = if (serviceAxialLoad != null && A_actual > 0) axialLoad / A_actual else q_avg * factor
+        // Factored soil pressure for flexure and one-way shear design (ultimate level): the factored load over the
+        // actual area, never the service pressure scaled by a ratio.
+        val q_factored = loads.factoredKn / A_actual
 
         // ECP 203 §7-1: Bearing check — q_max ≤ SBC, q_min ≥ 0 (no uplift)
         if (q_max > soilBearingCapacity) {
@@ -216,7 +220,7 @@ class ECPFooting : FootingDesign {
         // Net punching force = factored column load minus the factored soil reaction inside the critical perimeter
         // (c1+d)(c2+d) at d/2 from the face. Statics, replaces the flat 0.9 factor that had no source.
         val punchArea_m2 = (columnWidth + dSafe) / 1000.0 * (columnDepth + dSafe) / 1000.0
-        val netPunchForce = (axialLoad - q_factored * punchArea_m2).coerceAtLeast(0.001)
+        val netPunchForce = (loads.factoredKn - q_factored * punchArea_m2).coerceAtLeast(0.001)
         val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, dSafe, netPunchForce, loadCombination)
 
         // 13. التسليح التوزيعي (distribution steel) - 20% من التسليح الرئيسي

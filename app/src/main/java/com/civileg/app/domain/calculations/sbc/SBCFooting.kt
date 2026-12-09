@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.FootingLoadInput
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.ReinforcementResult
 import com.civileg.app.domain.entities.ShearCheckResult
@@ -31,7 +32,6 @@ class SBCFooting : FootingDesign {
         InputGuard.positive("fy", fy)
         InputGuard.positive("columnWidth", columnWidth)
         InputGuard.positive("columnDepth", columnDepth)
-        InputGuard.positive("axialLoad", axialLoad)
         InputGuard.nonNegative("momentX", momentX)
         InputGuard.nonNegative("momentY", momentY)
         InputGuard.positive("soilBearingCapacity", soilBearingCapacity)
@@ -42,14 +42,18 @@ class SBCFooting : FootingDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         
-        // 1. تحويل الأحمال للخدمة (لحساب أبعاد القاعدة)
-        val factor = loadCombination.getFactorForCode(DesignCode.SBC)
-        require(serviceAxialLoad == null || (momentX == 0.0 && momentY == 0.0)) {
-            "Moments are not supported together with an entered service load: the service and factored moment components are not available, and dividing by a load factor is not a grounded conversion."
-        }
-        val P_service = serviceAxialLoad ?: (axialLoad / factor)
-        val Mx_service = momentX / factor
-        val My_service = momentY / factor
+        // Loads. The factored and service pair comes from the entered dead and live loads, or from a typed
+        // pair; neither is divided by a load factor, because an averaged factor assumes dead equals live.
+        val loads = FootingLoadInput.resolve(
+            code = DesignCode.SBC,
+            factoredKn = axialLoad,
+            serviceKn = serviceAxialLoad
+        )
+        val P_service = loads.serviceKn
+        // Service moments scale with the service-to-factored ratio of the load that was entered or formed.
+        val momentScale = loads.serviceKn / loads.factoredKn
+        val Mx_service = momentX * momentScale
+        val My_service = momentY * momentScale
         
         // 2. حساب المساحة المطلوبة
         val t_m = footingDepth / 1000.0
@@ -99,7 +103,7 @@ class SBCFooting : FootingDesign {
         }
         
         // Factored soil pressure for flexure and one-way shear design (ultimate level)
-        val q_factored = if (serviceAxialLoad != null && actualArea > 0) axialLoad / actualArea else q_avg * factor
+        val q_factored = loads.factoredKn / actualArea
         
         // 5. السمك الفعال
         val d = footingDepth - getMinCover() - 10.0
@@ -133,7 +137,7 @@ class SBCFooting : FootingDesign {
         // face) does not cross the perimeter and cannot contribute to punching; deduct it from the
         // column load instead of the previous flat x0.90 factor, which had no code basis.
         val punchingZoneArea = ((columnWidth + d) / 1000.0) * ((columnDepth + d) / 1000.0)  // m^2
-        val netPunchingForce = (axialLoad - q_factored * min(punchingZoneArea, actualArea)).coerceAtLeast(0.0)
+        val netPunchingForce = (loads.factoredKn - q_factored * min(punchingZoneArea, actualArea)).coerceAtLeast(0.0)
         val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, netPunchingForce, loadCombination)
 
         // 9. تصميم التسليح في الاتجاهين
