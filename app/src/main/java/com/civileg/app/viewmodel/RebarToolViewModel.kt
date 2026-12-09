@@ -44,6 +44,12 @@ class RebarToolViewModel : ViewModel() {
     // ═══════════════════════════════════════════════════════════════
     //  WEIGHT CALCULATOR
     // ══════════════════════════════════════════════════════════════
+    // The inputs each tab's result was solved from: a sheet draws the solved case, not the current fields.
+    private var weightArgs: com.civileg.app.utils.RebarToolSheets.WeightArgs? = null
+    private var devArgs: com.civileg.app.utils.RebarToolSheets.DevArgs? = null
+    private var lapArgs: com.civileg.app.utils.RebarToolSheets.LapArgs? = null
+    private var crackArgs: com.civileg.app.utils.RebarToolSheets.CrackArgs? = null
+
     private val _weightResult = MutableStateFlow<WeightResult?>(null)
     val weightResult: StateFlow<WeightResult?> = _weightResult.asStateFlow()
 
@@ -56,6 +62,7 @@ class RebarToolViewModel : ViewModel() {
             InputGuard.positive("quantity", quantity.toDouble())
 
             val result = RebarCalculator.totalWeight(diameter, length, quantity)
+            weightArgs = com.civileg.app.utils.RebarToolSheets.WeightArgs(diameter, length, quantity)
             _weightResult.value = result
         } catch (e: IllegalArgumentException) {
             _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
@@ -104,6 +111,7 @@ class RebarToolViewModel : ViewModel() {
                     diameter, fy, fcu, code, isTopBar, clearCoverMm, clearSpacingMm, excessRatio
                 )
             }
+            devArgs = com.civileg.app.utils.RebarToolSheets.DevArgs(diameter, fy, fcu, isTopBar, excessRatio)
             _devLengthResult.value = result
         } catch (e: IllegalArgumentException) {
             _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
@@ -145,6 +153,7 @@ class RebarToolViewModel : ViewModel() {
             val result = RebarCalculator.lapSpliceLength(
                 diameter, fy, fcu, lapType, code, isTopBar, spliceClass
             )
+            lapArgs = com.civileg.app.utils.RebarToolSheets.LapArgs(diameter, fy, fcu, lapType, spliceClass)
             _lapResult.value = result
         } catch (e: IllegalArgumentException) {
             _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
@@ -287,6 +296,7 @@ class RebarToolViewModel : ViewModel() {
             InputGuard.nonNegative("coverToBarCenter", coverToBarCenter)
             InputGuard.positive("limitingWidth", limitingWidth)
 
+            crackArgs = com.civileg.app.utils.RebarToolSheets.CrackArgs(steelStress, barDiameter, barSpacing, coverToBarCenter)
             _crackResult.value = RebarCalculator.crackWidth(
                 steelStress, barDiameter, barSpacing, coverToBarCenter,
                 limitingWidth = limitingWidth
@@ -305,10 +315,32 @@ class RebarToolViewModel : ViewModel() {
         }
     }
 
+    /**
+     * The one drawing of the tab that is showing: the screen shows it, the PDF embeds it and the DXF sibling
+     * carries it. Each tab's sheet holds that tab's calculation and nothing from the other four, and the report
+     * follows the same rule through [exportSpec].
+     */
+    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? =
+        com.civileg.app.utils.RebarToolSheets.sheetFor(
+            _selectedTab.value,
+            com.civileg.app.utils.RebarToolSheets.Solved(
+                weight = _weightResult.value,
+                weightArgs = weightArgs,
+                dev = _devLengthResult.value,
+                devArgs = devArgs,
+                lap = _lapResult.value,
+                lapArgs = lapArgs,
+                schedule = _scheduleResult.value,
+                crack = _crackResult.value,
+                crackArgs = crackArgs
+            )
+        )
+
     // ── Bar table ──
     fun getBarTable(): List<BarProperties> = RebarCalculator.getAllBarProperties()
 
     fun clearResults() {
+        weightArgs = null; devArgs = null; lapArgs = null; crackArgs = null
         _weightResult.value = null
         _devLengthResult.value = null
         _lapResult.value = null
@@ -317,63 +349,185 @@ class RebarToolViewModel : ViewModel() {
     }
 
     /** Export Rebar Calculations report to PDF with 3-view engineering drawings. */
-    fun exportToPdf(context: android.content.Context, barDiameter: Double = 16.0, onComplete: (java.io.File?) -> Unit = {}) {
-        val dev = _devLengthResult.value
-        val lap = _lapResult.value
-        val weight = _weightResult.value
+    /**
+     * What the report says for the tab that is showing. The report follows the active tab: its title, its sheet and
+     * its numbers, and nothing from a tab that is not showing.
+     */
+    private data class ExportSpec(
+        val titleAr: String,
+        val titleEn: String,
+        val subtitle: String,
+        val designType: String,
+        val filePrefix: String,
+        val inputs: Map<String, String>,
+        val results: Map<String, String>,
+        val notes: List<String>
+    )
 
-        val barDia = barDiameter
-        val devL = dev?.modifiedLd ?: 0.0
-        val lapL = lap?.lapLength ?: 0.0
-        val wPerM = weight?.weightPerMeter ?: (barDia * barDia / 162.0)
-        val codeName = dev?.code?.name ?: lap?.code?.name ?: "ECP 203"
+    private fun exportSpec(tab: Int): ExportSpec? {
+        fun f0(v: Double) = String.format(java.util.Locale.US, "%.0f", v)
+        fun f2(v: Double) = String.format(java.util.Locale.US, "%.2f", v)
+        fun f3(v: Double) = String.format(java.util.Locale.US, "%.3f", v)
+        return when (tab) {
+            0 -> {
+                val r = _weightResult.value ?: return null
+                val a = weightArgs ?: return null
+                ExportSpec(
+                    titleAr = "تقرير أوزان حديد التسليح",
+                    titleEn = "Rebar Weight Report",
+                    subtitle = "Bar Weight Take-off",
+                    designType = "Rebar Weight",
+                    filePrefix = "Rebar_Weight_Report",
+                    inputs = mapOf(
+                        "Bar Diameter (Ø)" to "${f0(a.diameterMm)} mm",
+                        "Bar Length" to "${f2(a.lengthM)} m",
+                        "Quantity" to "${a.quantity}"
+                    ),
+                    results = mapOf(
+                        "Mass per Metre" to "${f3(r.weightPerMeter)} kg/m",
+                        "Total Length" to "${f2(r.totalLength)} m",
+                        "Total Mass" to "${f2(r.totalWeight)} kg"
+                    ),
+                    notes = listOf("The mass is the nominal mass per metre (d²/162.2) times the length, not a weighed mass.")
+                )
+            }
+            1 -> {
+                val r = _devLengthResult.value ?: return null
+                val a = devArgs ?: return null
+                ExportSpec(
+                    titleAr = "تقرير طول التماسك",
+                    titleEn = "Rebar Development Length Report",
+                    subtitle = "Development Length",
+                    designType = "Rebar Detailing",
+                    filePrefix = "Rebar_Development_Report",
+                    inputs = mapOf(
+                        "Design Code" to r.code.name.replace('_', ' '),
+                        "Bar Diameter (Ø)" to "${f0(a.diameterMm)} mm",
+                        "f_y" to "${f0(a.fyMpa)} MPa",
+                        "f_cu" to "${f0(a.fcuMpa)} MPa",
+                        "Top Bar" to if (a.isTopBar) "Yes" else "No",
+                        "Excess Reinforcement Ratio" to f2(a.excessRatio)
+                    ),
+                    results = mapOf(
+                        "Basic L_d" to "${f0(r.basicLd)} mm",
+                        "Modified L_d" to "${f0(r.modifiedLd)} mm",
+                        "Top Bar Modifier" to "×${f2(r.topBarModifier)}",
+                        "Confinement Modifier" to "×${f2(r.confinementModifier)}",
+                        "Excess Modifier" to "×${f2(r.excessRebarModifier)}"
+                    ),
+                    notes = r.notes
+                )
+            }
+            2 -> {
+                val r = _lapResult.value ?: return null
+                val a = lapArgs ?: return null
+                ExportSpec(
+                    titleAr = "تقرير طول التراكب",
+                    titleEn = "Rebar Lap Splice Report",
+                    subtitle = "Lap Splice Length",
+                    designType = "Rebar Detailing",
+                    filePrefix = "Rebar_Lap_Report",
+                    inputs = mapOf(
+                        "Design Code" to r.code.name.replace('_', ' '),
+                        "Bar Diameter (Ø)" to "${f0(a.diameterMm)} mm",
+                        "f_y" to "${f0(a.fyMpa)} MPa",
+                        "f_cu" to "${f0(a.fcuMpa)} MPa",
+                        "Splice Type" to r.lapType.name,
+                        "Splice Class" to a.spliceClass
+                    ),
+                    results = mapOf(
+                        "Basic L_d" to "${f0(r.basicLd)} mm",
+                        "Modifier" to f2(r.modifier),
+                        "Lap Length (L_s)" to "${f0(r.lapLength)} mm"
+                    ),
+                    notes = listOf("The lap is the code's splice length for this bar and type; it carries no bend allowance.")
+                )
+            }
+            3 -> {
+                val r = _scheduleResult.value ?: return null
+                ExportSpec(
+                    titleAr = "تقرير جدول حديد التسليح",
+                    titleEn = "Bar Bending Schedule",
+                    subtitle = "Bar Bending Schedule",
+                    designType = "Rebar Schedule",
+                    filePrefix = "Rebar_Schedule_Report",
+                    inputs = mapOf("Element" to r.elementType.name),
+                    results = buildMap {
+                        r.items.forEach { item ->
+                            put(
+                                "${item.mark} (Ø${item.diameter} x ${item.numberOfBars})",
+                                "${f2(item.barLength)} m each, ${f2(item.totalLength)} m total, ${f2(item.totalWeight)} kg"
+                            )
+                        }
+                        put("Total Bars", "${r.totalBars}")
+                        put("Total Mass", "${f2(r.totalWeight)} kg")
+                    },
+                    notes = listOf(
+                        "Bars are scheduled, not cut: no cutting length, bend deduction or lap allowance is included.",
+                        "REVIEW ONLY - A SCHEDULE, NOT A CUTTING LIST"
+                    )
+                )
+            }
+            4 -> {
+                val r = _crackResult.value ?: return null
+                val a = crackArgs ?: return null
+                ExportSpec(
+                    titleAr = "تقرير عرض الشروخ",
+                    titleEn = "Crack Width Report",
+                    subtitle = "Crack Width Check",
+                    designType = "Crack Width",
+                    filePrefix = "Rebar_Crack_Report",
+                    inputs = mapOf(
+                        "Bar Diameter (Ø)" to "${f0(a.diameterMm)} mm",
+                        "Bar Spacing" to "${f0(a.spacingMm)} mm",
+                        "Cover to Bar Centre" to "${f0(a.coverMm)} mm",
+                        "Limiting Width" to "${f2(r.limitingCrackWidth)} mm"
+                    ),
+                    results = mapOf(
+                        "Steel Stress" to "${f0(r.steelStress)} MPa",
+                        "Calculated w_k" to "${f2(r.crackWidth)} mm",
+                        "Limit Applied" to "${f2(r.limitingCrackWidth)} mm",
+                        "Within the Limit" to if (r.isAcceptable) "Yes" else "No"
+                    ),
+                    notes = r.notes
+                )
+            }
+            else -> null
+        }
+    }
 
+    /** Exports the tab that is showing: its title, its numbers and its sheet, and nothing from another tab. */
+    fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
+        val spec = exportSpec(_selectedTab.value) ?: return
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
-                val drawingBitmap = com.civileg.app.shared.reporting.PdfDrawingGenerator.generateRebarToolDrawing(
-                    barDia = barDia,
-                    devLength = devL,
-                    lapLength = lapL,
-                    weightPerM = wPerM,
-                    codeName = codeName
-                )
-
-                val inputsMap = mutableMapOf(
-                    "Bar Diameter (Ø)" to "$barDia mm",
-                    "Design Code" to codeName,
-                    "Unit Weight" to "${"%.3f".format(wPerM)} kg/m"
-                )
-
-                val resultsMap = mutableMapOf<String, String>()
-                dev?.let {
-                    resultsMap["Basic L_d"] = "${"%.0f".format(it.basicLd)} mm"
-                    resultsMap["Modified L_d"] = "${"%.0f".format(it.modifiedLd)} mm"
-                }
-                lap?.let {
-                    resultsMap["Lap Splice Length (L_s)"] = "${"%.0f".format(it.lapLength)} mm"
-                    resultsMap["Lap Type"] = it.lapType.name
-                }
-                weight?.let {
-                    resultsMap["Total Bar Weight"] = "${"%.2f".format(it.totalWeight)} kg"
-                }
+                // One drawing, and only one: the sheet of the tab that is showing.
+                val sheet = buildDxfDrawing()
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(sheet)
 
                 val directory = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
                 directory.mkdirs()
-                val file = java.io.File(directory, "Rebar_Tool_Report_${System.currentTimeMillis()}.pdf")
+                val file = java.io.File(directory, "${spec.filePrefix}_${System.currentTimeMillis()}.pdf")
 
                 val bundle = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
-                    titleAr = "تقرير حسابات حديد التسليح",
-                    titleEn = "Rebar Development & Lap Splice Report",
-                    subtitle = "Rebar Detailing & Weight Takeoff",
-                    designType = "Rebar Detailing",
-                    inputs = inputsMap,
-                    results = resultsMap,
+                    titleAr = spec.titleAr,
+                    titleEn = spec.titleEn,
+                    subtitle = spec.subtitle,
+                    designType = spec.designType,
+                    inputs = spec.inputs,
+                    results = spec.results,
                     // No check list: this report asserts no verdict, and the reporter prints no safety section when
                     // the checks are empty. False states "not asserted safe" rather than claiming one.
                     isSafe = false,
+                    // A report with no drawing says so in its own words, so a reader is never left guessing whether
+                    // the drawing failed or was never made.
+                    designNotes = if (sheet == null) {
+                        listOf("NO DRAWING WAS PRODUCED FOR THIS RESULT: the page holds no solved input to draw it from.") + spec.notes
+                    } else spec.notes,
                     drawingBitmap = drawingBitmap,
+                    drawing = sheet,
                     outputPath = file.absolutePath,
-                    // No methodology section rather than a canned one: a bar schedule computes no calculation steps.
+                    // No methodology section rather than a canned one: these tabs carry no calculation steps.
                     defaultCalculationSteps = false,
                     openPdfOnComplete = true
                 )
