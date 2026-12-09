@@ -39,8 +39,11 @@ on:
     - cron: '20 1 * * *'
 
 concurrency:
+  # One matrix per ref. A second push to the same pull request cancels its predecessor instead of
+  # queueing beside it: on the first day this trigger ran, one pull request fired the matrix twice for
+  # two commits and only the second run could describe the code anyone would merge.
   group: page-artifacts-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read
