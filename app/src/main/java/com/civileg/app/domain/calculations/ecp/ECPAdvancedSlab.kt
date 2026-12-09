@@ -150,7 +150,9 @@ class ECPAdvancedSlab {
         // K-method حسب ECP 203 البند 4-2-2-1
         val Mu_Nmm = maxMoment * 1e6  // N.mm
         val K = Mu_Nmm / (fcu * slab.ribWidth * effectiveDepth * effectiveDepth)
-        val K_bal = 0.186
+        // Table 4-1: the K ceiling is the Rmax row of the design steel grade divided by gamma_c (Eq 4-4),
+        // so it moves with fy instead of standing at the fy 420 row for every grade.
+        val K_bal = ECP2025Flexure.kLimit(fy)
         
         if (K > K_bal) {
             warnings.add(String.format("K=%.3f > K_bal=%.3f - زِد سماكة البلاطة الهوردية", K, K_bal))
@@ -207,7 +209,9 @@ class ECPAdvancedSlab {
         // K-method حسب ECP 203
         val Mu_Nmm = maxMoment * 1e6
         val K = Mu_Nmm / (fcu * slab.ribWidth * effectiveDepth * effectiveDepth)
-        val K_bal = 0.186
+        // Table 4-1: the K ceiling is the Rmax row of the design steel grade divided by gamma_c (Eq 4-4),
+        // so it moves with fy instead of standing at the fy 420 row for every grade.
+        val K_bal = ECP2025Flexure.kLimit(fy)
         
         if (K > K_bal) {
             warnings.add(String.format("K=%.3f > K_bal=%.3f", K, K_bal))
@@ -557,7 +561,9 @@ class ECPAdvancedSlab {
         // K-method حسب ECP 203
         val b = 1000.0  // mm per meter
         val K = Mu_Nmm / (fcu * b * effectiveDepth * effectiveDepth)
-        val K_bal = 0.186
+        // Table 4-1: the K ceiling is the Rmax row of the design steel grade divided by gamma_c (Eq 4-4),
+        // so it moves with fy instead of standing at the fy 420 row for every grade.
+        val K_bal = ECP2025Flexure.kLimit(fy)
 
         if (K > K_bal) {
             warnings.add(String.format("K=%.3f > K_bal=%.3f - زِد سمك البلاطة المسبقة", K, K_bal))
