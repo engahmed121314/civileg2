@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.sbc
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.beam.BeamBarLayout
+import com.civileg.app.domain.calculations.beam.BeamDeepClassification
 import com.civileg.app.domain.calculations.beam.BeamRowFit
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
@@ -172,6 +173,12 @@ class SBCAdvancedBeam {
 
         // === تحديد العمق الفعال ===
         val effectiveDepth = depth - cover - 10.0 - 12.0  // mm (خصم الغطاء + الكانة + نصف السيخ)
+
+        // SBC 304 18.10 sends a beam whose span to effective depth is at or below 4.0 to the deep-beam provisions.
+        // This engine designs ordinary beams only, so it refuses rather than design one as ordinary; the Deep Beam
+        // module does the strut-and-tie design.
+        val deepRatio = BeamDeepClassification.ratio(BeamDeepClassification.spanMm(beamType), effectiveDepth)
+        require(deepRatio > BeamDeepClassification.LIMIT) { BeamDeepClassification.refusal(deepRatio) }
 
         // === تصميم الانحناء (Flexure Design) - SBC 304 البند 9 ===
         val flexureResult = baseBeam.calculateFlexureReinforcement(

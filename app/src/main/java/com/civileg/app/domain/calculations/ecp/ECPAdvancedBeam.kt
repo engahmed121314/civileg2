@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.beam.BeamBarLayout
+import com.civileg.app.domain.calculations.beam.BeamDeepClassification
 import com.civileg.app.domain.calculations.beam.BeamRowFit
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
@@ -88,6 +89,13 @@ class ECPAdvancedBeam {
         InputGuard.nonNegative("liveLoad", liveLoad)
         InputGuard.notNull("beamType", beamType)
         InputGuard.notNull("loadCombination", loadCombination)
+
+        // ECP 203 6-2-6-1-1, Eq [6-28]: a beam whose effective span to effective depth is at or below 4.0 is a deep
+        // beam, and this engine designs ordinary beams only. It refuses rather than design one as ordinary, because
+        // the sheet it would print would look complete for a member the code sends to a strut-and-tie method.
+        // d is the same depth - 50 mm the flexure and shear below use.
+        val deepRatio = BeamDeepClassification.ratio(BeamDeepClassification.spanMm(beamType), depth - 50.0)
+        require(deepRatio > BeamDeepClassification.LIMIT) { BeamDeepClassification.refusal(deepRatio) }
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
