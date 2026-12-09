@@ -202,7 +202,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // 4. Bar Selection (Saudi market sizes: 12, 14, 16, 20, 25, 32)
         // ══════════════════════════════════════════════════════════════════
         val availableBars = listOf(12.0, 14.0, 16.0, 20.0, 25.0, 32.0)
-        val barDiameter = availableBars.firstOrNull { dia ->
+        val fitsOneRow = availableBars.firstOrNull { dia ->
             val area = PI * dia * dia / 4.0
             val numBars = ceil(asRequired / area).toInt()
             val l = com.civileg.app.domain.calculations.beam.BeamBarLayout.layout(
@@ -211,7 +211,15 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             // arrangement that needs a second row would be checked against a depth the section does
             // not have. A larger diameter is tried instead, and the ACI rib takes the same rule.
             l.ok && l.rows.size == 1  // fits the rib width by SBC 304-CR 25.2.1/25.2.2, in one layer
-        } ?: 16.0
+        }
+        // Nothing fits, so the rule has run out of diameters to step to and the fallback is the last one
+        // it tried. This was the literal 16.0, which is neither the largest bar in the list nor the bar the
+        // rule steps to: it was a number rather than a decision, and no rule on this page chose it. Every
+        // other bar here is chosen by the one-row test, and 16 mm was one of the diameters that test had
+        // just refused. The ACI rib's chooser falls back to the largest, and this fallback exists to match
+        // it. The arrangement check below still fails, so the page reports the largest bar and says the rib
+        // cannot build the section, instead of reporting a bar the same test has already refused.
+        val barDiameter = fitsOneRow ?: availableBars.last()
 
         val bondAssessed = barBondClass != BarBondClass.UNKNOWN
         val barArea = PI * barDiameter * barDiameter / 4.0
@@ -302,6 +310,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         codeNotes.add("Rib: ${ribWidth.toInt()}×${ribHeight.toInt()}mm stem under the topping, d = ${String.format("%.1f", d)}mm from the top of the topping to the main-bar centre (${HordiEffectiveDepth.CONVENTION})")
         codeNotes.add("Rib bar layout: ${ribLayout.sentence}")
         codeNotes.add("Main: ${numBars}Ø${barDiameter.toInt()} (${String.format("%.0f", asProvided)} mm²)")
+        if (fitsOneRow == null) codeNotes.add("Rib bar: no diameter in ${availableBars.joinToString(", ") { it.toInt().toString() }} mm fits this rib in one row for this demand, so the largest is reported; the arrangement below is why the section fails")
         codeNotes.add("Topping: Ø${toppingBarDia.toInt()} @ ${toppingSpacing.toInt()}mm mesh (Table 24.4.3.2 ratio ${"%.4f".format(sTempRatio)} of gross area; cap min(4h, 300) per 24.4.3.3)")
         codeNotes.add("ρ = ${String.format("%.4f", rhoFinal)}, ρ_min = ${String.format("%.4f", rhoMin)}, ρ_bal = ${String.format("%.4f", rhoBal)}")
         codeNotes.add("Shear: Vc = 0.17 λ √f'c bw d = ${String.format("%.1f", vcRaw)} kN (22.5.6.1 with Nu = 0, no-axial Vc is not given in 22.5.5.1; √f'c capped at 8.3 MPa per 22.5.3.1, the 22.5.3.2 minimum web reinforcement exception is not designed on this page), x1.1 (9.8.1.5) = ${String.format("%.1f", Vc)} kN, φ 0.75 (Table 21.2.1), φVc = ${String.format("%.1f", phiVc)} kN vs Vu ${String.format("%.1f", designShear)} kN")
