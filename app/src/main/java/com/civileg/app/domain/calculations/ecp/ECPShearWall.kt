@@ -86,6 +86,11 @@ class ECPShearWall : ShearWallDesign {
         codeNotes.add(CodeReference.ECP.SW_SHEAR)
         codeNotes.add("ECP 203-2025 §6-8: Shear Wall Design")
         codeNotes.add("Wall Type: ${input.wallType.displayName}")
+        // A coupled wall is designed here as a wall. The beam that couples it is not designed on this page, and saying so
+        // is the difference between a page that did less and a page that pretends it did not.
+        if (input.wallType == WallType.COUPLED) {
+            codeNotes.add("Coupling beam: not designed on this page (the wall itself is designed; the beam between the walls is not part of this page's output).")
+        }
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 
         // ── Effective section properties ───────────────────────────

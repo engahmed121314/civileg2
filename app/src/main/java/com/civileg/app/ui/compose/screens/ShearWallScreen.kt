@@ -283,21 +283,21 @@ fun ShearWallScreen(
                 }
             }
 
-            // ── Coupling Beam (for Coupled walls) ───────────────────
+            // ── Coupling beam: not collected, because this page does not design it ──
+            // Three dimensions for a beam the page does not design read as a design that happened. The beam is its own
+            // row of work (designed and printed, or stated as not designed); until then the page says so here.
             if (uiState.wallType == WallType.COUPLED) {
-                item { DesignSectionHeader(stringResource(R.string.sw_coupling_section), Icons.Default.CropSquare) }
-
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        DesignInputField(uiState.couplingBeamLength, stringResource(R.string.length_label),
-                            { viewModel.updateCoupling(couplingBeamLength = it) }, Modifier.weight(1f))
-                        DesignInputField(uiState.couplingBeamHeight, stringResource(R.string.height_label),
-                            { viewModel.updateCoupling(couplingBeamHeight = it) }, Modifier.weight(1f))
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        AppText(
+                            text = "The coupling beam is not designed on this page: this page designs the wall itself. Its dimensions are not collected, so nothing entered here can feed a check that does not run.",
+                            modifier = Modifier.padding(12.dp),
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
-                }
-                item {
-                    DesignInputField(uiState.couplingBeamClearSpan, stringResource(R.string.sw_clear_span),
-                        { viewModel.updateCoupling(couplingBeamClearSpan = it) }, Modifier.fillMaxWidth())
                 }
             }
 
