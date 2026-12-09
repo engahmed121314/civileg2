@@ -3,6 +3,7 @@ package com.civileg.app
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
@@ -357,7 +358,14 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         // header, a column heading repeated down a table - keeps the topmost sighting, which is the one that
         // orders the page.
         val seen = LinkedHashMap<String, Pair<Float, Float>?>()
+        // The page window each sample looked at, in page pixels. A walk that covers one screenful and stops has to be
+        // visible as that, because a dump is page evidence: a dump missing half a page reads exactly like a page that
+        // does not print it, which is how 6-result.txt of run 48374334319 reported a result card that was never drawn.
+        val windows = ArrayList<Pair<Float, Float>>()
         fun sample() {
+            val s = scrollerNode()
+            val o = scrollOffset(s)
+            windows.add(o to (o + viewportHeight(s)))
             for ((t, pos) in positioned()) {
                 val have = seen[t]
                 if (pos != null && (have == null || pos.first < have.first)) seen[t] = pos
@@ -396,9 +404,30 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             compareBy({ it.value?.first ?: Float.MAX_VALUE }, { it.value?.second ?: Float.MAX_VALUE })
         )
         lastDump = ordered.joinToString("\n") { it.key }
+        // What the walk covered, against the page's own height. Windows are merged first so overlapping samples - every
+        // swipe overlaps the one before it - are not counted twice.
+        val scroller = scrollerNode()
+        val viewport = viewportHeight(scroller)
+        val pageHeight = scrollExtent(scroller) + viewport
+        val merged = ArrayList<Pair<Float, Float>>()
+        for (w in windows.sortedBy { it.first }) {
+            val last = merged.lastOrNull()
+            if (last != null && w.first <= last.second + 1f) merged[merged.size - 1] = last.first to maxOf(last.second, w.second)
+            else merged.add(w)
+        }
+        val covered = merged.fold(0f) { acc, w -> acc + (w.second - w.first) }
+        val firstOffset = merged.firstOrNull()?.first ?: 0f
+        val lastOffset = merged.lastOrNull()?.second ?: 0f
+        val coverage =
+            "# coverage: sampled page offsets " + firstOffset.toInt() + ".." + lastOffset.toInt() + " px in " +
+                merged.size + " window(s), " + covered.toInt() + " px of a " + pageHeight.toInt() +
+                " px page (viewport " + viewport.toInt() + " px, scroller extent " + scrollExtent(scroller).toInt() +
+                " px). A page taller than the covered span was not fully read: a text missing from this file may be a " +
+                "text the walk never reached.\n"
         write(
             "$name.txt",
-            "# one line per distinct string, in page order. top and left are the node's own coordinates in the\n" +
+            coverage +
+                "# one line per distinct string, in page order. top and left are the node's own coordinates in the\n" +
                 "# page, not in the viewport, so the line under a label is the value that label carries.\n" +
                 "# A string whose node reported no bounds is kept and marked bounds=missing, and is listed last:\n" +
                 "# a text that vanished because its node could not be measured makes a page read clean when it is not.\n" +
@@ -413,6 +442,27 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     }
 
     /**
+     * The scrollable the walk swipes: the tallest one on the page. The dump's offsets have to come from the same
+     * scroller the walk moves, or a page with a short list beside the main one reports one scroller's position with
+     * another scroller's content.
+     */
+    private fun scrollerNode(): SemanticsNode? =
+        runCatching { rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].fetchSemanticsNode() }.getOrNull()
+
+    /** Current scroll position in page pixels. */
+    private fun scrollOffset(n: SemanticsNode?): Float =
+        runCatching { n?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke() ?: 0f }
+            .getOrDefault(0f)
+
+    /** The furthest the scroller can go, in page pixels: the page's height less one viewport. */
+    private fun scrollExtent(n: SemanticsNode?): Float =
+        runCatching { n?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.maxValue?.invoke() ?: 0f }
+            .getOrDefault(0f)
+
+    private fun viewportHeight(n: SemanticsNode?): Float =
+        runCatching { n?.boundsInRoot?.height ?: 0f }.getOrDefault(0f)
+
+    /**
      * Every string on screen with where it sits in the page's own coordinates: the scrollable's offset plus the
      * node's top. boundsInRoot is the viewport's frame, so without the offset a card scrolled past and a card not
      * yet reached read as the same position and the dump cannot be put back in order.
@@ -421,10 +471,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * text from the dump, and a dump that is missing a text reads as a page that does not print it.
      */
     private fun positioned(): List<Pair<String, Pair<Float, Float>?>> {
-        val offset = runCatching {
-            rule.onAllNodes(hasScrollAction())[0].fetchSemanticsNode()
-                .config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke() ?: 0f
-        }.getOrDefault(0f)
+        val offset = scrollOffset(scrollerNode())
         val rows = ArrayList<Pair<String, Pair<Float, Float>?>>()
         for (n in rule.onAllNodes(SemanticsMatcher("any") { true }).fetchSemanticsNodes()) {
             val b = runCatching { n.boundsInRoot }.getOrNull()
