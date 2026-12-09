@@ -281,6 +281,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val colPosX = dirX.cP; val colNegExtX = dirX.cNE; val colNegIntX = dirX.cNI
         val midPosX = dirX.mP; val midNegExtX = dirX.mNE; val midNegIntX = dirX.mNI
         val colTopRebarX = dirX.colTop; val colBotRebarX = dirX.colBot
+        val colTopRebarY = dirY.colTop; val colBotRebarY = dirY.colBot
         val midTopRebarX = dirX.midTop; val midBotRebarX = dirX.midBot
 
         // ── 8. Punching shear (Eq 4-44/4-46, Eq 6-25 for moment transfer) ──
@@ -301,12 +302,17 @@ class ECPFlatSlab : FlatSlabDesign {
         codeNotes.add(String.format(
             fsT("حمل العمود Q = %.2f x %.2f x %.2f x %.2f = %.1f kN؛ beta = %.2f (Eq 6-25)؛ Vu = Q x beta = %.1f kN", "Column load Q = %.2f x %.2f x %.2f x %.2f = %.1f kN; beta = %.2f (Eq 6-25); Vu = Q x beta = %.1f kN"),
             wu, lxM, lyM, share, q, betaM, Vu))
+        val hPunch = input.slabThickness + (if (dropOk) input.dropThickness else 0.0)
+        codeNotes.add(String.format(fsT("d (الثقب) = %.0f - %.0f - (phi%d + phi%d)/2 = %.1f mm: قطرا حديد شريط العمود العلوي في الاتجاهين كما اختارهما التصميم؛ المقطع الحرج على d/2 من الوجه المحمّل (ECP 203-2025 4-2-2-3، Fig 4-13)", "d (punching) = %.0f - %.0f - (phi%d + phi%d)/2 = %.1f mm: the column-strip top bar of each direction as designed; critical section at d/2 from the loaded area (ECP 203-2025 4-2-2-3, Fig 4-13)"),
+            hPunch, input.clearCover, colTopRebarX.diameter, colTopRebarY.diameter,
+            hPunch - input.clearCover - (colTopRebarX.diameter + colTopRebarY.diameter) / 2.0))
         val punchingResult = punchingCheck(
             vu = Vu, fcu = input.fcu, fy = input.fy,
             slabThickness = input.slabThickness, dropThickness = if (dropOk) input.dropThickness else 0.0,
             columnWidth = input.columnWidth, columnDepth = input.columnDepth,
             cover = input.clearCover, panelType = input.panelType, edgeOffsetMm = input.edgeOffsetMm,
-            longSpanMm = max(input.lx, input.ly), shortSpanMm = min(input.lx, input.ly)
+            longSpanMm = max(input.lx, input.ly), shortSpanMm = min(input.lx, input.ly),
+            topBarDiaX = colTopRebarX.diameter.toDouble(), topBarDiaY = colTopRebarY.diameter.toDouble()
         )
         val studsDesigned = punchingResult.needsReinforcement && punchingResult.vsProvided > 0.0
         // With studs the governing capacity is the reinforced one (Eq 4-47-a: 0.12 ls sqrt(fcu/gc) + qsup, capped at qsup-max Eq 4-47-c); the concrete-only Vc (Eq 4-46) is information.
@@ -406,14 +412,16 @@ class ECPFlatSlab : FlatSlabDesign {
         // Second critical section at d/2 outside the drop panel (slab depth only), shear reduced by the load inside it.
         var outerOk = true
         if (dropOk) {
-            val dOut = input.slabThickness - input.clearCover - ASSUMED_BAR_DIA / 2.0
+            val dOut = input.slabThickness - input.clearCover -
+                (colTopRebarX.diameter + colTopRebarY.diameter) / 2.0
             val inside = (input.dropSizeX + dOut) / 1000.0 * (input.dropSizeY + dOut) / 1000.0
             val vuOut = max(0.0, (q - wu * inside * share)) * betaM
             val outer = punchingCheck(
                 vu = vuOut, fcu = input.fcu, fy = input.fy,
                 slabThickness = input.slabThickness, dropThickness = 0.0,
                 columnWidth = input.dropSizeX, columnDepth = input.dropSizeY,
-                cover = input.clearCover, panelType = input.panelType, edgeOffsetMm = input.edgeOffsetMm
+                cover = input.clearCover, panelType = input.panelType, edgeOffsetMm = input.edgeOffsetMm,
+                topBarDiaX = colTopRebarX.diameter.toDouble(), topBarDiaY = colTopRebarY.diameter.toDouble()
             )
             outerOk = outer.isSafe && !outer.needsReinforcement
             safetyChecks.add(SafetyCheckItem("Punching outside drop panel", outer.vu, outer.vc, "kN", outerOk))
@@ -888,7 +896,8 @@ class ECPFlatSlab : FlatSlabDesign {
         slabThickness: Double, dropThickness: Double,
         columnWidth: Double, columnDepth: Double,
         cover: Double, panelType: PanelType, edgeOffsetMm: Double?,
-        longSpanMm: Double? = null, shortSpanMm: Double? = null
+        longSpanMm: Double? = null, shortSpanMm: Double? = null,
+        topBarDiaX: Double? = null, topBarDiaY: Double? = null
     ): FlatSlabDesign.PunchingShearResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -897,7 +906,12 @@ class ECPFlatSlab : FlatSlabDesign {
         InputGuard.positive("columnDepth", columnDepth)
 
         val h = slabThickness + max(dropThickness, 0.0)
-        val d = h - cover - ASSUMED_BAR_DIA / 2.0
+        // The effective depth is the mean of the two directions, so each direction contributes the bar it got. A
+        // caller that holds a design passes the two column-strip top bars; a bare check with no design to hand falls
+        // back to the assumed diameter, and that fallback is an app assumption, not a code requirement.
+        val dbX = topBarDiaX ?: ASSUMED_BAR_DIA
+        val dbY = topBarDiaY ?: ASSUMED_BAR_DIA
+        val d = h - cover - (dbX + dbY) / 2.0
         // Critical section at d/2 from the loaded area (Fig 4-13). A side that runs out to a free edge stops d/2
         // from the column face, so it enters as c + d/2; only a side that passes right round the column carries
         // the full c + d. Interior: bo = 2 (c1 + d) + 2 (c2 + d). Edge, with the free edge taken perpendicular to
