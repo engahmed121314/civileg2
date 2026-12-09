@@ -42,6 +42,7 @@ fun localizedBoqText(text: String): String {
         PileSteelBasis.NOTE to stringResource(R.string.pile_steel_basis),
         PileSteelBasis.CAP_NOTE to stringResource(R.string.pile_cap_steel_basis),
         FootingSteelBasis.NOTE to stringResource(R.string.footing_steel_basis),
+        FootingSteelBasis.STRAIGHT_NOTE to stringResource(R.string.footing_steel_straight_note),
         CombinedFootingSteelBasis.NOTE to stringResource(R.string.combined_footing_steel_basis),
         StrapFootingSteelBasis.NOTE to stringResource(R.string.strap_steel_basis),
         // Whole sentences first: PARTIAL_PANEL and ONE_RIB are long, NONE and STRIP are shorter fragments.

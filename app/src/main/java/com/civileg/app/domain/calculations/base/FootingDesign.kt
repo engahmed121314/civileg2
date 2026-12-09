@@ -159,6 +159,9 @@ object CombinedFootingSteelBasis {
 
 object FootingSteelBasis {
     /** The sentence the page, the BOQ row and the report print beside the number, so the basis travels with it. */
-    val NOTE: String = "designed bars x plan length (cover not deducted, no hooks, bends or laps), not a bar " +
-        "schedule total (this page prints net straight bar lengths beside it as a comparison only)"
+    val NOTE: String = "cut-length total of the bar schedule the drawing prints (bends, hooks and anchorage from the " +
+        "SBC 304-CR tables, no laps), not the engine's net straight take-off"
+    /** The comparison the page keeps beside it: what the engine counted before any detailing. */
+    val STRAIGHT_NOTE: String = "engine net straight take-off: bar length x bar area x density over the plan, cover " +
+        "not deducted, no hooks, bends or laps"
 }

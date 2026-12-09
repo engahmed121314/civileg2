@@ -2818,7 +2818,9 @@
     <string name="hordi_steel_strip" formatted="false">steel per 1 m width of the strip, not a panel or member total (the concrete row is the same strip)</string>
     <string name="strap_steel_basis" formatted="false">both pads cover to cover, straight, plus the strap bars straight between the pads, no bend-up, no end anchorage and no laps; this is the strap footing bar schedule total, computed the same way as the schedule, so it is not an independent check of it</string>
     <string name="combined_footing_steel_basis" formatted="false">designed bars cover to cover (length or width less 2 x 75 mm cover) plus one 12 phi hook on each top bar, no laps or anchorage, not the bar schedule total (the schedule excludes the bend arc)</string>
-    <string name="footing_steel_basis" formatted="false">designed bars x plan length (cover not deducted, no hooks, bends or laps), not a bar schedule total (this page prints net straight bar lengths beside it as a comparison only)</string>
+    <string name="footing_steel_basis" formatted="false">cut-length total of the bar schedule the drawing prints (bends, hooks and anchorage from the SBC 304-CR tables, no laps), not the engine\'s net straight take-off</string>
+    <string name="footing_steel_straight">Straight take-off (comparison)</string>
+    <string name="footing_steel_straight_note" formatted="false">engine net straight take-off: bar length x bar area x density over the plan, cover not deducted, no hooks, bends or laps</string>
     <string name="pile_steel_basis" formatted="false">net pile longitudinal bars plus the cap mesh weighed at the largest cap bar diameter, not the bar schedule total (the schedule adds the ties and 40d anchorage)</string>
     <string name="pile_cap_steel_basis" formatted="false">cap mesh weighed at the largest cap bar diameter, not the bar schedule total (the schedule adds the ties and 40d anchorage)</string>
     <string name="slab_steel_basis" formatted="false">designed bars x panel area at the designed spacing, not the bar schedule total (no cover deduction, laps or trims)</string>

@@ -365,6 +365,9 @@ class CalculatorEngine @Inject constructor(
         val serviceLoadKn: Double? = null,
         /** Checks the engine could not compute (unsupported geometry). Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
         val assessmentIncomplete: List<String> = emptyList()
+        /** The engine's net straight take-off (bar length x area x density, cover not deducted, no hooks or laps).
+         *  Kept beside [steelWeight] as the named comparison: [steelWeight] is the schedule's cut-length total. */
+        val steelWeightStraightTakeoff: Double = 0.0,
     ) : Parcelable
 
     @Parcelize
@@ -3117,7 +3120,7 @@ class CalculatorEngine @Inject constructor(
             )
         )
 
-        return FootingResult(
+        val footingResult = FootingResult(
             type = type, width = res.requiredWidth, length = res.requiredLength, thickness = res.requiredThickness,
             soilPressure = res.soilPressure, allowablePressure = soil,
             reinforcementBottom = ReinforcementBar(
@@ -3133,6 +3136,18 @@ class CalculatorEngine @Inject constructor(
             coverMm = footingEngine.getMinCover(),
             serviceLoadKn = ps
         )
+        // The steel figure the page prints, the report prints and the BOQ prices is the schedule's cut-length total:
+        // the same generator the drawing's bar schedule uses, so the page and the drawing cannot disagree. The engine's
+        // net straight take-off is kept on the result as the named comparison. Where no schedule can be built the
+        // figure stays the straight take-off rather than becoming zero.
+        val scheduleSteelKg = runCatching {
+            BbsGenerator.generateFootingBbs("Footing", footingResult).sumOf { it.totalWeightKg }
+        }.getOrDefault(0.0)
+        return if (scheduleSteelKg > 0.0) {
+            footingResult.copy(steelWeight = scheduleSteelKg, steelWeightStraightTakeoff = footingResult.steelWeight)
+        } else {
+            footingResult
+        }
     }
 
     fun calculateStrapFooting(

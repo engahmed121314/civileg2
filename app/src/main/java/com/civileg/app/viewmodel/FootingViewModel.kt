@@ -318,9 +318,12 @@ class FootingViewModel @Inject constructor(
                     "Bars X" to "${res.barsX} Ø${res.barDiameter}",
                     "Bars Y" to "${res.barsY} Ø${res.barDiameter}",
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
-                    "Bar bending schedule" to "cutting lengths (bends, hooks, anchorage, laps) have no verified code basis, so the schedule is not produced",
+                    // The schedule exists: the drawing prints it, and the steel figure below is its cut-length total. The
+                    // old row said the schedule was not produced, on a report whose own drawing carried it.
+                    "Bar bending schedule" to "cut-length total from the schedule the drawing prints: bends, hooks and anchorage from the SBC 304-CR tables, no laps. PRELIMINARY, not for fabrication.",
                     "Net bar lengths" to com.civileg.app.domain.calculations.utils.BbsGenerator.footingNetLengthNote(res),
                     "Steel Weight (${com.civileg.app.domain.calculations.base.FootingSteelBasis.NOTE})" to "${String.format("%.1f", res.steelWeight)} kg",
+                    "Straight take-off (comparison, not priced)" to "${String.format("%.1f", res.steelWeightStraightTakeoff)} kg — ${com.civileg.app.domain.calculations.base.FootingSteelBasis.STRAIGHT_NOTE}",
                     // Efficiency and Optimal were unassessed defaults (100% / Yes) printed beside an UNSAFE verdict
                 ) + (if (res.assessmentIncomplete.orEmpty().isNotEmpty()) mapOf("Checks that did not run" to res.assessmentIncomplete.orEmpty().joinToString("; ")) else emptyMap())
                 // Professional English PDF Report — English only, no Arabic encoding issues

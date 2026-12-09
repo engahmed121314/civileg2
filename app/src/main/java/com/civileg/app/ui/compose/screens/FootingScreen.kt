@@ -531,6 +531,12 @@ fun FootingScreen(
                             ResultRow(stringResource(R.string.column_concrete_vol), "${"%.2f".format(res.concreteVolume)} m³")
                             ResultRow(stringResource(R.string.column_steel_weight), "${"%.2f".format(res.steelWeight)} kg")
                             SteelBasisNote(FootingSteelBasis.NOTE, R.string.footing_steel_basis)
+                            // The straight take-off is kept beside the priced figure, named for what it is: a comparison,
+                            // not a quantity to price.
+                            if (res.steelWeightStraightTakeoff > 0.0) {
+                                ResultRow(stringResource(R.string.footing_steel_straight), "${"%.2f".format(res.steelWeightStraightTakeoff)} kg")
+                                SteelBasisNote(FootingSteelBasis.STRAIGHT_NOTE, R.string.footing_steel_straight_note)
+                            }
                             ResultRow(stringResource(R.string.footing_allowable_pressure), "${"%.1f".format(res.allowablePressure)} kN/m²")
                             ResultRow(stringResource(R.string.column_estimated_cost), "Unavailable (no price basis)")
                             if (selectedType == CalculatorEngine.FootingType.COMBINED) {
