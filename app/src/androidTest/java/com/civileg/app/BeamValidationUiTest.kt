@@ -103,6 +103,8 @@ class BeamValidationUiTest {
   rule.onNodeWithText(ar(R.string.pdf_report)).assertDoesNotExist()
   assertTrue("Invalid Beam input issued a PDF",documents.listFiles().orEmpty().none{it.extension=="pdf" && it.name.startsWith("Beam_Report_") && it.name !in beforeAll})
   rule.onNodeWithTag("field_width").performTextReplacement("٢٥٠")
+  // The beam page opens with no steel grade chosen, so the design refuses until one is picked.
+  BeamGradePicker.select(rule)
   reveal(hasText(ar(R.string.beam_design_now)));rule.onNodeWithText(ar(R.string.beam_design_now)).performClick()
   rule.waitUntil(20000){
    runCatching {rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(ar(R.string.beam_results_economy)))}
