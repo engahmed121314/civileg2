@@ -127,7 +127,7 @@ class ShearWallNoteArabicCoverageTest {
     }
 
     @Test
-    fun `no shown line carries the words not verified`() {
+    fun `the citation lines are shown worded, except the one that names the wrong section`() {
         val shown = ShearWallNoteArabic.notes(
             listOf(
                 "ECP 203: Section 8-3 (Shear Walls) (clause not verified)",
@@ -135,8 +135,12 @@ class ShearWallNoteArabicCoverageTest {
                 "SBC 304: 11.5.4 in-plane shear of walls"
             )
         )
-        assertEquals(1, shown.size)
+        assertEquals(2, shown.size)
         assertTrue(shown.none { it.contains("not verified") || it.contains("لم يُتحقق") })
+        // The ECP line is dropped: section 8-3 is not the wall section of this print, and the page's own header
+        // and shear note carry the basis it would have stood for.
+        assertTrue(shown.none { it.contains("8-3") })
+        assertTrue(shown.any { it.contains("11.5") })
     }
 
     @Test

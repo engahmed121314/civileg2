@@ -344,7 +344,7 @@ fun ShearWallScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                Text("FAIL: a check failed",
+                                AppText("فشل: أحد الفحوص لم ينجح",
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                             }
                         }
@@ -357,10 +357,10 @@ fun ShearWallScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                Text("PRELIMINARY",
+                                AppText("غير مكتمل",
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                 result.unassessed.forEach { reason ->
-                                    Text(ShearWallNoteArabic.reason(reason), style = MaterialTheme.typography.bodySmall)
+                                    AppText(ShearWallNoteArabic.reason(reason), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -457,7 +457,7 @@ fun ShearWallScreen(
                             DesignResultRow(stringResource(R.string.steel_weight),
                                 "${"%.1f".format(result.steelWeightPerStory)} kg")
                             if (result.unassessed.isNotEmpty()) {
-                                Text("Indicative bar layout, not designed bars",
+                                AppText("توزيع الأسياخ استرشادي، وليس أسياخ تصميم",
                                     style = MaterialTheme.typography.bodySmall)
                             }
                         }
@@ -488,7 +488,7 @@ fun ShearWallScreen(
                 // page shows the worded ones and a line nobody has worded yet is caught by the coverage test.
                 val codeNotesAr = remember(result.codeNotes) { ShearWallNoteArabic.notes(result.codeNotes) }
                 if (codeNotesAr.isNotEmpty()) {
-                    item { DesignSectionHeader("Code Notes", Icons.Outlined.Description) }
+                    item { DesignSectionHeader("ملاحظات الكود", Icons.Outlined.Description) }
 
                     item {
                         Card(
