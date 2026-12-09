@@ -6,6 +6,8 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.BarBondClass
 import com.civileg.app.domain.calculations.base.HordiSlabDesign
 import com.civileg.app.domain.calculations.base.HordiDeemedToSatisfy
+import com.civileg.app.domain.calculations.base.SbcDeflectionMember
+import com.civileg.app.domain.calculations.base.SlabDeflectionNotes
 import com.civileg.app.domain.calculations.base.HordiEffectiveDepth
 import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability
@@ -289,13 +291,26 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // ── Serviceability — Table 9.3.1.1 deemed-to-satisfy l/h (joist per §9.8.1) ──
         val serv = HordiDeemedToSatisfy.sbc(span, totalThickness, fy, supportCondition, loadingApplicability)
         if (!serv.evaluated) {
-            val w = "Enter the inputs for the deflection check: ${serv.summary}"
+            val w = SlabDeflectionNotes.sbcNotCalculated(
+                "deflection not calculated: ${serv.summary}",
+                missingInput = "the support condition and loading",
+                member = SbcDeflectionMember.BEAM
+            ).text
             warnLtr(warnList, w)
             missingInputWarnings.add(w)
         } else if (!serv.safe) {
-            warnLtr(warnList, "Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or satisfy the calculated deflection limits of SBC 304 9.3.2")
+            warnLtr(warnList, SlabDeflectionNotes.sbcNotCalculated(
+                "the beam table does not cover this rib (${serv.summary}), so the deflection is not calculated; increase the depth or calculate the deflection",
+                missingInput = "the calculated deflection",
+                member = SbcDeflectionMember.BEAM
+            ).text)
         } else {
-            codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
+            // The beam table applied to a rib is an approximation, not a clause that exempts a joist, so this is not a pass.
+            codeNotes.add(SlabDeflectionNotes.sbcNotCalculated(
+                "deflection not calculated: the beam table gives l/h within its limit (${serv.summary}), but SBC 304 states no deemed-to-satisfy table for joists, so nothing is exempted; calculate the deflection to verify",
+                missingInput = "the calculated deflection",
+                member = SbcDeflectionMember.BEAM
+            ).text)
         }
         codeNotes.add("f'c = 0.8 × fcu = ${String.format("%.1f", fc)} MPa (SBC 304/ACI conversion)")
         codeNotes.add("φ_flex = ${String.format("%.2f", phiFlexure)} at εt = ${String.format("%.5f", epsilonT)} (Table 21.2.2 strain state, εty = fy/Es per 21.2.2.1, computed from the provided steel); no material partial factors (γc/γs) exist in SBC 304-CR-2018")
@@ -320,7 +335,6 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             if (!isShearSafe) add("Shear capacity insufficient, SBC 304-CR-2018 22.5.6.1 with the 9.8.1.5 joist factor")
             if (!isFlexureSafe) add("Flexural capacity insufficient, SBC 304-CR-2018 21.2.2")
             if (rhoFinal > rhoBal * 1.5) add("Reinforcement ratio above 1.5 times the balanced ratio")
-            if (serv.evaluated && !serv.safe) add("Deflection deemed-to-satisfy check failed, SBC 304-CR-2018 Table 9.3.1.1")
         }
 
         return SlabDesignResult(

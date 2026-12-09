@@ -2,7 +2,7 @@ package com.civileg.app.domain.calculations.base
 
 /** End-support/continuity condition of a one-way slab or beam span, as used by
  * deemed-to-satisfy deflection span/depth tables:
- * ECP 203-2025 Table 4-10 and SBC 304-CR-2018 Table 9.3.1.1.
+ * ECP 203-2025 Table 4-10 and SBC 304 Table 9.3.1.1.
  * UNSPECIFIED means the caller did not state the support system: the deemed
  * check MUST NOT run (no case is presumed; a simply-supported assumption is
  * NOT conservative against a cantilever, whose limit is far stricter). */
@@ -159,7 +159,7 @@ object HordiDeemedToSatisfy {
         val limit = base / factor
         val ratio = spanMm / totalThicknessMm
         return DeemedToSatisfy(false, ratio <= limit,
-            "APPROXIMATE (not a code acceptance: the beam table is applied to a joist; SBC 304-CR-2018 9.8.1 does not state that): l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; SBC 304-CR-2018 Table 9.3.1.1, ${label(cond)}, 9.3.1.1.1 factor ${String.format("%.3f", factor)})", computed = true)
+            "APPROXIMATE (not a code acceptance: the beam table is applied to a joist; SBC 304 9.8.1 does not state that): l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; SBC 304 Table 9.3.1.1, ${label(cond)}, 9.3.1.1.1 factor ${String.format("%.3f", factor)})", computed = true)
     }
 }
 

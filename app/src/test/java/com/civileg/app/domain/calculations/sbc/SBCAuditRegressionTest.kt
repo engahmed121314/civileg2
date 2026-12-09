@@ -109,8 +109,8 @@ class SBCAuditRegressionTest {
         assertEquals(2.0 * Math.PI / 4.0 * 12.0 * 12.0, r.providedReinforcement, 0.01)
 
         // l/h = 4000 / 280 = 14.3 <= 16.0 (Table 9.3.1.1, simply supported, factor 1.000)
-        val deflection = r.codeNotes.first { it.contains("Deflection deemed-to-satisfy") }
-        assertTrue(deflection, deflection.contains("PASS"))
+        val deflection = r.codeNotes.first { it.contains("the beam table gives l/h within its limit") }
+        assertTrue(deflection, deflection.contains("nothing is exempted"))
         assertTrue(deflection, deflection.contains("l/h = 14.3 vs limit 16.0"))
         assertFalse("no assessed check may fail on a passing member", r.assessedFailure ?: true)
         assertTrue("no failed-check reasons on a passing member", r.failedCheckReasons.orEmpty().isEmpty())
@@ -122,21 +122,22 @@ class SBCAuditRegressionTest {
     }
 
     @Test
-    fun `sbc hordi - 6 m rib FAILS the 9_3_1_1 deflection check at l over h 21_4`() {
+    fun `sbc hordi - 6 m rib is not calculated on the 9_3_1_1 table, which does not cover it at l over h 21_4`() {
         val r = joistResult(6000.0)
 
         // l/h = 6000 / 280 = 21.4 > 16.0 (Table 9.3.1.1, simply supported, factor 1.000)
         assertTrue("the deflection check must be assessed, not skipped", r.serviceabilityAssessed)
-        assertTrue("a 6 m rib at 280 mm must fail the ratio", r.assessedFailure ?: false)
-        assertTrue(
-            "the failure must be named in the reasons",
-            r.failedCheckReasons.orEmpty().any { it.contains("Deflection deemed-to-satisfy check failed") }
-        )
-        assertTrue(
-            "the failed check must cite the table it fails",
-            r.failedCheckReasons.orEmpty().any { it.contains("Table 9.3.1.1") }
-        )
-        val warning = r.warnings.first { it.contains("Deflection deemed-to-satisfy FAILED") }
+        // A table that does not tabulate the rib is an absence, not a failure: nothing was compared.
+        assertFalse("a rib the table does not cover must not be recorded as a failed check", r.assessedFailure ?: true)
+        // Verdict INCOMPLETE and never PASS: the ratio was computed, but the table is not a code
+        // acceptance for a joist, and CalculatorEngine.SlabResult.assessment maps that combination
+        // to INCOMPLETE before it can reach COMPLETE. engineeringAcceptance is the same state one
+        // layer down, and both carriers are asserted here rather than the note's wording.
+        assertEquals(false, r.serviceabilityCodeAcceptance ?: true)
+        assertFalse("not a pass: the table does not cover a joist", r.engineeringAcceptance)
+        assertTrue("an absence is not a failure", r.failedCheckReasons.orEmpty().isEmpty())
+        val warning = r.warnings.first { it.contains("the beam table does not cover this rib") }
+        assertTrue(warning, warning.contains("Table 9.3.1.1"))
         assertTrue(warning, warning.contains("l/h = 21.4 vs limit 16.0"))
         assertFalse(
             "a failed member must not also print a passing deflection note",
