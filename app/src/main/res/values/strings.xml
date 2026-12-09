@@ -2778,6 +2778,8 @@
     <string name="lbl_fos_overturning">FOS Overturning</string>
     <string name="lbl_fos_sliding">FOS Sliding</string>
     <string name="lbl_cost">Cost</string>
+    <string name="engine_note_untranslated">Note not translated yet</string>
+    <string name="engine_note_untranslated_clause">Note not translated yet (clause %1$s)</string>
     <string name="note_col_use_emin">ECP 203 §4-2-3: Actual e=%1$smm &lt; e_min=%2$smm → using e_min for design</string>
     <string name="note_col_section_exceeds">Section capacity exceeds demand — minimum reinforcement applied</string>
     <string name="note_col_pm_design">ECP 203: P-M interaction design with e=%1$smm, moment factor %2$s</string>
