@@ -335,7 +335,7 @@ object FlatSlabDxfSheet {
             // A check that did not run is stated in the clause's own words, never as a label: the reader has to learn
             // what is missing and where it is written. The verdict word is never left standing alone.
             val reason = res.notAssessedReason
-            notes.add("VERDICT: INCOMPLETE - " + if (reason.all { it.code < 128 }) reason else "SEE PDF REPORT")
+            notes.add("VERDICT: NOT CALCULATED - " + if (reason.all { it.code < 128 }) reason else "SEE PDF REPORT")
         } else {
             notes.add(if (res.isSafe) "VERDICT: SAFE" else "VERDICT: FAIL - SEE PDF REPORT")
         }
