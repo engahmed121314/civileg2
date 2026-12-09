@@ -75,7 +75,18 @@ class FlatSlabViewModel @Inject constructor(
         /** Clear distance from the column face to the free edge, for the edge and corner outer punching section
          *  (ECP 203-2025 4-2-2-3 item 3-b, Fig 4-14). Null is the engineer's own answer - nothing entered - and the
          *  engine then builds the outline on the column face and says so on the row. It is never a default value. */
-        edgeOffsetMm: Double? = null
+        edgeOffsetMm: Double? = null,
+        /** 8.10.2.1: continuous spans through this panel in each direction. */
+        spansX: Int = 3,
+        spansY: Int = 3,
+        /** 8.10.2.2: the neighbouring span on each side, mm, or null when the panel ends the run on that side. */
+        prevSpanX: Double? = null,
+        nextSpanX: Double? = null,
+        prevSpanY: Double? = null,
+        nextSpanY: Double? = null,
+        /** 8.10.2.4: column offset from the panel centreline, mm. */
+        columnOffsetX: Double = 0.0,
+        columnOffsetY: Double = 0.0
     ) {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
@@ -93,6 +104,14 @@ class FlatSlabViewModel @Inject constructor(
         InputGuard.positive("clearCover", clearCover)
         InputGuard.positive("storyHeight", storyHeight)
         if (edgeOffsetMm != null) InputGuard.positive("edgeOffsetMm", edgeOffsetMm)
+        InputGuard.positive("spansX", spansX)
+        InputGuard.positive("spansY", spansY)
+        if (prevSpanX != null) InputGuard.positive("prevSpanX", prevSpanX)
+        if (nextSpanX != null) InputGuard.positive("nextSpanX", nextSpanX)
+        if (prevSpanY != null) InputGuard.positive("prevSpanY", prevSpanY)
+        if (nextSpanY != null) InputGuard.positive("nextSpanY", nextSpanY)
+        InputGuard.nonNegative("columnOffsetX", columnOffsetX)
+        InputGuard.nonNegative("columnOffsetY", columnOffsetY)
 
         viewModelScope.launch {
             _isLoading.value = true
@@ -112,7 +131,11 @@ class FlatSlabViewModel @Inject constructor(
                     liveLoad = liveLoad, floorFinish = floorFinish,
                     numberOfFloors = numberOfFloors,
                     clearCover = clearCover, storyHeight = storyHeight,
-                    edgeOffsetMm = edgeOffsetMm
+                    edgeOffsetMm = edgeOffsetMm,
+                    spansX = spansX, spansY = spansY,
+                    prevSpanX = prevSpanX, nextSpanX = nextSpanX,
+                    prevSpanY = prevSpanY, nextSpanY = nextSpanY,
+                    columnOffsetX = columnOffsetX, columnOffsetY = columnOffsetY
                 )
                 lastInput = input
 

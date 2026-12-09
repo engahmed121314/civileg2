@@ -481,7 +481,34 @@ internal class FlatSlab318Core(
         val reasons = mutableListOf<String>()
         if (lMax / lMin > 2.0) { applicable = false; reasons.add(fsT("نسبة أبعاد اللوح > 2", "panel ratio > 2")); warnFmt(warnList, "طريقة التصميم المباشر (DDM) غير قابلة للتطبيق: نسبة أبعاد اللوح %.2f > 2 (8.10.2.3)", "DDM not applicable: panel ratio %.2f > 2 (8.10.2.3)", lMax / lMin) }
         if (input.liveLoad > 2.0 * dead) { applicable = false; reasons.add(fsT("الحمل الحي > 2 × الحمل الميت", "live load > 2 x dead load")); warn(warnList, "DDM غير قابلة للتطبيق: الحمل الحي غير المعامَل > 2 × الحمل الميت (8.10.2.6)", "DDM not applicable: unfactored live load > 2 x dead load (8.10.2.6)") }
-        codeNotes.add(fsT("تتطلب DDM أيضًا ٣ بحور متصلة على الأقل في كل اتجاه، وبحورًا متتالية لا تزيد عن 1/3 الأطول، وإزاحة أعمدة <= 10 % (8.10.2.1, 8.10.2.2, 8.10.2.4): ليست مدخلات، وتُفترض محققة", "DDM also needs >= 3 continuous spans per direction, successive spans within 1/3 of the longer, column offset <= 10 % (8.10.2.1, 8.10.2.2, 8.10.2.4): not inputs, assumed"))
+        // 8.10.2.1, 8.10.2.2 and 8.10.2.4 were named as assumed conditions because the page had no field for them.
+        // They are inputs now, so the page checks them and refuses rather than designing by a method the code may not
+        // permit for the geometry in front of it.
+        if (input.spansX < 3 || input.spansY < 3) {
+            applicable = false
+            val ar = "8.10.2.1: عدد البحور المتصلة %d في X و%d في Y، والمطلوب ثلاثة على الأقل في كل اتجاه".format(input.spansX, input.spansY)
+            val en = "8.10.2.1: %d continuous spans in X and %d in Y; at least three are required in each direction".format(input.spansX, input.spansY)
+            reasons.add(fsT(ar, en)); warn(warnList, ar, en)
+        }
+        fun checkSpanPair(dir: String, sideAr: String, sideEn: String, own: Double, adj: Double?) {
+            if (adj == null) return
+            val longer = max(own, adj)
+            if (abs(own - adj) <= longer / 3.0) return
+            applicable = false
+            val ar = "8.10.2.2: البحر $sideAr في اتجاه $dir = %.2f م مقابل %.2f م لهذا اللوح، والفرق أكبر من ثلث البحر الأطول (%.2f م)".format(adj / 1000.0, own / 1000.0, longer / 1000.0)
+            val en = "8.10.2.2: the $sideEn span in $dir is %.2f m against this panel's %.2f m; they differ by more than one third of the longer (%.2f m)".format(adj / 1000.0, own / 1000.0, longer / 1000.0)
+            reasons.add(fsT(ar, en)); warn(warnList, ar, en)
+        }
+        checkSpanPair("X", "السابق", "previous", input.lx, input.prevSpanX)
+        checkSpanPair("X", "التالي", "next", input.lx, input.nextSpanX)
+        checkSpanPair("Y", "السابق", "previous", input.ly, input.prevSpanY)
+        checkSpanPair("Y", "التالي", "next", input.ly, input.nextSpanY)
+        if (input.columnOffsetX > 0.10 * input.lx || input.columnOffsetY > 0.10 * input.ly) {
+            applicable = false
+            val ar = "8.10.2.4: إزاحة العمود %.0f مم في X و%.0f مم في Y، والحد 10%% من البحر في اتجاه الإزاحة (%.0f مم و%.0f مم)".format(input.columnOffsetX, input.columnOffsetY, 0.10 * input.lx, 0.10 * input.ly)
+            val en = "8.10.2.4: column offset %.0f mm in X and %.0f mm in Y; the limit is 10%% of the span in the direction of offset (%.0f mm and %.0f mm)".format(input.columnOffsetX, input.columnOffsetY, 0.10 * input.lx, 0.10 * input.ly)
+            reasons.add(fsT(ar, en)); warn(warnList, ar, en)
+        }
         if (input.designMethod == DesignMethod.EFM) warn(warnList, "طريقة الإطار المكافئ (8.11) غير مُنفَّذة: النتائج بطريقة التصميم المباشر (8.10).", "Equivalent frame method (8.11) is not implemented: results use the direct design method (8.10).")
         if (input.panelType == PanelType.EDGE) codeNotes.add(fsT("لوح طرفي: اتجاه اللوح ليس مدخلًا، لذلك تؤخذ الحصة الأكبر بين البحر الطرفي والبحر الداخلي عند كل موضع (غلاف)؛ بلا كمرة حافة (Table 8.10.4.2 العمود 'بدون كمرة حافة')", "Edge panel: orientation is not an input, so the larger of end-span and interior-span shares is used per location (envelope); no edge beam (Table 8.10.4.2 column 'without edge beam')"))
         if (input.panelType != PanelType.INTERIOR) codeNotes.add(fsT("لوح خارجي: تستخدم Mo العرض العرضي الكامل l2 (متحفظ؛ البند 8.10.3.2.3 يسمح بالمسافة من الحافة إلى محور اللوح للبحر الموازي للحافة)", "Exterior panel: Mo uses the full transverse width l2 (conservative; 8.10.3.2.3 allows the edge-to-centerline distance for the span parallel to the edge)"))
@@ -562,7 +589,7 @@ internal class FlatSlab318Core(
             }
             pd.notes.forEach { codeNotes.add(fsT("الثقب: $it", "Punching: $it")) }
         } else {
-            codeNotes.add(String.format(fsT("الثقب عند عمود طرفي/ركني: NOT ASSESSED (غير مُقيَّم). اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح (0.3 Mo بالقيمة المطلقة، مع Vu x g). للمعلومة فقط: Vu (المكافئ)=%.1f kN مقابل phi Vc (للخرسانة فقط)=%.1f kN، bo=%.0f mm، d=%.0f mm. إجهاد الأحمال الثقالية فقط %.2f MPa مقابل 0.66 sqrt(f'c) = %.2f MPa.", "Punching at an edge/corner column: NOT ASSESSED. The moment-transfer sign convention is not fixed in the supplied SBC 304 text (0.3 Mo taken in absolute value, plus Vu x g). Information only: Vu(equivalent)=%.1f kN vs phi Vc(concrete only)=%.1f kN, bo=%.0f mm, d=%.0f mm. Gravity-only stress %.2f MPa vs 0.66 sqrt(f'c) = %.2f MPa."),
+            codeNotes.add(String.format(fsT("الثقب عند عمود طرفي/ركني: NOT CALCULATED (لم يُحسب). اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح (0.3 Mo بالقيمة المطلقة، مع Vu x g). للمعلومة فقط: Vu (المكافئ)=%.1f kN مقابل phi Vc (للخرسانة فقط)=%.1f kN، bo=%.0f mm، d=%.0f mm. إجهاد الأحمال الثقالية فقط %.2f MPa مقابل 0.66 sqrt(f'c) = %.2f MPa.", "Punching at an edge/corner column: NOT CALCULATED. The moment-transfer sign convention is not fixed in the supplied SBC 304 text (0.3 Mo taken in absolute value, plus Vu x g). Information only: Vu(equivalent)=%.1f kN vs phi Vc(concrete only)=%.1f kN, bo=%.0f mm, d=%.0f mm. Gravity-only stress %.2f MPa vs 0.66 sqrt(f'c) = %.2f MPa."),
                 punchRes.vu, punchRes.vc, punchRes.bo, punchRes.d, gravityStress, 0.66 * min(sqrt(fc), 8.3)))
             if (punchCertainFail) warn(warnList, "فشل القص الثاقب عند العمود الطرفي/الركني: قص الأحمال الثقالية وحده يتجاوز 0.66 sqrt(f'c) (Table 22.6.6.2)", "Punching shear FAILED at the edge/corner column: gravity shear alone exceeds 0.66 sqrt(f'c) (Table 22.6.6.2)")
         }
@@ -581,7 +608,7 @@ internal class FlatSlab318Core(
                 if (!outerOk) warn(warnList, "فشل القص الثاقب خارج لوحة السقوط (22.6.4.1 b): كبّر لوحة السقوط أو زِد سماكة البلاطة", "Punching shear FAILED outside the drop panel (22.6.4.1 b): enlarge the drop or thicken the slab")
             } else {
                 outerAssessed = false
-                codeNotes.add(String.format(fsT("الثقب خارج لوحة السقوط عند عمود طرفي/ركني: NOT ASSESSED (غير مُقيَّم) للسبب نفسه (نقل العزم)؛ وتُؤخذ لوحة السقوط متطابقة مع حافة البلاطة. للمعلومة فقط: Vu=%.1f kN، phi Vc=%.1f kN، bo=%.0f mm.", "Punching outside the drop at an edge/corner column: NOT ASSESSED (same moment-transfer reason; the drop is also taken flush with the slab edge). Information only: Vu=%.1f kN, phi Vc=%.1f kN, bo=%.0f mm."),
+                codeNotes.add(String.format(fsT("الثقب خارج لوحة السقوط عند عمود طرفي/ركني: NOT CALCULATED (لم يُحسب) للسبب نفسه (نقل العزم)؛ وتُؤخذ لوحة السقوط متطابقة مع حافة البلاطة. للمعلومة فقط: Vu=%.1f kN، phi Vc=%.1f kN، bo=%.0f mm.", "Punching outside the drop at an edge/corner column: NOT CALCULATED (same moment-transfer reason; the drop is also taken flush with the slab edge). Information only: Vu=%.1f kN, phi Vc=%.1f kN, bo=%.0f mm."),
                     od.result.vu, od.result.vc, od.result.bo))
             }
         }
@@ -660,9 +687,9 @@ internal class FlatSlab318Core(
         val knownFail = (punchAssessed && !punchRes.isSafe) || punchCertainFail || !outerOk || !minThkOk || (applicable && (!flexOk || !deflOk))
         val overallSafe = !knownFail && applicable && punchAssessed
         val naParts = mutableListOf<String>()
-        if (!applicable) naParts.add(fsT("طريقة التصميم المباشر (8.10.2) غير قابلة للتطبيق (", "the direct design method (8.10.2) does not apply (") + reasons.joinToString(", ") + fsT("), لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "), so strip moments, flexure and deflection are not computed"))
-        if (!punchAssessed) naParts.add(fsT("الثقب عند عمود طرفي/ركني غير مُقيَّم: اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح", "punching at an edge/corner column is not assessed: the moment-transfer sign convention is not fixed in the supplied SBC 304 text"))
-        val notAssessed = if (!knownFail && naParts.isNotEmpty()) fsT("غير مُقيَّم: ", "Not assessed: ") + naParts.joinToString("; ") else null
+        if (!applicable) naParts.add(fsT("طريقة التصميم المباشر (8.10.2) غير قابلة للتطبيق (", "the direct design method (8.10.2) does not apply (") + reasons.joinToString(", ") + fsT(")، لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم. هذه الصفحة تنفّذ طريقة التصميم المباشر فقط، ولا تقدّم الطريقة البديلة", "), so strip moments, flexure and deflection are not computed. This page implements the direct design method only, so it cannot offer the alternative"))
+        if (!punchAssessed) naParts.add(fsT("الثقب عند عمود طرفي/ركني لم يُحسب: اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح", "punching at an edge/corner column is not calculated: the moment-transfer sign convention is not fixed in the supplied SBC 304 text"))
+        val notAssessed = if (!knownFail && naParts.isNotEmpty()) fsT("لم يُحسب: ", "Not calculated: ") + naParts.joinToString("; ") else null
 
         val punchingReinf = if (punchAssessed && punchRes.needsReinforcement && punchRes.studDia > 0) {
             val n = ceil(punchRes.bo / (2.0 * punchRes.d)).toInt()

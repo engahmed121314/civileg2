@@ -44,11 +44,48 @@ class WarningExportTest {
         )
     }
 
-    /** An unmigrated page has no English list: the export falls back to the display list, never to blank. */
+    /**
+     * An unmigrated page has no English list. It used to print the display list silently, which on this app is
+     * Arabic, and the old assertion here defended that: a sheet that prints Arabic with nothing saying so reads
+     * as English to everyone who does not read Arabic. The line now prints the warning it has, behind a marker
+     * that names its language, so the reader keeps the text and learns what they are reading in one glance.
+     */
     @Test
-    fun unmigratedPageFallsBackToTheDisplayList() {
-        val display = listOf("warning one", "warning two")
-        assertEquals(display, exportWarnings(display, emptyList()))
+    fun unmigratedPageExportsItsWarningsBehindTheNotEnglishMarker() {
+        val display = listOf("تحذير أول", "تحذير ثان")
+        val exported = exportWarnings(display, emptyList())
+        assertEquals("every warning keeps its row", display.size, exported.size)
+        exported.forEachIndexed { i, line ->
+            assertTrue("row $i must carry the marker: $line", line.startsWith(notEnglishMarker))
+            assertTrue("row $i must keep the warning text: $line", line.contains(display[i]))
+        }
+    }
+
+    /** A short English list keeps the English it has and marks the rest; no row is foreign text without a marker. */
+    @Test
+    fun aShortEnglishListKeepsItsEnglishAndMarksTheRest() {
+        val display = listOf("تحذير أول", "تحذير ثان")
+        val exported = exportWarnings(display, listOf("first warning"))
+        assertEquals("first warning", exported[0])
+        assertTrue(exported[1].startsWith(notEnglishMarker))
+        assertTrue(exported[1].contains(display[1]))
+    }
+
+    /**
+     * The invariant the guard is really about: no exported row carries a foreign language without saying so.
+     * It is not "no Arabic on a sheet" - a labelled Arabic line is a deliberate, visible exception - and it is
+     * not "every row is English", which would trade a readable warning for a row saying one exists.
+     */
+    @Test
+    fun noExportedRowCarriesAnotherLanguageWithoutSayingSo() {
+        val display = listOf("تحذير أول", "تحذير ثان")
+        val exported = exportWarnings(display, listOf("first warning"))
+        val arabic = Regex("[\u0600-\u06FF]")
+        exported.forEach { line ->
+            if (arabic.containsMatchIn(line)) {
+                assertTrue("a row with Arabic must carry the marker: $line", line.startsWith(notEnglishMarker))
+            }
+        }
     }
 
     /** A page with no warnings exports nothing - and that is not the same as an unmigrated page. */

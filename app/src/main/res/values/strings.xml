@@ -780,6 +780,15 @@
     <string name="fs_floor_finish">Finish (kN/m²)</string>
     <string name="fs_clear_cover">Cover (mm)</string>
     <string name="fs_edge_offset">Free edge (mm)</string>
+    <string name="fs_spans_x">Spans in X</string>
+    <string name="fs_spans_y">Spans in Y</string>
+    <string name="fs_prev_span_x">Adjacent span, left X (m)</string>
+    <string name="fs_next_span_x">Adjacent span, right X (m)</string>
+    <string name="fs_prev_span_y">Adjacent span, left Y (m)</string>
+    <string name="fs_next_span_y">Adjacent span, right Y (m)</string>
+    <string name="fs_col_offset_x">Column offset X (mm)</string>
+    <string name="fs_col_offset_y">Column offset Y (mm)</string>
+    <string name="fs_ddm_limits_note">The direct design method applies only inside the 8.10.2 limits: at least three continuous spans in each direction, successive spans within one third of the longer, and a column offset within 10 percent of the span. Leave an adjacent span empty when the panel ends the run on that side.</string>
     <string name="fs_edge_offset_note">Edge and corner panels: clear distance from the column face to the free edge. Leave it empty to build the outer punching section on the column face; the row then says so.</string>
     <string name="fs_design_button">Design Flat Slab</string>
     <string name="fs_load_summary">Load Summary</string>

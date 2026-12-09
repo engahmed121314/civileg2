@@ -96,7 +96,7 @@ class ECPFlatSlabTest {
         assertTrue(result.deflectionOk)
         assertEquals(10.06, result.deflection, 0.3)
         assertEquals(30.0, result.allowableDeflection, 0.5)
-        assertTrue(result.warnings.none { it.contains("NOT ASSESSED") })
+        assertTrue(result.warnings.none { it.contains("NOT CALCULATED") })
     }
 
     // ECP 203-2025 hand checks (defaultInput: 6.0 x 7.5 m, h=250, col 400, fcu 30, fy 400, LL 3, finish 2)
@@ -452,5 +452,24 @@ class ECPFlatSlabTest {
         assertTrue(
             r.codeNotes.any { it.contains("flexure is in the headline because As,req > As,prov") }
         )
+    }
+
+    @Test
+    fun theDdmLimitInputsDoNotReachTheEcpDesign() {
+        // The page hides the 8.10.2 fields on ECP and passes their defaults. A design that carries values in them
+        // anyway must be the same design: the empirical method (6-2-5-5-a) has its own conditions and its own inputs,
+        // and a number typed into a field this code does not read must not change what it reports.
+        val plain = flatSlab.design(FlatSlabInput())
+        val filled = flatSlab.design(FlatSlabInput(
+            spansX = 2, spansY = 1,
+            prevSpanX = 3000.0, nextSpanX = 12000.0,
+            prevSpanY = 3000.0, nextSpanY = 12000.0,
+            columnOffsetX = 900.0, columnOffsetY = 900.0
+        ))
+        assertEquals(plain.utilizationRatio, filled.utilizationRatio, 1e-9)
+        assertEquals(plain.isSafe, filled.isSafe)
+        assertEquals(plain.notAssessedReason, filled.notAssessedReason)
+        assertEquals(plain.deflection, filled.deflection, 1e-9)
+        assertEquals(plain.safetyChecks.size, filled.safetyChecks.size)
     }
 }
