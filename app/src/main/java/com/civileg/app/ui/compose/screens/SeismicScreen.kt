@@ -1075,7 +1075,7 @@ fun SeismicScreen(
                                     labelReduction to (res.sbcElf?.let { "${it.r}" } ?: if (detailingMet) {
                                         "%.2f".format(res.baseShearResult.responseModification)
                                     } else {
-                                        "%.2f (85%% of the typed %s: limited-ductility detailing of ECP 203-2025 6-8-2-2 not confirmed; 6-8-2-1 allows the reduction only where the structure is analysed and detailed to chapters 3, 4, 6 and 7)".format(
+                                        "%.2f (85%% of the typed %s: the limited-ductility detailing is not confirmed, and the reduction is allowed only where the structure is analysed, designed and detailed to the ductility provisions for columns and beams)".format(
                                             res.baseShearResult.responseModification, reductionFactor
                                         )
                                     }),
