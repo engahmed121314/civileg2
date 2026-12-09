@@ -3536,8 +3536,8 @@ class CalculatorEngine @Inject constructor(
      */
     private fun baseTopFaceStatement(res: TankResult): String =
         if (res.baseThickness < 466.7) {
-            "; base top face: two printed statements for a slab on the ground (clause 4-3-2-7 item 1's ramp against " +
-                "item 2's chart of 0.25% for the top steel), the greater taken"
+            "; base top face: two printed statements for a slab on the ground (clause 4-3-2-7: the linear relation " +
+                "in item 1 against the chart in item 2 at 0.25% for the top steel), the greater taken"
         } else ""
 
     private fun parseBarSpec(spec: String, area: Double): ReinforcementBar {

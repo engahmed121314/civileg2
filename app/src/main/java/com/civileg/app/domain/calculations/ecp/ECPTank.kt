@@ -488,9 +488,9 @@ class ECPTank : TankDesign {
             asRequired = asMin
             codeNotes.add("تم تطبيق التسليح الأدنى للسطح العلوي للقاعدة ρmin = ${"%.3f".format(rhoTop * 100)}% (ECP 203-2025 البند 4-3-2-7)")
             codeNotes.add(
-                "Circular base top face: two printed statements for a slab on the ground - clause 4-3-2-7 item 1's ramp " +
-                    "gives ${"%.3f".format(rhoMinSection3(baseThickness) * 100)}% at ${"%.0f".format(baseThickness)} mm " +
-                    "and item 2's chart gives 0.25% for the top steel of a slab on soil - the greater governs"
+                "السطح العلوي للقاعدة الدائرية: عبارتان مطبوعتان للبلاطة المرتكزة على الأرض — منحنى البند ١ يعطي " +
+                    "${"%.3f".format(rhoMinSection3(baseThickness) * 100)}% عند ${"%.0f".format(baseThickness)} مم، " +
+                    "ومنحنى البند ٢ يعطي ٠.٢٥٪ للحديد العلوي — ويؤخذ الأكبر"
             )
         }
         val asBottomMin = max(BASE_BOTTOM_RHO_MIN * b * baseThickness, 5.0 * PI * 12.0 * 12.0 / 4.0)
@@ -555,8 +555,8 @@ class ECPTank : TankDesign {
 
     /**
      * Minimum steel on the top face of a base cast on the ground. The print carries two statements for this one face:
-     * clause 4-3-2-7 item 1's ramp, which item 2 refers back to, and the 0.25 per cent the same item's chart draws for
-     * the top steel of a slab resting on soil. They disagree below 466.7 mm, so this takes the greater: both printed
+     * the linear relation of clause 4-3-2-7 item 1, which item 2 refers back to, and the 0.25 per cent the same item's
+     * chart draws for the top steel of a slab resting on soil. They disagree below 466.7 mm, so this takes the greater: both printed
      * statements are then satisfied and the only cost of being wrong is steel, never an under-reinforced tension face.
      * Above 466.7 mm the ramp governs, and from 600 mm the two agree.
      */
@@ -648,10 +648,10 @@ class ECPTank : TankDesign {
         codeNotes.add("Base: ${barsPerMeter}Ø${des.dia.toInt()} @ ${des.spacing.toInt()}mm (each way), βcr = ${"%.2f".format(des.beta)}")
         codeNotes.add(
             "Base minimum steel: " + (if (supportGoverns)
-                "top face, two printed statements for a slab on the ground - clause 4-3-2-7 item 1's ramp gives " +
-                    "%.3f".format(rhoMinSection3(baseThickness) * 100) + "% at " + "%.0f".format(baseThickness) +
-                    " mm and item 2's chart gives 0.25% for the top steel of a slab on soil - the greater governs, so " +
-                    "%.3f".format(rhoMinFace * 100) + "% of b.t"
+                "top face, two printed statements for a slab on the ground - the linear relation in clause 4-3-2-7 " +
+                    "item 1 gives " + "%.3f".format(rhoMinSection3(baseThickness) * 100) + "% at " +
+                    "%.0f".format(baseThickness) + " mm and the chart in item 2 gives 0.25% for the top steel of a " +
+                    "slab on soil - the greater governs, so " + "%.3f".format(rhoMinFace * 100) + "% of b.t"
             else "bottom face, clause 4-3-2-7 item 2, 0.15% of b.t")
                 + "; the 5 bars of 12 mm per metre floor applies on top of it"
         )

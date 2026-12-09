@@ -24,6 +24,7 @@ import org.junit.Test
  *     M_span = 0.5*34.61*25/8 - 32.18 = 21.90 ; M_support = 32.18 -> governs ; Mu = 45.05
  *     d = 325-35-6 = 284 ; As,flex = 534.7 ; the top-face minimum is the greater of item 1's ramp (0.19688%) and
  *     item 2's chart for the top steel of a slab on the ground (0.25%), so 812.5 governs ; n = 8 -> 120 -> 942.5
+ *     (b = 1000 mm, a one-metre strip: 0.25% x 1000 x 325 = 812.5 mm2/m; 12 mm at 120 mm provides 1000/120 x 113.1 = 942.5)
  */
 class ECPTankHandCheckTest {
     private val r = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
