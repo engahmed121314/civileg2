@@ -41,6 +41,8 @@ import com.civileg.app.R
 import com.civileg.app.domain.calculations.base.BeamSteelBasis
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.beam.BeamNoteArabic
+import com.civileg.app.ui.compose.components.CheckRowState
+import com.civileg.app.ui.compose.components.cardRow
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.BeamViewModel
 import com.civileg.app.ui.compose.components.WrappingChipRow
@@ -296,9 +298,12 @@ fun BeamScreen(
                 }
                 
                 item {
+                    // A check that did not run is not a check that passed: the verdict reads preliminary while any
+                    // listed check has no result, whatever the completeness flag says.
+                    val verdictIncomplete = !res.codeAcceptanceComplete || res.safetyChecks.any { it.notAssessed }
                     val ecoColor = when {
                         !res.isSafe -> Color.Red
-                        !res.codeAcceptanceComplete -> Color(0xFFFF9800)
+                        verdictIncomplete -> Color(0xFFFF9800)
                         res.utilizationRatio > 0.9 -> Color(0xFFFF9800)
                         res.utilizationRatio > 0.4 -> Color(0xFF4CAF50)
                         else -> Color(0xFF2196F3)
@@ -317,7 +322,7 @@ fun BeamScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            if (res.isSafe && res.codeAcceptanceComplete) Icons.Default.Verified
+                                            if (res.isSafe && !verdictIncomplete) Icons.Default.Verified
                                             else Icons.Default.Dangerous, 
                                             contentDescription = null, 
                                             tint = ecoColor
@@ -325,7 +330,7 @@ fun BeamScreen(
                                         Spacer(Modifier.width(8.dp))
                                         AppText(
                                             if (!res.isSafe) stringResource(R.string.beam_section_unsafe)
-                                            else if (!res.codeAcceptanceComplete) "نتيجة أولية: مراجعة اشتراطات الكود غير مكتملة"
+                                            else if (verdictIncomplete) "نتيجة أولية: مراجعة اشتراطات الكود غير مكتملة"
                                             else if (res.utilizationRatio > 0.9) stringResource(R.string.section_high_utilization)
                                             else if (res.utilizationRatio > 0.4) stringResource(R.string.beam_section_ideal)
                                             else stringResource(R.string.beam_section_large),
@@ -333,31 +338,45 @@ fun BeamScreen(
                                             color = ecoColor
                                         )
                                     }
-                                    AppText(
-                                        stringResource(R.string.consultant_ratio),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    if (res.notAssessedReason == null) {
+                                        AppText(
+                                            stringResource(R.string.consultant_ratio),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                                 
-                                Box(contentAlignment = Alignment.Center) {
-                                    val animatedRatio by animateFloatAsState(
-                                        targetValue = res.utilizationRatio.toFloat(),
-                                        animationSpec = tween(1000), label = ""
-                                    )
-                                    CircularProgressIndicator(
-                                        progress = { animatedRatio },
-                                        modifier = Modifier.size(60.dp),
-                                        strokeWidth = 6.dp,
-                                        color = if (res.isSafe && !res.codeAcceptanceComplete) Color(0xFF757575) else ecoColor,
-                                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    )
-                                    AppText(
-                                        "${(res.utilizationRatio * 100).toInt()}%",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = AppFontSize.Small
-                                    )
+                                if (res.notAssessedReason == null) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        val animatedRatio by animateFloatAsState(
+                                            targetValue = res.utilizationRatio.toFloat(),
+                                            animationSpec = tween(1000), label = ""
+                                        )
+                                        CircularProgressIndicator(
+                                            progress = { animatedRatio },
+                                            modifier = Modifier.size(60.dp),
+                                            strokeWidth = 6.dp,
+                                            color = if (res.isSafe && verdictIncomplete) Color(0xFF757575) else ecoColor,
+                                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        )
+                                        AppText(
+                                            "${(res.utilizationRatio * 100).toInt()}%",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = AppFontSize.Small
+                                        )
+                                    }
                                 }
+                            }
+                            // No ratio is formed for a refused design, so the card carries the engine's reason
+                            // where the gauge would be and prints no percentage at all.
+                            if (res.notAssessedReason != null) {
+                                AppText(
+                                    res.notAssessedReason!!,
+                                    fontSize = AppFontSize.Small,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 8.dp)
+                                )
                             }
                         }
                     }
@@ -689,10 +708,14 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
         Column(modifier = Modifier.padding(16.dp)) {
             AppText(stringResource(R.string.beam_final_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             Spacer(modifier = Modifier.height(8.dp))
-            ResultRow(stringResource(R.string.beam_bottom_reinforcement), result.reinforcementBottom.barString)
-            ResultRow(stringResource(R.string.beam_top_reinforcement), result.reinforcementTop.barString)
-            CompressionSteelRow(stringResource(R.string.beam_bottom_reinforcement), result.reinforcementBottom)
-            CompressionSteelRow(stringResource(R.string.beam_top_reinforcement), result.reinforcementTop)
+            // A refused design has no bars to call out: the flexure rows below carry the engine's reason, and no
+            // diameter, count or anchorage length is printed for a design the engine itself calls not a design.
+            if (result.notAssessedReason == null) {
+                ResultRow(stringResource(R.string.beam_bottom_reinforcement), result.reinforcementBottom.barString)
+                ResultRow(stringResource(R.string.beam_top_reinforcement), result.reinforcementTop.barString)
+                CompressionSteelRow(stringResource(R.string.beam_bottom_reinforcement), result.reinforcementBottom)
+                CompressionSteelRow(stringResource(R.string.beam_top_reinforcement), result.reinforcementTop)
+            }
             BentUpRows(result.bentUp)
             
             if (result.stirrups.zones.isNotEmpty()) {
@@ -707,19 +730,37 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             }
             ResultRow(stringResource(R.string.beam_max_moment), "${"%.1f".format(result.appliedMoment)} kN.m")
             ResultRow(stringResource(R.string.beam_max_shear), "${"%.1f".format(result.appliedShear)} kN")
-            ResultRow(stringResource(R.string.beam_moment_capacity), "${"%.1f".format(result.momentCapacity)} kN.m")
-            ResultRow(stringResource(R.string.beam_shear_capacity), "${"%.1f".format(result.shearCapacity)} kN")
+            // A refused design has no capacity, no steel and no basis to state: those rows are absent, and the
+            // reason stands in the verdict card above rather than beside a zero.
+            if (result.notAssessedReason == null) {
+                ResultRow(stringResource(R.string.beam_moment_capacity), "${"%.1f".format(result.momentCapacity)} kN.m")
+                ResultRow(stringResource(R.string.beam_shear_capacity), "${"%.1f".format(result.shearCapacity)} kN")
+            }
             ResultRow(stringResource(R.string.beam_deflection), "${"%.2f".format(result.deflection)} mm")
             ResultRow(stringResource(R.string.beam_allowable_deflection), "${"%.2f".format(result.allowableDeflection)} mm")
             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(result.concreteVolume)} m³")
-            ResultRow(stringResource(R.string.beam_steel_weight), "${"%.1f".format(result.steelWeight)} kg")
-            SteelBasisNote(BeamSteelBasis.NOTE, R.string.beam_steel_basis)
+            if (result.notAssessedReason == null) {
+                ResultRow(stringResource(R.string.beam_steel_weight), "${"%.1f".format(result.steelWeight)} kg")
+                SteelBasisNote(BeamSteelBasis.NOTE, R.string.beam_steel_basis)
+            }
             
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
             result.safetyChecks.forEach { check ->
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    AppText(BeamNoteArabic.checkName(check.name), fontSize = AppFontSize.Small)
-                    AppText(if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check), color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+                val row = check.cardRow()
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        AppText(BeamNoteArabic.checkName(check.name), fontSize = AppFontSize.Small)
+                        when (row.state) {
+                            CheckRowState.PASS -> AppText(stringResource(R.string.safe_check), color = Color(0xFF2E7D32), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+                            CheckRowState.FAIL -> AppText(stringResource(R.string.unsafe_check), color = Color.Red, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+                            CheckRowState.DID_NOT_RUN -> AppText(stringResource(R.string.check_did_not_run), color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+                        }
+                    }
+                    // A check that did not run prints the reason: the engine's own sentence about what the section
+                    // cannot do, never a number beside a verdict.
+                    if (row.state == CheckRowState.DID_NOT_RUN) {
+                        AppText(row.detail, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
 

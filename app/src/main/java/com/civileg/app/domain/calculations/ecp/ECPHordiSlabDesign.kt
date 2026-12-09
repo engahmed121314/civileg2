@@ -26,7 +26,7 @@ import kotlin.math.sqrt
  *    of the Table 4-1 rows and of the linear interpolation between them (the tank
  *    already reads it; ECPBeam still carries a private copy of the same rows and
  *    the same interpolation, so the rib and the beam agree on the same steel).
- *  - Minimum steel: §4-2-1-2-ج Eq. 4-9 via ECP2020JoistRules.
+ *  - Minimum steel: Eq. 4-9 via ECP2020JoistRules; governing clause not read.
  *  - Shear: §4-2-2-1 concrete-only basis Eq. 4-29 through
  *    ECP2020JoistRules, gated by the shallow-rib exception §4-2-2-1-6-د-2.
  *    The exception only waives the link requirement when eligible;
@@ -147,7 +147,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             asCalc = solved
         }
 
-        // ── Minimum flexural steel — §4-2-1-2-ج, Eq. 4-9 ──
+        // ── Minimum flexural steel — Eq. 4-9, governing clause not read ──
         val asMin = if (asCalc.isFinite()) {
             ECP2020JoistRules.minimumFlexuralSteelMm2(fcu, fy, ribWidth, totalThickness, d, asCalc, deformed)
         } else Double.POSITIVE_INFINITY

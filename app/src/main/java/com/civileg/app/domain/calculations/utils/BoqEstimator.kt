@@ -23,6 +23,9 @@ object BoqEstimator {
         BoqRow(no.toString(), description, unit, quantity.coerceAtLeast(0.0))
 
     fun beamRows(result: BeamResult, mark: String = "Beam"): List<BoqRow> {
+        // A refused design has no quantity to bill: a member that was not designed is not a concrete line, a formwork
+        // line and a steel line reading zero. The caller prints the reason the engine gave instead of a table.
+        if (result.notAssessedReason != null) return emptyList()
         val formwork = result.span * (2 * result.depth + result.width) / 1000.0
         return listOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),

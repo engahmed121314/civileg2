@@ -50,8 +50,12 @@ object DoublyReinforcedResultMapping {
         val notes = result.codeNotes.split("\n").filter { it.isNotBlank() }
         // The engine's own refusal, when the bar rows and the effective depth do not settle, is a warning and not a
         // footnote: a card that shows a failed check beside a utilization ratio has to say why, in the engine's words.
+        // The engine refuses the layout in its own words and keeps the bars it tried: the note is the reason the page
+        // prints, and a design that carries one is not printed as a design whatever numbers came with it.
         val refusal = notes.firstOrNull { it.startsWith("The bar rows and the effective depth do not settle") }
+            ?: notes.firstOrNull { it.startsWith("Section too small, not a design") }
         val allWarnings = if (refusal != null && refusal !in warnings) warnings + refusal else warnings
+        val refusedReason = refusal
         return ReinforcementResult(
             astRequired = result.tensionSteelArea,
             astProvided = tensionArea,
@@ -69,7 +73,8 @@ object DoublyReinforcedResultMapping {
             compressionSteelRequired = result.compressionSteelArea,
             compressionBarDiameter = compression?.second ?: 0.0,
             compressionNumberOfBars = compression?.first ?: 0,
-            compressionDevelopmentLengthMm = compressionDevelopmentLengthMm
+            compressionDevelopmentLengthMm = compressionDevelopmentLengthMm,
+            notAssessedReason = refusedReason
         )
     }
 }
