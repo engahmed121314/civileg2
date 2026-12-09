@@ -160,8 +160,6 @@ class ECPShearWall : ShearWallDesign {
             it.qumax = if (it.qu > it.cap) it.cap
                 else ECP2025WallShear.wallQumax(it.qc, it.muProv, minOf(input.fyv, FY_WEB_MAX), GAMMA_S, input.fcu, GAMMA_C)
         }
-        // shearOk follows the assessed check only: Eq 6-65 with the entered effective depth. No row ran, no pass.
-        val shearOk = ws != null && ws.qu <= ws.qumax + 1e-9
         codeNotes.add(String.format("Horizontal: %dΦ%d @ %d mm c/c (As = %.0f mm², req = %.0f mm²)",
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
             horzRebar.providedArea, horzRebar.requiredArea))
@@ -331,7 +329,6 @@ class ECPShearWall : ShearWallDesign {
             verticalReinforcement = vertRebar,
             boundaryElementType = beType,
             boundaryElementReinforcement = beRebar,
-            shearOk = shearOk,
             shearCapacity = Vn,
             concreteShearCapacity = Vc,
             steelShearCapacity = Vs,

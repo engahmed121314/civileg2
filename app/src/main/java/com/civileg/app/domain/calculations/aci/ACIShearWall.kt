@@ -251,7 +251,6 @@ class ACIShearWall : ShearWallDesign {
             verticalReinforcement = vertRebar,
             boundaryElementType = null,
             boundaryElementReinforcement = null,
-            shearOk = aciShear?.check?.isSafe ?: false,
             shearCapacity = Double.NaN,
             concreteShearCapacity = Double.NaN,
             steelShearCapacity = Double.NaN,

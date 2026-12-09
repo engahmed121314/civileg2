@@ -87,7 +87,6 @@ data class ShearWallResult(
     val boundaryElementType: BoundaryElementType?,
     val boundaryElementReinforcement: RebarResult?,
     // Shear
-    val shearOk: Boolean,
     val shearCapacity: Double,             // kN
     val concreteShearCapacity: Double,     // kN
     val steelShearCapacity: Double,        // kN

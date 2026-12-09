@@ -206,7 +206,6 @@ class SBCShearWall : ShearWallDesign {
             flexuralOk = flexOk, momentCapacity = phiMn, axialCapacity = phiPn,
             compressionDepth = a, neutralAxisDepth = c, verticalReinforcement = vertRebar,
             boundaryElementType = BoundaryElementType.NONE, boundaryElementReinforcement = null,
-            shearOk = sbcShear?.check?.isSafe ?: false,
             shearCapacity = Double.NaN,
             concreteShearCapacity = Double.NaN, steelShearCapacity = Double.NaN,
             horizontalReinforcement = horzRebar,
