@@ -367,13 +367,19 @@ class StairViewModel @Inject constructor(
                             "COMPLETE: every check this page runs passed and nothing was left out"
                         else "INCOMPLETE: a check did not pass, or part of the design was not produced",
                         "Qualification notes" to currentResult.qualificationNotes.joinToString("; "),
-                        "Top / landing steel" to "Not designed",
+                        "Top / landing steel" to listOfNotNull(
+                            currentResult.flightTopRebar.takeIf { it.isNotBlank() }?.let { "Top at supports: $it" },
+                            currentResult.landingRebar.takeIf { it.isNotBlank() }?.let { "Landing: $it" }
+                        ).joinToString("; ").ifBlank {
+                            "Not designed by this lane, and not in the steel figure"
+                        },
                         "Moment Mu" to "${String.format("%.2f", currentResult.mu)} kN.m",
                         "Main Reinforcement" to currentResult.reinforcement.barString,
                         "Distribution" to currentResult.distributionReinforcement.barString,
                         "Concrete Volume" to "${String.format("%.3f", currentResult.concreteVolume)} m³",
                         "Steel Weight (${com.civileg.app.domain.calculations.base.StairSteelBasis.NOTE})" to "${String.format("%.1f", currentResult.steelWeight)} kg",
-                        "Quantity qualification" to "Final steel/BBS unavailable: excludes anchorage, bends, laps, top and landing steel",
+                        "Quantity qualification" to (currentResult.quantityReview?.qualifications?.joinToString("; ")
+                            ?: "Net flight bars only: anchorage, laps, top and landing steel are outside this number"),
                         "Flexure check ratio (${currentResult.flexureRatioBasis.ifEmpty { "n/a" }}; one check, not an overall utilization)" to (currentResult.flexureRatio?.let { "${String.format("%.0f", it * 100)}%" } ?: "Unavailable (no assessed flexure row)")
                     )
                     val safetyChecks = currentResult.safetyChecks.map { chk ->

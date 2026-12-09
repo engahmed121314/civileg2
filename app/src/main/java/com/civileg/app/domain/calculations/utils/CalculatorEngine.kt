@@ -3396,7 +3396,8 @@ class CalculatorEngine @Inject constructor(
                 stairWidthMm, geometry.runMm, geometry.riseMm,
                 when (code) { DesignCode.ACI -> 38.0; DesignCode.SBC -> 40.0; else -> 25.0 },
                 mainBar.diameter, mainBar.spacing, distBar.diameter, distBar.spacing,
-                fabricationScheduleAvailable = true
+                fabricationScheduleAvailable = true,
+                topAndLandingDesigned = result.flightTopRebar.isNotBlank() || result.landingRebar.isNotBlank()
             )
             // Compatibility scalar is explicitly a partial net quantity, never final steel. A
             // cantilever step carries its bars the other way round: main bars across the stair
@@ -3471,7 +3472,7 @@ class CalculatorEngine @Inject constructor(
             val manualBarsApplied = manualMainDia == null || code == DesignCode.ECP
             val acceptanceComplete = result.isSafe && landingDesigned && manualBarsApplied
 
-            StairResult(
+            val built = StairResult(
                 type = type,
                 thickness = defaultThickness,
                 reinforcement = mainBar,
@@ -3520,6 +3521,27 @@ class CalculatorEngine @Inject constructor(
                         "smallest 10 mm multiple meeting the deemed-to-satisfy span/thickness table (${if (code == DesignCode.ECP) "ECP 203-2020 Table 4-10, solid slab, " + (if (stepCantilever) "cantilever" else "simply supported") else "ACI 318M-14 / SBC 304-CR-18 Table 7.3.1.1, simply supported"}; slab analogy, preliminary), " +
                         "not below the lane minimum ${"%.0f".format(laneMinWaistMm)} mm, which is a practical assumption and not a code check") +
                     if (stepCantilever) listOf("Cantilever steps: the main steel is at the top face of each step, running across the stair width; the distribution bars run along the flight on top of it") else emptyList()
+            )
+
+            // The issued steel is the take-off from the schedule this sheet prints, not the net flight bars. The
+            // schedule's own rows are the main bar with its drawn hooks, the top bars at both supports, the
+            // distribution, and the landing where the lane designs one. One source, so the number the page bills and
+            // the rows the sheet shows cannot drift apart.
+            //
+            // A refused case has no schedule and no quantity: the gate below is the same one every consumer uses, so
+            // it returns unchanged and nothing is billed for it. Every other case must produce rows, and a schedule
+            // that cannot be built must throw into the catch below - which marks the result calculationFailed and
+            // bills nothing. It must not be swallowed: a caught failure would leave the net flight figure in place
+            // under a qualification that says the number is the schedule total.
+            if (!com.civileg.app.utils.StairResultGate.isDesignUsable(built)) return built
+            val scheduleRows = BbsGenerator.generateStairBbs("S1", built, built.stairWidthMm)
+            check(scheduleRows.isNotEmpty()) { "the stair schedule produced no rows for an assessed case" }
+            val scheduleKg = scheduleRows.sumOf { it.totalWeightKg }
+            return built.copy(
+                steelWeight = scheduleKg,
+                // finalSteelKg is left unset only when there is no review at all, which no producer of this path
+                // does; the screen then falls back to steelWeight, and after this line that is the same number.
+                quantityReview = built.quantityReview?.copy(finalSteelKg = scheduleKg)
             )
         } catch (e: Exception) {
             // ADR-010: لا تُرجع isSafe=true عند الفشل — loud failure, no silent safe

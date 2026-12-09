@@ -37,10 +37,20 @@ object StairQuantityReviewer {
         "Bar count closes both covered edge lines with actual spacing no greater than the design spacing"
     )
 
-    /** What the page states when the schedule is issued: its rows are the bar shapes the sheet draws. */
-    private val scheduleQualifications = listOf(
+    /**
+     * What the page states when the schedule is issued: its rows are the bar shapes the sheet draws, and the number
+     * billed is their total. What stays outside it is named, and nothing else.
+     */
+    private fun scheduleQualifications(topAndLandingDesigned: Boolean) = listOf(
         "Cutting lengths and weights follow the bar shapes on this sheet; hooks and bends per SBC 304-CR Tables 25.3.1 and 25.3.2, and the fabricator confirms the bend allowances. Table 25.3.1 carries the standard hook geometry and minimum inside bend diameter for the bars; Table 25.3.2 carries the same for stirrups, ties and hoops",
         "Stock-length lap splices are not scheduled",
+        // Per lane, because it is only true where the lane designs them: on ECP the top and landing steel are designed
+        // and are in the number, so claiming they are excluded would be the same defect one line down.
+        if (topAndLandingDesigned) "Anchorage beyond the drawn hooks is not quantified"
+        else "Top and landing steel are not designed by this lane and are not in this number; anchorage beyond the drawn hooks is not quantified",
+        // True on every lane today: the figure is built from the designed bars, and these two rows are additions the
+        // page makes from what the user types, which the design never sees.
+        "Step bars and the stirrup cage are not in this figure even where they are entered and drawn in the schedule",
         "Bar count closes both covered edge lines with actual spacing no greater than the design spacing"
     )
 
@@ -51,7 +61,9 @@ object StairQuantityReviewer {
     fun review(widthMm: Double, runMm: Double, riseMm: Double, coverMm: Double,
                mainDiameterMm: Int, mainSpacingMm: Double,
                distributionDiameterMm: Int, distributionSpacingMm: Double,
-               fabricationScheduleAvailable: Boolean = false): StairQuantityReview {
+               fabricationScheduleAvailable: Boolean = false,
+               /** True when this lane designs support top steel or landing steel, so both are inside the take-off. */
+               topAndLandingDesigned: Boolean = false): StairQuantityReview {
         require(listOf(widthMm, runMm, riseMm, coverMm, mainSpacingMm, distributionSpacingMm)
             .all { it.isFinite() && it > 0.0 })
         require(mainDiameterMm > 0 && distributionDiameterMm > 0)
@@ -72,7 +84,7 @@ object StairQuantityReviewer {
         return StairQuantityReview(main, distribution, coverMm,
             main.totalNetWeightKg + distribution.totalNetWeightKg,
             fabricationScheduleAvailable = fabricationScheduleAvailable,
-            qualifications = if (fabricationScheduleAvailable) scheduleQualifications
+            qualifications = if (fabricationScheduleAvailable) scheduleQualifications(topAndLandingDesigned)
             else netOnlyQualifications)
     }
 }
