@@ -87,20 +87,21 @@ class ACIAdvancedSlabTest {
 
         assertNotNull(result)
 
-        // The panel is entered in metres. 6 x 6 m at wu = (5 + 3) x 1.4 = 11.2 kN/m2 gives
-        // Mo = 11.2 x 6 x 6^2 / 8 = 302.4 kN.m, and ACI Table 8.3.1.1 gives h_min = 6000 / 30 = 200 mm.
+        // The panel is entered in metres. 6 x 6 m at wu = 1.2 x 5 + 1.6 x 3 = 10.8 kN/m2 gives
+        // Mo = 10.8 x 6 x 6^2 / 8 = 291.6 kN.m, and ACI Table 8.3.1.1 gives h_min = 6000 / 30 = 200 mm.
         // Reading the panel as millimetres made those 3.02e-7 kN.m and 0.2 mm.
         assertEquals(200.0, result.flexureResult.minThickness, 1e-6)
         val moNote = result.flexureResult.codeNotes.single { it.startsWith("Mo = wu") }
-        assertEquals(302.4, moNote.substringAfterLast("= ").removeSuffix(" kN.m").toDouble(), 0.05)
+        assertEquals(291.6, moNote.substringAfterLast("= ").removeSuffix(" kN.m").toDouble(), 0.05)
 
-        // ACI 8.10.4: M- = 0.70 Mo = 211.68 kN.m, the governing negative share of Table 8.10.4.2 for a slab
+        // ACI 8.10.4: M- = 0.70 Mo = 0.70 x 291.6 = 204.12 kN.m, the governing negative share of Table 8.10.4.2 for a slab
         // without beams, because the page states neither the span position nor the edge restraint. 75% of it sits
         // in the column strip (8.10.5.1 at alpha_f1 l2/l1 = 0), which is min(ln/2, l2/2) = 3.0 m wide, so
-        // 52.92 kN.m/m. With d = 200 - 20 - 6 = 174 mm, fc' = 24 MPa and fy = 420: Rn = 1.9421, rho = 0.004868,
-        // As = 847.0 mm2/m. The positive side is 45.97 kN.m/m in the middle strip, below that, so the negative
-        // governs. The interior-span pair of 8.10.4.1 would give 783.4 and understate the support moment.
-        assertEquals(847.0, result.flexureResult.requiredReinforcement, 0.1)
+        // 51.03 kN.m/m. With d = 200 - 20 - 6 = 174 mm, fc' = 24 MPa and fy = 420: Rn = Mu/(phi b d^2) =
+        // 51.03e6/(0.9 x 1000 x 174^2) = 1.873, rho = 0.85 x 24/420 x (1 - sqrt(1 - 2 x 1.873/20.4)) = 0.004687,
+        // As = 0.004687 x 1000 x 174 = 815.5 mm2/m. The positive side is lighter in the middle strip, so the
+        // negative governs. The interior-span pair of 8.10.4.1 would give 783.4 and understate the support moment.
+        assertEquals(815.2, result.flexureResult.requiredReinforcement, 0.1)
     }
 
     /**
@@ -117,7 +118,7 @@ class ACIAdvancedSlabTest {
     fun aSixMetreOneWaySpanIsDesignedAsSixMetres() {
         val slab = SlabType.OneWay(thickness = 200.0, span = 6.0, width = 4.0)
         val f = engine.designSlab(slab, 30.0, 400.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE).flexureResult
-        assertEquals("steel for a 6 m span on a 200 mm slab", 956.7, f.requiredReinforcement, 1.0)
+        assertEquals("steel for a 6 m span on a 200 mm slab", 908.6, f.requiredReinforcement, 1.0)
         assertEquals("8.3.1.1 minimum thickness for a 6 m one-way span", 300.0, f.minThickness, 0.5)
         assertTrue("a 200 mm slab is below that minimum, so the design does not pass", f.utilizationRatio > 1.0)
     }
@@ -141,7 +142,7 @@ class ACIAdvancedSlabTest {
      */
     @Test
     fun theShearDemandIsTheRealShearOnTheRealSpan() {
-        val hand = 37.8
+        val hand = 36.0
         val cases = listOf(
             "OneWay" to SlabType.OneWay(thickness = 200.0, span = 6.0, width = 4.0),
             "Solid" to SlabType.Solid(thickness = 200.0, shortSpan = 6.0, longSpan = 7.0, supportConditions = supportConditions),
@@ -177,7 +178,7 @@ class ACIAdvancedSlabTest {
             blockWidth = 400.0, blockHeight = 200.0, span = 6.0, supportConditions = supportConditions
         )
         val f = engine.designSlab(hordi, 30.0, 400.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE).flexureResult
-        assertEquals("steel per rib for a 6 m span on a 300 mm ribbed slab", 252.6, f.requiredReinforcement, 1.0)
+        assertEquals("steel per rib for a 6 m span on a 300 mm ribbed slab", 239.6, f.requiredReinforcement, 1.0)
         assertTrue("and the section must not be designed as a 6 mm span", f.utilizationRatio < 1.0)
     }
 }

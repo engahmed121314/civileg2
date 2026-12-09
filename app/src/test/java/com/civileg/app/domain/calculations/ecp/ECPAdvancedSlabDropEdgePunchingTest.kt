@@ -61,10 +61,10 @@ class ECPAdvancedSlabDropEdgePunchingTest {
         val line = r.codeNotes.firstOrNull { it.contains("4-2-2-3") && it.contains("bo = 8760") }
         assertNotNull("the sheet must carry the section at the drop edge with its own perimeter", line)
         assertTrue("d there is the slab's own depth, 190 mm for a 220 mm slab", line!!.contains("d = 190 mm"))
-        assertTrue("the drop-edge demand is the panel less the load inside its perimeter", line.contains("Vu = 421.3 kN"))
+        assertTrue("the drop-edge demand is the panel less the load inside its perimeter", line.contains("Vu = 418.1 kN"))
     }
 
-    // 8.0 m panel, 160 mm slab, 800 mm drop 150 mm thicker, 400 mm column, fcu 30, qu = (6 + 4) x 1.5 = 15 kN/m2.
+    // 8.0 m panel, 160 mm slab, 800 mm drop 150 mm thicker, 400 mm column, fcu 30, qu = 1.4 x 6 + 1.6 x 4 = 14.8 kN/m2.
     // Column section: d = 280 mm, bo = 2720 mm, Vu = 15 x (64 - 0.4624) = 953.1 kN, Vc = 1076.2 kN, U = 0.89, passes.
     // Drop edge: d = 130 mm, bo = 4 x 930 = 3720 mm, Vu = 15 x (64 - 0.8649) = 947.0 kN, Vc = 683.4 kN, U = 1.39, FAILS.
     @Test
@@ -108,9 +108,9 @@ class ECPAdvancedSlabDropEdgePunchingTest {
         val p = design(flatSlab()).punchingOutsideDropCheck
         assertNotNull("the drop-edge section must be reported", p)
         assertEquals(8760.0, p!!.criticalPerimeter, 0.5)
-        assertEquals(421.25, p.appliedShear, 0.5)
+        assertEquals(418.13, p.appliedShear, 0.5)
         assertEquals(2351.7, p.shearCapacity, 1.0)
-        assertEquals(0.1791, p.utilizationRatio, 0.002)
+        assertEquals(0.1778, p.utilizationRatio, 0.002)
         assertTrue(p.isSafe)
     }
 }

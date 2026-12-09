@@ -45,8 +45,8 @@ class ECPAdvancedSlabDefectsTest {
 
     @Test
     fun punchingDemand_usesThePanelInSquareMetresOnce() {
-        // ECP 203 combination used by the engine: 1.5 (D + L).
-        val qu = 1.5 * (6.0 + 3.0)
+        // ECP 203 3-2-1-1 Eq 3-1: 1.4 D + 1.6 L, the pair the engine now forms.
+        val qu = 1.4 * 6.0 + 1.6 * 3.0
         val d = 200.0 - 30.0
         val criticalArea = (0.4 + d / 1000.0) * (0.4 + d / 1000.0)
         val r = design(SlabType.FlatPlate(200.0, 6.0, 6.0, 400.0))
