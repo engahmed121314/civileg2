@@ -40,13 +40,13 @@ class SBCSlabFixAuditCTest {
     @Test
     fun thicknessFactor_fy520_increases() {
         // span 4000 simply supported -> L/20 = 200; x (0.4 + 520/700) = 228.6
-        val r = engine.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 520.0, false)
+        val r = engine.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 520.0, 500.0, false)
         assertEquals(228.6, r.requiredThickness, 0.5)
     }
 
     @Test
     fun thicknessFactor_fy420_unchanged() {
-        val r = engine.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 420.0, false)
+        val r = engine.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 420.0, 500.0, false)
         assertEquals(200.0, r.requiredThickness, 0.5)
     }
 }

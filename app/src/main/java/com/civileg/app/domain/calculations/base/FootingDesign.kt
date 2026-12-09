@@ -99,17 +99,6 @@ interface FootingDesign {
         raftThickness: Double
     ): FootingDesignResult
 
-    /**
-     * تصميم Pile Cap
-     */
-    fun designPileCap(
-        fcu: Double,
-        fy: Double,
-        pileLoad: Double,
-        numberOfPiles: Int,
-        pileDiameter: Double,
-        columnLoads: Double
-    ): FootingDesignResult
 
     // حدود الكود
     fun getMinFootingThickness(): Double

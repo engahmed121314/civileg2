@@ -135,6 +135,10 @@ class ECPPileFoundation : PileFoundationDesign {
             eccentricityY = input.eccentricityY
         )
         val capResult = designPileCap(capInput)
+        // PILE-CHK-3: designPileCap keeps its warnings in a local list that PileCapResult does not carry, so a numeric pile
+        // punching failure is stated here, where the page and the report read warnings, and not only on the cap row.
+        if (capResult.pilePunchingRefusal == null && !capResult.pilePunchingOk) warnings.add(
+            "Pile punching %.2f > %.2f MPa (ECP 203 4-2-2-3)".format(capResult.pilePunchingStress, capResult.pilePunchingCapacity))
 
         // 5. Lateral capacity (FHWA GEC-9 6.5)
         val lateralResult = calculateLateralCapacity(input) as com.civileg.app.domain.calculations.base.LateralLoadResult
@@ -279,8 +283,12 @@ class ECPPileFoundation : PileFoundationDesign {
         // printed minimum (pileSpacingBlocksSafety) for SAFE; anything else is NOT SAFE.
         // PILE-SET-1: a settlement check that did not run keeps the page out of SAFE. When it ran, its pass/fail is
         // already inside utilizationRatio; this gate is for the case where there is no ratio to read.
+        // PILE-CHK-3: pile punching gates the verdict. pilePunchingOk is false both when the check was refused (no closed
+        // perimeter) and when a real number fails it, and true when no pile is in compression, where pilePunch is null and
+        // there is nothing to check. Pile punching is in none of the ratios above, so this gate is the only thing between a
+        // failed pile punching and a green verdict.
         val isSafe = settlementResult.computed && utilizationRatio <= 1.0 && inputPrompts.isEmpty() && !capModelNA &&
-            pileReinforcement.isSafe && !capResult.flexureOverReinforced &&
+            pileReinforcement.isSafe && !capResult.flexureOverReinforced && capResult.pilePunchingOk &&
             !com.civileg.app.domain.pileSpacingBlocksSafety(input)
         if (capResult.flexureOverReinforced && !capModelNA) warnings.add(
             "Cap flexure: still over-reinforced at the 2500 mm thickness limit; the section cannot be reinforced within the singly-reinforced limit. No cap steel is issued - increase the cap thickness or the concrete strength.")
@@ -582,7 +590,9 @@ class ECPPileFoundation : PileFoundationDesign {
             capFlexKy = muYk * 1e6 / (input.fcu * capWidth * dYk * dYk)
             flexOver = capFlexKx > kBal || capFlexKy > kBal
 
-            if ((punchingOk && beamShearOk && pileOk && !flexOver) || capThickness >= maxCapThickness) break
+            // A refused pile punching cannot be cleared by thickness, so the loop ends where the refusal starts instead of
+            // spending the rest of the search on an answer that does not exist and reporting the last number it tried.
+            if ((punchingOk && beamShearOk && pileOk && !flexOver) || pilePunch?.refusal != null || capThickness >= maxCapThickness) break
             capThickness += 50.0
         }
         notes.add("Cap thickness satisfies ECP 203-2025 6-7-1 item 5: not less than 400 mm and not less than the smaller column dimension (%.0f mm)".format(minOf(colW, colL)))
@@ -590,7 +600,8 @@ class ECPPileFoundation : PileFoundationDesign {
         if (!punchingOk) {
             warnings.add("Punching shear ${"%.2f".format(punchingStress)} > ${"%.2f".format(punchingCapacity)} MPa")
         }
-        pilePunch?.let { if (!it.ok) warnings.add("Pile punching ${"%.2f".format(it.stressMpa)} > ${"%.2f".format(it.capacityMpa)} MPa") }
+        pilePunch?.refusal?.let { notes.add(it) }
+        pilePunch?.let { pp -> if (pp.refusal == null && !pp.ok) warnings.add("Pile punching ${"%.2f".format(pp.stressMpa)} > ${"%.2f".format(pp.capacityMpa)} MPa") }
         if (!beamShearOk) {
             warnings.add("Beam shear ${"%.2f".format(beamShearStress)} > ${"%.2f".format(qcu)} MPa")
         }
@@ -676,9 +687,10 @@ class ECPPileFoundation : PileFoundationDesign {
             reinforcementAlongX = reinfX,
             reinforcementAlongY = reinfY,
             notes = notes,
-            pilePunchingOk = pilePunch?.ok ?: true,
-            pilePunchingStress = pilePunch?.stressMpa ?: 0.0,
-            pilePunchingCapacity = pilePunch?.capacityMpa ?: 0.0,
+            pilePunchingOk = pilePunch?.refusal == null && (pilePunch?.ok ?: true),
+            pilePunchingStress = if (pilePunch?.refusal == null) pilePunch?.stressMpa ?: 0.0 else 0.0,
+            pilePunchingCapacity = if (pilePunch?.refusal == null) pilePunch?.capacityMpa ?: 0.0 else 0.0,
+            pilePunchingRefusal = pilePunch?.refusal,
             flexureOverReinforced = flexOver,
             topReinforcementAlongX = topReinfX,
             topReinforcementAlongY = topReinfY

@@ -898,6 +898,9 @@ class ECPAdvancedBeam {
      * @param depth mm
      * @param inventory مخزون الحديد
      * @param loadCombination مجموعة التحميل
+     * @param chapter8QualityControlAsserted the engineer's assertion that the concrete quality-control
+     *        requirements of Chapter 8 are fully met. It is the only thing that opens redistribution above
+     *        10%: the app cannot verify Chapter 8 and does not assume it.
      * @return قائمة نتائج لكل مقطع حرج (دعامة + وسط بحر)
      */
     fun designContinuousBeam(
@@ -907,7 +910,8 @@ class ECPAdvancedBeam {
         deadLoad: Double, liveLoad: Double,
         width: Double, depth: Double,
         inventory: RebarInventory?,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        chapter8QualityControlAsserted: Boolean = false
     ): List<AdvancedBeamResult> {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -987,20 +991,25 @@ class ECPAdvancedBeam {
                 if (absMoment < 0.01) continue
 
                 // ── إعادة توزيع العزوم (Moment Redistribution) ──
-                // ECP 203 البند 4-2-2-4: أقصى إعادة توزيع 20%
-                // إذا كان المقطع يتحكم بالشد (K ≤ 0.156) يسمح بإعادة التوزيع
+                // ECP 203-2025: the clause that carries Eq [4-4] and Eq [4-5] puts a section whose moments are
+                // redistributed under Table 4-2, never Table 4-1. The percentage is not the app's to choose:
+                // the page gives 20% where the steel ratio falls to half the Table 4-2 mu_max, 10% at the full
+                // mu_max, and the maximum between the two by proportion. The 20% end is also conditional on
+                // full compliance with the concrete quality-control requirements of Chapter 8, which this app
+                // cannot check, so it opens only on the engineer's assertion.
                 val K = (absMoment * 1e6) / (fcu * width * d * d)
-                val K_bal = calculateKBal(fcu, fy)
-                val isTensionControlled = K <= K_bal
+                val muMax42 = ECP2025FlexureLimits.muMaxRedistributed(fcu, fy)
+                val rMax42 = ECP2025FlexureLimits.rMaxRedistributed(fy)
+                val muRequired = steelRatioRequired(absMoment, fcu, fy, width, d)
+                val maxRedistribution = maxRedistributionRatio(
+                    muRequired = muRequired,
+                    muMax42 = muMax42,
+                    chapter8QualityControlAsserted = chapter8QualityControlAsserted
+                )
 
-                val delta = when {
-                    K <= 0.104 -> 0.8
-                    K <= K_bal -> 0.8 + 0.2 * (K_bal - K) / (K_bal - 0.104)
-                    else -> 1.0
-                }
-                val redistributionFactor = delta
-
-                val redistributedMoment = absMoment * redistributionFactor
+                val redistributedMoment = absMoment * (1.0 - maxRedistribution)
+                // Rmax of Table 4-2 caps the moment the redistributed section is designed for (Eq [4-4]).
+                val momentCap42 = rMax42 * fcu * width * d * d / GAMMA_C / 1e6
 
                 // تصميم الانحناء
                 val flexureResult = baseBeam.calculateFlexureReinforcement(
@@ -1039,8 +1048,21 @@ class ECPAdvancedBeam {
                 codeNotes.add("Moment coefficient = $coeff (wL² = ${"%.1f".format(wL2)} kN.m)")
                 codeNotes.add("M_design = ${"%.2f".format(absMoment)} kN.m")
 
-                if (redistributionFactor < 1.0) {
-                    codeNotes.add("Moment redistribution: ${(redistributionFactor * 100).toInt()}% → M_red = ${"%.2f".format(redistributedMoment)} kN.m")
+                if (maxRedistribution > 0.0) {
+                    codeNotes.add(
+                        "Moment redistribution ${ "%.1f".format(maxRedistribution * 100) }% of the design moment, " +
+                            "from the steel ratio mu = ${ "%.5f".format(muRequired) } against Table 4-2 mu_max = " +
+                            "${ "%.5f".format(muMax42) }: M_red = ${ "%.2f".format(redistributedMoment) } kN.m"
+                    )
+                    codeNotes.add(
+                        "Redistributed section: Table 4-2 Rmax = ${ "%.3f".format(rMax42) }, K = " +
+                            "${ "%.4f".format(K) } against Rmax/γc = ${ "%.4f".format(rMax42 / GAMMA_C) } (Eq 4-4)"
+                    )
+                } else {
+                    codeNotes.add(
+                        "No moment redistribution: mu = ${ "%.5f".format(muRequired) } is not below Table 4-2 " +
+                            "mu_max = ${ "%.5f".format(muMax42) }, so the Table 4-1 limits apply"
+                    )
                 }
                 if (!isPositive) {
                     codeNotes.add("TOP reinforcement at support")
@@ -1050,8 +1072,13 @@ class ECPAdvancedBeam {
 
                 codeNotes.add(cutoffInfo)
 
-                if (isTensionControlled) {
-                    codeNotes.add("Section is tension-controlled (K = ${"%.4f".format(K)} ≤ 0.156)")
+                if (redistributedMoment > momentCap42) {
+                    sectionWarnings.add(
+                        "Section exceeds Table 4-2 Rmax = ${ "%.3f".format(rMax42) } (Eq 4-4): " +
+                            "Mu_red = ${ "%.2f".format(redistributedMoment) } kN.m against Rmax fcu b d²/γc = " +
+                            "${ "%.2f".format(momentCap42) } kN.m; a redistributed section is outside Table 4-2 " +
+                            "and compression steel per Eq 4-6/4-7 is not implemented"
+                    )
                 }
 
                 val beamType = BeamType.Continuous(spans, supportConditions)
@@ -1524,12 +1551,39 @@ class ECPAdvancedBeam {
     }
 
     /**
-     * حساب K_bal ديناميكياً حسب fcu و fy
-     * K_bal = (0.67/γc) × (a/d) × (1 - a/(2d))
+     * The steel ratio mu = As/(b d) the moment requires, from the equilibrium Eq [4-5] prints:
+     * mu = (0.67 fcu/γc)(a/d)/(fy/γs), with a/d = 1 - sqrt(1 - 2 K γc/0.67) and K = Mu/(fcu b d²).
+     * Beyond the singly reinforced range there is no a/d to solve, and the ratio returned is larger than any
+     * tabulated mu_max, which is the answer the caller needs: no redistribution.
      */
-    private fun calculateKBal(fcu: Double, fy: Double): Double {
-        val aOverD = calculateAOverDBal(fy)
-        return (0.67 / GAMMA_C) * aOverD * (1.0 - aOverD / 2.0)
+    internal fun steelRatioRequired(moment: Double, fcu: Double, fy: Double, width: Double, d: Double): Double {
+        val kDenom = fcu * width * d * d
+        if (kDenom <= 0.0 || moment <= 0.0) return 0.0
+        val k = moment * 1e6 / kDenom
+        val discriminant = 1.0 - 2.0 * k * GAMMA_C / 0.67
+        if (discriminant <= 0.0) return Double.MAX_VALUE
+        val aOverD = 1.0 - sqrt(discriminant)
+        return (0.67 * fcu / GAMMA_C) * aOverD / (fy / GAMMA_S)
+    }
+
+    /**
+     * The largest redistribution percentage the printed rule allows for a section of steel ratio [muRequired]:
+     * none above the Table 4-2 mu_max, 10% at the full mu_max, 20% at half of it, and by proportion between the
+     * two. The 20% end also needs the engineer's Chapter 8 assertion, so without it the ceiling is 10%.
+     */
+    internal fun maxRedistributionRatio(
+        muRequired: Double,
+        muMax42: Double,
+        chapter8QualityControlAsserted: Boolean
+    ): Double {
+        if (muMax42 <= 0.0) return 0.0
+        val halfMuMax42 = 0.5 * muMax42
+        val byProportion = when {
+            muRequired <= halfMuMax42 -> 0.20
+            muRequired <= muMax42 -> 0.10 + 0.10 * (muMax42 - muRequired) / (muMax42 - halfMuMax42)
+            else -> 0.0
+        }
+        return if (chapter8QualityControlAsserted) byProportion else min(byProportion, 0.10)
     }
 
     /**

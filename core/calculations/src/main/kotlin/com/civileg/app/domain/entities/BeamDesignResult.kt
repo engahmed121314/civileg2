@@ -18,7 +18,7 @@ data class BeamDesignResult(
     val span: Double,               // m - L
     val clearSpan: Double,          // m - Ln (clear span)
     val effectiveDepth: Double,     // mm - d = h - cover - stirrup - bar/2
-    val fcu: Double,                // MPa - f'cu (cube) or f'c (cylinder for ACI)
+    val fcu: Double,                // MPa - fcu (cube) or f'c (cylinder for ACI)
     val fy: Double,                 // MPa - yield strength
     val deadLoad: Double,           // kN/m - service dead load
     val liveLoad: Double,           // kN/m - service live load

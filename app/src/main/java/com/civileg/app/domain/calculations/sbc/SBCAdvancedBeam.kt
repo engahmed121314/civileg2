@@ -13,7 +13,7 @@ import kotlin.math.*
  *
  * SBC 304 مبني على ACI 318-19 مع تعديلات سعودية خاصة تتضمن:
  * - متطلبات المناطق الزلزالية (SBC 304 البند 21)
- * - متطلبات البيئة المالحة والتآكل (غطاء 50 مم للمناطق الساحلية)
+ * - متطلبات الغطاء للسطح المعرض للجو (غطاء 50 مم لأسياخ 18 إلى 50 مم)
  * - أقل عرض للكمرات في المناطق الزلزالية (250 مم)
  * - تباعد الكانات الزلزالية (d/4 أو 100 مم)
  * - نسب تسليح أدنى مختلفة للمناطق الزلزالية
@@ -38,7 +38,8 @@ class SBCAdvancedBeam {
         private const val PHI_SHEAR = 0.75         // معامل الاختزال للقص - SBC 304 §21.2
         private const val LAMBDA = 1.0             // عامل الوزن للخرسانة العادية - SBC 304 §19.2.4
         private const val SBC_COVER_NORMAL = 40.0  // mm - الغطاء العادي - SBC 304 §7.7
-        private const val SBC_COVER_CORROSIVE = 50.0 // mm - غطاء البيئة المالحة (الساحلية)
+        // SBC 304-CR-18 20.6.1.3.1: the printed row is "exposed to weather, Dia 18 to Dia 50" = 50 mm.
+        private const val SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 = 50.0 // mm
         private const val SBC_LONG_TERM_MULTIPLIER = 2.5  // معامل الانحراف طويل المدى للمناخ الحار
         private const val EPSILON_CU = 0.003       // إجهاد الخرسانة الأقصى - SBC 304 §22.2.2.1
         private const val EC_COEFFICIENT = 4700.0  // معامل مرونة الخرسانة - SBC 304 §19.2.2.1
@@ -122,8 +123,8 @@ class SBCAdvancedBeam {
 
         // === تحديد الغطاء الخرساني حسب البيئة ===
         // البيئة التآكلية (كما السواحل) معلمة مستقلة عن نوع مجموعة التحميل
-        val cover = if (isCorrosiveEnvironment) SBC_COVER_CORROSIVE else SBC_COVER_NORMAL
-        codeNotes.add("Concrete cover: ${cover.toInt()}mm ${if (isCorrosiveEnvironment) "(SBC 304 §7.7 - corrosive/coastal)" else "(SBC 304 §7.7 - normal)"}")
+        val cover = if (isCorrosiveEnvironment) SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 else SBC_COVER_NORMAL
+        codeNotes.add("Concrete cover: ${cover.toInt()}mm ${if (isCorrosiveEnvironment) "(SBC 304 §7.7 - exposed to weather, Dia 18 to Dia 50)" else "(SBC 304 §7.7 - not exposed to weather)"}")
 
         // === حساب معاملات التحميل حسب SBC 304 (يتبع ACI 5.3) ===
         val loads = GoverningGravityLoad.of(loadCombination, DesignCode.SBC, deadLoad, liveLoad)
@@ -358,7 +359,7 @@ class SBCAdvancedBeam {
 
         // === حساب الأبعاد الإجمالية للمقطع تي ===
         val totalDepth = webDepth + flangeThickness  // mm
-        val effectiveDepth = totalDepth - SBC_COVER_CORROSIVE - 10.0 - 12.0 - dShiftMm  // mm (dShiftMm: steel centroid shift when the bars need >1 row)
+        val effectiveDepth = totalDepth - SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 - 10.0 - 12.0 - dShiftMm  // mm (dShiftMm: steel centroid shift when the bars need >1 row)
 
         // === تحويل مقاومة المكعب إلى أسطوانة ===
         val fcPrime = 0.8 * fcu
@@ -457,7 +458,7 @@ class SBCAdvancedBeam {
 
         // Bars sit in the web, in rows (BeamBarLayout). More than one row moves the steel centroid: d is reduced by that
         // shift and the whole design is run again with it, until the shift stops changing.
-        val fitLayout = BeamRowFit.layout(BeamBarLayout.Code.SBC_ACI, webWidth, flexureResult.barDiameter.toInt(), flexureResult.numberOfBars, SBC_COVER_CORROSIVE + 10.0)
+        val fitLayout = BeamRowFit.layout(BeamBarLayout.Code.SBC_ACI, webWidth, flexureResult.barDiameter.toInt(), flexureResult.numberOfBars, SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 + 10.0)
         val rowShift = BeamRowFit.shiftMm(fitLayout)
         if (kotlin.math.abs(rowShift - dShiftMm) > 0.5 && fitPass < 5) {
             return designTBeam(flangeWidth, flangeThickness, webWidth, webDepth, fcu, fy, deadLoad, liveLoad, span, inventory, loadCombination, dShiftMm = rowShift, fitPass = fitPass + 1)
@@ -548,7 +549,7 @@ class SBCAdvancedBeam {
 
         // Bars by the web width in rows: clear spacing and layer gap per SBC 304-CR 2018 25.2.1 and 25.2.2 (BeamBarLayout).
         // No count cap (the old coerceIn(2, 12) could provide less steel than required).
-        val pick = BeamRowFit.select(BeamBarLayout.Code.SBC_ACI, layoutWidth, astRequired, SBC_COVER_CORROSIVE + 10.0, SBC_BAR_DIAMETERS.map { it.toInt() }, 8)
+        val pick = BeamRowFit.select(BeamBarLayout.Code.SBC_ACI, layoutWidth, astRequired, SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 + 10.0, SBC_BAR_DIAMETERS.map { it.toInt() }, 8)
         val selectedBarDia = pick.dia.toDouble()
         val barArea = PI * selectedBarDia * selectedBarDia / 4
         val numberOfBars = pick.count
@@ -663,7 +664,7 @@ class SBCAdvancedBeam {
         val codeNotes = mutableListOf<String>()
 
         val fcPrime = 0.8 * fcu
-        val effectiveDepth = depth - SBC_COVER_CORROSIVE - 10.0 - 12.0 - dShiftMm   // dShiftMm: steel centroid shift when the bars need >1 row
+        val effectiveDepth = depth - SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 - 10.0 - 12.0 - dShiftMm   // dShiftMm: steel centroid shift when the bars need >1 row
 
         // === فحص معايير الكمرة العميقة - SBC 304 §18.10.1 ===
         val deepBeamCheck = checkDeepBeamCriteria(span, depth, effectiveDepth)
@@ -717,7 +718,7 @@ class SBCAdvancedBeam {
         // Bars by the beam width in rows (BeamBarLayout, SBC 304-CR 2018 25.2.1 and 25.2.2); no count cap
         // (the old coerceIn(2, 8) could provide less steel than required). More than one row moves the steel centroid:
         // d is reduced by that shift and the design is run again with it.
-        val pick = BeamRowFit.select(BeamBarLayout.Code.SBC_ACI, width, astRequired, SBC_COVER_CORROSIVE + 10.0, SBC_BAR_DIAMETERS.map { it.toInt() }, 6)
+        val pick = BeamRowFit.select(BeamBarLayout.Code.SBC_ACI, width, astRequired, SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 + 10.0, SBC_BAR_DIAMETERS.map { it.toInt() }, 6)
         val rowShift = BeamRowFit.shiftMm(pick.layout)
         if (kotlin.math.abs(rowShift - dShiftMm) > 0.5 && fitPass < 5) {
             return designDeepBeam(span, width, depth, fcu, fy, deadLoad, liveLoad, loadCombination, dShiftMm = rowShift, fitPass = fitPass + 1)
@@ -886,7 +887,7 @@ class SBCAdvancedBeam {
         val globalWarnings = mutableListOf<String>()
 
         val fcPrime = 0.8 * fcu
-        val effectiveDepth = depth - SBC_COVER_CORROSIVE - 10.0 - 12.0
+        val effectiveDepth = depth - SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 - 10.0 - 12.0
         val totalLoad = GoverningGravityLoad.of(loadCombination, DesignCode.SBC, deadLoad, liveLoad).factoredKn
 
         globalCodeNotes.add("fc' = 0.8 × fcu = ${"%.1f".format(fcPrime)} MPa")
@@ -1268,7 +1269,7 @@ class SBCAdvancedBeam {
 
         // تحقق من طول منطقة الحصر
         // SBC 304 §21.5.3: منطقة الحصر تمتد 2h من وجه الدعامة
-        codeNotes.add("Confinement zone length: 2h = ${"%.0f".format(2 * (effectiveDepth + SBC_COVER_CORROSIVE))}mm from support face")
+        codeNotes.add("Confinement zone length: 2h = ${"%.0f".format(2 * (effectiveDepth + SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50))}mm from support face")
         val barTermNote = if (smallestFlexuralBarDiaMm > 0.0) "6db=${"%.0f".format(6.0 * smallestFlexuralBarDiaMm)}" else "6db=n/a"
         codeNotes.add("Seismic stirrup: Ø${seismicStirrupDia.toInt()} @ ${finalSpacing.toInt()}mm c/c (limit ${"%.0f".format(seismicSpacing)}mm = least of d/4=${"%.0f".format(effectiveDepth / 4.0)} and $barTermNote; app cap 100 mm stands in for the 150 mm of 18.6.4.4(c))")
         codeNotes.add("SBC 304 §21.5.3: Hooks = 135° with 10db extension")
@@ -1537,7 +1538,7 @@ class SBCAdvancedBeam {
         val fsKsi = fs / 6.895
 
         // المسافة من مركز السيخ للسطح
-        val cover = SBC_COVER_CORROSIVE  // 50 مم للبيئة السعودية
+        val cover = SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50  // 50 مم للبيئة السعودية
         val dc = cover + 10.0 / 2.0 + result.barDiameter / 2.0  // mm
         val dcIn = dc / 25.4  // in
 
@@ -1792,7 +1793,7 @@ class SBCAdvancedBeam {
             inventory = inventory,
             designCode = DesignCode.SBC,
             elementLength = span,
-            cover = SBC_COVER_CORROSIVE
+            cover = SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50
         )
     }
 
@@ -1831,7 +1832,7 @@ class SBCAdvancedBeam {
             // More than one row moves the steel centroid, so d for this alternative is reduced by that shift.
             val numBars = ceil(astRequired / area - 1e-9).toInt().coerceAtLeast(2)
             val asProv = numBars * area
-            val lay = BeamRowFit.layout(BeamBarLayout.Code.SBC_ACI, width, dia.toInt(), numBars, SBC_COVER_CORROSIVE + 10.0)
+            val lay = BeamRowFit.layout(BeamBarLayout.Code.SBC_ACI, width, dia.toInt(), numBars, SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 + 10.0)
             if (!lay.ok) continue
             val dAlt = effectiveDepth - BeamRowFit.shiftMm(lay)
 

@@ -261,7 +261,6 @@ class ECPCombinedFooting {
             d = d,
             fcu = fcu,
             fy = fy,
-            isFooting = true,
             sectionH = footingThickness
         )
 
@@ -287,7 +286,6 @@ class ECPCombinedFooting {
                 d = d,
                 fcu = fcu,
                 fy = fy,
-                isFooting = true,
                 sectionH = footingThickness
             )
         } else {
@@ -317,7 +315,6 @@ class ECPCombinedFooting {
             d = d,
             fcu = fcu,
             fy = fy,
-            isFooting = true,
             sectionH = footingThickness
         )
 
@@ -491,7 +488,6 @@ class ECPCombinedFooting {
      * @param d Effective depth (mm)
      * @param fcu Concrete strength (MPa)
      * @param fy Steel yield strength (MPa)
-     * @param isFooting If true, uses footing-specific min steel ratio (0.15%)
      * @return Required steel area (mm^2)
      */
     // Set by designFlexuralSteel when K exceeds Rmax/gamma_c (ECP 203-2025 Eq 4-4); read once per design() call.
@@ -503,7 +499,6 @@ class ECPCombinedFooting {
         d: Double,
         fcu: Double,
         fy: Double,
-        isFooting: Boolean = false,
         sectionH: Double = 0.0
     ): Double {
         if (mu <= 0 || b <= 0 || d <= 0) return 0.0
@@ -524,14 +519,11 @@ class ECPCombinedFooting {
         // Required steel
         var asRequired = Mu / (fs * z)
 
-        // Footing minimum steel: ECP 203-2025 Eq 4-9 with the clause floors, via ECPFooting.minFootingSteelRatio.
-        // Footing-specific minimum, ECP 203-2025 6-7-1 item 2: section-area ratio on b*t and 5 phi 12 per metre, in addition to the rule above.
-        val asMin = if (isFooting) {
-            val eqMin = ECPFooting.minFootingSteelRatio(fcu, fy) * b * d
-            if (sectionH > 0.0) max(eqMin, ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionH)) else eqMin
-        } else {
-            max(0.26 * sqrt(fcu) / fy, 0.0013) * b * d  // ECP 203 §4-2-1-2 (fixed: added missing sqrt)
-        }
+        // Minimum steel: ECP 203 Eq 4-9 with the clause floors, via ECPFooting.minFootingSteelRatio, plus the
+        // 6-7-1 item 2 minimum on the section area. This function has one kind of caller, a footing, so there is no
+        // second minimum to fall back to; the branch that used to sit here could never be taken.
+        val eqMin = ECPFooting.minFootingSteelRatio(fcu, fy) * b * d
+        val asMin = if (sectionH > 0.0) max(eqMin, ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionH)) else eqMin
 
         asRequired = max(asRequired, asMin)
 
@@ -683,32 +675,6 @@ class ECPCombinedFooting {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
         return 0.316 * sqrt(fcu / GAMMA_C)
-    }
-
-    /**
-     * Calculate minimum reinforcement area per ECP 203.
-     * For footings: As_min = max(0.225√fcu/fy, 1.1/fy, 0.15%/0.18% floor) * b * d (§4-2-1-2-ج Eq 4-9, printed 4-10)
-     * For beams: As_min = max(0.26 * fcu/fy, 0.0013) * b * d
-     *
-     * @param b Width (mm)
-     * @param d Effective depth (mm)
-     * @param fcu Concrete strength (MPa)
-     * @param fy Steel yield strength (MPa)
-     * @param isFooting True for footing elements
-     * @return Minimum steel area (mm^2)
-     */
-    fun calculateMinSteel(
-        b: Double,
-        d: Double,
-        fcu: Double,
-        fy: Double,
-        isFooting: Boolean = true
-    ): Double {
-        return if (isFooting) {
-            ECPFooting.minFootingSteelRatio(fcu, fy) * b * d
-        } else {
-            max(0.26 * (fcu / fy), 0.0013) * b * d
-        }
     }
 
     /**

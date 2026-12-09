@@ -281,7 +281,7 @@ class SBCStaircase : StaircaseDesign {
 
         // Distribution bars are shrinkage and temperature steel: SBC 304-CR-18 7.6.4.1 sends one-way slabs to 24.4,
         // Table 24.4.3.2 (printed 197): same ratios as Table 7.6.1.1, on Ag. The earlier 20% of main steel is the
-        // ECP 203 rule (6-2-1-3-2 item 7); no SBC clause supplies it, so it is not used.
+        // ECP 203 rule (6-2-1-2-3 item 7); no SBC clause supplies it, so it is not used.
         // Area is mm2 per metre of flight length; bars run across the width, spacing is along the flight.
         val distAreaFinal = distributionAreaPerM(input.fy, waistThickness)
         val distributionRebar = selectDistBars(distAreaFinal, waistThickness)
@@ -467,10 +467,13 @@ class SBCStaircase : StaircaseDesign {
     }
 
     /**
-     * اختيار أسياخ رئيسية (مقاسات السوق السعودي)
+     * اختيار أسياخ رئيسية
+     * Candidates are ES 262-2/2021 Table 2 (printed 8) diameters: 12, 16, 20, 25, 28, 32, plus 22, which clause 5
+     * permits by agreement between producer and purchaser. 19 and 29 were ASTM No. 6 and No. 9 in millimetres; ES
+     * 262 prints neither and no Saudi producer rolls them.
      */
     private fun selectBars(requiredArea: Double): String {
-        val availableBars = listOf(12.0, 16.0, 19.0, 22.0, 25.0, 29.0, 32.0)
+        val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0, 28.0, 32.0)
         val barDia = availableBars.firstOrNull {
             val area = PI * it * it / 4
             val numBars = ceil(requiredArea / area).toInt()
