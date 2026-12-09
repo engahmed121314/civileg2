@@ -193,9 +193,16 @@ class SBCAdvancedSlab {
         }).withCoverRow(cover)
     }
 
-    /** The printed cover row every kind carries in its notes, so a sheet can be checked without the app. */
-    private fun AdvancedSlabResult.withCoverRow(row: SbcCoverRow): AdvancedSlabResult =
-        copy(codeNotes = listOf(row.noteEn) + codeNotes)
+    /**
+     * The printed cover row every kind carries in its notes, so a sheet can be checked without the app.
+     * It goes first, the way the factored-load row does, unless the kind declares a headline: a two-way
+     * slab opens with the governing strip, which is the line its flexure card reports, so the cover row
+     * sits directly under it rather than above it.
+     */
+    private fun AdvancedSlabResult.withCoverRow(row: SbcCoverRow): AdvancedSlabResult {
+        val at = if (codeNotes.firstOrNull()?.startsWith("Governing strip:") == true) 1 else 0
+        return copy(codeNotes = codeNotes.toMutableList().apply { add(at, row.noteEn) })
+    }
 
     /** The factored-load row, first in the notes: the same sentence the six kinds print. */
     private fun AdvancedSlabResult.withLoadRow(row: String): AdvancedSlabResult =
@@ -213,6 +220,7 @@ class SBCAdvancedSlab {
     ): AdvancedSlabResult {
         val cover = coverRow ?: noCoverRow()
         return SBCCantileverSlab.design(thickness, cantileverLength, backSpan, width, fcu, fy, deadLoad, liveLoad, loadCombination, cover.coverMm)
+            .withCoverRow(cover)
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -267,7 +275,7 @@ class SBCAdvancedSlab {
 
         val cover = coverRow.coverMm
         val effectiveDepth = slabThickness - cover - 8.0  // cover + bar radius (estimated)
-        codeNotes.add(String.format("Cover=%.0f mm, d=%.0f mm — %s", cover, effectiveDepth, coverRow.noteEn))
+        codeNotes.add(String.format("d=%.0f mm = h %.0f mm - cover %.0f mm - 8 mm bar radius", effectiveDepth, slabThickness, cover))
 
         // Panel geometry in meters
         val lx = min(panelLength, panelWidth) / 1000.0

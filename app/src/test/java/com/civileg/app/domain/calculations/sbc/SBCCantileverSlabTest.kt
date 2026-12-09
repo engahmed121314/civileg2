@@ -9,11 +9,15 @@ import org.junit.Test
 class SBCCantileverSlabTest {
     private val engine = SBCAdvancedSlab()
 
+    // The cantilever is a slab not exposed to weather or in contact with ground, with Dia 36 bars and
+    // smaller, so it takes SBC 304-CR-18 Table 20.6.1.3.1's 20 mm row - the same row the advanced slab
+    // page passes. The golden vector's d = 200 - 20 - 5 = 175 is that row's cover.
     private fun run(
         h: Double = 200.0, l: Double = 1.5, back: Double = 3.0, width: Double = 1.0,
         dead: Double = 5.0, live: Double = 3.0, fc: Double = 25.0, fy: Double = 420.0,
         combo: LoadCombination = LoadCombination.DEAD_LIVE
-    ) = engine.designCantileverKind(h, l, back, width, fc, fy, dead, live, combo)
+    ) = engine.designCantileverKind(h, l, back, width, fc, fy, dead, live, combo,
+        coverRow = SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER)
 
     private fun mu(r: AdvancedSlabResult): Double =
         r.codeNotes.first { it.startsWith("Mu- = ") }.substringAfter("= ", "").substringAfter("= ").substringBefore(" kN.m/m").toDouble()
