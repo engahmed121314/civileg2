@@ -77,9 +77,16 @@ interface RetainingWallDesign {
     fun designRetainingWall(input: RetainingWallInput): RetainingWallResult
 
     companion object {
-        fun selectBars(requiredArea: Double, maxBars: Int = 12): Pair<Int, Int> {
+        /**
+         * The fewest bars of one diameter that cover [requiredArea], never fewer than [minBars].
+         *
+         * [minBars] is the printed spacing floor of the member, as a count per metre: a rule that caps the
+         * distance between bars caps how few of them a 1000 mm strip may be detailed with, whatever area they
+         * cover. It defaults to 1, so a caller that has no such rule read against its code is unchanged.
+         */
+        fun selectBars(requiredArea: Double, maxBars: Int = 12, minBars: Int = 1): Pair<Int, Int> {
             val diameters = intArrayOf(10, 12, 13, 16, 18, 20, 22, 25, 28, 32)
-            for (n in 1..maxBars) {
+            for (n in minBars..maxBars) {
                 for (d in diameters) {
                     val area = n * Math.PI * (d / 2.0).pow(2)
                     if (area >= requiredArea) return Pair(n, d)

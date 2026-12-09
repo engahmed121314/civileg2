@@ -200,15 +200,19 @@ class ECPRetainingWall : RetainingWallDesign {
         val K = Mu * 1e6 / (fcu * b * d * d)
         val z = d * (0.5 + sqrt(max(0.0, 0.25 - K / 0.893)))
         val As = Mu * 1e6 / (fy / GAMMA_S * z)
-        // ECP 203 minimum steel for the stem: the wall minima of 6-5-2-2 on the gross Ac and Eq (4-9) of
-        // 4-2-1-2-4-c on b x d, both carried and the greater governing (EcpWallMinSteel holds the rules and the
-        // sentence the page prints). The 0.26 sqrt(fcu)/fy form that stood here has no printed sentence behind
-        // it in the 2025 text and is gone.
-        val stemMin = EcpWallMinSteel.stem(fcu, fy, b, d, tBase * 1000.0)
+        // ECP minimum steel for the stem: the wall minima of 6-5-2-2 on the gross Ac, the conditional 30 per
+        // cent term of 4-2-1-2-4-c item 1 taken from the steel this section requires, and the requirement itself
+        // - the greatest governing (EcpWallMinSteel holds the rules and the sentence the page prints). The 0.26
+        // sqrt(fcu)/fy form that stood here has no printed sentence behind it in the text and is gone.
+        val stemMin = EcpWallMinSteel.stem(fcu, fy, b, d, tBase * 1000.0, As)
         val AsMin = stemMin.area
         val AsReq = max(As, AsMin)
 
-        val (numBars, barDia) = RetainingWallDesign.selectBars(AsReq)
+        // 6-5-2-2-1 also caps the spacing of the wall's vertical bars at 250 mm, which is a floor on the count and
+        // not on the area: four bars per metre whatever the required area works out to.
+        val (numBars, barDia) = RetainingWallDesign.selectBars(
+            AsReq, minBars = EcpWallMinSteel.minBarsPerMetre(EcpWallMinSteel.WALL_MAX_SPACING_MM)
+        )
         val AsProvided = numBars * PI * (barDia / 2.0).pow(2)
         // ECP 203 6-5-2-2-2: the horizontal steel is 0.30% of the gross Ac for ordinary mild
         // steel and 0.25% for high-grade ribbed steel; the bar is not smaller than 0.25 x the vertical bar
@@ -244,10 +248,16 @@ class ECPRetainingWall : RetainingWallDesign {
         val toeK = toeMomentU * 1e6 / (fcu * b * toeD * toeD)
         val toeZ = toeD * (0.5 + sqrt(max(0.0, 0.25 - toeK / 0.893)))
         val toeAs = toeMomentU * 1e6 / (fy / GAMMA_S * toeZ)
-        // ECP 203 6-7-1-1 item 2 for the foundation minimum, carried with Eq (4-9), the greater governing.
-        val toeMin = EcpWallMinSteel.footing(fcu, fy, b, toeD, tFooting * 1000.0, "Toe bottom")
+        // ECP 6-7-1-1 item 2 for the foundation minimum, carried with the conditional 30 per cent term of
+        // 4-2-1-2-4-c item 1 and with the steel the toe itself requires.
+        val toeMin = EcpWallMinSteel.footing(fcu, fy, b, toeD, tFooting * 1000.0, toeAs, "Toe bottom")
         val toeAsFinal = max(toeAs, toeMin.area)
-        val toeBars = RetainingWallDesign.selectBars(toeAsFinal)
+        // The strip is detailed to the slab spacing rule of 6-2-1-3-2 item 4, five bars per metre at most 200 mm
+        // apart: the foundation clauses 6-7-1-1 and 6-7-2 state no maximum spacing of their own, so the area alone
+        // would have printed one bar at 1000 mm.
+        val toeBars = RetainingWallDesign.selectBars(
+            toeAsFinal, minBars = EcpWallMinSteel.minBarsPerMetre(EcpWallMinSteel.SLAB_MAX_SPACING_MM)
+        )
         val toeRebarStr = "${toeBars.first}\u03A6${toeBars.second}"
 
         // Heel design
@@ -262,9 +272,11 @@ class ECPRetainingWall : RetainingWallDesign {
         val heelK = heelMoment * 1e6 / (fcu * b * heelD * heelD)
         val heelZ = heelD * (0.5 + sqrt(max(0.0, 0.25 - heelK / 0.893)))
         val heelAs = heelMoment * 1e6 / (fy / GAMMA_S * heelZ)
-        val heelMin = EcpWallMinSteel.footing(fcu, fy, b, heelD, tFooting * 1000.0, "Heel top")
+        val heelMin = EcpWallMinSteel.footing(fcu, fy, b, heelD, tFooting * 1000.0, heelAs, "Heel top")
         val heelAsFinal = max(heelAs, heelMin.area)
-        val heelBars = RetainingWallDesign.selectBars(heelAsFinal)
+        val heelBars = RetainingWallDesign.selectBars(
+            heelAsFinal, minBars = EcpWallMinSteel.minBarsPerMetre(EcpWallMinSteel.SLAB_MAX_SPACING_MM)
+        )
         val heelRebarStr = "${heelBars.first}\u03A6${heelBars.second}"
 
         val checks = listOf(
@@ -297,6 +309,14 @@ class ECPRetainingWall : RetainingWallDesign {
         notes.add(stemMin.statement)
         notes.add(toeMin.statement)
         notes.add(heelMin.statement)
+        // The count per metre is limited by the printed spacing rules as well as by the area, and the sheet has to
+        // say which rule the arrangement obeys: a reader who disagrees with applying the slab rule to the strip
+        // can see exactly what to disagree with.
+        notes.add(
+            "Bar spacing: toe and heel main bars not more than 200 mm apart (6-2-1-3-2 item 4, applied to the " +
+                "strip because 6-7-1-1 and 6-7-2 state no maximum spacing of their own); stem vertical bars not " +
+                "more than 250 mm apart (6-5-2-2-1)."
+        )
         if (hWater > 0) notes.add("Water table at ${"%.1f".format(zwt)}m - hydrostatic pressure included")
         notes.add(CodeReference.ECP.RW_LATERAL_EARTH)
         notes.add(CodeReference.ECP.RW_STABILITY)
