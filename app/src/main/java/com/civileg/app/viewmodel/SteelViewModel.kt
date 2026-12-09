@@ -122,7 +122,7 @@ class SteelViewModel @Inject constructor(
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             _errorMessage.value = null
             try {
-                val res = calculatorEngine.calculateSteelMember(section, memberType, inputs, code)
+                val res = withContext(Dispatchers.Default) { calculatorEngine.calculateSteelMember(section, memberType, inputs, code) }
                 
                 // Validate Steel Member
                 val report = CalculationValidator.validate(res)
@@ -155,11 +155,11 @@ class SteelViewModel @Inject constructor(
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             _errorMessage.value = null
             try {
-                val res = calculatorEngine.designSteelWarehouse(inputs)
+                val res = withContext(Dispatchers.Default) { calculatorEngine.designSteelWarehouse(inputs) }
                 _warehouseResult.value = res
 
                 // Also trigger the Pro calculation for better drawings/report
-                val proRes = calculatorEngine.calculateSteelWarehousePro(inputs)
+                val proRes = withContext(Dispatchers.Default) { calculatorEngine.calculateSteelWarehousePro(inputs) }
                 _warehouseProResult.value = proRes
             } catch (e: Exception) {
                 _warehouseResult.value = null
