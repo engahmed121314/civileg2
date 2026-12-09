@@ -327,9 +327,19 @@ class ECPFlatSlab : FlatSlabDesign {
             punchingResult.studRows, punchingResult.studSpacing,
             input.columnWidth, input.columnDepth, input.lx, input.ly
         )
-        val studZonePastCeiling = studsDesigned && studZoneCeiling.pastCap
+        val boundsUnsatisfiable = studZoneBoundsUnsatisfiable(input.lx, input.ly)
+        // The refusal is only for a zone that breaks a bound the clause could have met. Where the printed pair is
+        // unsatisfiable the minimum governs and the extent is disclosed, not refused (see the note below).
+        val studZonePastCeiling = studsDesigned && studZoneCeiling.pastCap && !boundsUnsatisfiable
         // Printed here and not only on the outer-section row, because the cap can stop the rows on a panel whose
         // outer section is never formed, and there the reader would otherwise be told the 60-row cap did it.
+        if (studsDesigned && studZoneCeiling.pastCap && boundsUnsatisfiable) {
+            codeNotes.add(String.format(
+                fsT("امتداد منطقة المسامير (ECP 203-2025 البند 4-2-2-3/6): الحد الأدنى المطبوع L_larger/6 = %.0f mm من محاور الأعمدة هو الحاكم، والمنطقة تمتد %.0f mm منه؛ الحد الأقصى المطبوع L_shorter/4 = %.0f mm لا يمكن تحقيقه عند نسبة الأبعاد L_larger/L_shorter = %.2f، فيُطبَّق الحد الأدنى كما هو مطبوع ويُبيَّن عدم تحقيق الحد الأقصى، ولا تُرفض اللوحة بسبب الامتداد",
+                    "Stud-zone extent (ECP 203-2025 4-2-2-3 item 6): the printed minimum L_larger/6 = %.0f mm from the column axes governs and the zone reaches %.0f mm from them; the printed maximum L_shorter/4 = %.0f mm cannot be met at the aspect ratio L_larger/L_shorter = %.2f, so the minimum is applied as printed, the maximum is reported as unmet, and the panel is not refused on the extent"),
+                max(input.lx, input.ly) / 6.0, studZoneCeiling.neededMm,
+                studZoneCeiling.capMm, max(input.lx, input.ly) / min(input.lx, input.ly)))
+        }
         if (studZonePastCeiling) {
             codeNotes.add(String.format(
                 fsT("حد امتداد منطقة المسامير (ECP 203-2025 البند 4-2-2-3/6): الامتداد المطلوب %.0f mm من محور العمود يتجاوز ربع البحر الأقصر، %.0f mm من %.0f mm، والعدد لا يُقصّ إلى الحد: زِد سماكة البلاطة أو أبعاد العمود أو أضف لوحة سقوط",
@@ -343,7 +353,9 @@ class ECPFlatSlab : FlatSlabDesign {
             if (outerBo != null && outerVc != null) {
                 // The same column load at the outer section, which is how the interior hand calculation has always
                 // taken it; no part of the load inside that outline is deducted.
-                safetyChecks.add(SafetyCheckItem("Punching d/2 beyond the studs (Eq 4-46)", punchingResult.vu, outerVc, "kN", outerSectionPassed))
+                // A row whose text says REFUSED may not carry passed = true: the cap refuses the arrangement even
+                // when the outer section itself would resist on the zone that was formed.
+                safetyChecks.add(SafetyCheckItem("Punching d/2 beyond the studs (Eq 4-46)", punchingResult.vu, outerVc, "kN", outerSectionPassed && !studZonePastCeiling))
                 val outerStatus = when {
                     studZonePastCeiling -> fsT(
                         "مرفوض (حد الربع في البند 4-2-2-3/6، والأرقام في الملاحظة أعلاه)",
@@ -530,10 +542,19 @@ class ECPFlatSlab : FlatSlabDesign {
             if (minThk > 0) minThk / input.slabThickness else 0.0
         ).maxOrNull() ?: 0.0
         val punchMarkerGoverns = punchingResult.utilizationIsFailureMarker && governingUtil.first == "punching shear"
-        // Failures that do not depend on the empirical method (punching, minimum thickness) are always known failures.
-        // Strip moments, flexure and deflection are only meaningful when the empirical method applies.
-        val knownFail = !punchingResult.isSafe || !outerOk || !minThkOk || (applicable && (!flexureOk || !deflOk))
-        // Item 3-b (section d/2 beyond the reinforced zone, Fig 4-14) is not implemented: with studs the verdict stays INCOMPLETE, never SAFE.
+        // Failures that do not depend on the empirical method (punching, minimum thickness, the stud-zone extent cap)
+        // are always known failures. Strip moments, flexure and deflection are only meaningful when the empirical
+        // method applies.
+        // The cap is in this list and not only in the note beside it: the with-studs check above examined a zone the
+        // clause does not allow, so its pass cannot carry the panel to SAFE. A zone past the cap is a refused
+        // arrangement and reads as a failure, not as "not assessed", which would say the check could not be formed.
+        // studZonePastCeiling already excludes the case where the clause's own two bounds are unsatisfiable, so this
+        // refusal only covers a zone that breaks a bound the clause could have met.
+        val knownFail = !punchingResult.isSafe || !outerOk || !minThkOk || studZonePastCeiling ||
+            (applicable && (!flexureOk || !deflOk))
+        // Item 3-b (the section d/2 beyond the reinforced zone, Fig 4-14) IS implemented - that is the outer-section
+        // check above. This flag covers only the case where that section cannot be formed at all, and keeps such a
+        // panel from reading SAFE.
         val item3bOpen = studsDesigned && !outerSectionPassed
         val overallSafe = !knownFail && applicable && !item3bOpen
         val naParts = mutableListOf<String>()
@@ -794,13 +815,25 @@ class ECPFlatSlab : FlatSlabDesign {
      * distance was not entered is built with the outline on the column face, which is the smallest outline and so
      * the most rows.
      */
-    /** 4-2-2-3 item 6, the cap above the floor: the extent may not pass L_shorter/4 from the column axis. */
+    /** 4-2-2-3 item 6, the cap above the floor: the extent may not pass L_shorter/4 from the column axis.
+     *  ECP 203-2025 print (see [outerSectionRows]). */
     internal data class StudZoneCeiling(
         val pastCap: Boolean,
         val neededMm: Double,   // c/2 + rows x s, measured from the column axis
         val capMm: Double,      // L_shorter / 4, on the same datum
         val shortSpanMm: Double
     )
+
+    /**
+     * 4-2-2-3 item 6 (ECP 203-2025 print) puts both bounds on the column axes: at least L_larger/6 in the
+     * same direction and at most L_shorter/4. On one datum the pair cannot both be met once
+     * L_larger / L_shorter > 1.5, because L_larger/6 > L_shorter/4 there. The clause prints no precedence, so the
+     * engine does not invent one: it applies the printed minimum, which is the structural requirement, and reports
+     * the maximum as unmet with the ratio printed. Refusing on the extent there would refuse every studded panel
+     * above a ratio of 1.5, an ordinary plan, for a pair the clause itself cannot satisfy.
+     */
+    internal fun studZoneBoundsUnsatisfiable(lx: Double, ly: Double): Boolean =
+        max(lx, ly) / 6.0 > min(lx, ly) / 4.0
 
     internal fun studZoneQuarterSpan(
         studRows: Int, studSpacing: Double,
@@ -823,6 +856,12 @@ class ECPFlatSlab : FlatSlabDesign {
         val edge = max(offsetMm ?: 0.0, 0.0)
         // 4-2-2-3 item 6 on the datum the clause prints: the extension of the shear reinforcement is
         // measured from the COLUMN AXES, at least L_larger/6 and at most L_shorter/4.
+        // Read from the ECP 203-2025 print: "على ألا تقل مسافة الامتداد عن سدس طول الباكية الأكبر في نفس
+        // الاتجاه مقاساً من محاور الأعمدة، وبحيث لا يتعدى ربع طول الباكية ذات البعد الأصغر". The datum is the COLUMN
+        // AXES, the minimum is L_larger/6 in the same direction and the maximum is L_shorter/4. The 2017 print
+        // numbered this item 5 and the 2025 print numbers it 6, which is the number the app already prints.
+        // Because both bounds sit on one datum they cannot both be met once L_larger / L_shorter > 1.5; design()
+        // applies the printed minimum there and reports the maximum as unmet - see studZoneBoundsUnsatisfiable.
         val minReach = longSpanMm?.let { it / 6.0 }
         val maxReach = shortSpanMm?.let { it / 4.0 }
 
@@ -857,7 +896,7 @@ class ECPFlatSlab : FlatSlabDesign {
         }
 
         // Rows the concrete needs at the section d/2 beyond the last one.
-        var n = 2                       // item 6: the shear reinforcement is never fewer than two rows
+        var n = 2                       // item 6: "على الأقل الكانات عن صفين" - never fewer than two rows
         var rows = MAX_STUD_ROWS
         while (n <= MAX_STUD_ROWS) {
             val row = at(n)
