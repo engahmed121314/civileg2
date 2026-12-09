@@ -496,7 +496,9 @@ class EngineeringDetailExpansionTest {
     @Test
     fun `ECP footing effective depth follows the bar diameter actually selected`() {
         // d (mean of the two layers) = t - cover - 0.75*dia. The engine must not keep a fixed 10 mm allowance when it steps the diameter up.
-        val res = com.civileg.app.domain.calculations.ecp.ECPFooting().designIsolatedFooting(
+        val res = com.civileg.app.domain.calculations.ecp.ECPFooting()
+            .apply { exposureClass = com.civileg.app.domain.calculations.ecp.EcFootingExposure.SECOND }
+            .designIsolatedFooting(
             fcu = 25.0, fy = 360.0, columnWidth = 300.0, columnDepth = 600.0, axialLoad = 1200.0, momentX = 0.0, momentY = 0.0,
             soilBearingCapacity = 150.0, footingDepth = 600.0,
             loadCombination = com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE,
@@ -504,7 +506,9 @@ class EngineeringDetailExpansionTest {
         )
         val d = Regex("d=([0-9]+) mm").find(res.codeNotes.first { it.contains("d=") && it.startsWith("B=") })!!.groupValues[1].toDouble()
         val dia = res.reinforcement.barDiameter
-        assertTrue("d=$d must not exceed t - cover - 0.75*dia for the displayed dia $dia", d <= 600.0 - 50.0 - 0.75 * dia + 1.0)
+        // The cover is the design's own, from the exposure class entered above: the 50.0 this asserted against was
+        // the app constant the engine no longer uses.
+        assertTrue("d=$d must not exceed t - cover - 0.75*dia for the displayed dia $dia", d <= 600.0 - res.coverMm - 0.75 * dia + 1.0)
         assertTrue("flexure row provides at least the requirement", res.reinforcement.astProvided >= res.reinforcement.astRequired - 1e-6)
     }
 
