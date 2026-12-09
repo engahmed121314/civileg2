@@ -52,6 +52,44 @@ object ColumnSlendernessInputs {
         return missing
     }
 
+    /**
+     * Why the column cannot be designed at all, or null when it can. Pure, so the rule that refuses is testable without a
+     * screen and without the engine.
+     *
+     * Two refusals, both of them a missing governing assumption rather than a warning printed on top of a design:
+     *
+     *  - the bracing condition or the end condition has not been entered. Braced is not a harmless default: on ECP it
+     *    gives He/Ho of 0.80, 0.90 and 1.35 across the three end conditions, against 1.30, 2.30 and 4.00 unbraced. The
+     *    default therefore shortened the effective length, lowered the slenderness ratio and raised the capacity the
+     *    sheet reported, for a column nobody had said was laterally restrained.
+     *  - an unbraced ACI or SBC column. Those two codes are designed here on k = 1.0, the non-sway bound, and this
+     *    engine holds no k for a sway member: k = 1.0 understates He, the slenderness ratio and the magnified moment, so
+     *    the design would rest on the same assumption one step later. A refusal costs the engineer one row of work; a
+     *    k = 1.0 sway design costs him a column.
+     */
+    fun refusal(
+        bracing: com.civileg.app.domain.entities.ColumnBracing?,
+        alpha1: Double?,
+        alpha2: Double?,
+        code: com.civileg.app.domain.entities.DesignCode
+    ): String? {
+        val missing = missingKeys(bracing, alpha1, alpha2)
+        if (missing.isNotEmpty()) {
+            return "The column is not designed until " + missing.joinToString(" and ") {
+                if (it == KEY_BRACING) "the bracing condition (braced / unbraced)"
+                else "the end condition (fixed/fixed, fixed/pinned or pinned/pinned)"
+            } + " is entered: it decides the effective length this design rests on, and no default is taken for it."
+        }
+        if (bracing == com.civileg.app.domain.entities.ColumnBracing.Unbraced &&
+            code != com.civileg.app.domain.entities.DesignCode.ECP
+        ) {
+            return "An unbraced " + code.name + " column is not designed on this page: the effective length needs k for " +
+                "a sway member and this page uses k = 1.0, the non-sway bound. Enter the column as braced if it is " +
+                "laterally restrained, or design it as a frame member."
+        }
+        return null
+    }
+
     /** The engine's bracing input from the page's key, or null when the page has not been told. No default. */
     fun bracingOf(key: String): com.civileg.app.domain.entities.ColumnBracing? =
         when (key) {

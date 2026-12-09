@@ -21,6 +21,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
+import com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
+import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.plan2d.*
 import com.civileg.app.utils.DxfExporter
@@ -164,6 +166,12 @@ private fun parseSpans(s: String): List<Double>? {
     return if (v.all { it > 0.0 }) v else null
 }
 
+private val endConditionChips = listOf(
+    ColumnSlendernessInputs.FIXED_FIXED to R.string.column_end_fixed_fixed,
+    ColumnSlendernessInputs.FIXED_PINNED to R.string.column_end_fixed_pinned,
+    ColumnSlendernessInputs.PINNED_PINNED to R.string.column_end_pinned_pinned
+)
+
 @Composable
 private fun TypeEditor(
     onAddColumn: (ColumnTypeDef) -> Unit,
@@ -179,8 +187,14 @@ private fun TypeEditor(
     var fcu by remember { mutableStateOf("30") }
     var fy by remember { mutableStateOf("400") }
     var code by remember { mutableStateOf(DesignCode.ECP) }
+    // The two inputs a column design cannot be made without. They start unset and are required before a column
+    // type is added: nothing here picks braced or an end condition on the engineer's behalf, because the pair
+    // decides the effective length the design rests on.
+    var bracing by remember { mutableStateOf<ColumnBracing?>(null) }
+    var endCondition by remember { mutableStateOf<String?>(null) }
     var err by remember { mutableStateOf<String?>(null) }
     val errColumn = stringResource(R.string.plan2d_err_column_fields)
+    val errSlenderness = stringResource(R.string.plan2d_err_column_slenderness)
     val errFooting = stringResource(R.string.plan2d_err_footing_fields)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -200,10 +214,43 @@ private fun TypeEditor(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(R.string.column_bracing), style = MaterialTheme.typography.bodySmall)
+            FilterChip(
+                selected = bracing == ColumnBracing.Braced,
+                onClick = { bracing = ColumnBracing.Braced },
+                label = { Text(stringResource(R.string.column_bracing_braced)) }
+            )
+            FilterChip(
+                selected = bracing == ColumnBracing.Unbraced,
+                onClick = { bracing = ColumnBracing.Unbraced },
+                label = { Text(stringResource(R.string.column_bracing_unbraced)) }
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(R.string.column_end_condition), style = MaterialTheme.typography.bodySmall)
+            endConditionChips.forEach { (key, labelRes) ->
+                FilterChip(
+                    selected = endCondition == key,
+                    onClick = { endCondition = key },
+                    label = { Text(stringResource(labelRes)) }
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick = {
                 val v = listOf(b, d, pu, fcu, fy).map { it.toDoubleOrNull() }
+                val alphas = ColumnSlendernessInputs.alphas(endCondition ?: "")
                 if (v.any { it == null || it <= 0.0 }) err = errColumn
-                else { err = null; onAddColumn(ColumnTypeDef(nextColumnId, nextColumnId, v[0]!!, v[1]!!, v[2]!!, v[3]!!, v[4]!!, code)) }
+                else if (bracing == null || alphas == null) err = errSlenderness
+                else {
+                    err = null
+                    onAddColumn(
+                        ColumnTypeDef(
+                            nextColumnId, nextColumnId, v[0]!!, v[1]!!, v[2]!!, v[3]!!, v[4]!!, code,
+                            bracing = bracing, alpha1 = alphas.first, alpha2 = alphas.second
+                        )
+                    )
+                }
             }) { Text(stringResource(R.string.plan2d_add_column_type)) }
             OutlinedButton(onClick = {
                 val v = listOf(b, d, pu, ps, soil, fcu, fy).map { it.toDoubleOrNull() }

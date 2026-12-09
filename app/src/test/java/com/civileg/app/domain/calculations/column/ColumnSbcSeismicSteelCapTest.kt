@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.column
 
 import com.civileg.app.domain.calculations.testCalculatorEngine
+import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -11,7 +12,8 @@ class ColumnSbcSeismicSteelCapTest {
 
     private fun maxArea(code: DesignCode, seismic: Boolean) = engine.designColumn(
         width = 400.0, depth = 400.0, pu = 900.0, mx = 40.0, my = 0.0,
-        fcu = 30.0, fy = 420.0, code = code, isSeismic = seismic, autoIncludeSelfWeight = false
+        fcu = 30.0, fy = 420.0, code = code, isSeismic = seismic, autoIncludeSelfWeight = false,
+        bracing = ColumnBracing.Braced, alpha1 = 1.0, alpha2 = 1.0
     ).maxReinforcementArea
 
     @Test

@@ -117,7 +117,8 @@ class PlanQuantities(private val engine: CalculatorEngine) {
 
     private fun designColumn(t: ColumnTypeDef) = engine.designColumn(
         width = t.widthMm, depth = t.depthMm, pu = t.puKn,
-        fcu = t.fcuMpa, fy = t.fyMpa, code = t.code, clearHeight = t.clearHeightMm
+        fcu = t.fcuMpa, fy = t.fyMpa, code = t.code, clearHeight = t.clearHeightMm,
+        bracing = t.bracing, alpha1 = t.alpha1, alpha2 = t.alpha2
     )
 
     private fun designFooting(t: FootingTypeDef) = engine.calculateFooting(

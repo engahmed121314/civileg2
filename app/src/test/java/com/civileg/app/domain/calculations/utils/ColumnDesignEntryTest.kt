@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 import io.mockk.mockk
 import org.junit.Assert.assertTrue
@@ -31,7 +32,8 @@ class ColumnDesignEntryTest {
     ) = engine.designColumn(
         width = width, depth = depth, pu = pu, mx = mx, my = my,
         fcu = fcu, fy = fy, code = code, clearHeight = clearHeight,
-        horizontalKn = horizontalKn, preferredDiameter = preferredDiameter
+        horizontalKn = horizontalKn, preferredDiameter = preferredDiameter,
+        bracing = ColumnBracing.Braced, alpha1 = 1.0, alpha2 = 1.0
     )
 
     // ── The nine inputs the guard refuses, one test each ──

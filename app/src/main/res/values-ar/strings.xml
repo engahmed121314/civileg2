@@ -3078,6 +3078,7 @@
     <string name="plan2d_f_soil">تحمل التربة كيلو باسكال</string>
     <string name="plan2d_f_fcu">fcu</string>
     <string name="plan2d_f_fy">fy</string>
+    <string name="plan2d_err_column_slenderness">أدخل تقيد الإطار وحالة نهايتي العمود قبل إضافة نوع العمود: الطول الفعال الذي يُصمَّم عليه العمود لا يُفترض افتراضيًا.</string>
     <string name="plan2d_not_confirmed">(لم يتم تأكيد فحص التصميم)</string>
     <string name="plan2d_row_element">%1$s %2$s: خرسانة %3$.3f م3، شدات %4$.2f م2، حديد %5$.1f كجم%6$s</string>
     <string name="plan2d_row_dia">قطر %1$d مم: %2$d سيخ، %3$.1f م، %4$.1f كجم</string>

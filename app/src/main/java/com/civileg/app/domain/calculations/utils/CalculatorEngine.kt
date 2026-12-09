@@ -1267,6 +1267,14 @@ class CalculatorEngine @Inject constructor(
         // passes it on the automatic call as well, so a zero here is a caller that invented one, not an automatic
         // design. Refuse it: in automatic mode the value is otherwise unused, and a zero would be ignored silently.
         InputGuard.positive("preferredDiameter", preferredDiameter)
+        // ── The governing assumption is an input, not a default ──
+        // A null bracing condition used to be computed as braced with He = Ho, which is the unsafe direction: braced
+        // shortens the effective length, lowers the slenderness ratio and raises the capacity the sheet reports. There is
+        // no default here any more. The rule lives in ColumnSlendernessInputs so it is testable without a screen; the
+        // refusal is thrown here, in the engine, because a refusal that lives only in the page leaves every other caller
+        // - PlanQuantities among them - on the braced default. It names what is missing, and it also refuses an unbraced
+        // ACI or SBC column, whose k this engine does not hold.
+        ColumnSlendernessInputs.refusal(bracing, alpha1, alpha2, code)?.let { throw IllegalArgumentException(it) }
 
         // Custom bars: the count and diameter are applied to the engine's own required steel below, so every capacity
         // check uses the chosen steel. The fit rules (ColumnBarFit) are checked by the caller before this point.
@@ -1314,18 +1322,16 @@ class CalculatorEngine @Inject constructor(
         val radiusOfGyration = if (domainCode == DesignCode.ECP) minDimension else minDimension / sqrt(12.0)
         // ECP 6-4-1 (ج): a member whose factored axial load does not exceed 0.04 fcu Ac is not subject to the Table 6-7 / 6-8 limits.
         val ecpLowAxial = domainCode == DesignCode.ECP && puDesign * 1000.0 <= 0.04 * fcu * grossArea
-        // The two ECP inputs, and what is missing when the row cannot be assessed. Decided from what the ENGINE was given,
-        // never from the page state: one source, so the row and the numbers cannot disagree.
-        val slendernessMissingKeys = if (domainCode == DesignCode.ECP)
-            ColumnSlendernessInputs.missingKeys(bracing, alpha1, alpha2) else emptyList()
+        // The two inputs, decided from what the ENGINE was given and never from the page state: one source, so the row and
+        // the numbers cannot disagree. The guard at the top of this function has already refused a missing input, so this
+        // list is empty on every code that reaches here; it is kept because the result carries it to the page, and it is
+        // computed by the same rule that refused rather than assumed empty.
+        val slendernessMissingKeys = ColumnSlendernessInputs.missingKeys(bracing, alpha1, alpha2)
         val slendernessAssessed = slendernessMissingKeys.isEmpty()
-        // A null bracing condition is computed as braced, so a caller that passes nothing keeps today's numbers. The row is
-        // printed on that basis and the warning says, in plain words, that the bracing condition and the end condition were
-        // not entered.
         val bracedAssumed = bracing != ColumnBracing.Unbraced
-        // He from Eq 6-33 (braced) / 6-34 (unbraced), Ho the CLEAR height (6-4-5-1), alpha clamped to 1..10.
-        // Without both inputs the design still runs, on He = Ho: the braced end of the range, and the length this engine
-        // used when bracing was not an input at all. The warning below states that in plain words.
+        // He from Eq 6-33 (braced) / 6-34 (unbraced), Ho the CLEAR height (6-4-5-1), alpha clamped to 1..10. Both inputs
+        // are present: the guard above throws before this line when either is missing, so there is no He = Ho fallback
+        // left to reach.
         val effectiveLengthMm = if (domainCode == DesignCode.ECP && slendernessAssessed) {
             if (bracedAssumed) EcpColumnRules.effectiveLengthBraced(memberLengthMm, alpha1 ?: 10.0, alpha2 ?: 10.0)
             else EcpColumnRules.effectiveLengthUnbraced(memberLengthMm, alpha1 ?: 10.0, alpha2 ?: 10.0)
@@ -1392,6 +1398,10 @@ class CalculatorEngine @Inject constructor(
             // M2 is never below Pu e_min, e_min = max(0.05 t, 20 mm) (Eq 4-11). Applied per entered moment axis; with no moment
             // entered, to the axis across the smaller dimension (the larger lambda).
             val puN = puDesign * 1000.0
+            // t of Eq 6-37a/b is the side in the PLANE OF BENDING: the depth for a moment about X, the width for Y. It is
+            // not the smaller side - a moment about X bends the section across its depth. Using the smaller side for both
+            // axes would read lambda = He/300 instead of He/400 on a 300x400 column and give a design moment of 115.3
+            // instead of 99.0 on the hand case, which is exactly the mistake the shape of this line invites.
             val tx = if (isCircular) width else depth
             val ty = width
             val limitLambda = slendernessLimit   // Table 6-7, from the classifier: the same line for both axes
@@ -1682,7 +1692,7 @@ class CalculatorEngine @Inject constructor(
             if (!axialAssessed) add("ECP 203-2025 4-2-1-3, Eq 4-12-a covers e <= max(0.05t, 20 mm) = ${"%.1f".format(ecpEccentricityLimitMm)} mm. The design e here is ${"%.1f".format(ecpEccentricityMm)} mm, so no axial capacity is derived and the axial capacity row is left out.")
             if (!secondOrderStable) add("UNSTABLE: Pu is not below the elastic buckling load Pcr, so no second-order moment exists. Increase the section; no passing result.")
             if (!withinSecondOrderLimit) add("FAIL: second-order delta=${"%.2f".format(finiteDelta)} exceeds 1.4. SBC 304-CR-18 6.2.6 (ACI 318M-14 6.2.6) limits Mu with second-order effects to 1.4 x the first-order Mu. Increase the section.")
-            if (isSlender && domainCode != DesignCode.ECP) add("Slender column: braced (nonsway) frame assumed with k = 1.0 (6.6.4.4.3); M1/M2 and the sustained-load share are not inputs, so Cm = 1.0 and beta_dns = 1.0 are used (6.6.4.5.2, 6.6.4.4.4b); M2 is not taken below Pu(15 + 0.03h) (6.6.4.5.4).")
+            if (isSlender && domainCode != DesignCode.ECP) add("Slender column: designed as a braced (nonsway) frame, the bracing condition entered on the page, with k = 1.0 (6.6.4.4.3); M1/M2 and the sustained-load share are not inputs, so Cm = 1.0 and beta_dns = 1.0 are used (6.6.4.5.2, 6.6.4.4.4b); M2 is not taken below Pu(15 + 0.03h) (6.6.4.5.4).")
             if (!placement.placed) add("Moment capacity is not computed at the real bar positions: ${placement.reason}")
             else if (!codeConfirmed) add(codeGateNote)
             if (!momentReview.assessed) add("No biaxial moment verdict is reported: the section has no computed moment capacity to compare the demand against.")
