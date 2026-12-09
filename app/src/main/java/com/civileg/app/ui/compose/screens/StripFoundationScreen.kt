@@ -43,10 +43,31 @@ fun StripFoundationScreen(
     viewModel: StripFoundationViewModel = hiltViewModel(),
     onNavigateBack: () -> Unit = {}
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                title = { AppText(stringResource(R.string.strip_title), fontWeight = FontWeight.Bold) },
+                navigationIcon = { IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } }
+            )
+        }
+    ) { padding ->
+        StripFoundationContent(viewModel, snackbarHostState, padding)
+    }
+}
+
+/** The design body. It carries its own form state and draws inside the padding it is given, so the footing
+ *  page can render it under the one top bar instead of opening a second screen with a second back arrow. */
+@Composable
+fun StripFoundationContent(
+    viewModel: StripFoundationViewModel,
+    snackbarHostState: SnackbarHostState,
+    padding: PaddingValues
+) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
     val error by viewModel.error.observeAsState()
-    val snackbarHostState = remember { SnackbarHostState() }
     val failLabel = stringResource(R.string.raft_fail)
     val errFields = stringResource(R.string.strip_err_fields)
     val errColumns = stringResource(R.string.raft_err_columns)
@@ -82,15 +103,6 @@ fun StripFoundationScreen(
     val signature = StripFormParser.signature(currentForm())
     LaunchedEffect(signature) { viewModel.clearResult() }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = { AppText(stringResource(R.string.strip_title), fontWeight = FontWeight.Bold) },
-                navigationIcon = { IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } }
-            )
-        }
-    ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.background)
                 .padding(horizontal = MaterialTheme.dimens.screenHorizontalPadding),
@@ -271,7 +283,6 @@ fun StripFoundationScreen(
             }
             item { Spacer(Modifier.height(32.dp)) }
         }
-    }
 }
 
 

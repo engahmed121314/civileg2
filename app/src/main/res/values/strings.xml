@@ -721,6 +721,8 @@
     <string name="pile_shaft_res">Shaft Resistance</string>
     <string name="pile_end_bearing">End Bearing</string>
     <string name="pile_load_per_pile">Load / Pile</string>
+    <string name="pile_load_average">Average / Pile</string>
+    <string name="pile_load_governing">Governing / Pile</string>
     <string name="pile_group_eff_card">Group Efficiency</string>
     <string name="pile_indiv_cap">Individual Capacity</string>
     <string name="pile_group_cap">Group Capacity</string>
@@ -1393,7 +1395,9 @@
     <string name="footing_type_label">Footing Type</string>
     <string name="footing_column_length_mm">Column Length (mm)</string>
     <string name="footing_column_width_mm">Column Width (mm)</string>
-    <string name="footing_fcu_label">Concrete fcu (MPa)</string>
+    <string name="footing_fcu_label">Concrete cube strength fcu (MPa)</string>
+    <string name="footing_fcu_conversion_hint">conversion, not applied: f\'c = 0.8 × fcu = %1$s MPa</string>
+    <string name="footing_fc_conversion_hint">conversion, not applied: fcu = f\'c ÷ 0.8 = %1$s MPa</string>
     <string name="footing_fy_label">Steel fy (MPa)</string>
     <string name="footing_ps_label">Service Load Ps (kN, unfactored)</string>
     <string name="footing_pu1_label">Axial Load Pu1 (kN)</string>
@@ -1411,6 +1415,7 @@
     <string name="footing_safe_economical">Safe &amp; Economical</string>
     <string name="footing_safe_review">Listed checks passed</string>
     <string name="footing_unsafe_review">UNSAFE - one or more checks failed, review design</string>
+    <string name="footing_verdict_scope_starter">The verdict covers the listed checks only. Column starter details (bars, ties, height) are not defined, so this sheet is not a complete construction drawing.</string>
     <string name="footing_dims">Foundation Dims</string>
     <string name="footing_thickness_label2">Thickness (t) mm</string>
     <string name="footing_drawing_title">Reinforcement Plan</string>
@@ -2360,6 +2365,7 @@
     <string name="qc_reports_engineer_name">Engineer Name</string>
     <string name="qc_reports_company_name">Company Name</string>
     <string name="qc_reports_discipline_drawing_preview">Discipline Drawing Preview</string>
+    <string name="qc_preview_illustrative_reinforcement">Illustrative preview: the reinforcement shown in the drawing is fixed and is not a design</string>
     <string name="qc_reports_exporting">Exporting…</string>
     <string name="qc_reports_export_pdf_btn">Export PDF</string>
     <string name="qc_reports_ncr_export_success">NCR report exported</string>
@@ -2718,8 +2724,12 @@
     <string name="check_flexure">Flexure</string>
     <string name="check_shear">Shear</string>
     <string name="check_one_way_shear">One-Way Shear</string>
+    <!-- Footing minimum thickness row: the two bounds of ECP 203-2025 6-7-1-5, so the page names which one set the thickness. -->
+    <string name="check_min_thickness_floor">Minimum Thickness (ECP 6-7-1-5) - 300 mm floor</string>
+    <string name="check_min_thickness_column">Minimum Thickness (ECP 6-7-1-5) - smaller column dimension</string>
     <string name="check_punching_shear">Punching Shear</string>
     <string name="check_flexure_steel">Flexure Steel</string>
+    <string name="check_reinf_provided_vs_required">Reinforcement Provided vs Required</string>
     <string name="check_strap_beam_shear">Strap Beam Shear</string>
     <string name="check_hoop_tension">Hoop Tension Stress</string>
     <string name="check_uplift">Uplift Safety Factor</string>
@@ -2940,6 +2950,7 @@
     <string name="stp_with_min" formatted="false">with minimum</string>
     <string name="strap_reactions_label">Reactions (R1, R2)</string>
     <string name="strap_design_unsafe">⚠ Design Unsafe - Check dimensions</string>
+    <string name="strap_partial_checks_notice">This design reports %1$d of %2$d checks. %3$d were not performed because the code text they rest on is not held (see the notes); the verdict covers the checks that ran.</string>
     <string name="stp_col_strip_m" formatted="false">Column Strip Moment</string>
     <string name="stp_col_strip_s" formatted="false">Column Strip Steel</string>
     <string name="stp_mid_strip_m" formatted="false">Middle Strip Moment</string>
@@ -3320,7 +3331,7 @@
     <string name="slab_status_accepted">ACCEPTED</string>
     <string name="slab_view_detail">Detail</string>
     <string name="slab_verdict_safe">SAFE</string>
-    <string name="slab_fcu_cleared">fcu %1$s was cleared: the selected code uses f\'c (cylinder). No cube to cylinder conversion is applied, enter f\'c.</string>
+    <string name="slab_fcu_cleared">fcu %1$s was cleared because the selected code works in f\'c (cylinder). There is no cube-to-cylinder conversion, and the value this code works in is f\'c.</string>
     <string name="slab_fc_cleared">f\'c %1$s was cleared: the selected code uses fcu (cube). No cylinder to cube conversion is applied, enter fcu.</string>
     <string name="slab_moment_my">Moment My</string>
     <string name="slab_punching_label">Punching</string>
@@ -3885,4 +3896,5 @@
     <string name="beam_stirrup_branches">%1$d branches</string>
     <string name="steel_anchor_bolt_dia">Bolt diameter (mm)</string>
     <string name="steel_anchor_hole_dia">Hole diameter (mm)</string>
+    <string name="footing_bbs_prelim_app_default">Bar bending schedule: PRELIMINARY. Cutting lengths on the drawing use a 90 deg hook of 12 bar diameters and a bend of 6. App assumption, not a code requirement. Not for fabrication.</string>
 </resources>

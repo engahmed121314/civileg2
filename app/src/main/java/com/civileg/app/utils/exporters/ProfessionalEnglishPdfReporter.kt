@@ -83,7 +83,9 @@ object ProfessionalEnglishPdfReporter {
         val reason: String? = null,
         /** Which way the row passes against [limit]: a minimum-type row prints its limit with the direction. */
         val direction: com.civileg.app.domain.entities.CheckDirection =
-            com.civileg.app.domain.entities.CheckDirection.CAPACITY
+            com.civileg.app.domain.entities.CheckDirection.CAPACITY,
+        /** What a row that ran compared, in words and numbers; printed in the Reason cell instead of a dash. */
+        val basis: String? = null
     )
 
     data class BbsRow(
@@ -718,7 +720,8 @@ object ProfessionalEnglishPdfReporter {
 
     /** The Reason cell's text: the engine's sentence for a check that did not run; an assessed row claims nothing. */
     internal fun safetyReasonLabel(check: SafetyCheck): String =
-        if (check.notAssessed) checkReasonText(check.reason.orEmpty()).ifBlank { NO_REASON_RECORDED } else "---"
+        if (check.notAssessed) checkReasonText(check.reason.orEmpty()).ifBlank { NO_REASON_RECORDED }
+        else check.basis.orEmpty().ifBlank { "---" }
 
     /**
      * The limit cell as printed. A minimum-type row carries its direction in the cell, so the number cannot
@@ -792,7 +795,8 @@ object ProfessionalEnglishPdfReporter {
                 if (bg != null) statusCell.setBackgroundColor(bg)
                 table.addCell(statusCell)
 
-                // The engine's own sentence for why the check did not run. Assessed rows leave the column empty of claim.
+                // The engine's own sentence for why the check did not run; a row that ran prints what it compared, or a dash
+                // when the engine gave no basis. A basis names a clause only where one was read.
                 table.addCell(dataCell(safetyReasonLabel(check), 8f, false, bg, TextAlignment.LEFT))
             }
             document.add(table)
@@ -1175,7 +1179,7 @@ object ProfessionalEnglishPdfReporter {
         calculationNotes: List<String> = emptyList()
     ): File? {
         val convertedChecks = safetyChecks.map {
-            SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational, reason = it.reason, direction = it.direction)
+            SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational, reason = it.reason, direction = it.direction, basis = it.basis)
         }
 
         // Determine report type from designType string
