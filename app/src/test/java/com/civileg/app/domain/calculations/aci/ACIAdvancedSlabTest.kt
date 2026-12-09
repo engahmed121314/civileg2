@@ -176,8 +176,35 @@ class ACIAdvancedSlabTest {
             totalThickness = 300.0, ribWidth = 120.0, ribSpacing = 500.0,
             blockWidth = 400.0, blockHeight = 200.0, span = 6.0, supportConditions = supportConditions
         )
-        val f = engine.designSlab(hordi, 30.0, 400.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE).flexureResult
-        assertEquals("steel per rib for a 6 m span on a 300 mm ribbed slab", 252.6, f.requiredReinforcement, 1.0)
+        val r = engine.designSlab(hordi, 30.0, 400.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE)
+        val f = r.flexureResult
+        // Hand check. Loads: dead 6.0 + live 3.0 at the ACI factor 1.4 -> wu = 12.6 kN/m2; per rib 12.6 x 0.5 = 6.3 kN/m.
+        // Mu = 6.3 x 6.0^2 / 10 = 22.68 kN.m per rib. f'c = 0.8 x 30 = 24 MPa, fy 400, phi 0.90, bw 120 mm.
+        // Bar and depth are resolved together. The chooser takes the smallest diameter whose bars fit ONE row in the
+        //   120 mm rib at 25.2.1 clear spacing (2 fit per row at 27 mm clear for every diameter up to phi20), then
+        //   d = 300 - 20 - db/2. 4 phi10 = 314.2 mm2 would carry the steel but needs two rows, and this page measures
+        //   d to one layer, so phi10 is out; 3 phi12 also needs two rows; 2 phi14 = 307.9 mm2 fits one row.
+        //   d = 300 - 20 - 14/2 = 273 mm.
+        // Rn = 22.68e6 / (0.90 x 120 x 273^2) = 2.8177 MPa; 2 Rn / (0.85 f'c) = 5.6354 / 20.4 = 0.27625;
+        //   rho = (0.85 x 24 / 400) (1 - sqrt(1 - 0.27625)) = 0.051 x 0.149262 = 0.0076124;
+        //   As = 0.0076124 x 120 x 273 = 249.4 mm2 per rib.
+        // Floor: rho_min = max(0.0018, 0.25 sqrt(24)/400 = 0.0030619) -> max(0.0030619 x 120 x 273 = 100.3,
+        //   0.0015 x 120 x 300 = 54.0) = 100.3, so flexure governs and not the floor.
+        // The check this replaces said 252.6 on a fixed d = 270, which is cover 20 + half a phi20: a bar this rib never
+        //   gets. On the bar it does get, phi14, the rib carries 249.4 mm2 at d = 273.
+        // What the hand check sits on. ACI 1.4D and 1.2D + 1.6L are being read as a real pair across the app right
+        // now; this engine still applies one averaged factor, 1.4 (D + L) = 12.6 here, and 6.3 kN/m per rib follows.
+        // When the combination lands this fails first and names the load, instead of the As assertion failing and
+        // sending the next reader into the flexure formula after a bug that is not there.
+        assertTrue("the engine's factored load is wu = 1.4 (D + L) = 12.6 kN/m2 today", r.codeNotes.any { it.contains("= 12.6 kN/m") })
+        assertTrue("and the rib demand that follows: Mu = 6.3 x 6.0^2 / 10 = 22.7 kN.m per rib", f.codeNotes.any { it.contains("Mu/rib = 22.7 kN.m") })
+        // And which rule decided: 100.3 mm2 is the 7.6.1.1 floor at this depth (rho_min 0.0030619 x 120 x 273). If a
+        // load change ever drops the demand that far, this says the floor took over rather than leaving the As number
+        // to change its meaning silently.
+        assertTrue("the 7.6.1.1 floor (100.3 mm2) did not decide the steel, flexure did", f.requiredReinforcement > 101.0)
+        assertEquals("steel per rib for a 6 m span on a 300 mm ribbed slab", 249.4, f.requiredReinforcement, 0.5)
+        assertEquals("the rib bar the depth is formed on", 14.0, f.barDiameter, 0.0)
+        assertTrue("and it fits the 120 mm rib in one row", f.codeNotes.any { it.contains("2 dia 14: one row of 2") })
         assertTrue("and the section must not be designed as a 6 mm span", f.utilizationRatio < 1.0)
     }
 }
