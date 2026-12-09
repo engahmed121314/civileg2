@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.Locale
@@ -123,7 +124,28 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             }
         }
         rule.waitForIdle()
+        // Asking for the keyboard to go is not the same as it being gone: hideSoftInputFromWindow returns
+        // at once and the IME animates out over the next frames, so the next capture can still photograph
+        // it over the page. Run 48416168920 did: the keypad was up, the walk never got past it, and the
+        // case was recorded as "card not on this screen" for a card that was there.
+        val deadline = System.currentTimeMillis() + 3000
+        while (System.currentTimeMillis() < deadline) {
+            if (!imeVisible()) return
+            runCatching { Espresso.closeSoftKeyboard() }
+            rule.waitForIdle()
+            android.os.SystemClock.sleep(120)
+        }
     }
+
+    /**
+     * True while the input method window is up. It resizes the app window, so a capture taken with it up is
+     * short of the page however far the walk scrolls: the swipes end inside the keyboard, not in the page.
+     */
+    private fun imeVisible(): Boolean = runCatching {
+        val insets = rule.activity.window.decorView.rootWindowInsets ?: return@runCatching false
+        if (android.os.Build.VERSION.SDK_INT >= 30) insets.isVisible(android.view.WindowInsets.Type.ime())
+        else insets.systemWindowInsetBottom > 0
+    }.getOrDefault(false)
 
     /** After an export the viewer/chooser can cover the app; press Back until the compose hierarchy is there again. */
     fun heal() {
@@ -201,6 +223,9 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * dump reported it missing on a screen that showed it. Swipe until the visible text stops changing.
      */
     fun toTop() {
+        // Every capture in this kit goes through here or through dump(), and a swipe with the keyboard up
+        // scrolls the keyboard rather than the page. Dismiss it before the walk, not after it.
+        hideKeyboard()
         var last: Set<String>? = null
         for (i in 0 until 60) {
             runCatching {
@@ -283,6 +308,22 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     fun shotCard(name: String, anchor: SemanticsMatcher) {
         val before = lastShotHash
         if (!runCatching { scrollTo(anchor); true }.getOrDefault(false)) {
+            // A card that was not reached is not a card that is not there. When the capture stopped short -
+            // the keyboard still up, the page still moving under the last place the walk reached - the note
+            // must say so, because "not on this screen" sent the next reader hunting a defect that did not
+            // exist in run 48416168920 and would one day hide a card that really is missing.
+            val ime = imeVisible()
+            val here = screenTexts()
+            smallUp(); rule.waitForIdle()
+            val moved = screenTexts() != here
+            if (ime || moved) {
+                val why = if (ime) "the soft keyboard was still up over the page"
+                          else "the page still had more below the last place the search reached"
+                failures += "CAPTURE $name: the card was not reached and the capture stopped short: " + why +
+                    ". That is a truncated capture, not a page without the card."
+                noteOnly(name, "capture stopped short, the card was not reached: " + why + ". Not a finding about the page, and no frame is written for it.")
+                return
+            }
             // The card is not on this screen. A frame here would be the form again, and a frame that
             // repeats another viewport reads as evidence for a card that was never drawn, so the note
             // is the whole finding.
@@ -368,6 +409,10 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         }
         rule.waitForIdle()
         sample()
+        // A dump is a claim that this is what the page holds, so it is only written when the walk covered
+        // the page. Run 48416168920 wrote "card not on this screen" for a card that was there: the soft
+        // keyboard was up, the walk could not get past it, and the dump stopped at the keyboard's top edge.
+        assertCaptureComplete(name)
         // Leave the page at the top: the next case's dump must not start from the bottom.
         toTop()
         // Page order, top to bottom then left to right. A set of strings could not say which value sat under
@@ -416,6 +461,36 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             for (t in texts) if (t.isNotBlank()) rows.add(t to b?.let { Pair(offset + it.top, it.left) })
         }
         return rows
+    }
+
+    /** Where the page is scrolled to, and how far it can go, in the scroll container's own units. */
+    private fun scrollRange(): Pair<Float, Float> = runCatching {
+        val range = rule.onAllNodes(hasScrollAction())[0].fetchSemanticsNode()
+            .config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+        (range?.value?.invoke() ?: 0f) to (range?.maxValue?.invoke() ?: 0f)
+    }.getOrDefault(0f to 0f)
+
+    /**
+     * Fails the case when a capture did not cover the page.
+     *
+     * A dump that stops short is not a page with less on it, and a note that says a card is absent when the
+     * walk never reached it is worse than no artifact at all: it is a claim about the harness wearing the
+     * words of a claim about the app. The page is at its end when a further swipe leaves the composed text
+     * unchanged; if it still moves, or the keyboard is up over it, the capture is truncated and the case
+     * says so in those words.
+     */
+    private fun assertCaptureComplete(name: String) {
+        val ime = imeVisible()
+        val before = screenTexts()
+        smallUp(); rule.waitForIdle()
+        val moved = screenTexts() != before
+        val (value, maxValue) = scrollRange()
+        if (ime || moved) {
+            val why = if (ime) "the soft keyboard was still up over the page"
+                      else "a swipe at the end still moved the page (offset " + value.toInt() + " of " + maxValue.toInt() + ")"
+            failures += "CAPTURE $name: truncated, the walk did not reach the end of the page: " + why +
+                ". A text missing from this dump is not evidence that the page omits it."
+        }
     }
 
     /** Texts currently composed, without scrolling. */
