@@ -713,9 +713,9 @@ object RebarCalculator {
      * would give, which makes the width larger, so the tool errs towards reporting a crack rather
      * than towards passing one. The note on the result says so.
      *
-     * fs is capped when a cap is supplied. The print points at Table 1-1 for that limit, and the
-     * table is not in the copy held for this build, so with no cap the width is computed from the
-     * service stress itself and the result carries the reason the cap was not applied.
+     * fs is capped when a cap is supplied. The code points at Table (م1-1) in the Elastic Method
+     * appendix for the grade's allowable working stress, so with no cap the width is computed from
+     * the service stress itself and the result carries the reason the cap was not applied.
      */
     fun crackWidth(
         steelStress: Double,

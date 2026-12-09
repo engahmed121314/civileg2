@@ -133,10 +133,12 @@ object EcpcCrackWidth {
     )
 
     /**
-     * Said on the row when the print's limit on fs could not be applied. The print requires fs not to
-     * exceed a value given in Table 1-1, and that table is not in the copy of ECP 203 held for this
-     * build, so no value is known here and none is invented. The sentence itself lives in the string
-     * resources, so the row exists in both languages.
+     * Said on the row when the code's limit on fs was not applied. The code requires fs not to exceed
+     * the allowable working stress for the steel grade, which the Elastic Method appendix prints as
+     * Table (م1-1): 140, 200, 220 and 230 MPa for grades 24, 35, 40 and 42, the same for every
+     * concrete class in the table. A grade the table does not list has no printed allowable stress,
+     * and none may be interpolated for it. The sentence itself lives in the string resources, so the
+     * row exists in both languages.
      */
     enum class CapNote {
         NOT_IN_PRINT,
@@ -196,9 +198,10 @@ object EcpcCrackWidth {
         /** fs: steel stress in service, MPa. Capped at [steelStressCapMpa] before use. */
         val steelStressMpa: Double,
         /**
-         * The print's limit on fs, MPa, when the caller holds it. Optional: the print points at
-         * Table 1-1 for this value, and that table is not in the copy held for this build, so no
-         * value is known here and none is invented.
+         * The code's limit on fs, MPa, when the caller holds it. Optional: the code points at
+         * Table (م1-1) in the Elastic Method appendix for the grade's allowable working stress, so a
+         * caller that holds the grade's value passes it here; when none is passed the width is
+         * computed from the service stress itself and the result carries [CapNote.NOT_IN_PRINT].
          */
         val steelStressCapMpa: Double? = null,
         /** fsr: steel stress at the cracking moment, MPa. */

@@ -1378,7 +1378,7 @@
     <string name="rebar_exposure_section">قسم التعرض</string>
     <string name="rebar_crack_needs_input">فحص اتساع الشرخ يحتاج مدخلًا غير متاح في هذه الشاشة</string>
     <string name="rebar_crack_exceeds">يتجاوز الحد</string>
-    <string name="rebar_crack_cap_not_in_print">يشترط الكود ألا يتجاوز f_s القيمة الواردة في جدول (1-1). هذا الجدول غير موجود في نسخة ECP 203 المتاحة لهذا الإصدار، لذلك لم يتم تطبيق قيمة حد.</string>
+    <string name="rebar_crack_cap_not_in_print">يشترط الكود ألا يتجاوز f_s إجهاد التشغيل المسموح به لرتبة الصلب في جدول (م1-1) بالملحق الأول (طريقة المرونة). لا يطبق هذا السطر حد الكود على f_s، لذلك يُحسب عرض الشرخ أعلاه من إجهاد التشغيل الكامل.</string>
     <string name="rebar_limiting_wk">حد Wk (مم)</string>
     <string name="rebar_calc_crack">حساب الشرخ</string>
     <string name="rebar_mean_strain">الانفعال المتوسط</string>

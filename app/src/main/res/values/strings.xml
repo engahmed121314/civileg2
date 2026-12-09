@@ -1383,7 +1383,7 @@
     <string name="rebar_exposure_section">Exposure Section</string>
     <string name="rebar_crack_needs_input">Crack width needs an input this screen does not hold</string>
     <string name="rebar_crack_exceeds">Exceeds the limit</string>
-    <string name="rebar_crack_cap_not_in_print">The code requires f_s not to exceed a value given in Table 1-1. That table is not present in the copy of ECP 203 held for this build, so no limit value could be applied.</string>
+    <string name="rebar_crack_cap_not_in_print">The code limits f_s to the allowable working stress for the steel grade, given in Table (م1-1) of the Elastic Method appendix. This row does not apply that limit, so the width above is computed from the full service stress.</string>
     <string name="rebar_limiting_wk">Limit Wk (mm)</string>
     <string name="rebar_calc_crack">Calculate Crack</string>
     <string name="rebar_mean_strain">Mean Strain</string>
