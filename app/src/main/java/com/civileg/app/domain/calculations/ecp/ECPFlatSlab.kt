@@ -538,7 +538,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val overallSafe = !knownFail && applicable && !item3bOpen
         // Each part is written once: the same sentence is the reason on the row it belongs to, so the row and the
         // result-level sentence cannot drift apart.
-        val ddmReason = if (!applicable) fsT("الطريقة التجريبية (ECP 203-2025 6-2-5-5-a) غير قابلة للتطبيق (", "the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (") + notApplicableReasons.joinToString(", ") + fsT("); لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "); strip moments, flexure and deflection are not computed") else null
+        val ddmReason = if (!applicable) fsT("الطريقة التجريبية (ECP 6-2-5-5-a) غير قابلة للتطبيق (", "the empirical method (ECP 6-2-5-5-a) does not apply (") + notApplicableReasons.joinToString(", ") + fsT("); لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "); strip moments, flexure and deflection are not computed") else null
         val item3bReason = if (item3bOpen) fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14) لم يُحسب (البند 3-ب)", "the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed") else null
         val naParts = mutableListOf<String>()
         if (ddmReason != null) naParts.add(ddmReason)
