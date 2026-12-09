@@ -135,7 +135,13 @@ data class FootingDesignResult(
     val assessmentIncomplete: List<String> = emptyList(),
     /** The design code this result was computed under, set by the engine that computed it and never by a
      *  screen selection: a drawing or a report reads this field instead of being told the code by its caller. */
-    val code: DesignCode
+    val code: DesignCode,
+    /**
+     * The cover this design was computed at, mm: what the effective depth, the bar lengths as placed, the schedule,
+     * the BBS and the DXF all have to net from. 0 = the engine does not report one, and a sheet must print that gap
+     * rather than net from a constant of its own.
+     */
+    val coverMm: Double = 0.0
 )
 
 enum class FootingDirection { SHORT, LONG }

@@ -12,6 +12,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.FootingDesign
 import com.civileg.app.domain.calculations.ecp.CombinedFootingResult
 import com.civileg.app.domain.calculations.ecp.ECPCombinedFooting
+import com.civileg.app.domain.calculations.ecp.EcFootingExposure
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.entities.LoadCombination
@@ -38,7 +39,8 @@ data class CombinedFootingUiState(
     // Materials
     val fcu: String = "25",                // MPa
     val fy: String = "360",                // MPa
-    val cover: String = "75",              // mm
+    /** The exposure condition the cover comes from. Null until entered: the engine refuses rather than assume one. */
+    val exposureClass: EcFootingExposure? = null,
     // Code
     val designCode: String = "ECP",
     // Results
@@ -82,7 +84,7 @@ class CombinedFootingViewModel @Inject constructor(
         footingThickness: String? = null,
         fcu: String? = null,
         fy: String? = null,
-        cover: String? = null
+        exposureClass: EcFootingExposure? = null
     ) {
         _uiState.update {
             it.copy(
@@ -97,7 +99,7 @@ class CombinedFootingViewModel @Inject constructor(
                 footingThickness = footingThickness ?: it.footingThickness,
                 fcu = fcu ?: it.fcu,
                 fy = fy ?: it.fy,
-                cover = cover ?: it.cover
+                exposureClass = exposureClass ?: it.exposureClass
             )
         }
     }
@@ -134,6 +136,7 @@ class CombinedFootingViewModel @Inject constructor(
                     "ECP" -> {
                         // Use specialized ECP combined footing engine
                         val designer: ECPCombinedFooting = CalculationFactory.getECPCombinedFootingSpecialized()
+                            .apply { exposureClass = state.exposureClass }
                         val result = designer.design(
                             p1 = p1,
                             p2 = p2,
@@ -205,7 +208,8 @@ class CombinedFootingViewModel @Inject constructor(
                     "Footing Thickness" to "${state.footingThickness} mm",
                     "f'cu" to "${state.fcu} MPa",
                     "fy" to "${state.fy} MPa",
-                    "Cover" to "${state.cover} mm",
+                    "Cover" to (state.result?.takeIf { it.coverMm > 0.0 }?.let { "${it.coverMm} mm (${it.coverGoverning})" }
+                        ?: "not reported by this design"),
                     "Excavation Depth" to "$excavationDepthM m",
                     "Working Space" to "$workingSpaceM m",
                     "Blinding Thickness" to "$blindingThicknessM m",

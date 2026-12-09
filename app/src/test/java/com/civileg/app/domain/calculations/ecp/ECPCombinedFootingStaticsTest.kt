@@ -6,7 +6,7 @@ import org.junit.Test
 
 /** Combined footing: footing centred on the resultant (no spurious eccentricity), strip shear/moment analysis. */
 class ECPCombinedFootingStaticsTest {
-    private val engine = ECPCombinedFooting()
+    private val engine = ECPCombinedFooting().apply { exposureClass = EcFootingExposure.SECOND }
 
     private fun run(p1: Double, p2: Double, dist: Double = 4000.0, t: Double = 700.0) = engine.design(
         p1 = p1, p2 = p2, col1Width = 400.0, col1Depth = 400.0, col2Width = 400.0, col2Depth = 400.0,

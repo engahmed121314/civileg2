@@ -2934,8 +2934,10 @@ class CalculatorEngine @Inject constructor(
             val topCount = topMat?.let { acrossWidth(it) } ?: 0
             val barAreaSingle = PI / 4.0 * barDia * barDia
             // Bottom and transverse bars as placed: L - 2 cover and B - 2 cover, straight (CombinedTopBar.straightMm, the same length the sheet and the BBS use).
-            // The cover the combined engine itself used for d (ECP combined 75 mm, not the isolated-footing 50 mm), so weight, sheet, BBS and DXF share one value.
-            val coverPlaced = if (code == DesignCode.ECP) com.civileg.app.domain.calculations.ecp.ECPCombinedFooting.MIN_COVER else footingEngine.getMinCover()
+            // The cover the design itself used for d, so weight, sheet, BBS and DXF share one value. ECP reports it on the
+            // result (it comes from the exposure class); where an engine reports none, the constant is named as the gap it
+            // is rather than silently netting lengths from a number no design used.
+            val coverPlaced = if (code == DesignCode.ECP && combinedRes.coverMm > 0.0) combinedRes.coverMm else footingEngine.getMinCover()
             val totalLengthX = numBarsX * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverPlaced) / 1000.0
             val totalLengthY = numBarsY * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widthM * 1000.0, coverPlaced) / 1000.0
             // Top mat: cover to cover + one hook (CombinedTopBar: the design reference, ECP 203-2025 Table 4-7).

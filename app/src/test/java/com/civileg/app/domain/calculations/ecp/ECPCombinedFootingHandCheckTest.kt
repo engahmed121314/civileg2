@@ -19,7 +19,7 @@ import org.junit.Test
  *   spacing across the width = (2300 - 2*75) / (20 - 1) = 2150/19 = 113.2 mm centre to centre (the layout number, not 1000/20 = 50)
  */
 class ECPCombinedFootingHandCheckTest {
-    private val r = ECPCombinedFooting().design(
+    private val r = ECPCombinedFooting().apply { exposureClass = EcFootingExposure.SECOND }.design(
         1500.0, 1800.0, 400.0, 500.0, 400.0, 500.0, 4000.0, 200.0, 500.0, 25.0, 360.0
     )
 

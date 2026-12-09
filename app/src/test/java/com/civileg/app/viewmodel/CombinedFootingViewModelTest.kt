@@ -36,7 +36,10 @@ class CombinedFootingViewModelTest {
 
     @Before
     fun setUp() {
+        // The combined engine reads its cover from the exposure class and refuses without one; these tests were
+        // written against a 75 mm constant, so they enter the ordinary class explicitly.
         ecpCombinedFooting = CalculationFactory.getECPCombinedFootingSpecialized()
+            .apply { exposureClass = com.civileg.app.domain.calculations.ecp.EcFootingExposure.SECOND }
         aciFootingDesign = CalculationFactory.getCombinedFootingDesign(DesignCode.ACI)
     }
 

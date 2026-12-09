@@ -286,7 +286,8 @@ class ECPFooting : FootingDesign {
                 && reinfX.isSafe
                 && reinfY.isSafe,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            coverMm = cover
         )
     }
 
@@ -487,7 +488,9 @@ class ECPFooting : FootingDesign {
         InputGuard.positive("columnDepth", columnDepth)
 
         val factor = loadCombination.getFactorForCode(DesignCode.ECP)
-        val r = ECPCombinedFooting().design(
+        // The same exposure class the isolated design reads, so one footing page has one cover: the combined
+        // engine resolves it from the two tables and refuses when it is not entered, rather than assuming one.
+        val r = ECPCombinedFooting().apply { exposureClass = this@ECPFooting.exposureClass }.design(
             // Factored in, recovered as service inside the engine (serviceLoadFactor = factor). Never factored twice.
             p1 = axialLoad1,
             p2 = axialLoad2,
@@ -569,11 +572,11 @@ class ECPFooting : FootingDesign {
             String.format("Bottom: %s, Top: %s, Transverse: %s", r.longBottomBars, r.longTopBars, r.transBottomBars),
             String.format("One-way shear Vu=%.1f kN vs Vc=%.1f kN", r.oneWayShearVu, r.oneWayShearVc),
             // What the printed spacing rests on, stated where the number is. The band the selector holds (100 to 200 mm)
-            // is the engine's own and carries no clause, and the cover is an app value: the note says both rather than
-            // letting a bare number read as if a clause had set it.
+            // is the engine's own and carries no clause; the cover is the code's, from the exposure class, and the
+            // table that set it is named here rather than left to the sheet reader to assume.
             if (r.longBottomBarSpacing > 0.0) String.format(
-                "Bottom steel %s at %.1f mm centres: the spacing is the layout this design determines across the footing width at the %.0f mm cover the engine assumes, an app value for which no ECP 203 footing-cover clause is held. The selector's 100 to 200 mm band is the engine's own and carries no clause.",
-                r.longBottomBars, r.longBottomBarSpacing, ECPCombinedFooting.MIN_COVER
+                "Bottom steel %s at %.1f mm centres: the spacing is the layout this design determines across the footing width at the %.0f mm cover the design used, from the exposure class (%s). The selector's 100 to 200 mm band is the engine's own and carries no clause.",
+                r.longBottomBars, r.longBottomBarSpacing, r.coverMm, r.coverGoverning
             ) else null
         )
 
@@ -602,6 +605,7 @@ class ECPFooting : FootingDesign {
             isSafe = r.isSafe,
             warnings = r.warnings,
             codeNotes = codeNotes,
+            coverMm = r.coverMm,
             topReinforcement = reinfTop,
             transverseReinforcement = listOf(reinfTrans),
             assessmentIncomplete = r.assessmentIncomplete

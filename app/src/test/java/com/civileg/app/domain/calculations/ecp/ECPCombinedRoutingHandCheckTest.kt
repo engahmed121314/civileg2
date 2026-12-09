@@ -62,7 +62,7 @@ class ECPCombinedRoutingHandCheckTest {
 
     @Test fun routingMatchesDirectEngineCall() {
         // The facade hands factored loads to the engine unchanged: it must reproduce the direct call exactly.
-        val direct = ECPCombinedFooting().design(
+        val direct = ECPCombinedFooting().apply { exposureClass = EcFootingExposure.SECOND }.design(
             p1 = 2400.0 * 1.5, p2 = 1600.0 * 1.5,
             col1Width = 400.0, col1Depth = 400.0, col2Width = 400.0, col2Depth = 400.0,
             distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0,
