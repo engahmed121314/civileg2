@@ -3615,6 +3615,8 @@
     <string name="raft_soil_bearing">تحمل التربة</string>
     <string name="raft_contact">التلامس مع التربة (q min >= 0)</string>
     <string name="raft_min_thickness">السمك الأدنى</string>
+    <string name="raft_thickness_basis_passes">كما أُدخل؛ قص الاختراق وقص اتجاه واحد يجتازان عند هذا السمك</string>
+    <string name="raft_thickness_basis_fails">كما أُدخل؛ %1$s لا يجتاز عند هذا السمك</string>
     <string name="raft_concrete_volume">حجم الخرسانة</string>
     <string name="raft_steel_weight">وزن الحديد (تقدير)</string>
     <string name="raft_punching">قص الاختراق</string>
