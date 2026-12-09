@@ -85,9 +85,12 @@ class ShearWallFlexureTest {
         val input = ShearWallInput(wallType = WallType.ORDINARY, wallLength = 4000.0, wallThickness = 300.0)
         val xs = engine.layersFor(input).map { it.first }.sorted()
         for (i in xs.indices) assertEquals(4000.0 - xs[xs.size - 1 - i], xs[i], 1e-6)
-        // 16 positions per curtain (see ShearWallLayoutTest), two curtains of 16 mm bars
+        // 16 positions per curtain (see ShearWallLayoutTest), two curtains of 14 mm bars. Table 6-14's own rows give a
+        // total of 0.40 % (4800 mm2 on 4000 x 300), which is 600 mm2 per metre per face; 14 mm @ 250 = 615.8 clears it
+        // and 12 mm @ 250 = 452.4 does not, so 14 mm is the bar the layout picks. 32 x 153.94 = 4926.02 mm2.
+        // The bar is the app's selection; the 0.40 % floor is the code's.
         assertEquals(16, xs.size)
-        assertEquals(16 * 2 * Math.PI * 256.0 / 4.0, engine.layersFor(input).sumOf { it.second }, 1e-6)
+        assertEquals(16 * 2 * Math.PI * 196.0 / 4.0, engine.layersFor(input).sumOf { it.second }, 1e-6)
     }
 
     @Test

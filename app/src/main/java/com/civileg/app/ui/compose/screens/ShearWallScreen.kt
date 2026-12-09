@@ -87,6 +87,12 @@ fun ShearWallScreen(
             )
         }
     ) { padding ->
+        // Hoisted out of the LazyColumn's item scope on purpose: `remember` is @Composable and the item
+        // blocks are LazyListScope, which is not a composable context. The value and the guard below are
+        // unchanged; only the place it is computed moved.
+        val codeNotesAr = remember(uiState.result?.codeNotes) {
+            ShearWallNoteArabic.notes(uiState.result?.codeNotes.orEmpty())
+        }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -486,7 +492,6 @@ fun ShearWallScreen(
 
                 // Code Notes: the engine notes are English because the same engines feed the exports, so the
                 // page shows the worded ones and a line nobody has worded yet is caught by the coverage test.
-                val codeNotesAr = remember(result.codeNotes) { ShearWallNoteArabic.notes(result.codeNotes) }
                 if (codeNotesAr.isNotEmpty()) {
                     item { DesignSectionHeader("Code Notes", Icons.Outlined.Description) }
 
