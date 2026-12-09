@@ -43,14 +43,11 @@ import com.civileg.app.domain.calculations.utils.FlatSlabDetailing
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalFlatSlabDrawing
+import com.civileg.app.ui.compose.components.drawings.DxfSheetView
 import com.civileg.app.ui.compose.components.drawings.flatSlabDrawingSummary
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.FlatSlabViewModel
-import com.civileg.app.utils.ComposeDrawingCaptureUtil
-import com.civileg.app.utils.captureToAndroidBitmap
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
-import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.compose.components.localizedCheckName
@@ -60,18 +57,16 @@ import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 
+/** Index of the Sheet view in the drawing row: the drawing the DXF and PDF exports write. */
+private const val FLAT_SLAB_SHEET_VIEW_MODE = 5
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FlatSlabScreen(
     viewModel: FlatSlabViewModel = hiltViewModel(),
     onNavigateBack: () -> Unit = {}
 ) {
-    val pdfCaptureLayer = ComposeDrawingCaptureUtil.rememberDrawingCaptureLayer()
-    val scope = rememberCoroutineScope()
-    val density = LocalDensity.current
     val config = LocalConfiguration.current
-    val screenWidthPx = (config.screenWidthDp * density.density).toInt()
-    val screenHeightPx = (config.screenHeightDp * density.density).toInt()
 
     val context = LocalContext.current
 
@@ -660,7 +655,7 @@ item {
 
                     // Drawing
                     item {
-                        var selectedViewMode by remember { mutableStateOf(0) }
+                        var selectedViewMode by remember { mutableStateOf(FLAT_SLAB_SHEET_VIEW_MODE) }
                         val drawingHeight = if (config.smallestScreenWidthDp >= 600) 580 else 480
                         val flatSlabBbsEntries = remember(res, designCode) {
                             runCatching {
@@ -681,11 +676,17 @@ item {
                             title = stringResource(R.string.fs_title),
                             subtitle = stringResource(R.string.fs_panel_plan_subtitle),
                             drawingHeightDp = drawingHeight,
-                            viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.fs_view_sec_a), stringResource(R.string.fs_view_sec_b), stringResource(R.string.fs_view_bbs)),
+                            viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.fs_view_sec_a), stringResource(R.string.fs_view_sec_b), stringResource(R.string.fs_view_bbs), stringResource(R.string.fs_view_sheet)),
                             selectedViewMode = selectedViewMode,
                             onViewModeChanged = { selectedViewMode = it },
                             drawingContent = {
-                                ProfessionalFlatSlabDrawing(
+                                // The Sheet view is the drawing the DXF and PDF exports write, rendered by the same
+                                // vector code: what he sees here is what leaves the office. The other five modes
+                                // are the interactive card, one tap away.
+                                val sheet = remember(res, designCode) { viewModel.buildDxfDrawing() }
+                                if (selectedViewMode == FLAT_SLAB_SHEET_VIEW_MODE && sheet != null) {
+                                    DxfSheetView(sheet, Modifier.fillMaxSize())
+                                } else ProfessionalFlatSlabDrawing(
                                     lx = lx.toDoubleOrNull() ?: 6.0,
                                     ly = ly.toDoubleOrNull() ?: 7.5,
                                     slabThickness = slabThickness.toDoubleOrNull() ?: 250.0,
@@ -703,7 +704,7 @@ item {
                                     isSafe = res.isSafe, notAssessed = res.notAssessedReason != null, panelType = panelType,
                                     designCode = runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP),
                                     bbsEntries = flatSlabBbsEntries,
-                                    viewMode = selectedViewMode,
+                                    viewMode = if (selectedViewMode == FLAT_SLAB_SHEET_VIEW_MODE) 0 else selectedViewMode,
                                     resultSummary = flatSlabDrawingSummary(res, runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP)).let { sm ->
                                         // On the sheet, STEEL reads as the scheduled total so it matches the BBS
                                         // table beside it and the PDF BOQ. When the schedule is withheld the
@@ -716,56 +717,9 @@ item {
                         )
                     }
 
-                    // Invisible capture layer for PDF export
-                    item {
-                        val flatSlabBbsEntries = remember(res, designCode) {
-                            runCatching {
-                                BbsGenerator.generateFlatSlabBbs(
-                                    "FS1", res,
-                                    (lx.toDoubleOrNull() ?: 6.0) * 1000.0, (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
-                                    clearCover.toDoubleOrNull() ?: 25.0,
-                                    columnWidth.toDoubleOrNull() ?: 400.0, columnDepth.toDoubleOrNull() ?: 400.0,
-                                    showDropInputs && (dropThickness.toDoubleOrNull() ?: 0.0) > 0.0,
-                                    sourceSupported = designCode == "ECP",
-                                    lapContext = slabLapContext
-                                )
-                            }.getOrDefault(emptyList())
-                        }
-                        ComposeDrawingCaptureUtil.DrawingCaptureArea(
-                            captureLayer = pdfCaptureLayer,
-                            widthPx = screenWidthPx,
-                            heightPx = screenHeightPx
-                        ) {
-                            Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                                ProfessionalFlatSlabDrawing(
-                                    lx = lx.toDoubleOrNull() ?: 6.0,
-                                    ly = ly.toDoubleOrNull() ?: 7.5,
-                                    slabThickness = slabThickness.toDoubleOrNull() ?: 250.0,
-                                    columnWidth = columnWidth.toDoubleOrNull() ?: 400.0,
-                                    columnDepth = columnDepth.toDoubleOrNull() ?: 400.0,
-                                    dropSizeX = if (showDropInputs) (dropSizeX.toDoubleOrNull() ?: 0.0) else 0.0,
-                                    dropSizeY = if (showDropInputs) (dropSizeY.toDoubleOrNull() ?: 0.0) else 0.0,
-                                    colStripWidthX = res.columnStripWidthX,
-                                    colStripWidthY = res.columnStripWidthY,
-                                    punchingPerimeter = res.punchingPerimeter,
-                                    colTopRebar = res.columnStripTopRebar,
-                                    colBotRebar = res.columnStripBotRebar,
-                                    midTopRebar = res.middleStripTopRebar,
-                                    midBotRebar = res.middleStripBotRebar,
-                                    isSafe = res.isSafe, notAssessed = res.notAssessedReason != null, panelType = panelType,
-                                    designCode = runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP),
-                                    bbsEntries = flatSlabBbsEntries,
-                                    resultSummary = flatSlabDrawingSummary(res, runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP)).let { sm ->
-                                        // On the sheet, STEEL reads as the scheduled total so it matches the BBS
-                                        // table beside it and the PDF BOQ. When the schedule is withheld the
-                                        // engine upper bound stays, as in the PDF's "(upper bound)" row.
-                                        if (flatSlabBbsEntries.isNotEmpty()) sm.copy(steelWeight = flatSlabBbsEntries.sumOf { it.totalWeightKg }) else sm
-                                    },
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
-                        }
-                    }
+                    // There is no invisible second drawing on this page any more. It existed so the PDF could be
+                    // built from a capture of the card when the sheet failed to render, and behind that an iText
+                    // sketch: three drawings of one design, and only one of them on the screen.
 
                     // Code Notes
                     if (res.codeNotes.isNotEmpty()) {
@@ -775,15 +729,7 @@ item {
                     // Export
                     item {
                         PremiumActionButtons(
-                            onExportPdf = {
-                                scope.launch {
-                                    val captureBitmap = try {
-                                        pdfCaptureLayer.captureToAndroidBitmap()
-                                    } catch (_: Exception) { null }
-                                    viewModel.pendingDrawingBitmap = captureBitmap
-                                    viewModel.exportToPdf(context) {}
-                                }
-                            },
+                            onExportPdf = { viewModel.exportToPdf(context) {} },
                             onSave = {}, isExporting = isExporting
                         )
                     }
