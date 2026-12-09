@@ -108,16 +108,9 @@ fun ColumnScreen(
     val form = rememberFormValidationState()
     val listState = rememberLazyListState()
     // Resolve validation targets by stable LazyColumn keys. Conditional code/result cards can
-    // change positions without changing which row owns each field.
-    val fieldItemKey = mapOf(
-        "width" to "column_dimensions", "depth" to "column_dimensions",
-        "fcu" to "column_materials", "fy" to "column_materials",
-        "deadLoad" to "column_applied_loads", "liveLoad" to "column_applied_loads",
-        "height" to "column_height",
-        "mxD" to "column_moments_x", "mxL" to "column_moments_x",
-        "myD" to "column_moments_y", "myL" to "column_moments_y",
-        "manualNumBars" to "column_rebar", "preferredDiameter" to "column_rebar"
-    )
+    // change positions without changing which row owns each field. The table lives in ColumnFields,
+    // next to the labels the same ids name, so a field cannot be scrolled to under a name it does not carry.
+    val fieldItemKey = ColumnFields.itemKey
     // Every failed Design attempt (button, economy/safe, code, load combination, rebar update)
     // arrives here: show the reasons, scroll the first bad field to the middle and focus it.
     LaunchedEffect(uiState.validationTick) {
@@ -213,7 +206,7 @@ fun ColumnScreen(
                 }
             }
 
-            item {
+            item(key = "column_inclination") {
                 // Inclination from vertical. 0 is a vertical column, and the engine then computes exactly what it computed
                 // before this input existed. For an inclined member the axial load entered here is the VERTICAL load and the
                 // height is the VERTICAL clear height: the engine resolves both onto the axis and prints what it did.

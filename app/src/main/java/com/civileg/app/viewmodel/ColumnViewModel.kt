@@ -280,34 +280,12 @@ class ColumnViewModel @Inject constructor(
     }
 
     /** Strict parse of the screen inputs. No field is defaulted: a blank or bad value is an issue. */
-    fun validateInputs(state: ColumnUiState = _uiState.value): com.civileg.app.domain.validation.ValidationResult {
-        // Only physical rules the engine itself enforces (InputGuard in designColumn):
-        // positive width/depth/fcu/fy/height, non-negative pu/mx/my. No code range is invented.
-        return com.civileg.app.domain.validation.FormValidator.validate(
-            listOf(
-                FieldSpec("width", state.width, FieldKind.POSITIVE),
-                FieldSpec("depth", state.depth, FieldKind.POSITIVE),
-                FieldSpec("fcu", state.fcu, FieldKind.POSITIVE),
-                FieldSpec("fy", state.fy, FieldKind.POSITIVE),
-                FieldSpec("deadLoad", state.deadLoad, FieldKind.NON_NEGATIVE),
-                // A combination without live load (Dead only) does not use L, so L is not required there.
-                FieldSpec("liveLoad", state.liveLoad, FieldKind.NON_NEGATIVE, group = "live"),
-                FieldSpec("height", state.height, FieldKind.POSITIVE),
-                // 0 is a vertical column; the engine refuses 90 and above.
-                FieldSpec("inclinationDeg", state.inclinationDeg, FieldKind.NON_NEGATIVE),
-                FieldSpec("horizontalKn", state.horizontalKn, FieldKind.NON_NEGATIVE),
-                FieldSpec("mxD", state.mxD, FieldKind.NON_NEGATIVE),
-                FieldSpec("mxL", state.mxL, FieldKind.NON_NEGATIVE, group = "live"),
-                FieldSpec("myD", state.myD, FieldKind.NON_NEGATIVE),
-                FieldSpec("myL", state.myL, FieldKind.NON_NEGATIVE, group = "live"),
-                FieldSpec("preferredDiameter", state.preferredDiameter, FieldKind.POSITIVE_INT),
-                // Custom rebar (auto-optimise off): the bar count is required, not guessed.
-                FieldSpec("manualNumBars", state.manualNumBars, FieldKind.POSITIVE_INT, group = "manualRebar")
-            ),
+    fun validateInputs(state: ColumnUiState = _uiState.value): com.civileg.app.domain.validation.ValidationResult =
+        com.civileg.app.domain.validation.FormValidator.validate(
+            columnFieldSpecs(state),
             activeGroups = (if (state.autoOptimize) emptySet() else setOf("manualRebar")) +
                 (if (state.loadCombination == LoadCombination.DEAD_ONLY) emptySet() else setOf("live"))
         )
-    }
 
     private fun calculate(mode: RebarMode = RebarMode.CURRENT) {
         pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
@@ -916,3 +894,30 @@ sealed class CoverRefusal {
     /** The cover rule itself refused and carries its own reason in both languages. */
     data class RuleRefused(val reasonEn: String, val reasonAr: String) : CoverRefusal()
 }
+
+/**
+ * The specs the column page validates, in the order the fields sit on the screen, so the first issue the validator
+ * reports is the first field the engineer would find reading down the page. Pure, and public, so a test can walk the
+ * ids the page is able to report: ColumnFields keys the scroll targets and the labels by exactly these ids, and a field
+ * added here without an entry there would otherwise scroll nowhere and say nothing.
+ */
+fun columnFieldSpecs(state: ColumnUiState): List<FieldSpec> = listOf(
+    FieldSpec("width", state.width, FieldKind.POSITIVE),
+    FieldSpec("depth", state.depth, FieldKind.POSITIVE),
+    FieldSpec("fcu", state.fcu, FieldKind.POSITIVE),
+    FieldSpec("fy", state.fy, FieldKind.POSITIVE),
+    FieldSpec("deadLoad", state.deadLoad, FieldKind.NON_NEGATIVE),
+    // A combination without live load (Dead only) does not use L, so L is not required there.
+    FieldSpec("liveLoad", state.liveLoad, FieldKind.NON_NEGATIVE, group = "live"),
+    FieldSpec("height", state.height, FieldKind.POSITIVE),
+    // 0 is a vertical column; the engine refuses 90 and above.
+    FieldSpec("inclinationDeg", state.inclinationDeg, FieldKind.NON_NEGATIVE),
+    FieldSpec("horizontalKn", state.horizontalKn, FieldKind.NON_NEGATIVE),
+    FieldSpec("mxD", state.mxD, FieldKind.NON_NEGATIVE),
+    FieldSpec("mxL", state.mxL, FieldKind.NON_NEGATIVE, group = "live"),
+    FieldSpec("myD", state.myD, FieldKind.NON_NEGATIVE),
+    FieldSpec("myL", state.myL, FieldKind.NON_NEGATIVE, group = "live"),
+    FieldSpec("preferredDiameter", state.preferredDiameter, FieldKind.POSITIVE_INT),
+    // Custom rebar (auto-optimise off): the bar count is required, not guessed.
+    FieldSpec("manualNumBars", state.manualNumBars, FieldKind.POSITIVE_INT, group = "manualRebar")
+)
