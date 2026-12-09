@@ -534,8 +534,10 @@ class PageArtifactTest {
         // The harness fills them before it presses design and records each one either way, so an input that is
         // not on this build is written down as absent instead of being skipped in silence.
         val required: List<Pair<String, String>> = emptyList(),
-        // A row the page already lists, tapped by its own text: for a picker a dropdown tap cannot drive.
-        val pickRow: String? = null
+        // A search field and the query to type into it, then the result row that carries that text. The steel
+        // page's section picker is a dropdown a plain tap cannot drive, and its rows exist only once the search
+        // box has something in it.
+        val searchPick: Pair<String, String>? = null
     )
 
     /** The page ids of this batch, each with the recipe its case runs. */
@@ -649,7 +651,10 @@ class PageArtifactTest {
         // stringResource and a literal parameter, and the pile page keeps its selectors in read-only
         // dropdowns and its numbers in PileInputField. A read against a real 01-page dump beats a guess.
         "pile" -> PageSpec(open = "home_pile", design = "pile_design_button")
-        "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse", pickRow = "IPE 300")
+        "steel" -> PageSpec(
+            open = "home_steel", design = "steel_design_warehouse",
+            searchPick = "Search profile name (e.g. IPE 300)..." to "IPE 300"
+        )
         else -> throw AssertionError(
             "no artifact case is wired for page '" + id + "': add it to specFor() in PageArtifactTest " +
                 "and to the matrix in .github/workflows/page-artifacts.yml"
@@ -673,14 +678,19 @@ class PageArtifactTest {
             k.setField(label, value)
             inputs.appendLine("required=" + label + " filled=" + value)
         }
-        s.pickRow?.let { row ->
-            val m = k.L(row) and hasClickAction()
-            if (!k.exists(m)) {
-                inputs.appendLine("pick=" + row + " not listed on this build, nothing tapped")
+        s.searchPick?.let { (label, query) ->
+            k.setField(label, query)
+            val row = hasText(query, substring = true) and hasClickAction()
+            val found = runCatching {
+                rule.waitUntil(15000) { rule.onAllNodes(row).fetchSemanticsNodes().size > 1 }
+            }.isSuccess
+            if (found) {
+                runCatching { rule.onAllNodes(row).onLast().performClick() }
+                inputs.appendLine("pick=" + label + " chose=" + query)
             } else {
-                k.tap(m)
-                inputs.appendLine("pick=" + row + " tapped")
+                inputs.appendLine("pick=" + label + " query=" + query + " matched no result row, nothing chosen")
             }
+            k.waitForIdle()
         }
         File(k.out, "09-required-inputs.txt").writeText(inputs.toString())
         k.hideKeyboard()
