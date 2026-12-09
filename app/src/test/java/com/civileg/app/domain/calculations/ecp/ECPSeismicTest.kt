@@ -372,8 +372,8 @@ class ECPSeismicTest {
         assertEquals(0.0, result.driftRatio, 0.0)
         assertFalse("no drift is assessed on this page", result.driftAssessed)
         assertTrue(
-            "the note must name the clause a real interstorey check follows",
-            result.warnings.any { it.contains("8-8-3-2") }
+            "the note must name the equations a real interstorey check follows",
+            result.warnings.any { it.contains("8-30") && it.contains("8-31") }
         )
     }
 }

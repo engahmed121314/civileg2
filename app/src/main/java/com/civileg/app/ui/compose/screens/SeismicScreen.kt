@@ -1122,7 +1122,7 @@ fun SeismicScreen(
                             AppText(stringResource(R.string.seismic_reference_equations), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(4.dp))
                             FormulaItem(stringResource(R.string.seismic_formula_period))
-                            FormulaItem("Fi = (Wi × hi) / Σ(Wj × hj) × Fb")
+                            FormulaItem("Fi = (Wi × hi) / Σ(Wj × hj) × Fb  (Eq. 8-18)")
                             FormulaItem(stringResource(R.string.seismic_formula_v))
                             FormulaItem(stringResource(R.string.seismic_formula_mot))
                         }
@@ -1298,7 +1298,7 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
                     Spacer(Modifier.height(8.dp))
                 }
                 AppText(
-                    "An interstorey drift check (ECP 201 8-8-3-2; SBC 301 12.8.6, Eq 12-26, Table 12-8) and P-delta " +
+                    "An interstorey drift check (ECP 201 Eqs 8-30 and 8-31; SBC 301 12.8.6, Eq 12-26, Table 12-8) and P-delta " +
                         "(12.8.7) need the storey-top and storey-bottom displacements from a structural analysis. " +
                         "No drift limit and no drift verdict is shown here.",
                     style = MaterialTheme.typography.bodySmall
@@ -1503,13 +1503,14 @@ private fun ResultRow(label: String, value: String) {
 private val seismicStatementOfBasis =
     "Statement of basis: code quantities are the zone factor a_g (8-4-1, Table 8-2-a), the soil factor S " +
         "(Table 8-3), the importance factor I (8-7-6) and the response modification factor R (Annex 8-A) as entered, " +
-        "the design spectrum Sd(T1) (8-4-2-5, Eqs. 8-11 to 8-14) and the base shear Fb = Sd(T1) x lambda x W / g " +
-        "(8-7-3-2-2, Eq. 8-16), distributed to the floors in proportion to their height. The fundamental period " +
-        "T1 = Ct H^0.75 is Annex 8-B Eq. 8-1; the Ct values are the app's own, with no clause behind them. Derived by " +
-        "the app and not printed by a clause: the storey shear (running sum of Fi), the overturning moment " +
-        "(sum of Fi hi), the V/W ratio and the roof displacement estimate. Not checked here: interstorey drift " +
-        "(8-8-3-2 needs storey displacements from an analysis), stability and second-order effects (8-8-1, Eq. 8-28), " +
-        "torsional effects (8-7-2 Eq. 8-15 and the amplification of Eq. 8-20). No verdict is stated."
+        "the design spectrum Sd(T1) (8-4-2-5, Eqs. 8-11 to 8-14), the base shear Fb = Sd(T1) x lambda x W / g " +
+        "(Eq. 8-16), the floor force Fi as the height-proportional distribution of that base shear (Eq. 8-18) and the " +
+        "overturning moment Mi (Eq. 8-19). The fundamental period T1 = Ct H^0.75 is Annex 8-B Eq. 8-1; the Ct values " +
+        "are the app's own, with no clause behind them. Derived by the app and not printed by a clause: the storey " +
+        "shear (running sum of Fi), the V/W ratio and the roof displacement estimate. Not checked here: interstorey " +
+        "drift, which Eqs. 8-30 and 8-31 limit to 0.0050 h and 0.0075 h and which needs storey displacements from an " +
+        "analysis; stability and second-order effects (8-8-1, Eq. 8-28); torsional effects (8-7-2 Eq. 8-15 and the " +
+        "amplification of Eq. 8-20). No verdict is stated."
 
 private fun FormulaItem(formula: String) {
     AppText(

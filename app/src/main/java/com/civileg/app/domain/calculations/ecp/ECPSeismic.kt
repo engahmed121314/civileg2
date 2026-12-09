@@ -16,7 +16,7 @@ import kotlin.math.*
  *  - فئات التربة A-D ومعاملات طيف النوع (1) S, TB, TC, TD (Table 8-3): المذكرة
  *  - معامل الأهمية γI (فئات I..IV = 1.40/1.20/1.00/0.80): المذكرة
  *  - Fb = Sd(T1) × λ × W/g والدور T1 = Ct H^(3/4) وجدول Ct: المذكرة
- *  - معامل التصحيح λ = 0.85 عند T1 ≤ 2TC وعدد الأدوار > 2 وإلا 1.00 (8-7-3-2-2)
+ *  - معامل التصحيح λ = 0.85 عند T1 ≤ 2TC وعدد الأدوار > 2 وإلا 1.00 (ECP 201 Eq. 8-16 وشرط λ)
  *  - توزيع القوى Fi = Fb × wiHi / ΣwiHi: المذكرة
  *  - حد الإزاحة الكلية المسموح H/500 إلى H/600 (اشتراطات الاستعمالية): المذكرة
  *  - المثال المحلول (أسوان، 8 أدوار، Fb = 960.85 kN): المذكرة — متجه اختبار ذهبي
@@ -85,7 +85,7 @@ class ECPSeismic(
 
     /**
      * حساب القص القاعدي (Base Shear) وفقاً لطيف الاستجابة التصميمي Sd(T)
-     * Fb = Sd(T1) × λ × W/g مع Sd بوحدات g (ECP 201 8-7-3-2-2)
+     * Fb = Sd(T1) × λ × W/g مع Sd بوحدات g (ECP 201 Eq. 8-16)
      */
     override fun calculateBaseShear(
         totalWeight: Double,
@@ -132,7 +132,7 @@ class ECPSeismic(
         // Sd(T1) بوحدات g — 8-4-2-5 (Eqs 8-11 to 8-14)
         val sdValue = calculateSd(period, ag, importanceFactor, params, rDesign)
 
-        // معامل التصحيح λ — 8-7-3-2-2: T1 ≤ 2TC وأكثر من دورين → 0.85، وإلا 1.00
+        // معامل التصحيح λ — T1 ≤ 2TC وأكثر من دورين → 0.85، وإلا 1.00 (مع Eq. 8-16)
         val lambda = if (period <= 2.0 * params.tc && (storeys ?: 0) > 2) 0.85 else 1.00
         if (storeys == null && period <= 2.0 * params.tc) {
             governing += Warn(
@@ -152,16 +152,16 @@ class ECPSeismic(
         val omega = 2.0 * PI / period
         val deltaRoof = sdValue * g / (omega * omega)                                  // m
         // No drift limit is stated here. No held clause gives a total roof displacement limit (H/500 was never in
-        // the ECP 201 text this app has), and 8-8-3-2 limits the DESIGN RELATIVE STOREY DRIFT d_rv = d_r x nu against
+        // the ECP 201 text this app has), and Eqs 8-30/8-31 limit the DESIGN RELATIVE STOREY DRIFT d = delta x nu against
         // 0.0050h / 0.0075h / 0.01h, which is a different quantity and needs storey-top and storey-bottom
         // displacements from an analysis this page does not run. So the estimate is reported as an estimate, with no
         // limit, no ratio and no verdict.
         notes += Warn(
             "الإزاحة المقدرة للقمة Δ = ${"%.1f".format(deltaRoof * 1000.0)} مم تقدير بنموذج المذبذب المكافئ. وفحص " +
-                "الإزاحة النسبية بين الأدوار (ECP 201 8-8-3-2) يحتاج إزاحات قمة الدور وقاعه من تحليل إنشائي؛ وهو غير " +
+                "الإزاحة النسبية بين الأدوار (ECP 201 معادلتا 8-30 و8-31) يحتاج إزاحات قمة الدور وقاعه من تحليل إنشائي؛ وهو غير " +
                 "مُقيَّم هنا ولا يُطبَّق أي حد للإزاحة.",
             "Roof displacement Δ = ${"%.1f".format(deltaRoof * 1000.0)} mm is an equivalent-SDOF estimate. An interstorey " +
-                "drift check (ECP 201 8-8-3-2) needs storey-top and storey-bottom displacements from a structural " +
+                "drift check (ECP 201 Eqs. 8-30 and 8-31) needs storey-top and storey-bottom displacements from a structural " +
                 "analysis; it is not assessed here and no drift limit is applied."
         )
 

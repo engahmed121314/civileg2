@@ -923,9 +923,9 @@
     <string name="seismic_pdf_title">تقرير التحليل الزلزالي</string>
     <string name="seismic_reference_equations">المعادلات المرجعية</string>
     <string name="seismic_formula_period">الزمن الدوري: T = Ct * H^0.75</string>
-    <string name="seismic_formula_v">القص القاعدي: Fb = Sd(T1) * λ * W / g  (8-7-3-2-2، معادلة 8-16)</string>
-    <string name="seismic_formula_mot">عزم الانقلاب (مشتق من Fi): Mo = Σ (Fi * hi)</string>
-    <string name="seismic_derived_columns_note">عمودا القص والعزم مجموعان تراكميان من Fi داخل التطبيق؛ وعمود Fi نفسه هو نصيب الدور من Fb بنسبة ارتفاعه.</string>
+    <string name="seismic_formula_v">القص القاعدي: Fb = Sd(T1) * λ * W / g  (معادلة 8-16)</string>
+    <string name="seismic_formula_mot">عزم الانقلاب: Mi = Σ (Fi * hi)  (معادلة 8-19)</string>
+    <string name="seismic_derived_columns_note">عمود Fi هو نصيب الدور من القص القاعدي بنسبة ارتفاعه (معادلة 8-18)، وعمود العزم من معادلة 8-19، وعمود القص مجموع تراكمي لـ Fi داخل التطبيق.</string>
     <string name="seismic_vw_ratio_label">نسبة V/W (نسبة حسابية داخل التطبيق، وليست مقداراً من الكود)</string>
     <string name="seismic_save_dialog_title">حفظ التحليل الزلزالي</string>
     <string name="seismic_design_name_hint">اسم المشروع/التحليل</string>
