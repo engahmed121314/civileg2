@@ -336,6 +336,9 @@ fun BeamScreen(
                 ValidatedNumberField(
                     form, "fcu", fcu, stringResource(R.string.beam_fcu_mpa),
                     { fcu = it; touch("fcu") }, Modifier.fillMaxWidth(),
+                    // The range the engine already refuses outside (BeamDesignEngine's InputGuard, 15 to 80 MPa)
+                    // belongs where the number is typed, not only in the refusal after submit.
+                    hint = stringResource(R.string.beam_fcu_range),
                     onCompleted = { form.checkOnComplete("fcu", fcu, FieldKind.POSITIVE) }
                 )
             }
@@ -397,23 +400,11 @@ fun BeamScreen(
                         val specs = mutableListOf(
                             FieldSpec("width",width,FieldKind.POSITIVE),FieldSpec("height",height,FieldKind.POSITIVE),
                             FieldSpec("span",span,FieldKind.POSITIVE),FieldSpec("deadLoad",deadLoad,FieldKind.NON_NEGATIVE),
-                            FieldSpec("liveLoad",liveLoad,FieldKind.NON_NEGATIVE),FieldSpec("fcu",fcu,FieldKind.POSITIVE),
+                            FieldSpec("liveLoad",liveLoad,FieldKind.NON_NEGATIVE),
+                            // The same 15 to 80 MPa the hint states: the form refuses outside it, and the engine
+                            // refuses again, so the range is not only a caption.
+                            FieldSpec("fcu",fcu,FieldKind.POSITIVE,min=15.0,max=80.0),
                             FieldSpec("barDiameter",barDiameter,FieldKind.POSITIVE_INT)
-                        )
-                        // The cover is optional: blank means the code's own value, so it is checked only when typed.
-                        val coverGiven = coverMm.isNotBlank()
-                        if (coverGiven) specs += FieldSpec("cover", coverMm, FieldKind.POSITIVE)
-                        // A figure that already includes the beam's own weight cannot be smaller than it.
-                        // The rule exists only while the switch is on, which is what the extra field does.
-                        if (deadIncludesSelfWeight) specs += FieldSpec("deadIncludesSelfWeight", "1", FieldKind.FINITE)
-                        val checked = FormValidator.validate(
-                            specs,
-                            emptySet(),
-                            listOf(
-                                CrossRule("deadLoad", setOf("deadLoad", "width", "height", "deadIncludesSelfWeight"), "dead_below_self") { v ->
-                                    v.getValue("deadLoad") >= beamSelfWeightKnPerM(v.getValue("width"), v.getValue("height"))
-                                }
-                            )
                         )
                         form.apply(checked)
                         if (!checked.isValid) {

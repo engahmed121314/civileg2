@@ -1239,6 +1239,7 @@
     <string name="beam_live_load_kn_m">Live Load (kN/m)</string>
     <string name="beam_material_props">Material Properties</string>
     <string name="beam_fcu_mpa">Concrete fcu (MPa)</string>
+    <string name="beam_fcu_range">15 to 80 MPa (the range the engine accepts)</string>
     <string name="beam_fy_mpa">Steel fy (MPa)</string>
     <string name="beam_fy_grade">Steel grade fy (MPa)</string>
     <string name="beam_fy_choose_grade">Choose the steel grade</string>

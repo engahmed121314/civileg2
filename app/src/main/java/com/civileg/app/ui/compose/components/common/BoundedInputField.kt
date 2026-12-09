@@ -40,7 +40,8 @@ fun BoundedInputField(
     unit: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    isInteger: Boolean = false
+    isInteger: Boolean = false,
+    issue: String? = null
 ) {
     val parsed = value.trim().toDoubleOrNull()
     val outside = parsed != null && (parsed < min || parsed > max)
@@ -53,7 +54,7 @@ fun BoundedInputField(
                 onValueChange = onValueChange,
                 label = { AppText(label) },
                 singleLine = true,
-                isError = outside,
+                isError = outside || issue != null,
                 textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp),
                 modifier = Modifier.weight(1f)
             )
@@ -71,6 +72,16 @@ fun BoundedInputField(
                     else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 4.dp, top = 2.dp)
         )
+        // [issue] is the form's own reason for refusing this field, passed straight through so a page
+        // that moves from a validated field to a bounded one keeps every message it had.
+        if (issue != null) {
+            AppText(
+                text = issue,
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(start = 4.dp, top = 1.dp)
+            )
+        }
     }
 }
 
