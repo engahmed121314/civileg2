@@ -183,9 +183,9 @@ class ECPTankHandCheckTest {
     @Test fun baseBottomMinimumIsItem2s015AtEveryThickness() {
         // Clause 4-3-2-7 item هـ-2 gives the bottom face of a base cast on the ground 0.15 per cent of b.t at every
         // thickness, while item هـ-1's ramp gives the face that carries the support moment its thickness-dependent
-        // minimum. Two rules, not one. The dashed 0.25 per cent line drawn on the same chart is a third rule and is not
-        // used on this base: if a slab-on-ground minimum is ever needed it gets its own case and its own constant, never
-        // this one, and never the ramp.
+        // minimum. Two rules, not one. The dashed 0.25 per cent line the same chart draws is for the top steel of a slab
+        // on the ground, so it does not govern this bottom face; the top face is a separate question and is answered
+        // where that face is designed.
         val e = ECPTank()
         assertEquals("0.15% of b.t, the same at every thickness", 0.0015, ECPTank.BASE_BOTTOM_RHO_MIN, 1e-12)
 
