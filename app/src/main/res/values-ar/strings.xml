@@ -2771,7 +2771,7 @@
     <string name="column_detailing_note">قيم L0 وتباعد الكانات مقروءة من صفحة الكود: 6-8-1-3 (و) و 6-8-2-2-6 (أ). Ho هو الارتفاع الخالص للعمود (6-4-5-1)، والكود يعرّفه بين العناصر المقيدة لعمود رأسي ولا ينص على محور مائل، لذلك يؤخذ Ho هنا على محور العنصر، %1$s مم، وليس الارتفاع الرأسي الخالص.</string>
     <string name="column_not_permitted_tag">غير مسموح</string>
     <string name="column_applied_mxmy">العزمان المطبقان Mx / My</string>
-    <string name="column_cost_unavailable">غير متاح (لا يوجد أساس سعر)</string>
+    <string name="column_cost_unavailable">بدون تسعير (لا توجد أسعار وحدات مُدخلة)</string>
     <string name="column_check_biaxial">العزم ثنائي الاتجاه</string>
     <string name="column_check_reinf_ratio">نسبة التسليح</string>
     <string name="column_load_combo_dead_live_wind">ميت + حي + رياح</string>
@@ -3856,7 +3856,7 @@
     <string name="frame_slender_bracing_minor_label">الاتجاه خارج المستوى: مقيد جانبيًا أم غير مقيد (عموديًا على الإطار)</string>
     <string name="frame_slender_bracing_minor_note">الإطار المستوي يصمم المحور داخل المستوى. الاتجاه الآخر يُعلن هنا ويُفحص على نفس الجدولين؛ وحيث لا يُقيَّم أو يتجاوز الحد فلا حكم للعمود.</string>
     <string name="frame_slender_out_of_plane_he_label">الطول الفعّال خارج المستوى He (مم)</string>
-    <string name="frame_slender_out_not_entered">خارج المستوى: غير مُقيَّم — أدخل الطول الفعّال لهذا الاتجاه</string>
+    <string name="frame_slender_out_not_entered">خارج المستوى: لم يُحسب — أدخل الطول الفعّال لهذا الاتجاه</string>
     <string name="frame_slender_out_of_plane_fmt">خارج المستوى: He = %1$.0f مم، b = %2$.0f مم، lambda_b = %3$.1f (حد العمود القصير %4$.0f، جدول 6-7؛ الحد الأقصى %5$.0f، جدول 6-8)</string>
     <string name="frame_slender_out_short">الاتجاه خارج المستوى: عمود قصير</string>
     <string name="frame_slender_out_slender">الاتجاه خارج المستوى: نحيف، فينطبق العزم المضاف (معادلة 6-36، 6-37) حول المحور الأصغر؛ والصفحة تصمم المحور داخل المستوى فقط</string>

@@ -619,7 +619,7 @@ fun StairScreen(
                                         )
                                     }
                                     AppText(
-                                        "One flexure check (${res.flexureRatioBasis}), not an overall utilization or acceptance",
+                                        stringResource(R.string.st_flex_basis_line, res.flexureRatioBasis),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

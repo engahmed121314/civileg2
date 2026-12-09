@@ -139,6 +139,7 @@ private fun rememberStepLocalizer(): (String) -> String {
         "Slenderness" to stringResource(R.string.stp_slender),
         "Eccentricity" to stringResource(R.string.stp_eccent),
         "Settlement" to stringResource(R.string.stp_settle),
+        "Service Load and Plan Area" to stringResource(R.string.stp_service_load_area),
         "Soil Bearing Check" to stringResource(R.string.stp_soil_bearing),
         "Footing Dimensions" to stringResource(R.string.stp_ft_dims),
         "Flexural Demand" to stringResource(R.string.stp_flex_demand),
