@@ -98,7 +98,7 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Rib width >= 100 mm (8.8.1.2)" to R.string.wfc_sbc_width,
     "Overall rib depth <= 3.5 bw (8.8.1.3)" to R.string.wfc_sbc_depth,
     "Clear rib spacing <= 750 mm (8.8.1.4)" to R.string.wfc_sbc_clear,
-    "Topping over removable forms >= max(clear/12, 50 mm) (8.8.3.1)" to R.string.wfc_sbc_topping
+    "Topping over removable forms >= max(clear/12, 50 mm) (8.8.3.1)" to R.string.wfc_sbc_topping,
     // Flat slab and waffle slab.
     "Clear rib spacing <= 750 mm" to R.string.chk_name_wf_clear_spacing,
     "Overall rib depth <= 3.5 bw" to R.string.chk_name_wf_rib_depth,
@@ -107,7 +107,7 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Topping over removable forms >= max(clear/12, 50 mm)" to R.string.chk_name_wf_topping,
     "deflection (estimate)" to R.string.chk_name_fs_defl_estimate,
     "minimum thickness (Table 6-3)" to R.string.chk_name_fs_min_thickness,
-    "punching shear" to R.string.chk_name_fs_punching,,
+    "punching shear" to R.string.chk_name_fs_punching,
     // Shear wall, advanced design and the stair names the stair lanes still had in English.
     "Axial (Pu/φPn)" to R.string.chk_name_sw_axial_ratio,
     "Axial Pu <= phi Pn,max (ACI 318-14 via SBC 304 22.4.2.1)" to R.string.chk_name_sw_axial_aci,
@@ -149,8 +149,8 @@ private val checkNameResources: Map<String, Int> = mapOf(
  */
 private val checkNamePrefixes: List<Pair<String, Int>> = listOf(
     "Wall shear Vu <= phi Vn (" to R.string.chk_name_sw_shear_vn,
-    "Cross ties not required (" to R.string.chk_name_sw_cross_ties
-    "Rib " to R.string.chk_name_wf_rib_prefix,,
+    "Cross ties not required (" to R.string.chk_name_sw_cross_ties,
+    "Rib " to R.string.chk_name_wf_rib_prefix,
 )
 
 @Composable
@@ -188,13 +188,13 @@ private val checkReasonResources: Map<String, Int> = mapOf(
     STAIR_CONTINUITY_REFUSAL to R.string.chk_reason_st_continuity_refused,
     // Shear wall: a capacity that came out not positive leaves no ratio to report. Arithmetic, not a code claim.
     NO_MN_RATIO to R.string.chk_reason_sw_no_mn_ratio,
-    NO_PN_RATIO to R.string.chk_reason_sw_no_pn_ratio
+    NO_PN_RATIO to R.string.chk_reason_sw_no_pn_ratio,
 )
 
 /** "No analysis model is implemented for SPIRAL": the sentence is translated, the stair type keeps the engine's name. */
 private val checkReasonPrefixes: List<Pair<String, Int>> = listOf(
     "No analysis model is implemented for " to R.string.chk_reason_st_no_model_for,
-    "No implemented analysis model for " to R.string.chk_reason_st_no_model_for
+    "No implemented analysis model for " to R.string.chk_reason_st_no_model_for,
 )
 
 /**
