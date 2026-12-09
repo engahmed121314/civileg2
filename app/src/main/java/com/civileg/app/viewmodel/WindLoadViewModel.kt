@@ -314,7 +314,7 @@ class WindLoadViewModel @Inject constructor(
         return com.civileg.app.utils.ElementDxfDrawings.windLoadSheet(
             title = "WIND LOAD (SBC 301)",
             // The code and edition the engine applies, named on the sheet so a pressure on it has an owner.
-            codeLabel = "SBC 301-CR-2018",
+            codeLabel = "SBC 301",
             buildingWidthM = inp.buildingWidth, buildingHeightM = inp.buildingHeight,
             basicSpeedMs = inp.basicWindSpeed,
             exposureLabel = calculator.exposureFor(inp.terrainCategory).name,
