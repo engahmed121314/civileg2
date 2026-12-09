@@ -148,7 +148,8 @@ class SBCShearWall : ShearWallDesign {
         val sbcShear = sbcWallShear(input)
         val horzRebar = sbcShear?.rebar ?: designHorizontalReinforcement(input, VcNominal, d)
         val unassessed = mutableListOf<String>()
-        sbcFlex.reason?.let { unassessed.add("Flexure and axial: $it") }
+        // The same sentence the flexure and axial rows carry, word for word (see ECPShearWall for why).
+        sbcFlex.reason?.let { unassessed.add(it) }
         unassessed.add("Slenderness: no SBC 304 slenderness limit is applied on this page")
         if (input.wallType == WallType.COUPLED) unassessed.add("Coupling beam (SBC 304 18.10.7): the beam demand is not computed from the wall analysis")
         if (input.wallType != WallType.ORDINARY) {
