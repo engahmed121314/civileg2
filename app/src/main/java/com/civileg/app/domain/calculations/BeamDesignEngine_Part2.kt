@@ -404,8 +404,34 @@ object BeamDesignEnginePart2 {
         InputGuard.positive("es", es)
         InputGuard.positive("ec", ec)
 
-        val allowable = 0.3 // mm (typical for ECP/ACI)
+        // The limit this page applies, under ECP 203. The code's exposure classes and their separate limits are not
+        // distinguished here, so the sheet says which code the limit came from and no longer calls it "typical for
+        // ECP/ACI": a limit that belongs to one code is not a limit of the other.
+        val allowable = 0.3 // mm, ECP 203
         if (asProvided <= 0) return CrackWidthResult(0.0, allowable, 0.0, 0.0, CalculationStep(0, "", "", "", "", ""))
+
+        // ACI 318 does not compute a crack width. 24.3.2 sizes the bar spacing from the service stress and the
+        // cover, which is a different quantity, and this engine holds no such rule. Printing the ECP width under an
+        // ACI reference would put one code's equation under another code's clause, so on that code the step says
+        // what was and was not done and carries no width. isPass stays true with an INFO status: false would read
+        // as a failed check, and no check was made.
+        if (code != DesignCode.ECP) {
+            return CrackWidthResult(
+                calculated = 0.0, allowable = 0.0, avgStrain = 0.0, surfaceStrain = 0.0,
+                step = CalculationStep(
+                    1, "Crack Width Check",
+                    codeReference = "no crack width is computed under this code",
+                    formula = "no crack width formula is applied",
+                    formulaWithValues = "ACI 318 does not compute a crack width: 24.3.2 sizes the bar spacing from " +
+                        "the service stress and the cover. That spacing rule is not implemented on this page, so no " +
+                        "width is printed and the width is not part of this design.",
+                    result = "Crack width not computed under ACI 318",
+                    unit = "",
+                    isPass = true,
+                    status = StepStatus.INFO
+                )
+            )
+        }
 
         // ECP 203: wk = 3.3 × εm × acr
         val fsService = mu * 1e6 / (asProvided * d) * 0.6 // approximate service steel stress
@@ -418,7 +444,9 @@ object BeamDesignEnginePart2 {
 
         val step = CalculationStep(
             1, "Crack Width Check",
-            codeReference = when(code) { DesignCode.ECP -> "ECP 203-2025 4-3-2" else -> "ACI 318 §24.5" },
+            // The clause is the app's existing claim and the audit is confirming it; the edition year is dropped
+            // because no edition has been verified for this check, which is the rule DesignCode states for itself.
+            codeReference = "ECP 203 4-3-2",
             formula = "wk = 3.3 × εm × acr",
             formulaWithValues = "εs ≈ ${String.format("%.6f", surfaceStrain)}, εm ≈ ${String.format("%.6f", avgStrain)}\nacr ≈ ${String.format("%.0f", acr)} mm\nwk = 3.3 × ${String.format("%.6f", avgStrain)} × ${String.format("%.0f", acr)} = ${String.format("%.3f", wk)} mm",
             result = "wk = ${String.format("%.3f", wk)} mm ≤ ${allowable} mm → ${if (wk <= allowable) "OK" else "FAIL"}",

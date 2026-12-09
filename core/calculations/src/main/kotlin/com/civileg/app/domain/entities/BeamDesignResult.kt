@@ -154,7 +154,6 @@ data class BeamDesignResult(
     // ===== 11. CRACK WIDTH CHECK =====
     val crackWidthCalculated: Double = 0.0, // mm - wk
     val crackWidthAllowable: Double = 0.0, // mm
-    val crackIsSafe: Boolean = true,
     val averageStrain: Double = 0.0,        // εm
     val surfaceStrain: Double = 0.0,       // εs
     val effectiveModularRatio: Double = 0.0, // αe = Es/Ec
