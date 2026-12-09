@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.slab.EcpStripServiceability
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
 import kotlin.math.*
+import com.civileg.app.domain.calculations.utils.RatioSeams
 
 class ECPAdvancedSlab {
     
@@ -183,7 +184,7 @@ class ECPAdvancedSlab {
             minThickness = slab.totalThickness,
             shearCapacity = 0.0,
             isSafe = K <= K_bal,
-            utilizationRatio = K / K_bal,
+            utilizationRatio = RatioSeams.blockDepthAgainstBalanced(K, K_bal),
             warnings = warnings,
             codeNotes = codeNotes
         )
@@ -236,7 +237,7 @@ class ECPAdvancedSlab {
             minThickness = slab.totalThickness,
             shearCapacity = 0.0,
             isSafe = K <= K_bal,
-            utilizationRatio = K / K_bal,
+            utilizationRatio = RatioSeams.blockDepthAgainstBalanced(K, K_bal),
             warnings = warnings,
             codeNotes = codeNotes
         )
@@ -465,7 +466,7 @@ class ECPAdvancedSlab {
         return PunchingShearCheckResult(
             appliedShear = Vu,
             shearCapacity = capacity * criticalPerimeter * d / 1000.0,  // kN
-            utilizationRatio = shearStress / capacity,
+            utilizationRatio = RatioSeams.shearUtilization(shearStress, capacity),
             isSafe = isSafe,
             criticalPerimeter = criticalPerimeter,
             shearHeadsRequired = shearStress > capacity,
@@ -615,7 +616,7 @@ class ECPAdvancedSlab {
             minThickness = totalThickness,
             shearCapacity = shearCapacity,
             isSafe = K <= K_bal && Vu <= shearCapacity,
-            utilizationRatio = K / K_bal,
+            utilizationRatio = RatioSeams.blockDepthAgainstBalanced(K, K_bal),
             warnings = warnings,
             codeNotes = codeNotes
         )

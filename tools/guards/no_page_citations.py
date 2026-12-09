@@ -78,7 +78,7 @@ PATTERNS = [
     # "printed 13T16" (letter), "the printed 0_65" (underscore), "printed 200
     # percent" and "the sheet printed 60 db" (unit), and "the printed 2018
     # text" (four digits cannot be a page number).
-    re.compile(r"(?i)printed\s+\d{1,3}(?![\d._A-Za-z])(?!\s*(?:percent|%|db|dB|mm|cm|MPa|kN|kg))"),
+    re.compile(r"(?i)printed\s+\d{1,3}(?![\d._A-Za-z])(?!\s*(?:per\s+cent|percent|%|db|dB|mm|cm|MPa|kN|kg))"),
     # A dotted page number in a range: printed 16.1-18.
     re.compile(r"(?i)printed\s+\d+\.\d+(?:\.\d+)*[-\u2013]\d+"),
     # "page" with words in between: "as printed on page 6-46". A chapter-page

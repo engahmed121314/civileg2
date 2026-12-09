@@ -11,6 +11,7 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+import com.civileg.app.domain.calculations.utils.RatioSeams
 
 /**
  * Shared parts of the SBC 304-CR-2018 advanced slab kinds (one-way, two-way, cantilever, post-tensioned, precast).
@@ -184,7 +185,7 @@ internal object SBCSlabCommon {
 
     fun shearResult(vu: Double, phiVc: Double, d: Double, failure: Boolean): ShearCheckResult = ShearCheckResult(
         appliedShear = vu, shearCapacity = phiVc, isSafe = !failure,
-        utilizationRatio = if (phiVc > 0.0) vu / phiVc else 0.0,
+        utilizationRatio = RatioSeams.shearUtilization(vu, phiVc),
         criticalSection = d, criticalPerimeter = B
     )
 

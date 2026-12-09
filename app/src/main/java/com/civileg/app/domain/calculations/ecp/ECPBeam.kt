@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.beam.BeamRowFit
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
+import com.civileg.app.domain.calculations.utils.RatioSeams
 
 class ECPBeam : BeamDesign {
     
@@ -560,7 +561,7 @@ class ECPBeam : BeamDesign {
                 leverArm = leverArm,
                 neutralAxisDepth = neutralAxisDepth,
                 isSafe = true,
-                utilizationRatio = K / kBal,
+                utilizationRatio = RatioSeams.blockDepthAgainstBalanced(K, kBal),
                 codeNotes = notes.joinToString("\n")
             )
         }
@@ -607,7 +608,7 @@ class ECPBeam : BeamDesign {
                     leverArm = z1,
                     neutralAxisDepth = neutralAxisDepth,
                     isSafe = false,
-                    utilizationRatio = Mu / Mu1,
+                    utilizationRatio = RatioSeams.momentUtilization(Mu, Mu1),
                     codeNotes = notes.joinToString("\n")
                 )
             }
