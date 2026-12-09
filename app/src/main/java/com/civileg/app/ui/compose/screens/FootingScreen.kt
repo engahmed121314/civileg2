@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.layout.fillMaxSize
+import com.civileg.app.ui.compose.components.common.DesignProgressRow
 import com.civileg.app.ui.compose.components.SafetyChecksCard
 import com.civileg.app.ui.compose.components.cardRow
 import com.civileg.app.ui.responsive.dimens
@@ -822,28 +823,10 @@ fun FootingScreen(
         }
         // Loading overlay (single instance — the duplicate below was removed)
         if (isLoading) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Card(
-                    modifier = Modifier.padding(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(48.dp),
-                            strokeWidth = 4.dp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        AppText(stringResource(R.string.loading), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
+            DesignProgressRow(
+                label = stringResource(R.string.loading),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
         }
         }
     }
