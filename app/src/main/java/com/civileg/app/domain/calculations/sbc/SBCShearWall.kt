@@ -114,6 +114,13 @@ class SBCShearWall : ShearWallDesign {
         val phiMn = flexRes?.phiMn ?: 0.0
         val phiPn = flexRes?.phiPnMax ?: 0.0
         val flexOk = flexRes != null && flexRes.mnOk
+        if (flexRes == null) {
+            // The engine could not form either capacity. Both rows stay, carrying the engine's own reason: without
+            // them the card reads as a wall with no flexure and no axial check at all.
+            val why = sbcFlex.reason.orEmpty()
+            safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= phi Mn (SBC 22.4)", 0.0, 0.0, "kN.m", false, notAssessed = true, reason = why))
+            safetyChecks.add(ShearWallSafetyCheck("Axial Pu <= phi Pn,max (SBC 22.4.2.1)", 0.0, 0.0, "kN", false, notAssessed = true, reason = why))
+        }
         flexRes?.let {
             safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= phi Mn (SBC 22.4)", input.bendingMoment, it.phiMn, "kN.m", it.mnOk))
             safetyChecks.add(ShearWallSafetyCheck("Axial Pu <= phi Pn,max (SBC 22.4.2.1)", input.axialLoad, it.phiPnMax, "kN", it.axialOk))
