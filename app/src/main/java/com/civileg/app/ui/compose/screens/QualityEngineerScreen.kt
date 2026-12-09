@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.PaintingStyle
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -36,6 +37,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.Context
@@ -75,6 +78,8 @@ import com.civileg.app.viewmodel.QualityEngineerViewModel
 import com.civileg.app.viewmodel.ReportsQCState
 import com.google.gson.Gson
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.*
@@ -3004,20 +3009,25 @@ private fun InspectionDetailDialog(
                     ) {
                         photos.forEach { path ->
                             Box {
-                                val bmp = remember(path) {
-                                    runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
-                                }
-                                if (bmp != null) {
-                                    Image(
-                                        bitmap = bmp.asImageBitmap(),
+                                when (val thumb = rememberPhotoThumbnail(path, 72.dp)) {
+                                    is PhotoThumb.Loaded -> Image(
+                                        bitmap = thumb.image,
                                         contentDescription = null,
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier
                                             .size(72.dp)
                                             .clip(RoundedCornerShape(8.dp))
                                     )
-                                } else {
-                                    Box(
+                                    // Still being decoded: an empty tile, not a broken-image icon. The icon
+                                    // means the file could not be read, and a photo that is one frame from
+                                    // appearing must not say that.
+                                    PhotoThumb.Loading -> Box(
+                                        modifier = Modifier
+                                            .size(72.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    )
+                                    PhotoThumb.Failed -> Box(
                                         modifier = Modifier
                                             .size(72.dp)
                                             .clip(RoundedCornerShape(8.dp))
@@ -3607,4 +3617,51 @@ private fun DisciplineDrawingCard(
             }
         }
     }
+}
+
+/** What a photo tile in the strip has to show: still decoding, decoded, or unreadable. */
+private sealed interface PhotoThumb {
+    data object Loading : PhotoThumb
+    data object Failed : PhotoThumb
+    class Loaded(val image: ImageBitmap) : PhotoThumb
+}
+
+/**
+ * A photo thumbnail decoded off the main thread and downsampled to the size it is drawn at.
+ *
+ * The strip used to call BitmapFactory.decodeFile inside composition and wrap the result with
+ * asImageBitmap() on every recomposition. That was a full-resolution decode per photograph on the
+ * frame the strip composed - a stall, and a memory cost on a phone holding a dozen 12 MP images,
+ * since a 72 dp square never needs more than a few hundred pixels a side. The sample size is
+ * computed from the drawn size before the pixels are read, and the wrapped ImageBitmap is what
+ * produceState holds, so a recomposition reuses it instead of re-wrapping the bitmap.
+ */
+@Composable
+private fun rememberPhotoThumbnail(path: String, size: Dp): PhotoThumb {
+    val targetPx = with(LocalDensity.current) { size.roundToPx() }
+    val thumb by produceState<PhotoThumb>(
+        initialValue = PhotoThumb.Loading,
+        key1 = path,
+        key2 = targetPx
+    ) {
+        value = withContext(Dispatchers.IO) {
+            val decoded = runCatching { decodeSampledBitmap(path, targetPx)?.asImageBitmap() }.getOrNull()
+            if (decoded != null) PhotoThumb.Loaded(decoded) else PhotoThumb.Failed
+        }
+    }
+    return thumb
+}
+
+/** Decodes [path] at the smallest power-of-two sample that still covers [targetPx]. */
+private fun decodeSampledBitmap(path: String, targetPx: Int): Bitmap? {
+    if (targetPx <= 0) return null
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (bounds.outWidth / (sample * 2) >= targetPx && bounds.outHeight / (sample * 2) >= targetPx) {
+        sample *= 2
+    }
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    return BitmapFactory.decodeFile(path, options)
 }
