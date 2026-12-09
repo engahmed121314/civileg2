@@ -209,10 +209,54 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                 if (exists(anc)) rule.onAllNodes(anc).onLast() else rule.onAllNodes(m)[0]
             }
         }
-        target.assertIsDisplayed()
-        target.assertHasClickAction()
+        // Both facts the press depends on are captured rather than asserted, so a press that cannot land says why in
+        // one sentence instead of failing later as a wait for a result that was never going to appear.
+        val shown = runCatching { target.assertIsDisplayed() }.exceptionOrNull()?.message
+        val clickable = runCatching { target.assertHasClickAction() }.exceptionOrNull()?.message
+        if (shown != null || clickable != null) {
+            throw AssertionError(
+                "PRESS " + m.description + ": the press never landed - " +
+                    "displayed=" + (shown == null) + ", clickAction=" + (clickable == null) +
+                    (shown?.let { " (display: " + it.take(160) + ")" } ?: "") +
+                    (clickable?.let { " (click: " + it.take(160) + ")" } ?: "")
+            )
+        }
+        val before = screenTexts()
+        val offsetBefore = scrollOffset(scrollerNode())
         target.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         rule.waitForIdle()
+        // Delivery, not assumption: the action was invoked, and a page that does not change did not receive it. Five
+        // seconds is the window the rest of this harness already gives a tap to change the screen; the point is to end
+        // the case here with the press named, not to wait out a result that cannot come.
+        val deadline = System.currentTimeMillis() + 5000
+        var after = screenTexts()
+        while (after == before && System.currentTimeMillis() < deadline) {
+            android.os.SystemClock.sleep(120)
+            rule.waitForIdle()
+            after = screenTexts()
+        }
+        // What the press changed, recorded in the artifact. "The page changed" is not the same as "the handler ran":
+        // a press that only shifts the layout changes which lazy items are composed, and therefore which texts exist,
+        // with no state change behind it. The added and removed lines, and the scroll offset on both sides, are what
+        // tell those two apart without a logcat.
+        runCatching {
+            val name = "press-" + m.description.replace(Regex("[^A-Za-z0-9]+"), "-").trim('-').take(60) + ".txt"
+            val offsetAfter = scrollOffset(scrollerNode())
+            write(
+                name,
+                "press: " + m.description + "\n" +
+                    "before: " + before.size + " texts, scroll offset " + offsetBefore.toInt() + "\n" +
+                    "after: " + after.size + " texts, scroll offset " + offsetAfter.toInt() + "\n\n" +
+                    "added:\n" + (after - before).sorted().joinToString("\n") + "\n\n" +
+                    "removed:\n" + (before - after).sorted().joinToString("\n") + "\n"
+            )
+        }
+        if (after == before) {
+            throw AssertionError(
+                "PRESS " + m.description + ": the press never landed - the click action was invoked on a node that " +
+                    "is displayed and carries a click action, and the page is unchanged five seconds later"
+            )
+        }
     }
 
     fun tap(m: SemanticsMatcher) { scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle() }
