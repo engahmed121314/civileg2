@@ -105,7 +105,7 @@ internal object SBCCantileverSlab {
             add("Shrinkage and temperature steel, perpendicular: As,min ${f(asSec, 0)} mm2/m, Ø${f(sec.first, 0)}@${f(sec.second, 0)} mm (24.4.3.2, 24.4.3.3), placed under the top bars")
             add("Anchorage in the back span (25.4.2.3, ld at least 300 mm, 25.4.2.1): $anchorage")
             add("Thickness: Table 7.3.1.1 cantilever l/10 x (0.4 + fy/700) = ${f(hMin, 0)} mm, provided ${f(h, 0)} mm. No bottom flexural steel is required for a cantilever; the bottom of the slab carries no designed bars here")
-            add("Cover ${f(cover, 0)} mm. f'c = ${f(fc, 1)} MPa as entered; hot-climate multipliers are not applied (no SBC clause located)")
+            add("f'c = ${f(fc, 1)} MPa as entered; hot-climate multipliers are not applied (no SBC clause located)")
         }
 
         val flexure = SBCSlabCommon.flexureResult(top, phiVc, vu, hMin, serviceOk, false, failures, warnings, notes, sec, asSec)
