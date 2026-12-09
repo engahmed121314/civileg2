@@ -2,6 +2,8 @@ package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.DesignMethod
 import com.civileg.app.domain.FlatSlabInput
+import com.civileg.app.domain.FlatSlabOutcome
+import com.civileg.app.domain.FlatSlabRefusal
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PanelType
 import com.civileg.app.domain.RebarResult
@@ -421,7 +423,10 @@ internal class FlatSlab318Core(
     // Entry point
     // ══════════════════════════════════════════════════════════════
 
-    fun design(input: FlatSlabInput): FlatSlabResult {
+    /** The 318 method returns a design for every panel it accepts; the wrapper is the same shape as the ECP engine's. */
+    fun design(input: FlatSlabInput): FlatSlabOutcome = designResult(input)
+
+    private fun designResult(input: FlatSlabInput): FlatSlabOutcome {
         InputGuard.notNull("input", input)
         InputGuard.positive("fcu", input.fcu)
         InputGuard.positive("fy", input.fy)
@@ -441,25 +446,25 @@ internal class FlatSlab318Core(
         codeNotes.add(fsT("f'c = ${"%.1f".format(fcPrime(input.fcu))} MPa (مقاومة الأسطوانة تُدخَل مباشرة)؛ phi للانحناء = $PHI_FLEX (Table 21.2.1)، phi للقص = $PHI_SHEAR (Table 21.2.1 b)", "f'c = ${"%.1f".format(fcPrime(input.fcu))} MPa (cylinder strength entered directly); phi flexure = $PHI_FLEX (Table 21.2.1), phi shear = $PHI_SHEAR (Table 21.2.1 b)"))
 
         if (input.lx <= input.columnWidth || input.ly <= input.columnDepth) {
-            return FlatSlabResult(
-                isSafe = false, utilizationRatio = 2.0, totalDeadLoad = 0.0, totalFactoredLoad = 0.0,
-                // The geometry gate: nothing was compared to a limit, so the 2.0 is not a calculation. The check name
-                // repeats the words the warning below already prints on this page, and the basis says what the ratio
-                // stands for, so the n/a on the card cannot read as a comparison that was made.
-                utilizationIsFailureMarker = true,
-                utilizationMarkerCheck = fsT("بحور غير صالحة: عرض العمود أكبر من البحر", "Invalid spans: column wider than span"),
-                utilizationBasis = fsT(
-                    "لم يُجرَ أي حساب: بوابة هندسية (عرض العمود ≥ البحر) رفضت المدخلات",
-                    "nothing was computed: the panel geometry gate (column as wide as the span) rejected the input"),
-                panelMomentX = 0.0, panelMomentY = 0.0, columnStripMomentPos = 0.0, columnStripMomentNeg = 0.0,
-                middleStripMomentPos = 0.0, middleStripMomentNeg = 0.0, columnStripWidthX = 0.0, columnStripWidthY = 0.0,
-                columnStripTopRebar = RebarResult(0, 0, 0, 0.0, 0.0, 0.0), columnStripBotRebar = RebarResult(0, 0, 0, 0.0, 0.0, 0.0),
-                middleStripTopRebar = RebarResult(0, 0, 0, 0.0, 0.0, 0.0), middleStripBotRebar = RebarResult(0, 0, 0, 0.0, 0.0, 0.0),
-                punchingShearOk = false, punchingShearVu = 0.0, punchingShearVc = 0.0, punchingPerimeter = 0.0,
-                punchingReinforcement = null, dropRequired = false, dropThickness = 0.0,
-                deflectionOk = false, deflection = 0.0, allowableDeflection = 0.0,
-                concreteVolumePerPanel = 0.0, steelWeightPerPanel = 0.0,
-                warnings = listOf(fsT("بحور غير صالحة: عرض العمود أكبر من البحر", "Invalid spans: column wider than span")), warningsEn = listOf("Invalid spans: column wider than span"), codeNotes = emptyList(), safetyChecks = emptyList()
+            // The geometry gate: a panel with no clear span has no design. It used to return a result filled with
+            // zeros and a failure marker saying nothing was computed - the wrong-number shape the sealed outcome
+            // exists to prevent. No clause is cited because no code limit is involved: the input contradicts itself.
+            val invalid = mutableListOf<FlatSlabRefusal>()
+            if (input.lx <= input.columnWidth) invalid.add(FlatSlabRefusal(
+                limitAr = "البحر %.0f مم لا يزيد عن عرض العمود %.0f مم".format(input.lx, input.columnWidth),
+                limitEn = "the span %.0f mm is not greater than the column width %.0f mm".format(input.lx, input.columnWidth),
+                clause = null
+            ))
+            if (input.ly <= input.columnDepth) invalid.add(FlatSlabRefusal(
+                limitAr = "البحر %.0f مم لا يزيد عن عمق العمود %.0f مم".format(input.ly, input.columnDepth),
+                limitEn = "the span %.0f mm is not greater than the column depth %.0f mm".format(input.ly, input.columnDepth),
+                clause = null
+            ))
+            return FlatSlabOutcome.OutOfScope(
+                refusals = invalid,
+                codeNotes = codeNotes,
+                warnings = warnList.map { it.display },
+                warningsEn = warnList.map { it.en }
             )
         }
         val h = input.slabThickness
@@ -477,10 +482,30 @@ internal class FlatSlab318Core(
         val lnX = clearSpan(input.lx, input.columnWidth); val lnY = clearSpan(input.ly, input.columnDepth)
         val lMin = min(input.lx, input.ly); val lMax = max(input.lx, input.ly)
         codeNotes.add(String.format(fsT("البحور الصافية (8.10.3.2.1, >= 0.65 l1): lnX = %.0f mm, lnY = %.0f mm", "Clear spans (8.10.3.2.1, >= 0.65 l1): lnX = %.0f mm, lnY = %.0f mm"), lnX, lnY))
-        var applicable = true
-        val reasons = mutableListOf<String>()
-        if (lMax / lMin > 2.0) { applicable = false; reasons.add(fsT("نسبة أبعاد اللوح > 2", "panel ratio > 2")); warnFmt(warnList, "طريقة التصميم المباشر (DDM) غير قابلة للتطبيق: نسبة أبعاد اللوح %.2f > 2 (8.10.2.3)", "DDM not applicable: panel ratio %.2f > 2 (8.10.2.3)", lMax / lMin) }
-        if (input.liveLoad > 2.0 * dead) { applicable = false; reasons.add(fsT("الحمل الحي > 2 × الحمل الميت", "live load > 2 x dead load")); warn(warnList, "DDM غير قابلة للتطبيق: الحمل الحي غير المعامَل > 2 × الحمل الميت (8.10.2.6)", "DDM not applicable: unfactored live load > 2 x dead load (8.10.2.6)") }
+        // 8.10.2: the two conditions that take the panel out of the direct design method. Each is refused by name,
+        // with the clause that prints the limit, and the gate below stops the arithmetic before a moment exists.
+        val refusals = mutableListOf<FlatSlabRefusal>()
+        val clausePrefix = when (designCode) {
+            DesignCode.SBC -> "SBC 304"
+            DesignCode.ACI -> "ACI 318"
+            DesignCode.ECP -> "ECP 203"
+        }
+        if (lMax / lMin > 2.0) {
+            refusals.add(FlatSlabRefusal(
+                limitAr = "نسبة أبعاد اللوح %.2f > 2".format(lMax / lMin),
+                limitEn = "panel ratio %.2f > 2".format(lMax / lMin),
+                clause = "$clausePrefix 8.10.2.3"
+            ))
+            warnFmt(warnList, "طريقة التصميم المباشر (DDM) غير قابلة للتطبيق: نسبة أبعاد اللوح %.2f > 2 (8.10.2.3)", "DDM not applicable: panel ratio %.2f > 2 (8.10.2.3)", lMax / lMin)
+        }
+        if (input.liveLoad > 2.0 * dead) {
+            refusals.add(FlatSlabRefusal(
+                limitAr = "الحمل الحي %.2f > 2 × الحمل الميت %.2f".format(input.liveLoad, dead),
+                limitEn = "live load %.2f > 2 x dead load %.2f".format(input.liveLoad, dead),
+                clause = "$clausePrefix 8.10.2.6"
+            ))
+            warn(warnList, "DDM غير قابلة للتطبيق: الحمل الحي غير المعامَل > 2 × الحمل الميت (8.10.2.6)", "DDM not applicable: unfactored live load > 2 x dead load (8.10.2.6)")
+        }
         codeNotes.add(fsT("تتطلب DDM أيضًا ٣ بحور متصلة على الأقل في كل اتجاه، وبحورًا متتالية لا تزيد عن 1/3 الأطول، وإزاحة أعمدة <= 10 % (8.10.2.1, 8.10.2.2, 8.10.2.4): ليست مدخلات، وتُفترض محققة", "DDM also needs >= 3 continuous spans per direction, successive spans within 1/3 of the longer, column offset <= 10 % (8.10.2.1, 8.10.2.2, 8.10.2.4): not inputs, assumed"))
         if (input.designMethod == DesignMethod.EFM) warn(warnList, "طريقة الإطار المكافئ (8.11) غير مُنفَّذة: النتائج بطريقة التصميم المباشر (8.10).", "Equivalent frame method (8.11) is not implemented: results use the direct design method (8.10).")
         if (input.panelType == PanelType.EDGE) codeNotes.add(fsT("لوح طرفي: اتجاه اللوح ليس مدخلًا، لذلك تؤخذ الحصة الأكبر بين البحر الطرفي والبحر الداخلي عند كل موضع (غلاف)؛ بلا كمرة حافة (Table 8.10.4.2 العمود 'بدون كمرة حافة')", "Edge panel: orientation is not an input, so the larger of end-span and interior-span shares is used per location (envelope); no edge beam (Table 8.10.4.2 column 'without edge beam')"))
@@ -498,6 +523,18 @@ internal class FlatSlab318Core(
         val dNegY = dSlab + max(dropEffY, 0.0) - ASSUMED_BAR_DIA
         val dPosX = dSlab; val dPosY = dSlab - ASSUMED_BAR_DIA
         codeNotes.add(String.format(fsT("d (الموجب في X) = %.0f mm، d (السالب لشريط العمود في X) = %.0f mm (تُحسب لوحة السقوط حتى 1/4 مسافة الحافة، 8.5.2.2)؛ حديد Y بطبقة أعمق", "d (positive X) = %.0f mm, d (negative column strip X) = %.0f mm (drop counted <= 1/4 edge distance, 8.5.2.2); Y bars one layer deeper"), dPosX, dNegX))
+
+        // ── THE GATE ────────────────────────────────────────────────
+        // Past this line the DDM's output exists. A panel that fails one of 8.10.2's conditions stops here with the
+        // limit it failed and the clause that prints it, so no strip moment, flexure or deflection is computed for it.
+        if (refusals.isNotEmpty()) {
+            return FlatSlabOutcome.OutOfScope(
+                refusals = refusals,
+                codeNotes = codeNotes,
+                warnings = warnList.map { it.display },
+                warningsEn = warnList.map { it.en }
+            )
+        }
 
         // ── DDM moments ───────────────────────────────────────
         val sh = shares(input.panelType)
@@ -657,10 +694,9 @@ internal class FlatSlab318Core(
         val punchMarkerGoverns = punchAssessed && punchRes.utilizationIsFailureMarker && punchUtil >= assessedMaxUtil
         val headlineBasis = if (punchMarkerGoverns) null
             else assessedMembers.firstOrNull { it.second == assessedMaxUtil }?.first
-        val knownFail = (punchAssessed && !punchRes.isSafe) || punchCertainFail || !outerOk || !minThkOk || (applicable && (!flexOk || !deflOk))
-        val overallSafe = !knownFail && applicable && punchAssessed
+        val knownFail = (punchAssessed && !punchRes.isSafe) || punchCertainFail || !outerOk || !minThkOk || !flexOk || !deflOk
+        val overallSafe = !knownFail && punchAssessed
         val naParts = mutableListOf<String>()
-        if (!applicable) naParts.add(fsT("طريقة التصميم المباشر (8.10.2) غير قابلة للتطبيق (", "the direct design method (8.10.2) does not apply (") + reasons.joinToString(", ") + fsT("), لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "), so strip moments, flexure and deflection are not computed"))
         if (!punchAssessed) naParts.add(fsT("الثقب عند عمود طرفي/ركني غير مُقيَّم: اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح", "punching at an edge/corner column is not assessed: the moment-transfer sign convention is not fixed in the supplied SBC 304 text"))
         val notAssessed = if (!knownFail && naParts.isNotEmpty()) fsT("غير مُقيَّم: ", "Not assessed: ") + naParts.joinToString("; ") else null
 
@@ -670,7 +706,7 @@ internal class FlatSlab318Core(
             RebarResult(n * punchRes.studRows, punchRes.studDia.toInt(), punchRes.studSpacing.toInt(), area, area * 0.9, 1.0 / punchUtil)
         } else null
 
-        return FlatSlabResult(
+        return FlatSlabOutcome.Designed(FlatSlabResult(
             isSafe = overallSafe, utilizationRatio = maxUtil, totalDeadLoad = dead, totalFactoredLoad = wu,
             utilizationBasis = headlineBasis,
             utilizationIsFailureMarker = punchMarkerGoverns,
@@ -699,6 +735,6 @@ internal class FlatSlab318Core(
             columnStripTopRebarY = dirY.colTop, columnStripBotRebarY = dirY.colBot,
             middleStripTopRebarY = dirY.midTop, middleStripBotRebarY = dirY.midBot,
             deflectionAssessed = true, notAssessedReason = notAssessed
-        )
+        ))
     }
 }

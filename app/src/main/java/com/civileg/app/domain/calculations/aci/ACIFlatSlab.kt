@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.aci
 
 import com.civileg.app.domain.calculations.fsT
 import com.civileg.app.domain.FlatSlabInput
+import com.civileg.app.domain.FlatSlabOutcome
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PanelType
 import com.civileg.app.domain.calculations.FlatSlab318Core
@@ -31,7 +32,7 @@ class ACIFlatSlab : FlatSlabDesign {
         loadNote = fsT("ACI 318-14 evaluated from SBC 304-CR-18 text: الأحمال U = 1.4D + 1.7L هي حالة SBC Table 5.3.1 b (التركيبة الوحيدة في النص المتاح)؛ الوزن الذاتي 25 kN/m3 افتراض من التطبيق وليس من النص", "ACI 318-14 evaluated from SBC 304-CR-18 text: loads U = 1.4D + 1.7L are the SBC Table 5.3.1 b case (the only combination in the supplied text); self-weight 25 kN/m3 is the app assumption, not from the text")
     )
 
-    override fun design(input: FlatSlabInput): FlatSlabResult = core.design(input)
+    override fun design(input: FlatSlabInput): FlatSlabOutcome = core.design(input)
 
     override fun calculateStaticMoment(wu: Double, ln: Double, l2: Double): Double {
         InputGuard.positive("ln", ln)

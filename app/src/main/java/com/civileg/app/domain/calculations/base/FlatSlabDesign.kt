@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.base
 
 import com.civileg.app.domain.FlatSlabInput
+import com.civileg.app.domain.FlatSlabOutcome
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PanelType
 import com.civileg.app.domain.SafetyCheckItem
@@ -24,9 +25,9 @@ interface FlatSlabDesign {
     /**
      * Full flat slab design — main entry point.
      * @param input all design parameters
-     * @return complete design result
+     * @return the design, or the reasons this panel has none (which carry no numbers)
      */
-    fun design(input: FlatSlabInput): FlatSlabResult
+    fun design(input: FlatSlabInput): FlatSlabOutcome
 
     /**
      * Calculate total static moment Mo for one span (DDM).

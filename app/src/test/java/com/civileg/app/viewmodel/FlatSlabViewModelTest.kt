@@ -52,7 +52,7 @@ class FlatSlabViewModelTest {
     @Test
     fun `calculate ECP flat slab with zero dropThickness succeeds`() {
         val input = createInput(dropThickness = 0.0)
-        val result = ecpFlatSlab.design(input)
+        val result = ecpFlatSlab.design(input).designed
         assertNotNull("ECP flat slab result should not be null", result)
         assertTrue("Total factored load > 0", result.totalFactoredLoad > 0)
     }
@@ -60,7 +60,7 @@ class FlatSlabViewModelTest {
     @Test
     fun `calculate ECP flat slab with drop panel succeeds`() {
         val input = createInput(dropThickness = 75.0)
-        val result = ecpFlatSlab.design(input)
+        val result = ecpFlatSlab.design(input).designed
         assertNotNull("ECP flat slab with drop panel result should not be null", result)
         assertTrue("Total factored load > 0", result.totalFactoredLoad > 0)
     }
@@ -68,14 +68,14 @@ class FlatSlabViewModelTest {
     @Test
     fun `calculate ACI flat slab with zero dropThickness succeeds`() {
         val input = createInput(dropThickness = 0.0)
-        val result = aciFlatSlab.design(input)
+        val result = aciFlatSlab.design(input).designed
         assertNotNull("ACI flat slab result should not be null", result)
     }
 
     @Test
     fun `calculate SBC flat slab with zero dropThickness succeeds`() {
         val input = createInput(dropThickness = 0.0)
-        val result = sbcFlatSlab.design(input)
+        val result = sbcFlatSlab.design(input).designed
         assertNotNull("SBC flat slab result should not be null", result)
     }
 }

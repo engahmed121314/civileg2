@@ -24,7 +24,7 @@ class ECPFlatSlabPunchingVerdictTest {
         // Vu = 1.15 (588.6 - 80.51) = 584.3 kN; bo = 4 (2000 + 219) = 8876 mm
         // qc(a) = 0.8 (4 x 219 / 8876 + 0.2) x 4.4721 = 1.069 N/mm2 governs; Vc = 1.069 x 8876 x 219 = 2077 kN
         val r = engine.design(FlatSlabInput(lx = 6000.0, ly = 6000.0, slabThickness = 250.0,
-            dropThickness = 100.0, dropSizeX = 2000.0, dropSizeY = 2000.0))
+            dropThickness = 100.0, dropSizeX = 2000.0, dropSizeY = 2000.0)).designed
         val c = check(r, "Punching outside drop panel")
         assertEquals(584.3, c.calculated, 584.3 * 0.01)
         assertEquals(2077.0, c.limit, 2077.0 * 0.01)
@@ -37,7 +37,7 @@ class ECPFlatSlabPunchingVerdictTest {
         // qc(a) = 1.981, (b) = 2.121, (c) = 0.316 x 4.4721 = 1.413 governs; Vc = 1.413 x 2476 x 219 = 766 kN < Vu.
         // Concrete alone fails, but qu = 846.1e3 / (2476 x 219) = 1.56 N/mm2 <= 0.45 sqrt(fcu/1.5) = 2.01 (Eq 4-47-c) and h = 250 >= 250,
         // so the section is saved with punching shear reinforcement (Eq 4-47): the check passes and studs are designed.
-        val r = engine.design(FlatSlabInput())
+        val r = engine.design(FlatSlabInput()).designed
         assertTrue(r.safetyChecks.none { it.name == "Punching outside drop panel" })
         assertTrue(r.safetyChecks.none { it.name == "Punching Shear" })
         // Concrete only: Vu 846.1 > Vc 766.3 (fails alone). The comparison is an informational row (never a verdict);
@@ -69,22 +69,25 @@ class ECPFlatSlabPunchingVerdictTest {
     }
 
     @Test
-    fun knownFailure_outranksNotAssessed() {
-        // aspect ratio 1.5 > 1.3 (empirical method not applicable) AND punching fails -> FAIL, never "not assessed"
-        val r = engine.design(FlatSlabInput(lx = 6000.0, ly = 9000.0, slabThickness = 150.0, columnWidth = 300.0, columnDepth = 300.0))
-        assertFalse(check(r, "Punching Shear").passed)
-        assertFalse(r.isSafe)
-        assertNull(r.notAssessedReason)
+    fun panelOutsideTheMethodLimits_isRefusedBeforeAnyCheck() {
+        // aspect ratio 1.5 > 1.3: the empirical method does not apply (6-2-5-5-a), so there is no punching check and
+        // no verdict to rank - the outcome is the limit and its clause. The old assertion read a design for this panel
+        // and checked that a punching failure outranked the "not assessed" label; a design the method does not
+        // sanction is not a verdict, so there is nothing to outrank.
+        val outcome = engine.design(
+            FlatSlabInput(lx = 6000.0, ly = 9000.0, slabThickness = 150.0, columnWidth = 300.0, columnDepth = 300.0)
+        )
+        assertTrue("a panel outside 6-2-5-5-a must produce no design", outcome is FlatSlabOutcome.OutOfScope)
+        assertEquals("ECP 203 6-2-5-5-a", (outcome as FlatSlabOutcome.OutOfScope).refusals.single().clause)
     }
 
     @Test
-    fun notAssessed_isNeverReportedSafe_andNeverHidesKnownFailures() {
-        val r = engine.design(FlatSlabInput(lx = 6000.0, ly = 9000.0, slabThickness = 450.0, columnWidth = 700.0, columnDepth = 700.0))
-        if (r.notAssessedReason != null) {
-            assertFalse(r.isSafe)
-            assertTrue(governingPunching(r).passed)
-        }
-        assertFalse(r.isSafe) // aspect ratio > 1.3: never a PASS from the empirical method
+    fun panelOutsideTheMethodLimits_isNeverReportedSafe() {
+        // aspect ratio 1.5 > 1.3: never a PASS from the empirical method, and now never a result either.
+        val outcome = engine.design(
+            FlatSlabInput(lx = 6000.0, ly = 9000.0, slabThickness = 450.0, columnWidth = 700.0, columnDepth = 700.0)
+        )
+        assertTrue("a refused panel carries no result to read as SAFE", outcome is FlatSlabOutcome.OutOfScope)
     }
 
     /**

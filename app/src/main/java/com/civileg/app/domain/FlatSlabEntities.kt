@@ -113,6 +113,41 @@ data class FlatSlabResult(
     override val utilizationMarkerCheck: String? = null
 ) : UtilizationBearing
 
+/**
+ * One reason this panel has no design, as the code or the input states it. [clause] is the clause that sets the limit,
+ * and null when the refusal is the panel's own geometry rather than a code limit: an input error has no clause, and
+ * inventing one would cite the code for something it does not say.
+ */
+data class FlatSlabRefusal(
+    val limitAr: String,
+    val limitEn: String,
+    val clause: String?
+)
+
+/**
+ * What a flat-slab engine returns. [Designed] is the only shape that carries numbers. When the panel is outside the
+ * method's limits, or its geometry is inconsistent, the engine stops before the arithmetic and returns [OutOfScope],
+ * so no surface holds a moment, a bar or a deflection that it could print for a panel that has no design.
+ */
+sealed interface FlatSlabOutcome {
+    data class Designed(val result: FlatSlabResult) : FlatSlabOutcome
+
+    data class OutOfScope(
+        /** Why there is no design; never empty. */
+        val refusals: List<FlatSlabRefusal>,
+        /** What was formed before the gate: code, method, materials, loads, geometry. No method output. */
+        val codeNotes: List<String>,
+        val warnings: List<String> = emptyList(),
+        val warningsEn: List<String> = emptyList()
+    ) : FlatSlabOutcome
+
+    /**
+     * The design, for a caller that has established this is [Designed]. It throws on [OutOfScope], so a surface that
+     * reaches for numbers without handling the refusal fails loudly instead of printing nothing or a zero.
+     */
+    val designed: FlatSlabResult get() = (this as Designed).result
+}
+
 data class SafetyCheckItem(
     val name: String,
     val calculated: Double,

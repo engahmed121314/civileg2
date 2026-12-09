@@ -130,7 +130,7 @@ class ECPFlatSlabOuterSectionTest {
 
     @Test
     fun `the stud row carries the item 6 datum and both limits`() {
-        val r = engine.design(FlatSlabInput(panelType = PanelType.EDGE, lx = 7500.0, ly = 7500.0, edgeOffsetMm = 50.0))
+        val r = engine.design(FlatSlabInput(panelType = PanelType.EDGE, lx = 7500.0, ly = 7500.0, edgeOffsetMm = 50.0)).designed
         val line = r.codeNotes.firstOrNull { it.contains("L/6") }
         assertNotNull("the stud row carries the item 6 limits", line)
         assertTrue("minimum and maximum on the row: $line", line!!.contains("L/6") && line.contains("L/4"))
@@ -163,7 +163,7 @@ class ECPFlatSlabOuterSectionTest {
     fun `an edge panel that needs studs gets an outer section and the assumption printed`() {
         // 7.5 x 7.5 m panel, 250 mm, 400 mm column: Q = 16.35 x 56.25 x 0.5 = 459.8 kN, beta 1.30 -> Vu = 597.8 kN
         // against Vc = 1.4132 x 1638 x 219 / 1000 = 506.9 kN, so studs are designed and the outer section is built.
-        val r = engine.design(FlatSlabInput(panelType = PanelType.EDGE, lx = 7500.0, ly = 7500.0, edgeOffsetMm = 50.0))
+        val r = engine.design(FlatSlabInput(panelType = PanelType.EDGE, lx = 7500.0, ly = 7500.0, edgeOffsetMm = 50.0)).designed
         assertNotNull(r.punchingReinforcement)
         assertTrue("studs ${r.punchingReinforcement!!.bars}", r.punchingReinforcement!!.bars > 0)
         assertTrue("the outer section is named on the row", r.codeNotes.any { it.contains("4-2-2-3") })

@@ -1,10 +1,10 @@
 package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.FlatSlabInput
+import com.civileg.app.domain.FlatSlabOutcome
 import com.civileg.app.domain.calculations.ecp.ECPFlatSlab
 import com.civileg.app.domain.calculations.sbc.SBCFlatSlab
 import com.civileg.app.domain.calculations.utils.UtilizationDisplay
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -12,9 +12,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The geometry gate on both flat slab engines. A panel whose column is as wide as the span is not designed at all,
- * so the engine's 2.0 is a placeholder and not a ratio. The result has to say so, name the gate in the words the page
- * already shows, and the display rule has to print n/a instead of 200%.
+ * The geometry gate on both flat slab engines. A panel whose column is as wide as the span has no clear span, so it
+ * has no design: the engine returns the refusal and no result at all. It used to return a result filled with zeros
+ * and a 2.0 placeholder carrying a marker, which is the shape the sealed outcome exists to prevent - there is
+ * nothing left for the display rule to print as 200%.
  */
 class FlatSlabUtilizationMarkerTest {
 
@@ -22,32 +23,26 @@ class FlatSlabUtilizationMarkerTest {
     private fun blockedPanel() = FlatSlabInput(columnWidth = 6000.0, columnDepth = 400.0)
 
     @Test
-    fun theAciGateResultCarriesAMarkerAndNamesTheGate() {
-        val res = SBCFlatSlab().design(blockedPanel())
-        assertTrue("the gate must be marked, or the page prints 200%", res.utilizationIsFailureMarker)
-        assertEquals("the engine value stays untouched for other consumers", 2.0, res.utilizationRatio, 0.0)
-        assertNull("nothing was computed, so there is no ratio to show", UtilizationDisplay.displayRatio(res))
-        val named = UtilizationDisplay.markerCheckName(res)
-        assertNotNull("an n/a must never be anonymous", named)
-        assertTrue("the marker repeats the words the page already shows: $named", named != null && res.warnings.contains(named))
-        assertNotNull("the basis must say what the ratio stands for", res.utilizationBasis)
+    fun theAciGateRefusesAPanelWhoseColumnIsAsWideAsTheSpan() {
+        val outcome = SBCFlatSlab().design(blockedPanel())
+        assertTrue("the gate must refuse the panel, not return a placeholder", outcome is FlatSlabOutcome.OutOfScope)
+        val refusal = (outcome as FlatSlabOutcome.OutOfScope).refusals.single()
+        assertTrue("the refusal names the geometry: ${refusal.limitEn}", refusal.limitEn.contains("span"))
+        assertNull("no code limit is involved, so no clause is cited", refusal.clause)
     }
 
     @Test
-    fun theEcpGateResultCarriesAMarkerAndNamesTheGate() {
-        val res = ECPFlatSlab().design(blockedPanel())
-        assertTrue("the gate must be marked, or the page prints 200%", res.utilizationIsFailureMarker)
-        assertEquals("the engine value stays untouched for other consumers", 2.0, res.utilizationRatio, 0.0)
-        assertNull("nothing was computed, so there is no ratio to show", UtilizationDisplay.displayRatio(res))
-        val named = UtilizationDisplay.markerCheckName(res)
-        assertNotNull("an n/a must never be anonymous", named)
-        assertTrue("the marker repeats the words the page already shows: $named", named != null && res.warnings.contains(named))
-        assertNotNull("the basis must say what the ratio stands for", res.utilizationBasis)
+    fun theEcpGateRefusesAPanelWhoseColumnIsAsWideAsTheSpan() {
+        val outcome = ECPFlatSlab().design(blockedPanel())
+        assertTrue("the gate must refuse the panel, not return a placeholder", outcome is FlatSlabOutcome.OutOfScope)
+        val refusal = (outcome as FlatSlabOutcome.OutOfScope).refusals.single()
+        assertTrue("the refusal names the geometry: ${refusal.limitEn}", refusal.limitEn.contains("span"))
+        assertNull("no code limit is involved, so no clause is cited", refusal.clause)
     }
 
     @Test
     fun aDesignedPanelIsNotAMarker() {
-        val res = SBCFlatSlab().design(FlatSlabInput())
+        val res = SBCFlatSlab().design(FlatSlabInput()).designed
         assertFalse("a panel that was designed carries a measured ratio", res.utilizationIsFailureMarker)
         assertNotNull("a designed panel has a ratio to print", UtilizationDisplay.displayRatio(res))
     }

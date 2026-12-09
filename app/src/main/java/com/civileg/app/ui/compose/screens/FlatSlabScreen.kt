@@ -397,7 +397,10 @@ item {
                 }
 
                 // ── Results ───────────────────────────────────────────
-                result?.let { res ->
+                (result as? FlatSlabOutcome.OutOfScope)?.let { refusal ->
+                    item { FlatSlabRefusalCard(refusal) }
+                }
+                (result as? FlatSlabOutcome.Designed)?.result?.let { res ->
                     if (designCode == "ACI") item {
                         AppText(stringResource(R.string.fs_aci_from_sbc_note), fontSize = AppFontSize.Medium, color = Color(0xFFF57C00),
                             modifier = Modifier.padding(horizontal = 4.dp))
@@ -810,6 +813,35 @@ item {
                 }
             }
         }
+        }
+    }
+}
+
+/**
+ * This panel has no design. The page prints the reason and, where a clause sets it, the clause - and nothing else:
+ * the engine stopped before the arithmetic, so there is no moment, no bar and no deflection on this result to show.
+ */
+@Composable
+private fun FlatSlabRefusalCard(outcome: FlatSlabOutcome.OutOfScope) {
+    val arabic = java.util.Locale.getDefault().language.startsWith("ar")
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color(0x1AF57C00)),
+        shape = PremiumDesignSystem.CardShape
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            AppText(
+                if (arabic) "لا يوجد تصميم لهذه اللوحة:" else "No design for this panel:",
+                fontSize = AppFontSize.Medium, color = Color(0xFFF57C00)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            outcome.refusals.forEach { refusal ->
+                AppText(
+                    (if (arabic) refusal.limitAr else refusal.limitEn) +
+                        (refusal.clause?.let { "  ($it)" } ?: ""),
+                    fontSize = AppFontSize.Medium, color = Color(0xFFF57C00)
+                )
+            }
         }
     }
 }

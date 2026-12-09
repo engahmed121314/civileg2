@@ -60,7 +60,7 @@ class SBCAuditRegressionTest {
 
     @Test
     fun `sbc flat slab - gravity combination is 1_4D + 1_7L`() {
-        val r = SBCFlatSlab().design(FlatSlabInput())
+        val r = SBCFlatSlab().design(FlatSlabInput()).designed
         assertEquals(8.25, r.totalDeadLoad, 0.01)
         assertEquals(16.65, r.totalFactoredLoad, 0.01)
     }
