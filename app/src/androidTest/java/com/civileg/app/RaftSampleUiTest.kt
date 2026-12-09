@@ -82,7 +82,13 @@ class RaftSampleUiTest {
             design("3")
             k.expect("3", "Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check")
             k.expectAbsent("3", "Design is safe"); k.expectAbsent("3", "Design is not safe"); k.expectAbsent("3", "INCOMPLETE")
-            k.export("3-ecp-prompt", k.R_("export_pdf"))
+            // Two dumps and no assertion. The first is taken inside the export's own window, because the page reports a
+            // failed export in a snackbar that lives ten seconds and export() then waits sixty for a file: a dump taken
+            // only after the wait cannot see it. The second is the page after the wait, so the pair says which way the
+            // press went - a "PDF export failed: ..." line means the export path threw, an unchanged page means the
+            // press never reached it.
+            k.export("3-ecp-prompt", k.R_("export_pdf"), dumpAfterTap = true)
+            k.dump("3-after-export")
         }
         k.step("4-sbc") {
             k.tapClickable(k.L("Saudi Code"))

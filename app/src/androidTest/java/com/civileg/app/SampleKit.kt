@@ -460,8 +460,14 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         .filter { it.extension == ext && it.name !in existing && it.length() > 100 }
         .sortedByDescending { it.lastModified() }.firstOrNull()
 
-    /** Taps an export button and copies the file the app wrote, as <name>.<ext>. Returns null if none appeared. */
-    fun export(name: String, button: SemanticsMatcher, ext: String = "pdf", waitMs: Long = 60000): File? {
+    /** Taps an export button and copies the file the app wrote, as <name>.<ext>. Returns null if none appeared.
+     *
+     *  [dumpAfterTap] is diagnostic only and carries no assertion: it takes a dump named `<name>-after-tap` inside the
+     *  first attempt, while a refusal or an error message is still on screen. A page reports a failed export in a
+     *  snackbar that lives ten seconds, and the wait below spends sixty looking for a file, so a dump taken after the
+     *  wait would show the page unchanged whichever way the press went. */
+    fun export(name: String, button: SemanticsMatcher, ext: String = "pdf", waitMs: Long = 60000,
+               dumpAfterTap: Boolean = false): File? {
         val existing = pdfNames()
         val monitor = instrumentation.addMonitor(android.content.IntentFilter(android.content.Intent.ACTION_VIEW).apply { addDataType("application/pdf") }, null, true)
         try {
@@ -469,6 +475,13 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                 if (attempt == 2) heal()
                 settleForeground()
                 tapClickable(button)
+                if (dumpAfterTap && attempt == 1) {
+                    // Long enough for the writer to finish and post its message, early enough that the message is still
+                    // up: the dump's own waitForIdle covers the rest of the wait for the main thread, and it also
+                    // advances the compose clock, so a page that captures its drawing is not parked while we read it.
+                    android.os.SystemClock.sleep(2500)
+                    dump("$name-after-tap")
+                }
                 val deadline = System.currentTimeMillis() + waitMs / 2
                 while (System.currentTimeMillis() < deadline) {
                     val f = newFile(existing, ext)
