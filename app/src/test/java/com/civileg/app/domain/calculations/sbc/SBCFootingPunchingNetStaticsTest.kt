@@ -26,7 +26,7 @@ class SBCFootingPunchingNetStaticsTest {
     fun punchingDemandIsColumnLoadMinusSoilReactionInsidePerimeter() {
         val r = footing.designIsolatedFooting(
             25.0, 400.0, 400.0, 400.0, 1984.0, 0.0, 0.0, 562.5, 500.0,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints(), null
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(), 1984.0 / 1.55  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
         assertEquals(1.0860, r.punchingShearCheck.appliedShear, 0.001)
     }

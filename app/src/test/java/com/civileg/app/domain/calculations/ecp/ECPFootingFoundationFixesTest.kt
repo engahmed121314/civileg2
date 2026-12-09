@@ -14,7 +14,7 @@ class ECPFootingFoundationFixesTest {
         footing.designIsolatedFooting(
             25.0, 360.0, 400.0, 400.0, axial, mx, my, sbc, depth,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(),
-            null
+            axial / 1.5  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
 
     @Test

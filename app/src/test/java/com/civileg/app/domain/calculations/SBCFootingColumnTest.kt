@@ -123,7 +123,7 @@ class SBCFootingColumnTest {
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
             BoundaryConstraints(),
-            null
+            AXIAL_LOAD / 1.55  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
         assertNotNull(result)
         assertTrue(result.requiredWidth > 0)
@@ -139,7 +139,7 @@ class SBCFootingColumnTest {
             300.0, FOOTING_DEPTH,  // high soil capacity
             LoadCombination.DEAD_LIVE,
             BoundaryConstraints(),
-            null
+            800.0 / 1.55  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
         assertTrue("Soil pressure should be below capacity", result.soilPressure <= 300.0 * 1.1)
     }
@@ -152,7 +152,7 @@ class SBCFootingColumnTest {
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
             BoundaryConstraints(),
-            null
+            AXIAL_LOAD / 1.55  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
         assertNotNull(result.punchingShearCheck)
         assertTrue(result.punchingShearCheck.criticalPerimeter > 0)
@@ -166,7 +166,7 @@ class SBCFootingColumnTest {
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
             BoundaryConstraints(),
-            null
+            800.0 / 1.55  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
         val heavy = footing.designIsolatedFooting(
             FCU, FY, COLUMN_WIDTH, COLUMN_DEPTH,
@@ -174,7 +174,7 @@ class SBCFootingColumnTest {
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
             BoundaryConstraints(),
-            null
+            3000.0 / 1.55  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
         assertTrue("Larger load → larger footing area",
             heavy.requiredWidth * heavy.requiredLength > light.requiredWidth * light.requiredLength)
@@ -187,7 +187,7 @@ class SBCFootingColumnTest {
             AXIAL_LOAD, 0.0, 0.0,
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
-            BoundaryConstraints()
+            BoundaryConstraints(), AXIAL_LOAD / 1.55  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
     }
 

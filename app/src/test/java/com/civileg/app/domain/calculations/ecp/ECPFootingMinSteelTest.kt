@@ -48,7 +48,7 @@ class ECPFootingMinSteelTest {
         val iso = ECPFooting().designIsolatedFooting(
             25.0, 360.0, 700.0, 700.0, 1500.0, 0.0, 0.0, 200.0, 500.0,
             com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, com.civileg.app.domain.calculations.base.BoundaryConstraints(),
-            null
+            1500.0 / 1.5  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
         assertEquals(700.0, iso.requiredThickness, 1e-9)
         assertTrue(iso.warnings.any { it.contains("raised from 500 to 700") })

@@ -24,7 +24,7 @@ class SBCFootingOneWayShearSectionTest {
     fun oneWayShearUsesSectionAtDFromColumnFace() {
         val r = footing.designIsolatedFooting(
             25.0, 400.0, 400.0, 400.0, 1792.0, 0.0, 0.0, 562.5, 500.0,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints(), null
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(), 1792.0 / 1.55  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
         assertTrue(
             "pre-fix d/2 section demanded 439.6 kN > Vc 378.6 kN; at d the demand is 207.2 kN: " + r.warnings,

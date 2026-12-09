@@ -501,7 +501,7 @@ class EngineeringDetailExpansionTest {
             soilBearingCapacity = 150.0, footingDepth = 600.0,
             loadCombination = com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE,
             constraints = com.civileg.app.domain.calculations.base.BoundaryConstraints(),
-            null
+            1200.0 / 1.5  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
         val d = Regex("d=([0-9]+) mm").find(res.codeNotes.first { it.contains("d=") && it.startsWith("B=") })!!.groupValues[1].toDouble()
         val dia = res.reinforcement.barDiameter

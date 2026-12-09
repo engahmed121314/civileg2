@@ -37,7 +37,7 @@ class ECPFootingTest {
     ) = footing.designIsolatedFooting(
         fcu, fy, colW, colD, axial, mx, my, sbc, depth,
         LoadCombination.DEAD_LIVE, BoundaryConstraints(),
-        null
+        axial / 1.5  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
     )
 
     // ═══════════════════════════════════════════════════════════════

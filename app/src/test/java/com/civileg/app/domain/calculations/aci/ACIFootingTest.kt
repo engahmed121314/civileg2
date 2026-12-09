@@ -55,7 +55,7 @@ class ACIFootingTest {
         val result = footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(),
-            null
+            AXIAL / 1.4  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
         assertNotNull(result)
         assertTrue("Width must be positive", result.requiredWidth > 0)
@@ -68,7 +68,7 @@ class ACIFootingTest {
         val result = footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(),
-            null
+            AXIAL / 1.4  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
         assertTrue("Soil pressure must be positive", result.soilPressure > 0)
     }
@@ -78,7 +78,7 @@ class ACIFootingTest {
         val result = footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(),
-            null
+            AXIAL / 1.4  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
         assertTrue("Footing width must exceed column width",
             result.requiredWidth > COL_W)
@@ -91,12 +91,12 @@ class ACIFootingTest {
         val resultLow = footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, 500.0, 0.0, 0.0, SBC, FOOTING_D,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(),
-            null
+            500.0 / 1.4  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
         val resultHigh = footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, 2000.0, 0.0, 0.0, SBC, FOOTING_D,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(),
-            null
+            2000.0 / 1.4  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
         val areaLow = resultLow.requiredWidth * resultLow.requiredLength
         val areaHigh = resultHigh.requiredWidth * resultHigh.requiredLength
@@ -108,7 +108,7 @@ class ACIFootingTest {
         val result = footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(),
-            null
+            AXIAL / 1.4  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
         assertTrue("Required reinforcement must be positive",
             result.reinforcement.astRequired > 0)
@@ -124,7 +124,7 @@ class ACIFootingTest {
     fun designIsolatedFooting_negativeFcu_throwsException() {
         footing.designIsolatedFooting(
             -25.0, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(), AXIAL / 1.4  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
     }
 
@@ -132,7 +132,7 @@ class ACIFootingTest {
     fun designIsolatedFooting_zeroFy_throwsException() {
         footing.designIsolatedFooting(
             FCU, 0.0, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(), AXIAL / 1.4  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
     }
 
@@ -140,7 +140,7 @@ class ACIFootingTest {
     fun designIsolatedFooting_zeroColumnWidth_throwsException() {
         footing.designIsolatedFooting(
             FCU, FY, 0.0, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(), AXIAL / 1.4  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
     }
 
@@ -148,7 +148,7 @@ class ACIFootingTest {
     fun designIsolatedFooting_zeroSBC_throwsException() {
         footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, 0.0, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(), AXIAL / 1.4  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
     }
 
@@ -156,7 +156,7 @@ class ACIFootingTest {
     fun designIsolatedFooting_zeroFootingDepth_throwsException() {
         footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, 0.0,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(), AXIAL / 1.4  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
     }
 
@@ -287,7 +287,7 @@ class ACIFootingTest {
         val result = footing.designIsolatedFooting(
             25.0, 400.0, 400.0, 400.0, 1500.0, 0.0, 0.0, 200.0, 600.0,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(),
-            null
+            1500.0 / 1.4  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
         )
         assertEquals(2450.0, result.requiredWidth, 1.0)
         assertEquals(2450.0, result.requiredLength, 1.0)
