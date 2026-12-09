@@ -234,10 +234,10 @@ class BeamViewModel @Inject constructor(
                 "Cover 50 mm is the page default, not a verified exposure class",
                 *(if (res.code == DesignCode.ECP) arrayOf(
                     "Bar values: hooks and bends SBC 304-CR-2018 Table 25.3.2 and 25.3.1 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm); laps ECP 203-2025 4-2-5-4-1 (1.3 x lb from cube fcu)",
-                    "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed)"
+                    "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed), ECP only"
                 ) else arrayOf(
                     "Bar values: SBC 304-CR-2018 Table 25.3.2 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm), Table 25.3.1, Table 25.5.2.1 (lap 1.3 ld)",
-                    "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed); cylinder strength taken as 0.8 fcu (assumption)"
+                    "Bars drawn straight with the span length less cover; no laps added (laps are ECP only, above the 12 m stock length); cylinder strength taken as 0.8 fcu (assumption)"
                 )),
                 *(if (res.bentUp?.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED) arrayOf(
                     "Mark 4 bent-up bars: positions from code rules (flexural cut-off, spacing not above d, 45-degree rule); no hook or bend allowance; not in the cut lengths or weights; stirrups not reduced for them"

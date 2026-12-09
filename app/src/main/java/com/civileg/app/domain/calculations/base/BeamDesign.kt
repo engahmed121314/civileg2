@@ -69,9 +69,9 @@ interface BeamDesign {
 
 /**
  * The beam steel quantity this app issues: the designed bar areas x the span, plus the designed stirrups at one
- * uniform spacing with a flat hook allowance. It is a take-off from the designed bars, but it is not the bar
- * schedule total: no beam bar schedule is issued (cutting lengths have no verified code basis), and the weight
- * carries no anchorage, laps or bends.
+ * uniform spacing with a flat hook allowance. It is a take-off from the designed bars, not a bar bending schedule
+ * total: it carries no anchorage and no bend allowance, and its only laps are the ECP ones the exported sheet adds
+ * above the 12 m stock. The exported sheet's bar schedule prints its own cut lengths; this weight is not that total.
  */
 object BeamSteelBasis {
     /**
@@ -82,6 +82,7 @@ object BeamSteelBasis {
      * in Detailing.stirrupCut reads its extension from.
      */
     val NOTE: String = "designed bars x span plus stirrups at one spacing with two hook tails per stirrup, each " +
-        "max(6db, 75 mm) (SBC 304-CR Table 25.3.2), not a take-off from the bar schedule (no beam bar schedule is " +
-        "issued; no anchorage, laps or bends; full-span top steel)"
+        "max(6db, 75 mm) (SBC 304-CR Table 25.3.2), not a take-off from a bar bending schedule (no anchorage or " +
+        "bend allowance; cut lengths are the drawn bar length, with a 1.3 lb lap in ECP only above the 12 m stock; " +
+        "full-span top steel)"
 }

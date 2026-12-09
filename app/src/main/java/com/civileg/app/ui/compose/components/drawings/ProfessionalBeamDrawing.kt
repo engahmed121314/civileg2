@@ -93,7 +93,7 @@ private val HatchColor = Color(0x99AAAAAA)
  * - Full dimensioning (span, section, cover, stirrup spacing)
  * - Development length (La) and lap splice annotations
  * - Inset cross-section view
- * - Reinforcement schedule table
+ * - Reinforcement review table (the designed bars by mark, diameter, count and spacing)
  *
  * Background is transparent — the parent composable supplies the dark theme.
  */
@@ -1311,12 +1311,13 @@ private fun DrawScope.drawSectionInset(
 }
 
 // ============================================================================
-// 7. REINFORCEMENT SCHEDULE TABLE — bottom area
+// 7. REINFORCEMENT REVIEW TABLE — bottom area
 // ============================================================================
 
 /**
- * Draws a small reinforcement schedule table at the bottom.
- * Columns: Bar Mark | Diameter | Count | Length | Spacing
+ * Draws the reinforcement review table at the bottom: the designed bars by mark, diameter, count and spacing.
+ * No cut length column: the exported sheet's bar schedule carries the cut lengths, and this review table never had a
+ * value to put in that column, so the column and its row of "not issued" cells are gone rather than repeated.
  */
 private fun DrawScope.drawReinforcementSchedule(
     cw: Float, ch: Float,
@@ -1338,11 +1339,10 @@ private fun DrawScope.drawReinforcementSchedule(
     val rowH = 40f
     val headerH = 42f
     val colWidths = floatArrayOf(
-        tableW * 0.14f,  // Mark
-        tableW * 0.16f,  // Diameter
-        tableW * 0.12f,  // Count
-        tableW * 0.28f,  // Length
-        tableW * 0.30f   // Spacing
+        tableW * 0.18f,  // Mark
+        tableW * 0.22f,  // Diameter
+        tableW * 0.18f,  // Count
+        tableW * 0.42f   // Spacing
     )
 
     // Table title
@@ -1360,7 +1360,7 @@ private fun DrawScope.drawReinforcementSchedule(
     )
 
     // Header texts
-    val headers = arrayOf("Mark", "Dia.", "No.", "Cut length", "Spacing")
+    val headers = arrayOf("Mark", "Dia.", "No.", "Spacing")
     var cx = tableLeft
     for (i in headers.indices) {
         drawTextAnnotated(
@@ -1387,12 +1387,10 @@ private fun DrawScope.drawReinforcementSchedule(
         size = Size(tableW, rowH)
     )
 
-    // Cutting length pending a qualified anchorage/shape contract.
     val row1Data = arrayOf(
         "T1 bot",
         "Ø${mainRebarDia.toInt()}",
         "${mainRebarCount}",
-        "NOT ISSUED",
         "—"
     )
     cx = tableLeft
@@ -1422,12 +1420,10 @@ private fun DrawScope.drawReinforcementSchedule(
     } else {
         ((span / stirrupSpacing) + 1).toInt()
     }
-    // Stirrup bend allowances and hook lengths are not qualified here.
     val row2Data = arrayOf(
         "S1",
         "Ø${stirrupDia.toInt()}",
         "${stirrupCount}",
-        "NOT ISSUED",
         "@ ${stirrupSpacing.toInt()} mm"
     )
     cx = tableLeft
@@ -1455,12 +1451,10 @@ private fun DrawScope.drawReinforcementSchedule(
             topLeft = Offset(tableLeft, row3Y),
             size = Size(tableW, rowH)
         )
-        // No arbitrary fraction-of-span cutting length.
         val row3Data = arrayOf(
             "T2 top",
             "Ø${topRebarDia.toInt()}",
             "${topRebarCount}",
-            "NOT ISSUED",
             "—"
         )
         cx = tableLeft
