@@ -66,4 +66,94 @@ class GoverningGravityLoadTest {
     fun aPairThatAddsToNothingIsRefused() {
         GoverningGravityLoad.of(DesignCode.SBC, deadKn = 0.0, liveKn = 0.0)
     }
+
+    // --- the combination the user selected, which the twelve advanced beam and slab sites now read -------------------
+    //
+    // Those sites applied one averaged factor to dead plus live (LoadCombination.getFactorForCode: 1.5 ECP, 1.4 ACI,
+    // 1.55 SBC). Every number below is hand arithmetic from the clause.
+
+    @Test
+    fun ecpDeadPlusLiveFormsTheClausePair() {
+        val r = GoverningGravityLoad.of(LoadCombination.DEAD_LIVE, DesignCode.ECP, deadKn = 10.0, liveKn = 20.0)
+        assertEquals(14.0 + 32.0, r.factoredKn, 1e-9)   // 46.0, against 30 x 1.5 = 45.0
+        assertEquals(30.0, r.serviceKn, 1e-9)
+        assertEquals("1.4D + 1.6L", r.combination)
+        assertFalse(r.deadGoverns)
+    }
+
+    @Test
+    fun aciDeadPlusLiveFormsTheClausePair() {
+        val r = GoverningGravityLoad.of(LoadCombination.DEAD_LIVE, DesignCode.ACI, deadKn = 10.0, liveKn = 20.0)
+        assertEquals(12.0 + 32.0, r.factoredKn, 1e-9)   // 44.0, against 30 x 1.4 = 42.0
+        assertEquals("1.2D + 1.6L", r.combination)
+    }
+
+    @Test
+    fun sbcDeadPlusLiveFormsItsOwnPairAndNotTheEcpOne() {
+        val r = GoverningGravityLoad.of(LoadCombination.DEAD_LIVE, DesignCode.SBC, deadKn = 10.0, liveKn = 20.0)
+        assertEquals(14.0 + 34.0, r.factoredKn, 1e-9)   // 48.0, against 30 x 1.55 = 46.5
+        assertEquals("1.4D + 1.7L", r.combination)
+    }
+
+    /**
+     * The averaged factor was exact only where dead equals live, for all three codes. On a live-heavy member it
+     * under-factored the live side and the section gets heavier; on a dead-heavy member it over-factored dead and the
+     * section gets lighter. Both are the clause's pair, not a tuning.
+     */
+    @Test
+    fun theAveragedFactorWasExactOnlyWhereDeadEqualsLive() {
+        assertEquals(20.0 * 1.5, GoverningGravityLoad.of(LoadCombination.DEAD_LIVE, DesignCode.ECP, 10.0, 10.0).factoredKn, 1e-9)
+        assertEquals(20.0 * 1.4, GoverningGravityLoad.of(LoadCombination.DEAD_LIVE, DesignCode.ACI, 10.0, 10.0).factoredKn, 1e-9)
+        assertEquals(20.0 * 1.55, GoverningGravityLoad.of(LoadCombination.DEAD_LIVE, DesignCode.SBC, 10.0, 10.0).factoredKn, 1e-9)
+    }
+
+    @Test
+    fun aLiveHeavyMemberIsHeavierThanTheAveragedFactor() {
+        // D 5, L 10: the twelve sites printed 22.5, 21.0 and 23.25 kN/m; they now print 23.0, 22.0 and 24.0.
+        assertEquals(23.0, GoverningGravityLoad.of(LoadCombination.DEAD_LIVE, DesignCode.ECP, 5.0, 10.0).factoredKn, 1e-9)
+        assertEquals(22.0, GoverningGravityLoad.of(LoadCombination.DEAD_LIVE, DesignCode.ACI, 5.0, 10.0).factoredKn, 1e-9)
+        assertEquals(24.0, GoverningGravityLoad.of(LoadCombination.DEAD_LIVE, DesignCode.SBC, 5.0, 10.0).factoredKn, 1e-9)
+    }
+
+    @Test
+    fun aDeadHeavyMemberIsLighterThanTheAveragedFactor() {
+        // D 10, L 5: 22.5, 21.0 and 23.25 kN/m before; 22.0, 20.0 and 22.5 now.
+        assertEquals(22.0, GoverningGravityLoad.of(LoadCombination.DEAD_LIVE, DesignCode.ECP, 10.0, 5.0).factoredKn, 1e-9)
+        assertEquals(20.0, GoverningGravityLoad.of(LoadCombination.DEAD_LIVE, DesignCode.ACI, 10.0, 5.0).factoredKn, 1e-9)
+        assertEquals(22.5, GoverningGravityLoad.of(LoadCombination.DEAD_LIVE, DesignCode.SBC, 10.0, 5.0).factoredKn, 1e-9)
+    }
+
+    @Test
+    fun deadOnlyFormsOnePointFourDeadForEveryCode() {
+        for (code in DesignCode.entries) {
+            val r = GoverningGravityLoad.of(LoadCombination.DEAD_ONLY, code, deadKn = 10.0, liveKn = 0.0)
+            assertEquals(14.0, r.factoredKn, 1e-9)
+            assertEquals(GoverningGravityLoad.DEAD_ONLY, r.combination)
+            assertEquals(10.0, r.serviceKn, 1e-9)
+            assertTrue(r.deadGoverns)
+        }
+    }
+
+    @Test
+    fun aLiveLoadUnderDeadOnlyIsRefusedRatherThanDropped() {
+        val e = org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            GoverningGravityLoad.of(LoadCombination.DEAD_ONLY, DesignCode.ECP, deadKn = 10.0, liveKn = 5.0)
+        }
+        assertTrue(e.message!!.startsWith("liveLoad:"))
+    }
+
+    @Test
+    fun aWindCombinationIsRefusedRatherThanDesignedAsGravity() {
+        val e = org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            GoverningGravityLoad.of(LoadCombination.DEAD_LIVE_WIND, DesignCode.ECP, deadKn = 10.0, liveKn = 5.0)
+        }
+        assertTrue(e.message!!.startsWith("loadCombination:"))
+    }
+
+    @Test
+    fun aZeroDeadLoadUnderDeadOnlyIsRefused() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            GoverningGravityLoad.of(LoadCombination.DEAD_ONLY, DesignCode.ECP, deadKn = 0.0, liveKn = 0.0)
+        }
+    }
 }

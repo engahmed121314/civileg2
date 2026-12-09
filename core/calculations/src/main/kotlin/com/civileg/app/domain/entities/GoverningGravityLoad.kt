@@ -54,6 +54,34 @@ object GoverningGravityLoad {
         }
     }
 
+    /**
+     * The governing load for the combination the user selected, from the same entered pair. A beam or slab page that
+     * takes dead and live can form a gravity combination and nothing else: a wind or seismic combination needs a load
+     * the page does not take, so it is refused rather than designed as if it were gravity. A live load entered under
+     * [LoadCombination.DEAD_ONLY] is refused rather than dropped, because a load the user typed must not leave the
+     * design.
+     *
+     * This is the pair those pages used to combine with one averaged factor ([LoadCombination.getFactorForCode]: 1.5
+     * for ECP, 1.4 for ACI, 1.55 for SBC). That factor over-factored dead and under-factored live: on ECP the live side
+     * got 1.5 against the clause's 1.6, on ACI 1.4 against 1.6, on SBC 1.55 against 1.7.
+     */
+    fun of(combination: LoadCombination, code: DesignCode, deadKn: Double, liveKn: Double): Result {
+        require(combination == LoadCombination.DEAD_ONLY || combination == LoadCombination.DEAD_LIVE) {
+            "loadCombination: ${combination.description} needs the wind or seismic load, which this page does not " +
+                "take. Select Dead + Live Load or Dead Load Only. / اختر الحمل الميت والحي أو الحمل الميت فقط."
+        }
+        require(combination != LoadCombination.DEAD_ONLY || liveKn == 0.0) {
+            "liveLoad: the selected combination is ${combination.description}, which does not include the live load " +
+                "you entered ($liveKn). Select Dead + Live Load, or set the live load to zero. / اختر الحمل الميت " +
+                "والحي، أو اجعل الحمل الحي صفرًا."
+        }
+        if (combination == LoadCombination.DEAD_LIVE) return of(code, deadKn, liveKn)
+        require(deadKn.isFinite() && deadKn > 0.0) {
+            "deadLoadKn: the dead load must be a finite number above zero (got $deadKn)"
+        }
+        return Result(1.4 * deadKn, deadKn, DEAD_ONLY, deadGoverns = true)
+    }
+
     private fun pick(deadOnlyKn: Double, deadLiveKn: Double, serviceKn: Double, deadLiveLabel: String): Result =
         if (deadLiveKn >= deadOnlyKn) Result(deadLiveKn, serviceKn, deadLiveLabel, deadGoverns = false)
         else Result(deadOnlyKn, serviceKn, DEAD_ONLY, deadGoverns = true)
