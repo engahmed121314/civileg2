@@ -35,9 +35,14 @@ class HordiNoNotAssessedTest {
             SlabSupportCondition.UNSPECIFIED to ordinary,
             SlabSupportCondition.SIMPLY_SUPPORTED to DeflectionLoadingApplicability.UNDECLARED
         )
+        // An absence guard is satisfied perfectly by an engine that emits nothing, so the sweep proves it looked
+        // at something: every case must return code notes, and the sweep as a whole must return warnings.
+        var warningsSeen = 0
         DesignCode.entries.forEach { code ->
             cases.forEach { (support, loading) ->
                 val res = run(code, support, loading)
+                assertTrue("$code $support $loading: the engine returned no code notes to check", res.codeNotes.isNotEmpty())
+                warningsSeen += res.warnings.size
                 res.warnings.forEach { warning ->
                     assertTrue(
                         "$code $support $loading: $warning",
@@ -52,5 +57,6 @@ class HordiNoNotAssessedTest {
                 }
             }
         }
+        assertTrue("no selection emitted a warning at all, so the warning loop above checked nothing", warningsSeen > 0)
     }
 }

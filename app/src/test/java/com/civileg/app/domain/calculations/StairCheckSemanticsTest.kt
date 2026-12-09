@@ -63,12 +63,19 @@ class StairCheckSemanticsTest {
     fun `non code rows carry their kind and never count as code checks`() {
         for ((name, lane) in lanes) {
             val checks = lane.designStaircase(input(StairSupportCondition.SIMPLY_SUPPORTED)).safetyChecks
-            for (c in checks.filter { it.name.startsWith("2R + G") || it.name.startsWith("Riser") || it.name.startsWith("Going") })
-                assertEquals("$name ${c.name}", StairCheckKind.GEOMETRY, c.kind)
-            for (c in checks.filter { it.name.startsWith("Waist Thickness") || it.name.startsWith("Case model support") || it.name.startsWith("Waist >=") })
-                assertEquals("$name ${c.name}", StairCheckKind.ASSUMPTION, c.kind)
+            // The filters below are the subject of the assertions, so each one is proven to match something
+            // before it is asserted about: a rename that leaves the filter matching nothing used to turn this
+            // test green, because a loop over an empty list makes no assertion at all.
+            val geometryRows = checks.filter { it.name.startsWith("2R + G") || it.name.startsWith("Riser") || it.name.startsWith("Going") }
+            assertTrue("$name: the geometry filter matched no row, so its kind assertion checks nothing", geometryRows.isNotEmpty())
+            for (c in geometryRows) assertEquals("$name ${c.name}", StairCheckKind.GEOMETRY, c.kind)
+            val assumptionRows = checks.filter { it.name.startsWith("Waist Thickness") || it.name.startsWith("Case model support") || it.name.startsWith("Waist >=") }
+            assertTrue("$name: the assumption filter matched no row, so its kind assertion checks nothing", assumptionRows.isNotEmpty())
+            for (c in assumptionRows) assertEquals("$name ${c.name}", StairCheckKind.ASSUMPTION, c.kind)
             assertTrue("$name ${checks.map { it.name }}", checks.any { it.kind == StairCheckKind.CODE && it.name.startsWith("Flexure") })
-            assertTrue(name, checks.filter { it.kind != StairCheckKind.CODE }.all { it.displayName != it.name })
+            val nonCodeRows = checks.filter { it.kind != StairCheckKind.CODE }
+            assertTrue("$name: no non-code row to compare display names on", nonCodeRows.isNotEmpty())
+            assertTrue(name, nonCodeRows.all { it.displayName != it.name })
         }
     }
 
