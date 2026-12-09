@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.ecp.ECPSlab
 import com.civileg.app.domain.calculations.sbc.SBCSlab
 import com.civileg.app.domain.entities.SupportCondition
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -20,6 +21,27 @@ class SlabThicknessTable7311Test {
 
     private val aci = ACISlab()
     private val sbc = SBCSlab()
+
+    /**
+     * The direction the other tests do not cover: a slab thinner than the table minimum must not read safe, and
+     * the message must name both numbers. Without this the comparison could be removed and every other test here
+     * would still pass, which is how the check spent its life reporting a pass for every input.
+     */
+    @Test
+    fun `checkSlabThickness below the table minimum is not met`() {
+        // Span 4000 mm simply supported, fy 420: required = 4000 / 20 = 200 mm, so 180 provided is below it.
+        val below = aci.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 420.0, 180.0, false)
+        assertFalse("a slab below the table minimum must not read safe", below.isSafe)
+        assertEquals("required thickness is the table minimum", 200.0, below.requiredThickness, 0.5)
+        assertEquals("provided thickness is the one passed in", 180.0, below.providedThickness, 0.5)
+        assertTrue(
+            "the message must name the provided and the required thickness",
+            below.recommendation.contains("180") && below.recommendation.contains("200")
+        )
+
+        val atMinimum = aci.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 420.0, 200.0, false)
+        assertTrue("a slab exactly at the minimum meets it", atMinimum.isSafe)
+    }
 
     /** Span 6000 mm: l/20 = 300.0, l/24 = 250.0, l/28 = 214.2857, l/10 = 600.0. */
     @Test
