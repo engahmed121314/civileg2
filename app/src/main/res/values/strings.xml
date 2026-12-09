@@ -2915,7 +2915,8 @@
     <string name="tk_bbs_title" formatted="false">Tank bar bending schedule</string>
     <string name="tk_boq_title" formatted="false">Tank bill of quantities</string>
     <string name="tk_notes_title" formatted="false">Tank design notes</string>
-    <string name="tk_notes_subtitle" formatted="false">The engine\'s own words, and the lines the sheet and the report print</string>
+    <string name="tk_notes_recs_label" formatted="false">The app\'s recommendations: advice, not code requirements</string>
+    <string name="tk_notes_subtitle" formatted="false">The engine\'s own words</string>
     <string name="bx_indicative" formatted="false">indicative ratio, not designed bars</string>
     <string name="chk_st_geo_prefix" formatted="false">Geometry limit:</string>
     <string name="beam_eq_1" formatted="false">1. Mu = (w_ult * L²) / Factor (Structural Analysis)</string>

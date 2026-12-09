@@ -550,17 +550,32 @@ fun TankScreen(
                 item {
                     val engineWarnings = remember(res) { res.warnings }
                     val designNotes = remember(res) { com.civileg.app.utils.TankSheet.codeNotes(res) }
+                    val engineRecommendations = remember(res) { res.recommendations.orEmpty() }
                     CollapsibleCard(
                         title = stringResource(R.string.tk_notes_title),
                         icon = Icons.Default.Description,
                         subtitle = stringResource(R.string.tk_notes_subtitle),
-                        badge = (engineWarnings.size + designNotes.size).toString()
+                        badge = (engineWarnings.size + designNotes.size + engineRecommendations.size).toString()
                     ) {
                         engineWarnings.forEach { warning ->
                             AppTextBlock("\u2022 $warning", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
                         }
                         designNotes.forEach { note ->
                             AppTextBlock("\u2022 $note", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        // The engine's advice for this tank, including the reading behind the cover. Page only: the Arabic
+                        // is the original and it has no English twin, and the sheet and the report are English-only, so
+                        // this group prints in neither until someone writes the twin. Labelled as advice, not a requirement.
+                        if (engineRecommendations.isNotEmpty()) {
+                            AppText(
+                                stringResource(R.string.tk_notes_recs_label),
+                                fontSize = AppFontSize.Small,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                            engineRecommendations.forEach { recommendation ->
+                                AppTextBlock("\u2022 $recommendation", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }

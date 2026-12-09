@@ -547,6 +547,13 @@ class CalculatorEngine @Inject constructor(
          */
         val codeRefs: List<String>? = emptyList(),
         /**
+         * The engine's own advice for this tank: SBR or a water-stop at the joints, curing, the leak test, clean
+         * backfill, and the reading behind the cover. Page only - the Arabic is the original, it has no English twin,
+         * and the sheet and the report are English-only, so nothing here prints until someone writes the twin. Its own
+         * field, not [suggestions]: the validator reads that list for its uplift check and the stair page renders it.
+         */
+        val recommendations: List<String>? = emptyList(),
+        /**
          * The water depth the design was run for (mm): the height minus the freeboard the user entered. 0 means the
          * design was saved before the field existed; the sheet then draws no water level rather than inventing one.
          */
@@ -3774,7 +3781,8 @@ class CalculatorEngine @Inject constructor(
             wallHorizontalBar = if (isCircularWall) wallBar else tiesBar,
             warnings = res.warnings,
             warningsEn = res.warningsEn,
-            codeRefs = res.codeRefs
+            codeRefs = res.codeRefs,
+            recommendations = res.recommendations
         )
     }
 
