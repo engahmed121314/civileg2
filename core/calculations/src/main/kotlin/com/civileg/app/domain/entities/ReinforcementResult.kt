@@ -39,8 +39,17 @@ data class ReinforcementResult(
     /** With the marker: the real ratio when the engine could still form one, else null. */
     override val utilizationMeasuredRatio: Double? = null,
     /** With the marker: the failed or not-formed check by name with its clause, so an n/a is never anonymous. */
-    override val utilizationMarkerCheck: String? = null
+    override val utilizationMarkerCheck: String? = null,
+    /**
+     * Set when the design was refused: the engine made a design and could not lay it out, and says why in its own
+     * words. Every number above then belongs to a design the engine itself calls not a design, so a caller that
+     * sees this prints the reason and no verdict beside it.
+     */
+    val notAssessedReason: String? = null
 ) : Parcelable, UtilizationBearing {
+    /** True when [notAssessedReason] is set: there is no design to print. */
+    val notAssessed: Boolean get() = notAssessedReason != null
+
     val barString: String get() = if (numberOfBars > 0) "${numberOfBars}Ø${barDiameter.toInt()}" else if (spacing > 0) "${(1000/spacing).toInt()}Ø${barDiameter.toInt()}/m" else description
 
     /** The compression bars as "3Ø16", or null when the design needs none. */

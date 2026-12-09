@@ -23,10 +23,12 @@ private fun List<CalculatorEngine.DesignSafetyCheck>.asDrawingChecks(): List<Gen
 
 fun beamDrawingSummary(result: CalculatorEngine.BeamResult): DrawingResultSummary =
     DrawingResultSummary(
-        isSafe = result.isSafe && result.codeAcceptanceComplete,
+        isSafe = result.isSafe && result.codeAcceptanceComplete && result.notAssessedReason == null,
         // A pass with an incomplete assessment reads UNVERIFIED; only a failed listed check reads UNSAFE.
         codeAcceptanceComplete = result.codeAcceptanceComplete,
-        listedChecksFailed = result.safetyChecks.any { !it.isSafe && !it.notAssessed },
+        // A refused design is a failure, not an incomplete review: the sheet must read FAIL, and the flexure rows it
+        // did not run are not the reason, so the refusal is counted here in its own right.
+        listedChecksFailed = result.notAssessedReason != null || result.safetyChecks.any { !it.isSafe && !it.notAssessed },
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
