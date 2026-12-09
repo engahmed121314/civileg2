@@ -389,7 +389,7 @@ class ECPColumn : ColumnDesign {
 
     /**
      * Generate interaction diagram points by strain compatibility with the ECP 203-2025 stress block
-     * (4-2-1-2-4, printed pp.4-4 to 4-6) and steel design stress fy/γs (Eq 4-1);
+     * (4-2-1-3, Sections under Combined Flexure and Axial Compression) and steel design stress fy/γs (Eq 4-1);
      * εy = fy/Es per Eq 4-3.
      * Returns list of (Mu, Pu) points for the interaction curve
      *
