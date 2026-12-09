@@ -217,7 +217,7 @@ object PostTensionedExporter {
             boqRows = boq,
             config = exportConfig,
             outputPath = outputPath
-        )
+        ).fileOrNull
     }
 
     // ───────────────────────────────────────────────────────────────────────

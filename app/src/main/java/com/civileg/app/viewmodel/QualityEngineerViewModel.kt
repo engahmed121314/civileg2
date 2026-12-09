@@ -1302,7 +1302,7 @@ class QualityEngineerViewModel @Inject constructor(
                 val isSafe = safetyChecks.all { it.passed } && stats.failedInspections == 0 &&
                     stats.noResultInspections == 0 && stats.openNcrCount == 0
                 val photos = loadRecordPhotos(stats.records)
-                val generated = ProfessionalEnglishPdfReporter.generateReport(
+                val generatedResult = ProfessionalEnglishPdfReporter.generateReport(
                     reportType = ProfessionalEnglishPdfReporter.ReportType.GENERIC,
                     title = "Site Quality Control Report",
                     subtitle = "Concrete · Soil · Rebar · Steel · Roads · Bridges · Tunnels · Buildings · ITP · NCR",
@@ -1320,6 +1320,9 @@ class QualityEngineerViewModel @Inject constructor(
                     ),
                     outputPath = file.absolutePath
                 )
+                // These two exports call the reporter directly, so they tell the host themselves.
+                com.civileg.app.utils.announceReportFailure(context, generatedResult)
+                val generated = generatedResult.fileOrNull
 
                 withContext(Dispatchers.Main) {
                     generated?.let { ExportUtils.openPdf(context, it) }
@@ -1380,7 +1383,7 @@ class QualityEngineerViewModel @Inject constructor(
                 }
 
                 val isSafe = outcome?.passed == true && safetyChecks.all { it.passed }
-                val generated = ProfessionalEnglishPdfReporter.generateReport(
+                val generatedResult = ProfessionalEnglishPdfReporter.generateReport(
                     reportType = ProfessionalEnglishPdfReporter.ReportType.GENERIC,
                     title = title,
                     subtitle = subtitle,
@@ -1398,6 +1401,9 @@ class QualityEngineerViewModel @Inject constructor(
                     ),
                     outputPath = file.absolutePath
                 )
+                // These two exports call the reporter directly, so they tell the host themselves.
+                com.civileg.app.utils.announceReportFailure(context, generatedResult)
+                val generated = generatedResult.fileOrNull
 
                 withContext(Dispatchers.Main) {
                     generated?.let { ExportUtils.openPdf(context, it) }

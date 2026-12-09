@@ -1,5 +1,9 @@
 package com.civileg.app.utils.exporters
 
+import com.civileg.app.utils.ReportResult
+import com.civileg.app.utils.ReportStage
+import com.civileg.app.utils.classifyReportFailure
+
 import com.civileg.app.domain.entities.CodeProvisions
 import com.civileg.app.domain.entities.DesignCode
 
@@ -1058,22 +1062,31 @@ object ProfessionalEnglishPdfReporter {
         bbsRows: List<BbsRow> = emptyList(),
         boqRows: List<BoqRow> = emptyList(),
         config: ReportConfig = ReportConfig(),
-        outputPath: String
-    ): File? {
+        outputPath: String,
+        /** Test hook: told each [ReportStage] as it is entered. */
+        onStage: ((ReportStage) -> Unit)? = null
+    ): ReportResult {
+        var stage = ReportStage.CREATE_DOCUMENT
+        fun enter(next: ReportStage) { stage = next; onStage?.invoke(next) }
+        enter(ReportStage.CREATE_DOCUMENT)
         return try {
             val (pdfDoc, document, _) = createDocument(outputPath)
 
+            enter(ReportStage.PAGE_NUMBERS)
             // Add page numbers
             addPageNumbers(pdfDoc)
 
+            enter(ReportStage.COVER_PAGE)
             // 1. Cover Page
             addCoverPage(document, config, title, subtitle, designCode)
             document.add(AreaBreak())  // New page
 
+            enter(ReportStage.DESIGN_PARAMETERS)
             // Design Parameters
             val sections = SectionCounter()
             addDesignParameters(document, inputs, sections.label("Design Parameters"))
 
+            enter(ReportStage.CALCULATION_METHODOLOGY)
             // Calculation Methodology, or the scope notice that replaces it on an incomplete review
             if (config.incompleteReview) {
                 document.add(sectionTitle(sections.label("Calculation Scope - Incomplete Review")))
@@ -1084,6 +1097,7 @@ object ProfessionalEnglishPdfReporter {
                     sections.label("Calculation Methodology & Verification"))
             }
 
+            enter(ReportStage.RESULTS)
             // Results
             addResultsSection(document, results, sections.label("Design Results"))
 
@@ -1097,6 +1111,7 @@ object ProfessionalEnglishPdfReporter {
             // numbers above describe, not about the inputs, and merging the two would make one list read as both.
             addDesignWarnings(document, config.designWarnings)
 
+            enter(ReportStage.SAFETY_CHECKS)
             // Safety Checks
             if (config.incompleteReview) {
                 val statusNumber = sections.take()
@@ -1112,6 +1127,7 @@ object ProfessionalEnglishPdfReporter {
                 addSafetyChecks(document, safetyChecks, isSafe, config.assessmentPending, safetyHeading)
             }
 
+            enter(ReportStage.ENGINEERING_DRAWING)
             // Engineering Drawing
             if (drawingBitmap != null) {
                 document.add(AreaBreak())
@@ -1131,6 +1147,7 @@ object ProfessionalEnglishPdfReporter {
                 )
             }
 
+            enter(ReportStage.BAR_BENDING_SCHEDULE)
             // Bar Bending Schedule
             addBbsSection(
                 document, bbsRows,
@@ -1140,34 +1157,34 @@ object ProfessionalEnglishPdfReporter {
 
             // Keep the diagnostic capture and quantity table as separate readable pages.
             if(config.includeDiagnosticDrawing && drawingBitmap != null && boqRows.isNotEmpty()) document.add(AreaBreak())
+            enter(ReportStage.BILL_OF_QUANTITIES)
             // Bill of Quantities
             addBoqSection(
                 document, boqRows, config.incompleteReview,
                 if (boqRows.isEmpty()) 0 else sections.take()
             )
 
+            enter(ReportStage.SITE_PHOTOGRAPHS)
             // Site Photographs (optional)
             addPhotoGallery(document, photos)
 
+            enter(ReportStage.SIGNATURE)
             // Approval & Signature (optional)
             if (config.showSignature && !config.incompleteReview) {
                 addSignatureBlock(document, config)
             }
 
+            enter(ReportStage.FOOTER)
             // 9. Footer
             addFooter(document, config)
 
+            enter(ReportStage.CLOSE)
             document.close()
-            File(outputPath)
-        } catch (e: Exception) {
-            Log.e(TAG, "Report generation failed: ${e.message}", e)
-            try {
-                Log.e(TAG, "Stack trace:", e)
-            } catch (_: Exception) {}
-            null
+            ReportResult.Created(File(outputPath))
         } catch (t: Throwable) {
-            Log.e(TAG, "Report generation crashed: ${t.message}", t)
-            null
+            // The type and the stage are logged so a second occurrence can be told apart from the first.
+            Log.e(TAG, "Report generation failed at stage '${stage.label}': ${t.javaClass.name}: ${t.message}", t)
+            ReportResult.Failed(classifyReportFailure(t))
         }
     }
 
@@ -1204,7 +1221,7 @@ object ProfessionalEnglishPdfReporter {
         /** Steps the engine wrote as text lines, printed under the methodology heading as text. Distinct
          *  from [calculationSteps] on purpose: a text line has no formula/value split to fill a step row. */
         calculationNotes: List<String> = emptyList()
-    ): File? {
+    ): ReportResult {
         val convertedChecks = safetyChecks.map {
             SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational, reason = it.reason, direction = it.direction)
         }
