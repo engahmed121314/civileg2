@@ -98,7 +98,49 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Rib width >= 100 mm (8.8.1.2)" to R.string.wfc_sbc_width,
     "Overall rib depth <= 3.5 bw (8.8.1.3)" to R.string.wfc_sbc_depth,
     "Clear rib spacing <= 750 mm (8.8.1.4)" to R.string.wfc_sbc_clear,
-    "Topping over removable forms >= max(clear/12, 50 mm) (8.8.3.1)" to R.string.wfc_sbc_topping
+    "Topping over removable forms >= max(clear/12, 50 mm) (8.8.3.1)" to R.string.wfc_sbc_topping,
+    // Shear wall, advanced design and the stair names the stair lanes still had in English.
+    "Axial (Pu/φPn)" to R.string.chk_name_sw_axial_ratio,
+    "Axial Pu <= phi Pn,max (ACI 318-14 via SBC 304 22.4.2.1)" to R.string.chk_name_sw_axial_aci,
+    "Axial Pu <= phi Pn,max (SBC 22.4.2.1)" to R.string.chk_name_sw_axial_sbc,
+    "End-zone vertical steel (As,req <= As,prov)" to R.string.chk_name_sw_end_zone_steel,
+    "Flexure (Mu/φMn)" to R.string.chk_name_sw_flexure_ratio,
+    "Flexure Mu <= Mn (strain compatibility)" to R.string.chk_name_sw_flexure_ecp,
+    "Flexure Mu <= phi Mn (ACI 318-14 via SBC 304 22.4)" to R.string.chk_name_sw_flexure_aci,
+    "Flexure Mu <= phi Mn (SBC 22.4)" to R.string.chk_name_sw_flexure_sbc,
+    "Minimum wall thickness 120 mm (6-5-1-1)" to R.string.chk_name_sw_min_thickness,
+    "Thickness (hu/bw <= 10)" to R.string.chk_name_sw_thickness_ratio,
+    "Wall shear qu <= qumax (Eq 6-65)" to R.string.chk_name_sw_shear_qu,
+    "Deep beam classification (ln/h)" to R.string.chk_name_adv_deep_beam_class,
+    "Group capacity" to R.string.chk_name_adv_group_capacity,
+    "Group settlement" to R.string.chk_name_adv_group_settlement,
+    "Immediate settlement" to R.string.chk_name_adv_immediate_settlement,
+    "Maximum pile load" to R.string.chk_name_adv_max_pile_load,
+    "Minimum reinforcement" to R.string.chk_name_adv_min_reinforcement,
+    "Node bearing stress" to R.string.chk_name_adv_node_bearing,
+    "Shear capacity" to R.string.chk_name_adv_shear_capacity,
+    "Strut force" to R.string.chk_name_adv_strut_force,
+    "Tie reinforcement" to R.string.chk_name_adv_tie_reinforcement,
+    "Total settlement" to R.string.chk_name_adv_total_settlement,
+    "Uplift (minimum pile load)" to R.string.chk_name_adv_uplift,
+    "Deflection (ACI Table 7.3.1.1 l/h limit)" to R.string.chk_name_st_defl_aci,
+    "Deflection (SBC Table 7.3.1.1 l/h limit)" to R.string.chk_name_st_defl_sbc,
+    "Flexure (ρ ≤ ρ_max_tc)" to R.string.chk_name_st_flexure_rho,
+    "Minimum main steel (ACI Table 7.6.1.1)" to R.string.chk_name_st_min_steel_aci,
+    "Minimum main steel (SBC Table 7.6.1.1)" to R.string.chk_name_st_min_steel_sbc,
+    "Shear Vu <= phi(Vc + Vs)" to R.string.chk_name_st_shear_stirrups,
+    "Shear Vu <= phi*Vc (no stirrups)" to R.string.chk_name_st_shear_no_stirrups,
+    "Shear section limit (22.5.1.2)" to R.string.chk_name_st_shear_section,
+)
+
+/**
+ * Names the engines build at run time: the row's name carries a clause label or a condition that varies. The prefix
+ * is translated and the rest is kept as the engine wrote it, so a name nobody can translate word for word still
+ * reaches an Arabic screen in Arabic, with the varying part left as the print has it.
+ */
+private val checkNamePrefixes: List<Pair<String, Int>> = listOf(
+    "Wall shear Vu <= phi Vn (" to R.string.chk_name_sw_shear_vn,
+    "Cross ties not required (" to R.string.chk_name_sw_cross_ties,
 )
 
 @Composable
@@ -108,6 +150,9 @@ fun localizedCheckName(name: String): String {
     val geoPrefix = "Geometry limit: "
     if (name.startsWith(geoPrefix)) return stringResource(R.string.chk_st_geo_prefix) + " " + localizedCheckName(name.removePrefix(geoPrefix))
     checkNameResources[name]?.let { return stringResource(it) }
+    checkNamePrefixes.firstOrNull { name.startsWith(it.first) }?.let { (prefix, res) ->
+        return stringResource(res) + name.removePrefix(prefix)
+    }
     val parts = name.split(" - ", limit = 2)
     val base = checkNameResources[parts[0]] ?: return name
     val head = stringResource(base)

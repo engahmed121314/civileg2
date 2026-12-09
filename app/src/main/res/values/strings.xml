@@ -2837,6 +2837,39 @@
     <string name="lbl_fos_overturning">FOS Overturning</string>
     <string name="lbl_fos_sliding">FOS Sliding</string>
     <string name="lbl_cost">Cost</string>
+    <string name="chk_name_sw_axial_ratio">Axial (Pu/φPn)</string>
+    <string name="chk_name_sw_axial_aci">Axial Pu &lt;= phi Pn,max (ACI 318-14 via SBC 304 22.4.2.1)</string>
+    <string name="chk_name_sw_axial_sbc">Axial Pu &lt;= phi Pn,max (SBC 22.4.2.1)</string>
+    <string name="chk_name_sw_end_zone_steel">End-zone vertical steel (As,req &lt;= As,prov)</string>
+    <string name="chk_name_sw_flexure_ratio">Flexure (Mu/φMn)</string>
+    <string name="chk_name_sw_flexure_ecp">Flexure Mu &lt;= Mn (strain compatibility)</string>
+    <string name="chk_name_sw_flexure_aci">Flexure Mu &lt;= phi Mn (ACI 318-14 via SBC 304 22.4)</string>
+    <string name="chk_name_sw_flexure_sbc">Flexure Mu &lt;= phi Mn (SBC 22.4)</string>
+    <string name="chk_name_sw_min_thickness">Minimum wall thickness 120 mm (6-5-1-1)</string>
+    <string name="chk_name_sw_thickness_ratio">Thickness (hu/bw &lt;= 10)</string>
+    <string name="chk_name_sw_shear_qu">Wall shear qu &lt;= qumax (Eq 6-65)</string>
+    <string name="chk_name_adv_deep_beam_class">Deep beam classification (ln/h)</string>
+    <string name="chk_name_adv_group_capacity">Group capacity</string>
+    <string name="chk_name_adv_group_settlement">Group settlement</string>
+    <string name="chk_name_adv_immediate_settlement">Immediate settlement</string>
+    <string name="chk_name_adv_max_pile_load">Maximum pile load</string>
+    <string name="chk_name_adv_min_reinforcement">Minimum reinforcement</string>
+    <string name="chk_name_adv_node_bearing">Node bearing stress</string>
+    <string name="chk_name_adv_shear_capacity">Shear capacity</string>
+    <string name="chk_name_adv_strut_force">Strut force</string>
+    <string name="chk_name_adv_tie_reinforcement">Tie reinforcement</string>
+    <string name="chk_name_adv_total_settlement">Total settlement</string>
+    <string name="chk_name_adv_uplift">Uplift (minimum pile load)</string>
+    <string name="chk_name_st_defl_aci">Deflection (ACI Table 7.3.1.1 l/h limit)</string>
+    <string name="chk_name_st_defl_sbc">Deflection (SBC Table 7.3.1.1 l/h limit)</string>
+    <string name="chk_name_st_flexure_rho">Flexure (ρ ≤ ρ_max_tc)</string>
+    <string name="chk_name_st_min_steel_aci">Minimum main steel (ACI Table 7.6.1.1)</string>
+    <string name="chk_name_st_min_steel_sbc">Minimum main steel (SBC Table 7.6.1.1)</string>
+    <string name="chk_name_st_shear_stirrups">Shear Vu &lt;= phi(Vc + Vs)</string>
+    <string name="chk_name_st_shear_no_stirrups">Shear Vu &lt;= phi*Vc (no stirrups)</string>
+    <string name="chk_name_st_shear_section">Shear section limit (22.5.1.2)</string>
+    <string name="chk_name_sw_shear_vn">Wall shear Vu &lt;= phi Vn (</string>
+    <string name="chk_name_sw_cross_ties">Cross ties not required (</string>
     <string name="engine_note_untranslated">Note not translated yet</string>
     <string name="engine_note_untranslated_clause">Note not translated yet (clause %1$s)</string>
     <string name="note_col_use_emin">ECP 203 §4-2-3: Actual e=%1$smm &lt; e_min=%2$smm → using e_min for design</string>
