@@ -180,7 +180,8 @@ class SBCSlab : SlabDesign {
         span: Double,
         supportCondition: SupportCondition,
         fy: Double,
-        isTwoWay: Boolean
+        isTwoWay: Boolean,
+        providedThickness: Double
     ): ThicknessCheckResult {
         // ── InputGuard ──
         InputGuard.positive("span", span)
@@ -192,12 +193,17 @@ class SBCSlab : SlabDesign {
         val fyFactor = 0.4 + fy.coerceAtLeast(200.0) / 700.0
         val adjustedMin = minT * fyFactor
 
+        // The provided thickness comes from the caller. It used to be copied from the minimum, which made isSafe a
+        // constant true, and deflectionRatio carried 0.8, a number with no derivation.
         return ThicknessCheckResult(
             requiredThickness = adjustedMin,
-            providedThickness = adjustedMin,
-            isSafe = true,
-            deflectionRatio = 0.8,
-            recommendation = String.format("SBC 304 minimum thickness (adjusted for fy=%.0f)", fy)
+            providedThickness = providedThickness,
+            isSafe = providedThickness >= adjustedMin,
+            recommendation = String.format(
+                java.util.Locale.US,
+                "SBC 304 minimum thickness (adjusted for fy=%.0f): required %.0f mm, provided %.0f mm",
+                fy, adjustedMin, providedThickness
+            )
         )
     }
 
