@@ -327,6 +327,11 @@ class PageArtifactTest {
 
     /** The page's exported PDF: taps the shared report button and records whether the file is readable. */
     private fun pdfStep(k: SampleKit, name: String = "02-report") {
+        // The report button is rendered inside the result block, so a page that never reached a result has
+        // no button to tap. Tapping a matcher that matches nothing surfaces as a matcher timeout, which
+        // reads as a broken test rather than as a page that produced no result - so the absence is reported
+        // as an absence, and 08-result.txt says whether the design ran and what it showed.
+        if (exportButtonMissing(k, name, "pdf_report")) return
         val pdf = k.export(name, k.R_("pdf_report"))
         if (pdf != null) {
             val pages = pdfPageCount(pdf)
@@ -348,6 +353,16 @@ class PageArtifactTest {
      * case this is written for: seismic had a button that wrote nothing, and once that button came off the
      * same absence would have been reported as a matcher error inside the tap.
      */
+    /**
+     * True when the page offers no export control for [name], in which case the failure is recorded here.
+     *
+     * The control is rendered with the result on every page that has one, so "absent" and "the page never
+     * reached a result" are the same observation. 08-result.txt, written by the design step, says which it
+     * was: whether the design produced new text at all, and what the first of that text was.
+     */
+    private fun exportButtonMissing(k: SampleKit, name: String, resource: String): Boolean =
+        exportButtonMissing(k, name, k.R_(resource))
+
     private fun dxfButtonMissing(k: SampleKit, name: String, button: SemanticsMatcher): Boolean {
         rule.waitForIdle()
         if (rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) return false
@@ -362,7 +377,8 @@ class PageArtifactTest {
         k.write(name + ".txt",
             "file=none\nreason=the page offers no export button, and its contract still asks for " + name + "\n"
         )
-        k.failures += "DXF: the page offers no export button, and its contract still asks for " + name
+        k.failures += "DXF: the page offers no export button after a full scroll, and its contract still asks for " +
+            name + " (see 08-result.txt for what the design step showed)"
         return true
     }
 
@@ -668,9 +684,16 @@ class PageArtifactTest {
 
         val design = designMatcher(k, s)
         val beforeDesign = k.screenTexts()
+        var designed = false
+        var appeared = "none"
         if (design != null) {
             k.tap(design)
             val moved = runCatching { k.waitTextChanged(beforeDesign, 120000) }.isSuccess
+            designed = moved
+            if (moved) {
+                appeared = (k.screenTexts() - beforeDesign).filter { it.isNotBlank() }
+                    .joinToString(" | ").take(300)
+            }
             if (!moved) {
                 k.failures += "DESIGN " + (s.design ?: s.designText) +
                     ": the page showed the same text after the design tap within 120s"
@@ -678,6 +701,15 @@ class PageArtifactTest {
         } else {
             k.failures += "DESIGN: no design control is declared for this page, so the case could not ask it to design"
         }
+        // What the design did, in one place, because every export failure downstream is a question about it:
+        // "no result because nothing was entered" and "no result because the design refused or threw" are
+        // different findings, and a harness that treats both as "keep waiting" loses the signal that a page
+        // is broken. A refusal shows text - the page says why - and that text is what this records.
+        k.write("08-result.txt",
+            "design=" + (s.design ?: s.designText ?: "none") + "\n" +
+                "produced_new_text=" + designed + "\n" +
+                "first_new_text=" + appeared + "\n"
+        )
         k.dump("01-page")
         k.shot("01-page")
 
