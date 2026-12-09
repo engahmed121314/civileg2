@@ -243,6 +243,26 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             util = max(tr.mu / max(tr.phiMnKNm, 1e-9), max(tr.vuKn * 1000.0 / max(tr.phiVnN, 1e-9), tr.asDesign / max(tr.bars.areaProvidedMm2, 1e-9)))
         }
 
+        // The page prints a ratio only when one was computed and says why when none was. Here the deep-beam branch
+        // DOES compute a ratio - the 9.9.2.1 dimensional limit - while the strut-and-tie design itself is not
+        // implemented, so the ratio shows and the sentence names what it is. A lintel too shallow to section has no
+        // ratio at all, and the load-basis suspension keeps the ratio the checks produced.
+        val utilizationComputed = !noSection
+        val statusReason = when {
+            noSection -> "لم تُحسب النسبة: ارتفاع العتب فوق الفتحة لا يكفي للغطاء والكانات."
+            deep && status == WallOpeningDesign.Status.NOT_ASSESSED -> "النسبة المعروضة هي فحص الأبعاد 9.9.2.1 فقط؛ تصميم الكمرة العميقة بنموذج الضغط والشد (9.9.1.3 / الفصل 23) غير منفذ في هذه الصفحة."
+            deep && status == WallOpeningDesign.Status.FAIL -> "النسبة المعروضة هي فحص الأبعاد 9.9.2.1 وقد فشل؛ تصميم الكمرة العميقة بنموذج الضغط والشد (9.9.1.3 / الفصل 23) غير منفذ في هذه الصفحة."
+            status == WallOpeningDesign.Status.NOT_ASSESSED -> "الفحوص الإنشائية نُفِّذت ونجحت (انحناء وقص وتسليح)؛ الحكم معلّق لأن الحمل المدخل غير مؤكد أنه نهائي شامل الوزن الذاتي، والنسبة المعروضة ناتجة عن تلك الفحوص."
+            else -> null
+        }
+        val statusReasonEn = when {
+            noSection -> "Not computed: the lintel depth above the opening cannot fit the cover and the stirrups."
+            deep && status == WallOpeningDesign.Status.NOT_ASSESSED -> "The ratio shown is the 9.9.2.1 dimensional check only; the deep-beam strut-and-tie design (9.9.1.3 / Chapter 23) is not implemented on this page."
+            deep && status == WallOpeningDesign.Status.FAIL -> "The ratio shown is the 9.9.2.1 dimensional check and it failed; the deep-beam strut-and-tie design (9.9.1.3 / Chapter 23) is not implemented on this page."
+            status == WallOpeningDesign.Status.NOT_ASSESSED -> "The structural checks ran and passed (flexure, shear, steel); the verdict is suspended because the entered load is not confirmed as factored and inclusive of self-weight, and the ratio shown comes from those checks."
+            else -> null
+        }
+
         // ── wall mesh rows ────────────────────────────────────────────────
         val twoLayers = b > 250.0                       // 11.7.2.3
         val layers = if (twoLayers) 2 else 1
@@ -337,7 +357,10 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             warningsEn = warnList.map { it.en },
             codeNotes = codeNotes,
             calculationSteps = steps,
-            lintel = detail
+            lintel = detail,
+            utilization = if (utilizationComputed) util else null,
+            statusReason = statusReason,
+            statusReasonEn = statusReasonEn
         )
     }
 
