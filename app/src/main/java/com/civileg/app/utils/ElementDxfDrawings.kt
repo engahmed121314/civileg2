@@ -885,9 +885,12 @@ object ElementDxfDrawings {
         // The helper's schedule notes (citation, stock, splices, cranks) go on the sheet with the schedule.
         if (slabPlan != null) slabNotes += slabPlan.notes
         // The SBC ratio is not the ECP ratio; for ECP the minimum is checked by the calc (ECP 203-2025 6-2-1-2-3), not restated here.
-        // The minimum-steel note cites SBC tables, so it prints only when the record names a code: a record with no
-        // code gets no code's rule, not even as a note.
-        if (sbcMinSteelNote && fyMpa > 0.0 && code.isNotBlank()) {
+        // The minimum-steel note cites SBC tables, so it prints only on an SBC record. ACI gets the rule in words with
+        // no clause number and no borrowed SBC ratio (we hold no ACI print); a record with no code gets no code's rule.
+        if (sbcMinSteelNote && fyMpa > 0.0 && code == "ACI") {
+            slabNotes += "Minimum steel: ACI 318 requires a minimum area of flexural reinforcement; the ratio is not printed here because we hold no ACI text to verify a value. No clause cited."
+        }
+        if (sbcMinSteelNote && fyMpa > 0.0 && code == "SBC") {
             val reqM = Detailing.minRatio(fyMpa) * 1000.0 * thicknessMm
             val provMain = Math.PI * mainDiaMm * mainDiaMm / 4.0 * 1000.0 / mainSpacingMm
             val provSec = Math.PI * secDiaMm * secDiaMm / 4.0 * 1000.0 / secSpacingMm
@@ -1007,9 +1010,10 @@ object ElementDxfDrawings {
         val dowelsOk = cdat.dowelsDefined && colW > 0.0 && colD > 0.0
         val tiesOk = cdat.tiesDefined && colW > 0.0 && colD > 0.0
         // Compression lap, SBC 304-CR-2018 25.5.5.1(a), valid for fy up to 420 MPa only; no lap value is invented otherwise.
-        // The compression lap is an SBC rule, so it needs the record to name a code: a record with no code gets no
-        // lap rather than an SBC one. ACI is evaluated from the SBC text here and its review notes say so.
-        val lapMm: Double? = if (dowelsOk && code.isNotBlank() && code != "ECP" && fyMpa > 0.0 && fyMpa <= 420.0) Detailing.lsc(cdat.barDiaMm, fyMpa) else null
+        // The compression lap is an SBC value from SBC text, so it is computed only for an SBC record. An ACI record
+        // gets the rule in words with no clause number and no borrowed figure (we hold no ACI print); ECP and a record
+        // with no code get no lap.
+        val lapMm: Double? = if (dowelsOk && code == "SBC" && fyMpa > 0.0 && fyMpa <= 420.0) Detailing.lsc(cdat.barDiaMm, fyMpa) else null
         val stub = if (lapMm != null) maxOf(600.0, lapMm + 300.0) else 600.0
         val planY = thicknessMm + stub + 1900.0
         // Enlarged starter detail (same numbers, drawn at kd times the section scale) sits in a band above the plan.
@@ -1134,7 +1138,7 @@ object ElementDxfDrawings {
             ex.addText(0.0, ly, if (dowelsOk) "DOWELS: ${cdat.barCount} Ø${fmt(cdat.barDiaMm)} (FROM COLUMN DATA)" else "DOWELS: NOT DEFINED (NO COLUMN BAR DATA)", r * 0.7, "TEXT")
             ex.addText(0.0, ly - 100.0, if (tiesOk) "TIES: Ø${fmt(cdat.tieDiaMm)} @ ${fmt(cdat.tieSpacingMm)} THROUGH THE FOOTING DEPTH" else "TIES: NOT DEFINED (NO COLUMN TIE DATA)", r * 0.7, "TEXT")
             ex.addText(0.0, ly - 200.0, if (cdat.heightDefined) "COLUMN HEIGHT Hc = ${fmt(cdat.columnHeightMm)} (STUB SHOWN BROKEN)" else "COLUMN HEIGHT: NOT DEFINED", r * 0.7, "TEXT")
-            if (dowelsOk && lapMm == null) ex.addText(0.0, ly - 300.0, "DOWEL LAP: NOT DEFINED (" + (if (code.isBlank()) "NO DESIGN CODE ON THE RECORD" else if (code == "ECP") "NO ECP LAP VALUE CITED" else "SBC 25.5.5.1(a) COVERS fy <= 420 MPa") + ")", r * 0.7, "TEXT")
+            if (dowelsOk && lapMm == null) ex.addText(0.0, ly - 300.0, "DOWEL LAP: NOT DEFINED (" + (if (code.isBlank()) "NO DESIGN CODE ON THE RECORD" else if (code == "ECP") "NO ECP LAP VALUE CITED" else if (code == "SBC") "SBC 25.5.5.1(a) COVERS fy <= 420 MPa" else "A COMPRESSION LAP APPLIES; LENGTH NOT PRINTED (NO $code TEXT HELD)") + ")", r * 0.7, "TEXT")
             if (cdat.heightDefined) {
                 // break marks across the stub top
                 val by0 = thicknessMm + stub
@@ -1261,7 +1265,7 @@ object ElementDxfDrawings {
                 anchorNotes += "Anchorage of mark 1 from the column face: required ld ${fmt(ldv)} mm = ${ldFactor.toInt()} db (ECP 203-2025 Table 4-9, deformed bars, no hook credit), available ${fmt(avail1)} mm: " + if (avail1 >= ldv) "OK" else "NOT SATISFIED"
                 anchorNotes += "Anchorage of mark 2 from the column face: required ld ${fmt(ldv)} mm = ${ldFactor.toInt()} db (ECP 203-2025 Table 4-9, deformed bars, no hook credit), available ${fmt(avail2)} mm: " + if (avail2 >= ldv) "OK" else "NOT SATISFIED"
             }
-        } else {
+        } else if (code == "SBC") {
             val reqM = Detailing.minRatio(if (fyMpa > 0.0) fyMpa else 420.0) * 1000.0 * thicknessMm
             anchorNotes += "Bottom mesh minimum steel (SBC 304-CR-2018 Table 8.6.1.1, applied to two-way isolated footings by 13.3.3.1): provided ${fmt(perM)} mm2/m against ${fmt(reqM)} mm2/m: " + if (perM >= reqM) "OK" else "BELOW MINIMUM"
             val minClear = com.civileg.app.domain.calculations.beam.BeamBarLayout.clearSpacing(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, barDiaMm.toInt())
@@ -1270,11 +1274,21 @@ object ElementDxfDrawings {
                 // The strength input is cube strength fcu and no fcu-to-f'c conversion is cited, so ld is not computed and no OK / NOT SATISFIED is printed.
                 anchorNotes += "Anchorage of marks 1 and 2 from the column face: required ld NOT COMPUTED (concrete input is cube strength fcu = ${fmt(fcuMpa)} MPa, SBC Table 25.4.2.2 needs f'c); available ${fmt(avail1)} mm and ${fmt(avail2)} mm"
             }
+        } else if (code == "ACI") {
+            // We hold no ACI print, so nothing here carries a clause number or a figure we cannot verify: the rules are
+            // stated in words, the checks are left unassessed, and no SBC table is borrowed to fill the gap.
+            anchorNotes += "Bottom mesh minimum steel: ACI 318 requires a minimum area of flexural reinforcement; the ratio is not printed here because we hold no ACI text to verify a value. Provided ${fmt(perM)} mm2/m. No clause cited."
+            anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm. The minimum clear spacing is not printed here because we hold no ACI text to verify a value, so this is not assessed against a limit. No clause cited."
+            if (haveMat && colW > 0.0) {
+                anchorNotes += "Anchorage of marks 1 and 2 from the column face: required ld not computed, because we hold no ACI text to verify a value; available ${fmt(avail1)} mm and ${fmt(avail2)} mm. No clause cited."
+            }
         }
         if (dowelsOk) {
             val dbC = cdat.barDiaMm
-            anchorNotes += "Column dowels ${cdat.barCount} Ø${fmt(dbC)} from the column data, run down to the top of the mesh with a 90 deg hook at the foot, leg " + fmt(hookLegMm) + " mm (12 db, SBC 304-CR-2018 Table 25.3.1)" + (if (hookFits) "" else ": 12 db = ${fmt(12.0 * dbC)} mm does not fit between the dowel and the footing edge, leg drawn shortened") + ". Bend radius not drawn; PRELIMINARY"
+            val hookCite = if (code == "SBC") "SBC 304-CR-2018 Table 25.3.1" else "no clause cited: this sheet holds no $code text to verify the hook extension"
+            anchorNotes += "Column dowels ${cdat.barCount} Ø${fmt(dbC)} from the column data, run down to the top of the mesh with a 90 deg hook at the foot, leg " + fmt(hookLegMm) + " mm (12 db, $hookCite)" + (if (hookFits) "" else ": 12 db = ${fmt(12.0 * dbC)} mm does not fit between the dowel and the footing edge, leg drawn shortened") + ". Bend radius not drawn; PRELIMINARY"
             if (lapMm != null) anchorNotes += "Dowel lap above the footing: ls = ${fmt(lapMm)} mm (SBC 304-CR-2018 25.5.5.1(a), compression lap, fy up to 420 MPa)"
+            if (code == "ACI") anchorNotes += "Dowel lap above the footing: ACI 318 requires a compression lap; the length is not printed here because we hold no ACI text to verify a value. No clause cited."
             if (haveMat) {
                 if (code == "ECP") {
                     val f = when {
@@ -1285,9 +1299,12 @@ object ElementDxfDrawings {
                     val reqEmb = f * dbC
                     val src = "${f.toInt()} db (ECP 203-2025 Table 4-9, tension value used, conservative for a compression dowel)"
                     anchorNotes += "Dowel embedment in the footing e = ${fmt(embedMm)} mm against required ${fmt(reqEmb)} mm = $src: " + if (embedMm >= reqEmb) "OK" else "NOT SATISFIED"
-                } else {
+                } else if (code == "SBC") {
                     // SBC ldc needs f'c; the input is cube strength fcu and no conversion is cited, so it is not computed.
                     anchorNotes += "Dowel embedment in the footing e = ${fmt(embedMm)} mm: required ldc NOT COMPUTED (concrete input is cube strength fcu = ${fmt(fcuMpa)} MPa, SBC 25.4.9.1-2 needs f'c)"
+                } else {
+                    // No held text for this code: the rule in words, no clause number, no borrowed figure.
+                    anchorNotes += "Dowel embedment in the footing e = ${fmt(embedMm)} mm: the code requires a development length for the dowel; it is not printed here because we hold no $code text to verify a value. No clause cited."
                 }
             }
         } else {
