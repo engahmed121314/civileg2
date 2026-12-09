@@ -2781,6 +2781,39 @@
     <string name="lbl_fos_overturning">عامل أمان الانقلاب</string>
     <string name="lbl_fos_sliding">عامل أمان الانزلاق</string>
     <string name="lbl_cost">التكلفة</string>
+    <string name="chk_name_sw_axial_ratio">المحوري (Pu/φPn)</string>
+    <string name="chk_name_sw_axial_aci">المحوري Pu &lt;= phi Pn,max (ACI 318-14 عبر SBC 304 22.4.2.1)</string>
+    <string name="chk_name_sw_axial_sbc">المحوري Pu &lt;= phi Pn,max (SBC 22.4.2.1)</string>
+    <string name="chk_name_sw_end_zone_steel">حديد رأسي في منطقة النهاية (As,req &lt;= As,prov)</string>
+    <string name="chk_name_sw_flexure_ratio">الانحناء (Mu/φMn)</string>
+    <string name="chk_name_sw_flexure_ecp">الانحناء Mu &lt;= Mn (توافق الانفعال)</string>
+    <string name="chk_name_sw_flexure_aci">الانحناء Mu &lt;= phi Mn (ACI 318-14 عبر SBC 304 22.4)</string>
+    <string name="chk_name_sw_flexure_sbc">الانحناء Mu &lt;= phi Mn (SBC 22.4)</string>
+    <string name="chk_name_sw_min_thickness">أدنى سماكة للحائط 120 mm (6-5-1-1)</string>
+    <string name="chk_name_sw_thickness_ratio">السماكة (hu/bw &lt;= 10)</string>
+    <string name="chk_name_sw_shear_qu">قص الحائط qu &lt;= qumax (Eq 6-65)</string>
+    <string name="chk_name_adv_deep_beam_class">تصنيف الكمرة العميقة (ln/h)</string>
+    <string name="chk_name_adv_group_capacity">سعة المجموعة</string>
+    <string name="chk_name_adv_group_settlement">هبوط المجموعة</string>
+    <string name="chk_name_adv_immediate_settlement">الهبوط الفوري</string>
+    <string name="chk_name_adv_max_pile_load">أقصى حمل على الخازوق</string>
+    <string name="chk_name_adv_min_reinforcement">الحد الأدنى للتسليح</string>
+    <string name="chk_name_adv_node_bearing">إجهاد تحمل العقدة</string>
+    <string name="chk_name_adv_shear_capacity">مقاومة القص</string>
+    <string name="chk_name_adv_strut_force">قوة الدعامة (strut)</string>
+    <string name="chk_name_adv_tie_reinforcement">تسليح الرباط (tie)</string>
+    <string name="chk_name_adv_total_settlement">الهبوط الكلي</string>
+    <string name="chk_name_adv_uplift">الخلع (أدنى حمل على الخازوق)</string>
+    <string name="chk_name_st_defl_aci">الترخيم (حد l/h، جدول ACI 7.3.1.1)</string>
+    <string name="chk_name_st_defl_sbc">الترخيم (حد l/h، جدول SBC 7.3.1.1)</string>
+    <string name="chk_name_st_flexure_rho">الانحناء (ρ ≤ ρ_max_tc)</string>
+    <string name="chk_name_st_min_steel_aci">الحد الأدنى للحديد الرئيسي (جدول ACI 7.6.1.1)</string>
+    <string name="chk_name_st_min_steel_sbc">الحد الأدنى للحديد الرئيسي (جدول SBC 7.6.1.1)</string>
+    <string name="chk_name_st_shear_stirrups">القص Vu &lt;= phi(Vc + Vs)</string>
+    <string name="chk_name_st_shear_no_stirrups">القص Vu &lt;= phi*Vc (بدون كانات)</string>
+    <string name="chk_name_st_shear_section">حد مقطع القص (22.5.1.2)</string>
+    <string name="chk_name_sw_shear_vn">قص الحائط Vu &lt;= phi Vn (</string>
+    <string name="chk_name_sw_cross_ties">الكانات غير مطلوبة (</string>
     <string name="engine_note_untranslated">ملاحظة لم تُترجم بعد</string>
     <string name="engine_note_untranslated_clause">ملاحظة لم تُترجم بعد (البند %1$s)</string>
     <string name="note_col_use_emin">‏‎ECP 203‎ §4-2-3: الانحراف الفعلي e=%1$s مم أقل من e_min=%2$s مم، يُستخدم e_min في التصميم</string>

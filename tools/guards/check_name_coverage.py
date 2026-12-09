@@ -44,17 +44,15 @@ def kotlin_files():
 
 
 def map_keys():
-    text = Path(MAP_FILE).read_text(encoding="utf-8")
+    """Every string a map entry keys on: a line that binds a literal to a string resource."""
     keys = set()
-    for name in ("checkNameResources", "checkReasonResources"):
-        start = text.index(f"private val {name}")
-        depth, position = 0, text.index("mapOf(", start) + len("mapOf(")
-        for index in range(position, len(text)):
-            depth += text[index] in "(["
-            depth -= text[index] in ")]"
-            if depth == 0:
-                keys |= set(LIT.findall(text[position:index]))
-                break
+    text = Path(MAP_FILE).read_text(encoding="utf-8")
+    for line in text.split("\n"):
+        if "to R.string." not in line:
+            continue
+        found = LIT.findall(line)
+        if found:
+            keys.add(found[0])
     return keys
 
 
