@@ -749,11 +749,14 @@ object QualityControlEngine {
         val csMax = if (ta > 0) sds * ie / (r * ta) else csRaw
         val cs = csRaw.coerceIn(csMin, csMax)
         val baseShear = cs * totalWeightKn
+        // App assumption, not a code table value: this page takes no risk category,
+        // so the drift limit is fixed at the Risk Category I or II value for all
+        // other structures. Risk Category III and IV allow less.
         val allowableDrift = 0.020
 
         val checks = listOf(
-            GenericSafetyCheck("Story drift ≤ 2.0% (allowable)", storyDrift * 100.0, allowableDrift * 100.0, "%",
-                storyDrift <= allowableDrift, "ASCE 7-16 Table 12.12-1"),
+            GenericSafetyCheck("Story drift ≤ 2.0% (app assumption: Risk Category I or II)", storyDrift * 100.0, allowableDrift * 100.0, "%",
+                storyDrift <= allowableDrift, "App assumption (Risk Category I or II); no risk category is entered on this page"),
             GenericSafetyCheck("Base shear coefficient C_s,raw ≥ C_s,min", csRaw, csMin, "-",
                 csRaw >= csMin, "ASCE 7-16 §12.8.1.1"),
             GenericSafetyCheck("Fundamental period T_a ≥ 0.1 s", ta, 0.1, "s",
