@@ -309,21 +309,56 @@ class WindLoadViewModel @Inject constructor(
         _result.postValue(null)
     }
 
-    /** Export Wind Load Analysis report to PDF with 3-view engineering drawings. */
+    /**
+     * The wind sheet: the elevation, its pressures and the DXF file are one drawing, so the page, the PDF and the
+     * exported file cannot disagree. Null until a result exists.
+     */
+    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
+        val res = _result.value ?: return null
+        val input = buildInput()
+        return com.civileg.app.utils.ElementDxfDrawings.windSheet(
+            title = "WIND LOAD (SBC 301)",
+            widthMm = input.buildingWidth * 1000.0,
+            heightMm = input.buildingHeight * 1000.0,
+            floors = res.pressureDistribution.map {
+                com.civileg.app.utils.ElementDxfDrawings.WindFloor(
+                    heightMm = it.height * 1000.0,
+                    velocityMs = it.velocity,
+                    dynamicPressureKnM2 = it.dynamicPressure,
+                    netPressureKnM2 = it.netPressure
+                )
+            },
+            windwardKnM2 = res.externalPressureWindward,
+            leewardKnM2 = res.externalPressureLeeward,
+            internalKnM2 = res.internalPressure,
+            baseShearKn = res.totalBaseShear,
+            overturningKnM = res.overturningMoment,
+            basicSpeedMs = input.basicWindSpeed,
+            exposure = input.terrainCategory.name,
+            gustFactor = res.gustFactor,
+            notes = listOf(
+                "Net pressure = external minus internal, positive toward the building. The number beside each arrow is the net pressure at that floor. Arrow lengths carry one scale for both faces, so a lee arrow can be read against a windward one; the largest pressure on the sheet is drawn at full length.",
+                "Windward face qz G Cp with Cp = +0.8. Leeward face qh G Cp with the leeward Cp from the depth-to-width ratio. Internal qh G Cpi, 0.18 enclosed and 0.55 partially enclosed, from the openings input.",
+                "qz = 0.613 Vz^2 in N/m2 (26.10.2), with Vz^2 = Kz Kzt Kd V^2 (26.10.1) and Kz from Table 26.10-1.",
+                "V is the calc result's base shear and M its overturning moment. Where the 27.1.5.1 minimum of 0.8 kN/m2 governs the walls, V is that minimum and is larger than the sum of the floor arrows.",
+                "Side wall and roof pressures are in the calc result; this sheet draws the windward and leeward faces only."
+            )
+        )
+    }
+
+    fun exportToDxf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
+        com.civileg.app.utils.DxfQuickExport.export(
+            context = context, drawing = buildDxfDrawing(), baseName = "Wind", scope = viewModelScope, onComplete = onComplete
+        )
+    }
+
+    /** Export the wind sheet as a PDF: the page's own drawing, rendered into the report. */
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
         val res = _result.value ?: return
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val input = buildInput()
-                val drawingBitmap = com.civileg.app.shared.reporting.PdfDrawingGenerator.generateWindLoadDrawing(
-                    basicSpeed = input.basicWindSpeed,
-                    height = input.buildingHeight,
-                    width = input.buildingWidth,
-                    depth = input.buildingDepth,
-                    qzMax = res.designWindPressure,
-                    baseShear = res.totalBaseShear,
-                    buildingShape = input.buildingShape.name
-                )
+                val drawing = buildDxfDrawing()
 
                 val inputsMap = mapOf(
                     "Basic Wind Speed (V)" to "${input.basicWindSpeed} m/s",
@@ -355,7 +390,7 @@ class WindLoadViewModel @Inject constructor(
                     // No check list: this report asserts no verdict, and the reporter prints no safety section when
                     // the checks are empty. False states "not asserted safe" rather than claiming one.
                     isSafe = false,
-                    drawingBitmap = drawingBitmap,
+                    drawing = drawing,
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the wind result carries no calculation steps.
                     defaultCalculationSteps = false,

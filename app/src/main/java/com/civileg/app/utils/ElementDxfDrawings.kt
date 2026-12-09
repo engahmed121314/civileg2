@@ -3614,4 +3614,194 @@ object ElementDxfDrawings {
         ex.notes(title, panelLeft + panelW, sheetH, "RIB ${fmt(ribWidthMm)} x ${fmt(hTot)} @ ${fmt(ribSpacingMm)} c/c", "", reviewNotes + n +
             (if (warnings.isEmpty()) emptyList() else listOf("WARNINGS:") + warnings.map { "- $it" }))
     }
+
+    /**
+     * One storey of the wind profile: its height above ground, the velocity and the dynamic pressure at that height,
+     * and the net pressure the elevation's arrow is scaled to. Every value is the calc result's.
+     */
+    data class WindFloor(
+        val heightMm: Double,
+        val velocityMs: Double,
+        val dynamicPressureKnM2: Double,
+        val netPressureKnM2: Double
+    )
+
+    /**
+     * An annotation arrow from ([x1], [y1]) to ([x2], [y2]): the shaft and two head lines. Drawn rather than written,
+     * because the writer keeps ASCII only and a direction glyph would reach the file as an escape.
+     */
+    private fun DxfExporter.windArrow(x1: Double, y1: Double, x2: Double, y2: Double, head: Double) {
+        addLine2D(x1, y1, x2, y2, "0_ANNOTATIONS")
+        val len = kotlin.math.hypot(x2 - x1, y2 - y1)
+        if (len < head * 1.5) return
+        val ux = (x2 - x1) / len
+        val uy = (y2 - y1) / len
+        val bx = x2 - ux * head
+        val by = y2 - uy * head
+        val hw = head * 0.45
+        addLine2D(x2, y2, bx - uy * hw, by + ux * hw, "0_ANNOTATIONS")
+        addLine2D(x2, y2, bx + uy * hw, by - ux * hw, "0_ANNOTATIONS")
+    }
+
+    /**
+     * Wind sheet: the elevation the page has always drawn, and the pressure table the report never carried. The page,
+     * the PDF and the exported DXF file are this one drawing, so they cannot drift apart.
+     *
+     * What the page's canvas printed, and where each one lands here:
+     *  1. the net pressure at every floor to two decimals, left of that floor's arrow;
+     *  2. the floor tags F1..Fn, right of the building at each floor's mid-height;
+     *  3. H in metres, above the roof at mid-span;
+     *  4. the windward arrows, each length in proportion to that floor's net pressure, pointing at the face the wind
+     *     strikes and away from it where the net pressure is suction;
+     *  5. the leeward suction arrows on the lee face, length in proportion to the leeward pressure;
+     *  6. the wind direction, the word WIND beside a drawn arrow;
+     *  7. the base shear under the ground line, with the overturning moment under it.
+     *
+     * Added because a sheet is read on its own: the width dimension, the table of z, Vz, qz and net pressure at every
+     * floor, the three face pressures, the basic wind speed, the exposure and the gust factor. Every number is an
+     * argument, so nothing on this sheet is computed here.
+     */
+    fun windSheet(
+        title: String,
+        widthMm: Double,
+        heightMm: Double,
+        floors: List<WindFloor>,
+        windwardKnM2: Double,
+        leewardKnM2: Double,
+        internalKnM2: Double,
+        baseShearKn: Double,
+        overturningKnM: Double,
+        basicSpeedMs: Double,
+        exposure: String,
+        gustFactor: Double,
+        notes: List<String>
+    ): DxfDrawable = DxfDrawable { ex ->
+        require(widthMm > 0.0 && heightMm > 0.0)
+        require(floors.isNotEmpty())
+        // Text height from the element, not from the sheet: the sheet carries a table under the elevation, and a
+        // label sized off the finished sheet width would print too small to read on a phone page.
+        val th = (maxOf(widthMm, heightMm) / 70.0).coerceIn(30.0, 220.0)
+        val f1 = { v: Double -> String.format(java.util.Locale.US, "%.1f", v) }
+        val f2 = { v: Double -> String.format(java.util.Locale.US, "%.2f", v) }
+        val f3 = { v: Double -> String.format(java.util.Locale.US, "%.3f", v) }
+        val centred = { text: String, h: Double, midX: Double -> midX - text.length * 0.62 * h / 2.0 }
+
+        // The elevation occupies [leftX, leftX + widthMm] from the ground line to the roof; the widest arrow and the
+        // wind direction still leave the sheet border clear of x = 0.
+        val arrowMax = widthMm * 0.18
+        val gap = th * 0.6
+        val leftX = arrowMax + th * 4.5
+        val rightX = leftX + widthMm
+        val baseY = th * 5.0
+        val topY = baseY + heightMm
+        val tagX = rightX + th * 1.2
+        val leeX = rightX + th * 6.0
+        val tableW = minOf(widthMm, maxOf(5000.0, widthMm * 0.6))
+        val sheetW = maxOf(leeX - gap + arrowMax, leftX + tableW) + th * 2.0
+        val sheetH = topY + th * 4.6
+        ex.sheetFrame(sheetW, sheetH)
+
+        // Outline, ground line, and a storey line at every floor except the roof, where the outline already is.
+        ex.rect(leftX, baseY, widthMm, heightMm, "COLUMNS")
+        ex.hLine(leftX - arrowMax * 1.15, baseY, rightX + th * 2.0, "AXES")
+        floors.dropLast(1).forEach { f -> ex.hLine(leftX, baseY + f.heightMm, rightX, "AXES") }
+
+        // 1, 2, 4: each floor's net pressure, its tag and its arrow, all on the storey's mid-height - the line the
+        // engine takes the storey's moment about (z minus half a storey in its base shear loop), not the floor line.
+        //
+        // One scale for both faces, and the largest pressure on either face is the one drawn at arrowMax. The canvas
+        // this replaces scaled the lee arrows to 0.7 of the windward maximum, so a 0.61 lee arrow came out shorter
+        // than a 0.72 windward one and the two faces ranked against themselves, not against each other.
+        val maxAbs = maxOf(floors.maxOf { kotlin.math.abs(it.netPressureKnM2) }, kotlin.math.abs(leewardKnM2), 1e-9)
+        var below = 0.0
+        floors.forEachIndexed { i, f ->
+            val yMid = baseY + (below + f.heightMm) / 2.0
+            below = f.heightMm
+            val len = (kotlin.math.abs(f.netPressureKnM2) / maxAbs) * arrowMax
+            val wallX = leftX - gap
+            if (f.netPressureKnM2 >= 0.0) ex.windArrow(wallX - len, yMid, wallX, yMid, th * 0.28)
+            else ex.windArrow(wallX, yMid, wallX - len, yMid, th * 0.28)
+            val txt = f2(f.netPressureKnM2)
+            ex.addText(wallX - len - th * 0.8 - txt.length * 0.62 * th * 0.8, yMid - th * 0.4, txt, th * 0.8, "TEXT")
+            ex.addText(tagX, yMid - th * 0.4, "F${i + 1}", th * 0.8, "TEXT")
+        }
+
+        // 5: the lee face, one arrow per floor. One Cp, so every arrow is the same length - and the same scale as
+        // the windward arrows, so the two faces can be read against each other.
+        val leeLen = (kotlin.math.abs(leewardKnM2) / maxAbs) * arrowMax
+        below = 0.0
+        floors.forEach { f ->
+            val yMid = baseY + (below + f.heightMm) / 2.0
+            below = f.heightMm
+            ex.windArrow(leeX - gap, yMid, leeX - gap + leeLen, yMid, th * 0.28)
+        }
+        ex.addText(leeX - gap, topY + th * 0.7, "LEEWARD " + f2(leewardKnM2) + " kN/m2", th * 0.75, "TEXT")
+
+        // 3, 6 and the width: H over the roof, the wind direction above the windward arrows, b under the ground line.
+        ex.addViewTitle(leftX, topY + th * 3.6, "ELEVATION - WINDWARD FACE", th * 1.1, "TEXT")
+        val hTxt = "H = " + f2(heightMm / 1000.0) + " m"
+        ex.addText(centred(hTxt, th * 0.9, leftX + widthMm / 2.0), topY + th * 1.4, hTxt, th * 0.9, "TEXT")
+        val windY = topY + th * 1.85
+        ex.addText(leftX - arrowMax - th * 3.2, windY - th * 0.45, "WIND", th * 0.9, "TEXT")
+        ex.windArrow(leftX - arrowMax - th * 1.0, windY, leftX - th * 1.6, windY, th * 0.5)
+        ex.addDimensionH(leftX, rightX, baseY, fmt(widthMm) + " mm", offset = -th * 1.6)
+
+        // 7: the global forces the elevation is drawn for, under the ground line and the width dimension.
+        val vTxt = "V = " + f1(baseShearKn) + " kN"
+        val mTxt = "M = " + f1(overturningKnM) + " kN.m"
+        ex.addText(centred(vTxt, th * 0.9, leftX + widthMm / 2.0), baseY - th * 3.4, vTxt, th * 0.9, "TEXT")
+        ex.addText(centred(mTxt, th * 0.9, leftX + widthMm / 2.0), baseY - th * 4.8, mTxt, th * 0.9, "TEXT")
+
+        // The table, under the elevation: the same pressures the arrows rank, in the order the calc produces them.
+        val rowH = th * 1.75
+        val rows = floors.size + 1
+        val tableTop = baseY - th * 7.5
+        val cols = doubleArrayOf(0.13, 0.17, 0.19, 0.24, 0.27)
+        ex.addViewTitle(leftX, tableTop + th * 1.1, "PRESSURE AT EACH FLOOR", th * 1.1, "TEXT")
+        ex.rect(leftX, tableTop - rows * rowH, tableW, rows * rowH, "AXES")
+        for (r in 1 until rows) ex.hLine(leftX, tableTop - r * rowH, leftX + tableW, "AXES")
+        var colX = leftX
+        for (c in 0 until cols.size - 1) {
+            colX += tableW * cols[c]
+            ex.vLine(colX, tableTop - rows * rowH, tableTop, "AXES")
+        }
+        val cellH = th * 0.62
+        val cellY = { row: Int -> tableTop - row * rowH - rowH * 0.5 - cellH * 0.5 }
+        val cellX = { col: Int ->
+            var x = leftX
+            for (k in 0 until col) x += tableW * cols[k]
+            x + th * 0.4
+        }
+        listOf("FLOOR", "z (m)", "Vz (m/s)", "qz (kN/m2)", "NET (kN/m2)").forEachIndexed { c, s ->
+            ex.addText(cellX(c), cellY(0), s, cellH, "TEXT")
+        }
+        floors.forEachIndexed { i, f ->
+            ex.addText(cellX(0), cellY(i + 1), "F${i + 1}", cellH, "TEXT")
+            ex.addText(cellX(1), cellY(i + 1), f2(f.heightMm / 1000.0), cellH, "TEXT")
+            ex.addText(cellX(2), cellY(i + 1), f1(f.velocityMs), cellH, "TEXT")
+            ex.addText(cellX(3), cellY(i + 1), f2(f.dynamicPressureKnM2), cellH, "TEXT")
+            ex.addText(cellX(4), cellY(i + 1), f2(f.netPressureKnM2), cellH, "TEXT")
+        }
+
+        // The three face pressures, the speed, the exposure and the gust factor: the report's own input and result
+        // values, so the sheet can be read without the report.
+        val faceLines = listOf(
+            "Windward face qz G Cp = " + f2(windwardKnM2) + " kN/m2",
+            "Leeward face qh G Cp = " + f2(leewardKnM2) + " kN/m2",
+            "Internal qh G Cpi = " + f2(internalKnM2) + " kN/m2",
+            "Basic wind speed V = " + f1(basicSpeedMs) + " m/s",
+            "Exposure: " + exposure,
+            "Gust factor G = " + f3(gustFactor)
+        )
+        val faceTop = tableTop - rows * rowH - th * 2.4
+        faceLines.forEachIndexed { i, s -> ex.addText(leftX, faceTop - i * th * 1.4, s, th * 0.78, "TEXT") }
+
+        ex.notes(
+            title, sheetW, sheetH,
+            "ELEVATION, PRESSURE AT EACH FLOOR, BASE SHEAR",
+            "Lengths in mm, heights in m, pressures in kN/m2.",
+            notes,
+            topGap = th * 1.0
+        )
+    }
 }
