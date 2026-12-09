@@ -2814,6 +2814,15 @@
     <string name="chk_name_st_shear_section">حد مقطع القص (22.5.1.2)</string>
     <string name="chk_name_sw_shear_vn">قص الحائط Vu &lt;= phi Vn (</string>
     <string name="chk_name_sw_cross_ties">الكانات غير مطلوبة (</string>
+    <string name="chk_name_wf_clear_spacing">تباعد الأضلاع الصافي &lt;= 750 mm</string>
+    <string name="chk_name_wf_rib_depth">العمق الكلي للضلع &lt;= 3.5 bw</string>
+    <string name="chk_name_fs_punching_beyond">الثقب عند d/2 بعد المسامير (Eq 4-46)</string>
+    <string name="chk_name_wf_rib_width">عرض الضلع >= 100 mm</string>
+    <string name="chk_name_wf_topping">الطبقة العلوية فوق الفرم القابلة للفك >= max(clear/12, 50 mm)</string>
+    <string name="chk_name_fs_defl_estimate">الترخيم (تقديري)</string>
+    <string name="chk_name_fs_min_thickness">أدنى سماكة (جدول 6-3)</string>
+    <string name="chk_name_fs_punching">قص ثاقب</string>
+    <string name="chk_name_wf_rib_prefix">ضلع </string>
     <string name="engine_note_untranslated">ملاحظة لم تُترجم بعد</string>
     <string name="engine_note_untranslated_clause">ملاحظة لم تُترجم بعد (البند %1$s)</string>
     <string name="note_col_use_emin">‏‎ECP 203‎ §4-2-3: الانحراف الفعلي e=%1$s مم أقل من e_min=%2$s مم، يُستخدم e_min في التصميم</string>

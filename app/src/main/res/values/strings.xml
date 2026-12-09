@@ -2811,6 +2811,15 @@
     <string name="chk_name_st_shear_section">Shear section limit (22.5.1.2)</string>
     <string name="chk_name_sw_shear_vn">Wall shear Vu &lt;= phi Vn (</string>
     <string name="chk_name_sw_cross_ties">Cross ties not required (</string>
+    <string name="chk_name_wf_clear_spacing">Clear rib spacing &lt;= 750 mm</string>
+    <string name="chk_name_wf_rib_depth">Overall rib depth &lt;= 3.5 bw</string>
+    <string name="chk_name_fs_punching_beyond">Punching d/2 beyond the studs (Eq 4-46)</string>
+    <string name="chk_name_wf_rib_width">Rib width >= 100 mm</string>
+    <string name="chk_name_wf_topping">Topping over removable forms >= max(clear/12, 50 mm)</string>
+    <string name="chk_name_fs_defl_estimate">deflection (estimate)</string>
+    <string name="chk_name_fs_min_thickness">minimum thickness (Table 6-3)</string>
+    <string name="chk_name_fs_punching">punching shear</string>
+    <string name="chk_name_wf_rib_prefix">Rib </string>
     <string name="engine_note_untranslated">Note not translated yet</string>
     <string name="engine_note_untranslated_clause">Note not translated yet (clause %1$s)</string>
     <string name="note_col_use_emin">ECP 203 §4-2-3: Actual e=%1$smm &lt; e_min=%2$smm → using e_min for design</string>
