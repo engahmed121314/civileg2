@@ -997,16 +997,31 @@ fun SlabScreen(
                 }
             },
             confirmButton = {
-                AppButton(
-                    label = stringResource(R.string.save),
-                    fillMaxWidth = false,
-                    enabled = projects.any { it.id == selectedProjectId },
-                    onClick = {
-                        val pId = selectedProjectId
-                        result?.let { viewModel.saveSlab(pId, designName, it) }
-                        showSaveDialog = false
-                    }
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // The only way to keep the saved slab and add a second one: a plain Save replaces the row this
+                    // page wrote last, so without this button a variant is unreachable.
+                    AppButton(
+                        label = stringResource(R.string.slab_save_as_new),
+                        fillMaxWidth = false,
+                        style = AppButtonStyle.Text,
+                        enabled = projects.any { it.id == selectedProjectId },
+                        onClick = {
+                            val pId = selectedProjectId
+                            result?.let { viewModel.saveSlabAsNew(pId, designName, it) }
+                            showSaveDialog = false
+                        }
+                    )
+                    AppButton(
+                        label = stringResource(R.string.save),
+                        fillMaxWidth = false,
+                        enabled = projects.any { it.id == selectedProjectId },
+                        onClick = {
+                            val pId = selectedProjectId
+                            result?.let { viewModel.saveSlab(pId, designName, it) }
+                            showSaveDialog = false
+                        }
+                    )
+                }
             },
             dismissButton = {
                 AppButton(
