@@ -134,8 +134,25 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
         rule.waitForIdle()
     }
+    /**
+     * Which scrollable node a vertical walk should swipe: the tallest one on screen. Index 0 is whatever Compose
+     * emits first, and a chip row or a horizontal formula strip is scrollable too - swiping one of those leaves the
+     * page where it was, the walk then reads the same text eight times, calls it quiet and stops, and every card
+     * below the fold is missing from the dump while the page is showing it. The tallest scrollable node is the page
+     * column. Falls back to index 0 when nothing scrollable is on screen.
+     */
+    private fun pageScrollerIndex(): Int {
+        val nodes = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes() }.getOrDefault(emptyList())
+        var best = 0
+        var bestHeight = -1f
+        nodes.forEachIndexed { i, n ->
+            val h = n.boundsInRoot.height
+            if (h > bestHeight) { bestHeight = h; best = i }
+        }
+        return best
+    }
     /** Short upward swipe (30% of the viewport) so LazyColumn items are never skipped between two reads. */
-    fun smallUp() { runCatching { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
+    fun smallUp() { runCatching { rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     fun tap(m: SemanticsMatcher) { scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle() }
     fun tapClickable(m: SemanticsMatcher) {
@@ -171,7 +188,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         var last: Set<String>? = null
         for (i in 0 until 60) {
             runCatching {
-                rule.onAllNodes(hasScrollAction())[0]
+                rule.onAllNodes(hasScrollAction())[pageScrollerIndex()]
                     .performTouchInput { swipeDown(startY = height * 0.15f, endY = height * 0.85f, durationMillis = 200) }
             }
             rule.waitForIdle()
@@ -315,7 +332,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         // One jump to the last item, then collect what is on screen: the tail must be in the dump
         // whatever the walk did in the middle.
         runCatching {
-            rule.onAllNodes(hasScrollAction())[0]
+            rule.onAllNodes(hasScrollAction())[pageScrollerIndex()]
                 .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex) { it(5000) }
         }
         rule.waitForIdle()
@@ -380,6 +397,13 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
                 tapClickable(button)
                 val deadline = System.currentTimeMillis() + waitMs / 2
                 while (System.currentTimeMillis() < deadline) {
+                    // Pump the compose clock while waiting. A page that captures its drawing before writing suspends
+                    // on withFrameNanos (GraphicsLayer.captureToAndroidBitmap awaits two frames, then toImageBitmap),
+                    // and a test frame clock does not advance on its own: a bare sleep loop parks that coroutine, the
+                    // export never starts, and the 60 s then measures nothing. waitForIdle advances the clock under the
+                    // default autoAdvance, so the capture resumes and the writer runs.
+                    rule.mainClock.advanceTimeByFrame()
+                    rule.waitForIdle()
                     val f = newFile(existing, ext)
                     if (f != null) { android.os.SystemClock.sleep(1500); val g = newFile(existing, ext) ?: f; g.copyTo(File(out, "$name.$ext"), overwrite = true); settleForeground(); return File(out, "$name.$ext") }
                     android.os.SystemClock.sleep(1000)
