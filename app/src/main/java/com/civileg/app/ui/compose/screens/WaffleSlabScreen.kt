@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -29,6 +30,7 @@ import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.domain.*
 import com.civileg.app.ui.compose.components.*
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign
+import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.viewmodel.WaffleSlabViewModel
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
@@ -356,6 +358,25 @@ fun WaffleSlabScreen(
                     // Code Notes
                     if (res.codeNotes.isNotEmpty()) {
                         item { FormulaCard(res.codeNotes, title = stringResource(R.string.waffle_slab_design_calculations)) }
+                    }
+
+                    // Drawing. This page had none: the review sheet existed only inside the exported PDF, so a
+                    // reader signed and filed a sheet he had never seen. The card shows the sheet the PDF embeds -
+                    // the same DxfDrawable WaffleDxfDrawing.build gives the export - rather than a second drawing of
+                    // the same slab. WaffleDxfDrawing draws the whole review sheet and takes no part parameter, so
+                    // there is one view, not a set of chips over a document that is not on screen.
+                    item {
+                        val configuration = LocalConfiguration.current
+                        val drawingHeight = if (configuration.smallestScreenWidthDp >= 600) 580 else 480
+                        val waffleSheet = remember(res) { viewModel.buildDxfDrawing() }
+                        if (waffleSheet != null) InteractiveDrawingScreen(
+                            onExportDxf = { viewModel.exportToDxf(context) },
+                            drawingHeightDp = drawingHeight,
+                            viewModes = listOf(stringResource(R.string.view_all)),
+                            drawingContent = {
+                                com.civileg.app.ui.compose.components.drawings.DxfSheetView(waffleSheet, Modifier.fillMaxSize())
+                            }
+                        )
                     }
 
                     // Export & Save
