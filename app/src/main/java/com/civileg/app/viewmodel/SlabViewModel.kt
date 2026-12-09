@@ -101,7 +101,8 @@ class SlabViewModel @Inject constructor(
         unitPriceConcrete: Double? = null,
         unitPriceSteel: Double? = null,
         supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition =
-            com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED
+            com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED,
+        deadIncludesSelfWeight: Boolean = true
     ) {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
@@ -134,7 +135,8 @@ class SlabViewModel @Inject constructor(
                     ribWidth = ribWidth, ribSpacing = ribSpacing, exposureClass = exposureClass,
                     deflectionConditionsConfirmed = deflectionConditionsConfirmed,
                     unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel,
-                    supportCondition = supportCondition
+                    supportCondition = supportCondition,
+                    deadIncludesSelfWeight = deadIncludesSelfWeight
                 )
                 
                 // Validate consistency & Dead Load logic
