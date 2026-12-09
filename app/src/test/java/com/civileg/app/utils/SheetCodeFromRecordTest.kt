@@ -50,6 +50,17 @@ class SheetCodeFromRecordTest {
     }
 
     @Test
+    fun `an ACI slab gets the minimum-steel rule in words and no SBC table`() {
+        // We hold no ACI print, so the note states the rule, cites no clause and borrows no SBC ratio: printing SBC
+        // Table 8.6.1.1 on an ACI sheet would be a clause from one code on another code's sheet.
+        val d = slab("ACI")
+        assertTrue(d.contains("ACI 318 requires a minimum area of flexural reinforcement"))
+        assertTrue(d.contains("No clause cited"))
+        assertFalse("no SBC table on an ACI sheet", d.contains("Table 8.6.1.1"))
+        assertFalse("no SBC clause anywhere on an ACI slab sheet", d.contains("SBC 304"))
+    }
+
+    @Test
     fun `the four sheets that used to default to SBC take the code they are given`() {
         // Strip footing: the same 20 m strip on the ECP path splits, on the SBC path it does not. The only difference
         // between the two calls is the code argument.
