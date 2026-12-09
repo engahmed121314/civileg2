@@ -304,7 +304,14 @@ class CalculatorEngine @Inject constructor(
         /** As required by the engine for the applied loads (mm2), before bar selection. */
         val astRequiredMm2: Double = 0.0,
         /** How the column moment capacity was computed: real bar positions, or the simplified half-steel-per-face model and why. */
-        val momentBasisNote: String? = null
+        val momentBasisNote: String? = null,
+        /**
+         * Set when the biaxial moment row was REFUSED rather than checked: the reason, in words. A refused check has no
+         * utilization, so the page prints this text instead of a utilization for the column, and [utilizationRatio] then
+         * carries the axial ratio alone (the only ratio that was measured). Null means the moment row was assessed or was
+         * not part of this result.
+         */
+        val momentNotAssessedReason: String? = null
     ) : Parcelable {
         /** Text for any consumer that prints the axial capacity. */
         val axialCapacityLabel: String get() =
@@ -1828,6 +1835,7 @@ class CalculatorEngine @Inject constructor(
             axialEccentricityLimitMm = ecpEccentricityLimitMm,
             assessmentComplete = placement.placed && codeConfirmed && momentReview.assessed,
             momentBasisNote = momentBasisNote,
+            momentNotAssessedReason = contourRefusal,
             astRequiredMm2 = res.astRequired,
             codeNotes = res.codeNotes + listOfNotNull(contourNote) + listOf(
                 if (placement.placed)

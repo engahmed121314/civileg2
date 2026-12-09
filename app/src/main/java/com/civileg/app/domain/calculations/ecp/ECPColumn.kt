@@ -339,7 +339,11 @@ class ECPColumn : ColumnDesign {
         // momentUtilization is the fixed 2.0 marker when the diagram has no capacity at this Pu; the measured axial ratio
         // (Pu / Eq 4-12-a capacity) is reported instead when it already shows the overload, so no 200% sentinel is displayed.
         val momentIsMarker = momentUtilization == 2.0 && !pmSafe
-        val utilizationRatio = if (momentIsMarker && axialUtilization > 1.0) axialUtilization else max(axialUtilization, momentUtilization)
+        // A refused biaxial row has no utilization: the ratio reported is the axial one, which was measured, and the page
+        // prints the refusal text in place of a utilization (ColumnResult.momentNotAssessedReason).
+        val utilizationRatio = if (biaxialRefused) axialUtilization
+            else if (momentIsMarker && axialUtilization > 1.0) axialUtilization
+            else max(axialUtilization, momentUtilization)
         
         // ملاحظات الكود
         // Eq 4-12-a (and its note) is listed only where it applies: e <= max(0.05 t, 20 mm).

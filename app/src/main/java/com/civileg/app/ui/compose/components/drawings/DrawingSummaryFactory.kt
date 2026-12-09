@@ -40,6 +40,8 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
         isSafe = result.isSafe,
         codeAcceptanceComplete = result.assessmentComplete,
         utilizationRatio = result.utilizationRatio,
+        // A refused moment row has no utilization to print: the card carries the reason instead of a number.
+        utilizationText = result.momentNotAssessedReason?.let { "NOT ASSESSED / لم يُقيَّم: " + it },
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
