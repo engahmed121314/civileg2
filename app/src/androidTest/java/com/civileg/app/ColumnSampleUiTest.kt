@@ -60,12 +60,23 @@ class ColumnSampleUiTest {
         k.tapClickable(hasText("severe dryness, relative humidity below 30 percent"))
     }
 
-    private fun design(case: String) {
+    /**
+     * Tap Design and capture the screen.
+     *
+     * [waitFor] names the node that proves the design finished. A text change is not proof: the button press itself
+     * changes the page (the keyboard closes, a validation note appears, a section expands), so a case that waited only
+     * for "the text moved" captured the form again and its result assertions reported missing rows on a result that had
+     * never been drawn. Cases whose design ends in a card pass the card's anchor; the two that end in a validation note
+     * (3 draws no result card at all, 5 refuses on a missing load) pass nothing, because for them the note IS the
+     * finished state and the dump is what proves it.
+     */
+    private fun design(case: String, waitFor: SemanticsMatcher? = null) {
         // Waiting on "PDF Report" is satisfied by the previous case's screen; wait for the
         // screen itself to move so the dump cannot read a pre-design state (same pattern as FlatSlab).
         val before = k.screenTexts()
         k.tapClickable(k.L("Design Column Now"))
         k.waitTextChanged(before)
+        if (waitFor != null) k.waitVisible(waitFor, 30000)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
         k.shotCard("$case-results", k.R_("column_applied_pu"))
         k.shotCard("$case-boq", k.R_("column_boq_title"))
@@ -141,7 +152,7 @@ class ColumnSampleUiTest {
             k.setField("Depth (t) mm", "400")
             k.setField("Moment Mx from D (kN.m)", "20"); k.setField("Moment Mx from L (kN.m)", "7.5")
             k.setField("Moment My from D (kN.m)", "10"); k.setField("Moment My from L (kN.m)", "10")
-            design("6")
+            design("6", k.R_("column_applied_pu"))
             k.expect("6", "960")
             // e = 49.4 mm is above max(0.05t, 20 mm) = 20 mm, so the page states the Eq 4-12-a limit as a plain fact
             // and leaves the axial capacity row out; the Eq 4-12-a axial DESIGN note is not printed either. The wording
