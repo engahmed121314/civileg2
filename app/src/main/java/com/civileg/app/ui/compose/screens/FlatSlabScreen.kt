@@ -670,16 +670,23 @@ item {
                             }.getOrDefault(emptyList())
                         }
 
+                        // The card shows the sheet the PDF and the DXF export carry - the same object, not a second
+                        // drawing of the same panel. FlatSlabDxfSheet puts the plan, both sections and the bar schedule
+                        // on one sheet, so there is nothing for the four view chips to switch between; they stay for
+                        // the fallback below, which only appears when the view model has no sheet to give.
+                        val flatSlabSheet = remember(res, flatSlabBbsEntries) { viewModel.buildDxfDrawing() }
                         InteractiveDrawingScreen(
                             onExportDxf = { viewModel.exportToDxf(context) },
                             title = stringResource(R.string.fs_title),
                             subtitle = stringResource(R.string.fs_panel_plan_subtitle),
                             drawingHeightDp = drawingHeight,
-                            viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.fs_view_sec_a), stringResource(R.string.fs_view_sec_b), stringResource(R.string.fs_view_bbs)),
+                            viewModes = if (flatSlabSheet != null) listOf(stringResource(R.string.view_all))
+                                else listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.fs_view_sec_a), stringResource(R.string.fs_view_sec_b), stringResource(R.string.fs_view_bbs)),
                             selectedViewMode = selectedViewMode,
                             onViewModeChanged = { selectedViewMode = it },
                             drawingContent = {
-                                ProfessionalFlatSlabDrawing(
+                                if (flatSlabSheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(flatSlabSheet, Modifier.fillMaxSize())
+                                else ProfessionalFlatSlabDrawing(
                                     lx = lx.toDoubleOrNull() ?: 6.0,
                                     ly = ly.toDoubleOrNull() ?: 7.5,
                                     slabThickness = slabThickness.toDoubleOrNull() ?: 250.0,
@@ -725,13 +732,17 @@ item {
                                 )
                             }.getOrDefault(emptyList())
                         }
+                        // Captures the surface the card shows, so the bitmap the PDF falls back to and the card
+                        // cannot describe two different drawings.
+                        val captureSheet = remember(res) { viewModel.buildDxfDrawing() }
                         ComposeDrawingCaptureUtil.DrawingCaptureArea(
                             captureLayer = pdfCaptureLayer,
                             widthPx = screenWidthPx,
                             heightPx = screenHeightPx
                         ) {
                             Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                                ProfessionalFlatSlabDrawing(
+                                if (captureSheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(captureSheet, Modifier.fillMaxSize())
+                                else ProfessionalFlatSlabDrawing(
                                     lx = lx.toDoubleOrNull() ?: 6.0,
                                     ly = ly.toDoubleOrNull() ?: 7.5,
                                     slabThickness = slabThickness.toDoubleOrNull() ?: 250.0,
