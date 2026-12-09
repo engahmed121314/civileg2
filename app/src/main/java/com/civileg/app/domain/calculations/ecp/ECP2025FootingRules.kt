@@ -11,7 +11,9 @@ import kotlin.math.max
  * Mild steel is read as fy <= 240 N/mm2 (the ordinary smooth bar grade the same page names in the beam clause 4-2-2-1-6).
  */
 object ECP2025FootingRules {
-    const val MIN_BARS_AS_PER_M = 565.4867
+    const val MIN_BARS_AS_PER_M = 565.4867 // 5 phi 12/m: equal to the printed count-and-diameter rule only while the
+    // footing page's bar list starts at 12 mm (ECPFooting.selectBarDiameter); widen it to 10 mm and this area floor
+    // passes schedules the sentence refuses, so the floor would then have to count bars at the printed diameter.
     const val MIN_THICKNESS_MM = 300.0
     const val MIN_PILE_CAP_THICKNESS_MM = 400.0
 
