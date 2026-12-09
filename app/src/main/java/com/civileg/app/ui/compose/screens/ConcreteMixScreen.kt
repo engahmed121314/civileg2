@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -39,6 +38,7 @@ import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
+import com.civileg.app.ui.compose.components.WrappingChipRow
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.utils.ConcreteMixDesigner
 import com.civileg.app.utils.ConcreteMixDesigner.CementType
@@ -159,9 +159,8 @@ fun ConcreteMixScreen(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 4.dp)
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                WrappingChipRow(
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     STANDARD_GRADES.forEach { grade ->
                         FilterChip(
@@ -184,9 +183,8 @@ fun ConcreteMixScreen(
 
             // ── 2. Exposure Condition ──
             SectionCard(title = stringResource(R.string.mix_exposure)) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                WrappingChipRow(
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Exposure.entries.forEach { exposure ->
                         val labelRes = when (exposure) {
@@ -274,9 +272,8 @@ fun ConcreteMixScreen(
 
             // ── 4. Slump Selector ──
             SectionCard(title = stringResource(R.string.mix_slump)) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                WrappingChipRow(
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     listOf("25-50", "50-75", "75-100", "100-150", "150-200").forEach { range ->
                         FilterChip(
@@ -335,9 +332,8 @@ fun ConcreteMixScreen(
                 }
                 if (hasAdmixture) {
                     Spacer(modifier = Modifier.height(4.dp))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                    WrappingChipRow(
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         listOf("Water Reducer", "Plasticizer", "Superplasticizer").forEach { adm ->
                             FilterChip(

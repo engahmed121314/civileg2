@@ -373,7 +373,7 @@ class SBCBeam : BeamDesign {
 
         var requiredStirrups = 0.0
         if (Vu / 1000 > phiVc / 2) {
-            // ── Minimum shear reinforcement — SBC 304-CR-18 9.6.3.3, Table 9.6.3.3, printed pp.68-69:
+            // ── Minimum shear reinforcement — SBC 304-CR-18 9.6.3.3, Table 9.6.3.3:
             // Av,min/s = max(0.062 sqrt(f'c) bw/fyt, 0.35 bw/fyt), one function for both places it is used
             val minAv_s = avMinPerSpacing(fc, fyt, width) * 1000  // mm²/m
 
@@ -544,7 +544,7 @@ class SBCBeam : BeamDesign {
         // SBC 304-CR-2018 25.4.2.2 Table 25.4.2.2 via RcDevelopmentLength.aciSbcTension, "other cases" row because the caller
         // passes no spacing or cover: Ld = fy*psi_t*psi_e/(k*lambda*sqrt(f'c)) * db, k = 1.4 (db <= 20) or 1.1.
         // psi_t 1.3 top, psi_e 1.5 epoxy, psi_t*psi_e <= 1.7 (Table 25.4.2.4), minimum 300 mm (25.4.2.1). The first-row
-        // assumption (2.1 / 1.7) the code used before was unconservative. Table 25.4.2.2 printed p.212, Table 25.4.2.4 p.213 (read on the scan).
+        // assumption (2.1 / 1.7) the code used before was unconservative. Table 25.4.2.2, Table 25.4.2.4 (read on the scan).
         // App choices, not clauses: f'c = 0.8*fcu (SBC gives no cube conversion); psi_e = 1.5 for epoxy because there is no layout to test the cover (< 3db) and spacing (< 6db) conditions of Table 25.4.2.4; 1.5 is the branch that
         // does not understate Ld, matching the Other-cases choice (1.2 applies only to epoxy bars that pass those conditions).
         // Deliberate omission: the As,required/As,provided reduction of 25.4.10.1 is NOT applied. That is conservative; do not add it as a default.
@@ -832,7 +832,7 @@ class SBCBeam : BeamDesign {
     }
 
     override fun getMinCover(): Double {
-        // SBC 304-CR-18 Table 20.6.1.3.1, printed page 165. 50 mm is the value for a member exposed to
+        // SBC 304-CR-18 Table 20.6.1.3.1. 50 mm is the value for a member exposed to
         // weather or in contact with ground with Dia 18 through Dia 50 main bars. The same row gives
         // 40 mm for Dia 16 and smaller, so 50 is conservative for smaller bars; a beam not exposed to
         // weather takes 40 mm and a member cast against ground 75 mm. There is no exposure input on this

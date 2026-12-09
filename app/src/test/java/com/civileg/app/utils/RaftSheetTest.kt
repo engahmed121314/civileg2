@@ -26,9 +26,9 @@ class RaftSheetTest {
     @Test fun planCarriesColumnsSpacingCalloutsAndChainDimensions() {
         val d = sheet()
         assertTrue(d.contains("C1") && d.contains("C2"))
-        // The diameter sign is written as %%c in DXF text.
-        assertTrue(d.contains("X1 BOTTOM %%c16 @ 150"))
-        assertTrue(d.contains("Y2 BOTTOM %%c16 @ 150"))
+        // The office's bar-mark grammar: <T><dia>-<spacing>, T their letter for a deformed high-grade bar.
+        assertTrue(d.contains("X1 BOTTOM T16-150"))
+        assertTrue(d.contains("Y2 BOTTOM T16-150"))
         // Column position chains: x 0-1000-5000-6000, y 0-1500-3000.
         assertTrue(d.contains("1000") && d.contains("4000") && d.contains("1500"))
         assertTrue(d.contains("note one"))

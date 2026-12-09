@@ -595,7 +595,14 @@ class ACIBeam : BeamDesign {
     override fun getMinReinforcementRatio(): Double = 0.0033
     override fun getMaxReinforcementRatio(): Double = 0.025
     override fun getMinShearReinforcementRatio(): Double = 0.0015
-    override fun getMaxShearSpacing(): Double = 300.0
+    // The table's own ceiling for a nonprestressed beam: SBC 304-CR-18 9.7.6.2.2 sends the maximum
+    // spacing to Table 9.7.6.2.2, whose nonprestressed column gives the lesser of d/2 and 600 mm
+    // where Vs <= 0.33 sqrt(f'c) bw d, and the lesser of d/4 and 300 mm above it. (The ACI 318 clause number is
+    // the same; it was read from the SBC print, not from an ACI print.) Both rows are applied in
+    // calculateShearReinforcement, so the value returned here is only the ceiling when no shear reinforcement is
+    // required at all, and it must not be tighter than row 1. Returned 300 before, which was ANDed into the row
+    // result and capped every beam with d > 600 mm at 300 mm whatever row applied.
+    override fun getMaxShearSpacing(): Double = 600.0
     override fun getMinCover(): Double = 40.0
     
     override fun getDeflectionLimit(span: Double): Double {

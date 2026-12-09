@@ -1300,7 +1300,9 @@ class CalculatorEngine @Inject constructor(
         // The screen input is the load delivered by the superstructure; the column's own
         // weight is a dead action and must be factored by the code's dead-load factor.
         val selfWeightKn = 25.0 * grossArea * memberLengthMm / 1e9
-        val deadFactor = if (domainCode == DesignCode.ECP) 1.4 else 1.2
+        // SBC 304-CR-18 Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L, so a dead action takes 1.4 for SBC as for ECP.
+        // The factor comes from DesignCode, so this site cannot drift from the code provisions again.
+        val deadFactor = domainCode.getDeadLoadFactor()
         val puDesign = axialOnAxisKn + if (autoIncludeSelfWeight) deadFactor * selfWeightKn else 0.0
 
         // ── Slenderness (ECP 203-2025 6-4-4 / 6-4-5) ──
@@ -1695,7 +1697,7 @@ class CalculatorEngine @Inject constructor(
         // English already. One pair list, so warnings and warningsEn stay index-parallel by construction.
         val warn = mutableListOf<com.civileg.app.domain.calculations.Warn>()
         res.warnings.forEachIndexed { i, w ->
-            warn += com.civileg.app.domain.calculations.Warn(w, res.warningsEn?.getOrElse(i) { w } ?: w)
+            warn += com.civileg.app.domain.calculations.Warn(w, columnEnglishTwin(w, res.warningsEn?.getOrNull(i)))
         }
         extraWarnings.forEach { warn += com.civileg.app.domain.calculations.Warn(it, it) }
         val warnDistinct = warn.distinctBy { it.display }
@@ -1945,7 +1947,7 @@ class CalculatorEngine @Inject constructor(
             DesignCode.ACI -> "φPn = 0.65·0.80·(0.85f'c·Ac + fy·As)"
             DesignCode.SBC -> "φPn = 0.65·0.80·(0.85f'c·Ac + fy·As)"
         }
-        val deadFactor = if (code == DesignCode.ECP) 1.4 else 1.2
+        val deadFactor = code.getDeadLoadFactor()
         return listOf(
             CalculationStep(
                 stepNumber = 1, title = "Ultimate Loads", subtitle = "Factored actions",
@@ -2810,7 +2812,10 @@ class CalculatorEngine @Inject constructor(
                 momentX = muX,
                 momentY = muY,
                 totalLoad = wu,
-                utilizationRatio = (mainRequired / max(mainProvided, 1.0)).coerceIn(0.1, 1.5),
+                // No band. The floor at 0.1 made a lightly loaded slab - where the minimum spacing gives far
+                // more steel than the moment needs - print as if it were a tenth of the way to the limit, and
+                // the 1.5 cap hid an overrun the same way. isSafe above is decided on the raw areas.
+                utilizationRatio = mainRequired / max(mainProvided, 1.0),
                 concreteVolume = concreteVol,
                 steelWeight = steelW,
                 cost = costVal,
@@ -3219,7 +3224,10 @@ class CalculatorEngine @Inject constructor(
                 barsX = res.footing1.reinforcement.numberOfBars,
                 barsY = res.footing1.reinforcement.numberOfBars,
                 barDiameter = res.footing1.reinforcement.barDiameter.toInt(),
-                utilizationRatio = if (soil > 0) (q1 / soil).coerceIn(0.0, 1.5) else 0.0,
+                // No band: the pads are sized so q1 lands at the allowable, and the verdict above already
+                // refuses anything past soil * 1.001, so a 0.0..1.5 clamp could only ever hide the one case
+                // it was written for - a footing the engine could not size down. Print the real ratio.
+                utilizationRatio = if (soil > 0) q1 / soil else 0.0,
                 safetyChecks = safetyChecks
             ),
             footing2 = FootingResult(
@@ -3236,7 +3244,7 @@ class CalculatorEngine @Inject constructor(
                 barsX = res.footing2.reinforcement.numberOfBars,
                 barsY = res.footing2.reinforcement.numberOfBars,
                 barDiameter = res.footing2.reinforcement.barDiameter.toInt(),
-                utilizationRatio = if (soil > 0) (q2 / soil).coerceIn(0.0, 1.5) else 0.0,
+                utilizationRatio = if (soil > 0) q2 / soil else 0.0,
                 safetyChecks = safetyChecks
             ),
             strapBeamWidth = res.strapBeam.width,
@@ -4365,3 +4373,20 @@ val DesignCode.displayNameEn: String
 /** Locale-aware label for a design code, matching the previous nested-enum text. */
 val DesignCode.localizedName: String
     get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
+
+/**
+ * The English side of one column warning, for the pair list the result carries.
+ *
+ * A warning that has an English twin keeps it. A warning whose text is Arabic and has no twin prints behind
+ * a marker naming its language, so the export keeps the text and the reader knows what they are reading. It
+ * is never handed on bare: an Arabic line under an English sheet reads as correct to everyone who does not
+ * read Arabic, which is the one defect a reader cannot catch.
+ */
+internal fun columnEnglishTwin(display: String, english: String?): String = when {
+    english != null -> english
+    display.any { it.code in 0x0600..0x06FF } -> NOT_ENGLISH_WARNING + display
+    else -> display
+}
+
+/** The marker a column warning carries when it has no English text of its own. */
+internal const val NOT_ENGLISH_WARNING = "[ARABIC, no English text] "

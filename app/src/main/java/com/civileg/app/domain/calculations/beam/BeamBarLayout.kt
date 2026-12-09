@@ -23,7 +23,9 @@ object BeamBarLayout {
 
     enum class Code { ECP, SBC_ACI }
 
-    val DIAMETERS = listOf(12, 16, 18, 20, 22, 25)   // the design reference /
+    // An app list, not a code list: 12, 16, 20 and 25 mm are ES 262-2/2021 Table 2 diameters (printed 8) and 18
+    // and 22 mm are permitted by agreement under clause 5, which prints no nominal diameter for them.
+    val DIAMETERS = listOf(12, 16, 18, 20, 22, 25)
     const val MAX_ROWS = 3                            // the design reference
     const val MIN_BARS_PER_ROW = 2                    // the design reference
 
@@ -90,7 +92,10 @@ object BeamBarLayout {
         val centroid = if (rows.isEmpty()) first else rows.indices.sumOf { rows[it] * centres[it] } / total
         var problem: String? = null
         val ecp = code == Code.ECP
-        if (ecp && dia !in DIAMETERS) problem = "Bar dia $dia mm is not in 12, 16, 18, 20, 22, 25 mm (the design reference)."
+        if (ecp && dia !in DIAMETERS) problem = "Bar dia $dia mm is not one of the diameters this layout offers, " +
+            "12, 16, 18, 20, 22 and 25 mm. That list is the app's: 12, 16, 20 and 25 mm are ES 262-2/2021 Table 2 " +
+            "diameters, and 18 and 22 mm are not in the table but are permitted by agreement between producer and " +
+            "purchaser under clause 5."
         else if (n < MIN_BARS_PER_ROW) problem = "At least two bars per row are needed to form a designable section. " +
             "This is an app rule, not a code one: the SBC clear-spacing clauses set spacing and layer contact, " +
             "not a minimum bar count. Widen the rib or reduce the cover."

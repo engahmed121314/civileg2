@@ -862,7 +862,14 @@ return AdvancedBeamResult(
             momentDiagram = generateMomentDiagram(beamType, totalLoad),
             shearDiagram = generateShearDiagram(beamType, totalLoad),
             inventoryAnalysis = null,
-            crackWidthCheck = null,  // غير حرج للكمرات العميقة
+            // A deep beam gets a stated reason instead of a silently absent card.
+            crackWidthCheck = CrackWidthCheckResult(
+                calculatedWidth = null,
+                allowableWidth = 0.30,
+                notComputed = CrackWidthNotComputedReason.OUT_OF_SCOPE_FOR_SECTION,
+                codeReference = "ECP 203: Section 4-4 (Crack Width Control)",
+                clause = "ECP 203 Section 4-4"
+            ),
             developmentLengthCheck = null,
             warnings = warnings,
             codeNotes = codeNotes
@@ -1439,7 +1446,36 @@ return AdvancedBeamResult(
         // عرض الشروخ حسب ECP 203 البند 4-4 (مشابه لـ BS 8110 / EC2)
         // wk = 3.3 × εm × acr
         val d_eff = if (effectiveDepth > 0) effectiveDepth else (result.barDiameter * 50)
-        val fs = if (result.astProvided > 0) (moment * 1e6) / (result.astProvided * 0.85 * d_eff) else 0.0
+        // A missing input used to be substituted with a zero stress, which produced a real 0.000 mm and read as a
+        // pass. The three cases now name themselves and carry no width.
+        if (result.astProvided <= 0) {
+            return CrackWidthCheckResult(
+                calculatedWidth = null,
+                allowableWidth = 0.30,
+                notComputed = CrackWidthNotComputedReason.NO_PROVIDED_STEEL,
+                codeReference = "ECP 203: Section 4-4 (Crack Width Control)",
+                clause = "ECP 203 Section 4-4"
+            )
+        }
+        if (d_eff <= 0.0) {
+            return CrackWidthCheckResult(
+                calculatedWidth = null,
+                allowableWidth = 0.30,
+                notComputed = CrackWidthNotComputedReason.NO_EFFECTIVE_DEPTH,
+                codeReference = "ECP 203: Section 4-4 (Crack Width Control)",
+                clause = "ECP 203 Section 4-4"
+            )
+        }
+        if (moment <= 0.0) {
+            return CrackWidthCheckResult(
+                calculatedWidth = null,
+                allowableWidth = 0.30,
+                notComputed = CrackWidthNotComputedReason.ZERO_SERVICE_MOMENT,
+                codeReference = "ECP 203: Section 4-4 (Crack Width Control)",
+                clause = "ECP 203 Section 4-4"
+            )
+        }
+        val fs = (moment * 1e6) / (result.astProvided * 0.85 * d_eff)
         val Es = 200000.0
         val epsilon_m = fs / Es
 
@@ -1451,7 +1487,7 @@ return AdvancedBeamResult(
         return CrackWidthCheckResult(
             calculatedWidth = crackWidth,
             allowableWidth = allowable,
-            isSafe = crackWidth <= allowable,
+            clause = "ECP 203 Section 4-4",
             codeReference = "ECP 203: Section 4-4 (Crack Width Control)"
         )
     }

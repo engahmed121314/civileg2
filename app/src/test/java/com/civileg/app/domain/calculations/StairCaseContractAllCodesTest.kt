@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.aci.ACIStaircase
+import com.civileg.app.domain.calculations.base.STAIR_CONTINUITY_REFUSAL
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.calculations.base.StairType
@@ -38,6 +39,9 @@ class StairCaseContractAllCodesTest {
                 lane.designStaircase(input(support = StairSupportCondition.SIMPLY_SUPPORTED)).analysisStatus)
             assertEquals(name, StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED,
                 lane.designStaircase(input()).analysisStatus)
+            // A declared continuity is refused: no lane analyses it, so no lane may design it.
+            assertEquals(name, StairAnalysisStatus.UNSUPPORTED_CASE,
+                lane.designStaircase(input(support = StairSupportCondition.CONTINUOUS_OVER_LANDING)).analysisStatus)
         }
     }
 
@@ -45,29 +49,36 @@ class StairCaseContractAllCodesTest {
     fun `no lane credits an ungrounded landing restraint`() {
         for ((name, lane) in lanes) {
             val straight = lane.designStaircase(input())
-            for ((r, withLanding) in listOf(
-                lane.designStaircase(input(StairType.DOG_LEG)) to false,
-                lane.designStaircase(input(StairType.DOG_LEG, StairSupportCondition.CONTINUOUS_OVER_LANDING)) to false,
-                lane.designStaircase(input(StairType.DOG_LEG, StairSupportCondition.CONTINUOUS_OVER_LANDING, landing = true)) to true
-            )) {
-                assertEquals(name, StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED, r.analysisStatus)
-                assertEquals(name, straight.maxMoment, r.maxMoment, 1e-9)
-                // ECP designs the code-minimum support top steel (Eq. 6-2 partial fixity +
-                // the t>160 mm top-mesh rule); that is not a credited landing restraint.
-                if (name == "ECP") assertTrue(name, r.flightTopRebar.isNotEmpty())
-                else assertEquals(name, "", r.flightTopRebar)
-                // ECP designs the landing slab when its dimensions are supplied; the other lanes do not yet.
-                if (name == "ECP" && withLanding) assertTrue(name, r.landingRebar.isNotEmpty())
-                else assertEquals(name, "", r.landingRebar)
+            val dogLeg = lane.designStaircase(input(StairType.DOG_LEG))
+            assertEquals(name, StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED, dogLeg.analysisStatus)
+            assertEquals(name, straight.maxMoment, dogLeg.maxMoment, 1e-9)
+            // ECP designs the code-minimum support top steel (Eq. 6-2 partial fixity +
+            // the t>160 mm top-mesh rule); that is not a credited landing restraint.
+            if (name == "ECP") assertTrue(name, dogLeg.flightTopRebar.isNotEmpty())
+            else assertEquals(name, "", dogLeg.flightTopRebar)
+            // A declared continuity is refused rather than designed without the restraint it names,
+            // and the numbers it computed are still the simply supported ones it could not issue.
+            for (withLanding in listOf(false, true)) {
+                val declared = lane.designStaircase(
+                    input(StairType.DOG_LEG, StairSupportCondition.CONTINUOUS_OVER_LANDING, landing = withLanding))
+                assertEquals(name, StairAnalysisStatus.UNSUPPORTED_CASE, declared.analysisStatus)
+                assertEquals(name, straight.maxMoment, declared.maxMoment, 1e-9)
+                // ECP still designs the landing slab when its dimensions are supplied; the other lanes do not yet.
+                if (name == "ECP" && withLanding) assertTrue(name, declared.landingRebar.isNotEmpty())
+                else assertEquals(name, "", declared.landingRebar)
             }
         }
     }
 
     @Test
-    fun `declared continuity with landing dimensions is reported as not credited`() {
+    fun `declared continuity is refused with the missing model named`() {
         for ((name, lane) in lanes) {
             val r = lane.designStaircase(input(StairType.DOG_LEG, StairSupportCondition.CONTINUOUS_OVER_LANDING, landing = true))
-            assertTrue(name, r.codeNotes.any { it.contains("is not used in the analysis") })
+            assertEquals(name, StairAnalysisStatus.UNSUPPORTED_CASE, r.analysisStatus)
+            assertTrue(name, r.codeNotes.any { it == STAIR_CONTINUITY_REFUSAL })
+            val row = r.safetyChecks.single { it.name == "Case model support" }
+            assertTrue(name, row.notAssessed)
+            assertEquals(name, STAIR_CONTINUITY_REFUSAL, row.description)
         }
     }
 

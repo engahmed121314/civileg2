@@ -888,6 +888,7 @@
     <string name="seismic_site_data">بيانات الموقع والتربة</string>
     <string name="seismic_zone">المنطقة الزلزالية</string>
     <string name="seismic_soil_type">فئة التربة</string>
+    <string name="seismic_not_selected">اختر</string>
     <string name="seismic_building_data">بارامترات المنشأ</string>
     <string name="seismic_num_floors">عدد الأدوار</string>
     <string name="seismic_avg_floor_height">متوسط ارتفاع الدور (م)</string>
@@ -2854,6 +2855,8 @@
     <string name="st_sup_unspec" formatted="false">غير محدد</string>
     <string name="st_sup_simple" formatted="false">بسيط الارتكاز</string>
     <string name="st_sup_cont" formatted="false">مستمر فوق البسطة</string>
+    <string name="st_sup_no_condition" formatted="false">الدرجة الكابولية أو الحلزونية ليس لها شرط ارتكاز: كل درجة كابولية من الحائط أو من العمود المركزي، فلا يوجد ما يُحدَّد هنا.</string>
+    <string name="st_sup_not_used" formatted="false">(غير مستخدم في هذا النموذج)</string>
     <string name="st_declare_landing" formatted="false">تحديد أبعاد البسطة</string>
     <string name="st_landing_len" formatted="false">طول البسطة (مم)</string>
     <string name="st_landing_w" formatted="false">عرض البسطة (مم)</string>
