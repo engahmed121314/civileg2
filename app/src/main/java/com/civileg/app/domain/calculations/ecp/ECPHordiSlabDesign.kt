@@ -164,8 +164,8 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             val cOverD = asRequired * fyd / blockK / (0.8 * d)
             if (cOverD > cMaxOverD) {
                 flexureSafe = false
-                flexureFailedCheck = "ductility c/d ${String.format("%.3f", cOverD)} > $cMaxText, ECP 203-2025 Table 4-1"
-                warnH(warnList, "Rib exceeds the ductility neutral-axis limit: c/d = ${String.format("%.3f", cOverD)} > $cMaxText (ECP 203-2025 Table 4-1) — enlarge rib")
+                flexureFailedCheck = "ductility c/d ${String.format("%.3f", cOverD)} > $cMaxText, ECP 203-2025 Table 4-4"
+                warnH(warnList, "Rib exceeds the ductility neutral-axis limit: c/d = ${String.format("%.3f", cOverD)} > $cMaxText (ECP 203-2025 Table 4-4) — enlarge rib")
             }
         }
 
@@ -189,8 +189,8 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             val cOverDAdopted = asProvided * fyd / blockK / (0.8 * d)
             if (cOverDAdopted > cMaxOverD) {
                 flexureSafe = false
-                flexureFailedCheck = "adopted layout ductility c/d ${String.format("%.3f", cOverDAdopted)} > $cMaxText, ECP 203-2025 Table 4-1"
-                warnH(warnList, "Adopted layout $nBars × ${mainBarDiaMm.toInt()} mm raises c/d to ${String.format("%.3f", cOverDAdopted)} > $cMaxText (ECP 203-2025 Table 4-1) although the required area passed — enlarge rib; compression reinforcement not modelled")
+                flexureFailedCheck = "adopted layout ductility c/d ${String.format("%.3f", cOverDAdopted)} > $cMaxText, ECP 203-2025 Table 4-4"
+                warnH(warnList, "Adopted layout $nBars × ${mainBarDiaMm.toInt()} mm raises c/d to ${String.format("%.3f", cOverDAdopted)} > $cMaxText (ECP 203-2025 Table 4-4) although the required area passed — enlarge rib; compression reinforcement not modelled")
             }
         }
 

@@ -1042,7 +1042,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val k = moment * 1e6 / (fcu * stripWidth * effectiveDepth * effectiveDepth)
         if (k > kMaxVal) {
             overReinf.add(label)
-            warnFmt(warnList, "%s: K=%.3f > Kmax=%.3f (Table 4-1): يلزم حديد ضغط، زِد السماكة", "%s: K=%.3f > Kmax=%.3f (Table 4-1): compression steel needed, increase thickness", label, k, kMaxVal)
+            warnFmt(warnList, "%s: K=%.3f > Kmax=%.3f (Table 4-4): يلزم حديد ضغط، زِد السماكة", "%s: K=%.3f > Kmax=%.3f (Table 4-4): compression steel needed, increase thickness", label, k, kMaxVal)
         }
         val design = designReinforcementH(moment, fcu, fy, effectiveDepth, stripWidth, totalDepth)
         if (design.isMinSteel) {

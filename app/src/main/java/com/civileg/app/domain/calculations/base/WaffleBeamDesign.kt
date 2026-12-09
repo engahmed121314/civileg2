@@ -180,7 +180,7 @@ object WaffleBeamDesign {
         for ((axis, rib) in listOf("X" to ribX, "Y" to ribY)) {
             if (rib.momentLimitKnM.isFinite() && rib.momentKnM > rib.momentLimitKnM + 1e-9) {
                 checks.add(insertAt++, SafetyCheckItem(
-                    "Rib $axis: Mu <= Mumax, web alone, flange not counted (ECP 203-2025 Eq 4-4, Table 4-1)",
+                    "Rib $axis: Mu <= Mumax, web alone, flange not counted (ECP 203-2025 Eq 4-4, Table 4-4)",
                     rib.momentKnM, rib.momentLimitKnM, "kN.m", passed = false))
             }
         }

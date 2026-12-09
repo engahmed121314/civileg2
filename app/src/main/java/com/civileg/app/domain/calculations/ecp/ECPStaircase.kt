@@ -366,17 +366,17 @@ class ECPStaircase : StaircaseDesign {
             codeNotes.add("Minimum steel governs: ${String.format("%.0f", minSteelArea)} mm²/m (§6-2-1-3-2 item 1: ratio ≥ max(0.6/fy, class floor) of b×d)")
         }
 
-        codeNotes.add("K = ${String.format("%.4f", K)}, K_max = Rmax/γc = ${String.format("%.4f", kMax)} (Rmax = ${String.format("%.3f", rMax)} for fy = ${"%.0f".format(input.fy)}, Table 4-1, no redistribution)")
+        codeNotes.add("K = ${String.format("%.4f", K)}, K_max = Rmax/γc = ${String.format("%.4f", kMax)} (Rmax = ${String.format("%.3f", rMax)} for fy = ${"%.0f".format(input.fy)}, Table 4-4, no redistribution)")
         codeNotes.add("Effective depth d = ${"%.0f".format(dEffective)} mm (h − 25 mm cover − ${"%.0f".format(mainBarRadiusMm)} mm bar radius; cover per Table 2-21 interior)")
 
         safetyChecks.add(StairSafetyCheck(
-            name = "Flexure (K ≤ Rmax/γc, Table 4-1)",
+            name = "Flexure (K ≤ Rmax/γc, Table 4-4)",
             value = K, limit = kMax, unit = "",
             isSafe = K <= kMax,
             description = if (K <= kMax) {
-                "§4-2-1-2, Table 4-1 (no redistribution): K = ${"%.4f".format(K)} ≤ Rmax/γc = ${"%.4f".format(kMax)} (Rmax = ${"%.3f".format(rMax)} for fy = ${"%.0f".format(input.fy)}; Eq. 4-4 Mumax = Rmax·fcu·b·d²/γc)"
+                "§4-2-1-2, Table 4-4 (no redistribution): K = ${"%.4f".format(K)} ≤ Rmax/γc = ${"%.4f".format(kMax)} (Rmax = ${"%.3f".format(rMax)} for fy = ${"%.0f".format(input.fy)}; Eq. 4-4 Mumax = Rmax·fcu·b·d²/γc)"
             } else {
-                "K = ${"%.4f".format(K)} exceeds Rmax/γc = ${"%.4f".format(kMax)} (Table 4-1, no redistribution): increase the waist thickness; compression steel per Eq. 4-5..4-7 is not implemented"
+                "K = ${"%.4f".format(K)} exceeds Rmax/γc = ${"%.4f".format(kMax)} (Table 4-4, no redistribution): increase the waist thickness; compression steel per Eq. 4-5..4-7 is not implemented"
             }
         ))
 
@@ -584,7 +584,7 @@ class ECPStaircase : StaircaseDesign {
 
         // ========== 9. ملاحظات الكود ==========
         codeNotes.add(CodeReference.ECP.SLAB_ONE_WAY)
-        codeNotes.add("Flexure design of the waist slab: Section 4-2-1 + Table 4-1")
+        codeNotes.add("Flexure design of the waist slab: Section 4-2-1 + Table 4-4")
         codeNotes.add("One-way slab analysis and reinforcement rules: Section 6-2-1")
         codeNotes.add("Staircase live load = 4.0 kN/m²")
 
@@ -702,8 +702,8 @@ class ECPStaircase : StaircaseDesign {
         )
         val checks = listOf(
             StairSafetyCheck(
-                name = "Landing flexure (K ≤ Rmax/γc, Table 4-1)", value = k, limit = kMax, unit = "", isSafe = k <= kMax,
-                description = "§4-2-1-2, Table 4-1: landing K = ${"%.4f".format(k)} against ${"%.4f".format(kMax)}"
+                name = "Landing flexure (K ≤ Rmax/γc, Table 4-4)", value = k, limit = kMax, unit = "", isSafe = k <= kMax,
+                description = "§4-2-1-2, Table 4-4: landing K = ${"%.4f".format(k)} against ${"%.4f".format(kMax)}"
             ),
             StairSafetyCheck(
                 name = "Landing shear (slab, concrete only, Eq. 4-29)", value = vKn, limit = vCap, unit = "kN/m", isSafe = vKn <= vCap,

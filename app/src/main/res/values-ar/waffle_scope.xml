@@ -35,8 +35,8 @@
     <string name="wfs_x">الأعصاب الداخلية في اتجاه X</string>
     <string name="wfc_rib_x_flex">الأعصاب في اتجاه X: الانحناء</string>
     <string name="wfc_rib_y_flex">الأعصاب في اتجاه Y: الانحناء</string>
-    <string name="wfc_rib_x_mumax">العصب X: Mu ≤ Mumax على الجذع وحده دون احتساب الشفة (ECP 203-2025 Eq 4-4, Table 4-1)</string>
-    <string name="wfc_rib_y_mumax">العصب Y: Mu ≤ Mumax على الجذع وحده دون احتساب الشفة (ECP 203-2025 Eq 4-4, Table 4-1)</string>
+    <string name="wfc_rib_x_mumax">العصب X: Mu ≤ Mumax على الجذع وحده دون احتساب الشفة (ECP 203-2025 Eq 4-4, Table 4-4)</string>
+    <string name="wfc_rib_y_mumax">العصب Y: Mu ≤ Mumax على الجذع وحده دون احتساب الشفة (ECP 203-2025 Eq 4-4, Table 4-4)</string>
     <string name="wfc_rib_x_shear">العصب X: القص (ECP 203-2025 Eq 4-29)</string>
     <string name="wfc_rib_y_shear">العصب Y: القص (ECP 203-2025 Eq 4-29)</string>
     <string name="wfc_shear_gate">قص العصب: التصميم بالخرسانة وحدها مسموح، h ≤ max(250, 2.5 ts, نصف عرض الجذع) (ECP 203-2025 4-2-2-1-6(د)(2))</string>

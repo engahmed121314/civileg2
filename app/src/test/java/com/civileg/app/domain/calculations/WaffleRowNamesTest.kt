@@ -83,7 +83,7 @@ class WaffleRowNamesTest {
             val a = Regex("name=\"wfc_rib_${axis}_mumax\">([^<]*)<").find(ar)!!.groupValues[1]
             assertTrue(e.contains("web alone, flange not counted"))
             assertTrue(a.contains("الجذع وحده") && a.contains("الشفة"))
-            assertTrue(a.contains("ECP 203-2025 Eq 4-4, Table 4-1"))
+            assertTrue(a.contains("ECP 203-2025 Eq 4-4, Table 4-4"))
         }
     }
 }

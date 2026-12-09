@@ -182,7 +182,7 @@ class WaffleHandNumbersTest {
         // Nothing for the rib card to print as a bar schedule.
         assertEquals("no bars", WaffleSlabDesign.ribBarText(rib))
         // The row that carries the refusal names the clause, and it carries the pair that decided it.
-        val limit = row(result, "Rib X: Mu <= Mumax, web alone, flange not counted (ECP 203-2025 Eq 4-4, Table 4-1)")
+        val limit = row(result, "Rib X: Mu <= Mumax, web alone, flange not counted (ECP 203-2025 Eq 4-4, Table 4-4)")
         assertEquals(71.35, limit.calculated, 0.02)
         assertEquals(41.03, limit.limit, 0.02)
         assertFalse(limit.passed)
@@ -207,7 +207,7 @@ class WaffleHandNumbersTest {
         assertEquals(4, rib.flexureReinforcement.bars)
         assertEquals(16, rib.flexureReinforcement.diameter)
         assertEquals(246.5, rib.ribEffectiveDepthMm, 0.05)
-        val limit = row(result, "Rib Y: Mu <= Mumax, web alone, flange not counted (ECP 203-2025 Eq 4-4, Table 4-1)")
+        val limit = row(result, "Rib Y: Mu <= Mumax, web alone, flange not counted (ECP 203-2025 Eq 4-4, Table 4-4)")
         assertEquals(45.99, limit.calculated, 0.02)
         assertEquals(34.45, limit.limit, 0.02)
         assertFalse(limit.passed)

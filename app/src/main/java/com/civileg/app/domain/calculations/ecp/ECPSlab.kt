@@ -161,7 +161,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         if (K > K_bal) {
             warnFmt(warnings,
                 "K=%.3f > Kmax=%.3f (ECP 203-2025 جدول 4-1) - مطلوب حديد ضغط، زِد سماكة البلاطة",
-                "K=%.3f > Kmax=%.3f (ECP 203-2025 Table 4-1) - compression steel needed, increase slab thickness", K, K_bal)
+                "K=%.3f > Kmax=%.3f (ECP 203-2025 Table 4-4) - compression steel needed, increase slab thickness", K, K_bal)
             overReinforced = true
         }
         

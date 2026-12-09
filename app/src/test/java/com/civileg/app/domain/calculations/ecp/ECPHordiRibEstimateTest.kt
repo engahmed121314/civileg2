@@ -63,7 +63,7 @@ class ECPHordiRibEstimateTest {
         // M = 30 kN·m: asCalc = 519.4 → c/d = 0.5325 > 0.42 (fy=400)
         val r = design(moment = 30.0)
         assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.contains("Table 4-1") })
+        assertTrue(r.warnings.any { it.contains("Table 4-4") })
     }
 
     @Test
@@ -108,7 +108,7 @@ class ECPHordiRibEstimateTest {
         // The adopted layout must fail even though the required area passed.
         val r = design(moment = 24.54)
         assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.contains("Adopted layout") && it.contains("Table 4-1") })
+        assertTrue(r.warnings.any { it.contains("Adopted layout") && it.contains("Table 4-4") })
     }
 
     @Test
