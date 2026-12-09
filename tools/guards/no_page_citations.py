@@ -87,6 +87,26 @@ PATTERNS = [
     re.compile(r"(?i)\bpage\s+\d{1,3}[-\u2013]\d{1,3}\b"),
 ]
 
+# ── Dec 9: a table, figure or equation number is not a page number ──────────
+# "(Table 2 printed 8)" and "(جدول 2 مطبوع 8)" name the number the source
+# prints for a table, not a page. The suppression is deliberately narrow: the
+# reference word and the number have to sit inside the same parenthetical as
+# the "printed" number. "Table 7.6.1.1 (printed 48)" stays a page citation,
+# because there the parenthetical carries no reference word and 48 is a page -
+# that shape is in this repo and in the guard's own test.
+REFERENCE_IN_PARENS = re.compile(
+    r"(?i)[\(\[]\s*(?:table|tab\.?|fig\.?|figure|eq\.?|equation|\u062c\u062f\u0648\u0644|\u0634\u0643\u0644|\u0645\u0639\u0627\u062f\u0644\u0629|\u0628\u0646\u062f)"
+    r"\s*[:\-\u2013]?\s*[\d\u0660-\u0669][\d\u0660-\u0669A-Za-z.\-\u2013]*"
+    r"\s*(?:printed|\u0645\u0637\u0628\u0648\u0639)\s*[\d\u0660-\u0669]{1,3}"
+    r"[\d\u0660-\u0669A-Za-z.\-\u2013]*\s*[\)\]]"
+)
+
+def is_citation(line):
+    """True when the line carries a page citation, not a table/figure/equation number."""
+    if REFERENCE_IN_PARENS.search(line):
+        line = REFERENCE_IN_PARENS.sub(" ", line)
+    return any(p.search(line) for p in PATTERNS)
+
 # Case-insensitive, for every pattern above and any added later: a capital letter
 # alone ("Printed page 4-58", "P. 6-80") must not take a citation out of the guard.
 PATTERNS = [re.compile(p.pattern, p.flags | re.IGNORECASE) for p in PATTERNS]
@@ -107,7 +127,7 @@ def cites():
                 continue
             n = 0
             for line in lines:
-                if any(p.search(line) for p in PATTERNS):
+                if is_citation(line):
                     n += 1
             if n:
                 found[str(path)] = n
