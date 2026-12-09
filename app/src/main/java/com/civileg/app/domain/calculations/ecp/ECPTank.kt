@@ -32,7 +32,7 @@ class ECPTank : TankDesign {
          */
         internal const val WATER_CONTACT_COVER = 35.0
         /**
-         * ECP 203-2025 clause 4-3-2-7 item 2: the bottom face of a slab fixed on the ground takes 0.15% of b.t for every
+         * ECP 203-2025 clause 4-3-2-7 item هـ-2: the bottom face of a slab fixed on the ground takes 0.15% of b.t for every
          * thickness; its top face takes item 1. One rule for both base shapes.
          */
         internal const val BASE_BOTTOM_RHO_MIN = 0.0015
@@ -154,7 +154,7 @@ class ECPTank : TankDesign {
         } else {
             safetyChecks.add(TankSafetyCheck(
                 "Circular Tank Method", 0.0, 1.0, "-", false,
-                "NOT ASSESSED: circular wall/base model (hoop M = γh³/15, H/12 thickness) has no printed source; factor 1.40 (Eq 3-3) and min steel (clause not cited: carried here as a page reference only) are applied",
+                "NOT ASSESSED: circular wall/base model (hoop M = γh³/15, H/12 thickness) has no printed source; factor 1.40 (Eq 3-3) and min steel (clause 4-3-2-7 item هـ-1) are applied",
                 notAssessed = true
             ))
         }
@@ -375,7 +375,7 @@ class ECPTank : TankDesign {
         }
         var asVerticalRequired = Mu_Nmm / (fs * leverArm)
 
-        // Clause 4-3-2-7 item 1 (walls of Sections 3 and 4): rhoMinSection3(t) of b.t on each face, each direction.
+        // Clause 4-3-2-7 item هـ-1 (walls of Sections 3 and 4): rhoMinSection3(t) of b.t on each face, each direction.
         // The old 0.4% tension-member rule is gone from the wall. Hoop total = both faces; vertical = the one modelled layer.
         val rhoWall = rhoMinSection3(wallThickness)
         val asMinFace = rhoWall * b * wallThickness
@@ -401,7 +401,7 @@ class ECPTank : TankDesign {
         val isCrackSafe = steelStress <= fsAllowable
 
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
-        codeNotes.add("ECP 203-2025: hoop tension, loads per §3-2-1-1 Eq 3-3 note; min steel clause 4-3-2-7 item 1; crack per Table 4-15")
+        codeNotes.add("ECP 203-2025: hoop tension, loads per §3-2-1-1 Eq 3-3 note; min steel clause 4-3-2-7 item هـ-1; crack per Table 4-15")
         codeNotes.add("Max Hoop Tension T = γw×H×R = ${String.format("%.1f", maxHoopTension)} kN/m")
         codeNotes.add("Hoop, two layers (inside and outside face), each: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm")
         codeNotes.add("The required hoop area is split equally between the two faces. This is an app decision: no clause read states how hoop tension steel is distributed between the two faces.")
@@ -474,7 +474,7 @@ class ECPTank : TankDesign {
         }
 
         var asRequired = Mu_Nmm / (fs * leverArm)
-        // Clause 4-3-2-7 item 1: the tension face of the cantilever base (the top face) takes rho_min of b.t per face,
+        // Clause 4-3-2-7 item هـ-1: the tension face of the cantilever base (the top face) takes rho_min of b.t per face,
         // never less than the tank notes' 5 bars of 12 mm per metre.
         val rhoTop = rhoMinSection3(baseThickness)
         val asMin = max(rhoTop * b * baseThickness, 5.0 * PI * 12.0 * 12.0 / 4.0)
@@ -483,8 +483,8 @@ class ECPTank : TankDesign {
             codeNotes.add("تم تطبيق التسليح الأدنى للسطح العلوي للقاعدة ρmin = ${"%.3f".format(rhoTop * 100)}% (ECP 203-2025 البند 4-3-2-7)")
         }
         val asBottomMin = max(BASE_BOTTOM_RHO_MIN * b * baseThickness, 5.0 * PI * 12.0 * 12.0 / 4.0)
-        codeNotes.add("Circular base bottom face: minimum ${"%.0f".format(asBottomMin)} mm²/m each way (0.15% of b·t, ECP 203-2025 clause 4-3-2-7 item 2). The circular base is modelled with one layer, so this bottom layer is a stated value and is not in the bar schedule.")
-        codeNotes.add("السطح السفلي للقاعدة الدائرية: التسليح الأدنى ${"%.0f".format(asBottomMin)} مم²/م في كل اتجاه (0.15% من b·t، ECP 203-2025 البند 4-3-2-7 فقرة 2). القاعدة الدائرية مصممة بطبقة واحدة، لذلك هذه الطبقة السفلية قيمة مذكورة وليست في جدول التسليح")
+        codeNotes.add("Circular base bottom face: minimum ${"%.0f".format(asBottomMin)} mm²/m each way (0.15% of b·t, ECP 203-2025 clause 4-3-2-7 item هـ-2). The circular base is modelled with one layer, so this bottom layer is a stated value and is not in the bar schedule.")
+        codeNotes.add("السطح السفلي للقاعدة الدائرية: التسليح الأدنى ${"%.0f".format(asBottomMin)} مم²/م في كل اتجاه (0.15% من b·t، ECP 203-2025 البند 4-3-2-7 فقرة هـ-2). القاعدة الدائرية مصممة بطبقة واحدة، لذلك هذه الطبقة السفلية قيمة مذكورة وليست في جدول التسليح")
 
         // اختيار التسليح
         val (barDiameter, spacing) = selectBarsSafeECP(asRequired)
@@ -535,7 +535,7 @@ class ECPTank : TankDesign {
      */
     internal fun tankCover(fcu: Double): Double = max(coverSection3(fcu), WATER_CONTACT_COVER)
 
-    /** ECP 203-2025 clause 4-3-2-7 item 1: 0.15% (t < 200) .. 0.30% (t >= 600), linear between, per face, per direction. */
+    /** ECP 203-2025 clause 4-3-2-7 item هـ-1: 0.15% (t < 200) .. 0.30% (t >= 600), linear between, per face, per direction. */
     internal fun rhoMinSection3(t: Double): Double = when {
         t < 200.0 -> 0.0015
         t >= 600.0 -> 0.0030
@@ -617,7 +617,7 @@ class ECPTank : TankDesign {
         val supportM = GAMMA_W * hW * hW * hW / 6.0
         val spanM = alpha * wf * ls * ls / 8.0 - supportM
         // One bar set, placed on the face whose moment governs, and the minimum that applies is that face's minimum:
-        // clause 4-3-2-7 item 1 on the top face (support moment at the wall), item 2 (0.15% of b.t) on the bottom face.
+        // clause 4-3-2-7 item هـ-1 on the top face (support moment at the wall), item هـ-2 (0.15% of b.t) on the bottom face.
         val supportGoverns = supportM >= spanM
         val rhoMinFace = if (supportGoverns) rhoMinSection3(baseThickness) else BASE_BOTTOM_RHO_MIN
         val m = max(supportM, spanM)
@@ -627,7 +627,7 @@ class ECPTank : TankDesign {
         codeNotes.add("Base floor: wf = ${"%.2f".format(wf)} kN/m², α = ${"%.2f".format(alpha)}, M_span = ${"%.2f".format(spanM)}, M_support = ${"%.2f".format(supportM)} kN.m/m (the tank design notes)")
         codeNotes.add("Base: ${barsPerMeter}Ø${des.dia.toInt()} @ ${des.spacing.toInt()}mm (each way), βcr = ${"%.2f".format(des.beta)}")
         codeNotes.add(
-            "Base minimum steel: " + (if (supportGoverns) "top face, clause 4-3-2-7 item 1, " + "%.3f".format(rhoMinFace * 100) + "% of b.t" else "bottom face, clause 4-3-2-7 item 2, 0.15% of b.t")
+            "Base minimum steel: " + (if (supportGoverns) "top face, clause 4-3-2-7 item هـ-1, " + "%.3f".format(rhoMinFace * 100) + "% of b.t" else "bottom face, clause 4-3-2-7 item هـ-2, 0.15% of b.t")
                 + "; the 5 bars of 12 mm per metre floor applies on top of it"
         )
         return ReinforcementResult(
