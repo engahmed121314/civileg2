@@ -106,6 +106,14 @@ object BoqEstimator {
         tankRows(result.concreteVolume, result.steelWeight, result.length, result.width, result.height, mark,
             isCircular = result.type.name.contains("CIRCULAR"))
 
+    /**
+     * The wall's steel figure: the bar schedule total for the whole wall when one was built, otherwise the per-metre
+     * stem estimate times the wall length. The BOQ row and the drawing both read this function, so one wall cannot
+     * show two totals or carry a sentence that describes the other one.
+     */
+    fun retainingWallSteelKg(result: RetainingWallResult, wallLengthM: Double, scheduleSteelKg: Double?): Double =
+        scheduleSteelKg ?: (result.steelWeight * wallLengthM)
+
     fun retainingWallRows(
         result: RetainingWallResult,
         wallLengthM: Double,
@@ -119,7 +127,7 @@ object BoqEstimator {
     ): List<BoqRow> {
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume * wallLengthM),
-            item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.RetainingWallSteelBasis.note(scheduleSteelKg)})", "kg", scheduleSteelKg ?: (result.steelWeight * wallLengthM)),
+            item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.RetainingWallSteelBasis.note(scheduleSteelKg)})", "kg", retainingWallSteelKg(result, wallLengthM, scheduleSteelKg)),
             item(3, "Formwork - $mark (both faces)", "m2", 2 * result.height * wallLengthM),
             item(4, "Formwork - $mark (base soffit)", "m2", result.baseWidth / 1000.0 * wallLengthM)
         )
