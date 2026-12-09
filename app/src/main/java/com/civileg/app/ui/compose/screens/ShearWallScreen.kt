@@ -33,7 +33,7 @@ import com.civileg.app.R
 import com.civileg.app.domain.*
 import com.civileg.app.ui.compose.components.DesignInputField
 import com.civileg.app.ui.compose.components.SafetyCheckRow
-import com.civileg.app.ui.compose.components.ranRow
+import com.civileg.app.ui.compose.components.cardRow
 import com.civileg.app.ui.compose.components.DesignResultRow
 import com.civileg.app.ui.compose.components.DesignSectionHeader
 import com.civileg.app.ui.compose.components.DesignStatusBanner
@@ -461,9 +461,7 @@ fun ShearWallScreen(
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             result.safetyChecks.forEach { check ->
-                                // The shear-wall check type carries no third state yet, so every row here is a row
-                                // that ran; the numbers are still formatted by the model, never by this screen.
-                                SafetyCheckRow(ranRow(check.name, check.value, check.limit, check.unit, check.isSafe, percent = check.unit.isBlank()))
+                                SafetyCheckRow(check.cardRow())
                             }
                         }
                     }

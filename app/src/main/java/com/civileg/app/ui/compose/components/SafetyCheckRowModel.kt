@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.components
 
 import com.civileg.app.domain.SafetyCheckItem
+import com.civileg.app.domain.ShearWallSafetyCheck
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.checkReasonText
 import java.util.Locale
@@ -141,15 +142,19 @@ fun SafetyCheckItem.cardRow(): CheckCardRow =
     }
 
 /**
- * A row for a check that ran, from a page whose own check type carries no third state yet. The page passes the
- * numbers, the model formats them: a page still never writes a pair itself.
+ * The shear wall's own check type. It carries the third state, and the engine fills the reason from the sentence it
+ * already put on the wall's unassessed list - the page composes nothing.
  */
-fun ranRow(
-    name: String,
-    value: Double,
-    limit: Double,
-    unit: String,
-    isSafe: Boolean,
-    informational: Boolean = false,
-    percent: Boolean = false
-): CheckCardRow = CheckCardRow.Ran(name, value, limit, unit, isSafe, informational, percent)
+fun ShearWallSafetyCheck.cardRow(): CheckCardRow =
+    if (notAssessed) {
+        CheckCardRow.DidNotRun(name, checkReasonText(reason.orEmpty()))
+    } else {
+        CheckCardRow.Ran(
+            name = name,
+            value = value,
+            limit = limit,
+            unit = unit,
+            isSafe = isSafe,
+            percent = unit.isBlank()
+        )
+    }
