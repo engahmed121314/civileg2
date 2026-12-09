@@ -6,6 +6,8 @@ import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.ReinforcementResult
+import com.civileg.app.domain.entities.SpacingLimitBreakdown
+import com.civileg.app.domain.entities.SteelRequirementBreakdown
 import com.civileg.app.domain.entities.ShearCheckResult
 import kotlin.math.*
 
@@ -33,6 +35,12 @@ class ECPFooting : FootingDesign {
             maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, ECPBeam.muMinFloor(fcu, fy))
         // أقل سماكة للقواعد ECP 203
         private const val MIN_THICKNESS = 300.0 // mm (ECP 203-2025 6-7-1 item 5, printed; pile caps 400 mm)
+        // The three terms of the maximum bar spacing, in one place because the sheet now prints them and the row says
+        // which one governed. ECP 203 chapter 6-7 sets no maximum bar spacing for footings (read in full), so none of
+        // these is a clause value: they are the app's own limits, and the row says so rather than implying a citation.
+        internal const val MAX_BAR_SPACING_APP = 250.0
+        internal const val MAX_BAR_SPACING_DEPTH_FACTOR = 3.0
+        internal const val MAX_BAR_SPACING_ABSOLUTE = 750.0
     }
 
     // ===================== القاعدة المنفصلة =====================
@@ -219,18 +227,6 @@ class ECPFooting : FootingDesign {
         val netPunchForce = (axialLoad - q_factored * punchArea_m2).coerceAtLeast(0.001)
         val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, dSafe, netPunchForce, loadCombination)
 
-        // 13. التسليح التوزيعي (distribution steel) - 20% من التسليح الرئيسي
-        val mainAs = max(reinfX.astRequired, reinfY.astRequired)
-        val distAs = 0.20 * mainAs
-        val distBar = selectBarDiameter(distAs.coerceAtLeast(0.0))
-        val distBarArea = PI * distBar * distBar / 4.0
-        val distBarsPerMeter = if (distAs > 0) ceil(distAs / distBarArea).toInt() else 0
-        val distSpacing = if (distBarsPerMeter > 0) {
-            floor(1000.0 / distBarsPerMeter).coerceIn(100.0, 250.0)
-        } else {
-            200.0
-        }
-
         // 14. التسليح الرئيسي = الأكبر
         val mainReinf = if (reinfX.astRequired >= reinfY.astRequired) reinfX else reinfY
 
@@ -241,12 +237,12 @@ class ECPFooting : FootingDesign {
         codeNotes.add(String.format("B=%.0fxL=%.0f mm, d=%.0f mm", B, L, d))
         codeNotes.add(String.format("q_avg=%.1f, q_max=%.1f, q_min=%.1f kPa", q_avg, q_max, q_min))
         codeNotes.add(String.format("Mu_x=%.1f, Mu_y=%.1f kN.m", Mu_x, Mu_y))
-        codeNotes.add(String.format("Main: %s", mainReinf.barString))
-        if (distBarsPerMeter > 0) {
-            codeNotes.add(String.format("Distribution: %d dia %d @ %dmm", 
-                distBarsPerMeter, distBar.toInt(), distSpacing.toInt()
-            ))
-        }
+        // Both directions, each with the selection its own moment and effective depth produced. Sheet X is the long
+        // direction (bars running along L, upper layer); sheet Y is the short direction (bars along B, lower layer).
+        codeNotes.add(String.format("Steel along L (sheet X): %s @ %.0f mm, %.0f mm2/m provided against %.0f mm2/m required",
+            reinfY.barString, reinfY.spacing, reinfY.astProvided, reinfY.astRequired))
+        codeNotes.add(String.format("Steel along B (sheet Y): %s @ %.0f mm, %.0f mm2/m provided against %.0f mm2/m required",
+            reinfX.barString, reinfX.spacing, reinfX.astProvided, reinfX.astRequired))
         codeNotes.add(String.format("One-way shear capacity: %.2f MPa", qcu))
 
         return FootingDesignResult(
@@ -257,6 +253,8 @@ class ECPFooting : FootingDesign {
             soilPressure = q_avg,
             maxSoilPressure = q_max,
             reinforcement = mainReinf,
+            reinforcementShortDirection = reinfX,
+            reinforcementLongDirection = reinfY,
             punchingShearCheck = punchingCheck,
             isSafe = q_max <= soilBearingCapacity
                 && q_min >= 0
@@ -402,10 +400,16 @@ class ECPFooting : FootingDesign {
 
         // 6. المسافة بين القضبان — slab max spacing per ECP 203-2025 §7-3-2-7 (printed 7-7), which defers
         // slabs to §6-2-1-2-4 (2018 cite §7-1-3-3 superseded)
-        val maxSpacing = min(250.0, min(3.0 * d, 750.0))
+        val maxSpacing = min(MAX_BAR_SPACING_APP, min(MAX_BAR_SPACING_DEPTH_FACTOR * d, MAX_BAR_SPACING_ABSOLUTE))
         val finalSpacing = nominalSpacing.coerceIn(minSpacing, maxSpacing)
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
-        val asProvided = actualBars * barArea
+        // The provided steel is the density the layout delivers over one metre, not a whole number of bars per metre:
+        // one bar of this area every `finalSpacing` mm is 1000/finalSpacing bars per metre. The rounded-up count put a
+        // tenth bar into a metre at 111 mm centres, where that bar sits at 1110 mm and does not exist, and it inflated
+        // the provided steel and the utilization built on it by 11 percent on the default footing (2010.62 against the
+        // 1811.41 the bars deliver). The chosen spacing does not move: it is formed from the required area above, so
+        // this changes the number the sheet reports and nothing about what is designed or built.
+        val asProvided = barArea * 1000.0 / finalSpacing
 
         // 7. نسبة التسليح
         val rho = asProvided / (b * d)
@@ -413,13 +417,30 @@ class ECPFooting : FootingDesign {
             warnings.add(String.format("نسبة التسليح %.1f%% تتجاوز الحد الأقصى", rho * 100))
         }
 
-        val utilization = asRequired / asProvided
+        // The bars are sized for asFinal, so the check measures the provided steel against what they were sized for.
+        // Against the bending requirement alone it read 0.49 on a section whose bars exist for the minimum steel, and
+        // the row said "Flexure Steel", so nothing on the sheet showed that bending had not driven the design.
+        val utilization = asFinal / asProvided
+        // Both requirements are reported, not only the winner: in the default case the minimum is why the bars are
+        // there, and a reader given only the governing 1693.75 cannot see that bending asked for 982.15.
+        val sectionMin = if (sectionThickness != null)
+            ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionThickness) else ECP2025FootingRules.MIN_BARS_AS_PER_M
+        val steelRequirement = SteelRequirementBreakdown(
+            bendingMm2 = asRequired,
+            minimumMm2 = asMin,
+            minimumRule = if (eqMin >= sectionMin) "ECP 203 Eq 4-9" else "ECP 203 6-7-1 item 2"
+        )
+        codeNotes.add(String.format(
+            "Minimum steel %.2f mm2/m from %s; bending required %.2f mm2/m; %s governs",
+            asMin, steelRequirement.minimumRule.orEmpty(), asRequired,
+            if (steelRequirement.minimumGoverns) "the minimum" else "bending"
+        ))
         codeNotes.add(String.format("%s: %d dia %d @ %dmm", 
             direction.name, actualBars, barDiameter.toInt(), finalSpacing.toInt()
         ))
 
         return ReinforcementResult(
-            astRequired = asRequired,
+            astRequired = asFinal,
             astProvided = asProvided,
             barDiameter = barDiameter,
             numberOfBars = actualBars,
@@ -429,7 +450,14 @@ class ECPFooting : FootingDesign {
             utilizationRatio = utilization,
             spacing = finalSpacing,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            steelRequirement = steelRequirement,
+            spacingLimit = SpacingLimitBreakdown(
+                appliedSpacingMm = finalSpacing,
+                appLimitMm = MAX_BAR_SPACING_APP,
+                depthTermMm = MAX_BAR_SPACING_DEPTH_FACTOR * d,
+                absoluteLimitMm = MAX_BAR_SPACING_ABSOLUTE
+            )
         )
     }
 

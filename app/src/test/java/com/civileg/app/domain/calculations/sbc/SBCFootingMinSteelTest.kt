@@ -28,20 +28,20 @@ class SBCFootingMinSteelTest {
 
     @Test
     fun minSteelFollowsTable7611ForFyBelow420() {
-        val r = footing.calculateFootingReinforcement(25.0, 400.0, 2000.0, 2000.0, 415.0, 0.0, FootingDirection.LONG)
+        val r = footing.calculateFootingReinforcement(20.0, 400.0, 2000.0, 2000.0, 415.0, 0.0, FootingDirection.LONG)
         assertEquals(1000.0, r.astRequired, 1.0)
         assertTrue(r.astProvided >= r.astRequired)
     }
 
     @Test
     fun minSteelFollowsTable7611ForFyAtOrAbove420() {
-        val r = footing.calculateFootingReinforcement(25.0, 500.0, 2000.0, 2000.0, 415.0, 0.0, FootingDirection.LONG)
+        val r = footing.calculateFootingReinforcement(20.0, 500.0, 2000.0, 2000.0, 415.0, 0.0, FootingDirection.LONG)
         assertEquals(756.0, r.astRequired, 1.0)
     }
 
     @Test
     fun highDemandStepsUpBarDiameterInsteadOfClampingSpacing() {
-        val r = footing.calculateFootingReinforcement(25.0, 400.0, 2000.0, 2000.0, 415.0, 620.0, FootingDirection.LONG)
+        val r = footing.calculateFootingReinforcement(20.0, 400.0, 2000.0, 2000.0, 415.0, 620.0, FootingDirection.LONG)
         assertEquals(4804.0, r.astRequired, 5.0)
         assertEquals(25.0, r.barDiameter, 0.01)
         assertTrue("provided ${r.astProvided} must cover required ${r.astRequired}", r.astProvided >= r.astRequired)
@@ -50,7 +50,7 @@ class SBCFootingMinSteelTest {
 
     @Test
     fun undeliverableDemandIsReportedUnsafe() {
-        val r = footing.calculateFootingReinforcement(25.0, 400.0, 2000.0, 2000.0, 415.0, 900.0, FootingDirection.LONG)
+        val r = footing.calculateFootingReinforcement(20.0, 400.0, 2000.0, 2000.0, 415.0, 900.0, FootingDirection.LONG)
         assertFalse("25mm @ 100mm delivers 4909 < required ${r.astRequired}; must not be safe", r.isSafe)
         assertTrue(r.warnings.any { it.contains("spacing floor") })
     }

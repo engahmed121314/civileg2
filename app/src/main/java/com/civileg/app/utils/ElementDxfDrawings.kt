@@ -421,7 +421,11 @@ object ElementDxfDrawings {
         val drawSec = part == 0 || part == 2
         require(widthMm > 0 && depthMm > 0 && heightMm > 0 && barCount >= 4 && barDiaMm > 0 && tieDiaMm > 0)
         val r = (widthMm / 5.0).coerceIn(60.0, 120.0)
-        val sT = tieSpacingMm.coerceAtLeast(50.0)
+        // The engine's tie spacing as it stands. No floor: a 50 mm clamp here printed a spacing the design never
+        // chose, and it is the same defect as the substituted 200 mm it replaced. 0 means the engine set none, and
+        // then no tie level is drawn and nothing is scheduled for ties.
+        val sT = tieSpacingMm
+        val hasTies = sT > 0.0
         val f = 3.0
         val lap = if (fyMpa > 0.0) maxOf(if (fyMpa <= 420.0) 0.071 * fyMpa * barDiaMm else (0.13 * fyMpa - 24.0) * barDiaMm, 300.0) else 0.0
         val hook = 12.0 * barDiaMm
@@ -434,7 +438,7 @@ object ElementDxfDrawings {
         if (part == 0) ex.sheetFrame(secX + sw + 3000.0, H)
         // Tie count is needed by the schedule whichever part is drawn
         var nTies = 0
-        run { var yy = coverMm; while (yy <= heightMm - coverMm) { nTies++; yy += sT } }
+        if (hasTies) run { var yy = coverMm; while (yy <= heightMm - coverMm) { nTies++; yy += sT } }
         if (drawElev) {
         // Elevation
         ex.addText(elevX, heightMm + 250.0, "ELEVATION", r * 0.9, "TEXT")
@@ -445,10 +449,12 @@ object ElementDxfDrawings {
         // starter hooks turned outward at the foot
         ex.addLine2D(elevX + ins, 0.0, elevX + ins - minOf(hook, 600.0), 0.0, "0_REBAR_BOTTOM")
         ex.addLine2D(elevX + widthMm - ins, 0.0, elevX + widthMm - ins + minOf(hook, 600.0), 0.0, "0_REBAR_BOTTOM")
-        var y = coverMm
-        while (y <= heightMm - coverMm) {
-            ex.addLine2D(elevX + coverMm, y, elevX + widthMm - coverMm, y, "0_REBAR_STIRRUP")
-            y += sT
+        if (hasTies) {
+            var y = coverMm
+            while (y <= heightMm - coverMm) {
+                ex.addLine2D(elevX + coverMm, y, elevX + widthMm - coverMm, y, "0_REBAR_STIRRUP")
+                y += sT
+            }
         }
         if (lap > 0.0) {
             val lx = elevX - 180.0
@@ -465,9 +471,10 @@ object ElementDxfDrawings {
             ex.addText(lx - 50.0 - lapTxt.length * lapH * 0.72, ly - lapH / 2.0, lapTxt, lapH, "TEXT")
         }
         ex.addDimensionV(0.0, heightMm, elevX + widthMm + 250.0, fmt(heightMm), offset = 100.0)
-        ex.addText(elevX + widthMm + 500.0, heightMm * 0.5, "TIES @ ${fmt(sT)}", maxOf(r * 0.7, heightMm / 60.0), "TEXT", 90.0)
+        if (hasTies) ex.addText(elevX + widthMm + 500.0, heightMm * 0.5, "TIES @ ${fmt(sT)}", maxOf(r * 0.7, heightMm / 60.0), "TEXT", 90.0)
         callout(ex, "1", elevX - r * 2.5, heightMm * 0.35, elevX + ins, heightMm * 0.35, r)
-        callout(ex, "2", elevX + widthMm + r * 2.2, heightMm * 0.78, elevX + widthMm - coverMm, run { var yy = coverMm; while (yy + sT <= heightMm * 0.78) yy += sT; yy }, r)
+        val tieCalloutY = if (hasTies) run { var yy = coverMm; while (yy + sT <= heightMm * 0.78) yy += sT; yy } else coverMm
+        callout(ex, "2", elevX + widthMm + r * 2.2, heightMm * 0.78, elevX + widthMm - coverMm, tieCalloutY, r)
         }
         // Section (width b horizontal = depthMm side, h vertical = widthMm side)
         // Bar positions come from the shared layout rule (ColumnBarPlacement), the same one the column moment capacity is
@@ -526,7 +533,7 @@ object ElementDxfDrawings {
             var ly = -760.0
             ex.addText(secX, ly, "MARKS", lt, "TEXT"); ly -= lt * 1.8
             ex.addText(secX, ly, "1  MAIN BARS ${barCount}\u00D8${fmt(barDiaMm)}", lt, "TEXT"); ly -= lt * 1.8
-            ex.addText(secX, ly, "2  TIE \u00D8${fmt(tieDiaMm)} @ ${fmt(sT)} mm, 135 deg hooks", lt, "TEXT"); ly -= lt * 1.8
+            if (hasTies) { ex.addText(secX, ly, "2  TIE \u00D8${fmt(tieDiaMm)} @ ${fmt(sT)} mm, 135 deg hooks", lt, "TEXT"); ly -= lt * 1.8 }
             if (nCrossSets > 0) ex.addText(secX, ly, if (useDiamond) "3  INNER CLOSED STIRRUP \u00D8${fmt(tieDiaMm)}" else "3  CROSSTIE \u00D8${fmt(tieDiaMm)}", lt, "TEXT")
         }
         // Shapes and schedule
@@ -538,7 +545,7 @@ object ElementDxfDrawings {
         shapes += BarShape("1", shapePath, barDiaMm, 0.0, barCount, cutMm = cutL, labels = mapOf(0 to fmt(hook), 2 to "${fmt(lap)} lap"),
             drawPath = listOf(-900.0 to 0.0, 0.0 to 0.0, 0.0 to 1700.0, 0.0 to 2100.0),
             basis = listOf("${fmt(hook)} (90deg hook) + ${fmt(barLen)} + ${fmt(lap)} lap = ${fmt(hook + barLen + lap)}", "less 90deg bend ${fmt(hook + barLen + lap - cutL)} = ${fmt(cutL)}"))
-        run {
+        if (hasTies) run {
             val p2 = closedStirrupPath(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, Detailing.stirrupExt(tieDiaMm))
             val hookIdx = (0 until p2.size - 1).filter { k -> kotlin.math.abs(kotlin.math.hypot(p2[k + 1].first - p2[k].first, p2[k + 1].second - p2[k].second) - Detailing.stirrupExt(tieDiaMm)) < 1.0 }
             val c2 = Detailing.stirrupCut(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, tieDiaMm)
@@ -546,7 +553,7 @@ object ElementDxfDrawings {
                 labels = hookIdx.associateWith { fmt(Detailing.stirrupExt(tieDiaMm)) },
                 basis = listOf("two 135deg hooks, ext ${fmt(Detailing.stirrupExt(tieDiaMm))}; 2x(${fmt(depthMm - 2.0 * coverMm)}+${fmt(widthMm - 2.0 * coverMm)}) centreline, 4 corners", "cut ${fmt(c2)}, $nTies ties = 3000 / ${fmt(sT)}"))
         }
-        if (nCrossSets > 0 && useDiamond) {
+        if (hasTies && nCrossSets > 0 && useDiamond) {
             val ext = Detailing.stirrupExt(tieDiaMm)
             val rc = Detailing.stirrupBendDia(tieDiaMm) / 2.0 + tieDiaMm / 2.0
             val dx = (x1 - x0) / f; val dy = (y1 - y0) / f
@@ -561,7 +568,7 @@ object ElementDxfDrawings {
             val pD = listOf(ax to ay, (dx / 2.0) to dy, dx to ay, (dx / 2.0) to 0.0, ax to ay, (ax + ext * tx) to (ay + ext * ty))
             shapes += BarShape("3", pD, tieDiaMm, sT, nTies, setOf(1, 2, 3, 4), cutD, labels = mapOf(0 to "${fmt(side)} x4", 5 to fmt(ext)),
                 basis = listOf("closed stirrup through the 4 mid-face bars: 4 x ${fmt(side)} = ${fmt(per)} (bar axes)", "+ two 135deg hooks 2 x (47.1 + ${fmt(ext)}) = ${fmt(cutD)}; PRELIMINARY"))
-        } else if (nCrossSets > 0) {
+        } else if (hasTies && nCrossSets > 0) {
             val spanOut = (if (crossAcross) widthMm else depthMm) - 2.0 * coverMm
             val rc = Detailing.stirrupBendDia(tieDiaMm) / 2.0 + tieDiaMm / 2.0
             val ext = Detailing.stirrupExt(tieDiaMm)
@@ -578,11 +585,11 @@ object ElementDxfDrawings {
         val maxTie = minOf(16.0 * barDiaMm, 48.0 * tieDiaMm, minOf(widthMm, depthMm))
         val elMax = minOf(200.0, 15.0 * barDiaMm)
         val minDia = maxOf(8.0, 0.25 * barDiaMm)
-        tieNotes += "Tie spacing ${fmt(sT)} mm: limit ${fmt(maxTie)} mm (SBC 304-CR-2018 25.7.2.1(b)) " + (if (sT <= maxTie) "OK" else "NOT SATISFIED") + "; limit ${fmt(elMax)} mm (the design reference, ECP 203-2025 6-4-7 g) " + if (sT <= elMax) "OK" else "NOT SATISFIED"
+        if (hasTies) tieNotes += "Tie spacing ${fmt(sT)} mm: limit ${fmt(maxTie)} mm (SBC 304-CR-2018 25.7.2.1(b)) " + (if (sT <= maxTie) "OK" else "NOT SATISFIED") + "; limit ${fmt(elMax)} mm (the design reference, ECP 203-2025 6-4-7 g) " + if (sT <= elMax) "OK" else "NOT SATISFIED"
         tieNotes += "Tie dia Ø${fmt(tieDiaMm)}: SBC 25.7.2.2(a) min Ø10 up to Ø32 bars " + (if (tieDiaMm >= 10.0 || barDiaMm > 32.0) "OK" else "BELOW") + "; min ${fmt(minDia)} mm (the design reference, ECP 6-4-7 g) " + if (tieDiaMm >= minDia) "OK" else "BELOW"
         tieNotes += "Lateral support of bars (25.7.2.3(b): no bar more than 150 mm clear from a supported bar): clear gaps ${fmt(gapAcross)} mm (along ${fmt(depthMm)} face) and ${fmt(gapDown)} mm (along ${fmt(widthMm)} face): " + if (crossAcross || crossDown) if (useDiamond) "bars more than 150 mm apart must be tied (the design reference): mark 3, an inner closed stirrup with 135 deg hooks through the mid-face bars, drawn at every tie level" else "CROSSTIES REQUIRED: mark 3 drawn at every tie level, one 135 deg and one 90 deg hook (25.7.2.3.1, Tables 25.3.1-2)" else "OK with the perimeter tie"
         tieNotes += "Cut length basis (outside dimensions as drawn): mark 1 = ${fmt(hook)} hook + ${fmt(barLen + lap)} (${fmt(barLen)} height less cover + ${fmt(lap)} lap) = ${fmt(hook + barLen + lap)} less 90 deg bend deduction = ${fmt(cutL)}; marks 2 and 3 = centreline length plus hook arcs and straight extensions"
-        run {
+        if (hasTies) run {
             // ECP 203-2025 printed clause 6-4-7 item (h): tie volume at least 0.25% of the concrete volume.
             val perM = 1000.0 / sT
             var lenSum = Detailing.stirrupCut(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, tieDiaMm)
@@ -971,18 +978,31 @@ object ElementDxfDrawings {
         /** Uniform soil pressure from the calc, kPa; > 0 draws the pressure diagram under the section. 0 = not drawn. */
         soilPressureKpa: Double = 0.0,
         /** Selected design code as the user sees it (ECP, ACI, SBC); printed on the sheet. Blank = no line. */
-        codeLabel: String = ""
+        codeLabel: String = "",
+        /** Mark 2 diameter and spacing: the bars running along the length, the long direction. 0 = the same as mark 1,
+         *  which is what a footing designed in one direction carries. Mark 1 runs along the width and is spaced across
+         *  the length, mark 2 runs along the length and is spaced across the width, so the two marks are the reverse of
+         *  the screen drawing's axes: mark 1 is the short direction, mark 2 the long one. */
+        barDiaMmMark2: Double = 0.0,
+        barSpacingMmMark2: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0 && barDiaMm > 0 && barSpacingMm > 0)
         val r = (minOf(widthMm, lengthMm) / 14.0).coerceIn(50.0, 110.0)
         val sp = barSpacingMm  // exactly the calc spacing; the fit note below flags a spacing that violates 25.2.1
+        // Mark 2 has its own selection when the design carries two directions; 0 means the caller has one.
+        val sp2 = if (barSpacingMmMark2 > 0.0) barSpacingMmMark2 else sp
+        val dia2 = if (barDiaMmMark2 > 0.0) barDiaMmMark2 else barDiaMm
         val hookLeg = (thicknessMm - 2.0 * coverMm).coerceAtLeast(0.0)
         // Mark 1 bars run along the width and are spaced across the length; mark 2 along the length, spaced across the width.
-        val nW = kotlin.math.floor((lengthMm - 2.0 * coverMm) / sp).toInt() + 1
-        val nL = kotlin.math.floor((widthMm - 2.0 * coverMm) / sp).toInt() + 1
+        // The count that carries the design's density over the span, the same count the calc's weight uses: n bars at
+        // the designed spacing deliver n*A/span per metre, so the count is ceil(span/spacing). floor((span-2c)/s)+1
+        // was short by up to half a bar per metre on spans that are not a multiple of the spacing.
+        val nW = kotlin.math.ceil(lengthMm / sp).toInt().coerceAtLeast(5)
+        val nL = kotlin.math.ceil(widthMm / sp2).toInt().coerceAtLeast(5)
         val colW = columnWidthMm.coerceAtLeast(0.0)
         val colD = columnDepthMm.coerceAtLeast(0.0)
         val abar = Math.PI * barDiaMm * barDiaMm / 4.0
+        val abar2 = Math.PI * dia2 * dia2 / 4.0
         val haveMat = fyMpa > 0.0 && fcuMpa > 0.0
         // Column starter data (dowels, ties, height). Drawn only when defined; otherwise NOT DEFINED is printed.
         val cdat = column ?: ColumnStarterData()
@@ -1066,10 +1086,11 @@ object ElementDxfDrawings {
         ex.addLine2D(coverMm, yb, widthMm - coverMm, yb, "0_REBAR_BOTTOM")
         ex.addLine2D(coverMm, yb, coverMm, coverMm + hookLeg, "0_REBAR_BOTTOM")
         ex.addLine2D(widthMm - coverMm, yb, widthMm - coverMm, coverMm + hookLeg, "0_REBAR_BOTTOM")
-        val yb2 = coverMm + barDiaMm * 1.5
-        var xx = coverMm + sp
+        // Mark 1 sits under mark 2, so mark 2's centre line is cover + mark 1's diameter + half of its own.
+        val yb2 = coverMm + barDiaMm + dia2 / 2.0
+        var xx = coverMm + sp2
         var n2 = 0
-        while (xx < widthMm - coverMm - sp * 0.5 && n2 < 80) { ex.rebar(xx, yb2, barDiaMm); xx += sp; n2++ }
+        while (xx < widthMm - coverMm - sp2 * 0.5 && n2 < 80) { ex.rebar(xx, yb2, dia2); xx += sp2; n2++ }
         ex.addDimensionV(0.0, thicknessMm, widthMm + 250.0, fmt(thicknessMm), offset = 100.0)
         // Column dowels and ties in section (only what the column data supports).
         var embedMm = 0.0
@@ -1078,7 +1099,7 @@ object ElementDxfDrawings {
         if (colW > 0.0) {
             val cx0s = (widthMm - colW) / 2.0
             val tieD = if (tiesOk) cdat.tieDiaMm else 0.0
-            val footY = coverMm + 2.0 * barDiaMm + cdat.barDiaMm / 2.0  // dowel foot rests on the top layer of the mesh
+            val footY = coverMm + barDiaMm + dia2 + cdat.barDiaMm / 2.0  // dowel foot rests on the top layer of the mesh
             val topY = thicknessMm + (lapMm ?: stub)
             if (tiesOk) {
                 var ty = footY
@@ -1151,10 +1172,10 @@ object ElementDxfDrawings {
             // mesh: long bar at the bottom (cut length shown to the break), cross layer as circles
             val ybD = coverMm + barDiaMm / 2.0
             ex.addLine2D(X(x0 + 5.0), Y(ybD), X(x0 + colW + 2.0 * lw - 5.0), Y(ybD), "0_REBAR_BOTTOM")
-            var mx = coverMm + sp
-            while (mx < x0 + colW + 2.0 * lw && mx < widthMm) { if (mx > x0) ex.rebar(X(mx), Y(yb2), barDiaMm * kd); mx += sp }
+            var mx = coverMm + sp2
+            while (mx < x0 + colW + 2.0 * lw && mx < widthMm) { if (mx > x0) ex.rebar(X(mx), Y(yb2), dia2 * kd); mx += sp2 }
             if (tiesOk) {
-                var ty = coverMm + 2.0 * barDiaMm + cdat.barDiaMm / 2.0
+                var ty = coverMm + barDiaMm + dia2 + cdat.barDiaMm / 2.0
                 var nT = 0
                 while (ty <= thicknessMm + stub - 50.0 && nT < 80) {
                     ex.addLine2D(X(cx0d + coverMm), Y(ty), X(cx0d + colW - coverMm), Y(ty), "STIRRUPS")
@@ -1166,7 +1187,7 @@ object ElementDxfDrawings {
                 val insetD = coverMm + (if (tiesOk) cdat.tieDiaMm else 0.0) + cdat.barDiaMm / 2.0
                 val xLd = cx0d + insetD
                 val xRd = cx0d + colW - insetD
-                val footYd = coverMm + 2.0 * barDiaMm + cdat.barDiaMm / 2.0
+                val footYd = coverMm + barDiaMm + dia2 + cdat.barDiaMm / 2.0
                 val topYd = thicknessMm + (lapMm ?: stub)
                 if (xRd > xLd) {
                     val leg = minOf(12.0 * cdat.barDiaMm, xLd - coverMm)
@@ -1193,29 +1214,44 @@ object ElementDxfDrawings {
         }
         // Bar count and spacing per mark beside the plan, taken from the same values that cut the bars.
         ex.addText(widthMm + 550.0, planY + lengthMm * 0.5, "1: $nW Ø${fmt(barDiaMm)}@${fmt(sp)}", r * 0.7, "TEXT")
-        ex.addText(widthMm + 550.0, planY + lengthMm * 0.5 - r * 1.2, "2: $nL Ø${fmt(barDiaMm)}@${fmt(sp)}", r * 0.7, "TEXT")
+        ex.addText(widthMm + 550.0, planY + lengthMm * 0.5 - r * 1.2, "2: $nL Ø${fmt(dia2)}@${fmt(sp2)}", r * 0.7, "TEXT")
         callout(ex, "1", -r * 2.6, yb + r * 0.5, coverMm, yb, r)
         // The mark 2 balloon sits at 4.6r, not 2.6r: at 2.6r it landed on the section thickness dimension text
         // (a "500" under a "2" balloon on a 2000 mm footing), which reads as a dimension. 4.6r clears the
         // dimension text box with room to spare and stays well inside the sheet frame.
-        callout(ex, "2", widthMm + r * 4.6, yb2 + r * 0.5, widthMm - coverMm - sp, yb2, r)
+        callout(ex, "2", widthMm + r * 4.6, yb2 + r * 0.5, widthMm - coverMm - sp2, yb2, r)
         // Shapes and schedule. Bars are bent up at both ends with the full available leg.
         val barLenW = widthMm - 2.0 * coverMm
         val barLenL = lengthMm - 2.0 * coverMm
         val pathW = listOf(0.0 to hookLeg, 0.0 to 0.0, barLenW to 0.0, barLenW to hookLeg)
         val pathL = listOf(0.0 to hookLeg, 0.0 to 0.0, barLenL to 0.0, barLenL to hookLeg)
         val cutW = Detailing.cutLength(pathW, barDiaMm)
-        val cutL = Detailing.cutLength(pathL, barDiaMm)
+        val cutL = Detailing.cutLength(pathL, dia2)
         // ECP: a bar longer than the 12 m stock splits with ECP lap splices (segment line printed in the panel); other codes unchanged.
         val wire1 = Detailing.ecpStockWire(code, "1", cutW, barDiaMm, fyMpa, fcuMpa, false)
-        val wire2 = Detailing.ecpStockWire(code, "2", cutL, barDiaMm, fyMpa, fcuMpa, false)
+        val wire2 = Detailing.ecpStockWire(code, "2", cutL, dia2, fyMpa, fcuMpa, false)
         val shapes = ArrayList<BarShape>()
-        shapes += BarShape("1", pathW, barDiaMm, sp, nW, cutMm = wire1.first?.totalCutMm ?: cutW, stock = wire1.first, basis = listOfNotNull(wire1.second))
-        shapes += BarShape("2", pathL, barDiaMm, sp, nL, cutMm = wire2.first?.totalCutMm ?: cutL, stock = wire2.first, basis = listOfNotNull(wire2.second))
+        // The basis line under each shape reconciles the shape's own leg total with the cut length the schedule
+        // prints, and both numbers come from this path and this cut length, so neither can go stale alone. A stock
+        // split adds lap length to the scheduled cut, so the line is printed only when the row is the plain
+        // geometric cut; the stock note carries the lap instead.
+        // A bar that splits at the stock gets a line saying WHY the bend reconciliation is missing, so a reader who
+        // finds no bend line is not left to guess that there was no bend. A missing line nobody can account for reads
+        // as an omission, and this is the one case where the line is deliberately absent.
+        val noBendLine = "Bend reconciliation not printed: this cut length includes a lap splice, so the shape's legs do not subtract to it"
+        shapes += BarShape("1", pathW, barDiaMm, sp, nW, cutMm = wire1.first?.totalCutMm ?: cutW, stock = wire1.first,
+            basis = listOfNotNull(if (wire1.first == null) Detailing.bendBasisNote(code, pathW, cutW, barDiaMm) else noBendLine, wire1.second))
+        shapes += BarShape("2", pathL, dia2, sp2, nL, cutMm = wire2.first?.totalCutMm ?: cutL, stock = wire2.first,
+            basis = listOfNotNull(if (wire2.first == null) Detailing.bendBasisNote(code, pathL, cutL, dia2) else noBendLine, wire2.second))
         barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
         val anchorNotes = ArrayList<String>()
-        val perM = abar * 1000.0 / sp
-        val clear = sp - barDiaMm
+        // Both marks carry their own steel, so the minimum-steel and fit notes report the worse of the two directions
+        // and name it, rather than reporting mark 1 and leaving mark 2 unstated.
+        val perM1 = abar * 1000.0 / sp
+        val perM2 = abar2 * 1000.0 / sp2
+        val perM = minOf(perM1, perM2)
+        val perMWhich = if (perM2 < perM1) "mark 2, along the length" else "mark 1, along the width"
+        val clear = minOf(sp - barDiaMm, sp2 - dia2)
         val avail1 = (widthMm - colW) / 2.0 - coverMm
         val avail2 = (lengthMm - colD) / 2.0 - coverMm
         if (code == "ECP") {
@@ -1223,7 +1259,7 @@ object ElementDxfDrawings {
             val muMin = maxOf(0.225 * kotlin.math.sqrt(fcuMpa) / fyMpa, 1.1 / fyMpa, 0.0015)
             val dEst = thicknessMm - coverMm - barDiaMm / 2.0
             val reqM = muMin * 1000.0 * dEst
-            anchorNotes += "Bottom mesh minimum steel (ECP 203-2025 Eq 4-9): provided ${fmt(perM)} mm2/m against ${fmt(reqM)} mm2/m: " + if (perM >= reqM) "OK" else "BELOW MINIMUM"
+            anchorNotes += "Bottom mesh minimum steel (ECP 203-2025 Eq 4-9): provided ${fmt(perM)} mm2/m ($perMWhich, the smaller of the two directions) against ${fmt(reqM)} mm2/m: " + if (perM >= reqM) "OK" else "BELOW MINIMUM"
             anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum 25 mm (ECP practice, the design reference): " + if (clear >= 25.0) "OK" else "DOES NOT FIT"
             if (haveMat && colW > 0.0) {
                 // ECP 203-2025 Table 4-9: development length in bar diameters, tension.
@@ -1234,14 +1270,19 @@ object ElementDxfDrawings {
                     fyMpa >= 500.0 -> if (fcuMpa <= 25.0) 67.0 else if (fcuMpa <= 30.0) 65.0 else if (fcuMpa <= 35.0) 57.0 else if (fcuMpa <= 40.0) 53.0 else 50.0
                     else -> if (fcuMpa <= 20.0) 60.0 else if (fcuMpa <= 25.0) 55.0 else if (fcuMpa <= 30.0) 50.0 else if (fcuMpa <= 35.0) 45.0 else if (fcuMpa <= 40.0) 42.0 else 40.0
                 }
-                val ldv = ldFactor * barDiaMm
-                anchorNotes += "Anchorage of mark 1 from the column face: required ld ${fmt(ldv)} mm = ${ldFactor.toInt()} db (ECP 203-2025 Table 4-9, deformed bars, no hook credit), available ${fmt(avail1)} mm: " + if (avail1 >= ldv) "OK" else "NOT SATISFIED"
-                anchorNotes += "Anchorage of mark 2 from the column face: required ld ${fmt(ldv)} mm = ${ldFactor.toInt()} db (ECP 203-2025 Table 4-9, deformed bars, no hook credit), available ${fmt(avail2)} mm: " + if (avail2 >= ldv) "OK" else "NOT SATISFIED"
+                // Development length is a multiple of the bar diameter, so each mark gets its own: one number for both
+                // would understate mark 2 whenever the two directions carry different bars.
+                val ldv1 = ldFactor * barDiaMm
+                val ldv2 = ldFactor * dia2
+                anchorNotes += "Anchorage of mark 1 from the column face: required ld ${fmt(ldv1)} mm = ${ldFactor.toInt()} db (ECP 203-2025 Table 4-9, deformed bars, no hook credit), available ${fmt(avail1)} mm: " + if (avail1 >= ldv1) "OK" else "NOT SATISFIED"
+                anchorNotes += "Anchorage of mark 2 from the column face: required ld ${fmt(ldv2)} mm = ${ldFactor.toInt()} db (ECP 203-2025 Table 4-9, deformed bars, no hook credit), available ${fmt(avail2)} mm: " + if (avail2 >= ldv2) "OK" else "NOT SATISFIED"
             }
         } else {
             val reqM = Detailing.minRatio(if (fyMpa > 0.0) fyMpa else 420.0) * 1000.0 * thicknessMm
-            anchorNotes += "Bottom mesh minimum steel (SBC 304-CR-2018 Table 8.6.1.1, applied to two-way isolated footings by 13.3.3.1): provided ${fmt(perM)} mm2/m against ${fmt(reqM)} mm2/m: " + if (perM >= reqM) "OK" else "BELOW MINIMUM"
-            val minClear = com.civileg.app.domain.calculations.beam.BeamBarLayout.clearSpacing(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, barDiaMm.toInt())
+            anchorNotes += "Bottom mesh minimum steel (SBC 304-CR-2018 Table 8.6.1.1, applied to two-way isolated footings by 13.3.3.1): provided ${fmt(perM)} mm2/m ($perMWhich, the smaller of the two directions) against ${fmt(reqM)} mm2/m: " + if (perM >= reqM) "OK" else "BELOW MINIMUM"
+            // The clear-spacing minimum is a multiple of the bar diameter, so the fit is checked against the larger of
+            // the two directions' bars.
+            val minClear = com.civileg.app.domain.calculations.beam.BeamBarLayout.clearSpacing(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, maxOf(barDiaMm, dia2).toInt())
             anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum max(25, db, 4/3 agg) = ${fmt(minClear)} mm (SBC 304-CR-2018 25.2.1 mm aggregate assumed): " + if (clear >= minClear) "OK" else "DOES NOT FIT"
             if (haveMat && colW > 0.0) {
                 // The strength input is cube strength fcu and no fcu-to-f'c conversion is cited, so ld is not computed and no OK / NOT SATISFIED is printed.
@@ -2945,18 +2986,66 @@ object ElementDxfDrawings {
             val ri = bendDia / 2.0
             return 2.0 * (ri + db) - (Math.PI / 2.0) * (ri + db / 2.0)
         }
-        /** Cutting length of a bar bent at right angles (path legs measured out to out). */
-        fun cutLength(path: List<Pair<Double, Double>>, db: Double, bendDia: Double = mainBendDia(db)): Double {
+        /** Sum of the drawn path's segment lengths: the leg total the shape's own dimensions add up to. */
+        fun pathLength(path: List<Pair<Double, Double>>): Double {
             var total = 0.0
-            var bends = 0
             for (k in 0 until path.size - 1) total += kotlin.math.hypot(path[k + 1].first - path[k].first, path[k + 1].second - path[k].second)
+            return total
+        }
+        /** Right-angle bends in the path: the corners [cutLength] deducts for. */
+        fun bendCount(path: List<Pair<Double, Double>>): Int {
+            var bends = 0
             for (k in 1 until path.size - 1) {
                 val ax = path[k].first - path[k - 1].first; val ay = path[k].second - path[k - 1].second
                 val bx = path[k + 1].first - path[k].first; val by = path[k + 1].second - path[k].second
                 val cos = (ax * bx + ay * by) / (kotlin.math.hypot(ax, ay) * kotlin.math.hypot(bx, by))
                 if (kotlin.math.abs(cos) < 0.2) bends++
             }
-            return total - bends * bendDeduction90(db, bendDia)
+            return bends
+        }
+        /** Cutting length of a bar bent at right angles (path legs measured out to out). */
+        fun cutLength(path: List<Pair<Double, Double>>, db: Double, bendDia: Double = mainBendDia(db)): Double =
+            pathLength(path) - bendCount(path) * bendDeduction90(db, bendDia)
+        /**
+         * The line that reconciles a drawn shape with its schedule row: the legs out-to-out, the cut length, and the
+         * allowance at each bend. Both numbers are passed in from the same path and the same cut length the drawing
+         * and the schedule use, never typed into the sentence, so a change to either moves the sentence with it.
+         *
+         * The inside bend diameter is the only part that comes from a code table, and it is cited only on an SBC
+         * design: on an ECP or ACI sheet the same value is the app's, exactly as the bar-values note says, because no
+         * ECP clause for hook or bend geometry is held. The allowance itself is the app's geometry in every code:
+         * the print gives hook geometry and inside bend diameters, and no bend-allowance clause.
+         */
+        fun bendBasisNote(code: String, path: List<Pair<Double, Double>>, cutMm: Double, db: Double): String? {
+            val bends = bendCount(path)
+            if (bends <= 0 || cutMm <= 0.0) return null
+            val legs = pathLength(path)
+            val perBend = (legs - cutMm) / bends
+            if (perBend <= 0.0) return null
+            // One decimal, with a whole number printed whole: the shape's leg total is 3650 mm, not 3650.0 mm, and the
+            // sentence reads the way a fabricator would say it while the tenths that matter stay visible.
+            fun one(v: Double): String {
+                val t = String.format(java.util.Locale.US, "%.1f", v)
+                return if (t.endsWith(".0")) t.dropLast(2) else t
+            }
+            val bendWord = if (bends == 2) "two" else bends.toString()
+            val own = "measuring the legs to the outside corner and the allowance formula are the app's own, not a code requirement"
+            // The inside bend diameter is an SBC table value on every sheet, because mainBendDia has no code branch.
+            // An ECP or ACI design therefore takes it from the SBC table, and the line says that outright instead of
+            // folding it into "the app's own": the value is borrowed, and the sentence must not hide the borrowing.
+            val bendDb = String.format(java.util.Locale.US, "%.0f", mainBendDia(db) / db)
+            val source = if (code == "SBC")
+                "The $bendDb db inside bend diameter is SBC 304-CR-2018 Table 25.3.1 (Dia 10 to 25); $own."
+            else
+                "The inside bend diameter is SBC 304-CR-2018 Table 25.3.1, used because no ECP or ACI bend-diameter clause is held; $own, and no bend-allowance clause is held either."
+            // The leg total prints whole; the cut length and the allowance keep their tenths, because those are the two
+            // numbers a fabricator reconciles and a rounded allowance would hide the difference the line exists for.
+            val tenth = { v: Double -> String.format(java.util.Locale.US, "%.1f", v) }
+            // The lengths print at the schedule's own one decimal; the allowance prints two, because at one decimal
+            // 3650 - 2 x 40.0 does not give the 3569.9 printed beside it and the reader would find a 0.1 mm gap that is
+            // only a rounding. At two decimals 3650 - 2 x 40.04 = 3569.92, which prints as 3569.9.
+            val allowance = String.format(java.util.Locale.US, "%.2f", perBend)
+            return "Cut length ${tenth(cutMm)} mm is the shape's legs out-to-out, ${one(legs)} mm, less $bendWord bend allowances of $allowance mm each. $source"
         }
         /**
          * Closed stirrup, outside dimensions w x h, two 135 degree hooks: centreline perimeter, less the four 90 degree bends,

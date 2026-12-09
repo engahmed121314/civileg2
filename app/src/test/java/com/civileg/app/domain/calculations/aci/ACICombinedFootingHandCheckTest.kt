@@ -15,7 +15,7 @@ import org.junit.Test
  *   sagging as TOP steel. Top demand must exceed bottom demand on this case.
  */
 class ACICombinedFootingHandCheckTest {
-    private val r = ACIFooting().designCombinedFooting(30.0, 400.0, 1500.0, 1000.0, 3000.0,
+    private val r = ACIFooting().designCombinedFooting(24.0, 400.0, 1500.0, 1000.0, 3000.0,
         200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0)
 
     @Test fun geometryAndPressure() {

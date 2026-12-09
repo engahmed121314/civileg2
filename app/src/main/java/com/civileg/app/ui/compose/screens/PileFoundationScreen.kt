@@ -61,6 +61,33 @@ fun PileFoundationScreen(
     viewModel: PileFoundationViewModel = hiltViewModel(),
     onNavigateBack: () -> Unit = {}
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                title = { AppText(stringResource(R.string.pile_title), fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        PileFoundationContent(viewModel, snackbarHostState, padding)
+    }
+}
+
+/** The design body. It carries its own form state and draws inside the padding it is given, so the footing
+ *  page can render it under the one top bar instead of opening a second screen with a second back arrow. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PileFoundationContent(
+    viewModel: PileFoundationViewModel,
+    snackbarHostState: SnackbarHostState,
+    padding: PaddingValues
+) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
@@ -79,7 +106,6 @@ fun PileFoundationScreen(
     var selectedViewMode by remember { mutableStateOf(0) }
 
     // Show errors via Snackbar
-    val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(error) {
         error?.let {
             snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Long)
@@ -151,19 +177,6 @@ fun PileFoundationScreen(
     var showCapParams by remember { mutableStateOf(true) }
     var showAdvanced by remember { mutableStateOf(false) }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = { AppText(stringResource(R.string.pile_title), fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
-                }
-            )
-        }
-    ) { padding ->
         Box(modifier = Modifier.padding(padding)) {
         LazyColumn(
             modifier = Modifier
@@ -789,10 +802,20 @@ fun PileFoundationScreen(
                         ResultRow(stringResource(R.string.pile_shaft_res), "${"%.1f".format(capacity.shaftResistance)} kN")
                         ResultRow(stringResource(R.string.pile_end_bearing), "${"%.1f".format(capacity.endBearingResistance)} kN")
                         ResultRow(stringResource(R.string.pile_fos), "${"%.1f".format(capacity.fs)}")
-                        ResultRow(stringResource(R.string.pile_load_per_pile), "${"%.1f".format(res.axialLoad / res.numberOfPiles)} kN")
+                        // PILE-AVG-1: this row printed the average, axialLoad / n, while every check on this
+                        // page and on the sheet runs on the governing pile of the elastic distribution. On the
+                        // default 2x2 group the card showed 500.0 kN against the 513.889 kN the design was
+                        // made for. Both are now shown with their names: the average because it is the number
+                        // an engineer expects to read, the governing because it is the number the check, the
+                        // pile reinforcement and the take-off all rest on.
+                        val perPile = perPileLoads(res.axialLoad, res.numberOfPiles, res.governingPileLoadKn, res.negativeSkinFriction)
+                        ResultRow(stringResource(R.string.pile_load_average), "${"%.1f".format(perPile.average)} kN")
+                        perPile.governing?.let { governingLoad ->
+                            ResultRow(stringResource(R.string.pile_load_governing), "${"%.1f".format(governingLoad)} kN")
+                        }
                         if (res.negativeSkinFriction > 0.01) {
                             ResultRow(stringResource(R.string.pile_dragload), "${"%.1f".format(res.negativeSkinFriction)} kN")
-                            ResultRow(stringResource(R.string.pile_design_axial), "${"%.1f".format(res.axialLoad / res.numberOfPiles + res.negativeSkinFriction)} kN")
+                            ResultRow(stringResource(R.string.pile_design_axial), "${"%.1f".format(perPile.designAxial)} kN")
                         }
                     }
                 }
@@ -1068,7 +1091,6 @@ fun PileFoundationScreen(
             }
         }
         }
-    }
 }
 
 // ══════════════════════════════════════════════════════════
@@ -1160,4 +1182,35 @@ private fun ResultCard(
             content()
         }
     }
+}
+
+/**
+ * The per-pile loads the capacity card shows, and the one the axial check is run on.
+ *
+ * [average] is the total axial load shared equally: the number an engineer expects to read first.
+ * [governing] is the worst pile of the elastic distribution, and it is null when the result carries
+ * no distribution at all (a result assembled by hand rather than by the engine), because there the
+ * average is the only per-pile load that is actually known.
+ * [designAxial] is the value the axial check uses: the governing pile plus the dragload, falling
+ * back to the average only when there is no distribution.
+ */
+internal data class PerPileLoads(
+    val average: Double,
+    val governing: Double?,
+    val designAxial: Double
+)
+
+internal fun perPileLoads(
+    axialLoad: Double,
+    numberOfPiles: Int,
+    governingPileLoadKn: Double,
+    dragload: Double
+): PerPileLoads {
+    val average = if (numberOfPiles > 0) axialLoad / numberOfPiles else 0.0
+    val governing = if (governingPileLoadKn > 0.0) governingPileLoadKn else null
+    return PerPileLoads(
+        average = average,
+        governing = governing,
+        designAxial = (governing ?: average) + dragload
+    )
 }

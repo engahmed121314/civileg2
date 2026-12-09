@@ -41,6 +41,22 @@ class ECPTankHandCheckTest {
         assertEquals(706.9, r.wallReinforcement.astProvided, 0.5)
     }
 
+    // The per-metre label states the density the layout delivers, not a count rounded up: one bar every 160 mm is
+    // 1000/160 = 6.2 bars per metre, where a rounded count showed 7 beside a 160 mm spacing and contradicted it.
+    // The label is read against the spacing the result carries, so a formatting change cannot drift from the layout.
+    @Test fun wallSteelLabelsPrintTheDensityNotARoundedCount() {
+        val notes = r.wallReinforcement.codeNotes
+        val vertical = notes.first { it.startsWith("Vertical:") }
+        assertTrue(vertical, vertical.contains("= ${"%.1f".format(1000.0 / r.wallReinforcement.spacing)}/m"))
+        assertFalse(vertical, vertical.contains("7Ø"))
+        val horizontal = notes.first { it.startsWith("Horizontal") }
+        assertTrue(horizontal, horizontal.contains("= ${"%.1f".format(1000.0 / r.wallReinforcement.tiesSpacing)}/m"))
+        assertEquals(
+            (1000.0 / r.wallReinforcement.spacing).toInt(),
+            r.wallReinforcement.numberOfBars
+        )
+    }
+
     @Test fun wallHorizontalSteelIsTheSourcedMinimum() {
         assertEquals(10.0, r.wallReinforcement.tiesDiameter, 1e-9)
         assertEquals(120.0, r.wallReinforcement.tiesSpacing, 1e-9)
