@@ -458,6 +458,24 @@
     <!-- BOQ -->
     <string name="boq_title">Design Quantity Survey</string>
     <string name="boq_subtitle">Smart Estimator Pro</string>
+    <string name="takeoff_title">Takeoff Sheet</string>
+    <string name="takeoff_add_row">Add row</string>
+    <string name="takeoff_add_sheet">Add sheet</string>
+    <string name="takeoff_item_no">Item no.</string>
+    <string name="takeoff_description">Item</string>
+    <string name="takeoff_note">Notes</string>
+    <string name="takeoff_addition">Addition</string>
+    <string name="takeoff_deduction">Deduction</string>
+    <string name="takeoff_additions_total">Additions</string>
+    <string name="takeoff_deductions_total">Deductions</string>
+    <string name="takeoff_net_total">Net</string>
+    <string name="takeoff_unit_m3">m³</string>
+    <string name="takeoff_deductions_exceed">Deductions are larger than the additions, so this sheet has no net to print.</string>
+    <string name="takeoff_refused_rows">%1$d row(s) not measured</string>
+    <string name="takeoff_missing">Missing: %1$s</string>
+    <string name="takeoff_no_rows">No rows yet. Add a row to start.</string>
+    <string name="takeoff_nothing_measured">Nothing measured on this sheet yet.</string>
+    <string name="takeoff_delete_row">Delete row</string>
     <string name="boq_what_to_calculate">What would you like to calculate today?</string>
     <string name="boq_currency">Currency</string>
     <string name="boq_full_project">Full Project</string>
