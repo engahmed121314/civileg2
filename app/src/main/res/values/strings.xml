@@ -3913,5 +3913,9 @@
     <string name="frame_ch18_not_formed">Not formed: %1$s</string>
     <string name="frame_ch18_still_missing">Still not done here: the strong-column/weak-beam ratio (18.7.3.2), joint shear (18.8), confinement and detailing, and the 18.14 consequence of a failed ratio.</string>
     <string name="frame_ch18_scope_label">Chapter 18 scope</string>
+    <string name="frame_ch18_scope_readout">Part of the seismic-force-resisting system: %1$s · Seismic system: %2$s</string>
+    <string name="frame_ch18_yes">yes</string>
+    <string name="frame_ch18_no">no</string>
+    <string name="frame_ch18_no_system">none</string>
     <string name="frame_ch18_scope_note">Input, never inferred: chapter 18 is checked only when this frame is part of the seismic-force-resisting system and its seismic system is a special reinforced concrete moment frame (C4).</string>
 </resources>

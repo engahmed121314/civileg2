@@ -1724,6 +1724,10 @@ private fun ResultsTab(
         }
         Spacer(modifier = Modifier.height(8.dp))
         LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 8.dp)) {
+        // Chapter 18 hangs off the solve, not off the concrete design subtab: a solved frame with no concrete member
+        // still gets the block, and the block says why it checked nothing.
+        item { Ch18Card(nodes, members, concreteResults, settings) }
+
         // === Displacements ===
         if (activeSubTab == 0) {
             item {
@@ -2049,6 +2053,66 @@ private fun FramePillBar(
 
 
 // ============================================================================
+// SBC 304 chapter 18 member limits: every row the engine formed, and a named
+// entry for every check it could not form. It hangs off the solve, not off any
+// one result card, so a solved frame with no concrete member still gets it and
+// it says why there is nothing to check. The row text comes from the engine, so
+// the sentence on the card is the sentence the check produced.
+// ============================================================================
+@Composable
+private fun Ch18Card(
+    nodes: List<FrameNode>,
+    members: List<FrameMember>,
+    concreteResults: List<ConcreteMemberDesignResult>,
+    settings: FrameAnalysisSettings
+) {
+    val ch18 = SbcCh18MemberLimits.check(
+        nodes = nodes, members = members, designs = concreteResults,
+        isPartOfSfrs = settings.isPartOfSfrs, seismicSystemCode = settings.seismicSystemCode
+    )
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(4.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F8E9))
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            AppText(stringResource(R.string.frame_ch18_title), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Spacer(Modifier.height(4.dp))
+            AppText(
+                stringResource(
+                    R.string.frame_ch18_scope_readout,
+                    stringResource(if (settings.isPartOfSfrs) R.string.frame_ch18_yes else R.string.frame_ch18_no),
+                    settings.seismicSystemCode.ifBlank { stringResource(R.string.frame_ch18_no_system) }
+                ),
+                fontSize = 11.sp,
+                color = Color(0xFF1565C0)
+            )
+            Spacer(Modifier.height(4.dp))
+            if (!ch18.assessed) {
+                AppText(
+                    stringResource(R.string.frame_ch18_not_checked, ch18.reason),
+                    fontSize = 11.sp, color = Color(0xFFE65100)
+                )
+            } else {
+                for (row in ch18.rows) {
+                    AppText(
+                        "${row.memberName} - ${row.text()}",
+                        fontSize = 11.sp,
+                        color = if (row.passes) Color(0xFF2E7D32) else Color(0xFFC62828)
+                    )
+                }
+                for (nf in ch18.notFormed) {
+                    AppText(
+                        stringResource(R.string.frame_ch18_not_formed, "${nf.memberName} - ${nf.item}: ${nf.reason}"),
+                        fontSize = 11.sp, color = Color(0xFFE65100)
+                    )
+                }
+            }
+            AppText(stringResource(R.string.frame_ch18_still_missing), fontSize = 10.sp, color = Color.Gray)
+        }
+    }
+}
+
+// ============================================================================
 // Joints card: classification (Table 6-15) and joint shear (Eq 6-57, 6-58)
 // ============================================================================
 @Composable
@@ -2090,33 +2154,6 @@ private fun JointsCard(
             AppText(stringResource(R.string.frame_joint_quc_zero), fontSize = 11.sp, color = Color.Gray)
             AppText(stringResource(R.string.frame_joint_app_grouping), fontSize = 11.sp, color = Color.Gray)
 
-            // SBC 304 chapter 18: the special moment frame member limits. Both scope inputs are printed as chips, and a
-            // missing one is printed as the reason the check did not run - never as a pass, and never as a limit the page
-            // did not compute. The row text comes from the engine, so the number on the card is the number the check used.
-            val ch18 = SbcCh18MemberLimits.check(
-                nodes = nodes, members = members, designs = concreteResults,
-                isPartOfSfrs = settings.isPartOfSfrs, seismicSystemCode = settings.seismicSystemCode
-            )
-            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
-            AppText(stringResource(R.string.frame_ch18_title), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            if (!ch18.assessed) {
-                AppText(stringResource(R.string.frame_ch18_not_checked, ch18.reason), fontSize = 11.sp, color = Color(0xFFE65100))
-            } else {
-                for (row in ch18.rows) {
-                    AppText(
-                        "${row.memberName} - ${row.text()}",
-                        fontSize = 11.sp,
-                        color = if (row.passes) Color(0xFF2E7D32) else Color(0xFFC62828)
-                    )
-                }
-                for (nf in ch18.notFormed) {
-                    AppText(
-                        stringResource(R.string.frame_ch18_not_formed, "${nf.memberName} - ${nf.item}: ${nf.reason}"),
-                        fontSize = 11.sp, color = Color(0xFFE65100)
-                    )
-                }
-            }
-            AppText(stringResource(R.string.frame_ch18_still_missing), fontSize = 10.sp, color = Color.Gray)
 
             for (j in joints) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))

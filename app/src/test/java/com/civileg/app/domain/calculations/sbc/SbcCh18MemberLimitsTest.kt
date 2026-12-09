@@ -71,6 +71,21 @@ class SbcCh18MemberLimitsTest {
     }
 
     @Test
+    fun `a frame with no concrete member is not checked and says there is nothing to check`() {
+        val nodes = listOf(node(1, 0.0, 0.0), node(2, 0.0, 3.0))
+        val members = listOf(
+            FrameMember(
+                id = 1, nodeI = 1, nodeJ = 2, materialType = FrameMaterialType.Steel,
+                memberType = FrameMemberType.Column
+            )
+        )
+        val r = SbcCh18MemberLimits.check(nodes, members, emptyList(), isPartOfSfrs = true, seismicSystemCode = "C4")
+        assertFalse(r.assessed)
+        assertTrue(r.reason.contains("no concrete beam or column"))
+        assertTrue(r.rows.isEmpty())
+    }
+
+    @Test
     fun `a 250 by 700 column fails the 300 mm limit and the 0_4 ratio`() {
         val r = SbcCh18MemberLimits.check(
             nodes = listOf(node(1, 0.0, 0.0), node(2, 0.0, 3.0)),

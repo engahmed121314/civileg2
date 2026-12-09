@@ -85,6 +85,20 @@ object SbcCh18MemberLimits {
             )
         }
 
+        // A solved frame with no concrete member still gets an answer, and the answer is why there is nothing to
+        // check - not silence. Every limit below is written for a concrete beam or column.
+        val concreteMembers = members.count {
+            it.materialType == FrameMaterialType.Concrete && it.concreteSection != null &&
+                (it.memberType == FrameMemberType.Column || it.memberType == FrameMemberType.Beam)
+        }
+        if (concreteMembers == 0) {
+            return Result(
+                assessed = false,
+                reason = "this frame has no concrete beam or column to check: the limits in 18.6 and 18.7 are " +
+                    "written for concrete members, and no member of this frame carries a concrete section"
+            )
+        }
+
         val rows = mutableListOf<Row>()
         val notFormed = mutableListOf<NotFormed>()
 

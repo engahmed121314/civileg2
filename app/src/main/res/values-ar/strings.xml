@@ -3920,5 +3920,9 @@
     <string name="frame_ch18_not_formed">غير مكتمل: %1$s</string>
     <string name="frame_ch18_still_missing">لم ينفذ بعد هنا: نسبة العمود القوي إلى الكمرة الضعيفة (18.7.3.2)، وقص العقدة (18.8)، والتحزيز والتفاصيل، وأثر 18.14 عند عدم تحقق النسبة.</string>
     <string name="frame_ch18_scope_label">نطاق البند 18</string>
+    <string name="frame_ch18_scope_readout">جزء من نظام مقاومة الأحمال الزلزالية: %1$s · النظام الزلزالي: %2$s</string>
+    <string name="frame_ch18_yes">نعم</string>
+    <string name="frame_ch18_no">لا</string>
+    <string name="frame_ch18_no_system">بدون</string>
     <string name="frame_ch18_scope_note">مدخل، ولا يُستنتج: لا يُفحص البند 18 إلا إذا كان هذا الإطار جزءًا من نظام مقاومة الأحمال الزلزالية وكان نظامه الزلزالي إطار عزم خرساني مسلح خاص (C4).</string>
 </resources>
