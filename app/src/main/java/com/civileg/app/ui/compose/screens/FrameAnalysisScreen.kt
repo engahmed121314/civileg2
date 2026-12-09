@@ -688,6 +688,58 @@ private fun DrawingTab(
                     color = Color(0xFF1565C0),
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp)
                 )
+                // Chapter 18 scope. Both are inputs, so they sit with the frame's other settings and are reachable
+                // before a solve: the engineer designates the frame, and nothing here infers the designation from the
+                // member types or from the SBC 301 seismic system. Both default to not designated and no system,
+                // which checks nothing.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AppText(
+                        stringResource(R.string.frame_ch18_scope_label),
+                        fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    WrappingChipRow(modifier = Modifier.weight(1f)) {
+                        FilterChip(
+                            selected = settingsVal.isPartOfSfrs,
+                            onClick = { viewModel.setSfrsDesignation(!settingsVal.isPartOfSfrs) },
+                            label = { AppText(stringResource(R.string.frame_ch18_sfrs), fontSize = 11.sp) },
+                            modifier = Modifier.padding(end = 4.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(0xFF1565C0),
+                                selectedLabelColor = Color.White
+                            )
+                        )
+                        // Tapping the selected system chip clears it, so "no system" is reachable without a
+                        // separate control.
+                        for (code in listOf("C4", "C5", "C6")) {
+                            FilterChip(
+                                selected = settingsVal.seismicSystemCode == code,
+                                onClick = {
+                                    viewModel.setSeismicSystemCode(
+                                        if (settingsVal.seismicSystemCode == code) "" else code
+                                    )
+                                },
+                                label = { AppText(code, fontSize = 11.sp) },
+                                modifier = Modifier.padding(end = 4.dp),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = Color(0xFF1565C0),
+                                    selectedLabelColor = Color.White
+                                )
+                            )
+                        }
+                    }
+                }
+                AppText(
+                    stringResource(R.string.frame_ch18_scope_note),
+                    fontSize = 10.sp,
+                    color = Color.Gray,
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp)
+                )
             }
         }
 
@@ -1578,8 +1630,6 @@ private fun ResultsTab(
                 combinations = settings.loadCombinations,
                 settings = settings,
                 onJointTypeChange = { viewModel.setJointLoadingType(it) },
-                onSfrsChange = { viewModel.setSfrsDesignation(it) },
-                onSeismicSystemChange = { viewModel.setSeismicSystemCode(it) },
                 onBracingChange = { viewModel.setColumnBracing(it) },
                 onBracingChangeMinor = { viewModel.setColumnBracingMinor(it) },
                 onOutOfPlaneHeChange = { id, he -> viewModel.setMemberOutOfPlaneHe(id, he) }
@@ -1636,8 +1686,6 @@ private fun ResultsTab(
     combinations: List<LoadCombinationFrame> = emptyList(),
     settings: FrameAnalysisSettings = FrameAnalysisSettings(),
     onJointTypeChange: (JointLoadingType) -> Unit = {},
-    onSfrsChange: (Boolean) -> Unit = {},
-    onSeismicSystemChange: (String) -> Unit = {},
     onBracingChange: (ColumnBracing) -> Unit = {},
     onBracingChangeMinor: (ColumnBracing) -> Unit = {},
     onOutOfPlaneHeChange: (Int, Double?) -> Unit = { _, _ -> }
@@ -1742,7 +1790,7 @@ private fun ResultsTab(
             item {
                 MemberTypeCard(result, nodes, members, settings)
                 SlendernessCard(result, nodes, members, settings, onBracingChange, onBracingChangeMinor, onOutOfPlaneHeChange)
-                JointsCard(result, concreteResults, nodes, members, settings, onJointTypeChange, onSfrsChange, onSeismicSystemChange)
+                JointsCard(result, concreteResults, nodes, members, settings, onJointTypeChange)
             }
             items(concreteResults) { cr ->
                 val column = cr.column
@@ -2010,9 +2058,7 @@ private fun JointsCard(
     nodes: List<FrameNode>,
     members: List<FrameMember>,
     settings: FrameAnalysisSettings,
-    onJointTypeChange: (JointLoadingType) -> Unit,
-    onSfrsChange: (Boolean) -> Unit,
-    onSeismicSystemChange: (String) -> Unit
+    onJointTypeChange: (JointLoadingType) -> Unit
 ) {
     val joints = JointClassifier.classifyAll(nodes, members, settings.jointLoadingType, settings.jointTransverseBeams)
     Card(
@@ -2053,21 +2099,6 @@ private fun JointsCard(
             )
             HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
             AppText(stringResource(R.string.frame_ch18_title), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Row {
-                FilterChip(
-                    selected = settings.isPartOfSfrs,
-                    onClick = { onSfrsChange(!settings.isPartOfSfrs) },
-                    label = { AppText(stringResource(R.string.frame_ch18_sfrs), fontSize = 11.sp) }
-                )
-                for (code in listOf("C4", "C5", "C6")) {
-                    FilterChip(
-                        selected = settings.seismicSystemCode == code,
-                        onClick = { onSeismicSystemChange(code) },
-                        label = { AppText(code, fontSize = 11.sp) },
-                        modifier = Modifier.padding(start = 4.dp)
-                    )
-                }
-            }
             if (!ch18.assessed) {
                 AppText(stringResource(R.string.frame_ch18_not_checked, ch18.reason), fontSize = 11.sp, color = Color(0xFFE65100))
             } else {
