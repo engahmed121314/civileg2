@@ -686,6 +686,7 @@ class BbsGeneratorTest {
             ),
             capResult = com.civileg.app.domain.calculations.base.PileCapResult(
                 capWidth = 2400.0, capLength = 2400.0, capThickness = 800.0,
+                coverMm = 75.0,  // a fixture value: this test is about the bar schedule, not the cover
                 punchingShearOk = true, punchingShearStress = 1.2, punchingShearCapacity = 2.0,
                 beamShearOk = true, beamShearStress = 0.8, beamShearCapacity = 1.5,
                 flexuralReinforcement = com.civileg.app.domain.calculations.base.RebarDetail(
@@ -701,7 +702,8 @@ class BbsGeneratorTest {
             pileReinforcement = com.civileg.app.domain.PileReinforcementResult(
                 longitudinalBars = 8, longitudinalDiameter = 20,
                 longitudinalArea = 2513.0, requiredLongitudinalArea = 2000.0,
-                tiesDiameter = 8, tiesSpacing = 200, isSafe = true, ratio = 0.01
+                tiesDiameter = 8, tiesSpacing = 200, isSafe = true, ratio = 0.01,
+                coverMm = 75.0  // a fixture value: this test is about the bar schedule, not the cover
             ),
             isSafe = true,
             utilizationRatio = 0.8

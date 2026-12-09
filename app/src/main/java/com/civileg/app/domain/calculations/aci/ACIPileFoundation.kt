@@ -554,6 +554,7 @@ class ACIPileFoundation : PileFoundationDesign {
             capWidth = capWidth,
             capLength = capLength,
             capThickness = capThickness,
+            coverMm = input.cover,
             punchingShearOk = punchOk,
             punchingShearStress = punchStress,
             punchingShearCapacity = punchCapacity,
@@ -843,7 +844,8 @@ class ACIPileFoundation : PileFoundationDesign {
             tiesDiameter = tieDia.toInt(),
             tiesSpacing = tieSpacing,
             isSafe = isSafe,
-            ratio = ratio
+            ratio = ratio,
+            coverMm = cover
         )
     }
 }
