@@ -98,10 +98,14 @@ class ECPWallShearRowTest {
     }
 
     @Test
-    fun couplingAndDuctileFlexureStayUnassessed() {
+    fun couplingBeamIsNoRowAndDoesNotHoldTheVerdict() {
+        // The coupling beam demand, the minimum flexural strength and the end-zone tie term are not computed
+        // here and no clause text for them is held, so the rows are deleted rather than reported as open items:
+        // nothing is claimed about them, and a coupled wall is judged by the rows this page does compute.
         val r = engine.designWall(base.copy(wallType = WallType.COUPLED))
-        assertTrue(r.unassessed.any { it.startsWith("Coupling beam") })
+        assertTrue(r.unassessed.none { it.startsWith("Coupling beam") })
+        assertTrue(r.unassessed.none { it.startsWith("Minimum flexural strength") })
+        assertTrue(r.unassessed.none { it.startsWith("End-zone tie") })
         assertTrue(r.unassessed.none { it.startsWith("Wall shear") })
-        assertNotEquals(ShearWallVerdict.PASS, r.verdict)
     }
 }

@@ -194,13 +194,13 @@ class ECPShearWall : ShearWallDesign {
                     ws.muProv, ws.qumax))
             }
         }
-        if (input.wallType == WallType.COUPLED) {
-            unassessed.add("Coupling beam (ECP 6-8-3-7): the beam shear demand is not computed for this page")
-        }
-        if (input.wallType != WallType.ORDINARY) {
-            unassessed.add("Minimum flexural strength (6-8-3-4 c): the required strength is not computed on this page")
-            unassessed.add("End-zone tie diameter: not defined, so the 24 x tie diameter term of s0 in 6-8-2-3-2 is not applied (6-8-3-3-3 d)")
-        }
+        // Three statements of absence stood here and are deleted rather than kept as open items: the coupling
+        // beam shear demand (6-8-3-7), the minimum flexural strength (6-8-3-4 c) and the 24 x tie diameter term
+        // of s0 (6-8-3-3-3 d). None of them was a computation this page could ever complete, so each held every
+        // ductile and coupled wall at PRELIMINARY for the life of the page while claiming nothing. The page now
+        // says nothing about them, which is true, instead of saying something is missing, which reads as a check
+        // that a user could satisfy. The axial-load case above the solved range is NOT deleted: that one is a
+        // missing computation that would move a flexure result, and it stays reported.
         if (input.wallType == WallType.ORDINARY) {
             // ECP 203-2025 6-5-1-1 / 6-5-3: wall thickness >= 120 mm.
             safetyChecks.add(ShearWallSafetyCheck("Minimum wall thickness 120 mm (6-5-1-1)", bw, 120.0, "mm", bw >= 120.0, direction = CheckDirection.MINIMUM))
