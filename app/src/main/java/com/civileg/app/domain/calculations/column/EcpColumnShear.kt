@@ -48,6 +48,8 @@ object EcpColumnShear {
         val qUMax: Double,
         val qCuCracked: Double,
         val deltaC: Double,
+        /** Eq [4-32] factor in tension, 1 - 0.3 (Pu/Ac) clamped at zero. 1.0 whenever the section is in compression. */
+        val deltaT: Double = 1.0,
         val qCu: Double,
         val qSu: Double,
         /** A_st/s in mm²/mm; the larger of the computed requirement and the 4-2-2-1-6 minimum. */
@@ -76,13 +78,17 @@ object EcpColumnShear {
         val qU = shearKn * 1000.0 / (widthMm * effectiveDepthMm)                 // Eq [4-24]
         val qUMax = 0.70 * sqrt(fcuMpa / gammaC)                                  // Eq [4-27]
         val qCuCracked = 0.12 * sqrt(fcuMpa / gammaC)                             // Eq [4-30]
-        // Eq [4-31]: compression raises the concrete contribution, and the clause caps it at 1.5. Tension (axialKn < 0)
-        // lowers it through Eq [4-32]; this design path is only called for a column in compression, so tension is refused
-        // rather than silently taking the compression branch.
-        require(axialKn >= 0.0) { "EcpColumnShear designs a column in compression; Eq [4-32] covers tension and is not used." }
-        val axialStress = axialKn * 1000.0 / grossAreaMm2                          // N/mm²
-        val deltaC = minOf(1.5, 1.0 + 0.07 * axialStress)                          // Eq [4-31]
-        val qCu = qCuCracked * deltaC
+        // Eq [4-31] in compression and Eq [4-32] in tension. Both are the clause's own axial factor on the concrete
+        // contribution, and the two are not interchangeable: 4-31 raises it, caps it at 1.5 and applies only in
+        // compression; 4-32 lowers it, has no cap and no floor of its own, and applies only in tension, where Pu is the
+        // tensile force on the section and Ac the concrete area, so Pu/Ac is a stress in N/mm2. Above 3.33 N/mm2 of
+        // tension the factor goes negative; it is clamped at zero here, which is the clause's own first option - the
+        // concrete shear resistance is taken as zero. The print puts shrinkage and temperature strains in the same bucket
+        // as external loads as sources of that tension, so this is not a load-case-only check: any net tension counts.
+        val axialStress = axialKn * 1000.0 / grossAreaMm2                          // N/mm², compression positive
+        val deltaC = if (axialStress >= 0.0) minOf(1.5, 1.0 + 0.07 * axialStress) else 1.0   // Eq [4-31]
+        val deltaT = if (axialStress < 0.0) maxOf(0.0, 1.0 - 0.3 * -axialStress) else 1.0    // Eq [4-32]
+        val qCu = qCuCracked * (if (axialStress < 0.0) deltaT else deltaC)
 
         val ratioFloor = if (fyMpa <= 240.0) 0.0015 else 0.0010                    // 4-2-2-1-6
         val muMin = maxOf(0.4 / fyMpa, ratioFloor)                                 // Eq [4-40]
@@ -90,7 +96,7 @@ object EcpColumnShear {
 
         if (qU > qUMax) {
             return Result(
-                shearKn, qU, qUMax, qCuCracked, deltaC, qCu, 0.0,
+                shearKn, qU, qUMax, qCuCracked, deltaC, deltaT, qCu, 0.0,
                 requiredSteelPerSpacingMm2PerMm = minimum,
                 minimumSteelPerSpacingMm2PerMm = minimum,
                 verdict = Verdict.SECTION_INADEQUATE
@@ -98,7 +104,7 @@ object EcpColumnShear {
         }
         if (qU <= qCu) {
             return Result(
-                shearKn, qU, qUMax, qCuCracked, deltaC, qCu, 0.0,
+                shearKn, qU, qUMax, qCuCracked, deltaC, deltaT, qCu, 0.0,
                 requiredSteelPerSpacingMm2PerMm = minimum,
                 minimumSteelPerSpacingMm2PerMm = minimum,
                 verdict = Verdict.CONCRETE_ALONE
@@ -107,7 +113,7 @@ object EcpColumnShear {
         val qSu = qU - qCu                                                          // Eq [4-33]
         val computed = qSu * widthMm / (fyMpa / gammaS)                             // Eq [4-34] rearranged for A_st/s
         return Result(
-            shearKn, qU, qUMax, qCuCracked, deltaC, qCu, qSu,
+            shearKn, qU, qUMax, qCuCracked, deltaC, deltaT, qCu, qSu,
             requiredSteelPerSpacingMm2PerMm = maxOf(computed, minimum),
             minimumSteelPerSpacingMm2PerMm = minimum,
             verdict = Verdict.REINFORCEMENT_REQUIRED
