@@ -64,6 +64,15 @@ class ECPTankHandCheckTest {
         assertEquals("fy >= 350, fcu >= 40, well above the boundary", 0.0018, e.table614TensionFace(350.0, 45.0), 1e-12)
         assertEquals("fy >= 350, fcu <= 30", 0.0015, e.table614TensionFace(420.0, 30.0), 1e-12)
         assertEquals("fy = 240, the mild column", 0.0025, e.table614TensionFace(240.0, 30.0), 1e-12)
+        // The clause does not step between its bounds: 30 < fcu < 40 takes the printed linear relation, so a 35 MPa mix
+        // sits at 0.165 per cent, not at the 0.15 bound the code used to apply to every mix below 40.
+        assertEquals("fcu 35, halfway along the printed relation", 0.00165, e.table614TensionFace(420.0, 35.0), 1e-12)
+        assertEquals("fcu 32.5, a quarter along", 0.001575, e.table614TensionFace(420.0, 32.5), 1e-12)
+        // The relation joins the two fy >= 350 columns only. At fy 240 the bending row is a flat 0.25 % whatever the mix,
+        // so a mild-steel wall at fcu 35 takes 0.25 and not the 0.165 the relation would give if it were applied by fcu
+        // alone - which would have replaced one under-reinforcement with another.
+        assertEquals("fy = 240, fcu 35: the mild column has no fcu dependence", 0.0025, e.table614TensionFace(240.0, 35.0), 1e-12)
+        assertEquals("fy = 240, fcu 39: still the mild column", 0.0025, e.table614TensionFace(240.0, 39.0), 1e-12)
         // The face minimum is the largest of the three terms, and half of the two-face total is 0.20% - above both
         // tension-face values, which is why the swap could sit in the code without moving a number.
         assertEquals(0.20, e.rhoMinWallVerticalFace(300.0, 420.0, 30.0) * 100, 1e-9)

@@ -370,7 +370,12 @@ class ECPTank : TankDesign {
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
         codeNotes.add("Wall: cantilever, M = γw·h³/6, Mu = 1.4·M (the tank design notes; factor ECP 203-2025 Eq 3-3)")
         codeNotes.add("As = Mu/(βcr·fy/γs·z), βcr = ${"%.2f".format(des.beta)} (ECP 203-2025 Table 4-14/4-15); cover ${cover.toInt()} mm (Table 2-21 over Table 4-13)")
-        codeNotes.add("Vertical, each face: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm = ${"%.3f".format(rho * 100)}%; minimum for the face ${"%.3f".format(rhoFaceMin * 100)}% (ECP 203-2025 clause 4-3-2-7, Table 6-14 tension face, half the 0.40% two-face total)")
+        // The printed relation joins the two fy >= 350 columns. At fy 240 the bending row is a flat 0.25 % with no fcu
+        // dependence at all, so the note that names the relation is gated on the grade as well as on the mix.
+        val tensionFaceRelation = if (fy >= 350.0 && fcu > 30.0 && fcu < 40.0) {
+            ", the Table 6-14 tension-face value ${"%.3f".format(table614TensionFace(fy, fcu) * 100)}% being taken on the printed linear relation between its 0.15% and 0.18% bounds"
+        } else ""
+        codeNotes.add("Vertical, each face: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm = ${"%.3f".format(rho * 100)}%; minimum for the face ${"%.3f".format(rhoFaceMin * 100)}% (ECP 203-2025 clause 4-3-2-7, Table 6-14 tension face$tensionFaceRelation, half the 0.40% two-face total)")
         codeNotes.add("Vertical, both faces: ${"%.3f".format(rhoBothFaces * 100)}% of b·t, not less than 0.40% (ECP 203-2025 Table 6-14 bending row footnote)")
         codeNotes.add("Horizontal, each face: ${hBarsPerMeter}Ø${hBarDia.toInt()} @ ${hSpacing.toInt()}mm = ${"%.3f".format(asHorizontalProvided / (b * wallThickness) * 100)}%; both faces ${"%.3f".format(rhoHorizontalBothFaces * 100)}% of b·t (ECP 203-2025 clause 6-5-2-2: total not less than ${"%.2f".format(rhoHorizontalTotal * 100)}%, bar diameter not less than ${hDiaMin.toInt()} mm, spacing not more than ${hSpacingCap.toInt()} mm)")
 
@@ -632,10 +637,9 @@ class ECPTank : TankDesign {
      * tension-face value: 0.25 %, 0.18 %, 0.15 %. A grade between 240 and 350 takes the mild column (onerous): an app
      * decision, the print has no column for it.
      *
-     * The clause behind this table states the same numbers for 30 < fcu < 40 as a linear relation between 0.15 and 0.18;
-     * this function still steps at fcu 40. The face minimum cannot reach that step today, because half of the 0.40 % the
-     * bending row's footnote requires of the two faces is 0.20 % and governs first, so the step is recorded here rather
-     * than changed without a decision.
+     * The clause behind this table gives 30 < fcu < 40 by the printed linear relation between 0.15 and 0.18, and this
+     * follows it: 0.165 % at fcu 35. The term cannot bind today, because half of the 0.40 % the bending row's footnote
+     * requires of the two faces is 0.20 % and governs first, which is why the step it replaced went unnoticed.
      */
     internal fun table614TensionFace(fy: Double, fcu: Double): Double = when {
         // Bending row of the table, read off the print at 15x with each header above its own value: fy = 240 gives 0.25,
@@ -643,7 +647,10 @@ class ECPTank : TankDesign {
         // swapped here until this was checked against the page.
         fy < 350.0 -> 0.0025
         fcu >= 40.0 -> 0.0018
-        else -> 0.0015
+        fcu <= 30.0 -> 0.0015
+        // 30 < fcu < 40: the clause takes the proportion from the printed linear relation between its two bounds, so a
+        // 35 MPa mix takes 0.165 per cent. Stepping at 40 gave every mix below 40 the 0.15 per cent bound.
+        else -> 0.0015 + 0.0003 * (fcu - 30.0) / 10.0
     }
 
     /** ECP 203-2025 Table 6-14, bending row footnote: the total of the two faces is not less than 0.40 %. */
