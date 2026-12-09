@@ -293,7 +293,9 @@ class ECPColumn : ColumnDesign {
         InputGuard.finite("slendernessRatio", slendernessRatio)
 
         // ECP 203-2025 6-4, threshold slenderness
-        // Table 6-7 (p.6-43): lambda_t or lambda_b 15 braced / 10 unbraced; lambda_D 12 / 8
+        // Table 6-7: lambda_t 15 braced / 10 unbraced for a rectangular section, lambda_D 12 / 8 for a circular one.
+        // The table's third entry, lambda_i 50 / 35, is the general-section limit (L, T, composite, tubular); this
+        // function takes a rectangular or a circular section, so it never compares a ratio against lambda_i.
         val threshold = if (isCircular) EcpColumnRules.shortLimitLambdaD(isBraced) else EcpColumnRules.shortLimitLambdaT(isBraced)
         val isShort = slendernessRatio <= threshold
 
