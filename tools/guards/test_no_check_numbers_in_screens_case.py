@@ -10,6 +10,16 @@ from pathlib import Path
 
 GUARD = Path(__file__).resolve().parent / "no_check_numbers_in_screens.py"
 SCREENS = "app/src/main/java/com/civileg/app/ui/compose/screens"
+SHARED = "app/src/main/java/com/civileg/app/ui/compose/components/SharedComponents.kt"
+
+# Every fake tree carries the one check-row renderer, because the guard requires exactly one and it must take the
+# model's row. A case that wants to break that rule adds its own renderer beside it.
+SHARED_RENDERER = '''package com.civileg.app.ui.compose.components
+
+@Composable
+fun SafetyCheckRow(row: CheckCardRow, modifier: Modifier = Modifier) {
+}
+'''
 
 # The flat-slab page before the row model was adopted: it formats a check's value/limit pair itself and never passes
 # the not-assessed state, so a check the engine left unassessed printed numbers and a failure mark.
@@ -39,6 +49,20 @@ fun row() = CheckCardRow.DidNotRun("Punching Shear", "no reason")
 fun text(v: Double, l: Double) = checkNumbers(v, l, "kPa")
 ''', 1),
     ("a migrated page", CLEAN_PAGE, 0),
+    ("a page that writes its own check-row renderer", '''package com.civileg.app.ui.compose.screens
+
+@Composable
+private fun SafetyCheckRow(check: Any) {
+}
+''', 1),
+    ("a call site still passing the old two-state arguments", '''package com.civileg.app.ui.compose.screens
+
+fun rows(checks: List<Any>) {
+    checks.forEach { check ->
+        SafetyCheckRow(label = check.name, isSafe = check.passed, detail = "")
+    }
+}
+''', 1),
 ]
 
 
@@ -49,6 +73,9 @@ def main():
             target = Path(tmp) / SCREENS / "Sample.kt"
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(body, encoding="utf-8")
+            shared = Path(tmp) / SHARED
+            shared.parent.mkdir(parents=True, exist_ok=True)
+            shared.write_text(SHARED_RENDERER, encoding="utf-8")
             run = subprocess.run(
                 [sys.executable, str(GUARD)], cwd=tmp, capture_output=True, text=True
             )

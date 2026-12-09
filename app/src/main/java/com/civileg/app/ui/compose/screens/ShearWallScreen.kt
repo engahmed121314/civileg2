@@ -32,6 +32,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.*
 import com.civileg.app.ui.compose.components.DesignInputField
+import com.civileg.app.ui.compose.components.SafetyCheckRow
+import com.civileg.app.ui.compose.components.ranRow
 import com.civileg.app.ui.compose.components.DesignResultRow
 import com.civileg.app.ui.compose.components.DesignSectionHeader
 import com.civileg.app.ui.compose.components.DesignStatusBanner
@@ -459,7 +461,9 @@ fun ShearWallScreen(
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             result.safetyChecks.forEach { check ->
-                                SafetyCheckRow(check)
+                                // The shear-wall check type carries no third state yet, so every row here is a row
+                                // that ran; the numbers are still formatted by the model, never by this screen.
+                                SafetyCheckRow(ranRow(check.name, check.value, check.limit, check.unit, check.isSafe, percent = check.unit.isBlank()))
                             }
                         }
                     }
@@ -588,30 +592,6 @@ private fun ResultCard(isSafe: Boolean, content: @Composable () -> Unit) {
     }
 }
 
-@Composable
-private fun SafetyCheckRow(check: ShearWallSafetyCheck) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        AppText(
-            if (check.isSafe) "✓" else "✗",
-            color = if (check.isSafe) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.error,
-            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-            AppText(check.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
-            AppText(
-                "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
 
 
 /** The drawing is produced only from the input the result was calculated from; otherwise it says why it is not drawn. */
