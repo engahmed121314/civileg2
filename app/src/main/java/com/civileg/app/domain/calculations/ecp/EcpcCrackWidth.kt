@@ -141,7 +141,7 @@ object EcpcCrackWidth {
      * row exists in both languages.
      */
     enum class CapNote {
-        NOT_IN_PRINT,
+        LIMIT_PRINTED_NOT_APPLIED,
     }
 
     /** Exposure section and the width the print allows in it. The section names come with the table. */
@@ -201,7 +201,7 @@ object EcpcCrackWidth {
          * The code's limit on fs, MPa, when the caller holds it. Optional: the code points at
          * Table (م1-1) in the Elastic Method appendix for the grade's allowable working stress, so a
          * caller that holds the grade's value passes it here; when none is passed the width is
-         * computed from the service stress itself and the result carries [CapNote.NOT_IN_PRINT].
+         * computed from the service stress itself and the result carries [CapNote.LIMIT_PRINTED_NOT_APPLIED].
          */
         val steelStressCapMpa: Double? = null,
         /** fsr: steel stress at the cracking moment, MPa. */
@@ -254,7 +254,7 @@ object EcpcCrackWidth {
             isSafe = width <= allowable,
             steelStressUsedMpa = fs,
             steelStressCapped = fs < inputs.steelStressMpa,
-            capNoteReason = if (cap == null) CapNote.NOT_IN_PRINT else null,
+            capNoteReason = if (cap == null) CapNote.LIMIT_PRINTED_NOT_APPLIED else null,
             rhoR = rhoR,
             tCefMm = inputs.geometry.tCefMm,
             sRmMm = sRm,

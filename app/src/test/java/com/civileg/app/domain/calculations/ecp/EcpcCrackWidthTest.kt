@@ -104,7 +104,7 @@ class EcpcCrackWidthTest {
         val r = EcpcCrackWidth.result(inputs.copy(steelStressCapMpa = null))
         assertEquals(200.0, r.steelStressUsedMpa, 1e-9)
         assertFalse(r.steelStressCapped)
-        assertEquals(EcpcCrackWidth.CapNote.NOT_IN_PRINT, r.capNoteReason)
+        assertEquals(EcpcCrackWidth.CapNote.LIMIT_PRINTED_NOT_APPLIED, r.capNoteReason)
         assertEquals(0.1496, r.widthMm, 1e-12)
     }
 

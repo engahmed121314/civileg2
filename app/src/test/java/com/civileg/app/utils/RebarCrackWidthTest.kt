@@ -26,7 +26,7 @@ class RebarCrackWidthTest {
         )
         assertEquals(0.3386532, r.crackWidth!!, 1e-6)
         assertNull(r.notComputed)
-        assertEquals(EcpcCrackWidth.CapNote.NOT_IN_PRINT, r.capNoteReason)
+        assertEquals(EcpcCrackWidth.CapNote.LIMIT_PRINTED_NOT_APPLIED, r.capNoteReason)
     }
 
     @Test
