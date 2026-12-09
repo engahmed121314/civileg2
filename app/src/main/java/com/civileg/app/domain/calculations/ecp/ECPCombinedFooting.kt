@@ -707,16 +707,20 @@ class ECPCombinedFooting {
     }
 
     /**
-     * Calculate development (anchorage) length per ECP 203.
-     * La = 0.5 * fy * dia / fbd
-     * fbd = 0.6 * sqrt(fcu) for deformed bars
-     * fbd = 0.3 * sqrt(fcu) for plain bars
+     * Development (anchorage) length of a straight bar in tension, ECP 203 4-2-5-1:
+     * Eq 4-66 with Eq 4-67's fbu = 0.30*sqrt(fcu/gammaC), the Table 4-7 and 4-8 coefficients and the
+     * item (c) minimum.
+     *
+     * Deformed bars take the app's single transcription of that clause,
+     * RcDevelopmentLength.ecpTension, with alpha = 1.00 (straight end, Table 4-7), beta = 0.75
+     * (deformed, Table 4-8, tension) and eta = 1.00 (no concrete cast below the bar).
      *
      * @param fy Steel yield strength (MPa)
      * @param dia Bar diameter (mm)
      * @param fcu Concrete strength (MPa)
-     * @param isDeformed True for deformed bars (default)
-     * @return Development length (mm)
+     * @param isDeformed True for deformed bars (default); false takes the plain-bar coefficients of
+     *        Tables 4-7 and 4-8 for a straight end, with the item (c) minimum for plain bars.
+     * @return Development length (mm), not less than the item (c) minimum
      */
     fun calculateDevelopmentLength(
         fy: Double,
@@ -728,9 +732,15 @@ class ECPCombinedFooting {
         InputGuard.positive("fy", fy)
         InputGuard.positive("dia", dia)
         InputGuard.positive("fcu", fcu)
-        val fbd = if (isDeformed) 0.6 * sqrt(fcu) else 0.3 * sqrt(fcu)
-        // ECP 203 §5-2-2: Ld = (fy/γs) × φ / (4 × fbd)
-        return 0.5 * (fy / GAMMA_S) * dia / fbd.coerceAtLeast(0.1)
+        if (isDeformed) {
+            return com.civileg.app.domain.calculations.beam.RcDevelopmentLength
+                .ecpTension(fcuMpa = fcu, fyMpa = fy, dbMm = dia).length
+        }
+        // Plain bar, straight end: alpha 1.00 (Table 4-7), beta 1.00 in tension (Table 4-8),
+        // fbu from Eq 4-67, item (c) minimum 35 phi or 400 mm.
+        val fbu = 0.30 * sqrt(fcu / GAMMA_C)
+        val formula = 1.00 * 1.00 * (fy / GAMMA_S) / (4.0 * fbu) * dia
+        return max(formula, max(35.0 * dia, 400.0))
     }
 
     /**
