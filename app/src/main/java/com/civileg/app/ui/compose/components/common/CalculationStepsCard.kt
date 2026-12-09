@@ -50,9 +50,9 @@ fun CalculationStepsCard(
     title: String = "Calculation Steps"
 ) {
     if (steps.isEmpty()) return
-    // A step whose own text reports an assessment that was not made is not listed: the card states the
-    // computed results, not the checks the page left out.
-    val sorted = steps.filterNot { it.reportsNoAssessment() }.sortedBy { it.stepNumber }
+    // Every step is listed, including one whose check did not run: dropping that row hid the one thing the reader
+    // needs, because the PDF prints it and the screen did not.
+    val sorted = steps.sortedBy { it.stepNumber }
     if (sorted.isEmpty()) return
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -173,22 +173,16 @@ private fun rememberStepLocalizer(): (String) -> String {
     }
 }
 
-/**
- * True when the step's own text says the check behind it was not assessed. Such a step is a status
- * report, not a result, and the shared steps card leaves it out.
- */
-private fun CalculationStep.reportsNoAssessment(): Boolean {
-    val text = "$title $subtitle $formula $formulaWithValues $result"
-    return text.contains("not assessed", ignoreCase = true)
-}
-
 @Composable
 private fun StepRow(step: CalculationStep) {
     val loc = rememberStepLocalizer()
-    val statusColor = when (step.status) {
-        StepStatus.CHECK_PASS -> Color(0xFF2E7D32)
-        StepStatus.CHECK_FAIL -> MaterialTheme.colorScheme.error
-        StepStatus.WARNING -> Color(0xFFE67E22)
+    val notRun = step.isNotRun
+    // A did-not-run row is neutral: it is not a pass, not a failure and not a warning about a result.
+    val statusColor = when {
+        step.status == StepStatus.CHECK_FAIL -> MaterialTheme.colorScheme.error
+        notRun -> MaterialTheme.colorScheme.onSurfaceVariant
+        step.status == StepStatus.CHECK_PASS -> Color(0xFF2E7D32)
+        step.status == StepStatus.WARNING -> Color(0xFFE67E22)
         else -> MaterialTheme.colorScheme.primary
     }
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
@@ -249,15 +243,26 @@ private fun StepRow(step: CalculationStep) {
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
-            AppTextBlock(
-                text = buildString {
-                    append(loc(step.result))
-                    if (step.unit.isNotBlank()) append("  [${step.unit}]")
-                },
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = statusColor
-            )
+            if (notRun) {
+                // The step reached a check the sourced methods cannot answer. It says so in a sentence, in the same
+                // place the result would sit, instead of disappearing from the screen and reappearing in the PDF.
+                AppTextBlock(
+                    text = stringResource(R.string.stp_not_run),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = statusColor
+                )
+            } else {
+                AppTextBlock(
+                    text = buildString {
+                        append(loc(step.result))
+                        if (step.unit.isNotBlank()) append("  [${step.unit}]")
+                    },
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = statusColor
+                )
+            }
             if (step.codeReference.isNotBlank()) {
                 AppTextBlock(
                     text = loc(step.codeReference),

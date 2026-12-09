@@ -3687,7 +3687,10 @@ class CalculatorEngine @Inject constructor(
                 formulaWithValues = "${res.safetyChecks.count { it.isSafe }}/${res.safetyChecks.size} checks passed" + (res.safetyChecks.count { it.notAssessed }.let { n -> if (n > 0) ", $n not assessed" else "" }),
                 result = if (!res.isSafe || res.hasFailedCheck || (res.assessmentComplete && tankUtilization > 1.0 + 1e-9)) "UNSAFE" else if (!res.assessmentComplete) "NOT ASSESSED (outside sourced scope)" else "SAFE", unit = "",
                 codeReference = ref, isPass = res.isSafe && res.assessmentComplete,
-                status = if (!res.isSafe || res.hasFailedCheck) StepStatus.CHECK_FAIL else if (!res.assessmentComplete) StepStatus.WARNING else StepStatus.CHECK_PASS
+                // A check the sourced methods cannot answer is not a warning about a result: the step did not reach a
+                // verdict at all, so it carries the did-not-run state and the card prints that state as a sentence.
+                notAssessed = !res.assessmentComplete,
+                status = if (!res.isSafe || res.hasFailedCheck) StepStatus.CHECK_FAIL else if (!res.assessmentComplete) StepStatus.CALCULATION else StepStatus.CHECK_PASS
             )
             // Base punching shear has no verified clause: row removed, the engine's codeNotes carry the "not computed" line.
         )
