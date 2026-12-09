@@ -125,8 +125,12 @@ class ECPAdvancedColumn : ColumnDesign {
             codeNotes.add("ECP 203-2025 6-4 / Table 6-7: Slenderness ratio λ=$slendernessRatio > $limit")
         }
         
+        // The engineer's answer on where the column sits, in the clause's terms. This page asks for the position and
+        // not for lap splices, so the lap allowance of clause 6-4-7 (ب) is passed as unknown and the note says so.
+        val ecpPosition = EcpColumnRules.positionOf(columnPlacement.position)
+
         // حساب القدرة المحورية القصوى
-        val axialCapacity = calculateAxialCapacity(fcu, fy, columnType, Ag)
+        val axialCapacity = calculateAxialCapacity(fcu, fy, columnType, Ag, position = ecpPosition)
         
         // ── ECP 203-2025 6-4-5-2: العزمة الإضافية من الانبعاج للأعمدة النحيفة ──
         // The additional-moment method of 6-4-5-2, one bending direction at a time. The page takes one moment per
@@ -185,16 +189,19 @@ class ECPAdvancedColumn : ColumnDesign {
         // حساب التسليح
         val reinforcementResult = when(columnType) {
             is ColumnType.Rectangular -> baseDesign.calculateReinforcement(
-                fcu, fy, columnType.width, columnType.depth, axialLoad, designMomentX, designMomentY, loadCombination
+                fcu, fy, columnType.width, columnType.depth, axialLoad, designMomentX, designMomentY, loadCombination,
+                circular = false, position = ecpPosition, atLap = null
             )
             is ColumnType.Circular -> {
                 // تقريب دائري لمربع مكافئ
                 val side = sqrt(Ag)
-                baseDesign.calculateReinforcement(fcu, fy, side, side, axialLoad, designMomentX, designMomentY, loadCombination)
+                baseDesign.calculateReinforcement(fcu, fy, side, side, axialLoad, designMomentX, designMomentY, loadCombination,
+                    circular = false, position = ecpPosition, atLap = null)
             }
             else -> {
                 val side = sqrt(Ag)
-                baseDesign.calculateReinforcement(fcu, fy, side, side, axialLoad, designMomentX, designMomentY, loadCombination)
+                baseDesign.calculateReinforcement(fcu, fy, side, side, axialLoad, designMomentX, designMomentY, loadCombination,
+                    circular = false, position = ecpPosition, atLap = null)
             }
         }
         
@@ -207,7 +214,7 @@ class ECPAdvancedColumn : ColumnDesign {
         if (isSlender) {
             val circular = columnType is ColumnType.Circular
             val astProvided = reinforcementResult.astProvided
-            val capacityOnDesignSteel = calculateAxialCapacity(fcu, fy, columnType, Ag, astProvided)
+            val capacityOnDesignSteel = calculateAxialCapacity(fcu, fy, columnType, Ag, astProvided, position = ecpPosition)
             val loadRatio = if (capacityOnDesignSteel > 0.0) axialLoad / capacityOnDesignSteel else Double.POSITIVE_INFINITY
             // e of 6-4-5-ب is the eccentricity of the first-order moment on that axis: e = M/Pu, t the depth there.
             val eX = if (axialLoad > 0.0) momentX * 1000.0 / axialLoad else Double.POSITIVE_INFINITY
@@ -428,12 +435,13 @@ class ECPAdvancedColumn : ColumnDesign {
 
     // حساب القدرة المحورية الإسمية حسب ECP 203
     // Pu = φ × α × [0.67×fcu/γc × (Ag-Ast) + fy/γs × Ast]
-    private fun calculateAxialCapacity(fcu: Double, fy: Double, columnType: ColumnType, Ag: Double, Ast: Double = 0.0): Double {
+    private fun calculateAxialCapacity(fcu: Double, fy: Double, columnType: ColumnType, Ag: Double, Ast: Double = 0.0,
+                                       position: EcpColumnRules.Position? = null): Double {
         val GAMMA_C = 1.5
         val GAMMA_S = 1.15
         val ALPHA = 0.8
         // ECP 203 does NOT use a separate phi factor - gamma_c and gamma_s are sufficient
-        val ast = if (Ast > 0) Ast.coerceAtMost(Ag * EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE)) else 0.008 * Ag
+        val ast = if (Ast > 0) Ast.coerceAtMost(Ag * EcpColumnRules.maxSteelRule(position, null).ratio) else 0.008 * Ag
         val concreteStress = 0.67 * fcu / GAMMA_C
         val steelStress = fy / GAMMA_S
         val designCapacity = ALPHA * (concreteStress * (Ag - ast) + steelStress * ast)
@@ -495,7 +503,9 @@ class ECPAdvancedColumn : ColumnDesign {
     }
     
     override fun getMinReinforcementRatio(): Double = 0.008
-    override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) //
+    // The strictest clause 6-4-7 (ب) figure, for callers that carry no position; the design path applies
+    // EcpColumnRules.maxSteelRule with the position this page asks for.
+    override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRule(null, null).ratio //
     override fun getMinSpacing(): Double = 100.0
     // ECP 203-2025 6-4-7 (ز): tie spacing s <= min(15 x smallest longitudinal bar, 200 mm).
     // No bar diameter reaches this override, so it returns the 200 mm ceiling of that rule; the column's own

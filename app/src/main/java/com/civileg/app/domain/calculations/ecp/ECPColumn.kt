@@ -29,6 +29,21 @@ class ECPColumn : ColumnDesign {
         depth: Double,
         reinforcementArea: Double,
         loadCombination: LoadCombination
+    ): Double = calculateAxialCapacity(fcu, fy, width, depth, reinforcementArea, loadCombination, position = null)
+
+    /**
+     * The same capacity with the engineer's answer on where the column sits. [position] is null when the caller has
+     * not asked, which is not a middle column: the strictest clause 6-4-7 (ب) figure bounds the steel here, and the
+     * design path carries the note that says so.
+     */
+    fun calculateAxialCapacity(
+        fcu: Double,
+        fy: Double,
+        width: Double,
+        depth: Double,
+        reinforcementArea: Double,
+        loadCombination: LoadCombination,
+        position: EcpColumnRules.Position?
     ): Double {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -36,8 +51,9 @@ class ECPColumn : ColumnDesign {
         InputGuard.positive("depth", depth)
 
         val Ag = width * depth                          // مساحة المقطع الكلية (mm²)
-        // ECP 203-2025: max 4% middle / 5% edge / 6% corner / 8% only at laps. No position input yet: MIDDLE (4%) used. UNTESTED.
-        val Ast = reinforcementArea.coerceAtMost(Ag * EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE))
+        // The bound is the clause 6-4-7 (ب) figure for the position the caller has, or the strictest of the four when
+        // the page did not ask. EcpColumnRules.maxSteelRule carries the wording; this capacity needs the number only.
+        val Ast = reinforcementArea.coerceAtMost(Ag * EcpColumnRules.maxSteelRule(position, null).ratio)
         
         // ECP 203-2025 Eq 4-12-a, tied columns with e <= max(0.05t, 20 mm) (Eq 4-11, same page):
         // Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu(applied).
@@ -79,7 +95,11 @@ class ECPColumn : ColumnDesign {
         momentX: Double,
         momentY: Double,
         loadCombination: LoadCombination,
-        circular: Boolean
+        circular: Boolean,
+        /** Where the column sits, when the page asked; null means it did not, and the note says so. */
+        position: EcpColumnRules.Position? = null,
+        /** True at a lap splice, false away from one, null when the page cannot know. */
+        atLap: Boolean? = null
     ): ReinforcementResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -120,8 +140,12 @@ class ECPColumn : ColumnDesign {
         // Steel is sized from the P-M interaction diagram of the actual section (ECP 203-2025 4-1,
         // Table 4-1 stress block 0.67 fcu/gc over a = 0.8 c, eps_cu 0.003, steel stress fy/gs), at the
         // design moment Pu x max(e, e_min). The previous moment factor 1 + Mu/(Pu 0.1 h) had no source.
+        // Clause 6-4-7 (ب) is a position rule, so it is applied as one: the note names the figure that applied and
+        // what the page could not know, and the strictest figure bounds the search when no position was entered.
+        val maxSteelRule = EcpColumnRules.maxSteelRule(position, atLap)
+        codeNotes.add(maxSteelRule.note)
         val minSteel = getMinReinforcementRatio() * Ag
-        val maxSteel = getMaxReinforcementRatio() * Ag
+        val maxSteel = maxSteelRule.ratio * Ag
         // bending dimension t is the depth of the diagram, the other side is the width
         val diagramDepth = bendDim
         val diagramWidth = if (bendDim == depth) width else depth
@@ -165,7 +189,7 @@ class ECPColumn : ColumnDesign {
             // Eq 4-12-a demand above the 4% maximum is reported as it is (never clamped to the maximum), so the page can state
             // "required X exceeds the maximum Y". Without an Eq 4-12-a figure the maximum stays as the reference value.
             requiredSteelArea = if (axialSteelDemand.isFinite() && axialSteelDemand > maxSteel) axialSteelDemand else maxSteel
-            warnEn(warn, "Section cannot carry Pu=${"%.0f".format(axialLoad)} kN with M=${"%.1f".format(designMomentKnm)} kN.m within the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% steel limit: increase the section")
+            warnEn(warn, "Section cannot carry Pu=${"%.0f".format(axialLoad)} kN with M=${"%.1f".format(designMomentKnm)} kN.m within the ${"%.1f".format(maxSteelRule.ratio * 100)}% steel limit: increase the section")
         } else if (!axialSteelBinding && requiredSteelArea <= minSteel + 1e-9) {
             warnEn(warn, "Minimum reinforcement governs")
         }
@@ -221,10 +245,12 @@ class ECPColumn : ColumnDesign {
         // Final check with the bars actually provided
         val (pmSafe, momentUtilization) = pmCheck(astProvided)
         // Axial limit: Eq 4-12-a is the upper bound of the axial load for any eccentricity
-        val capacity = calculateAxialCapacity(fcu, fy, width, depth, astProvided, loadCombination)
+        val capacity = calculateAxialCapacity(fcu, fy, width, depth, astProvided, loadCombination, position)
         val axialUtilization = if (capacity > 0) axialLoad / capacity else 2.0
         InputGuard.finite("axialUtilization", axialUtilization)
-        if (astProvided > maxSteel + 1e-9) warnEn(warn, "Provided steel ${"%.0f".format(astProvided)} mm2 exceeds the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% limit: increase the section")
+        // The same figure as the search above: one rule, both messages, so an at-lap column cannot be told its
+        // provided steel breaks the 4 per cent limit while the search was running to 8.
+        if (astProvided > maxSteel + 1e-9) warnEn(warn, "Provided steel ${"%.0f".format(astProvided)} mm2 exceeds the ${"%.1f".format(maxSteelRule.ratio * 100)}% limit: increase the section")
         
         val isSafe = barsFit && pmFound && pmSafe && axialUtilization <= 1.0 && astProvided <= maxSteel + 1e-9
         // momentUtilization is the fixed 2.0 marker when the diagram has no capacity at this Pu; the measured axial ratio
@@ -435,7 +461,10 @@ class ECPColumn : ColumnDesign {
     }
 
     override fun getMinReinforcementRatio(): Double = 0.008  // 0.8%
-    override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) // 4% middle; edge 5%, corner 6%, 8% at laps
+    // The interface carries no position, so this is the strictest of the clause 6-4-7 (ب) figures: it bounds a number
+    // for callers that cannot say where the column sits. It is not this column's limit - the design path applies
+    // EcpColumnRules.maxSteelRule and prints which figure it used.
+    override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRule(null, null).ratio
     override fun getMinSpacing(): Double = 100.0
     override fun getMaxSpacing(): Double = 300.0
     override fun getMinCover(): Double = 40.0
