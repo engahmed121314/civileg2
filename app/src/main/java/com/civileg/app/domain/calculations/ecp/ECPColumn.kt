@@ -215,7 +215,23 @@ class ECPColumn : ColumnDesign {
             val ky = kotlin.math.floor((depth - 2 * edge) / pitch).toInt().coerceAtLeast(1)
             return 2 * (kx + ky)
         }
-        val fitting = availableBars.firstOrNull { evenCount(it) <= maxFitOnPerimeter(it) }
+        // The even count that carries the requirement can overshoot the maximum steel for the position: 300 x 300 at
+        // 4 per cent needs 2970 mm2, and the smallest legal even count at 25 mm turns that into 8 D25 = 3927 mm2, a
+        // count that breaks the 4 per cent limit and that the section cannot hold either. A count the engineer could
+        // not build is not a design, so a diameter is only taken when its own even count stays within the limit, and
+        // the search moves to the next diameter before the section is reported unsafe. The requirement itself is never
+        // cut down to what fits: the reported requirement stays the diagram's answer and the fit is reported, not
+        // applied - the fit check is ColumnBarFit, called by the page.
+        fun providedAreaFor(dia: Double) = evenCount(dia) * PI * dia * dia / 4
+        fun withinSteelMax(dia: Double) = providedAreaFor(dia) <= maxSteel + 1e-9
+        fun fitsPerimeter(dia: Double) = evenCount(dia) <= maxFitOnPerimeter(dia)
+        // A diameter that both fits the perimeter and stays within the maximum is the design. Failing that, the
+        // diameter within the maximum that overshoots the requirement least is reported, with the fit as the reason it
+        // cannot be built, and only when no diameter at all stays within the maximum does the search fall back to the
+        // perimeter alone, where the maximum is what binds and the warnings below say so.
+        val fitting = availableBars.firstOrNull { fitsPerimeter(it) && withinSteelMax(it) }
+            ?: availableBars.filter { withinSteelMax(it) }.minByOrNull { providedAreaFor(it) }
+            ?: availableBars.firstOrNull { fitsPerimeter(it) }
         val barDiameter = fitting ?: availableBars.last()
         val barArea = PI * barDiameter * barDiameter / 4
         val barsForArea = ceil(requiredSteelArea / barArea).toInt().coerceAtLeast(minBars)
@@ -223,7 +239,7 @@ class ECPColumn : ColumnDesign {
         if (numberOfBars != barsForArea) {
             codeNotes.add("Bar count rounded from $barsForArea to $numberOfBars: the design reference requires an even number of bars, symmetric about the C.G.")
         }
-        val barsFit = fitting != null
+        val barsFit = fitting != null && fitsPerimeter(barDiameter)
         if (!barsFit) {
             warnEn(warn, "FAIL: no bar diameter from 12 to 25 mm gives the required steel within the bar-count limit (70 mm clear on the perimeter of ${"%.0f".format(width)} x ${"%.0f".format(depth)} mm). Increase the section.")
         }
@@ -389,7 +405,7 @@ class ECPColumn : ColumnDesign {
 
     /**
      * Generate interaction diagram points by strain compatibility with the ECP 203-2025 stress block
-     * (4-2-1-2-4, printed pp.4-4 to 4-6) and steel design stress fy/γs (Eq 4-1);
+     * (4-2-1-3, Sections under Combined Flexure and Axial Compression) and steel design stress fy/γs (Eq 4-1);
      * εy = fy/Es per Eq 4-3.
      * Returns list of (Mu, Pu) points for the interaction curve
      *

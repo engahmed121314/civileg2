@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -84,6 +85,23 @@ class ColumnEcpSteelRequirementTest {
         assertTrue(
             "the requirement is returned, not cut down to the 2513 mm2 that fits",
             r.reinforcementArea >= r.astRequiredMm2 - 1e-6
+        )
+    }
+
+    @Test fun `the bars it reports never break the steel maximum the search is bounded by`() {
+        val r = handCase()
+        val maxSteel = EcpColumnRules.maxSteelRule(null, null).ratio * 300.0 * 300.0
+        assertTrue(
+            "reported ${r.reinforcementArea} mm2 must stay within the $maxSteel mm2 maximum, or the page reads a ratio failure for a bar count nobody could build",
+            r.reinforcementArea <= maxSteel + 1e-9
+        )
+        assertTrue(
+            "the reason it is unsafe is the fit, and the fit is reported: ${r.warnings}",
+            r.warnings.any { it.contains("bar-count limit") }
+        )
+        assertFalse(
+            "no warning may claim the provided steel breaks a maximum the search was never allowed to exceed: ${r.warnings}",
+            r.warnings.any { it.contains("% limit") }
         )
     }
 }

@@ -2669,6 +2669,8 @@
     <string name="column_end_fixed_pinned">مثبت - مفصلي</string>
     <string name="column_end_pinned_pinned">مفصلي - مفصلي</string>
     <string name="column_slenderness_alpha_note">α من معادلة 6-35: 1 للطرف المثبت، 10 للمفصلي. الطول الفعال من معادلات 6-33 / 6-34 في EcpColumnRules.</string>
+    <string name="column_out_of_plane_he_label">الطول الفعّال خارج المستوى، مم (اختياري)</string>
+    <string name="column_out_of_plane_he_note">اتركه فارغًا لافتراض k = 1.0 خارج المستوى، فيكون He خارج المستوى هو الارتفاع الحر. أدخل قيمة إذا كان تثبيت العمود في هذا الاتجاه مختلفًا، وسيذكر بيان النحافة القيمة المستخدمة بدل الافتراض.</string>
     <string name="column_slenderness_not_assessed">غير محسوب</string>
     <string name="column_slenderness_missing_prefix">غير محسوب: </string>
     <string name="column_slenderness_missing_suffix"> لم يُدخل.</string>

@@ -67,6 +67,12 @@ data class ColumnUiState(
      * H·cos(theta) into the section shear and s·H·sin(theta) off the axial force. "0" leaves the design as it was.
      */
     val horizontalKn: String = "0",
+    /**
+     * The engineer's own effective length out of plane, mm, as typed. Blank is the page's stated assumption, k = 1.0 out
+     * of plane so He is the clear height; it is not defaulted to a number because a default nobody can see is a decision
+     * taken for the engineer, and this one is printed instead.
+     */
+    val outOfPlaneHeMm: String = "",
     val isCircular: Boolean = false,              // FIX: support circular columns
     val connectedSlab: String = "SOLID",          // FIX: slab type for K-factor
     val hasCap: Boolean = false,                  // FIX: column capital
@@ -178,13 +184,15 @@ class ColumnViewModel @Inject constructor(
         manualNumBars: String? = null,
         inclinationDeg: String? = null,
         leanAgainstH: Boolean? = null,
-        horizontalKn: String? = null
+        horizontalKn: String? = null,
+        outOfPlaneHeMm: String? = null
     ) {
         // Rebar-card edits (manualNumBars / preferredDiameter) keep the shown result until the
         // "update rebar" action; every other edit makes the old result stale.
         val invalidates = width != null || depth != null || height != null || fcu != null || fy != null ||
             deadLoad != null || liveLoad != null || mxD != null || mxL != null || myD != null || myL != null || isSeismic != null || isCircular != null ||
-            connectedSlab != null || hasCap != null || inclinationDeg != null || leanAgainstH != null || horizontalKn != null
+            connectedSlab != null || hasCap != null || inclinationDeg != null || leanAgainstH != null || horizontalKn != null ||
+            outOfPlaneHeMm != null
         _uiState.update { state ->
             val newManualNumBars = manualNumBars ?: state.manualNumBars
             val newPreferredDiameter = preferredDiameter ?: state.preferredDiameter
@@ -211,6 +219,7 @@ class ColumnViewModel @Inject constructor(
                 inclinationDeg = inclinationDeg ?: state.inclinationDeg,
                 leanAgainstH = leanAgainstH ?: state.leanAgainstH,
                 horizontalKn = horizontalKn ?: state.horizontalKn,
+                outOfPlaneHeMm = outOfPlaneHeMm ?: state.outOfPlaneHeMm,
                 preferredDiameter = newPreferredDiameter,
                 manualNumBars = newManualNumBars,
                 autoOptimize = if (shouldDisableAuto) false else state.autoOptimize,
@@ -399,6 +408,7 @@ class ColumnViewModel @Inject constructor(
                     autoOptimize = true, manualNumBars = null, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
                     inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
+                    outOfPlaneEffectiveLengthMm = state.outOfPlaneHeMm.toDoubleOrNull()?.takeIf { it > 0.0 },
                     cover = coverOutcome
                 )
                 val fitIn = com.civileg.app.domain.calculations.column.ColumnBarFit.Input(
@@ -461,6 +471,7 @@ class ColumnViewModel @Inject constructor(
                     autoOptimize = false, manualNumBars = useBars, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
                     inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
+                    outOfPlaneEffectiveLengthMm = state.outOfPlaneHeMm.toDoubleOrNull()?.takeIf { it > 0.0 },
                     cover = coverOutcome
                 )
                 

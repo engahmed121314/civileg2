@@ -182,6 +182,33 @@ class ColumnEngineSlendernessTest {
 
     // ── 6-4-1 (ج): a small axial load exempts the column from both tables ──
 
+    // ── 6-4-5-3: the sway method is named, and marked as not computed, on an unbraced slender column only ──
+
+    @Test
+    fun unbracedSlenderColumnCarriesTheSwayRowItCouldNotCompute() {
+        val r = design(bracing = ColumnBracing.Unbraced)
+        assertTrue("the column is slender in this case", r.isSlender)
+        val sway = r.safetyChecks.firstOrNull { it.name.startsWith("Sway second-order method") }
+        assertNotNull("an unbraced slender column must carry the 6-4-5-3 row", sway)
+        assertTrue("the row did not run, so it is neither a pass nor a failure", sway!!.notAssessed)
+        assertTrue("the reason names the clause", sway.reason!!.contains("6-4-5-3"))
+        assertTrue("and says which quantity is missing", sway.reason!!.contains("delta_av"))
+        assertTrue("the page warning names the clause", r.warnings.any { it.contains("6-4-5-3") })
+        assertEquals("one English twin per warning", r.warnings.size, r.warningsEn.orEmpty().size)
+        assertTrue("and the export twin names it too", r.warningsEn.orEmpty().any { it.contains("6-4-5-3") })
+    }
+
+    @Test
+    fun bracedSlenderColumnCarriesNoSwayRow() {
+        val r = design(bracing = ColumnBracing.Braced)
+        assertTrue("the column is slender in this case", r.isSlender)
+        assertNull(
+            "a braced column is designed by 6-4-5-2, so the sway row must not appear",
+            r.safetyChecks.firstOrNull { it.name.startsWith("Sway second-order method") }
+        )
+        assertFalse("and no warning claims a sway method", r.warnings.any { it.contains("6-4-5-3") })
+    }
+
     @Test
     fun smallAxialExemptionSkipsBothTablesAndSaysSo() {
         // 0.04 fcu Ac = 0.04 x 30 x 125664 = 150.8 kN, and Pu here is about 54 kN.
