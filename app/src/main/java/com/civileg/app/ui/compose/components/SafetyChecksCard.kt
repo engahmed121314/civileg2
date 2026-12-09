@@ -53,7 +53,6 @@ fun SafetyChecksCard(
     notes: List<String> = emptyList()
 ) {
     val didNotRunLabel = stringResource(R.string.check_did_not_run)
-    val noReason = stringResource(R.string.check_no_reason)
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
@@ -106,8 +105,12 @@ fun SafetyChecksCard(
                             fontWeight = FontWeight.Medium
                         )
                         when (row) {
+                            // A reason the app has no Arabic for prints no sentence at all: the label alone, never the
+                            // engine's English on an Arabic screen.
                             is CheckCardRow.DidNotRun -> AppText(
-                                "$didNotRunLabel ${localizedCheckReason(row.reason).ifBlank { noReason }}",
+                                localizedCheckReason(row.reason).let { reason ->
+                                    if (reason.isBlank()) didNotRunLabel.trimEnd() else "$didNotRunLabel $reason"
+                                },
                                 fontSize = 11.sp,
                                 color = accent
                             )

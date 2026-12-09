@@ -12,9 +12,16 @@ fun checkReasonText(description: String): String {
     val text = description.trim()
     // The engines open these sentences two ways: "NOT ASSESSED: ..." (tank, stair) and "Not assessed: ..." (flat slab).
     val phrase = "NOT ASSESSED"
-    if (!text.take(phrase.length).equals(phrase, ignoreCase = true)) return text
-    var rest = text.substring(phrase.length).trimStart()
-    rest = rest.removePrefix("as a tank").trimStart()
-    rest = rest.removePrefix(":").trimStart()
+    if (text.take(phrase.length).equals(phrase, ignoreCase = true)) {
+        var rest = text.substring(phrase.length).trimStart()
+        rest = rest.removePrefix("as a tank").trimStart()
+        rest = rest.removePrefix(":").trimStart()
+        return rest.ifBlank { text }
+    }
+    // The Arabic engines open it with لم يُحسب (and older records with غير مُقيَّم, the word that is no longer used):
+    // the card prints its own label, so the phrase is dropped here as well.
+    val arabicPhrases = listOf("لم يُحسب", "لم يحسب", "غير مُقيَّم", "غير مقيم")
+    val arabic = arabicPhrases.firstOrNull { text.startsWith(it) } ?: return text
+    val rest = text.removePrefix(arabic).trimStart().removePrefix(":").trimStart()
     return rest.ifBlank { text }
 }
