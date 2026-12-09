@@ -36,6 +36,7 @@ import com.civileg.app.ui.compose.components.SafetyCheckRow
 import com.civileg.app.ui.compose.components.cardRow
 import com.civileg.app.ui.compose.components.localizedEngineNote
 import com.civileg.app.ui.compose.components.CollapsibleCard
+import com.civileg.app.ui.compose.components.common.BoundedInputField
 import com.civileg.app.ui.compose.components.DesignResultRow
 import com.civileg.app.ui.compose.components.DesignSectionHeader
 import com.civileg.app.ui.compose.components.DesignStatusBanner
@@ -213,21 +214,47 @@ fun ShearWallScreen(
                 }
             }
 
+            // The two fields that stop a check rather than start one, out of the mandatory run. Blank
+            // means the check behind them is not assessed, which the engine reports as its own row and
+            // reason: hu stops the bw >= hu/10 rule, d stops the shear design.
             item {
-                DesignInputField(uiState.clearHeight, "hu (mm) - optional",
-                    { viewModel.updateClearHeight(it) }, Modifier.fillMaxWidth(),
-                    isError = uiState.clearHeightError,
-                    supportingText = if (uiState.clearHeightError) "hu must be > 0, or leave blank"
-                        else "Clear storey height hu for the bw >= hu/10 rule (6-8-3-2)")
-            }
-
-            if (uiState.wallType != WallType.ORDINARY) {
-                item {
-                    DesignInputField(uiState.shearDepth, "d for shear (mm) - optional",
-                        { viewModel.updateShearDepth(it) }, Modifier.fillMaxWidth(),
-                        isError = uiState.shearDepthError,
-                        supportingText = if (uiState.shearDepthError) "d must be > 0 and <= Lw, or leave blank"
-                            else "Effective depth d for qu = Q/(bw d) (Eq 4-24)")
+                CollapsibleCard(
+                    title = stringResource(R.string.optional_inputs_title),
+                    subtitle = stringResource(R.string.optional_inputs_hint),
+                    initiallyExpanded = false
+                ) {
+                    // hu has no range to state. The engine accepts anything greater than zero, and the
+                    // 10 x bw limit is the thickness check's own limit, printed on that check's row with
+                    // the ratio it produced. Refusing hu above it here would stop a user entering the
+                    // storey height he actually has, and would turn a failing check into an input error.
+                    DesignInputField(uiState.clearHeight, "hu (mm) - optional",
+                        { viewModel.updateClearHeight(it) }, Modifier.fillMaxWidth(),
+                        isError = uiState.clearHeightError,
+                        supportingText = if (uiState.clearHeightError) "hu must be > 0, or leave blank"
+                            else "Clear storey height hu for the bw >= hu/10 rule (6-8-3-2)")
+                    if (uiState.wallType != WallType.ORDINARY) {
+                        // d's ceiling is real and the page's own: an effective depth cannot exceed the
+                        // wall it is measured across. Its floor is not - the engine only asks for a
+                        // positive number - so the line states the ceiling alone and there is no stepper.
+                        val wallLen = uiState.wallLength.trim().toDoubleOrNull()
+                        if (wallLen != null && wallLen > 0.0) {
+                            BoundedInputField(
+                                value = uiState.shearDepth,
+                                label = "d for shear (mm) - optional",
+                                max = wallLen,
+                                unit = "mm",
+                                onValueChange = { viewModel.updateShearDepth(it) },
+                                modifier = Modifier.fillMaxWidth(),
+                                issue = if (uiState.shearDepthError) "d must be > 0 and <= Lw, or leave blank" else null
+                            )
+                        } else {
+                            DesignInputField(uiState.shearDepth, "d for shear (mm) - optional",
+                                { viewModel.updateShearDepth(it) }, Modifier.fillMaxWidth(),
+                                isError = uiState.shearDepthError,
+                                supportingText = if (uiState.shearDepthError) "d must be > 0 and <= Lw, or leave blank"
+                                    else "Effective depth d for qu = Q/(bw d) (Eq 4-24)")
+                        }
+                    }
                 }
             }
 

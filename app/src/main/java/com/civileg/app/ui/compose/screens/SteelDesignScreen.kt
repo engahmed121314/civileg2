@@ -294,8 +294,8 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
         // numbers for a shed also had to read ten fields that stop a check rather than start one.
         item {
             CollapsibleCard(
-                title = stringResource(R.string.steel_optional_inputs),
-                subtitle = stringResource(R.string.steel_optional_inputs_hint),
+                title = stringResource(R.string.optional_inputs_title),
+                subtitle = stringResource(R.string.optional_inputs_hint),
                 icon = Icons.Default.Tune,
                 initiallyExpanded = false
             ) {
