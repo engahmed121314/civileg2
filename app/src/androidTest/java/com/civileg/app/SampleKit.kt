@@ -372,20 +372,31 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     /** Taps an export button and copies the file the app wrote, as <name>.<ext>. Returns null if none appeared. */
     fun export(name: String, button: SemanticsMatcher, ext: String = "pdf", waitMs: Long = 60000): File? {
         val existing = pdfNames()
+        val timeoutMs = waitMs.coerceAtLeast(0L)
+        val timeoutLabel = if (timeoutMs % 1000L == 0L) "${timeoutMs / 1000L}s" else "${timeoutMs}ms"
         val monitor = instrumentation.addMonitor(android.content.IntentFilter(android.content.Intent.ACTION_VIEW).apply { addDataType("application/pdf") }, null, true)
+        val deadline = System.currentTimeMillis() + timeoutMs
+        val firstAttemptDeadline = deadline - timeoutMs / 2L
+        var lastAttempt = 0
+        var lastAttemptWindowMs = 0L
         try {
             for (attempt in 1..2) {
-                if (attempt == 2) heal()
-                settleForeground()
+                if (attempt == 2) { settleForeground(); heal() }
+                val attemptDeadline = if (attempt == 1) firstAttemptDeadline else deadline
+                val attemptStartedAt = System.currentTimeMillis()
+                if (attemptStartedAt >= attemptDeadline) continue
+                lastAttempt = attempt
+                lastAttemptWindowMs = attemptDeadline - attemptStartedAt
                 tapClickable(button)
-                val deadline = System.currentTimeMillis() + waitMs / 2
-                while (System.currentTimeMillis() < deadline) {
+                while (System.currentTimeMillis() < attemptDeadline) {
                     val f = newFile(existing, ext)
                     if (f != null) { android.os.SystemClock.sleep(1500); val g = newFile(existing, ext) ?: f; g.copyTo(File(out, "$name.$ext"), overwrite = true); settleForeground(); return File(out, "$name.$ext") }
-                    android.os.SystemClock.sleep(1000)
+                    android.os.SystemClock.sleep(minOf(1000L, attemptDeadline - System.currentTimeMillis()))
                 }
             }
-            failures += "EXPORT $name: no .$ext file appeared within ${waitMs / 1000}s"
+            val attemptDetail = if (lastAttempt == 0) "no export attempt started" else
+                "attempt $lastAttempt exhausted its ${lastAttemptWindowMs}ms window"
+            failures += "EXPORT $name: no .$ext file appeared; $attemptDetail within the shared $timeoutLabel deadline"
             return null
         } finally { instrumentation.removeMonitor(monitor) }
     }

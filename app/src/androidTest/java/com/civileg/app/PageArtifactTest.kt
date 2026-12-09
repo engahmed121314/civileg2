@@ -812,12 +812,21 @@ class PageArtifactTest {
         val send = instrumentation.addMonitor(IntentFilter(Intent.ACTION_SEND), null, true)
         fun newest(): File? = dxfFiles().filterKeys { it !in before }.values
             .filter { it.length() > 100 }.maxByOrNull { it.lastModified() }
+        val timeoutMs = waitMs.coerceAtLeast(0L)
+        val deadline = System.currentTimeMillis() + timeoutMs
+        val firstAttemptDeadline = deadline - timeoutMs / 2L
+        var lastAttempt = 0
+        var lastAttemptWindowMs = 0L
         try {
             for (attempt in 1..2) {
                 if (attempt == 2) { k.settleForeground(); k.heal() }
+                val attemptDeadline = if (attempt == 1) firstAttemptDeadline else deadline
+                val attemptStartedAt = System.currentTimeMillis()
+                if (attemptStartedAt >= attemptDeadline) continue
+                lastAttempt = attempt
+                lastAttemptWindowMs = attemptDeadline - attemptStartedAt
                 k.tapClickable(button)
-                val deadline = System.currentTimeMillis() + waitMs / 2
-                while (System.currentTimeMillis() < deadline) {
+                while (System.currentTimeMillis() < attemptDeadline) {
                     if (newest() != null) {
                         android.os.SystemClock.sleep(1500)
                         val written = newest() ?: return null
@@ -826,9 +835,12 @@ class PageArtifactTest {
                         k.settleForeground()
                         return copy
                     }
-                    android.os.SystemClock.sleep(1000)
+                    android.os.SystemClock.sleep(minOf(1000L, attemptDeadline - System.currentTimeMillis()))
                 }
             }
+            val attemptDetail = if (lastAttempt == 0) "no export attempt started" else
+                "attempt $lastAttempt exhausted its ${lastAttemptWindowMs}ms window"
+            k.failures += "DXF: no .dxf file appeared in the app documents folder; $attemptDetail within the shared ${timeoutMs}ms deadline"
             return null
         } finally {
             instrumentation.removeMonitor(chooser)
