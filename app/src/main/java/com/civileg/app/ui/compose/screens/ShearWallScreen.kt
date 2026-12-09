@@ -36,6 +36,7 @@ import com.civileg.app.ui.compose.components.DesignInputField
 import com.civileg.app.ui.compose.components.SafetyCheckRow
 import com.civileg.app.ui.compose.components.cardRow
 import com.civileg.app.ui.compose.components.localizedEngineNote
+import com.civileg.app.ui.compose.components.CollapsibleCard
 import com.civileg.app.ui.compose.components.DesignResultRow
 import com.civileg.app.ui.compose.components.DesignSectionHeader
 import com.civileg.app.ui.compose.components.DesignStatusBanner
@@ -509,23 +510,20 @@ fun ShearWallScreen(
 
                 // Code Notes: the engine notes are English because the same engines feed the exports, so the
                 // page shows the worded ones and a line nobody has worded yet is caught by the coverage test.
+                // Closed by default: the count is what the closed header shows, the notes are one tap away.
                 if (codeNotesAr.isNotEmpty()) {
-                    item { DesignSectionHeader("Code Notes", Icons.Outlined.Description) }
-
                     item {
-                        Card(
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.3f)
-                            )
+                        CollapsibleCard(
+                            title = "Code Notes",
+                            subtitle = "${codeNotesAr.size}",
+                            icon = Icons.Outlined.Description,
+                            initiallyExpanded = false
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                codeNotesAr.forEach { note ->
-                                    AppTextBlock(note, style = MaterialTheme.typography.labelSmall,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(vertical = 1.dp))
-                                }
+                            codeNotesAr.forEach { note ->
+                                AppTextBlock(note, style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(vertical = 1.dp))
                             }
                         }
                     }
