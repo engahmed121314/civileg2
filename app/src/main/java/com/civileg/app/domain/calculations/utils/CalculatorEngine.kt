@@ -11,7 +11,9 @@ import com.civileg.app.domain.calculations.fsT
 import com.civileg.app.domain.calculations.SlendernessClassifier
 import com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
+import com.civileg.app.domain.calculations.BeamDesignEngine
 import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
+import com.civileg.app.domain.calculations.aci.PhiFlexure
 import com.civileg.app.domain.calculations.aci.SteelWindEngine
 import com.civileg.app.domain.calculations.base.RetainingWallInput
 import com.civileg.app.domain.calculations.base.StairSupportCondition
@@ -2279,7 +2281,29 @@ class CalculatorEngine @Inject constructor(
             }
             val lever = (d - a / 2.0).coerceAtLeast(0.1 * d)
             val nominal = res.astProvided * (if (code == DesignCode.ECP) fy / 1.15 else fy) * lever / 1e6
-            return if (code == DesignCode.ECP) nominal else 0.9 * nominal
+            return when (code) {
+                // ECP prints its own capacity: the block and the steel strength carry the code's partial factors and
+                // the result is the design resistance, so no phi is applied here.
+                DesignCode.ECP -> nominal
+                // ACI takes phi from the tension strain the provided steel actually reaches, not the fixed 0.9 that
+                // stood here: the block depth a and its width give x = a / beta1, and eps_t = 0.003 (d - x) / x. A
+                // section past the tension-controlled limit was printing its full 0.9 nominal capacity, which is the
+                // one place a beam capacity was stated above what the code allows. beta1 is the engine's single rule
+                // for it (BeamDesignEngine.calculateBeta1, the same call the flexure design on this path already
+                // made), and phi is the single rule in PhiFlexure. A section whose block reaches the steel has
+                // eps_t <= 0, which is compression-controlled and takes phi's 0.65 floor.
+                DesignCode.ACI -> {
+                    val x = a / BeamDesignEngine.calculateBeta1(fcu, code)
+                    val epsT = if (x > 0.0) (0.003 * (d - x) / x).coerceAtLeast(0.0) else 0.0
+                    PhiFlexure.phi(epsT, fy, PhiFlexure.Code.ACI_318_19) * nominal
+                }
+                // SBC 304-CR-2018 states its own transition at clause 21.2.2, with a fixed 0.005 tension-controlled
+                // limit for every grade. Wiring it here would need its own grade-dependent test row, so this row
+                // leaves SBC on the tension-controlled 0.9 it has always used. That is a known overstatement for an
+                // SBC section past its tension-controlled limit, and it is the next row, not this one: the two codes
+                // agree only at Grade 420, so a single test cannot separate them.
+                DesignCode.SBC -> 0.9 * nominal
+            }
         }
         val topCapacity = capacityOf(topRes, topMoment, effectiveDepth)
         val bottomCapacity = capacityOf(bottomRes, bottomMoment, effectiveDepth)
