@@ -22,7 +22,7 @@ object DxfLintCases {
         LintCase("beam sheet 300x600 span 5.0 m") {
             ElementDxfDrawings.beamSheet(
                 "BEAM B1", 300.0, 600.0, 5000.0, 25.0, 20.0, 4, 16.0, 2, 8.0, 100.0, 200.0,
-                fyMpa = 400.0, fcuMpa = 30.0
+                fyMpa = 400.0, fcuMpa = 30.0, code = "SBC"
             )
         }
     )
@@ -37,29 +37,29 @@ object DxfLintCases {
     // ---- Slab ----
     private val slab = listOf(
         LintCase("slab section span 4.0 m") { ElementDxfDrawings.slabSection("SLAB S1", 4000.0, 150.0, 20.0, 10.0, 150.0, 8.0) },
-        LintCase("slab sheet 4.0 x 5.0 m") { ElementDxfDrawings.slabSheet("SLAB S1", 4000.0, 5000.0, 150.0, 20.0, 10.0, 150.0, 8.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0) },
+        LintCase("slab sheet 4.0 x 5.0 m") { ElementDxfDrawings.slabSheet("SLAB S1", 4000.0, 5000.0, 150.0, 20.0, 10.0, 150.0, 8.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0, code = "ECP") },
         LintCase("slab sheet square 4.0 x 4.0 m with top mesh") {
-            ElementDxfDrawings.slabSheet("SLAB S2", 4000.0, 4000.0, 160.0, 20.0, 10.0, 125.0, 10.0, 125.0, fyMpa = 400.0, fcuMpa = 30.0, topDiaMm = 10.0, topSpacingMm = 200.0)
+            ElementDxfDrawings.slabSheet("SLAB S2", 4000.0, 4000.0, 160.0, 20.0, 10.0, 125.0, 10.0, 125.0, fyMpa = 400.0, fcuMpa = 30.0, code = "ECP", topDiaMm = 10.0, topSpacingMm = 200.0)
         },
         // ECP (fcCylMpa = 0) with a span over the 12 m stock: mark 1 splits with ECP lap splices.
         LintCase("slab sheet ECP 14.0 x 5.0 m stock laps") {
-            ElementDxfDrawings.slabSheet("SLAB S3", 14000.0, 5000.0, 150.0, 20.0, 12.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0)
+            ElementDxfDrawings.slabSheet("SLAB S3", 14000.0, 5000.0, 150.0, 20.0, 12.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0, code = "ECP")
         },
         // ECP with a Ø40 main bar over the stock: no lapped schedule, the no-lap warning prints under the shape.
         LintCase("slab sheet ECP 14.0 m oversize bar no-lap warning") {
-            ElementDxfDrawings.slabSheet("SLAB S4", 14000.0, 5000.0, 200.0, 20.0, 40.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0)
+            ElementDxfDrawings.slabSheet("SLAB S4", 14000.0, 5000.0, 200.0, 20.0, 40.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0, code = "ECP")
         },
         // Scheduled path: the shared slab helper's lists drive the panel (stock split + 1.3 lb lap on the
         // 14 m mark, half the bottom bars cranked at 45 deg), one schedule row per piece.
         LintCase("slab sheet scheduled ECP laps and cranks") {
-            ElementDxfDrawings.slabSheet("SLAB S5", 14000.0, 5000.0, 150.0, 20.0, 12.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0, slabGroups = listOf(
+            ElementDxfDrawings.slabSheet("SLAB S5", 14000.0, 5000.0, 150.0, 20.0, 12.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0, code = "ECP", slabGroups = listOf(
                 SlabBarDetailing.Group("1", 12, 34, SlabBarDetailing.Role.BOTTOM, 13960.0, clearSpanMm = 13960.0, crankRiseMm = 98.0, crankFraction = 0.5, barSpacingMm = 150.0),
                 SlabBarDetailing.Group("2", 10, 70, SlabBarDetailing.Role.BOTTOM, 4960.0, clearSpanMm = 4960.0, crankRiseMm = 100.0, crankFraction = 0.5, barSpacingMm = 200.0)
             ), slabCtx = SlabBarDetailing.CodeContext(SlabBarDetailing.Code.ECP, 30.0, 400.0))
         },
         // Scheduled path with an oversize ECP bar: geometric cut and the no-lap warning, no lapped pieces.
         LintCase("slab sheet scheduled ECP oversize no-lap warning") {
-            ElementDxfDrawings.slabSheet("SLAB S6", 14000.0, 5000.0, 200.0, 20.0, 40.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0, slabGroups = listOf(
+            ElementDxfDrawings.slabSheet("SLAB S6", 14000.0, 5000.0, 200.0, 20.0, 40.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0, code = "ECP", slabGroups = listOf(
                 SlabBarDetailing.Group("1", 40, 34, SlabBarDetailing.Role.BOTTOM, 13960.0, barSpacingMm = 150.0)
             ), slabCtx = SlabBarDetailing.CodeContext(SlabBarDetailing.Code.ECP, 30.0, 400.0))
         }
@@ -69,7 +69,7 @@ object DxfLintCases {
     private val footing = listOf(
         LintCase("footing section 2.0 m") { ElementDxfDrawings.footingSection("FOOTING ISOLATED", 2000.0, 500.0, 75.0, 16.0, 150.0, 300.0) },
         LintCase("footing sheet 2.0 x 2.0 m") {
-            ElementDxfDrawings.footingSheet("FOOTING SQ", 2000.0, 2000.0, 500.0, 75.0, 16.0, 200.0, 300.0, 500.0, fyMpa = 400.0, fcuMpa = 30.0)
+            ElementDxfDrawings.footingSheet("FOOTING SQ", 2000.0, 2000.0, 500.0, 75.0, 16.0, 200.0, 300.0, 500.0, fyMpa = 400.0, fcuMpa = 30.0, code = "SBC")
         },
         // The sheet from the field report: the 2.0 x 2.0 m footing as the app draws it when the review notes are on
         // it. The notes are the ones FootingViewModel passes on the real export path, not text written to look like
@@ -81,7 +81,7 @@ object DxfLintCases {
                 widthMm = 2000.0, lengthMm = 2000.0, thicknessMm = 500.0,
                 coverMm = 75.0, barDiaMm = 16.0, barSpacingMm = 200.0,
                 columnWidthMm = 300.0, columnDepthMm = 500.0,
-                fyMpa = 400.0, fcuMpa = 30.0,
+                fyMpa = 400.0, fcuMpa = 30.0, code = "SBC",
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Cover 75 mm from the calc",
@@ -92,7 +92,7 @@ object DxfLintCases {
             )
         },
         LintCase("footing sheet 1.8 x 2.6 m") {
-            ElementDxfDrawings.footingSheet("FOOTING RECT", 1800.0, 2600.0, 600.0, 75.0, 16.0, 200.0, 300.0, 500.0, fyMpa = 400.0, fcuMpa = 30.0)
+            ElementDxfDrawings.footingSheet("FOOTING RECT", 1800.0, 2600.0, 600.0, 75.0, 16.0, 200.0, 300.0, 500.0, fyMpa = 400.0, fcuMpa = 30.0, code = "SBC")
         },
         // ECP footing wider than the 12 m stock: both mesh marks split with ECP lap splices (layout exercise of the segment lines).
         LintCase("footing sheet ECP 14.0 m stock laps") {
@@ -137,14 +137,14 @@ object DxfLintCases {
                 "STRIP", 6000.0, 1000.0, 700.0, 50.0,
                 listOf(Triple(1000.0, 400.0, 400.0), Triple(5000.0, 400.0, 400.0)), 300.0,
                 ElementDxfDrawings.SheetBar(16.0, 6, 180.0), ElementDxfDrawings.SheetBar(12.0, 5, 200.0), ElementDxfDrawings.SheetBar(12.0, 31, 193.0),
-                listOf("note one")
+                listOf("note one"), code = "SBC"
             )
         },
         LintCase("strip 5.0 m under wall") {
             ElementDxfDrawings.stripSheet(
                 "STRIP", 5000.0, 1500.0, 500.0, 50.0, emptyList(), 300.0,
                 ElementDxfDrawings.SheetBar(12.0, 8, 207.0), ElementDxfDrawings.SheetBar(12.0, 8, 207.0), ElementDxfDrawings.SheetBar(12.0, 25, 204.0),
-                listOf("note one")
+                listOf("note one"), code = "SBC"
             )
         },
         // Soil-structure sheet from the page: plan, section with the water table, and the contact-pressure diagram.
@@ -226,7 +226,7 @@ object DxfLintCases {
                 "STRAP FOOTING", 5000.0, 300.0, 600.0, 300.0, 300.0,
                 ElementDxfDrawings.StrapPad(1500.0, 1200.0, 500.0, 8, 16.0, 160.0),
                 ElementDxfDrawings.StrapPad(1800.0, 1800.0, 550.0, 10, 16.0, 180.0),
-                400.0, 700.0, 60.0, 4, 20.0, 3, 20.0, 8.0, 150.0
+                400.0, 700.0, 60.0, 4, 20.0, 3, 20.0, 8.0, 150.0, code = "SBC"
             )
         },
         LintCase("rib slab 6.0 x 5.0 m") {
