@@ -17,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -1427,69 +1428,82 @@ private fun SeismicSpectrumCanvas(
     modifier: Modifier = Modifier
 ) {
     Card(modifier = modifier, shape = RoundedCornerShape(12.dp)) {
-        Canvas(modifier = Modifier.fillMaxSize().background(Color.White).padding(20.dp)) {
-            if (spectrumValues.isEmpty()) return@Canvas
+        Spacer(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.White)
+                .padding(20.dp)
+                .drawWithCache {
+                    val w = size.width
+                    val h = size.height
+                    val pad = 50f
 
-            val w = size.width
-            val h = size.height
-            val pad = 50f
+                    // CRITICAL FIX (2026-07-27): Use maxOfOrNull instead of maxOf to prevent
+                    // NoSuchElementException if spectrumValues is empty (defensive against
+                    // any upstream calculation that might produce an empty list).
+                    val maxT = spectrumValues.maxOfOrNull { it.period }?.takeIf { it > 0 } ?: 3.0
+                    val maxSa = spectrumValues.maxOfOrNull { it.spectralAcceleration }?.takeIf { it > 0 } ?: 1.0
 
-            // CRITICAL FIX (2026-07-27): Use maxOfOrNull instead of maxOf to prevent
-            // NoSuchElementException if spectrumValues is empty (defensive against
-            // any upstream calculation that might produce an empty list).
-            val maxT = spectrumValues.maxOfOrNull { it.period }?.takeIf { it > 0 } ?: 3.0
-            val maxSa = spectrumValues.maxOfOrNull { it.spectralAcceleration }?.takeIf { it > 0 } ?: 1.0
+                    fun toX(t: Double) = pad + (t / maxT * (w - 2 * pad)).toFloat()
+                    fun toY(sa: Double) = h - pad - (sa / maxSa * (h - 2 * pad)).toFloat()
 
-            fun toX(t: Double) = pad + (t / maxT * (w - 2 * pad)).toFloat()
-            fun toY(sa: Double) = h - pad - (sa / maxSa * (h - 2 * pad)).toFloat()
+                    // The curve is geometry, not animation. It used to be built inside the draw
+                    // lambda, so the path was allocated again on every frame; it is built here, once
+                    // per data or size change, and the draw pass strokes what it was given.
+                    val spectrumPath = if (spectrumValues.isEmpty()) null else Path().apply {
+                        spectrumValues.forEachIndexed { idx, sv ->
+                            val x = toX(sv.period)
+                            val y = toY(sv.spectralAcceleration)
+                            if (idx == 0) moveTo(x, y) else lineTo(x, y)
+                        }
+                    }
 
-            // Grid
-            val gridColor = Color.Gray.copy(alpha = 0.15f)
-            for (i in 1..4) {
-                val x = toX(maxT * i / 4.0)
-                drawLine(gridColor, Offset(x, pad), Offset(x, h - pad), 1f)
-                val y = toY(maxSa * i / 4.0)
-                drawLine(gridColor, Offset(pad, y), Offset(w - pad, y), 1f)
-            }
+                    // Design period marker
+                    val designX = toX(designPeriod)
+                    val nearestSa = spectrumValues.minByOrNull { kotlin.math.abs(it.period - designPeriod) }?.spectralAcceleration ?: 0.0
+                    val designY = toY(nearestSa)
+                    val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
+                    val labelPaint = android.graphics.Paint().apply {
+                        textSize = 22f
+                        color = android.graphics.Color.GRAY
+                        textAlign = android.graphics.Paint.Align.CENTER
+                    }
 
-            // Axes
-            drawLine(Color.Gray, Offset(pad, h - pad), Offset(w - pad, h - pad), 2f)
-            drawLine(Color.Gray, Offset(pad, h - pad), Offset(pad, pad), 2f)
+                    onDrawBehind {
+                        if (spectrumPath == null) return@onDrawBehind
 
-            // Spectrum curve
-            val path = Path()
-            spectrumValues.forEachIndexed { idx, sv ->
-                val x = toX(sv.period)
-                val y = toY(sv.spectralAcceleration)
-                if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            }
-            drawPath(path, Color(0xFF1565C0), style = Stroke(width = 3f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        // Grid
+                        val gridColor = Color.Gray.copy(alpha = 0.15f)
+                        for (i in 1..4) {
+                            val x = toX(maxT * i / 4.0)
+                            drawLine(gridColor, Offset(x, pad), Offset(x, h - pad), 1f)
+                            val y = toY(maxSa * i / 4.0)
+                            drawLine(gridColor, Offset(pad, y), Offset(w - pad, y), 1f)
+                        }
 
-            // Design period marker
-            val designX = toX(designPeriod)
-            val nearestSa = spectrumValues.minByOrNull { kotlin.math.abs(it.period - designPeriod) }?.spectralAcceleration ?: 0.0
-            val designY = toY(nearestSa)
+                        // Axes
+                        drawLine(Color.Gray, Offset(pad, h - pad), Offset(w - pad, h - pad), 2f)
+                        drawLine(Color.Gray, Offset(pad, h - pad), Offset(pad, pad), 2f)
 
-            val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
-            drawLine(Color.Red, Offset(designX, h - pad), Offset(designX, designY), 2f, pathEffect = dash)
-            drawLine(Color.Red, Offset(pad, designY), Offset(designX, designY), 2f, pathEffect = dash)
-            drawCircle(Color.Red, 6f, Offset(designX, designY))
-            drawCircle(Color.White, 3f, Offset(designX, designY))
+                        // Spectrum curve
+                        drawPath(spectrumPath, Color(0xFF1565C0), style = Stroke(width = 3f, cap = StrokeCap.Round, join = StrokeJoin.Round))
 
-            // Labels
-            drawContext.canvas.nativeCanvas.apply {
-                val paint = android.graphics.Paint().apply {
-                    textSize = 22f
-                    color = android.graphics.Color.GRAY
-                    textAlign = android.graphics.Paint.Align.CENTER
+                        drawLine(Color.Red, Offset(designX, h - pad), Offset(designX, designY), 2f, pathEffect = dash)
+                        drawLine(Color.Red, Offset(pad, designY), Offset(designX, designY), 2f, pathEffect = dash)
+                        drawCircle(Color.Red, 6f, Offset(designX, designY))
+                        drawCircle(Color.White, 3f, Offset(designX, designY))
+
+                        // Labels
+                        drawContext.canvas.nativeCanvas.apply {
+                            drawText("T (sec)", w / 2, h - 5f, labelPaint)
+                            save()
+                            rotate(-90f, 12f, h / 2)
+                            drawText("Sa (g)", 12f, h / 2, labelPaint)
+                            restore()
+                        }
+                    }
                 }
-                drawText("T (sec)", w / 2, h - 5f, paint)
-                save()
-                rotate(-90f, 12f, h / 2)
-                drawText("Sa (g)", 12f, h / 2, paint)
-                restore()
-            }
-        }
+        )
     }
 }
 
