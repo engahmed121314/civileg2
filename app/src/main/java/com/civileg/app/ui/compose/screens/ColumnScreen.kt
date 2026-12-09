@@ -9,6 +9,7 @@ import com.civileg.app.ui.compose.components.localizedEngineNote
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.ui.compose.validation.FormErrorSummary
 import com.civileg.app.ui.compose.validation.ValidatedNumberField
+import com.civileg.app.ui.compose.validation.FormValidationState
 import com.civileg.app.ui.compose.validation.rememberFormValidationState
 import com.civileg.app.ui.compose.validation.scrollItemToCenter
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -55,6 +56,7 @@ import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.BbsGenerator
+import com.civileg.app.viewmodel.ColumnUiState
 import com.civileg.app.viewmodel.ColumnViewModel
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
@@ -109,6 +111,9 @@ fun ColumnScreen(
     val listState = rememberLazyListState()
     // Resolve validation targets by stable LazyColumn keys. Conditional code/result cards can
     // change positions without changing which row owns each field.
+    // column_rebar exists when a result is shown or manual bars are on (see the card below), so the two rebar ids always
+    // have a row to scroll to. A key that is not in the list scrolls nowhere and says nothing: keep every key here
+    // behind a row that exists whenever its fields can be invalid.
     val fieldItemKey = mapOf(
         "width" to "column_dimensions", "depth" to "column_dimensions",
         "fcu" to "column_materials", "fy" to "column_materials",
@@ -513,61 +518,10 @@ fun ColumnScreen(
                 }
 
                 item(key = "column_rebar") {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().toggleable(value = uiState.autoOptimize, role = Role.Switch, onValueChange = { viewModel.updateAutoOptimize(it) })
-                            ) {
-                                AppText(stringResource(R.string.column_custom_rebar), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                Switch(
-                                    checked = uiState.autoOptimize,
-                                    onCheckedChange = null,
-                                    thumbContent = { if (uiState.autoOptimize) Icon(Icons.Default.Check, null, modifier = Modifier.size(12.dp)) }
-                                )
-                            }
-                            Spacer(Modifier.height(12.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                ValidatedNumberField(
-                                    form, "manualNumBars",
-                                    if (uiState.autoOptimize && uiState.manualNumBars.isEmpty()) result.reinforcement.numBars.toString() else uiState.manualNumBars,
-                                    stringResource(R.string.column_num_bars_label),
-                                    { form.clear("manualNumBars"); viewModel.updateInputs(manualNumBars = it) },
-                                    Modifier.weight(1f)
-                                )
-                                ValidatedNumberField(form, "preferredDiameter", uiState.preferredDiameter, stringResource(R.string.column_bar_diameter_label), { form.clear("preferredDiameter"); viewModel.updateInputs(preferredDiameter = it) }, Modifier.weight(1f))
-                            }
-                            uiState.rebarFit?.let { f ->
-                                Spacer(Modifier.height(8.dp))
-                                f.diameterError?.let { AppText(it, color = MaterialTheme.colorScheme.error, fontSize = AppFontSize.Small) }
-                                f.countError?.let { AppText(it, color = MaterialTheme.colorScheme.error, fontSize = AppFontSize.Small) }
-                                AppText(
-                                    "Dia ${f.diameter} mm: ${f.countForArea} bars (even) give ${"%.0f".format(f.countForArea * Math.PI * f.diameter * f.diameter / 4.0)} mm2 for the required steel; " +
-                                        "at most ${f.maxCountThatFits} fit on the perimeter at ${"%.0f".format(f.minClearMm)} mm clear. " +
-                                        "Checked bars: ${f.count} dia ${f.diameter}, ${"%.2f".format(f.ratioPercent)}% of Ag.",
-                                    fontSize = AppFontSize.Small
-                                )
-                                f.notes.forEach { AppText(it, fontSize = AppFontSize.Caption) }
-                            }
-                            if (uiState.rebarChoiceNote.isNotEmpty()) {
-                                Spacer(Modifier.height(4.dp))
-                                AppText(uiState.rebarChoiceNote, fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold)
-                            }
-                            if (!uiState.autoOptimize) {
-                                Spacer(Modifier.height(8.dp))
-                                AppButton(
-                                    label = stringResource(R.string.column_update_rebar),
-                                    onClick = { viewModel.calculateManual() },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    style = AppButtonStyle.Secondary
-                                )
-                            }
-                        }
-                    }
+                    ColumnRebarCard(
+                        form, uiState, viewModel,
+                        if (uiState.autoOptimize && uiState.manualNumBars.isEmpty()) result.reinforcement.numBars.toString() else uiState.manualNumBars
+                    )
                 }
 
                 item {
@@ -728,6 +682,17 @@ fun ColumnScreen(
             }
                 }
             }
+
+            // The rebar card hosts an active input group (manual bars), so it does not depend on a result being on
+            // screen: a design that failed on the manual-bar fields, or any input edit that cleared the result, leaves
+            // the user's manual choice in place and the failed field needs somewhere to be. Nothing is prefilled.
+            // This mirrors the guard of the result block above (result and solved height both present).
+            val resultBlockShown = uiState.result != null && uiState.solvedHeightM != null
+            if (!resultBlockShown && !uiState.autoOptimize) {
+                item(key = "column_rebar") {
+                    ColumnRebarCard(form, uiState, viewModel, uiState.manualNumBars)
+                }
+            }
         }
         }
     }
@@ -816,6 +781,70 @@ fun ColumnScreen(
                 )
             }
         )
+    }
+}
+
+/**
+ * The custom-rebar card: the auto-optimise switch and the two bar fields. It hosts an active input group, so it is
+ * shown whenever a result exists OR manual bars are on (the user's choice does not go away with the result). With
+ * no result nothing is prefilled: an empty bar count stays empty.
+ */
+@Composable
+private fun ColumnRebarCard(form: FormValidationState, uiState: ColumnUiState, viewModel: ColumnViewModel, shownNumBars: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().toggleable(value = uiState.autoOptimize, role = Role.Switch, onValueChange = { viewModel.updateAutoOptimize(it) })
+            ) {
+                AppText(stringResource(R.string.column_custom_rebar), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Switch(
+                    checked = uiState.autoOptimize,
+                    onCheckedChange = null,
+                    thumbContent = { if (uiState.autoOptimize) Icon(Icons.Default.Check, null, modifier = Modifier.size(12.dp)) }
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ValidatedNumberField(
+                    form, "manualNumBars",
+                    shownNumBars,
+                    stringResource(R.string.column_num_bars_label),
+                    { form.clear("manualNumBars"); viewModel.updateInputs(manualNumBars = it) },
+                    Modifier.weight(1f)
+                )
+                ValidatedNumberField(form, "preferredDiameter", uiState.preferredDiameter, stringResource(R.string.column_bar_diameter_label), { form.clear("preferredDiameter"); viewModel.updateInputs(preferredDiameter = it) }, Modifier.weight(1f))
+            }
+            uiState.rebarFit?.let { f ->
+                Spacer(Modifier.height(8.dp))
+                f.diameterError?.let { AppText(it, color = MaterialTheme.colorScheme.error, fontSize = AppFontSize.Small) }
+                f.countError?.let { AppText(it, color = MaterialTheme.colorScheme.error, fontSize = AppFontSize.Small) }
+                AppText(
+                    "Dia ${f.diameter} mm: ${f.countForArea} bars (even) give ${"%.0f".format(f.countForArea * Math.PI * f.diameter * f.diameter / 4.0)} mm2 for the required steel; " +
+                        "at most ${f.maxCountThatFits} fit on the perimeter at ${"%.0f".format(f.minClearMm)} mm clear. " +
+                        "Checked bars: ${f.count} dia ${f.diameter}, ${"%.2f".format(f.ratioPercent)}% of Ag.",
+                    fontSize = AppFontSize.Small
+                )
+                f.notes.forEach { AppText(it, fontSize = AppFontSize.Caption) }
+            }
+            if (uiState.rebarChoiceNote.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                AppText(uiState.rebarChoiceNote, fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold)
+            }
+            if (!uiState.autoOptimize) {
+                Spacer(Modifier.height(8.dp))
+                AppButton(
+                    label = stringResource(R.string.column_update_rebar),
+                    onClick = { viewModel.calculateManual() },
+                    modifier = Modifier.fillMaxWidth(),
+                    style = AppButtonStyle.Secondary
+                )
+            }
+        }
     }
 }
 
