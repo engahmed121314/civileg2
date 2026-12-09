@@ -587,7 +587,15 @@ class CalculatorEngine @Inject constructor(
         val heelReinforcement: ReinforcementBar? = null,
         val stemDistribution: ReinforcementBar? = null,
         /** True when [steelWeight] sums designed bars (stem main, both faces, per m run); the bar schedule totals the whole wall. */
-        val steelIsDesigned: Boolean = false
+        val steelIsDesigned: Boolean = false,
+        /**
+         * The engine's own notes. The drawing sheet used to build its summary notes from a fixed steel sentence
+         * and drop these, so every note the engine wrote - including the minimum steel it applied - printed
+         * nowhere. The sheet now prints them after that sentence.
+         */
+        val codeNotes: List<String> = emptyList(),
+        /** The minimum-steel statements the engine applied, one per element, with the clause that governed. */
+        val minSteelStatements: List<String> = emptyList()
     ) : Parcelable
 
     // SteelMemberResult moved to SteelEntities.kt
@@ -3834,6 +3842,7 @@ class CalculatorEngine @Inject constructor(
             "Stem Flexure" -> "mm\u00B2/m"
             "Heel Flexure" -> "mm\u00B2/m"
             "Toe Flexure" -> "mm\u00B2/m"
+            "Stem Dist. Bar", "Stem Dist. Spacing" -> "mm"
             "Shear" -> "MPa"
             else -> ""   // OT FS and Sliding FS are dimensionless factors of safety
         }
@@ -3896,7 +3905,8 @@ class CalculatorEngine @Inject constructor(
         // FS rows: target / FS; bearing and shear: value / limit; flexure: required / provided. Above 1.0 means a check fails.
         val utilisation = checks.maxOfOrNull {
             when (it.name) {
-                "OT FS", "Sliding FS", "Stem Flexure", "Stem Anchorage", "Heel Flexure", "Toe Flexure" -> if (it.value > 0.0) it.limit / it.value else Double.POSITIVE_INFINITY
+                "OT FS", "Sliding FS", "Stem Flexure", "Stem Anchorage", "Heel Flexure", "Toe Flexure",
+                "Stem Dist. Bar", "Stem Dist. Spacing" -> if (it.value > 0.0) it.limit / it.value else Double.POSITIVE_INFINITY
                 else -> if (it.limit > 0.0) it.value / it.limit else Double.POSITIVE_INFINITY
             }
         } ?: 0.0
@@ -3998,6 +4008,20 @@ class CalculatorEngine @Inject constructor(
             }
         )
 
+        // The minimum steel the engine applied, with every rule it carried and the one that governed: a
+        // statement, not a check, so it prints as INFO on the page and in the report. Empty for a code whose
+        // minimum steel has not been read against its printed code, and then no step is printed at all.
+        val minSteelStep = if (res.minSteelStatements.isEmpty()) emptyList() else listOf(
+            CalculationStep(
+                stepNumber = steps.size + 1, title = "Minimum Steel",
+                formula = "Stem: greater of the 6-5-2-2 minima on Ac and 4-2-1-2-4-c Eq (4-9) on b x d. Toe and heel: greater of the 6-7-1-1 item 2 minima on Ac and Eq (4-9) on b x d",
+                formulaWithValues = res.minSteelStatements.joinToString(" "),
+                result = "The greater of the rules carried governs each element", unit = "mm\u00B2/m",
+                codeReference = "ECP 203-2025 6-5-2-2, Table (6-14), 6-5-2-2-1, 6-7-1-1 item 2, 4-2-1-2-4-c Eq (4-9)",
+                status = StepStatus.INFO
+            )
+        )
+
         return RetainingWallResult(
             height = height, stemThickness = stemBaseThick * 1000.0, baseWidth = baseWidth * 1000.0,
             stemTopThicknessMm = stemTopThick * 1000.0, baseThicknessMm = baseThick * 1000.0,
@@ -4011,7 +4035,9 @@ class CalculatorEngine @Inject constructor(
             utilizationRatio = utilisation, ka = ka, soilDensity = soilDensity,
             maxBearingPressure = res.maxBearingPressure, minBearingPressure = res.minBearingPressure,
             bearingFS = res.bearingFS, muStem = res.stemMoment, fcu = fcu, fy = fy,
-            calculationSteps = steps,
+            calculationSteps = steps + minSteelStep,
+            codeNotes = res.codeNotes,
+            minSteelStatements = res.minSteelStatements,
             // Earth-contact cover of each engine (ECPRetainingWall 50 mm; ACI and SBC 75 mm).
             coverMm = if (code == DesignCode.ECP) 50.0 else 75.0,
             heelReinforcement = heelBar,

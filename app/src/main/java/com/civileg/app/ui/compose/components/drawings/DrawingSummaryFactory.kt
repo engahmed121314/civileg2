@@ -151,7 +151,9 @@ fun retainingWallDrawingSummary(result: CalculatorEngine.RetainingWallResult): D
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
-        codeNotes = listOf(if (result.steelIsDesigned) "Steel weight sums the designed stem main bars, per m run; the bar schedule totals the whole wall." else "Steel weight is an indicative ratio x concrete volume, not designed bars."),
+        // The engine's own notes follow the steel sentence. This factory used to replace them, so the minimum
+        // steel the engine applied (with the clause that governed it) was written and printed nowhere.
+        codeNotes = listOf(if (result.steelIsDesigned) "Steel weight sums the designed stem main bars, per m run; the bar schedule totals the whole wall." else "Steel weight is an indicative ratio x concrete volume, not designed bars.") + result.codeNotes,
         designCodeLabel = result.code.version
     )
 
