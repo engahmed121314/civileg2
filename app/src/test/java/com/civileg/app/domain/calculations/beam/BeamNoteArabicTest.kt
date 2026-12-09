@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.beam
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -70,7 +71,7 @@ class BeamNoteArabicTest {
         val shown = BeamNoteArabic.notes(
             listOf(
                 "ECP 203: Section 4-2-1 (clause not verified)",
-                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-ج item 1: Eq 4-9 on b x d, the percentage floor on the gross area Ac = b x h"
+                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-ج item 1: Eq 4-9 on b x d, the percentage floor on the gross area Ac = b x h"
             )
         )
         assertEquals(1, shown.size)
@@ -135,5 +136,28 @@ class BeamNoteArabicTest {
             assertNotNull("no Arabic for: " + r, ar)
             assertNotEquals("still English: " + r, r, ar)
         }
+    }
+
+    /**
+     * The minimum-steel note must cite the clause the print numbers.
+     *
+     * The minimum-reinforcement heading and the biaxial-bending heading sit side by side and
+     * differ only in the dot position of the last letter: 4-2-1-2-خ is sections in double bending,
+     * and 4-2-1-2-ج is the minimum reinforcement of sections in flexure. The note belongs to the
+     * second, read as ج, one dot below and none above, on the page image of the 2025 sixth-update
+     * scan. Where that page is, the scan's sha256 and the resolution it was read at are recorded in
+     * docs/CLAUSE_LOG.md row MS-01: page locators are not written in code, by the owner's rule.
+     */
+    @Test
+    fun `the minimum-steel note cites 4-2-1-2-ج, the minimum-reinforcement heading`() {
+        val english = "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-ج item 1: Eq 4-9 on b x d, " +
+            "the percentage floor on the gross area Ac = b x h"
+        val arabic = BeamNoteArabic.note(english)
+        assertNotNull("the minimum-steel note is not worded", arabic)
+        val note = arabic!!
+        assertTrue("names the minimum-reinforcement clause: " + note, note.contains("4-2-1-2-ج"))
+        assertFalse("names the biaxial-bending heading instead: " + note, note.contains("4-2-1-2-خ"))
+        assertFalse("carries the old five-segment string: " + note, note.contains("4-2-1-2-4-ح"))
+        assertTrue("keeps the equation number: " + note, note.contains("4-9"))
     }
 }

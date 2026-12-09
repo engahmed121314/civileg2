@@ -58,7 +58,7 @@ object BeamNoteArabic {
                 "والمقاومة عند أقصى نسبة تسليح مسموحة في كارت الانحناء"
         }
         if (text.startsWith("Minimum reinforcement applied per ECP 203-2025")) {
-            return "طُبِّق أقل حديد وفق ECP 203-2025 البند 4-2-1-2-4-ج فقرة 1: معادلة 4-9 على b×d، " +
+            return "طُبِّق أقل حديد وفق ECP 203-2025 البند 4-2-1-2-ج فقرة 1: معادلة 4-9 على b×d، " +
                 "وأرضية النسبة المئوية على مساحة القطاع الخرساني الفعلي Ac = b×h"
         }
         MIN_APPLIED.matchEntire(text)?.let { m ->
