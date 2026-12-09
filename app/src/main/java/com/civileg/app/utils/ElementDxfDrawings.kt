@@ -102,8 +102,12 @@ object ElementDxfDrawings {
         supportType: com.civileg.app.domain.calculations.utils.CalculatorEngine.SupportType = com.civileg.app.domain.calculations.utils.CalculatorEngine.SupportType.HINGED_HINGED,
         /** Stirrup legs from the design (2 = one closed stirrup; more adds straight internal legs in the section). */
         stirrupLegs: Int = 2,
-        /** The design code the page selected ("ECP", "SBC" or "ACI"). Only ECP engages the cube-fcu lap path here; anything else keeps the unchanged no-lap output. */
-        code: String = "SBC",
+        /**
+         * The code this member was designed under, from the design record ("ECP", "SBC" or "ACI"), never inferred from a
+         * strength input and never defaulted: a caller that has no code passes "" and the sheet says so. Only ECP
+         * engages the cube-fcu lap path here; anything else keeps the unchanged no-lap output.
+         */
+        code: String,
         /** Bent-up bars placed by code rules (mark 5); null or a non-designed result draws none. */
         bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null
     ): DxfDrawable = DxfDrawable { ex ->
@@ -754,6 +758,12 @@ object ElementDxfDrawings {
         fcuMpa: Double = 0.0,
         /** Cylinder strength f'c entered on SBC/ACI, used for lap lengths. 0.0 (ECP) = no lap lengths computed: no cube-to-cylinder factor is applied. */
         fcCylMpa: Double = 0.0,
+        /**
+         * The code this slab was designed under, from the design record ("ECP", "SBC" or "ACI"); required, and not
+         * inferred from [fcCylMpa], which is a strength input and not a code. "" = the record carries no code, and the
+         * sheet then applies no code's lap or stock-split rule and says so.
+         */
+        code: String,
         topDiaMm: Double = 0.0,
         topSpacingMm: Double = 0.0,
         sbcMinSteelNote: Boolean = true,
@@ -849,9 +859,10 @@ object ElementDxfDrawings {
         if (slabPlan != null && slabGroups != null && slabCtx != null) {
             shapes += scheduledShapes(slabPlan, slabGroups, slabCtx, mapOf("1" to spM, "2" to spS, "3" to topSpacingMm, "4" to topSpacingMm))
         } else {
-            // ECP pages pass cube fcu with fcCylMpa = 0 (see the fcCylMpa doc): the ECP path splits bars longer than
-            // the 12 m stock with ECP lap splices and prints the segment line; the f'c path (SBC/ACI) is unchanged.
-            val slabCode = if (fcCylMpa <= 0.0) "ECP" else "SBC"
+            // The code is the one the design record carries. It used to be read off fcCylMpa - 0 meant ECP and any
+            // strength meant SBC - which put an SBC rule on an ECP member whenever a caller passed a strength, and put
+            // ECP lap splices on an SBC member whenever a record carried no cylinder strength.
+            val slabCode = code
             val wire1 = Detailing.ecpStockWire(slabCode, "1", lenMain, mainDiaMm, fyMpa, fcuMpa, false)
             val wire2 = Detailing.ecpStockWire(slabCode, "2", lenSec, sec, fyMpa, fcuMpa, false)
             shapes += BarShape("1", listOf(0.0 to 0.0, lenMain to 0.0), mainDiaMm, spM, nMain, cutMm = wire1.first?.totalCutMm ?: Detailing.withLaps(lenMain, mainDiaMm, fyMpa, fcCylMpa, false).first, stock = wire1.first, basis = listOfNotNull(wire1.second))
@@ -867,10 +878,16 @@ object ElementDxfDrawings {
         }
         barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
         val slabNotes = ArrayList<String>()
+        if (code.isBlank()) {
+            slabNotes += "DESIGN CODE NOT RECORDED: this drawing carries no code, so it applies no code's lap or " +
+                "stock-split rule and cites none. The design's code was not carried into this sheet."
+        }
         // The helper's schedule notes (citation, stock, splices, cranks) go on the sheet with the schedule.
         if (slabPlan != null) slabNotes += slabPlan.notes
         // The SBC ratio is not the ECP ratio; for ECP the minimum is checked by the calc (ECP 203-2025 6-2-1-2-3), not restated here.
-        if (sbcMinSteelNote && fyMpa > 0.0) {
+        // The minimum-steel note cites SBC tables, so it prints only when the record names a code: a record with no
+        // code gets no code's rule, not even as a note.
+        if (sbcMinSteelNote && fyMpa > 0.0 && code.isNotBlank()) {
             val reqM = Detailing.minRatio(fyMpa) * 1000.0 * thicknessMm
             val provMain = Math.PI * mainDiaMm * mainDiaMm / 4.0 * 1000.0 / mainSpacingMm
             val provSec = Math.PI * secDiaMm * secDiaMm / 4.0 * 1000.0 / secSpacingMm
@@ -965,7 +982,8 @@ object ElementDxfDrawings {
         columnDepthMm: Double,
         fyMpa: Double = 0.0,
         fcuMpa: Double = 0.0,
-        code: String = "SBC",
+        /** The code this footing was designed under, from the design record; required, never inferred, "" = not recorded. */
+        code: String,
         reviewNotes: List<String> = emptyList(),
         column: ColumnStarterData? = null,
         /** Uniform soil pressure from the calc, kPa; > 0 draws the pressure diagram under the section. 0 = not drawn. */
@@ -989,7 +1007,9 @@ object ElementDxfDrawings {
         val dowelsOk = cdat.dowelsDefined && colW > 0.0 && colD > 0.0
         val tiesOk = cdat.tiesDefined && colW > 0.0 && colD > 0.0
         // Compression lap, SBC 304-CR-2018 25.5.5.1(a), valid for fy up to 420 MPa only; no lap value is invented otherwise.
-        val lapMm: Double? = if (dowelsOk && code != "ECP" && fyMpa > 0.0 && fyMpa <= 420.0) Detailing.lsc(cdat.barDiaMm, fyMpa) else null
+        // The compression lap is an SBC rule, so it needs the record to name a code: a record with no code gets no
+        // lap rather than an SBC one. ACI is evaluated from the SBC text here and its review notes say so.
+        val lapMm: Double? = if (dowelsOk && code.isNotBlank() && code != "ECP" && fyMpa > 0.0 && fyMpa <= 420.0) Detailing.lsc(cdat.barDiaMm, fyMpa) else null
         val stub = if (lapMm != null) maxOf(600.0, lapMm + 300.0) else 600.0
         val planY = thicknessMm + stub + 1900.0
         // Enlarged starter detail (same numbers, drawn at kd times the section scale) sits in a band above the plan.
@@ -1114,7 +1134,7 @@ object ElementDxfDrawings {
             ex.addText(0.0, ly, if (dowelsOk) "DOWELS: ${cdat.barCount} Ø${fmt(cdat.barDiaMm)} (FROM COLUMN DATA)" else "DOWELS: NOT DEFINED (NO COLUMN BAR DATA)", r * 0.7, "TEXT")
             ex.addText(0.0, ly - 100.0, if (tiesOk) "TIES: Ø${fmt(cdat.tieDiaMm)} @ ${fmt(cdat.tieSpacingMm)} THROUGH THE FOOTING DEPTH" else "TIES: NOT DEFINED (NO COLUMN TIE DATA)", r * 0.7, "TEXT")
             ex.addText(0.0, ly - 200.0, if (cdat.heightDefined) "COLUMN HEIGHT Hc = ${fmt(cdat.columnHeightMm)} (STUB SHOWN BROKEN)" else "COLUMN HEIGHT: NOT DEFINED", r * 0.7, "TEXT")
-            if (dowelsOk && lapMm == null) ex.addText(0.0, ly - 300.0, "DOWEL LAP: NOT DEFINED (" + (if (code == "ECP") "NO ECP LAP VALUE CITED" else "SBC 25.5.5.1(a) COVERS fy <= 420 MPa") + ")", r * 0.7, "TEXT")
+            if (dowelsOk && lapMm == null) ex.addText(0.0, ly - 300.0, "DOWEL LAP: NOT DEFINED (" + (if (code.isBlank()) "NO DESIGN CODE ON THE RECORD" else if (code == "ECP") "NO ECP LAP VALUE CITED" else "SBC 25.5.5.1(a) COVERS fy <= 420 MPa") + ")", r * 0.7, "TEXT")
             if (cdat.heightDefined) {
                 // break marks across the stub top
                 val by0 = thicknessMm + stub
@@ -1218,6 +1238,9 @@ object ElementDxfDrawings {
         val clear = sp - barDiaMm
         val avail1 = (widthMm - colW) / 2.0 - coverMm
         val avail2 = (lengthMm - colD) / 2.0 - coverMm
+        if (code.isBlank()) {
+            anchorNotes += "DESIGN CODE NOT RECORDED: this drawing carries no code, so it applies no code's lap rule and cites none. The design's code was not carried into this sheet."
+        }
         if (code == "ECP") {
             // ECP 203-2025 Eq 4-9: mu_min = 0.225*sqrt(fcu)/fy, >= 1.1/fy, >= 0.15% (fcu <= 30).
             val muMin = maxOf(0.225 * kotlin.math.sqrt(fcuMpa) / fyMpa, 1.1 / fyMpa, 0.0015)
@@ -1638,8 +1661,8 @@ object ElementDxfDrawings {
         fyMpa: Double = 0.0,
         /** Cube strength fcu in MPa (ECP pages). */
         fcuMpa: Double = 0.0,
-        /** Selected design code; "ECP" + [fyMpa] > 0 + [fcuMpa] > 0 engages the ECP stock-split laps. Any other value keeps the sheet unchanged. */
-        code: String = "SBC"
+        /** The code this element was designed under, from the design record; required, never inferred, "" = not recorded. "ECP" + [fyMpa] > 0 + [fcuMpa] > 0 engages the ECP stock-split laps. */
+        code: String
     ): DxfDrawable = DxfDrawable { ex ->
         require(lengthMm > 0 && widthMm > 0 && thicknessMm > 0)
         // An ECP sheet without the real fy/fcu would silently skip the stock-split laps: refuse, never draw it quietly.
@@ -3474,8 +3497,8 @@ object ElementDxfDrawings {
         fyMpa: Double = 0.0,
         /** Cube strength fcu in MPa (ECP pages). */
         fcuMpa: Double = 0.0,
-        /** Selected design code; "ECP" + [fyMpa] > 0 + [fcuMpa] > 0 engages the ECP stock-split laps. Any other value keeps the sheet unchanged. */
-        code: String = "SBC"
+        /** The code this element was designed under, from the design record; required, never inferred, "" = not recorded. "ECP" + [fyMpa] > 0 + [fcuMpa] > 0 engages the ECP stock-split laps. */
+        code: String
     ): DxfDrawable = DxfDrawable { ex ->
         val c = coverMm
         val x1 = col1DepthMm / 2.0
