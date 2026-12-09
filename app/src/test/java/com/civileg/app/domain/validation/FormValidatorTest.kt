@@ -26,7 +26,9 @@ class FormValidatorTest {
     }
 
     @Test fun nanInfinityHexSuffixAndGarbageAreRejected() {
-        for (bad in listOf("NaN", "Infinity", "-Infinity", "1e999", "0x1p3", "5d", "5f", "1,000.5", "abc", "1..2", "--1", "1 2")) {
+        // "1,000.5" is not in this list: a comma groups thousands in threes, so it is one thousand point five
+        // and the grouping test below asserts it. Every entry here is malformed whatever the comma rule is.
+        for (bad in listOf("NaN", "Infinity", "-Infinity", "1e999", "0x1p3", "5d", "5f", "abc", "1..2", "--1", "1 2")) {
             val r = FormValidator.validate(listOf(spec("a", bad, FieldKind.FINITE)))
             assertEquals("input '$bad'", IssueCode.NOT_A_NUMBER, r.issues.single().code)
         }

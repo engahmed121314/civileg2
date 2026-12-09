@@ -17,7 +17,9 @@ class AdvancedDesignInputParsingTest {
     }
 
     @Test fun rejectsNonFiniteAndGarbage() {
-        for (bad in listOf("NaN", "Infinity", "-Infinity", "", "abc", "1,5", "2,5", "2.5f", "1d", "1e5", "1.250,5", "1,25.0", "1,2500")) {
+        // "1e5" is not in this list: exponent notation is part of the accepted grammar now (1e5 is 100000, and
+        // 1.5e3 is 1500 in the form validator's own test). Overflow like 1e999 stays out, because it is not finite.
+        for (bad in listOf("NaN", "Infinity", "-Infinity", "", "abc", "1,5", "2,5", "2.5f", "1d", "1.250,5", "1,25.0", "1,2500")) {
             try { bad.num("x"); fail("accepted '$bad'") } catch (_: IllegalArgumentException) {}
         }
     }
