@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.utils
 import com.civileg.app.domain.entities.CalculationStep
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.StepStatus
+import io.mockk.mockk
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -15,7 +16,7 @@ import org.junit.Test
  */
 class CalculationStepNotRunTest {
 
-    private val engine = CalculatorEngine()
+    private val engine = CalculatorEngine(mockk(relaxed = true))
 
     private fun step(status: StepStatus, notAssessed: Boolean) = CalculationStep(
         stepNumber = 1,
