@@ -91,14 +91,16 @@ class CalculatorEngine @Inject constructor(
             get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
 
         /**
-         * Types [designSlab] actually implements on the slabs page. Flat slab and post-tensioned
-         * slab are not among them: each has its own page and engine, and the solid path here never
-         * read the column size, the drop panel thickness or the prestress force entered for them.
+         * Types [designSlab] actually implements on the slabs page. Flat slab, post-tensioned slab and
+         * waffle slab are not among them: each has its own page and engine. The solid path here never
+         * read the column size, the drop panel thickness or the prestress force entered for them, and
+         * the waffle path here assumed the rib height, the topping, the cover, the span basis and the
+         * support case instead of asking for them.
          */
         val designedBySlabEngine: Boolean
             get() = when (this) {
-                SOLID, HOLLOW_BLOCK, WAFFLE -> true
-                FLAT, POST_TENSION -> false
+                SOLID, HOLLOW_BLOCK -> true
+                FLAT, POST_TENSION, WAFFLE -> false
             }
     }
 
@@ -2468,6 +2470,7 @@ class CalculatorEngine @Inject constructor(
             "Slab type '${type.displayNameEn}' is not designed on this page" + when (type) {
                 SlabType.FLAT -> ": use the Flat Slab page. The column size and the drop panel thickness entered here are not used by this engine."
                 SlabType.POST_TENSION -> ": use the Post-Tensioned page. The prestress force entered here is not used by this engine."
+                SlabType.WAFFLE -> ": use the Waffle Slab page. This page assumed the rib height, the topping thickness, the clear cover, the span basis and the support case, and printed a sheet for a section instead of the waffle review sheet."
                 else -> ""
             }
         }
@@ -2544,57 +2547,12 @@ class CalculatorEngine @Inject constructor(
                 )
             }
 
-            if (type == SlabType.WAFFLE) {
-                val waffleDesign = CalculationFactory.getWaffleSlabDesign(domainCode)
-
-                val waffleInput = WaffleSlabDesign.WaffleSlabInput(
-                    lx = lx * 1000.0,
-                    ly = ly * 1000.0,
-                    ribSpacing = ribSpacing,
-                    ribWidth = ribWidth,
-                    ribHeight = ts - 50.0,
-                    toppingThickness = 50.0,
-                    solidHeadSize = columnSize.coerceAtLeast(400.0),
-                    columnWidth = columnSize,
-                    columnDepth = columnSize,
-                    fcu = fcu,
-                    fy = fy,
-                    liveLoad = liveLoad,
-                    deadLoad = deadLoad,
-                    designCode = domainCode,
-                    supportCase = WaffleSlabDesign.SupportCase.ON_COLUMNS
-                )
-
-                val waffleResult = waffleDesign.design(waffleInput)
-
-                val concreteVol = waffleResult.concreteVolume
-                val steelW = waffleResult.steelWeight
-                val costVal = 0.0
-                val barSpacing = 0.0
-                val barDiameter = 0
-
-                return SlabResult(
-                    type = type,
-                    thickness = ts,
-                    isSafe = waffleResult.isSafe,
-                    code = code,
-                    reinforcementMain = ReinforcementBar(
-                        spacing = barSpacing,
-                        diameter = barDiameter,
-                        weightKg = steelW
-                    ),
-                    momentX = 0.0,
-                    utilizationRatio = waffleResult.utilizationRatio,
-                    concreteVolume = concreteVol,
-                    steelWeight = steelW,
-                    cost = costVal,
-                    serviceabilityAssessed = false,
-                    warnings = waffleResult.warnings,
-                    safetyChecks = waffleResult.safetyChecks.map {
-                        DesignSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, direction = it.direction)
-                    }
-                )
-            }
+            // The waffle type used to be designed here. It built a WaffleSlabInput from a subset of the
+            // inputs the waffle page collects and squeezed the result into a SlabResult whose bar fields
+            // are empty (spacing 0.0, diameter 0), so the card printed a reinforcement line of zero
+            // diameter at zero spacing under a waffle heading, and the page's PDF drew a bare section.
+            // It is deleted rather than kept: the waffle page designs the same member with every input
+            // this branch assumed, and prints the review sheet for it.
 
             // ── Solid slab → delegate to the code-specific SlabDesign engine (P0-2) ──
             // The previous inline path applied ECP's 1.4D+1.6L load factors and an ECP-style

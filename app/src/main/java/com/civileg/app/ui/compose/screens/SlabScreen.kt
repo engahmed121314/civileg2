@@ -119,7 +119,6 @@ fun SlabScreen(
 
     var ribWidth by remember { mutableStateOf("100") }
     var ribSpacing by remember { mutableStateOf("500") }
-    var ribSpacingY by remember { mutableStateOf("500") }
 
     val form = rememberFormValidationState()
     val listState = rememberLazyListState()
@@ -459,29 +458,6 @@ fun SlabScreen(
                 }
             }
 
-            if (selectedType == CalculatorEngine.SlabType.WAFFLE) {
-                reg()
-                item {
-                    SectionHeader(stringResource(R.string.slab_waffle_dims), R.drawable.ic_slab)
-                }
-                reg("ribWidth", "ribSpacing")
-                item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ValidatedNumberField(form, "ribWidth", ribWidth, stringResource(R.string.slab_rib_width_mm), { ribWidth = it; touch("ribWidth") }, Modifier.weight(1f))
-                        ValidatedNumberField(form, "ribSpacing", ribSpacing, stringResource(R.string.slab_waffle_spacing_x_mm), { ribSpacing = it; touch("ribSpacing") }, Modifier.weight(1f))
-                    }
-                }
-                reg("ribSpacingY")
-                item {
-                    ValidatedNumberField(form, "ribSpacingY", ribSpacingY, stringResource(R.string.slab_waffle_spacing_y_mm), { ribSpacingY = it; touch("ribSpacingY") }, Modifier.fillMaxWidth())
-                }
-                reg("columnSize")
-                item {
-                    // WAFFLE solid head uses the column size; it used to be an unseen 400 mm default.
-                    ValidatedNumberField(form, "columnSize", columnSize, stringResource(R.string.slab_column_width_mm), { columnSize = it; touch("columnSize") }, Modifier.fillMaxWidth())
-                }
-            }
-
             reg()
             item {
                 FormErrorSummary(form)
@@ -494,7 +470,6 @@ fun SlabScreen(
                                 CalculatorEngine.SlabType.FLAT -> { add("flat"); add("openings") }
                                 CalculatorEngine.SlabType.POST_TENSION -> { add("pt"); add("openings") }
                                 CalculatorEngine.SlabType.HOLLOW_BLOCK -> add("rib")
-                                CalculatorEngine.SlabType.WAFFLE -> { add("rib"); add("waffle") }
                                 else -> {}
                             }
                         }
@@ -516,9 +491,7 @@ fun SlabScreen(
                                 FieldSpec("dropPanelThickness", dropPanelThickness, FieldKind.NON_NEGATIVE, group = "flat"),
                                 FieldSpec("prestressForce", prestressForce, FieldKind.NON_NEGATIVE, group = "pt"),
                                 FieldSpec("ribWidth", ribWidth, FieldKind.POSITIVE, group = "rib"),
-                                FieldSpec("ribSpacing", ribSpacing, FieldKind.POSITIVE, group = "rib"),
-                                FieldSpec("ribSpacingY", ribSpacingY, FieldKind.POSITIVE, group = "waffle"),
-                                FieldSpec("columnSize", columnSize, FieldKind.POSITIVE, group = "waffle")
+                                FieldSpec("ribSpacing", ribSpacing, FieldKind.POSITIVE, group = "rib")
                             ) + listOfNotNull(
                                 // Optional: validated only when something is typed.
                                 if (priceConcrete.isNotBlank()) FieldSpec("priceConcrete", priceConcrete, FieldKind.POSITIVE) else null,
