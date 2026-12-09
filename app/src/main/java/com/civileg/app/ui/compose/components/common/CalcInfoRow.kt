@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -111,6 +112,50 @@ fun ExclamationMark(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
             )
+        }
+    }
+}
+
+/**
+ * A heading with the sentence behind its own exclamation mark.
+ *
+ * CalcInfoRow puts the mark on a value, which is where it belongs when the sentence explains one
+ * number. A table, a block or a chart has no value to hang it on, so the mark goes on the heading
+ * that names it and the reader who wants the why taps there. Same mark, same behaviour, one
+ * heading instead of a value.
+ */
+@Composable
+fun NoteHeader(
+    title: String,
+    note: String?,
+    modifier: Modifier = Modifier,
+    titleStyle: TextStyle = MaterialTheme.typography.titleSmall,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    titleWeight: FontWeight? = FontWeight.Bold
+) {
+    var open by rememberSaveable(title, note) { mutableStateOf(false) }
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AppText(
+                text = title,
+                style = titleStyle,
+                fontWeight = titleWeight,
+                color = titleColor,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            if (note != null) {
+                ExclamationMark(open = open, onClick = { open = !open })
+            }
+        }
+        if (note != null) {
+            AnimatedVisibility(visible = open) {
+                AppText(
+                    text = note,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)
+                )
+            }
         }
     }
 }
