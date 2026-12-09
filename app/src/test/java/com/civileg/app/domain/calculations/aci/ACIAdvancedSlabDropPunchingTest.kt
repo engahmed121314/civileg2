@@ -33,6 +33,8 @@ class ACIAdvancedSlabDropPunchingTest {
         assertEquals(2896.0, p.criticalPerimeter, 1e-6)     // 4(400 + 324), not 4(2000 + 324) = 9296
         assertEquals(695.326, p.appliedShear, 0.01)
         assertEquals(1516.92, p.shearCapacity, 0.1)
+        // utilization = vu / (0.75 vc) = (695.326 / 1516.92) / 0.75 = 0.6112: the capacity on the
+        // line above is the nominal vc bo d, and the ratio divides by the reduced phi vc (22.5.5.1)
         assertEquals(0.6112, p.utilizationRatio, 1e-3)
         assertTrue(p.isSafe)
     }
@@ -60,6 +62,7 @@ class ACIAdvancedSlabDropPunchingTest {
         assertEquals(5496.0, p.criticalPerimeter, 1e-6)      // 4(1200 + 174)
         assertEquals(668.598, p.appliedShear, 0.01)
         assertEquals(1270.12, p.shearCapacity, 0.1)
+        // utilization = (668.598 / 1270.12) / 0.75 = 0.7019, same phi Vc comparison as above
         assertEquals(0.7019, p.utilizationRatio, 1e-3)
         assertTrue(p.warnings.any { it.startsWith("Governing section: outside the drop") })
     }

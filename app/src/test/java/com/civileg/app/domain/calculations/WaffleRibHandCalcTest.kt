@@ -37,7 +37,13 @@ class WaffleRibHandCalcTest {
         assertFalse(r.isSafe)
         // Inside the limit (h 250 mm) the capacity exists: Vc = 0.16 sqrt(20) x 150 x d / 1000 with d the design depth.
         val inside = ECPWaffleSlabDesign().designRib(30.0, 400.0, 150.0, 250.0, 600.0, 6000.0, 10.0, LoadCombination.DEAD_LIVE)
-        assertEquals(0.16 * Math.sqrt(20.0) * 150.0 * inside.ribEffectiveDepthMm / 1000.0, inside.shearReinforcement.concreteShearCapacity, 0.01)
+        // q_cu is Eq 4-29's 0.16 sqrt(fcu/1.5) = 0.16 x sqrt(20) = 0.7155 MPa, not the 0.24 that Eq 4-39 puts on
+        // the share a bent-up bar may carry. The capacity over b d has to give that stress back, which is what
+        // catches a 0.24 written in place of the 0.16. d itself is the engine's number, so the bound below is what
+        // keeps this from being the formula copied out of the engine.
+        assertEquals(0.7155, inside.shearReinforcement.concreteShearCapacity * 1000.0 / (150.0 * inside.ribEffectiveDepthMm), 1e-3)
+        assertTrue("rib design depth ${inside.ribEffectiveDepthMm} mm for a 250 mm rib",
+            inside.ribEffectiveDepthMm in 180.0..240.0)
         assertEquals(18.0, inside.shearDemandKn, 0.01)
     }
 

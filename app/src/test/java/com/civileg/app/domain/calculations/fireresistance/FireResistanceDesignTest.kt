@@ -208,8 +208,15 @@ class FireResistanceDesignTest {
     @Test
     fun reducedStrengthsFollowTemperatureFactors() {
         val result = FireResistanceDesign.design(input())
-        assertEquals(30.0 * result.concreteStrengthFactor, result.reducedConcreteStrengthMPa, 1e-9)
-        assertEquals(420.0 * result.steelStrengthFactor, result.reducedSteelStrengthMPa, 1e-9)
+        // 60 min on the ISO 834 curve is 945.34 C, pinned above. The concrete table interpolated between
+        // 900 C (0.08) and 1000 C (0.04) gives 0.08 - 0.4534 x 0.04 = 0.061864, so 30 x that = 1.856 MPa; the
+        // steel table between 900 C (0.06) and 1000 C (0.04) gives 0.050932, so 420 x that = 21.391 MPa. The two
+        // factor tables carry no printed clause reference in the source, so this pins the tables as written.
+        assertEquals(1.8559, result.reducedConcreteStrengthMPa, 1e-3)
+        assertEquals(21.3914, result.reducedSteelStrengthMPa, 1e-3)
+        // The knots themselves, where nothing is interpolated.
+        assertEquals(2.4, 30.0 * FireResistanceDesign.concreteStrengthFactor(900.0), 1e-9)
+        assertEquals(25.2, 420.0 * FireResistanceDesign.steelStrengthFactor(900.0), 1e-9)
         assertTrue(result.reducedConcreteStrengthMPa < 30.0)
         assertTrue(result.reducedSteelStrengthMPa < 420.0)
         assertTrue(result.reducedCapacityIndex in 0.0..1.0)

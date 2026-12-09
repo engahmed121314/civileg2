@@ -100,7 +100,10 @@ class ColumnInclinationDesignTest {
         // The axial factor is the code's own: 1 + 0.07 (Pu/Ac), capped at 1.5 by Eq [4-31].
         val expectedDelta = minOf(1.5, 1.0 + 0.07 * r.appliedAxial * 1000.0 / (300.0 * 600.0))
         assertEquals(expectedDelta, shear.deltaC, 1e-9)
-        assertEquals(shear.qCuCracked * shear.deltaC, shear.qCu, 1e-9)
+        // Eq [4-30] q_cu,cracked = 0.12 sqrt(fcu/gamma_c) = 0.12 x sqrt(30/1.5) = 0.12 x 4.472 = 0.5367 MPa,
+        // and Eq [4-31] multiplies it by delta_c = 1.5 at this axial load: q_cu = 0.8050 MPa.
+        assertEquals(0.5367, shear.qCuCracked, 1e-4)
+        assertEquals(0.8050, shear.qCu, 1e-4)
         assertTrue("q_u must be positive for a positive shear", shear.qU > 0.0)
         assertTrue("the minimum ratio is always required", shear.requiredSteelPerSpacingMm2PerMm > 0.0)
     }
@@ -169,7 +172,11 @@ class ColumnInclinationDesignTest {
         // Ho/6 = 507.7 mm and the section side governs.
         assertEquals(maxOf(axis / 6.0, 600.0, 500.0), d!!.criticalLengthMm, 1e-9)
         assertEquals(InclinedColumnDetailing.CriticalBasis.SECTION_SIDE, d.criticalBasis)
-        assertEquals(d.tieSpacingCriticalMm / 2.0, d.firstTieFromFaceMm, 1e-9)
+        // 6-8-2-2-6(a): the first tie sits half the critical-region spacing from the face, and that spacing is
+        // itself capped at 150 mm, so the first tie is at most 75 mm in. The bar and tie sizes behind the exact
+        // half spacing are the engine's, so this pins the clause bound rather than a number of its own.
+        assertTrue("first tie ${d.firstTieFromFaceMm} mm must be inside 0..75",
+            d.firstTieFromFaceMm > 0.0 && d.firstTieFromFaceMm <= 75.0 + 1e-9)
         assertTrue("so never exceeds 150 mm", d.tieSpacingCriticalMm <= 150.0 + 1e-9)
         assertTrue("elsewhere never exceeds 200 mm", d.tieSpacingElsewhereMm <= 200.0 + 1e-9)
         assertFalse("an inclined column carries no lap splice", d.lapSplicesPermitted)

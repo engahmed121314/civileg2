@@ -40,7 +40,13 @@ class DetailingStockTest {
         // coverage: segments minus laps x lap = required length
         assertEquals(13000.0, sp.totalCutMm - sp.laps * sp.lapMm, 1e-6)
         assertEquals(1, sp.spliceCentres.size)
-        assertEquals(12000.0 - sp.lapMm / 2.0, sp.spliceCentres[0], 1e-6)
+        // The splice centre sits half a lap back from the stock end: 12000 - 1011.1/2 = 11494.45 mm, from the lap
+        // pinned three assertions up.
+        assertEquals(11494.45, sp.spliceCentres[0], 1e-2)
+        // Two laps put the second centre one stock length further on: 24000 - 1011.1/2 = 23494.45 mm.
+        val twoLaps = ElementDxfDrawings.Detailing.stockSplit(24000.0, 16.0, 400.0, 30.0, 0.0, false)!!
+        assertEquals(2, twoLaps.spliceCentres.size)
+        assertEquals(23494.45, twoLaps.spliceCentres[1], 1e-2)
     }
 
     @Test

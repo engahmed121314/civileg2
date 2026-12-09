@@ -51,7 +51,10 @@ class RetainingWallTankSheetTest {
         val r = CalculatorEngine(mockk(relaxed = true)).designRetainingWall(4.0, 18.0, 30.0, 10.0, 25.0, 400.0, 16, DesignCode.ECP)
         assertEquals(400.0, r.baseThicknessMm, 1e-6)   // max(0.1 H, 0.35 m)
         assertEquals(250.0, r.stemTopThicknessMm, 1e-6)
-        assertEquals(0.3 * r.baseWidth, r.toeLengthMm, 1e-6)
+        // The toe is 30 percent of the base, an app convention for this sheet rather than a clause value, and the
+        // base width itself is the engine's number and is not pinned here.
+        assertEquals(0.3, r.toeLengthMm / r.baseWidth, 1e-9)
+        assertTrue("toe ${r.toeLengthMm} mm inside the base ${r.baseWidth} mm", r.toeLengthMm > 0.0 && r.toeLengthMm < r.baseWidth)
         assertEquals(50.0, r.coverMm, 1e-6)
         assertTrue(r.heelReinforcement != null && r.stemDistribution != null)
     }

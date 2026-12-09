@@ -17,7 +17,7 @@ import org.junit.Test
  *   Ø10: Av = 157.080, s = 157.080 x 313.043 / 453.03 = 108.5 mm, rounded down to 25 mm = 100 mm.
  *   Vu = 120 kN: qu = 0.8 > 0.6532, so stirrups are required (the old 0.24 model said none up to 0.98).
  * ACI / SBC: f'c = 0.8 x 25 = 20, sqrt = 4.47214; Vc = 0.17 x 4.47214 = 0.76026; phi Vc = 0.57020;
- *   qu,max = 0.75 x (0.17 + 0.66) x 4.47214 = 2.78396.
+ *   qu,max = 0.75 x (0.17 + 0.66) x 4.472136 = 2.78390 (sqrt to six places: at 4.47214 the product rounds to 2.78391).
  *   Vu = 300 kN: qu = 2.0; qs = (2.0 - 0.57020)/0.75 = 1.90640;
  *   Ø8: s = 100.531 x 360 / (1.9064 x 300) = 63.3 mm < 75, so Ø10: s = 157.080 x 360 / 571.92 = 98.9 mm, floor to 25 = 75 mm.
  *   Vu = 97.5 kN: qu = 0.65, between phi Vc = 0.5702 and Vc = 0.7603: calculated stirrups, qs = (0.65 - 0.5702)/0.75 = 0.1064.
@@ -35,6 +35,8 @@ class BeamShearCoreTest {
 
     @Test fun ecpHighShearSpacingFollowsTheShear() {
         val r = shear(DesignCode.ECP, 300.0)
+        // vu 300 kN on 300 x 500: qu = 300e3 / (300 x 500) = 2.000 MPa; vs = qu - 0.12 sqrt(fcu/gc)
+        // = 2.000 - 0.12 x sqrt(25/1.5) = 2.000 - 0.489898 = 1.51010 MPa (Eq 4-33, 4-34)
         assertEquals(1.51010, r.vs, 1e-4)
         assertEquals(10, r.stirrupDia)
         assertEquals(100.0, r.spacingSupport, 1e-9)
@@ -48,10 +50,17 @@ class BeamShearCoreTest {
 
     @Test fun aciUsesPhiAndCap() {
         val l = BeamShearCore.limits(DesignCode.ACI, 25.0, 360.0)
+        // vc = 0.17 sqrt(0.8 fcu) = 0.17 x sqrt(20) = 0.76026 MPa (22.5.5.1)
         assertEquals(0.76026, l.concreteStress, 1e-4)
+        // phi Vc = 0.75 x 0.76026 = 0.57020 MPa
         assertEquals(0.57020, l.noStirrupLimit, 1e-4)
-        assertEquals(2.78396, l.quMax, 1e-4)
+        // phi (0.17 + 0.66) sqrt(f'c) = 0.75 x 0.83 x sqrt(20) = 2.7839046320 MPa (22.5.1.2), which is
+        // what BeamShearCore computes for this input (fc = 0.8 x 25 = 20, PHI_SHEAR_ACI = 0.75).
+        // The value pinned here was 2.78396, the miscomputed figure from the doc block above, and it
+        // passed only because 1e-4 is wider than the 5.54e-5 error.
+        assertEquals(2.7839046320, l.quMax, 1e-9)
         val r = shear(DesignCode.ACI, 300.0)
+        // vs = (qu - phi Vc) / phi = (2.000 - 0.57020) / 0.75 = 1.90640 MPa
         assertEquals(1.90640, r.vs, 1e-4)
         assertEquals(10, r.stirrupDia)
         assertEquals(75.0, r.spacingSupport, 1e-9)
@@ -59,6 +68,8 @@ class BeamShearCoreTest {
 
     @Test fun aciBetweenPhiVcAndVcStillGetsCalculatedStirrups() {
         val r = shear(DesignCode.SBC, 97.5)
+        // qu = 97.5e3 / (300 x 500) = 0.650 MPa, above phi Vc 0.57020 and below Vc 0.76026:
+        // vs = (0.650 - 0.57020) / 0.75 = 0.10640 MPa
         assertEquals(0.1064, r.vs, 1e-3)
     }
 

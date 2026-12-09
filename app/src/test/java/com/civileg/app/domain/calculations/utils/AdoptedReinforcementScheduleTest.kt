@@ -15,6 +15,7 @@ class AdoptedReinforcementScheduleTest {
     @Test fun `four adopted bars times two ribs is eight physical bars`() {
         val g = group()
         assertEquals(8, g.totalCount)
+        // four phi 12 bars in the member: 4 x pi x 12^2 / 4 = 4 x 113.097336 = 452.389342 mm2
         assertEquals(452.389342, g.areaPerMemberMm2, 1e-5)
         assertEquals(47.6, g.totalLengthM, 1e-8)
         assertEquals(47.6 * 0.0061654 * 144, g.totalWeightKg, 1e-8)

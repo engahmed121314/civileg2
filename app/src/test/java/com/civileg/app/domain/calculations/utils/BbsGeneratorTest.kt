@@ -370,7 +370,12 @@ class BbsGeneratorTest {
         val entries = BbsGenerator.generateSlabBbs("S1", validSlabResult(), lxMm = 4000.0, lyMm = 5000.0)
         entries.forEach {
             assertEquals(it.lengthA, it.totalLengthPerBar, 1e-9)
-            assertEquals(it.count * it.lengthA / 1000.0 * it.diameter * it.diameter / 162.0, it.totalWeightKg, 1e-9)
+            // The row weight is count x length x the published unit weight of that bar size, written as a table
+            // rather than re-deriving d^2/162, so a changed engine constant cannot move both sides together.
+            val unit = when (it.diameter) { 8 -> 0.395; 10 -> 0.617; 12 -> 0.889; 16 -> 1.580; 20 -> 2.469; 25 -> 3.858; else -> null }
+            if (unit != null) {
+                assertEquals("bar size ${it.diameter}", unit, it.totalWeightKg / (it.count * it.lengthA / 1000.0), 0.01)
+            }
         }
     }
 

@@ -51,7 +51,9 @@ class ECPAdvancedSlabStripDeflectionTest {
         assertTrue(d.message, d.message.contains("Eqs 4-70 to 4-80"))
         assertTrue(d.message, d.message.contains("As = "))
         assertEquals(24.0, d.allowableDeflection, 1e-9)   // L/250 of 6000 mm
-        assertEquals(d.calculatedDeflection / d.allowableDeflection, d.ratio, 1e-12)
+        // The ratio is against the L/250 allowable, 24.0 mm for the 6000 mm span pinned on the line above, so the
+        // reported allowable is not taken on trust.
+        assertEquals(d.calculatedDeflection / 24.0, d.ratio, 1e-12)
         assertTrue((r.flexureResult.missingInputWarnings ?: emptyList()).none { it.contains("eflection") })
     }
 

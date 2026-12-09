@@ -43,11 +43,15 @@ class SeismicVerticalDistributionTest {
         val rows = ACISeismic().distributeSeismicForces(1000.0, weights, heights, fundamentalPeriod = 2.0)
         assertEquals(3, rows.size)
         assertEquals(1.75, rows[0].exponentK, 1e-12)
+        // h^k = 3^1.75 = 6.838521, 6^1.75 = 23.001952, 9^1.75 = 46.765372; sum(w h^k) = 300 x 76.605845
+        // = 22981.753418; F = 1000 x 300 x h^k / 22981.753418 = 89.268922 / 300.263666 / 610.467412 kN
         assertEquals(89.268922, rows[0].lateralForce, 1e-6)
         assertEquals(300.263666, rows[1].lateralForce, 1e-6)
         assertEquals(610.467412, rows[2].lateralForce, 1e-6)
         assertEquals(1000.0, rows[0].storyShear, 1e-6)
+        // 1000 - 89.268922 = 910.731078 kN
         assertEquals(910.731078, rows[1].storyShear, 1e-6)
+        // sum F h = 89.268922 x 3 + 300.263666 x 6 + 610.467412 x 9 = 7563.595471 kN.m
         assertEquals(7563.595471, rows[0].overturningMoment, 1e-6)
         assertTrue(rows[0].exponentBasis.contains("k = 1.75"))
     }
@@ -56,6 +60,7 @@ class SeismicVerticalDistributionTest {
     fun `no period keeps the old numbers and says they are an assumption`() {
         val rows = ACISeismic().distributeSeismicForces(1000.0, weights, heights)
         assertEquals(1.0, rows[0].exponentK, 0.0)
+        // k = 1: sum(w h) = 300 x 18 = 5400; F1 = 1000 x 300 x 3 / 5400 = 166.666667 kN
         assertEquals(166.666667, rows[0].lateralForce, 1e-6)
         assertEquals(500.0, rows[2].lateralForce, 1e-6)
         assertEquals(7000.0, rows[0].overturningMoment, 1e-6)

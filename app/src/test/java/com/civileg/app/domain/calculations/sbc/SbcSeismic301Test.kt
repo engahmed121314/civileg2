@@ -54,7 +54,10 @@ class SbcSeismic301Test {
     @Test fun `analysis period is limited to Cu Ta`() {
         val r = SbcSeismic301.compute(frameInput(analysisT = 3.0))
         assertEquals(1.4, r.cu, 1e-9)
-        assertEquals(1.4 * r.ta, r.t, 1e-9)
+        // Cu Ta = 1.4 x 0.0466 x 15^0.9 = 1.4 x 0.53318 = 0.7465 s, and the 3.0 s entered is above it, so the
+        // cap governs. The other side: an entered 0.6 s is below Cu Ta and is the period the analysis uses.
+        assertEquals(0.7465, r.t, 1e-3)
+        assertEquals(0.6, SbcSeismic301.compute(frameInput(analysisT = 0.6)).t, 1e-9)
         assertTrue(r.periodNote.contains("12.8.2.2"))
     }
 

@@ -26,6 +26,7 @@ class UnitConverterAuditTest {
         assertEquals(1609.344, conv(QuantityType.LENGTH, 1.0, "mi", "m"), 1e-9)
         assertEquals(0.45359237 * 9.80665 / 1000.0, conv(QuantityType.FORCE, 1.0, "lbf", "kN"), 1e-12)
         assertEquals(1000.0, conv(QuantityType.FORCE, 1.0, "MN", "kN"), 1e-9)
+        // 1 psi = 4.4482216152605 N / 0.00064516 m2 = 6894.757293168 Pa
         assertEquals(6894.757293168, conv(QuantityType.STRESS, 1.0, "psi", "Pa"), 1e-6)
         // ksf = 1000 lbf/ft2, tsf = 2 x ksf
         assertEquals(2.0, conv(QuantityType.STRESS, 1.0, "tsf", "ksf"), 1e-12)

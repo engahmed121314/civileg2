@@ -78,8 +78,11 @@ class RetainingWallReportConsistencyTest {
             )
             val flexure = check(r, "Stem Flexure")
             assertEquals("$code: check value = drawn stem steel", r.stemReinforcement.area, flexure.value, 1e-9)
-            assertEquals("$code: pass iff provided >= required",
-                flexure.value >= flexure.limit - 1e-6, flexure.isSafe)
+            // isSafe is derived from value >= limit inside the check, so comparing the two only confirms the
+            // definition. The engine sizes the bars to suit the check, so what can actually go wrong is a row
+            // that passes while drawing less steel than it requires: assert that, and the verdict itself.
+            assertTrue("$code: the drawn bars cover the required steel", flexure.value + 1e-6 >= flexure.limit)
+            assertTrue("$code: the flexure row is reported as passing", flexure.isSafe)
         }
     }
 
@@ -141,7 +144,10 @@ class RetainingWallReportConsistencyTest {
         assertEquals("base bar: 2000 - 2 x 50, never longer than the base", 1900.0, base, 1e-6)
         assertEquals("distribution: 10000 - 2 x 50", 9900.0, bbs.first { it.barMark == "04" }.totalLengthPerBar, 1e-6)
         // weight = count x length x d^2/162
-        assertEquals(vert.count * 4.092 * (16.0 * 16.0 / 162.0), vert.totalWeightKg, 1e-6)
+        // Weight per bar = 4.092 m x 16^2/162 = 6.4666 kg, on the length pinned two assertions up, so the row
+        // total divided by the count must be that number whatever count the schedule chose.
+        assertTrue("the schedule draws at least one vertical bar", vert.count > 0)
+        assertEquals(6.4666, vert.totalWeightKg / vert.count, 1e-4)
     }
 
     @Test

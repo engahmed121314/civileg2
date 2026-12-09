@@ -122,8 +122,15 @@ class ACIStaircaseTest {
     @Test
     fun designStaircase_validInputs_treadsOneLessThanRisers() {
         val result = stair.designStaircase(typicalInput())
-        assertEquals("Treads = Risers - 1 for single flight",
-            result.numberOfRisers - 1, result.numberOfTreads)
+        // Auto layout for a 1.8 m rise over a 3.0 m span, IBC 2R + G = 610: the riser cap R <= 180 needs
+        // n >= 10 and the going floor G >= 250 needs n <= 13, and among those n = 11 gives R = 163.6, G = 300.0,
+        // 2R + G = 627.3, the closest to 610. So 11 risers and 10 treads, not "risers - 1" by construction.
+        assertEquals(11, result.numberOfRisers)
+        assertEquals(10, result.numberOfTreads)
+        // The tight case: a 2.2 m rise leaves n = 13 as the only layout inside both limits (R = 169.2, G = 250.0).
+        val steep = stair.designStaircase(typicalInput(totalRise = 2.2))
+        assertEquals(13, steep.numberOfRisers)
+        assertEquals(12, steep.numberOfTreads)
     }
 
     // ══════════════════════════════════════════════════════════════════════

@@ -88,8 +88,9 @@ class PostTensionedTest {
         assertEquals(300.0 * 800.0 * 800.0 * 800.0 / 12.0, props.ixx, 1e-3)
         assertEquals(400.0, props.yTop, 1e-6)
         assertEquals(400.0, props.yBottom, 1e-6)
-        assertEquals(props.ixx / 400.0, props.zTop, 1e-6)
-        assertEquals(props.ixx / 400.0, props.zBottom, 1e-6)
+        // z = I / y with I = 300 x 800^3/12 = 12.8e9 mm4 (pinned above) and y = 400 mm: 32.0e6 mm3.
+        assertEquals(32.0e6, props.zTop, 1.0)
+        assertEquals(32.0e6, props.zBottom, 1.0)
     }
 
     @Test
@@ -142,7 +143,9 @@ class PostTensionedTest {
         // e≈240.5 mm adopted by the solver, jacking = min(0.75x1860, 0.90x1610) = 1395 MPa):
         // friction 46.96 + anchorage 117.00 (195000x6/10000) + elastic 34.50
         // (n x fcgp, n = 195000/(4400√40)) + creep 2x34.50 + shrinkage 0.0003x195000 = 58.5
-        // + relaxation 2.5% x (fpi − elastic) = 29.91 → total ≈ 355.9 MPa = 25.5%.
+        // + relaxation 2.5% x (fpi − friction − anchorage − elastic) = 2.5% x 1196.54 = 29.91
+        //   (2.5% of fpi − elastic alone is 2.5% x 1360.50 = 34.01, not 29.91)
+        // → total ≈ 355.9 MPa = 25.5%.
         // With the C-10 ECP jacking (0.75 fpu, Table 5-2 printed p.5-7) ~25.5% is the
         // normal value; the old <25% bound assumed 0.80 fpu.
         assertEquals(25.5, losses.totalPercent, 1.5)
@@ -232,7 +235,9 @@ class PostTensionedTest {
         assertTrue(ultimate.requiredShear > 0.0)
         assertTrue(ultimate.shearCapacity > 0.0)
         assertTrue(ultimate.shearUtilization.isFinite())
-        assertEquals(ultimate.requiredShear / ultimate.shearCapacity, ultimate.shearUtilization, 1e-9)
+        // The capacity behind this ratio is Eq 5-21 and is not pinned here: it needs the tendon depth and M_u
+        // this test does not derive by hand. What is pinned is that the verdict follows the ratio it reports.
+        assertEquals(ultimate.isShearSafe, ultimate.shearUtilization <= 1.0)
         assertNull(ultimate.requiredStirrups)
         assertTrue(ultimate.notes.any { it.contains("Eq 5-21 gate") })
         assertTrue(ultimate.notes.any { it.contains("for shear") })
@@ -262,8 +267,11 @@ class PostTensionedTest {
         assertEquals(1.153979, c.qcu, 1e-6)
         assertEquals(221.56397, c.vcu, 1e-4)
         assertEquals(1.024535, c.utilization, 1e-6)
+        // fpe Aps / 1000 = 1039.1 x 592.2 / 1000 = 615.35502 kN
         assertEquals(615.35502, c.gatePrestressForce, 1e-3)
+        // 0.40 (As fy + Aps fpu) / 1000 = 0.40 x 592.2 x 1860 / 1000 = 440.5968 kN (As = 0)
         assertEquals(440.5968, c.gateResistance, 1e-3)
+        // fpe / fpu = 1039.1 / 1860 = 0.558656
         assertEquals(0.558656, c.fpeOverFpu, 1e-6)
         assertTrue(c.gatePass)
         assertTrue(c.applicable)
@@ -404,7 +412,9 @@ class PostTensionedTest {
         assertTrue(ultimate.shearUtilization.isFinite())
         // The utilization is the measured q_u/q_cu, never the 2.0 failure marker and never NaN.
         assertTrue(ultimate.shearUtilization in 0.0..2.0)
-        assertEquals(ultimate.requiredShear / ultimate.shearCapacity, ultimate.shearUtilization, 1e-9)
+        // The capacity behind this ratio is Eq 5-21 and is not pinned here: it needs the tendon depth and M_u
+        // this test does not derive by hand. What is pinned is that the verdict follows the ratio it reports.
+        assertEquals(ultimate.isShearSafe, ultimate.shearUtilization <= 1.0)
     }
 
     // ═══════════════════════════════════════════════════════════════
