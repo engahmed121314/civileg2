@@ -655,7 +655,9 @@ class ECPFooting : FootingDesign {
         }
 
         // 2. السمك الفعال
-        val d = raftThickness - getMinCover() - 10.0
+        // The cover is the code's, from the exposure class: the raft took the app's 50 mm constant before this.
+        val raftCover = coverFor(fcu)
+        val d = raftThickness - raftCover.coverMm - 10.0
 
         // 3. معاملات البلاطة المستمرة (Rigid Method)
         val q_ult = totalLoads / totalArea * 1.5
@@ -707,7 +709,8 @@ class ECPFooting : FootingDesign {
             punchingShearCheck = punchingCheck,
             isSafe = q_max <= soilBearingCapacity && q_min >= 0 && punchingCheck.isSafe,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            coverMm = raftCover.coverMm
         )
     }
 
@@ -756,7 +759,9 @@ class ECPFooting : FootingDesign {
         // 3. السمك الأدنى: max(spacing/3, 400mm)
         val minThickness = max(spacing / 3.0, 400.0)
         val capThickness = ceil(minThickness / 50.0) * 50.0
-        val d = capThickness - getMinCover() - 10.0
+        // The cover is the code's, from the exposure class: the cap took the app's 50 mm constant before this.
+        val capCover = coverFor(fcu)
+        val d = capThickness - capCover.coverMm - 10.0
 
         // 4. فحص قص الاختراق عند العمود
         val colSize = 400.0
@@ -809,11 +814,28 @@ class ECPFooting : FootingDesign {
                 && pileShearStress <= pileShearCap
                 && strutAngle >= 40.0,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            coverMm = capCover.coverMm
         )
     }
 
     // ===================== طرق مساعدة =====================
+    /**
+     * The cover for one design, from the exposure class the page carries.
+     *
+     * The raft and the pile cap took getMinCover()'s 50 mm, which is a number the app chose; the cover is the greater
+     * of Table 2-21 and Table 4-13 for the entered exposure condition, and there is no cover to print without it. The
+     * refusal names what is missing rather than assuming the mildest class.
+     */
+    private fun coverFor(fcu: Double, largestBarMm: Double = 0.0): EcFootingCover {
+        val exposure = exposureClass ?: throw IllegalStateException(
+            "Exposure class not entered. The footing cover is the greater of Table 2-21 (durability, foundations row) " +
+                "and Table 4-13 (absolute minimum), and neither table can be read without the exposure condition. " +
+                "No design is issued and no cover is assumed."
+        )
+        return ECPFootingCover.of(exposure, fcu, largestBarMm)
+    }
+
     override fun getMinFootingThickness(): Double = MIN_THICKNESS
 
     override fun getMinCover(): Double = 50.0
