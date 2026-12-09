@@ -339,11 +339,12 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         // text -> (top, left) in the page's own coordinates. A text seen at two scroll offsets - a sticky
         // header, a column heading repeated down a table - keeps the topmost sighting, which is the one that
         // orders the page.
-        val seen = LinkedHashMap<String, Pair<Float, Float>>()
+        val seen = LinkedHashMap<String, Pair<Float, Float>?>()
         fun sample() {
             for ((t, pos) in positioned()) {
                 val have = seen[t]
-                if (have == null || pos.first < have.first) seen[t] = pos
+                if (pos != null && (have == null || pos.first < have.first)) seen[t] = pos
+                else if (!seen.containsKey(t)) seen[t] = null
             }
         }
         toTop()
@@ -372,15 +373,23 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         // Page order, top to bottom then left to right. A set of strings could not say which value sat under
         // which label, and a page that prints the same label in two places collapsed into one line, so a row
         // could not be cited at all - which is the shape of half the defects this ledger records.
-        val ordered = seen.entries.sortedWith(compareBy({ it.value.first }, { it.value.second }))
+        // A string whose node reported no bounds has no place in page order, so it is listed last, kept and
+        // marked rather than dropped.
+        val ordered = seen.entries.sortedWith(
+            compareBy({ it.value?.first ?: Float.MAX_VALUE }, { it.value?.second ?: Float.MAX_VALUE })
+        )
         lastDump = ordered.joinToString("\n") { it.key }
         write(
             "$name.txt",
             "# one line per distinct string, in page order. top and left are the node's own coordinates in the\n" +
                 "# page, not in the viewport, so the line under a label is the value that label carries.\n" +
+                "# A string whose node reported no bounds is kept and marked bounds=missing, and is listed last:\n" +
+                "# a text that vanished because its node could not be measured makes a page read clean when it is not.\n" +
                 "# A string that contains a newline continues on the following line with no top= prefix.\n" +
                 ordered.joinToString("\n") {
-                    "top=" + it.value.first.toInt() + " left=" + it.value.second.toInt() + " " + it.key
+                    val at = it.value
+                    if (at == null) "bounds=missing " + it.key
+                    else "top=" + at.first.toInt() + " left=" + at.second.toInt() + " " + it.key
                 }
         )
         return lastDump
@@ -390,18 +399,21 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * Every string on screen with where it sits in the page's own coordinates: the scrollable's offset plus the
      * node's top. boundsInRoot is the viewport's frame, so without the offset a card scrolled past and a card not
      * yet reached read as the same position and the dump cannot be put back in order.
+     *
+     * A node that reports no bounds is kept with a null position rather than skipped. Dropping it would lose its
+     * text from the dump, and a dump that is missing a text reads as a page that does not print it.
      */
-    private fun positioned(): List<Pair<String, Pair<Float, Float>>> {
+    private fun positioned(): List<Pair<String, Pair<Float, Float>?>> {
         val offset = runCatching {
             rule.onAllNodes(hasScrollAction())[0].fetchSemanticsNode()
                 .config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke() ?: 0f
         }.getOrDefault(0f)
-        val rows = ArrayList<Pair<String, Pair<Float, Float>>>()
+        val rows = ArrayList<Pair<String, Pair<Float, Float>?>>()
         for (n in rule.onAllNodes(SemanticsMatcher("any") { true }).fetchSemanticsNodes()) {
-            val b = runCatching { n.boundsInRoot }.getOrNull() ?: continue
+            val b = runCatching { n.boundsInRoot }.getOrNull()
             val texts = (n.config.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList()) +
                 (n.config.getOrNull(SemanticsProperties.EditableText)?.let { listOf(it.text) } ?: emptyList())
-            for (t in texts) if (t.isNotBlank()) rows.add(t to Pair(offset + b.top, b.left))
+            for (t in texts) if (t.isNotBlank()) rows.add(t to b?.let { Pair(offset + it.top, it.left) })
         }
         return rows
     }
