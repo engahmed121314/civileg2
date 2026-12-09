@@ -641,10 +641,12 @@ class ECPAdvancedColumn : ColumnDesign {
             // contribution Cc·(h/2 − a/2) in addition to the steel couple Σ(fsi·Asi·(di−h/2))
             val Mn = sumMoment + concreteForce * (h / 2.0 - a / 2.0)
 
-            // α is already applied inside Pn (via 0.67*fcu/γc and fy/γs material factors)
-            // No additional α multiplier needed here
-            val phiPn = Pn / 1000.0     // kN
-            val phiMn = Mn / 1e6          // kN.m
+            // The 0.8 is not a material factor: it is part of the printed coefficients themselves.
+            // 0.8 x 0.67/1.5 = 0.357 against the printed 0.35 of Eq 4-12-a, and 0.8 x 1/1.15 = 0.696 against the
+            // printed 0.67. The end point below already carries it, so every other point carries it too, otherwise
+            // the curve and its own end point are on two different bases.
+            val phiPn = ALPHA * Pn / 1000.0     // kN
+            val phiMn = ALPHA * Mn / 1e6        // kN.m
 
             // Tension controlled: εt ≥ εy
             val epsilonYield = fy / ES
