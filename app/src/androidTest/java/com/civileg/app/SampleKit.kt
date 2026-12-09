@@ -188,6 +188,33 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     /** Short upward swipe (30% of the viewport) so LazyColumn items are never skipped between two reads. */
     fun smallUp() { runCatching { rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
+    /**
+     * Presses a button by invoking its OnClick semantics action instead of injecting a touch at the node's centre.
+     *
+     * A touch is only delivered where the node's centre lies inside its scroll container, so a button that a scroll
+     * brought marginally into view takes the touch nowhere: the page then looks like a button that does nothing, with
+     * no error, no state change and no movement. Invoking the action separates the two possibilities, a touch that
+     * never arrived and a handler that ran and did nothing, which are different defects with different owners.
+     *
+     * Nothing is relaxed: the node must be displayed and must carry a click action before the action is invoked, so a
+     * press that cannot be made fails here instead of passing quietly.
+     */
+    fun pressAction(m: SemanticsMatcher) {
+        scrollTo(m)
+        val merged = m and hasClickAction()
+        val target = when {
+            exists(merged) -> rule.onAllNodes(merged)[0]
+            else -> {
+                val anc = hasClickAction() and hasAnyDescendant(m)
+                if (exists(anc)) rule.onAllNodes(anc).onLast() else rule.onAllNodes(m)[0]
+            }
+        }
+        target.assertIsDisplayed()
+        target.assertHasClickAction()
+        target.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        rule.waitForIdle()
+    }
+
     fun tap(m: SemanticsMatcher) { scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle() }
     fun tapClickable(m: SemanticsMatcher) {
         scrollTo(m)

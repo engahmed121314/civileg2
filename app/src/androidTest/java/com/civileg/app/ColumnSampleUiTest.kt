@@ -70,11 +70,14 @@ class ColumnSampleUiTest {
      * (3 draws no result card at all, 5 refuses on a missing load) pass nothing, because for them the note IS the
      * finished state and the dump is what proves it.
      */
-    private fun design(case: String, waitFor: SemanticsMatcher? = null) {
+    private fun design(case: String, waitFor: SemanticsMatcher? = null, pressByAction: Boolean = false) {
         // Waiting on "PDF Report" is satisfied by the previous case's screen; wait for the
         // screen itself to move so the dump cannot read a pre-design state (same pattern as FlatSlab).
         val before = k.screenTexts()
-        k.tapClickable(k.L("Design Column Now"))
+        // pressByAction is a diagnostic, not the normal path: it invokes the button's click action instead of tapping
+        // its centre, so a case that presses and sees nothing can say whether the touch arrived. Cases that already
+        // reach their result keep the touch, because a touch is the only thing that proves the button is reachable.
+        if (pressByAction) k.pressAction(k.L("Design Column Now")) else k.tapClickable(k.L("Design Column Now"))
         k.waitTextChanged(before)
         if (waitFor != null) k.waitVisible(waitFor, 30000)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
@@ -152,7 +155,7 @@ class ColumnSampleUiTest {
             k.setField("Depth (t) mm", "400")
             k.setField("Moment Mx from D (kN.m)", "20"); k.setField("Moment Mx from L (kN.m)", "7.5")
             k.setField("Moment My from D (kN.m)", "10"); k.setField("Moment My from L (kN.m)", "10")
-            design("6", k.R_("column_applied_pu"))
+            design("6", k.R_("column_applied_pu"), pressByAction = true)
             k.expect("6", "960")
             // e = 49.4 mm is above max(0.05t, 20 mm) = 20 mm, so the page states the Eq 4-12-a limit as a plain fact
             // and leaves the axial capacity row out; the Eq 4-12-a axial DESIGN note is not printed either. The wording
