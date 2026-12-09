@@ -225,6 +225,7 @@ class ECPFooting : FootingDesign {
         val distBar = selectBarDiameter(distAs.coerceAtLeast(0.0))
         val distBarArea = PI * distBar * distBar / 4.0
         val distBarsPerMeter = if (distAs > 0) ceil(distAs / distBarArea).toInt() else 0
+        // The 250 mm ceiling is the same app default as the main bars (no footing clause in ECP 203-2025 6-7).
         val distSpacing = if (distBarsPerMeter > 0) {
             floor(1000.0 / distBarsPerMeter).coerceIn(100.0, 250.0)
         } else {
@@ -246,6 +247,7 @@ class ECPFooting : FootingDesign {
             codeNotes.add(String.format("Distribution: %d dia %d @ %dmm", 
                 distBarsPerMeter, distBar.toInt(), distSpacing.toInt()
             ))
+            codeNotes.add("Distribution spacing ceiling 250 mm: افتراض تطبيقي وليس اشتراطاً من الكود")
         }
         codeNotes.add(String.format("One-way shear capacity: %.2f MPa", qcu))
 
@@ -385,7 +387,7 @@ class ECPFooting : FootingDesign {
 
         // 5. اختيار القضبان
         // Engine layout floor 100mm; satisfies the code min clear spacing max(bar dia, 1.5 x max aggregate)
-        // per ECP 203-2025 §7-3-2-7-1 (printed 7-6).
+        // per ECP 203-2025 7-3-3-1: b = the larger of the bar diameter and 1.5 x the maximum aggregate size.
         val minSpacing = 100.0
         // A bar size whose spacing would fall below the minimum cannot be clamped up to it: that delivers less steel
         // than required (1131 provided vs 1143 required in the default case). Step the diameter up instead.
@@ -400,9 +402,15 @@ class ECPFooting : FootingDesign {
         val nominalBars = ceil(asFinal / barArea).toInt()
         val nominalSpacing = floor(1000.0 / nominalBars)
 
-        // 6. المسافة بين القضبان — slab max spacing per ECP 203-2025 §7-3-2-7 (printed 7-7), which defers
-        // slabs to §6-2-1-2-4 (2018 cite §7-1-3-3 superseded)
-        val maxSpacing = min(250.0, min(3.0 * d, 750.0))
+        // 6. Maximum bar spacing: an APP DEFAULT, not a code requirement. ECP 203-2025 chapter 6-7 (footings) states no
+        // maximum bar spacing; the 200 mm cap of 6-2-1-2-3 item 4 sits in the solid-slab section and does not reach a footing,
+        // and the bar-spacing deferral table does not list footings. The three terms are kept apart so the sheet can show how
+        // the number was reached: 250 mm is a chosen ceiling, 3d and 750 mm are the beam-style conventions (3 x effective
+        // depth, 750 mm) carried over from the earlier engine. They are not footing clauses.
+        val spacingCeilingMm = 250.0
+        val spacingThreeD = 3.0 * d
+        val spacingBeamStyleMm = 750.0
+        val maxSpacing = min(spacingCeilingMm, min(spacingThreeD, spacingBeamStyleMm))
         val finalSpacing = nominalSpacing.coerceIn(minSpacing, maxSpacing)
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
         val asProvided = actualBars * barArea
@@ -416,6 +424,10 @@ class ECPFooting : FootingDesign {
         val utilization = asRequired / asProvided
         codeNotes.add(String.format("%s: %d dia %d @ %dmm", 
             direction.name, actualBars, barDiameter.toInt(), finalSpacing.toInt()
+        ))
+        codeNotes.add(String.format(
+            "Maximum bar spacing %.0f mm = min(%.0f, 3d = %.0f, %.0f): افتراض تطبيقي وليس اشتراطاً من الكود",
+            maxSpacing, spacingCeilingMm, spacingThreeD, spacingBeamStyleMm
         ))
 
         return ReinforcementResult(

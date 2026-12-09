@@ -3068,7 +3068,11 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 5, title = "Flexural Steel",
                 formula = "As = M / (0.87fy·j·d)",
-                formulaWithValues = "As,req = ${"%.0f".format(res.reinforcement.astRequired)} mm² → As,prov = ${"%.0f".format(res.reinforcement.astProvided)} mm²",
+                // The engine's own maximum-spacing note (ECP only): three terms, the governing minimum, and the words
+                // that say it is an app default and not a code requirement. res.reinforcement.codeNotes never reached
+                // the page, so the label has to travel on this step.
+                formulaWithValues = "As,req = ${"%.0f".format(res.reinforcement.astRequired)} mm² → As,prov = ${"%.0f".format(res.reinforcement.astProvided)} mm²" +
+                    (res.reinforcement.codeNotes.firstOrNull { it.startsWith("Maximum bar spacing") }?.let { "; $it" } ?: ""),
                 result = "${numBarsX}Ø${barDia} @ ${"%.0f".format(spacing)} mm", unit = "mm²",
                 codeReference = ref, isPass = res.reinforcement.isSafe,
                 status = if (res.reinforcement.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL

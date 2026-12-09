@@ -79,4 +79,17 @@ class ECPFootingMinSteelTest {
         // fcu=45 (floor capped at 0.18%), fy=1000: max(0.001509, 0.0011, 0.0018) = 0.0018
         assertEquals(0.0018, ECPFooting.minFootingSteelRatio(45.0, 1000.0), 1e-12)
     }
+
+    @Test
+    fun maxSpacingNotePrintsTheThreeTermsAndSaysAppDefault() {
+        // d = 300: 3d = 900, so the 250 ceiling governs. Hand figure: min(250, 900, 750) = 250.
+        val r = ECPFooting().calculateFootingReinforcement(
+            25.0, 360.0, 3000.0, 3000.0, 300.0, 60.0,
+            FootingDirection.SHORT, 400.0
+        )
+        val note = r.codeNotes.first { it.startsWith("Maximum bar spacing") }
+        assertEquals("Maximum bar spacing 250 mm = min(250, 3d = 900, 750): افتراض تطبيقي وليس اشتراطاً من الكود", note)
+        assertTrue(r.spacing <= 250.0)
+        assertTrue(!note.contains("ECP 203") && !Regex("\\d-\\d-\\d").containsMatchIn(note))
+    }
 }
