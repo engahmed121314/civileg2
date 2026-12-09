@@ -30,8 +30,38 @@ data class ReinforcementResult(
     /** With the marker: the real ratio when the engine could still form one, else null. */
     override val utilizationMeasuredRatio: Double? = null,
     /** With the marker: the failed or not-formed check by name with its clause, so an n/a is never anonymous. */
-    override val utilizationMarkerCheck: String? = null
+    override val utilizationMarkerCheck: String? = null,
+    /**
+     * Set when the section could not be designed at all. The row is then not assessed: every number above is zero
+     * because no steel was chosen, and this sentence names the demand, the limit it exceeded and what the code
+     * requires instead. A caller that sees it prints the reason, never the zeros.
+     */
+    val notAssessedReason: String? = null
 ) : Parcelable, UtilizationBearing {
+    val notAssessed: Boolean get() = notAssessedReason != null
+
+    companion object {
+        /**
+         * The refusal shape all three codes build, so a section that cannot be singly reinforced cannot be printed
+         * as a design with zeros beside it: no steel, no ratio, and one reason.
+         */
+        fun notAssessed(reason: String, check: String): ReinforcementResult = ReinforcementResult(
+            astRequired = 0.0,
+            astProvided = 0.0,
+            barDiameter = 0.0,
+            numberOfBars = 0,
+            tiesDiameter = 0.0,
+            tiesSpacing = 0.0,
+            isSafe = false,
+            utilizationRatio = 0.0,
+            neutralAxisDepth = 0.0,
+            utilizationIsFailureMarker = true,
+            utilizationMeasuredRatio = null,
+            utilizationMarkerCheck = check,
+            notAssessedReason = reason
+        )
+    }
+
     val barString: String get() = if (numberOfBars > 0) "${numberOfBars}Ø${barDiameter.toInt()}" else if (spacing > 0) "${(1000/spacing).toInt()}Ø${barDiameter.toInt()}/m" else description
 
     val safetyStatus: String

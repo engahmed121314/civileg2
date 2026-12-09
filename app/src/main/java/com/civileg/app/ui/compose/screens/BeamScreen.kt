@@ -43,7 +43,9 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.beam.BeamNoteArabic
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.BeamViewModel
+import com.civileg.app.ui.compose.components.CheckRowState
 import com.civileg.app.ui.compose.components.WrappingChipRow
+import com.civileg.app.ui.compose.components.cardRow
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.ui.compose.components.common.BoqTableCard
@@ -674,8 +676,12 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
         Column(modifier = Modifier.padding(16.dp)) {
             AppText(stringResource(R.string.beam_final_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             Spacer(modifier = Modifier.height(8.dp))
-            ResultRow(stringResource(R.string.beam_bottom_reinforcement), result.reinforcementBottom.barString)
-            ResultRow(stringResource(R.string.beam_top_reinforcement), result.reinforcementTop.barString)
+            // A section that cannot be singly reinforced has no bars to call out: the flexure rows below carry the
+            // reason they did not run, and no diameter or count is printed for a design that was refused.
+            if (result.notAssessedReason == null) {
+                ResultRow(stringResource(R.string.beam_bottom_reinforcement), result.reinforcementBottom.barString)
+                ResultRow(stringResource(R.string.beam_top_reinforcement), result.reinforcementTop.barString)
+            }
             BentUpRows(result.bentUp)
             
             if (result.stirrups.zones.isNotEmpty()) {
@@ -700,9 +706,21 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
             result.safetyChecks.forEach { check ->
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    AppText(BeamNoteArabic.checkName(check.name), fontSize = AppFontSize.Small)
-                    AppText(if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check), color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+                val row = check.cardRow()
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        AppText(BeamNoteArabic.checkName(check.name), fontSize = AppFontSize.Small)
+                        when (row.state) {
+                            CheckRowState.PASS -> AppText(stringResource(R.string.safe_check), color = Color(0xFF2E7D32), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+                            CheckRowState.FAIL -> AppText(stringResource(R.string.unsafe_check), color = Color.Red, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+                            CheckRowState.DID_NOT_RUN -> AppText(stringResource(R.string.check_did_not_run), color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+                        }
+                    }
+                    // A check that did not run prints its reason: what the section cannot do and what the code
+                    // requires instead, never a number beside a verdict.
+                    if (row.state == CheckRowState.DID_NOT_RUN) {
+                        AppText(row.detail, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
 
