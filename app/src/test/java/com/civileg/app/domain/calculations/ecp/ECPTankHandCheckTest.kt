@@ -17,7 +17,7 @@ import org.junit.Test
  *     M = 9.81*2.7^3/6 = 32.18 ; Mu = 1.4*M = 45.05 kNm/m
  *     Φ12: d = 259; K = 45.05e6/(30*1000*259^2) = 0.02239; z = 252.3; betaCr = 0.83 (fy 420, 12 mm)
  *     As,flex = 45.05e6/(0.83*(420/1.15)*252.3) = 589.0 mm2 ; face minimum = max(0.1875% band (4-3-2-7),
- *       Table 6-14 tension face 0.18%, half of the Table 6-14 0.40% two-face total = 0.20%) = 0.20% -> 600 governs
+ *       Table 6-14 tension face 0.15% for fcu 30, half of the 0.40% the bending row's footnote requires of the two faces = 0.20%) = 0.20% -> 600 governs
  *     n = 6 -> spacing 160 -> provided 706.9
  *     horizontal: max(562.5, 5Φ10 = 392.7) = 562.5 -> Φ10 n = 8, spacing 120 (cap min(15x12, 200) = 180);
  *       both faces 0.436% of b·t against the clause 6-5-2-2 total floor of 0.25%
@@ -53,6 +53,22 @@ class ECPTankHandCheckTest {
         assertEquals(0.40, both.limit, 1e-9)              // Table 6-14 bending row footnote
         assertEquals(0.4713, both.value, 1e-3)
         assertTrue(both.isSafe)
+    }
+
+    @Test fun table614BendingRowColumnsSitUnderTheirOwnHeaders() {
+        // Read off the print at 15x, header above its own value. The columns run right to left: fy = 240, then fy >= 350
+        // with fcu <= 30, then fy >= 350 with fcu >= 40. Bending row, left to right: 0.18 / 0.15 / 0.25. So stronger
+        // concrete asks for MORE tension-face steel, not less, and the two fy >= 350 columns are not interchangeable.
+        val e = ECPTank()
+        assertEquals("fy >= 350, fcu >= 40", 0.0018, e.table614TensionFace(420.0, 40.0), 1e-12)
+        assertEquals("fy >= 350, fcu >= 40, well above the boundary", 0.0018, e.table614TensionFace(350.0, 45.0), 1e-12)
+        assertEquals("fy >= 350, fcu <= 30", 0.0015, e.table614TensionFace(420.0, 30.0), 1e-12)
+        assertEquals("fy = 240, the mild column", 0.0025, e.table614TensionFace(240.0, 30.0), 1e-12)
+        // The face minimum is the largest of the three terms, and half of the two-face total is 0.20% - above both
+        // tension-face values, which is why the swap could sit in the code without moving a number.
+        assertEquals(0.20, e.rhoMinWallVerticalFace(300.0, 420.0, 30.0) * 100, 1e-9)
+        assertEquals(0.20, e.rhoMinWallVerticalFace(300.0, 420.0, 45.0) * 100, 1e-9)
+        assertEquals("the mild column does govern", 0.25, e.rhoMinWallVerticalFace(300.0, 240.0, 30.0) * 100, 1e-9)
     }
 
     /** Same wall, shallower water: the flexural area falls to ~315 and the Table 6-14 face minimum decides the bars. */

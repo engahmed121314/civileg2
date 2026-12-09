@@ -354,7 +354,7 @@ class ECPTank : TankDesign {
         safetyChecks.add(TankSafetyCheck(
             "Wall Reinforcement Ratio", rho * 100.0, rhoFaceMin * 100.0, "%",
             rho >= rhoFaceMin - 1e-9,
-            "ECP 203-2025: each face not less than max(4-3-2-7 band 0.15% (t<200) to 0.30% (t≥600), Table 6-14 tension-face value, half of the Table 6-14 0.40% two-face total)",
+            "ECP 203-2025: each face not less than max(4-3-2-7 band 0.15% (t<200) to 0.30% (t≥600), Table 6-14 bending-row tension-face value, half of the 0.40% the bending row's own footnote requires of the two faces)",
             direction = CheckDirection.MINIMUM
         ))
         // Table 6-14 puts a floor on the sum of the two faces, not on one face. The wall carries the same bars on both
@@ -633,9 +633,12 @@ class ECPTank : TankDesign {
      * decision, the print has no column for it.
      */
     internal fun table614TensionFace(fy: Double, fcu: Double): Double = when {
+        // Bending row of the table, read off the print at 15x with each header above its own value: fy = 240 gives 0.25,
+        // fy >= 350 with fcu >= 40 gives 0.18, fy >= 350 with fcu <= 30 gives 0.15. The two fy >= 350 columns were
+        // swapped here until this was checked against the page.
         fy < 350.0 -> 0.0025
-        fcu >= 40.0 -> 0.0015
-        else -> 0.0018
+        fcu >= 40.0 -> 0.0018
+        else -> 0.0015
     }
 
     /** ECP 203-2025 Table 6-14, bending row footnote: the total of the two faces is not less than 0.40 %. */
