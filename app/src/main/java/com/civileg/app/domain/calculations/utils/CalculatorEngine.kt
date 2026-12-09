@@ -444,7 +444,13 @@ class CalculatorEngine @Inject constructor(
         /** The user answer used for the ECP deflection-exemption conditions (4-3-1-3-1); false = not confirmed. Kept so a saved result shows what it was computed with. */
         val deflectionConditionsConfirmed: Boolean = false,
         /** Structured assessed-failure flag from the hordi engine (see SlabDesignResult.assessedFailure). NULL = not reported. */
-        val assessedFailure: Boolean? = null
+        val assessedFailure: Boolean? = null,
+        /** TRUE when the deflection check that ran is a code acceptance for THIS member, carried from
+         *  SlabDesignResult.serviceabilityCodeAcceptance. FALSE = the ratio came from a table that does not cover
+         *  the member (the beam table applied to a joist), which keeps the verdict INCOMPLETE. NULL = not recorded:
+         *  a branch with no such distinction, or a payload that predates the field. It is never defaulted to true,
+         *  because an acceptance nobody recorded must not read as one. */
+        val serviceabilityCodeAcceptance: Boolean? = null
     ) : Parcelable {
         /** Engineering acceptance: numeric aggregate AND every qualification
          * dimension. Derived, never persisted — it cannot drift from its
@@ -465,12 +471,14 @@ class CalculatorEngine @Inject constructor(
                 // it was written, so it still reads as FAIL rather than being downgraded on reopen.
                 !isSafe && assessedFailure == null -> SlabAssessment.FAIL
                 !isSafe -> SlabAssessment.NOT_ATTEMPTED
-                !serviceabilityAssessed -> SlabAssessment.INCOMPLETE
+                // A check that did not run, or ran but is not a code acceptance for this member, is not a pass.
+                !serviceabilityAssessed || serviceabilityCodeAcceptance == false -> SlabAssessment.INCOMPLETE
                 else -> SlabAssessment.COMPLETE
             }
 
         val engineeringAcceptance: Boolean
-            get() = isSafe && bondClassAssessed && serviceabilityAssessed && barBondClass != null && barBondClass != com.civileg.app.domain.entities.BarBondClass.UNKNOWN
+            get() = isSafe && assessedFailure != true && bondClassAssessed && serviceabilityAssessed &&
+                serviceabilityCodeAcceptance != false && barBondClass != null && barBondClass != com.civileg.app.domain.entities.BarBondClass.UNKNOWN
     }
 
     /** FAIL = a computed check fails (outranks everything); INCOMPLETE = every computed check passes but a required check is not assessed; COMPLETE = all required checks done and passing. */
@@ -2557,6 +2565,7 @@ class CalculatorEngine @Inject constructor(
                     barBondClass = res.barBondClass,
                     // Topping is assumed, so no qualification can be complete on this path.
                     serviceabilityAssessed = false,
+                    serviceabilityCodeAcceptance = res.serviceabilityCodeAcceptance,
                     assessedFailure = if (hordiGeometryFailed) true else res.assessedFailure
                 )
             }

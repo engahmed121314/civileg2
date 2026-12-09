@@ -214,7 +214,8 @@ data class SlabDesignResult(
      * and legacy payloads can never carry it. FALSE for all current results
      * because serviceability is unassessed. */
     val engineeringAcceptance: Boolean
-        get() = isSafe && bondClassAssessed && serviceabilityAssessed && barBondClass != null && barBondClass != BarBondClass.UNKNOWN
+        get() = isSafe && assessedFailure != true && bondClassAssessed && serviceabilityAssessed &&
+            serviceabilityCodeAcceptance != false && barBondClass != null && barBondClass != BarBondClass.UNKNOWN
 }
 
 @Parcelize

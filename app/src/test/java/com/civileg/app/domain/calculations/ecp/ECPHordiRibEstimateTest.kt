@@ -167,12 +167,15 @@ class ECPHordiRibEstimateTest {
     }
 
     @Test
-    fun `Table 4-10 deemed-to-satisfy failure gates isSafe`() {
+    fun `Table 4-10 deemed-to-satisfy failure fails the verdict, not only the flag`() {
         // span 6000/250 = 24 > 20/(0.4+400/700) = 20.59 (ribbed, simply supported)
         val r = design(moment = 10.0, span = 6000.0,
             bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
         assertTrue(r.serviceabilityAssessed)
-        assertFalse(r.isSafe)
+        // The failure is carried by assessedFailure; the flag reports only the checks that ran.
+        assertTrue("a failed deemed-to-satisfy check must be a named failure", r.assessedFailure == true)
+        assertEquals(com.civileg.app.domain.calculations.utils.HordiVerdict.Kind.FAIL,
+            com.civileg.app.domain.calculations.utils.HordiVerdict.classify(r).kind)
         assertFalse(r.engineeringAcceptance)
         assertTrue(r.warnings.any { it.contains("Table 4-10") })
     }
@@ -184,7 +187,10 @@ class ECPHordiRibEstimateTest {
             bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
         assertFalse(r.serviceabilityAssessed)
         assertFalse(r.engineeringAcceptance)
-        assertFalse(r.isSafe) // deflection not assessed can never be SAFE
+        // Not assessed is INCOMPLETE: nothing failed, and the flag alone would have read safe.
+        assertTrue(r.assessedFailure != true)
+        assertEquals(com.civileg.app.domain.calculations.utils.HordiVerdict.Kind.INCOMPLETE,
+            com.civileg.app.domain.calculations.utils.HordiVerdict.classify(r).kind)
         assertTrue(r.warnings.any { it.startsWith("Enter the inputs for the deflection check") })
         assertTrue(r.warnings.any { it.contains("detailed deflection") })
     }
@@ -215,6 +221,15 @@ class ECPHordiRibEstimateTest {
     }
 
     @Test
+    fun `the flag answers only whether anything that ran failed, so non-assessment leaves it standing`() {
+        val noSupport = design(moment = 10.0,
+            support = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED,
+            bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
+        // No check ran, so no check failed. The incomplete state is the other test's subject.
+        assertTrue(noSupport.isSafe)
+    }
+
+    @Test
     fun `unselected support or undeclared loading means non-assessment never a pass`() {
         // Passing geometry but support UNSPECIFIED: the check MUST NOT run.
         val noSupport = design(moment = 10.0,
@@ -222,7 +237,6 @@ class ECPHordiRibEstimateTest {
             bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
         assertFalse(noSupport.serviceabilityAssessed)
         assertFalse(noSupport.engineeringAcceptance)
-        assertFalse(noSupport.isSafe)
         assertTrue(noSupport.warnings.any { it.contains("support condition not specified") })
         // Support selected but loading applicability UNDECLARED: still no check.
         val noLoading = design(moment = 10.0,

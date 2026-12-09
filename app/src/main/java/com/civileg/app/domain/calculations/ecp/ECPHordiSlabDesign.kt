@@ -259,7 +259,11 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
         }
 
-        val isSafe = flexureSafe && shearSafe && areaSufficient && bondAssessed && serv.assessed && serv.safe
+        // isSafe answers one question: did every check that RAN pass? A deflection check that ran and failed
+        // clears it, so a failed table is not painted as safe. A check that did not run leaves it standing and
+        // is reported through serviceabilityAssessed/serviceabilityCodeAcceptance, which the verdict reads as
+        // INCOMPLETE. That is the difference between "failed" and "not made".
+        val isSafe = flexureSafe && shearSafe && areaSufficient && bondAssessed && !(serv.assessed && !serv.safe)
 
         // The remaining failed checks, named from the same booleans that set assessedFailure. The
         // flexure name is the one this engine already builds for the utilisation display.
