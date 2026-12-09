@@ -1564,7 +1564,6 @@ private fun ResultRow(label: String, value: String) {
 }
 }
 
-@Composable
 /**
  * What the sheet says about itself. The screen states which quantities are code quantities, which are the app's own
  * arithmetic, and what it did not check; without this the sheet printed a base shear and a reference line and nothing
@@ -1582,6 +1581,7 @@ private val seismicStatementOfBasis =
         "analysis; stability and second-order effects (8-8-1, Eq. 8-28); torsional effects (8-7-2 Eq. 8-15 and the " +
         "amplification of Eq. 8-20). No verdict is stated."
 
+@Composable
 private fun FormulaItem(formula: String) {
     AppText(
         text = formula,
