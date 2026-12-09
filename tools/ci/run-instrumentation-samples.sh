@@ -57,5 +57,22 @@ if [ -z "${SWEEP_SHARD:-}" ]; then
       test -s "app/build/toolbox-samples/$tool-$orientation.png" || exit 1
     done
   done
-  test -s app/build/drawing-samples/stair/design-page.png && test -s app/build/drawing-samples/stair/exported-report.pdf
+  bash tools/ci/check-drawing-samples.sh app/build/drawing-samples tools/ci/drawing-samples-manifest.txt
+else
+  SHARD_DIR="app/build/drawing-samples/sweep/$SWEEP_SHARD"
+  if [ ! -d "$SHARD_DIR" ] || [ -z "$(find "$SHARD_DIR" -type f -size +0c -print -quit)" ]; then
+    echo "FAIL: selected sweep shard '$SWEEP_SHARD' produced no non-empty drawing-samples files under $SHARD_DIR"
+    exit 1
+  fi
+  INDEX="$SHARD_DIR/index.csv"
+  if [ ! -s "$INDEX" ]; then
+    echo "FAIL: selected sweep shard '$SWEEP_SHARD' has no non-empty index.csv under $SHARD_DIR"
+    exit 1
+  fi
+  CASE_COUNT=$(awk 'END { print NR - 1 }' "$INDEX")
+  if [ "$CASE_COUNT" -le 0 ]; then
+    echo "FAIL: selected sweep shard '$SWEEP_SHARD' index.csv has no registered cases: $INDEX"
+    exit 1
+  fi
+  echo "OK: selected sweep shard '$SWEEP_SHARD' wrote $CASE_COUNT indexed cases under $SHARD_DIR"
 fi
