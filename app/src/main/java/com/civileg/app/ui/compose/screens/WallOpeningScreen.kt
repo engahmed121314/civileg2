@@ -113,7 +113,8 @@ fun WallOpeningScreen(
         openingFromBaseMm = openingFromBaseMm, wallLengthMm = wallLengthMm,
         fcu = fcu, fy = fy, loadAboveOpeningKNm = loadAboveOpeningKNm,
         openingOffsetLeftMm = openingOffsetLeftMm, coverMm = coverMm,
-        codeName = selectedCode.name, loadBasisConfirmed = loadBasisConfirmed
+        codeName = selectedCode.name, loadBasisConfirmed = loadBasisConfirmed,
+        stressState = wallStressState
     )
     LaunchedEffect(currentInputs) {
         if (shouldInvalidateWallOpeningResult(viewModel.result.value != null, calculatedInputs, currentInputs)) {
@@ -752,13 +753,16 @@ internal data class WallOpeningInputSnapshot(
     val openingOffsetLeftMm: String,
     val coverMm: String,
     val codeName: String,
-    val loadBasisConfirmed: Boolean
+    val loadBasisConfirmed: Boolean,
+    /** Row of the wall stress-state table the design ran for: it sets the vertical mesh ratio. */
+    val stressState: WallOpeningDesign.WallStressState
 )
 
 /**
  * A displayed result is valid only for the exact inputs it was calculated from.
  * Any later edit (dimensions, materials, load, offset, cover, code, load-basis
- * confirmation) must clear it so a stale verdict never survives an input change.
+ * confirmation, wall stress state) must clear it so a stale verdict never survives
+ * an input change.
  */
 internal fun shouldInvalidateWallOpeningResult(
     hasResult: Boolean,
