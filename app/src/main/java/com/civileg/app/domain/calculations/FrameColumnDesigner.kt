@@ -346,7 +346,9 @@ object FrameColumnDesigner {
         val vuKn = shearPair?.let { abs(it.shearKn) } ?: 0.0
         // axialKn is tension-positive (FrameAnalysisEngine C12); Eq 4-31 takes compression positive.
         val shearAxialCompressionKn = -(shearPair?.axialKn ?: 0.0)
-        // Eq 4-32 covers a member in tension and is not implemented here, so a tension pair's shear is named, not computed.
+        // Eq 4-32 is implemented in EcpColumnShear now, but this page does not pass a net-tension pair to it yet, so a
+        // tension pair's shear is named, not computed. The warning text below still reads "not implemented" and changes
+        // with the wiring, not with the engine.
         val shearOnTensionPair = ecp && shearAxialCompressionKn < 0.0
         val shearComputed = vuKn > 0.0 && !shearOnTensionPair
         val shear = when {
@@ -368,9 +370,10 @@ object FrameColumnDesigner {
         val steelOk = astProvided >= steelMin - 1e-6 && astProvided <= steelMax + 1e-6
         val pmOk = governing.isSafe
         val axialOk = !axialAssessed || axialUtilization <= 1.0 + 1e-9
-        // A shear that could not be assessed is not a passed shear. Eq 4-32 (the tension shear factor) is not implemented,
-        // so a member whose largest shear acts on a net-tension pair carries the reason and no pass: a green verdict beside
-        // a warning that says the check never ran states a shear design the page did not perform.
+        // A shear that could not be assessed is not a passed shear. Eq 4-32 (the tension shear factor) is implemented in
+        // EcpColumnShear but is not applied from here yet, so a member whose largest shear acts on a net-tension pair
+        // carries the reason and no pass: a green verdict beside a warning that says the check never ran states a shear
+        // design the page did not perform.
         val shearOk = when {
             shearOnTensionPair -> false
             !shearComputed -> true
