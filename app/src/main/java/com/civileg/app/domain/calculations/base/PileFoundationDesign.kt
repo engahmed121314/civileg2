@@ -89,10 +89,10 @@ data class PileCapResult(
     val punchingReinforcement: RebarDetail?,
     val concreteVolume: Double,          // m3
     val steelWeight: Double,             // kg
-    /** Bars along x (cap width direction), spread over the cap length. flexuralReinforcement is the governing one. */
-    val reinforcementAlongX: RebarDetail? = null,
-    /** Bars along y (cap length direction), spread over the cap width. */
-    val reinforcementAlongY: RebarDetail? = null,
+    /** Bars across the cap's width, spread over the cap's length. flexuralReinforcement is the governing one. */
+    val reinforcementAcrossWidth: RebarDetail? = null,
+    /** Bars along the cap's length, spread over the cap's width. */
+    val reinforcementAlongLength: RebarDetail? = null,
     /** Plain notes on what the cap design did and did not check. */
     val notes: List<String> = emptyList(),
     /** Punching of the governing pile through the cap (stress and capacity in MPa); capacity 0 when no pile is in compression. */

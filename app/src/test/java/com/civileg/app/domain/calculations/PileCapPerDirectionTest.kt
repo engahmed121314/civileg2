@@ -31,11 +31,11 @@ class PileCapPerDirectionTest {
         assertEquals(4560.0, r.capWidth, 0.01)   // 3600 + 600 + 2 x 180 (pile edge + overhang)
         assertEquals(2760.0, r.capLength, 0.01)  // 1800 + 600 + 2 x 180
         assertEquals(950.0, r.capThickness, 0.01)
-        assertEquals(8560.66, r.reinforcementAlongX!!.requiredArea, 1.0)   // 2560 kN.m, d = 950-75-20 = 855 (x bars): flexure governs (As,min 0.0020*2760*950 = 5244)
-        assertEquals(8664.00, r.reinforcementAlongY!!.requiredArea, 0.5)  // 1680 kN.m on the 4560 mm width: As,min governs, 0.0020*4560*950
-        assertEquals(r.reinforcementAlongY!!.requiredArea, r.flexuralReinforcement.requiredArea, 1e-9)
-        assertTrue(r.reinforcementAlongX!!.area >= r.reinforcementAlongX!!.requiredArea)
-        assertTrue(r.reinforcementAlongY!!.area >= r.reinforcementAlongY!!.requiredArea)
+        assertEquals(8560.66, r.reinforcementAcrossWidth!!.requiredArea, 1.0)   // 2560 kN.m, d = 950-75-20 = 855 (x bars): flexure governs (As,min 0.0020*2760*950 = 5244)
+        assertEquals(8664.00, r.reinforcementAlongLength!!.requiredArea, 0.5)  // 1680 kN.m on the 4560 mm width: As,min governs, 0.0020*4560*950
+        assertEquals(r.reinforcementAlongLength!!.requiredArea, r.flexuralReinforcement.requiredArea, 1e-9)
+        assertTrue(r.reinforcementAcrossWidth!!.area >= r.reinforcementAcrossWidth!!.requiredArea)
+        assertTrue(r.reinforcementAlongLength!!.area >= r.reinforcementAlongLength!!.requiredArea)
         assertEquals(1.1183, r.punchingShearStress, 0.001)  // 4800e3/(4*(400+855)*855)
         assertEquals(0.6780, r.beamShearStress, 0.001)
         assertTrue(r.punchingShearOk && r.beamShearOk)
@@ -46,11 +46,11 @@ class PileCapPerDirectionTest {
         assertEquals(4560.0, r.capWidth, 0.01)
         assertEquals(2760.0, r.capLength, 0.01)
         assertEquals(1000.0, r.capThickness, 0.01)
-        assertEquals(8579.83, r.reinforcementAlongX!!.requiredArea, 0.5)
-        assertEquals(5697.93, r.reinforcementAlongY!!.requiredArea, 0.5)
-        assertEquals(r.reinforcementAlongX!!.requiredArea, r.flexuralReinforcement.requiredArea, 1e-9)
+        assertEquals(8579.83, r.reinforcementAcrossWidth!!.requiredArea, 0.5)
+        assertEquals(5697.93, r.reinforcementAlongLength!!.requiredArea, 0.5)
+        assertEquals(r.reinforcementAcrossWidth!!.requiredArea, r.flexuralReinforcement.requiredArea, 1e-9)
         // the 0.0020 Ag minimum (0.0020 x 4560 x 1000 = 9120 mm2) is provided along y even though it needs less
-        assertTrue(r.reinforcementAlongY!!.area >= 9120.0)
+        assertTrue(r.reinforcementAlongLength!!.area >= 9120.0)
         assertEquals(1.0796, r.punchingShearStress, 0.001)  // 5100e3/(4*(400+905)*905)
         assertEquals(0.6806, r.beamShearStress, 0.001)
         assertTrue(r.punchingShearOk && r.beamShearOk)
@@ -60,10 +60,10 @@ class PileCapPerDirectionTest {
         val r = ECPPileFoundation().designPileCap(input)
         assertEquals(5000.0, r.capWidth, 0.01)   // (3600 + 600 + 2 x 400) rounded up to 50
         assertEquals(3200.0, r.capLength, 0.01)  // (1800 + 600 + 2 x 400)
-        assertNotNull(r.reinforcementAlongX)
-        assertNotNull(r.reinforcementAlongY)
-        assertTrue(r.reinforcementAlongX!!.area >= r.reinforcementAlongX!!.requiredArea)
-        assertTrue(r.reinforcementAlongY!!.area >= r.reinforcementAlongY!!.requiredArea)
+        assertNotNull(r.reinforcementAcrossWidth)
+        assertNotNull(r.reinforcementAlongLength)
+        assertTrue(r.reinforcementAcrossWidth!!.area >= r.reinforcementAcrossWidth!!.requiredArea)
+        assertTrue(r.reinforcementAlongLength!!.area >= r.reinforcementAlongLength!!.requiredArea)
         assertTrue(r.beamShearOk)
     }
 
@@ -73,7 +73,7 @@ class PileCapPerDirectionTest {
         // My = 300 x 1.6 gives R = 800 +/- 66.67 kN on the piles at x = +/-1800: Mu x = 2 x 866.67 x 1.6 = 2773.33 kN.m (was 2560.0)
         assertEquals(1000.0, withMoment.capThickness, 0.01)
         assertTrue(withMoment.capThickness > none.capThickness)
-        assertEquals(8752.95, withMoment.reinforcementAlongX!!.requiredArea, 1.0)  // flexure governs (As,min 0.0020*2760*1000 = 5520, Table 7.6.1.1)
+        assertEquals(8752.95, withMoment.reinforcementAcrossWidth!!.requiredArea, 1.0)  // flexure governs (As,min 0.0020*2760*1000 = 5520, Table 7.6.1.1)
     }
 
     @Test fun everyCodeSaysWhatItDidNotCheck() {

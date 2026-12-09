@@ -904,8 +904,8 @@ fun PileFoundationScreen(
                             ResultRow(stringResource(R.string.pile_flexural), stringResource(R.string.pile_cap_over_reinforced))
                         } else {
                             ResultRow(stringResource(R.string.pile_flexural), cap.flexuralReinforcement.barString)
-                            cap.reinforcementAlongX?.let { ResultRow(stringResource(R.string.pile_flexural_x), it.barString) }
-                            cap.reinforcementAlongY?.let { ResultRow(stringResource(R.string.pile_flexural_y), it.barString) }
+                            cap.reinforcementAcrossWidth?.let { ResultRow(stringResource(R.string.pile_flexural_x), it.barString) }
+                            cap.reinforcementAlongLength?.let { ResultRow(stringResource(R.string.pile_flexural_y), it.barString) }
                         }
                         if (cap.punchingReinforcement != null) {
                             ResultRow(stringResource(R.string.pile_punching_reinf), cap.punchingReinforcement!!.barString)
