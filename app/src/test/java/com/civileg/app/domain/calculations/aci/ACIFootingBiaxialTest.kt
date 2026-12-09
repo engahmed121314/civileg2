@@ -23,7 +23,7 @@ class ACIFootingBiaxialTest {
     fun biaxialCornerPressureSumsBothEccentricities() {
         val r = footing.designIsolatedFooting(
             25.0, 400.0, 400.0, 400.0, 1400.0, 140.0, 140.0, 250.0, 500.0,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints(), null
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(), 1400.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI)
         )
         assertEquals(356.33, r.maxSoilPressure, 0.1)
     }
