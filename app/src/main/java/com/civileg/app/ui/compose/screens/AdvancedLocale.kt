@@ -272,8 +272,16 @@ internal object AdvancedLocale {
     "Sensitive" to "حساسة",
     )
 
-    private val COMBO_EN = mapOf("DEAD_ONLY" to "Dead only", "DEAD_LIVE" to "Dead + Live", "DEAD_LIVE_WIND" to "Dead + Live + Wind")
-    private val COMBO_AR = mapOf("DEAD_ONLY" to "حمل ميت فقط", "DEAD_LIVE" to "ميت + حي", "DEAD_LIVE_WIND" to "ميت + حي + رياح")
+    // Every combination the app offers, in both languages. A name missing from these maps falls through to the enum
+    // constant in combo(), so the page printed DEAD_LIVE_EARTHQUAKE where the reader expects a combination.
+    private val COMBO_EN = mapOf(
+        "DEAD_ONLY" to "Dead only", "DEAD_LIVE" to "Dead + Live", "DEAD_LIVE_WIND" to "Dead + Live + Wind",
+        "DEAD_LIVE_EARTHQUAKE" to "Dead + Live + Earthquake", "DEAD_EARTHQUAKE" to "Dead + Earthquake"
+    )
+    private val COMBO_AR = mapOf(
+        "DEAD_ONLY" to "حمل ميت فقط", "DEAD_LIVE" to "ميت + حي", "DEAD_LIVE_WIND" to "ميت + حي + رياح",
+        "DEAD_LIVE_EARTHQUAKE" to "ميت + حي + زلزال", "DEAD_EARTHQUAKE" to "ميت + زلزال"
+    )
 
     fun combo(name: String): String = (if (LocaleHelper.isArabic()) COMBO_AR else COMBO_EN)[name] ?: name
 
