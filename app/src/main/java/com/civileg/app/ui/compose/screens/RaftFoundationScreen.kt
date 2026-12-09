@@ -19,6 +19,7 @@ import com.civileg.app.R
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.utils.RaftFormParser
 import com.civileg.app.domain.calculations.utils.RaftFoundationEngine
+import com.civileg.app.domain.calculations.utils.RaftTakeoff
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.drawings.DxfSheetView
 import com.civileg.app.ui.components.AppButton
@@ -47,6 +48,7 @@ fun RaftFoundationScreen(
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
+    val solvedInput by viewModel.solvedInput.observeAsState()
     val error by viewModel.error.observeAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val failLabel = stringResource(R.string.raft_fail)
@@ -63,6 +65,7 @@ fun RaftFoundationScreen(
     var cover by remember { mutableStateOf("") } // blank = the selected code's minimum cover
     var esoil by remember { mutableStateOf("") } // blank = not entered; feeds only the ECP 6-7-5-2 rigidity check
     var subgrade by remember { mutableStateOf("") }
+    var stock by remember { mutableStateOf("") } // blank = not entered: the schedule is not cut and says so
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     // The strength entry is fcu (cube) for ECP and f'c (cylinder) for SBC/ACI; no conversion is applied, so switching between them clears it.
     var strengthNotice by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
@@ -76,7 +79,8 @@ fun RaftFoundationScreen(
     }
     fun currentForm() = RaftFormParser.Form(
         raftB, raftL, thickness, soil, fcu, fy, cover, esoil, subgrade, selectedCode,
-        columns.map { RaftFormParser.ColumnText(it.x, it.y, it.w, it.d, it.pu, it.ps) }
+        columns.map { RaftFormParser.ColumnText(it.x, it.y, it.w, it.d, it.pu, it.ps) },
+        stock = stock
     )
     // An edited input makes the shown result stale: drop it so it cannot be read or exported as the new case.
     val signature = RaftFormParser.signature(currentForm())
@@ -121,6 +125,9 @@ fun RaftFoundationScreen(
                     StrapInputField(esoil, stringResource(R.string.raft_esoil_optional), { esoil = it }, Modifier.weight(1f))
                     StrapInputField(subgrade, stringResource(R.string.raft_subgrade_optional), { subgrade = it }, Modifier.weight(1f))
                 }
+            }
+            item {
+                StrapInputField(stock, stringResource(R.string.raft_stock_length_optional), { stock = it }, Modifier.fillMaxWidth())
             }
             item {
                 DesignCodeSelectorRow(selectedCode = selectedCode, onCodeSelected = { code ->
@@ -185,6 +192,15 @@ fun RaftFoundationScreen(
                 )
             }
 
+            if (result != null && stock.isBlank()) {
+                item {
+                    AppText(
+                        stringResource(R.string.raft_cut_not_calculated),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
+            }
+
             result?.let { res ->
                 item {
                     Card(modifier = Modifier.fillMaxWidth()) {
@@ -216,7 +232,15 @@ fun RaftFoundationScreen(
                             RaftRow(stringResource(R.string.raft_contact), okText(failLabel, res.contactOk))
                             RaftRow(stringResource(R.string.raft_min_thickness), "${res.thicknessMm.toInt()} / ${res.minThicknessMm.toInt()} mm " + okText(failLabel, res.thicknessOk))
                             RaftRow(stringResource(R.string.raft_concrete_volume), "%.2f m3".format(res.concreteVolumeM3))
-                            RaftRow(stringResource(R.string.raft_steel_weight), "%.0f kg".format(res.steelWeightKg))
+                            // One weight on the page: the schedule's total, laps included, once a stock length is entered.
+                            // Blank stock length keeps the engine's plan-length estimate, which the note under the form says.
+                            val cutKg = solvedInput?.takeIf { it.stockLengthMm != null }?.let { inp ->
+                                RaftTakeoff.bbs(inp, res).sumOf { it.totalWeightKg }
+                            }
+                            RaftRow(
+                                stringResource(if (cutKg != null) R.string.raft_steel_weight_includes_laps else R.string.raft_steel_weight),
+                                "%.0f kg".format(cutKg ?: res.steelWeightKg)
+                            )
                         }
                     }
                 }

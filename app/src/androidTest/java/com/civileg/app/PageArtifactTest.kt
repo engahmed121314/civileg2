@@ -523,6 +523,8 @@ class PageArtifactTest {
         val labels: List<Pair<String, String>> = emptyList(),
         val labelsSub: List<Pair<String, String>> = emptyList(),
         val rows: List<Triple<String, Int, String>> = emptyList(),
+        /** Columns to remove from the last one backwards before the rows are filled: the raft page opens with four. */
+        val removeRows: Int = 0,
         val pickLabel: String? = null,
         val pickOption: String? = null,
         val changeTag: String? = null,
@@ -572,13 +574,19 @@ class PageArtifactTest {
         )
         "raft" -> PageSpec(
             open = "raft_title", design = "calculate",
-            labels = listOf("Length L (mm, y)" to "3000", "Cover (optional)" to "50"),
+            // A 6000 mm stock on a 6000 x 3000 raft: the X bars (5900) are cut and the Y bars (2900) are not,
+            // so one sheet shows the splice ticks and the uncut rows together.
+            labels = listOf("Length L (mm, y)" to "3000", "Cover (optional)" to "50", "Stock bar length (mm, optional)" to "6000"),
             rows = listOf(
                 Triple("x (mm)", 0, "1000"), Triple("x (mm)", 1, "5000"),
                 Triple("y (mm)", 0, "1500"), Triple("y (mm)", 1, "1500"),
                 Triple("Pu (kN)", 0, "1200"), Triple("Pu (kN)", 1, "1200"),
                 Triple("Ps (kN)", 0, "800"), Triple("Ps (kN)", 1, "800")
             ),
+            // The page opens with four columns at its defaults, and C3/C4 sit at y = 4500 - outside a raft this
+            // deep - so the page refused the design and no export card was ever built. Removing the last two
+            // leaves C1 at (1000, 1500) and C2 at (5000, 1500), both inside, which is the case this capture is for.
+            removeRows = 2,
             changeLabel = "Length L (mm, y)", changeFrom = "3000", changeTo = "3600"
         )
         "tank" -> PageSpec(
@@ -652,6 +660,7 @@ class PageArtifactTest {
     /** One page, one artifact set, in the shape the stairs and footing cases established. */
     private fun pageCase(k: SampleKit, s: PageSpec) {
         k.open(s.open)
+        repeat(s.removeRows) { k.tapLast(k.R_("raft_remove")) }
         for ((id, value) in s.tagged) setTaggedField(id, value)
         for ((label, value) in s.labels) k.setField(label, value)
         for ((label, value) in s.labelsSub) setFieldSub(k, label, value)

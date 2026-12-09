@@ -138,6 +138,17 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     fun smallUp() { runCatching { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     fun tap(m: SemanticsMatcher) { scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle() }
+
+    /**
+     * Taps the LAST node matching [m], for a control that repeats once per row: the strip and raft pages put one
+     * Remove button on each column card, in card order, so the last one belongs to the last column.
+     */
+    fun tapLast(m: SemanticsMatcher) {
+        val n = rule.onAllNodes(m).onLast()
+        runCatching { n.performScrollTo() }
+        n.performClick()
+        rule.waitForIdle()
+    }
     fun tapClickable(m: SemanticsMatcher) {
         scrollTo(m)
         val merged = m and hasClickAction()

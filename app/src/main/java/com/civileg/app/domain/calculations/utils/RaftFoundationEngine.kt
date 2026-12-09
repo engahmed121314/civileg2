@@ -56,7 +56,13 @@ object RaftFoundationEngine {
         /** Soil modulus of elasticity, MPa. Needed for the ECP 203-2025 6-7-5-2 rigidity check, condition (a). Null = not entered. */
         val esoilMpa: Double? = null,
         /** Subgrade modulus K, kN/m3. Needed for the 6-7-5-2 spacing condition (b). Null = not entered. */
-        val subgradeKnM3: Double? = null
+        val subgradeKnM3: Double? = null,
+        /**
+         * Stock bar length the schedule is cut to, mm. Null = left blank: the bars keep their plan length and the
+         * schedule says the cut was not calculated. There is no default here - a stock length the user did not enter
+         * must not decide a cut.
+         */
+        val stockLengthMm: Double? = null
     )
 
     enum class RigidStatus { NOT_REQUIRED, RIGID, NOT_RIGID, NOT_ASSESSED }

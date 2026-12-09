@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.domain.calculations.fsT
 import com.civileg.app.domain.calculations.utils.RaftFoundationEngine
+import com.civileg.app.domain.calculations.utils.RaftTakeoff
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.entities.ReinforcementResult
@@ -25,6 +26,10 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
     private val _result = MutableLiveData<RaftFoundationEngine.Result?>()
     val result: LiveData<RaftFoundationEngine.Result?> = _result
 
+    /** The input the shown result was solved with, so a surface can print a number derived from it rather than from the live fields. */
+    private val _solvedInput = MutableLiveData<RaftFoundationEngine.Input?>()
+    val solvedInput: LiveData<RaftFoundationEngine.Input?> = _solvedInput
+
     private val _error = MutableLiveData<String?>()
     val error: LiveData<String?> = _error
 
@@ -40,6 +45,7 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
     fun reportInputError(message: String) {
         _result.value = null
         solved = null
+        _solvedInput.value = null
         _error.value = message
     }
 
@@ -47,6 +53,7 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
         _result.value = null
         _error.value = null
         solved = null
+        _solvedInput.value = null
         pendingDrawingBitmap = null
     }
 
@@ -54,10 +61,12 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
         try {
             val res = RaftFoundationEngine.design(input)
             solved = input
+            _solvedInput.value = input
             _result.value = res
             _error.value = null
         } catch (e: IllegalArgumentException) {
             solved = null
+            _solvedInput.value = null
             _result.value = null   // a failed attempt must not leave the previous design on screen
             _error.value = e.message ?: fsT("تحقق من المدخلات", "Check the inputs")
         }
@@ -79,7 +88,9 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                     alongX = it.axis == RaftFoundationEngine.Axis.X,
                     startMm = it.bandStartMm, widthMm = it.bandWidthMm,
                     bottom = ElementDxfDrawings.SheetBar(it.bottom.barDiameter, RaftFoundationEngine.barCount(it.bottom, it.bandWidthMm), it.bottom.spacing),
-                    top = ElementDxfDrawings.SheetBar(it.top.barDiameter, RaftFoundationEngine.barCount(it.top, it.bandWidthMm), it.top.spacing)
+                    top = ElementDxfDrawings.SheetBar(it.top.barDiameter, RaftFoundationEngine.barCount(it.top, it.bandWidthMm), it.top.spacing),
+                    bottomSplicesMm = RaftTakeoff.spliceCentres(inp, if (it.axis == RaftFoundationEngine.Axis.X) inp.raftWidthMm - 2 * res.coverMm else inp.raftLengthMm - 2 * res.coverMm, it.bottom.barDiameter, false),
+                    topSplicesMm = RaftTakeoff.spliceCentres(inp, if (it.axis == RaftFoundationEngine.Axis.X) inp.raftWidthMm - 2 * res.coverMm else inp.raftLengthMm - 2 * res.coverMm, it.top.barDiameter, true)
                 )
             },
             notes = listOf(
@@ -135,7 +146,10 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                     "Service pressure corners" to res.serviceCornerPressuresKpa.joinToString(" / ") { "%.1f".format(it) } + " kPa",
                     "Allowable net of self-weight" to "%.1f kPa".format(res.allowableNetKpa),
                     "Concrete Volume" to "%.2f m3".format(res.concreteVolumeM3),
-                    "Steel Weight (estimate)" to "%.0f kg".format(res.steelWeightKg)
+                    // One weight on the report too: the schedule's total with its laps once a stock length is entered,
+                    // the plan-length estimate when none was.
+                    (if (inp.stockLengthMm != null) "Steel Weight (includes lap splices)" else "Steel Weight (estimate)") to
+                        "%.0f kg".format(if (inp.stockLengthMm != null) RaftTakeoff.bbs(inp, res).sumOf { it.totalWeightKg } else res.steelWeightKg)
                 ) + (if (res.isSafe || !res.checksOk) mapOf("Verdict" to (if (res.isSafe) "SAFE" else "NOT SAFE")) else emptyMap<String, String>()
                 ) + res.strips.map {
                     "Strip ${it.axis.name}${it.index} (b=${it.bandWidthMm.toInt()} mm)" to "bottom ${barText(it.bottom)}, top ${barText(it.top)}, M+ ${"%.0f".format(it.mBottomKnM)} / M- ${"%.0f".format(it.mTopKnM)} kN.m"
@@ -152,7 +166,10 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                     inputs = inputs, results = results, safetyChecks = checks, isSafe = res.isSafe,
                     drawingBitmap = drawingBitmap,
                     bbsEntries = com.civileg.app.domain.calculations.utils.RaftTakeoff.bbs(inp, res),
-                    boqRows = com.civileg.app.domain.calculations.utils.RaftTakeoff.boq(inp, res),
+                    boqRows = com.civileg.app.domain.calculations.utils.RaftTakeoff.boq(
+                        inp, res,
+                        steelNote = if (inp.stockLengthMm != null) context.getString(com.civileg.app.R.string.raft_boq_steel_includes_laps) else null
+                    ),
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the raft result carries no calculation steps.
                     defaultCalculationSteps = false,
