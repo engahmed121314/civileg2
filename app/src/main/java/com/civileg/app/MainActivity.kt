@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -278,7 +280,15 @@ fun AppNavigation(
                             modifier = Modifier
                                 .widthIn(max = MaterialTheme.dimens.contentMaxWidth)
                                 .fillMaxSize()
-                                .padding(innerPadding)
+                                .padding(innerPadding),
+                            // A destination change is a cut, not a cross-fade. With no transition
+                            // declared anywhere, navigation-compose ran its own fade on every tap,
+                            // and the destination composed behind a fade that outlasted the page:
+                            // the tap read as slow even when the page was already built.
+                            enterTransition = { EnterTransition.None },
+                            exitTransition = { ExitTransition.None },
+                            popEnterTransition = { EnterTransition.None },
+                            popExitTransition = { ExitTransition.None }
                         ) {
                 // ═══ MAIN TABS ═══
                 composable(AppScreen.Home.route) {
