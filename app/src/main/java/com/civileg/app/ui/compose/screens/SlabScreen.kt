@@ -11,6 +11,7 @@ import com.civileg.app.ui.compose.components.cardRow
 import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.ui.compose.components.EngineWarningsCard
 import com.civileg.app.ui.compose.components.ValidationWarningsCard
+import com.civileg.app.ui.compose.components.WrappingChipRow
 import com.civileg.app.ui.responsive.dimens
 
 import com.civileg.app.domain.calculations.ValidationNotes
@@ -387,7 +388,10 @@ fun SlabScreen(
                         }
                         if (selectedCode == DesignCode.ECP) {
                             AppText(stringResource(R.string.slab_support_condition), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            // The four labels do not fit one line at this page's text size, and a plain Row cut
+                            // the third and fourth chips at the card edge. The row wraps instead: a chip that does
+                            // not fit moves to the next line, and all four stay readable without dragging.
+                            WrappingChipRow {
                                 listOf(
                                     SlabSupportCondition.UNSPECIFIED to R.string.slab_sup_unspec,
                                     SlabSupportCondition.SIMPLY_SUPPORTED to R.string.slab_sup_simple,
