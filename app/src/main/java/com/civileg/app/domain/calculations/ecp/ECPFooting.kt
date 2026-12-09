@@ -6,6 +6,7 @@ import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.ReinforcementResult
+import com.civileg.app.domain.entities.ServiceLoads
 import com.civileg.app.domain.entities.ShearCheckResult
 import kotlin.math.*
 
@@ -41,20 +42,21 @@ class ECPFooting : FootingDesign {
         fy: Double,
         columnWidth: Double,
         columnDepth: Double,
-        axialLoad: Double,
+        deadLoad: Double,
+        liveLoad: Double,
         momentX: Double,
         momentY: Double,
         soilBearingCapacity: Double,
         footingDepth: Double,
         loadCombination: LoadCombination,
-        constraints: BoundaryConstraints,
-        serviceAxialLoad: Double?
+        constraints: BoundaryConstraints
     ): FootingDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("columnWidth", columnWidth)
         InputGuard.positive("columnDepth", columnDepth)
-        InputGuard.positive("axialLoad", axialLoad)
+        InputGuard.positive("deadLoad", deadLoad)
+        InputGuard.nonNegative("liveLoad", liveLoad)
         InputGuard.positive("soilBearingCapacity", soilBearingCapacity)
         InputGuard.positive("footingDepth", footingDepth)
 
@@ -69,12 +71,19 @@ class ECPFooting : FootingDesign {
             warnings.add("Thickness raised from ${requestedDepth.toInt()} to ${footingDepth.toInt()} mm: ECP 203-2025 6-7-1 item 5 requires at least 300 mm and not less than the smaller column dimension (${min(columnWidth, columnDepth).toInt()} mm)")
         }
 
-        // 2. تحويل الأحمال للخدمة (لحساب أبعاد القاعدة)
+        // 2. حمل الخدمة من الحملين المُدخلين، والحمل التصميمي منهما إلى الأمام — لا قسمة على معامل
+        val loads = ServiceLoads(deadLoad, liveLoad)
+        val P_service = loads.total
+        // Strength checks run on the factored load this code makes from the same two numbers:
+        // ECP 203-2025 clause 3-2-1-1, Eq [3-1] 1.40 D.L. + 1.60 L.L., and Eq [3-2] 1.50 (D.L. + L.L.) only
+        // where L.L. <= 0.75 D.L. It is an output of the split, not a separate input.
+        val axialLoad = loadCombination.factored(DesignCode.ECP, loads)
+        // Moments: the parameter is a total, not a service value, and this divides it to get one. That is the same
+        // construction this change removed for the axial load, kept only because no page collects a footing moment
+        // (the entry point calls this with 0.0), so no user is behind the division yet. If a footing moment field
+        // ever appears it must be split into D and L moments the same way the axial load now is, never divided
+        // back out of a total.
         val factor = loadCombination.getFactorForCode(DesignCode.ECP)
-        require(serviceAxialLoad == null || (momentX == 0.0 && momentY == 0.0)) {
-            "Moments are not supported together with an entered service load: the service and factored moment components are not available, and dividing by a load factor is not a grounded conversion."
-        }
-        val P_service = serviceAxialLoad ?: (axialLoad / factor)
         val Mx_service = momentX / factor
         val My_service = momentY / factor
 
@@ -150,8 +159,8 @@ class ECPFooting : FootingDesign {
         val q_min = q_avg * (1 - bendX - bendY)
 
         // Factored soil pressure for flexure and one-way shear design (ultimate level)
-        // With an explicit service load the factored pressure comes from the factored load, not from a ratio.
-        val q_factored = if (serviceAxialLoad != null && A_actual > 0) axialLoad / A_actual else q_avg * factor
+        // The factored pressure comes from the factored load over the area, never from a ratio.
+        val q_factored = if (A_actual > 0) axialLoad / A_actual else 0.0
 
         // ECP 203 §7-1: Bearing check — q_max ≤ SBC, q_min ≥ 0 (no uplift)
         if (q_max > soilBearingCapacity) {
@@ -437,16 +446,17 @@ class ECPFooting : FootingDesign {
     // COMB-ECP-ROUTE-1: route through the specialized ECPCombinedFooting (exact statics: bottom steel
     // at the overhangs, TOP steel at the zero-shear point between columns, transverse strips, punching
     // perimeter truncated at the footing edge, one-way shear at d/2 from the column face).
-    // Interface loads are FACTORED (ultimate), the same convention as the SBC/ACI combined ports and the
-    // isolated footing, and the contract LoadCombination.getFactorForCode documents: P_service = P_factored / factor.
-    // This path used to multiply the interface load by the factor and hand the same factor to the engine to
-    // recover service, which designed the plan and the steel for 1.5x the Pu the field is labelled with.
-    // The factor is still handed to the engine so its service-level recovery is exact for any load combination.
+    // Interface loads are the two service loads per column (D.L. and L.L.), the same input contract as the SBC/ACI
+    // combined ports and the isolated footing. The factored loads the statics run on are built forward from them
+    // here, and the service loads the plan is sized on are their sum: the engine is handed both levels explicitly
+    // and divides neither back out. The former serviceLoadFactor hand-down is deleted with the division it served.
     override fun designCombinedFooting(
         fcu: Double,
         fy: Double,
-        axialLoad1: Double,
-        axialLoad2: Double,
+        deadLoad1: Double,
+        liveLoad1: Double,
+        deadLoad2: Double,
+        liveLoad2: Double,
         distanceBetweenColumns: Double,
         soilBearingCapacity: Double,
         footingDepth: Double,
@@ -458,19 +468,25 @@ class ECPFooting : FootingDesign {
     ): FootingDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
-        InputGuard.positive("axialLoad1", axialLoad1)
-        InputGuard.positive("axialLoad2", axialLoad2)
+        InputGuard.positive("deadLoad1", deadLoad1)
+        InputGuard.nonNegative("liveLoad1", liveLoad1)
+        InputGuard.positive("deadLoad2", deadLoad2)
+        InputGuard.nonNegative("liveLoad2", liveLoad2)
         InputGuard.positive("distanceBetweenColumns", distanceBetweenColumns)
         InputGuard.positive("soilBearingCapacity", soilBearingCapacity)
         InputGuard.positive("footingDepth", footingDepth)
         InputGuard.positive("columnWidth", columnWidth)
         InputGuard.positive("columnDepth", columnDepth)
 
-        val factor = loadCombination.getFactorForCode(DesignCode.ECP)
+        val loads1 = ServiceLoads(deadLoad1, liveLoad1)
+        val loads2 = ServiceLoads(deadLoad2, liveLoad2)
+        val axialLoad1 = loadCombination.factored(DesignCode.ECP, loads1)
+        val axialLoad2 = loadCombination.factored(DesignCode.ECP, loads2)
         val r = ECPCombinedFooting().design(
-            // Factored in, recovered as service inside the engine (serviceLoadFactor = factor). Never factored twice.
             p1 = axialLoad1,
             p2 = axialLoad2,
+            serviceP1 = loads1.total,
+            serviceP2 = loads2.total,
             col1Width = columnWidth,
             col1Depth = columnDepth,
             col2Width = col2Width,
@@ -479,9 +495,14 @@ class ECPFooting : FootingDesign {
             soilBearingCapacity = soilBearingCapacity,
             footingThickness = footingDepth,
             fcu = fcu,
-            fy = fy,
-            serviceLoadFactor = factor
+            fy = fy
         )
+
+        // Service pressure for the bearing row: the ultimate pressure times the exact service/factored ratio of the loads
+        // that produced it. No factor is divided out, and no combination is assumed.
+        val ultimateTotal = axialLoad1 + axialLoad2
+        val serviceTotal = loads1.total + loads2.total
+        val servicePressure = if (ultimateTotal > 0.0) r.qMax * (serviceTotal / ultimateTotal) else r.qMax
 
         // The engine exposes bar selections as display strings ("31Φ22" / "None"); parse them back
         // for the ReinforcementResult counts. The format is owned by ECPCombinedFooting.selectFootingBars.
@@ -563,9 +584,10 @@ class ECPFooting : FootingDesign {
             requiredLength = r.footingLength * 1000,
             requiredThickness = r.footingThickness,
             // r.qMax is the ULTIMATE pressure (factored loads). Bearing is compared with the allowable (service) SBC, as the
-            // SBC and ACI combined engines do, so the service pressure is reported: qMax / the load factor that made p1, p2.
-            soilPressure = r.qMax / factor,
-            maxSoilPressure = r.qMax / factor,
+            // SBC and ACI combined engines do, so the service pressure is reported: the ultimate pressure scaled by the exact
+            // ratio of the service loads to the factored loads that produced it (the pressure is linear in the loads).
+            soilPressure = servicePressure,
+            maxSoilPressure = servicePressure,
             reinforcement = reinfBottom,
             punchingShearCheck = punching,
             // One-way shear (ECP 203-2025 6-7-2-3-2, printed): carried so the screen can name the check that failed instead of only

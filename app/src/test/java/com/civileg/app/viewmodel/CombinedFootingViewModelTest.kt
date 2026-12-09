@@ -62,16 +62,7 @@ class CombinedFootingViewModelTest {
     // ═══════════════════════════════════════════════════════════════════════
     @Test
     fun `calculate with valid ACI inputs returns non-null result`() {
-        val result = aciFootingDesign.designCombinedFooting(
-            fcu = defaultFcu, fy = defaultFy,
-            axialLoad1 = defaultP1, axialLoad2 = defaultP2,
-            distanceBetweenColumns = defaultDistance,
-            soilBearingCapacity = defaultQAll,
-            footingDepth = defaultThickness,
-            loadCombination = LoadCombination.DEAD_LIVE,
-            columnWidth = defaultCol1W, columnDepth = defaultCol1D,
-            col2Width = defaultCol2W, col2Depth = defaultCol2D
-        )
+        val result = aciFootingDesign.designCombinedFooting(fcu = defaultFcu, fy = defaultFy, deadLoad1 = defaultP1 / 3.0, liveLoad1 = defaultP1 / 3.0, deadLoad2 = defaultP2 / 3.0, liveLoad2 = defaultP2 / 3.0, distanceBetweenColumns = defaultDistance, soilBearingCapacity = defaultQAll, footingDepth = defaultThickness, loadCombination = LoadCombination.DEAD_LIVE, columnWidth = defaultCol1W, columnDepth = defaultCol1D, col2Width = defaultCol2W, col2Depth = defaultCol2D)
         assertNotNull("ACI combined footing result should not be null", result)
     }
 
@@ -215,16 +206,7 @@ class CombinedFootingViewModelTest {
     @Test
     fun `SBC combined footing design also produces valid result`() {
         val sbcFooting = CalculationFactory.getCombinedFootingDesign(DesignCode.SBC)
-        val result = sbcFooting.designCombinedFooting(
-            fcu = defaultFcu, fy = defaultFy,
-            axialLoad1 = defaultP1, axialLoad2 = defaultP2,
-            distanceBetweenColumns = defaultDistance,
-            soilBearingCapacity = defaultQAll,
-            footingDepth = defaultThickness,
-            loadCombination = LoadCombination.DEAD_LIVE,
-            columnWidth = defaultCol1W, columnDepth = defaultCol1D,
-            col2Width = defaultCol2W, col2Depth = defaultCol2D
-        )
+        val result = sbcFooting.designCombinedFooting(fcu = defaultFcu, fy = defaultFy, deadLoad1 = defaultP1 / 3.0, liveLoad1 = defaultP1 / 3.0, deadLoad2 = defaultP2 / 3.0, liveLoad2 = defaultP2 / 3.0, distanceBetweenColumns = defaultDistance, soilBearingCapacity = defaultQAll, footingDepth = defaultThickness, loadCombination = LoadCombination.DEAD_LIVE, columnWidth = defaultCol1W, columnDepth = defaultCol1D, col2Width = defaultCol2W, col2Depth = defaultCol2D)
         assertNotNull("SBC combined footing result should not be null", result)
         assertTrue("Footing width should be positive", result.requiredWidth > 0)
     }

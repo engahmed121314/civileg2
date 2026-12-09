@@ -22,11 +22,7 @@ import org.junit.Test
 class CombinedFootingThicknessAndOneWayShearRowTest {
     private val engine = CalculatorEngine(mockk(relaxed = true))
 
-    private fun design(combinedThickness: Double? = null) = engine.calculateFooting(
-        CalculatorEngine.FootingType.COMBINED, 1500.0, 25.0, 360.0, 200.0, 400.0, 500.0, DesignCode.ECP,
-        p2 = 1800.0, distance = 4000.0,
-        combinedThickness = combinedThickness ?: 600.0
-    )
+    private fun design(combinedThickness: Double? = null) = engine.calculateFooting(CalculatorEngine.FootingType.COMBINED, 1500.0 / 3.0, 1500.0 / 3.0, 25.0, 360.0, 200.0, 400.0, 500.0, deadLoad2 = 1800.0 / 3.0, liveLoad2 = 1800.0 / 3.0, distance = 4000.0, combinedThickness = combinedThickness ?: 600.0)
 
     @Test fun defaultDepthIs600AndOneWayShearIsAListedFailingRow() {
         val r = design()
@@ -54,10 +50,7 @@ class CombinedFootingThicknessAndOneWayShearRowTest {
 
     @Test fun theIsolatedFootingKeepsItsOwnRequestedDepth() {
         // The field belongs to the combined page: a single footing must not inherit it.
-        val isolated = engine.calculateFooting(
-            CalculatorEngine.FootingType.ISOLATED, 1500.0, 25.0, 360.0, 200.0, 400.0, 400.0, DesignCode.ECP,
-            ps = 1000.0, combinedThickness = 900.0
-        )
+        val isolated = engine.calculateFooting(CalculatorEngine.FootingType.ISOLATED, 1500.0 / 3.0, 1500.0 / 3.0, 25.0, 360.0, 200.0, 400.0, 400.0, DesignCode.ECP, combinedThickness = 900.0)
         assertTrue("isolated thickness ${isolated.thickness}", isolated.thickness < 900.0)
     }
 }

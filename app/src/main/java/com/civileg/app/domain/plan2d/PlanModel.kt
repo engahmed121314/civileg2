@@ -28,10 +28,10 @@ data class ColumnTypeDef(
 data class FootingTypeDef(
     val id: String,
     val name: String,
-    /** Factored column load, kN. */
-    val pKn: Double,
-    /** Unfactored (service) column load, kN. The engine requires it for single-column footings. */
-    val serviceKn: Double,
+    /** Service dead load D.L. on the column, kN: one of the two loads the page enters. */
+    val deadKn: Double,
+    /** Service live load L.L. on the column, kN. The service load is D.L. + L.L.; the factored load is the code's combination of both. */
+    val liveKn: Double,
     val soilKpa: Double,
     val colBMm: Double,
     val colTMm: Double,

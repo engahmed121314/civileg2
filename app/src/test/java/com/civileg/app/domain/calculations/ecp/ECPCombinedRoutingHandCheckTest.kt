@@ -31,12 +31,7 @@ import org.junit.Test
  */
 class ECPCombinedRoutingHandCheckTest {
 
-    private val r = ECPFooting().designCombinedFooting(
-        fcu = 25.0, fy = 360.0, axialLoad1 = 3600.0, axialLoad2 = 2400.0,
-        distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0, footingDepth = 800.0,
-        loadCombination = LoadCombination.DEAD_LIVE,
-        columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0
-    )
+    private val r = ECPFooting().designCombinedFooting(fcu = 25.0, fy = 360.0, deadLoad1 = 3600.0 / 3.0, liveLoad1 = 3600.0 / 3.0, deadLoad2 = 2400.0 / 3.0, liveLoad2 = 2400.0 / 3.0, distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0, footingDepth = 800.0, loadCombination = LoadCombination.DEAD_LIVE, columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0)
 
     @Test fun handCaseAGeometryAndPressure() {
         assertEquals(7850.0, r.requiredLength, 0.1)
@@ -66,7 +61,7 @@ class ECPCombinedRoutingHandCheckTest {
             p1 = 2400.0 * 1.5, p2 = 1600.0 * 1.5,
             col1Width = 400.0, col1Depth = 400.0, col2Width = 400.0, col2Depth = 400.0,
             distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0,
-            footingThickness = 800.0, fcu = 25.0, fy = 360.0, serviceLoadFactor = 1.5
+            footingThickness = 800.0, fcu = 25.0, fy = 360.0, serviceP1 = 2400.0, serviceP2 = 1600.0
         )
         assertEquals(direct.footingLength * 1000, r.requiredLength, 0.01)
         assertEquals(direct.footingWidth * 1000, r.requiredWidth, 0.01)
@@ -79,12 +74,7 @@ class ECPCombinedRoutingHandCheckTest {
     @Test fun deadOnlyThreadsTheSameFactor() {
         // DEAD_ONLY (factor 1.4): the same SERVICE loads (2400/1600 -> factored 3360/2240) give the same dimensions (service sizing),
         // lower ultimate pressure -> less bottom steel. Verifies serviceLoadFactor threading.
-        val rd = ECPFooting().designCombinedFooting(
-            fcu = 25.0, fy = 360.0, axialLoad1 = 3360.0, axialLoad2 = 2240.0,
-            distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0, footingDepth = 800.0,
-            loadCombination = LoadCombination.DEAD_ONLY,
-            columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0
-        )
+        val rd = ECPFooting().designCombinedFooting(fcu = 25.0, fy = 360.0, deadLoad1 = 3360.0 / 1.4, liveLoad1 = 0.0, deadLoad2 = 2240.0 / 1.4, liveLoad2 = 0.0, distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0, footingDepth = 800.0, loadCombination = LoadCombination.DEAD_ONLY, columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0)
         assertEquals(7850.0, rd.requiredLength, 0.1)
         assertEquals(3150.0, rd.requiredWidth, 0.1)
         // Same service loads and plan -> same service pressure 4000 / 24.7275 = 161.76 kPa (= ultimate 226.4685 / 1.4).
@@ -94,12 +84,8 @@ class ECPCombinedRoutingHandCheckTest {
     }
 
     @Test fun handCaseBHoggingTopSteel() {
-        val rb = ECPFooting().designCombinedFooting(
-            fcu = 25.0, fy = 360.0, axialLoad1 = 2250.0, axialLoad2 = 2250.0,  // 1500/1500 service x 1.5
-            distanceBetweenColumns = 4000.0, soilBearingCapacity = 200.0, footingDepth = 600.0,
-            loadCombination = LoadCombination.DEAD_LIVE,
-            columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0
-        )
+        val rb = ECPFooting().designCombinedFooting(fcu = 25.0, fy = 360.0, deadLoad1 = 2250.0 / 3.0, liveLoad1 = 2250.0 / 3.0, deadLoad2 = 2250.0 / 3.0, liveLoad2 = 2250.0 / 3.0, // 1500/1500 service x 1.5
+            distanceBetweenColumns = 4000.0, soilBearingCapacity = 200.0, footingDepth = 600.0, loadCombination = LoadCombination.DEAD_LIVE, columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0)
         assertEquals(6700.0, rb.requiredLength, 0.1)
         assertEquals(2700.0, rb.requiredWidth, 0.1)
         assertEquals(4345.31, rb.reinforcement.astRequired, 0.5)       // min-steel governed bottom
