@@ -35,6 +35,7 @@ import com.civileg.app.ui.compose.components.DesignInputField
 import com.civileg.app.ui.compose.components.SafetyCheckRow
 import com.civileg.app.ui.compose.components.cardRow
 import com.civileg.app.ui.compose.components.localizedEngineNote
+import com.civileg.app.ui.compose.components.CollapsibleCard
 import com.civileg.app.ui.compose.components.DesignResultRow
 import com.civileg.app.ui.compose.components.DesignSectionHeader
 import com.civileg.app.ui.compose.components.DesignStatusBanner
@@ -479,24 +480,22 @@ fun ShearWallScreen(
                     }
                 }
 
-                // Code Notes
+                // Code Notes. The engine's notes are the why of the numbers above them, and they were the
+                // only block on this page that printed calculation text in full. Closed by default, under the
+                // same title: the count of notes is what the closed header shows, the notes are one tap away.
                 if (result.codeNotes.isNotEmpty()) {
-                    item { DesignSectionHeader("Code Notes", Icons.Outlined.Description) }
-
                     item {
-                        Card(
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.3f)
-                            )
+                        CollapsibleCard(
+                            title = "Code Notes",
+                            subtitle = "${result.codeNotes.size}",
+                            icon = Icons.Outlined.Description,
+                            initiallyExpanded = false
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                result.codeNotes.forEach { note ->
-                                    AppTextBlock(note, style = MaterialTheme.typography.labelSmall,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(vertical = 1.dp))
-                                }
+                            result.codeNotes.forEach { note ->
+                                AppTextBlock(note, style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(vertical = 1.dp))
                             }
                         }
                     }
