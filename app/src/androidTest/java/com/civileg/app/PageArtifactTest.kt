@@ -681,16 +681,19 @@ class PageArtifactTest {
         s.searchPick?.let { (label, query) ->
             k.setField(label, query)
             val row = hasText(query, substring = true) and hasClickAction()
-            val found = runCatching {
+            val found = try {
                 rule.waitUntil(15000) { rule.onAllNodes(row).fetchSemanticsNodes().size > 1 }
-            }.isSuccess
+                true
+            } catch (t: Throwable) {
+                false
+            }
             if (found) {
                 runCatching { rule.onAllNodes(row).onLast().performClick() }
                 inputs.appendLine("pick=" + label + " chose=" + query)
             } else {
                 inputs.appendLine("pick=" + label + " query=" + query + " matched no result row, nothing chosen")
             }
-            k.waitForIdle()
+            rule.waitForIdle()
         }
         File(k.out, "09-required-inputs.txt").writeText(inputs.toString())
         k.hideKeyboard()
