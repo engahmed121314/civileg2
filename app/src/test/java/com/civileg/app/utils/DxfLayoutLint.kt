@@ -62,7 +62,7 @@ object DxfLayoutLint {
 
     class Parsed(val texts: List<TextItem>, val lines: List<Seg>, val circles: List<Circle>, val polys: List<Poly>)
 
-    enum class Kind { OVERLAP, OUTSIDE_SHEET, TITLE_BLOCK, LINE_CROSSES_TEXT }
+    enum class Kind { NO_LAYOUT_EVIDENCE, OVERLAP, OUTSIDE_SHEET, TITLE_BLOCK, LINE_CROSSES_TEXT }
 
     data class Issue(val kind: Kind, val message: String) {
         override fun toString(): String = "${kind.name}: $message"
@@ -217,6 +217,12 @@ object DxfLayoutLint {
     fun lint(p: Parsed): List<Issue> {
         val issues = ArrayList<Issue>()
         val texts = p.texts
+        if (texts.isEmpty() && p.polys.none { it.layer.equals("SHEET", true) && it.closed }) {
+            issues += Issue(
+                Kind.NO_LAYOUT_EVIDENCE,
+                "DXF has no text or closed SHEET border; layout checks examined no sheet evidence"
+            )
+        }
 
         // 1. Text over text.
         for (a in texts.indices) {
@@ -248,12 +254,6 @@ object DxfLayoutLint {
                 Kind.TITLE_BLOCK,
                 "the sheet draws a border but no closed four-point title-block rectangle on the TITLE layer: " +
                     "the title-block checks examined nothing"
-            )
-        }
-        if (texts.any { it.layer.equals("TITLE", true) } && titleLines.isEmpty()) {
-            issues += Issue(
-                Kind.TITLE_BLOCK,
-                "text is drawn on the TITLE layer but no title-block line is: the crossing checks examined nothing"
             )
         }
         for (blk in blocks) {

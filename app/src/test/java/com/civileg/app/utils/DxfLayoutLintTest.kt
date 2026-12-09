@@ -26,6 +26,21 @@ class DxfLayoutLintTest {
 
     // ---- The lint itself: each check must catch a planted defect and print where it is. ----
 
+    @Test
+    fun emptyDrawingIsReportedRatherThanPassingVacuously() {
+        val issues = DxfLayoutLint.lint(dxf())
+        assertEquals(1, issues.size)
+        assertEquals(DxfLayoutLint.Kind.NO_LAYOUT_EVIDENCE, issues.single().kind)
+        assertTrue(issues.single().message.contains("no text or closed SHEET border"))
+    }
+
+    @Test
+    fun geometryWithoutTextOrSheetBorderIsReportedRatherThanPassingVacuously() {
+        val issues = DxfLayoutLint.lint(dxf(line(0.0, 0.0, 10.0, 10.0, "CONTENT")))
+        assertEquals(1, issues.size)
+        assertEquals(DxfLayoutLint.Kind.NO_LAYOUT_EVIDENCE, issues.single().kind)
+    }
+
     private fun dxf(vararg entities: String): String =
         "0\nSECTION\n2\nENTITIES\n" + entities.joinToString("") + "0\nENDSEC\n0\nEOF\n"
 
@@ -86,18 +101,30 @@ class DxfLayoutLintTest {
 
     @Test
     fun textOutsideTheSheetBorderIsReported() {
-        val issues = DxfLayoutLint.lint(dxf(rect(0.0, 0.0, 1000.0, 800.0, "SHEET"), text(950.0, 100.0, "OVER THE EDGE", 40.0)))
+        val sheet = rect(0.0, 0.0, 1000.0, 800.0, "SHEET")
+        val titleBlock = rect(700.0, 0.0, 1000.0, 120.0, "TITLE")
+        val title = text(720.0, 20.0, "SHEET TITLE", 20.0, "TITLE")
+        val issues = DxfLayoutLint.lint(dxf(sheet, titleBlock, title, text(950.0, 100.0, "OVER THE EDGE", 40.0)))
         assertEquals(1, issues.size)
         assertEquals(DxfLayoutLint.Kind.OUTSIDE_SHEET, issues[0].kind)
         assertTrue(issues[0].message.contains("at 950.0,100.0"))
     }
 
     @Test
+    fun aFramedSheetWithoutTitleBlockIsReported() {
+        val sheet = rect(0.0, 0.0, 1000.0, 800.0, "SHEET")
+        val issues = DxfLayoutLint.lint(dxf(sheet))
+        assertEquals(1, issues.size)
+        assertEquals(DxfLayoutLint.Kind.TITLE_BLOCK, issues.single().kind)
+        assertTrue(issues.single().message.contains("no closed four-point title-block rectangle"))
+    }
+    @Test
     fun contentTextInsideTheTitleBlockAndTitleTextLeavingItAreReported() {
+        val sheet = rect(0.0, 0.0, 2000.0, 800.0, "SHEET")
         val block = rect(600.0, 0.0, 1000.0, 200.0, "TITLE")
         val stray = text(650.0, 100.0, "NOTE", 30.0, "TEXT")
         val tooLong = text(900.0, 20.0, "SUBTITLE THAT RUNS OUT", 30.0, "TITLE")
-        val kinds = DxfLayoutLint.lint(dxf(block, stray, tooLong)).map { it.kind }
+        val kinds = DxfLayoutLint.lint(dxf(sheet, block, stray, tooLong)).map { it.kind }
         assertEquals(2, kinds.count { it == DxfLayoutLint.Kind.TITLE_BLOCK })
     }
 
