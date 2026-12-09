@@ -149,5 +149,12 @@ data class SafetyCheckItem(
      *  in any banner, tally or status line. Keep passed=false on such rows so nothing reads them as a pass. */
     val informational: Boolean = false,
     /** Which way the row passes against [limit]: MINIMUM when the limit is a floor (a minimum thickness). */
-    val direction: CheckDirection = CheckDirection.CAPACITY
+    val direction: CheckDirection = CheckDirection.CAPACITY,
+    /**
+     * True when the engine could not form this check. The row then carries [reason] - what is missing or which
+     * clause it could not read - and no verdict: an unrun check is neither a pass nor a failure, and the card prints
+     * no numbers for it.
+     */
+    val notAssessed: Boolean = false,
+    val reason: String? = null
 )
