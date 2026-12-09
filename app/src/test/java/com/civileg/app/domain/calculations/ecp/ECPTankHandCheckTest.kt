@@ -155,6 +155,19 @@ class ECPTankHandCheckTest {
         assertEquals(0.75, e.betaCr(16.0, 420.0), 1e-9)   // 16 mm takes the 18 mm row
         assertEquals(0.93, e.betaCr(12.0, 350.0), 1e-9)
         assertEquals(1.00, e.betaCr(16.0, 240.0), 1e-9)
+        // The largest tabulated row still answers for a bar that fits it; above it there is no row and the call refuses
+        // instead of returning the last row's beta.
+        assertEquals(0.50, e.betaCr(32.0, 420.0), 1e-9)
+        assertEquals(0.69, e.betaCr(32.0, 240.0), 1e-9)
+        for ((dia, grade) in listOf(36.0 to 420.0, 40.0 to 240.0)) {
+            var refused = false
+            try {
+                e.betaCr(dia, grade)
+            } catch (ex: IllegalArgumentException) {
+                refused = true
+            }
+            assertTrue("betaCr($dia, $grade) must refuse a bar above the largest row", refused)
+        }
         assertFalse(e.betaCrTabulated(400.0))
         assertEquals(0.0015, e.rhoMinSection3(150.0), 1e-12)
         assertEquals(0.001875, e.rhoMinSection3(300.0), 1e-12)
