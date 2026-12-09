@@ -1659,7 +1659,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         // no seismic design category input. The line names the clause and what would switch it on.
         item {
             Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                AppTextBlock("\u2066SBC 304-CR-2018 18.12 applies to a slab acting as a diaphragm in seismic design category D, E or F. This page does not compute the seismic design category, so the diaphragm provisions are not applied to this result. / \u2067يطبق البند 18.12 من SBC 304-CR-2018 على البلاطة التي تعمل كحجاب في فئة التصميم الزلزالي D أو E أو F. هذه الصفحة لا تحسب فئة التصميم الزلزالي، ولذلك لا تطبق اشتراطات الحجاب على هذه النتيجة.\u2069\u2069",
+                AppTextBlock("\u2066SBC 304 18.12 applies to a slab acting as a diaphragm in seismic design category D, E or F. This page does not compute the seismic design category, so the diaphragm provisions are not applied to this result. / \u2067يطبق البند 18.12 من SBC 304 على البلاطة التي تعمل كحجاب في فئة التصميم الزلزالي D أو E أو F. هذه الصفحة لا تحسب فئة التصميم الزلزالي، ولذلك لا تطبق اشتراطات الحجاب على هذه النتيجة.\u2069\u2069",
                     modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -1972,11 +1972,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                     ResultRow("Capacity", "%.1f kN".format(p.shearCapacity), bold = true)
                     ResultRow("Utilization", "%.2f".format(p.utilizationRatio))
                     ResultRow("Check passed?", if (p.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
-                    // SBC 304-CR-2018 18.14.5.1 is a drift-ratio test on a slab-column connection, and this
+                    // SBC 304 18.14.5.1 is a drift-ratio test on a slab-column connection, and this
                     // page takes no drift ratio. The line names the clause, the threshold and the missing input.
                     if (form.slabCode == DesignCode.SBC &&
                         (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.FLAT_SLAB)) {
-                        AppTextBlock("\u2066SBC 304 18.14.5.1 requires slab shear reinforcement at a slab-column connection of a two-way slab without beams where the drift ratio exceeds 0.035 - (1/20)(vug / phi vc), with vs at least 0.29 sqrt(f'c), extending four slab thicknesses from the face of the support. This page takes no drift ratio, so that test does not run here. / \u2067يشترط البند 18.14.5.1 من SBC 304 تسليح قص عند وصلة البلاطة بالعمود في البلاطات ثنائية الاتجاه بدون كمرات إذا تجاوزت نسبة الإزاحة 0.035 - (1/20)(vug / φvc)، بحيث لا تقل vs عن 0.29√f'c وتمتد أربعة أضعاف سمك البلاطة من وجه الارتكاز. هذه الصفحة لا تأخذ نسبة إزاحة، ولذلك لا ينفذ هذا الفحص هنا.\u2069\u2069",
+                        AppTextBlock("\u2066SBC 304 18.14.5.1: for a two-way slab without beams, slab shear reinforcement is required at the slab-column connection where the drift ratio Δx/hsx ≥ 0.035 - (1/20)(vug / phi vc). This page takes no drift ratio, so that test does not run here. / \u2067البند 18.14.5.1 من SBC 304: في البلاطات ثنائية الاتجاه بدون كمرات، يشترط تسليح قص عند وصلة البلاطة بالعمود إذا كانت نسبة الإزاحة \u2066Δx/hsx ≥ 0.035 - (1/20)(vug / φvc)\u2069. هذه الصفحة لا تأخذ نسبة إزاحة، ولذلك لا ينفذ هذا الفحص هنا.\u2069\u2069",
                             style = MaterialTheme.typography.bodySmall)
                     }
                 }
