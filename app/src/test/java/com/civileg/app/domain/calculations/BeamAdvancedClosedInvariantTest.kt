@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.beamSelfWeightKnPerM
 import com.civileg.app.domain.calculations.utils.defaultBeamCoverMm
+import com.civileg.app.domain.entities.CodeProvisions
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -102,7 +103,12 @@ class BeamAdvancedClosedInvariantTest {
             autoIncludeSelfWeight = false
         )
         assertTrue("adding the weight must raise the moment", added.mu > notAdded.mu)
-        // The moment is linear in the total dead load, so the ratio is the ratio of the two totals.
-        assertEquals((c.deadLoad + weight) / c.deadLoad, added.mu / notAdded.mu, 1e-9)
+        // The moment is linear in the factored total load, not in the dead load alone: the live load rides in the
+        // same combination, so the ratio of the moments is the ratio of the two factored totals. Dividing the two
+        // dead loads instead ignores the live load and asks the engine for a ratio it was never going to return.
+        val prov = CodeProvisions.forCode(DesignCode.ECP)
+        val factoredWithout = prov.loadFactorDead * c.deadLoad + prov.loadFactorLive * c.liveLoad
+        val factoredWith = prov.loadFactorDead * (c.deadLoad + weight) + prov.loadFactorLive * c.liveLoad
+        assertEquals(factoredWith / factoredWithout, added.mu / notAdded.mu, 1e-9)
     }
 }
