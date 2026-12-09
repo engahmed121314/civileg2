@@ -215,9 +215,9 @@ object BbsGenerator {
         val c = result.coverMm
         val netX = result.length - 2 * c
         val netY = result.width - 2 * c
-        val kg = (result.barsX * netX + result.barsY * netY) / 1000.0 * (result.barDiameter.toDouble().pow(2) / 162.0)
-        return "Net straight lengths only (comparison, not a cutting schedule): X ${result.barsX} x ${"%.0f".format(netX)} mm, " +
-            "Y ${result.barsY} x ${"%.0f".format(netY)} mm, cover ${"%.0f".format(c)} mm; net steel ${"%.1f".format(kg)} kg. " +
+        val kg = (result.barsAlongLength * netX + result.barsAcrossWidth * netY) / 1000.0 * (result.barDiameter.toDouble().pow(2) / 162.0)
+        return "Net straight lengths only (comparison, not a cutting schedule): X ${result.barsAlongLength} x ${"%.0f".format(netX)} mm, " +
+            "Y ${result.barsAcrossWidth} x ${"%.0f".format(netY)} mm, cover ${"%.0f".format(c)} mm; net steel ${"%.1f".format(kg)} kg. " +
             "The quantity table steel runs the same bars over the plan dimensions without deducting the cover, so it is the larger of the two."
     }
 
@@ -231,8 +231,8 @@ object BbsGenerator {
         InputGuard.positive("width", result.width)               // mm
         InputGuard.positive("thickness", result.thickness)       // mm
         InputGuard.positive("barDiameter", result.barDiameter)
-        InputGuard.positive("barsX", result.barsX)
-        InputGuard.positive("barsY", result.barsY)
+        InputGuard.positive("barsAlongLength", result.barsAlongLength)
+        InputGuard.positive("barsAcrossWidth", result.barsAcrossWidth)
 
         val entries = mutableListOf<BbsEntry>()
         val lx = result.length
@@ -253,18 +253,18 @@ object BbsGenerator {
         entries.add(BbsEntry(
             memberMark = mark, barMark = "01",
             diameter = result.barDiameter,
-            shapeCode = 0, count = result.barsX,
+            shapeCode = 0, count = result.barsAlongLength,
             lengthA = lenX,
             totalLengthPerBar = lenX,
-            totalWeightKg = result.barsX * lenX / 1000.0 * (result.barDiameter.toDouble().pow(2)/162.0)
+            totalWeightKg = result.barsAlongLength * lenX / 1000.0 * (result.barDiameter.toDouble().pow(2)/162.0)
         ))
         entries.add(BbsEntry(
             memberMark = mark, barMark = "02",
             diameter = result.barDiameter,
-            shapeCode = 0, count = result.barsY,
+            shapeCode = 0, count = result.barsAcrossWidth,
             lengthA = lenY,
             totalLengthPerBar = lenY,
-            totalWeightKg = result.barsY * lenY / 1000.0 * (result.barDiameter.toDouble().pow(2)/162.0)
+            totalWeightKg = result.barsAcrossWidth * lenY / 1000.0 * (result.barDiameter.toDouble().pow(2)/162.0)
         ))
         return entries
     }

@@ -108,8 +108,8 @@ class BbsGeneratorTest {
         concreteVolume = 2.0,
         steelWeight = 40.0,
         cost = 5000.0,
-        barsX = 10,
-        barsY = 10,
+        barsAlongLength = 10,
+        barsAcrossWidth = 10,
         barDiameter = 16
     )
 
@@ -830,7 +830,7 @@ class BbsGeneratorFootingCoverTest {
         width = 2000.0, length = 2400.0, thickness = 500.0, soilPressure = 150.0, allowablePressure = 200.0,
         reinforcementBottom = com.civileg.app.domain.calculations.utils.CalculatorEngine.ReinforcementBar(numBars = 10, diameter = 16, spacing = 200.0, type = "Bottom", weightKg = 20.0),
         isSafe = true, code = com.civileg.app.domain.entities.DesignCode.ECP,
-        concreteVolume = 2.4, steelWeight = 20.0, cost = 0.0, barsX = 10, barsY = 12, barDiameter = 16, coverMm = cover
+        concreteVolume = 2.4, steelWeight = 20.0, cost = 0.0, barsAlongLength = 10, barsAcrossWidth = 12, barDiameter = 16, coverMm = cover
     )
 
     @org.junit.Test fun scheduleUsesTheCoverTheDesignRanOn() {

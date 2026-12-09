@@ -105,8 +105,8 @@ class CombinedFootingAciSbcBarCountHandCheckTest {
             p2 = 1000.0, distance = 3000.0
         )
         val sbc = code == DesignCode.SBC  // factor 1.55: B = 1900, see SBC LANE above
-        assertEquals(if (sbc) 16 else 17, s.barsX)
-        assertEquals(if (sbc) 38 else 34, s.barsY)
+        assertEquals(if (sbc) 16 else 17, s.barsAlongLength)
+        assertEquals(if (sbc) 38 else 34, s.barsAcrossWidth)
         assertEquals(14, s.barDiameter)
         assertEquals(if (sbc) 14 else 16, s.transverseBarDiameter)
         assertEquals(19, s.reinforcementTopX)

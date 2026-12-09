@@ -35,13 +35,13 @@ object BuildingQuantityEngine {
             // Rebar calculation for footing
             val dia = footing.rebarDia
             val unitWeightKgM = (dia * dia) / 162.0
-            val barsX = (footing.width / footing.rebarSpacing).toInt() + 1
-            val barsY = (footing.length / footing.rebarSpacing).toInt() + 1
+            val barsAlongLength = (footing.width / footing.rebarSpacing).toInt() + 1
+            val barsAcrossWidth = (footing.length / footing.rebarSpacing).toInt() + 1
             val barLenX = footing.length + 2 * (footing.depth - 0.1) // U-shape hook
             val barLenY = footing.width + 2 * (footing.depth - 0.1)
 
-            val weightXKg = barsX * barLenX * unitWeightKgM
-            val weightYKg = barsY * barLenY * unitWeightKgM
+            val weightXKg = barsAlongLength * barLenX * unitWeightKgM
+            val weightYKg = barsAcrossWidth * barLenY * unitWeightKgM
             val footingRebarKg = weightXKg + weightYKg
 
             val currentTon = rebarByDia.getOrDefault(dia, 0.0)
@@ -54,7 +54,7 @@ object BuildingQuantityEngine {
                     elementId = footing.id,
                     barDiaMm = dia,
                     lengthM = Math.round(barLenX * 100.0) / 100.0,
-                    count = barsX,
+                    count = barsAlongLength,
                     totalWeightKg = Math.round(weightXKg * 10.0) / 10.0,
                     shapeDescription = "U-Bend Hook"
                 )
@@ -66,7 +66,7 @@ object BuildingQuantityEngine {
                     elementId = footing.id,
                     barDiaMm = dia,
                     lengthM = Math.round(barLenY * 100.0) / 100.0,
-                    count = barsY,
+                    count = barsAcrossWidth,
                     totalWeightKg = Math.round(weightYKg * 10.0) / 10.0,
                     shapeDescription = "U-Bend Hook"
                 )

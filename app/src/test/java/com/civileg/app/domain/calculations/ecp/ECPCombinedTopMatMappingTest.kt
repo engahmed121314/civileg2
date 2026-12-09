@@ -50,8 +50,8 @@ class ECPCombinedTopMatMappingTest {
         val engine = ECPFooting().designCombinedFooting(
             25.0, 360.0, 1500.0, 1800.0, 4000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0
         )
-        assertEquals(engine.reinforcement.numberOfBars, screen.barsX)
-        assertEquals(engine.transverseReinforcement.first().numberOfBars, screen.barsY)
+        assertEquals(engine.reinforcement.numberOfBars, screen.barsAlongLength)
+        assertEquals(engine.transverseReinforcement.first().numberOfBars, screen.barsAcrossWidth)
         assertEquals(engine.reinforcement.barDiameter.toInt(), screen.barDiameter)
     }
 }

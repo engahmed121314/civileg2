@@ -444,10 +444,10 @@ class EngineeringDetailExpansionTest {
         )
         val netX = r.length - 2 * r.coverMm
         val netY = r.width - 2 * r.coverMm
-        val kg = (r.barsX * netX + r.barsY * netY) / 1000.0 * (r.barDiameter * r.barDiameter / 162.0)
+        val kg = (r.barsAlongLength * netX + r.barsAcrossWidth * netY) / 1000.0 * (r.barDiameter * r.barDiameter / 162.0)
         val note = com.civileg.app.domain.calculations.utils.BbsGenerator.footingNetLengthNote(r)
-        assertTrue(note, note.contains("X ${r.barsX} x ${"%.0f".format(netX)} mm"))
-        assertTrue(note, note.contains("Y ${r.barsY} x ${"%.0f".format(netY)} mm"))
+        assertTrue(note, note.contains("X ${r.barsAlongLength} x ${"%.0f".format(netX)} mm"))
+        assertTrue(note, note.contains("Y ${r.barsAcrossWidth} x ${"%.0f".format(netY)} mm"))
         assertTrue(note, note.contains("net steel ${"%.1f".format(kg)} kg"))
         assertTrue(note, note.contains("not a cutting schedule"))
     }
