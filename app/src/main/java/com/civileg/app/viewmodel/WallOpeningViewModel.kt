@@ -179,6 +179,10 @@ class WallOpeningViewModel @Inject constructor(
                 // reader through this row; exportWarnings keeps the Arabic display list off the PDF.
                 val exportedWarnings = exportWarnings(res.warnings, res.warningsEn)
                 resultsMap["Warnings"] = if (exportedWarnings.isEmpty()) "none" else exportedWarnings.joinToString("; ")
+                // The ECP coverage statement is page-level, so it is no longer among the warnings; the report carries it here.
+                if (code == DesignCode.ECP) {
+                    resultsMap["Code coverage"] = com.civileg.app.domain.calculations.wallopenings.ECPWallOpening.COVERAGE_STATEMENT_EN
+                }
 
                 val directory = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
                 directory.mkdirs()

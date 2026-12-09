@@ -95,6 +95,9 @@ class ECPWallOpening : WallOpeningDesign {
     }
 
     companion object {
+        /** The print has no clause for an opening in a wall. Shown as a page banner on the ECP lane, never as a result warning. */
+        const val COVERAGE_STATEMENT_AR = "العتب فوق الفتحة مصمم ببنود الكمرات في الكود المصري 203 (بند 6-3-1)، وهذه الصفحة لا تدّعي بندًا خاصًا بفتحة في حائط."
+        const val COVERAGE_STATEMENT_EN = "The lintel over the opening is designed under the beam provisions of ECP 203 (6-3-1); this page does not claim a clause that treats an opening in a wall."
         private const val GAMMA_C = 1.5   //
         private const val GAMMA_S = 1.15  //
         private val BAR_DIAS = doubleArrayOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
@@ -172,11 +175,9 @@ class ECPWallOpening : WallOpeningDesign {
         )
 
         val warnList = mutableListOf<Warn>()
-        // Said where the engineer sees it, not only in a note: the print has no clause for an opening in
-        // a wall. The only openings clause it prints, 6-2-5-10, covers flat slabs and governs position and
-        // moment redistribution. Each row keeps the general provision named beside it; none of them is an
-        // openings clause, and the page does not present itself as one.
-        warn(warnList, "لا يوجد بند في الكود المصري 203 لفتحة في حائط: البند الوحيد للفتحات (6-2-5-10) يخص البلاطات المسطحة وموضع الفتحة وإعادة توزيع العزوم. كل صف هنا يتبع الحكم العام المذكور بجانبه.", "ECP 203 has no clause for an opening in a wall: the only openings clause printed, 6-2-5-10, covers flat slabs and governs position and moment redistribution. Each row here follows the general provision named beside it; no openings clause is claimed.")
+        // The coverage statement is page-level, not a result warning: COVERAGE_STATEMENT_AR / _EN, shown once on the
+        // page and carried on the PDF. It says what the page does, not that the code has no such clause: absence of a
+        // clause we have not found is not the same claim as an absence of a clause.
         val steps = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 

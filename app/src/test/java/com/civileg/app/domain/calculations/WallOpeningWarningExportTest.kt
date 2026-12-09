@@ -50,9 +50,8 @@ class WallOpeningWarningExportTest {
     fun ecpWallOpeningExportsBothFailuresInEnglish() {
         val res = ECPWallOpening().design(beam.copy(loadAboveOpeningKNm = 150.0))
         assertEquals(WallOpeningDesign.Status.FAIL, res.status)
-        // The ECP lane always carries one standing warning: the print has no clause for an opening in a wall.
-        // The two failures ride with it, so the list is three, not two.
-        assertEquals("the coverage statement plus flexure and shear", 3, res.warnings.size)
+        // The coverage statement is a page banner, not a result warning: the list is the two failures only.
+        assertEquals("flexure and shear", 2, res.warnings.size)
         assertExportsEnglish(res, "exceeds Mu,max")
     }
 
@@ -60,14 +59,13 @@ class WallOpeningWarningExportTest {
     fun ecpWallOpeningExportsTheSuspendedVerdictInEnglish() {
         val passing = ECPWallOpening().design(beam)
         assertEquals(WallOpeningDesign.Status.PASS, passing.status)
-        // A passing page raises no problem warning. It still carries the standing coverage statement about the
-        // code, which is not a problem with this design, so the list is exactly that one string.
-        assertEquals("one standing warning, no problem warnings", 1, passing.warnings.size)
-        assertEquals(1, passing.warningsEn.orEmpty().size)
-        assertTrue(
-            "the standing warning is the coverage statement: ${passing.warningsEn}",
-            passing.warningsEn.orEmpty().single().contains("no clause for an opening in a wall")
-        )
+        // A passing page carries no warning card at all. The coverage statement is page-level.
+        assertEquals("no warnings on a clean pass", 0, passing.warnings.size)
+        assertEquals(0, passing.warningsEn.orEmpty().size)
+        assertTrue(ECPWallOpening.COVERAGE_STATEMENT_EN.contains("does not claim a clause that treats an opening in a wall"))
+        // No edition year on any printed string (his rule): the statement names the code, not an edition.
+        assertFalse("no edition year in the banner", ECPWallOpening.COVERAGE_STATEMENT_AR.contains("2025") || ECPWallOpening.COVERAGE_STATEMENT_EN.contains("2025"))
+        assertTrue(ECPWallOpening.COVERAGE_STATEMENT_AR.any { it.code in 0x0600..0x06FF })
 
         val pending = ECPWallOpening().design(beam.copy(loadBasisConfirmed = false))
         assertEquals(WallOpeningDesign.Status.NOT_ASSESSED, pending.status)

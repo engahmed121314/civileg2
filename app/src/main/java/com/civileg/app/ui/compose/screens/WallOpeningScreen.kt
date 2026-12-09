@@ -179,6 +179,23 @@ fun WallOpeningScreen(
                 )
             }
 
+            // ECP only: the print has no clause for an opening in a wall. One banner on the page, so a clean pass
+            // carries no warning card and the cards that do appear are about the design.
+            if (selectedCode == DesignCode.ECP) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        AppText(
+                            text = com.civileg.app.domain.calculations.wallopenings.ECPWallOpening.COVERAGE_STATEMENT_AR,
+                            modifier = Modifier.padding(12.dp),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+
             // حالة إجهاد الحائط تختار صف جدول 6-14. الافتراضي "حاكم": يُؤخذ الصف الحاكم ويُسمّى على اللوحة.
             item {
                 CodeSelectorChips(
