@@ -963,16 +963,23 @@ fun PileFoundationScreen(
                 item {
                     val configuration = LocalConfiguration.current
                     val drawingHeight = if (configuration.smallestScreenWidthDp >= 600) 580 else 480
+                    // The card shows the sheet the PDF and the DXF export carry - the same object, not a second
+                    // drawing of the same pile. ElementDxfDrawings.pileCapSheet draws the cap plan over the pile
+                    // elevation on one sheet, so the three view chips have nothing to switch between while it is
+                    // shown; they stay for the fallback below, which appears only when the view model has no sheet.
+                    val pileSheet = remember(res) { viewModel.buildDxfDrawing() }
                     InteractiveDrawingScreen(
                         onExportDxf = { viewModel.exportToDxf(context) },
                         title = stringResource(R.string.pile_detail_drawing),
                         subtitle = stringResource(R.string.pile_drawing_sub),
                         drawingHeightDp = drawingHeight,
-                        viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.view_section), stringResource(R.string.view_elevation)),
+                        viewModes = if (pileSheet != null) listOf(stringResource(R.string.view_all))
+                            else listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.view_section), stringResource(R.string.view_elevation)),
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
                         drawingContent = {
-                            ProfessionalPileDrawing(
+                            if (pileSheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(pileSheet, Modifier.fillMaxSize())
+                            else ProfessionalPileDrawing(
                                 pileDiameter = res.pileDiameterMm,
                                 pileLength = res.pileLengthM,
                                 numberOfPiles = res.numberOfPiles,
@@ -1003,8 +1010,8 @@ fun PileFoundationScreen(
             item { Spacer(modifier = Modifier.height(32.dp)) }
         }
 
-        // Invisible duplicate of the on-screen drawing, rendered at the selected view mode, so
-        // the exported PDF shows exactly what the user is looking at. The ViewModel still falls
+        // Invisible copy of the on-screen drawing, so the bitmap the PDF falls back to is the surface the card
+        // shows: the sheet when the view model has one, the Compose drawing otherwise. The ViewModel still falls
         // back to PdfDrawingGenerator.generatePileDrawing when no capture is available.
         result?.let { res ->
             val cap = res.capResult
@@ -1016,7 +1023,9 @@ fun PileFoundationScreen(
                 heightPx = screenHeightPx
             ) {
                 Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                    ProfessionalPileDrawing(
+                    val captureSheet = remember(res) { viewModel.buildDxfDrawing() }
+                    if (captureSheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(captureSheet, Modifier.fillMaxSize())
+                    else ProfessionalPileDrawing(
                         pileDiameter = res.pileDiameterMm,
                         pileLength = res.pileLengthM,
                         numberOfPiles = res.numberOfPiles,
