@@ -66,6 +66,12 @@ object ComposeDrawingCaptureUtil {
                     }
                 }
                 .drawWithContent {
+                    // Nothing is drawn here unless an export asked for it. This copy is invisible: its
+                    // only reader is the PDF, and recording it on every draw pass rendered the whole
+                    // drawing a second time on every frame of the page, which is most of why a result
+                    // page with a drawing scrolled badly. The export path arms [ExportCaptureState]
+                    // and waits for the re-record before it reads the layer.
+                    if (!ExportCaptureState.armed.value) return@drawWithContent
                     try {
                         captureLayer.record(size = targetSize) {
                             this@drawWithContent.drawContent()
@@ -131,6 +137,16 @@ object ComposeDrawingCaptureUtil {
     }
 
     data class DrawingSize(val width: Int, val height: Int)
+
+    /**
+     * True only while an export is reading the invisible copy of a drawing. It is the same idea as
+     * [com.civileg.app.ui.compose.components.drawings.DxfSheetControls.hidden]: a flag that exists so
+     * the layer re-records at the moment somebody is about to read it. Read from the draw lambda, so
+     * flipping it invalidates the draw and nothing else.
+     */
+    object ExportCaptureState {
+        val armed = androidx.compose.runtime.mutableStateOf(false)
+    }
 }
 
 /**
@@ -140,18 +156,28 @@ object ComposeDrawingCaptureUtil {
  */
 suspend fun GraphicsLayer.captureToAndroidBitmap(): Bitmap? {
     return try {
-        if (size.width <= 0 || size.height <= 0) {
-            null
-        } else {
-            // Hide the sheet zoom buttons for two frames so the layer is re-recorded without them.
-            com.civileg.app.ui.compose.components.drawings.DxfSheetControls.hidden.value = true
-            try {
-                androidx.compose.runtime.withFrameNanos { }
-                androidx.compose.runtime.withFrameNanos { }
-                toImageBitmap().asAndroidBitmap()
-            } finally {
-                com.civileg.app.ui.compose.components.drawings.DxfSheetControls.hidden.value = false
+        // Arm the invisible copy, then give it the frames it needs to record the drawing as it is on
+        // the page right now. A layer that has never recorded reports size 0, and that is the one case
+        // that still returns null: the caller's own generated drawing then stands in, as before.
+        ComposeDrawingCaptureUtil.ExportCaptureState.armed.value = true
+        try {
+            androidx.compose.runtime.withFrameNanos { }
+            androidx.compose.runtime.withFrameNanos { }
+            if (size.width <= 0 || size.height <= 0) {
+                null
+            } else {
+                // Hide the sheet zoom buttons for two frames so the layer is re-recorded without them.
+                com.civileg.app.ui.compose.components.drawings.DxfSheetControls.hidden.value = true
+                try {
+                    androidx.compose.runtime.withFrameNanos { }
+                    androidx.compose.runtime.withFrameNanos { }
+                    toImageBitmap().asAndroidBitmap()
+                } finally {
+                    com.civileg.app.ui.compose.components.drawings.DxfSheetControls.hidden.value = false
+                }
             }
+        } finally {
+            ComposeDrawingCaptureUtil.ExportCaptureState.armed.value = false
         }
     } catch (t: Throwable) {
         t.printStackTrace()
