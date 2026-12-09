@@ -230,5 +230,58 @@ object DxfLintCases {
         }
     )
 
-    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + plan + other + seismic
+    // ---- Wind ----
+    private val wind = listOf(
+        // The page's own run shape: a 15 m x 20 m face, five 4.0 m storeys, the net pressure rising with height.
+        // V and M are the engine's sums for this profile, so the printed base shear and the arrows agree.
+        LintCase("wind sheet 15000x20000 5 storeys") {
+            ElementDxfDrawings.windSheet(
+                title = "WIND LOAD (SBC 301)", widthMm = 15000.0, heightMm = 20000.0,
+                floors = listOf(
+                    ElementDxfDrawings.WindFloor(4000.0, 22.4, 0.31, 0.72),
+                    ElementDxfDrawings.WindFloor(8000.0, 25.1, 0.39, 0.86),
+                    ElementDxfDrawings.WindFloor(12000.0, 26.8, 0.44, 0.94),
+                    ElementDxfDrawings.WindFloor(16000.0, 28.1, 0.48, 1.01),
+                    ElementDxfDrawings.WindFloor(20000.0, 29.2, 0.52, 1.06)
+                ),
+                windwardKnM2 = 1.06, leewardKnM2 = -0.61, internalKnM2 = 0.24,
+                baseShearKn = 530.4, overturningKnM = 5503.2, basicSpeedMs = 30.0,
+                exposure = "SUBURBAN", gustFactor = 0.85, notes = listOf("Review only.")
+            )
+        },
+        // Net pressure below zero: the windward arrows reverse, the lee face holds the largest pressure on the sheet,
+        // and the 27.1.5.1 minimum of 0.8 x 10 x 6 = 48.0 kN governs V over a sum of 27.9 kN.
+        LintCase("wind sheet 10000x6000 2 storeys suction") {
+            ElementDxfDrawings.windSheet(
+                title = "WIND LOAD (SBC 301)", widthMm = 10000.0, heightMm = 6000.0,
+                floors = listOf(
+                    ElementDxfDrawings.WindFloor(3000.0, 24.0, 0.35, -0.35),
+                    ElementDxfDrawings.WindFloor(6000.0, 26.0, 0.41, -0.42)
+                ),
+                windwardKnM2 = -0.35, leewardKnM2 = -0.61, internalKnM2 = 0.24,
+                baseShearKn = 48.0, overturningKnM = 138.6, basicSpeedMs = 30.0,
+                exposure = "OPEN", gustFactor = 0.85, notes = listOf("Review only.")
+            )
+        },
+        // The app's own tower preset: 25 storeys at 4.0 m, the longest table and the tallest elevation the page can
+        // produce. The storey lines, the tags and the table rows all repeat, which is where a layout collides.
+        LintCase("wind sheet 20000x100000 25 storeys") {
+            ElementDxfDrawings.windSheet(
+                title = "WIND LOAD (SBC 301)", widthMm = 20000.0, heightMm = 100000.0,
+                floors = (1..25).map {
+                    ElementDxfDrawings.WindFloor(
+                        heightMm = 4000.0 * it,
+                        velocityMs = 24.0 + 0.4 * (it - 1),
+                        dynamicPressureKnM2 = 0.24 + 0.02 * (it - 1),
+                        netPressureKnM2 = 0.55 + 0.03 * (it - 1)
+                    )
+                },
+                windwardKnM2 = 1.27, leewardKnM2 = -0.58, internalKnM2 = 0.21,
+                baseShearKn = 3400.0, overturningKnM = 182480.0, basicSpeedMs = 30.0,
+                exposure = "SUBURBAN", gustFactor = 0.92, notes = listOf("Review only.")
+            )
+        }
+    )
+
+    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + plan + other + seismic + wind
 }

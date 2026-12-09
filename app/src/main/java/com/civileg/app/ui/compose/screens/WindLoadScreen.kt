@@ -1,6 +1,5 @@
 package com.civileg.app.ui.compose.screens
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
@@ -18,15 +17,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -35,8 +27,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
-import android.text.TextPaint
-import android.graphics.Paint
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -49,18 +39,13 @@ import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.utils.*
 import com.civileg.app.viewmodel.WindLoadViewModel
 import com.civileg.app.viewmodel.WindPreset
-import kotlin.math.*
 
 // ============================================================
 // Color palette
 // ============================================================
 
-private val WindArrowColor = Color(0xFF42A5F5)
 private val PressurePositive = Color(0xFFE53935)
 private val PressureNegative = Color(0xFF1565C0)
-private val BuildingFill = Color(0xFFECEFF1)
-private val BuildingStroke = Color(0xFF37474F)
-private val GroundColor = Color(0xFF8D6E63)
 private val AccentGreen = Color(0xFF43A047)
 private val AccentOrange = Color(0xFFFF7043)
 private val LightBg = Color(0xFFF5F5F5)
@@ -298,15 +283,27 @@ fun WindLoadScreen(
             result?.let { res ->
                 val context = androidx.compose.ui.platform.LocalContext.current
 
-                AppButton(
-                    label = "تصدير تقرير PDF برو (3 قطاعات)",
-                    onClick = { viewModel.exportToPdf(context) },
+                Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    containerOverride = MaterialTheme.colorScheme.tertiary,
-                    contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary),
-                    fontWeight = FontWeight.Bold,
-                    icon = Icons.Default.PictureAsPdf
-                )
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AppButton(
+                        label = stringResource(R.string.export_pdf),
+                        onClick = { viewModel.exportToPdf(context) },
+                        modifier = Modifier.weight(1f),
+                        containerOverride = MaterialTheme.colorScheme.tertiary,
+                        contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary),
+                        fontWeight = FontWeight.Bold,
+                        icon = Icons.Default.PictureAsPdf
+                    )
+                    AppButton(
+                        label = stringResource(R.string.export_dxf),
+                        onClick = { viewModel.exportToDxf(context) },
+                        modifier = Modifier.weight(1f),
+                        style = AppButtonStyle.Outline,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
 
                 // Summary cards
                 SummaryCards(result = res)
@@ -314,8 +311,23 @@ fun WindLoadScreen(
                 // Pressure distribution table
                 PressureTable(pressures = res.pressureDistribution)
 
-                // Canvas elevation
-                ElevationCanvas(result = res)
+                // The sheet: the elevation, its pressures and the DXF file are one drawing, so what this page shows,
+                // what the PDF prints and what the exported file carries cannot drift apart.
+                val sheet = remember(res) { viewModel.buildDxfDrawing() }
+                if (sheet != null) {
+                    Spacer(Modifier.height(6.dp))
+                    AppText(
+                        stringResource(R.string.wind_elevation_diag),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Box(modifier = Modifier.fillMaxWidth().height(560.dp).padding(8.dp)) {
+                            com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                        }
+                    }
+                }
             }
 
             Spacer(Modifier.height(32.dp))
@@ -463,217 +475,8 @@ private fun PressureTable(pressures: List<WindPressureAtHeight>) {
 }
 
 // ============================================================
-// Canvas: building elevation with wind arrows & pressures
+// Labels
 // ============================================================
-
-@Composable
-private fun ElevationCanvas(result: WindLoadResult) {
-    Spacer(Modifier.height(6.dp))
-    AppText(stringResource(R.string.wind_elevation_diag), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-    Spacer(Modifier.height(4.dp))
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(320.dp)
-                .padding(8.dp)
-        ) {
-            val pressures = result.pressureDistribution
-            if (pressures.isEmpty()) return@Canvas
-
-            val totalHeight = pressures.last().height
-            val canvasW = size.width
-            val canvasH = size.height
-
-            // Margins
-            val leftM = 60.dp.toPx()
-            val rightM = 60.dp.toPx()
-            val topM = 30.dp.toPx()
-            val bottomM = 40.dp.toPx()
-
-            val drawW = canvasW - leftM - rightM
-            val drawH = canvasH - topM - bottomM
-
-            if (drawW <= 0 || drawH <= 0) return@Canvas
-
-            // Scale: pixels per metre
-            val scaleX = drawW / (totalHeight * 0.7)   // building width in drawing
-            val scaleY = drawH / (totalHeight * 1.15)  // leave room for arrows above roof
-            val scale = minOf(scaleX, scaleY).toFloat()
-
-            val bldgDrawW = (totalHeight * 0.6 * scale).toFloat()
-            val bldgDrawH = (totalHeight * scale).toFloat()
-
-            val bldgLeft = leftM + (drawW - bldgDrawW) / 2
-            val bldgRight = bldgLeft + bldgDrawW
-            val bldgTop = topM + drawH - bldgDrawH
-            val bldgBottom = topM + drawH
-
-            val floorHeightPx = bldgDrawH / pressures.size
-
-            // --- Ground ---
-            drawLine(
-                color = GroundColor, start = Offset(0f, bldgBottom), end = Offset(canvasW, bldgBottom),
-                strokeWidth = 3f
-            )
-            // Hatching below ground
-            for (i in 0..20) {
-                val x1 = i * 25f
-                drawLine(
-                    color = GroundColor.copy(alpha = 0.4f),
-                    start = Offset(x1, bldgBottom),
-                    end = Offset(x1 + 12f, bldgBottom + 10f),
-                    strokeWidth = 1f
-                )
-            }
-
-            // --- Building outline ---
-            drawRect(
-                color = BuildingFill,
-                topLeft = Offset(bldgLeft, bldgTop),
-                size = Size(bldgDrawW, bldgDrawH)
-            )
-            drawRect(
-                color = BuildingStroke,
-                topLeft = Offset(bldgLeft, bldgTop),
-                size = Size(bldgDrawW, bldgDrawH),
-                style = Stroke(width = 2f)
-            )
-
-            // --- Floor lines ---
-            for (i in 1 until pressures.size) {
-                val y = bldgBottom - i * floorHeightPx
-                drawLine(
-                    color = BuildingStroke.copy(alpha = 0.3f),
-                    start = Offset(bldgLeft, y), end = Offset(bldgRight, y),
-                    strokeWidth = 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f))
-                )
-            }
-
-            // --- Max net pressure for scaling arrows ---
-            val maxAbsPressure = pressures.maxOfOrNull { abs(it.netPressure) } ?: 1.0
-            val maxArrowLen = 50.dp.toPx()
-
-            // --- Wind arrows (left side – windward) and pressure labels ---
-            pressures.forEachIndexed { idx, p ->
-                val y = bldgBottom - (idx + 1) * floorHeightPx + floorHeightPx / 2
-                val arrowLen = ((abs(p.netPressure) / maxAbsPressure) * maxArrowLen).toFloat()
-
-                // Wind direction arrows (pointing right, on the left of building)
-                val arrowStartX = (bldgLeft - arrowLen - 8.dp.toPx())
-                val arrowEndX = (bldgLeft - 4.dp.toPx())
-                drawWindArrow(arrowStartX, y.toFloat(), arrowEndX, y.toFloat(), WindArrowColor, 2f)
-
-                // Pressure value on the left
-                val leftTextPaint = android.text.TextPaint().apply {
-                    color = (if (p.netPressure >= 0) PressurePositive.toArgb() else PressureNegative.toArgb())
-                    textSize = 9.sp.toPx()
-                    isFakeBoldText = true
-                    textAlign = android.graphics.Paint.Align.RIGHT
-                }
-                drawContext.canvas.nativeCanvas.drawText(
-                    "%.2f".format(p.netPressure),
-                    arrowStartX - 2.dp.toPx(), y.toFloat() + 4.sp.toPx(),
-                    leftTextPaint
-                )
-
-                // Floor number on the right
-                val rightTextPaint = android.text.TextPaint().apply {
-                    color = BuildingStroke.toArgb()
-                    textSize = 9.sp.toPx()
-                    textAlign = android.graphics.Paint.Align.LEFT
-                }
-                drawContext.canvas.nativeCanvas.drawText(
-                    "F${idx + 1}",
-                    bldgRight + 6.dp.toPx(), y.toFloat() + 4.sp.toPx(),
-                    rightTextPaint
-                )
-
-                // Height label
-                if (idx == pressures.lastIndex) {
-                    val heightTextPaint = android.text.TextPaint().apply {
-                        color = BuildingStroke.toArgb()
-                        textSize = 10.sp.toPx()
-                        isFakeBoldText = true
-                        textAlign = android.graphics.Paint.Align.CENTER
-                    }
-                    drawContext.canvas.nativeCanvas.drawText(
-                        "H=${p.height}m",
-                        bldgLeft + bldgDrawW / 2 - 16.dp.toPx(), bldgTop - 6.dp.toPx(),
-                        heightTextPaint
-                    )
-                }
-            }
-
-            // --- Leeward suction arrows (right side, pointing right → away from building) ---
-            pressures.forEachIndexed { idx, p ->
-                val y = bldgBottom - (idx + 1) * floorHeightPx + floorHeightPx / 2
-                val leewardAbs = abs(result.externalPressureLeeward)
-                val arrowLen = ((leewardAbs / maxAbsPressure) * maxArrowLen * 0.7f).toFloat()
-                val arrowStartX = (bldgRight + 4.dp.toPx())
-                val arrowEndX = (bldgRight + 4.dp.toPx() + arrowLen)
-                drawWindArrow(arrowStartX, y.toFloat(), arrowEndX, y.toFloat(), PressureNegative.copy(alpha = 0.6f), 1.5f)
-            }
-
-            // --- Title annotations ---
-            val titleTextPaint = android.text.TextPaint().apply {
-                color = WindArrowColor.toArgb()
-                textSize = 10.sp.toPx()
-                isFakeBoldText = true
-                textAlign = android.graphics.Paint.Align.LEFT
-            }
-            drawContext.canvas.nativeCanvas.drawText(
-                "WIND →", 8.dp.toPx(), bldgTop - 6.dp.toPx(),
-                titleTextPaint
-            )
-
-            // --- Base shear annotation ---
-            val baseShearTextPaint = android.text.TextPaint().apply {
-                color = PressurePositive.toArgb()
-                textSize = 10.sp.toPx()
-                isFakeBoldText = true
-                textAlign = android.graphics.Paint.Align.CENTER
-            }
-            drawContext.canvas.nativeCanvas.drawText(
-                "V = %.1f kN".format(result.totalBaseShear),
-                canvasW / 2, bldgBottom + 20.dp.toPx(),
-                baseShearTextPaint
-            )
-        }
-    }
-}
-
-// ============================================================
-// Canvas helper: draw arrow
-// ============================================================
-
-private fun DrawScope.drawWindArrow(
-    x1: Float, y1: Float, x2: Float, y2: Float, color: Color, strokeWidth: Float
-) {
-    val dx = x2 - x1
-    val dy = y2 - y1
-    val len = sqrt(dx * dx + dy * dy)
-    if (len < 2f) return
-
-    val headLen = 8f
-    val angle = atan2(dy, dx)
-
-    // Shaft
-    drawLine(color = color, start = Offset(x1, y1), end = Offset(x2, y2), strokeWidth = strokeWidth)
-    // Arrowhead
-    drawLine(
-        color = color,
-        start = Offset(x2, y2),
-        end = Offset(x2 - headLen * cos(angle - 0.4f), y2 - headLen * sin(angle - 0.4f)),
-        strokeWidth = strokeWidth
-    )
-    drawLine(
-        color = color,
-        start = Offset(x2, y2),
-        end = Offset(x2 - headLen * cos(angle + 0.4f), y2 - headLen * sin(angle + 0.4f)),
-        strokeWidth = strokeWidth
-    )
-}
 
 @Composable
 private fun windTerrainLabel(tc: TerrainCategory): String = stringResource(
