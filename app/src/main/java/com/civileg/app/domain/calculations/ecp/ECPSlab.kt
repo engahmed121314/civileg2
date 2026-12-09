@@ -381,24 +381,22 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         span: Double,
         supportCondition: SupportCondition,
         fy: Double,
-        isTwoWay: Boolean
+        isTwoWay: Boolean,
+        providedThickness: Double
     ): ThicknessCheckResult {
         InputGuard.positive("span", span)
         InputGuard.positive("fy", fy)
 
         val minThickness = getMinSlabThickness(span, supportCondition)
-        val providedThickness = max(120.0, ceil(minThickness / 10) * 10) // افتراض سمك مبدئي
-        
-        val deflectionRatio = if (providedThickness > 0) minThickness / providedThickness else 2.0
-        
+        // The provided thickness comes from the caller. It used to be invented here as max(120, ceil(min/10) * 10),
+        // a number the user never entered, which made the comparison below a comparison with itself.
         return ThicknessCheckResult(
             requiredThickness = minThickness,
             providedThickness = providedThickness,
             isSafe = providedThickness >= minThickness,
-            deflectionRatio = deflectionRatio,
-            recommendation = if (providedThickness < minThickness) 
-                "Increase thickness to ${minThickness.toInt()} mm" 
-                else "Thickness adequate"
+            recommendation = if (providedThickness < minThickness)
+                "Increase thickness to ${minThickness.toInt()} mm (required ${minThickness.toInt()} mm, provided ${providedThickness.toInt()} mm)"
+                else "Thickness adequate (required ${minThickness.toInt()} mm, provided ${providedThickness.toInt()} mm)"
         )
     }
 

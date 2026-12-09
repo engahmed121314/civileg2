@@ -39,10 +39,12 @@ interface SlabDesign {
      * التحقق من سمك البلاطة للانحراف والقص
      */
     fun checkSlabThickness(
-        span: Double,               // mm
+        span: Double,               // mm, the clear span for a strip and the longer clear span for a two-way panel
         supportCondition: SupportCondition,
         fy: Double,
-        isTwoWay: Boolean
+        isTwoWay: Boolean,
+        providedThickness: Double   // mm, the thickness the user entered; required, because a check that compares
+                                    // the minimum with itself reports a pass by construction
     ): ThicknessCheckResult
 
     // حدود الكود
@@ -76,7 +78,10 @@ data class ThicknessCheckResult(
     val requiredThickness: Double,
     val providedThickness: Double,
     val isSafe: Boolean,
-    val deflectionRatio: Double,
+    /** actual / allowable deflection. NULL unless a deflection was actually computed, which no engine does here:
+     *  it used to carry 0.8, a number with no derivation. Absent, not a placeholder. */
+    val deflectionRatio: Double? = null,
+    /** The table row and basis the required thickness came from, plus both numbers, so the row is never anonymous. */
     val recommendation: String
 )
 
