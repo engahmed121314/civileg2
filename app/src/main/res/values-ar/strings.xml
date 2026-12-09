@@ -3914,4 +3914,9 @@
     <string name="steel_anchor_bolt_dia">قطر البرغي (mm)</string>
     <string name="steel_anchor_hole_dia">قطر الخرم (mm)</string>
     <string name="slab_no_design_produced">لم يُنتج تصميم</string>
+    <string name="frame_ch18_title">SBC 304 البند 18 - حدود إطارات العزم الخاصة</string>
+    <string name="frame_ch18_sfrs">جزء من نظام مقاومة الأحمال الزلزالية</string>
+    <string name="frame_ch18_not_checked">لا يتم فحص البند 18: %1$s</string>
+    <string name="frame_ch18_not_formed">غير مكتمل: %1$s</string>
+    <string name="frame_ch18_still_missing">لم ينفذ بعد هنا: نسبة العمود القوي إلى الكمرة الضعيفة (18.7.3.2)، وقص العقدة (18.8)، والتحزيز والتفاصيل، وأثر 18.14 عند عدم تحقق النسبة.</string>
 </resources>

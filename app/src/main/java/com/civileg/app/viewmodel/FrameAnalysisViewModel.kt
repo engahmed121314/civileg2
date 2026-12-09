@@ -778,6 +778,16 @@ class FrameAnalysisViewModel @Inject constructor(
         invalidateResults()
     }
 
+    /** SBC 304 chapter 18 scope: whether this frame is part of the seismic-force-resisting system. An input, never inferred. */
+    fun setSfrsDesignation(value: Boolean) {
+        _settings.value = (_settings.value ?: FrameAnalysisSettings()).copy(isPartOfSfrs = value)
+    }
+
+    /** The seismic system row the chapter 18 limits belong to (Table 12-1). Blank means none selected. */
+    fun setSeismicSystemCode(code: String) {
+        _settings.value = (_settings.value ?: FrameAnalysisSettings()).copy(seismicSystemCode = code)
+    }
+
     fun setJointLoadingType(type: JointLoadingType) {
         _settings.value = (_settings.value ?: FrameAnalysisSettings()).copy(jointLoadingType = type)
     }

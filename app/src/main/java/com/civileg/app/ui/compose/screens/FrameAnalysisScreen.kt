@@ -44,6 +44,7 @@ import com.civileg.app.db.Project
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.SteelFrameDesign
 import com.civileg.app.domain.calculations.JointClassifier
+import com.civileg.app.domain.calculations.sbc.SbcCh18MemberLimits
 import com.civileg.app.domain.calculations.MemberTypeClassifier
 import com.civileg.app.domain.calculations.SlendernessClassifier
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
@@ -217,7 +218,7 @@ fun FrameAnalysisScreen(
                                         val file = FrameAnalysisPdfExporter.generateFrameAnalysisPdf(
                                             context, inputs.nodes, inputs.members, inputs.nodalLoads,
                                             inputs.memberLoads, inputs.settings, inputs.result,
-                                            inputs.slabs, inputs.sceneView
+                                            inputs.slabs, inputs.sceneView, concreteResults
                                         )
                                         withContext(Dispatchers.Main) {
                                             val uri = androidx.core.content.FileProvider.getUriForFile(
@@ -1577,6 +1578,8 @@ private fun ResultsTab(
                 combinations = settings.loadCombinations,
                 settings = settings,
                 onJointTypeChange = { viewModel.setJointLoadingType(it) },
+                onSfrsChange = { viewModel.setSfrsDesignation(it) },
+                onSeismicSystemChange = { viewModel.setSeismicSystemCode(it) },
                 onBracingChange = { viewModel.setColumnBracing(it) },
                 onBracingChangeMinor = { viewModel.setColumnBracingMinor(it) },
                 onOutOfPlaneHeChange = { id, he -> viewModel.setMemberOutOfPlaneHe(id, he) }
@@ -1633,6 +1636,8 @@ private fun ResultsTab(
     combinations: List<LoadCombinationFrame> = emptyList(),
     settings: FrameAnalysisSettings = FrameAnalysisSettings(),
     onJointTypeChange: (JointLoadingType) -> Unit = {},
+    onSfrsChange: (Boolean) -> Unit = {},
+    onSeismicSystemChange: (String) -> Unit = {},
     onBracingChange: (ColumnBracing) -> Unit = {},
     onBracingChangeMinor: (ColumnBracing) -> Unit = {},
     onOutOfPlaneHeChange: (Int, Double?) -> Unit = { _, _ -> }
@@ -1737,7 +1742,7 @@ private fun ResultsTab(
             item {
                 MemberTypeCard(result, nodes, members, settings)
                 SlendernessCard(result, nodes, members, settings, onBracingChange, onBracingChangeMinor, onOutOfPlaneHeChange)
-                JointsCard(result, concreteResults, nodes, members, settings, onJointTypeChange)
+                JointsCard(result, concreteResults, nodes, members, settings, onJointTypeChange, onSfrsChange, onSeismicSystemChange)
             }
             items(concreteResults) { cr ->
                 val column = cr.column
@@ -2005,7 +2010,9 @@ private fun JointsCard(
     nodes: List<FrameNode>,
     members: List<FrameMember>,
     settings: FrameAnalysisSettings,
-    onJointTypeChange: (JointLoadingType) -> Unit
+    onJointTypeChange: (JointLoadingType) -> Unit,
+    onSfrsChange: (Boolean) -> Unit,
+    onSeismicSystemChange: (String) -> Unit
 ) {
     val joints = JointClassifier.classifyAll(nodes, members, settings.jointLoadingType, settings.jointTransverseBeams)
     Card(
@@ -2036,6 +2043,50 @@ private fun JointsCard(
             AppText(stringResource(R.string.frame_joint_face_note), fontSize = 11.sp, color = Color.Gray)
             AppText(stringResource(R.string.frame_joint_quc_zero), fontSize = 11.sp, color = Color.Gray)
             AppText(stringResource(R.string.frame_joint_app_grouping), fontSize = 11.sp, color = Color.Gray)
+
+            // SBC 304 chapter 18: the special moment frame member limits. Both scope inputs are printed as chips, and a
+            // missing one is printed as the reason the check did not run - never as a pass, and never as a limit the page
+            // did not compute. The row text comes from the engine, so the number on the card is the number the check used.
+            val ch18 = SbcCh18MemberLimits.check(
+                nodes = nodes, members = members, designs = concreteResults,
+                isPartOfSfrs = settings.isPartOfSfrs, seismicSystemCode = settings.seismicSystemCode
+            )
+            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+            AppText(stringResource(R.string.frame_ch18_title), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Row {
+                FilterChip(
+                    selected = settings.isPartOfSfrs,
+                    onClick = { onSfrsChange(!settings.isPartOfSfrs) },
+                    label = { AppText(stringResource(R.string.frame_ch18_sfrs), fontSize = 11.sp) }
+                )
+                for (code in listOf("C4", "C5", "C6")) {
+                    FilterChip(
+                        selected = settings.seismicSystemCode == code,
+                        onClick = { onSeismicSystemChange(code) },
+                        label = { AppText(code, fontSize = 11.sp) },
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
+                }
+            }
+            if (!ch18.assessed) {
+                AppText(stringResource(R.string.frame_ch18_not_checked, ch18.reason), fontSize = 11.sp, color = Color(0xFFE65100))
+            } else {
+                for (row in ch18.rows) {
+                    AppText(
+                        "${row.memberName} - ${row.text()}",
+                        fontSize = 11.sp,
+                        color = if (row.passes) Color(0xFF2E7D32) else Color(0xFFC62828)
+                    )
+                }
+                for (nf in ch18.notFormed) {
+                    AppText(
+                        stringResource(R.string.frame_ch18_not_formed, "${nf.memberName} - ${nf.item}: ${nf.reason}"),
+                        fontSize = 11.sp, color = Color(0xFFE65100)
+                    )
+                }
+            }
+            AppText(stringResource(R.string.frame_ch18_still_missing), fontSize = 10.sp, color = Color.Gray)
+
             for (j in joints) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
                 val level = stringResource(if (j.columnContinuesAbove) R.string.frame_joint_floor else R.string.frame_joint_roof)
