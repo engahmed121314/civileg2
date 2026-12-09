@@ -107,16 +107,17 @@ fun ColumnScreen(
 
     val form = rememberFormValidationState()
     val listState = rememberLazyListState()
-    // Item index of each field's row. Result items follow the Design button: header 11, economy card 12,
-    // result card 13, options 14, custom-rebar card 15.
-    val fieldItemIndex = mapOf(
-        "width" to 2, "depth" to 2, "fcu" to 3, "fy" to 3,
-        "deadLoad" to 5, "liveLoad" to 5, "height" to 6, "mxD" to 7, "mxL" to 7, "myD" to 8, "myL" to 8,
-        "manualNumBars" to 15, "preferredDiameter" to 15
+    // Resolve validation targets by stable LazyColumn keys. Conditional code/result cards can
+    // change positions without changing which row owns each field.
+    val fieldItemKey = mapOf(
+        "width" to "column_dimensions", "depth" to "column_dimensions",
+        "fcu" to "column_materials", "fy" to "column_materials",
+        "deadLoad" to "column_applied_loads", "liveLoad" to "column_applied_loads",
+        "height" to "column_height",
+        "mxD" to "column_moments_x", "mxL" to "column_moments_x",
+        "myD" to "column_moments_y", "myL" to "column_moments_y",
+        "manualNumBars" to "column_rebar", "preferredDiameter" to "column_rebar"
     )
-    // The custom-rebar card sits after the conditional BBS / BOQ / biaxial items; the list builder
-    // below records its real index each time it runs.
-    val rebarCardIndex = remember { intArrayOf(15) }
     // Every failed Design attempt (button, economy/safe, code, load combination, rebar update)
     // arrives here: show the reasons, scroll the first bad field to the middle and focus it.
     LaunchedEffect(uiState.validationTick) {
@@ -124,8 +125,7 @@ fun ColumnScreen(
         if (v != null) {
             form.apply(v)
             form.focusFirstInvalid(v) { id ->
-                val idx = if (id == "manualNumBars" || id == "preferredDiameter") rebarCardIndex[0] else fieldItemIndex[id]
-                idx?.let { listState.scrollItemToCenter(it) }
+                fieldItemKey[id]?.let { listState.scrollItemToCenter(it) }
             }
         } else form.clearAll()
     }
@@ -191,14 +191,14 @@ fun ColumnScreen(
             
             item { SectionHeader(stringResource(R.string.column_section_props), R.drawable.ic_column) }
             
-            item {
+            item(key = "column_dimensions") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "width", uiState.width, stringResource(R.string.column_width_t_mm), { form.clear("width"); viewModel.updateInputs(width = it) }, Modifier.weight(1f))
                     ValidatedNumberField(form, "depth", uiState.depth, stringResource(R.string.column_depth_t_mm), { form.clear("depth"); viewModel.updateInputs(depth = it) }, Modifier.weight(1f))
                 }
             }
 
-            item {
+            item(key = "column_materials") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "fcu", uiState.fcu, stringResource(R.string.column_fcu_label), { form.clear("fcu"); viewModel.updateInputs(fcu = it) }, Modifier.weight(1f))
                     ValidatedNumberField(form, "fy", uiState.fy, stringResource(R.string.column_fy_label), { form.clear("fy"); viewModel.updateInputs(fy = it) }, Modifier.weight(1f))
@@ -207,14 +207,14 @@ fun ColumnScreen(
 
             item { SectionHeader(stringResource(R.string.column_applied_loads), R.drawable.ic_design) }
             
-            item {
+            item(key = "column_applied_loads") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "deadLoad", uiState.deadLoad, stringResource(R.string.column_dead_load_d), { form.clear("deadLoad"); viewModel.updateInputs(deadLoad = it) }, Modifier.weight(1f))
                     ValidatedNumberField(form, "liveLoad", uiState.liveLoad, stringResource(R.string.column_live_load_l), { form.clear("liveLoad"); viewModel.updateInputs(liveLoad = it) }, Modifier.weight(1f))
                 }
             }
 
-            item {
+            item(key = "column_height") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "height", uiState.height, stringResource(R.string.column_height_label), { form.clear("height"); viewModel.updateInputs(height = it) }, Modifier.weight(1f))
                 }
@@ -276,14 +276,14 @@ fun ColumnScreen(
                 }
             }
 
-            item {
+            item(key = "column_moments_x") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "mxD", uiState.mxD, stringResource(R.string.column_moment_mx_dead), { form.clear("mxD"); viewModel.updateInputs(mxD = it) }, Modifier.weight(1f))
                     ValidatedNumberField(form, "mxL", uiState.mxL, stringResource(R.string.column_moment_mx_live), { form.clear("mxL"); viewModel.updateInputs(mxL = it) }, Modifier.weight(1f))
                 }
             }
 
-            item {
+            item(key = "column_moments_y") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "myD", uiState.myD, stringResource(R.string.column_moment_my_dead), { form.clear("myD"); viewModel.updateInputs(myD = it) }, Modifier.weight(1f))
                     ValidatedNumberField(form, "myL", uiState.myL, stringResource(R.string.column_moment_my_live), { form.clear("myL"); viewModel.updateInputs(myL = it) }, Modifier.weight(1f))
@@ -491,9 +491,7 @@ fun ColumnScreen(
                     }
                 }
 
-                rebarCardIndex[0] = 15 + /* BBS card is not issued for columns */ 0 +
-                    (if (boqRows.isNotEmpty()) 1 else 0) + (if (result.mx != 0.0 || result.my != 0.0) 1 else 0)
-                item {
+                item(key = "column_design_options") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -514,7 +512,7 @@ fun ColumnScreen(
                     }
                 }
 
-                item {
+                item(key = "column_rebar") {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)),
