@@ -122,6 +122,8 @@ private fun rememberStepLocalizer(): (String) -> String {
         "at water depth" to stringResource(R.string.stp_at_depth),
         "checks passed" to stringResource(R.string.stp_checks_passed),
         "mm²/m; provided" to stringResource(R.string.stp_provided),
+        "App rule: plan area and proportions are the app's own; no clause fixes them" to stringResource(R.string.stp_app_plan),
+        "App rule: the allowable bearing is the value you entered; no SBC 304 clause number is held for the comparison" to stringResource(R.string.stp_app_bearing),
         "mm²/m at " to stringResource(R.string.stp_mm2_at),
         "mm spacing" to stringResource(R.string.stp_spacing)
     )

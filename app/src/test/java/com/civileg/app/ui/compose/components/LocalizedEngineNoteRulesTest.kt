@@ -43,7 +43,7 @@ class LocalizedEngineNoteRulesTest {
     fun `the footing steel row name and its notes exist in English and Arabic`() {
         val en = res("main/res/values/strings.xml").readText()
         val ar = res("main/res/values-ar/strings.xml").readText()
-        for (key in listOf("check_reinforcement_steel", "note_ft_limit_min", "note_ft_limit_flexure")) {
+        for (key in listOf("check_reinforcement_steel", "note_ft_limit_min", "note_ft_limit_flexure", "stp_app_plan", "stp_app_bearing")) {
             assertTrue("$key missing in values", en.contains("name=\"$key\""))
             assertTrue("$key missing in values-ar", ar.contains("name=\"$key\""))
         }

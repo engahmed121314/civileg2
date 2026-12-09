@@ -78,6 +78,19 @@ class FootingReinforcementLimitTest {
     }
 
     @Test
+    fun eachFootingStepCarriesItsOwnClause() {
+        val steps = footing().calculationSteps
+        assertEquals(5, steps.size)
+        val refs = steps.map { it.codeReference }
+        assertTrue("every step states a clause or says the rule is the app's: $refs", refs.all { it.isNotBlank() })
+        assertTrue("the plan-size step is labelled as the app's rule: ${refs[1]}", refs[1].startsWith("App rule:"))
+        assertTrue("the bearing step no longer cites the shear equation: ${refs[2]}", !refs[2].contains("4-29"))
+        assertTrue("the punching step cites its own equation: ${refs[3]}", refs[3].contains("4-46"))
+        assertTrue("the flexure step cites the minimum as well: ${refs[4]}", refs[4].contains("As,min"))
+        assertTrue("no single canned line under all five steps: $refs", refs.distinct().size >= 4)
+    }
+
+    @Test
     fun theFlexureStepPrintsBothRequirements() {
         val step = footing().calculationSteps.first { it.stepNumber == 5 }
         assertTrue(step.formulaWithValues, step.formulaWithValues.contains("As,min ="))

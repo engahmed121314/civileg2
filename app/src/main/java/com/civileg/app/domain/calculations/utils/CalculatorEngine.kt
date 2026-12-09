@@ -2954,7 +2954,7 @@ class CalculatorEngine @Inject constructor(
                     isSafe = combinedRes.punchingShearCheck.isSafe && combinedRes.punchingShearCheck.assessed,
                     notAssessed = !combinedRes.punchingShearCheck.assessed,
                     reason = combinedRes.punchingShearCheck.notAssessedReason.orEmpty()),
-                DesignSafetyCheck("Flexure Steel", combinedRes.reinforcement.astProvided, combinedRes.reinforcement.astRequired, "mm²", combinedRes.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
+                DesignSafetyCheck("Reinforcement Steel", combinedRes.reinforcement.astProvided, combinedRes.reinforcement.astRequired, "mm²", combinedRes.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
             ) + listOfNotNull(
                 // One-way shear is what makes an ECP combined footing unsafe at 600 mm, and it used to be missing from the listed checks, so the card read
                 // UNSAFE with no failing row. When the engine exposes it, it is listed with its own numbers.
@@ -3068,6 +3068,9 @@ class CalculatorEngine @Inject constructor(
             }
         )
 
+        // Each step carries the clause that governs it, or says the rule is the app's own where no clause fixes the
+        // step. One canned line used to sit under all five: the bearing step cited the shear and punching equations,
+        // and the plan-size step cited nothing it applied.
         val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (footing: Eq 4-29 shear, Eq 4-44/4-46 punching on net force, Table 4-1 K limit; plan size and bearing not compared)" else codeNoteRef(domainCode)
         val pService: Double = ps
         val steps = listOf(
@@ -3076,21 +3079,21 @@ class CalculatorEngine @Inject constructor(
                 formula = "Plan area A = B x L sized from the entered service load Ps (net of overburden) and q_allow",
                 formulaWithValues = "Ps = ${"%.0f".format(pService)} kN (entered); Pu = ${"%.0f".format(p)} kN (entered); plan area provided = ${"%.2f".format(res.requiredWidth * res.requiredLength / 1e6)} m²",
                 result = "Ps = ${"%.0f".format(pService)} kN, Pu = ${"%.0f".format(p)} kN", unit = "kN",
-                codeReference = ref
+                codeReference = footingStepRef(domainCode, 1)
             ),
             CalculationStep(
                 stepNumber = 2, title = "Footing Dimensions",
                 formula = "B × L ≥ A (proportioned to column)",
                 formulaWithValues = "B × L = ${"%.2f".format(res.requiredWidth / 1000.0)} × ${"%.2f".format(res.requiredLength / 1000.0)} m",
                 result = "${"%.0f".format(res.requiredWidth)} × ${"%.0f".format(res.requiredLength)} mm", unit = "mm",
-                codeReference = ref
+                codeReference = footingStepRef(domainCode, 2)
             ),
             CalculationStep(
                 stepNumber = 3, title = "Soil Bearing Check",
                 formula = "q = P_service / A ≤ q_allow",
                 formulaWithValues = "q = ${"%.0f".format(pService)} / ${"%.2f".format(res.requiredWidth * res.requiredLength / 1e6)} = ${"%.1f".format(res.soilPressure)} kPa vs ${"%.1f".format(soil)} kPa",
                 result = if (res.soilPressure <= soil) "OK" else "Exceeds allowable", unit = "kPa",
-                codeReference = ref, isPass = res.soilPressure <= soil,
+                codeReference = footingStepRef(domainCode, 3), isPass = res.soilPressure <= soil,
                 status = if (res.soilPressure <= soil) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
             CalculationStep(
@@ -3098,7 +3101,7 @@ class CalculatorEngine @Inject constructor(
                 formula = "Vp ≤ Vc (u1 at d/2)",
                 formulaWithValues = "Vp = ${"%.2f".format(res.punchingShearCheck.appliedShear)} ${if (code == DesignCode.ACI) "kN" else "MPa"} vs Vc = ${"%.2f".format(res.punchingShearCheck.shearCapacity)} ${if (code == DesignCode.ACI) "kN" else "MPa"}",
                 result = if (res.punchingShearCheck.isSafe) "OK" else "Increase thickness", unit = if (code == DesignCode.ACI) "kN" else "MPa",
-                codeReference = ref, isPass = res.punchingShearCheck.isSafe,
+                codeReference = footingStepRef(domainCode, 4), isPass = res.punchingShearCheck.isSafe,
                 status = if (res.punchingShearCheck.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
             CalculationStep(
@@ -3109,7 +3112,7 @@ class CalculatorEngine @Inject constructor(
                 // the step reads the same in either language and the row's note carries the explanation.
                 formulaWithValues = "As,min = ${"%.0f".format(res.reinforcement.astMin)} mm²/m → As,req = ${"%.0f".format(res.reinforcement.astRequired)} mm²/m → As,prov = ${"%.0f".format(res.reinforcement.astProvided)} mm²/m",
                 result = "${numBarsX}Ø${barDia} @ ${"%.0f".format(spacing)} mm", unit = "mm²/m",
-                codeReference = ref, isPass = res.reinforcement.isSafe,
+                codeReference = footingStepRef(domainCode, 5), isPass = res.reinforcement.isSafe,
                 status = if (res.reinforcement.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             )
         )
@@ -3224,11 +3227,11 @@ class CalculatorEngine @Inject constructor(
                 notAssessed = depthTooSmall("Strap beam"), reason = if (depthTooSmall("Strap beam")) depthReason else null),
             DesignSafetyCheck("Strap Beam Shear", res.strapShear, res.strapShearCapacity, "kN", res.strapShear <= res.strapShearCapacity),
             // Footing flexure steel is judged by the engine (reinforcement.isSafe); it was missing from this verdict.
-            DesignSafetyCheck("Flexure Steel - Footing 1", res.footing1.reinforcement.areaProvided, res.footing1.reinforcement.areaRequired, "mm²",
+            DesignSafetyCheck("Reinforcement Steel - Footing 1", res.footing1.reinforcement.areaProvided, res.footing1.reinforcement.areaRequired, "mm²",
                 isSafe = !depthTooSmall("Footing 1") && res.footing1.reinforcement.isSafe,
                 notAssessed = depthTooSmall("Footing 1"), reason = if (depthTooSmall("Footing 1")) depthReason else null,
                 direction = CheckDirection.MINIMUM),
-            DesignSafetyCheck("Flexure Steel - Footing 2", res.footing2.reinforcement.areaProvided, res.footing2.reinforcement.areaRequired, "mm²",
+            DesignSafetyCheck("Reinforcement Steel - Footing 2", res.footing2.reinforcement.areaProvided, res.footing2.reinforcement.areaRequired, "mm²",
                 isSafe = !depthTooSmall("Footing 2") && res.footing2.reinforcement.isSafe,
                 notAssessed = depthTooSmall("Footing 2"), reason = if (depthTooSmall("Footing 2")) depthReason else null,
                 direction = CheckDirection.MINIMUM)
@@ -3321,6 +3324,41 @@ class CalculatorEngine @Inject constructor(
                 )
             }
         )
+    }
+
+    /**
+     * The clause that governs one step of the footing page, per code, or the app's own rule where no clause fixes the
+     * step. A step that borrows another step's clause reads as if its own rule were cited, which is worse than saying
+     * the rule is the app's.
+     */
+    private val footingAppPlanRef =
+        "App rule: plan area and proportions are the app's own; no clause fixes them"
+    private val footingAppBearingRef =
+        "App rule: the allowable bearing is the value you entered; no SBC 304 clause number is held for the comparison"
+
+    private fun footingStepRef(code: DesignCode, step: Int): String = when (code) {
+        DesignCode.ECP -> when (step) {
+            1 -> "ECP 203 7-1"
+            2 -> footingAppPlanRef
+            3 -> "ECP 203 7-1"
+            4 -> "ECP 203 4-2-2-3, Eq 4-46"
+            5 -> "ECP 203 Eq 4-4, Table 4-1; As,min 4-2-1-2 Eq 4-9, 6-7-1 item 2"
+            else -> ""
+        }
+        DesignCode.ACI -> when (step) {
+            1, 2 -> footingAppPlanRef
+            3 -> "ACI 318 13.3.1"
+            4 -> "ACI 318 22.6.5.2"
+            5 -> "ACI 318 22.2; As,min Table 7.6.1.1"
+            else -> ""
+        }
+        DesignCode.SBC -> when (step) {
+            1, 2 -> footingAppPlanRef
+            3 -> footingAppBearingRef
+            4 -> "SBC 304 22.6.4.1, 22.6.5.3"
+            5 -> "SBC 304 Table 7.6.1.1 via 13.3.3.1"
+            else -> ""
+        }
     }
 
     private fun codeNoteRef(code: DesignCode): String = when (code) {
