@@ -400,7 +400,11 @@ fun ShearWallScreen(
                             DesignResultRow("Mu / Mn", "${"%.2f".format(result.safetyChecks.firstOrNull { it.name.startsWith("Flexure") }?.let { if (it.limit > 0) it.value / it.limit else 0.0 } ?: 0.0)}")
                             DesignResultRow("Neutral axis c", "${"%.1f".format(result.neutralAxisDepth)} mm")
                             DesignResultRow("Block depth a = 0.8c", "${"%.1f".format(result.compressionDepth)} mm")
-                            DesignResultRow("Layout", "${result.verticalReinforcement.bars}Φ${result.verticalReinforcement.diameter} @ ${result.verticalReinforcement.spacing} mm")
+                            // The caveat about the bar layout belongs on the layout, not in the quantities card
+                            // where it used to sit: it is about this row's number, and it is the difference between
+                            // reading the layout as designed bars and reading it as indicative.
+                            DesignResultRow("Layout", "${result.verticalReinforcement.bars}Φ${result.verticalReinforcement.diameter} @ ${result.verticalReinforcement.spacing} mm",
+                                note = if (result.unassessed.isNotEmpty()) "Indicative bar layout, not designed bars" else null)
                         }
                     }
                 }
@@ -426,7 +430,8 @@ fun ShearWallScreen(
                     item {
                         ResultCard(isSafe = be.ratio >= 1.0) {
                             DesignResultRow("End bars (each end)", "${be.bars}Φ${be.diameter}")
-                            DesignResultRow("Ties spacing s0 (upper bound - tie dia not clause-defined)", "${be.spacing} mm")
+                            DesignResultRow("Ties spacing s0", "${be.spacing} mm",
+                                note = "upper bound - tie dia not clause-defined")
                             DesignResultRow("As Provided", "${"%.0f".format(be.providedArea)} mm²")
                             DesignResultRow("As min (0.2% Ac)", "${"%.0f".format(be.requiredArea)} mm²")
                         }
@@ -462,10 +467,6 @@ fun ShearWallScreen(
                                 "${"%.3f".format(result.concreteVolumePerStory)} m³")
                             DesignResultRow(stringResource(R.string.steel_weight),
                                 "${"%.1f".format(result.steelWeightPerStory)} kg")
-                            if (result.unassessed.isNotEmpty()) {
-                                Text("Indicative bar layout, not designed bars",
-                                    style = MaterialTheme.typography.bodySmall)
-                            }
                         }
                     }
                 }
