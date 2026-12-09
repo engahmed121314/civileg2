@@ -26,6 +26,12 @@ class SlabViewModel @Inject constructor(
     private val calculatorEngine: CalculatorEngine
 ) : ViewModel() {
 
+    // The rows this page wrote last. A recalculation hands them back so the repository replaces them instead of
+    // appending a second record; saveAsNew() clears them, the one way a second record is made for the same slab.
+    private var savedDesignId = 0L
+    private var savedDetailId = 0L
+    fun saveAsNew() { savedDesignId = 0L; savedDetailId = 0L }
+
     private val _result = MutableLiveData<CalculatorEngine.SlabResult?>()
     val result: LiveData<CalculatorEngine.SlabResult?> = _result
 
@@ -160,11 +166,16 @@ class SlabViewModel @Inject constructor(
     fun saveSlab(projectId: Long, name: String, result: CalculatorEngine.SlabResult) {
         viewModelScope.launch {
             val inputs = lastInputs
-            if (inputs != null) {
-                repository.saveSlabDesign(projectId, name, result, inputs.lx, inputs.ly, inputs.fcu, inputs.fy)
+            // The ids the page wrote last go back with the design, so a second save replaces those rows instead of
+            // appending a second record; the rows that came back are what the next save will replace.
+            val rows = if (inputs != null) {
+                repository.saveSlabDesign(projectId, name, result, inputs.lx, inputs.ly, inputs.fcu, inputs.fy,
+                    id = savedDesignId, detailId = savedDetailId)
             } else {
-                repository.saveSlabDesign(projectId, name, result)
+                repository.saveSlabDesign(projectId, name, result, id = savedDesignId, detailId = savedDetailId)
             }
+            savedDesignId = rows.designId
+            savedDetailId = rows.detailId
         }
     }
 

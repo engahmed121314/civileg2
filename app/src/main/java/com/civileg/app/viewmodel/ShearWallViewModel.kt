@@ -128,6 +128,11 @@ class ShearWallViewModel @Inject constructor(
     private val repository: DesignRepository
 ) : ViewModel() {
 
+    // The row this page wrote last. A recalculation hands it back so the repository replaces it instead of
+    // appending a second record; saveAsNew() clears it, the one way a second record is made for the same wall.
+    private var savedDesignId = 0L
+    fun saveAsNew() { savedDesignId = 0L }
+
     /** The input of the shown result: the sheet draws this, not the text fields the user may have edited since. */
     private var lastInput: ShearWallInput? = null
 
@@ -444,7 +449,8 @@ class ShearWallViewModel @Inject constructor(
         val res = _uiState.value.result ?: return
         viewModelScope.launch {
             try {
-                repository.saveShearWallDesign(projectId, name, res)
+                val rows = repository.saveShearWallDesign(projectId, name, res, id = savedDesignId)
+                savedDesignId = rows.designId
             } catch (e: Exception) {
                 _uiState.update { it.copy(errors = listOf("Save failed / فشل الحفظ: ${e.message}")) }
             }

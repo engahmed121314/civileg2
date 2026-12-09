@@ -29,6 +29,12 @@ class StairViewModel @Inject constructor(
     private val calculatorEngine: CalculatorEngine
 ) : ViewModel() {
 
+    // The rows this page wrote last. A recalculation hands them back so the repository replaces them instead of
+    // appending a second record; saveAsNew() clears them, the one way a second record is made for the same member.
+    private var savedDesignId = 0L
+    private var savedDetailId = 0L
+    fun saveAsNew() { savedDesignId = 0L; savedDetailId = 0L }
+
     private val _result = MutableLiveData<CalculatorEngine.StairResult?>()
     val result: LiveData<CalculatorEngine.StairResult?> = _result
 
@@ -163,7 +169,14 @@ class StairViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            repository.saveStairDesign(projectId, name, result)
+            // The id the page wrote last goes back with the design, so a second save replaces that row rather than
+            // appending a second one. A refused run writes nothing and comes back as SavedRows(0L, 0L), so the ids
+            // are taken only when they are real: a page holding 0L would hand it back next time and insert again.
+            val rows = repository.saveStairDesign(projectId, name, result, id = savedDesignId, detailId = savedDetailId)
+            if (rows.designId != 0L) {
+                savedDesignId = rows.designId
+                savedDetailId = rows.detailId
+            }
         }
     }
 

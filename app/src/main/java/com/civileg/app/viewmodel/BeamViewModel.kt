@@ -26,6 +26,12 @@ class BeamViewModel @Inject constructor(
     private val calculatorEngine: CalculatorEngine
 ) : ViewModel() {
 
+    // The rows this page wrote last. A recalculation hands them back so the repository replaces them instead of
+    // appending a second record; saveAsNew() clears them, the one way a second record is made for the same member.
+    private var savedDesignId = 0L
+    private var savedDetailId = 0L
+    fun saveAsNew() { savedDesignId = 0L; savedDetailId = 0L }
+
     private val _result = MutableLiveData<CalculatorEngine.BeamResult?>()
     val result: LiveData<CalculatorEngine.BeamResult?> = _result
 
@@ -163,7 +169,14 @@ class BeamViewModel @Inject constructor(
     fun saveBeam(projectId: Long, name: String, result: CalculatorEngine.BeamResult) {
         viewModelScope.launch {
             try {
-                repository.saveBeamDesign(projectId, name, result, lastSpan, lastFcu, lastFy)
+                // The id the page wrote last goes back with the design, so a second save replaces that row rather than
+                // appending a second one; the rows that came back are what the next save will replace.
+                val rows = repository.saveBeamDesign(
+                    projectId, name, result, lastSpan, lastFcu, lastFy,
+                    id = savedDesignId, detailId = savedDetailId
+                )
+                savedDesignId = rows.designId
+                savedDetailId = rows.detailId
             } catch (e: Exception) {
                 _errorMessage.value = "Save failed / فشل الحفظ: ${e.message}"
             }
