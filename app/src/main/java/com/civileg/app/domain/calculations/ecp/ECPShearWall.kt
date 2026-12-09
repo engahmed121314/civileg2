@@ -123,6 +123,12 @@ class ECPShearWall : ShearWallDesign {
             safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= Mn (strain compatibility)", input.bendingMoment, Mn, "kN.m", flexOk))
             codeNotes.add(String.format("Neutral axis c = %.1f mm at Pu = %.0f kN, a = 0.8c = %.1f mm, Mn = %.1f kN.m (Mu = %.1f kN.m)",
                 c, input.axialLoad, a, Mn, input.bendingMoment))
+        } else {
+            // The engine could not form the capacity. The row stays, carrying the engine's own reason: without it the
+            // card reads as a wall with no flexure check at all.
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Flexure Mu <= Mn (strain compatibility)", 0.0, 0.0, "kN.m", false,
+                notAssessed = true, reason = flexReason))
         }
 
         // ── 3. Vertical reinforcement selection ────────────────────
