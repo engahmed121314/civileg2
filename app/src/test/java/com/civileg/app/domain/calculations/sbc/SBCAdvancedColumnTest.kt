@@ -44,8 +44,8 @@ class SBCAdvancedColumnTest {
 
         assertNotNull(result)
         assertTrue(result.axialCapacity > 0.0)
-        assertTrue(result.reinforcementResult.astRequired > 0.0)
-        assertTrue(result.reinforcementResult.astProvided >= result.reinforcementResult.astRequired)
+        assertTrue(result.reinforcementResult!!.astRequired > 0.0)
+        assertTrue(result.reinforcementResult!!.astProvided >= result.reinforcementResult!!.astRequired)
     }
 
     @Test

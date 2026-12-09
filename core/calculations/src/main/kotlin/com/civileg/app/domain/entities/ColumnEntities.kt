@@ -98,7 +98,12 @@ data class AdvancedColumnResult(
     val slendernessRatio: Double,
     val isSlender: Boolean,
     val effectiveLength: Double,
-    val reinforcementResult: ReinforcementResult,
+    /**
+     * The steel this page sized, or null when it refused the column. Null is a refusal, not an empty design: [refusal]
+     * says what the page cannot do for the column, and a refusal carries no steel, no capacity, no quantities and no
+     * biaxial verdict.
+     */
+    val reinforcementResult: ReinforcementResult?,
     val inventoryAnalysis: InventoryAnalysisResult?,
     val biaxialCheck: BiaxialCheckResult?,
     val punchingCheck: PunchingCheckResult?,
@@ -115,7 +120,14 @@ data class AdvancedColumnResult(
     val secondOrderOk: Boolean = true,
     val secondOrderStable: Boolean = true,
     val designMomentX: Double? = null,
-    val designMomentY: Double? = null
+    val designMomentY: Double? = null,
+    /**
+     * Set when this page refused the column instead of designing it: the text says what the page cannot do for the
+     * column in front of the engineer, naming the axis, the ratio and the limit where there is one. [refusalAr] is the
+     * same statement in Arabic. A refusal carries no steel and no verdict.
+     */
+    val refusal: String? = null,
+    val refusalAr: String? = null
 ) : Parcelable
 
 /**

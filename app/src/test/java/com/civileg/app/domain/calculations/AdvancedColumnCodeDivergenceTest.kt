@@ -64,9 +64,9 @@ class AdvancedColumnCodeDivergenceTest {
         assertTrue(sbcRes.axialCapacity > 0.0)
 
         // All three codes must calculate required steel area
-        assertTrue(ecpRes.reinforcementResult.astRequired > 0.0)
-        assertTrue(aciRes.reinforcementResult.astRequired > 0.0)
-        assertTrue(sbcRes.reinforcementResult.astRequired > 0.0)
+        assertTrue(ecpRes.reinforcementResult!!.astRequired > 0.0)
+        assertTrue(aciRes.reinforcementResult!!.astRequired > 0.0)
+        assertTrue(sbcRes.reinforcementResult!!.astRequired > 0.0)
 
         // Compare axial capacities (ECP vs ACI vs SBC)
         val ratioEcpAci = ecpRes.axialCapacity / aciRes.axialCapacity
