@@ -129,12 +129,12 @@ class ECPTankHandCheckTest {
         ECPTank().calculateTank(5000.0, 5000.0, h, hw, 30.0, fy, TankType.RECTANGULAR_GROUND)
 
     @Test fun groundCaseHasNoFailedCheckButIsNotFullyAssessed() {
-        // The base model (a floor slab carried on the four wall lines) has no sourced counterpart for a base bearing on
-        // soil, so the tank carries a declined row and the page prints no verdict. Nothing failed.
+        // The base bears on soil and this fixture supplies no allowable bearing, so the bearing pressure is not checked:
+        // the row says it was not assessed, the page prints no verdict, and nothing failed.
         assertTrue(r.isSafe)
         assertFalse(r.hasFailedCheck)
         assertFalse(r.assessmentComplete)
-        assertTrue(check(r, "Base Model (floor on wall supports)").notAssessed)
+        assertTrue(check(r, "Base Bearing (no allowable bearing supplied)").notAssessed)
     }
 
     @Test fun theElevatedRowsAreGoneWithTheElevatedCase() {
@@ -179,8 +179,9 @@ class ECPTankHandCheckTest {
     }
 
     @Test fun aGroundTankWithNoAllowableBearingWritesNoBearingRow() {
-        // No site value, no row: the engine does not put a bearing capacity in its place. The page refuses the run
-        // before it gets here; this holds the engine to the same rule.
+        // No site value, no bearing capacity in its place: the engine writes no bearing row, marks the check not
+        // assessed and states the absence. The page refuses the run before it gets here; this holds the engine to the
+        // same rule for a result reached another way, such as a restored record.
         val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
         assertTrue(res.safetyChecks.none { it.name == "Base Bearing Pressure" })
         assertTrue("the absence is stated: " + res.codeRefs,

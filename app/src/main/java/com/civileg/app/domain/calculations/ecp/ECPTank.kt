@@ -124,6 +124,11 @@ class ECPTank : TankDesign {
         val recommendations = mutableListOf<String>()
         val safetyChecks = mutableListOf<TankSafetyCheck>()
         val codeNotes = mutableListOf<String>()
+        // Statements that must be read by the person holding the sheet. TankResult carries one notes channel, codeRefs,
+        // and TankSheet.codeNotes feeds both the DXF notes and the report's design notes from it; anything written only
+        // to codeNotes is computed and dropped. The base model, the missing allowable bearing and the missing
+        // groundwater level are stated to the reader, so they go here and are appended to codeRefs on the result.
+        val printNotes = mutableListOf<String>()
 
         // تحويل إلى متر للنمذجة الإنشائية
         val L = length / 1000.0   // m
@@ -178,12 +183,20 @@ class ECPTank : TankDesign {
             // The base model is stated on the sheet in words, and the checks it produces stand on their own: the bearing
             // row carries the user's allowable, and the perimeter-strip moment carries the printed minimum steel. The row
             // this replaces said the app does not judge the base at all, which stopped being true when those went in.
-            codeNotes.add(
+            printNotes.add(
                 if (onSoil) "BASE MODEL: THE BASE BEARS ON SOIL. THE SLAB IS DESIGNED FOR THE WALL'S BASE MOMENT AT THE PERIMETER PLUS THE PRINTED MINIMA, AND THE SOIL REACTION IS THE USER'S ALLOWABLE BEARING. THE MODEL IS THE APP'S, NOT A CODE RULE."
                 else "BASE MODEL: SUSPENDED FLOOR ON THE WALL LINES (TWO-WAY LOAD SHARE), THE TANK DESIGN NOTES' MODEL, NOT A CODE RULE."
             )
             if (onSoil && allowableBearingKpa == null) {
-                codeNotes.add("BASE BEARING: NO ALLOWABLE SOIL BEARING WAS SUPPLIED, SO NO BEARING ROW IS WRITTEN.")
+                // No allowable bearing, no bearing number: the pressure is not checked and the row says it was not
+                // assessed, so the result cannot report itself complete. The row carries no value, because a bearing
+                // capacity put in place of the user's site value would be a number nobody entered.
+                printNotes.add("BASE BEARING: NO ALLOWABLE SOIL BEARING WAS SUPPLIED, SO THE BEARING PRESSURE IS NOT CHECKED.")
+                safetyChecks.add(TankSafetyCheck(
+                    "Base Bearing (no allowable bearing supplied)", 0.0, 1.0, "-", false,
+                    "NOT ASSESSED: the base bears on soil and no allowable soil bearing was supplied, so the bearing pressure is not checked. The limit is the user's site value; ECP has no tank chapter and prints no allowable bearing.",
+                    notAssessed = true
+                ))
             }
             codeNotes.add("Exposure: water-retaining tank = Section 3 (ECP 203-2025 Table 4-11 item ج); seawater/aggressive exposure (Section 4) is not modelled")
         } else {
@@ -230,7 +243,7 @@ class ECPTank : TankDesign {
             // passes or fails nothing.
             val level = groundwaterLevelM
             if (level == null) {
-                codeNotes.add(
+                printNotes.add(
                     "UPLIFT: NO GROUNDWATER LEVEL WAS SUPPLIED, SO NO UPLIFT ROW IS WRITTEN. THE WATER TABLE DECIDES THE " +
                         "BUOYANCY ON AN UNDERGROUND BASE AND IT IS A SITE VALUE, NOT AN ASSUMPTION."
                 )
@@ -313,7 +326,7 @@ class ECPTank : TankDesign {
             safetyChecks = safetyChecks,
             warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
             coverMm = tankCover(fcu),
-            codeRefs = codeRefs
+            codeRefs = codeRefs + printNotes
         )
     }
 
