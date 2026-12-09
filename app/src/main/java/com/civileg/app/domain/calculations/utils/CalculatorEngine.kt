@@ -3528,6 +3528,18 @@ class CalculatorEngine @Inject constructor(
         }
     }
 
+    /**
+     * The base's top face carries two printed statements: clause 4-3-2-7 item 1's ramp, which item 2 refers back to, and
+     * the 0.25 per cent the same item's chart draws for the top steel of a slab resting on soil. They disagree below
+     * 466.7 mm, where the engine takes the greater. The card says which was taken, because a reader who checks the code
+     * will find the other statement and would otherwise read the app as having taken the wrong one.
+     */
+    private fun baseTopFaceStatement(res: TankResult): String =
+        if (res.baseThickness < 466.7) {
+            "; base top face: two printed statements for a slab on the ground (clause 4-3-2-7 item 1's ramp against " +
+                "item 2's chart of 0.25% for the top steel), the greater taken"
+        } else ""
+
     private fun parseBarSpec(spec: String, area: Double): ReinforcementBar {
         if (spec.isBlank() || spec.contains("None")) {
             return ReinforcementBar(description = spec)
@@ -3676,7 +3688,7 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 5, title = "Base Reinforcement",
                 formula = "As = M / (0.87fy·j·d)",
-                formulaWithValues = "As,req = ${"%.0f".format(res.baseReinforcement.astRequired)} mm²/m; provided ${"%.0f".format(res.baseReinforcement.astProvided)} mm²/m at ${"%.0f".format(res.baseReinforcement.spacing)} mm spacing (${baseBar.barString})",
+                formulaWithValues = "As,req = ${"%.0f".format(res.baseReinforcement.astRequired)} mm²/m; provided ${"%.0f".format(res.baseReinforcement.astProvided)} mm²/m at ${"%.0f".format(res.baseReinforcement.spacing)} mm spacing (${baseBar.barString})" + baseTopFaceStatement(res),
                 result = baseBar.barString, unit = "",
                 codeReference = ref, isPass = res.baseReinforcement.astProvided >= res.baseReinforcement.astRequired - 1e-6,
                 status = if (res.baseReinforcement.astProvided >= res.baseReinforcement.astRequired - 1e-6) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
