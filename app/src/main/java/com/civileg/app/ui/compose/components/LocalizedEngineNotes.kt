@@ -24,6 +24,9 @@ internal val noteRules: List<NoteRule> = listOf(
     NoteRule(Regex("""^(\d+)mm ties @ (\d+)mm c/c$"""), R.string.note_col_ties),
     NoteRule(Regex("""^Vu \(([\d.]+) kN\) ≤ Vc → Concrete alone sufficient$"""), R.string.note_col_concrete_alone),
     NoteRule(Regex("""^Minimum reinforcement applied$"""), R.string.note_min_reinf_applied),
+    // SBC punching at a perimeter cut by more than one footing edge: the sentence names the alpha_s taken and the shape it ran on.
+    NoteRule(Regex(Regex.escape(com.civileg.app.domain.calculations.sbc.PunchingPerimeterNote.TWO_PLANES)), R.string.note_sbc_punch_two_planes),
+    NoteRule(Regex(Regex.escape(com.civileg.app.domain.calculations.sbc.PunchingPerimeterNote.SINGLE_PLANE)), R.string.note_sbc_punch_single_plane),
     NoteRule(Regex("""^WARNING: Reinforcement exceeds maximum limit! Consider increasing section size\.$"""), R.string.note_reinf_exceeds_max),
     NoteRule(Regex("""^OUTSIDE FORMULA DOMAIN: e=([\d.]+) mm exceeds max\(0\.05t, 20 mm\)=([\d.]+) mm\..*$""", RegexOption.DOT_MATCHES_ALL), R.string.note_col_outside_domain),
     NoteRule(Regex("""^ECP 203-2025 4-2-1-3 \(ج\), Eq 4-12-a \(valid for e <= max\(0\.05t, 20 mm\)\)$"""), R.string.note_col_axial_ref),

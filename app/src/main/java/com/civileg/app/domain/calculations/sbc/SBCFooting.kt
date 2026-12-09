@@ -9,6 +9,18 @@ import com.civileg.app.domain.entities.ReinforcementResult
 import com.civileg.app.domain.entities.ShearCheckResult
 import kotlin.math.*
 
+/**
+ * What the punching check prints when the critical perimeter is cut by more than one footing edge, so the alpha_s it took and
+ * the shape it took it on travel with the number. English here; LocalizedEngineNotes carries the Arabic twin and
+ * LocalizedEngineNoteRulesTest pins both languages for every rule.
+ */
+internal object PunchingPerimeterNote {
+    /** Both side footing edges cut: the section is two parallel planes, not a closed perimeter. */
+    const val TWO_PLANES: String = "critical perimeter cut by both side footing edges: alpha_s = 20 taken (SBC 304 22.6.5.3, Table 22.6.5.2 - the corner value); the section is two parallel planes, not a closed perimeter"
+    /** The end edge and both side edges cut: the perimeter is reduced to one plane. */
+    const val SINGLE_PLANE: String = "critical perimeter cut by the end edge and both side footing edges: alpha_s = 20 taken (SBC 304 22.6.5.3, Table 22.6.5.2 - the corner value); the perimeter is reduced to a single plane, and the one-way shear check covers that plane separately"
+}
+
 class SBCFooting : FootingDesign {
     
     companion object {
@@ -253,18 +265,18 @@ class SBCFooting : FootingDesign {
         if (sideCut) bo -= 2.0 * along
         // 22.6.5.3 tabulates interior 40 and edge 30 only. 'cuts' counts the footing edges that cut THIS column's perimeter (the end edge counts 1,
         // the two side edges count 2 together). One cut at each of the two end columns is two separate supported cases, not a multiple cut.
-        // More than one cut on one column (both sides, or end plus a side) is outside what has been verified: neither approved nor failed.
+        // More than one cut on one column is designed on the reduced perimeter with alpha_s = 20 (see below), not declined.
         val cuts = (if (endCut) 1 else 0) + (if (sideCut) 2 else 0)
-        if (cuts >= 2) {
-            // The sentence is the reason the page prints for the check that did not run, so it opens with the condition rather than
-            // with a verdict, and names the clause: 22.6.5.3 tabulates the interior (40) and edge (30) cases only.
-            val reason = "this column's own critical perimeter is cut by more than one footing edge (end edge plus side edge, or both side edges); SBC 304 22.6.5.3 tabulates the interior (alpha_s = 40) and edge (alpha_s = 30) cases only, so no verified critical section covers this column - increase the footing width or length"
-            return ShearCheckResult(
-                appliedShear = 0.0, shearCapacity = 0.0, isSafe = true, utilizationRatio = 0.0, criticalPerimeter = bo,
-                warnings = listOf(reason), assessed = false, notAssessedReason = reason
-            )
+        // alpha_s by the number of footing edges that cut this column's own perimeter (SBC 304 22.6.5.3, Table 22.6.5.2):
+        // 40 with none cut, 30 with one, 20 with more than one. 20 is the corner value and the lowest the table tabulates, so the
+        // third vc term is the smallest the table allows; where the remaining section is two opposite sides rather than a corner
+        // the column is not a corner column, and 20 is still taken because it is the only tabulated value below 30. The note
+        // below says which geometry ran and what the reduced perimeter is, so the number is not left to be reverse-engineered.
+        val alphaS = when {
+            cuts == 0 -> 40.0
+            cuts == 1 -> 30.0
+            else -> 20.0
         }
-        val alphaS = if (cuts == 1) 30.0 else 40.0
         val vu = (pu - qu * along * across / 1e6).coerceAtLeast(0.001)
         val fcPrime = 0.8 * fcu
         val beta = max(cLong, cTrans) / min(cLong, cTrans).coerceAtLeast(1.0)
@@ -280,7 +292,11 @@ class SBCFooting : FootingDesign {
             isSafe = vu * 1000.0 / (bo * d) <= phi * vc,
             utilizationRatio = (vu * 1000.0 / (bo * d)) / (phi * vc),
             criticalPerimeter = bo,
-            warnings = emptyList()
+            warnings = when (cuts) {
+                2 -> listOf(PunchingPerimeterNote.TWO_PLANES)
+                3 -> listOf(PunchingPerimeterNote.SINGLE_PLANE)
+                else -> emptyList()
+            }
         )
     }
 

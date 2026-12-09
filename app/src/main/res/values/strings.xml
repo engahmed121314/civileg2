@@ -2811,6 +2811,8 @@
     <string name="note_col_ties">%1$smm ties @ %2$smm c/c</string>
     <string name="note_col_concrete_alone">Vu (%1$s kN) ≤ Vc → Concrete alone sufficient</string>
     <string name="note_min_reinf_applied">Minimum reinforcement applied</string>
+    <string name="note_sbc_punch_two_planes">critical perimeter cut by both side footing edges: alpha_s = 20 taken (SBC 304 22.6.5.3, Table 22.6.5.2 - the corner value); the section is two parallel planes, not a closed perimeter</string>
+    <string name="note_sbc_punch_single_plane">critical perimeter cut by the end edge and both side footing edges: alpha_s = 20 taken (SBC 304 22.6.5.3, Table 22.6.5.2 - the corner value); the perimeter is reduced to a single plane, and the one-way shear check covers that plane separately</string>
     <string name="note_reinf_exceeds_max">WARNING: Reinforcement exceeds maximum limit! Consider increasing section size.</string>
     <string name="note_col_outside_domain">OUTSIDE FORMULA DOMAIN: e=%1$s mm exceeds max(0.05t, 20 mm)=%2$s mm. ECP 203-2025 Eq 4-12-a does not apply; the reinforcement shown is the minimum. Design by the full P-M check.</string>
     <string name="note_col_axial_ref">ECP 203-2025 4-2-1-3 (ج), Eq 4-12-a (valid for e &lt;= max(0.05t, 20 mm))</string>
