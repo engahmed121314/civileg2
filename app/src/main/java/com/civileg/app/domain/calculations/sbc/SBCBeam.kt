@@ -153,8 +153,12 @@ class SBCBeam : BeamDesign {
 
         // ── حساب نسبة التسليح ρ بطريقة Rn-ρ ──
         val m = if (fc > 0) fy / (0.85 * fc) else 0.0
-        val rho = if (m > 0 && (1 - 2 * m * Rn / fy) >= 0) {
-            (1 - sqrt(1 - 2 * m * Rn / fy)) / m
+        // 1 - 2 m Rn / fy < 0 means no singly reinforced area carries the demand at all: the moment is past the
+        // peak of the section's M-As curve, so the answer is compression steel or a bigger section, never the minimum.
+        val singlyReinforcedDiscriminant = if (m > 0) 1 - 2 * m * Rn / fy else -1.0
+        val hasSinglyReinforcedSolution = singlyReinforcedDiscriminant >= 0
+        val rho = if (hasSinglyReinforcedSolution) {
+            (1 - sqrt(singlyReinforcedDiscriminant)) / m
         } else {
             0.0
         }
@@ -175,7 +179,9 @@ class SBCBeam : BeamDesign {
         // ρ_min = max(0.25√(f'c)/fy, 1.4/fy), the same function the 18.6.3.1 check reads
         val minSteel = rhoMinFcPrime(fc, fy) * width * effectiveDepth
 
-        if (astRequired < minSteel) {
+        // The minimum is a floor on a design that exists. On a section with no singly reinforced solution it is not
+        // a design at all, and printing it beside a utilization above 1 read as one, so it is not applied there.
+        if (hasSinglyReinforcedSolution && astRequired < minSteel) {
             astRequired = minSteel
             codeNotes.add("SBC 304 §9.6.1.2: التسليح الأدنى مطبق — ρ_min = max(0.25√f'c/fy, 1.4/fy)")
         }
@@ -223,6 +229,20 @@ class SBCBeam : BeamDesign {
         // ── عمق المحور المحايد ──
         val neutralAxisDepth = if (beta1 > 0) a / beta1 else 0.0
 
+        // No singly reinforced solution, or the area it needs does not fit the width: the result reports the demand
+        // against the best capacity found and says the section cannot be designed, and it carries the capped area
+        // instead of the minimum.
+        val cannotBeDesigned = !hasSinglyReinforcedSolution || !chosen.layout.ok
+        if (cannotBeDesigned) {
+            astRequired = rhoMaxTc * width * effectiveDepth
+            warnings.add(
+                "The section cannot be designed as singly reinforced: the demand of ${"%.1f".format(designMoment)} kN.m is beyond the " +
+                    "${"%.1f".format(chosen.cap)} kN.m this section carries with ${chosen.n} bars of ${chosen.dia.toInt()} mm, and more bars " +
+                    "lower the effective depth. Compression steel or a larger section is required. / لا يمكن تصميم المقطع بتسليح شد فقط: " +
+                    "العزم المطلوب ${"%.1f".format(designMoment)} كن.م أكبر من السعة ${"%.1f".format(chosen.cap)} كن.م، ويلزم تسليح ضغط أو مقطع أكبر."
+            )
+        }
+
         codeNotes.add(CodeReference.SBC.BEAM_FLEXURE)
         codeNotes.add("SBC 304 §21.2.2 / Table 21.2.2: φ = $PHI_FLEXURE (tension-controlled, εt ≥ 0.005)")
         codeNotes.add("f'c = 0.8 × fcu = ${String.format("%.1f", fc)} MPa")
@@ -268,7 +288,8 @@ class SBCBeam : BeamDesign {
             numberOfBars = numberOfBars,
             tiesDiameter = 0.0,
             tiesSpacing = 0.0,
-            isSafe = utilizationRatio <= 1.0 && rho <= rhoMaxTc && chosen.layout.ok,
+            isSafe = utilizationRatio <= 1.0 && hasSinglyReinforcedSolution && rho <= rhoMaxTc && chosen.layout.ok,
+            compressionSteelRequired = cannotBeDesigned,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes,
