@@ -20,7 +20,7 @@ class StairTakeoffMatchesScheduleTest {
 
     private val engine = CalculatorEngine(mockk(relaxed = true))
 
-    private fun design(code: DesignCode, type: CalculatorEngine.StairType = CalculatorEngine.StairType.STRAIGHT, landing: Boolean = false) =
+    private fun design(code: DesignCode, type: CalculatorEngine.StairType = CalculatorEngine.StairType.SINGLE_FLIGHT, landing: Boolean = false) =
         engine.designStaircase(
             type = type, span = 3.0, riser = 150.0, tread = 300.0,
             deadLoad = 6.0, liveLoad = 4.0, fcu = 25.0, fy = 400.0,
