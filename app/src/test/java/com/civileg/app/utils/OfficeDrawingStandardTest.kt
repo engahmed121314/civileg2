@@ -72,6 +72,30 @@ class OfficeDrawingStandardTest {
     }
 
     @Test
+    fun theExporterDefaultStirrupKeyIsTheOfficeStirrupLayer() {
+        // addStirrupWithHooks defaults to 0_STIRRUPS_OUTER, so a stirrup drawn without an explicit layer used to
+        // land on a name this app invented. The office layer for a stirrup is SD-Stirrups, and that is where it goes.
+        val stirrups = OfficeLayers.forKey("0_STIRRUPS_OUTER")
+        assertNotNull(stirrups)
+        assertEquals("SD-Stirrups", stirrups!!.name)
+        assertEquals(OfficeLayers.stirrups, stirrups)
+    }
+
+    @Test
+    fun aScheduleTheTemplatesDoNotCarryGetsALayerOfItsOwn() {
+        // The templates carry no splice layer, and their A-SYMB holds the office's own symbols: a splice mark on
+        // A-SYMB would select together with their symbols in their AutoCAD. So the splice schedule gets its own
+        // layer instead of borrowing one, and A-SYMB keeps a single meaning.
+        val splices = OfficeLayers.forKey("SPLICES")
+        assertNotNull(splices)
+        assertEquals("SPLICES", splices!!.name)
+        assertEquals(OfficeLayers.splices, splices)
+        assertTrue("SPLICES must not borrow the office's symbol layer", splices != OfficeLayers.aSymb)
+        assertTrue(OfficeLayers.all.any { it.name == "SPLICES" })
+        assertEquals("SPLICES", OfficeLayers.nameOf("SPLICES"))
+    }
+
+    @Test
     fun everyOfficeLayerInTheFamilyIsListedOnce() {
         val names = OfficeLayers.all.map { it.name }
         assertEquals(names.size, names.distinct().size)
@@ -271,6 +295,31 @@ class OfficeDrawingStandardTest {
         assertEquals(62.5, dimValue("40") * dimValue("41"), 1e-9)
         // Green dimension and extension lines, yellow text.
         assertTrue(block.contains("176\n3\n") && block.contains("177\n3\n") && block.contains("178\n2\n"))
+    }
+
+    @Test
+    fun aViewTitleIsSetInRomansAndANoteStaysInTheWorkingStyle() {
+        // The office keeps two styles on its sheets: arial_5.ttf for notes and dimensions, ROMANS for view titles,
+        // levels and section marks. The style names the role of the text, so it is chosen at the call site.
+        val drawing = DxfDrawable { ex ->
+            ex.addViewTitle(0.0, 500.0, "SECTION A-A", 50.0, "TEXT")
+            ex.addText(0.0, 400.0, "NOTE", 40.0, "TEXT")
+        }
+        val dxf = DxfExporter().renderToString(drawing)
+        assertTrue("the view title is ROMANS", dxf.contains("1\nSECTION A-A\n50\n0\n7\nROMANS\n"))
+        assertTrue("a note stays on the working style", dxf.contains("1\nNOTE\n50\n0\n7\nstyle1\n"))
+        assertTrue(
+            "a title must not also be written in the working style",
+            !dxf.contains("1\nSECTION A-A\n50\n0\n7\nstyle1\n")
+        )
+    }
+
+    @Test
+    fun aLayerTheTemplatesDoNotCarryIsWrittenWithItsOwnName() {
+        val drawing = DxfDrawable { ex -> ex.addText(0.0, 0.0, "SPLICE 1", 40.0, "SPLICES") }
+        val dxf = DxfExporter().renderToString(drawing)
+        assertTrue(dxf.contains("2\nSPLICES\n70\n0\n62\n7\n6\nCONTINUOUS\n370\n-3\n"))
+        assertTrue(dxf.contains("\n8\nSPLICES\n"))
     }
 
     @Test

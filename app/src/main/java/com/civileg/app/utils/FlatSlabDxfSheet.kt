@@ -83,7 +83,7 @@ object FlatSlabDxfSheet {
         }
 
         // ── Sheet title ──────────────────────────────────────────────────────
-        ex.addText(planX0, planTop + 1200.0, "FLAT SLAB - TYPICAL DESIGNED PANEL (${input.panelType.displayName.uppercase()})", titleH, LAYER_TEXT)
+        ex.addViewTitle(planX0, planTop + 1200.0, "FLAT SLAB - TYPICAL DESIGNED PANEL (${input.panelType.displayName.uppercase()})", titleH, LAYER_TEXT)
 
         // ── Panel outline ────────────────────────────────────────────────────
         ex.addPolyline(
@@ -270,7 +270,7 @@ object FlatSlabDxfSheet {
 
         fun section(baseY: Double, tag: String, bot: RebarResult?, top: RebarResult?, withDrop: Boolean, extFactor: Double) {
             val y0 = baseY + stubH // slab soffit
-            ex.addText(secX0, y0 + t + 700.0, tag, viewH, LAYER_TEXT)
+            ex.addViewTitle(secX0, y0 + t + 700.0, tag, viewH, LAYER_TEXT)
             ex.addPolyline(listOf(secX0 to y0, secX0 + lx to y0, secX0 + lx to y0 + t, secX0 to y0 + t), LAYER_SLAB, closed = true)
             val colX = secX0 + (cx - planX0)
             if (withDrop && hasDrop) {

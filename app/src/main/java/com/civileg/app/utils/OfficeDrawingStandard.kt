@@ -81,11 +81,23 @@ object OfficeLayers {
      */
     val reinforcementTables = OfficeLayer("AutoCAD_Structural_Detailing_Reinforcement tables", 7, "CONTINUOUS", null)
 
+    /**
+     * Splices. The templates carry no layer for a splice schedule: the office writes its splices into its notes and
+     * keeps its own symbols on `A-SYMB`. A mark of this app on `A-SYMB` would select together with the office's
+     * symbols in their AutoCAD, so a splice schedule gets a layer of its own instead of borrowing one, and the
+     * office's symbol layer keeps a single meaning.
+     *
+     * The colour, linetype and lineweight here are this app's choice, not the templates': white, continuous,
+     * ByDefault - what the office leaves on the annotation layers it adds for a schedule of its own.
+     */
+    val splices = OfficeLayer("SPLICES", 7, "CONTINUOUS", null)
+
     /** Every office layer this file defines, in the order the exported LAYER table lists them. */
     val all: List<OfficeLayer> = listOf(
         axes, column, beam, slab, lowerRft, upperRft, hatch, textAndDim,
         slabRound, slabXY, rbarText, axesSecondary, walls, aText, aSymb,
-        importedColumns, importedWall, importedHatch, stirrups, barDistribution, reinforcementTables
+        importedColumns, importedWall, importedHatch, stirrups, barDistribution, reinforcementTables,
+        splices
     )
 
     /**
@@ -100,8 +112,8 @@ object OfficeLayers {
      *    the line-crosses-text check. Moving both keys onto one layer would exempt every note on every sheet, so
      *    the rename waits for a lint that can tell dimension text from a note. `SD-Text & Dim` is defined above
      *    and in the exported layer table, unused.
-     *  - `0_DOWEL`, `SHEET`, `TITLE` and `0_CONCRETE_OUTLINE`: the templates carry no dowel layer, no sheet
-     *    frame and no title block, and no generic element-outline layer.
+     *  - `0_DOWEL`, `SHEET`, `TITLE`, `FOOTINGS` and `0_CONCRETE_OUTLINE`: the templates carry no dowel layer, no
+     *    sheet frame, no title block, no footing layer and no generic element-outline layer.
      */
     private val byKey: Map<String, OfficeLayer> = linkedMapOf(
         "AXES" to axes,
@@ -116,11 +128,13 @@ object OfficeLayers {
         "0_REBAR_DISTRIBUTION" to barDistribution,
         "STIRRUPS" to stirrups,
         "0_REBAR_STIRRUP" to stirrups,
+        "0_STIRRUPS_OUTER" to stirrups,
         "0_STAIR_CAGE" to stirrups,
         "HATCH" to hatch,
         "0_ANNOTATIONS" to aText,
         "BBS" to reinforcementTables,
-        "0_BBS_TABLE" to reinforcementTables
+        "0_BBS_TABLE" to reinforcementTables,
+        "SPLICES" to splices
     )
 
     /** The office layer for an app layer key, or null when the templates do not name one. */
@@ -176,6 +190,9 @@ object OfficeTextStyles {
 
     /** The style every entity this exporter writes points at: variable height, arial_5.ttf. */
     const val WORKING = "style1"
+
+    /** The style of a view title, a level and a section mark: romans.shx, the office's ROMANS. */
+    const val ROMANS = "ROMANS"
 
     val all: List<OfficeTextStyle> = listOf(standard, working, small, large, romans)
 }

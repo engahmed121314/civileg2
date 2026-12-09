@@ -145,7 +145,7 @@ object SeismicDxfSheet {
         val uniformStorey = storeyHeights.isNotEmpty() && storeyHeights.all { abs(it - storeyHeights.first()) < 1e-6 }
 
         // ── Sheet title ──────────────────────────────────────────────────────
-        ex.addText(0.0, SHEET_TITLE_Y, "SEISMIC ANALYSIS - EQUIVALENT LATERAL FORCE", TITLE_H, LAYER_TEXT)
+        ex.addViewTitle(0.0, SHEET_TITLE_Y, "SEISMIC ANALYSIS - EQUIVALENT LATERAL FORCE", TITLE_H, LAYER_TEXT)
         ex.addText(
             0.0, SHEET_SUBTITLE_Y,
             "${data.codeLabel}  |  ${data.zoneLabel}  |  T1 = ${n(data.fundamentalPeriodS, 3)} s  |  V = ${n(data.baseShearKn, 2)} kN",
@@ -189,7 +189,7 @@ object SeismicDxfSheet {
         scale: Int,
         uniformStorey: Boolean
     ) {
-        ex.addText(
+        ex.addViewTitle(
             0.0, ELEV_TITLE_Y,
             "ELEVATION 1:$scale" + if (levels.isEmpty()) " - NO STOREY FORCES IN THIS RESULT" else "",
             PANEL_H, LAYER_TEXT
