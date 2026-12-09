@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
+import com.civileg.app.ui.compose.components.drawings.DxfSheetView
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
@@ -299,7 +300,8 @@ fun WindLoadScreen(
                 val context = androidx.compose.ui.platform.LocalContext.current
 
                 AppButton(
-                    label = "تصدير تقرير PDF برو (3 قطاعات)",
+                    // The export is one sheet, not three views: the label names what the file carries.
+                    label = stringResource(R.string.wind_export_pdf),
                     onClick = { viewModel.exportToPdf(context) },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     containerOverride = MaterialTheme.colorScheme.tertiary,
@@ -314,8 +316,17 @@ fun WindLoadScreen(
                 // Pressure distribution table
                 PressureTable(pressures = res.pressureDistribution)
 
-                // Canvas elevation
-                ElevationCanvas(result = res)
+                // The sheet the PDF and the DXF file carry, on the screen as well: one drawing, three surfaces.
+                // The Compose elevation is the fallback for a result the sheet cannot be built for.
+                val sheet = remember(res) { viewModel.buildDxfDrawing() }
+                if (sheet != null) {
+                    Card(modifier = Modifier.fillMaxWidth().height(520.dp)) {
+                        DxfSheetView(sheet, Modifier.fillMaxSize())
+                    }
+                } else {
+                    // Canvas elevation
+                    ElevationCanvas(result = res)
+                }
             }
 
             Spacer(Modifier.height(32.dp))

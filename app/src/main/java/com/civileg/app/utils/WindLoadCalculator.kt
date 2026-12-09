@@ -100,6 +100,16 @@ private val TERRAIN_PARAMS = mapOf(
 
 class WindLoadCalculator {
 
+    /**
+     * The SBC exposure this app applies for a terrain category. The mapping is the app's own approximation, not a code
+     * table: the page takes a terrain category, not an exposure, so the sheet prints the exposure this function chose.
+     */
+    fun exposureFor(terrain: TerrainCategory): SbcExposure = when (terrain) {
+        TerrainCategory.SEA_COAST -> SbcExposure.D
+        TerrainCategory.OPEN_TERRAIN -> SbcExposure.C
+        TerrainCategory.SUBURBAN, TerrainCategory.URBAN -> SbcExposure.B
+    }
+
     // ----------------------------------------------------------
     // Public API
     // ----------------------------------------------------------
@@ -123,11 +133,7 @@ class WindLoadCalculator {
         // Interpretation (labelled): building width = dimension normal to the wind (B), building depth = dimension parallel to the wind (L).
         // Terrain mapping to the code exposure is the user's selection approximated: sea coast -> D, open -> C, suburban and urban -> B.
         // The importance factor k1 is not applied: SBC 301 takes the risk category into account through the ultimate wind speed V (26.5).
-        val exposure = when (input.terrainCategory) {
-            TerrainCategory.SEA_COAST -> SbcExposure.D
-            TerrainCategory.OPEN_TERRAIN -> SbcExposure.C
-            TerrainCategory.SUBURBAN, TerrainCategory.URBAN -> SbcExposure.B
-        }
+        val exposure = exposureFor(input.terrainCategory)
         val v = input.basicWindSpeed
         val kzt = input.topographyFactor
         val h = input.buildingHeight

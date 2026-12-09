@@ -654,6 +654,7 @@
     <string name="wind_freq">التردد الطبيعي (Hz)</string>
     <string name="wind_damping">نسبة التخميد</string>
     <string name="wind_calc_button">حساب أحمال الرياح</string>
+    <string name="wind_export_pdf">تصدير تقرير PDF مع الرسم</string>
     <string name="wind_presets">قوالب سريعة</string>
     <string name="wind_results_summary">ملخص نتائج الرياح</string>
     <string name="wind_design_speed">سرعة التصميم</string>

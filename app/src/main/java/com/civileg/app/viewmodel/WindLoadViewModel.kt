@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.db.DesignRepository
+import com.civileg.app.utils.SbcWind301
 import com.civileg.app.utils.WindLoadCalculator
 import com.civileg.app.utils.WindLoadInput
 import com.civileg.app.utils.WindLoadResult
@@ -45,6 +46,9 @@ class WindLoadViewModel @Inject constructor(
             repository.saveWindLoadDesign(projectId, name, res)
         }
     }
+
+    /** The input the shown result was calculated from: the sheet must draw the solved case, not the current fields. */
+    private var solved: WindLoadInput? = null
 
     private val _k2Table = MutableLiveData<List<Pair<Double, Double>>>(emptyList())
     val k2Table: LiveData<List<Pair<Double, Double>>> = _k2Table
@@ -137,6 +141,7 @@ class WindLoadViewModel @Inject constructor(
                 val calculator = WindLoadCalculator()
                 val input = buildInput()
                 val res = calculator.calculate(input)
+                solved = input
                 _result.postValue(res)
             } catch (e: IllegalArgumentException) {
                 _result.postValue(null)
@@ -207,6 +212,7 @@ class WindLoadViewModel @Inject constructor(
         naturalFrequency.postValue("1.0")
         dampingRatio.postValue("0.02")
         _result.postValue(null)
+        solved = null
         _k2Table.postValue(emptyList())
     }
 
@@ -309,21 +315,67 @@ class WindLoadViewModel @Inject constructor(
         _result.postValue(null)
     }
 
+    /**
+     * The one drawing of this page: the screen shows it, the PDF embeds it and the sibling DXF file contains it.
+     * Null until a calculation has run, and the screen then falls back to its Compose drawing.
+     */
+    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
+        val res = _result.value ?: return null
+        val inp = solved ?: return null
+        val calculator = WindLoadCalculator()
+        return com.civileg.app.utils.ElementDxfDrawings.windLoadSheet(
+            title = "WIND LOAD (SBC 301)",
+            // The code and edition the engine applies, named on the sheet so a pressure on it has an owner.
+            codeLabel = "SBC 301-CR-2018",
+            buildingWidthM = inp.buildingWidth, buildingHeightM = inp.buildingHeight,
+            basicSpeedMs = inp.basicWindSpeed,
+            exposureLabel = calculator.exposureFor(inp.terrainCategory).name,
+            kzt = inp.topographyFactor, kd = SbcWind301.KD_BUILDING_MWFRS,
+            gustFactor = res.gustFactor, qhKpa = res.designWindPressure,
+            extWindwardKpa = res.externalPressureWindward, extLeewardKpa = res.externalPressureLeeward,
+            extSideKpa = res.externalPressureSide, extRoofKpa = res.externalPressureRoof,
+            internalKpa = res.internalPressure,
+            netWindwardKpa = res.netPressureWindward, netLeewardKpa = res.netPressureLeeward,
+            baseShearKn = res.totalBaseShear, overturningKnM = res.overturningMoment,
+            importanceEntered = inp.importanceFactor,
+            buildingShapeLabel = inp.buildingShape.label,
+            partiallyEnclosed = inp.openingsInWindward,
+            storeys = res.pressureDistribution.mapIndexed { i, p ->
+                com.civileg.app.utils.ElementDxfDrawings.WindStorey(
+                    level = i + 1, heightM = p.height, velocityMs = p.velocity,
+                    dynamicPressureKpa = p.dynamicPressure, externalPressureKpa = p.externalPressure,
+                    netPressureKpa = p.netPressure
+                )
+            },
+            notes = listOf(
+                "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                "Storey pressures are taken at the top of each storey; the base shear sums the external windward pressure less the leeward pressure over a tributary height of one storey, as the calculation does.",
+                "The wind speed is the one entered on the page: this app holds no wind-speed map, and the topographic factor is entered too, not computed.",
+                if (inp.isFlexibleStructure) "The gust factor is the flexible one, from the entered natural frequency and damping ratio."
+                else "The gust factor is the rigid one."
+            )
+        )
+    }
+
     /** Export Wind Load Analysis report to PDF with 3-view engineering drawings. */
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
         val res = _result.value ?: return
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val input = buildInput()
-                val drawingBitmap = com.civileg.app.shared.reporting.PdfDrawingGenerator.generateWindLoadDrawing(
-                    basicSpeed = input.basicWindSpeed,
-                    height = input.buildingHeight,
-                    width = input.buildingWidth,
-                    depth = input.buildingDepth,
-                    qzMax = res.designWindPressure,
-                    baseShear = res.totalBaseShear,
-                    buildingShape = input.buildingShape.name
-                )
+                // The sheet the screen shows. The page's own PdfDrawingGenerator bitmap remains only as the fallback
+                // for a result the sheet cannot be built for, so the PDF and the DXF file carry the same drawing.
+                val sheet = buildDxfDrawing()
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(sheet)
+                    ?: com.civileg.app.shared.reporting.PdfDrawingGenerator.generateWindLoadDrawing(
+                        basicSpeed = input.basicWindSpeed,
+                        height = input.buildingHeight,
+                        width = input.buildingWidth,
+                        depth = input.buildingDepth,
+                        qzMax = res.designWindPressure,
+                        baseShear = res.totalBaseShear,
+                        buildingShape = input.buildingShape.name
+                    )
 
                 val inputsMap = mapOf(
                     "Basic Wind Speed (V)" to "${input.basicWindSpeed} m/s",
@@ -356,6 +408,7 @@ class WindLoadViewModel @Inject constructor(
                     // the checks are empty. False states "not asserted safe" rather than claiming one.
                     isSafe = false,
                     drawingBitmap = drawingBitmap,
+                    drawing = sheet,
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the wind result carries no calculation steps.
                     defaultCalculationSteps = false,

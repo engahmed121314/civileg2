@@ -657,6 +657,7 @@
     <string name="wind_freq">Nat. Frequency (Hz)</string>
     <string name="wind_damping">Damping Ratio</string>
     <string name="wind_calc_button">Calculate Wind Load</string>
+    <string name="wind_export_pdf">Export PDF report with the drawing</string>
     <string name="wind_presets">Quick Presets</string>
     <string name="wind_results_summary">Wind Results Summary</string>
     <string name="wind_design_speed">Design Speed</string>

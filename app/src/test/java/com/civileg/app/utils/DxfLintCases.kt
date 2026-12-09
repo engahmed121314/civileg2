@@ -286,5 +286,50 @@ object DxfLintCases {
         }
     )
 
-    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + plan + other + seismic
+    // ---- Wind load ----
+    // The sheet from the wind-load page: the elevation with an arrow per storey, the storey table, and the block that
+    // names the code. Two cases: a five-storey building with a shape the calculation does not read, and a 25-storey
+    // tower whose storey table runs long.
+    private val wind = listOf(
+        LintCase("wind load 15.0 x 20.0 m five storeys") {
+            ElementDxfDrawings.windLoadSheet(
+                title = "WIND LOAD (SBC 301)", codeLabel = "SBC 301-CR-2018",
+                buildingWidthM = 15.0, buildingHeightM = 20.0, basicSpeedMs = 30.0, exposureLabel = "C",
+                kzt = 1.0, kd = 0.85, gustFactor = 0.85, qhKpa = 0.61,
+                extWindwardKpa = 0.65, extLeewardKpa = -0.32, extSideKpa = -0.45, extRoofKpa = -0.58,
+                internalKpa = 0.11, netWindwardKpa = 0.54, netLeewardKpa = -0.21,
+                baseShearKn = 123.4, overturningKnM = 1234.5,
+                importanceEntered = 1.0, buildingShapeLabel = "L-Shaped", partiallyEnclosed = false,
+                storeys = (1..5).map {
+                    ElementDxfDrawings.WindStorey(
+                        level = it, heightM = 4.0 * it, velocityMs = 30.0 + it,
+                        dynamicPressureKpa = 0.55 + 0.01 * it, externalPressureKpa = 0.6 + 0.01 * it,
+                        netPressureKpa = 0.44 + 0.02 * (it - 1)
+                    )
+                },
+                notes = listOf("REVIEW ONLY - NOT A FABRICATION DETAIL")
+            )
+        },
+        LintCase("wind load 20.0 x 100.0 m twenty-five storeys") {
+            ElementDxfDrawings.windLoadSheet(
+                title = "WIND LOAD (SBC 301)", codeLabel = "SBC 301-CR-2018",
+                buildingWidthM = 20.0, buildingHeightM = 100.0, basicSpeedMs = 50.0, exposureLabel = "D",
+                kzt = 1.1, kd = 0.85, gustFactor = 1.02, qhKpa = 1.85,
+                extWindwardKpa = 1.92, extLeewardKpa = -0.74, extSideKpa = -1.29, extRoofKpa = -1.66,
+                internalKpa = 0.33, netWindwardKpa = 1.59, netLeewardKpa = -0.41,
+                baseShearKn = 2450.7, overturningKnM = 98432.1,
+                importanceEntered = 1.15, buildingShapeLabel = "Rectangular", partiallyEnclosed = false,
+                storeys = (1..25).map {
+                    ElementDxfDrawings.WindStorey(
+                        level = it, heightM = 4.0 * it, velocityMs = 40.0 + 0.4 * it,
+                        dynamicPressureKpa = 1.0 + 0.03 * it, externalPressureKpa = 1.1 + 0.03 * it,
+                        netPressureKpa = 0.9 + 0.03 * it
+                    )
+                },
+                notes = listOf("REVIEW ONLY - NOT A FABRICATION DETAIL")
+            )
+        }
+    )
+
+    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + plan + other + seismic + wind
 }

@@ -2180,6 +2180,165 @@ object ElementDxfDrawings {
         )
     }
 
+    /** One storey of the wind sheet: the level, its height, and the pressures the calculation produced there. */
+    data class WindStorey(
+        val level: Int,
+        val heightM: Double,
+        val velocityMs: Double,
+        val dynamicPressureKpa: Double,
+        val externalPressureKpa: Double,
+        val netPressureKpa: Double
+    )
+
+    /**
+     * Wind-load sheet: the elevation the page draws with the windward and leeward pressures on it, the storey table,
+     * and the block that says which code's coefficients were applied and what they were.
+     *
+     * Every number is the calculation's: the storey pressures and velocities are its own profile, the global pressures
+     * and the base shear and overturning moment are its result rows, and the coefficients printed are the ones the
+     * engine used. The arrows are scaled against the largest net pressure on the sheet, so their relative lengths are
+     * the relative pressures; the sheet says so, because an arrow length is not a force.
+     */
+    fun windLoadSheet(
+        title: String,
+        /** The code and edition whose coefficients the engine applied, e.g. "SBC 301-CR-2018". */
+        codeLabel: String,
+        buildingWidthM: Double,
+        buildingHeightM: Double,
+        basicSpeedMs: Double,
+        /** The exposure the engine applied (B, C or D), which this app maps from the terrain category the page takes. */
+        exposureLabel: String,
+        kzt: Double,
+        kd: Double,
+        gustFactor: Double,
+        qhKpa: Double,
+        extWindwardKpa: Double,
+        extLeewardKpa: Double,
+        extSideKpa: Double,
+        extRoofKpa: Double,
+        internalKpa: Double,
+        netWindwardKpa: Double,
+        netLeewardKpa: Double,
+        baseShearKn: Double,
+        overturningKnM: Double,
+        /** The importance factor the page had entered. The calculation does not apply it; the sheet says so. */
+        importanceEntered: Double,
+        /** The building shape the page had entered. The calculation does not read it, and the sheet says so. */
+        buildingShapeLabel: String,
+        partiallyEnclosed: Boolean,
+        /** One row per storey, lowest first. */
+        storeys: List<WindStorey>,
+        /** Explanation lines printed in the sheet's notes block; the block grows to hold every one, none is cut. */
+        notes: List<String> = emptyList()
+    ): DxfDrawable = DxfDrawable { ex ->
+        fun f1(v: Double) = String.format(java.util.Locale.US, "%.1f", v)
+        fun f2(v: Double) = String.format(java.util.Locale.US, "%.2f", v)
+        fun f3(v: Double) = String.format(java.util.Locale.US, "%.3f", v)
+
+        val bigW = (buildingWidthM * 1000.0).coerceAtLeast(1000.0)
+        val bigH = (buildingHeightM * 1000.0).coerceAtLeast(1000.0)
+        val th = (maxOf(bigW, bigH) / 75.0).coerceIn(15.0, 150.0)
+        val tx = th * 0.9
+        val ttx = th * 0.8
+        val n = storeys.size
+        val storeyH = if (n > 0) bigH / n else bigH
+        val maxNet = storeys.maxOfOrNull { kotlin.math.abs(it.netPressureKpa) }?.coerceAtLeast(1e-9) ?: 1e-9
+        val arrowMax = bigW * 0.10
+
+        // The elevation: the face the wind hits, at the entered width and height, one line per storey.
+        ex.rect(0.0, 0.0, bigW, bigH, "BUILDING")
+        for (i in 1 until n) ex.addLine2D(0.0, i * storeyH, bigW, i * storeyH, "BUILDING")
+        ex.addLine2D(-bigW * 0.02, 0.0, bigW * 1.02, 0.0, "BUILDING")
+
+        // Windward arrows at the middle of each storey, length in proportion to that storey's net pressure.
+        storeys.forEachIndexed { i, st ->
+            val y = (i + 0.5) * storeyH
+            val len = (arrowMax * kotlin.math.abs(st.netPressureKpa) / maxNet).coerceAtLeast(arrowMax * 0.12)
+            ex.addLine2D(-len, y, 0.0, y, "WIND")
+            ex.addLine2D(0.0, y, -th * 0.7, y + th * 0.35, "WIND")
+            ex.addLine2D(0.0, y, -th * 0.7, y - th * 0.35, "WIND")
+            val label = f2(st.netPressureKpa)
+            ex.addText(-len - th * 0.5 - label.length * tx * 0.62, y - tx * 0.5, label, tx, "TEXT")
+        }
+        // Leeward suction on the right face: the same pressure at every storey, so one label serves them all.
+        val leeLen = (arrowMax * 0.7 * kotlin.math.abs(extLeewardKpa) / maxNet).coerceAtLeast(arrowMax * 0.10)
+        for (i in 0 until n) {
+            val y = (i + 0.5) * storeyH
+            ex.addLine2D(bigW, y, bigW + leeLen, y, "WIND")
+            ex.addLine2D(bigW + leeLen, y, bigW + leeLen - th * 0.7, y + th * 0.35, "WIND")
+            ex.addLine2D(bigW + leeLen, y, bigW + leeLen - th * 0.7, y - th * 0.35, "WIND")
+        }
+        // Clear of the storey-table title, which starts at bigH + 2.0 th to the right of the face.
+        ex.addText(bigW + th * 0.3, bigH + th * 4.0, "LEEWARD ${f2(extLeewardKpa)} kPa", tx, "TEXT")
+        ex.addText(0.0, bigH + th * 5.0, "ELEVATION (WIND ON THE FACE SHOWN)", th * 1.1, "TEXT")
+        ex.addDimensionH(0.0, bigW, bigH + th * 2.6, "B = ${f1(buildingWidthM)} m", offset = th * 2.0)
+        ex.addText(bigW * 0.5 - 3.0 * tx * 0.62, bigH + th * 6.6, "H = ${f1(buildingHeightM)} m", tx, "TEXT")
+
+        // Storey table to the right of the elevation, top-aligned with the roof.
+        val tableX = bigW + leeLen + th * 4.0
+        val c1 = tableX + th * 3.4
+        val c2 = tableX + th * 8.0
+        val c3 = tableX + th * 12.6
+        val c4 = tableX + th * 17.2
+        val rowPitch = ttx * 1.9
+        ex.addText(tableX, bigH + th * 2.0, "STOREY PRESSURES", th * 1.1, "TEXT")
+        var y = bigH + th * 0.2
+        ex.addText(tableX, y, "LEVEL", ttx, "TEXT")
+        ex.addText(c1, y, "z (m)", ttx, "TEXT")
+        ex.addText(c2, y, "Vz (m/s)", ttx, "TEXT")
+        ex.addText(c3, y, "qz (kPa)", ttx, "TEXT")
+        ex.addText(c4, y, "net (kPa)", ttx, "TEXT")
+        y -= rowPitch * 1.4
+        for (st in storeys) {
+            ex.addText(tableX, y, "F${st.level}", ttx, "TEXT")
+            ex.addText(c1, y, f1(st.heightM), ttx, "TEXT")
+            ex.addText(c2, y, f1(st.velocityMs), ttx, "TEXT")
+            ex.addText(c3, y, f2(st.dynamicPressureKpa), ttx, "TEXT")
+            ex.addText(c4, y, f2(st.netPressureKpa), ttx, "TEXT")
+            y -= rowPitch
+        }
+
+        // The block that says whose numbers these are, and what they are not.
+        val block = listOf(
+            "WIND LOAD PER $codeLabel" to th * 1.0,
+            "MWFRS DIRECTIONAL PROCEDURE, ${if (partiallyEnclosed) "PARTIALLY ENCLOSED" else "ENCLOSED"} BUILDING" to ttx,
+            "THE PRESSURES ARE THE CODE'S COEFFICIENTS APPLIED TO THE ENTERED" to ttx,
+            "SPEED, NOT A WIND-TUNNEL OR CFD RESULT." to ttx,
+            "NO DIMENSION ON THIS SHEET IS A CUTTING LENGTH." to ttx,
+            "ARROWS ARE SCALED AGAINST THE LARGEST NET PRESSURE ON THE SHEET;" to ttx,
+            "AN ARROW LENGTH IS A PRESSURE, NOT A FORCE." to ttx,
+            "V = ${f1(basicSpeedMs)} m/s   EXPOSURE $exposureLabel (MAPPED FROM THE TERRAIN CATEGORY ENTERED)" to ttx,
+            "Kzt = ${f3(kzt)}   Kd = ${f3(kd)}   G = ${f3(gustFactor)}" to ttx,
+            "qh = ${f2(qhKpa)} kPa at H = ${f1(buildingHeightM)} m" to ttx,
+            "EXTERNAL kPa: WINDWARD ${f2(extWindwardKpa)}  LEEWARD ${f2(extLeewardKpa)}  SIDE ${f2(extSideKpa)}  ROOF ${f2(extRoofKpa)}" to ttx,
+            "INTERNAL ${f2(internalKpa)} kPa   NET: WINDWARD ${f2(netWindwardKpa)}  LEEWARD ${f2(netLeewardKpa)} kPa" to ttx,
+            "BASE SHEAR ${f1(baseShearKn)} kN   OVERTURNING MOMENT ${f1(overturningKnM)} kNm" to ttx,
+            "IMPORTANCE FACTOR ${f2(importanceEntered)} ENTERED, NOT APPLIED:" to ttx,
+            "THIS CODE CARRIES THE RISK CATEGORY IN THE ULTIMATE WIND SPEED V." to ttx
+        ) + if (buildingShapeLabel.isNotBlank() && !buildingShapeLabel.equals("Rectangular", true)) listOf(
+            // The page offers a shape selector and the calculation does not read it. Printing nothing would let a
+            // reader believe the coefficients were adjusted for the shape entered.
+            "THE PRESSURE COEFFICIENTS ARE THE CODE'S FOR A RECTANGULAR BUILDING;" to ttx,
+            "THE SHAPE ENTERED (${buildingShapeLabel.uppercase(java.util.Locale.US)}) DOES NOT CHANGE THEM." to ttx
+        ) else emptyList()
+        val blockW = block.maxOf { it.first.length * it.second * 0.62 }
+        var by = y - th * 2.0
+        for ((text, h) in block) {
+            ex.addText(tableX, by, text, h, "TEXT")
+            by -= h * 1.9
+        }
+
+        val sheetW = maxOf(tableX + blockW + th * 2.0, bigW * 1.1 + th * 4.0)
+        ex.notes(
+            title,
+            sheetW,
+            bigH + th * 8.0,
+            "BUILDING ${f1(buildingWidthM)} x ${f1(buildingHeightM)} m, $n STOREY(S), V = ${f1(basicSpeedMs)} m/s, $codeLabel",
+            "",
+            notes
+        )
+    }
+
     /** Bars of one retaining wall / tank element per metre run: diameter in mm and number of bars per metre (the calc's own bar selection). */
     data class BarsPerM(val diaMm: Double, val countPerM: Int)
 
