@@ -2640,7 +2640,7 @@
     <string name="seismic_sbc_inputs_note">Ss, S1 and TL are read from SBC 301-CR-2018 Figures 22-1, 22-2 and 22-4 for the site; Site Class D applies where soil data are not known (11.4.2.2). Equal story weights are assumed.</string>
     <string name="column_seismic_confinement_title">Seismic Confinement</string>
     <string name="column_seismic_confinement_sub">Enable special detailing for earthquake zones</string>
-    <string name="column_slenderness_title">Slenderness (ECP 203-2025 6-4-5)</string>
+    <string name="column_slenderness_title">Slenderness (ECP 6-4-5)</string>
     <string name="column_slenderness_required">Required: without these two choices the slenderness row is not assessed; the rest of the design still runs</string>
     <string name="column_bracing">Frame bracing</string>
     <string name="column_bracing_braced">Braced</string>
@@ -2840,11 +2840,11 @@
     <string name="note_col_concrete_alone">Vu (%1$s kN) ≤ Vc → Concrete alone sufficient</string>
     <string name="note_min_reinf_applied">Minimum reinforcement applied</string>
     <string name="note_reinf_exceeds_max">WARNING: Reinforcement exceeds maximum limit! Consider increasing section size.</string>
-    <string name="note_col_outside_domain">OUTSIDE FORMULA DOMAIN: e=%1$s mm exceeds max(0.05t, 20 mm)=%2$s mm. ECP 203-2025 Eq 4-12-a does not apply; the reinforcement shown is the minimum. Design by the full P-M check.</string>
-    <string name="note_col_axial_ref">ECP 203-2025 4-2-1-3 (ج), Eq 4-12-a (valid for e &lt;= max(0.05t, 20 mm))</string>
-    <string name="note_col_rho_min_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)</string>
-    <string name="note_col_rho_max_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)</string>
-    <string name="note_col_ties_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (g, h): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)</string>
+    <string name="note_col_outside_domain">OUTSIDE FORMULA DOMAIN: e=%1$s mm exceeds max(0.05t, 20 mm)=%2$s mm. ECP Eq 4-12-a does not apply; the reinforcement shown is the minimum. Design by the full P-M check.</string>
+    <string name="note_col_axial_ref">ECP 4-2-1-3 (ج), Eq 4-12-a (valid for e &lt;= max(0.05t, 20 mm))</string>
+    <string name="note_col_rho_min_ref" formatted="false">ECP Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)</string>
+    <string name="note_col_rho_max_ref" formatted="false">ECP Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)</string>
+    <string name="note_col_ties_ref" formatted="false">ECP Sec. 6-4-7 (g, h): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)</string>
     <string name="beam_steel_basis" formatted="false">designed bars x span plus stirrups at one spacing with two hook tails per stirrup, each max(6db, 75 mm) (SBC 304-CR Table 25.3.2), not a take-off from the bar schedule (no beam bar schedule is issued; no anchorage, laps or bends; full-span top steel)</string>
     <string name="column_steel_basis" formatted="false">designed bars x clear height plus ties, no laps or hooks, not a take-off from the bar schedule (the column bar schedule is issued separately and is a different figure)</string>
     <string name="agg_steel_footing" formatted="false">Footing steel from the design engine: bar count from the plan size and the spacing, over the plan dimensions, with no cover deduction and no laps; the footing bar schedule is issued separately and is a different figure.</string>
@@ -2868,7 +2868,7 @@
     <string name="slab_steel_basis" formatted="false">designed bars x panel area at the designed spacing, not the bar schedule total (no cover deduction, laps or trims)</string>
     <string name="slab_steel_basis_none" formatted="false">no steel quantity is issued (the waffle engine computes no steel weight)</string>
     <string name="fs_steel_not_issued" formatted="false">not issued</string>
-    <string name="fs_steel_basis" formatted="false">bar schedule total (ECP 203-2025 Figure 7-4-b lengths; bars over 12 m stock spliced with lap = 1.3 lb; no hooks or edge anchorage)</string>
+    <string name="fs_steel_basis" formatted="false">bar schedule total (ECP Figure 7-4-b lengths; bars over 12 m stock spliced with lap = 1.3 lb; no hooks or edge anchorage)</string>
     <string name="fs_steel_basis_none" formatted="false">no bar schedule for this code or input; no steel quantity is issued (the engine upper bound is not used)</string>
     <string name="bx_steel_rough" formatted="false">Reinforcement steel (rough estimate, not for procurement: no hooks, anchorage, laps or bends; uniform stirrups; full-span top steel)</string>
     <string name="bx_steel" formatted="false">Reinforcement steel</string>
@@ -3027,7 +3027,7 @@
     <string name="stp_fs_defl_est" formatted="false">Deflection (estimate)</string>
     <string name="lbl_steel_indicative">Steel (indicative ratio, not designed bars)</string>
     <string name="slab_bbs_title">Slab Bar Bending Schedule</string>
-    <string name="slab_support_condition">Support system (ECP 203-2025 Table 4-10 and 6-2-1-2-1)</string>
+    <string name="slab_support_condition">Support system (ECP Table 4-10 and 6-2-1-2-1)</string>
     <string name="slab_sup_unspec">Not declared</string>
     <string name="slab_sup_simple">Simply supported</string>
     <string name="slab_sup_one_end">Continuous one end</string>
@@ -3069,17 +3069,17 @@
     <string name="sta_s8_body">Passed %1$d, failed %2$d, %3$s %4$d.</string>
     <string name="st_dwg_main" formatted="false">Main: %1$d bars, dia %2$s, net length %3$d mm</string>
     <string name="st_dwg_dist" formatted="false">Distribution: %1$d bars, dia %2$s, net length %3$d mm</string>
-    <string name="st_dwg_not_bars" formatted="false">End hooks 90 deg, extension 10 dia (main %1$d mm, distribution %2$d mm, ECP 203-2025). Excludes bend arcs, laps, links</string>
+    <string name="st_dwg_not_bars" formatted="false">End hooks 90 deg, extension 10 dia (main %1$d mm, distribution %2$d mm, ECP). Excludes bend arcs, laps, links</string>
     <string name="st_dwg_not_bars_nohook" formatted="false">Hooks, bend arcs, laps and links are not shown (main bar dia %1$d mm, distribution dia %2$d mm)</string>
     <string name="st_dwg_footer" formatted="false">Stair | %1$s | NTS</string>
     <string name="st_dwg_checks" formatted="false">Checks: %1$s</string>
     <string name="col_eq_1" formatted="false">1. Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu applied</string>
-    <string name="col_eq_1n" formatted="false">fy not above 420 N/mm2 (ECP 203-2025 Eq 4-12-a)</string>
+    <string name="col_eq_1n" formatted="false">fy not above 420 N/mm2 (ECP Eq 4-12-a)</string>
     <string name="col_eq_1_na" formatted="false">1. The axial formula does not apply: e is above max(0.05 t, 20 mm)</string>
     <string name="col_eq_2" formatted="false">2. e min = Mu / Pu, not less than max(0.05 t, 20 mm)</string>
-    <string name="col_eq_2n" formatted="false">Minimum eccentricity (ECP 203-2025 Eq 4-11)</string>
-    <string name="col_eq_3" formatted="false">3. Longitudinal steel: min 0.8% of the required area and not below 0.6% of Ag; max 4% middle, 5% edge, 6% corner, 8% only at laps (ECP 203-2025)</string>
-    <string name="col_eq_4" formatted="false">4. Ties: spacing at most the smaller of 15 x smallest bar dia and 200 mm; tie dia at least the larger of 8 mm and 1/4 x largest bar (ECP 203-2025)</string>
+    <string name="col_eq_2n" formatted="false">Minimum eccentricity (ECP Eq 4-11)</string>
+    <string name="col_eq_3" formatted="false">3. Longitudinal steel: min 0.8% of the required area and not below 0.6% of Ag; max 4% middle, 5% edge, 6% corner, 8% only at laps (ECP)</string>
+    <string name="col_eq_4" formatted="false">4. Ties: spacing at most the smaller of 15 x smallest bar dia and 200 mm; tie dia at least the larger of 8 mm and 1/4 x largest bar (ECP)</string>
 
     <!-- Plan2D (slice0) -->
     <string name="plan2d_title">2D Plan</string>
@@ -3356,8 +3356,8 @@
     <string name="ed_tool_erase">Erase</string>
     <string name="ed_status_zoom">Zoom: %1$s× | Grid: %2$s</string>
     <string name="ed_status_counts">Joints: %1$s | Members: %2$s | %3$s</string>
-    <string name="slab_exposure_cover">Exposure class (ECP 203-2025 Table 4-13): cover %1$s mm</string>
-    <string name="slab_deflection_condition_note">Deflection check can be skipped only if (ECP 203-2025 4-3-1-3-1): normal building, uniform non-heavy loads, nothing carried by the slab that deflection can damage (brittle partitions, finishes)</string>
+    <string name="slab_exposure_cover">Exposure class (ECP Table 4-13): cover %1$s mm</string>
+    <string name="slab_deflection_condition_note">Deflection check can be skipped only if (ECP 4-3-1-3-1): normal building, uniform non-heavy loads, nothing carried by the slab that deflection can damage (brittle partitions, finishes)</string>
     <string name="slab_not_confirmed">Not confirmed</string>
     <string name="slab_confirmed">Confirmed</string>
     <string name="slab_material_assessment">Material assessment (bar surface/bond)</string>
@@ -3414,7 +3414,7 @@
     <string name="hordi_val_not_resolved">Not resolved</string>
     <string name="hordi_row_reason">Reason</string>
     <string name="hordi_row_limitations">Limitations</string>
-    <string name="hordi_review_card_title">ECP 203-2025 partial case review</string>
+    <string name="hordi_review_card_title">ECP partial case review</string>
     <string name="slab_fc_cylinder_label">f\'c (cylinder) (MPa)</string>
     <string name="slab_asmin_governs">As,min governs</string>
     <string name="slab_deflection_condition_note_sbc">The deflection calculation can be skipped for a one-way slab only if (SBC 304-CR-18 7.3.1.1): the slab does not support and is not attached to partitions or other construction likely to be damaged by large deflections. A two-way slab always needs the deflection calculation.</string>
@@ -3767,7 +3767,7 @@
     <string name="frame_pill_save">Save</string>
     <string name="frame_pill_open">Open</string>
     <string name="frame_pill_templates">Templates</string>
-    <!-- Joints (ECP 203-2025 Table 6-15, Eq 6-57, 6-58) -->
+    <!-- Joints (ECP Table 6-15, Eq 6-57, 6-58) -->
     <string name="frame_joints_title">Joints (ECP Table 6-15, Eq. 6-57, 6-58)</string>
     <string name="frame_joint_node_fmt">Node %1$d</string>
     <string name="frame_joint_floor">Floor joint</string>
@@ -3801,7 +3801,7 @@
     <string name="frame_joint_reason_not_designed">beam steel not available (beam not designed)</string>
     <string name="frame_joint_reason_beam_wider">the beam is wider than the column, and this case is outside what the page computes</string>
     <string name="frame_joint_type_input_note">Joint Type I or II is an input: the code defines it by loading, not by geometry, so the app cannot decide it.</string>
-    <!-- Member type (ECP 203-2025 6-4-1, 6-5-1, 6-3-2) -->
+    <!-- Member type (ECP 6-4-1, 6-5-1, 6-3-2) -->
     <string name="frame_mtype_title">Member type (ECP 6-4-1, 6-5-1, 6-3-2)</string>
     <string name="frame_mtype_member_fmt">Member %1$d</string>
     <string name="frame_mtype_column_fmt">Column: larger side is %1$.2f times the smaller (not more than 5, 6-4-1 (a))</string>
@@ -3824,7 +3824,7 @@
     <string name="frame_mtype_reason_geometry">span or section depth is missing</string>
     <string name="frame_mtype_note">Span is the length between the nodes, d is h - cover - 10 mm, and only rectangular sections are classified.</string>
     <string name="frame_mtype_span_d_fmt">Span decided by: L = %1$.0f mm (node to node, not the effective span) and d = %2$.0f mm (h - cover - 10 mm, an assumed bar diameter). A different effective span or d can change the 4.0 limit result.</string>
-    <!-- Column slenderness (ECP 203-2025 6-4-2, 6-4-4, 6-4-5) -->
+    <!-- Column slenderness (ECP 6-4-2, 6-4-4, 6-4-5) -->
     <string name="frame_slender_title">Column slenderness (ECP 6-4-2, 6-4-4, 6-4-5)</string>
     <string name="frame_slender_bracing_label">Braced or unbraced (whole frame)</string>
     <string name="frame_slender_braced">Braced</string>
