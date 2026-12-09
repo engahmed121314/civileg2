@@ -28,7 +28,10 @@ object TrialRunManager {
         report.append("1. حسابات الزلازل: القص القاعدي = ${String.format("%.2f", baseShear.baseShear)} kN\n")
 
         // 2. تجربة تصميم القواعد
-        val footingEngine = ECPFooting()
+        // Every input in this run is the app's own, not a user's: it is a canned integration check whose report
+        // is printed by a test and no screen calls it. The exposure class is named here for the same reason the
+        // loads are - so the run can produce a report at all - and it is SECOND because that is the ordinary case.
+        val footingEngine = ECPFooting().apply { exposureClass = EcFootingExposure.SECOND }
         val footing = footingEngine.designIsolatedFooting(
             fcu = 25.0, fy = 360.0, columnWidth = 300.0, columnDepth = 600.0,
             axialLoad = 1200.0, momentX = 0.0, momentY = 0.0,

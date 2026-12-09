@@ -282,4 +282,46 @@ class ECPFootingTest {
         assertTrue("Higher SBC → smaller footing",
             highSBC.requiredWidth * highSBC.requiredLength <= lowSBC.requiredWidth * lowSBC.requiredLength)
     }
+
+    // The fifth case: a class where Table 4-13 asks for more than Table 2-21's 35 mm foundations row, so the
+    // greater-of switches instead of the floor winning. fcu 25, row الرابع gives 45 mm against 35. FIRST, SECOND
+    // and THIRD all land on 35 mm because the foundations row governs each of them, so this is the only case in
+    // the suite that can fail if the two tables are the wrong way round.
+    //
+    // Hand figures, same geometry for both, worked end to end (300 x 300 column, 400 mm thick, 1650 x 1800,
+    // 800 kN factored, fcu 25, bar 12, interior column):
+    //   cover 35 (Table 2-21 governs): d = 400 - 35 - 0.75*12 = 356
+    //     b0 = 2(300+300) + 4*356 = 2624; root = sqrt(25/1.5) = 4.0825; ls = (1000/356)^0.25 > 1 so 1
+    //     qcup = min(0.8*(4*356/2624 + 0.2)*4.0825 = 2.425, 0.316*(0.5+1)*4.0825 = 1.935,
+    //                0.316*4.0825 = 1.290, 1.70) = 1.290 N/mm2
+    //     Vc = 1.290*2624*356 = 1205 kN; Vu = 800 - (800/2.97)*0.656^2 = 684.1 kN; util = 0.5677
+    //   cover 45 (Table 4-13 governs): d = 400 - 45 - 0.75*12 = 346
+    //     b0 = 2(300+300) + 4*346 = 2584; qcup = 1.290 as above (the concrete-only term governs at both depths)
+    //     Vc = 1.290*2584*346 = 1153 kN; Vu = 800 - (800/2.97)*0.646^2 = 687.6 kN; util = 0.5962
+    // The deeper cover is 10 mm less depth and 52 kN less capacity: that is the cover reaching d and the shear
+    // check, not only the printed line.
+    @Test
+    fun `table 4-13 governs where it asks for more than the foundations row and the cover reaches the check`() {
+        val third = ECPFooting().apply { exposureClass = EcFootingExposure.THIRD }
+        val fourth = ECPFooting().apply { exposureClass = EcFootingExposure.FOURTH }
+        val a = third.designIsolatedFooting(
+            25.0, 360.0, 300.0, 300.0, 800.0, 0.0, 0.0, 200.0, 400.0,
+            LoadCombination.DEAD_LIVE, BoundaryConstraints()
+        )
+        val b = fourth.designIsolatedFooting(
+            25.0, 360.0, 300.0, 300.0, 800.0, 0.0, 0.0, 200.0, 400.0,
+            LoadCombination.DEAD_LIVE, BoundaryConstraints()
+        )
+        // The two covers and which table won: 35 against 35 leaves the foundations row governing, 45 against 35
+        // hands it to Table 4-13.
+        val noteThird = a.codeNotes.first { it.startsWith("الغطاء") }
+        val noteFourth = b.codeNotes.first { it.startsWith("الغطاء") }
+        assertTrue(noteThird.contains("الغطاء 35 مم"))
+        assertTrue(noteThird.contains("الحاكم Table 2-21"))
+        assertTrue(noteFourth.contains("الغطاء 45 مم"))
+        assertTrue(noteFourth.contains("الحاكم Table 4-13"))
+        // The utilization each cover produces, against the hand figures above.
+        assertEquals(0.5677, a.punchingShearCheck.utilizationRatio, 0.001)
+        assertEquals(0.5962, b.punchingShearCheck.utilizationRatio, 0.001)
+    }
 }
