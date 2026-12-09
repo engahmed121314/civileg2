@@ -17,6 +17,7 @@
     <string name="wfs_as">As provided / required</string>
     <string name="wfs_d">Effective depth d</string>
     <string name="wfs_check">Rib check</string>
+    <string name="wfs_not_calculated">not calculated: no check was run for this rib</string>
     <string name="wfs_spacing">Rib spacing (mm)</string>
     <string name="wfs_width">Rib width (mm)</string>
     <string name="wfs_height">Rib height below topping (mm)</string>

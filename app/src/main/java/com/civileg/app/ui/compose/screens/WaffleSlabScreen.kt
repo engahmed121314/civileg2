@@ -426,13 +426,23 @@ fun WaffleSlabScreen(
  * A capacity or a demand that was not computed is never printed as a number.
  */
 @Composable
-private fun ribRows(rib: WaffleSlabDesign.RibDesignResult): List<Pair<String, String>> = listOf(
-    stringResource(R.string.waffle_slab_bottom_bars) to WaffleSlabDesign.ribBarText(rib),
-    stringResource(R.string.wfs_as) to String.format("%.0f / %.0f mm²", rib.flexureReinforcement.providedArea, rib.flexureReinforcement.requiredArea),
-    stringResource(R.string.wfs_d) to String.format("d = %.1f mm", rib.ribEffectiveDepthMm),
-    stringResource(R.string.wfs_vu) to if (rib.shearDemandKn.isFinite()) String.format("Vu = %.1f kN", rib.shearDemandKn) else "-",
-    stringResource(R.string.wfs_shear) to if (rib.shearReinforcement.concreteShearCapacity.isFinite()) String.format("Vc = %.1f kN", rib.shearReinforcement.concreteShearCapacity) else stringResource(R.string.wfs_shear_not_assessed),
-    stringResource(R.string.wfs_util) to String.format("%.1f%%", rib.utilizationRatio * 100) +
-        if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " " + stringResource(R.string.wfs_util_flexure_only),
-    stringResource(R.string.wfs_check) to if (rib.isSafe) stringResource(R.string.wfs_pass) else stringResource(R.string.wfs_fail)
-)
+private fun ribRows(rib: WaffleSlabDesign.RibDesignResult): List<Pair<String, String>> {
+    // A rib whose checks never ran carries no number: every numeric row prints "-" and the check row carries the
+    // reason the engine gave, so the card cannot show a verdict or a zero for a calculation that did not happen.
+    val notCalculated = rib.utilizationIsFailureMarker
+    fun num(text: String) = if (notCalculated) "-" else text
+    return listOf(
+        stringResource(R.string.waffle_slab_bottom_bars) to WaffleSlabDesign.ribBarText(rib),
+        stringResource(R.string.wfs_as) to num(String.format("%.0f / %.0f mm²", rib.flexureReinforcement.providedArea, rib.flexureReinforcement.requiredArea)),
+        stringResource(R.string.wfs_d) to num(String.format("d = %.1f mm", rib.ribEffectiveDepthMm)),
+        stringResource(R.string.wfs_vu) to num(if (rib.shearDemandKn.isFinite()) String.format("Vu = %.1f kN", rib.shearDemandKn) else "-"),
+        stringResource(R.string.wfs_shear) to num(if (rib.shearReinforcement.concreteShearCapacity.isFinite()) String.format("Vc = %.1f kN", rib.shearReinforcement.concreteShearCapacity) else stringResource(R.string.wfs_shear_not_assessed)),
+        stringResource(R.string.wfs_util) to num(String.format("%.1f%%", rib.utilizationRatio * 100) +
+            if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " " + stringResource(R.string.wfs_util_flexure_only)),
+        stringResource(R.string.wfs_check) to when {
+            notCalculated -> rib.utilizationMarkerCheck ?: stringResource(R.string.wfs_not_calculated)
+            rib.isSafe -> stringResource(R.string.wfs_pass)
+            else -> stringResource(R.string.wfs_fail)
+        }
+    )
+}

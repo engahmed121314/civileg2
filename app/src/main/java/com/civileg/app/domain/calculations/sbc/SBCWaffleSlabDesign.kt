@@ -34,8 +34,23 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
 
     override fun designRib(fcu: Double, fy: Double, ribWidth: Double, ribHeight: Double, ribSpacing: Double, clearSpan: Double, totalLoad: Double, loadCombination: LoadCombination, clearCover: Double, toppingThickness: Double): WaffleSlabDesign.RibDesignResult {
         com.civileg.app.domain.calculations.InputGuard.positive("ribSpacing", ribSpacing)
-        return WaffleSlabDesign.RibDesignResult(RebarResult(0,0,0,0.0,0.0,0.0), ShearReinforcementResult(isSafe = false), false, 0.0,
-            warnings = listOf("Rib flexure check needs the optional advanced waffle moment/d/As group: an area load is not an established two-way rib demand."))
+        // An area load is not a rib demand: turning it into a rib moment needs the two-way panel analysis, and this
+        // path does not perform one. So the rib carries no number at all and the card prints this reason in place of
+        // a verdict. Nothing here says the design failed; the check did not run.
+        val reason = com.civileg.app.domain.calculations.fsT(
+            "لم يُحسب: تحويل الحمل المساحي إلى عزم في العصب يحتاج تحليل البلاطة ثنائية الاتجاه (SBC 304-CR-18 البند 8.10.2)، وهو غير مُنفَّذ على هذا المسار؛ فلا عزم للعصب ولا قص ولا تسليح",
+            "not calculated: turning the area load into a rib moment needs the two-way panel analysis (SBC 304-CR-18 8.10.2), which this path does not implement, so there is no rib moment, no shear demand and no reinforcement"
+        )
+        return WaffleSlabDesign.RibDesignResult(
+            flexureReinforcement = RebarResult(0, 0, 0, 0.0, 0.0, 0.0),
+            shearReinforcement = ShearReinforcementResult(isSafe = false, concreteShearCapacity = Double.NaN),
+            isSafe = false,
+            utilizationRatio = 0.0,
+            warnings = listOf(reason),
+            shearDemandKn = Double.NaN,
+            utilizationIsFailureMarker = true,
+            utilizationMarkerCheck = reason
+        )
     }
 
     override fun designSolidHead(fcu: Double, fy: Double, solidHeadSize: Double, ribWidth: Double, columnSize: Double, axialLoad: Double, moment: Double, totalDepth: Double): WaffleSlabDesign.SolidHeadDesignResult =

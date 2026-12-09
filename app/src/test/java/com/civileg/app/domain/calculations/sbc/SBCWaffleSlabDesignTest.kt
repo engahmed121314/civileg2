@@ -8,7 +8,7 @@ import org.junit.Test
 
 /**
  * SBC 304-CR-18 waffle page: the rib, head and deflection numbers are not computed by this engine (the page is unassessed),
- * so the legacy area-load entry points return NOT ASSESSED with zero steel and never a pass, and they do not turn an
+ * so the legacy area-load entry points report that the check did not run, with no steel and never a pass, and they do not turn an
  * area load into a rib demand. The earlier audit vectors (per-rib moment 27 kN.m, min steel 9.6.1.2, Vc = 1.1 x 0.17 sqrt(fc') bw d)
  * belonged to the computed rib and are not asserted here.
  *
@@ -38,14 +38,22 @@ class SBCWaffleSlabDesignTest {
         assertEquals(0, r.flexureReinforcement.bars)
         assertEquals(0.0, r.flexureReinforcement.requiredArea, 0.0)
         assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.contains("Rib flexure check needs the optional advanced") })
+        // The reason the row now carries: it says the check did not run, names the clause, and the old sentence is gone.
+        assertTrue(r.warnings.single().contains("not calculated"))
+        assertTrue(r.warnings.single().contains("8.10.2"))
+        assertFalse(r.warnings.any { it.contains("Rib flexure check needs the optional advanced") })
     }
 
     @Test
     fun `rib shear is not computed, no capacity and no pass`() {
         val r = rib()
-        assertEquals(0.0, r.shearReinforcement.concreteShearCapacity, 0.0)
+        // Not a zero: a zero is a number, and this path produces none. NaN is the absent value, the demand is absent
+        // too, and the failure marker says the utilization is a stand-in rather than a measured ratio.
+        assertTrue(r.shearReinforcement.concreteShearCapacity.isNaN())
+        assertTrue(r.shearDemandKn.isNaN())
         assertFalse(r.shearReinforcement.isSafe)
+        assertTrue(r.utilizationIsFailureMarker)
+        assertEquals(r.warnings.single(), r.utilizationMarkerCheck)
     }
 
     @Test
