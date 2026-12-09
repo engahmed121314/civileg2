@@ -332,22 +332,22 @@ jobs:
           script: bash tools/ci/run-instrumentation-samples.sh
 
       - name: Upload actual design-page and PDF samples
-        if: always()
+        if: always() && (github.event_name != 'workflow_dispatch' || inputs.shard == 'all' || inputs.shard == '')
         uses: actions/upload-artifact@v7
         with:
           name: actual-drawing-samples
           path: app/build/drawing-samples/
           retention-days: 14
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: Upload actual toolbox portrait and rotation samples
-        if: always()
+        if: always() && (github.event_name != 'workflow_dispatch' || inputs.shard == 'all' || inputs.shard == '')
         uses: actions/upload-artifact@v7
         with:
           name: actual-toolbox-samples
           path: app/build/toolbox-samples/
           retention-days: 14
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: Upload instrumentation results
         if: always()
