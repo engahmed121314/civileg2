@@ -656,7 +656,8 @@ fun StairScreen(
                         BoqEstimator.stairRows(
                             res,
                             (res.stairWidthMm) / 1000.0,
-                            "ST1"
+                            "ST1",
+                            scheduleSteelKg = bbsEntries.sumOf { it.totalWeightKg }
                         )
                     }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {
