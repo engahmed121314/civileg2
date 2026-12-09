@@ -1,6 +1,7 @@
 package com.civileg.app
 
 import androidx.activity.ComponentActivity
+import androidx.test.platform.app.InstrumentationRegistry
 import com.civileg.app.utils.LocaleHelper
 
 /**
@@ -30,17 +31,32 @@ object LanguagePin {
         return current
     }
 
+    /**
+     * Apply a language and relaunch the activity, on the main thread.
+     *
+     * Activity.recreate() throws IllegalStateException when it is not called from the main thread, and both
+     * callers here run on the instrumentation thread: @Before and, for restore, @After. The first device run of
+     * this file failed in teardown with exactly that, which took every test in both classes that pin a language
+     * regardless of what the test asserted - a teardown that throws fails the class, not the case. runOnMainSync
+     * blocks the instrumentation thread until the work is done, so the caller's waitForIdle still sees the
+     * relaunched activity rather than racing it.
+     */
+    private fun applyOnMainThread(activity: ComponentActivity, language: String) {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            LocaleHelper.setLocale(activity, language)
+            activity.recreate()
+        }
+    }
+
     /** Pin the language this class asserts in, and recreate the activity so its resources follow. */
     fun pin(activity: ComponentActivity, language: String) {
         suiteStart(activity)
-        LocaleHelper.setLocale(activity, language)
-        activity.recreate()
+        applyOnMainThread(activity, language)
     }
 
     /** Put the suite-start language back. Safe to call whether or not this class pinned anything. */
     fun restore(activity: ComponentActivity) {
         val target = suiteStart ?: return
-        LocaleHelper.setLocale(activity, target)
-        activity.recreate()
+        applyOnMainThread(activity, target)
     }
 }
