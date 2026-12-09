@@ -66,6 +66,12 @@ interface WallOpeningDesign {
         val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
         val codeNotes: List<String> = emptyList(),
         val calculationSteps: List<String> = emptyList(),
+        /**
+         * الأبعاد والمقاومات التي صُمّم عليها هذا السجل كما وصلت إلى المحرك: تُغذّى منها اللوحة
+         * والتقرير، فلا يُعاد تحليل حقول الشاشة ولا يُستبدل حقل مُفرَّغ بقيمة افتراضية.
+         * null في سجل محفوظ قبل هذا الحقل: تُعلن الصفحة غياب الأبعاد ولا ترسم حائطاً لم يُصمَّم.
+         */
+        val inputs: Inputs? = null,
         /** تفاصيل تصميم الكمرة العلوية والتسليح (تملؤها محركات ECP فقط حالياً). */
         val lintel: LintelDetail? = null
     ) {

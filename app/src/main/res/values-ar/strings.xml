@@ -833,6 +833,7 @@
     <string name="wo_sill_rebar">تسليح العتبة (mm²)</string>
     <string name="wo_vertical_rebar">التسليح الرأسي لكل جانب (mm²)</string>
     <string name="wo_export_pdf">تصدير تقرير PDF</string>
+    <string name="wo_geometry_not_recorded">هذا السجل المحفوظ لا يحمل أبعاد الحائط، فلا يُعرض رسم ولا يُصدَّر تقرير.</string>
     <string name="wo_error_number">أدخل رقمًا صحيحًا</string>
     <string name="wo_error_positive">يجب أن تكون القيمة أكبر من صفر</string>
     <string name="wo_error_opening_width">عرض الفتحة أكبر من طول الحائط</string>

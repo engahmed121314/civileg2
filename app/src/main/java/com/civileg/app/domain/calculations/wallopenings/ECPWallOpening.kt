@@ -335,6 +335,7 @@ class ECPWallOpening : WallOpeningDesign {
             warningsEn = warnList.map { it.en },
             codeNotes = codeNotes,
             calculationSteps = steps,
+            inputs = inputs,
             lintel = detail
         )
     }

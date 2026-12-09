@@ -56,3 +56,6 @@ jobs:
 
       - name: Run leading-operator guard (no Kotlin line may begin with an operator)
         run: python tools/guards/leading_operator_continuations.py
+
+      - name: Run wall-opening sheet guard (the sheet reads the design, not the screen's fields)
+        run: python tools/guards/no_sheet_input_defaults.py
