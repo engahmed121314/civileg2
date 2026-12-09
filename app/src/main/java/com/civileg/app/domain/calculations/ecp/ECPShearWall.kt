@@ -176,6 +176,16 @@ class ECPShearWall : ShearWallDesign {
         val (slenderOk, slendernessRatio) = checkSlenderness(input)
         val unassessed = mutableListOf<String>()
         if (flex == null) unassessed.add("Flexure capacity: " + flexReason)
+        // A Pu above the force at a = Lw leaves the block model with no equilibrium depth. That is not the section being
+        // wholly in compression: it is a case this model does not carry, so the check fails with the comparison it can
+        // make, instead of a stress state being read into it. The row is the model's own bound, named as a bound.
+        val pMaxKn = if (input.wallType == WallType.ORDINARY && flex == null && input.flangeThickness <= 0.0)
+            sectionForces(input.wallLength, input.wallThickness, input.fcu, input.fy, layersFor(input), input.wallLength / 0.8).first / 1000.0
+        else Double.NaN
+        if (!pMaxKn.isNaN()) {
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Axial load within what the block model carries in compression (ECP 4-2-1-1)", input.axialLoad, pMaxKn, "kN", false))
+        }
         // An ordinary wall has no shear row on this page: 6-5-2 sets its minimum steel only, so there is
         // no shear strength clause to check, and a row or a note about a clause that does not exist is not
         // written. Ductile walls are checked by Eq 6-65 below.
@@ -208,7 +218,8 @@ class ECPShearWall : ShearWallDesign {
             // A grade with no column in the tables takes the 240 column, which is the larger of the two and
             // therefore the conservative one; the note names the column the layout used.
             if (input.fy != 240.0 && input.fy < 350.0) {
-                codeNotes.add("Vertical steel minimum (Table 6-14): fy = %.0f MPa takes the 240 column, %.2f %% tension-side steel in bending".format(input.fy, tensionSideRatio(input) * 100.0))
+                codeNotes.add("6-5-2-2-1 also sets a floor of 0.50 % of the concrete area required by design (Ac,req); this page does not compute Ac,req, so that floor is not applied here.")
+            codeNotes.add("Vertical steel minimum (Table 6-14): fy = %.0f MPa takes the 240 column, %.2f %% tension-side steel in bending".format(input.fy, tensionSideRatio(input) * 100.0))
             }
             if (input.fyv != 240.0 && input.fyv < 350.0) {
                 codeNotes.add("Horizontal steel minimum (6-5-2-2-2): fyv = %.0f MPa takes the 240 column, %.2f %% of the section".format(input.fyv, minHorizontalRatio(input) * 100.0))
@@ -231,7 +242,11 @@ class ECPShearWall : ShearWallDesign {
                         "Tension-side vertical steel (Table 6-14, bending)", asT, rhoT * Lw * bw, "mm2", asT >= rhoT * Lw * bw - 1e-9,
                         direction = CheckDirection.MINIMUM))
                 }
-                null -> codeNotes.add("Table 6-14: the stress state of a flanged wall is not derived (flexure of a flanged section is not modelled), so the bending row's tension-side ratio is not checked; the total of 0.40 % holds in both rows that can apply and is checked above.")
+                null -> if (input.flangeThickness > 0.0) {
+                    codeNotes.add("Table 6-14: the stress state of a flanged wall is not derived (flexure of a flanged section is not modelled), so the bending row's tension-side ratio is not checked; the total of 0.40 % holds in both rows that can apply and is checked above.")
+                } else {
+                    codeNotes.add(String.format("Table 6-14: no flexure state is established (the axial load is above the force at a = Lw = %.0f kN, so the block model has no equilibrium depth), and no state row is selected. The total 0.40 %% row above still holds.", pMaxKn))
+                }
             }
         }
 
@@ -670,7 +685,7 @@ class ECPShearWall : ShearWallDesign {
      *  No result from the flexure solve means the axial load is above the force at a = Lw, the whole section in compression. */
     internal fun tableState(input: ShearWallInput, flex: FlexureResult?): TableState? = when {
         input.flangeThickness > 0.0 -> null
-        flex == null -> TableState.COMPRESSION   // Pu above the force at a = Lw (c = Lw/0.8): the block covers the whole depth, the section is wholly in compression
+        flex == null -> null   // no equilibrium depth under the block model: the state is not established, and none is printed
         flex.c >= input.wallLength -> TableState.COMPRESSION
         else -> TableState.BENDING
     }

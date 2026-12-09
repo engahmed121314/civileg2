@@ -58,6 +58,27 @@ class ECPTable614StateTest {
     }
 
     @Test
+    fun anAxialLoadWithNoEquilibriumDepthPrintsNoStateAndFails() {
+        // Pu 30000 kN is above the force at a = Lw (the block covers the whole depth and the model has no equilibrium
+        // depth). That is not "wholly in compression": no state is established, so no state row is selected and the
+        // check fails on the comparison the model can make.
+        val r = engine.designWall(wall(30000.0))
+        assertTrue(r.safetyChecks.none { it.name.startsWith("Tension-side vertical steel") })
+        assertTrue(r.codeNotes.none { it.startsWith("Table 6-14 row:") })
+        val row = r.safetyChecks.single { it.name.startsWith("Axial load within what the block model carries") }
+        assertEquals(30000.0, row.value, 1e-9)
+        assertTrue("the bound is a real number, not a placeholder", row.limit > 0.0 && !row.limit.isNaN())
+        assertTrue(!row.isSafe)
+        assertEquals(com.civileg.app.domain.ShearWallVerdict.FAIL, r.verdict)
+    }
+
+    @Test
+    fun theAcReqFloorIsStatedAsNotApplied() {
+        val r = engine.designWall(wall(2000.0))
+        assertTrue(r.codeNotes.any { it.startsWith("6-5-2-2-1 also sets a floor of 0.50 %") })
+    }
+
+    @Test
     fun noEnvelopeRowIsPrinted() {
         val r = engine.designWall(wall(2000.0))
         assertTrue(r.codeNotes.none { it.contains("envelope") })
