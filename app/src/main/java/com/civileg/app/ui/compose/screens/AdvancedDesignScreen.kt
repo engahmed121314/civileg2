@@ -1915,7 +1915,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         } }
         item { ResultCard("Adopted positive-moment web section") {
             val section = review.section
-            if (section == null) AppTextBlock("NOT ASSESSED: optional analysis moment, d and As have not been supplied.")
+            if (section == null) AppTextBlock("Not calculated: the optional analysis moment, d and As were not supplied. / \u2067لم يُحسب: لم تُدخل عزمة التحليل الاختيارية ولا العمق الفعّال ولا مساحة التسليح\u2069")
             else {
                 ResultRow("Moment demand per rib", "${fmt(section.momentPerRibKnM)} kNm")
                 ResultRow("Adopted d / As", "${fmt(section.effectiveDepthMm)} mm / ${fmt(section.steelAreaMm2)} mm²")
@@ -1952,14 +1952,23 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                     ResultRow("Balanced load 8 Pe e / l²", "%.2f kN/m²".format(pt.equivalentLoad))
                     ResultRow("Elastic camber, uncracked section", "%.2f mm".format(pt.camber))
                     ResultRow("Concrete stress at midspan", "%.2f MPa".format(pt.stressAtService))
-                    AppTextBlock("Information only: the balanced load and the camber are not code checks, and the deflection check stays NOT ASSESSED until 24.2 is implemented.")
+                    AppTextBlock("Information only: the balanced load and the camber are not code checks, and the deflection check is not calculated, because 24.2 is not implemented. / \u2067للعلم فقط: الحمل المتوازن والارتفاع التقديري ليسا فحصين من الكود، وفحص الترخيم لم يُحسب لأن البند 24.2 غير مُنفَّذ\u2069")
                 }
             }
         }
         item {
-            // The check is optional. A member it did not run for has no deflection card at all, so no row here can
-            // read as a verdict on a check that never ran.
-            val defl = r.deflectionCheck ?: return@item
+            // The check is optional. When the engine declined it, the card still stands where the computed card
+            // would, carrying the engine's own reason: a page with no deflection line at all reads as a member that
+            // needed none, and a reader who never reaches the notes card learns nothing from the absence.
+            val defl = r.deflectionCheck
+            if (defl == null) {
+                if (r.deflectionNotes.isNotEmpty()) {
+                    ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
+                        r.deflectionNotes.forEach { note -> ResultRow("Not calculated", note) }
+                    }
+                }
+                return@item
+            }
             ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
                 ResultRow("Calculated", "%.2f mm".format(defl.calculatedDeflection), bold = true)
                 ResultRow("Allowable", "%.2f mm".format(defl.allowableDeflection))
