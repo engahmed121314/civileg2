@@ -15,7 +15,9 @@ import com.civileg.app.domain.entities.CheckDirection
  *  - ECP 203-2025 §4-2-1-2: Flexural design (K-method / strain compatibility)
  *  - ECP 203-2025 §4-2-2: Shear limit state
  *  - No ECP 201 text is held; the special and ordinary wall requirements are ECP 203-2025 6-8-3
- *  - Ties and confinement: no ECP 203-2025 clause located for walls; the spacing limits below are the app's
+ *  - Ties and confinement: 6-8-3-3-3 item (د) refers the concentrated end bars to the column-tie rule of
+ *    6-8-2-3-2, whose item (ي) prints the s0 limits below; the grade branch the app applies is the app's
+ *    own, not the column rule's
  *
  * Material safety factors: γc = 1.5, γs = 1.15
  *
