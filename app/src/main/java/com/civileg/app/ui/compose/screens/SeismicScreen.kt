@@ -1573,13 +1573,14 @@ private val seismicStatementOfBasis =
     "Statement of basis: code quantities are the zone factor a_g (8-4-1, Table 8-2-a), the soil factor S " +
         "(Table 8-3), the importance factor I (8-7-6) and the response modification factor R (Annex 8-A) as entered, " +
         "the design spectrum Sd(T1) (8-4-2-5, Eqs. 8-11 to 8-14), the base shear Fb = Sd(T1) x lambda x W / g " +
-        "(Eq. 8-16), the floor force Fi as the height-proportional distribution of that base shear (Eq. 8-18) and the " +
-        "overturning moment Mi (Eq. 8-19). The fundamental period T1 = Ct H^0.75 is Annex 8-B Eq. 8-1; the Ct values " +
-        "are the app's own, with no clause behind them. Derived by the app and not printed by a clause: the storey " +
-        "shear (running sum of Fi), the V/W ratio and the roof displacement estimate. Not checked here: interstorey " +
-        "drift, which Eqs. 8-30 and 8-31 limit to 0.0050 h and 0.0075 h and which needs storey displacements from an " +
-        "analysis; stability and second-order effects (8-8-1, Eq. 8-28); torsional effects (8-7-2 Eq. 8-15 and the " +
-        "amplification of Eq. 8-20). No verdict is stated."
+        "(Eq. 8-16) and the floor force Fi as the height-proportional distribution of that base shear (Eq. 8-18). The " +
+        "fundamental period T1 = Ct H^0.75 is Annex 8-B Eq. 8-1; the Ct values are the app's own, with no clause " +
+        "behind them. Derived by the app and not printed by a clause: the storey shear (running sum of Fi), the " +
+        "overturning moment (sum of Fi hi), the V/W ratio and the roof displacement estimate. Not checked here: " +
+        "interstorey drift, which Eqs. 8-30 and 8-31 limit to 0.0050 h and 0.0075 h and which needs storey " +
+        "displacements from an analysis; stability and second-order effects (8-8-1, Eq. 8-28); torsional effects, " +
+        "which need the accidental eccentricity of Eq. 8-15, the torsional moment of Eq. 8-19 and the amplification " +
+        "of Eq. 8-20. No verdict is stated."
 
 @Composable
 private fun FormulaItem(formula: String) {
