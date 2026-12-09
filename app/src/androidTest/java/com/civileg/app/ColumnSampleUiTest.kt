@@ -46,7 +46,7 @@ class ColumnSampleUiTest {
         k.step("1-ecp-default") {
             k.tapClickable(k.L("Egyptian Code (ECP)"))
             k.setField("Width (t) mm", "300"); k.setField("Depth (t) mm", "300")
-            k.setField("Column Height (m)", "3.0"); k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350")
+            k.setField("Column Height (m)", "3.0"); k.setField("Axial dead load D, without the column's own weight (kN)", "350"); k.setField("Live Load L (kN)", "350")
             design("1")
             k.expect("1", "Eq 4-12-a", "required As = 1260 mm2")
             k.export("1-ecp-default", k.L("PDF Report"))
@@ -56,14 +56,14 @@ class ColumnSampleUiTest {
             k.dump("1-after-export")
         }
         k.step("2-ecp-axial-governs") {
-            k.setField("Dead Load D (kN)", "400"); k.setField("Live Load L (kN)", "400"); design("2")
+            k.setField("Axial dead load D, without the column's own weight (kN)", "400"); k.setField("Live Load L (kN)", "400"); design("2")
             k.expect("2", "Eq 4-12-a", "required As = 1890 mm2")
             k.expectAbsent("2", "needs As = 1049 mm2", "required As = 1260 mm2")
             k.export("2-ecp-axial-governs", k.L("PDF Report"))
         }
         k.step("3-ecp-fail") {
             k.setField("Width (t) mm", "250"); k.setField("Depth (t) mm", "250")
-            k.setField("Dead Load D (kN)", "600"); k.setField("Live Load L (kN)", "600")
+            k.setField("Axial dead load D, without the column's own weight (kN)", "600"); k.setField("Live Load L (kN)", "600")
             k.tapClickable(k.L("Design Column Now"))
             k.waitVisible(k.L("increase the section", substring = true), 30000)
             k.toTop(); k.shot("3-viewall"); k.dump("3-result")
@@ -76,7 +76,7 @@ class ColumnSampleUiTest {
         }
         k.step("4-input-change") {
             k.setField("Width (t) mm", "300"); k.setField("Depth (t) mm", "300")
-            k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350"); design("4")
+            k.setField("Axial dead load D, without the column's own weight (kN)", "350"); k.setField("Live Load L (kN)", "350"); design("4")
             k.expect("4", "required As = 1260 mm2")
             k.expectAbsent("4", "required As = 1890 mm2", "needs As = 4859 mm2")
         }
@@ -90,7 +90,7 @@ class ColumnSampleUiTest {
             k.expectAbsent("5", "Eq 4-12-a")
         }
         k.step("6-moments-factored") {
-            k.setField("Dead Load D (kN)", "500"); k.setField("Live Load L (kN)", "187.5")
+            k.setField("Axial dead load D, without the column's own weight (kN)", "500"); k.setField("Live Load L (kN)", "187.5")
             k.setField("Depth (t) mm", "400")
             k.setField("Moment Mx from D (kN.m)", "20"); k.setField("Moment Mx from L (kN.m)", "7.5")
             k.setField("Moment My from D (kN.m)", "10"); k.setField("Moment My from L (kN.m)", "10")
