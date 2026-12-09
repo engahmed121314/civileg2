@@ -702,7 +702,20 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             result.safetyChecks.forEach { check ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     AppText(BeamNoteArabic.checkName(check.name), fontSize = AppFontSize.Small)
-                    AppText(if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check), color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+                    // A check that did not run has no verdict to print: the reason below the row is what it says.
+                    if (!check.notAssessed) {
+                        AppText(if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check), color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+                    }
+                }
+                if (check.notAssessed) {
+                    check.reason?.takeIf { it.isNotBlank() }?.let {
+                        AppText(it, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
+                    }
+                } else {
+                    // What the number is and what it leaves out, under the row it qualifies and not in a notes block.
+                    check.basis?.takeIf { it.isNotBlank() }?.let {
+                        AppText(it, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                    }
                 }
             }
 

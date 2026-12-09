@@ -216,7 +216,9 @@ object BeamDesignEngine {
 
         // ===== SECTION 10: CRACK WIDTH CHECK =====
         stepNum++
-        val crackResult = BeamDesignEnginePart2.checkCrackWidth(b, d, span, mu, fcu, fy, code, flexureResult.asProvided, flexureResult.neutralAxisDepth, es, ec)
+        // Service moment for the serviceability check: the same analysis on the unfactored load, ws.
+        val mService = analyzeBeam(span, ws, supportType).maxMoment
+        val crackResult = BeamDesignEnginePart2.checkCrackWidth(b, d, span, mService, fcu, fy, code, flexureResult.asProvided, flexureResult.neutralAxisDepth, es, ec)
         steps.add(crackResult.step)
         stepNum = steps.size
 
