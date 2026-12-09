@@ -11,6 +11,7 @@ import com.civileg.app.domain.calculations.fsT
 import com.civileg.app.domain.calculations.SlendernessClassifier
 import com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
+import com.civileg.app.domain.calculations.ecp.EcpWallMinSteel
 import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
 import com.civileg.app.domain.calculations.aci.SteelWindEngine
 import com.civileg.app.domain.calculations.base.RetainingWallInput
@@ -3812,7 +3813,11 @@ class CalculatorEngine @Inject constructor(
         val requiredStem = res.safetyChecks.firstOrNull { it.name == "Stem Flexure" }?.limit
             ?: res.stemMainRebarArea
         val preferredArea = PI / 4.0 * preferredDiameter * preferredDiameter
-        val preferredCount = ceil(requiredStem / preferredArea).toInt()
+        // The wall's vertical bar spacing is capped at 250 mm by 6-5-2-2-1, which is a floor on the count: a
+        // 1000 mm strip carries at least four bars even where the area is covered by fewer. ACI and SBC have no
+        // such rule read against their text here, so their count is the area alone.
+        val preferredFloor = if (code == DesignCode.ECP) EcpWallMinSteel.minBarsPerMetre(EcpWallMinSteel.WALL_MAX_SPACING_MM) else 1
+        val preferredCount = max(ceil(requiredStem / preferredArea).toInt(), preferredFloor)
         val stemBar = if (preferredCount in 1..12 && preferredCount * preferredArea >= requiredStem) {
             ReinforcementBar(
                 numBars = preferredCount,

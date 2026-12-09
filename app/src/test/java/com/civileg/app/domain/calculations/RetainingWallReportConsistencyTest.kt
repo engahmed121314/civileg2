@@ -26,8 +26,14 @@ import kotlin.math.tan
  *   As,min  = the greater of the rules the printed code carries for a wall, each read from its clause:
  *             6-5-2-2-1 total vertical 0.50% of A_c,req (the provided Ac) = 0.005 × 1000 × 400 = 2000 both
  *             faces, 1000 per face; Table (6-14) bending row 0.15% of Ac = 600 per face; both faces together
- *             0.40% of Ac = 800 per face; 4-2-1-2-4-c Eq (4-9) on b·d = max(0.225·√25/400, 1.1/400) × 1000 × 342
- *             = 961.9. Governing 1000 (over As(Mu) = 960).
+ *             0.40% of Ac = 800 per face; 4-2-1-2-4-c item 1, which is conditional and capped: the requirement
+ *             As(Mu) = 960 is below the Eq (4-9) value of max(0.225·√25/400, 1.1/400) × 1000 × 342 = 961.9, so
+ *             the term is 1.3 × 960 = 1248 capped at 961.9. The requirement 960 is carried too. Governing 1000.
+ *             The toe and heel are footing strips and take the same treatment on their own requirement (toe
+ *             366, heel 458, both far under their 961.9 cap, so their 1.3 × terms are 475.8 and 595.4 and the
+ *             0.15% floor of 600 governs both). Their bars are then picked with the slab spacing floor of
+ *             6-2-1-3-2 item 4 - five per metre, 200 mm apart - which is what turns 600 mm²/m into 5Φ13
+ *             (663.7) instead of the single 28 mm bar the area alone would allow at 1000 mm spacing.
  *   Pa      = 0.5·ka·γ·H² + ka·q·H = 48.0 + 13.333 = 61.33 kN/m
  *   Vu      = 1.6 × (ka·γ·stemH²/2 + ka·q·stemH) = 1.6 × 50.88 = 81.41 kN/m
  *   qu      = Vu/(b·d) = 0.238 MPa  vs  qcu = 0.16·√(fcu/1.5) = 0.653 MPa (Eq 4-29)
@@ -156,15 +162,17 @@ class RetainingWallReportConsistencyTest {
         val r = ecpReportCase()
         val bbs = com.civileg.app.domain.calculations.utils.BbsGenerator.generateRetainingWallBbs("RW1", r, 10.0)
         // Engine heel design, report case: heel = 2.0 - 0.6 - 0.4 = 1.0 m; soil on heel (4.0 - 0.4) x 18 = 64.8 kPa;
-        // Mu = (1.4 x 64.8 + 1.6 x 10) x 1.0^2 / 2 = 53.36 kNm/m; d = 342; As(Mu) = 458 < As,min = 961.875, so the
-        // minimum governs and selectBars picks 2 phi 25 per m. The sheet draws this top layer as a straight
-        // full-width bar, so the schedule length is 2000 - 2 x 50, the same rule as bar 03.
+        // Mu = (1.4 x 64.8 + 1.6 x 10) x 1.0^2 / 2 = 53.36 kNm/m; d = 342; As(Mu) = 458, 1.3 x 458 = 595.4 under the
+        // 961.875 Eq (4-9) cap, so the 0.15% floor of 600 governs. The slab spacing floor of 6-2-1-3-2 item 4 then
+        // allows no more than 200 mm between bars, so the strip is detailed 5 phi 13 = 663.7 at 200 mm rather than
+        // one bar at 1000 mm. The sheet draws this top layer as a straight full-width bar, so the schedule length is
+        // 2000 - 2 x 50, the same rule as bar 03.
         val heel = bbs.first { it.barMark == "05" }
         assertEquals("the schedule row is the engine's heel design", r.heelReinforcement!!.diameter, heel.diameter)
-        assertEquals(25, heel.diameter)
+        assertEquals(13, heel.diameter)
         assertEquals("heel top bar: 2000 - 2 x 50, straight like bar 03", 1900.0, heel.totalLengthPerBar, 1e-6)
-        assertEquals("spacing 1000/2 = 500: (10000 - 100) / 500 + 1", 20, heel.count)
-        assertEquals(20 * 1.9 * (25.0 * 25.0 / 162.0), heel.totalWeightKg, 1e-6)
+        assertEquals("spacing 1000/5 = 200: (10000 - 100) / 200 + 1", 50, heel.count)
+        assertEquals(50 * 1.9 * (13.0 * 13.0 / 162.0), heel.totalWeightKg, 1e-6)
     }
 
     @Test
@@ -189,17 +197,20 @@ class RetainingWallReportConsistencyTest {
     @Test
     fun `heel flexure row values the scheduled heel bars and names the minimum as the governor`() {
         val r = ecpReportCase()
-        // Engine heel design, carried on the result (not recomputed here): Mu = 53.36 kNm/m,
-        // As(Mu) = 458 < As,min = 961.875 -> required 961.875 (minimum governs), provided 2 phi 25 = 981.7.
+        // Engine heel design, carried on the result (not recomputed here): Mu = 53.36 kNm/m, As(Mu) = 458, the
+        // conditional term is 1.3 x 458 = 595.4 under the Eq (4-9) cap of 961.875, so the 0.15% floor of 600 is
+        // the minimum; provided 5 phi 13 = 663.7 at 200 mm (6-2-1-3-2 item 4 caps the spacing at 200 mm).
         val heel = r.safetyChecks.first { it.name == "Heel Flexure" }
-        assertEquals(961.875, heel.limit, 0.01)
-        assertEquals(981.75, heel.value, 0.01)
+        assertEquals(600.0, heel.limit, 0.01)
+        assertEquals(663.66, heel.value, 0.01)
         assertEquals("mm\u00B2/m", heel.unit)
-        assertTrue("981.7 provided >= 961.875 required", heel.isSafe)
+        assertTrue("663.7 provided >= 600 required", heel.isSafe)
+        assertEquals("the spacing floor is a count, not a check row", 5, r.heelReinforcement!!.numBars)
+        assertEquals(200.0, r.heelReinforcement!!.spacing, 1e-9)
         val step8 = r.calculationSteps.first { it.stepNumber == 8 }
         assertEquals(com.civileg.app.domain.entities.StepStatus.CHECK_PASS, step8.status)
         assertTrue("the step names the governor", step8.formulaWithValues.contains("minimum steel governs"))
-        assertTrue("the step prints the scheduled bars (font-safe)", step8.formulaWithValues.contains("2\u00D825"))
+        assertTrue("the step prints the scheduled bars (font-safe)", step8.formulaWithValues.contains("5\u00D813"))
         assertFalse("no Greek capital phi (drops out of the PDF font)", step8.formulaWithValues.contains('\u03A6'))
         assertTrue("heel row feeds the verdict", r.safetyChecks.first { it.name == "Heel Flexure" }.isSafe)
     }
@@ -208,17 +219,20 @@ class RetainingWallReportConsistencyTest {
     fun `toe flexure row values the scheduled toe bars and names the minimum as the governor`() {
         val r = ecpReportCase()
         // Engine toe design, carried on the result (not recomputed here): triangular bearing
-        // (qmax = 178.4 kPa, qmin = 0), Mu = 42.8 kNm/m, As(Mu) = 366 < As,min = 961.875
-        // -> required 961.875 (minimum governs), provided 2 phi 25 = 981.7.
+        // (qmax = 178.4 kPa, qmin = 0), Mu = 42.8 kNm/m, As(Mu) = 366, the conditional term is 1.3 x 366 = 475.8
+        // under the Eq (4-9) cap of 961.875, so the 0.15% floor of 600 is the minimum; provided 5 phi 13 = 663.7
+        // at 200 mm (6-2-1-3-2 item 4 caps the spacing at 200 mm).
         val toe = r.safetyChecks.first { it.name == "Toe Flexure" }
-        assertEquals(961.875, toe.limit, 0.01)
-        assertEquals(981.75, toe.value, 0.01)
+        assertEquals(600.0, toe.limit, 0.01)
+        assertEquals(663.66, toe.value, 0.01)
         assertEquals("mm\u00B2/m", toe.unit)
-        assertTrue("981.7 provided >= 961.875 required", toe.isSafe)
+        assertTrue("663.7 provided >= 600 required", toe.isSafe)
+        assertEquals("the base bar is the toe design, five per metre", 5, r.baseReinforcement.numBars)
+        assertEquals(200.0, r.baseReinforcement.spacing, 1e-9)
         val step9 = r.calculationSteps.first { it.stepNumber == 9 }
         assertEquals(com.civileg.app.domain.entities.StepStatus.CHECK_PASS, step9.status)
         assertTrue("the step names the governor", step9.formulaWithValues.contains("minimum steel governs"))
-        assertTrue("the step prints the scheduled bars (font-safe)", step9.formulaWithValues.contains("2\u00D825"))
+        assertTrue("the step prints the scheduled bars (font-safe)", step9.formulaWithValues.contains("5\u00D813"))
         assertFalse("no Greek capital phi (drops out of the PDF font)", step9.formulaWithValues.contains('\u03A6'))
         assertTrue("toe row feeds the verdict", r.safetyChecks.first { it.name == "Toe Flexure" }.isSafe)
     }
