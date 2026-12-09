@@ -184,6 +184,38 @@ object DxfLintCases {
 
     // ---- Walls, tanks, steel ----
     private val other = listOf(
+        // Wall-opening sheet from the page: the elevation with the opening where the calculation put it, the lintel
+        // section with its bars, and the schedule. Two cases: a calculated lintel, and a code that produced none.
+        LintCase("wall opening 5.0 x 3.0 m with lintel and warnings") {
+            ElementDxfDrawings.wallOpeningSheet(
+                title = "WALL OPENING (ECP)", codeLabel = "ECP 203-2025",
+                wallLengthMm = 5000.0, wallHeightMm = 3000.0, wallThicknessMm = 250.0,
+                openingWidthMm = 1000.0, openingHeightMm = 2000.0, openingFromBaseMm = 800.0,
+                openingOffsetLeftMm = 2000.0, coverMm = 25.0,
+                lintelDepthMm = 200.0, lintelBarCount = 3, lintelBarDiaMm = 12.0,
+                stirrupDiaMm = 8.0, stirrupLegs = 2, stirrupSpacingMm = 150.0,
+                verticalMeshDiaMm = 8.0, verticalMeshSpacingMm = 200.0,
+                horizontalMeshDiaMm = 8.0, horizontalMeshSpacingMm = 200.0,
+                spanToDepth = 10.0, fcuMpa = 25.0, fyMpa = 360.0, fcLabel = "f'cu",
+                verticalRowEn = "walls not exceeding 100 mm thick",
+                notes = listOf("REVIEW ONLY - NOT A FABRICATION DETAIL"),
+                warnings = listOf("The load above the opening is a factored line load the engineer entered.")
+            )
+        },
+        LintCase("wall opening 3.2 x 2.8 m no lintel section") {
+            ElementDxfDrawings.wallOpeningSheet(
+                title = "WALL OPENING (ACI)", codeLabel = "ACI 318-19",
+                wallLengthMm = 3200.0, wallHeightMm = 2800.0, wallThicknessMm = 200.0,
+                openingWidthMm = 900.0, openingHeightMm = 2100.0, openingFromBaseMm = 0.0,
+                openingOffsetLeftMm = 1150.0, coverMm = 20.0,
+                lintelDepthMm = 0.0, lintelBarCount = 0, lintelBarDiaMm = 0.0,
+                stirrupDiaMm = 0.0, stirrupLegs = 0, stirrupSpacingMm = 0.0,
+                verticalMeshDiaMm = 0.0, verticalMeshSpacingMm = 0.0,
+                horizontalMeshDiaMm = 0.0, horizontalMeshSpacingMm = 0.0,
+                spanToDepth = 0.0, fcuMpa = 30.0, fyMpa = 420.0, fcLabel = "f'c",
+                notes = listOf("REVIEW ONLY - NOT A FABRICATION DETAIL", "This code's calculation produced no lintel section: the section view carries no bars.")
+            )
+        },
         LintCase("wall elevation 4.0 x 3.0 m") { ElementDxfDrawings.wallElevation("WALL W1", 4000.0, 3000.0, 25.0, 12.0, 200.0, 10.0, 200.0, thicknessMm = 200.0) },
         LintCase("retaining wall 3.0 m stem") { ElementDxfDrawings.retainingWallSection("RETAINING WALL", 2400.0, 400.0, 3000.0, 300.0, 50.0, 16.0, 200.0) },
         LintCase("tank section 4.0 x 3.0 m with warnings") { ElementDxfDrawings.tankSection("TANK", 4000.0, 3000.0, 250.0, 40.0, 12.0, 150.0, warnings = listOf("Wall thickness 250 mm is below the 300 mm minimum for the declared capacity: the design is a conservative estimate", "Crack width is not computed on this sheet")) },

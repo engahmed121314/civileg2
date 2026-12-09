@@ -32,6 +32,15 @@ class WallOpeningViewModel @Inject constructor(
 
     private var lastCode: DesignCode = DesignCode.ECP
 
+    /** What the sheet is drawn from: the entered wall and opening, kept with the result they belong to. */
+    private data class SolvedSheet(
+        val wallLengthMm: Double, val wallHeightMm: Double, val wallThicknessMm: Double,
+        val openingWidthMm: Double, val openingHeightMm: Double, val openingFromBaseMm: Double,
+        val openingOffsetLeftMm: Double?, val coverMm: Double, val fcu: Double, val fy: Double,
+        val code: DesignCode
+    )
+    private var solved: SolvedSheet? = null
+
     fun calculate(
         wallHeightMm: Double,
         wallThicknessMm: Double,
@@ -69,6 +78,11 @@ class WallOpeningViewModel @Inject constructor(
                     stressState = stressState
                 )
                 val res = design.design(inputs)
+                solved = SolvedSheet(
+                    wallLengthMm, wallHeightMm, wallThicknessMm,
+                    openingWidthMm, openingHeightMm, openingFromBaseMm,
+                    openingOffsetFromLeftMm, coverMm, fcu, fy, code
+                )
                 _result.postValue(res)
                 _error.postValue(null)
             } catch (e: Exception) {
@@ -83,9 +97,50 @@ class WallOpeningViewModel @Inject constructor(
     }
 
     fun reset() {
+        solved = null
         _result.value = null
         _error.value = null
         _isLoading.value = false
+    }
+
+    /**
+     * The one drawing of this page: the screen shows it, the PDF embeds it and the sibling DXF file contains it.
+     * Null until a calculation has run, and the screen then falls back to its Compose drawing.
+     */
+    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
+        val res = _result.value ?: return null
+        val s = solved ?: return null
+        val l = res.lintel
+        // The opening offset is the one the calculation used; the page's own value is only a fallback for a code that
+        // reports none, and the centred position is the last resort, exactly as the on-screen drawing resolves it.
+        val offset = l?.openingOffsetLeftMm ?: s.openingOffsetLeftMm
+            ?: ((s.wallLengthMm - s.openingWidthMm) / 2.0).coerceAtLeast(0.0)
+        return com.civileg.app.utils.ElementDxfDrawings.wallOpeningSheet(
+            title = "WALL OPENING (${s.code.name})",
+            codeLabel = s.code.version,
+            wallLengthMm = s.wallLengthMm, wallHeightMm = s.wallHeightMm, wallThicknessMm = s.wallThicknessMm,
+            openingWidthMm = s.openingWidthMm, openingHeightMm = s.openingHeightMm,
+            openingFromBaseMm = s.openingFromBaseMm, openingOffsetLeftMm = offset, coverMm = s.coverMm,
+            lintelDepthMm = l?.depthMm ?: 0.0,
+            lintelBarCount = res.headerBeamReinforcement.numberOfBars,
+            lintelBarDiaMm = res.headerBeamReinforcement.barDiameterMm,
+            stirrupDiaMm = l?.stirrupDiaMm ?: 0.0, stirrupLegs = l?.stirrupLegs ?: 0,
+            stirrupSpacingMm = l?.stirrupSpacingMm ?: 0.0,
+            verticalMeshDiaMm = l?.verticalMeshDiaMm ?: 0.0, verticalMeshSpacingMm = l?.verticalMeshSpacingMm ?: 0.0,
+            horizontalMeshDiaMm = l?.horizontalMeshDiaMm ?: 0.0, horizontalMeshSpacingMm = l?.horizontalMeshSpacingMm ?: 0.0,
+            spanToDepth = l?.spanToDepth ?: 0.0,
+            fcuMpa = s.fcu, fyMpa = s.fy,
+            // The entered strength is f'cu on ECP and f'c (cylinder) on ACI/SBC; the sheet must name it as entered.
+            fcLabel = if (s.code == DesignCode.ECP) "f'cu" else "f'c",
+            verticalRowEn = l?.verticalRowEn ?: "",
+            notes = listOf(
+                "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                "Bars are drawn straight across the opening and both meshes are scheduled only: anchorage, laps and bends are not in the calculation, so no length on this sheet is a cutting length.",
+                if (l == null) "This code's calculation produced no lintel section: the section view carries no bars."
+                else "The lintel depth, the opening offset and every bar, stirrup and mesh spacing are the calculation's own values."
+            ),
+            warnings = exportWarnings(res.warnings, res.warningsEn)
+        )
     }
 
     /** Export Wall Opening Design report to PDF with 3-view engineering drawings. */
@@ -108,38 +163,42 @@ class WallOpeningViewModel @Inject constructor(
         val res = _result.value ?: return
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
-                val drawingBitmap = com.civileg.app.shared.reporting.PdfDrawingGenerator.generateWallOpeningDrawing(
-                    wallHeight = wallHeightMm,
-                    wallThickness = wallThicknessMm,
-                    openingWidth = openingWidthMm,
-                    openingHeight = openingHeightMm,
-                    openingFromBase = openingFromBaseMm,
-                    wallLength = wallLengthMm,
-                    fcu = fcu,
-                    fy = fy,
-                    isSafe = res.isSafe,
-                    verdict = when (res.status) {
-                        WallOpeningDesign.Status.PASS -> "Result: PASS"
-                        WallOpeningDesign.Status.FAIL -> "Result: FAIL (see warnings in the app)"
-                        WallOpeningDesign.Status.NOT_ASSESSED -> "Result: NOT ASSESSED (see warnings in the app)"
-                    },
-                    openingOffsetLeft = res.lintel?.openingOffsetLeftMm ?: openingOffsetFromLeftMm,
-                    cover = coverMm,
-                    lintelDepth = res.lintel?.depthMm ?: 0.0,
-                    lintelBarDia = res.headerBeamReinforcement.barDiameterMm,
-                    lintelBarCount = res.headerBeamReinforcement.numberOfBars,
-                    stirrupDia = res.lintel?.stirrupDiaMm ?: 0.0,
-                    stirrupLegs = res.lintel?.stirrupLegs ?: 0,
-                    stirrupSpacing = res.lintel?.stirrupSpacingMm ?: 0.0,
-                    vMeshDia = res.lintel?.verticalMeshDiaMm ?: 0.0,
-                    vMeshSpacing = res.lintel?.verticalMeshSpacingMm ?: 0.0,
-                    hMeshDia = res.lintel?.horizontalMeshDiaMm ?: 0.0,
-                    hMeshSpacing = res.lintel?.horizontalMeshSpacingMm ?: 0.0,
-                    spanToDepth = res.lintel?.spanToDepth ?: 0.0,
-                    codeLabel = code.version,
-                    // The input is f'cu on ECP and f'c (cylinder) on ACI/SBC; label it honestly.
-                    fcLabel = if (code == DesignCode.ECP) "f'cu" else "f'c"
-                )
+                // The sheet the screen shows. The page's own PdfDrawingGenerator bitmap remains only as the fallback
+                // for a result the sheet cannot be built for, so the PDF and the DXF file carry the same drawing.
+                val sheet = buildDxfDrawing()
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(sheet)
+                    ?: com.civileg.app.shared.reporting.PdfDrawingGenerator.generateWallOpeningDrawing(
+                        wallHeight = wallHeightMm,
+                        wallThickness = wallThicknessMm,
+                        openingWidth = openingWidthMm,
+                        openingHeight = openingHeightMm,
+                        openingFromBase = openingFromBaseMm,
+                        wallLength = wallLengthMm,
+                        fcu = fcu,
+                        fy = fy,
+                        isSafe = res.isSafe,
+                        verdict = when (res.status) {
+                            WallOpeningDesign.Status.PASS -> "Result: PASS"
+                            WallOpeningDesign.Status.FAIL -> "Result: FAIL (see warnings in the app)"
+                            WallOpeningDesign.Status.NOT_ASSESSED -> "Result: NOT ASSESSED (see warnings in the app)"
+                        },
+                        openingOffsetLeft = res.lintel?.openingOffsetLeftMm ?: openingOffsetFromLeftMm,
+                        cover = coverMm,
+                        lintelDepth = res.lintel?.depthMm ?: 0.0,
+                        lintelBarDia = res.headerBeamReinforcement.barDiameterMm,
+                        lintelBarCount = res.headerBeamReinforcement.numberOfBars,
+                        stirrupDia = res.lintel?.stirrupDiaMm ?: 0.0,
+                        stirrupLegs = res.lintel?.stirrupLegs ?: 0,
+                        stirrupSpacing = res.lintel?.stirrupSpacingMm ?: 0.0,
+                        vMeshDia = res.lintel?.verticalMeshDiaMm ?: 0.0,
+                        vMeshSpacing = res.lintel?.verticalMeshSpacingMm ?: 0.0,
+                        hMeshDia = res.lintel?.horizontalMeshDiaMm ?: 0.0,
+                        hMeshSpacing = res.lintel?.horizontalMeshSpacingMm ?: 0.0,
+                        spanToDepth = res.lintel?.spanToDepth ?: 0.0,
+                        codeLabel = code.version,
+                        // The input is f'cu on ECP and f'c (cylinder) on ACI/SBC; label it honestly.
+                        fcLabel = if (code == DesignCode.ECP) "f'cu" else "f'c"
+                    )
 
                 val inputsMap = mapOf(
                     "Wall Height" to "$wallHeightMm mm",
@@ -173,8 +232,8 @@ class WallOpeningViewModel @Inject constructor(
                     WallOpeningDesign.Status.FAIL -> "UNSAFE (FAIL)"
                     WallOpeningDesign.Status.NOT_ASSESSED -> "NOT ASSESSED (see warnings)"
                 }
-                // The report is English-only and this page has no DXF sheet, so the warnings reach the
-                // reader through this row; exportWarnings keeps the Arabic display list off the PDF.
+                // The report is English-only, and the warnings print on the sheet as well as in this row;
+                // exportWarnings keeps the Arabic display list off both.
                 val exportedWarnings = exportWarnings(res.warnings, res.warningsEn)
                 resultsMap["Warnings"] = if (exportedWarnings.isEmpty()) "none" else exportedWarnings.joinToString("; ")
 
@@ -191,6 +250,7 @@ class WallOpeningViewModel @Inject constructor(
                     results = resultsMap,
                     isSafe = res.isSafe,
                     drawingBitmap = drawingBitmap,
+                    drawing = sheet,
                     calculationNotes = res.calculationSteps,
                     outputPath = file.absolutePath,
                     openPdfOnComplete = true,

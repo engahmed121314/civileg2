@@ -2035,6 +2035,151 @@ object ElementDxfDrawings {
         )
     }
 
+    /**
+     * Wall-opening sheet: the wall elevation at the entered sizes with the opening where the calculation placed it,
+     * the lintel section with the bars and stirrups the calculation selected, and the reinforcement schedule.
+     *
+     * Every size is entered or calculated: the wall, the opening and the cover come from the page, the opening offset
+     * and the lintel depth from the result, and the bars, stirrups and both meshes from the bar selection. Bars are
+     * drawn straight across the opening and the mesh is shown only in the schedule: anchorage, laps and bends are not
+     * in the calculation, so nothing here may be read as a cutting length. A code that produced no lintel section
+     * prints that on the sheet rather than an empty section.
+     */
+    fun wallOpeningSheet(
+        title: String,
+        /** The design code as the page names it, printed on the sheet so a clause or table reference has an owner. */
+        codeLabel: String,
+        wallLengthMm: Double,
+        wallHeightMm: Double,
+        wallThicknessMm: Double,
+        openingWidthMm: Double,
+        openingHeightMm: Double,
+        openingFromBaseMm: Double,
+        /** Where the calculation put the opening, measured from the left end of the wall. */
+        openingOffsetLeftMm: Double,
+        coverMm: Double,
+        /** The lintel depth from the result, or 0 when the code produced no lintel section. */
+        lintelDepthMm: Double,
+        lintelBarCount: Int,
+        lintelBarDiaMm: Double,
+        stirrupDiaMm: Double,
+        stirrupLegs: Int,
+        stirrupSpacingMm: Double,
+        verticalMeshDiaMm: Double,
+        verticalMeshSpacingMm: Double,
+        horizontalMeshDiaMm: Double,
+        horizontalMeshSpacingMm: Double,
+        /** Le/d from the result, 0 when it produced none. */
+        spanToDepth: Double,
+        fcuMpa: Double,
+        fyMpa: Double,
+        /** "f'cu" on ECP, "f'c" on ACI and SBC: what the entered strength number is. */
+        fcLabel: String,
+        /** The code's own name for the vertical-mesh row the calculation used; blank when the engine named none. */
+        verticalRowEn: String = "",
+        /** Explanation lines printed in the sheet's notes block; the block grows to hold every one, none is cut. */
+        notes: List<String> = emptyList(),
+        /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
+        warnings: List<String> = emptyList()
+    ): DxfDrawable = DxfDrawable { ex ->
+        val bigL = wallLengthMm.coerceAtLeast(1.0)
+        val bigH = wallHeightMm.coerceAtLeast(1.0)
+        val b = wallThicknessMm.coerceAtLeast(1.0)
+        val ow = openingWidthMm.coerceIn(1.0, bigL)
+        val oh = openingHeightMm.coerceIn(1.0, bigH)
+        val base = openingFromBaseMm.coerceIn(0.0, (bigH - oh).coerceAtLeast(0.0))
+        val offset = openingOffsetLeftMm.coerceIn(0.0, (bigL - ow).coerceAtLeast(0.0))
+        val cover = coverMm.coerceAtLeast(0.0)
+        val hSec = lintelDepthMm.coerceAtLeast(0.0)
+        val m = maxOf(bigL * 0.14, 600.0)
+        val sheetW = bigL + 2.0 * m
+        val th = (sheetW / 75.0).coerceIn(15.0, 150.0)
+        val tx = th * 0.9
+        val ox = m
+
+        // View 1, at the top: the wall elevation, drawn at the entered sizes with y = 0 at the wall's base.
+        val headY = base + oh
+        ex.rect(ox, 0.0, bigL, bigH, "WALLS")
+        ex.rect(ox + offset, base, ow, oh, "OPENINGS")
+        // The lintel's bottom bars and stirrups, in the strip between the opening head and the wall top.
+        val barY = headY + cover + stirrupDiaMm + lintelBarDiaMm / 2.0
+        if (lintelBarCount > 0 && lintelBarDiaMm > 0.0) ex.addLine2D(ox + offset, barY, ox + offset + ow, barY, "REBAR")
+        if (stirrupDiaMm > 0.0 && stirrupSpacingMm > 0.0) {
+            val sx0 = ox + offset + cover
+            val sx1 = ox + offset + ow - cover
+            val sy0 = headY + cover
+            val sy1 = bigH - cover
+            var sx = sx0
+            var ticks = 0
+            while (sx <= sx1 + 0.001 && ticks < 400) {
+                ex.addLine2D(sx, sy0, sx, sy1, "STIRRUPS")
+                sx += stirrupSpacingMm
+                ticks++
+            }
+        }
+        val openLabel = "${fmt(ow)} x ${fmt(oh)}"
+        ex.addText(ox + offset + ow / 2.0 - openLabel.length * tx * 0.31, base + oh / 2.0 - tx * 0.5, openLabel, tx, "TEXT")
+        ex.addText(ox, bigH + th * 8.2, "WALL ELEVATION", th * 1.1, "TEXT")
+        if (offset > 0.5) ex.addDimensionH(ox, ox + offset, bigH + th * 3.0, fmt(offset), offset = th * 2.0)
+        ex.addDimensionH(ox, ox + bigL, bigH + th * 5.6, "L = ${fmt(bigL)}", offset = th * 2.0)
+        ex.addDimensionV(0.0, bigH, ox + bigL + th * 3.0, "H = ${fmt(bigH)}", offset = th * 2.0)
+        if (base > 0.5) ex.addDimensionV(0.0, base, ox - th * 3.0, fmt(base), offset = th * 2.0)
+
+        // View 2, below the elevation: the lintel section at the entered thickness and the result's depth.
+        val secTop = -th * 4.0
+        val secBot = secTop - hSec
+        ex.addText(ox, secTop + th * 1.4, "LINTEL SECTION", th * 1.1, "TEXT")
+        if (hSec > 0.0) {
+            ex.rect(ox, secBot, b, hSec, "WALLS")
+            if (stirrupDiaMm > 0.0 && hSec > 2.0 * cover + 2.0 * stirrupDiaMm) {
+                ex.rect(ox + cover, secBot + cover, b - 2.0 * cover, hSec - 2.0 * cover, "STIRRUPS")
+            }
+            if (lintelBarCount > 0 && lintelBarDiaMm > 0.0) {
+                val r = lintelBarDiaMm / 2.0
+                val inset = cover + stirrupDiaMm + r
+                val by = secBot + cover + stirrupDiaMm + r
+                val x0 = ox + inset
+                val x1 = ox + b - inset
+                for (i in 0 until lintelBarCount) {
+                    val px = if (lintelBarCount == 1) (x0 + x1) / 2.0 else x0 + (x1 - x0) * i / (lintelBarCount - 1)
+                    ex.addCircle(px, by, r, "REBAR")
+                }
+            }
+            ex.addDimensionH(ox, ox + b, secBot - th * 2.2, "b = ${fmt(b)}", offset = th * 2.0)
+            ex.addDimensionV(secBot, secTop, ox + b + th * 3.0, "h = ${fmt(hSec)}", offset = th * 2.0)
+        } else {
+            ex.addText(ox, secTop - th * 1.4, "NO LINTEL SECTION FROM THIS CALCULATION", tx, "TEXT")
+        }
+
+        // View 3, beside the section: the schedule. One line per item the calculation selected, nothing invented.
+        val schX = ox + b + th * 7.0
+        var ly = secTop + th * 0.2
+        fun line(text: String, h: Double = tx) { ex.addText(schX, ly, text, h, "TEXT"); ly -= h * 1.9 }
+        line("REINFORCEMENT SCHEDULE", th * 1.1)
+        if (lintelBarCount > 0 && lintelBarDiaMm > 0.0) line("L1  LINTEL BOTTOM  ${lintelBarCount}T${fmt(lintelBarDiaMm)}")
+        if (stirrupDiaMm > 0.0 && stirrupSpacingMm > 0.0) line("S1  LINTEL STIRRUPS  T${fmt(stirrupDiaMm)} x $stirrupLegs LEGS @ ${fmt(stirrupSpacingMm)}")
+        if (verticalMeshDiaMm > 0.0 && verticalMeshSpacingMm > 0.0) {
+            line("W1  WALL VERTICAL EACH FACE  T${fmt(verticalMeshDiaMm)} @ ${fmt(verticalMeshSpacingMm)}" +
+                (if (verticalRowEn.isNotBlank()) " ($verticalRowEn)" else ""))
+        }
+        if (horizontalMeshDiaMm > 0.0 && horizontalMeshSpacingMm > 0.0) {
+            line("W2  WALL HORIZONTAL EACH FACE  T${fmt(horizontalMeshDiaMm)} @ ${fmt(horizontalMeshSpacingMm)}")
+        }
+        line("$fcLabel = ${fmt(fcuMpa)} MPa, fy = ${fmt(fyMpa)} MPa")
+        if (cover > 0.0) line("CLEAR COVER = ${fmt(cover)} mm")
+        if (spanToDepth > 0.0) line("Le/d = ${"%.2f".format(java.util.Locale.US, spanToDepth)}")
+        line(codeLabel, th * 0.8)
+
+        ex.notes(
+            title,
+            sheetW,
+            bigH + th * 10.0,
+            "WALL ${fmt(bigL)} x ${fmt(bigH)} x ${fmt(b)} mm, OPENING ${fmt(ow)} x ${fmt(oh)} mm AT ${fmt(offset)} FROM THE LEFT END, ${fmt(base)} ABOVE THE BASE",
+            "",
+            notes + warningLines(warnings)
+        )
+    }
+
     /** Bars of one retaining wall / tank element per metre run: diameter in mm and number of bars per metre (the calc's own bar selection). */
     data class BarsPerM(val diaMm: Double, val countPerM: Int)
 

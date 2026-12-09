@@ -59,6 +59,7 @@ import com.civileg.app.ui.compose.components.DesignResultRow
 import com.civileg.app.ui.compose.components.DesignSectionHeader
 import com.civileg.app.ui.compose.components.DesignStatusBanner
 import com.civileg.app.ui.compose.components.drawings.ProfessionalWallOpeningDrawing
+import com.civileg.app.ui.compose.components.drawings.DxfSheetView
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
@@ -476,36 +477,51 @@ fun WallOpeningScreen(
                 item { DesignSectionHeader(title = stringResource(R.string.wo_section_drawing)) }
 
                 item {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(350.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                    ) {
-                        ProfessionalWallOpeningDrawing(
-                            wallHeightMm = wallHeightMm.toDoubleOrNull() ?: 3000.0,
-                            wallThicknessMm = wallThicknessMm.toDoubleOrNull() ?: 250.0,
-                            openingWidthMm = openingWidthMm.toDoubleOrNull() ?: 1000.0,
-                            openingHeightMm = openingHeightMm.toDoubleOrNull() ?: 2000.0,
-                            openingFromBaseMm = openingFromBaseMm.toDoubleOrNull() ?: 800.0,
-                            wallLengthMm = wallLengthMm.toDoubleOrNull() ?: 5000.0,
-                            headerBarDia = res.headerBeamReinforcement.barDiameterMm,
-                            headerBarCount = res.headerBeamReinforcement.numberOfBars,
-                            verticalBarDia = res.lintel?.verticalMeshDiaMm ?: 0.0,
-                            cover = coverMm.toDoubleOrNull() ?: 25.0,
-                            openingOffsetLeftMm = res.lintel?.openingOffsetLeftMm ?: openingOffsetLeftMm.trim().toDoubleOrNull(),
-                            stirrupDia = res.lintel?.stirrupDiaMm ?: 0.0,
-                            stirrupLegs = res.lintel?.stirrupLegs ?: 0,
-                            stirrupSpacing = res.lintel?.stirrupSpacingMm ?: 0.0,
-                            verticalMeshSpacing = res.lintel?.verticalMeshSpacingMm ?: 0.0,
-                            verticalRowEn = res.lintel?.verticalRowEn ?: "",
-                            horizontalMeshDia = res.lintel?.horizontalMeshDiaMm ?: 0.0,
-                            horizontalMeshSpacing = res.lintel?.horizontalMeshSpacingMm ?: 0.0,
-                            viewMode = 0,
-                            designCode = selectedCode,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                    // The sheet the PDF and the DXF file carry, on the screen as well: one drawing, three surfaces.
+                    // The Compose drawing is the fallback for a result the sheet cannot be built for.
+                    val sheet = remember(res) { viewModel.buildDxfDrawing() }
+                    if (sheet == null) {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(350.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        ) {
+                            ProfessionalWallOpeningDrawing(
+                                wallHeightMm = wallHeightMm.toDoubleOrNull() ?: 3000.0,
+                                wallThicknessMm = wallThicknessMm.toDoubleOrNull() ?: 250.0,
+                                openingWidthMm = openingWidthMm.toDoubleOrNull() ?: 1000.0,
+                                openingHeightMm = openingHeightMm.toDoubleOrNull() ?: 2000.0,
+                                openingFromBaseMm = openingFromBaseMm.toDoubleOrNull() ?: 800.0,
+                                wallLengthMm = wallLengthMm.toDoubleOrNull() ?: 5000.0,
+                                headerBarDia = res.headerBeamReinforcement.barDiameterMm,
+                                headerBarCount = res.headerBeamReinforcement.numberOfBars,
+                                verticalBarDia = res.lintel?.verticalMeshDiaMm ?: 0.0,
+                                cover = coverMm.toDoubleOrNull() ?: 25.0,
+                                openingOffsetLeftMm = res.lintel?.openingOffsetLeftMm ?: openingOffsetLeftMm.trim().toDoubleOrNull(),
+                                stirrupDia = res.lintel?.stirrupDiaMm ?: 0.0,
+                                stirrupLegs = res.lintel?.stirrupLegs ?: 0,
+                                stirrupSpacing = res.lintel?.stirrupSpacingMm ?: 0.0,
+                                verticalMeshSpacing = res.lintel?.verticalMeshSpacingMm ?: 0.0,
+                                verticalRowEn = res.lintel?.verticalRowEn ?: "",
+                                horizontalMeshDia = res.lintel?.horizontalMeshDiaMm ?: 0.0,
+                                horizontalMeshSpacing = res.lintel?.horizontalMeshSpacingMm ?: 0.0,
+                                viewMode = 0,
+                                designCode = selectedCode,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    } else {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(520.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        ) {
+                            DxfSheetView(sheet, Modifier.fillMaxSize())
+                        }
                     }
                 }
 
