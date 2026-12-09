@@ -523,6 +523,8 @@ class PageArtifactTest {
         val labels: List<Pair<String, String>> = emptyList(),
         val labelsSub: List<Pair<String, String>> = emptyList(),
         val rows: List<Triple<String, Int, String>> = emptyList(),
+        /** Columns to remove from the last one backwards before the rows are filled: the raft page opens with four. */
+        val removeRows: Int = 0,
         val pickLabel: String? = null,
         val pickOption: String? = null,
         val changeTag: String? = null,
@@ -581,6 +583,10 @@ class PageArtifactTest {
                 Triple("Pu (kN)", 0, "1200"), Triple("Pu (kN)", 1, "1200"),
                 Triple("Ps (kN)", 0, "800"), Triple("Ps (kN)", 1, "800")
             ),
+            // The page opens with four columns at its defaults, and C3/C4 sit at y = 4500 - outside a raft this
+            // deep - so the page refused the design and no export card was ever built. Removing the last two
+            // leaves C1 at (1000, 1500) and C2 at (5000, 1500), both inside, which is the case this capture is for.
+            removeRows = 2,
             changeLabel = "Length L (mm, y)", changeFrom = "3000", changeTo = "3600"
         )
         "tank" -> PageSpec(
@@ -654,6 +660,7 @@ class PageArtifactTest {
     /** One page, one artifact set, in the shape the stairs and footing cases established. */
     private fun pageCase(k: SampleKit, s: PageSpec) {
         k.open(s.open)
+        repeat(s.removeRows) { k.tapLast(k.R_("raft_remove")) }
         for ((id, value) in s.tagged) setTaggedField(id, value)
         for ((label, value) in s.labels) k.setField(label, value)
         for ((label, value) in s.labelsSub) setFieldSub(k, label, value)
