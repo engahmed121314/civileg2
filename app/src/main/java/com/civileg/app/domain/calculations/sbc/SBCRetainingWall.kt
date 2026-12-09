@@ -37,12 +37,11 @@ class SBCRetainingWall : RetainingWallDesign {
         private const val LF_LIVE = 1.7        // SBC 304 Table 5.3.1 eq (5.3.1b)
         private const val LF_LATERAL = 1.6     // §9.2 — ضغط الأرض
 
-        // ── SBC 304 الغطاء الخرساني (§4 — أكثر تحفظاً من ACI) ──
-        private const val COVER_EARTH = 75.0       // mm — تلامس التربة
-        private const val COVER_INTERIOR = 40.0    // mm — داخلية
-        private const val COVER_EXTERIOR = 50.0    // mm — خارجية
-        private const val COVER_SEVERE = 65.0      // mm — شديد التآكل
-        private const val COVER_COASTAL = 75.0     // mm — مناطق ساحلية
+        // ── SBC 304 الغطاء الخرساني: جدول 20.6.1.3.1، الصفحة المطبوعة 165 ──
+        // لا يوجد في الجدول صف للمناخ المالح ولا صف للتآكل الشديد، ولا تظهر فيه قيمة 65 على الإطلاق.
+        private const val COVER_EARTH = 75.0       // mm — مصبوب على التربة أو ملامس لها دائمًا (الصف الأول)
+        private const val COVER_INTERIOR = 40.0    // mm — غير معرّض: صف الحوائط يعطي 20 لأقطار 36 وأقل، و40 لأقطار 40 و50
+        private const val COVER_EXTERIOR = 50.0    // mm — معرّض للجو، أسياخ 18 إلى 50
 
         // ── معاملات أمان الاستقرار ──
         // ملاحظة: SBC 304 كود خرسانة ولا يحدد معاملات اتزان الحوائط؛ القيم حسب المراجع
@@ -283,7 +282,7 @@ class SBCRetainingWall : RetainingWallDesign {
             "SBC 304 جدول 5.3.1 (ص 32): \u03B3D=${LF_DEAD}, \u03B3L=${LF_LIVE}, \u03B3Lat=${LF_LATERAL}",
             "f'c = 0.8\u00D7fcu = ${"%.0f".format(fc)} MPa",
             "Ka = ${"%.3f".format(Ka)} (Rankine)",
-            "Cover = ${COVER_EARTH}mm (تلامس التربة — SBC §4)",
+            "Cover = ${COVER_EARTH}mm (تلامس التربة — SBC 304-CR-18 جدول 20.6.1.3.1، ص 165)",
             "Min \u03C1 = ${MIN_STEEL_RATIO} (مناخ حار — متانة)",
             "FS_OT ≥ ${otLimit}, FS_Slide ≥ ${slideLimit} (${soilLabel}; geotechnical practice values, not code values)"
         )
@@ -299,8 +298,9 @@ class SBCRetainingWall : RetainingWallDesign {
             notes.add("SBC 304 §18: ضع في الاعتبار زيادة ضغط الأرض الزلزالي (0.5\u00D7Ka) في المناطق الزلزالية")
         }
 
-        // SBC 304 §4: اعتبارات البيئة المالحة
-        notes.add("بيئة مالحة: غطاء ${COVER_EXTERIOR}mm خارجي / ${COVER_COASTAL}mm ساحلي")
+        // الغطاء الخارجي: صف التعرض للجو في جدول 20.6.1.3.1 (ص 165)، وليس صفًا لمناخ مالح — الجدول لا يحتوي على واحد.
+        // التطبيق لا يسأل عن درجة التعرض، فالقيمة المختارة هي صف التعرض للجو لأسياخ 18 إلى 50.
+        notes.add("غطاء خارجي ${COVER_EXTERIOR}mm: صف التعرض للجو، أسياخ 18 إلى 50 (SBC 304-CR-18 جدول 20.6.1.3.1، ص 165) — التطبيق لا يسأل عن درجة التعرض")
 
         return RetainingWallResult(
             isSafe = isSafe,

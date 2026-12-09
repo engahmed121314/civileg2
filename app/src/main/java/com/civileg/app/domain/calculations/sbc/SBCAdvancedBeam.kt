@@ -37,8 +37,14 @@ class SBCAdvancedBeam {
         private const val PHI_FLEXURE = 0.9        // معامل الاختزال للانحناء - SBC 304 §9.3
         private const val PHI_SHEAR = 0.75         // معامل الاختزال للقص - SBC 304 §21.2
         private const val LAMBDA = 1.0             // عامل الوزن للخرسانة العادية - SBC 304 §19.2.4
-        private const val SBC_COVER_NORMAL = 40.0  // mm - الغطاء العادي - SBC 304 §7.7
-        private const val SBC_COVER_CORROSIVE = 50.0 // mm - غطاء البيئة المالحة (الساحلية)
+        // Cover, from SBC 304-CR-18 Table 20.6.1.3.1 (printed 165). Neither number changes here: what changes is
+        // the condition each one names, because neither was ever a salinity value.
+        //   40 mm - not exposed to weather or in contact with ground, beams, columns, pedestals, tension ties.
+        //   50 mm - exposed to weather or in contact with ground, Dia 18 through Dia 50 bars. The same exposure
+        //           gives 40 mm for Dia 16 bar and smaller, a distinction this constant does not make.
+        // The flag that picks between them is an exposure flag: isCorrosiveEnvironment selects the exposed row.
+        private const val SBC_COVER_NORMAL = 40.0  // mm - not exposed to weather (Table 20.6.1.3.1, printed 165)
+        private const val SBC_COVER_CORROSIVE = 50.0 // mm - exposed to weather, Dia 18 to Dia 50 (Table 20.6.1.3.1, printed 165)
         private const val SBC_LONG_TERM_MULTIPLIER = 2.5  // معامل الانحراف طويل المدى للمناخ الحار
         private const val EPSILON_CU = 0.003       // إجهاد الخرسانة الأقصى - SBC 304 §22.2.2.1
         private const val EC_COEFFICIENT = 4700.0  // معامل مرونة الخرسانة - SBC 304 §19.2.2.1
@@ -123,7 +129,12 @@ class SBCAdvancedBeam {
         // === تحديد الغطاء الخرساني حسب البيئة ===
         // البيئة التآكلية (كما السواحل) معلمة مستقلة عن نوع مجموعة التحميل
         val cover = if (isCorrosiveEnvironment) SBC_COVER_CORROSIVE else SBC_COVER_NORMAL
-        codeNotes.add("Concrete cover: ${cover.toInt()}mm ${if (isCorrosiveEnvironment) "(SBC 304 §7.7 - corrosive/coastal)" else "(SBC 304 §7.7 - normal)"}")
+        // The note prints on the page, so it names the row the cover came from. §7.7 is not where this table lives,
+        // and "corrosive/coastal" is not a condition the table has.
+        codeNotes.add(
+            "Concrete cover: ${cover.toInt()}mm (SBC 304-CR-18 Table 20.6.1.3.1, printed 165: " +
+                if (isCorrosiveEnvironment) "exposed to weather, Dia 18 to Dia 50)" else "not exposed to weather)"
+        )
 
         // === حساب معاملات التحميل حسب SBC 304 (يتبع ACI 5.3) ===
         val totalFactor = loadCombination.getFactorForCode(DesignCode.SBC)
