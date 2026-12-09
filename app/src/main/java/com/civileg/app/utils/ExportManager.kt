@@ -62,7 +62,7 @@ class ExportManager(private val context: Context) {
         outputPath: String,
         onComplete: (File?) -> Unit
     ) {
-        val exporter = DxfExporter()
+        val exporter = DxfExporter.forExport(context)
         exporter.exportDxf(drawing, outputPath)?.let { file ->
             ExportUtils.openFile(context, file, "application/dxf")
             onComplete(file)
@@ -114,7 +114,7 @@ class ExportManager(private val context: Context) {
         )
 
         val dxfFile = drawing?.let {
-            DxfExporter().exportDxf(it, File(outputDir, "$baseName.dxf").absolutePath)
+            DxfExporter.forExport(context).exportDxf(it, File(outputDir, "$baseName.dxf").absolutePath)
         }
 
         if (openPdfOnComplete && pdfFile != null) {

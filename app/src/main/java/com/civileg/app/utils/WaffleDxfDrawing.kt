@@ -219,7 +219,6 @@ object WaffleDxfDrawing {
             contentHeight = hTotal,
             title = "WAFFLE SLAB REVIEW SHEET",
             subtitle = "Lx ${f0(lx)} x Ly ${f0(ly)} mm",
-            scaleText = "AS SHOWN",
             extraBottom = extra
         )
         var ny0 = -th * 2.0
