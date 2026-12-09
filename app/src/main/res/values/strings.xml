@@ -3889,4 +3889,12 @@
     <string name="beam_stirrup_branches">%1$d branches</string>
     <string name="steel_anchor_bolt_dia">Bolt diameter (mm)</string>
     <string name="steel_anchor_hole_dia">Hole diameter (mm)</string>
+    <!-- Safety card vocabulary, settled once. A check that did not run prints its reason and no numbers; the stair
+         case-model sentences are the ones that reach that row, so their Arabic twins live beside the check names. -->
+    <string name="chk_reason_st_model_implemented">Implemented analysis model for this stair case</string>
+    <string name="chk_reason_st_no_support">No support condition is declared: the flight is analysed simply supported (M = wL²/8) and no restraint is credited, so this is the conservative design for the span moment</string>
+    <string name="chk_reason_st_no_restraint_designed">No restraint is credited: each flight is analysed simply supported (M = wL²/8) and the landing slab is designed on its own</string>
+    <string name="chk_reason_st_no_restraint_not_designed">No restraint is credited: each flight is analysed simply supported (M = wL²/8); the landing slab is not designed in this lane</string>
+    <string name="chk_reason_st_continuity_refused">The support is declared continuous over the landing, and no continuous-flight analysis model is implemented: the hogging moment at the landing is not computed, so the top steel over the landing is not designed. Declaring the stair simply supported gives the conservative flight design, but no landing top steel either: the landing\'s top reinforcement must be designed separately, outside this page, because neither analysis on this page produces it.</string>
+    <string name="chk_reason_st_no_model_for">No implemented analysis model for</string>
 </resources>

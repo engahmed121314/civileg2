@@ -4,6 +4,7 @@ import com.civileg.app.domain.SafetyCheckItem
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabInput
 import com.civileg.app.domain.calculations.ecp.ECPWaffleSlabDesign
+import com.civileg.app.ui.compose.components.checkNumbers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -123,10 +124,12 @@ class WaffleHandNumbersTest {
         assertNull(defaults.safetyChecks.firstOrNull { it.name.startsWith("Rib Y: shear") })
 
         // Utilization rows carry no unit and a limit of 1.0, and used to print one decimal of both sides, so the
-        // 99.1 percent that made the row meaningful came out as "1.0 / 1.0". The text keeps the value now.
-        assertEquals("99.1% / 100%", WaffleSlabDesign.checkRowText(0.9911, 1.0, ""))
-        assertEquals("300.0 / 250.0 mm", WaffleSlabDesign.checkRowText(300.0, 250.0, "mm"))
-        assertEquals("71.4 / 41.0 kN.m", WaffleSlabDesign.checkRowText(71.35, 41.03, "kN.m"))
+        // 99.1 percent that made the row meaningful came out as "1.0 / 1.0". The text keeps the value now, and the
+        // pair is formatted in one place for every page (the safety card's row model), so a dimensional row carries
+        // the card's two decimals instead of the waffle page's old one.
+        assertEquals("\u206699.1% / 100%\u2069", checkNumbers(0.9911, 1.0, "", percent = true))
+        assertEquals("\u2066300.00 / 250.00 mm\u2069", checkNumbers(300.0, 250.0, "mm"))
+        assertEquals("\u206671.35 / 41.03 kN.m\u2069", checkNumbers(71.35, 41.03, "kN.m"))
 
         // With a 250 mm rib the gate opens, and the shear row exists for the rib that has a capacity:
         // wu = 1.4 (3.0 + 25 x 0.300 = 7.50) + 1.6 x 3.0 = 19.50 kN/m2; w = 19.50 x 0.2370 x 0.6 = 2.7722 kN/m;
@@ -139,7 +142,7 @@ class WaffleHandNumbersTest {
         assertTrue(shear.passed)
         // The gate row disappears when the gate is open; it is a row about the gate, not about the rib.
         assertNull(open.safetyChecks.firstOrNull { it.name.startsWith("Rib shear: concrete-only") })
-        assertEquals("44.2% / 100%", WaffleSlabDesign.checkRowText(shear.calculated, shear.limit, ""))
+        assertEquals("\u206644.2% / 100%\u2069", checkNumbers(shear.calculated, shear.limit, "", percent = true))
     }
 
     @Test

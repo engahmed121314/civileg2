@@ -54,7 +54,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
-import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
@@ -615,17 +614,14 @@ item {
                     // report cannot disagree about what was checked. The notice above prints the same sentence until
                     // its removal is rendered and reviewed.
                     item {
-                        SafetyCheckListRows(
-                            res.safetyChecks.map {
-                                SafetyCheckRow(localizedCheckName(it.name), String.format("%.1f / %.1f %s", it.calculated, it.limit, it.unit), it.passed, it.informational)
-                            } + listOfNotNull(
+                        SafetyChecksCard(
+                            title = stringResource(R.string.safety_checks),
+                            // Every check the engine produced, in its order, plus the result-level item it could not
+                            // assess. A row that did not run prints the reason and no numbers, so a check that was
+                            // left out can never read as a pass.
+                            rows = res.safetyChecks.map { it.cardRow() } + listOfNotNull(
                                 res.notAssessedReason?.let {
-                                    SafetyCheckRow(
-                                        name = stringResource(R.string.check_not_assessed),
-                                        detail = it,
-                                        isSafe = false,
-                                        notAssessed = true
-                                    )
+                                    verdictRow(stringResource(R.string.check_not_assessed), it, CheckRowState.DID_NOT_RUN)
                                 }
                             )
                         )
