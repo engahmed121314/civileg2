@@ -423,7 +423,7 @@ class EngineeringDetailExpansionTest {
     }
 
     @Test
-    fun `footing engines reject moments together with an entered service load`() {
+    fun `footing engines reject a typed moment with no service moment beside it`() {
         for (code in listOf(DesignCode.ECP, DesignCode.ACI, DesignCode.SBC)) {
             val e = org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
                 com.civileg.app.domain.calculations.CalculationFactory.getFootingDesign(code).designIsolatedFooting(
@@ -432,7 +432,22 @@ class EngineeringDetailExpansionTest {
                     loadCombination = com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, serviceAxialLoad = 800.0
                 )
             }
-            assertTrue("$code: ${e.message}", e.message!!.contains("Moments are not supported"))
+            assertTrue("$code: ${e.message}", e.message!!.contains("needs the service moment typed beside it"))
+        }
+    }
+
+    @Test
+    fun `footing engines reject a service moment with no factored moment`() {
+        for (code in listOf(DesignCode.ECP, DesignCode.ACI, DesignCode.SBC)) {
+            val e = org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+                com.civileg.app.domain.calculations.CalculationFactory.getFootingDesign(code).designIsolatedFooting(
+                    fcu = 25.0, fy = 360.0, columnWidth = 300.0, columnDepth = 500.0, axialLoad = 1200.0,
+                    momentX = 0.0, momentY = 0.0, soilBearingCapacity = 150.0, footingDepth = 600.0,
+                    loadCombination = com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE,
+                    serviceAxialLoad = 800.0, serviceMomentX = 100.0, serviceMomentY = 0.0
+                )
+            }
+            assertTrue("$code: ${e.message}", e.message!!.contains("no factored moment to design for"))
         }
     }
 

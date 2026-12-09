@@ -29,10 +29,17 @@ interface FootingDesign {
         /**
          * Unfactored (service) column load in kN. It is not derived from [axialLoad] by dividing by a load factor: the
          * averaged factor assumes dead equals live, and a footing sized on it is off by a few per cent either way (see
-         * [com.civileg.app.domain.entities.FootingLoadInput]). The caller passes the entered dead and live loads through the
-         * resolver and hands both numbers here.
+         * [com.civileg.app.domain.entities.FootingLoadInput]). This function takes no dead and live loads, so the
+         * resolver's dead-and-live route is not available to it: the caller hands the service load it holds.
          */
-        serviceAxialLoad: Double? = null
+        serviceAxialLoad: Double? = null,
+        /**
+         * Unfactored (service) moments in kN.m, about the two axes. Required when [momentX] or [momentY] is non-zero,
+         * and refused when both factored moments are zero. Not derived from the factored moments: a moment's
+         * service-to-factored ratio is the moment's own load mix, and the axial load's mix is not a stand-in for it.
+         */
+        serviceMomentX: Double? = null,
+        serviceMomentY: Double? = null
     ): FootingDesignResult
 
     /**

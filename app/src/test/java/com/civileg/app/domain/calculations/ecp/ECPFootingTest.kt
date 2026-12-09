@@ -33,11 +33,15 @@ class ECPFootingTest {
         mx: Double = 0.0,
         my: Double = 0.0,
         sbc: Double = 200.0,
-        depth: Double = 400.0
+        depth: Double = 400.0,
+        serviceMx: Double? = null,
+        serviceMy: Double? = null
     ) = footing.designIsolatedFooting(
         fcu, fy, colW, colD, axial, mx, my, sbc, depth,
         LoadCombination.DEAD_LIVE, BoundaryConstraints(),
-        axial / 1.5  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
+        axial / 1.5,  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
+        serviceMx,
+        serviceMy
     )
 
     // ═══════════════════════════════════════════════════════════════
@@ -74,7 +78,9 @@ class ECPFootingTest {
 
     @Test
     fun `designIsolatedFooting_withMoment_producesResult`() {
-        val result = designIsolated(mx = 50.0, my = 30.0)
+        // The service moments the old derivation produced for this case (50/1.5 and 30/1.5), typed so the test states
+        // its input rather than the engine inventing one.
+        val result = designIsolated(mx = 50.0, my = 30.0, serviceMx = 50.0 / 1.5, serviceMy = 30.0 / 1.5)
         assertTrue("Should handle moments", result.requiredWidth > 0)
     }
 

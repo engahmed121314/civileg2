@@ -31,7 +31,9 @@ class ACIFooting : FootingDesign {
         footingDepth: Double,
         loadCombination: LoadCombination,
         constraints: BoundaryConstraints,
-        serviceAxialLoad: Double?
+        serviceAxialLoad: Double?,
+        serviceMomentX: Double?,
+        serviceMomentY: Double?
     ): FootingDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -40,12 +42,23 @@ class ACIFooting : FootingDesign {
         InputGuard.positive("soilBearingCapacity", soilBearingCapacity)
         InputGuard.positive("footingDepth", footingDepth)
 
-        // Moments cannot be combined with an entered service load. The entered dead and live give a ratio that is
-        // grounded for the axial load and ungrounded for the moment: nobody entered the moment's load mix, so scaling
-        // the moment by the load's ratio is an assumption wearing a conversion's clothes. Refused rather than
-        // approximated, because a plausible moment is worse than a missing one.
-        require(serviceAxialLoad == null || (momentX == 0.0 && momentY == 0.0)) {
-            "Moments are not supported together with an entered service load: the service and factored moment components are not available, and dividing by a load factor is not a grounded conversion."
+        // The moment's service value is an input, not a conversion. A moment is a quantity like the axial load: the
+        // ratio between its factored and service values is the moment's own load mix, which nobody enters, and the
+        // axial load's mix is not a stand-in for it. So a typed moment needs its service moment beside it, used as
+        // typed. This function takes no dead and live loads, so the resolver's dead-and-live route is not available
+        // here and the typed pair is the only entry shape; these two guards are what stop a moment being scaled by the
+        // axial ratio.
+        val momentsTyped = momentX != 0.0 || momentY != 0.0
+        val serviceMomentsTyped = serviceMomentX != null || serviceMomentY != null
+        require(!momentsTyped || (serviceMomentX != null && serviceMomentY != null)) {
+            "serviceMomentX / serviceMomentY: a typed moment of ${"%.1f".format(momentX)} / ${"%.1f".format(momentY)} kN.m " +
+                "needs the service moment typed beside it. The app does not recover a service moment by dividing the " +
+                "factored one by a load factor: that factor is the axial load's dead-to-live mix and says nothing " +
+                "about the moment's."
+        }
+        require(!serviceMomentsTyped || momentsTyped) {
+            "momentX / momentY: a service moment was typed with no factored moment to design for. Enter the factored " +
+                "moment beside it, or enter neither."
         }
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
@@ -55,18 +68,19 @@ class ACIFooting : FootingDesign {
             warnings.add("ACI 318: Minimum footing thickness is 300mm")
         }
 
-        // Loads. The factored and service pair comes from the entered dead and live loads, or from a typed
-        // pair; neither is divided by a load factor, because an averaged factor assumes dead equals live.
+        // Loads. The factored and service pair is typed: this function takes no dead and live loads, so the resolver
+        // has one route here. Neither number is divided by a load factor, because an averaged factor assumes dead
+        // equals live.
         val loads = FootingLoadInput.resolve(
             code = DesignCode.ACI,
             factoredKn = axialLoad,
             serviceKn = serviceAxialLoad
         )
         val P_service = loads.serviceKn
-        // Service moments scale with the service-to-factored ratio of the load that was entered or formed.
-        val momentScale = loads.serviceKn / loads.factoredKn
-        val Mx_service = momentX * momentScale
-        val My_service = momentY * momentScale
+        // Used as typed: the guards above refuse a moment without its service moment, so neither of these can fall
+        // back to a scaled factored moment.
+        val Mx_service = serviceMomentX ?: 0.0
+        val My_service = serviceMomentY ?: 0.0
 
         // 3. حساب المساحة المطلوبة
         val t_m = footingDepth / 1000.0

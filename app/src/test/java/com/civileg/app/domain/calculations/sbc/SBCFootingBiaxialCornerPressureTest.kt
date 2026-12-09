@@ -12,7 +12,9 @@ import org.junit.Test
  *
  * Hand calculation (factored inputs axial=1500 kN, Mx=My=150 kN.m, SBC=200 kPa, t=500 mm,
  * column 400x400, SBC DEAD_LIVE average factor 1.55, SBC 304-CR-2018 Table 5.3.1):
- *   P_service = 1500/1.55 = 967.742 kN; M_service = 96.774 kN.m
+ *   P_service = 967.742 kN and M_service = 96.774 kN.m are typed. The old derivation divided 1500 and 150 by the
+ *   averaged factor 1.55 and produced these same two numbers, so the expected pressure below does not move; what
+ *   changes is that the test now states its service inputs instead of the engine inventing them.
  *   netSBC = 200 - 25*0.5 = 187.5 kPa; area = 967.742*1.1/187.5 = 5.6774 m2
  *   side = 2382.8 mm -> rounded 2400 mm; A = 5.76 m2; q_avg = 168.011 kPa
  *   e = 96.774/967.742 = 0.1 m; 6e/B = 6*0.1/2.4 = 0.25 (both axes)
@@ -27,7 +29,10 @@ class SBCFootingBiaxialCornerPressureTest {
     fun biaxialCornerPressureSumsBothEccentricities() {
         val r = footing.designIsolatedFooting(
             25.0, 400.0, 400.0, 400.0, 1500.0, 150.0, 150.0, 200.0, 500.0,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints(), null
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(),
+            1500.0 / 1.55,  // the service load the old derivation produced for this case, typed so the test states its input
+            150.0 / 1.55,   // and the service moment the old derivation produced, typed for the same reason
+            150.0 / 1.55
         )
         assertEquals(252.02, r.maxSoilPressure, 0.05)
     }

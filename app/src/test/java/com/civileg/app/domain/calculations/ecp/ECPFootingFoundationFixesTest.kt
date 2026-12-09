@@ -10,19 +10,27 @@ import org.junit.Test
 class ECPFootingFoundationFixesTest {
     private val footing = ECPFooting()
 
-    private fun design(axial: Double = 1500.0, mx: Double = 0.0, my: Double = 0.0, sbc: Double = 200.0, depth: Double = 500.0) =
+    private fun design(
+        axial: Double = 1500.0, mx: Double = 0.0, my: Double = 0.0, sbc: Double = 200.0, depth: Double = 500.0,
+        serviceMx: Double? = null, serviceMy: Double? = null
+    ) =
         footing.designIsolatedFooting(
             25.0, 360.0, 400.0, 400.0, axial, mx, my, sbc, depth,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(),
-            axial / 1.5  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
+            axial / 1.5,  // the service load the old derivation produced for this case, typed so the test states its input rather than the engine inventing one
+            serviceMx,
+            serviceMy
         )
 
     @Test
     fun biaxialMomentAddsBothEccentricities() {
-        val r = design(mx = 150.0, my = 150.0)
-        val factor = LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
-        val p = 1500.0 / factor
-        val e = 150.0 / factor / p
+        val r = design(mx = 150.0, my = 150.0, serviceMx = 150.0 / 1.5, serviceMy = 150.0 / 1.5)
+        // Typed, not divided. The old derivation divided 1500.0 and 150.0 by the averaged ECP factor 1.5 and produced
+        // exactly these two numbers, so the expected pressure below does not move - but it is built from the typed pair
+        // now instead of from the factor, because a fixture that divides by the factor under test cannot tell the fix
+        // from the defect. Old averaged result: P = 1000.0 kN, M = 100.0 kN.m, e = 0.1 m.
+        val p = 1000.0
+        val e = 100.0 / p
         val b = r.requiredWidth / 1000.0
         val l = r.requiredLength / 1000.0
         val qAvg = p / (b * l)
@@ -32,7 +40,7 @@ class ECPFootingFoundationFixesTest {
 
     @Test
     fun footingGrowsUntilEdgePressureWithinAllowable() {
-        val r = design(mx = 200.0, my = 200.0)
+        val r = design(mx = 200.0, my = 200.0, serviceMx = 200.0 / 1.5, serviceMy = 200.0 / 1.5)
         assertTrue("edge pressure ${r.maxSoilPressure} must not exceed 200 kPa", r.maxSoilPressure <= 200.0 + 1e-6)
     }
 
