@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.base.SlabDeflectionNotes
 import com.civileg.app.domain.calculations.beam.BeamBarLayout
 import com.civileg.app.domain.entities.BarBondClass
 import com.civileg.app.domain.calculations.base.HordiSlabDesign
@@ -238,11 +239,21 @@ class ACIJoistSlab : HordiSlabDesign {
         val servNotes = mutableListOf<String>()
         val servWarnings = mutableListOf<String>()
         if (!serv.evaluated) {
-            servWarnings.add("Deflection check needs the support condition and loading: " + serv.summary)
+            servWarnings.add(SlabDeflectionNotes.aciNotCalculated(
+                "deflection not calculated: " + serv.summary,
+                missingInput = "the support condition and loading"
+            ).text)
         } else if (!serv.safe) {
-            servWarnings.add("Deflection deemed-to-satisfy FAILED: " + serv.summary + " — increase depth or satisfy ACI 318M-14 9.3.2 calculated deflection limits")
+            // The deemed-to-satisfy table not covering the member is not a failed deflection: the deflection itself has to be calculated.
+            servWarnings.add(SlabDeflectionNotes.aciNotCalculated(
+                "deemed-to-satisfy table does not cover this member (" + serv.summary + "), so the deflection is not calculated; increase the depth or calculate the deflection",
+                missingInput = "the calculated deflection"
+            ).text)
         } else {
-            servNotes.add("Deflection deemed-to-satisfy PASS: " + serv.summary)
+            servNotes.add(SlabDeflectionNotes.aciExempt(
+                "deflection calculation exempt by the deemed-to-satisfy table",
+                exemptedBy = serv.summary
+            ).text)
         }
 
         val isSafe = isGeometrySafe && coverOk && toppingOk && bondOk && asProvided >= astRequired && isFlexureSafe && isShearSafe && serv.assessed && serv.safe

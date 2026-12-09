@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.BarBondClass
 import com.civileg.app.domain.calculations.base.HordiSlabDesign
 import com.civileg.app.domain.calculations.base.HordiDeemedToSatisfy
+import com.civileg.app.domain.calculations.base.SlabDeflectionNotes
 import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability
 import com.civileg.app.domain.entities.LoadCombination
@@ -248,15 +249,25 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         val serv = HordiDeemedToSatisfy.ecp(span, totalThickness, fy, supportCondition, loadingApplicability, ribWidth, ribSpacing)
         if (!serv.assessed) {
             // Unknown exemption conditions can never be SAFE: INCOMPLETE until declared/computed.
-            val w = "Enter the inputs for the deflection check: ${serv.summary}"
+            val w = SlabDeflectionNotes.ecpNotCalculated(
+                "deflection not calculated: ${serv.summary}",
+                missingInput = "the support condition and loading"
+            ).text
             warnH(warnList, w)
             missingInputWarnings.add(w)
         } else if (!serv.safe) {
-            val w = "Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or verify by detailed deflection calculation (§4-4-9)"
+            // The table not covering the member is not a failed deflection: it means the deflection itself has to be calculated.
+            val w = SlabDeflectionNotes.ecpNotCalculated(
+                "deemed-to-satisfy table does not cover this member (${serv.summary}), so the deflection is not calculated; verify it by detailed calculation to ECP 203/2025 4-3-1-1 and check it against the limits of 4-3-1-2",
+                missingInput = "the calculated deflection"
+            ).text
             warnH(warnList, w)
             failedCheckReasons.add(w)
         } else {
-            codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
+            codeNotes.add(SlabDeflectionNotes.ecpExempt(
+                "deflection calculation exempt by the deemed-to-satisfy table",
+                exemptedBy = serv.summary
+            ).text)
         }
 
         // isSafe answers one question: did every check that RAN pass? A deflection check that ran and failed

@@ -87,16 +87,16 @@ object HordiDeemedToSatisfy {
      * (Table 4-10 note هـ, applied on the lead's ruling that a hordi rib is a T-section). The summary shows the base and adjusted limits. */
     fun ecp(spanMm: Double, totalThicknessMm: Double, fy: Double, cond: SlabSupportCondition, loading: DeflectionLoadingApplicability,
             webWidthMm: Double = Double.NaN, flangeWidthMm: Double = Double.NaN): DeemedToSatisfy {
-        gate(cond, loading, "ECP Table 4-10 notes ج/د")?.let { return DeemedToSatisfy(false, true, it) }
+        gate(cond, loading, "ECP Table 4-1 notes ج/د")?.let { return DeemedToSatisfy(false, true, it) }
         val spanCapMm = if (cond == SlabSupportCondition.CANTILEVER) 2000.0 else 6000.0
         if (spanMm > spanCapMm) {
             return DeemedToSatisfy(false, true,
-                "span ${(spanMm / 1000).toInt()} m exceeds Table 4-10 applicability (${(spanCapMm / 1000).toInt()} m) — detailed deflection calculation required; this check does not perform it")
+                "span ${(spanMm / 1000).toInt()} m exceeds Table 4-1 applicability (${(spanCapMm / 1000).toInt()} m) — detailed deflection calculation required; this check does not perform it")
         }
         if (fy > 500.0) {
             // ECP 203-2025 note (b): above fy 500 the table does not apply, deflection must be computed.
             return DeemedToSatisfy(false, true,
-                "fy ${fy.toInt()} N/mm² exceeds 500: Table 4-10 does not apply (ECP 203-2025, note ب); detailed deflection calculation required; serviceabilityAssessed=false")
+                "fy ${fy.toInt()} N/mm² exceeds 500: Table 4-1 does not apply (note ب); detailed deflection calculation required; serviceabilityAssessed=false")
         }
         val base = when (cond) {
             SlabSupportCondition.SIMPLY_SUPPORTED -> 20.0
@@ -112,9 +112,9 @@ object HordiDeemedToSatisfy {
         val delta = if (tSection) ecpTSectionDelta(webWidthMm, flangeWidthMm) else 1.0
         val limit = baseLimit * delta
         val ratio = spanMm / totalThicknessMm
-        val deltaNote = if (tSection) "; T-section: base limit ${String.format("%.2f", baseLimit)} x delta ${String.format("%.3f", delta)} (Fig 4-32, b/B = ${String.format("%.3f", webWidthMm / flangeWidthMm)}, per Table 4-10 note هـ) = adjusted limit ${String.format("%.2f", limit)}" else ""
+        val deltaNote = if (tSection) "; T-section: base limit ${String.format("%.2f", baseLimit)} x delta ${String.format("%.3f", delta)} (Fig 4-32, b/B = ${String.format("%.3f", webWidthMm / flangeWidthMm)}, per Table 4-1 note هـ) = adjusted limit ${String.format("%.2f", limit)}" else ""
         return DeemedToSatisfy(true, ratio <= limit,
-            "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.2f", limit)} (declared normalweight concrete; ECP 203-2025 Table 4-10 ribbed slabs, ${label(cond)}, values divided by Eq. 4-81 factor ${String.format("%.3f", factor)}$deltaNote)")
+            "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.2f", limit)} (declared normalweight concrete; ECP 203 Table 4-1 ribbed slabs, ${label(cond)}, values divided by Eq. 4-81 factor ${String.format("%.3f", factor)}$deltaNote)")
     }
 
     /** ACI 318M-14 §9.3.1.1 + Table 9.3.1.1 (minimum depth of nonprestressed
@@ -205,20 +205,20 @@ object SolidSlabDeemedToSatisfy {
     fun ecp(clearSpanMm: Double, thicknessMm: Double, fy: Double, cond: SlabSupportCondition,
             loading: DeflectionLoadingApplicability): DeemedToSatisfy {
         if (cond == SlabSupportCondition.UNSPECIFIED) {
-            return DeemedToSatisfy(false, true, "support condition not declared — Table 4-10 row not presumed; select the actual support system (ECP 203-2025 4-3-1-3-4)")
+            return DeemedToSatisfy(false, true, "support condition not declared — Table 4-1 row not presumed; select the actual support system (4-3-1-3-1)")
         }
         if (loading == DeflectionLoadingApplicability.UNDECLARED) {
-            return DeemedToSatisfy(false, true, "ordinary-loading / no-damage-sensitive-elements applicability not declared (Table 4-10 notes ج/د) — waiver not performed")
+            return DeemedToSatisfy(false, true, "ordinary-loading / no-damage-sensitive-elements applicability not declared (Table 4-1 notes ج/د) — waiver not performed")
         }
         if (loading == DeflectionLoadingApplicability.SENSITIVE_OR_IRREGULAR) {
-            return DeemedToSatisfy(false, true, "Table 4-10 inapplicable to deflection-sensitive or irregular loading (notes ج/د) — detailed deflection calculation required")
+            return DeemedToSatisfy(false, true, "Table 4-1 inapplicable to deflection-sensitive or irregular loading (notes ج/د) — detailed deflection calculation required")
         }
         val spanCapMm = if (cond == SlabSupportCondition.CANTILEVER) 2000.0 else 6000.0
         if (clearSpanMm > spanCapMm) {
-            return DeemedToSatisfy(false, true, "clear span ${"%.0f".format(java.util.Locale.US, clearSpanMm)} mm exceeds Table 4-10 applicability (${"%.0f".format(java.util.Locale.US, spanCapMm)} mm, note د) — detailed deflection calculation required")
+            return DeemedToSatisfy(false, true, "clear span ${"%.0f".format(java.util.Locale.US, clearSpanMm)} mm exceeds Table 4-1 applicability (${"%.0f".format(java.util.Locale.US, spanCapMm)} mm, note د) — detailed deflection calculation required")
         }
         if (fy > 500.0) {
-            return DeemedToSatisfy(false, true, "fy ${"%.0f".format(java.util.Locale.US, fy)} N/mm² exceeds 500: Table 4-10 does not apply (note ب) — detailed deflection calculation required")
+            return DeemedToSatisfy(false, true, "fy ${"%.0f".format(java.util.Locale.US, fy)} N/mm² exceeds 500: Table 4-1 does not apply (note ب) — detailed deflection calculation required")
         }
         val base = table410Base(cond) ?: return DeemedToSatisfy(false, true, "unreachable: gated above")
         val factor = 0.40 + fy / 700.0
@@ -226,6 +226,6 @@ object SolidSlabDeemedToSatisfy {
         val ratio = clearSpanMm / thicknessMm
         return DeemedToSatisfy(true, ratio <= limit,
             "clear span/t = ${"%.2f".format(java.util.Locale.US, ratio)} vs limit ${"%.2f".format(java.util.Locale.US, limit)} " +
-                "(ECP 203-2025 Table 4-10 solid slabs, ${label(cond)}, ${"%.0f".format(java.util.Locale.US, base)} divided by Eq 4-81 factor ${"%.4f".format(java.util.Locale.US, factor)})")
+                "(ECP 203 Table 4-1 solid slabs, ${label(cond)}, ${"%.0f".format(java.util.Locale.US, base)} divided by Eq 4-81 factor ${"%.4f".format(java.util.Locale.US, factor)})")
     }
 }

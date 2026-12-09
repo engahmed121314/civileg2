@@ -1,6 +1,9 @@
 package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.base.DeflectionNoteState
+import com.civileg.app.domain.calculations.base.SbcDeflectionMember
+import com.civileg.app.domain.calculations.base.SlabDeflectionNotes
 import com.civileg.app.domain.calculations.slab.SbcSolidSlab
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.entities.*
@@ -146,12 +149,22 @@ internal object SBCSlabCommon {
         return max(ld, 300.0)
     }
 
-    fun deflectionResult(assessed: Boolean, h: Double, hMin: Double, text: String): DeflectionCheckResult = DeflectionCheckResult(
-        ratio = if (hMin > 0.0) h / hMin else 0.0,
-        isSafe = true,
-        message = (if (assessed) "Deflection check exempt: " else "NOT ASSESSED, deflection calculation (24.2) required: ") + text,
-        recommendation = if (assessed) "" else "Increase the thickness to at least ${f(hMin, 0)} mm or calculate the deflection per 24.2"
-    )
+    /** [assessed] means the member was exempted by 9.3.1, not that a deflection was computed: the computed path is 24.2 and this engine does not run it. */
+    fun deflectionResult(assessed: Boolean, h: Double, hMin: Double, text: String): DeflectionCheckResult {
+        val note = if (assessed) SlabDeflectionNotes.sbcExempt(
+            "deflection calculation exempt", exemptedBy = text, member = SbcDeflectionMember.ONE_WAY_SLAB
+        ) else SlabDeflectionNotes.sbcNotCalculated(
+            text, missingInput = "the calculated deflection", member = SbcDeflectionMember.ONE_WAY_SLAB
+        )
+        val prefix = if (note.state == DeflectionNoteState.EXEMPT) "Deflection check exempt (SBC 304-CR-18 9.3.1): "
+        else "Deflection not calculated (SBC 304-CR-18 24.2): "
+        return DeflectionCheckResult(
+            ratio = if (hMin > 0.0) h / hMin else 0.0,
+            isSafe = true,
+            message = prefix + note.text,
+            recommendation = if (assessed) "" else "Increase the thickness to at least ${f(hMin, 0)} mm or calculate the deflection per 24.2"
+        )
+    }
 
     /** Builds the SlabDesignResult of the governing strip. [failures] decide isSafe.
      *  [warnings] and [failures] are pair lists: the page shows the Arabic side, the sheet and the PDF print [Warn.en],

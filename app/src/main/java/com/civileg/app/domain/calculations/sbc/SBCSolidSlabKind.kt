@@ -2,6 +2,8 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.base.SbcDeflectionMember
+import com.civileg.app.domain.calculations.base.SlabDeflectionNotes
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.sbc.SBCSlabCommon.f
 import com.civileg.app.domain.calculations.slab.SbcSolidSlab
@@ -70,7 +72,11 @@ internal object SBCSolidSlabKind {
         val hMin = SbcSolidSlab.hMinOneWaySimple(lxMm, fy)
         warn(warnings,
             "الترخيم: 24.2 غير منفَّذ؛ يُذكر الحد الأدنى للسمك من جدول 7.3.1.1 (${f(hMin, 0)} مم) وليس ترخيمًا",
-            "Deflection: 24.2 is not implemented; the Table 7.3.1.1 minimum thickness ${f(hMin, 0)} mm is reported, not a deflection")
+            SlabDeflectionNotes.sbcNotCalculated(
+                "deflection not calculated: the Table 7.3.1.1 minimum thickness ${f(hMin, 0)} mm is reported, which is a thickness limit and not a deflection",
+                missingInput = "the calculated deflection",
+                member = SbcDeflectionMember.ONE_WAY_SLAB
+            ).text)
         SBCSlabCommon.selfWeightWarning(dead, h)?.let { warnings.add(it) }
 
         val d = if (main.barDiameter > 0.0) h - cover - main.barDiameter / 2.0 else h - cover - 5.0
@@ -99,7 +105,11 @@ internal object SBCSolidSlabKind {
             ),
             deflectionCheck = DeflectionCheckResult(
                 isSafe = true,
-                message = "NOT ASSESSED, deflection calculation (24.2) required; Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm, provided ${f(h, 0)} mm",
+                message = SlabDeflectionNotes.sbcNotCalculated(
+                    "deflection not calculated; Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm, provided ${f(h, 0)} mm",
+                    missingInput = "the calculated deflection",
+                    member = SbcDeflectionMember.ONE_WAY_SLAB
+                ).text,
                 recommendation = "Calculate the deflection per 24.2 or increase the thickness to ${f(hMin, 0)} mm"
             ),
             punchingShearCheck = null,
