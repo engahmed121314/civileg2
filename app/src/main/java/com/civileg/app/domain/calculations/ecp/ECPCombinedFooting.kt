@@ -682,8 +682,9 @@ class ECPCombinedFooting {
 
     /**
      * Calculate minimum reinforcement area per ECP 203.
-     * For footings: As_min = max(0.225√fcu/fy, 1.1/fy, 0.15%/0.18% floor) * b * d (§4-2-1-2-ج Eq 4-9, printed 4-10)
-     * For beams: As_min = max(0.26 * fcu/fy, 0.0013) * b * d
+     * Both branches read [EcpMinSteel.ratioEq49]: ECP 203-2025 4-2-1-2-ج item 1, Eq 4-9 with the
+     * clause's percentage floors. The former beam branch, 0.26 * (fcu / fy), carried no square root
+     * and was not the same number as the footing branch at any fcu.
      *
      * @param b Width (mm)
      * @param d Effective depth (mm)
@@ -702,7 +703,7 @@ class ECPCombinedFooting {
         return if (isFooting) {
             ECPFooting.minFootingSteelRatio(fcu, fy) * b * d
         } else {
-            max(0.26 * (fcu / fy), 0.0013) * b * d
+            EcpMinSteel.ratioEq49(fcu, fy) * b * d
         }
     }
 
