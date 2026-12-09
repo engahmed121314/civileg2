@@ -121,14 +121,21 @@ fun CalculatorEngine.DesignSafetyCheck.cardRow(): CheckCardRow =
         CheckRowState.FAIL -> CheckCardRow.Ran(name, value, limit, unit, isSafe = false)
     }
 
-/** The same rule for the check lists the flat-slab and waffle-slab results carry. */
+/**
+ * The same rule for the check lists the flat-slab, waffle-slab, beam and quality-engineer results carry. A check the
+ * engine marked as one it could not form is a row that did not run, with the engine's reason and no numbers.
+ */
 fun SafetyCheckItem.cardRow(): CheckCardRow =
-    CheckCardRow.Ran(
-        name = name,
-        value = calculated,
-        limit = limit,
-        unit = unit,
-        isSafe = passed,
-        informational = informational,
-        percent = unit.isBlank()
-    )
+    if (notAssessed) {
+        CheckCardRow.DidNotRun(name, checkReasonText(reason.orEmpty()))
+    } else {
+        CheckCardRow.Ran(
+            name = name,
+            value = calculated,
+            limit = limit,
+            unit = unit,
+            isSafe = passed,
+            informational = informational,
+            percent = unit.isBlank()
+        )
+    }

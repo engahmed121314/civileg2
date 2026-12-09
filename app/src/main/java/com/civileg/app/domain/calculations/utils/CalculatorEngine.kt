@@ -2591,7 +2591,12 @@ class CalculatorEngine @Inject constructor(
                     serviceabilityAssessed = false,
                     warnings = waffleResult.warnings,
                     safetyChecks = waffleResult.safetyChecks.map {
-                        DesignSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, direction = it.direction)
+                        // The third state travels with the row: a check the waffle engine could not form is not a
+                        // verdict on the waffle page, so it is not one in the report either.
+                        DesignSafetyCheck(
+                            it.name, it.calculated, it.limit, it.unit, it.passed,
+                            notAssessed = it.notAssessed, reason = it.reason, direction = it.direction
+                        )
                     }
                 )
             }
