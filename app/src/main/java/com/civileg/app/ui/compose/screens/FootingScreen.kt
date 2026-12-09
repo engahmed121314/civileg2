@@ -533,7 +533,7 @@ fun FootingScreen(
                             ResultRow(stringResource(R.string.column_steel_weight), "${"%.2f".format(res.steelWeight)} kg")
                             SteelBasisNote(FootingSteelBasis.NOTE, R.string.footing_steel_basis)
                             ResultRow(stringResource(R.string.footing_allowable_pressure), "${"%.1f".format(res.allowablePressure)} kN/m²")
-                            ResultRow(stringResource(R.string.column_estimated_cost), "Unavailable (no price basis)")
+                            ResultRow(stringResource(R.string.column_estimated_cost), stringResource(R.string.column_cost_unavailable))
                             if (selectedType == CalculatorEngine.FootingType.COMBINED) {
                                 Spacer(Modifier.height(8.dp))
                                 AppText(
