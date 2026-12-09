@@ -78,11 +78,7 @@ fun FootingScreen(
     viewModel: FootingViewModel = hiltViewModel(),
     projectViewModel: ProjectViewModel = hiltViewModel(),
     projectId: Long = -1L,
-    onNavigateBack: () -> Unit = {},
-    onNavigateToStrap: () -> Unit = {},
-    onNavigateToPile: () -> Unit = {},
-    onNavigateToRaft: () -> Unit = {},
-    onNavigateToStrip: () -> Unit = {}
+    onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
@@ -218,16 +214,8 @@ fun FootingScreen(
                                     text = { AppText(type.displayName) },
                                     onClick = {
                                         expandedType = false
-                                        when (type) {
-                                            CalculatorEngine.FootingType.STRAP -> onNavigateToStrap()
-                                            CalculatorEngine.FootingType.PILE_CAP -> onNavigateToPile()
-                                            CalculatorEngine.FootingType.RAFT -> onNavigateToRaft()
-                                            CalculatorEngine.FootingType.STRIP -> onNavigateToStrip()
-                                            else -> {
-                                                if (selectedType != type) { form.clearAll(); viewModel.clearResult() }
-                                                selectedType = type
-                                            }
-                                        }
+                                        if (selectedType != type) { form.clearAll(); viewModel.clearResult() }
+                                        selectedType = type
                                     }
                                 )
                             }
