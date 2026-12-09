@@ -67,7 +67,30 @@ jobs:
       # answer from a job title. Naming it costs nothing: assembleFreeDebugAndroidTest already depends on
       # it, so the graph is the same and the log now proves what ran.
       - name: Compile debug variant and androidTest sources
-        run: ./gradlew assembleFreeDebug assembleFreeDebugAndroidTest :app:compileFreeDebugAndroidTestKotlin --no-daemon
+        # The compiler's own text is the only account of a Compile failure: the job log endpoint is not
+        # readable from every client, and a red whose reason nobody can read costs a whole round trip.
+        # tee keeps the text in the log and in a file the job uploads on every outcome, green included.
+        run: |
+          set -o pipefail
+          ./gradlew assembleFreeDebug assembleFreeDebugAndroidTest :app:compileFreeDebugAndroidTestKotlin --no-daemon 2>&1 | tee "$RUNNER_TEMP/compile.log"
+
+      - name: List what the compile produced
+        if: always()
+        run: |
+          echo "--- compile.log lines: $(wc -l < "$RUNNER_TEMP/compile.log" 2>/dev/null || echo 0)"
+          for d in app/build/outputs/apk app/build/reports; do
+            echo "--- $d"
+            ls -R "$d" 2>/dev/null | head -40 || echo "(not produced)"
+          done
+
+      - name: Upload compile log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: compile-log
+          path: ${{ runner.temp }}/compile.log
+          retention-days: 14
+          if-no-files-found: warn
 
   # ─── Job 2: Lint Check ────────────────────────────────────────────────
   lint:
@@ -224,7 +247,31 @@ jobs:
           echo "ROBOLECTRIC_DEPS_DIR=$DIR" >> "$GITHUB_ENV"
 
       - name: Run unit tests
-        run: ./gradlew testFreeDebugUnitTest testPlayDebugUnitTest --no-daemon
+        # Same reason as the compile job: the test JVM's console text is the only place a failing test's
+        # name and message appear when the XML never gets written, and it is uploaded on every outcome.
+        run: |
+          set -o pipefail
+          ./gradlew testFreeDebugUnitTest testPlayDebugUnitTest --no-daemon 2>&1 | tee "$RUNNER_TEMP/unit-tests.log"
+
+      - name: Upload unit-test log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-tests-log
+          path: ${{ runner.temp }}/unit-tests.log
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Upload unit-test XML and HTML
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-test-results
+          path: |
+            app/build/test-results/
+            app/build/reports/tests/
+          retention-days: 14
+          if-no-files-found: warn
 
       - name: Generate JaCoCo coverage report
         run: ./gradlew :app:jacocoTestReport --no-daemon
@@ -233,6 +280,15 @@ jobs:
       # in app/build.gradle.kts (jacocoCoverageVerification).
       - name: Verify coverage thresholds
         run: ./gradlew :app:jacocoCoverageVerification --no-daemon
+
+      - name: List the test reports the run produced
+        if: always()
+        run: |
+          echo "--- unit-tests.log lines: $(wc -l < "$RUNNER_TEMP/unit-tests.log" 2>/dev/null || echo 0)"
+          for d in app/build/test-results app/build/reports/tests app/build/reports/jacoco/jacocoTestReport; do
+            echo "--- $d"
+            ls -R "$d" 2>/dev/null | head -40 || echo "(not produced)"
+          done
 
       - name: Upload coverage report
         if: always()
