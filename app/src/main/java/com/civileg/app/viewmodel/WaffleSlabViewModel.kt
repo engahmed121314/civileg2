@@ -11,6 +11,7 @@ import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.ui.DesignCodeStore
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -86,7 +87,7 @@ class WaffleSlabViewModel @Inject constructor(
                 InputGuard.positive("clearCover", clearCover)
                 InputGuard.nonNegative("supportWidthMm", supportWidthMm)
 
-                val code = DesignCode.valueOf(designCode)
+                val code = runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCodeStore.current())
                 val input = WaffleSlabDesign.WaffleSlabInput(
                     lx = lx,
                     ly = ly,
