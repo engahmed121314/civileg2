@@ -271,7 +271,19 @@ class ECPTank : TankDesign {
         val Mu = maxMoment * LOAD_FACTOR_RECT
         val des = designWaterFlexure(Mu * 1e6, fcu, fy, wallThickness, cover)
         val d = des.d
-        val K_bal = ECP2025FlexureLimits.kMax(fy)   // ECP 203-2025 Table 4-1
+        // ECP 203 Table 4-1 tabulates the over-reinforced bound for seven grades and no other, so a grade
+        // between rows has no bound to check this wall against. The tank refuses it in its own words rather than
+        // designing the wall with the check left out: a sheet that carries an unchecked section is not a design.
+        val grade = ECP2025FlexureLimits.printedRowOrNull(fy) ?: throw IllegalArgumentException(
+            "ECP 203 Table 4-1 tabulates the over-reinforced limit for seven steel grades only: 240, 350, 400, " +
+                "420, 500, 600 and 700 N/mm2. At fy = ${"%.0f".format(fy)} N/mm2 this wall has no tabulated bound, so " +
+                "the tank is not designed at that grade rather than designed with that check left out. " +
+                "Choose one of those seven grades. / " +
+                "جدول 4-1 يقيد حد المقطع المفرط التسليح لسبع رتب فقط: 240 و350 و400 و420 و500 و600 و700 نيوتن/مم2. " +
+                "عند fy = ${"%.0f".format(fy)} نيوتن/مم2 لا يوجد حد مجدول للجدار، ولذلك لا يُصمم الخزان بهذه الرتبة " +
+                "بدل تنفيذه دون هذا التحقق. اختر إحدى هذه الرتب السبع."
+        )
+        val K_bal = ECP2025FlexureLimits.kMax(grade)   // ECP 203 Table 4-1
         if (des.K > K_bal) warnList += Warn("المقطع مفرط التسليح - يُنصح بزيادة سمك الجدار", "Section is over-reinforced - increase wall thickness")
         if (!betaCrTabulated(fy)) warnList += Warn("fy = ${fy.toInt()} ليس في جداول βcr (240/350/420): التسليح استرشادي (بدون ضبط الشروخ) ولا يُعتمد", "fy = ${fy.toInt()} is not in the beta_cr tables (240/350/420): reinforcement is indicative (no crack control) and not for approval")
         if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى: max(ρmin = ${"%.3f".format(des.rhoMin * 100)}%·b·t (ECP 203-2025), 5Φ12/m (the tank design notes))")

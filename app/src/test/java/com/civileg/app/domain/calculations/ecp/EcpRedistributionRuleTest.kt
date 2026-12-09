@@ -17,7 +17,8 @@ class EcpRedistributionRuleTest {
     private val engine = ECPAdvancedBeam()
     private val fcu = 25.0
     private val fy = 420.0
-    private val muMax42 = ECP2025FlexureLimits.muMaxRedistributed(fcu, fy)
+    private val grade = ECP2025FlexureLimits.printedRowOrThrow(fy)
+    private val muMax42 = ECP2025FlexureLimits.muMaxRedistributed(fcu, grade)
 
     @Test
     fun `Table 4-2 mu_max is the printed coefficient times fcu`() {
@@ -26,8 +27,8 @@ class EcpRedistributionRuleTest {
 
     @Test
     fun `Table 4-2 Rmax is the printed value and below the Table 4-1 row of the same grade`() {
-        assertEquals(0.146, ECP2025FlexureLimits.rMaxRedistributed(fy), 1e-12)
-        assertTrue(ECP2025FlexureLimits.rMaxRedistributed(fy) < ECP2025FlexureLimits.rMax(fy))
+        assertEquals(0.146, ECP2025FlexureLimits.rMaxRedistributed(grade), 1e-12)
+        assertTrue(ECP2025FlexureLimits.rMaxRedistributed(grade) < grade.rMax)
     }
 
     @Test

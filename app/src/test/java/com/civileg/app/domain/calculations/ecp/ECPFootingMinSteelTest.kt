@@ -85,7 +85,7 @@ class ECPFootingMinSteelTest {
     // It used to be the raw flexural demand: on this section the row printed a fraction of a mm2/m while the 900 mm2/m
     // section floor is what sized the bars.
     @Test fun reportedRequirementIsTheGoverningMinimum() {
-        val r = e.calculateFootingReinforcement(25.0, 360.0, 2000.0, 2000.0, 216.0, 0.001, FootingDirection.SHORT, 600.0)
+        val r = e.calculateFootingReinforcement(25.0, 400.0, 2000.0, 2000.0, 216.0, 0.001, FootingDirection.SHORT, 600.0)
         assertEquals(900.0, r.astRequired, 1.0)
         assertTrue(r.astProvided >= r.astRequired - 1e-6)
         assertTrue(r.isSafe)
@@ -94,7 +94,7 @@ class ECPFootingMinSteelTest {
     // Flexure still governs when it is the larger of the two: 80 kN.m/m on the same section needs over 1000 mm2/m
     // (Mu / (fy/1.15 * z) with z < d = 216 gives at least 1183), so the row must report the flexural demand there.
     @Test fun flexuralDemandStillGovernsWhenItIsLarger() {
-        val r = e.calculateFootingReinforcement(25.0, 360.0, 2000.0, 2000.0, 216.0, 80.0, FootingDirection.SHORT, 600.0)
+        val r = e.calculateFootingReinforcement(25.0, 400.0, 2000.0, 2000.0, 216.0, 80.0, FootingDirection.SHORT, 600.0)
         assertTrue("flexure ${r.astRequired} mm2/m must exceed the 900 mm2/m minimum", r.astRequired > 1000.0)
     }
 

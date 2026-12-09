@@ -154,7 +154,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         // K = Mu / (fcu × b × d²) - نستخدم fcu مباشرة وليس fc
         // Single-reinforcement limit: K,max = Rmax/gamma_c from ECP 203-2025 Table 4-1 and Eq 4-4
         // (replaces the old undocumented 0.9-factor "balanced K", which was unconservative).
-        val K_bal = ECPBeam.kMax(fy)
+        val K_bal = ECPBeam.kMax(ECP2025FlexureLimits.printedRowOrThrow(fy))
         val K = if (fcu > 0 && effectiveDepth > 0) Mu / (fcu * width * effectiveDepth * effectiveDepth) else 0.0
         
         var overReinforced = false

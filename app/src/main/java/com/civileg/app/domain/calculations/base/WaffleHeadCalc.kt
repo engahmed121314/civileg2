@@ -89,8 +89,10 @@ object WaffleHeadCalc {
      * column). Section: strip width x total depth, d = effectiveDepth, single reinforcement, Eq 4-1/4-2, Rmax Table 4-1.
      * Minimum steel is not checked here. Also the Table 6-3 thickness check.
      */
-    fun ecpHeadFlexure(fcu: Double, fy: Double, lxMm: Double, lyMm: Double, columnMm: Double, totalDepthMm: Double,
+    fun ecpHeadFlexure(fcu: Double, grade: com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits.Grade.Printed,
+                       lxMm: Double, lyMm: Double, columnMm: Double, totalDepthMm: Double,
                        wuKnM2: Double, deadKnM2: Double, liveKnM2: Double): HeadFlexure {
+        val fy = grade.fy
         val notes = mutableListOf<String>()
         val d = effectiveDepth(totalDepthMm)
         val l1 = maxOf(lxMm, lyMm) / 1000.0
@@ -112,7 +114,7 @@ object WaffleHeadCalc {
             val fcd = 0.67 * fcu / 1.5
             val mu = mCol * 1e6
             val disc = d * d - 2.0 * mu / (fcd * bStrip)
-            val muMax = com.civileg.app.domain.calculations.ecp.ECP2025Flexure.rMax(fy) * fcu * bStrip * d * d / 1.5
+            val muMax = grade.rMax * fcu * bStrip * d * d / 1.5
             if (disc < 0.0 || mu > muMax) {
                 notes.add("Head flexure: the head section (b = ${"%.0f".format(bStrip)} mm, d = ${"%.0f".format(d)} mm) exceeds the single-reinforcement limit (Eq 4-4), bars not computed; increase the head depth")
             } else {

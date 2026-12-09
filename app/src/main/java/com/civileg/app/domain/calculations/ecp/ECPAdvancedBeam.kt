@@ -985,8 +985,9 @@ class ECPAdvancedBeam {
                 // full compliance with the concrete quality-control requirements of Chapter 8, which this app
                 // cannot check, so it opens only on the engineer's assertion.
                 val K = (absMoment * 1e6) / (fcu * width * d * d)
-                val muMax42 = ECP2025FlexureLimits.muMaxRedistributed(fcu, fy)
-                val rMax42 = ECP2025FlexureLimits.rMaxRedistributed(fy)
+                val grade42 = ECP2025FlexureLimits.printedRowOrThrow(fy)
+                val muMax42 = ECP2025FlexureLimits.muMaxRedistributed(fcu, grade42)
+                val rMax42 = ECP2025FlexureLimits.rMaxRedistributed(grade42)
                 val muRequired = steelRatioRequired(absMoment, fcu, fy, width, d)
                 val maxRedistribution = maxRedistributionRatio(
                     muRequired = muRequired,

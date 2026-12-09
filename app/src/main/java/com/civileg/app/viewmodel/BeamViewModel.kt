@@ -48,15 +48,19 @@ class BeamViewModel @Inject constructor(
     @Volatile
     var pendingDrawingBitmap: Bitmap? = null
 
+    /** The inputs the design on the page was solved with. Null until a solve, so a save cannot write a number nobody entered. */
+    private data class SolvedInputs(val span: Double, val fcu: Double, val fy: Double)
+    private var solved: SolvedInputs? = null
     private var lastSpan: Double = 5.0
     private var lastWidth: Double = 250.0
     private var lastHeight: Double = 600.0
     private var lastDeadLoad: Double = 15.0
     private var lastLiveLoad: Double = 10.0
     private var lastFcu: Double = 25.0
-    private var lastFy: Double = 360.0
+    /** The grade the design on the page was solved at, or null when nothing has been solved yet. */
+    private var lastFy: Double? = null
     val solvedFcu: Double get() = lastFcu
-    val solvedFy: Double get() = lastFy
+    val solvedFy: Double? get() = lastFy
 
     /**
      * Development length (mm) of the bottom bar for the drawing bracket. ECP only: Eq. 4-66/4-67 for a straight
@@ -67,7 +71,7 @@ class BeamViewModel @Inject constructor(
     fun drawingDevelopmentLengthMm(code: com.civileg.app.domain.entities.DesignCode, dbMm: Double): Double =
         if (code == com.civileg.app.domain.entities.DesignCode.ECP)
             com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(
-                lastFcu, lastFy, dbMm, topBarWithMoreThan300mmBelow = false
+                lastFcu, lastFy ?: return 0.0, dbMm, topBarWithMoreThan300mmBelow = false
             ).length
         else 0.0
 
@@ -115,6 +119,7 @@ class BeamViewModel @Inject constructor(
                 // Store all inputs for PDF export
                 lastWidth = width
                 lastHeight = height
+                solved = SolvedInputs(span, fcu, fy)
                 lastSpan = span
                 lastDeadLoad = deadLoad
                 lastLiveLoad = liveLoad
@@ -163,7 +168,10 @@ class BeamViewModel @Inject constructor(
     fun saveBeam(projectId: Long, name: String, result: CalculatorEngine.BeamResult) {
         viewModelScope.launch {
             try {
-                repository.saveBeamDesign(projectId, name, result, lastSpan, lastFcu, lastFy)
+                // No grade solved means no design was ever computed for this page, so there is nothing to save.
+                // The row is written from the solved inputs, never from a field default: no solve, no row.
+                val inputs = solved ?: return@launch
+                repository.saveBeamDesign(projectId, name, result, inputs.span, inputs.fcu, inputs.fy)
             } catch (e: Exception) {
                 _errorMessage.value = "Save failed / فشل الحفظ: ${e.message}"
             }
@@ -210,7 +218,7 @@ class BeamViewModel @Inject constructor(
             supportSpacingMm = supportSpacing,
             midSpacingMm = res.stirrups.spacing,
             supportZoneMm = res.stirrups.condensationZoneLength,
-            fyMpa = lastFy,
+            fyMpa = lastFy ?: return null,
             fcuMpa = lastFcu,
             part = part,
             sectionCut = sectionCut,
@@ -329,17 +337,17 @@ class BeamViewModel @Inject constructor(
                     else -> "ECP 203"
                 }
 
-                val inputsMap = mapOf(
-                    "Span" to "${lastSpan} m",
-                    "Width" to "${res.width} mm",
-                    "Depth" to "${res.depth} mm",
-                    "Support" to lastSupportType.displayNameEn,
-                    "fcu" to "${lastFcu} MPa",
-                    "fy" to "${lastFy} MPa",
-                    "Dead Load" to "${lastDeadLoad} kN/m",
-                    "Live Load" to "${lastLiveLoad} kN/m",
-                    "Design Code" to codeName
-                )
+                val inputsMap = buildMap {
+                    put("Span", "${lastSpan} m")
+                    put("Width", "${res.width} mm")
+                    put("Depth", "${res.depth} mm")
+                    put("Support", lastSupportType.displayNameEn)
+                    put("fcu", "${lastFcu} MPa")
+                    lastFy?.let { put("fy", "$it MPa") }
+                    put("Dead Load", "${lastDeadLoad} kN/m")
+                    put("Live Load", "${lastLiveLoad} kN/m")
+                    put("Design Code", codeName)
+                }
                 val resultsMap = mutableMapOf(
                     "Max Moment Mu" to "${String.format("%.2f", res.mu)} kN.m",
                     "Max Shear Vu" to "${String.format("%.2f", res.vu)} kN",

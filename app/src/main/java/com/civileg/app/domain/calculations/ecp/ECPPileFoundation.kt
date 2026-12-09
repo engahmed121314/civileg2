@@ -585,7 +585,7 @@ class ECPPileFoundation : PileFoundationDesign {
             val xLower = muXk >= muYk
             val dXk = if (xLower) d else d - LAYER_OFFSET
             val dYk = if (xLower) d - LAYER_OFFSET else d
-            val kBal = ECP2025Flexure.kLimit(input.fy)
+            val kBal = ECP2025Flexure.kLimit(ECP2025FlexureLimits.printedRowOrThrow(input.fy))
             capFlexKx = muXk * 1e6 / (input.fcu * capLength * dXk * dXk)
             capFlexKy = muYk * 1e6 / (input.fcu * capWidth * dYk * dYk)
             flexOver = capFlexKx > kBal || capFlexKy > kBal
@@ -630,7 +630,7 @@ class ECPPileFoundation : PileFoundationDesign {
         val topReinfX = designCapTopSteel(capLength, capThickness, input.fy)
         val topReinfY = designCapTopSteel(capWidth, capThickness, input.fy)
         notes.add("Top shrinkage and temperature steel: ECP 203-2025 6-7-2-2-6 requires it in isolated pile caps and points to 6-7-4, whose minimum is 0.15% of the actual concrete section for high-strength steel (0.25% for ordinary steel) and at least five 10 mm bars per metre each way; the bars here are not more than 200 mm apart")
-        if (flexOver) warnings.add("Cap flexure: K = %.3f / %.3f (x / y) exceeds K_bal = %.3f at the 2500 mm limit; the section cannot be reinforced within the singly-reinforced limit".format(capFlexKx, capFlexKy, ECP2025Flexure.kLimit(input.fy)))
+        if (flexOver) warnings.add("Cap flexure: K = %.3f / %.3f (x / y) exceeds K_bal = %.3f at the 2500 mm limit; the section cannot be reinforced within the singly-reinforced limit".format(capFlexKx, capFlexKy, ECP2025Flexure.kLimit(ECP2025FlexureLimits.printedRowOrThrow(input.fy))))
 
         // Use the larger reinforcement as flexural
         val flexuralReinf = if (reinfX.requiredArea >= reinfY.requiredArea) reinfX else reinfY
@@ -741,7 +741,7 @@ class ECPPileFoundation : PileFoundationDesign {
 
         // K = Mu / (fcu * b * d²); K_bal from strain compatibility as in the footing engines
         val K = Mu / (fcu * b * d * d)
-        val K_bal = ECP2025Flexure.kLimit(fy)  // Eq 4-4 / Table 4-1
+        val K_bal = ECP2025Flexure.kLimit(ECP2025FlexureLimits.printedRowOrThrow(fy))  // Eq 4-4 / Table 4-1
         if (K > K_bal) {
             warnings.add("Cap $label: K=${"%.3f".format(K)} > K_bal=${"%.3f".format(K_bal)}; increase the cap thickness")
         }

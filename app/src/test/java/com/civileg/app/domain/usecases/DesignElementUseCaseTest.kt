@@ -3,7 +3,6 @@ package com.civileg.app.domain.usecases
 import com.civileg.app.domain.base.CalculationResult
 import com.civileg.app.domain.repository.DesignRepository
 import io.mockk.coEvery
-import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
@@ -31,19 +30,6 @@ class DesignElementUseCaseTest {
 
         assertTrue(result is CalculationResult.Success)
         assertEquals("BeamResult", (result as CalculationResult.Success).data)
-    }
-
-    @Test
-    fun `executeDesign saves to repository when projectId is positive`() = runTest {
-        useCase.executeDesign(
-            projectId = 1,
-            elementName = "Test Beam",
-            calculate = { "Result" },
-            saveAction = { repo, id, name, res, code -> /* no-op for test */ },
-            codeUsed = "ECP 203"
-        )
-
-        coVerify(exactly = 0) { designRepository.saveBeamDesign(any(), any(), any(), any()) }
     }
 
     @Test

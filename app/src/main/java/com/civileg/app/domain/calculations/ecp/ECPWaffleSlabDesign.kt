@@ -58,6 +58,13 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         InputGuard.notNull("input", input)
         InputGuard.positive("fcu", input.fcu)
         InputGuard.positive("fy", input.fy)
+        // ECP 203 Table 4-1 prints the flexural limits for seven grades only, so a grade between rows has no
+        // Rmax and no moment cap to design the ribs against. The page refuses it here, in the result the verdict and
+        // the warnings block are both read from, rather than designing the ribs with a bound it does not have.
+        com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits.printedRowOrNull(input.fy)
+            ?: return WaffleSlabDesign.refused(
+                com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits.refusalMessage(input.fy)
+            )
         InputGuard.positive("lx", input.lx)
         InputGuard.positive("ly", input.ly)
         InputGuard.positive("ribHeight", input.ribHeight)
@@ -97,6 +104,7 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
+        val grade = com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits.printedRowOrThrow(fy)
         InputGuard.positive("ribWidth", ribWidth)
         InputGuard.positive("ribHeight", ribHeight)
         InputGuard.positive("ribSpacing", ribSpacing)
@@ -120,7 +128,7 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         val fc = fcu / GAMMA_C  // engine's own concrete strength for the rectangular block
         // totalLoad is the FACTORED area load in kN/m2 (design() factors it once); see WaffleRibCalc
         return com.civileg.app.domain.calculations.base.WaffleRibCalc.design(
-            com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, com.civileg.app.domain.calculations.beam.BeamBarLayout.DIAMETERS, com.civileg.app.domain.calculations.base.WaffleRibCalc.ecpFlex(fcu, fy, ribWidth),
+            com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, com.civileg.app.domain.calculations.beam.BeamBarLayout.DIAMETERS, com.civileg.app.domain.calculations.base.WaffleRibCalc.ecpFlex(fcu, grade, ribWidth),
             ribWidth, ribHeight, ribSpacing, clearSpan, totalLoad,
             clearCover, 0.0,
             { d, asCalc -> com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.minimumFlexuralSteelMm2(fcu, fy, ribWidth, ribHeight, d, asCalc, true) },

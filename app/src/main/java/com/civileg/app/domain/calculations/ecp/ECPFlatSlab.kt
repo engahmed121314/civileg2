@@ -1129,7 +1129,7 @@ class ECPFlatSlab : FlatSlabDesign {
         overReinf: MutableList<String>,
         label: String
     ): RebarResult {
-        val kMaxVal = ECPBeam.kMax(fy)
+        val kMaxVal = ECPBeam.kMax(ECP2025FlexureLimits.printedRowOrThrow(fy))
         val k = moment * 1e6 / (fcu * stripWidth * effectiveDepth * effectiveDepth)
         if (k > kMaxVal) {
             overReinf.add(label)

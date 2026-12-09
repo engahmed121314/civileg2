@@ -75,7 +75,7 @@ class ECPDoublyReinforcedBeam {
     fun calculateKBal(fcu: Double, fy: Double): Double {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
-        return ECPBeam.kMax(fy)
+        return ECPBeam.kMax(ECP2025FlexureLimits.printedRowOrThrow(fy))
     }
 
     /** Same as [calculateKBal] (kept for callers; the strain-balance variant it replaced used a = 0.9c, not the code's 0.8c and Table 4-1). */
@@ -203,7 +203,7 @@ class ECPDoublyReinforcedBeam {
 
         // ==================== Neutral Axis Depth ====================
         // c_max/d from ECP 203-2025 Table 4-1, the neutral axis limit of the singly reinforced section
-        val naBalanced = ECPBeam.cMaxOverD(fy) * d
+        val naBalanced = ECPBeam.cMaxOverD(ECP2025FlexureLimits.printedRowOrThrow(fy)) * d
 
         if (!needsCompressionSteel) {
             // ========== SINGLY REINFORCED IS SUFFICIENT ==========

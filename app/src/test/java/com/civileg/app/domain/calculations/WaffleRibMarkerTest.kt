@@ -21,7 +21,7 @@ class WaffleRibMarkerTest {
     private fun design(wuKnM2: Double, shear: WaffleRibCalc.Shear?) = WaffleRibCalc.design(
         code = BeamBarLayout.Code.ECP,
         diameters = BeamBarLayout.DIAMETERS,
-        flex = WaffleRibCalc.ecpFlex(25.0, 360.0, 120.0),
+        flex = WaffleRibCalc.ecpFlex(25.0, com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits.printedRowOrThrow(350.0), 120.0),
         ribWidth = 120.0,
         ribHeight = 400.0,
         ribSpacing = 600.0,

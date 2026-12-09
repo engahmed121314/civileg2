@@ -110,7 +110,7 @@ class WaffleSlabTest {
 
     @Test
     fun `ECP head flexure Eq 6-18 and Table 6-5 hand check`() {
-        val r = com.civileg.app.domain.calculations.base.WaffleHeadCalc.ecpHeadFlexure(30.0, 400.0, 6000.0, 7500.0, 400.0, 350.0, 11.8, 5.0, 3.0)
+        val r = com.civileg.app.domain.calculations.base.WaffleHeadCalc.ecpHeadFlexure(30.0, com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits.printedRowOrThrow(400.0), 6000.0, 7500.0, 400.0, 350.0, 11.8, 5.0, 3.0)
         // M0 = (11.8 x 6 / 8)(7.5 - 2 x 0.4 / 3)^2 = 8.85 x 7.2333^2 = 463.0 kNm; column strip negative 0.45 M0 = 208.4 kNm
         assertEquals(208.4, r.mNegColumnStripKnM, 0.2)
         // b = 3000 mm, d = 306 mm, z = 0.95 d = 290.7 mm, As = 208.4e6 / (400/1.15 x 290.7) = 2061 mm2

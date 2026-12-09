@@ -113,20 +113,6 @@ class DesignRepositoryImpl(
         columnDao.insertColumn(column)
     }
 
-    override suspend fun saveBeamDesign(projectId: Long, name: String, result: Any, codeUsed: String) {
-        val f = extractFields(result)
-        saveGeneralDesign(projectId, DesignType.BEAM, name, f.isSafe, f.utilizationRatio,
-            f.concreteVolume, f.steelWeight, f.cost, result, codeUsed)
-        val beam = Beam(
-            projectId = projectId, span = 5.0, load = f.appliedMoment, fcu = 25.0, fy = 360.0,
-            width = f.width, depth = f.depth,
-            reinforcement = f.reinforcementBottom, stirrups = f.stirrups,
-            concreteVolume = f.concreteVolume, steelWeight = f.steelWeight, cost = f.cost,
-            utilizationRatio = f.utilizationRatio
-        )
-        beamDao.insertBeam(beam)
-    }
-
     override suspend fun saveSlabDesign(projectId: Long, name: String, result: Any, codeUsed: String) {
         val f = extractFields(result)
         val hordi = com.civileg.app.domain.calculations.utils.HordiVerdict

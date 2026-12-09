@@ -14,11 +14,11 @@ class ECPBeam : BeamDesign {
         private const val GAMMA_S = 1.15     // معامل أمان الحديد
         // ECP 203-2025 Table 4-1 (c_max/d, Rmax and mu_max by fy) is held in [ECP2025FlexureLimits], which the slab and
         // tank engines also read; the beam reads the same printed rows through these delegates so the table has one copy.
-        fun cMaxOverD(fy: Double): Double = ECP2025FlexureLimits.cMaxOverD(fy)
+        fun cMaxOverD(grade: ECP2025FlexureLimits.Grade.Printed): Double = grade.cMaxOverD
         /** Rmax / gamma_c of Table 4-1 (Eq 4-4: Mu,max = Rmax fcu b d^2 / gamma_c), read from the printed Rmax column. */
-        fun kMax(fy: Double): Double = ECP2025FlexureLimits.kMax(fy)
+        fun kMax(grade: ECP2025FlexureLimits.Grade.Printed): Double = ECP2025FlexureLimits.kMax(grade)
         /** mu_max of Table 4-1 / Eq 4-5, read from the printed mu_max column. */
-        fun muMax(fcu: Double, fy: Double): Double = ECP2025FlexureLimits.muMax(fcu, fy)
+        fun muMax(fcu: Double, grade: ECP2025FlexureLimits.Grade.Printed): Double = ECP2025FlexureLimits.muMax(fcu, grade)
         // ECP 203-2025 4-1-2-1 item 9: equivalent rectangular block a = 0.8 c
         private const val BLOCK_DEPTH_FACTOR = 0.8
         /** Minimum steel ratio, ECP 203-2025 Eq 4-9 with the clause's percentage floors; the rule itself lives in [EcpMinSteel]. */
@@ -76,6 +76,11 @@ class ECPBeam : BeamDesign {
             "ECP 203-2025 Table 2-13 puts fcu = $fcu N/mm2 with fy = $fy N/mm2 in the not-permitted block: " +
                 "this grade needs fcu >= $minFcuForGrade N/mm2"
         }
+
+        // ECP 203 Table 4-1 prints the flexural limits for seven grades and no other, so a grade between rows has
+        // no K_max and no mu_max to design against. It is refused here, in the same idiom as the two refusals above,
+        // rather than stepped to a neighbouring row: a stepped row is a section designed for steel it does not have.
+        val grade = ECP2025FlexureLimits.printedRowOrThrow(fy)
         
         // K-method حسب ECP 203-2025 البند 4-2-1-2-4-أ (مطبوع ص.4-4 و4-5)
         // K = Mu / (fcu × b × d²) - نستخدم fcu مباشرة وليس fc
@@ -83,7 +88,7 @@ class ECPBeam : BeamDesign {
         val K = if (K_denom > 0) Mu / K_denom else 0.0
         InputGuard.finite("K", K)
         // K_bal ديناميكي حسب fcu و fy (ECP 203-2025 البند 4-2-1-2-4-ب، مطبوع ص.4-5)
-        val K_bal = calculateKBal(fcu, fy)
+        val K_bal = calculateKBal(fcu, grade)
         
         // التحقق من أن المقطع غير مفرط التسليح
         // ECP 203-2025 4-2-1-2-4-د: when K > K_bal, doubly-reinforced design is required
@@ -121,7 +126,7 @@ class ECPBeam : BeamDesign {
         // Ac is the gross section b x h, so the two minimums are measured on different areas and the larger governs.
         val Ac = width * totalDepth
         val minSteel = max(muMinEq49(fcu, fy) * Ag, muMinFloor(fcu, fy) * Ac)
-        val maxSteel = getMaxReinforcementRatioDynamic(fcu, fy) * Ag
+        val maxSteel = getMaxReinforcementRatioDynamic(fcu, grade) * Ag
         
         if (astRequired < minSteel) {
             // ECP 203-2025 4-2-1-2-4-ح item 1: when the calculated steel is below the minimum, 1.3 x calculated may be
@@ -399,7 +404,8 @@ class ECPBeam : BeamDesign {
     // Table 4-1 mu_max (Eq 4-5) is the ceiling the code prints for As/bd (clause 4-2-1-2); the former 4 % app cap was
     // removed because no 4 % figure appears in the flexure clauses and it only bound above fcu 98 for a 420 grade, so it
     // never governed a real design.
-    private fun getMaxReinforcementRatioDynamic(fcu: Double, fy: Double): Double = muMax(fcu, fy)
+    private fun getMaxReinforcementRatioDynamic(fcu: Double, grade: ECP2025FlexureLimits.Grade.Printed): Double =
+        muMax(fcu, grade)
     override fun getMinReinforcementRatio(): Double = 0.0013  // حد أدنى آمن بدون fcu/fy
     override fun getMaxReinforcementRatio(): Double = 0.04   // 4%
     override fun getMinShearReinforcementRatio(): Double = 0.0015  // 0.15%
@@ -420,7 +426,8 @@ class ECPBeam : BeamDesign {
      * حيث a/d = 0.9 × εcu/(εcu + fy/(Es×γs))
      * التحقيق: fcu=25, fy=360 → K_bal=0.186
      */
-    private fun calculateKBal(fcu: Double, fy: Double): Double = kMax(fy)   // ECP 203-2025 Table 4-1 / Eq 4-4: K,max = Rmax / gamma_c
+    private fun calculateKBal(fcu: Double, grade: ECP2025FlexureLimits.Grade.Printed): Double =
+        kMax(grade)   // ECP 203 Table 4-1 / Eq 4-4: K,max = Rmax / gamma_c
 
     // دالة مساعدة لحساب قدرة العزم
     // ECP 203-2025 4-2-1-2-4-أ / Eq 4-4: moment capacity of a singly reinforced section
@@ -467,9 +474,12 @@ class ECPBeam : BeamDesign {
         // Bars are laid out by the width in rows via BeamBarLayout (the design reference). More than one row moves the
         // steel centroid: d and d' change and the design is repeated until the counts settle (same method as the doubly engines).
         val code = BeamBarLayout.Code.ECP
+        // Table 4-1 prints seven grades; a grade between rows has no limit to design the section against, so it is
+        // refused before any bar layout runs.
+        val grade = ECP2025FlexureLimits.printedRowOrThrow(fy)
         var dShift = 0.0
         var dpShift = 0.0
-        var res = doublyAt(designMoment, width, depth, fcu, fy, compressionSteelDia, d_prime, dShift, dpShift)
+        var res = doublyAt(designMoment, width, depth, fcu, fy, compressionSteelDia, d_prime, dShift, dpShift, grade)
         fun lays(r: DoublyReinforcedResult): Pair<BeamBarLayout.Layout?, BeamBarLayout.Layout?> {
             val t = parseBarAreaCount(r.tensionBars)?.let { (c, dia) -> BeamRowFit.layout(code, width, dia, c, 60.0 - dia / 2.0) }
             val cm = parseBarAreaCount(r.compressionBars)?.let { (c, dia) -> BeamRowFit.layout(code, width, dia, c, d_prime + dpShift - dia / 2.0) }
@@ -482,7 +492,7 @@ class ECPBeam : BeamDesign {
             val nc = cl?.let { BeamRowFit.shiftMm(it) } ?: 0.0
             if (kotlin.math.abs(nt - dShift) < 0.01 && kotlin.math.abs(nc - dpShift) < 0.01) { converged = true; break }
             dShift = nt; dpShift = nc
-            res = doublyAt(designMoment, width, depth, fcu, fy, compressionSteelDia, d_prime, dShift, dpShift)
+            res = doublyAt(designMoment, width, depth, fcu, fy, compressionSteelDia, d_prime, dShift, dpShift, grade)
             val p = lays(res); tl = p.first; cl = p.second
         }
         val extra = mutableListOf<String>()
@@ -504,7 +514,8 @@ class ECPBeam : BeamDesign {
         compressionSteelDia: Double = 16.0,
         d_prime: Double = 50.0, // mm - المسافة من وجه الضغط لمركز حديد الضغط
         dShift: Double,
-        dpShift: Double
+        dpShift: Double,
+        grade: ECP2025FlexureLimits.Grade.Printed
     ): DoublyReinforcedResult {
         InputGuard.positive("designMoment", designMoment)
         InputGuard.positive("width", width)
@@ -523,13 +534,13 @@ class ECPBeam : BeamDesign {
         
         // حساب K و K_bal حسب ECP 203-2025 البند 4-2-1-2-4-أ (مطبوع ص.4-4)
         val K = Mu / (fcu * b * d * d)
-        val kBal = calculateKBal(fcu, fy)
+        val kBal = calculateKBal(fcu, grade)
         
         notes.add("K = ${String.format("%.4f", K)}")
         notes.add("K_bal = ${String.format("%.4f", kBal)}")
         
         // عمق المحور المحايد
-        val cOverD = cMaxOverD(fy)   // ECP 203-2025 Table 4-1
+        val cOverD = cMaxOverD(grade)   // ECP 203 Table 4-1
         val neutralAxisDepth = cOverD * d
         
         // إذا كان K ≤ K_bal: المقطع لا يحتاج حديد ضغط

@@ -97,9 +97,11 @@ class DesignRepository @Inject constructor(
         columnDao.insertColumn(column)
     }
 
+    // span, fcu and fy are what the engineer entered at solve time: they carry no default, because a default here is a
+    // fabricated design input written into the project row (this method used to say 5.0 m, 25 N/mm2 and 360 N/mm2).
     suspend fun saveBeamDesign(
         projectId: Long, name: String, result: CalculatorEngine.BeamResult,
-        span: Double = 5.0, fcu: Double = 25.0, fy: Double = 360.0
+        span: Double, fcu: Double, fy: Double
     ) {
         val inputData = JSONObject().apply {
             put("span", span)

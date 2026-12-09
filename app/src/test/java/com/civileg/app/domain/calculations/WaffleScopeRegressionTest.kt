@@ -250,7 +250,7 @@ class WaffleScopeRegressionTest {
         // Shear not computed (no Shear object): the rib's 2.0 stand-in is flagged.
         val noShear = com.civileg.app.domain.calculations.base.WaffleRibCalc.design(
             com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, com.civileg.app.domain.calculations.beam.BeamBarLayout.DIAMETERS,
-            com.civileg.app.domain.calculations.base.WaffleRibCalc.ecpFlex(30.0, 400.0, 150.0),
+            com.civileg.app.domain.calculations.base.WaffleRibCalc.ecpFlex(30.0, com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits.printedRowOrThrow(400.0), 150.0),
             150.0, 250.0, 600.0, 6000.0, 10.0, 25.0, 0.0,
             { d, asCalc -> 100.0 }, null, "shear not computed", mutableListOf(), mutableListOf())
         assertTrue(noShear.utilizationIsFailureMarker)

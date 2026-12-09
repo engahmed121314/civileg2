@@ -388,7 +388,7 @@ class ECPFooting : FootingDesign {
 
         // Single-reinforcement limit: ECP 203-2025 Eq 4-4 / Table 4-1, K <= Rmax/gamma_c (replaces the strain formula
         // with an undocumented 0.9 factor, which was unconservative).
-        val K_bal = ECP2025Flexure.kLimit(fy)
+        val K_bal = ECP2025Flexure.kLimit(ECP2025FlexureLimits.printedRowOrThrow(fy))
 
         if (K > K_bal) {
             warnings.add(String.format("K=%.3f > K_bal=%.3f - زِد العمق الفعال", K, K_bal))

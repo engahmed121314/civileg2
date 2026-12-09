@@ -224,63 +224,118 @@ class ECPSlabTest {
     // 5. InputGuard — one-way slab validation
     // ═══════════════════════════════════════════════════════════════
 
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     fun `designOneWaySlab_throwsForZeroFcu`() {
-        slab.designOneWaySlab(0.0, 360.0, 150.0, 4000.0, 30.0, 40.0, LoadCombination.DEAD_LIVE)
+        val e = assertThrows(IllegalArgumentException::class.java) {
+            slab.designOneWaySlab(0.0, 400.0, 150.0, 4000.0, 30.0, 40.0, LoadCombination.DEAD_LIVE)
+        }
+        // The guard this test exists for: the message names fcu, so it cannot be satisfied by the steel-grade
+        // refusal that the same call reaches later when the grade is not a printed row.
+        assertTrue("expected a fcu guard, got: ${e.message}", e.message.orEmpty().contains("'fcu'"))
     }
 
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     fun `designOneWaySlab_throwsForNegativeFcu`() {
-        slab.designOneWaySlab(-25.0, 360.0, 150.0, 4000.0, 30.0, 40.0, LoadCombination.DEAD_LIVE)
+        val e = assertThrows(IllegalArgumentException::class.java) {
+            slab.designOneWaySlab(-25.0, 400.0, 150.0, 4000.0, 30.0, 40.0, LoadCombination.DEAD_LIVE)
+        }
+        // The guard this test exists for: the message names fcu, so it cannot be satisfied by the steel-grade
+        // refusal that the same call reaches later when the grade is not a printed row.
+        assertTrue("expected a fcu guard, got: ${e.message}", e.message.orEmpty().contains("'fcu'"))
     }
 
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     fun `designOneWaySlab_throwsForZeroFy`() {
-        slab.designOneWaySlab(25.0, 0.0, 150.0, 4000.0, 30.0, 40.0, LoadCombination.DEAD_LIVE)
+        val e = assertThrows(IllegalArgumentException::class.java) {
+            slab.designOneWaySlab(25.0, 0.0, 150.0, 4000.0, 30.0, 40.0, LoadCombination.DEAD_LIVE)
+        }
+        // The guard this test exists for: the message names fy, so it cannot be satisfied by the steel-grade
+        // refusal that the same call reaches later when the grade is not a printed row.
+        assertTrue("expected a fy guard, got: ${e.message}", e.message.orEmpty().contains("'fy'"))
     }
 
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     fun `designOneWaySlab_throwsForZeroThickness`() {
-        slab.designOneWaySlab(25.0, 360.0, 0.0, 4000.0, 30.0, 40.0, LoadCombination.DEAD_LIVE)
+        val e = assertThrows(IllegalArgumentException::class.java) {
+            slab.designOneWaySlab(25.0, 400.0, 0.0, 4000.0, 30.0, 40.0, LoadCombination.DEAD_LIVE)
+        }
+        // The guard this test exists for: the message names slabThickness, so it cannot be satisfied by the steel-grade
+        // refusal that the same call reaches later when the grade is not a printed row.
+        assertTrue("expected a slabThickness guard, got: ${e.message}", e.message.orEmpty().contains("'slabThickness'"))
     }
 
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     fun `designOneWaySlab_throwsForZeroSpan`() {
-        slab.designOneWaySlab(25.0, 360.0, 150.0, 0.0, 30.0, 40.0, LoadCombination.DEAD_LIVE)
+        val e = assertThrows(IllegalArgumentException::class.java) {
+            slab.designOneWaySlab(25.0, 400.0, 150.0, 0.0, 30.0, 40.0, LoadCombination.DEAD_LIVE)
+        }
+        // The guard this test exists for: the message names clearSpan, so it cannot be satisfied by the steel-grade
+        // refusal that the same call reaches later when the grade is not a printed row.
+        assertTrue("expected a clearSpan guard, got: ${e.message}", e.message.orEmpty().contains("'clearSpan'"))
     }
 
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     fun `designOneWaySlab_throwsForNegativeThickness`() {
-        slab.designOneWaySlab(25.0, 360.0, -150.0, 4000.0, 30.0, 40.0, LoadCombination.DEAD_LIVE)
+        val e = assertThrows(IllegalArgumentException::class.java) {
+            slab.designOneWaySlab(25.0, 400.0, -150.0, 4000.0, 30.0, 40.0, LoadCombination.DEAD_LIVE)
+        }
+        // The guard this test exists for: the message names slabThickness, so it cannot be satisfied by the steel-grade
+        // refusal that the same call reaches later when the grade is not a printed row.
+        assertTrue("expected a slabThickness guard, got: ${e.message}", e.message.orEmpty().contains("'slabThickness'"))
     }
 
     // ═══════════════════════════════════════════════════════════════
     // 6. InputGuard — two-way slab validation
     // ═══════════════════════════════════════════════════════════════
 
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     fun `designTwoWaySlab_throwsForZeroFcu`() {
-        slab.designTwoWaySlab(0.0, 360.0, 200.0, 5000.0, 6000.0, defaultSupportConditions, 12.0, LoadCombination.DEAD_LIVE)
+        val e = assertThrows(IllegalArgumentException::class.java) {
+            slab.designTwoWaySlab(0.0, 400.0, 200.0, 5000.0, 6000.0, defaultSupportConditions, 12.0, LoadCombination.DEAD_LIVE)
+        }
+        // The guard this test exists for: the message names fcu, so it cannot be satisfied by the steel-grade
+        // refusal that the same call reaches later when the grade is not a printed row.
+        assertTrue("expected a fcu guard, got: ${e.message}", e.message.orEmpty().contains("'fcu'"))
     }
 
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     fun `designTwoWaySlab_throwsForZeroShortSpan`() {
-        slab.designTwoWaySlab(25.0, 360.0, 200.0, 0.0, 6000.0, defaultSupportConditions, 12.0, LoadCombination.DEAD_LIVE)
+        val e = assertThrows(IllegalArgumentException::class.java) {
+            slab.designTwoWaySlab(25.0, 400.0, 200.0, 0.0, 6000.0, defaultSupportConditions, 12.0, LoadCombination.DEAD_LIVE)
+        }
+        // The guard this test exists for: the message names shortSpan, so it cannot be satisfied by the steel-grade
+        // refusal that the same call reaches later when the grade is not a printed row.
+        assertTrue("expected a shortSpan guard, got: ${e.message}", e.message.orEmpty().contains("'shortSpan'"))
     }
 
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     fun `designTwoWaySlab_throwsForZeroLongSpan`() {
-        slab.designTwoWaySlab(25.0, 360.0, 200.0, 5000.0, 0.0, defaultSupportConditions, 12.0, LoadCombination.DEAD_LIVE)
+        val e = assertThrows(IllegalArgumentException::class.java) {
+            slab.designTwoWaySlab(25.0, 400.0, 200.0, 5000.0, 0.0, defaultSupportConditions, 12.0, LoadCombination.DEAD_LIVE)
+        }
+        // The guard this test exists for: the message names longSpan, so it cannot be satisfied by the steel-grade
+        // refusal that the same call reaches later when the grade is not a printed row.
+        assertTrue("expected a longSpan guard, got: ${e.message}", e.message.orEmpty().contains("'longSpan'"))
     }
 
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     fun `designTwoWaySlab_throwsForZeroTotalLoad`() {
-        slab.designTwoWaySlab(25.0, 360.0, 200.0, 5000.0, 6000.0, defaultSupportConditions, 0.0, LoadCombination.DEAD_LIVE)
+        val e = assertThrows(IllegalArgumentException::class.java) {
+            slab.designTwoWaySlab(25.0, 400.0, 200.0, 5000.0, 6000.0, defaultSupportConditions, 0.0, LoadCombination.DEAD_LIVE)
+        }
+        // The guard this test exists for: the message names totalLoad, so it cannot be satisfied by the steel-grade
+        // refusal that the same call reaches later when the grade is not a printed row.
+        assertTrue("expected a totalLoad guard, got: ${e.message}", e.message.orEmpty().contains("'totalLoad'"))
     }
 
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     fun `designTwoWaySlab_throwsForNegativeThickness`() {
-        slab.designTwoWaySlab(25.0, 360.0, -200.0, 5000.0, 6000.0, defaultSupportConditions, 12.0, LoadCombination.DEAD_LIVE)
+        val e = assertThrows(IllegalArgumentException::class.java) {
+            slab.designTwoWaySlab(25.0, 400.0, -200.0, 5000.0, 6000.0, defaultSupportConditions, 12.0, LoadCombination.DEAD_LIVE)
+        }
+        // The guard this test exists for: the message names slabThickness, so it cannot be satisfied by the steel-grade
+        // refusal that the same call reaches later when the grade is not a printed row.
+        assertTrue("expected a slabThickness guard, got: ${e.message}", e.message.orEmpty().contains("'slabThickness'"))
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -309,13 +364,13 @@ class ECPSlabTest {
 
     @Test
     fun `designOneWaySlab_verySmallMoment_appliesMinimumSteel`() {
-        val result = slab.designOneWaySlab(25.0, 360.0, 150.0, 4000.0, 0.5, 5.0, LoadCombination.DEAD_LIVE)
+        val result = slab.designOneWaySlab(25.0, 400.0, 150.0, 4000.0, 0.5, 5.0, LoadCombination.DEAD_LIVE)
         assertTrue("Min steel should be applied", result.requiredReinforcement > 0)
     }
 
     @Test
     fun `designOneWaySlab_thickSlab_isSafe`() {
-        val result = slab.designOneWaySlab(25.0, 360.0, 300.0, 4000.0, 20.0, 20.0, LoadCombination.DEAD_LIVE)
+        val result = slab.designOneWaySlab(25.0, 400.0, 300.0, 4000.0, 20.0, 20.0, LoadCombination.DEAD_LIVE)
         assertTrue("Thick slab should be safe", result.isSafe)
     }
 

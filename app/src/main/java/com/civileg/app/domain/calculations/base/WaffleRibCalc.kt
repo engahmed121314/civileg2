@@ -31,7 +31,8 @@ object WaffleRibCalc {
     )
 
     /** ECP 203-2025: Eq 4-1 and 4-2, z <= 0.95d, Mumax Eq 4-4 with Rmax of Table 4-1. No phi. */
-    fun ecpFlex(fcu: Double, fy: Double, b: Double): Flex {
+    fun ecpFlex(fcu: Double, grade: com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits.Grade.Printed, b: Double): Flex {
+        val fy = grade.fy
         val fyd = fy / 1.15
         val fcd = 0.67 * fcu / 1.5
         fun cap(d: Double, a: Double): Double {
@@ -47,7 +48,7 @@ object WaffleRibCalc {
             val z = d - x / (fcd * b) / 2.0
             return (if (z > 0.95 * d) mu * 1e6 / (0.95 * d) else x) / fyd
         }
-        return Flex(::req, ::cap, { d -> com.civileg.app.domain.calculations.ecp.ECP2025Flexure.rMax(fy) * fcu * b * d * d / 1.5 / 1e6 },
+        return Flex(::req, ::cap, { d -> grade.rMax * fcu * b * d * d / 1.5 / 1e6 },
             "ECP 203-2025 Eq 4-1/4-2 (fy/gs, 0.67fcu/gc, z<=0.95d), Mumax Eq 4-4, Table 4-1")
     }
 

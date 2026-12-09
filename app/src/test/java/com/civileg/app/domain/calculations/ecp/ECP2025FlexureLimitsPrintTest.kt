@@ -28,10 +28,11 @@ class ECP2025FlexureLimitsPrintTest {
     @Test
     fun `every printed row is the row the code uses`() {
         for (p in printed) {
-            assertEquals("c_max/d at fy ${p.fy}", p.cMaxOverD, ECP2025FlexureLimits.cMaxOverD(p.fy), 1e-9)
-            assertEquals("Rmax at fy ${p.fy}", p.rMax, ECP2025FlexureLimits.rMax(p.fy), 1e-9)
+            val row = ECP2025FlexureLimits.printedRowOrThrow(p.fy)
+            assertEquals("c_max/d at fy ${p.fy}", p.cMaxOverD, row.cMaxOverD, 1e-9)
+            assertEquals("Rmax at fy ${p.fy}", p.rMax, row.rMax, 1e-9)
             assertEquals("mu_max coefficient at fy ${p.fy}", p.muMaxPerFcu,
-                ECP2025FlexureLimits.muMax(1.0, p.fy), 1e-12)
+                ECP2025FlexureLimits.muMax(1.0, row), 1e-12)
         }
     }
 

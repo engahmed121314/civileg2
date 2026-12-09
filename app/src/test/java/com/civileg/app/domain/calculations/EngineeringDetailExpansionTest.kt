@@ -476,7 +476,7 @@ class EngineeringDetailExpansionTest {
             listOf(1200.0, 150.0, 300.0, 600.0), listOf(1200.0, 250.0, 300.0, 600.0),
             listOf(800.0, 100.0, 400.0, 400.0), listOf(2000.0, 200.0, 300.0, 500.0)
         )) {
-            val r = engine.calculateFooting(type = CalculatorEngine.FootingType.ISOLATED, p = p, ps = p / factor, fcu = 25.0, fy = 360.0,
+            val r = engine.calculateFooting(type = CalculatorEngine.FootingType.ISOLATED, p = p, ps = p / factor, fcu = 25.0, fy = 400.0,
                 soil = soil, colB = colB, colT = colT, code = DesignCode.ECP)
             val area = (p / factor) / (soil - 25.0 * 0.6)
             val ratio = Math.sqrt(colT / colB * 1.2)

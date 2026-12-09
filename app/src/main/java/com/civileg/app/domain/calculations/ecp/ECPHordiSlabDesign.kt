@@ -158,7 +158,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         // 500: 0.39, 600: 0.36, 700: 0.33) and takes the next HIGHER grade for a fy between rows, which is
         // the lower and stricter limit: fy 360 reads 0.42 (the 400 row) and fy 280 reads 0.45 (the 350 row).
         // The beam and the tank read the same object, so every engine applies one copy of the printed column.
-        val cMaxOverD = ECP2025FlexureLimits.cMaxOverD(fy)
+        val cMaxOverD = ECP2025FlexureLimits.printedRowOrThrow(fy).cMaxOverD
         val cMaxText = String.format("%.3f", cMaxOverD)
         if (asRequired.isFinite()) {
             val cOverD = asRequired * fyd / blockK / (0.8 * d)

@@ -538,7 +538,8 @@ class ECPCombinedFooting {
      * Uses strain compatibility per ECP 203 Clause 4-2-2-1.
      * For fcu=25, fy=360: K_bal ~ 0.186
      */
-    private fun calculateKBalForFooting(fcu: Double, fy: Double): Double = ECP2025Flexure.kLimit(fy)
+    private fun calculateKBalForFooting(fcu: Double, fy: Double): Double =
+        ECP2025Flexure.kLimit(ECP2025FlexureLimits.printedRowOrThrow(fy))
 
     /**
      * One column's punching result.
