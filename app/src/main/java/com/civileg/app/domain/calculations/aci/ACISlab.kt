@@ -188,8 +188,19 @@ class ACISlab : SlabDesign {
         codeNotes.add(String.format("Short: M+=%.1f, M-=%.1f kN.m/m", Mu_short_pos, Mu_short_neg))
         codeNotes.add(String.format("Long: M+=%.1f, M-=%.1f kN.m/m", Mu_long_pos, Mu_long_neg))
 
+        // The table minimum the page prints as Min thickness: a slab thinner than it has not satisfied deflection
+        // control, and that is not a pass. Before this the number was computed, printed beside the provided
+        // thickness and never read, so a 200 mm slab needing 300 mm came back green.
+        val hMin = shortRes.minThickness
+        val belowTableMinimum = slabThickness < hMin - 1e-9
+        val thinMessage = if (belowTableMinimum) String.format(
+            "ACI 318 Table 7.3.1.1: the minimum thickness for this span is %.0f mm against %.0f mm provided. " +
+                "The table minimum is not met, so deflection control is not satisfied: compute the deflection or thicken the slab.",
+            hMin, slabThickness) else null
+        // The warning travels on the short direction, which is what the page prints.
+        val shortOut = if (thinMessage != null) shortRes.copy(warnings = shortRes.warnings + thinMessage) else shortRes
         return TwoWaySlabResult(
-            shortDirection = shortRes,
+            shortDirection = shortOut,
             longDirection = longRes,
             momentCoefficients = MomentCoefficients(
                 negativeShort = cs,
@@ -197,7 +208,7 @@ class ACISlab : SlabDesign {
                 negativeLong = cm,
                 positiveLong = longMomentCoeff
             ),
-            isSafe = shortRes.isSafe && longRes.isSafe
+            isSafe = shortRes.isSafe && longRes.isSafe && !belowTableMinimum
         )
     }
 
