@@ -12,6 +12,8 @@ name: Page Device Artifacts
 #   5 someone read the exported PDF and says the content is that sheet's own. A checker answers "do
 #     boxes overlap"; it cannot see an empty Reason column or one canned Ref line under every step, and
 #     both of those shipped green. Three minutes per page, and it is the reader who closes it.
+# The all-pages PR matrix is capped at eight concurrent emulator jobs, leaving runner capacity for
+# the merge-gating Android guards and other checks.
 # The workflow is a full, self-running PR check for app or evidence-harness changes. The nightly
 # schedule remains the broad sweep; dispatch is retained for focused investigation.
 # Separate from android.yml on purpose; this workflow adds the device evidence without changing
@@ -62,7 +64,9 @@ jobs:
           # One list, one place. A page id here must also have a branch in PageArtifactTest.page(),
           # and it must be the app's own route (Screen.kt) so the artifact, the sweep's pageId and the
           # row that closes all carry one name: stairs, footing, beam, column, slab, flat_slab, ...
-          PAGES="stairs footing seismic beam column slab strip raft strap_footing pile retaining_wall shear_wall tank steel hordi_slab flat_slab waffle_slab post_tensioned"
+          # The four newly reachable routes have no prior run; put them first, then other unproven
+          # pages. The two previously successful pages close the list.
+          PAGES="frame_analysis wall_opening quality_engineer advanced_design seismic beam column slab strip raft strap_footing pile retaining_wall shear_wall tank steel hordi_slab flat_slab waffle_slab post_tensioned stairs footing"
           REQ="${REQUESTED:-all}"
           if [ -z "$REQ" ] || [ "$REQ" = "all" ]; then
             LIST="$PAGES"
@@ -106,11 +110,12 @@ jobs:
   page:
     name: Page artifacts (${{ matrix.page }})
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    needs: [plan, compile]
     strategy:
+      max-parallel: 8
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    timeout-minutes: 60
+    needs: [plan, compile]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -307,9 +312,10 @@ jobs:
                   contract[fields[0]] = fields[1:]
 
           rows = [
-              "| Page | Result | Missing or empty required files | Sheet verdict | Detail |",
-              "|---|---|---|---|---|",
+              "| Page | Prior evidence | Result | Missing or empty required files | Sheet verdict | Detail |",
+              "|---|---|---|---|---|---|",
           ]
+          first_run = {"frame_analysis", "wall_opening", "quality_engineer", "advanced_design"}
           for page in pages:
               folder = root / f"page-{page}-artifacts"
               required = contract.get(page, [])
@@ -354,8 +360,9 @@ jobs:
                   detail = f"no page job; compile result={os.environ.get('COMPILE_RESULT')}"
               else:
                   detail = "no page artifact/result.txt"
+              prior = "first run" if page in first_run else ("previously passed" if page in {"stairs", "footing"} else "no prior success known")
               rows.append(
-                  f"| {page} | {result} | {', '.join(missing) if missing else 'none'} | {sheet} | {detail} |"
+                  f"| {page} | {prior} | {result} | {', '.join(missing) if missing else 'none'} | {sheet} | {detail} |"
               )
 
           summary = "## Page artifact census\n\n" + "\n".join(rows) + "\n"
