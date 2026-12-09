@@ -7,7 +7,7 @@ import com.google.gson.JsonParser
  * SHEAR_WALL rows carry a "verdict" in results; SLAB rows carry "assessment" in inputData. Rows saved before the verdict existed have no
  * "verdict" key and are treated as INCOMPLETE (legacy numbers were never source-verified).
  */
-enum class DesignAssessment { NOT_TRACKED, PASS, FAIL, INCOMPLETE }
+enum class DesignAssessment { NOT_TRACKED, PASS, FAIL, INCOMPLETE, NOT_ATTEMPTED }
 
 fun Design.assessment(): DesignAssessment {
     if (type == DesignType.SLAB || type == DesignType.HORDI_SLAB || type == DesignType.WAFFLE_SLAB) return slabAssessment()
@@ -33,6 +33,9 @@ private fun Design.slabAssessment(): DesignAssessment = try {
     when (JsonParser.parseString(inputData).asJsonObject.get("assessment")?.takeIf { !it.isJsonNull }?.asString) {
         "COMPLETE" -> DesignAssessment.PASS
         "FAIL" -> DesignAssessment.FAIL
+        // A row whose engine produced no design. It is neither a pass nor a failure, and it must not be counted as
+        // one: before this value existed those rows read as INCOMPLETE, which reads as partial work.
+        "NOT_ATTEMPTED" -> DesignAssessment.NOT_ATTEMPTED
         else -> DesignAssessment.INCOMPLETE
     }
 } catch (e: Exception) { DesignAssessment.INCOMPLETE }
