@@ -160,4 +160,22 @@ class ECPTankHandCheckTest {
         assertEquals(0.003, e.rhoMinSection3(700.0), 1e-12)
         assertEquals(30.0, e.coverSection3(25.0), 1e-9)
     }
+
+    @Test fun rhoMinSection3IsThePrintedCurve() {
+        // Clause 4-3-2-7 item هـ-1 prints the curve with both of its ends and states that the relation between them is
+        // linear, per face of the section and per direction of steel: 0.15% up to 200 mm, 0.30% from 600 mm, a straight
+        // line between. The expected numbers below are the printed percentages, not this function's expression - a test
+        // that recomputes the formula only proves the formula equals itself. The cases above pin the flat sides far from
+        // the ends; these pin the two ends of the ramp and its middle, which is where an off-by-one, a clamp or a
+        // reversed slope would hide.
+        val e = ECPTank()
+        assertEquals("200 mm is the bottom of the ramp: 0.15%", 0.0015, e.rhoMinSection3(200.0), 1e-12)
+        assertEquals("600 mm is the top of the ramp: 0.30%", 0.0030, e.rhoMinSection3(600.0), 1e-12)
+        assertEquals("halfway up the ramp, 400 mm: 0.225%", 0.00225, e.rhoMinSection3(400.0), 1e-12)
+        assertTrue(
+            "the ramp rises with thickness, and 400 mm sits between the two ends",
+            e.rhoMinSection3(200.0) < e.rhoMinSection3(400.0) &&
+                e.rhoMinSection3(400.0) < e.rhoMinSection3(600.0)
+        )
+    }
 }
