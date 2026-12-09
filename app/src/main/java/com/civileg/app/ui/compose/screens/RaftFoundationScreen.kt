@@ -111,7 +111,9 @@ fun RaftFoundationScreen(
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StrapInputField(fcu, if (selectedCode == DesignCode.ECP) "fcu (MPa)" else stringResource(R.string.slab_fc_cylinder_label), { fcu = it; strengthNotice = null }, Modifier.weight(1f))
+                    // The strength label is a resource in both languages: the reader types the strength here, and it must not be the one
+                // English word on an otherwise Arabic page. The value itself is used as entered, with no conversion.
+                StrapInputField(fcu, if (selectedCode == DesignCode.ECP) stringResource(R.string.raft_fcu_label) else stringResource(R.string.slab_fc_cylinder_label), { fcu = it; strengthNotice = null }, Modifier.weight(1f))
                     StrapInputField(fy, "fy (MPa)", { fy = it }, Modifier.weight(1f))
                     StrapInputField(cover, stringResource(R.string.raft_cover_optional), { cover = it }, Modifier.weight(1f))
                 }

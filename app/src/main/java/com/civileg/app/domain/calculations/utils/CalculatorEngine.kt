@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.calculations.base.FootingCover
+
 import com.civileg.app.domain.calculations.sbc.SBCColumn
 import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.utils.SettingsManager
@@ -2857,7 +2859,10 @@ class CalculatorEngine @Inject constructor(
         /** Explicit unfactored (service) column load, kN. Required for the single-column plan/bearing design; never derived from [p]. */
         ps: Double? = null,
         /** Requested depth of the COMBINED footing, mm, from the screen's thickness field. The engine may raise it to its code minimum. */
-        combinedThickness: Double = 600.0
+        combinedThickness: Double = 600.0,
+        /** Cover the user entered, mm. Null = the one per-code default (FootingCover). Set on the engine so the design and the
+         *  bar schedule below report the same number. */
+        coverMm: Double? = null
     ): FootingResult {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -2887,6 +2892,7 @@ class CalculatorEngine @Inject constructor(
             "Property-line limits (Max Left / Max Right) are not supported: the footing/column offset and the axis of left/right are not modelled, so the limit cannot be checked. Clear the limit fields; no result is issued with an unchecked limit."
         }
         val footingEngine = CalculationFactory.getFootingDesign(domainCode)
+        footingEngine.coverMm = coverMm
 
         // The combined design's requested depth is the screen's thickness field (default 600 mm, the value it always used). The isolated design keeps
         // its own 600 mm request: the field belongs to the combined page and must not move the single footing.
@@ -3032,7 +3038,10 @@ class CalculatorEngine @Inject constructor(
             DesignSafetyCheck("Flexure Steel", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
         )
 
-        val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (footing: Eq 4-29 shear, Eq 4-44/4-46 punching on net force, Table 4-1 K limit; plan size and bearing not compared)" else codeNoteRef(domainCode)
+        val ref = (if (domainCode == DesignCode.ECP) "ECP 203 (footing: Eq 4-29 shear, Eq 4-44/4-46 punching on net force, Table 4-1 K limit; plan size and bearing not compared)" else codeNoteRef(domainCode)) +
+            // Which strength basis the numbers below were computed on: the field follows the code, and nothing converts it.
+            if (domainCode == DesignCode.ECP) " | strength basis: fcu = ${"%.1f".format(fcu)} MPa (cube, as entered)"
+            else " | strength basis: f'c = ${"%.1f".format(fcu)} MPa (cylinder, as entered)"
         val pService: Double = ps
         val steps = listOf(
             CalculationStep(
@@ -3097,7 +3106,10 @@ class CalculatorEngine @Inject constructor(
         col1Load: Double, col2Load: Double, distance: Double,
         col1W: Double, col1D: Double, col2W: Double, col2D: Double,
         soil: Double, fcu: Double, fy: Double,
-        code: DesignCode, preferredDiameter: Int, strapWidth: Double = 400.0
+        code: DesignCode, preferredDiameter: Int, strapWidth: Double = 400.0,
+        /** Cover the user entered, mm. Null = the one per-code default (FootingCover); this is the value the strap was
+         *  hard-wired to 75 for on every code, which left it designing at 75 while the schedule reported 50 under ECP. */
+        coverMm: Double? = null
     ): StrapFootingResult {
         InputGuard.positive("col1Load", col1Load)
         InputGuard.positive("col2Load", col2Load)
@@ -3119,7 +3131,8 @@ class CalculatorEngine @Inject constructor(
             column1Width = col1W, column1Depth = col1D,
             column2Width = col2W, column2Depth = col2D,
             soilBearingCapacity = soil, fcu = fcu, fy = fy,
-            strapBeamWidth = strapWidth
+            strapBeamWidth = strapWidth,
+            cover = coverMm ?: FootingCover.defaultMm(code)
         )
         // Route through the selected code engine so code notes/load factors apply (§P1-1).
         val res = design.design(inputs)

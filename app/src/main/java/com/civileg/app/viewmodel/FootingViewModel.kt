@@ -88,7 +88,9 @@ class FootingViewModel @Inject constructor(
         blindingThicknessM: Double,
         column: com.civileg.app.utils.ColumnStarterData? = null,
         /** Combined footing depth, mm, from the screen's thickness field. */
-        combinedThickness: Double = 600.0
+        combinedThickness: Double = 600.0,
+        /** Cover the user typed, mm. Null = the per-code default; a typed value is validated as positive here and passed on. */
+        coverMm: Double? = null
     ) {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -108,6 +110,7 @@ class FootingViewModel @Inject constructor(
             try {
                 val res = calculatorEngine.calculateFooting(
                     type = type,
+                    coverMm = coverMm,
                     p = p,
                     ps = ps,
                     fcu = fcu,
