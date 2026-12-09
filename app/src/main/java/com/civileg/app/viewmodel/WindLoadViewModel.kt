@@ -350,10 +350,8 @@ class WindLoadViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val input = buildInput()
-                // The sheet the screen shows. The page's own PdfDrawingGenerator bitmap remains only as the fallback
-                // for a result the sheet cannot be built for, so the PDF and the DXF file carry the same drawing.
-                // One drawing, and only one: the sheet. There is no second, hand-drawn bitmap behind it to disagree
-                // with it, so a result the sheet cannot be built for exports a report with no drawing at all.
+                // One drawing, and only one: the sheet the screen shows. There is no second, hand-drawn bitmap
+                // behind it to disagree with it.
                 val sheet = buildDxfDrawing()
                 val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(sheet)
 
@@ -387,6 +385,11 @@ class WindLoadViewModel @Inject constructor(
                     // No check list: this report asserts no verdict, and the reporter prints no safety section when
                     // the checks are empty. False states "not asserted safe" rather than claiming one.
                     isSafe = false,
+                    // A report with no drawing says so in its own words, so a reader is never left guessing whether
+                    // the drawing failed or was never made.
+                    designNotes = if (sheet == null) listOf(
+                        "NO DRAWING WAS PRODUCED FOR THIS RESULT: the page holds no solved input to draw it from."
+                    ) else emptyList(),
                     drawingBitmap = drawingBitmap,
                     drawing = sheet,
                     outputPath = file.absolutePath,
