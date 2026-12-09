@@ -9,7 +9,7 @@ import org.junit.Test
 /**
  * Audit-D finding #13/#19 (SBC steel page): wind combos used 1.6W and a non-code
  * 1.2D+1.6L+0.5W; the ACI gravity pair was the unlabelled default.
- * Source: SBC 301-CR-18 (the load code) §2.3.2, Equation (2-1), printed page 13,
+ * Source: SBC 301-CR-18 (the load code) §2.3.2, Equation (2-1),
  * read off the page image:
  *   1.  1.4D
  *   2*. 1.4D + 1.7L + 0.5(Lr or R)

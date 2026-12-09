@@ -409,11 +409,23 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     fun open(homeStringName: String) {
         declineDonation()
         tap(R_("nav_design_hub"))
+        var recovered = false
         try { tap(R_(homeStringName)) } catch (t: Throwable) {
-            runCatching { shot("open-failed-" + homeStringName); dump("open-failed-" + homeStringName) }
+            recovered = true
+            // The exact-match tap missed, which is not the same as the page failing to open: the fallback
+            // below is the path that runs most times this fires. The capture is named for the miss, because
+            // run 48076371437 left "open-failed-home_seismic.png" in the artifact of a run that reached the
+            // page, and nothing in the set said it had recovered.
+            runCatching { shot("open-missed-" + homeStringName); dump("open-missed-" + homeStringName) }
             // Fallback: the card may merge title and subtitle into one node, defeating exact match.
             tap(L(localized(Locale.ENGLISH).getString(res(homeStringName)), substring = true))
         }
         rule.waitForIdle()
+        // Written only when a recovery happened, so the file's absence means nothing was recovered.
+        if (recovered) {
+            File(out, "recovered.txt").appendText(
+                "open " + homeStringName + ": the exact-match tap missed, the substring tap opened the page\n"
+            )
+        }
     }
 }

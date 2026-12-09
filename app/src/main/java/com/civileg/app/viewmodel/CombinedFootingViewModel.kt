@@ -371,7 +371,9 @@ class CombinedFootingViewModel @Inject constructor(
                         com.civileg.app.domain.calculations.utils.BoqEstimator.combinedFootingRows(r, "CF1", excavationDepthM, workingSpaceM, blindingThicknessM)
                     } ?: emptyList(),
                     drawingBitmap = drawingBitmap,
-                    outputPath = file.absolutePath
+                    outputPath = file.absolutePath,
+                    // No methodology section rather than a canned one: CombinedFootingResult carries no calculation steps.
+                    defaultCalculationSteps = false,
                 ).pdfFile
 
                 kotlinx.coroutines.withContext(Dispatchers.Main) {

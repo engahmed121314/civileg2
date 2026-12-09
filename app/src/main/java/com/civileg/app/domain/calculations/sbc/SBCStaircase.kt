@@ -163,17 +163,33 @@ class SBCStaircase : StaircaseDesign {
         // one-way slabs with two or more spans, not a stair flight over a landing). The conservative simply
         // supported wL²/8 is therefore used and the result is marked as an unverified model, never as implemented.
         val caseSupported = input.stairType == StairType.STRAIGHT || input.stairType == StairType.DOG_LEG
+        // Declared continuity is refused, never replaced: this lane has no continuous-flight model,
+        // so designing the flight simply supported and printing the declared continuity beside it
+        // would tell a reader the continuity was used when it was discarded.
+        val continuityRefused = caseSupported &&
+            input.supportCondition == StairSupportCondition.CONTINUOUS_OVER_LANDING
         val analysisStatus = when {
             !caseSupported -> StairAnalysisStatus.UNSUPPORTED_CASE
+            continuityRefused -> StairAnalysisStatus.UNSUPPORTED_CASE
             input.stairType == StairType.STRAIGHT && input.supportCondition == StairSupportCondition.SIMPLY_SUPPORTED ->
                 StairAnalysisStatus.CASE_MODEL_IMPLEMENTED
             else -> StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED
         }
-        when (analysisStatus) {
-            StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> codeNotes.add(
+        val caseModelReason = when {
+            continuityRefused -> STAIR_CONTINUITY_REFUSAL
+            !caseSupported -> "No implemented analysis model for ${input.stairType}"
+            analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> "Implemented analysis model for this stair case"
+            input.stairType == StairType.DOG_LEG -> "No restraint is credited: each flight is analysed simply " +
+                "supported (M = wL²/8); the landing slab is not designed in this lane"
+            else -> "No support condition is declared: the flight is analysed simply supported (M = wL²/8) " +
+                "and no restraint is credited, so this is the conservative design for the span moment"
+        }
+        when {
+            continuityRefused -> codeNotes.add(STAIR_CONTINUITY_REFUSAL)
+            analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> codeNotes.add(
                 "Case model: single flight, simply supported one-way inclined strip, M = wL²/8 on the horizontal projection"
             )
-            StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED -> codeNotes.add(
+            analysisStatus == StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED -> codeNotes.add(
                 "Case model: analyzed simply supported (M = wL²/8). Declared support ${input.supportCondition}" +
                     (if (input.stairType == StairType.DOG_LEG) " and landing continuity" else "") +
                     " is not used in the analysis: the flight is taken simply supported"
@@ -185,7 +201,7 @@ class SBCStaircase : StaircaseDesign {
             value = if (caseSupported) 1.0 else 0.0, limit = 1.0, unit = "",
             isSafe = analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
             notAssessed = analysisStatus != StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
-            description = if (caseSupported) "Analysis model available for this stair case (see status for verification level)" else "No implemented analysis model for ${input.stairType}"
+            description = caseModelReason
         ))
         if (input.stairType == StairType.DOG_LEG) {
             codeNotes.add("The landing slab itself and the top steel over the landing are NOT designed by this engine")
@@ -290,9 +306,8 @@ class SBCStaircase : StaircaseDesign {
             isSafe = shearSafe,
             description = "SBC 304-CR-18 22.5.1.2: upper limit on the section size, Vu <= phi(Vc + 0.66 sqrt(fc') b d). It is not the shear strength check; see the next row"
         ))
-        // The yield strength used for shear reinforcement is capped at 420 MPa. SBC 304-CR-18 22.5.3.3, printed
-        // page 174: the values of fy and fyt used to calculate Vs shall not exceed the limits in 20.2.2.4, and
-        // Table 20.2.2.4a, printed page 162, permits 420 MPa for stirrups, ties and hoops in deformed bars; its
+        // The yield strength used for shear reinforcement is capped at 420 MPa. SBC 304-CR-18 22.5.3.3: the values of fy and fyt used to calculate Vs shall not exceed the limits in 20.2.2.4, and
+        // Table 20.2.2.4a permits 420 MPa for stirrups, ties and hoops in deformed bars; its
         // 550 MPa row is marked Not permitted in the deformed-bar column and is the welded deformed wire value.
         // The flexural steel above keeps the entered fy, which that table allows up to 550 for ordinary members.
         val fyt = minOf(input.fy, 420.0)

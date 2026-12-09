@@ -55,6 +55,8 @@ import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.ExportUtils
+import com.civileg.app.utils.SeismicSheetData
+import com.civileg.app.utils.SbcFormulaRows
 import com.civileg.app.utils.captureToAndroidBitmap
 import com.civileg.app.ui.compose.components.charts.SeismicResponseChart
 import com.civileg.app.utils.PdfExportHelper
@@ -130,6 +132,44 @@ private data class SeismicUiResult(
     val spectralAccel: Double,
     val code: DesignCode,
     val sbcElf: SbcElfResult? = null
+)
+
+/**
+ * The drawing's copy of the result on screen. Every field is a value this page already computed or the engineer
+ * entered; nothing is re-derived for the sheet, so the DXF cannot disagree with the numbers beside it.
+ *
+ * The page keeps its result in Compose state rather than in the view model, so it has to hand this over for the
+ * drawing to exist at all: a sheet built from the view model's own state could only ever be empty.
+ */
+private fun SeismicUiResult.toSheetData(
+    codeLabel: String,
+    zoneLabel: String,
+    buildingHeightM: Double,
+    totalWeightKn: Double
+): SeismicSheetData = SeismicSheetData(
+    code = code,
+    codeLabel = codeLabel,
+    zoneLabel = zoneLabel,
+    codeReference = baseShearResult.codeReference,
+    calculationFormula = baseShearResult.calculationFormula,
+    baseShearKn = baseShearResult.baseShear,
+    totalWeightKn = totalWeightKn,
+    zoneFactor = baseShearResult.zoneFactor,
+    soilFactor = baseShearResult.soilFactor,
+    importanceFactor = baseShearResult.importanceFactor,
+    // The R the base shear was actually computed with (the ECP lane reduces it to 85% while 6-8-2-2 is not
+    // confirmed), never the value typed in: a shear at R 4.25 is not the same structure as one at R 5.00.
+    responseModification = baseShearResult.responseModification,
+    fundamentalPeriodS = fundamentalPeriod,
+    spectralAccelAtT1G = spectralAccel,
+    buildingHeightM = buildingHeightM,
+    spectrum = spectrumValues,
+    storeyForces = floorForces,
+    // Both warning buckets, governing first: a warning that changed the base shear belongs on the sheet before a
+    // note that changed nothing. The English twin is what a DXF may print (ADR-009); warningCount keeps a warning
+    // whose twin is missing visible on the sheet instead of dropping it silently.
+    warningsEn = baseShearResult.governingWarningsEn.orEmpty() + baseShearResult.warningsEn.orEmpty(),
+    warningCount = baseShearResult.governingWarnings.size + baseShearResult.warnings.size
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -270,7 +310,7 @@ fun SeismicScreen(
                     storyWeights = List(nFloors) { w / nFloors }, storyHeights = List(nFloors) { (it + 1) * floorH }
                 )
                 val elf = SbcSeismic301.compute(sbcInput)
-                result = SeismicUiResult(
+                val sbcResult = SeismicUiResult(
                     baseShearResult = SbcSeismic301Adapter.baseShear(sbcInput, elf),
                     spectrumValues = SbcSeismic301Adapter.spectrum(sbcInput, elf),
                     floorForces = SbcSeismic301Adapter.floorForces(sbcInput, elf),
@@ -278,6 +318,18 @@ fun SeismicScreen(
                     spectralAccel = SbcSeismic301Adapter.spectralAccelAtT(sbcInput, elf),
                     code = DesignCode.SBC,
                     sbcElf = elf
+                )
+                result = sbcResult
+                // The drawing is built from this result, so it is handed over in the same breath.
+                viewModel.setDxfSheet(
+                    sbcResult.toSheetData(
+                        codeLabel = selectedCode.displayName,
+                        // Locale.US by name: this label reaches the DXF subtitle, and the sheet is ASCII only (ADR-009).
+                        zoneLabel = "Ss = ${String.format(java.util.Locale.US, "%.3f", ss)} g, S1 = " +
+                            "${String.format(java.util.Locale.US, "%.3f", s1)} g, SDC ${elf.sdc}",
+                        buildingHeightM = nFloors * floorH,
+                        totalWeightKn = w
+                    )
                 )
                 return
             }
@@ -358,13 +410,23 @@ fun SeismicScreen(
                 ).spectralAcceleration
             }
 
-            result = SeismicUiResult(
+            val ecpResult = SeismicUiResult(
                 baseShearResult = baseShearResult,
                 spectrumValues = spectrumValues,
                 floorForces = floorForces,
                 fundamentalPeriod = T,
                 spectralAccel = saAtT,
                 code = selectedCode.designCode
+            )
+            result = ecpResult
+            // The drawing is built from this result, so it is handed over in the same breath.
+            viewModel.setDxfSheet(
+                ecpResult.toSheetData(
+                    codeLabel = selectedCode.displayName,
+                    zoneLabel = zoneLabelForCode(selectedCode, zone),
+                    buildingHeightM = totalHeight,
+                    totalWeightKn = w
+                )
             )
         } catch (e: Exception) {
             android.util.Log.e("SeismicScreen", "Calculate failed", e)
@@ -373,6 +435,9 @@ fun SeismicScreen(
             errorMessage = e.message ?: "Calculation failed"
             calcError = e.message ?: "Calculation failed"
             result = null
+            // No result, no sheet: the export control is not shown, and the drawing must not outlive the numbers
+            // that produced it.
+            viewModel.setDxfSheet(null)
         } finally {
             isCalculating = false
         }
@@ -470,14 +535,6 @@ fun SeismicScreen(
                         }
                     }
                 }
-            }
-
-            item {
-                AppText(
-                    "This page applies SBC 301-CR-2018 seismic.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
 
             // ═══ Section 2: Site Parameters ═══════════════════════════════════
@@ -613,20 +670,20 @@ fun SeismicScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SeismicInputField(numFloors, stringResource(R.string.seismic_num_floors), { numFloors = it }, Modifier.weight(1f), KeyboardType.Number)
-                    SeismicInputField(avgFloorHeight, stringResource(R.string.seismic_avg_floor_height), { avgFloorHeight = it }, Modifier.weight(1f))
+                    SeismicInputField(numFloors, stringResource(R.string.seismic_num_floors), { numFloors = it }, Modifier.weight(1f).testTag("field_numFloors"), KeyboardType.Number)
+                    SeismicInputField(avgFloorHeight, stringResource(R.string.seismic_avg_floor_height), { avgFloorHeight = it }, Modifier.weight(1f).testTag("field_avgFloorHeight"))
                 }
             }
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SeismicInputField(totalWeight, stringResource(R.string.seismic_total_weight), { totalWeight = it }, Modifier.weight(1f))
-                    if (selectedCode != SeismicCodeOption.SBC_301) SeismicInputField(importanceFactor, stringResource(R.string.seismic_importance_factor), { importanceFactor = it }, Modifier.weight(1f))
+                    SeismicInputField(totalWeight, stringResource(R.string.seismic_total_weight), { totalWeight = it }, Modifier.weight(1f).testTag("field_totalWeight"))
+                    if (selectedCode != SeismicCodeOption.SBC_301) SeismicInputField(importanceFactor, stringResource(R.string.seismic_importance_factor), { importanceFactor = it }, Modifier.weight(1f).testTag("field_importanceFactor"))
                 }
             }
 
             if (selectedCode != SeismicCodeOption.SBC_301) item {
-                SeismicInputField(reductionFactor, stringResource(R.string.seismic_response_modification), { reductionFactor = it }, Modifier.fillMaxWidth())
+                SeismicInputField(reductionFactor, stringResource(R.string.seismic_response_modification), { reductionFactor = it }, Modifier.fillMaxWidth().testTag("field_reductionFactor"))
             }
 
             // Total height info chip, shown only once the floors and the storey height are entered.
@@ -1093,6 +1150,11 @@ fun SeismicScreen(
                             icon = Icons.Default.PictureAsPdf
                         )
 
+                        // The sheet this button exports is drawn from the result on this screen
+                        // (utils/SeismicDxfSheet): the spectrum curve, the vertical force distribution and the
+                        // base shear the page computed, nothing typed in. The page writes that result to the view
+                        // model as it computes, which is the wire that was missing when the control could only
+                        // ever write nothing.
                         AppButton(
                             label = "DXF",
                             onClick = { viewModel.exportToDxf(context) },
@@ -1121,10 +1183,18 @@ fun SeismicScreen(
                         Column(modifier = Modifier.padding(12.dp)) {
                             AppText(stringResource(R.string.seismic_reference_equations), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(4.dp))
-                            FormulaItem(stringResource(R.string.seismic_formula_period))
-                            FormulaItem("Fi = (Wi × hi) / Σ(Wj × hj) × Fb  (Eq. 8-18)")
-                            FormulaItem(stringResource(R.string.seismic_formula_v))
-                            FormulaItem(stringResource(R.string.seismic_formula_mot))
+                            // The card states the method this lane applied, one equation per row and no clause on the
+                            // row - the same register as the ECP rows below it. The SBC rows come from SbcFormulaRows;
+                            // the clauses the SBC engine cites are in that file and on the result card's reference line,
+                            // next to the number they produced. A row from the wrong lane is worse than a missing row.
+                            if (selectedCode == SeismicCodeOption.SBC_301) {
+                                SbcFormulaRows.rows().forEach { FormulaItem(it) }
+                            } else {
+                                FormulaItem(stringResource(R.string.seismic_formula_period))
+                                FormulaItem("Fi = (Wi × hi) / Σ(Wj × hj) × Fb  (Eq. 8-18)")
+                                FormulaItem(stringResource(R.string.seismic_formula_v))
+                                FormulaItem(stringResource(R.string.seismic_formula_mot))
+                            }
                         }
                     }
                 }
