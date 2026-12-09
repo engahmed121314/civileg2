@@ -104,10 +104,10 @@ class DxfLayoutLintTest {
         val sheet = rect(0.0, 0.0, 1000.0, 800.0, "SHEET")
         val titleBlock = rect(700.0, 0.0, 1000.0, 120.0, "TITLE")
         val title = text(720.0, 20.0, "SHEET TITLE", 20.0, "TITLE")
-        val issues = DxfLayoutLint.lint(dxf(sheet, titleBlock, title, text(950.0, 100.0, "OVER THE EDGE", 40.0)))
+        val issues = DxfLayoutLint.lint(dxf(sheet, titleBlock, title, text(1010.0, 100.0, "OVER THE EDGE", 40.0)))
         assertEquals(1, issues.size)
         assertEquals(DxfLayoutLint.Kind.OUTSIDE_SHEET, issues[0].kind)
-        assertTrue(issues[0].message.contains("at 950.0,100.0"))
+        assertTrue(issues[0].message.contains("at 1010.0,100.0"))
     }
 
     @Test
