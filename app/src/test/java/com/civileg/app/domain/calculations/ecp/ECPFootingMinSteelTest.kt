@@ -17,7 +17,7 @@ import org.junit.Test
  * Steel case 3: mild fy 240, fcu 25, d 216, t 300: Eq rule 0.0046875*216000 = 1012.5; section floor 0.0025*300000 = 750 -> 1012.5 governs.
  */
 class ECPFootingMinSteelTest {
-    private val e = ECPFooting()
+    private val e = ECPFooting().apply { exposureClass = EcFootingExposure.SECOND }
     private fun provided(fcu: Double, fy: Double, d: Double, t: Double?) =
         e.calculateFootingReinforcement(fcu, fy, 2000.0, 2000.0, d, 0.001, FootingDirection.SHORT, t).astProvided
 
@@ -45,7 +45,7 @@ class ECPFootingMinSteelTest {
 
     // 6-7-1 item 5 as sizing, not a warning: columns 700 x 700 with a requested thickness of 500 raise the thickness to 700 (>= smaller column dimension).
     @Test fun thicknessIsRaisedToTheSmallerColumnDimension() {
-        val iso = ECPFooting().designIsolatedFooting(
+        val iso = ECPFooting().apply { exposureClass = EcFootingExposure.SECOND }.designIsolatedFooting(
             25.0, 360.0, 700.0, 700.0, 1500.0, 0.0, 0.0, 200.0, 500.0,
             com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, com.civileg.app.domain.calculations.base.BoundaryConstraints()
         )

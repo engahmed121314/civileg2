@@ -17,7 +17,7 @@ class ECPFootingTest {
 
     @Before
     fun setup() {
-        footing = ECPFooting()
+        footing = ECPFooting().apply { exposureClass = EcFootingExposure.SECOND }
     }
 
     // ═══════════════════════════════════════════════════════════════

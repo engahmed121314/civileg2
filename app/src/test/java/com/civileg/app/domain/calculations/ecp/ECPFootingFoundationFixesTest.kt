@@ -8,7 +8,7 @@ import org.junit.Test
 
 /** Isolated footing: biaxial bearing, net punching force, overburden guard (review/foundations-20261126). */
 class ECPFootingFoundationFixesTest {
-    private val footing = ECPFooting()
+    private val footing = ECPFooting().apply { exposureClass = EcFootingExposure.SECOND }
 
     private fun design(axial: Double = 1500.0, mx: Double = 0.0, my: Double = 0.0, sbc: Double = 200.0, depth: Double = 500.0) =
         footing.designIsolatedFooting(
