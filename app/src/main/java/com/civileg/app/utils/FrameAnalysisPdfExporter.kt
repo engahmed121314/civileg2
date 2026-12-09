@@ -93,7 +93,7 @@ object FrameAnalysisPdfExporter {
             .setMarginBottom(5f))
         fun comboEn(name: String): String {
             val c = settings.loadCombinations.firstOrNull { it.name == name } ?: return name
-            val base = if (c.nameEn.isNotBlank()) c.nameEn else c.name
+            val base = c.displayName(arabic = false)
             return if (c.requiresSpecialCheck) "$base [requires an approved special check]" else base
         }
         document.add(Paragraph("Design Code: ${settings.designCode.version}")
