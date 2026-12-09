@@ -47,6 +47,54 @@ class SlabSheetCodeTest {
         assertFalse("and it does not take the ECP splice either", dxf.contains("STOCK 12 m:"))
     }
 
+    /**
+     * The same sheet with a top mesh drawn and the minimum-steel note on, so every per-code label renders. The
+     * caller sets `sbcMinSteelNote` the way the page does (off for ECP), because that is the page's decision.
+     */
+    private fun labelSheet(code: DesignCode): String =
+        DxfExporter().renderToString(
+            ElementDxfDrawings.slabSheet(
+                title = "SLAB TEST", lxMm = 5000.0, lyMm = 13000.0, thicknessMm = 200.0, coverMm = 20.0,
+                mainDiaMm = 16.0, mainSpacingMm = 150.0, secDiaMm = 12.0, secSpacingMm = 200.0,
+                fyMpa = 400.0, fcuMpa = 30.0, fcCylMpa = if (code == DesignCode.ECP) 0.0 else 30.0,
+                topDiaMm = 8.0, topSpacingMm = 200.0,
+                sbcMinSteelNote = code != DesignCode.ECP,
+                code = code
+            )
+        )
+
+    @Test
+    fun theEcpSheetCitesTheTopMeshClauseItWasReadAt() {
+        val dxf = labelSheet(DesignCode.ECP)
+        assertTrue("the top-mesh note carries the clause read at the page", dxf.contains("6-2-1-2-4"))
+        assertFalse("the notation clause the note used to cite is gone", dxf.contains("6-2-1-2-3"))
+        assertFalse("no SBC minimum-steel table on an ECP sheet", dxf.contains("7.6.1.1"))
+        assertFalse("no SBC termination clause on an ECP sheet", dxf.contains("7.7.3.8.1-2"))
+        assertFalse("no ACI code name on an ECP sheet", dxf.contains("(ACI"))
+    }
+
+    @Test
+    fun theSbcSheetKeepsItsOwnClausesAndTakesNoEcpOne() {
+        val dxf = labelSheet(DesignCode.SBC)
+        assertTrue("the minimum-steel note keeps the SBC tables", dxf.contains("7.6.1.1"))
+        assertTrue("the termination note keeps the SBC clause", dxf.contains("7.7.3.8.1-2"))
+        assertFalse("the ECP top-mesh clause is not an SBC clause", dxf.contains("6-2-1-2-4"))
+        assertFalse("nor is its threshold stated on an SBC sheet", dxf.contains("thicker than 160"))
+        assertFalse(dxf.contains("6-2-1-2-3"))
+        assertFalse("no edition year beside the code name", dxf.contains("304-CR-2018 Table 7.6.1.1"))
+    }
+
+    @Test
+    fun theAciSheetKeepsTheComparisonAndPrintsNoTableNumberItCannotCite() {
+        val dxf = labelSheet(DesignCode.ACI)
+        assertTrue("the minimum steel still prints, named to the code", dxf.contains("(ACI"))
+        assertFalse("no SBC table number on an ACI sheet", dxf.contains("7.6.1.1"))
+        assertFalse("no SBC termination clause on an ACI sheet", dxf.contains("7.7.3.8.1-2"))
+        assertFalse("no ECP top-mesh clause on an ACI sheet", dxf.contains("6-2-1-2-4"))
+        assertFalse(dxf.contains("6-2-1-2-3"))
+        assertFalse("no edition year beside the code name", dxf.contains("318M-14"))
+    }
+
     @Test
     fun anEcpSheetThatAlsoCarriesACylinderStrengthStillTakesTheEcpLap() {
         // The old inference read any fcCylMpa > 0 as SBC and dropped the ECP splice from an ECP slab.
