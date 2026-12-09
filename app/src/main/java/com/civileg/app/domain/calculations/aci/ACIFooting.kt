@@ -653,6 +653,12 @@ class ACIFooting : FootingDesign {
     }
 
     override fun getMinFootingThickness(): Double = 300.0
+    /**
+     * A value the app carries, not a code figure it can show: 75 mm for concrete cast against ground, cited in
+     * this engine's comment as SBC 304-CR-18 Table 20.6.1.3.1. That table is cited across several engines with
+     * distinct rows, but CLAUSE_LOG holds no verification entry for it and no record of the read. It stays until
+     * the table is logged (F-06); a sheet may not print it as a code figure in the meantime.
+     */
     override fun getMinCover(): Double = 75.0
     override fun getPunchingShearCapacity(fcu: Double, perimeter: Double, effectiveDepth: Double): Double {
         InputGuard.positive("fcu", fcu)
