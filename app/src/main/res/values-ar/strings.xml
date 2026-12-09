@@ -2840,6 +2840,8 @@
     <string name="lbl_fos_overturning">عامل أمان الانقلاب</string>
     <string name="lbl_fos_sliding">عامل أمان الانزلاق</string>
     <string name="lbl_cost">التكلفة</string>
+    <string name="engine_note_untranslated">ملاحظة لم تُترجم بعد</string>
+    <string name="engine_note_untranslated_clause">ملاحظة لم تُترجم بعد (البند %1$s)</string>
     <string name="note_col_use_emin">‏‎ECP 203‎ §4-2-3: الانحراف الفعلي e=%1$s مم أقل من e_min=%2$s مم، يُستخدم e_min في التصميم</string>
     <string name="note_col_section_exceeds">‏قدرة المقطع تزيد عن المطلوب، طُبق الحد الأدنى للتسليح</string>
     <string name="note_col_pm_design">‏‎ECP 203‎: تصميم التفاعل ‎P-M‎ عند e=%1$s مم، معامل العزم %2$s</string>
