@@ -82,7 +82,7 @@ class ECPShearWall : ShearWallDesign {
         val safetyChecks = mutableListOf<ShearWallSafetyCheck>()
 
         codeNotes.add(CodeReference.ECP.SW_SHEAR)
-        codeNotes.add("ECP 203-2025 §6-8: Shear Wall Design")
+        codeNotes.add("ECP 203-2025 §6-5: Shear Wall Design (in-plane flexure 6-5-2-1-1)")
         codeNotes.add("Wall Type: ${input.wallType.displayName}")
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 
