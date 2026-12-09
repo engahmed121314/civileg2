@@ -125,6 +125,7 @@ class MainActivity : ComponentActivity() {
                     val allProjectsList by projectViewModel.allProjects.observeAsState(initial = emptyList())
                     AppNavigation(drawerState, designCount, projectViewModel, allProjectsList)
                     com.civileg.app.trial.TrialEndedHost()
+                    com.civileg.app.utils.ExportFailureHost()
 
                     if (showDonationPrompt) {
                         DonationDialog(

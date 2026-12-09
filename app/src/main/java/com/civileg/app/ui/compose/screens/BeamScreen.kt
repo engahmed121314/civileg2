@@ -112,7 +112,6 @@ fun BeamScreen(
     val screenWidthPx = (config.screenWidthDp * density.density).toInt()
     val screenHeightPx = (config.screenHeightDp * density.density).toInt()
 
-    var pdfError by remember { mutableStateOf<String?>(null) }
     // ... existing state vars ...
     var showSaveDialog by remember { mutableStateOf(false) }
     var selectedProjectId by remember { mutableLongStateOf(projectId) }
@@ -365,7 +364,6 @@ fun BeamScreen(
 
                 item {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val beamPdfErrorMsg = stringResource(R.string.beam_pdf_error)
                         AppButton(
                             label = stringResource(R.string.pdf_report),
                             onClick = {
@@ -374,13 +372,7 @@ fun BeamScreen(
                                         pdfCaptureLayer.captureToAndroidBitmap()
                                     } catch (_: Exception) { null }
                                     viewModel.pendingDrawingBitmap = captureBitmap
-                                    viewModel.exportToPdf(context) { file ->
-                                        if (file == null) {
-                                            pdfError = beamPdfErrorMsg
-                                        } else {
-                                            pdfError = null
-                                        }
-                                    }
+                                    viewModel.exportToPdf(context) { /* a null file is announced by ExportManager */ }
                                 }
                             },
                             modifier = Modifier.weight(1f),

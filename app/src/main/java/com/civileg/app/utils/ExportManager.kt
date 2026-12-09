@@ -11,6 +11,7 @@ import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter
 import com.civileg.app.utils.DxfExporter
 import com.civileg.app.utils.ExportUtils
 import java.io.File
+import kotlinx.coroutines.flow.asSharedFlow
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -39,6 +40,33 @@ import com.civileg.app.domain.calculations.utils.BbsEntry
  * Usage: every report goes through exportReportAndDxf, which requires the caller to state its
  * verdict and the checks the report prints.
  */
+/**
+ * The sentence the user sees when a report could not be produced, or null when there is nothing to say:
+ * the PDF exists, or the free-trial quota refused it (the trial-ended dialog already says that, so a
+ * second message would only repeat it).
+ */
+internal fun reportFailureNotice(context: Context, pdfFile: File?): String? {
+    if (pdfFile != null) return null
+    if (com.civileg.app.trial.TrialQuota.enabled &&
+        com.civileg.app.trial.TrialQuota.remaining(com.civileg.app.trial.TrialKind.REPORT) == 0
+    ) return null
+    return context.getString(R.string.export_report_failed)
+}
+
+/** Export failures the user must be told about. [ExportFailureHost] collects it and shows a dialog. */
+object ExportFailures {
+    private val _failed = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val failed: kotlinx.coroutines.flow.SharedFlow<String> = _failed.asSharedFlow()
+
+    /** Safe from any thread. */
+    fun announce(message: String) { _failed.tryEmit(message) }
+}
+
+/** Tells the host about a failed report, unless [reportFailureNotice] has nothing to say. */
+internal fun announceReportFailure(context: Context, pdfFile: File?) {
+    reportFailureNotice(context, pdfFile)?.let { ExportFailures.announce(it) }
+}
+
 class ExportManager(private val context: Context) {
 
     companion object {
@@ -230,6 +258,11 @@ class ExportManager(private val context: Context) {
             Log.e(TAG, "PDF export failed: ${e.message}", e)
             null
         }
+
+        // A null PDF used to be a log line and nothing else, so a tap on an export button that failed looked
+        // like a tap that did nothing. ExportFailureHost (mounted once in MainActivity) shows the dialog.
+        // Every caller goes through here.
+        announceReportFailure(context, pdfFile)
 
         val dxfFile = if (pdfFile != null && drawing != null) {
             DxfExporter.writeSibling(pdfFile, drawing, bbsEntries)

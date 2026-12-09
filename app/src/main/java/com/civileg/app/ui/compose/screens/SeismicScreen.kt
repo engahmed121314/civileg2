@@ -1118,9 +1118,8 @@ fun SeismicScreen(
                                             fileName = "Seismic_Report_${System.currentTimeMillis()}",
                                             assessmentPending = com.civileg.app.viewmodel.SeismicExportStatus.assessmentPending(res.baseShearResult)
                                         )
-                                        if (filePath == null) {
-                                            android.widget.Toast.makeText(context, labelError, android.widget.Toast.LENGTH_LONG).show()
-                                        }
+                                        // A null file is announced once, by ExportManager ("nothing was saved"); this screen
+                                        // used to add a second Toast of its own.
                                     } catch (e: Exception) {
                                         android.util.Log.e("SeismicScreen", "PDF export failed", e)
                                         android.widget.Toast.makeText(context, "$labelError: ${e.message}", android.widget.Toast.LENGTH_LONG).show()

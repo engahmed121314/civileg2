@@ -3913,4 +3913,7 @@
     <string name="steel_anchor_bolt_dia">قطر البرغي (mm)</string>
     <string name="steel_anchor_hole_dia">قطر الخرم (mm)</string>
     <string name="slab_no_design_produced">لم يُنتج تصميم</string>
+    <string name="export_report_failed">تعذّر إنشاء التقرير ولم يُحفظ أي ملف PDF. حاول مرة أخرى.</string>
+    <string name="export_failed_title">لم يتم إنشاء التقرير</string>
+    <string name="export_failed_ok">حسنًا</string>
 </resources>

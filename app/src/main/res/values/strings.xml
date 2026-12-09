@@ -3906,4 +3906,7 @@
     <string name="steel_anchor_bolt_dia">Bolt diameter (mm)</string>
     <string name="steel_anchor_hole_dia">Hole diameter (mm)</string>
     <string name="slab_no_design_produced">No design produced</string>
+    <string name="export_report_failed">The report could not be created, so no PDF was saved. Please try again.</string>
+    <string name="export_failed_title">Report not created</string>
+    <string name="export_failed_ok">OK</string>
 </resources>

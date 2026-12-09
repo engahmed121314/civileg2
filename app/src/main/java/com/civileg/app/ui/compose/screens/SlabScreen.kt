@@ -160,7 +160,6 @@ fun SlabScreen(
     val screenHeightPx = (config.screenHeightDp * density.density).toInt()
 
     var showSaveDialog by remember { mutableStateOf(false) }
-    var pdfError by remember { mutableStateOf<String?>(null) }
     var selectedProjectId by remember { mutableLongStateOf(projectId) }
     val defaultSlabName = stringResource(R.string.slab_default_name)
     var designName by remember { mutableStateOf(defaultSlabName) }
@@ -685,7 +684,6 @@ fun SlabScreen(
                 // The generic equation card was placeholder text, not the method of the selected code edition; the engine steps card above is the record.
 
                 item {
-                    val pdfErrorMsg = stringResource(R.string.beam_pdf_error)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
                             label = stringResource(R.string.pdf_report),
@@ -695,13 +693,7 @@ fun SlabScreen(
                                         pdfCaptureLayer.captureToAndroidBitmap()
                                     } catch (_: Exception) { null }
                                     viewModel.pendingDrawingBitmap = captureBitmap
-                                    viewModel.exportToPdf(context) { file ->
-                                        if (file == null) {
-                                            pdfError = pdfErrorMsg
-                                        } else {
-                                            pdfError = null
-                                        }
-                                    }
+                                    viewModel.exportToPdf(context) { /* a null file is announced by ExportManager */ }
                                 }
                             },
                             modifier = Modifier.weight(1f),
