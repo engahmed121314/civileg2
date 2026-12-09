@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,11 +62,11 @@ fun SoilStructureScreen(
         foundationLengthMm, foundationWidthMm, foundationThicknessMm, columnLoadKN,
         soilBearingCapacityKpa, soilUnitWeightKNm3, frictionAngleDeg, fcu, fy, embedmentDepthMm,
         columnWidthMm, columnDepthMm
-    ).all { it.toDoubleOrNull() != null } &&
-        (momentKNm.isBlank() || momentKNm.toDoubleOrNull() != null) &&
-        (horizontalForceKN.isBlank() || horizontalForceKN.toDoubleOrNull() != null) &&
-        (cohesionKpa.isBlank() || cohesionKpa.toDoubleOrNull() != null) &&
-        (gwtDepthM.isBlank() || gwtDepthM.toDoubleOrNull() != null)
+    ).all { it.parseUserDouble() != null } &&
+        (momentKNm.isBlank() || momentKNm.parseUserDouble() != null) &&
+        (horizontalForceKN.isBlank() || horizontalForceKN.parseUserDouble() != null) &&
+        (cohesionKpa.isBlank() || cohesionKpa.parseUserDouble() != null) &&
+        (gwtDepthM.isBlank() || gwtDepthM.parseUserDouble() != null)
 
     Scaffold(
         topBar = {
@@ -162,18 +163,18 @@ fun SoilStructureScreen(
                                     return@AppButton
                                 }
                                 viewModel.calculate(
-                                    foundationLengthMm = foundationLengthMm.toDoubleOrNull()!!,
-                                    foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
-                                    foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
-                                    columnLoadKN = columnLoadKN.toDoubleOrNull()!!,
-                                    momentKNm = (momentKNm.toDoubleOrNull() ?: 0.0),
-                                    soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull()!!,
-                                    soilUnitWeightKNm3 = soilUnitWeightKNm3.toDoubleOrNull()!!,
-                                    frictionAngleDeg = frictionAngleDeg.toDoubleOrNull()!!,
-                                    fcu = fcu.toDoubleOrNull()!!,
-                                    fy = fy.toDoubleOrNull()!!,
-                                    embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!,
-                                    horizontalForceKN = horizontalForceKN.toDoubleOrNull() ?: 0.0,
+                                    foundationLengthMm = foundationLengthMm.parseUserDouble()!!,
+                                    foundationWidthMm = foundationWidthMm.parseUserDouble()!!,
+                                    foundationThicknessMm = foundationThicknessMm.parseUserDouble()!!,
+                                    columnLoadKN = columnLoadKN.parseUserDouble()!!,
+                                    momentKNm = (momentKNm.parseUserDouble() ?: 0.0),
+                                    soilBearingCapacityKpa = soilBearingCapacityKpa.parseUserDouble()!!,
+                                    soilUnitWeightKNm3 = soilUnitWeightKNm3.parseUserDouble()!!,
+                                    frictionAngleDeg = frictionAngleDeg.parseUserDouble()!!,
+                                    fcu = fcu.parseUserDouble()!!,
+                                    fy = fy.parseUserDouble()!!,
+                                    embedmentDepthMm = embedmentDepthMm.parseUserDouble()!!,
+                                    horizontalForceKN = horizontalForceKN.parseUserDouble() ?: 0.0,
                                     code = selectedCode
                                 )
                             },
@@ -208,17 +209,17 @@ fun SoilStructureScreen(
                             onClick = {
                                 viewModel.exportToPdf(
                                     context = context,
-                                    foundationLengthMm = foundationLengthMm.toDoubleOrNull()!!,
-                                    foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
-                                    foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
-                                    columnLoadKN = columnLoadKN.toDoubleOrNull()!!,
-                                    momentKNm = (momentKNm.toDoubleOrNull() ?: 0.0),
-                                    soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull()!!,
-                                    soilUnitWeightKNm3 = soilUnitWeightKNm3.toDoubleOrNull()!!,
-                                    frictionAngleDeg = frictionAngleDeg.toDoubleOrNull()!!,
-                                    embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!,
-                                    cohesionKpa = cohesionKpa.toDoubleOrNull(),
-                                    gwtDepthM = gwtDepthM.toDoubleOrNull()
+                                    foundationLengthMm = foundationLengthMm.parseUserDouble()!!,
+                                    foundationWidthMm = foundationWidthMm.parseUserDouble()!!,
+                                    foundationThicknessMm = foundationThicknessMm.parseUserDouble()!!,
+                                    columnLoadKN = columnLoadKN.parseUserDouble()!!,
+                                    momentKNm = (momentKNm.parseUserDouble() ?: 0.0),
+                                    soilBearingCapacityKpa = soilBearingCapacityKpa.parseUserDouble()!!,
+                                    soilUnitWeightKNm3 = soilUnitWeightKNm3.parseUserDouble()!!,
+                                    frictionAngleDeg = frictionAngleDeg.parseUserDouble()!!,
+                                    embedmentDepthMm = embedmentDepthMm.parseUserDouble()!!,
+                                    cohesionKpa = cohesionKpa.parseUserDouble(),
+                                    gwtDepthM = gwtDepthM.parseUserDouble()
                                 )
                             },
                             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -236,12 +237,12 @@ fun SoilStructureScreen(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                         ) {
                             ProfessionalSoilStructureDrawing(
-                                foundationLengthMm = foundationLengthMm.toDoubleOrNull()!!,
-                                foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
-                                foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
-                                columnLoadKN = columnLoadKN.toDoubleOrNull()!!,
-                                momentKNm = (momentKNm.toDoubleOrNull() ?: 0.0),
-                                soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull()!!,
+                                foundationLengthMm = foundationLengthMm.parseUserDouble()!!,
+                                foundationWidthMm = foundationWidthMm.parseUserDouble()!!,
+                                foundationThicknessMm = foundationThicknessMm.parseUserDouble()!!,
+                                columnLoadKN = columnLoadKN.parseUserDouble()!!,
+                                momentKNm = (momentKNm.parseUserDouble() ?: 0.0),
+                                soilBearingCapacityKpa = soilBearingCapacityKpa.parseUserDouble()!!,
                                 maxPressureKpa = res.bearing.maxPressureKpa,
                                 minPressureKpa = res.bearing.minPressureKpa,
                                 averagePressureKpa = res.bearing.averagePressureKpa,
@@ -250,9 +251,9 @@ fun SoilStructureScreen(
                                 slidingFS = res.stability.factorOfSafetySliding,
                                 bearingFS = res.stability.factorOfSafetyBearing,
                                 cover = 75.0,
-                                columnWidthMm = columnWidthMm.toDoubleOrNull()!!,
-                                columnDepthMm = columnDepthMm.toDoubleOrNull()!!,
-                                waterTableDepthM = gwtDepthM.toDoubleOrNull(),
+                                columnWidthMm = columnWidthMm.parseUserDouble()!!,
+                                columnDepthMm = columnDepthMm.parseUserDouble()!!,
+                                waterTableDepthM = gwtDepthM.parseUserDouble(),
                                 modifier = Modifier.fillMaxSize()
                             )
                         }

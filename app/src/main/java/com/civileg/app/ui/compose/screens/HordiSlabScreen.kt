@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.compose.foundation.background
@@ -35,6 +36,11 @@ import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.BbsGenerator
+import com.civileg.app.domain.calculations.utils.HordiRibLoads
+import com.civileg.app.domain.calculations.utils.hordiRibLoads
+import com.civileg.app.ui.compose.validation.AdvancedAffordance
+import com.civileg.app.ui.compose.validation.AdvancedPanel
+import com.civileg.app.ui.compose.validation.ComputedLine
 import com.civileg.app.viewmodel.HordiSlabViewModel
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
@@ -68,6 +74,12 @@ fun HordiSlabScreen(
     var span by remember { mutableStateOf("4000") }
     var designMoment by remember { mutableStateOf("10") }
     var designShear by remember { mutableStateOf("10") }
+    // The moment and the shear per rib are derived from the geometry and the loads. The typed pair is an
+    // override for an engineer who has his own analysis, and it is marked when it differs from the derived one.
+    var deadLoad by remember { mutableStateOf("5.0") }
+    var liveLoad by remember { mutableStateOf("3.0") }
+    var useManualForces by remember { mutableStateOf(false) }
+    var showForcesAdvanced by remember { mutableStateOf(false) }
     var loadCombination by remember { mutableStateOf(LoadCombination.DEAD_LIVE) }
     var loadCombinationExpanded by remember { mutableStateOf(false) }
     var cover by remember { mutableStateOf("") }
@@ -196,7 +208,7 @@ fun HordiSlabScreen(
                     )
                 }
 
-                // ── Design Forces ─────────────────────────────────────
+                // ── Loads and the forces they produce ─────────────────
                 item { PremiumSectionHeader(stringResource(R.string.hordi_slab_design_forces), icon = Icons.Default.MoneyOff) }
                 item {
                     Row(
@@ -204,13 +216,85 @@ fun HordiSlabScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         PremiumInputField(
-                            designMoment, stringResource(R.string.hordi_in_moment), { viewModel.clearResult(); designMoment = it },
+                            deadLoad, stringResource(R.string.hordi_in_dead), { viewModel.clearResult(); deadLoad = it },
                             modifier = Modifier.weight(1f)
                         )
                         PremiumInputField(
-                            designShear, stringResource(R.string.hordi_in_shear), { viewModel.clearResult(); designShear = it },
+                            liveLoad, stringResource(R.string.hordi_in_live), { viewModel.clearResult(); liveLoad = it },
                             modifier = Modifier.weight(1f)
                         )
+                    }
+                }
+                item {
+                    val derived = derivedHordiRibLoads(deadLoad, liveLoad, ribSpacing, span, designCode)
+                    val typedM = designMoment.parseUserDouble()
+                    val typedV = designShear.parseUserDouble()
+                    val momentDiffers = useManualForces && derived != null && typedM != null &&
+                        kotlin.math.abs(typedM - derived.momentKnM) > 1e-6
+                    val shearDiffers = useManualForces && derived != null && typedV != null &&
+                        kotlin.math.abs(typedV - derived.shearKn) > 1e-6
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        ComputedLine(
+                            stringResource(R.string.hordi_computed_wu),
+                            derived?.let { "%.2f".format(it.wuKnM2) } ?: "—",
+                            stringResource(R.string.hordi_unit_kn_m2)
+                        )
+                        ComputedLine(
+                            stringResource(R.string.hordi_computed_moment),
+                            derived?.let { "%.2f".format(it.momentKnM) } ?: "—",
+                            stringResource(R.string.hordi_unit_knm)
+                        )
+                        ComputedLine(
+                            stringResource(R.string.hordi_computed_shear),
+                            derived?.let { "%.2f".format(it.shearKn) } ?: "—",
+                            stringResource(R.string.hordi_unit_kn)
+                        )
+                        ComputedLine(
+                            stringResource(R.string.hordi_designed_from),
+                            stringResource(if (useManualForces) R.string.hordi_from_entry else R.string.hordi_from_computed),
+                            ""
+                        )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            AdvancedAffordance(
+                                expanded = showForcesAdvanced,
+                                onToggle = { showForcesAdvanced = !showForcesAdvanced },
+                                label = stringResource(R.string.hordi_advanced)
+                            )
+                        }
+                        AdvancedPanel(showForcesAdvanced) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = useManualForces,
+                                    onCheckedChange = { checked -> useManualForces = checked; viewModel.clearResult() }
+                                )
+                                Text(stringResource(R.string.hordi_manual_forces), fontSize = 12.sp)
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                PremiumInputField(
+                                    designMoment, stringResource(R.string.hordi_in_moment), { viewModel.clearResult(); designMoment = it },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                PremiumInputField(
+                                    designShear, stringResource(R.string.hordi_in_shear), { viewModel.clearResult(); designShear = it },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (momentDiffers || shearDiffers) {
+                                Text(
+                                    stringResource(
+                                        R.string.hordi_override_marked,
+                                        if (momentDiffers) "%.2f".format(typedM ?: 0.0) else "—",
+                                        derived?.let { "%.2f".format(it.momentKnM) } ?: "—",
+                                        if (shearDiffers) "%.2f".format(typedV ?: 0.0) else "—",
+                                        derived?.let { "%.2f".format(it.shearKn) } ?: "—"
+                                    ),
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -409,27 +493,32 @@ fun HordiSlabScreen(
                         label = stringResource(R.string.hordi_slab_design_button),
                         onClick = {
                             viewModel.clearResult()
+                            val derivedLoads = derivedHordiRibLoads(deadLoad, liveLoad, ribSpacing, span, designCode)
+                            val effectiveMoment =
+                                if (useManualForces) designMoment.parseUserDouble() else derivedLoads?.momentKnM
+                            val effectiveShear =
+                                if (useManualForces) designShear.parseUserDouble() else derivedLoads?.shearKn
                             viewModel.calculateHordiSlab(
-                                fcu = fcu.toDoubleOrNull() ?: Double.NaN,
-                                fy = fy.toDoubleOrNull() ?: Double.NaN,
-                                ribWidth = ribWidth.toDoubleOrNull() ?: Double.NaN,
-                                ribSpacing = ribSpacing.toDoubleOrNull() ?: Double.NaN,
-                                totalThickness = totalThickness.toDoubleOrNull() ?: Double.NaN,
-                                toppingThickness = toppingThickness.toDoubleOrNull() ?: Double.NaN,
-                                span = span.toDoubleOrNull() ?: Double.NaN,
-                                designMoment = designMoment.toDoubleOrNull() ?: Double.NaN,
-                                designShear = designShear.toDoubleOrNull() ?: Double.NaN,
+                                fcu = fcu.parseUserDouble() ?: Double.NaN,
+                                fy = fy.parseUserDouble() ?: Double.NaN,
+                                ribWidth = ribWidth.parseUserDouble() ?: Double.NaN,
+                                ribSpacing = ribSpacing.parseUserDouble() ?: Double.NaN,
+                                totalThickness = totalThickness.parseUserDouble() ?: Double.NaN,
+                                toppingThickness = toppingThickness.parseUserDouble() ?: Double.NaN,
+                                span = span.parseUserDouble() ?: Double.NaN,
+                                designMoment = effectiveMoment ?: Double.NaN,
+                                designShear = effectiveShear ?: Double.NaN,
                                 loadCombination = loadCombination,
                                 designCode = designCode,
-                                coverMm = cover.toDoubleOrNull() ?: Double.NaN,
+                                coverMm = cover.parseUserDouble() ?: Double.NaN,
                                 barBondClass = barBondClass,
                                 supportCondition = supportCondition,
                                 loadingApplicability = loadingApplicability,
                                 detailCase = detailDraft.toCase(
-                                    span.toDoubleOrNull() ?: Double.NaN,
-                                    designMoment.toDoubleOrNull() ?: Double.NaN,
-                                    designShear.toDoubleOrNull() ?: Double.NaN,
-                                    cover.toDoubleOrNull() ?: Double.NaN
+                                    span.parseUserDouble() ?: Double.NaN,
+                                    effectiveMoment ?: Double.NaN,
+                                    effectiveShear ?: Double.NaN,
+                                    cover.parseUserDouble() ?: Double.NaN
                                 )
                             )
                         },
@@ -653,4 +742,24 @@ fun HordiSlabScreen(
             }
         }
     }
+}
+
+/**
+ * The loads a rib carries, or null while a field it needs is empty or impossible. The same expression feeds the
+ * printed lines and the design, so the number on the page is the number the bars were designed from.
+ */
+private fun derivedHordiRibLoads(
+    dead: String,
+    live: String,
+    spacingMm: String,
+    spanMm: String,
+    codeName: String
+): HordiRibLoads? {
+    val deadKnM2 = dead.parseUserDouble() ?: return null
+    val liveKnM2 = live.parseUserDouble() ?: return null
+    val spacing = spacingMm.parseUserDouble() ?: return null
+    val spanM = (spanMm.parseUserDouble() ?: return null) / 1000.0
+    if (spacing <= 0.0 || spanM <= 0.0 || deadKnM2 < 0.0 || liveKnM2 < 0.0) return null
+    val code = runCatching { DesignCode.valueOf(codeName) }.getOrNull() ?: return null
+    return hordiRibLoads(deadKnM2, liveKnM2, spacing, spanM, code)
 }

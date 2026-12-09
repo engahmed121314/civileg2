@@ -353,18 +353,21 @@ object CalculationValidator {
             else -> 0.0
         }
 
-        // Logic check: if reported DL is significantly lower than self-weight
-        if (reportedDL > 0 && reportedDL < selfWeight * 0.95) {
+        // Logic check: if reported DL is significantly lower than self-weight. A slab is the exception: its own
+        // weight is exact (t x 25), not an estimate from assumed dimensions, and the sentence printed for it says
+        // a total cannot sit below the slab's own weight. The comparison has to mean exactly that.
+        val tolerance = if (memberType == "SLAB") 1.0 else 0.95
+        if (reportedDL > 0 && reportedDL < selfWeight * tolerance) {
             // A slab warning has to carry the comparison, not a caution: the design runs on the dead
             // load as entered, so the engineer checks the entered value against the slab's own weight.
             when (memberType) {
                 "SLAB" -> warn(warnings,
                     "الحمل الميت المُدخل ${n2(reportedDL)} kN/m2 أقل من وزن البلاطة نفسها ${n2(selfWeight)} kN/m2 " +
-                        "(${n0(slabThicknessMm)} mm × 25 kN/m3). التصميم يستخدم الحمل الميت كما أُدخل، فأضف وزن البلاطة " +
-                        "الذاتي إليه إلا إذا كان المُدخل يتضمنه بالفعل.",
+                        "(${n0(slabThicknessMm)} mm × 25 kN/m3). الصفحة تقرأ المُدخل إجماليًا شاملًا وزن البلاطة، " +
+                        "والإجمالي لا يكون أقل من وزن البلاطة نفسه: راجع القيمة.",
                     "Dead load entered ${n2(reportedDL)} kN/m2 is below this slab's own weight ${n2(selfWeight)} kN/m2 " +
-                        "(${n0(slabThicknessMm)} mm x 25 kN/m3). The design uses the dead load as entered, so add the " +
-                        "self-weight to it unless the input already includes it.")
+                        "(${n0(slabThicknessMm)} mm x 25 kN/m3). The page reads the entry as the total including the " +
+                        "slab's own weight, and a total cannot sit below the slab's own weight: check the figure.")
                 "BEAM" -> warn(warnings,
                     "الحمل الميت المُدخل (${n2(reportedDL)}) أقل من الوزن الذاتي المحسوب (${n2(selfWeight)}). " +
                         "يجب أن يتضمن المُدخل الوزن الذاتي أو يتولاه المحرك.",

@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
+import com.civileg.app.domain.validation.parseUserInt
 import androidx.compose.foundation.background
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -154,9 +156,9 @@ private fun RebarWeightTab() {
             QInput(stringResource(R.string.qt_length_per_bar_m), len, { len = it })
             QInput(stringResource(R.string.qt_number_of_bars), cnt, { cnt = it }, KeyboardType.Number)
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
-                val dd = d.toDoubleOrNull() ?: return@AppButton
-                val ll = len.toDoubleOrNull() ?: return@AppButton
-                val cc = cnt.toIntOrNull() ?: return@AppButton
+                val dd = d.parseUserDouble() ?: return@AppButton
+                val ll = len.parseUserDouble() ?: return@AppButton
+                val cc = cnt.parseUserInt() ?: return@AppButton
                 res = QuickToolsEngine.calculateRebarWeight(dd, ll, cc)
             }, modifier = Modifier.fillMaxWidth())
         }
@@ -190,9 +192,9 @@ internal fun RebarSubstitutionTab() {
             QInput(stringResource(R.string.qt_original_diameter_mm), d1, { d1 = it })
             QInput(stringResource(R.string.qt_new_diameter_mm), d2, { d2 = it })
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
-                val c = cnt.toIntOrNull() ?: return@AppButton
-                val a = d1.toDoubleOrNull() ?: return@AppButton
-                val b = d2.toDoubleOrNull() ?: return@AppButton
+                val c = cnt.parseUserInt() ?: return@AppButton
+                val a = d1.parseUserDouble() ?: return@AppButton
+                val b = d2.parseUserDouble() ?: return@AppButton
                 res = QuickToolsEngine.calculateRebarSubstitution(c, a, b)
             }, modifier = Modifier.fillMaxWidth())
         }
@@ -238,9 +240,9 @@ private fun DevelopmentLengthTab() {
                 AppText(stringResource(R.string.qt_top_bar))
             }
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
-                val dd = d.toDoubleOrNull() ?: return@AppButton
-                val fcc = fc.toDoubleOrNull() ?: return@AppButton
-                val fyy = fy.toDoubleOrNull() ?: return@AppButton
+                val dd = d.parseUserDouble() ?: return@AppButton
+                val fcc = fc.parseUserDouble() ?: return@AppButton
+                val fyy = fy.parseUserDouble() ?: return@AppButton
                 val c = when (code) { "ACI_318" -> QuickToolsEngine.CodeStandard.ACI_318; "SBC_304" -> QuickToolsEngine.CodeStandard.SBC_304; else -> QuickToolsEngine.CodeStandard.ECP_203 }
                 val pos = if (top) QuickToolsEngine.BarPosition.TOP else QuickToolsEngine.BarPosition.BOTTOM
                 res = QuickToolsEngine.calculateDevelopmentAndSplice(c, dd, fcc, fyy, QuickToolsEngine.StressType.TENSION, pos)
@@ -275,8 +277,8 @@ internal fun ConcreteBatchTab() {
             QInput(stringResource(R.string.qt_volume_m), vol, { vol = it })
             QInput(stringResource(R.string.qt_cement_bags_per_m), bags, { bags = it })
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
-                val v = vol.toDoubleOrNull() ?: return@AppButton
-                val b = bags.toDoubleOrNull() ?: return@AppButton
+                val v = vol.parseUserDouble() ?: return@AppButton
+                val b = bags.parseUserDouble() ?: return@AppButton
                 res = QuickToolsEngine.calculateConcreteBatch(v, b)
             }, modifier = Modifier.fillMaxWidth())
         }
@@ -309,7 +311,7 @@ internal fun PreDimensioningTab() {
             QSelect(label = stringResource(R.string.qt_member_type), options = types, selected = type, onSelect = { type = it })
             QInput(stringResource(R.string.qt_span_m), span, { span = it })
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
-                val s = span.toDoubleOrNull() ?: return@AppButton
+                val s = span.parseUserDouble() ?: return@AppButton
                 val t = QuickToolsEngine.StructuralMemberType.valueOf(type)
                 res = QuickToolsEngine.calculatePreDimensioning(t, s)
             }, modifier = Modifier.fillMaxWidth())
@@ -343,9 +345,9 @@ internal fun SlopeTab() {
             QInput(stringResource(R.string.qt_level_2_m), l2, { l2 = it })
             QInput(stringResource(R.string.qt_horizontal_distance_m), dist, { dist = it })
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
-                val a = l1.toDoubleOrNull() ?: return@AppButton
-                val b = l2.toDoubleOrNull() ?: return@AppButton
-                val d = dist.toDoubleOrNull() ?: return@AppButton
+                val a = l1.parseUserDouble() ?: return@AppButton
+                val b = l2.parseUserDouble() ?: return@AppButton
+                val d = dist.parseUserDouble() ?: return@AppButton
                 res = QuickToolsEngine.calculateSlope(a, b, d)
             }, modifier = Modifier.fillMaxWidth())
         }
@@ -377,7 +379,7 @@ internal fun MasonryTab() {
             QSelect(label = stringResource(R.string.qt_brick_type), options = QuickToolsEngine.BrickType.values().map { it.name }, selected = brick, onSelect = { brick = it })
             QSelect(label = stringResource(R.string.qt_thickness), options = QuickToolsEngine.WallThickness.values().map { it.name }, selected = thick, onSelect = { thick = it })
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
-                val a = area.toDoubleOrNull() ?: return@AppButton
+                val a = area.parseUserDouble() ?: return@AppButton
                 val b = QuickToolsEngine.BrickType.valueOf(brick)
                 val t = QuickToolsEngine.WallThickness.valueOf(thick)
                 res = QuickToolsEngine.calculateMasonry(a, b, t)
@@ -408,7 +410,7 @@ internal fun FormworkTab() {
             QSelect(label = stringResource(R.string.qt_element_type), options = QuickToolsEngine.FormworkElementType.values().map { it.name }, selected = type, onSelect = { type = it })
             QInput(stringResource(R.string.qt_span_m), span, { span = it })
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
-                val s = span.toDoubleOrNull() ?: return@AppButton
+                val s = span.parseUserDouble() ?: return@AppButton
                 val t = QuickToolsEngine.FormworkElementType.valueOf(type)
                 res = QuickToolsEngine.calculateFormworkStrippingTime(t, s)
             }, modifier = Modifier.fillMaxWidth())
@@ -539,7 +541,7 @@ private fun UnitConverterTab() {
             AppButton(
                 label = stringResource(R.string.qt_convert),
                 onClick = {
-                    val v = value.toDoubleOrNull() ?: return@AppButton
+                    val v = value.parseUserDouble() ?: return@AppButton
                     val type = QuickToolsEngine.QuantityType.values().firstOrNull { it.label == qtyType } ?: return@AppButton
                     result = try { QuickToolsEngine.convertUnit(type, v, fromUnit, toUnit) } catch (_: Exception) { null }
                 },
@@ -550,7 +552,7 @@ private fun UnitConverterTab() {
             QCard {
                 AppText(stringResource(R.string.qt_result), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 AppText(
-                    "%.6g  $fromUnit = %.6g  $toUnit".format(value.toDoubleOrNull() ?: 0.0, r),
+                    "%.6g  $fromUnit = %.6g  $toUnit".format(value.parseUserDouble() ?: 0.0, r),
                     fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary
                 )
                 QRow(stringResource(R.string.qt_reverse, toUnit, fromUnit), "%.6g".format(
@@ -582,10 +584,10 @@ internal fun EarthworkVolumeTab() {
             QInput(stringResource(R.string.qt_distance_between_sections_m), dist, { dist = it })
             QInput(stringResource(R.string.qt_mid_section_area_m_optional), am, { am = it })
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
-                val x1 = a1.toDoubleOrNull() ?: return@AppButton
-                val x2 = a2.toDoubleOrNull() ?: return@AppButton
-                val d = dist.toDoubleOrNull() ?: return@AppButton
-                val mid = am.toDoubleOrNull() ?: -1.0
+                val x1 = a1.parseUserDouble() ?: return@AppButton
+                val x2 = a2.parseUserDouble() ?: return@AppButton
+                val d = dist.parseUserDouble() ?: return@AppButton
+                val mid = am.parseUserDouble() ?: -1.0
                 res = QuickToolsEngine.calculateEarthworkVolume(x1, x2, d, mid)
             }, modifier = Modifier.fillMaxWidth())
         }
@@ -621,11 +623,11 @@ internal fun PlasterPaintTab() {
             QInput(stringResource(R.string.qt_paint_coats), coats, { coats = it }, KeyboardType.Number)
             QInput(stringResource(R.string.qt_paint_coverage_m_l_per_coat), coverage, { coverage = it })
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
-                val g = gross.toDoubleOrNull() ?: return@AppButton
-                val o = openings.toDoubleOrNull() ?: 0.0
-                val t = thick.toDoubleOrNull() ?: return@AppButton
-                val c = coats.toIntOrNull() ?: return@AppButton
-                val cov = coverage.toDoubleOrNull() ?: return@AppButton
+                val g = gross.parseUserDouble() ?: return@AppButton
+                val o = openings.parseUserDouble() ?: 0.0
+                val t = thick.parseUserDouble() ?: return@AppButton
+                val c = coats.parseUserInt() ?: return@AppButton
+                val cov = coverage.parseUserDouble() ?: return@AppButton
                 res = QuickToolsEngine.calculatePlasterAndPaint(g, o, t, c, cov)
             }, modifier = Modifier.fillMaxWidth())
         }

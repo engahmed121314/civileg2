@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -236,7 +237,7 @@ fun AddPourLogDialog(onDismiss: () -> Unit, onConfirm: (String, Double, Double) 
             AppButton(
                 label = stringResource(R.string.exec_record_button),
                 onClick = {
-                    onConfirm(elementId, slump.toDoubleOrNull() ?: 100.0, vol.toDoubleOrNull() ?: 0.0)
+                    onConfirm(elementId, slump.parseUserDouble() ?: 100.0, vol.parseUserDouble() ?: 0.0)
                 },
                 fillMaxWidth = false
             )
