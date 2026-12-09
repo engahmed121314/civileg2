@@ -79,12 +79,14 @@ class WallOpeningPdfRenderProbeTest {
         println("PROBE_PDF_BYTES=${file.length()}")
 
         val reader = PdfReader(file.absolutePath)
-        println("PROBE_PAGES=${reader.numberOfPages}")
-        for (p in 1..reader.numberOfPages) {
+        val pdfDoc = com.itextpdf.kernel.pdf.PdfDocument(reader)
+        println("PROBE_PAGES=${pdfDoc.numberOfPages}")
+        for (p in 1..pdfDoc.numberOfPages) {
             println("PROBE_PAGE_${p}_BEGIN")
-            println(PdfTextExtractor.getTextFromPage(reader, p))
+            println(PdfTextExtractor.getTextFromPage(pdfDoc.getPage(p)))
             println("PROBE_PAGE_${p}_END")
         }
+        pdfDoc.close()
         println("PROBE_B64_BEGIN")
         println(Base64.getEncoder().encodeToString(file.readBytes()))
         println("PROBE_B64_END")
