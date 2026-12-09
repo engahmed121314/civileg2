@@ -86,7 +86,19 @@ class SBCStrapFooting : StrapFootingDesign {
         notes.add("SBC 304 §13: Strap Footing Design")
         notes.add(CodeReference.SBC.FOOTING_BEARING)
         notes.add(CodeReference.SBC.FOOTING_REINFORCEMENT)
-        notes.add("Cover: ${SBC_COVER_CORROSIVE}mm (بيئة مالحة) / ${SBC_COVER_NORMAL}mm (عادي)")
+        // The cover this design ran on is the page's field, not either constant. The two constants are the app's own
+        // environment values, cited to a table we have not read, so the sheet must not print either as the cover or as
+        // a figure confirmed from that table.
+        // The number below is the one this lane handed the engine, and not a field read back from the result: the
+        // engine's Result carries the cover only as text inside codeNotes, so there is no record here to read. The
+        // design cannot have run on anything other than the inputs it was given.
+        val coverUsed = if (inputs.cover % 1.0 == 0.0) "%.0f".format(inputs.cover) else "%.1f".format(inputs.cover)
+        notes.add(
+            "Cover: $coverUsed mm, the value entered on the page and the cover this design ran on. " +
+                "${SBC_COVER_CORROSIVE.toInt()} mm (بيئة مالحة) and ${SBC_COVER_NORMAL.toInt()} mm (عادي) are the app's " +
+                "two environment values, cited to SBC 304 Table 20.6.1.3.1, which this app has not read (CLAUSE_LOG F-06); " +
+                "neither is a figure this app has confirmed from that table."
+        )
         notes.add("Min thickness: ${SBC_MIN_THICKNESS}mm")
 
         return result.copy(codeNotes = notes)
