@@ -458,8 +458,15 @@ class ECPAdvancedSlab {
         val Vu = qu * netArea                               // kN
         val shearStress = (Vu * 1000.0) / (criticalPerimeter * d)  // N/mm² = MPa
 
-        // قدرة قص الاختراق: qp = 0.316 × √(fcu/γc) (ECP 203 البند 4-3-2)
-        val capacity = 0.316 * sqrt(fcu / 1.5)  // MPa
+        // Punching capacity: the smallest of Eq 4-46-a/b/c with the 1.70 N/mm2 ceiling, from the shared helper the
+        // rest of the codebase uses. The bare 0.316 sqrt(fcu/gc) was the (c) term alone and carried no ceiling, which
+        // overstates the capacity above fcu about 43 MPa (1.824 MPa against the 1.70 ceiling at fcu 50). Panel
+        // position is not an input on this page, so the helper's interior default is used; it enters the (a) term
+        // only, which does not govern for a column-sized loaded area.
+        val capacity = ECP2025ConcreteShear.punchingQcup(
+            fcu = fcu, d = d, b0 = criticalPerimeter,
+            sideA = columnSideMm, sideB = columnSideMm
+        )  // MPa
         val isSafe = shearStress <= capacity
 
         return PunchingShearCheckResult(
