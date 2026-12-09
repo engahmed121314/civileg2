@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.sbc
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.beam.BeamBarLayout
 import com.civileg.app.domain.calculations.beam.BeamRowFit
+import com.civileg.app.domain.calculations.beam.BeamStrength
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
@@ -143,7 +144,7 @@ class SBCBeam : BeamDesign {
         // ── تحويل المقاومة: f'c = 0.8 × fcu ──
         // App conversion, not a clause: SBC 304 designs on f'c and gives no cube-to-cylinder rule,
         // so f'c = 0.8 fcu is the app's choice (same statement as in calculateDoublyReinforcedBeam)
-        val fc = 0.8 * fcu
+        val fc = BeamStrength.cylinderFromCube(fcu)
         val Mu = designMoment * 1e6  // N.mm
 
         // ── حساب Rn ──
@@ -319,7 +320,7 @@ class SBCBeam : BeamDesign {
         val Vu = designShear * 1000.0  // N
 
         // ── تحويل المقاومة ──
-        val fc = 0.8 * fcu
+        val fc = BeamStrength.cylinderFromCube(fcu)
 
         // ── Concrete shear — SBC 304-CR-18 22.5.6.1:
         // Vc = 0.17 (1 + Nu/(14 Ag)) λ sqrt(f'c) bw d, Nu positive in compression. With Nu = 0 this is
@@ -527,7 +528,7 @@ class SBCBeam : BeamDesign {
         // does not understate Ld, matching the Other-cases choice (1.2 applies only to epoxy bars that pass those conditions).
         // Deliberate omission: the As,required/As,provided reduction of 25.4.10.1 is NOT applied. That is conservative; do not add it as a default.
         var Ld = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.aciSbcTension(
-            fcPrimeMpa = 0.8 * fcu, fyMpa = fy, dbMm = barDiameter, smallBarLimitMm = 20.0,
+            fcPrimeMpa = BeamStrength.cylinderFromCube(fcu), fyMpa = fy, dbMm = barDiameter, smallBarLimitMm = 20.0,
             spacingAndCoverMet = false,
             topBarWithMoreThan300mmBelow = (barLocation == BarLocation.TOP),
             epoxyFactor = if (coating == CoatingType.EPOXY_COATED) 1.5 else 1.0
@@ -613,7 +614,7 @@ class SBCBeam : BeamDesign {
         val b = width
         val Mu = designMoment * 1e6
 
-        val fc = 0.8 * fcu
+        val fc = BeamStrength.cylinderFromCube(fcu)
         val beta1 = calculateBeta1(fc)
 
         // Rn = Mu / (φ × b × d²)

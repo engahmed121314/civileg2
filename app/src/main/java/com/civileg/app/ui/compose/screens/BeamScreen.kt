@@ -677,6 +677,17 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             ResultRow(stringResource(R.string.beam_bottom_reinforcement), result.reinforcementBottom.barString)
             ResultRow(stringResource(R.string.beam_top_reinforcement), result.reinforcementTop.barString)
             BentUpRows(result.bentUp)
+            // The strength the design ran on. ACI and SBC design on f'c = 0.8 fcu, ECP on fcu/gamma_c; the
+            // field above asks for the cube strength on every code, so the page says which number it used.
+            result.designStrengthMpa?.let { used ->
+                ResultRow(
+                    stringResource(
+                        if (result.code == DesignCode.ECP) R.string.beam_design_strength_ecp
+                        else R.string.beam_design_strength_aci
+                    ),
+                    "${String.format(Locale.US, "%.1f", used)} MPa"
+                )
+            }
             
             if (result.stirrups.zones.isNotEmpty()) {
                 AppText(stringResource(R.string.stirrups_distribution), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
