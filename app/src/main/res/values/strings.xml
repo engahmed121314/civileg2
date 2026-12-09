@@ -1850,8 +1850,8 @@
     <string name="steel_loads_header">Design Loads (kN/m²)</string>
     <string name="steel_result_detail">Result detail</string>
     <string name="steel_result_detail_hint">Per-member weights, the footing and bracing figures, and what this page does not design.</string>
-    <string name="steel_optional_inputs">Optional inputs</string>
-    <string name="steel_optional_inputs_hint">Left empty, the check behind each of these is not run. Nothing is assumed in its place.</string>
+    <string name="optional_inputs_title">Optional inputs</string>
+    <string name="optional_inputs_hint">Left empty, the check behind each of these is not run. Nothing is assumed in its place.</string>
     <string name="steel_roof_slope_deg">Roof Slope (°)</string>
     <string name="steel_design_warehouse">Analyze Warehouse</string>
     <string name="steel_design_summary">Project Summary</string>
