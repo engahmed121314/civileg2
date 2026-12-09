@@ -727,13 +727,19 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             }
             ResultRow(stringResource(R.string.beam_max_moment), "${"%.1f".format(result.appliedMoment)} kN.m")
             ResultRow(stringResource(R.string.beam_max_shear), "${"%.1f".format(result.appliedShear)} kN")
-            ResultRow(stringResource(R.string.beam_moment_capacity), "${"%.1f".format(result.momentCapacity)} kN.m")
-            ResultRow(stringResource(R.string.beam_shear_capacity), "${"%.1f".format(result.shearCapacity)} kN")
+            // A refused design has no capacity, no steel and no basis to state: those rows are absent, and the
+            // reason stands in the verdict card above rather than beside a zero.
+            if (result.notAssessedReason == null) {
+                ResultRow(stringResource(R.string.beam_moment_capacity), "${"%.1f".format(result.momentCapacity)} kN.m")
+                ResultRow(stringResource(R.string.beam_shear_capacity), "${"%.1f".format(result.shearCapacity)} kN")
+            }
             ResultRow(stringResource(R.string.beam_deflection), "${"%.2f".format(result.deflection)} mm")
             ResultRow(stringResource(R.string.beam_allowable_deflection), "${"%.2f".format(result.allowableDeflection)} mm")
             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(result.concreteVolume)} m³")
-            ResultRow(stringResource(R.string.beam_steel_weight), "${"%.1f".format(result.steelWeight)} kg")
-            SteelBasisNote(BeamSteelBasis.NOTE, R.string.beam_steel_basis)
+            if (result.notAssessedReason == null) {
+                ResultRow(stringResource(R.string.beam_steel_weight), "${"%.1f".format(result.steelWeight)} kg")
+                SteelBasisNote(BeamSteelBasis.NOTE, R.string.beam_steel_basis)
+            }
             
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
             result.safetyChecks.forEach { check ->

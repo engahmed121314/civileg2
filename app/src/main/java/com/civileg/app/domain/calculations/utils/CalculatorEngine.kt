@@ -2312,7 +2312,10 @@ class CalculatorEngine @Inject constructor(
             val bentAngle = Math.toRadians(bentUpScheduled!!.angleDeg)
             bentUpInclines * bentUpScheduled.riseMm * (1.0 / kotlin.math.sin(bentAngle) - 1.0 / kotlin.math.tan(bentAngle))
         } else 0.0
-        val steelTakeoff = BeamSteelTakeoff.of(
+        // A refused design has no bars to weigh: the takeoff is not produced at all, rather than produced from the
+        // bars the engine tried and then rejected. Nothing is scheduled or priced for a design that does not exist,
+        // and the weight on the card and the sheet reads 0 because there is no steel, not because steel was weighed.
+        val steelTakeoff = if (flexureRefusal == null) BeamSteelTakeoff.of(
             spanMm = span * 1000.0,
             widthMm = width,
             depthMm = height,
@@ -2331,7 +2334,7 @@ class CalculatorEngine @Inject constructor(
             bentUpCount = bentUpCount,
             bentUpDiaMm = bentUpScheduled?.barDiaMm ?: 0.0,
             bentUpExtraMm = bentUpExtraMm
-        )
+        ) else BeamSteelTakeoff.Takeoff(emptyList())
         val bottomBarWeight = steelTakeoff.kg("1") + steelTakeoff.kg("5")
         val topBarWeight = steelTakeoff.kg("2")
         val stirrupWeight = steelTakeoff.kg("3") + steelTakeoff.kg("4")
