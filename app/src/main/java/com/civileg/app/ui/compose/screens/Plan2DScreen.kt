@@ -3,13 +3,19 @@ package com.civileg.app.ui.compose.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -87,16 +93,66 @@ fun Plan2DScreen(
                 )
             }
 
-            GridEditor(state.grid) { viewModel.setGrid(it) }
-            TypeEditor(
-                onAddColumn = { viewModel.addColumnType(it) },
-                onAddFooting = { viewModel.addFootingType(it) },
-                nextColumnId = "CT${state.columnTypes.size + 1}",
-                nextFootingId = "FT${state.footingTypes.size + 1}"
-            )
+            // Toolbar: the grid and type editors used to sit loose in the body. They are popups behind icon buttons now,
+            // the way the frame page's toolbar works, so the body starts at the plan itself.
+            var chipsShown by remember { mutableStateOf(true) }
+            var gridOpen by remember { mutableStateOf(false) }
+            var typesOpen by remember { mutableStateOf(false) }
+            Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { chipsShown = !chipsShown }) {
+                        Icon(
+                            imageVector = if (chipsShown) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = stringResource(
+                                if (chipsShown) R.string.plan2d_tools_hide else R.string.plan2d_tools_show
+                            )
+                        )
+                    }
+                    Text(
+                        stringResource(R.string.plan2d_tools),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(end = 4.dp)
+                    )
+                    Box {
+                        IconButton(onClick = { gridOpen = true }) {
+                            Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.plan2d_tool_grid))
+                        }
+                        DropdownMenu(expanded = gridOpen, onDismissRequest = { gridOpen = false }) {
+                            Box(Modifier.widthIn(max = 340.dp).padding(12.dp)) {
+                                GridEditor(state.grid) { viewModel.setGrid(it) }
+                            }
+                        }
+                    }
+                    Box {
+                        IconButton(onClick = { typesOpen = true }) {
+                            Icon(Icons.Default.List, contentDescription = stringResource(R.string.plan2d_tool_types))
+                        }
+                        DropdownMenu(expanded = typesOpen, onDismissRequest = { typesOpen = false }) {
+                            Box(Modifier.widthIn(max = 340.dp).padding(12.dp)) {
+                                TypeEditor(
+                                    onAddColumn = { viewModel.addColumnType(it); typesOpen = false },
+                                    onAddFooting = { viewModel.addFootingType(it); typesOpen = false },
+                                    nextColumnId = "CT${state.columnTypes.size + 1}",
+                                    nextFootingId = "FT${state.footingTypes.size + 1}"
+                                )
+                            }
+                        }
+                    }
+                }
+            }
 
-            // Type picker: tap a chip, then tap a grid node to place (tap again to remove).
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            // Type picker: tap a chip, then tap a grid node to place (tap again to remove). The row scrolls: with a
+            // column and a footing type the last chip used to fall off the right edge of a narrow phone unreachable.
+            if (chipsShown) Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+            ) {
                 state.columnTypes.forEach { t ->
                     FilterChip(
                         selected = kind == PlanElementKind.COLUMN && selectedId == t.id,

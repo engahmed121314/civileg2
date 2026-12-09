@@ -528,6 +528,10 @@ class ColumnViewModel @Inject constructor(
                 tieDiaMm = res.stirrups.diameter.toDouble(),
                 tieSpacingMm = res.stirrups.spacing.toDouble(),
                 fyMpa = snap.fy,
+                // The one takeoff the sheet draws from: the same object the card weighs and the schedule prints.
+                takeoff = com.civileg.app.domain.calculations.utils.ColumnSteelTakeoff.ofResult(
+                    result = res, clearHeightMm = snap.heightM * 1000.0, fcuMpa = snap.fcu, fyMpa = snap.fy
+                ),
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Bar values: SBC 304-CR-2018 Table 25.3.1 (foot hook 12 db), Table 25.3.2 (tie 135 deg hook), 25.5.5.1(a) (compression lap, greater of 0.071 fy db and 300 mm); ECP 203-2025 column detailing: printed (6-4-7)",

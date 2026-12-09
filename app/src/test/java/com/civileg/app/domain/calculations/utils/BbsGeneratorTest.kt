@@ -175,11 +175,21 @@ class BbsGeneratorTest {
     @Test
     fun `generateColumnBbs main bar carries the app's lap when the strengths are given`() {
         val col = validColumnResult()
-        val ctx = SlabBarDetailing.CodeContext(SlabBarDetailing.Code.ECP, 30.0, 400.0)
-        val lap = SlabBarDetailing.lapLengthMm(ctx, col.reinforcement.diameter.toInt(), SlabBarDetailing.Role.BOTTOM)
         val entries = BbsGenerator.generateColumnBbs("C1", col, 3000.0, fcuMpa = 30.0, fyMpa = 400.0)
-        assertEquals("Main bar length is the story height plus the lap-length function's lap",
-            3000.0 + lap, entries[0].totalLengthPerBar, 1e-6)
+        // Hand figure, from the bar that is cut: 12 db foot hook (12 x 20 = 240) + the clear height (3000 less the
+        // 40 mm ECP cover = 2960) + the lap ColumnLap gives for ECP at fcu 30 and fy 400, less the bend the app's
+        // cut-length rule takes out of a 90 deg corner.
+        val ld = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(30.0, 400.0, 20.0)
+        val lap = com.civileg.app.domain.calculations.column.ColumnLap.design(
+            code = DesignCode.ECP, branch = com.civileg.app.domain.calculations.column.ColumnLap.Branch.TENSION,
+            barDiameterMm = 20.0, fyMpa = 400.0, fcuMpa = 30.0, ldMm = ld.length,
+            tiedColumn = true, tieAreaMeetsReduction = false, specialMomentFrame = false, ldBasis = ld.basis
+        ).lengthMm
+        val expected = com.civileg.app.utils.ElementDxfDrawings.Detailing.cutLength(
+            listOf(240.0 to 0.0, 0.0 to 0.0, 0.0 to 2960.0 + lap), 20.0
+        )
+        assertEquals("Main bar is the hook plus the clear height plus the lap, less the bend",
+            expected, entries[0].totalLengthPerBar, 1e-6)
         assertTrue("A lap was issued, so nothing is withheld", BbsGenerator.columnBbsWithheld(true).isEmpty())
     }
 
@@ -187,8 +197,13 @@ class BbsGeneratorTest {
     fun `generateColumnBbs issues no lap and says so when the strengths are missing`() {
         val col = validColumnResult()
         val entries = BbsGenerator.generateColumnBbs("C1", col, 3000.0)
-        assertEquals("Without fcu and fy the main bar is one story height",
-            3000.0, entries[0].totalLengthPerBar, 1e-6)
+        // Hand figure: no lap without the strengths, so the bar is the 12 db hook (240) plus the clear height (2960),
+        // less the bend. The old schedule printed the bare story height here, which is a bar with no hook at all.
+        val expected = com.civileg.app.utils.ElementDxfDrawings.Detailing.cutLength(
+            listOf(240.0 to 0.0, 0.0 to 0.0, 0.0 to 2960.0), 20.0
+        )
+        assertEquals("Without fcu and fy the main bar is the hook plus the clear height, less the bend",
+            expected, entries[0].totalLengthPerBar, 1e-6)
         assertFalse("No lap is issued", BbsGenerator.columnLapIssued(null, null))
         assertTrue("The withheld state names the missing inputs",
             BbsGenerator.columnBbsWithheld(false).single().contains("fcu"))
@@ -852,5 +867,41 @@ class BbsGeneratorFootingCoverTest {
         org.junit.Assert.assertEquals(r.coverMm, r.footing1.coverMm, 1e-9)
         val e = BbsGenerator.generateFootingBbs("F1", r.footing1)
         org.junit.Assert.assertEquals(r.footing1.length - 2 * r.coverMm, e[0].lengthA, 1e-9)
+    }
+}
+
+/**
+ * The column schedule measures its ties between the cover lines of the selected code, the same cover the sheet draws
+ * them to (ColumnCover.mm). It used a fixed 40 mm cover for every code, so under SBC, whose cover is 50 mm, the
+ * scheduled tie was 20 mm larger in each direction than the cover allows: a tie that does not fit inside the concrete
+ * it is drawn in, with the steel over-measured in the same stroke.
+ */
+class BbsGeneratorColumnCoverTest {
+    private fun column(code: DesignCode) = CalculatorEngine.ColumnResult(
+        width = 300.0, depth = 600.0, pu = 1200.0,
+        reinforcement = CalculatorEngine.ReinforcementBar(numBars = 8, diameter = 16, spacing = 0.0, type = "Main", weightKg = 20.0),
+        stirrups = CalculatorEngine.StirrupReinforcement(
+            diameter = 10, spacing = 200.0,
+            zones = listOf(StirrupZone(name = "Zone1", startLocation = 0.0, endLocation = 3000.0, spacing = 200.0, numLegs = 2, diameter = 10))
+        ),
+        isSafe = true, code = code, concreteVolume = 0.54, steelWeight = 20.0
+    )
+
+    @org.junit.Test
+    fun theTiePerimeterIsMeasuredBetweenTheCoverLinesOfTheSelectedCode() {
+        // SBC: the cover is 50 mm, so a 300 x 600 column's tie runs between 200 across and 500 down.
+        val sbc = BbsGenerator.generateColumnBbs("C1", column(DesignCode.SBC))
+        org.junit.Assert.assertEquals(200.0, sbc[1].lengthA, 1e-9)
+        org.junit.Assert.assertEquals(500.0, sbc[1].lengthB, 1e-9)
+        // ECP: 40 mm, so 220 and 520, the numbers the fixed 40 mm constant produced for every code.
+        val ecp = BbsGenerator.generateColumnBbs("C1", column(DesignCode.ECP))
+        org.junit.Assert.assertEquals(220.0, ecp[1].lengthA, 1e-9)
+        org.junit.Assert.assertEquals(520.0, ecp[1].lengthB, 1e-9)
+        // The cut length is the closed tie the app cuts: the perimeter between the cover lines plus two hooks, less the
+        // bend allowances. The schedule reads the same Detailing rule the sheet draws to.
+        org.junit.Assert.assertEquals(
+            com.civileg.app.utils.ElementDxfDrawings.Detailing.stirrupCut(500.0, 200.0, 10.0),
+            sbc[1].totalLengthPerBar, 1e-9
+        )
     }
 }

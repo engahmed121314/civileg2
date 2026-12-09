@@ -101,7 +101,21 @@ class SweepToolsShardTest {
     @Test(timeout = 900_000) fun page_boq() = s.page(BOQ)
     @Test(timeout = 600_000) fun page_spirit_level() = s.page(SPIRIT_LEVEL)
     @Test(timeout = 600_000) fun page_ruler() = s.page(RULER)
-    @Test(timeout = 900_000) fun page_plan_2d() = s.page(PLAN_2D)
+    /**
+     * The 2D plan tile opens a project picker (Plan2DProjectPickerScreen); the plan editor is a separate route,
+     * "plan_2d/{projectId}", reached only from that picker. The frame that proves what the tile does is therefore the
+     * picker, and it is taken before the generic body taps through into a project. The plan that body opens is the one
+     * stored for the project the list offers first, and the CI run leaves the app's data in place between runs, so that
+     * later frame shows whatever an earlier run left in the database. Without the entry frame the case's only picture is
+     * of that project, not of the screen the tile opens.
+     */
+    @Test(timeout = 900_000) fun page_plan_2d() = s.page(PLAN_2D) { c ->
+        s.openPage(c)
+        s.capture(c, suffix = "-entry")
+        s.mark("entry_frame", "the project picker the tile opens, before any project is chosen")
+        s.runGeneric(c, open = false)
+    }
+
     @Test(timeout = 900_000) fun page_rebar_tool() = s.page(REBAR_TOOL)
     @Test(timeout = 900_000) fun page_concrete_mix() = s.page(CONCRETE_MIX)
     @Test(timeout = 600_000) fun page_wind_load() = s.page(WIND_LOAD)

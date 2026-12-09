@@ -1640,18 +1640,20 @@ class CalculatorEngine @Inject constructor(
                     " compression lap would be.")
             else lap
         }
-        val tiePerimeterMm = if (isCircular) {
-            PI * (width - 2.0 * cover).coerceAtLeast(50.0)
-        } else {
-            2.0 * ((width - 2.0 * cover).coerceAtLeast(50.0) +
-                (depth - 2.0 * cover).coerceAtLeast(50.0))
-        }
         val tieSpacing = (res.tiesSpacing ?: 200.0).toDouble().coerceIn(75.0, 300.0)
-        val tieCount = (memberLengthMm / tieSpacing).toInt() + 1
-        val tieWeight = tieCount * tiePerimeterMm *
-            (PI / 4.0 * res.tiesDiameter * res.tiesDiameter) * 7850.0 / 1e9
-        val mainSteelWeight = res.astProvided * memberLengthMm * 7850.0 / 1e9
-        val steelWeight = mainSteelWeight + tieWeight
+        // One takeoff for the column's steel, the same one the sheet draws and the schedule prints: the bar that is cut
+        // (hook and lap in, the bend out) and the design's tie count, each line weighed on its own cut length. The card's
+        // old arithmetic was area x member length x density for the bars - no hook, no lap - plus a tie perimeter with no
+        // hooks, a count of member length / spacing + 1, and no crosstie line at all.
+        val steelTakeoff = com.civileg.app.domain.calculations.utils.ColumnSteelTakeoff.of(
+            widthMm = width, depthMm = depth, clearHeightMm = memberLengthMm, code = domainCode,
+            mainDiaMm = res.barDiameter.toDouble(), mainCount = res.numberOfBars,
+            tieDiaMm = res.tiesDiameter.toDouble(), tieSpacingMm = tieSpacing,
+            fcuMpa = fcu, fyMpa = fy, isCircular = isCircular
+        )
+        val mainSteelWeight = steelTakeoff.kg("1")
+        val tieWeight = steelTakeoff.kg("2") + steelTakeoff.kg("3")
+        val steelWeight = steelTakeoff.totalKg
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
         // Second-order validity: an unstable column (Pu >= Pcr) has no valid design. ACI 318M-14 / SBC 304

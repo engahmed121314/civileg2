@@ -291,7 +291,21 @@ if (w > 0 && d > 0 && h > 0 && mainDia > 0 && tieDia > 0 && tieSp > 0 && astProv
                                 isSafe = true,
                                 utilizationRatio = 0.5
                             ),
-                            prices
+                            prices,
+                            // The column's own takeoff, so the BOQ's steel rows are the bars the sheet draws and the
+                            // schedule prints. A saved design with no readable code has none, and the estimate stands.
+                            runCatching {
+                                com.civileg.app.domain.entities.DesignCode.valueOf(input.optString("code", ""))
+                            }.getOrNull()?.let { code ->
+                                runCatching {
+                                    com.civileg.app.domain.calculations.utils.ColumnSteelTakeoff.of(
+                                        widthMm = w, depthMm = d, clearHeightMm = h, code = code,
+                                        mainDiaMm = mainDia, mainCount = mainBars, tieDiaMm = tieDia,
+                                        tieSpacingMm = tieSp,
+                                        fcuMpa = input.optDouble("fcu", 0.0), fyMpa = input.optDouble("fy", 0.0)
+                                    )
+                                }.getOrNull()
+                            }
                         )
                     } else emptyList()
                 }
@@ -458,13 +472,15 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
     fun calculateColumnBoq(
         width: Double, depth: Double, height: Double,
         reinforcementResult: ReinforcementResult,
-        prices: MaterialPrices = MaterialPrices()
+        prices: MaterialPrices = MaterialPrices(),
+        /** The column's one takeoff when the caller holds the code and strengths; without it the estimate stands. */
+        takeoff: com.civileg.app.domain.calculations.utils.ColumnSteelTakeoff.Takeoff? = null
     ) {
         viewModelScope.launch {
             _isLoading.value = true
             try {
                 val items = calculateElementBoq.calculateColumnBoq(
-                    width, depth, height, reinforcementResult, prices
+                    width, depth, height, reinforcementResult, prices, takeoff
                 )
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }
