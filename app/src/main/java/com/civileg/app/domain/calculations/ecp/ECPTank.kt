@@ -488,9 +488,9 @@ class ECPTank : TankDesign {
             asRequired = asMin
             codeNotes.add("تم تطبيق التسليح الأدنى للسطح العلوي للقاعدة ρmin = ${"%.3f".format(rhoTop * 100)}% (ECP 203-2025 البند 4-3-2-7)")
             codeNotes.add(
-                "السطح العلوي للقاعدة الدائرية: عبارتان مطبوعتان للبلاطة المرتكزة على الأرض — منحنى البند ١ يعطي " +
-                    "${"%.3f".format(rhoMinSection3(baseThickness) * 100)}% عند ${"%.0f".format(baseThickness)} مم، " +
-                    "ومنحنى البند ٢ يعطي ٠.٢٥٪ للحديد العلوي — ويؤخذ الأكبر"
+                "السطح العلوي للقاعدة الدائرية: عبارتان مطبوعتان للبلاطة المرتكزة على الأرض، البند 4-3-2-7 — " +
+                    "العلاقة الخطية في البند 1 تعطي ${"%.3f".format(rhoMinSection3(baseThickness) * 100)}% عند " +
+                    "${"%.0f".format(baseThickness)} مم، ومنحنى البند 2 يعطي 0.25% للحديد العلوي — ويؤخذ الأكبر"
             )
         }
         val asBottomMin = max(BASE_BOTTOM_RHO_MIN * b * baseThickness, 5.0 * PI * 12.0 * 12.0 / 4.0)
