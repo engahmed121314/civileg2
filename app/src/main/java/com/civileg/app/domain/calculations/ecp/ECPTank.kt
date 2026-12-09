@@ -428,7 +428,7 @@ class ECPTank : TankDesign {
         // The printed relation joins the two fy >= 350 columns. At fy 240 the bending row is a flat 0.25 % with no fcu
         // dependence at all, so the note that names the relation is gated on the grade as well as on the mix.
         val tensionFaceRelation = if (fy >= 350.0 && fcu > 30.0 && fcu < 40.0) {
-            ", the Table 6-14 tension-face value ${"%.3f".format(table614TensionFace(fy, fcu) * 100)}% being taken on the printed linear relation between its 0.15% and 0.18% bounds"
+            ", the Table 6-14 tension-face value ${"%.3f".format(table614TensionFace(fy, fcu) * 100)}% being taken on the printed linear relation in ECP clause 6-5-2-1 between its 0.15% and 0.18% bounds"
         } else ""
         codeNotes.add("Vertical, each face: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm = ${"%.3f".format(rho * 100)}%; minimum for the face ${"%.3f".format(rhoFaceMin * 100)}% (ECP 203-2025 clause 4-3-2-7, Table 6-14 tension face$tensionFaceRelation, half the 0.40% two-face total)")
         codeNotes.add("Vertical, both faces: ${"%.3f".format(rhoBothFaces * 100)}% of b·t, not less than 0.40% (ECP 203-2025 Table 6-14 bending row footnote)")
@@ -719,7 +719,7 @@ class ECPTank : TankDesign {
      * tension-face value: 0.25 %, 0.18 %, 0.15 %. A grade between 240 and 350 takes the mild column (onerous): an app
      * decision, the print has no column for it.
      *
-     * The clause behind this table gives 30 < fcu < 40 by the printed linear relation between 0.15 and 0.18, and this
+     * Clause 6-5-2-1 gives 30 < fcu < 40 by the printed linear relation between 0.15 and 0.18, and this
      * follows it: 0.165 % at fcu 35. The term cannot bind today, because half of the 0.40 % the bending row's footnote
      * requires of the two faces is 0.20 % and governs first, which is why the step it replaced went unnoticed.
      */
@@ -730,7 +730,7 @@ class ECPTank : TankDesign {
         fy < 350.0 -> 0.0025
         fcu >= 40.0 -> 0.0018
         fcu <= 30.0 -> 0.0015
-        // 30 < fcu < 40: the clause takes the proportion from the printed linear relation between its two bounds, so a
+        // 30 < fcu < 40: clause 6-5-2-1 takes the proportion from the printed linear relation between its two bounds, so a
         // 35 MPa mix takes 0.165 per cent. Stepping at 40 gave every mix below 40 the 0.15 per cent bound.
         else -> 0.0015 + 0.0003 * (fcu - 30.0) / 10.0
     }
