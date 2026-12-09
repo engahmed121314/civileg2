@@ -20,6 +20,12 @@ import kotlin.math.*
  */
 class ECPFooting : FootingDesign {
 
+    /**
+     * The exposure condition the footing is designed for, entered on the page. Null = not entered, and the isolated
+     * design stops: the cover is the greater of Table 2-21 and Table 4-13, and neither table can be read without it.
+     */
+    var exposureClass: EcFootingExposure? = null
+
     companion object {
         private const val GAMMA_C = 1.5
         private const val GAMMA_S = 1.15
@@ -175,18 +181,31 @@ class ECPFooting : FootingDesign {
         // 8. Effective depth from the bar diameter actually selected. The layout applies one diameter both ways, with the
         // short-direction layer lower: d_x = t - cover - dia/2, d_y = t - cover - dia - dia/2. Shear and punching use the mean.
         // (Layer order is an engine convention, not a verified clause. Earlier code assumed a fixed 10 mm allowance.)
-        val cover = getMinCover()
+        // Cover from the print, not from a constant: Table 4-13 is an absolute minimum, Table 2-21 carries the
+        // durability value for a foundation, and the greater governs. No exposure class = no cover, so the design
+        // stops here rather than assuming the mildest condition.
+        val exposure = exposureClass ?: throw IllegalStateException(
+            "Exposure class not entered. The footing cover is the greater of Table 2-21 (durability, foundations row) " +
+                "and Table 4-13 (absolute minimum), and neither table can be read without the exposure condition. " +
+                "No design is issued and no cover is assumed."
+        )
+        var cover = ECPFootingCover.of(exposure, fcu, 0.0).coverMm
         var barDia = 12.0
         var reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - barDia / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
         var reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - 1.5 * barDia).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
         var stable = false
         for (iter in 0 until 5) {
             val selected = max(reinfX.barDiameter, reinfY.barDiameter)
-            if (selected == barDia) { stable = true; break }
+            // The Table 4-13 footnote can raise the cover above both tables once the bar is larger than either,
+            // and a cover that rises changes the effective depth the bars were sized on, so it settles here too.
+            val coverForBar = ECPFootingCover.of(exposure, fcu, selected).coverMm
+            if (selected == barDia && coverForBar == cover) { stable = true; break }
             barDia = selected
+            cover = coverForBar
             reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - barDia / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
             reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - 1.5 * barDia).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
         }
+        val coverResult = ECPFootingCover.of(exposure, fcu, max(reinfX.barDiameter, reinfY.barDiameter))
         if (!stable) warnings.add("Bar diameter did not settle with the effective depth; flexure result is not consistent with the layout")
         val d = footingDepth - cover - 0.75 * barDia
         if (d <= 0) {
@@ -238,6 +257,7 @@ class ECPFooting : FootingDesign {
         codeNotes.add(CodeReference.ECP.FOOTING_BEARING)
         codeNotes.add(CodeReference.ECP.FOOTING_SHEAR_PUNCHING)
         codeNotes.add(CodeReference.ECP.FOOTING_REINFORCEMENT)
+        codeNotes.add(ECPFootingCover.note(coverResult))
         codeNotes.add(String.format("B=%.0fxL=%.0f mm, d=%.0f mm", B, L, d))
         codeNotes.add(String.format("q_avg=%.1f, q_max=%.1f, q_min=%.1f kPa", q_avg, q_max, q_min))
         codeNotes.add(String.format("Mu_x=%.1f, Mu_y=%.1f kN.m", Mu_x, Mu_y))

@@ -88,7 +88,12 @@ class FootingViewModel @Inject constructor(
         blindingThicknessM: Double,
         column: com.civileg.app.utils.ColumnStarterData? = null,
         /** Combined footing depth, mm, from the screen's thickness field. */
-        combinedThickness: Double = 600.0
+        combinedThickness: Double = 600.0,
+        /**
+         * The exposure condition the footing is designed for. Null = not entered, and the ECP design stops: the
+         * cover is the greater of Table 2-21 and Table 4-13 and neither table can be read without it.
+         */
+        exposure: com.civileg.app.domain.calculations.ecp.EcFootingExposure? = null
     ) {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -122,7 +127,8 @@ class FootingViewModel @Inject constructor(
                     distance = distance,
                     maxLeft = maxLeft,
                     maxRight = maxRight,
-                    combinedThickness = combinedThickness
+                    combinedThickness = combinedThickness,
+                    exposure = exposure
                 )
                 
                 // Validate Footing

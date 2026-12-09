@@ -115,6 +115,12 @@ fun FootingScreen(
     var designName by remember { mutableStateOf(footingDefaultName) }
 
     var selectedType by remember { mutableStateOf(CalculatorEngine.FootingType.ISOLATED) }
+    // The exposure condition the cover comes from. Null until the user picks one: no exposure class means no cover,
+    // and the design stops rather than assuming the mildest condition.
+    var exposureClass by remember {
+        mutableStateOf<com.civileg.app.domain.calculations.ecp.EcFootingExposure?>(null)
+    }
+    var exposureExpanded by remember { mutableStateOf(false) }
     var expandedType by remember { mutableStateOf(false) }
     var barDiameter by remember { mutableStateOf("16") }
     var barSpacing by remember { mutableStateOf("150") }
@@ -247,6 +253,41 @@ fun FootingScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "fcu", fcu, stringResource(R.string.footing_fcu_label), { fcu = it; touch("fcu") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "fy", fy, stringResource(R.string.footing_fy_label), { fy = it; touch("fy") }, Modifier.weight(1f))
+                }
+            }
+
+            item {
+                // The cover is the greater of Table 2-21 and Table 4-13, and both are read by exposure condition, so
+                // this is the one input the cover comes from. Empty until chosen: a blank class stops the design.
+                ExposedDropdownMenuBox(
+                    expanded = exposureExpanded,
+                    onExpandedChange = { exposureExpanded = it }
+                ) {
+                    OutlinedTextField(
+                        value = exposureClass?.displayNameEn ?: "",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { AppText(stringResource(R.string.footing_exposure_class)) },
+                        placeholder = { AppText(stringResource(R.string.footing_exposure_not_entered)) },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = exposureExpanded) },
+                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    ExposedDropdownMenu(
+                        expanded = exposureExpanded,
+                        onDismissRequest = { exposureExpanded = false }
+                    ) {
+                        com.civileg.app.domain.calculations.ecp.EcFootingExposure.entries.forEach { e ->
+                            DropdownMenuItem(
+                                text = { AppText(e.displayNameEn + " / " + e.displayNameAr) },
+                                onClick = {
+                                    exposureExpanded = false
+                                    exposureClass = e
+                                    viewModel.clearResult()
+                                }
+                            )
+                        }
+                    }
                 }
             }
 
@@ -442,6 +483,7 @@ fun FootingScreen(
                             // Only what was typed; a blank field stays 0 = NOT DEFINED on the drawing.
                             // Absent for the single footing (the field is combined-only), where 600.0 is what the engine already used.
                             combinedThickness = checked.valueOrNull("combinedThickness") ?: 600.0,
+                            exposure = exposureClass,
                             column = if (selectedType == CalculatorEngine.FootingType.ISOLATED &&
                                 listOf("colBarDia", "colBarCount", "colTieDia", "colTieSpacing", "colHeight").any { checked.valueOrNull(it) != null }
                             ) com.civileg.app.utils.ColumnStarterData(

@@ -2857,7 +2857,12 @@ class CalculatorEngine @Inject constructor(
         /** Explicit unfactored (service) column load, kN. Required for the single-column plan/bearing design; never derived from [p]. */
         ps: Double? = null,
         /** Requested depth of the COMBINED footing, mm, from the screen's thickness field. The engine may raise it to its code minimum. */
-        combinedThickness: Double = 600.0
+        combinedThickness: Double = 600.0,
+        /**
+         * The exposure condition the footing is designed for, from the page. Null = not entered; the ECP design then
+         * stops rather than choosing a cover, because the cover is the greater of Table 2-21 and Table 4-13.
+         */
+        exposure: com.civileg.app.domain.calculations.ecp.EcFootingExposure? = null
     ): FootingResult {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -2887,6 +2892,9 @@ class CalculatorEngine @Inject constructor(
             "Property-line limits (Max Left / Max Right) are not supported: the footing/column offset and the axis of left/right are not modelled, so the limit cannot be checked. Clear the limit fields; no result is issued with an unchecked limit."
         }
         val footingEngine = CalculationFactory.getFootingDesign(domainCode)
+        // The ECP engine reads the exposure class off itself; the other codes' engines take their cover from their own
+        // rules and are not given it. Setting it here is what keeps a blank exposure class from becoming a cover.
+        (footingEngine as? com.civileg.app.domain.calculations.ecp.ECPFooting)?.exposureClass = exposure
 
         // The combined design's requested depth is the screen's thickness field (default 600 mm, the value it always used). The isolated design keeps
         // its own 600 mm request: the field belongs to the combined page and must not move the single footing.
