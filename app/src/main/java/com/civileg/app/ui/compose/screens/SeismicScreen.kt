@@ -71,6 +71,8 @@ import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.compose.components.common.CalcInfoRow
+import com.civileg.app.ui.compose.components.common.NoteHeader
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
@@ -764,10 +766,15 @@ fun SeismicScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    AppText(
-                                        stringResource(R.string.seismic_base_shear_v),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    // The engine prints this number's own substituted formula under it. The
+                                    // reference form of the same equation belongs on the same heading, behind
+                                    // the mark, instead of in a card at the foot of the page.
+                                    NoteHeader(
+                                        title = stringResource(R.string.seismic_base_shear_v),
+                                        note = stringResource(R.string.seismic_formula_v),
+                                        titleStyle = MaterialTheme.typography.labelMedium,
+                                        titleColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        titleWeight = null
                                     )
                                     AppText(
                                         "${"%.2f".format(res.baseShearResult.baseShear)} kN",
@@ -844,7 +851,11 @@ fun SeismicScreen(
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            ResultRow(stringResource(R.string.seismic_fundamental_period), "${"%.3f".format(res.fundamentalPeriod)} sec")
+                            ResultRow(
+                                stringResource(R.string.seismic_fundamental_period),
+                                "${"%.3f".format(res.fundamentalPeriod)} sec",
+                                note = stringResource(R.string.seismic_formula_period)
+                            )
                             ResultRow(stringResource(R.string.seismic_spectral_accel), "${"%.4f".format(res.spectralAccel)} g")
                             val elf = res.sbcElf
                             if (elf == null) {
@@ -912,7 +923,13 @@ fun SeismicScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
                         Icon(Icons.Default.Business, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        AppText(stringResource(R.string.seismic_force_distribution), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        // Two formulas build this table: the force per floor and the moment it accumulates.
+                        // They live on the heading that names the table, not in the reference card below it.
+                        NoteHeader(
+                            title = stringResource(R.string.seismic_force_distribution),
+                            note = "Fi = (Wi × hi) / Σ(Wj × hj) × V\n" + stringResource(R.string.seismic_formula_mot),
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
 
@@ -1160,27 +1177,19 @@ fun SeismicScreen(
                     }
                 }
 
-                // ── Formula Reference ────────────────────────────────────────
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            AppText(stringResource(R.string.seismic_reference_equations), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(4.dp))
-                            // The card states the method this lane applied, one equation per row and no clause on the
-                            // row - the same register as the ECP rows below it. The SBC rows come from SbcFormulaRows;
-                            // the clauses the SBC engine cites are in that file and on the result card's reference line,
-                            // next to the number they produced. A row from the wrong lane is worse than a missing row.
-                            if (selectedCode == SeismicCodeOption.SBC_301) {
+                // The ECP equations are no longer here: each one moved to the heading of the number it
+                // produces. What is left is the SBC lane's own list, which has no row on this sheet to sit
+                // on because the SBC engine cites its clauses on the result line instead.
+                if (selectedCode == SeismicCodeOption.SBC_301) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                AppText(stringResource(R.string.seismic_reference_equations), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(4.dp))
                                 SbcFormulaRows.rows().forEach { FormulaItem(it) }
-                            } else {
-                                FormulaItem("V = Sd(T₁) × W")
-                                FormulaItem(stringResource(R.string.seismic_formula_period))
-                                FormulaItem("Fi = (Wi × hi) / Σ(Wj × hj) × V")
-                                FormulaItem(stringResource(R.string.seismic_formula_v))
-                                FormulaItem(stringResource(R.string.seismic_formula_mot))
                             }
                         }
                     }
@@ -1547,21 +1556,27 @@ private fun SeismicInputField(
 }
 
 @Composable
-private fun ResultRow(label: String, value: String) {
+private fun ResultRow(label: String, value: String, note: String? = null) {
     com.civileg.app.ui.components.ContentDirection(label) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        AppText(label, style = MaterialTheme.typography.bodyLarge)
-        AppText(
-            value,
-            fontWeight = FontWeight.ExtraBold,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.primary
-        )
+        // An if/else rather than an early return: a return out of a composable lambda is a compiler
+        // rule, not a style preference, and this page has no business testing it.
+        if (!note.isNullOrBlank()) {
+            CalcInfoRow(label = label, value = value, note = note, bold = true)
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                AppText(label, style = MaterialTheme.typography.bodyLarge)
+                AppText(
+                    value,
+                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
     }
-}
 }
 
 @Composable
