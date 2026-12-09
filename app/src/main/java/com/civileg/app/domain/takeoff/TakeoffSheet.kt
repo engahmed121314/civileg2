@@ -146,6 +146,7 @@ object TakeoffConventions {
                 1.0 to TakeoffField.LENGTH, 1.0 to TakeoffField.WIDTH,
                 1.0 to TakeoffField.HEIGHT, 1.0 to TakeoffField.COUNT
             ),
+            noteAr = "الطول × العرض × الارتفاع × العدد.",
             noteEn = "Length x width x depth x number."
         ),
         TakeoffConvention(
@@ -176,6 +177,7 @@ object TakeoffConventions {
                 TakeoffFieldSpec(TakeoffField.COUNT, TakeoffColumn.COUNT)
             ),
             terms(1.0 to TakeoffField.AREA, 1.0 to TakeoffField.HEIGHT, 1.0 to TakeoffField.COUNT),
+            noteAr = "مساحة المقطع × الارتفاع × العدد، والمساحة تكتب في خانة الطول.",
             noteEn = "Section area x height x number."
         ),
         TakeoffConvention(
@@ -196,6 +198,7 @@ object TakeoffConventions {
                 1.0 to TakeoffField.LENGTH, 1.0 to TakeoffField.WIDTH,
                 1.0 to TakeoffField.HEIGHT, 1.0 to TakeoffField.COUNT
             ),
+            noteAr = "الطول × العرض × الارتفاع × العدد، مثل السملات.",
             noteEn = "Length x width x depth x number."
         ),
 
@@ -208,6 +211,7 @@ object TakeoffConventions {
                 TakeoffFieldSpec(TakeoffField.COUNT, TakeoffColumn.COUNT)
             ),
             terms(1.0 to TakeoffField.AREA, 1.0 to TakeoffField.THICKNESS, 1.0 to TakeoffField.COUNT),
+            noteAr = "تقاس كالبلاطة عند المكتب: المساحة × السمك × العدد. القطاعات الساقطة صفوف اضافة مستقلة.",
             noteEn = "Measured as the office measures a slab: area x thickness x number. Drop panels are their own addition rows."
         ),
         TakeoffConvention(
@@ -218,6 +222,7 @@ object TakeoffConventions {
                 TakeoffFieldSpec(TakeoffField.COUNT, TakeoffColumn.COUNT)
             ),
             terms(1.0 to TakeoffField.AREA, 1.0 to TakeoffField.THICKNESS, 1.0 to TakeoffField.COUNT),
+            noteAr = "تقاس كالبلاطة عند المكتب: المساحة × السمك × العدد. الفتحات صفوف خصم والهبوطات صفوف اضافة.",
             noteEn = "Measured as the office measures a slab: area x thickness x number. Voids are deduction rows and drops are addition rows."
         ),
         TakeoffConvention(
@@ -227,6 +232,7 @@ object TakeoffConventions {
                 1.0 to TakeoffField.LENGTH, 1.0 to TakeoffField.WIDTH,
                 1.0 to TakeoffField.HEIGHT, 1.0 to TakeoffField.COUNT
             ),
+            noteAr = "تقاس كالقاعدة عند المكتب: شيت الهامة هو معادلة القواعد، الطول × العرض × الارتفاع × العدد.",
             noteEn = "Measured as the office measures a footing: its pile cap plate is the footings formula, length x width x depth x number."
         ),
         TakeoffConvention(

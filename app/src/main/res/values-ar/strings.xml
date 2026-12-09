@@ -461,13 +461,13 @@
     <string name="takeoff_item_no">رقم البند</string>
     <string name="takeoff_description">البند</string>
     <string name="takeoff_note">ملاحظات</string>
-    <string name="takeoff_addition">اضافة</string>
+    <string name="takeoff_addition">إضافة</string>
     <string name="takeoff_deduction">خصم</string>
-    <string name="takeoff_additions_total">اجمالي الاضافة</string>
-    <string name="takeoff_deductions_total">اجمالي الخصم</string>
+    <string name="takeoff_additions_total">إجمالي الإضافة</string>
+    <string name="takeoff_deductions_total">إجمالي الخصم</string>
     <string name="takeoff_net_total">الصافي</string>
     <string name="takeoff_unit_m3">م³</string>
-    <string name="takeoff_deductions_exceed">الخصم أكبر من الاضافة، فالشيت لا يعطي صافيا.</string>
+    <string name="takeoff_deductions_exceed">الخصم أكبر من الإضافة، فالشيت لا يعطي صافيا.</string>
     <string name="takeoff_refused_rows">%1$d صف غير محسوب</string>
     <string name="takeoff_missing">ناقص: %1$s</string>
     <string name="takeoff_no_rows">لا توجد صفوف بعد. أضف صفا للبدء.</string>
