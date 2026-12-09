@@ -57,6 +57,8 @@ fun ShearWallScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    // Which of the two drawings the page shows: the labelled one, or the sheet the report and the DXF carry.
+    var showSheet by remember { mutableStateOf(false) }
 
 
     Scaffold(
@@ -511,6 +513,26 @@ fun ShearWallScreen(
                 item { DesignSectionHeader(stringResource(R.string.sw_wall_drawing), Icons.Outlined.Edit) }
 
                 item {
+                    // Two views of the same wall: the labelled drawing this page has always shown, and the sheet the
+                    // report and the DXF now carry. The sheet is what the user hands over, so it has to be visible on
+                    // the page rather than only inside the PDF.
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AppButton(
+                            label = stringResource(R.string.sw_view_drawing),
+                            onClick = { showSheet = false },
+                            style = if (showSheet) AppButtonStyle.Outline else AppButtonStyle.Primary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        AppButton(
+                            label = stringResource(R.string.sw_view_sheet),
+                            onClick = { showSheet = true },
+                            style = if (showSheet) AppButtonStyle.Primary else AppButtonStyle.Outline,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                item {
                     Card(
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(
@@ -518,7 +540,18 @@ fun ShearWallScreen(
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        ShearWallSheet(uiState, result)
+                        if (showSheet) {
+                            val sheet = remember(result) { viewModel.buildDxfDrawing() }
+                            if (sheet != null) {
+                                com.civileg.app.ui.compose.components.drawings.DxfSheetView(
+                                    sheet, Modifier.fillMaxWidth().height(520.dp)
+                                )
+                            } else AppText(
+                                stringResource(R.string.footing_drawing_needs_solved_inputs),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        } else ShearWallSheet(uiState, result)
                     }
                 }
 

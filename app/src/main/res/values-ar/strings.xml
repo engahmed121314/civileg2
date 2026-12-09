@@ -896,6 +896,8 @@
     <string name="sw_limit">الحد</string>
     <string name="sw_quantities_story">كميات الدور الواحد</string>
     <string name="sw_wall_drawing">رسم الحائط</string>
+    <string name="sw_view_drawing">الرسم</string>
+    <string name="sw_view_sheet">اللوحة</string>
     <string name="sw_export_pdf">تصدير تقرير PDF</string>
 
     <!-- Seismic -->

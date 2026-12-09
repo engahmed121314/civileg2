@@ -899,6 +899,8 @@
     <string name="sw_limit">Limit</string>
     <string name="sw_quantities_story">Quantities (Per Story)</string>
     <string name="sw_wall_drawing">Wall Drawing</string>
+    <string name="sw_view_drawing">Drawing</string>
+    <string name="sw_view_sheet">Sheet</string>
     <string name="sw_export_pdf">Export PDF</string>
 
     <!-- Seismic -->
