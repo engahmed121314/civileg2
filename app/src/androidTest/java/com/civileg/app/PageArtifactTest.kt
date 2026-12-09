@@ -529,7 +529,15 @@ class PageArtifactTest {
         val changeLabel: String? = null,
         val changeSub: Boolean = false,
         val changeFrom: String = "",
-        val changeTo: String = ""
+        val changeTo: String = "",
+        // Inputs the page will not design without, which a page with no defaults deliberately leaves blank.
+        // The harness fills them before it presses design and records each one either way, so an input that is
+        // not on this build is written down as absent instead of being skipped in silence.
+        val required: List<Pair<String, String>> = emptyList(),
+        // A search field and the query to type into it, then the result row that carries that text. The steel
+        // page's section picker is a dropdown a plain tap cannot drive, and its rows exist only once the search
+        // box has something in it.
+        val searchPick: Pair<String, String>? = null
     )
 
     /** The page ids of this batch, each with the recipe its case runs. */
@@ -584,6 +592,7 @@ class PageArtifactTest {
         "tank" -> PageSpec(
             open = "home_tank", design = "tank_start_design",
             labels = listOf("Height (m)" to "3.5", "Steel fy (MPa)" to "400"),
+            required = listOf("Allowable soil bearing (kN/m2)" to "150"),
             changeLabel = "Height (m)", changeFrom = "3.5", changeTo = "4.0"
         )
         "flat_slab" -> PageSpec(
@@ -642,7 +651,10 @@ class PageArtifactTest {
         // stringResource and a literal parameter, and the pile page keeps its selectors in read-only
         // dropdowns and its numbers in PileInputField. A read against a real 01-page dump beats a guess.
         "pile" -> PageSpec(open = "home_pile", design = "pile_design_button")
-        "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse")
+        "steel" -> PageSpec(
+            open = "home_steel", design = "steel_design_warehouse",
+            searchPick = "Search profile name (e.g. IPE 300)..." to "IPE 300"
+        )
         else -> throw AssertionError(
             "no artifact case is wired for page '" + id + "': add it to specFor() in PageArtifactTest " +
                 "and to the matrix in .github/workflows/page-artifacts.yml"
@@ -656,6 +668,34 @@ class PageArtifactTest {
         for ((label, value) in s.labels) k.setField(label, value)
         for ((label, value) in s.labelsSub) setFieldSub(k, label, value)
         for ((label, index, value) in s.rows) setFieldAt(k, label, index, value)
+        val inputs = StringBuilder()
+        for ((label, value) in s.required) {
+            val m = (k.L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(k.L(label)))
+            if (!k.exists(m)) {
+                inputs.appendLine("required=" + label + " absent from this build, nothing filled")
+                continue
+            }
+            k.setField(label, value)
+            inputs.appendLine("required=" + label + " filled=" + value)
+        }
+        s.searchPick?.let { (label, query) ->
+            k.setField(label, query)
+            val row = hasText(query, substring = true) and hasClickAction()
+            val found = try {
+                rule.waitUntil(15000) { rule.onAllNodes(row).fetchSemanticsNodes().size > 1 }
+                true
+            } catch (t: Throwable) {
+                false
+            }
+            if (found) {
+                runCatching { rule.onAllNodes(row).onLast().performClick() }
+                inputs.appendLine("pick=" + label + " chose=" + query)
+            } else {
+                inputs.appendLine("pick=" + label + " query=" + query + " matched no result row, nothing chosen")
+            }
+            rule.waitForIdle()
+        }
+        File(k.out, "09-required-inputs.txt").writeText(inputs.toString())
         k.hideKeyboard()
 
         val design = designMatcher(k, s)
