@@ -1056,6 +1056,11 @@ class CalculatorEngine @Inject constructor(
         val bay = inputs.baySpacing
         val length = inputs.length
 
+        // The portal frame's gravity pair, from CodeProvisions: SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L
+        // (the reduced 1.2D + 1.6L of footnote [1] needs a special inspection professional the app cannot record),
+        // ECP 1.4D + 1.6L, ACI 1.2D + 1.6L. This path had no code branch at all, so every portal frame, an SBC one
+        // included, was sized on 1.2D + 1.6L whichever code the user had selected.
+        val gravity = CodeProvisions.forCode(inputs.code)
         // No default column: none entered means the column is not designed (the former HEA 300 was an unchecked assumption).
         val colSection: SteelSectionType? = inputs.overrideColumnSection
         // Default rafter: the lightest IPE that passes deflection (L/250, service live load) and the flexure and
@@ -1064,7 +1069,7 @@ class CalculatorEngine @Inject constructor(
         val rafSection = inputs.overrideRafterSection ?: run {
             fun ipe(sp: com.civileg.app.utils.SteelTables.SectionProperties) = SteelSectionType.ISection(
                 h = sp.depth, bf = sp.width, tf = sp.tf, tw = sp.tw, grade = SteelGrade.ST37, customName = sp.name)
-            val wuSel = (1.2 * inputs.deadLoad + 1.6 * inputs.liveLoad) * inputs.baySpacing
+            val wuSel = (gravity.loadFactorDead * inputs.deadLoad + gravity.loadFactorLive * inputs.liveLoad) * inputs.baySpacing
             val mSel = wuSel * inputs.span.pow(2) / 8.0
             val vSel = wuSel * inputs.span / 2.0
             val allowSel = inputs.span * 1000.0 / 250.0
@@ -1079,7 +1084,7 @@ class CalculatorEngine @Inject constructor(
         // No default purlin: none entered means purlins are not designed.
         val purlinSection: SteelSectionType? = inputs.overridePurlinSection
 
-        val wu = (1.2 * inputs.deadLoad + 1.6 * inputs.liveLoad) * bay
+        val wu = (gravity.loadFactorDead * inputs.deadLoad + gravity.loadFactorLive * inputs.liveLoad) * bay
         val rafterLen = sqrt((span / 2.0).pow(2) + (ridge - eave).pow(2))
         val maxMoment = wu * span.pow(2) / 8.0
         val maxShear = wu * span / 2.0
@@ -2046,10 +2051,13 @@ class CalculatorEngine @Inject constructor(
         val selfWeight = if (autoIncludeSelfWeight) 25.0 * (width / 1000.0) * (height / 1000.0) else 0.0
         val wDl = deadLoad + selfWeight
         val wLl = liveLoad
-        val wu = when (code) {
-            DesignCode.ECP -> 1.4 * wDl + 1.6 * wLl
-            DesignCode.ACI, DesignCode.SBC -> 1.2 * wDl + 1.6 * wLl
-        }
+        // The gravity pair comes from CodeProvisions and nowhere else. SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b is
+        // 1.4D + 1.7L; the reduced 1.2D + 1.6L of footnote [1] to (5.3.1b) is allowed only with a special inspection
+        // professional approved by the authority having jurisdiction, which this app neither records nor asks, so SBC
+        // does not share ACI's pair. This line held its own copy, and that copy is how an SBC beam page came to be
+        // designed on the light pair while every SBC slab was already on the table's.
+        val gravity = CodeProvisions.forCode(code)
+        val wu = gravity.loadFactorDead * wDl + gravity.loadFactorLive * wLl
 
         val lM = span
 
@@ -3432,6 +3440,9 @@ class CalculatorEngine @Inject constructor(
             } else quantityReview.netFlightSteelKg
             val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
+            // The pair this sheet prints, from the same object the stair engine reads, so the row cannot state a
+            // combination the calculation did not apply.
+            val stairGravity = CodeProvisions.forCode(code)
             val ref = when (code) {
                 DesignCode.ECP -> "Reference supplied: ECP 203-2025 (scanned); stair equation coverage incomplete"
                 DesignCode.ACI -> "Reference supplied: ACI 318M-14; equation coverage incomplete"
@@ -3447,7 +3458,11 @@ class CalculatorEngine @Inject constructor(
                 ),
                 CalculationStep(
                     stepNumber = 2, title = "Factored Load",
-                    formula = if(code == DesignCode.ECP) "wu = 1.4*DL/cos(theta) + 1.6*LL" else "wu = 1.2*DL/cos(theta) + 1.6*LL",
+                    // Derived, never typed: this line printed 1.2*DL/cos + 1.6*LL for every non-ECP code while
+                    // SBCStaircase computes GAMMA_D 1.4 / GAMMA_L 1.7 (SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b), so
+                    // an SBC stair sheet stated the lighter pair for a design done on the heavier one.
+                    formula = "wu = " + String.format(java.util.Locale.US, "%.1f", stairGravity.loadFactorDead) +
+                        "*DL/cos(theta) + " + String.format(java.util.Locale.US, "%.1f", stairGravity.loadFactorLive) + "*LL",
                     formulaWithValues = "wu = ${"%.2f".format(result.horizontalLoad)} kN/m2",
                     result = "${"%.2f".format(result.horizontalLoad)}", unit = "kN/m2",
                     codeReference = ref
