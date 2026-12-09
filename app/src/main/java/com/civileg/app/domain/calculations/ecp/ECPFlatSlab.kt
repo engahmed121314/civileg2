@@ -359,9 +359,10 @@ class ECPFlatSlab : FlatSlabDesign {
                     fsT("المقطع الخارجي على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b، Fig 4-14): bo = %.0f mm، السعة = %.1f kN مقابل Vu = %.1f kN -> %s",
                         "Outer section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): bo = %.0f mm, capacity = %.1f kN against Vu = %.1f kN -> %s"),
                     outerBo, outerVc, punchingResult.vu, outerStatus))
-            } else {
-                codeNotes.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14): NOT ASSESSED (غير مُقيَّم)", "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): NOT ASSESSED"))
             }
+            // No else here: outerBo and outerVc are set on the one return that designs studs (OuterSection.boMm is a
+            // Double and never null), and they stay null on every return that designs none. A studded result
+            // therefore always carries its outer section, so a note for the "no outer section" case could not print.
             val positionNote = when (input.panelType) {
                 PanelType.INTERIOR -> fsT("عمود داخلي: المقطع الخارجي مضلّع بأربعة رؤوس على d/2 بعد أطراف الأذرع", "Interior column: the outer outline is the four-vertex polygon d/2 beyond the arm ends")
                 PanelType.EDGE -> fsT("عمود طرفي: الحد الحر عمودي على الضلع الأقصر، والرأس المجاور يقع على الحد الحر", "Edge column: the free edge is taken perpendicular to the shorter side and the near vertex sits on it")
@@ -538,13 +539,19 @@ class ECPFlatSlab : FlatSlabDesign {
         val overallSafe = !knownFail && applicable && !item3bOpen
         val naParts = mutableListOf<String>()
         if (!applicable) naParts.add(fsT("الطريقة التجريبية (ECP 203-2025 6-2-5-5-a) غير قابلة للتطبيق (", "the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (") + notApplicableReasons.joinToString(", ") + fsT("); لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "); strip moments, flexure and deflection are not computed"))
-        if (item3bOpen) naParts.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14) غير مُقيَّم (البند 3-ب)", "the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed"))
-        val notAssessedReason = if (!knownFail && naParts.isNotEmpty()) fsT("غير مُقيَّم: ", "Not assessed: ") + naParts.joinToString("; ") else null
+        if (item3bOpen) naParts.add(
+            fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14): ", "the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): ") +
+                (outerVc?.let { String.format(fsT("سعته المحسوبة %.1f kN مقابل Vu = %.1f kN", "its capacity %.1f kN against Vu = %.1f kN"), it, punchingResult.vu) }
+                    ?: fsT("السعة غير متاحة", "its capacity is not available")))
+        val notAssessedReason = if (!knownFail && naParts.isNotEmpty()) fsT("لم يُحسب: ", "Not calculated: ") + naParts.joinToString("; ") else null
         // English mirror for the English-only PDF report (the string above follows the device locale).
         val naPartsEn = mutableListOf<String>()
         if (!applicable) naPartsEn.add("the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (" + notApplicableReasonsEn.joinToString(", ") + "); strip moments, flexure and deflection are not computed")
-        if (item3bOpen) naPartsEn.add("the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed")
-        val notAssessedReasonEn = if (!knownFail && naPartsEn.isNotEmpty()) "Not assessed: " + naPartsEn.joinToString("; ") else null
+        if (item3bOpen) naPartsEn.add(
+            "the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): " +
+                (outerVc?.let { "its capacity %.1f kN against Vu = %.1f kN".format(it, punchingResult.vu) }
+                    ?: "its capacity is not available"))
+        val notAssessedReasonEn = if (!knownFail && naPartsEn.isNotEmpty()) "Not calculated: " + naPartsEn.joinToString("; ") else null
         // Wording: the basis names the member that governs, the same string on the screen and in the report.
         // It never labels the set of checks that ran: a check that cannot be formed is left out of the
         // comparison rather than named by a prefix on the basis.
