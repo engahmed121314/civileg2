@@ -96,7 +96,7 @@ object ECP2020JoistRules {
         require(effectiveDepth < depth)
         require(calculatedArea.isFinite() && calculatedArea >= 0)
         val equationArea = max(0.225 * sqrt(fcu) / fy, 1.1 / fy) * webWidth * effectiveDepth
-        // ECP 203-2025 (4-2-1-2-ح-1): plain/mild 0.25%; high-grade 0.15% (fcu <= 30), 0.18% (fcu >= 40), linear between.
+        // ECP 203-2025 (4-2-1-2-ج-1): plain/mild 0.25%; high-grade 0.15% (fcu <= 30), 0.18% (fcu >= 40), linear between.
         val floorRatio = if (!deformed) 0.0025 else when {
             fcu <= 30.0 -> 0.0015
             fcu >= 40.0 -> 0.0018
