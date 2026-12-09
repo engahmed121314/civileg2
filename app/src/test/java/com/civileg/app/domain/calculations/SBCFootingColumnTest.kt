@@ -123,7 +123,7 @@ class SBCFootingColumnTest {
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
             BoundaryConstraints(),
-            AXIAL_LOAD / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC)
+            null
         )
         assertNotNull(result)
         assertTrue(result.requiredWidth > 0)
@@ -139,7 +139,7 @@ class SBCFootingColumnTest {
             300.0, FOOTING_DEPTH,  // high soil capacity
             LoadCombination.DEAD_LIVE,
             BoundaryConstraints(),
-            800.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC)
+            null
         )
         assertTrue("Soil pressure should be below capacity", result.soilPressure <= 300.0 * 1.1)
     }
@@ -152,7 +152,7 @@ class SBCFootingColumnTest {
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
             BoundaryConstraints(),
-            AXIAL_LOAD / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC)
+            null
         )
         assertNotNull(result.punchingShearCheck)
         assertTrue(result.punchingShearCheck.criticalPerimeter > 0)
@@ -166,7 +166,7 @@ class SBCFootingColumnTest {
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
             BoundaryConstraints(),
-            800.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC)
+            null
         )
         val heavy = footing.designIsolatedFooting(
             FCU, FY, COLUMN_WIDTH, COLUMN_DEPTH,
@@ -174,7 +174,7 @@ class SBCFootingColumnTest {
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
             BoundaryConstraints(),
-            3000.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC)
+            null
         )
         assertTrue("Larger load → larger footing area",
             heavy.requiredWidth * heavy.requiredLength > light.requiredWidth * light.requiredLength)

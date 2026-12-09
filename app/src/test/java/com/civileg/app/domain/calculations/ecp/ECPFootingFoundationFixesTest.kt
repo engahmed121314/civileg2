@@ -14,7 +14,7 @@ class ECPFootingFoundationFixesTest {
         footing.designIsolatedFooting(
             25.0, 360.0, 400.0, 400.0, axial, mx, my, sbc, depth,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(),
-            axial / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
+            null
         )
 
     @Test
