@@ -61,7 +61,7 @@ object GoverningGravityLoad {
      * [LoadCombination.DEAD_ONLY] is refused rather than dropped, because a load the user typed must not leave the
      * design.
      *
-     * This is the pair those pages used to combine with one averaged factor ([LoadCombination.getFactorForCode]: 1.5
+     * This is the pair those pages used to combine with one averaged factor (LoadCombination.getFactorForCode: 1.5
      * for ECP, 1.4 for ACI, 1.55 for SBC). That factor over-factored dead and under-factored live: on ECP the live side
      * got 1.5 against the clause's 1.6, on ACI 1.4 against 1.6, on SBC 1.55 against 1.7.
      */

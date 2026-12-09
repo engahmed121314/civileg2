@@ -64,8 +64,8 @@ class ECPCombinedFootingHandCheckTest {
         val full = com.civileg.app.domain.calculations.ecp.ECPFooting().designCombinedFooting(
             25.0, 360.0, 1500.0, 1800.0, 4000.0, 200.0, 500.0,
             com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0,
-            serviceAxialLoad1 = 1500.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP),
-            serviceAxialLoad2 = 1800.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
+            serviceAxialLoad1 = 1500.0 / 1.5,
+            serviceAxialLoad2 = 1800.0 / 1.5
         )
         // Facade path: the interface load is factored (ultimate), so 1500/1800 reaches the engine unchanged and the facade result must be the
         // engine result above. d depends only on the thickness, so bo is 3460 mm.

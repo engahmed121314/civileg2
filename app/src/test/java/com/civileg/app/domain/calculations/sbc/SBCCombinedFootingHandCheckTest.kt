@@ -22,8 +22,8 @@ import org.junit.Test
 class SBCCombinedFootingHandCheckTest {
     private val r = SBCFooting().designCombinedFooting(30.0, 400.0, 1500.0, 1000.0, 3000.0,
         200.0, 600.0, LoadCombination.DEAD_ONLY, 400.0, 400.0, 400.0, 400.0,
-            serviceAxialLoad1 = 1500.0 / LoadCombination.DEAD_ONLY.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC),
-            serviceAxialLoad2 = 1000.0 / LoadCombination.DEAD_ONLY.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC)
+            serviceAxialLoad1 = 1500.0 / 1.4,
+            serviceAxialLoad2 = 1000.0 / 1.4
         )
 
     @Test fun geometryAndPressure() {

@@ -8,10 +8,9 @@ import org.junit.Test
 
 /**
  * COMB-ECP-ROUTE-1: ECPFooting.designCombinedFooting now delegates to the specialized
- * ECPCombinedFooting. Interface loads are FACTORED (ultimate), as in the SBC/ACI combined ports and in
- * LoadCombination.getFactorForCode's contract (P_service = P_factored / factor); the same factor is handed to the
- * engine its service loads as entered, so the recovery is exact rather than an average. This path used to multiply by a
- * factor as well, which designed the plan and the steel for 1.5x the Pu the field is labelled with.
+ * ECPCombinedFooting. Interface loads are FACTORED (ultimate), as in the SBC/ACI combined ports, and the engine is
+ * handed its service loads as entered, so nothing recovers one from the other. This path used to multiply by a factor
+ * as well, which designed the plan and the steel for 1.5x the Pu the field is labelled with.
  *
  * Hand case A (DEAD_LIVE, factor 1.5): factored P1=3600, P2=2400 kN (= 2400/1600 service x 1.5), S=3.0m,
  * cols 400x400, t=800, SBC=200 kPa, fcu=25, fy=360:
@@ -37,8 +36,8 @@ class ECPCombinedRoutingHandCheckTest {
         distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0, footingDepth = 800.0,
         loadCombination = LoadCombination.DEAD_LIVE,
         columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0,
-            serviceAxialLoad1 = 3600.0 / LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP),
-            serviceAxialLoad2 = 2400.0 / LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
+            serviceAxialLoad1 = 3600.0 / 1.5,
+            serviceAxialLoad2 = 2400.0 / 1.5
         )
 
     @Test fun handCaseAGeometryAndPressure() {
@@ -87,8 +86,8 @@ class ECPCombinedRoutingHandCheckTest {
             distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0, footingDepth = 800.0,
             loadCombination = LoadCombination.DEAD_ONLY,
             columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0,
-            serviceAxialLoad1 = 3360.0 / LoadCombination.DEAD_ONLY.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP),
-            serviceAxialLoad2 = 2240.0 / LoadCombination.DEAD_ONLY.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
+            serviceAxialLoad1 = 3360.0 / 1.4,
+            serviceAxialLoad2 = 2240.0 / 1.4
         )
         assertEquals(7850.0, rd.requiredLength, 0.1)
         assertEquals(3150.0, rd.requiredWidth, 0.1)
@@ -104,8 +103,8 @@ class ECPCombinedRoutingHandCheckTest {
             distanceBetweenColumns = 4000.0, soilBearingCapacity = 200.0, footingDepth = 600.0,
             loadCombination = LoadCombination.DEAD_LIVE,
             columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0,
-            serviceAxialLoad1 = 2250.0 / LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP),
-            serviceAxialLoad2 = 2250.0 / LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
+            serviceAxialLoad1 = 2250.0 / 1.5,
+            serviceAxialLoad2 = 2250.0 / 1.5
         )
         assertEquals(6700.0, rb.requiredLength, 0.1)
         assertEquals(2700.0, rb.requiredWidth, 0.1)
