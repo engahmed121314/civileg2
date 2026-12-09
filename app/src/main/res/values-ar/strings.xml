@@ -2096,7 +2096,7 @@
     <string name="frame_member_number">رقم العنصر</string>
     <string name="frame_load_type_label">نوع الحمل:</string>
     <string name="frame_result_member_id">%1$s (#%2$d)</string>
-    <string name="frame_concrete_section_info">القطاع: %1$s×%2$s مم | f\'c=%3$s MPa</string>
+    <string name="frame_concrete_section_info">القطاع: %1$s×%2$s مم | f\'c=%3$s MPa | fy=%4$s MPa</string>
     <string name="frame_max_forces">أقصى M=%1$.1f kN.m | أقصى V=%2$.1f kN | N=%3$.1f kN</string>
     <string name="frame_reinforcement_required">حديد التسليح المطلوب As: %.0f مم²</string>
     <string name="frame_reinforcement_bottom">سفلي: %1$dØ%2$d (As=%3$.0f مم²)</string>

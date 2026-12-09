@@ -669,7 +669,10 @@ private fun DrawingTab(
                         }
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    AppText("fy=${String.format(java.util.Locale.ROOT, "%.0f", steelFyVal)} MPa", fontSize = 11.sp, color = Color.Gray)
+                    AppText(
+                        "steel members: fy=${String.format(java.util.Locale.ROOT, "%.0f", steelFyVal)} MPa",
+                        fontSize = 11.sp, color = Color.Gray
+                    )
                 }
                 // One chip, two materials: the selection runs a concrete code and a steel code, so the page names
                 // both instead of leaving the engineer to infer which steel code came with the chip.
@@ -1081,7 +1084,7 @@ private fun MembersTab(
                             )
                             if (member.materialType == FrameMaterialType.Concrete && member.concreteSection != null) {
                                 AppText(
-                                    "b=${member.concreteSection!!.width} h=${member.concreteSection!!.depth} f'c=${member.concreteSection!!.fcu}",
+                                    "b=${member.concreteSection!!.width} h=${member.concreteSection!!.depth} f'c=${member.concreteSection!!.fcu} fy=${member.concreteSection!!.fy}",
                                     fontSize = 10.sp, color = Color(0xFF1565C0)
                                 )
                             } else if (member.materialType == FrameMaterialType.Steel) {
@@ -2356,7 +2359,7 @@ private fun ConcreteBeamResultCard(
                         AppText(stringResource(R.string.frame_result_member_id, cr.memberName, cr.memberId), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
                         Spacer(Modifier.height(4.dp))
-                        AppText(stringResource(R.string.frame_concrete_section_info, cr.section.width, cr.section.depth, cr.section.fcu), fontSize = 11.sp, color = Color.Gray)
+                        AppText(stringResource(R.string.frame_concrete_section_info, cr.section.width, cr.section.depth, cr.section.fcu, cr.section.fy), fontSize = 11.sp, color = Color.Gray)
                         Spacer(Modifier.height(2.dp))
                         AppText(stringResource(R.string.frame_max_forces, cr.maxMoment, cr.maxShear, cr.axialForce), fontSize = 11.sp)
                         GoverningCombinationLines(cr.forcesFromEnvelope, cr.governingMomentCombination, cr.governingShearCombination, cr.governingAxialCombination, combinations)
@@ -2439,7 +2442,7 @@ private fun ColumnResultCard(
             }
 
             AppText(
-                stringResource(R.string.frame_concrete_section_info, cr.section.width, cr.section.depth, cr.section.fcu),
+                stringResource(R.string.frame_concrete_section_info, cr.section.width, cr.section.depth, cr.section.fcu, cr.section.fy),
                 fontSize = 11.sp, color = Color.Gray
             )
             Spacer(Modifier.height(2.dp))
