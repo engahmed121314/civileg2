@@ -981,6 +981,7 @@ fun PileFoundationScreen(
                                 capWidth = cap.capWidth,
                                 capLength = cap.capLength,
                                 capThickness = cap.capThickness,
+                                pileCoverMm = reinf.coverMm,
                                 columnWidth = res.columnWidth, // from input, use default
                                 columnLength = res.columnLength,
                                 longitBars = reinf.longitudinalBars,
@@ -1025,6 +1026,7 @@ fun PileFoundationScreen(
                         capWidth = cap.capWidth,
                         capLength = cap.capLength,
                         capThickness = cap.capThickness,
+                        pileCoverMm = reinf.coverMm,
                         columnWidth = res.columnWidth,
                         columnLength = res.columnLength,
                         longitBars = reinf.longitudinalBars,

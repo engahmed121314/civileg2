@@ -37,6 +37,9 @@ fun ProfessionalPileDrawing(
     capWidth: Double,              // mm
     capLength: Double,             // mm
     capThickness: Double,          // mm
+    /** The clear cover the pile shaft was designed on, mm, read from the result that designed it. The bars are
+     *  drawn inset by this, so a value that differs from the design draws a pile nobody designed. */
+    pileCoverMm: Double,           // mm
     columnWidth: Double,           // mm
     columnLength: Double,          // mm
     longitBars: Int,
@@ -59,7 +62,7 @@ fun ProfessionalPileDrawing(
     InputGuard.positive("pileSpacing", pileSpacing)
     InputGuard.positive("capWidth", capWidth)
     InputGuard.positive("capThickness", capThickness)
-    InputGuard.positive("cover", 75.0) // default cover for piles
+    InputGuard.positive("pileCoverMm", pileCoverMm)
 
     // ── Code-reference annotation ──────────────────────────────────────────
     // ECP 203: pile capacity per ECP 202, shaft resistance fs
@@ -329,7 +332,7 @@ fun ProfessionalPileDrawing(
 
             // Longitudinal reinforcement bars
             val barDrawR = (longitDia / 2.0 * secScale).toFloat().coerceIn(2f, 6f)
-            val coverPx = (75.0 * secScale).toFloat()
+            val coverPx = (pileCoverMm * secScale).toFloat()
             val barCircleR = pileDrawR - coverPx
             for (i in 0 until longitBars) {
                 val angle = 2.0 * PI * i / longitBars
