@@ -47,6 +47,25 @@ adb exec-out run-as "$PACKAGE" tar -C files/toolbox-samples -cf - . > app/build/
 TOOLBOX_PULL_EXIT=$?
 tar -xf app/build/toolbox-samples.tar -C app/build/toolbox-samples
 TOOLBOX_UNPACK_EXIT=$?
+# A failing UI test says what the page showed; the device log says what the app did, and a sample that
+# expects a file says nothing about whether the app wrote one. Both are printed into the job log, and only
+# when a test failed, so a green run pays nothing for this: the emulator keeps a ring buffer of a few MB, the
+# dump of it takes about a second, and the two listings are two more shell calls. Nothing is added to the
+# uploaded artifacts, so their contents stay exactly what the samples wrote.
+# What is in the slice: ExportManager logs "PDF export failed: <message>" with its exception, a printStackTrace
+# lands under System.err, an uncaught throw lands under AndroidRuntime, and anything the app logs under its own
+# tag carries the package name. The column PDF path is the exception to keep in mind: ColumnViewModel.exportToPdf
+# catches Throwable and puts "PDF Error: <message>" into the page's own error line instead of logging it, so for
+# that path the page, not the log, is where the reason appears.
+if [ "$TEST_EXIT" -ne 0 ]; then
+  echo "::group::Device log, filtered to the app"
+  adb logcat -d -v threadtime 2>/dev/null | grep -E "ExportManager|System\.err|AndroidRuntime|FATAL|civileg" | tail -n 2000
+  echo "::endgroup::"
+  echo "::group::Files the app wrote"
+  adb shell ls -l "/sdcard/Android/data/$PACKAGE/files/Documents" 2>&1 | tail -n 40
+  adb shell run-as "$PACKAGE" ls -l files/drawing-samples 2>&1 | tail -n 40
+  echo "::endgroup::"
+fi
 if [ "$TEST_EXIT" -ne 0 ]; then exit "$TEST_EXIT"; fi
 if [ "$DRAWING_PULL_EXIT" -ne 0 ] || [ "$DRAWING_UNPACK_EXIT" -ne 0 ]; then exit 1; fi
 if [ "$TOOLBOX_PULL_EXIT" -ne 0 ] || [ "$TOOLBOX_UNPACK_EXIT" -ne 0 ]; then exit 1; fi
