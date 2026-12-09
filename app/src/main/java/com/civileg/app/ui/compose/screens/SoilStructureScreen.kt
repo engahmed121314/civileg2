@@ -11,16 +11,19 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.civileg.app.R
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.ui.compose.components.DesignInputField
 import com.civileg.app.ui.compose.components.DesignResultRow
 import com.civileg.app.ui.compose.components.DesignSectionHeader
 import com.civileg.app.ui.compose.components.DesignStatusBanner
 import com.civileg.app.ui.compose.components.drawings.DrawingResultSummary
+import com.civileg.app.ui.compose.components.drawings.DxfSheetView
 import com.civileg.app.ui.compose.components.drawings.ProfessionalSoilStructureDrawing
 import com.civileg.app.viewmodel.SoilStructureViewModel
 import com.civileg.app.ui.defaultDesignCode
@@ -174,7 +177,11 @@ fun SoilStructureScreen(
                                     fy = fy.toDoubleOrNull()!!,
                                     embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!,
                                     horizontalForceKN = horizontalForceKN.toDoubleOrNull() ?: 0.0,
-                                    code = selectedCode
+                                    code = selectedCode,
+                                    columnWidthMm = columnWidthMm.toDoubleOrNull(),
+                                    columnDepthMm = columnDepthMm.toDoubleOrNull(),
+                                    gwtDepthM = gwtDepthM.toDoubleOrNull(),
+                                    cohesionKpa = cohesionKpa.toDoubleOrNull()
                                 )
                             },
                             modifier = Modifier.weight(1f)
@@ -204,7 +211,8 @@ fun SoilStructureScreen(
                         val context = androidx.compose.ui.platform.LocalContext.current
 
                         AppButton(
-                            label = "تصدير تقرير PDF برو (3 قطاعات)",
+                            // The export is one sheet, not three views: the label names what the file carries.
+                            label = stringResource(R.string.soil_export_pdf),
                             onClick = {
                                 viewModel.exportToPdf(
                                     context = context,
@@ -230,31 +238,44 @@ fun SoilStructureScreen(
 
                         DesignSectionHeader(title = "الرسم الهندسي لتفاعل المنشأ مع التربة")
 
-                        Card(
-                            modifier = Modifier.fillMaxWidth().height(350.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                        ) {
-                            ProfessionalSoilStructureDrawing(
-                                foundationLengthMm = foundationLengthMm.toDoubleOrNull()!!,
-                                foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
-                                foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
-                                columnLoadKN = columnLoadKN.toDoubleOrNull()!!,
-                                momentKNm = (momentKNm.toDoubleOrNull() ?: 0.0),
-                                soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull()!!,
-                                maxPressureKpa = res.bearing.maxPressureKpa,
-                                minPressureKpa = res.bearing.minPressureKpa,
-                                averagePressureKpa = res.bearing.averagePressureKpa,
-                                settlementMm = 0.0,
-                                overturningFS = res.stability.factorOfSafetyOverturning,
-                                slidingFS = res.stability.factorOfSafetySliding,
-                                bearingFS = res.stability.factorOfSafetyBearing,
-                                cover = 75.0,
-                                columnWidthMm = columnWidthMm.toDoubleOrNull()!!,
-                                columnDepthMm = columnDepthMm.toDoubleOrNull()!!,
-                                waterTableDepthM = gwtDepthM.toDoubleOrNull(),
-                                modifier = Modifier.fillMaxSize()
-                            )
+                        // The sheet the PDF and the DXF file carry, on the screen as well: one drawing, three surfaces.
+                        // The Compose drawing is the fallback for a result the sheet cannot be built for.
+                        val sheet = remember(res) { viewModel.buildDxfDrawing() }
+                        if (sheet == null) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth().height(350.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                            ) {
+                                ProfessionalSoilStructureDrawing(
+                                    foundationLengthMm = foundationLengthMm.toDoubleOrNull()!!,
+                                    foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
+                                    foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
+                                    columnLoadKN = columnLoadKN.toDoubleOrNull()!!,
+                                    momentKNm = (momentKNm.toDoubleOrNull() ?: 0.0),
+                                    soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull()!!,
+                                    maxPressureKpa = res.bearing.maxPressureKpa,
+                                    minPressureKpa = res.bearing.minPressureKpa,
+                                    averagePressureKpa = res.bearing.averagePressureKpa,
+                                    settlementMm = 0.0,
+                                    overturningFS = res.stability.factorOfSafetyOverturning,
+                                    slidingFS = res.stability.factorOfSafetySliding,
+                                    bearingFS = res.stability.factorOfSafetyBearing,
+                                    cover = 75.0,
+                                    columnWidthMm = columnWidthMm.toDoubleOrNull()!!,
+                                    columnDepthMm = columnDepthMm.toDoubleOrNull()!!,
+                                    waterTableDepthM = gwtDepthM.toDoubleOrNull(),
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        } else {
+                            Card(
+                                modifier = Modifier.fillMaxWidth().height(520.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                            ) {
+                                DxfSheetView(sheet, Modifier.fillMaxSize())
+                            }
                         }
 
                         DesignSectionHeader(title = "النتيجة")

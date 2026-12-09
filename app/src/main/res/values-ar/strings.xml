@@ -613,6 +613,7 @@
     <string name="soil_depth_label">العمق Df (م)</string>
     <string name="soil_props_section">بارامترات التربة</string>
     <string name="soil_cohesion_label">التماسك c (kPa)</string>
+    <string name="soil_export_pdf">تصدير تقرير PDF مع الرسم</string>
     <string name="soil_friction_label">زاوية الاحتكاك (°)</string>
     <string name="soil_gamma_label">الوزن النوعي (kN/m³)</string>
     <string name="soil_water_table_label">منسوب الماء (م)</string>

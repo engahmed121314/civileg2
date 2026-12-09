@@ -25,6 +25,14 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
 
     private var lastCode: DesignCode = DesignCode.ECP
 
+    /** What the sheet is drawn from: the entered footing and the two drawing-only inputs, kept with the result they belong to. */
+    private data class SolvedSheet(
+        val lengthMm: Double, val widthMm: Double, val thicknessMm: Double, val embedmentMm: Double,
+        val columnWidthMm: Double?, val columnDepthMm: Double?, val gwtDepthM: Double?,
+        val cohesionKpa: Double?, val allowKpa: Double
+    )
+    private var solved: SolvedSheet? = null
+
     fun calculate(
         foundationLengthMm: Double,
         foundationWidthMm: Double,
@@ -38,7 +46,12 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
         fy: Double,
         embedmentDepthMm: Double,
         horizontalForceKN: Double = 0.0,
-        code: DesignCode
+        code: DesignCode,
+        /** Drawing-only inputs: the column at its entered size, and the entered water-table depth and cohesion. Null = not entered. */
+        columnWidthMm: Double? = null,
+        columnDepthMm: Double? = null,
+        gwtDepthM: Double? = null,
+        cohesionKpa: Double? = null
     ) {
         lastCode = code
         viewModelScope.launch {
@@ -60,6 +73,10 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                     horizontalForceKN = horizontalForceKN
                 )
                 val res = design.design(inputs)
+                solved = SolvedSheet(
+                    foundationLengthMm, foundationWidthMm, foundationThicknessMm, embedmentDepthMm,
+                    columnWidthMm, columnDepthMm, gwtDepthM, cohesionKpa, soilBearingCapacityKpa
+                )
                 _result.value = res
                 _error.value = null
             } catch (e: Exception) {
@@ -74,9 +91,38 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
     fun setInputError(message: String) {
         _error.value = message
         _result.value = null
+        solved = null
+    }
+
+    /**
+     * The one drawing of this page: the screen shows it, the PDF embeds it and the sibling DXF file contains it.
+     * Null until a calculation has run, and the screen then falls back to its Compose drawing.
+     */
+    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
+        val res = _result.value ?: return null
+        val s = solved ?: return null
+        return com.civileg.app.utils.ElementDxfDrawings.soilStructureSheet(
+            title = "SOIL-STRUCTURE (${lastCode.name})",
+            lengthMm = s.lengthMm, widthMm = s.widthMm, thicknessMm = s.thicknessMm, embedmentMm = s.embedmentMm,
+            // The screen's column width runs along the footing length and its depth along the width, as the on-screen
+            // drawing already places them; the sheet takes the same two entered numbers in the same order.
+            columnAlongLMm = s.columnWidthMm ?: 0.0, columnAlongBMm = s.columnDepthMm ?: 0.0,
+            gwtDepthM = s.gwtDepthM,
+            qMaxKpa = res.bearing.maxPressureKpa, qMinKpa = res.bearing.minPressureKpa, qAllowKpa = s.allowKpa,
+            notes = listOf(
+                "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                "q_max and q_min are the contact pressures from statics at the entered load and moment; the calculation produces no ultimate bearing capacity. q_allow is the entered allowable pressure.",
+                "The pressure diagram is scaled so q_allow is a fixed height; a negative q_min is uplift and is drawn below the baseline as computed."
+            ) + (if (s.gwtDepthM != null && s.gwtDepthM > 0.0) listOf("GWT is the entered depth below ground level, measured at the footing; it is a drawing input and takes no part in the bearing or stability checks.")
+                 else listOf("Water table depth not entered: no water line is drawn.")) +
+                (s.cohesionKpa?.let { listOf("Cohesion c = ${"%.1f".format(java.util.Locale.US, it)} kPa was entered for the drawing only and takes no part in the checks.") } ?: emptyList()) +
+                (if (s.columnWidthMm == null || s.columnDepthMm == null) listOf("Column size not entered: the column is not drawn on the plan or the section.") else emptyList()) +
+                (if (res.warnings.isNotEmpty()) listOf("The calculation holds ${res.warnings.size} warning(s); they are listed on the screen.") else emptyList())
+        )
     }
 
     fun reset() {
+        solved = null
         _result.value = null
         _error.value = null
         _isLoading.value = false
@@ -106,18 +152,22 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                 // cohesion or groundwater depth and must never substitute 0.0 or 5.0.
                 // The qUlt argument carries q_max, the max contact pressure from statics.
                 // The engine produces no ultimate capacity, so the label must read q_max.
-                val drawingBitmap = com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSoilBearingDrawing(
-                    width = foundationWidthMm / 1000.0,
-                    length = foundationLengthMm / 1000.0,
-                    depth = embedmentDepthMm / 1000.0,
-                    cohesion = cohesionKpa ?: Double.NaN,
-                    phi = frictionAngleDeg,
-                    qUlt = res.bearing.maxPressureKpa,
-                    qAllow = soilBearingCapacityKpa,
-                    qMin = res.bearing.minPressureKpa,
-                    gwt = gwtDepthM ?: Double.NaN,
-                    isSafe = res.isSafe
-                )
+                // The sheet the screen shows. The page's own PdfDrawingGenerator bitmap remains only as the fallback
+                // for a result the sheet cannot be built for, so the PDF and the DXF file carry the same drawing.
+                val sheet = buildDxfDrawing()
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(sheet)
+                    ?: com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSoilBearingDrawing(
+                        width = foundationWidthMm / 1000.0,
+                        length = foundationLengthMm / 1000.0,
+                        depth = embedmentDepthMm / 1000.0,
+                        cohesion = cohesionKpa ?: Double.NaN,
+                        phi = frictionAngleDeg,
+                        qUlt = res.bearing.maxPressureKpa,
+                        qAllow = soilBearingCapacityKpa,
+                        qMin = res.bearing.minPressureKpa,
+                        gwt = gwtDepthM ?: Double.NaN,
+                        isSafe = res.isSafe
+                    )
 
                 val inputsMap = mapOf(
                     "Foundation Length" to "$foundationLengthMm mm",
@@ -157,6 +207,7 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                     // A failed bearing/no-tension check prints UNSAFE; otherwise the banner says "not confirmed", never SAFE.
                     assessmentPending = res.bearingChecksPass,
                     drawingBitmap = drawingBitmap,
+                    drawing = sheet,
                     calculationNotes = res.calculationSteps,
                     outputPath = file.absolutePath,
                     openPdfOnComplete = true

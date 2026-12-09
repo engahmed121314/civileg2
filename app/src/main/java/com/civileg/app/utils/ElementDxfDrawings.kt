@@ -1923,6 +1923,118 @@ object ElementDxfDrawings {
         )
     }
 
+    /**
+     * Soil-structure sheet: foundation plan, section through the soil with the water table when one was entered,
+     * and the contact-pressure diagram. One drawing for the screen, the PDF and the DXF file.
+     *
+     * Every number is the calculation's or the engineer's own: the plan and section are drawn at the entered
+     * footing, column and embedment sizes, and the pressure diagram at the engine's q_max and q_min against the
+     * entered q_allow. The diagram is scaled so q_allow is a fixed height, so a pressure above the q_allow line reads as
+     * over the allowable pressure; q_min below the baseline is uplift and is drawn as computed.
+     * [gwtDepthM] null means it was not entered: no water line is drawn and the sheet says so instead of inventing a depth.
+     */
+    fun soilStructureSheet(
+        title: String,
+        lengthMm: Double,
+        widthMm: Double,
+        thicknessMm: Double,
+        embedmentMm: Double,
+        columnAlongLMm: Double,
+        columnAlongBMm: Double,
+        gwtDepthM: Double?,
+        qMaxKpa: Double,
+        qMinKpa: Double,
+        qAllowKpa: Double,
+        /** Explanation lines printed in the sheet's notes block; the block grows to hold every one, none is cut. */
+        notes: List<String> = emptyList()
+    ): DxfDrawable = DxfDrawable { ex ->
+        val bigL = lengthMm.coerceAtLeast(1.0)
+        val bigB = widthMm.coerceAtLeast(1.0)
+        val h = thicknessMm.coerceAtLeast(1.0)
+        val d = embedmentMm.coerceAtLeast(0.0)
+        // Soil margin each side of the footing, and the sheet width that holds it, so every view sits at x >= 0.
+        val m = maxOf(bigL * 0.35, 700.0)
+        val sheetW = bigL + 2.0 * m
+        val th = (sheetW / 75.0).coerceIn(15.0, 150.0)
+        val tx = th * 0.9
+        val ox = m
+
+        // View 3, at the bottom: contact pressure. q_allow is a fixed height; q_max and q_min scale against it.
+        val hasAllow = qAllowKpa.isFinite() && qAllowKpa > 0.0
+        val ref = if (hasAllow) qAllowKpa else maxOf(qMaxKpa, 1.0)
+        val kPerKpa = (bigL * 0.30) / ref
+        val yMaxPx = qMaxKpa * kPerKpa
+        val yMinPx = qMinKpa * kPerKpa
+        val baseY = th * 6.0 + maxOf(0.0, -yMinPx)
+        val labelX = ox + bigL + th * 3.0
+        ex.addLine2D(ox - th * 2.0, baseY, ox + bigL + th * 2.0, baseY, "DIMENSIONS")
+        if (hasAllow) {
+            // The reference line and its label sit above the line, the bar's own label above the bar, so the two never
+            // share a row; when the bar top lands within a label of the reference line the two labels stack instead.
+            val allowY = baseY + bigL * 0.30
+            ex.addLine2D(ox - th * 2.0, allowY, ox + bigL + th * 2.0, allowY, "DIMENSIONS")
+            ex.addText(labelX, allowY + tx * 0.4, "q_allow = ${fmt(qAllowKpa)} kPa", tx, "TEXT")
+        } else {
+            ex.addText(labelX, baseY + bigL * 0.30 - tx * 1.4, "q_allow not entered", tx, "TEXT")
+        }
+        ex.addPolyline(
+            listOf(ox to baseY, (ox + bigL) to baseY, (ox + bigL) to (baseY + yMaxPx), ox to (baseY + yMinPx)),
+            "FOOTINGS", closed = true
+        )
+        val qMaxLabelY = if (hasAllow && kotlin.math.abs(yMaxPx - bigL * 0.30) < tx * 2.5) baseY + bigL * 0.30 + tx * 2.4
+                         else baseY + yMaxPx + tx * 0.4
+        ex.addText(labelX, qMaxLabelY, "q_max = ${fmt(qMaxKpa)} kPa", tx, "TEXT")
+        val qMinLabel = "q_min = ${fmt(qMinKpa)} kPa"
+        ex.addText(ox - th * 3.0 - qMinLabel.length * tx * 0.62, baseY + yMinPx - tx * 0.4, qMinLabel, tx, "TEXT")
+        val pressTop = baseY + maxOf(yMaxPx, bigL * 0.30, 0.0)
+        ex.addText(ox, pressTop + th * 2.5, "CONTACT PRESSURE", th * 1.1, "TEXT")
+
+        // View 2, middle: section through the soil. Ground at g, footing base D below it, a footing thickness of soil under it.
+        val secBottom = pressTop + th * 8.0
+        val baseF = secBottom + h
+        val topF = baseF + h
+        val g = baseF + d
+        val colTop = maxOf(topF, g) + th * 4.0
+        ex.addPolyline(listOf((ox - m) to secBottom, (ox + bigL + m) to secBottom, (ox + bigL + m) to g, (ox - m) to g), "SOIL", closed = true)
+        ex.addHatch("EARTH", 40.0, listOf((ox - m) to secBottom, ox to secBottom, ox to g, (ox - m) to g), "SOIL")
+        ex.addHatch("EARTH", 40.0, listOf((ox + bigL) to secBottom, (ox + bigL + m) to secBottom, (ox + bigL + m) to g, (ox + bigL) to g), "SOIL")
+        ex.addHatch("EARTH", 40.0, listOf(ox to secBottom, (ox + bigL) to secBottom, (ox + bigL) to baseF, ox to baseF), "SOIL")
+        if (g > topF + 1.0) ex.addHatch("EARTH", 40.0, listOf(ox to topF, (ox + bigL) to topF, (ox + bigL) to g, ox to g), "SOIL")
+        ex.rect(ox, baseF, bigL, h, "FOOTINGS")
+        val colL = columnAlongLMm.coerceIn(0.0, bigL)
+        if (colL > 0.0) ex.rect(ox + (bigL - colL) / 2.0, topF, colL, colTop - topF, "COLUMNS")
+        ex.addDimensionV(baseF, g, ox - th * 3.0, "D = ${fmt(d)}", offset = th * 2.0)
+        ex.addDimensionV(baseF, topF, ox + bigL + th * 3.0, "h = ${fmt(h)}", offset = th * 2.0)
+        ex.addText(ox, colTop + th * 1.2, "SECTION", th * 1.1, "TEXT")
+        if (gwtDepthM != null && gwtDepthM.isFinite() && gwtDepthM > 0.0) {
+            val wy = g - gwtDepthM * 1000.0
+            if (wy > secBottom) {
+                ex.addLine2D(ox - m, wy, ox + bigL + m, wy, "WATER")
+                ex.addText(ox - m + th, wy + th * 0.4, "GWT ${fmt(gwtDepthM)} m", tx, "TEXT")
+            } else {
+                ex.addText(ox - m + th, secBottom + th * 0.6, "GWT ${fmt(gwtDepthM)} m (OFF SECTION)", tx, "TEXT")
+            }
+        }
+
+        // View 1, on top: plan, L horizontal and B vertical, the column at its entered size, centred.
+        val planY = colTop + th * 9.0
+        ex.addText(ox, planY + bigB + th * 2.5, "PLAN", th * 1.1, "TEXT")
+        ex.rect(ox, planY, bigL, bigB, "FOOTINGS")
+        val colB = columnAlongBMm.coerceIn(0.0, bigB)
+        if (colL > 0.0 && colB > 0.0) ex.rect(ox + (bigL - colL) / 2.0, planY + (bigB - colB) / 2.0, colL, colB, "COLUMNS")
+        ex.addDimensionH(ox, ox + bigL, planY - th * 2.5, "L = ${fmt(bigL)}", offset = th * 2.0)
+        ex.addDimensionV(planY, planY + bigB, ox - th * 3.0, "B = ${fmt(bigB)}", offset = th * 2.0)
+
+        ex.notes(
+            title,
+            sheetW,
+            planY + bigB + th * 5.0,
+            "FOOTING ${fmt(bigL)} x ${fmt(bigB)} x ${fmt(h)} mm, EMBEDMENT ${fmt(d)} mm",
+            "",
+            notes
+        )
+    }
+
     /** Bars of one retaining wall / tank element per metre run: diameter in mm and number of bars per metre (the calc's own bar selection). */
     data class BarsPerM(val diaMm: Double, val countPerM: Int)
 

@@ -147,6 +147,30 @@ object DxfLintCases {
                 listOf("note one")
             )
         },
+        // Soil-structure sheet from the page: plan, section with the water table, and the contact-pressure diagram.
+        // Three cases on purpose: q_max under q_allow, q_max level with q_allow (the two labels then share a row and
+        // have to stack), and q_min negative with no q_allow entered (the bar dips below the baseline).
+        LintCase("soil structure 2.5 x 2.0 m with water table") {
+            ElementDxfDrawings.soilStructureSheet(
+                "SOIL-STRUCTURE (ECP)", 2500.0, 2000.0, 600.0, 1500.0, 400.0, 600.0, 2.0, 180.0, 120.0, 200.0,
+                listOf(
+                    "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                    "q_max and q_min are the contact pressures from statics at the entered load and moment; the calculation produces no ultimate bearing capacity. q_allow is the entered allowable pressure."
+                )
+            )
+        },
+        LintCase("soil structure q_max level with q_allow") {
+            ElementDxfDrawings.soilStructureSheet(
+                "SOIL-STRUCTURE (SBC)", 2500.0, 2000.0, 600.0, 1500.0, 400.0, 600.0, 1.2, 190.0, 150.0, 200.0,
+                listOf("REVIEW ONLY - NOT A FABRICATION DETAIL")
+            )
+        },
+        LintCase("soil structure uplift, no q_allow entered") {
+            ElementDxfDrawings.soilStructureSheet(
+                "SOIL-STRUCTURE (ACI)", 2500.0, 2000.0, 600.0, 1500.0, 400.0, 600.0, null, 180.0, -60.0, 0.0,
+                listOf("REVIEW ONLY - NOT A FABRICATION DETAIL", "Water table depth not entered: no water line is drawn.")
+            )
+        },
         // ECP strip longer than the 12 m stock: the longitudinal bars split with ECP lap splices.
         LintCase("strip ECP 20.0 m stock laps") {
             ElementDxfDrawings.stripSheet(

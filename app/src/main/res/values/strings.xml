@@ -616,6 +616,7 @@
     <string name="soil_depth_label">Depth Df (m)</string>
     <string name="soil_props_section">Soil Parameters</string>
     <string name="soil_cohesion_label">Cohesion c (kPa)</string>
+    <string name="soil_export_pdf">Export PDF report with the drawing</string>
     <string name="soil_friction_label">Friction angle (°)</string>
     <string name="soil_gamma_label">Unit weight (kN/m³)</string>
     <string name="soil_water_table_label">Water Table (m)</string>
