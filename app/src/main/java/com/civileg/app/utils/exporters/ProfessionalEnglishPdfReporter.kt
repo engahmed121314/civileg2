@@ -112,8 +112,9 @@ object ProfessionalEnglishPdfReporter {
     )
 
     data class ReportConfig(
-        val projectName: String = "Civil EG Project",
-        val engineerName: String = "Structural Engineer",
+        /** Empty when nobody supplied one. The app never signs its own name into a client-facing field. */
+        val projectName: String = "",
+        val engineerName: String = "",
         val companyName: String = "Civil EG",
         val projectNumber: String = "",
         val date: String = SimpleDateFormat("dd MMM yyyy", Locale.US).format(Date()),
@@ -277,8 +278,8 @@ object ProfessionalEnglishPdfReporter {
 
         // Project Info Table
         val infoTable = Table(UnitValue.createPercentArray(floatArrayOf(40f, 60f))).useAllAvailableWidth()
-        infoTable.addCell(labelCell("Project Name:")).addCell(valueCell(config.projectName))
-        infoTable.addCell(labelCell("Engineer:")).addCell(valueCell(config.engineerName))
+        infoTable.addCell(labelCell("Project Name:")).addCell(valueCell(config.projectName.ifBlank { "Not entered" }))
+        infoTable.addCell(labelCell("Engineer:")).addCell(valueCell(config.engineerName.ifBlank { "Not entered" }))
         infoTable.addCell(labelCell("Date:")).addCell(valueCell(config.date))
         infoTable.addCell(labelCell("Revision:")).addCell(valueCell(config.revision))
         if (config.projectNumber.isNotEmpty()) {

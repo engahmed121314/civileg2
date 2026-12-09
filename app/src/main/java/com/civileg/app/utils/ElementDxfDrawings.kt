@@ -2049,8 +2049,8 @@ object ElementDxfDrawings {
         val sheetW = if (showBars) panelLeft + panelW else bw + dim * 8.0
         ex.notes(
             title, sheetW, totalH,
-            "STEM H=${fmt(h)} mm",
-            "",
+            "STEM H=${fmt(h)} ABOVE BASE",
+            "BASE t=${fmt(tb)}, TOTAL H=${fmt(totalH)} mm",
             listOf(
                 "STEM MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}, COVER ${fmt(c)} mm (EARTH FACE).",
                 "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
@@ -3294,7 +3294,6 @@ object ElementDxfDrawings {
             contentHeight = heightMm,
             title = title,
             subtitle = line1,
-            scaleText = "AS SHOWN",
             extraBottom = extra
         )
         var y = notesTop

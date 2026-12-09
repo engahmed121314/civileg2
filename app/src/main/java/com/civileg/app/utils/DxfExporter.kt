@@ -23,6 +23,20 @@ import com.civileg.app.domain.calculations.utils.BbsEntry
 class DxfExporter {
 
     companion object {
+        /**
+         * An exporter that prints the user's saved project and engineer in every title block.
+         *
+         * One place decides where those two fields come from, so every export path names the same source: the project
+         * settings the user filled in, empty where he has not filled them.
+         */
+        fun forExport(context: android.content.Context): DxfExporter {
+            val prefs = context.getSharedPreferences("project_settings", android.content.Context.MODE_PRIVATE)
+            return DxfExporter().apply {
+                sheetProject = prefs.getString("project_name", "").orEmpty()
+                sheetEngineer = prefs.getString("engineer_name", "").orEmpty()
+            }
+        }
+
         private const val TAG = "DxfExporter"
         private const val DXF_VERSION = "AC1027"
         private const val MODEL_SPACE_BLOCK_RECORD = "1F"
@@ -428,16 +442,29 @@ class DxfExporter {
         pendingDims.add(PendingDim(x, (y1 + y2) / 2.0, text, ext, layer, true))
     }
 
+    /**
+     * The project and the engineer a sheet prints when the sheet itself does not name them.
+     *
+     * Set from the user's saved project settings at the export entry point, so a title block carries what he entered
+     * and stays empty when he has entered nothing. Never a default written by the app.
+     */
+    var sheetProject: String = ""
+    var sheetEngineer: String = ""
+
     /** Draws a bordered drawing sheet with a compact title block in the lower-right corner. */
     fun addSheetFrame(
         contentWidth: Double,
         contentHeight: Double,
         title: String,
         subtitle: String = "",
-        scaleText: String = "AS SHOWN",
-        project: String = "CIVIL EG",
+        /** The plotted scale as a ratio ("1:100"), or "NTS". A scale that is not a number is NTS, never a phrase. */
+        scaleText: String = "NTS",
+        /** The project this sheet belongs to. Empty when the caller has none: the app never signs its own name here. */
+        project: String = "",
         date: String = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date()),
-        extraBottom: Double = 0.0
+        extraBottom: Double = 0.0,
+        /** The engineer of record. Empty until the user fills it in: never defaulted to the app or to his name. */
+        engineer: String = ""
     ) {
         val pad = (maxOf(contentWidth, contentHeight) * 0.08).coerceIn(40.0, 260.0)
         val blockWidth = (contentWidth * 0.55).coerceIn(150.0, 2100.0)
@@ -507,8 +534,19 @@ class DxfExporter {
                 addText(bx + blockWidth * 0.02, y, s, h, "TITLE")
             }
         }
-        addText(bx + blockWidth * 0.02, by + blockHeight * 0.13, project, titleHeight * 0.56, "TITLE")
-        addText(bx + blockWidth * 0.57, by + blockHeight * 0.13, "SCALE: $scaleText", titleHeight * 0.56, "TITLE")
+        // The fields a client reads first. A label with nothing after it is the honest state of a field nobody
+        // supplied, so both rows always print and stay empty until someone fills them.
+        fun fieldLine(label: String, value: String): String =
+            if (value.isBlank()) "$label:" else "$label: $value"
+        fun fieldHeight(s: String): Double =
+            minOf(titleHeight * 0.56, blockWidth * 0.50 / (s.length.coerceAtLeast(1) * 0.62))
+        val projectLine = fieldLine("PROJECT", project.ifBlank { sheetProject })
+        addText(bx + blockWidth * 0.02, by + blockHeight * 0.13, projectLine, fieldHeight(projectLine), "TITLE")
+        val engineerLine = fieldLine("ENGINEER", engineer.ifBlank { sheetEngineer })
+        addText(bx + blockWidth * 0.02, by + blockHeight * 0.30, engineerLine, fieldHeight(engineerLine), "TITLE")
+        // "AS SHOWN" says neither a number nor NTS; the DO NOT SCALE note below already covers the honest case.
+        val scaleLine = if (scaleText.contains(':')) scaleText else "NTS"
+        addText(bx + blockWidth * 0.57, by + blockHeight * 0.13, "SCALE: $scaleLine", titleHeight * 0.56, "TITLE")
         addText(bx + blockWidth * 0.57, by + blockHeight * 0.52, "DATE: $date", titleHeight * 0.56, "TITLE")
 
         // Drawing notes area (left of the title block)
@@ -1007,8 +1045,7 @@ class DxfExporter {
                 contentWidth = widthMm,
                 contentHeight = lengthMm,
                 title = "SITE GENERAL LAYOUT",
-                subtitle = "Column positions and footing outlines",
-                scaleText = "1:100"
+                subtitle = "Column positions and footing outlines"
             )
             ex.addPolyline(
                 listOf(0.0 to 0.0, widthMm to 0.0, widthMm to lengthMm, 0.0 to lengthMm),
