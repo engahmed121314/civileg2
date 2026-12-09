@@ -176,7 +176,11 @@ class ECPStaircase : StaircaseDesign {
         // w_horiz = 1.4×dead/cos(θ) + 1.6×live (مُسقط أفقياً)
         // §2-3-1: Load combination factors γg=1.4, γq=1.6
         val cosThetaSafe = cosTheta.coerceAtLeast(0.1)  // Prevent division by near-zero cos(θ)
-        val horizontalLoad = GAMMA_G * input.deadLoad / cosThetaSafe + GAMMA_Q * input.liveLoad
+        // The dead load is per square metre of stair in plan, not per metre along the slope: the page asks
+        // for "Dead Load (kN/m²)" and the engine's own landing line reads it that way, subtracting the waist
+        // self-weight as 25 x t / cos(theta) to recover the finishes. Dividing it by cos again counted the
+        // slope twice on the self-weight and applied a slope factor to finishes that have none.
+        val horizontalLoad = GAMMA_G * input.deadLoad + GAMMA_Q * input.liveLoad
         val factoredOnSlope = horizontalLoad * cosTheta  // kN/m² on slope
 
         codeNotes.add("Factored horizontal load = ${String.format("%.2f", horizontalLoad)} kN/m²")
