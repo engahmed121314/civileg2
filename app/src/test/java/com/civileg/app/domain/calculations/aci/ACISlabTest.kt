@@ -240,7 +240,7 @@ class ACISlabTest {
 
     @Test
     fun checkSlabThickness_validInputs_producesResult() {
-        val result = slab.checkSlabThickness(CLEAR_SPAN, SupportCondition.SIMPLY_SUPPORTED, FY, false)
+        val result = slab.checkSlabThickness(CLEAR_SPAN, SupportCondition.SIMPLY_SUPPORTED, FY, 500.0, false)
         assertNotNull(result)
         assertTrue("Required thickness must be positive", result.requiredThickness > 0)
     }

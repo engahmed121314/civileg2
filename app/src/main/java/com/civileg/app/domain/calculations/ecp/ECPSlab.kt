@@ -381,13 +381,14 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         span: Double,
         supportCondition: SupportCondition,
         fy: Double,
+        providedThickness: Double,
         isTwoWay: Boolean
     ): ThicknessCheckResult {
         InputGuard.positive("span", span)
         InputGuard.positive("fy", fy)
 
+        InputGuard.positive("providedThickness", providedThickness)
         val minThickness = getMinSlabThickness(span, supportCondition)
-        val providedThickness = max(120.0, ceil(minThickness / 10) * 10) // افتراض سمك مبدئي
         
         val deflectionRatio = if (providedThickness > 0) minThickness / providedThickness else 2.0
         

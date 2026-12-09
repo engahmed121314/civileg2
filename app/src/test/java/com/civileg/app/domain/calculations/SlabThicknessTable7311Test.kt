@@ -46,23 +46,23 @@ class SlabThicknessTable7311Test {
      */
     @Test
     fun `the fy modifier is 0_4 plus fy over 700 in ACI`() {
-        assertEquals("fy 400", 194.28571428571428, aci.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 400.0, false).requiredThickness, 1e-6)
-        assertEquals("fy 420", 200.0, aci.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 420.0, false).requiredThickness, 1e-6)
-        assertEquals("fy 500", 222.85714285714286, aci.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 500.0, false).requiredThickness, 1e-6)
+        assertEquals("fy 400", 194.28571428571428, aci.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 400.0, 500.0, false).requiredThickness, 1e-6)
+        assertEquals("fy 420", 200.0, aci.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 420.0, 500.0, false).requiredThickness, 1e-6)
+        assertEquals("fy 500", 222.85714285714286, aci.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 500.0, 500.0, false).requiredThickness, 1e-6)
     }
 
     @Test
     fun `the fy modifier is 0_4 plus fy over 700 in SBC`() {
-        assertEquals("fy 400", 194.28571428571428, sbc.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 400.0, false).requiredThickness, 1e-6)
-        assertEquals("fy 420", 200.0, sbc.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 420.0, false).requiredThickness, 1e-6)
-        assertEquals("fy 500", 222.85714285714286, sbc.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 500.0, false).requiredThickness, 1e-6)
+        assertEquals("fy 400", 194.28571428571428, sbc.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 400.0, 500.0, false).requiredThickness, 1e-6)
+        assertEquals("fy 420", 200.0, sbc.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 420.0, 500.0, false).requiredThickness, 1e-6)
+        assertEquals("fy 500", 222.85714285714286, sbc.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 500.0, 500.0, false).requiredThickness, 1e-6)
     }
 
     /** The 4 m simply supported slab at fy 500: both codes must give 222.857 mm, and neither may be thinner than the table. */
     @Test
     fun `ACI and SBC agree at fy 500 on a 4 m simply supported slab`() {
-        val a = aci.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 500.0, false).requiredThickness
-        val s = sbc.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 500.0, false).requiredThickness
+        val a = aci.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 500.0, 500.0, false).requiredThickness
+        val s = sbc.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 500.0, 500.0, false).requiredThickness
         assertEquals(222.85714285714286, a, 1e-6)
         assertEquals(a, s, 1e-9)
     }

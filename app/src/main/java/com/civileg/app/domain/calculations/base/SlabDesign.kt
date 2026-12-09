@@ -42,6 +42,9 @@ interface SlabDesign {
         span: Double,               // mm
         supportCondition: SupportCondition,
         fy: Double,
+        /** The slab thickness the design actually uses, in mm. Without it the check has nothing to compare the
+         *  table minimum against, and every implementation used to fill it in with a number of its own. */
+        providedThickness: Double,
         isTwoWay: Boolean
     ): ThicknessCheckResult
 
