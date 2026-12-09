@@ -34,6 +34,7 @@ import com.civileg.app.domain.*
 import com.civileg.app.ui.compose.components.DesignInputField
 import com.civileg.app.ui.compose.components.SafetyCheckRow
 import com.civileg.app.ui.compose.components.cardRow
+import com.civileg.app.ui.compose.components.localizedEngineNote
 import com.civileg.app.ui.compose.components.DesignResultRow
 import com.civileg.app.ui.compose.components.DesignSectionHeader
 import com.civileg.app.ui.compose.components.DesignStatusBanner
@@ -340,11 +341,10 @@ fun ShearWallScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
+                                // The state word only. Every reason is read on the row it belongs to, or under the
+                                // rows of the safety card when it belongs to the wall rather than to one check.
                                 Text("PRELIMINARY",
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                result.unassessed.forEach { reason ->
-                                    Text(reason, style = MaterialTheme.typography.bodySmall)
-                                }
                             }
                         }
                     }
@@ -463,6 +463,18 @@ fun ShearWallScreen(
                             result.safetyChecks.forEach { check ->
                                 SafetyCheckRow(check.cardRow())
                             }
+                            // Reasons that belong to the wall rather than to one check: printed under the rows, so a
+                            // gap the engine could not attach to a row still reaches the reader. A reason a row
+                            // already carries is not repeated here.
+                            result.unassessed
+                                .filter { note -> result.safetyChecks.none { it.notAssessed && it.reason == note } }
+                                .forEach { note ->
+                                    Text(
+                                        localizedEngineNote(note),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                         }
                     }
                 }

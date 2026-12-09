@@ -179,7 +179,9 @@ class ECPShearWall : ShearWallDesign {
         // ── 7. Slenderness check ───────────────────────────────────
         val (slenderOk, slendernessRatio) = checkSlenderness(input)
         val unassessed = mutableListOf<String>()
-        if (flex == null) unassessed.add("Flexure capacity: " + flexReason)
+        // The same sentence the flexure row carries, word for word: the page prints one statement per fact, and
+        // this entry exists to keep the verdict short of safe, not to be a second copy on the screen.
+        if (flex == null) unassessed.add(flexReason)
         if (input.wallType == WallType.ORDINARY) {
             // ECP 203-2025 prints no shear strength clause for a reinforced ordinary wall: 6-5-2 sets
             // minimum steel only, and the wall shear equation (6-8-3-5) is the seismic shear wall rule.

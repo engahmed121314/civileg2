@@ -3894,6 +3894,8 @@
     <string name="stp_service_load_area">Service Load and Plan Area</string>
     <string name="st_flex_basis_line" formatted="false">One flexure check (%1$s), not an overall utilization or acceptance</string>
     <string name="chk_reason_st_model_implemented">Implemented analysis model for this stair case</string>
+    <string name="chk_reason_sw_no_mn_ratio">phi Mn came out not positive for the entered section, so no Mu / phi Mn ratio exists</string>
+    <string name="chk_reason_sw_no_pn_ratio">phi Pn came out not positive for the entered section, so no Pu / phi Pn ratio exists</string>
     <string name="chk_reason_st_no_support">No support condition is declared: the flight is analysed simply supported (M = wL²/8) and no restraint is credited, so this is the conservative design for the span moment</string>
     <string name="chk_reason_st_no_restraint_designed">No restraint is credited: each flight is analysed simply supported (M = wL²/8) and the landing slab is designed on its own</string>
     <string name="chk_reason_st_no_restraint_not_designed">No restraint is credited: each flight is analysed simply supported (M = wL²/8); the landing slab is not designed in this lane</string>
