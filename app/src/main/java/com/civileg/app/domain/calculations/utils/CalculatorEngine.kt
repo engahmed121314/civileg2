@@ -3934,7 +3934,11 @@ class CalculatorEngine @Inject constructor(
                 formulaWithValues = "Embedment available: base ${"%.0f".format(baseThick * 1000.0 - (if (code == DesignCode.ECP) 50.0 else 75.0))} mm vertical + 12 phi hook leg. Development length not checked here",
                 result = "NOT ASSESSED", unit = "",
                 codeReference = ref,
-                status = StepStatus.WARNING
+                // The anchorage development length is not computed on this lane, so the step reports a state, not a
+                // result: a check that did not run is not a warning about one. The words stay as they are; what
+                // changes is that the row now says which state it is in, and the card prints it as a sentence.
+                notAssessed = true,
+                status = StepStatus.CALCULATION
             ),
             CalculationStep(
                 stepNumber = 8, title = "Heel Top Steel",
