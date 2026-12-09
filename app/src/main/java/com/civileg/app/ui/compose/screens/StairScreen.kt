@@ -45,6 +45,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.domain.calculations.utils.StairFlightGeometry
+import com.civileg.app.domain.calculations.utils.stairSlopeCosTheta
+import com.civileg.app.domain.calculations.utils.stairWaistSelfWeightKnM2
+import com.civileg.app.domain.calculations.utils.stairWaistThicknessMm
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.StairType
@@ -75,6 +78,7 @@ import com.civileg.app.domain.validation.CrossRule
 import com.civileg.app.domain.validation.FieldKind
 import com.civileg.app.domain.validation.FieldSpec
 import com.civileg.app.domain.validation.FormValidator
+import com.civileg.app.ui.compose.validation.ComputedLine
 import com.civileg.app.ui.compose.validation.FormErrorSummary
 import com.civileg.app.ui.compose.validation.ValidatedNumberField
 import com.civileg.app.ui.compose.validation.rememberFormValidationState
@@ -252,6 +256,59 @@ fun StairScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "tread", tread, stringResource(R.string.stair_tread_mm), { tread = it; touch("tread") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "deadLoad", deadLoad, stringResource(R.string.stair_dead_load_kn_m2), { deadLoad = it; touch("deadLoad") }, Modifier.weight(1f))
+                }
+            }
+
+            // The waist is the app's own choice - the page has no thickness input - so the depth it adopts and the
+            // weight that depth puts on the stair are printed here instead of being left to the report. The typed
+            // dead load is per square metre of stair in plan and already contains the waist; the app adds nothing
+            // to it, which is the line that says so.
+            item {
+                val spanM = span.parseUserDouble()
+                val fyV = fy.parseUserDouble()
+                val widthV = stairWidth.parseUserDouble()
+                val cantileverStep = selectedType == CalculatorEngine.StairType.CANTILEVER ||
+                    selectedType == CalculatorEngine.StairType.SPIRAL
+                val waist = if (spanM != null && spanM > 0.0 && fyV != null && fyV > 0.0 && widthV != null && widthV > 0.0)
+                    stairWaistThicknessMm(spanM * 1000.0, widthV, fyV, selectedCode, cantileverStep) else null
+                val riseM = runCatching {
+                    StairFlightGeometry.from(spanM ?: 0.0, riser.parseUserDouble() ?: 0.0, tread.parseUserDouble() ?: 0.0)
+                }.getOrNull()?.let { it.riseMm / 1000.0 }
+                val cosTheta = if (spanM != null && spanM > 0.0 && riseM != null && riseM > 0.0)
+                    stairSlopeCosTheta(spanM, riseM) else null
+                val waistOnPlan = if (waist != null && cosTheta != null && cosTheta > 0.0)
+                    stairWaistSelfWeightKnM2(waist) / cosTheta else null
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    ComputedLine(
+                        stringResource(R.string.stair_waist_adopted),
+                        waist?.let { "%.0f".format(it) } ?: "\u2014",
+                        stringResource(R.string.stair_unit_mm)
+                    )
+                    ComputedLine(
+                        stringResource(R.string.stair_waist_weight_plan),
+                        waistOnPlan?.let { "%.2f".format(it) } ?: "\u2014",
+                        stringResource(R.string.stair_unit_kn_m2)
+                    )
+                    // A declared landing is a different slab from the waist, so the engine adds its own weight. The page
+                    // shows that number and the finishes the landing is left with, which is the one place a typed figure
+                    // below the waist's weight becomes visible instead of being floored in silence.
+                    if (landingDeclared) {
+                        val landingT = landingThickness.parseUserDouble()
+                        val typedDead2 = deadLoad.parseUserDouble()
+                        val landingOwn = if (landingT != null && landingT > 0.0) 25.0 * landingT / 1000.0 else null
+                        val landingFinishes = if (typedDead2 != null && waistOnPlan != null)
+                            maxOf(0.0, typedDead2 - waistOnPlan) else null
+                        ComputedLine(
+                            stringResource(R.string.stair_landing_own_weight),
+                            landingOwn?.let { "%.2f".format(it) } ?: "\u2014",
+                            stringResource(R.string.stair_unit_kn_m2)
+                        )
+                        ComputedLine(
+                            stringResource(R.string.stair_landing_finishes),
+                            landingFinishes?.let { "%.2f".format(it) } ?: "\u2014",
+                            stringResource(R.string.stair_unit_kn_m2)
+                        )
+                    }
                 }
             }
 
