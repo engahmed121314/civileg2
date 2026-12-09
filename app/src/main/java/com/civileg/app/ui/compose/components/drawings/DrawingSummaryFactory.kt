@@ -174,7 +174,12 @@ fun waffleSlabDrawingSummary(
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.map {
-            GenericSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, direction = it.direction)
+            // The drawing summary counts and labels the third state, so it has to receive it: without the flag a
+            // check the engine could not form would be drawn and counted as a pass.
+            GenericSafetyCheck(
+                it.name, it.calculated, it.limit, it.unit, it.passed,
+                notAssessed = it.notAssessed, reason = it.reason, direction = it.direction
+            )
         },
         codeNotes = result.warnings + result.codeNotes
     )

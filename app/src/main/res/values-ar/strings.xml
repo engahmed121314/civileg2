@@ -2045,6 +2045,10 @@
     <string name="steel_length_m">الطول الكلي (م)</string>
     <string name="steel_weight_m2">الوزن لكل م² (كجم/م²)</string>
     <string name="steel_loads_header">أحمال التصميم (kN/m²)</string>
+    <string name="steel_result_detail">تفاصيل النتيجة</string>
+    <string name="steel_result_detail_hint">أوزان كل عنصر، وأرقام القاعدة والشدادات، وكل ما لا تحسبه هذه الصفحة.</string>
+    <string name="steel_optional_inputs">مدخلات اختيارية</string>
+    <string name="steel_optional_inputs_hint">لو سيبتها فاضية، الحساب المرتبط بيها مبيتنفذش، ومفيش قيمة بتُفترض مكانها.</string>
     <string name="steel_roof_slope_deg">ميل السقف (°)</string>
     <string name="steel_design_warehouse">تحليل الهنجر</string>
     <string name="steel_design_summary">ملخص المشروع</string>
@@ -2639,7 +2643,7 @@
     <string name="seismic_sbc_inputs_note">قيم Ss وS1 وTL تؤخذ من الأشكال 22-1 و22-2 و22-4 في SBC 301-CR-2018 لموقع المشروع. تُستخدم فئة الموقع D عند عدم توفر بيانات التربة (11.4.2.2). تُفترض أوزان الأدوار متساوية.</string>
     <string name="column_seismic_confinement_title">التقييد الزلزالي للكانات</string>
     <string name="column_seismic_confinement_sub">تفعيل تفاصيل تسليح خاصة لمناطق الزلازل</string>
-    <string name="column_slenderness_title">الانبعاج (ECP 203-2025 6-4-5)</string>
+    <string name="column_slenderness_title">الانبعاج (ECP 6-4-5)</string>
     <string name="column_slenderness_required">مطلوب: بدون هذين الاختيارين لا تُحسب خانة الانبعاج، وباقي التصميم يعمل</string>
     <string name="column_bracing">تقيد الإطار</string>
     <string name="column_bracing_braced">مقيد جانبيًا</string>
@@ -2708,7 +2712,7 @@
     <string name="column_detailing_note">قيم L0 وتباعد الكانات مقروءة من صفحة الكود: 6-8-1-3 (و) و 6-8-2-2-6 (أ). Ho هو الارتفاع الخالص للعمود (6-4-5-1)، والكود يعرّفه بين العناصر المقيدة لعمود رأسي ولا ينص على محور مائل، لذلك يؤخذ Ho هنا على محور العنصر، %1$s مم، وليس الارتفاع الرأسي الخالص.</string>
     <string name="column_not_permitted_tag">غير مسموح</string>
     <string name="column_applied_mxmy">العزمان المطبقان Mx / My</string>
-    <string name="column_cost_unavailable">غير متاح (لا يوجد أساس سعر)</string>
+    <string name="column_cost_unavailable">بدون تسعير (لا توجد أسعار وحدات مُدخلة)</string>
     <string name="column_check_biaxial">العزم ثنائي الاتجاه</string>
     <string name="column_check_reinf_ratio">نسبة التسليح</string>
     <string name="column_load_combo_dead_live_wind">ميت + حي + رياح</string>
@@ -2777,6 +2781,50 @@
     <string name="lbl_fos_overturning">عامل أمان الانقلاب</string>
     <string name="lbl_fos_sliding">عامل أمان الانزلاق</string>
     <string name="lbl_cost">التكلفة</string>
+    <string name="chk_name_sw_axial_ratio">المحوري (Pu/φPn)</string>
+    <string name="chk_name_sw_axial_aci">المحوري Pu &lt;= phi Pn,max (ACI 318-14 عبر SBC 304 22.4.2.1)</string>
+    <string name="chk_name_sw_axial_sbc">المحوري Pu &lt;= phi Pn,max (SBC 22.4.2.1)</string>
+    <string name="chk_name_sw_end_zone_steel">حديد رأسي في منطقة النهاية (As,req &lt;= As,prov)</string>
+    <string name="chk_name_sw_flexure_ratio">الانحناء (Mu/φMn)</string>
+    <string name="chk_name_sw_flexure_ecp">الانحناء Mu &lt;= Mn (توافق الانفعال)</string>
+    <string name="chk_name_sw_flexure_aci">الانحناء Mu &lt;= phi Mn (ACI 318-14 عبر SBC 304 22.4)</string>
+    <string name="chk_name_sw_flexure_sbc">الانحناء Mu &lt;= phi Mn (SBC 22.4)</string>
+    <string name="chk_name_sw_min_thickness">أدنى سماكة للحائط 120 mm (6-5-1-1)</string>
+    <string name="chk_name_sw_thickness_ratio">السماكة (hu/bw &lt;= 10)</string>
+    <string name="chk_name_sw_shear_qu">قص الحائط qu &lt;= qumax (Eq 6-65)</string>
+    <string name="chk_name_adv_deep_beam_class">تصنيف الكمرة العميقة (ln/h)</string>
+    <string name="chk_name_adv_group_capacity">سعة المجموعة</string>
+    <string name="chk_name_adv_group_settlement">هبوط المجموعة</string>
+    <string name="chk_name_adv_immediate_settlement">الهبوط الفوري</string>
+    <string name="chk_name_adv_max_pile_load">أقصى حمل على الخازوق</string>
+    <string name="chk_name_adv_min_reinforcement">الحد الأدنى للتسليح</string>
+    <string name="chk_name_adv_node_bearing">إجهاد تحمل العقدة</string>
+    <string name="chk_name_adv_shear_capacity">مقاومة القص</string>
+    <string name="chk_name_adv_strut_force">قوة الدعامة (strut)</string>
+    <string name="chk_name_adv_tie_reinforcement">تسليح الرباط (tie)</string>
+    <string name="chk_name_adv_total_settlement">الهبوط الكلي</string>
+    <string name="chk_name_adv_uplift">الخلع (أدنى حمل على الخازوق)</string>
+    <string name="chk_name_st_defl_aci">الترخيم (حد l/h، جدول ACI 7.3.1.1)</string>
+    <string name="chk_name_st_defl_sbc">الترخيم (حد l/h، جدول SBC 7.3.1.1)</string>
+    <string name="chk_name_st_flexure_rho">الانحناء (ρ ≤ ρ_max_tc)</string>
+    <string name="chk_name_st_min_steel_aci">الحد الأدنى للحديد الرئيسي (جدول ACI 7.6.1.1)</string>
+    <string name="chk_name_st_min_steel_sbc">الحد الأدنى للحديد الرئيسي (جدول SBC 7.6.1.1)</string>
+    <string name="chk_name_st_shear_stirrups">القص Vu &lt;= phi(Vc + Vs)</string>
+    <string name="chk_name_st_shear_no_stirrups">القص Vu &lt;= phi*Vc (بدون كانات)</string>
+    <string name="chk_name_st_shear_section">حد مقطع القص (22.5.1.2)</string>
+    <string name="chk_name_sw_shear_vn">قص الحائط Vu &lt;= phi Vn (</string>
+    <string name="chk_name_sw_cross_ties">الكانات غير مطلوبة (</string>
+    <string name="chk_name_wf_clear_spacing">تباعد الأضلاع الصافي &lt;= 750 mm</string>
+    <string name="chk_name_wf_rib_depth">العمق الكلي للضلع &lt;= 3.5 bw</string>
+    <string name="chk_name_fs_punching_beyond">الثقب عند d/2 بعد المسامير (Eq 4-46)</string>
+    <string name="chk_name_wf_rib_width">عرض الضلع >= 100 mm</string>
+    <string name="chk_name_wf_topping">الطبقة العلوية فوق الفرم القابلة للفك >= max(clear/12, 50 mm)</string>
+    <string name="chk_name_fs_defl_estimate">الترخيم (تقديري)</string>
+    <string name="chk_name_fs_min_thickness">أدنى سماكة (جدول 6-3)</string>
+    <string name="chk_name_fs_punching">قص ثاقب</string>
+    <string name="chk_name_wf_rib_prefix">ضلع </string>
+    <string name="engine_note_untranslated">ملاحظة لم تُترجم بعد</string>
+    <string name="engine_note_untranslated_clause">ملاحظة لم تُترجم بعد (البند %1$s)</string>
     <string name="note_col_use_emin">‏‎ECP 203‎ §4-2-3: الانحراف الفعلي e=%1$s مم أقل من e_min=%2$s مم، يُستخدم e_min في التصميم</string>
     <string name="note_col_section_exceeds">‏قدرة المقطع تزيد عن المطلوب، طُبق الحد الأدنى للتسليح</string>
     <string name="note_col_pm_design">‏‎ECP 203‎: تصميم التفاعل ‎P-M‎ عند e=%1$s مم، معامل العزم %2$s</string>
@@ -2795,11 +2843,11 @@
     <string name="note_col_concrete_alone">‏‎Vu (%1$s kN)‎ أقل من أو يساوي Vc: الخرسانة وحدها كافية</string>
     <string name="note_min_reinf_applied">طُبق الحد الأدنى للتسليح</string>
     <string name="note_reinf_exceeds_max">تحذير: التسليح يتجاوز الحد الأقصى. فكّر في زيادة أبعاد المقطع.</string>
-    <string name="note_col_outside_domain">‏خارج نطاق المعادلة: e=%1$s مم تتجاوز ‎max(0.05t, 20 mm)‎=%2$s مم. المعادلة ‎4-12-a‎ من ‎ECP 203-2025‎ لا تنطبق؛ يظهر الحد الأدنى للتسليح. صمم بفحص ‎P-M‎ كامل.</string>
-    <string name="note_col_axial_ref">‏‎ECP 203-2025‎ البند ‎4-2-1-3‎ (ج)، المعادلة ‎4-12-a‎ (صالحة عندما ‎e &lt;= max(0.05t, 20 mm)‎)</string>
-    <string name="note_col_rho_min_ref" formatted="false">‏‎ECP 203-2025‎ البند ‎6-4-7‎ (أ)، ص ‎6-55‎: ‎ρmin‎ = ‎0.80%‎ من المساحة المطلوبة وليس أقل من ‎0.60%‎ من المساحة الفعلية (تُطبَّق على المساحة الكلية)</string>
-    <string name="note_col_rho_max_ref" formatted="false">‏‎ECP 203-2025‎ البند ‎6-4-7‎ (ب)، ص ‎6-55‎: ‎ρmax‎ = ‎4%‎ للأعمدة الوسطية و‎5%‎ للطرفية و‎6%‎ للركنية (‎8%‎ عند الوصلات فقط)</string>
-    <string name="note_col_ties_ref" formatted="false">‏‎ECP 203-2025‎ البند ‎6-4-7‎ (ز، ح)، ص ‎6-55‎: تباعد الكانات ≤ أقل من (15 × أصغر قطر سيخ، 200 مم)، وقطر الكانة ≥ أكبر من (8 مم، ربع أكبر قطر سيخ)</string>
+    <string name="note_col_outside_domain">‏خارج نطاق المعادلة: e=%1$s مم تتجاوز ‎max(0.05t, 20 mm)‎=%2$s مم. المعادلة ‎4-12-a‎ من ‎ECP‎ لا تنطبق؛ يظهر الحد الأدنى للتسليح. صمم بفحص ‎P-M‎ كامل.</string>
+    <string name="note_col_axial_ref">‏‎ECP‎ البند ‎4-2-1-3‎ (ج)، المعادلة ‎4-12-a‎ (صالحة عندما ‎e &lt;= max(0.05t, 20 mm)‎)</string>
+    <string name="note_col_rho_min_ref" formatted="false">‏‎ECP‎ البند ‎6-4-7‎ (أ)، ص ‎6-55‎: ‎ρmin‎ = ‎0.80%‎ من المساحة المطلوبة وليس أقل من ‎0.60%‎ من المساحة الفعلية (تُطبَّق على المساحة الكلية)</string>
+    <string name="note_col_rho_max_ref" formatted="false">‏‎ECP‎ البند ‎6-4-7‎ (ب)، ص ‎6-55‎: ‎ρmax‎ = ‎4%‎ للأعمدة الوسطية و‎5%‎ للطرفية و‎6%‎ للركنية (‎8%‎ عند الوصلات فقط)</string>
+    <string name="note_col_ties_ref" formatted="false">‏‎ECP‎ البند ‎6-4-7‎ (ز، ح)، ص ‎6-55‎: تباعد الكانات ≤ أقل من (15 × أصغر قطر سيخ، 200 مم)، وقطر الكانة ≥ أكبر من (8 مم، ربع أكبر قطر سيخ)</string>
     <string name="beam_steel_basis" formatted="false">أسياخ مصممة × البحر مع الكانات على تباعد واحد بذيلَي خطاف لكل كانة، طول كل ذيل أكبر من (6 أقطار، 75 مم) (SBC 304-CR جدول 25.3.2)، وليست حصرًا من جدول التسليح (لا يصدر جدول تسليح للكمرة؛ بدون تثبيت أو وصلات أو ثنيات، وحديد علوي بطول البحر)</string>
     <string name="column_steel_basis" formatted="false">أسياخ مصممة × الارتفاع الصافي مع الكانات، بدون وصلات أو خطاطيف، وليست حصرًا من جدول التسليح (جدول تسليح العمود يُصدَر منفصلًا وهو رقم آخر)</string>
     <string name="agg_steel_footing" formatted="false">حديد القاعدة من محرك التصميم: عدد الأسياخ من مقاس القاعدة والتباعد، على أبعاد المخطط، دون خصم الغطاء ودون وصلات تراكب؛ وجدول تفريد حديد القاعدة يُصدَر منفصلًا وهو رقم آخر.</string>
@@ -2823,7 +2871,7 @@
     <string name="slab_steel_basis" formatted="false">أسياخ مصممة × مساحة البلاطة على التباعد المصمم، وليست إجمالي جدول التسليح (بدون خصم الغطاء أو وصلات أو تقصيص)</string>
     <string name="slab_steel_basis_none" formatted="false">لا يُصدر حصر حديد (محرك الوافل لا يحسب وزن حديد)</string>
     <string name="fs_steel_not_issued" formatted="false">غير مُصدر</string>
-    <string name="fs_steel_basis" formatted="false">إجمالي جدول التسليح (أطوال شكل 7-4 من ECP 203-2025؛ القضيب الأطول من 12 م يُوصل بوصلة 1.3 lb؛ بدون خطاطيف أو تثبيت حافة)</string>
+    <string name="fs_steel_basis" formatted="false">إجمالي جدول التسليح (أطوال شكل 7-4 من ECP؛ القضيب الأطول من 12 م يُوصل بوصلة 1.3 lb؛ بدون خطاطيف أو تثبيت حافة)</string>
     <string name="fs_steel_basis_none" formatted="false">لا يوجد جدول تسليح لهذا الكود أو هذه المدخلات؛ لا يُصدر حصر حديد (الحد الأعلى للمحرك غير مستخدم)</string>
     <string name="bx_steel_rough" formatted="false">حديد التسليح (تقدير تقريبي وليس للشراء: بدون خطاطيف أو تثبيت أو وصلات أو ثنيات، كانات منتظمة، حديد علوي بطول البحر)</string>
     <string name="bx_steel" formatted="false">حديد التسليح</string>
@@ -2982,7 +3030,7 @@
     <string name="stp_fs_defl_est" formatted="false">الترخيم (تقدير)</string>
     <string name="lbl_steel_indicative">الحديد (نسبة تقريبية، ليست أسياخًا مصممة)</string>
     <string name="slab_bbs_title">جدول ثني حديد البلاطة</string>
-    <string name="slab_support_condition">نظام الارتكاز (ECP 203-2025 جدول 4-10 والبند 6-2-1-2-1)</string>
+    <string name="slab_support_condition">نظام الارتكاز (ECP جدول 4-10 والبند 6-2-1-2-1)</string>
     <string name="slab_sup_unspec">غير محدد</string>
     <string name="slab_sup_simple">بسيط الارتكاز</string>
     <string name="slab_sup_one_end">مستمرة من ناحية واحدة</string>
@@ -3024,17 +3072,17 @@
     <string name="sta_s8_body">نجح %1$d، فشل %2$d، %3$s %4$d.</string>
     <string name="st_dwg_main" formatted="false">الرئيسي: %1$d سيخ بقطر %2$s، الطول الصافي %3$d مم</string>
     <string name="st_dwg_dist" formatted="false">التوزيع: %1$d سيخ بقطر %2$s، الطول الصافي %3$d مم</string>
-    <string name="st_dwg_not_bars" formatted="false">خطاف النهاية 90 درجة بطول 10 أقطار (الرئيسي %1$d مم، التوزيع %2$d مم، ECP 203-2025). لا تشمل أقواس الثني والوصلات والكانات</string>
+    <string name="st_dwg_not_bars" formatted="false">خطاف النهاية 90 درجة بطول 10 أقطار (الرئيسي %1$d مم، التوزيع %2$d مم، ECP). لا تشمل أقواس الثني والوصلات والكانات</string>
     <string name="st_dwg_not_bars_nohook" formatted="false">الخطافات وأقواس الثني والوصلات والكانات غير موضحة (قطر الرئيسي %1$d مم، قطر التوزيع %2$d مم)</string>
     <string name="st_dwg_footer" formatted="false">سلم | %1$s | بدون مقياس</string>
     <string name="st_dwg_checks" formatted="false">الفحوصات: %1$s</string>
     <string name="col_eq_1" formatted="false">‏1. ‎Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc ≥ Pu‎ المطبقة</string>
-    <string name="col_eq_1n" formatted="false">حيث fy لا تزيد عن 420 N/mm2 ‎(ECP 203-2025, Eq 4-12-a)‎</string>
+    <string name="col_eq_1n" formatted="false">حيث fy لا تزيد عن 420 N/mm2 ‎(ECP, Eq 4-12-a)‎</string>
     <string name="col_eq_1_na" formatted="false">1. معادلة الحمل المحوري لا تنطبق: اللامركزية أكبر من ‎max(0.05 t, 20 mm)‎</string>
     <string name="col_eq_2" formatted="false">‏2. ‎e min = Mu / Pu‎، ولا تقل عن ‎max(0.05 t, 20 mm)‎</string>
-    <string name="col_eq_2n" formatted="false">أقل لامركزية ‎(ECP 203-2025, Eq 4-11)‎</string>
-    <string name="col_eq_3" formatted="false">3. حديد التسليح الطولي: لا يقل عن 0.8% من المساحة المطلوبة ولا عن 0.6% من Ag، ولا يزيد عن 4% في الأعمدة الوسطية و5% الطرفية و6% الركنية، و8% عند الوصلات فقط ‎(ECP 203-2025)‎</string>
-    <string name="col_eq_4" formatted="false">4. الكانات: التباعد لا يزيد عن الأصغر من 15 x أصغر قطر سيخ و200 مم، وقطر الكانة لا يقل عن الأكبر من 8 مم و1/4 أكبر قطر سيخ ‎(ECP 203-2025)‎</string>
+    <string name="col_eq_2n" formatted="false">أقل لامركزية ‎(ECP, Eq 4-11)‎</string>
+    <string name="col_eq_3" formatted="false">3. حديد التسليح الطولي: لا يقل عن 0.8% من المساحة المطلوبة ولا عن 0.6% من Ag، ولا يزيد عن 4% في الأعمدة الوسطية و5% الطرفية و6% الركنية، و8% عند الوصلات فقط ‎(ECP)‎</string>
+    <string name="col_eq_4" formatted="false">4. الكانات: التباعد لا يزيد عن الأصغر من 15 x أصغر قطر سيخ و200 مم، وقطر الكانة لا يقل عن الأكبر من 8 مم و1/4 أكبر قطر سيخ ‎(ECP)‎</string>
 
     <!-- Plan2D (slice0) -->
     <string name="plan2d_title">مخطط 2D</string>
@@ -3311,8 +3359,8 @@
     <string name="ed_tool_erase">مسح</string>
     <string name="ed_status_zoom">التكبير: %1$s× | الشبكة: %2$s</string>
     <string name="ed_status_counts">العقد: %1$s | الأعضاء: %2$s | %3$s</string>
-    <string name="slab_exposure_cover">فئة التعرض (ECP 203-2025 جدول 4-13): الغطاء الخرساني %1$s مم</string>
-    <string name="slab_deflection_condition_note">يمكن تخطي فحص الترخيم فقط إذا (ECP 203-2025 بند 4-3-1-3-1): مبنى عادي، أحمال منتظمة غير ثقيلة، ولا يوجد ما تحمله البلاطة ويتضرر من الترخيم (حوائط فاصلة هشة، تشطيبات)</string>
+    <string name="slab_exposure_cover">فئة التعرض (ECP جدول 4-13): الغطاء الخرساني %1$s مم</string>
+    <string name="slab_deflection_condition_note">يمكن تخطي فحص الترخيم فقط إذا (ECP بند 4-3-1-3-1): مبنى عادي، أحمال منتظمة غير ثقيلة، ولا يوجد ما تحمله البلاطة ويتضرر من الترخيم (حوائط فاصلة هشة، تشطيبات)</string>
     <string name="slab_not_confirmed">غير مؤكد</string>
     <string name="slab_confirmed">مؤكد</string>
     <string name="slab_material_assessment">تقييم المواد (سطح الحديد/الترابط)</string>
@@ -3369,7 +3417,7 @@
     <string name="hordi_val_not_resolved">غير محسوم</string>
     <string name="hordi_row_reason">السبب</string>
     <string name="hordi_row_limitations">القيود</string>
-    <string name="hordi_review_card_title">مراجعة الحالة الجزئية وفق ‎ECP 203-2025‎</string>
+    <string name="hordi_review_card_title">مراجعة الحالة الجزئية وفق ‎ECP‎</string>
     <string name="slab_fc_cylinder_label">f\'c (أسطوانة) (ميجاباسكال)</string>
     <string name="slab_asmin_governs">يتحكم الحد الأدنى للتسليح</string>
     <string name="slab_deflection_condition_note_sbc">يمكن إهمال حساب الترخيم للبلاطة في اتجاه واحد فقط إذا كانت البلاطة لا تحمل ولا ترتبط بحوائط فاصلة أو أعمال أخرى قد تتضرر من الترخيم الكبير (SBC 304-CR-18 البند 7.3.1.1). البلاطة في اتجاهين تحتاج دائما إلى حساب الترخيم.</string>
@@ -3726,7 +3774,7 @@
     <string name="frame_pill_save">حفظ</string>
     <string name="frame_pill_open">فتح</string>
     <string name="frame_pill_templates">قوالب</string>
-    <!-- Joints (ECP 203-2025 Table 6-15, Eq 6-57, 6-58) -->
+    <!-- Joints (ECP Table 6-15, Eq 6-57, 6-58) -->
     <string name="frame_joints_title">العقد (جدول 6-15، معادلة 6-57 و6-58)</string>
     <string name="frame_joint_node_fmt">العقدة %1$d</string>
     <string name="frame_joint_floor">عقدة دور</string>
@@ -3760,7 +3808,7 @@
     <string name="frame_joint_reason_not_designed">حديد الكمرة غير متاح (لم تُصمَّم الكمرة)</string>
     <string name="frame_joint_reason_beam_wider">الكمرة أعرض من العمود، والحالة خارج ما تحسبه الصفحة</string>
     <string name="frame_joint_type_input_note">نوع العقدة (الأول أو الثاني) مُدخل: الكود يحدده بنوع التحميل وليس بالهندسة، فلا يستطيع التطبيق تحديده.</string>
-    <!-- Member type (ECP 203-2025 6-4-1, 6-5-1, 6-3-2) -->
+    <!-- Member type (ECP 6-4-1, 6-5-1, 6-3-2) -->
     <string name="frame_mtype_title">نوع العنصر (كود 6-4-1، 6-5-1، 6-3-2)</string>
     <string name="frame_mtype_member_fmt">العنصر %1$d</string>
     <string name="frame_mtype_column_fmt">عمود: الضلع الأكبر %1$.2f مرة الضلع الأصغر (لا يزيد على 5، البند 6-4-1 (أ))</string>
@@ -3783,7 +3831,7 @@
     <string name="frame_mtype_reason_geometry">البحر أو عمق المقطع غير متاح</string>
     <string name="frame_mtype_note">البحر هو الطول بين العقدتين، وd = h - الغطاء - 10 مم، وتُصنَّف المقاطع المستطيلة فقط.</string>
     <string name="frame_mtype_span_d_fmt">البحر المستخدم: L = %1$.0f مم (بين العقدتين، وليس البحر الفعال) وd = %2$.0f مم (h - الغطاء - 10 مم، قطر سيخ مفترض). اختلاف البحر الفعال أو d قد يغير نتيجة حد 4.0.</string>
-    <!-- Column slenderness (ECP 203-2025 6-4-2, 6-4-4, 6-4-5) -->
+    <!-- Column slenderness (ECP 6-4-2, 6-4-4, 6-4-5) -->
     <string name="frame_slender_title">نحافة الأعمدة (كود 6-4-2، 6-4-4، 6-4-5)</string>
     <string name="frame_slender_bracing_label">مقيد جانبيًا أم غير مقيد (للإطار كله)</string>
     <string name="frame_slender_braced">مقيد جانبيًا</string>
@@ -3791,7 +3839,7 @@
     <string name="frame_slender_bracing_minor_label">الاتجاه خارج المستوى: مقيد جانبيًا أم غير مقيد (عموديًا على الإطار)</string>
     <string name="frame_slender_bracing_minor_note">الإطار المستوي يصمم المحور داخل المستوى. الاتجاه الآخر يُعلن هنا ويُفحص على نفس الجدولين؛ وحيث لا يُقيَّم أو يتجاوز الحد فلا حكم للعمود.</string>
     <string name="frame_slender_out_of_plane_he_label">الطول الفعّال خارج المستوى He (مم)</string>
-    <string name="frame_slender_out_not_entered">خارج المستوى: غير مُقيَّم — أدخل الطول الفعّال لهذا الاتجاه</string>
+    <string name="frame_slender_out_not_entered">خارج المستوى: لم يُحسب — أدخل الطول الفعّال لهذا الاتجاه</string>
     <string name="frame_slender_out_of_plane_fmt">خارج المستوى: He = %1$.0f مم، b = %2$.0f مم، lambda_b = %3$.1f (حد العمود القصير %4$.0f، جدول 6-7؛ الحد الأقصى %5$.0f، جدول 6-8)</string>
     <string name="frame_slender_out_short">الاتجاه خارج المستوى: عمود قصير</string>
     <string name="frame_slender_out_slender">الاتجاه خارج المستوى: نحيف، فينطبق العزم المضاف (معادلة 6-36، 6-37) حول المحور الأصغر؛ والصفحة تصمم المحور داخل المستوى فقط</string>
@@ -3836,7 +3884,7 @@
     <!-- بطاقة الأمان: الفحص الذي لم يُحسب يذكر سببه (ما ينقص أو أي بند لم يُقرأ)، ولا يُطبع حكم مجرد. -->
     <string name="check_did_not_run">لم يُحسب:</string>
     <string name="seismic_not_assessed">لم تُقيَّم في هذه الصفحة</string>
-    <string name="check_not_assessed">غير مُقيَّم</string>
+    <string name="check_not_assessed">ما لم يُحسب</string>
     <string name="check_no_reason">لم يُسجَّل سبب لهذا الفحص، ولا يُذكر له بند من الكود المختار</string>
     <!-- Quantities page: the imported price table and the priced estimate -->
     <string name="boqws_import_price">استيراد جدول الأسعار</string>
@@ -3892,4 +3940,15 @@
     <string name="beam_stirrup_branches">%1$d فرع</string>
     <string name="steel_anchor_bolt_dia">قطر البرغي (mm)</string>
     <string name="steel_anchor_hole_dia">قطر الخرم (mm)</string>
+    <!-- مفردات كارت الأمان، مرة واحدة: صف لم يُحسب يطبع السبب ولا يطبع أرقامًا، وجُمل نموذج تحليل السلم هي التي تصل إلى ذلك الصف. -->
+    <string name="stp_service_load_area">حمل الخدمة ومساحة القاعدة</string>
+    <string name="st_flex_basis_line" formatted="false">فحص انحناء واحد (%1$s)، وليس نسبة استغلال أو قبولًا للتصميم كله.</string>
+    <string name="chk_reason_st_model_implemented">النموذج التحليلي المُنفَّذ هو الحالة المُعلنة</string>
+    <string name="chk_reason_sw_no_mn_ratio">φMn خرج غير موجب للمقطع المُدخل، فلا توجد نسبة Mu / φMn</string>
+    <string name="chk_reason_sw_no_pn_ratio">φPn خرج غير موجب للمقطع المُدخل، فلا توجد نسبة Pu / φPn</string>
+    <string name="chk_reason_st_no_support">لا يوجد شرط استناد مُعلن: القلبة تُحلَّل بسيطة الاستناد (M = wL²/8) ولا يُعتمد أي تقييد، فهو التصميم الآمن لعزم البحر.</string>
+    <string name="chk_reason_st_no_restraint_designed">لا يُعتمد أي تقييد: كل قلبة تُحلَّل بسيطة الاستناد (M = wL²/8)، وبلاطة البسطة تُصمَّم منفصلة.</string>
+    <string name="chk_reason_st_no_restraint_not_designed">لا يُعتمد أي تقييد: كل قلبة تُحلَّل بسيطة الاستناد (M = wL²/8)، وبلاطة البسطة لا تُصمَّم في هذا المسار.</string>
+    <string name="chk_reason_st_continuity_refused">الاستناد مُعلن مستمرًا على البسطة، ولا يوجد نموذج تحليل لقلبة مستمرة: عزم السلب عند البسطة لا يُحسب، فالحديد العلوي عند البسطة لا يُصمَّم. الإعلان ببسيط الاستناد يعطي تصميم القلبة الآمن، لكنه لا يعطي حديدًا علويًا للبسطة: حديد البسطة العلوي يُصمَّم منفصلًا خارج هذه الصفحة، لأن أي تحليل فيها لا ينتجه.</string>
+    <string name="chk_reason_st_no_model_for">لا يوجد نموذج تحليل منفَّذ للنوع</string>
 </resources>

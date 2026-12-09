@@ -32,6 +32,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.*
 import com.civileg.app.ui.compose.components.DesignInputField
+import com.civileg.app.ui.compose.components.SafetyCheckRow
+import com.civileg.app.ui.compose.components.cardRow
+import com.civileg.app.ui.compose.components.localizedEngineNote
 import com.civileg.app.ui.compose.components.DesignResultRow
 import com.civileg.app.ui.compose.components.DesignSectionHeader
 import com.civileg.app.ui.compose.components.DesignStatusBanner
@@ -338,11 +341,10 @@ fun ShearWallScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
+                                // The state word only. Every reason is read on the row it belongs to, or under the
+                                // rows of the safety card when it belongs to the wall rather than to one check.
                                 Text("PRELIMINARY",
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                result.unassessed.forEach { reason ->
-                                    Text(reason, style = MaterialTheme.typography.bodySmall)
-                                }
                             }
                         }
                     }
@@ -459,8 +461,20 @@ fun ShearWallScreen(
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             result.safetyChecks.forEach { check ->
-                                SafetyCheckRow(check)
+                                SafetyCheckRow(check.cardRow())
                             }
+                            // Reasons that belong to the wall rather than to one check: printed under the rows, so a
+                            // gap the engine could not attach to a row still reaches the reader. A reason a row
+                            // already carries is not repeated here.
+                            result.unassessed
+                                .filter { note -> result.safetyChecks.none { it.notAssessed && it.reason == note } }
+                                .forEach { note ->
+                                    Text(
+                                        localizedEngineNote(note),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                         }
                     }
                 }
@@ -588,30 +602,6 @@ private fun ResultCard(isSafe: Boolean, content: @Composable () -> Unit) {
     }
 }
 
-@Composable
-private fun SafetyCheckRow(check: ShearWallSafetyCheck) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        AppText(
-            if (check.isSafe) "✓" else "✗",
-            color = if (check.isSafe) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.error,
-            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-            AppText(check.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
-            AppText(
-                "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
 
 
 /** The drawing is produced only from the input the result was calculated from; otherwise it says why it is not drawn. */

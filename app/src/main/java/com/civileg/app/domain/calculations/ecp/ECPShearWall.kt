@@ -123,6 +123,12 @@ class ECPShearWall : ShearWallDesign {
             safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= Mn (strain compatibility)", input.bendingMoment, Mn, "kN.m", flexOk))
             codeNotes.add(String.format("Neutral axis c = %.1f mm at Pu = %.0f kN, a = 0.8c = %.1f mm, Mn = %.1f kN.m (Mu = %.1f kN.m)",
                 c, input.axialLoad, a, Mn, input.bendingMoment))
+        } else {
+            // The engine could not form the capacity. The row stays, carrying the engine's own reason: without it the
+            // card reads as a wall with no flexure check at all.
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Flexure Mu <= Mn (strain compatibility)", 0.0, 0.0, "kN.m", false,
+                notAssessed = true, reason = flexReason))
         }
 
         // ── 3. Vertical reinforcement selection ────────────────────
@@ -173,7 +179,12 @@ class ECPShearWall : ShearWallDesign {
         // ── 7. Slenderness check ───────────────────────────────────
         val (slenderOk, slendernessRatio) = checkSlenderness(input)
         val unassessed = mutableListOf<String>()
-        if (flex == null) unassessed.add("Flexure capacity: " + flexReason)
+        // The same sentence the flexure row carries, word for word: the page prints one statement per fact, and
+        // this entry exists to keep the verdict short of safe, not to be a second copy on the screen.
+        // flexureFor returns its reason only when it could not form the capacity (the second element is null on the
+        // formed path), so the list takes it only when it exists: a blank string where a clause belongs is the same
+        // defect as a placeholder, one step quieter. The row keeps its nullable reason and prints nothing without one.
+        if (flex == null && flexReason != null) unassessed.add(flexReason)
         if (input.wallType == WallType.ORDINARY) {
             // ECP 203-2025 prints no shear strength clause for a reinforced ordinary wall: 6-5-2 sets
             // minimum steel only, and the wall shear equation (6-8-3-5) is the seismic shear wall rule.

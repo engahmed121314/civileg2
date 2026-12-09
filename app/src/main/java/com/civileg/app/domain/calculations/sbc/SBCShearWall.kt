@@ -114,6 +114,12 @@ class SBCShearWall : ShearWallDesign {
         val phiMn = flexRes?.phiMn ?: 0.0
         val phiPn = flexRes?.phiPnMax ?: 0.0
         val flexOk = flexRes != null && flexRes.mnOk
+        if (flexRes == null) {
+            // The engine could not form either capacity. Both rows stay, carrying the engine's own reason: without
+            // them the card reads as a wall with no flexure and no axial check at all.
+            safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= phi Mn (SBC 22.4)", 0.0, 0.0, "kN.m", false, notAssessed = true, reason = sbcFlex.reason))
+            safetyChecks.add(ShearWallSafetyCheck("Axial Pu <= phi Pn,max (SBC 22.4.2.1)", 0.0, 0.0, "kN", false, notAssessed = true, reason = sbcFlex.reason))
+        }
         flexRes?.let {
             safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= phi Mn (SBC 22.4)", input.bendingMoment, it.phiMn, "kN.m", it.mnOk))
             safetyChecks.add(ShearWallSafetyCheck("Axial Pu <= phi Pn,max (SBC 22.4.2.1)", input.axialLoad, it.phiPnMax, "kN", it.axialOk))
@@ -141,7 +147,8 @@ class SBCShearWall : ShearWallDesign {
         val sbcShear = sbcWallShear(input)
         val horzRebar = sbcShear?.rebar ?: designHorizontalReinforcement(input, VcNominal, d)
         val unassessed = mutableListOf<String>()
-        sbcFlex.reason?.let { unassessed.add("Flexure and axial: $it") }
+        // The same sentence the flexure and axial rows carry, word for word (see ECPShearWall for why).
+        sbcFlex.reason?.let { unassessed.add(it) }
         unassessed.add("Slenderness: no SBC 304 slenderness limit is applied on this page")
         if (input.wallType == WallType.COUPLED) unassessed.add("Coupling beam (SBC 304 18.10.7): the beam demand is not computed from the wall analysis")
         if (input.wallType != WallType.ORDINARY) {

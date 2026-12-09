@@ -15,6 +15,8 @@ import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter
 import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import android.content.Context
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.io.File
 import android.graphics.Bitmap
@@ -72,7 +74,7 @@ class TankViewModel @Inject constructor(
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
-                val res = calculatorEngine.designTank(type, capacity, height, fcu, fy, preferredDiameter, code)
+                val res = withContext(Dispatchers.Default) { calculatorEngine.designTank(type, capacity, height, fcu, fy, preferredDiameter, code) }
                 
                 // Validate Tank Design
                 val report = CalculationValidator.validateTank(res)

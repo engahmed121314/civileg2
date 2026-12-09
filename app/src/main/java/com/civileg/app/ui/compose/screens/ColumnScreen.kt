@@ -6,6 +6,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.compose.components.localizedEngineNote
+import com.civileg.app.ui.compose.components.CheckCardRow
+import com.civileg.app.ui.compose.components.cardRow
+import com.civileg.app.ui.compose.components.localizedCheckReason
+import com.civileg.app.ui.compose.components.numbersText
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.ui.compose.validation.FormErrorSummary
 import com.civileg.app.ui.compose.validation.ValidatedNumberField
@@ -1030,8 +1034,8 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f))
             
             AppText(stringResource(R.string.safety_checks), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            result.safetyChecks.forEach { check ->
-                ResultCheckRow(check)
+            result.safetyChecks.map { it.cardRow() }.forEach { row ->
+                ResultCheckRow(row)
             }
 
             if (result.warnings.isNotEmpty()) {
@@ -1054,7 +1058,12 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
 }
 
 @Composable
-private fun ResultCheckRow(check: CalculatorEngine.DesignSafetyCheck) {
+private fun ResultCheckRow(row: CheckCardRow) {
+    val accent = when (row) {
+        is CheckCardRow.DidNotRun -> Color(0xFFEF6C00)
+        is CheckCardRow.RanVerdict -> if (row.isSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+        is CheckCardRow.Ran -> if (row.isSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1062,28 +1071,39 @@ private fun ResultCheckRow(check: CalculatorEngine.DesignSafetyCheck) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         AppText(
-            if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check),
-            color = if (check.isSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            when (row) {
+                is CheckCardRow.DidNotRun -> stringResource(R.string.check_did_not_run)
+                is CheckCardRow.RanVerdict -> if (row.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check)
+                is CheckCardRow.Ran -> if (row.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check)
+            },
+            color = accent,
             fontWeight = FontWeight.Bold,
             fontSize = AppFontSize.Body
         )
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
             AppText(
-                when (check.name) {
+                when (row.name) {
                     "Axial Capacity" -> stringResource(R.string.column_axial_capacity)
                     "Biaxial Moment" -> stringResource(R.string.column_check_biaxial)
                     "Reinforcement Ratio" -> stringResource(R.string.column_check_reinf_ratio)
                     "Slenderness" -> stringResource(R.string.column_slenderness)
-                    else -> check.name
+                    else -> row.name
                 },
                 fontSize = AppFontSize.Body, fontWeight = FontWeight.Medium
             )
-            AppText(
-                "\u2066${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}\u2069",
-                fontSize = AppFontSize.Caption,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            // A row that did not run prints the engine's reason and no numbers: it has none to print.
+            val detail = when (row) {
+                is CheckCardRow.DidNotRun -> localizedCheckReason(row.reason)
+                else -> row.numbersText()
+            }
+            if (detail.isNotBlank()) {
+                AppText(
+                    detail,
+                    fontSize = AppFontSize.Caption,
+                    color = if (row is CheckCardRow.DidNotRun) accent else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

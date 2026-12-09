@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
+import com.civileg.app.ui.compose.components.common.DesignProgressRow
 import com.civileg.app.ui.compose.components.CheckCardRow
+import com.civileg.app.ui.compose.components.verdictRow
 import com.civileg.app.ui.compose.components.CheckRowState
 import com.civileg.app.ui.compose.components.SafetyChecksCard
 import com.civileg.app.ui.compose.components.cardRow
@@ -690,12 +692,12 @@ fun SlabScreen(
                             val bondMissing = !res.bondClassAssessed
                             val serviceabilityMissing = !res.serviceabilityAssessed
                             val checkFailed = res.assessedFailure ?: !res.isSafe
-                            rows += CheckCardRow(
+                            rows += verdictRow(
                                 stringResource(R.string.slab_material_assessment),
                                 if (bondMissing) HordiVerdict.BOND_NOT_ASSESSED else declaredLabel,
                                 if (bondMissing) CheckRowState.DID_NOT_RUN else CheckRowState.PASS
                             )
-                            rows += CheckCardRow(
+                            rows += verdictRow(
                                 stringResource(R.string.slab_serviceability_deflection),
                                 if (serviceabilityMissing) HordiVerdict.DEFLECTION_NOT_ASSESSED else assessedLabel,
                                 if (serviceabilityMissing) CheckRowState.DID_NOT_RUN else CheckRowState.PASS
@@ -707,7 +709,7 @@ fun SlabScreen(
                                 checkFailed -> CheckRowState.FAIL
                                 else -> CheckRowState.DID_NOT_RUN
                             }
-                            rows += CheckCardRow(
+                            rows += verdictRow(
                                 stringResource(R.string.slab_engineering_acceptance),
                                 when (acceptanceState) {
                                     CheckRowState.PASS -> acceptedLabel
@@ -960,53 +962,17 @@ fun SlabScreen(
         }
         // Loading overlay
         if (isLoading) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Card(
-                    modifier = Modifier.padding(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(48.dp),
-                            strokeWidth = 4.dp,
-                            color = Color(0xFF1565C0)
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        AppText(stringResource(R.string.slab_calculating), style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
-                    }
-                }
-            }
+            DesignProgressRow(
+                label = stringResource(R.string.slab_calculating),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
         }
         // Loading overlay
         if (isLoading) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Card(
-                    modifier = Modifier.padding(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(48.dp),
-                            strokeWidth = 4.dp,
-                            color = Color(0xFF1565C0)
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        AppText(stringResource(R.string.slab_calculating), style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
-                    }
-                }
-            }
+            DesignProgressRow(
+                label = stringResource(R.string.slab_calculating),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
         }
         }
     }

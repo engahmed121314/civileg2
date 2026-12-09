@@ -360,7 +360,7 @@ class ECPFlatSlab : FlatSlabDesign {
                         "Outer section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): bo = %.0f mm, capacity = %.1f kN against Vu = %.1f kN -> %s"),
                     outerBo, outerVc, punchingResult.vu, outerStatus))
             } else {
-                codeNotes.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14): NOT ASSESSED (غير مُقيَّم)", "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): NOT ASSESSED"))
+                codeNotes.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14): NOT ASSESSED (لم يُحسب)", "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): NOT ASSESSED"))
             }
             val positionNote = when (input.panelType) {
                 PanelType.INTERIOR -> fsT("عمود داخلي: المقطع الخارجي مضلّع بأربعة رؤوس على d/2 بعد أطراف الأذرع", "Interior column: the outer outline is the four-vertex polygon d/2 beyond the arm ends")
@@ -536,10 +536,26 @@ class ECPFlatSlab : FlatSlabDesign {
         // Item 3-b (section d/2 beyond the reinforced zone, Fig 4-14) is not implemented: with studs the verdict stays INCOMPLETE, never SAFE.
         val item3bOpen = studsDesigned && !outerSectionPassed
         val overallSafe = !knownFail && applicable && !item3bOpen
+        // Each part is written once: the same sentence is the reason on the row it belongs to, so the row and the
+        // result-level sentence cannot drift apart.
+        val ddmReason = if (!applicable) fsT("الطريقة التجريبية (ECP 6-2-5-5-a) غير قابلة للتطبيق (", "the empirical method (ECP 6-2-5-5-a) does not apply (") + notApplicableReasons.joinToString(", ") + fsT("); لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "); strip moments, flexure and deflection are not computed") else null
+        val item3bReason = if (item3bOpen) fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14) لم يُحسب (البند 3-ب)", "the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed") else null
         val naParts = mutableListOf<String>()
-        if (!applicable) naParts.add(fsT("الطريقة التجريبية (ECP 203-2025 6-2-5-5-a) غير قابلة للتطبيق (", "the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (") + notApplicableReasons.joinToString(", ") + fsT("); لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "); strip moments, flexure and deflection are not computed"))
-        if (item3bOpen) naParts.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14) غير مُقيَّم (البند 3-ب)", "the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed"))
-        val notAssessedReason = if (!knownFail && naParts.isNotEmpty()) fsT("غير مُقيَّم: ", "Not assessed: ") + naParts.joinToString("; ") else null
+        if (ddmReason != null) naParts.add(ddmReason)
+        if (item3bReason != null) naParts.add(item3bReason)
+        // A check the engine could not form says so on its own row, with the reason and no numbers. Until now these
+        // rows carried a verdict and a pair computed from quantities the result itself says were never computed.
+        for (i in safetyChecks.indices) {
+            val n = safetyChecks[i].name
+            val reason = when {
+                ddmReason != null && (n.startsWith("Col-strip") || n.startsWith("Mid-strip") ||
+                    n.startsWith("Deflection") || n.startsWith("Live deflection")) -> ddmReason
+                item3bReason != null && n.startsWith("Punching d/2 beyond the studs") -> item3bReason
+                else -> null
+            }
+            if (reason != null) safetyChecks[i] = safetyChecks[i].copy(notAssessed = true, reason = reason)
+        }
+        val notAssessedReason = if (!knownFail && naParts.isNotEmpty()) fsT("لم يُحسب: ", "Not assessed: ") + naParts.joinToString("; ") else null
         // English mirror for the English-only PDF report (the string above follows the device locale).
         val naPartsEn = mutableListOf<String>()
         if (!applicable) naPartsEn.add("the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (" + notApplicableReasonsEn.joinToString(", ") + "); strip moments, flexure and deflection are not computed")

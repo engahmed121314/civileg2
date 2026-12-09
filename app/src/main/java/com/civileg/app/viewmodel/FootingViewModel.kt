@@ -106,24 +106,26 @@ class FootingViewModel @Inject constructor(
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
-                val res = calculatorEngine.calculateFooting(
-                    type = type,
-                    p = p,
-                    ps = ps,
-                    fcu = fcu,
-                    fy = fy,
-                    soil = soil,
-                    colB = colB,
-                    colT = colT,
-                    code = code,
-                    preferredDiameter = preferredDiameter,
-                    preferredSpacing = preferredSpacing,
-                    p2 = p2,
-                    distance = distance,
-                    maxLeft = maxLeft,
-                    maxRight = maxRight,
-                    combinedThickness = combinedThickness
-                )
+                val res = withContext(Dispatchers.Default) {
+                    calculatorEngine.calculateFooting(
+                        type = type,
+                        p = p,
+                        ps = ps,
+                        fcu = fcu,
+                        fy = fy,
+                        soil = soil,
+                        colB = colB,
+                        colT = colT,
+                        code = code,
+                        preferredDiameter = preferredDiameter,
+                        preferredSpacing = preferredSpacing,
+                        p2 = p2,
+                        distance = distance,
+                        maxLeft = maxLeft,
+                        maxRight = maxRight,
+                        combinedThickness = combinedThickness
+                    )
+                }
                 
                 // Validate Footing
                 val report = CalculationValidator.validate(res)

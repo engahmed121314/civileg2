@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
 import androidx.compose.ui.res.stringResource
+import com.civileg.app.ui.compose.components.common.DesignProgressRow
 import com.civileg.app.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -71,9 +72,10 @@ fun MasterBbsScreen(
         }
     ) { padding ->
         if (isLoading) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            DesignProgressRow(
+                label = stringResource(R.string.loading),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
         } else {
             LazyColumn(
                 modifier = Modifier

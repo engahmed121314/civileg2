@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.common.DesignProgressRow
 import com.civileg.app.ui.compose.components.SafetyChecksCard
 import com.civileg.app.ui.compose.components.cardRow
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -591,32 +592,10 @@ fun TankScreen(
     }
 
     if (isLoading) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Card(
-                modifier = Modifier.padding(16.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(48.dp),
-                        strokeWidth = 4.dp,
-                        color = Color(0xFF1565C0)
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    AppText(
-                        "Calculating... / جاري الحساب...",
-                        fontSize = AppFontSize.Body,
-                        color = Color.Gray
-                    )
-                }
-            }
-        }
+        DesignProgressRow(
+            label = "Calculating... / جاري الحساب...",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
     }
 
     if (showSaveDialog) {

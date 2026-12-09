@@ -1,29 +1,26 @@
 package com.civileg.app.ui.compose.components.common
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Functions
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.compose.components.CollapsibleCard
 import com.civileg.app.ui.components.AppTextBlock
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -47,45 +44,35 @@ import com.civileg.app.domain.entities.StepStatus
 fun CalculationStepsCard(
     steps: List<CalculationStep>,
     modifier: Modifier = Modifier,
-    title: String = "Calculation Steps"
+    title: String = "Calculation Steps",
+    initiallyExpanded: Boolean = false
 ) {
     if (steps.isEmpty()) return
     // A step whose own text reports an assessment that was not made is not listed: the card states the
     // computed results, not the checks the page left out.
     val sorted = steps.filterNot { it.reportsNoAssessment() }.sortedBy { it.stepNumber }
     if (sorted.isEmpty()) return
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-        )
+    // The steps sit behind the arrow. The page states its verdict and its numbers; the arithmetic is
+    // opened by the reader who wants to audit it, and closed again. CollapsibleCard is the one
+    // disclosure control in the app: it keeps its state across a tab switch, rotates its own chevron
+    // and carries the count of steps as a badge, so no page has to draw a second one.
+    val failing = sorted.count { it.status == StepStatus.CHECK_FAIL }
+    CollapsibleCard(
+        title = rememberStepLocalizer()(title),
+        modifier = modifier,
+        icon = Icons.Default.Functions,
+        badge = sorted.size.toString(),
+        badgeColor = if (failing > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+        initiallyExpanded = initiallyExpanded
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.Functions,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                AppText(
-                    text = rememberStepLocalizer()(title),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+        sorted.forEachIndexed { index, step ->
+            if (index > 0) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 6.dp),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            sorted.forEachIndexed { index, step ->
-                if (index > 0) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 6.dp),
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                    )
-                }
-                StepRow(step)
-            }
+            StepRow(step)
         }
     }
 }
@@ -152,6 +139,7 @@ private fun rememberStepLocalizer(): (String) -> String {
         "Slenderness" to stringResource(R.string.stp_slender),
         "Eccentricity" to stringResource(R.string.stp_eccent),
         "Settlement" to stringResource(R.string.stp_settle),
+        "Service Load and Plan Area" to stringResource(R.string.stp_service_load_area),
         "Soil Bearing Check" to stringResource(R.string.stp_soil_bearing),
         "Footing Dimensions" to stringResource(R.string.stp_ft_dims),
         "Flexural Demand" to stringResource(R.string.stp_flex_demand),

@@ -27,6 +27,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.domain.*
+import com.civileg.app.ui.compose.components.common.DesignProgressRow
 import com.civileg.app.ui.compose.components.*
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.app.viewmodel.WaffleSlabViewModel
@@ -322,12 +323,13 @@ fun WaffleSlabScreen(
                     res.ribDesignY?.let { rib -> item {
                         ResultDataCard(stringResource(R.string.wfs_y), ribRows(rib), icon = Icons.Default.ViewColumn, accentColor = if (rib.isSafe) Color(0xFF546E7A) else Color(0xFFE53935))
                     } }
-                    // Safety Checks List
+                    // Safety checks: the same card and the same row model as every other results page.
                     if (res.safetyChecks.isNotEmpty()) {
                         item {
-                            SafetyCheckList(res.safetyChecks.map {
-                                Triple(localizedCheckName(it.name), WaffleSlabDesign.checkRowText(it.calculated, it.limit, it.unit), it.passed)
-                            })
+                            SafetyChecksCard(
+                                title = stringResource(R.string.safety_checks),
+                                rows = res.safetyChecks.map { it.cardRow() }
+                            )
                         }
                     }
 
@@ -394,28 +396,10 @@ fun WaffleSlabScreen(
 
             // Loading overlay
             if (isLoading) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Card(
-                        modifier = Modifier.padding(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(48.dp),
-                                strokeWidth = 4.dp,
-                                color = Color(0xFF1565C0)
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            AppText(stringResource(R.string.waffle_slab_calculating), fontSize = 14.sp, color = Color.Gray)
-                        }
-                    }
-                }
+                DesignProgressRow(
+                    label = stringResource(R.string.waffle_slab_calculating),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
             }
         }
     }

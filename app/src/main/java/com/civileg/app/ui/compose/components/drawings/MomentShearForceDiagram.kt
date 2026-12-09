@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Path
@@ -133,7 +134,7 @@ fun MomentShearForceDiagram(
             }
 
             // Diagrams
-            Canvas(
+            Spacer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(if (showMoment && showShear) 280.dp else 160.dp)
@@ -150,137 +151,108 @@ fun MomentShearForceDiagram(
                             }
                         }
                     }
-            ) {
-                val marginL = 50f; val marginR = 50f; val marginT = 20f
-                val diagramW = size.width - marginL - marginR
+                    .drawWithCache {
+                        val marginL = 50f; val marginR = 50f; val marginT = 20f
+                        val diagramW = size.width - marginL - marginR
 
-                if (showMoment) {
-                    val diagramH = if (showShear) size.height * 0.45f else size.height - 40f
-                    val baseY = marginT + diagramH * 0.7f
-                    val scale = (diagramH * 0.6f) / maxOf(maxMoment, 0.1f)
+                        // Layout and geometry for both diagrams, built once per size or data change.
+                        // They used to be built inside the draw lambda, so four paths, two Paints, two
+                        // Typefaces and three dash effects were allocated again on every frame.
+                        val momentGeometry = if (showMoment) {
+                            val diagramH = if (showShear) size.height * 0.45f else size.height - 40f
+                            val baseY = marginT + diagramH * 0.7f
+                            val scale = (diagramH * 0.6f) / maxOf(maxMoment, 0.1f)
+                            diagramGeometry(momentData, marginL, diagramW, baseY, scale, marginT)
+                        } else null
 
-                    // Title
-                    drawContext.canvas.nativeCanvas.apply {
-                        val paint = android.graphics.Paint().apply {
-                            color = Color(0xFF4A90D9).toArgb()
-                            textSize = 14f
-                            isAntiAlias = true
-                            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-                        }
-                        drawText(txtBendingTitle, marginL, marginT - 2f, paint)
-                    }
+                        val shearGeometry = if (showShear) {
+                            val shearLayout = if (showMoment) {
+                                val mEnd = (size.height * 0.45f + 30f)
+                                Pair(mEnd, size.height - marginT - 20f)
+                            } else {
+                                Pair(marginT, size.height - 40f)
+                            }
+                            val shearLayoutTop = shearLayout.first + 20f
+                            val shearLayoutH = shearLayout.second - shearLayout.first - 20f
+                            val baseY = shearLayoutTop + shearLayoutH * 0.5f
+                            val scale = (shearLayoutH * 0.4f) / maxOf(maxShear, 0.1f)
+                            diagramGeometry(shearData, marginL, diagramW, baseY, scale, shearLayoutTop)
+                        } else null
 
-                    // Baseline
-                    drawLine(
-                        Color(0x55FFFFFF), Offset(marginL, baseY), Offset(marginL + diagramW, baseY),
-                        1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 3f), 0f)
-                    )
+                        val momentTitlePaint = titlePaint(0xFF4A90D9)
+                        val shearTitlePaint = titlePaint(0xFFE74C3C)
+                        val dashBaseline = PathEffect.dashPathEffect(floatArrayOf(4f, 3f), 0f)
+                        val dashSelected = PathEffect.dashPathEffect(floatArrayOf(2f, 2f), 0f)
 
-                    // Fill + Line
-                    val fillPath = Path().apply {
-                        moveTo(marginL, baseY)
-                        momentData.forEach { (xr, value) ->
-                            lineTo(marginL + xr * diagramW, baseY - value * scale)
-                        }
-                        lineTo(marginL + diagramW, baseY)
-                        close()
-                    }
-                    drawPath(fillPath, Color(0xFF4A90D9).copy(alpha = 0.2f))
+                        onDrawBehind {
+                            val moment = momentGeometry
+                            if (moment != null) {
+                                // Title
+                                drawContext.canvas.nativeCanvas.apply {
+                                    drawText(txtBendingTitle, marginL, marginT - 2f, momentTitlePaint)
+                                }
 
-                    val linePath = Path().apply {
-                        momentData.forEachIndexed { i, (xr, value) ->
-                            val px = marginL + xr * diagramW
-                            val py = baseY - value * scale
-                            if (i == 0) moveTo(px, py) else lineTo(px, py)
-                        }
-                    }
-                    drawPath(linePath, Color(0xFF4A90D9), style = Stroke(2.5f))
+                                // Baseline
+                                drawLine(
+                                    Color(0x55FFFFFF), Offset(marginL, moment.baseY), Offset(marginL + diagramW, moment.baseY),
+                                    1f, pathEffect = dashBaseline
+                                )
 
-                    // Max/min annotations
-                    val maxMEntry = momentData.maxByOrNull { it.second }!!
-                    val minMEntry = momentData.minByOrNull { it.second }!!
-                    annotateValue(marginL + maxMEntry.first * diagramW, baseY - maxMEntry.second * scale - 12f, "%.1f".format(maxMEntry.second), Color(0xFF4A90D9))
-                    if (abs(minMEntry.second - maxMEntry.second) > 0.1f) {
-                        annotateValue(marginL + minMEntry.first * diagramW, baseY - minMEntry.second * scale + 18f, "%.1f".format(minMEntry.second), Color(0xFF4A90D9))
-                    }
+                                // Fill + Line
+                                drawPath(moment.fillPath, Color(0xFF4A90D9).copy(alpha = 0.2f))
+                                drawPath(moment.linePath, Color(0xFF4A90D9), style = Stroke(2.5f))
 
-                    // Zero line label
-                    drawTextAnnotated("0", marginL - 15f, baseY + 4f, Color(0xAAFFFFFF), 12f)
-                }
+                                // Max/min annotations
+                                annotateValue(marginL + moment.maxEntry.first * diagramW, moment.baseY - moment.maxEntry.second * moment.scale - 12f, "%.1f".format(moment.maxEntry.second), Color(0xFF4A90D9))
+                                if (abs(moment.minEntry.second - moment.maxEntry.second) > 0.1f) {
+                                    annotateValue(marginL + moment.minEntry.first * diagramW, moment.baseY - moment.minEntry.second * moment.scale + 18f, "%.1f".format(moment.minEntry.second), Color(0xFF4A90D9))
+                                }
 
-                if (showShear) {
-                    val shearLayout = if (showMoment) {
-                        val mEnd = (size.height * 0.45f + 30f)
-                        Pair(mEnd, size.height - marginT - 20f)
-                    } else {
-                        Pair(marginT, size.height - 40f)
-                    }
-                    val shearLayoutTop = shearLayout.first + 20f
-                    val shearLayoutH = shearLayout.second - shearLayout.first - 20f
-                    val baseY = shearLayoutTop + shearLayoutH * 0.5f
-                    val scale = (shearLayoutH * 0.4f) / maxOf(maxShear, 0.1f)
+                                // Zero line label
+                                drawTextAnnotated("0", marginL - 15f, moment.baseY + 4f, Color(0xAAFFFFFF), 12f)
+                            }
 
-                    // Title
-                    drawContext.canvas.nativeCanvas.apply {
-                        val paint = android.graphics.Paint().apply {
-                            color = Color(0xFFE74C3C).toArgb()
-                            textSize = 14f
-                            isAntiAlias = true
-                            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-                        }
-                        drawText(txtShearTitle, marginL, shearLayoutTop - 2f, paint)
-                    }
+                            val shear = shearGeometry
+                            if (shear != null) {
+                                // Title
+                                drawContext.canvas.nativeCanvas.apply {
+                                    drawText(txtShearTitle, marginL, shear.titleY - 2f, shearTitlePaint)
+                                }
 
-                    // Baseline
-                    drawLine(
-                        Color(0x55FFFFFF), Offset(marginL, baseY), Offset(marginL + diagramW, baseY),
-                        1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 3f), 0f)
-                    )
+                                // Baseline
+                                drawLine(
+                                    Color(0x55FFFFFF), Offset(marginL, shear.baseY), Offset(marginL + diagramW, shear.baseY),
+                                    1f, pathEffect = dashBaseline
+                                )
 
-                    // Fill + Line
-                    val fillPath = Path().apply {
-                        moveTo(marginL, baseY)
-                        shearData.forEach { (xr, value) ->
-                            lineTo(marginL + xr * diagramW, baseY - value * scale)
-                        }
-                        lineTo(marginL + diagramW, baseY)
-                        close()
-                    }
-                    drawPath(fillPath, Color(0xFFE74C3C).copy(alpha = 0.15f))
+                                // Fill + Line
+                                drawPath(shear.fillPath, Color(0xFFE74C3C).copy(alpha = 0.15f))
+                                drawPath(shear.linePath, Color(0xFFE74C3C), style = Stroke(2.5f))
 
-                    val linePath = Path().apply {
-                        shearData.forEachIndexed { i, (xr, value) ->
-                            val px = marginL + xr * diagramW
-                            val py = baseY - value * scale
-                            if (i == 0) moveTo(px, py) else lineTo(px, py)
+                                // Annotations
+                                annotateValue(marginL + shear.maxEntry.first * diagramW, shear.baseY - shear.maxEntry.second * shear.scale - 12f, "%.1f".format(shear.maxEntry.second), Color(0xFFE74C3C))
+                                if (abs(shear.minEntry.second - shear.maxEntry.second) > 0.1f) {
+                                    annotateValue(marginL + shear.minEntry.first * diagramW, shear.baseY - shear.minEntry.second * shear.scale + 18f, "%.1f".format(shear.minEntry.second), Color(0xFFE74C3C))
+                                }
+                            }
+
+                            // X-axis labels
+                            drawTextAnnotated("0", marginL, size.height - 2f, Color(0xAAFFFFFF), 12f, center = true)
+                            drawTextAnnotated("L/2", marginL + diagramW / 2f, size.height - 2f, Color(0xAAFFFFFF), 12f, center = true)
+                            drawTextAnnotated("L", marginL + diagramW, size.height - 2f, Color(0xAAFFFFFF), 12f, center = true)
+
+                            // Selected point indicator
+                            selectedPoint?.let { pt ->
+                                val xRatio = ((pt.x - marginL) / diagramW).coerceIn(0f, 1f)
+                                val px = marginL + xRatio * diagramW
+                                drawLine(Color(0x88FFFFFF), Offset(px, marginT), Offset(px, size.height - 15f), 1f,
+                                    pathEffect = dashSelected)
+                                drawCircle(Color.White, radius = 5f, center = Offset(px, pt.y))
+                                drawCircle(Color(0xFF1A1A2E), radius = 3f, center = Offset(px, pt.y))
+                            }
                         }
                     }
-                    drawPath(linePath, Color(0xFFE74C3C), style = Stroke(2.5f))
-
-                    // Annotations
-                    val maxVEntry = shearData.maxByOrNull { it.second }!!
-                    val minVEntry = shearData.minByOrNull { it.second }!!
-                    annotateValue(marginL + maxVEntry.first * diagramW, baseY - maxVEntry.second * scale - 12f, "%.1f".format(maxVEntry.second), Color(0xFFE74C3C))
-                    if (abs(minVEntry.second - maxVEntry.second) > 0.1f) {
-                        annotateValue(marginL + minVEntry.first * diagramW, baseY - minVEntry.second * scale + 18f, "%.1f".format(minVEntry.second), Color(0xFFE74C3C))
-                    }
-                }
-
-                // X-axis labels
-                drawTextAnnotated("0", marginL, size.height - 2f, Color(0xAAFFFFFF), 12f, center = true)
-                drawTextAnnotated("L/2", marginL + diagramW / 2f, size.height - 2f, Color(0xAAFFFFFF), 12f, center = true)
-                drawTextAnnotated("L", marginL + diagramW, size.height - 2f, Color(0xAAFFFFFF), 12f, center = true)
-
-                // Selected point indicator
-                selectedPoint?.let { pt ->
-                    val xRatio = ((pt.x - marginL) / diagramW).coerceIn(0f, 1f)
-                    val px = marginL + xRatio * diagramW
-                    drawLine(Color(0x88FFFFFF), Offset(px, marginT), Offset(px, size.height - 15f), 1f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 2f), 0f))
-                    drawCircle(Color.White, radius = 5f, center = Offset(px, pt.y))
-                    drawCircle(Color(0xFF1A1A2E), radius = 3f, center = Offset(px, pt.y))
-                }
-            }
+            )
 
             // Selected value tooltip
             if (selectedPoint != null) {
@@ -436,6 +408,67 @@ private fun interpolate(data: List<Pair<Float, Float>>, xRatio: Float): Float {
         }
     }
     return 0f
+}
+
+/**
+ * The geometry of one diagram: where its baseline sits, the scale from kN or kN.m to pixels, and the
+ * two paths plus the extreme points that the draw pass needs.
+ *
+ * It exists so that a frame draws what was built once. Before this, the fill path, the line path, the
+ * max and min lookups, two Paints, two Typefaces and the dash effects were all built inside the draw
+ * lambda, on every frame.
+ */
+private class DiagramGeometry(
+    val baseY: Float,
+    val scale: Float,
+    val titleY: Float,
+    val fillPath: Path,
+    val linePath: Path,
+    val maxEntry: Pair<Float, Float>,
+    val minEntry: Pair<Float, Float>
+)
+
+private fun diagramGeometry(
+    data: List<Pair<Float, Float>>,
+    marginL: Float,
+    diagramW: Float,
+    baseY: Float,
+    scale: Float,
+    titleY: Float
+): DiagramGeometry {
+    val fillPath = Path().apply {
+        moveTo(marginL, baseY)
+        data.forEach { (xr, value) ->
+            lineTo(marginL + xr * diagramW, baseY - value * scale)
+        }
+        lineTo(marginL + diagramW, baseY)
+        close()
+    }
+    val linePath = Path().apply {
+        data.forEachIndexed { i, (xr, value) ->
+            val px = marginL + xr * diagramW
+            val py = baseY - value * scale
+            if (i == 0) moveTo(px, py) else lineTo(px, py)
+        }
+    }
+    return DiagramGeometry(
+        baseY = baseY,
+        scale = scale,
+        titleY = titleY,
+        fillPath = fillPath,
+        linePath = linePath,
+        // The same non-null expectation the draw body had; a diagram always carries points.
+        maxEntry = data.maxByOrNull { it.second }!!,
+        minEntry = data.minByOrNull { it.second }!!
+    )
+}
+
+/** One diagram title paint, built once per cached block rather than once per frame. */
+private fun titlePaint(argb: Long): android.graphics.Paint = android.graphics.Paint().apply {
+    color = argb.toInt()
+    textSize = 14f
+    isAntiAlias = true
+    typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
 }
 
 private fun DrawScope.annotateValue(x: Float, y: Float, text: String, color: Color) {
