@@ -25,6 +25,11 @@ object ECP2025WallShear {
 
     /** Concrete term of Eq 6-65, N/mm2. nuN in N (compression positive), acMm2 gross area. */
     fun ductileConcreteStress(fcu: Double, hw: Double, lw: Double, nuN: Double, acMm2: Double, gc: Double): Double {
+        // 6-8-3-5 c, quoted as printed: «تهمل مقاومة الخرسانة في القص عند حساب المقاومة القصوى للحوائط في
+        // المناطق الحرجة ويتم الاعتماد كليا على أسياخ التسليح في مقاومة قوى القص التصميمية في حالة ما إذا
+        // كانت قوة الضغط المحورية القصوى في حالة التحميل المتضمنة أحمال الزلازل تقل عن 0.05 fcu Ac.»
+        // The clause turns on «تقل عن»: is less than. Below the threshold the concrete term is neglected, at
+        // or above it the term stands. «لا تقل عن» would reverse the rule, and it is not what the clause says.
         if (nuN < 0.05 * fcu * acMm2) return 0.0
         return 0.9 * alphaC(hw, lw) * sqrt(fcu / gc)
     }
