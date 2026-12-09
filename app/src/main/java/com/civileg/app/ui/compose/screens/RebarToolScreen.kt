@@ -36,6 +36,7 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.domain.calculations.ecp.EcpcCrackWidth
 import com.civileg.app.utils.RebarCalculator
 import com.civileg.app.utils.RebarCalculator.STANDARD_DIAMETERS
 import com.civileg.app.utils.RebarCalculator.DesignCode
@@ -751,7 +752,8 @@ private fun CrackWidthTab(viewModel: RebarToolViewModel) {
     var barDiameter by remember { mutableStateOf("16") }
     var barSpacing by remember { mutableStateOf("150") }
     var coverToCenter by remember { mutableStateOf("50") }
-    var limitingWidth by remember { mutableStateOf("0.3") }
+    var thickness by remember { mutableStateOf("200") }
+    var section by remember { mutableStateOf(EcpcCrackWidth.Section.ONE) }
     val result by viewModel.crackResult.collectAsState()
 
     Column(
@@ -763,22 +765,30 @@ private fun CrackWidthTab(viewModel: RebarToolViewModel) {
     ) {
         Card(shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(2.dp)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                AppText(stringResource(R.string.rebar_crack_title), fontWeight = FontWeight.Bold)
-                AppText("wk = 3.4 × εm × acr", fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                AppText(stringResource(R.string.rebar_crack_title), role = AppTextRole.Title)
+                // The expression comes from the object that computes it, so the text cannot drift from the arithmetic.
+                AppText(
+                    EcpcCrackWidth.formulaText(),
+                    role = AppTextRole.Body,
+                    color = MaterialTheme.colorScheme.primary
+                )
                 Spacer(Modifier.height(4.dp))
 
                 InputField(stringResource(R.string.rebar_steel_stress), steelStress, { steelStress = it })
                 InputField(stringResource(R.string.rebar_dia_label), barDiameter, { barDiameter = it })
                 InputField(stringResource(R.string.rebar_bar_spacing_label), barSpacing, { barSpacing = it })
                 InputField(stringResource(R.string.rebar_cover_center), coverToCenter, { coverToCenter = it })
+                InputField(stringResource(R.string.rebar_thickness), thickness, { thickness = it })
 
+                AppText(stringResource(R.string.rebar_exposure_section), role = AppTextRole.Caption)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppText(stringResource(R.string.rebar_limiting_wk), modifier = Modifier.align(Alignment.CenterVertically))
-                    listOf("0.2", "0.3", "0.4").forEach { w ->
+                    EcpcCrackWidth.Section.values().forEach { candidate ->
                         FilterChip(
-                            selected = limitingWidth == w, onClick = { limitingWidth = w },
-                            label = { AppText("$w mm") }
+                            selected = section == candidate,
+                            onClick = { section = candidate },
+                            label = {
+                                AppText("${candidate.ordinal + 1} · ${"%.2f".format(candidate.allowableMm)} mm")
+                            }
                         )
                     }
                 }
@@ -791,7 +801,8 @@ private fun CrackWidthTab(viewModel: RebarToolViewModel) {
                             barDiameter.toDoubleOrNull() ?: return@AppButton,
                             barSpacing.toDoubleOrNull() ?: return@AppButton,
                             coverToCenter.toDoubleOrNull() ?: return@AppButton,
-                            limitingWidth.toDoubleOrNull() ?: return@AppButton
+                            thickness.toDoubleOrNull() ?: return@AppButton,
+                            section
                         )
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -800,13 +811,16 @@ private fun CrackWidthTab(viewModel: RebarToolViewModel) {
         }
 
         result?.let { r ->
+            val needsInput = r.notComputed != null
+            val acceptable = r.isAcceptable ?: false
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (r.isAcceptable)
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                    else
-                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
+                    containerColor = when {
+                        needsInput -> MaterialTheme.colorScheme.surfaceVariant
+                        acceptable -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                        else -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
+                    }
                 )
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -815,29 +829,47 @@ private fun CrackWidthTab(viewModel: RebarToolViewModel) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            if (r.isAcceptable) Icons.Default.CheckCircle else Icons.Default.Warning,
+                            if (acceptable) Icons.Default.CheckCircle else Icons.Default.Warning,
                             null,
-                            tint = if (r.isAcceptable) Color(0xFF2E7D32) else Color(0xFFD32F2F)
+                            tint = when {
+                                needsInput -> MaterialTheme.colorScheme.onSurfaceVariant
+                                acceptable -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.error
+                            }
                         )
                         Spacer(Modifier.width(8.dp))
                         AppText(
-                            "Crack Width: ${"%.3f".format(r.crackWidth)} mm",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
-                            color = if (r.isAcceptable) Color(0xFF2E7D32) else Color(0xFFD32F2F)
+                            r.crackWidth?.let { "Crack Width: ${"%.3f".format(it)} mm" }
+                                ?: stringResource(R.string.rebar_crack_needs_input),
+                            role = AppTextRole.Title,
+                            color = when {
+                                needsInput -> MaterialTheme.colorScheme.onSurfaceVariant
+                                acceptable -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.error
+                            }
                         )
                     }
-                    ResultRow(stringResource(R.string.status), if (r.isAcceptable) stringResource(R.string.pile_ok) else "EXCEEDS LIMIT")
-                    ResultRow(stringResource(R.string.rebar_limiting_wk), "${r.limitingCrackWidth} mm")
-                    ResultRow(stringResource(R.string.rebar_mean_strain), "${"%.6f".format(r.meanStrain)}")
+                    if (!needsInput) {
+                        ResultRow(
+                            stringResource(R.string.status),
+                            if (acceptable) stringResource(R.string.pile_ok) else stringResource(R.string.rebar_crack_exceeds)
+                        )
+                    }
+                    ResultRow(stringResource(R.string.rebar_limiting_wk), "${"%.2f".format(r.limitingCrackWidth)} mm")
+                    r.meanStrain?.let { ResultRow(stringResource(R.string.rebar_mean_strain), "%.6f".format(it)) }
                     ResultRow(stringResource(R.string.rebar_steel_stress), "${"%.1f".format(r.steelStress)} N/mm²")
                     ResultRow(stringResource(R.string.rebar_bar_spacing_label), "${"%.0f".format(r.barSpacing)} mm")
                     ResultRow(stringResource(R.string.rebar_cover_center), "${"%.0f".format(r.coverToBarCenter)} mm")
                     Spacer(Modifier.height(4.dp))
-                    AppText(stringResource(R.string.notes), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    AppText(stringResource(R.string.notes), role = AppTextRole.Caption)
                     r.notes.forEach { note ->
-                        AppText(text = "• $note", fontSize = 11.sp,
-                            style = MaterialTheme.typography.bodySmall)
+                        AppText(text = "• $note", role = AppTextRole.Caption)
+                    }
+                    if (r.capNoteReason != null) {
+                        AppText(
+                            text = "• " + stringResource(R.string.rebar_crack_cap_not_in_print),
+                            role = AppTextRole.Caption
+                        )
                     }
                 }
             }
