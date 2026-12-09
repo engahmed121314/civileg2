@@ -1,7 +1,8 @@
 package com.civileg.app.domain.calculations.beam
 
-import com.civileg.app.domain.calculations.DesignCode
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.entities.DesignCode
+import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,7 +23,7 @@ class BeamFlexurePhiTest {
         liveLoad: Double,
         fy: Double = 420.0
     ): CalculatorEngine.BeamResult =
-        CalculatorEngine().designBeam(
+        CalculatorEngine(mockk(relaxed = true)).designBeam(
             width = 300.0, height = 500.0, span = 6.0, fcu = 28.0, fy = fy,
             deadLoad = deadLoad, liveLoad = liveLoad, preferredDiameter = 16, code = code
         )
