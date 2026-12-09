@@ -13,12 +13,6 @@ enum class TerrainCategory(val label: String, val powerExponent: Double, val des
     URBAN("Urban", 0.33, "Urban areas with closely spaced obstructions")
 }
 
-enum class BuildingShape(val label: String) {
-    RECTANGULAR("Rectangular"),
-    CIRCULAR("Circular"),
-    L_SHAPED("L-Shaped")
-}
-
 enum class RoofType(val label: String) {
     FLAT("Flat"),
     GABLED("Gabled"),
@@ -35,7 +29,6 @@ data class WindLoadInput(
     val buildingHeight: Double = 20.0,       // m (h)
     val buildingWidth: Double = 15.0,        // m (b) – along wind
     val buildingDepth: Double = 10.0,        // m (d) – across wind
-    val buildingShape: BuildingShape = BuildingShape.RECTANGULAR,
     val roofType: RoofType = RoofType.FLAT,
     val roofSlope: Double = 0.0,             // degrees (for pitched roofs)
     val importanceFactor: Double = 1.0,      // k1
@@ -228,49 +221,6 @@ class WindLoadCalculator {
     }
 
     // ----------------------------------------------------------
-    // External pressure coefficient Cp
-    // ----------------------------------------------------------
-
-    /**
-     * Returns the external pressure coefficient Cp for the given surface.
-     *
-     * Surface options: "windward", "leeward", "side", "roof"
-     *
-     * Rectangular buildings (IS 875-3 / ASCE 7 style):
-     *   Windward: +0.8 (h/w <= 1), +0.7 (h/w > 1)
-     *   Leeward: -0.5 base, varies with h/d
-     *   Side: -0.7
-     *   Roof flat: -0.7 to -1.2 by zone
-     *   Roof pitched < 10°: -0.7 (windward slope), -0.5 (leeward slope)
-     *   Roof pitched 10-30°: varies
-     *
-     * Circular: reduced coefficients per codes
-     * L-shaped: conservative rectangular values with shape factor
-     */
-    fun getExternalPressureCoefficient(
-        surface: String,
-        shape: BuildingShape,
-        hwdRatio: Double,
-        roofSlope: Double
-    ): Double {
-        val shapeFactor = when (shape) {
-            BuildingShape.RECTANGULAR -> 1.0
-            BuildingShape.CIRCULAR -> 0.8   // reduced drag
-            BuildingShape.L_SHAPED -> 1.1   // increased turbulence
-        }
-
-        val cp = when (surface.lowercase()) {
-            "windward" -> getWindwardCp(hwdRatio)
-            "leeward" -> getLeewardBaseCp(hwdRatio)
-            "side" -> getSideCp(hwdRatio)
-            "roof" -> getRoofCp(roofSlope, hwdRatio)
-            else -> 0.8
-        }
-
-        return cp * shapeFactor
-    }
-
-    // ----------------------------------------------------------
     // Internal pressure coefficient Cpi
     // ----------------------------------------------------------
 
@@ -382,95 +332,6 @@ class WindLoadCalculator {
             moment += abs(shear) * height
         }
         return moment
-    }
-
-    // ============================================================
-    // Private helpers – External pressure coefficients
-    // ============================================================
-
-    private fun getWindwardCp(hOverW: Double): Double {
-        // Windward wall Cp: +0.8 for h/w <= 1, +0.7 for h/w > 1
-        // Linear interpolation for intermediate ratios
-        return if (hOverW <= 1.0) {
-            0.8
-        } else if (hOverW <= 2.0) {
-            // Linear interpolation from 0.8 to 0.7
-            0.8 - 0.1 * (hOverW - 1.0)
-        } else {
-            0.7
-        }
-    }
-
-    private fun getLeewardBaseCp(hOverW: Double): Double {
-        // Leeward base Cp: -0.5 for typical h/w ratios
-        return if (hOverW <= 0.5) {
-            -0.3
-        } else if (hOverW <= 1.0) {
-            -0.3 - 0.4 * (hOverW - 0.5) // -0.3 to -0.5
-        } else if (hOverW <= 2.0) {
-            -0.5
-        } else {
-            -0.6
-        }
-    }
-
-    /**
-     * Interpolates leeward Cp based on h/d ratio.
-     * h/d <= 0.5: -0.3
-     * h/d = 1.0:  -0.5
-     * h/d = 2.0:  -0.6
-     * h/d >= 4.0: -0.75
-     */
-    private fun interpolateLeewardCp(hOverD: Double, baseCp: Double): Double {
-        return when {
-            hOverD <= 0.5 -> -0.3
-            hOverD <= 1.0 -> -0.3 - 0.4 * (hOverD - 0.5)   // -0.3 to -0.5
-            hOverD <= 2.0 -> -0.5 - 0.1 * (hOverD - 1.0)   // -0.5 to -0.6
-            hOverD <= 4.0 -> -0.6 - 0.075 * (hOverD - 2.0) // -0.6 to -0.75
-            else -> -0.75
-        }
-    }
-
-    private fun getSideCp(hOverW: Double): Double {
-        // Side wall: -0.7 uniformly for rectangular buildings
-        // For tall slender buildings, slightly more suction at top
-        return if (hOverW <= 2.0) {
-            -0.7
-        } else {
-            -0.7 - 0.05 * (hOverW - 2.0).coerceAtMost(1.0) // up to -0.75
-        }
-    }
-
-    /**
-     * Roof Cp depends on roof type and slope:
-     * - Flat: zone-dependent, here we use the most critical zone (-1.2 at corners, -0.7 mid)
-     *   Average: -0.8 for general design
-     * - Gabled/Hip < 10°: -0.7 windward slope, -0.5 leeward slope → average -0.6
-     * - Gabled/Hip 10-30°: linearly varying from -0.5 to +0.2 windward, -0.5 leeward
-     */
-    private fun getRoofCp(roofSlope: Double, hOverW: Double): Double {
-        // Normalize slope to 0-90 range
-        val slope = roofSlope.coerceIn(0.0, 90.0)
-
-        return if (slope < 10.0) {
-            // Nearly flat to low slope: -0.7 to -0.8
-            // More suction at very low slopes
-            if (slope < 5.0) {
-                -0.8 - 0.04 * (5.0 - slope)  // -0.8 to -1.0
-            } else {
-                -0.7 - 0.02 * (10.0 - slope)  // -0.7 to -0.8
-            }
-        } else if (slope <= 30.0) {
-            // Medium slope: transition zone
-            // Windward slope goes from -0.7 toward +0.2, leeward stays around -0.5
-            // Net average effect
-            val fraction = (slope - 10.0) / 20.0
-            -0.7 + 0.9 * fraction  // -0.7 to +0.2
-        } else {
-            // Steep slope > 30°: pressure on windward, suction on leeward
-            val fraction = ((slope - 30.0) / 60.0).coerceAtMost(1.0)
-            0.2 + 0.3 * fraction  // +0.2 to +0.5
-        }
     }
 
     // ============================================================

@@ -660,7 +660,6 @@
     <string name="wind_wind_terrain">الرياح والتربة</string>
     <string name="wind_speed">السرعة الأساسية</string>
     <string name="wind_terrain_cat">فئة المنطقة</string>
-    <string name="wind_shape">شكل المنشأ</string>
     <string name="wind_floors">عدد الأدوار</string>
     <string name="wind_tbl_z">z (م)</string>
     <string name="wind_tbl_vz">Vz (م/ث)</string>
@@ -3597,9 +3596,6 @@
     <string name="wind_terrain_open">أرض مفتوحة</string>
     <string name="wind_terrain_suburban">ضواحي</string>
     <string name="wind_terrain_urban">حضري</string>
-    <string name="wind_shape_rect">مستطيل</string>
-    <string name="wind_shape_circ">دائري</string>
-    <string name="wind_shape_l">شكل L</string>
     <string name="wind_roof_flat">مسطح</string>
     <string name="wind_roof_gabled">جملوني</string>
     <string name="wind_roof_hip">رباعي الميول</string>
