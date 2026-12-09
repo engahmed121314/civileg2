@@ -23,26 +23,30 @@ class EcpColumnAdditionalMomentTest {
             .invoke(field.get(null), CalculatorEngine::class.java) as CalculatorEngine
     }
 
-    private fun run(pu: Double, mx: Double, my: Double, lu: Double) = engine().designColumn(
-        300.0, 400.0, pu, mx, my, 30.0, 400.0, DesignCode.ECP,
+    private fun run(pu: Double, mx: Double, my: Double, lu: Double, width: Double = 300.0) = engine().designColumn(
+        width, 400.0, pu, mx, my, 30.0, 400.0, DesignCode.ECP,
         clearHeight = lu, autoOptimize = false, manualNumBars = 8, preferredDiameter = 16,
         autoIncludeSelfWeight = false
     )
 
     @Test fun handCaseAddsMaddToM2() {
-        val r = run(800.0, 50.0, 0.0, 7000.0)
+        // Square on purpose: a 300x400 column at this length is slender about its minor axis and is refused, so it has
+        // no design moment to read (ColumnMinorAxisRefusalTest). Across the 400 side lambda = 7000/400 = 17.5.
+        val r = run(800.0, 50.0, 0.0, 7000.0, width = 400.0)
         assertTrue(r.isSlender)
         assertEquals(99.0, r.mx, 0.05)
         assertTrue(r.warnings.any { it.contains("additional moment") && it.contains("M1 = M2") })
         assertNull(r.safetyChecks.firstOrNull { it.name.contains("6.2.6") })
     }
 
-    @Test fun noMomentEnteredUsesMinimumEccentricityPlusMaddOnWeakAxis() {
-        // Across the 300 side: lambda_b = 7000/300 = 23.33, delta = 23.33^2 x 300 / 2000 = 81.67 mm, Madd = 65.33.
-        // M2 = Pu e_min = 800 x 0.020 = 16 kN.m, so My = 81.33 kN.m, Mx stays 0.
+    @Test fun noMomentEnteredOnAColumnSlenderAboutItsWeakAxisIsRefused() {
+        // This was the column the weak-axis Madd was pinned on: lambda_b = 7000/300 = 23.33 across the 300 side. The page
+        // sizes steel from one resultant on one diagram, so for this column it now refuses and carries no design moment.
         val r = run(800.0, 0.0, 0.0, 7000.0)
-        assertEquals(81.33, r.my, 0.05)
+        assertNotNull(r.refusal)
         assertEquals(0.0, r.mx, 1e-9)
+        assertEquals(0.0, r.my, 1e-9)
+        assertEquals(0, r.reinforcement.numBars)
     }
 
     @Test fun aboveTable68LimitFailsAsRow() {

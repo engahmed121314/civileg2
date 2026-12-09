@@ -70,7 +70,12 @@ class PlanQuantities(private val engine: CalculatorEngine) {
                         concreteM3 = boq.firstOrNull { it.unit == "m3" }?.quantity ?: r.concreteVolume,
                         formworkM2 = boq.firstOrNull { it.unit == "m2" }?.quantity ?: 0.0,
                         bbsSteelKg = entries.sumOf { it.totalWeightKg },
-                        designConfirmed = r.confirmedSafe
+                        // A confirmed pass is the verdict, decided by the same function the sheet, the PDF and the
+                        // card read. r.confirmedSafe was a second definition of it: it ignored a failed row that
+                        // isSafe does not carry (the ECP slender upper limit) and accepted a result whose rows had
+                        // not all run.
+                        designConfirmed = com.civileg.app.domain.calculations.column.ColumnStatus.of(r) ==
+                            com.civileg.app.domain.calculations.column.ColumnStatus.SAFE
                     )
                 }
                 PlanElementKind.FOOTING -> {
@@ -115,10 +120,19 @@ class PlanQuantities(private val engine: CalculatorEngine) {
         )
     }
 
-    private fun designColumn(t: ColumnTypeDef) = engine.designColumn(
-        width = t.widthMm, depth = t.depthMm, pu = t.puKn,
-        fcu = t.fcuMpa, fy = t.fyMpa, code = t.code, clearHeight = t.clearHeightMm
-    )
+    /**
+     * A column the engine refuses (slender about its minor axis) has no steel, no BBS entry and no BOQ row, so it is
+     * reported as a failure of its type with the engine's own reason, never as a zero-steel row in the quantities.
+     */
+    private fun designColumn(t: ColumnTypeDef): CalculatorEngine.ColumnResult {
+        val r = engine.designColumn(
+            width = t.widthMm, depth = t.depthMm, pu = t.puKn,
+            fcu = t.fcuMpa, fy = t.fyMpa, code = t.code, clearHeight = t.clearHeightMm
+        )
+        val refusal = r.refusal
+        if (refusal != null) throw IllegalStateException(refusal)
+        return r
+    }
 
     private fun designFooting(t: FootingTypeDef) = engine.calculateFooting(
         type = CalculatorEngine.FootingType.ISOLATED,

@@ -233,6 +233,14 @@ class CalculatorEngine @Inject constructor(
          */
         val slendernessAssessed: Boolean = true, val slendernessNotAssessedInputs: String = "",
         /**
+         * Set when this page refused the column instead of designing it: the text says what the page cannot do for the
+         * column in front of the engineer, in the engineer's terms, and names the axis, the ratio and the limit it
+         * failed. A refusal carries no steel, no bar layout, no checks and no quantities - every number on the result is
+         * the zero it was constructed with - so nothing may be drawn, saved, exported or billed from it. [refusalAr] is
+         * the same statement in Arabic. Null on every designed column.
+         */
+        val refusal: String? = null, val refusalAr: String? = null,
+        /**
          * The band the column is in, from SlendernessClassifier: Short (at or below Table 6-7), Slender (above Table 6-7
          * and within Table 6-8, where 6-4-5-2 applies), NotPermitted (above Table 6-8, where the code has no method). Only
          * meaningful when [slendernessAssessed]. The page prints the band, not a two-way label.
@@ -1370,6 +1378,48 @@ class CalculatorEngine @Inject constructor(
             else -> "He is taken as Ho = ${"%.0f".format(memberLengthMm)} mm, braced with alpha not applied: the length this engine used before the bracing condition and the end condition were inputs"
         }
 
+        // ---- Refusal: a column slender about its minor axis ----------------------------------------------
+        // The slenderness row above is the minor axis: SlendernessClassifier is asked with t = min(width, depth) and the
+        // Table 6-7 limit for the declared bracing, which is the axis 6-4-4-a calls the governing one. Once that axis is
+        // slender the column needs its own second-order moment about it and a check with both moments acting together.
+        // This page forms neither: the steel below is sized from one resultant moment on one uniaxial diagram at the
+        // in-plane geometry (ECPColumn.calculateReinforcement). So it issues no design rather than a strong-axis design
+        // with a warning attached. A circular section is left alone: its two directions are the same side, so a single
+        // diagram of the section at the resultant moment is the section's capacity about every axis.
+        // Above the Table 6-8 ceiling the column is not permitted at all: that is a FAIL verdict with its row printed, which
+        // is a stronger statement than a refusal and stays exactly as it was.
+        if (domainCode == DesignCode.ECP && isSlender && !isCircular && width != depth && !ecpLowAxial &&
+            slendernessClass != SlendernessClass.NotPermitted
+        ) {
+            val minorSide = min(width, depth)
+            val lambdaText = "%.2f".format(slenderness)
+            val limitText = "%.0f".format(slendernessLimit)
+            return ColumnResult(
+                width = width, depth = depth, pu = puDesign, mx = mx, my = my, code = code,
+                slenderness = slenderness, isSlender = true,
+                slendernessAssessed = slendernessAssessed,
+                slendernessClass = slendernessClass,
+                slendernessEffectiveLengthMm = effectiveLengthMm,
+                appliedAxial = puDesign,
+                refusal = "ECP 203 6-4-4-a with Table 6-7: the minor axis of this column is slender - " +
+                    "lambda = He/b = " + "%.0f".format(effectiveLengthMm) + "/" + "%.0f".format(minorSide) +
+                    " = " + lambdaText + " against the Table 6-7 limit of " + limitText + " for a " +
+                    (if (bracedAssumed) "braced" else "unbraced") + " column - and this page sizes the steel from one " +
+                    "resultant moment on one diagram at the in-plane geometry, so it cannot design a column that is " +
+                    "slender about its minor axis. No steel, no bar layout and no quantities are issued for this column. " +
+                    "This app has no route that sizes both axes together: design the two axes together outside this " +
+                    "page, or shorten the column or deepen the section until the minor axis is at or below the limit.",
+                refusalAr = "البند 6-4-4-أ من الكود المصري 203 مع جدول 6-7: المحور الثانوي لهذا العمود نحيف - " +
+                    "نسبة النحافة = He/b = " + "%.0f".format(effectiveLengthMm) + "/" + "%.0f".format(minorSide) +
+                    " = " + lambdaText + " مقابل حد الجدول 6-7 وهو " + limitText + " لعمود " +
+                    (if (bracedAssumed) "مقيد جانبياً" else "غير مقيد جانبياً") + " - وهذه الصفحة تحسب الحديد من " +
+                    "عزمة محصلة واحدة على منحنى واحد بأبعاد محور الإطار، فلا يمكنها تصميم عمود نحيف حول محوره الثانوي. " +
+                    "لا يصدر حديد ولا توزيع أسياخ ولا كميات لهذا العمود. لا يوجد في التطبيق مسار يصمم المحورين معاً: " +
+                    "صمم المحورين معاً خارج هذه الصفحة، أو قلل طول العمود أو زد عمق المقطع حتى تصبح نسبة نحافة المحور " +
+                    "الثانوي عند الحد أو أقل."
+            )
+        }
+
         // Entered bars: their area is the steel used by every check below, including the second-order magnifier.
         val manualArea: Double? = manualBars?.let { it * PI * preferredDiameter.toDouble() * preferredDiameter.toDouble() / 4.0 }
 
@@ -1561,6 +1611,51 @@ class CalculatorEngine @Inject constructor(
         val momentReview = ColumnMomentReview.assess(designMx,designMy,mxCapacity,myCapacity)
         val biaxialUtilization = momentReview.utilization
         val momentSafe = momentReview.passed
+
+        // ---- Refusal: the ECP biaxial check at the steel this page sized fails --------------------------------
+        // The steel above comes from one uniaxial diagram at the resultant of the two moments. That is a sizing rule,
+        // not a check of the two moments acting together: ECP 203-2025 Eq 6-47 with Table 6-12-c is that check,
+        // (Mux/Mux0)^a + (Muy/Muy0)^a <= 1 with a = alpha_n(Pu/Po), taken at the steel this page chose. When it fails
+        // the section does not carry the two moments together, so the page issues no design rather than a verdict with
+        // steel behind it. The check is ECPAdvancedColumn's own, the one the advanced page prints, so the two pages
+        // cannot disagree about it.
+        // A circular section is outside this: its capacity is the same about every axis, so one diagram at the
+        // resultant moment is the section's capacity for that resultant - the exact statement, not an interaction
+        // approximation - which is the same reason refusal one leaves a circular section alone.
+        if (domainCode == DesignCode.ECP && !isCircular) {
+            val biaxial = com.civileg.app.domain.calculations.ecp.ECPAdvancedColumn().checkBiaxialAtActualSteel(
+                com.civileg.app.domain.entities.ColumnType.Rectangular(width, depth),
+                puDesign, designMx, designMy, fcu, fy, res.astProvided
+            )
+            if (!biaxial.isSafe) {
+                val factorText = "%.3f".format(biaxial.interactionFactor)
+                val sectionText = "%.0f".format(width) + " x " + "%.0f".format(depth) + " mm"
+                val mxText = "%.1f".format(abs(designMx))
+                val myText = "%.1f".format(abs(designMy))
+                val steelText = "%.0f".format(res.astProvided)
+                return ColumnResult(
+                    width = width, depth = depth, pu = puDesign, mx = mx, my = my, code = code,
+                    slenderness = slenderness, isSlender = isSlender,
+                    slendernessAssessed = slendernessAssessed,
+                    slendernessClass = slendernessClass,
+                    slendernessEffectiveLengthMm = effectiveLengthMm,
+                    appliedAxial = puDesign,
+                    refusal = "ECP 203 Eq 6-47 with Table 6-12-c: the biaxial interaction at the steel this page " +
+                        "sized for a " + sectionText + " section does not pass - (Mux/Mux0)^a + (Muy/Muy0)^a = " +
+                        factorText + " against 1.00, at Mux " + mxText + " and Muy " + myText + " kN.m and steel " +
+                        steelText + " mm2. The steel on this page comes from one uniaxial diagram at the resultant " +
+                        "of the two moments, which is not a design of the two acting together, so no steel, no bar " +
+                        "layout and no quantities are issued for this column. Increase the section or reduce the two " +
+                        "moments and design again: this app has no route that sizes both axes together.",
+                    refusalAr = "المعادلة 6-47 من الكود المصري 203 مع جدول 6-12-ج: تفاعل العزمتين عند الحديد الذي " +
+                        "حسبته هذه الصفحة لمقطع " + sectionText + " لا يتحقق - (Mux/Mux0)^a + (Muy/Muy0)^a = " +
+                        factorText + " مقابل 1.00، عند Mux " + mxText + " و Muy " + myText + " ك.ن.م والحديد " +
+                        steelText + " مم2. الحديد في هذه الصفحة ينتج من منحنى واحد بعزمة محصلة للعزمتين، وهذا ليس " +
+                        "تصميماً للعزمتين معاً، فلا يصدر حديد ولا توزيع أسياخ ولا كميات لهذا العمود. زد المقطع أو " +
+                        "قلل العزمتين ثم أعد التصميم: لا يوجد في التطبيق مسار يصمم المحورين معاً."
+                )
+            }
+        }
 
         val reinforcementRatio = res.astProvided / grossArea            // fraction
         val reinforcementPercent = reinforcementRatio * 100.0            // %

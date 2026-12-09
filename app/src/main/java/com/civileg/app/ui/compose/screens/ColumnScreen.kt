@@ -386,6 +386,13 @@ fun ColumnScreen(
                 }
             }
 
+            // A refused column has no result, so nothing below it can draw, save, export or bill one.
+            uiState.columnRefusal?.let { refusal ->
+                item(key = "column_refusal") {
+                    ColumnRefusalCard(refusal.reasonEn, refusal.reasonAr)
+                }
+            }
+
             uiState.result?.let { result ->
                 val solvedHeightM = uiState.solvedHeightM ?: return@let
                 item { SectionHeader(stringResource(R.string.column_results_economy), R.drawable.ic_calculator) }
@@ -816,6 +823,22 @@ fun ColumnScreen(
                 )
             }
         )
+    }
+}
+
+/** A refused column: the page says what it cannot do for this column, and there is nothing else on the card. */
+@Composable
+private fun ColumnRefusalCard(text: String, textAr: String) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            AppText(text, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(6.dp))
+            AppText(textAr, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 

@@ -75,10 +75,14 @@ class ColumnEngineSlendernessTest {
         assertTrue(ceilingRow(r)!!.isSafe)
     }
 
-    /** The rectangular section takes 15 and 30, not the circular pair: 400x600 at He = 6400 gives lambda_t = 16. */
+    /**
+     * The non-circular section takes 15 and 30, not the circular pair: 400x400 at He = 6400 gives lambda = 16. The section
+     * is square on purpose: a 400x600 column at the same length is slender about its minor axis and the page refuses it
+     * (ColumnMinorAxisRefusalTest), so it prints no rows at all.
+     */
     @Test
     fun rectangularBracedTakesTheRectangularPair() {
-        val r = design(width = 400.0, depth = 600.0, clearHeight = 8000.0, isCircular = false)
+        val r = design(width = 400.0, depth = 400.0, clearHeight = 8000.0, isCircular = false)
         assertEquals(6400.0, r.slendernessEffectiveLengthMm, 1e-6)
         assertEquals(16.0, r.slenderness, 1e-9)
         assertEquals(SlendernessClass.Slender, r.slendernessClass)

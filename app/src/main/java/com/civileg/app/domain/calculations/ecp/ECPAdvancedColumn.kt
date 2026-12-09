@@ -325,6 +325,40 @@ class ECPAdvancedColumn : ColumnDesign {
         val biaxialCheck = if (abs(momentX) > 0.1 && abs(momentY) > 0.1) {
             checkBiaxialAtActualSteel(columnType, axialLoad, momentX, momentY, fcu, fy, reinforcementResult.astProvided)
         } else null
+
+        // ---- Refusal: the biaxial check at the steel this page sized fails -------------------------------------
+        // Eq 6-47 above is the code's check of the two moments acting together, taken at the steel this page sized.
+        // A verdict with steel behind it is what this page printed for a section that does not carry the two moments
+        // together, so it now refuses: no steel, no capacity, no quantities and no biaxial verdict, in the same shape
+        // as the two refusals above. The section and the factor are named because they are what the reader has to act on.
+        if (biaxialCheck != null && !biaxialCheck.isSafe) {
+            val sectionText = when (columnType) {
+                is ColumnType.Rectangular -> "%.0f".format(columnType.width) + " x " + "%.0f".format(columnType.depth) + " mm"
+                is ColumnType.Circular -> "D " + "%.0f".format(columnType.diameter) + " mm"
+                else -> "%.0f".format(sqrt(Ag)) + " x " + "%.0f".format(sqrt(Ag)) + " mm"
+            }
+            val factorText = "%.3f".format(biaxialCheck.interactionFactor)
+            val mxText = "%.1f".format(abs(momentX))
+            val myText = "%.1f".format(abs(momentY))
+            val steelText = "%.0f".format(reinforcementResult.astProvided)
+            return refusedColumn(
+                columnType = columnType, grossArea = Ag, slendernessRatio = slendernessRatio,
+                isSlender = isSlender, effectiveLength = effectiveLength,
+                text = "ECP 203 Eq 6-47 with Table 6-12-c: the biaxial interaction at the steel this page sized for a " +
+                    sectionText + " section does not pass - (Mux/Mux0)^a + (Muy/Muy0)^a = " + factorText +
+                    " against 1.00, at Mux " + mxText + " and Muy " + myText + " kN.m and steel " + steelText +
+                    " mm2. This page sizes the steel from the axial load and the two moments but the section does not " +
+                    "carry the two moments together, so no steel, no capacity and no quantities are issued for this " +
+                    "column. Increase the section or reduce the two moments and design again: this app has no route " +
+                    "that sizes both axes together.",
+                textAr = "المعادلة 6-47 من الكود المصري 203 مع جدول 6-12-ج: تفاعل العزمتين عند الحديد الذي حسبته " +
+                    "هذه الصفحة لمقطع " + sectionText + " لا يتحقق - (Mux/Mux0)^a + (Muy/Muy0)^a = " + factorText +
+                    " مقابل 1.00، عند Mux " + mxText + " و Muy " + myText + " ك.ن.م والحديد " + steelText +
+                    " مم2. هذه الصفحة تحسب الحديد من الحمل المحوري والعزمتين، لكن المقطع لا يحمل العزمتين معاً، فلا " +
+                    "يصدر حديد ولا قدرة ولا كميات لهذا العمود. زد المقطع أو قلل العزمتين ثم أعد التصميم: لا يوجد في " +
+                    "التطبيق مسار يصمم المحورين معاً."
+            )
+        }
         
         codeNotes.add("ECP 203-2025 6-4: Design of Compression Members")
         codeNotes.add("Slab Connection: ${connectedSlab.displayName}")
@@ -719,7 +753,39 @@ class ECPAdvancedColumn : ColumnDesign {
      * @param m1EndKnM the end moment that goes into 6-39; this page passes M2 (single curvature, app assumption)
      * @param sideMm the section side in the plane of bending, which is t of 6-37a
      * @param effectiveLengthMm H0 for the direction being designed
+     */    /**
+     * A refusal: no steel, no capacity, no quantities and no biaxial verdict, carrying the text that says what the page
+     * cannot do for this column. One shape, so the two refusals above cannot drift apart.
      */
+    private fun refusedColumn(
+        columnType: ColumnType,
+        grossArea: Double,
+        slendernessRatio: Double,
+        isSlender: Boolean,
+        effectiveLength: Double,
+        text: String,
+        textAr: String
+    ): AdvancedColumnResult = AdvancedColumnResult(
+        columnType = columnType,
+        axialCapacity = 0.0,
+        momentCapacityX = 0.0,
+        momentCapacityY = 0.0,
+        slendernessRatio = slendernessRatio,
+        isSlender = isSlender,
+        effectiveLength = effectiveLength,
+        reinforcementResult = null,
+        inventoryAnalysis = null,
+        biaxialCheck = null,
+        punchingCheck = null,
+        warnings = emptyList(),
+        codeNotes = emptyList(),
+        steelWeightPerMeter = 0.0,
+        concreteVolumePerMeter = 0.0,
+        refusal = text,
+        refusalAr = textAr
+    )
+
+
     fun additionalMomentMethod(
         axialLoadKn: Double,
         firstOrderMomentKnM: Double,

@@ -72,6 +72,12 @@ data class ColumnUiState(
     val isLoading: Boolean = false,
     val isExporting: Boolean = false,
     val errors: List<String> = emptyList(),
+    /**
+     * Why the engine refused to design this column, or null. A refused column has no result at all: [result] stays
+     * null, so the drawing, PDF, save, BOQ and BBS paths that all start from it never see one. The screen prints this
+     * where the result card would be.
+     */
+    val columnRefusal: ColumnRefusal? = null,
     val validationReport: CalculationValidator.ValidationReport? = null,
     /** Outcome of the last Design attempt; the screen anchors each issue to its field. */
     val validation: com.civileg.app.domain.validation.ValidationResult? = null,
@@ -195,6 +201,7 @@ class ColumnViewModel @Inject constructor(
                 manualNumBars = newManualNumBars,
                 autoOptimize = if (shouldDisableAuto) false else state.autoOptimize,
                 result = if (invalidates) null else state.result,
+                columnRefusal = if (invalidates) null else state.columnRefusal,
                 validationReport = if (invalidates) null else state.validationReport,
                 snapshot = if (invalidates) null else state.snapshot
             )
@@ -405,6 +412,20 @@ class ColumnViewModel @Inject constructor(
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
                     inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal
                 )
+
+                // A refused column carries no design at all. It stays out of the result, so the drawing, DXF, PDF, save,
+                // BOQ and BBS paths - which all start from the result - cannot see one. The screen prints the reason.
+                val refusal = res.refusal
+                if (refusal != null) {
+                    _uiState.update {
+                        it.copy(
+                            result = null, snapshot = null, validationReport = null, validation = null,
+                            errors = emptyList(), rebarFit = null, rebarChoiceNote = "",
+                            columnRefusal = ColumnRefusal(refusal, res.refusalAr ?: refusal)
+                        )
+                    }
+                    return@launch
+                }
                 
                 // Validate consistency & Dead Load (Axial logic)
                 val report = CalculationValidator.validateColumn(res)
@@ -414,6 +435,7 @@ class ColumnViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         result = res, validationReport = report.copy(warnings = combinedWarnings), errors = emptyList(), validation = null,
+                        columnRefusal = null,
                         autoOptimize = if (mode == RebarMode.CURRENT) it.autoOptimize else false,
                         preferredDiameter = if (mode == RebarMode.CURRENT) it.preferredDiameter else useDia.toString(),
                         manualNumBars = if (mode == RebarMode.CURRENT) it.manualNumBars else useBars.toString(),
@@ -815,3 +837,9 @@ class ColumnViewModel @Inject constructor(
         else fresh.copy(loadCombination = offered.first())
     }
 }
+
+/**
+ * Why the column page refused to design a column, in both languages. A refusal is not a warning: the page issues no
+ * steel, no capacity and no quantities for that column, so this is the only thing there is to print.
+ */
+data class ColumnRefusal(val reasonEn: String, val reasonAr: String)

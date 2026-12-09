@@ -1095,11 +1095,21 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         )
     }
     item { CalculateButton(onCalculate) }
+    val refused = result?.refusal
+    if (refused != null) {
+        item {
+            ResultCard("Column not designed / ⁦العمود لم يُصمَّم⁩") {
+                ResultRow("Reason", refused)
+                ResultRow("⁦السبب⁩", result?.refusalAr ?: refused)
+            }
+        }
+        return
+    }
     result?.let { r ->
         item {
             ResultCard("\u2066Status / \u2067الحالة\u2069\u2069") {
                 ResultRow("Overall", "\u2066PRELIMINARY - NOT FULLY CHECKED / \u2067نتيجة أولية: لم يكتمل التحقق\u2069\u2069", bold = true)
-                ResultRow("Reinforcement check", if (r.reinforcementResult.isSafe) "\u2066Passes engine check / \u2067يجتاز فحص المحرك\u2069\u2069" else "\u2066Fails engine check / \u2067لا يجتاز فحص المحرك\u2069\u2069")
+                ResultRow("Reinforcement check", if ((r.reinforcementResult?.isSafe == true)) "\u2066Passes engine check / \u2067يجتاز فحص المحرك\u2069\u2069" else "\u2066Fails engine check / \u2067لا يجتاز فحص المحرك\u2069\u2069")
                 val secondOrderDelta = r.secondOrderDelta
                 if (secondOrderDelta != null || !r.secondOrderStable) {
                     ResultRow(
@@ -1136,10 +1146,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         }
         item {
             ResultCard("\u2066Reinforcement / \u2067التسليح\u2069\u2069") {
-                ResultRow("As required", "%.0f mm²".format(r.reinforcementResult.astRequired), bold = true)
-                ResultRow("As provided", "%.0f mm²".format(r.reinforcementResult.astProvided))
-                ResultRow("Bars", if (r.reinforcementResult.numberOfBars > 0) "${r.reinforcementResult.numberOfBars}Ø${r.reinforcementResult.barDiameter.toInt()}" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
-                ResultRow("Utilization", "%.2f".format(r.reinforcementResult.utilizationRatio))
+                ResultRow("As required", "%.0f mm²".format((r.reinforcementResult?.astRequired ?: 0.0)), bold = true)
+                ResultRow("As provided", "%.0f mm²".format((r.reinforcementResult?.astProvided ?: 0.0)))
+                ResultRow("Bars", if ((r.reinforcementResult?.numberOfBars ?: 0) > 0) "${(r.reinforcementResult?.numberOfBars ?: 0)}Ø${(r.reinforcementResult?.barDiameter ?: 0.0).toInt()}" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
+                ResultRow("Utilization", "%.2f".format((r.reinforcementResult?.utilizationRatio ?: 0.0)))
             }
         }
         r.punchingCheck?.let { p ->
