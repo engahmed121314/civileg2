@@ -440,6 +440,11 @@ private fun ribRows(rib: WaffleSlabDesign.RibDesignResult): List<Pair<String, St
         stringResource(R.string.wfs_util) to num(String.format("%.1f%%", rib.utilizationRatio * 100) +
             if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " " + stringResource(R.string.wfs_util_flexure_only)),
         stringResource(R.string.wfs_check) to when {
+            // State first, reason second: a reader scanning the card must be able to tell that no design was
+            // produced without reading the sentence. This is not a failure and it is not an unassessed check; it is
+            // the absence of a design.
+            !rib.assessed -> stringResource(R.string.wfs_no_rib_design) + " - " +
+                (rib.utilizationMarkerCheck ?: stringResource(R.string.wfs_not_calculated))
             notCalculated -> rib.utilizationMarkerCheck ?: stringResource(R.string.wfs_not_calculated)
             rib.isSafe -> stringResource(R.string.wfs_pass)
             else -> stringResource(R.string.wfs_fail)

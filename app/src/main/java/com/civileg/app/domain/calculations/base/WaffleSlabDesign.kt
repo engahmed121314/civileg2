@@ -156,6 +156,12 @@ interface WaffleSlabDesign {
         override val utilizationMarkerCheck: String? = null,
         /** Flexure alone, demand over capacity. Equal to [utilizationRatio] when shear was computed too. */
         val flexureUtilization: Double = utilizationRatio,
+        /**
+         * FALSE when the engine produced no rib design at all: the ACI and SBC waffle paths have no panel analysis,
+         * and a section WaffleRibCalc refused produced none either. Required rather than defaulted so every
+         * construction site states which it is.
+         */
+        val assessed: Boolean,
         /** Flexure alone, so a row named for flexure passes or fails on flexure and not on the shear gate. */
         val flexureIsSafe: Boolean = isSafe,
         /** Mu at the designed section, kN.m. NaN when the rib was not designed. */

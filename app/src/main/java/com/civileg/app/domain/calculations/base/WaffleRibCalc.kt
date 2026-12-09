@@ -194,7 +194,8 @@ object WaffleRibCalc {
                 !combinedUtil.isFinite() -> "the combined utilization is not a finite number"
                 else -> null
             },
-            flexureUtilization = flexUtil, flexureIsSafe = flexOk, momentKnM = mu, momentLimitKnM = maxM ?: Double.NaN
+            flexureUtilization = flexUtil, flexureIsSafe = flexOk, momentKnM = mu, momentLimitKnM = maxM ?: Double.NaN,
+            assessed = true
         )
     }
 
@@ -231,7 +232,10 @@ object WaffleRibCalc {
             flexureUtilization = Double.POSITIVE_INFINITY,
             flexureIsSafe = false,
             momentKnM = muKnM,
-            momentLimitKnM = maxMKnM ?: Double.NaN
+            momentLimitKnM = maxMKnM ?: Double.NaN,
+            // A refused section produced no design, so it reports no verdict: the card prints the state and the
+            // reason, never FAIL for a check that was refused rather than failed.
+            assessed = false
         )
     }
 

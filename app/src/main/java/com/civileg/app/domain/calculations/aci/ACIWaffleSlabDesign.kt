@@ -49,7 +49,8 @@ class ACIWaffleSlabDesign : WaffleSlabDesign {
             warnings = listOf(reason),
             shearDemandKn = Double.NaN,
             utilizationIsFailureMarker = true,
-            utilizationMarkerCheck = reason
+            utilizationMarkerCheck = reason,
+            assessed = false
         )
     }
 
