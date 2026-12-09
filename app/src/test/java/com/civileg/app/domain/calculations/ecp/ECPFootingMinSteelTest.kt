@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.base.FootingDirection
+import com.civileg.app.domain.entities.ReinforcementResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -78,5 +79,42 @@ class ECPFootingMinSteelTest {
         assertEquals(0.0015, ECPFooting.minFootingSteelRatio(25.0, 1000.0), 1e-12)
         // fcu=45 (floor capped at 0.18%), fy=1000: max(0.001509, 0.0011, 0.0018) = 0.0018
         assertEquals(0.0018, ECPFooting.minFootingSteelRatio(45.0, 1000.0), 1e-12)
+    }
+
+    // The requirement the card prints and the verdict compares is the governing one, As = max(As,flexure, As,min).
+    // It used to be the raw flexural demand: on this section the row printed a fraction of a mm2/m while the 900 mm2/m
+    // section floor is what sized the bars.
+    @Test fun reportedRequirementIsTheGoverningMinimum() {
+        val r = e.calculateFootingReinforcement(25.0, 360.0, 2000.0, 2000.0, 216.0, 0.001, FootingDirection.SHORT, 600.0)
+        assertEquals(900.0, r.astRequired, 1.0)
+        assertTrue(r.astProvided >= r.astRequired - 1e-6)
+        assertTrue(r.isSafe)
+    }
+
+    // Flexure still governs when it is the larger of the two: 80 kN.m/m on the same section needs over 1000 mm2/m
+    // (Mu / (fy/1.15 * z) with z < d = 216 gives at least 1183), so the row must report the flexural demand there.
+    @Test fun flexuralDemandStillGovernsWhenItIsLarger() {
+        val r = e.calculateFootingReinforcement(25.0, 360.0, 2000.0, 2000.0, 216.0, 80.0, FootingDirection.SHORT, 600.0)
+        assertTrue("flexure ${r.astRequired} mm2/m must exceed the 900 mm2/m minimum", r.astRequired > 1000.0)
+    }
+
+    // The one drawn layout serves both directions, so it must come from the direction whose governing requirement is
+    // larger. Literals from the ECP footing capture, whose inputs are fcu 37, fy 360, t 600, cover 50: the short
+    // direction, the lower bar layer at d = 600 - 50 - 8 = 542, requires 0.003801728 * 1000 * 542 = 2060.5 mm2/m; the
+    // long direction, the upper layer at d = 600 - 50 - 24 = 526, requires 1999.7. The mesh drawn there was 16 mm at
+    // 100 mm, 2010.6 mm2/m, the long direction's own selection applied to both.
+    @Test fun theDrawnLayoutComesFromTheDirectionWithTheGoverningRequirement() {
+        val short = ReinforcementResult(
+            astRequired = 2060.5, astProvided = 2544.7, barDiameter = 18.0, numberOfBars = 10,
+            tiesDiameter = 0.0, tiesSpacing = 0.0, isSafe = true, utilizationRatio = 0.81
+        )
+        val long = ReinforcementResult(
+            astRequired = 1999.7, astProvided = 2010.62, barDiameter = 16.0, numberOfBars = 10,
+            tiesDiameter = 0.0, tiesSpacing = 0.0, isSafe = true, utilizationRatio = 0.51
+        )
+        val chosen = ECPFooting.governingReinforcement(short, long)
+        assertEquals(18.0, chosen.barDiameter, 1e-9)
+        assertTrue("the drawn mesh must meet the short direction's 2060.5 mm2/m", chosen.astProvided >= 2060.5)
+        assertEquals(18.0, ECPFooting.governingReinforcement(long, short).barDiameter, 1e-9)
     }
 }

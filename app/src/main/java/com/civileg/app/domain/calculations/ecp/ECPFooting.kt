@@ -31,6 +31,18 @@ class ECPFooting : FootingDesign {
         // μmin = max(0.225√fcu/fy, 1.1/fy, floor) — floors: 0.25% mild (fy≤280), 0.15% fcu≤30 / 0.18% fcu≥40 high-grade (linear between)
         fun minFootingSteelRatio(fcu: Double, fy: Double): Double =
             maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, ECPBeam.muMinFloor(fcu, fy))
+
+        /**
+         * The layout drawn for both directions: the direction whose governing requirement is larger. The short
+         * direction is the lower bar layer at d = t - cover - db/2, so its Eq 4-9 minimum is the larger of the two.
+         * Choosing by the flexural demand instead drew a mesh below the short direction's minimum (ECP capture:
+         * 16 mm at 100 mm, 2010.6 mm2/m, against 2060.5 in the short direction).
+         */
+        internal fun governingReinforcement(
+            shortDirection: ReinforcementResult,
+            longDirection: ReinforcementResult
+        ): ReinforcementResult =
+            if (shortDirection.astRequired >= longDirection.astRequired) shortDirection else longDirection
         // أقل سماكة للقواعد ECP 203
         private const val MIN_THICKNESS = 300.0 // mm (ECP 203-2025 6-7-1 item 5, printed; pile caps 400 mm)
     }
@@ -232,7 +244,7 @@ class ECPFooting : FootingDesign {
         }
 
         // 14. التسليح الرئيسي = الأكبر
-        val mainReinf = if (reinfX.astRequired >= reinfY.astRequired) reinfX else reinfY
+        val mainReinf = governingReinforcement(reinfX, reinfY)
 
         codeNotes.add("ECP 203: Isolated Footing Design")
         codeNotes.add(CodeReference.ECP.FOOTING_BEARING)
@@ -413,13 +425,19 @@ class ECPFooting : FootingDesign {
             warnings.add(String.format("نسبة التسليح %.1f%% تتجاوز الحد الأقصى", rho * 100))
         }
 
-        val utilization = asRequired / asProvided
+        // The requirement this result reports, and the verdict below compares, is the governing one:
+        // As = max(As,flexure, As,min), the shape the SBC and ACI footing engines already use (SBCFooting:
+        // asRequired = max(asFlexure, asMinGross); ACIFooting: asRequired = max(rhoCapped * b * d, asMin)). It used to be
+        // the raw flexural demand, so a footing whose steel is minimum-governed printed that minimum in no row at all
+        // and read green while the drawing sheet reported the same mesh below it (ECP capture: row limit 1019.69 mm2/m,
+        // minimum 2060.5, provided 2010.6).
+        val utilization = asFinal / asProvided
         codeNotes.add(String.format("%s: %d dia %d @ %dmm", 
             direction.name, actualBars, barDiameter.toInt(), finalSpacing.toInt()
         ))
 
         return ReinforcementResult(
-            astRequired = asRequired,
+            astRequired = asFinal,
             astProvided = asProvided,
             barDiameter = barDiameter,
             numberOfBars = actualBars,
