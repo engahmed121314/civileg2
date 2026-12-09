@@ -3829,7 +3829,7 @@
     <!-- Safety card: a check that did not run states its reason (what is missing or which clause could not be read), never a bare verdict. -->
     <string name="check_did_not_run">Did not run:</string>
     <string name="seismic_not_assessed">Not assessed by this page</string>
-    <string name="check_not_assessed">Not assessed</string>
+    <string name="check_not_assessed">Not calculated</string>
     <string name="check_no_reason">no reason is recorded for this check, and no clause of the selected code is cited for it</string>
     <!-- Quantities page: the imported price table and the priced estimate -->
     <string name="boqws_import_price">Import price table</string>
