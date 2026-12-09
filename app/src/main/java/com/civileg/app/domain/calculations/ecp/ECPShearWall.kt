@@ -220,9 +220,13 @@ class ECPShearWall : ShearWallDesign {
             // No slenderness row: no second-order rule for an ordinary wall is held, so none is claimed.
             // A grade with no column in the tables takes the 240 column, which is the larger of the two and
             // therefore the conservative one; the note names the column the layout used.
+            // 6-5-2-2-1's Ac,req floor is a statement about this page, not about the grade: the page does not compute
+            // Ac,req, so the floor is not applied, and that is true of every ordinary wall. It was nested inside the
+            // grade band below, so it printed only for a grade that borrows the 240 column and said nothing on the
+            // fy 400 wall most pages hold. The band's own note stays where it belongs, inside the band.
+            codeNotes.add("6-5-2-2-1 also sets a floor of 0.50 % of the concrete area required by design (Ac,req); this page does not compute Ac,req, so that floor is not applied here.")
             if (input.fy != 240.0 && input.fy < 350.0) {
-                codeNotes.add("6-5-2-2-1 also sets a floor of 0.50 % of the concrete area required by design (Ac,req); this page does not compute Ac,req, so that floor is not applied here.")
-            codeNotes.add("Vertical steel minimum (Table 6-14): fy = %.0f MPa takes the 240 column, %.2f %% tension-side steel in bending".format(input.fy, tensionSideRatio(input) * 100.0))
+                codeNotes.add("Vertical steel minimum (Table 6-14): fy = %.0f MPa takes the 240 column, %.2f %% tension-side steel in bending".format(input.fy, tensionSideRatio(input) * 100.0))
             }
             if (input.fyv != 240.0 && input.fyv < 350.0) {
                 codeNotes.add("Horizontal steel minimum (6-5-2-2-2): fyv = %.0f MPa takes the 240 column, %.2f %% of the section".format(input.fyv, minHorizontalRatio(input) * 100.0))
