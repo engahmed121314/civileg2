@@ -331,7 +331,6 @@ object BeamDesignEngine {
             deflectionSpanRatio = deflResult.ratioDesc,
             basicSpanDepthRatio = deflResult.basicRatio, modifiedSpanDepthRatio = deflResult.modifiedRatio,
             crackWidthCalculated = crackResult.calculated, crackWidthAllowable = crackResult.allowable,
-            crackIsSafe = crackResult.calculated <= crackResult.allowable,
             averageStrain = crackResult.avgStrain, surfaceStrain = crackResult.surfaceStrain,
             effectiveModularRatio = alphaE, neutralAxisRatio = if (d > 0) flexureResult.neutralAxisDepth / d else 0.0,
             developmentLengthRequired = devResult.required, developmentLengthProvided = devResult.provided,
