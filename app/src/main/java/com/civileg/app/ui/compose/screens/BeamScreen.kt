@@ -227,6 +227,10 @@ fun BeamScreen(
                     // on the page. 15 to 80 MPa and 200 to 700 MPa are BeamDesignEngine's own InputGuard
                     // ranges, quoted here rather than invented; the field still lets a wrong number be typed,
                     // the form refuses it on submit, and the engine refuses it again.
+                    //
+                    // fcu steps by 5 because the concrete grades sit on that ladder. fy does not step: the
+                    // grades in use are 240, 360, 400, 420 and 500, no single increment reaches them, and a
+                    // step that lands on none of them would be a number to defend rather than a convenience.
                     BoundedInputField(
                         value = fcu,
                         label = stringResource(R.string.beam_fcu_mpa),
@@ -243,7 +247,6 @@ fun BeamScreen(
                         label = stringResource(R.string.beam_fy_mpa),
                         min = 200.0,
                         max = 700.0,
-                        step = 20.0,
                         unit = "",
                         onValueChange = { fy = it; touch("fy") },
                         modifier = Modifier.weight(1f),

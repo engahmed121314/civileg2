@@ -34,18 +34,22 @@ import java.util.Locale
 fun BoundedInputField(
     value: String,
     label: String,
-    min: Double,
     max: Double,
-    step: Double,
     unit: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
+    min: Double? = null,
+    step: Double? = null,
     isInteger: Boolean = false,
     issue: String? = null
 ) {
     val parsed = value.trim().toDoubleOrNull()
-    val outside = parsed != null && (parsed < min || parsed > max)
-    val boundText = "${fmt(min)} – ${fmt(max)} $unit".trim()
+    val below = min != null && parsed != null && parsed < min
+    val outside = parsed != null && (below || parsed > max)
+    // A floor that does not exist in the engine is not printed as if it did: with no [min] the line
+    // reads as a ceiling only, and no minus button appears to walk down to a number nobody sourced.
+    val boundText = if (min == null) "≤ ${fmt(max)} $unit".trim()
+                    else "${fmt(min)} – ${fmt(max)} $unit".trim()
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -58,11 +62,17 @@ fun BoundedInputField(
                 textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp),
                 modifier = Modifier.weight(1f)
             )
-            StepButton(text = "-", enabled = parsed == null || parsed > min) {
-                onValueChange(fmt(stepFrom(parsed, min, max, -step, isInteger)))
+            // No step, no buttons: a stepper is a claim that the values between two numbers mean
+            // something. Where no table or grade list backs one, the field is typed and that is all.
+            if (step != null && min != null) {
+                StepButton(text = "-", enabled = parsed == null || parsed > min) {
+                    onValueChange(fmt(stepFrom(parsed, min, max, -step, isInteger)))
+                }
             }
-            StepButton(text = "+", enabled = parsed == null || parsed < max) {
-                onValueChange(fmt(stepFrom(parsed, min, max, step, isInteger)))
+            if (step != null) {
+                StepButton(text = "+", enabled = parsed == null || parsed < max) {
+                    onValueChange(fmt(stepFrom(parsed, min, max, step, isInteger)))
+                }
             }
         }
         AppText(
