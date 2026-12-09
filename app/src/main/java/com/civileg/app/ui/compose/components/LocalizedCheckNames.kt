@@ -158,8 +158,16 @@ internal fun checkReasonTranslation(reason: String): Pair<Int, String>? {
  * over with the engine's English; CheckRowReasonTranslationTest is what makes the gap visible. On an English screen
  * the engine's sentence is already the right language and is shown as written.
  */
+/**
+ * True when the engine already wrote this reason in Arabic. The engines build their sentences with `fsT`, which
+ * follows the device locale, so an Arabic build hands the card an Arabic reason - a sentence that has no entry in the
+ * map and needs none. Without this, the map's miss rule would blank a reason that is already the right language.
+ */
+internal fun reasonAlreadyArabic(reason: String): Boolean = reason.any { it in '\u0600'..'\u06FF' }
+
 @Composable
 fun localizedCheckReason(reason: String): String {
+    if (reasonAlreadyArabic(reason)) return reason
     val translation = checkReasonTranslation(reason)
     if (translation != null) {
         val suffix = translation.second
