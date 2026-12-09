@@ -93,4 +93,19 @@ class ECPAdvancedSlabStripDeflectionTest {
         val r = engine.designSlab(SlabType.OneWay(200.0, 6.0, 1.0, EdgeCondition.CONTINUOUS), 30.0, 420.0, 4.0, 2.0, null, LoadCombination.DEAD_LIVE, declarations)
         assertNull(r.deflectionCheck)
     }
+
+    @Test
+    fun aDeclinedCheckCarriesItsReasonOnTheResultSoThePageCanPrintIt() {
+        // The reason a check declined has to reach the page on the result, not only inside the merged notes list:
+        // a page that reads only codeNotes cannot tell a declined deflection from a member that needed none.
+        val partial = declarations.copy(attachedElements = EcpStripServiceability.AttachedElements.SENSITIVE)
+        val declined = oneWay(partial)
+        assertNull("the engine declines this check", declined.deflectionCheck)
+        assertTrue("nothing for the page to print without this", declined.deflectionNotes.isNotEmpty())
+        assertTrue(declined.deflectionNotes.joinToString(" "),
+            declined.deflectionNotes.joinToString(" ").contains("finishes installation time"))
+        // Switched off, or computed: the field stays empty, so the page draws no refusal card.
+        assertTrue(oneWay(null).deflectionNotes.isEmpty())
+        assertTrue(oneWay(declarations).deflectionNotes.isEmpty())
+    }
 }

@@ -240,7 +240,11 @@ data class AdvancedSlabResult(
     val punchingOutsideDropCheck: PunchingShearCheckResult? = null,
     /** True when [concreteVolume] and [formworkArea] are per metre of width: a strip page whose inputs are a span
      *  and a section, with no panel width entered. Every label must then say "/m of width". */
-    val perMetreOfWidth: Boolean = false
+    val perMetreOfWidth: Boolean = false,
+    /** The deflection check's own sentences when it produced no check: the reason it declined, in English and in
+     *  Arabic, or empty when the check ran or was never switched on. The page prints these where the deflection card
+     *  would stand, so a declined check is visible without scrolling to the notes card. */
+    val deflectionNotes: List<String> = emptyList()
 ) : Parcelable
 
 @Parcelize

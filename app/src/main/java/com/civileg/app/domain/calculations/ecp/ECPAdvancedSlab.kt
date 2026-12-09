@@ -128,7 +128,8 @@ class ECPAdvancedSlab {
             inventoryAnalysis = inventoryAnalysis,
             postTensionCalculations = postTensionCalc,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            deflectionNotes = deflection.notes
         )
     }
     
