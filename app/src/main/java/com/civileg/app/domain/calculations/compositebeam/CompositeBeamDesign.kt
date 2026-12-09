@@ -192,6 +192,7 @@ object CompositeBeamDesign {
         // 1.4D + 1.7L; the reduced 1.2D + 1.6L of footnote [1] needs a special inspection professional approved by the
         // authority having jurisdiction, which this app records nothing about, so SBC does not share ACI's pair.
         // This line held its own copy with SBC on ACI's pair, so an SBC composite beam was designed light.
+        // The reduced factors of footnote [1] are deliberately not offered: the app cannot establish the approval that footnote requires.
         val gravity = CodeProvisions.forCode(designCodeOf(input.code))
         return gravity.loadFactorDead * dead + gravity.loadFactorLive * live
     }
