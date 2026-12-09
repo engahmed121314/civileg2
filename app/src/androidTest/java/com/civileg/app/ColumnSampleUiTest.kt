@@ -1,9 +1,8 @@
 package com.civileg.app
 
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.core.os.LocaleListCompat
+import com.civileg.app.utils.LocaleHelper
 import org.junit.Rule
 import org.junit.Test
 
@@ -52,11 +51,14 @@ class ColumnSampleUiTest {
 
     @Test fun columnOwnerCases() {
         // The expectations below are English: an engine note is printed in English and the clause note is
-        // localized, so a device that came up in Arabic would render "المعادلة 4-12-a" and this test would
-        // report a failure about the device rather than about the page. Pin the language, as the flat slab
-        // sample does for its own Arabic case, and put it back when the case is done.
-        rule.runOnUiThread { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("en")) }
-        rule.activityRule.scenario.recreate(); rule.waitForIdle()
+        // localized, so a device that came up in Arabic would render the clause note in Arabic and this test would
+        // report a failure about the device rather than about the page. Pin the language through the app's own
+        // switch, which is what SettingsScreen calls: it writes the key the page reads for its own labels and it
+        // re-derives the activity's resources in attachBaseContext. AppCompatDelegate cannot do that here, because
+        // MainActivity wraps its base context with LocaleHelper and the stored language wins.
+        val languageBefore = LocaleHelper.getLocale(rule.activity)
+        rule.runOnUiThread { LocaleHelper.setLocale(rule.activity, "en"); rule.activity.recreate() }
+        rule.waitForIdle()
         k.open("home_column_biaxial")
         k.step("1-ecp-default") {
             k.tapClickable(k.L("Egyptian Code (ECP)"))
@@ -117,8 +119,8 @@ class ColumnSampleUiTest {
             k.expect("6", "Eq 4-12-a covers", "no axial capacity is derived")
             k.expectAbsent("6", "axial load needs As", "NOT ASSESSED")
         }
-        rule.runOnUiThread { AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList()) }
-        rule.activityRule.scenario.recreate(); rule.waitForIdle()
+        rule.runOnUiThread { LocaleHelper.setLocale(rule.activity, languageBefore); rule.activity.recreate() }
+        rule.waitForIdle()
         k.finish()
     }
 }

@@ -554,7 +554,10 @@ class ColumnViewModel @Inject constructor(
     fun buildDxfDrawing(context: Context, part: Int = 0): com.civileg.app.utils.DxfDrawable? {
         if (_uiState.value.resultIsStale) return null
         val res = _uiState.value.result ?: return null
-        val cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(res.code)
+        // The section on the sheet is the section the design built: the cover it used, not the flat default for the
+        // code. The card and the PDF print that cover with the table and row that decided it, and the sheet drawing
+        // the same section is built from the same number.
+        val cover = res.effectiveCoverMm
         val snap = _uiState.value.snapshot
         // An inclined member is drawn at its angle. The elevation comes from the design's own numbers through
         // InclinedColumnElevation and reaches every output through the same scene, so the sheet, the DXF and the PDF cannot
