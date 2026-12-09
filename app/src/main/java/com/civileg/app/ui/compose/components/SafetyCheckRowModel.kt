@@ -139,3 +139,17 @@ fun SafetyCheckItem.cardRow(): CheckCardRow =
             percent = unit.isBlank()
         )
     }
+
+/**
+ * A row for a check that ran, from a page whose own check type carries no third state yet. The page passes the
+ * numbers, the model formats them: a page still never writes a pair itself.
+ */
+fun ranRow(
+    name: String,
+    value: Double,
+    limit: Double,
+    unit: String,
+    isSafe: Boolean,
+    informational: Boolean = false,
+    percent: Boolean = false
+): CheckCardRow = CheckCardRow.Ran(name, value, limit, unit, isSafe, informational, percent)
