@@ -785,11 +785,7 @@ private fun RebarQCTab(
                     AppText(stringResource(R.string.qc_check_results), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
                     checks.forEach { check ->
-                        SafetyCheckRow(
-                            label = check.name,
-                            isSafe = check.passed,
-                            detail = "\u2066${"%.2f".format(check.calculated)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069"
-                        )
+                        SafetyCheckRow(check.cardRow())
                     }
                 }
             }
@@ -986,11 +982,7 @@ private fun SteelStructureQCTab(
                     AppText(stringResource(R.string.qc_check_results), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
                     checks.forEach { check ->
-                        SafetyCheckRow(
-                            label = check.name,
-                            isSafe = check.passed,
-                            detail = "\u2066${"%.2f".format(check.calculated)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069"
-                        )
+                        SafetyCheckRow(check.cardRow())
                     }
                 }
             }
@@ -1527,11 +1519,7 @@ private fun BuildingsQCTab(
                     AppText(stringResource(R.string.qc_check_results), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
                     checks.forEach { check ->
-                        SafetyCheckRow(
-                            label = check.name,
-                            isSafe = check.passed,
-                            detail = "\u2066${"%.2f".format(check.calculated)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069"
-                        )
+                        SafetyCheckRow(check.cardRow())
                     }
                 }
             }

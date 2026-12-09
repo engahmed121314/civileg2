@@ -554,33 +554,57 @@ object DesignSystem {
 // ============================================================================
 
 /**
- * Professional check row showing safety verification with icon.
+ * Professional check row showing safety verification with a mark: pass, fail, informational, or a check that did not
+ * run. The row is a [CheckCardRow], so a check the engine could not form has no numbers to print here either; it
+ * prints its reason and never a verdict.
  */
 @Composable
-fun SafetyCheckRow(
-    label: String,
-    isSafe: Boolean,
-    detail: String = "",
-    modifier: Modifier = Modifier
-) {
+fun SafetyCheckRow(row: CheckCardRow, modifier: Modifier = Modifier) {
+    val accent = when (row) {
+        is CheckCardRow.Ran -> when {
+            row.informational -> Color(0xFF546E7A)
+            row.isSafe -> Color(0xFF2E7D32)
+            else -> Color(0xFFE53935)
+        }
+        is CheckCardRow.RanVerdict -> if (row.isSafe) Color(0xFF2E7D32) else Color(0xFFE53935)
+        is CheckCardRow.DidNotRun -> Color(0xFFF57C00)
+    }
+    val mark = when (row) {
+        is CheckCardRow.Ran -> when {
+            row.informational -> "i"
+            row.isSafe -> "\u2713"
+            else -> "\u2717"
+        }
+        is CheckCardRow.RanVerdict -> if (row.isSafe) "\u2713" else "\u2717"
+        is CheckCardRow.DidNotRun -> "\u2013"
+    }
+    val didNotRunLabel = stringResource(R.string.check_did_not_run)
+    val label = localizedCheckName(row.name)
+    val detail = when (row) {
+        // A reason the app has no Arabic for prints no sentence at all, exactly as the card does it.
+        is CheckCardRow.DidNotRun -> localizedCheckReason(row.reason).let {
+            if (it.isBlank()) didNotRunLabel.trimEnd() else "$didNotRunLabel $it"
+        }
+        else -> row.numbersText()
+    }
     com.civileg.app.ui.components.ContentDirection(label) {
     Row(
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 3.dp)
     ) {
-        Icon(
-            if (isSafe) Icons.Default.Verified else Icons.Default.Dangerous,
-            contentDescription = null,
-            tint = if (isSafe) Color(0xFF2E7D32) else Color(0xFFE53935),
-            modifier = Modifier.size(18.dp)
-        )
+        AppText(mark, color = accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         Spacer(modifier = Modifier.width(8.dp))
-        AppText(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        if (detail.isNotEmpty()) {
-            AppText(detail, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                color = if (isSafe) Color(0xFF2E7D32) else Color(0xFFE53935))
+        Column(modifier = Modifier.weight(1f)) {
+            AppText(label, fontSize = 13.sp)
+            if (detail.isNotBlank()) {
+                AppText(
+                    detail, fontSize = 12.sp,
+                    fontWeight = if (row is CheckCardRow.DidNotRun) FontWeight.Normal else FontWeight.Bold,
+                    color = if (row is CheckCardRow.DidNotRun) accent else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
