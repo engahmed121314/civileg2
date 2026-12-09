@@ -23,8 +23,6 @@ import com.civileg.app.domain.calculations.base.SeismicZone
 import com.civileg.app.domain.calculations.base.SoilType
 import com.civileg.app.domain.calculations.base.SeismicDesign
 import com.civileg.app.domain.entities.LoadCombination
-import com.civileg.app.domain.ShearWallInput
-import com.civileg.app.domain.ShearWallResult
 import com.civileg.app.domain.FlatSlabInput
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PileInput
@@ -4114,83 +4112,6 @@ class CalculatorEngine @Inject constructor(
     //  These functions connect the UI layer to the CalculationFactory
     //  routing that was already in place but never bridged.
     // ══════════════════════════════════════════════════════════════
-
-    /**
-     * Shear Wall Design — delegates to code-specific engine via CalculationFactory.
-     * Covers: flexural design, shear design, boundary elements, coupling beams, slenderness.
-     */
-    fun designShearWall(input: ShearWallInput, code: DesignCode = DesignCode.ECP): ShearWallResult {
-        InputGuard.positive("wallLength", input.wallLength)
-        InputGuard.positive("wallThickness", input.wallThickness)
-        InputGuard.positive("wallHeight", input.wallHeight)
-        InputGuard.positive("fcu", input.fcu)
-        InputGuard.positive("fy", input.fy)
-
-        val domainCode = code
-        val engine = CalculationFactory.getShearWallDesign(domainCode)
-        val res = engine.designWall(input)
-        return res.copy(calculationSteps = shearWallSteps(input, res, code))
-    }
-
-    private fun shearWallSteps(
-        input: ShearWallInput,
-        res: ShearWallResult,
-        code: DesignCode
-    ): List<CalculationStep> {
-        val ref = codeNoteRef(code)
-        return listOf(
-            CalculationStep(
-                stepNumber = 1, title = "Slenderness",
-                formula = "λ = hw / lw",
-                formulaWithValues = "λ = ${"%.2f".format(res.slendernessRatio)} vs limit",
-                result = if (res.slendernessOk) "OK" else "Slender — stability check required",
-                unit = "", codeReference = ref, isPass = res.slendernessOk,
-                status = if (res.slendernessOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            ),
-            CalculationStep(
-                stepNumber = 2, title = "Flexural Demand",
-                formula = "Mu ≤ φMn",
-                formulaWithValues = "Mu = ${"%.1f".format(input.bendingMoment)} kN·m vs φMn = ${"%.1f".format(res.momentCapacity)} kN·m",
-                result = if (res.flexuralOk) "OK" else "Increase reinforcement", unit = "kN·m",
-                codeReference = ref, isPass = res.flexuralOk,
-                status = if (res.flexuralOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            ),
-            CalculationStep(
-                stepNumber = 3, title = "Vertical Reinforcement",
-                formula = "As = M / (0.87fy·j·d)",
-                formulaWithValues = "As = ${"%.0f".format(res.verticalReinforcement.requiredArea)} mm² → ${res.verticalReinforcement.barString}",
-                result = res.verticalReinforcement.barString, unit = "mm²",
-                codeReference = ref
-            ),
-            CalculationStep(
-                stepNumber = 4, title = "Shear Demand",
-                formula = "Vu ≤ Vc + Vs",
-                formulaWithValues = "Vu = ${"%.1f".format(input.shearForce)} kN vs Vn = ${"%.1f".format(res.shearCapacity)} kN",
-                result = if (res.shearOk) "OK" else "Increase horizontal steel", unit = "kN",
-                codeReference = ref, isPass = res.shearOk,
-                status = if (res.shearOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            ),
-            CalculationStep(
-                stepNumber = 5, title = "Horizontal Reinforcement",
-                formula = "Ash = Vs·s / (fy·d)",
-                formulaWithValues = "Ash = ${"%.0f".format(res.horizontalReinforcement.requiredArea)} mm² → ${res.horizontalReinforcement.barString}",
-                result = res.horizontalReinforcement.barString, unit = "mm²",
-                codeReference = ref
-            ),
-            CalculationStep(
-                stepNumber = 6, title = "Boundary Element",
-                formula = if (code == DesignCode.ACI) "" else "Compression strain / confinement demand",
-                formulaWithValues = if (code == DesignCode.ACI)
-                    "The boundary element was not designed: the special boundary element provisions of ACI 318 18.10.6.3 are not implemented in this version."
-                else "Type = ${res.boundaryElementType?.displayName ?: "not specified"}",
-                result = if (code == DesignCode.ACI) "" else if (res.isSafe) "SAFE" else "UNSAFE", unit = "",
-                codeReference = ref,
-                isPass = code != DesignCode.ACI && res.isSafe,
-                status = if (code == DesignCode.ACI) StepStatus.INFO
-                    else if (res.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            )
-        )
-    }
 
     /**
      * Pile Foundation Design — delegates to code-specific engine via CalculationFactory.
