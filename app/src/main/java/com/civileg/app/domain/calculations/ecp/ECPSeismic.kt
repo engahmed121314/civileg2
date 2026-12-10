@@ -228,16 +228,71 @@ class ECPSeismic(
             )
         }
         val (ar, en) = ECPStoreyDrift.basis(chain, tableR)
+        // Vtot من نفس التوزيع الذي تعرضه الصفحة، ثم معامل θ من معادلة 8-29 (بند 8-8-2-2)
+        val shears = distributeSeismicForces(
+            baseShear = base.baseShear,
+            floorWeights = floorWeightsKn,
+            floorHeights = levelHeightsM,
+            fundamentalPeriod = base.fundamentalPeriod.takeIf { it > 0.0 }
+        ).map { it.storyShear }
+        val withTheta = ECPStoreyDrift.stability(chain, floorWeightsKn, shears)
+
+        val notesAr = mutableListOf(ar)
+        val notesEn = mutableListOf(en)
+        val driftAr = mutableListOf<String>()
+        val driftEn = mutableListOf<String>()
+        val governingAr = mutableListOf<String>()
+        val governingEn = mutableListOf<String>()
+        if (withTheta == null) {
+            notesAr += "لم يُحسب معامل حساسية الإزاحة النسبية θ (بند 8-8-2-2): أوزان الأدوار أو قصها الممررة لا تصلح " +
+                "لتكوين Ptot وVtot، فلا θ ولا حكم على التأثيرات الثانوية هنا."
+            notesEn += "The P-Delta sensitivity coefficient theta (8-8-2-2) was not computed: the storey weights or " +
+                "shears passed in cannot form Ptot and Vtot, so there is no theta and no second-order verdict here."
+        } else {
+            val (thetaAr, thetaEn) = ECPStoreyDrift.thetaNote(withTheta)
+            notesAr += thetaAr
+            notesEn += thetaEn
+            val governing = ECPStoreyDrift.governingTheta(withTheta)
+            if (governing != null) {
+                when (ECPStoreyDrift.band(governing.theta)) {
+                    ECPStoreyDrift.ThetaBand.PDELTA_ANALYSIS, ECPStoreyDrift.ThetaBand.NOT_PERMITTED -> {
+                        driftAr += thetaAr
+                        driftEn += thetaEn
+                    }
+                    else -> Unit
+                }
+                if (ECPStoreyDrift.band(governing.theta) == ECPStoreyDrift.ThetaBand.NOT_PERMITTED) {
+                    governingAr += String.format(
+                        java.util.Locale.US,
+                        "معامل حساسية الإزاحة النسبية θ = %.3f في الدور %d يزيد على 0.30، وهو غير مسموح بالبند " +
+                            "8-8-2-2 فقرة 5، فالنظام لا يجتاز شرط الاستقرار الجانبي بهذا الحساب",
+                        governing.theta, governing.storey
+                    )
+                    governingEn += String.format(
+                        java.util.Locale.US,
+                        "The P-Delta sensitivity coefficient theta = %.3f at storey %d is above the 0.30 that " +
+                            "8-8-2-2 item 5 does not permit, so the system does not pass the lateral-stability " +
+                            "condition on this calculation",
+                        governing.theta, governing.storey
+                    )
+                }
+            }
+        }
         return base.copy(
-            storeyDrifts = chain.rows,
+            storeyDrifts = withTheta?.rows ?: chain.rows,
             maxStoryDrift = chain.maxDrMm,
             allowableDrift = 0.0,
             driftRatio = 0.0,
             driftIsSafe = false,
-            warnings = base.warnings + ar,
-            warningsEn = (base.warningsEn ?: emptyList()) + en
+            warnings = base.warnings + notesAr,
+            warningsEn = (base.warningsEn ?: emptyList()) + notesEn,
+            driftWarnings = base.driftWarnings + driftAr,
+            driftWarningsEn = (base.driftWarningsEn ?: emptyList()) + driftEn,
+            governingWarnings = base.governingWarnings + governingAr,
+            governingWarningsEn = (base.governingWarningsEn ?: emptyList()) + governingEn
         )
     }
+
     /** الطيف التصميمي Sd(T) بوحدات g — Eq. 8-13 (المذكرة). */
     private fun calculateSd(t: Double, ag: Double, i: Double, p: SoilParameters, r: Double): Double {
         val common = ag * i * p.s

@@ -191,4 +191,79 @@ class ECPStoreyDriftTest {
             result.warningsEn.orEmpty().any { it.contains("storey levels passed in cannot carry the chain") })
         assertTrue("and with the drift card", result.driftWarningsEn.orEmpty().isNotEmpty())
     }
+
+    // ═══════════════════════════════════════════════════════════════
+    // 4. The P-Delta coefficient of 8-8-2-2, Eq. 8-29
+    // ═══════════════════════════════════════════════════════════════
+
+    @Test
+    fun `stability_thetaIsPtotDrOverVtotH`() {
+        val chain = ECPStoreyDrift.chain(10.0, 10.0, 100.0, levels(3.0, 6.0, 9.0))!!
+        // Storey weights 100, 200, 300; shears from the bottom up 600, 500, 300.
+        val withTheta = ECPStoreyDrift.stability(chain, listOf(100.0, 200.0, 300.0), listOf(600.0, 500.0, 300.0))
+        assertNotNull(withTheta)
+        withTheta!!
+        // Ptot at the bottom storey is the whole 600, at the top storey only its own 300.
+        assertEquals(600.0, withTheta.rows[0].weightAboveKn, 1e-9)
+        assertEquals(300.0, withTheta.rows[2].weightAboveKn, 1e-9)
+        // dr is 10/3 mm per storey of 3 m, so theta = Ptot dr / (Vtot h) with h = 3000 mm.
+        assertEquals(600.0 * (10.0 / 3.0) / (600.0 * 3000.0), withTheta.rows[0].theta, 1e-12)
+        assertEquals(300.0 * (10.0 / 3.0) / (300.0 * 3000.0), withTheta.rows[2].theta, 1e-12)
+        // The drifts the chain produced are untouched by the stability pass.
+        assertEquals(chain.rows.map { it.drMm }, withTheta.rows.map { it.drMm })
+    }
+
+    @Test
+    fun `stability_refusesWeightsOrShearsItCannotUse`() {
+        val chain = ECPStoreyDrift.chain(10.0, 10.0, 100.0, levels(3.0, 6.0))!!
+        assertNull("one weight short", ECPStoreyDrift.stability(chain, listOf(100.0), listOf(500.0, 200.0)))
+        assertNull("a zero shear", ECPStoreyDrift.stability(chain, listOf(100.0, 200.0), listOf(500.0, 0.0)))
+        assertNull("a negative weight", ECPStoreyDrift.stability(chain, listOf(100.0, -200.0), listOf(500.0, 200.0)))
+    }
+
+    @Test
+    fun `band_readsTheFourCasesOfEightEightTwoTwo`() {
+        assertEquals(ECPStoreyDrift.ThetaBand.NEGLIGIBLE, ECPStoreyDrift.band(0.05))
+        // The print states theta <= 0.10 in item 2 and 0.10 <= theta <= 0.20 in item 3, so the two meet at 0.10.
+        // Item 2 is read as stated: at exactly 0.10 the second-order effects need not be considered.
+        assertEquals(ECPStoreyDrift.ThetaBand.NEGLIGIBLE, ECPStoreyDrift.band(0.10))
+        assertEquals(ECPStoreyDrift.ThetaBand.AMPLIFY, ECPStoreyDrift.band(0.1001))
+        assertEquals(ECPStoreyDrift.ThetaBand.AMPLIFY, ECPStoreyDrift.band(0.20))
+        assertEquals(ECPStoreyDrift.ThetaBand.PDELTA_ANALYSIS, ECPStoreyDrift.band(0.2001))
+        assertEquals(ECPStoreyDrift.ThetaBand.PDELTA_ANALYSIS, ECPStoreyDrift.band(0.30))
+        assertEquals(ECPStoreyDrift.ThetaBand.NOT_PERMITTED, ECPStoreyDrift.band(0.3001))
+    }
+
+    @Test
+    fun `thetaNote_amplifyCaseNamesTheFactorAndSaysItWasNotApplied`() {
+        // One storey carrying 10000 kN above it, dr 4 mm, Vtot 100 kN, h 3000 mm: theta = 0.1333, inside the
+        // 0.10 to 0.20 band where the code permits the 1/(1-theta) approximation.
+        val chain = ECPStoreyDrift.chain(4.0, 4.0, 1000.0, levels(3.0))!!
+        val withTheta = ECPStoreyDrift.stability(chain, listOf(10000.0), listOf(100.0))!!
+        assertEquals(0.1333, withTheta.rows[0].theta, 1e-3)
+        val (ar, en) = ECPStoreyDrift.thetaNote(withTheta)
+        assertTrue(ar.contains("1/(1-θ)"))
+        assertTrue(en.contains("1/(1-theta) = 1.154"))
+        assertTrue("it must say the forces were not amplified", en.contains("does not amplify the forces"))
+    }
+
+    @Test
+    fun `assessStoreyDrift_reportsThetaFromTheDistributionsOwnStoreyShears`() {
+        val engine = ECPSeismic(ct = 0.075, storeys = 5)
+        val raw = engine.calculateBaseShear(
+            totalWeight = 5000.0, seismicZone = SeismicZone.ZONE_3, soilType = SoilType.C,
+            importanceFactor = 1.0, responseModificationFactor = 5.0, buildingHeight = 15.0
+        )
+        val result = engine.assessStoreyDrift(raw, List(5) { 1000.0 }, List(5) { (it + 1) * 3.0 })
+        assertTrue("theta is filled on every storey", result.storeyDrifts.all { it.theta > 0.0 })
+        assertTrue("Vtot is the distribution's own storey shear",
+            result.storeyDrifts.all { it.shearKn > 0.0 })
+        // The bottom storey carries the whole weight and the whole base shear.
+        assertEquals(5000.0, result.storeyDrifts[0].weightAboveKn, 1e-9)
+        assertEquals(result.baseShear, result.storeyDrifts[0].shearKn, 1e-9)
+        assertTrue(
+            "the note must name the equation and the case it falls in",
+            result.warningsEn.orEmpty().any { it.contains("Eq. 8-29") && it.contains("theta") }
+        )
+    }
 }
