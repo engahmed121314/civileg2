@@ -60,14 +60,16 @@ class ECPTable614StateTest {
 
     @Test
     fun anAxialLoadWithNoEquilibriumDepthPrintsNoStateAndFails() {
-        // Pu 30000 kN is above the force at a = Lw (the block covers the whole depth and the model has no equilibrium
-        // depth). That is not "wholly in compression": no state is established, so no state row is selected and the
-        // check fails on the comparison the model can make.
-        val r = engine.designWall(wall(30000.0))
+        // Above the force at a = Lw the block covers the whole depth and the model has no equilibrium depth. That is
+        // not "wholly in compression": no state is established, so no state row is selected and the check fails on
+        // the comparison the model can make. The bound for this wall is 17446 kN with the distributed bars sized from
+        // the moment, which is why the case is entered at 40000 kN and not at 30000: at 30000 kN the searched bars
+        // carry the load, the section is genuinely wholly in compression and the state row prints.
+        val r = engine.designWall(wall(40000.0))
         assertTrue(r.safetyChecks.none { it.name.startsWith("Tension-side vertical steel") })
         assertTrue(r.codeNotes.none { it.startsWith("Table 6-14 row:") })
         val row = r.safetyChecks.single { it.name.startsWith("Axial load within what the block model carries") }
-        assertEquals(30000.0, row.value, 1e-9)
+        assertEquals(40000.0, row.value, 1e-9)
         assertTrue("the bound is a real number, not a placeholder", row.limit > 0.0 && !row.limit.isNaN())
         assertTrue(!row.isSafe)
         assertEquals(com.civileg.app.domain.ShearWallVerdict.FAIL, r.verdict)
