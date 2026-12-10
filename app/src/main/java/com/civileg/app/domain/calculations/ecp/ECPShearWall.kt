@@ -86,19 +86,16 @@ class ECPShearWall : ShearWallDesign {
         codeNotes.add(CodeReference.ECP.SW_SHEAR)
         // The section that gives the wall itself is 6-5 (الحوائط / Walls). 6-8 is the special requirements for
         // resisting earthquake loads and covers both the wall and the frame systems, so it is named only where a
-        // seismic requirement is actually being applied, never as the title of the design.
-        if (input.wallType == WallType.ORDINARY) {
-            codeNotes.add("ECP 203 §6-5: Walls")
-        } else {
-            codeNotes.add("ECP 203 §6-8: special requirements for resisting earthquake loads")
-        }
-        codeNotes.add("Wall Type: ${input.wallType.displayName}")
+        // seismic requirement is actually being applied, never as the title of the design. The code, the wall type
+        // and the two partial factors are the page's basis: they are held as a field on the result and printed from
+        // there, not written into the notes as prose.
+        val basisCode = if (input.wallType == WallType.ORDINARY) "ECP 203 §6-5: Walls"
+                        else "ECP 203 §6-8: special requirements for resisting earthquake loads"
         // A coupled wall is designed here as a wall. The beam that couples it is not designed on this page, and saying so
         // is the difference between a page that did less and a page that pretends it did not.
         if (input.wallType == WallType.COUPLED) {
             codeNotes.add("Coupling beam: not designed on this page (the wall itself is designed; the beam between the walls is not part of this page's output).")
         }
-        codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 
         // ── Effective section properties ───────────────────────────
         val Lw = input.wallLength
@@ -235,10 +232,10 @@ class ECPShearWall : ShearWallDesign {
             // fy 400 wall most pages hold. The band's own note stays where it belongs, inside the band.
             codeNotes.add("6-5-2-2-1 also sets a floor of 0.50 % of the concrete area required by design (Ac,req); this page does not compute Ac,req, so that floor is not applied here.")
             if (input.fy != 240.0 && input.fy < 350.0) {
-                codeNotes.add("Vertical steel minimum (Table 6-14): fy = %.0f MPa takes the 240 column, %.2f %% tension-side steel in bending".format(input.fy, tensionSideRatio(input) * 100.0))
+                codeNotes.add("Vertical steel minimum (Table 6-14): the entered grade takes the 240 column, %.2f %% tension-side steel in bending".format(tensionSideRatio(input) * 100.0))
             }
             if (input.fyv != 240.0 && input.fyv < 350.0) {
-                codeNotes.add("Horizontal steel minimum (6-5-2-2-2): fyv = %.0f MPa takes the 240 column, %.2f %% of the section".format(input.fyv, minHorizontalRatio(input) * 100.0))
+                codeNotes.add("Horizontal steel minimum (6-5-2-2-2): the entered grade takes the 240 column, %.2f %% of the section".format(minHorizontalRatio(input) * 100.0))
             }
             // Table 6-14 gives a minimum per stress state, and the section's own state selects the row. The all-tension row
             // cannot apply: Pu is entered as compression. Total steel is 0.40 % in both remaining rows (compression, and
@@ -344,6 +341,14 @@ class ECPShearWall : ShearWallDesign {
         val maxUtil = assessedRatios.maxOrNull() ?: Double.NaN
 
         return ShearWallResult(
+            basis = ShearWallBasis(
+                code = basisCode,
+                wallType = input.wallType,
+                gammaC = GAMMA_C,
+                gammaS = GAMMA_S,
+                fy = input.fy,
+                fyv = input.fyv
+            ),
             isSafe = overallSafe,
             utilizationRatio = maxUtil,
             flexuralOk = flexOk,
