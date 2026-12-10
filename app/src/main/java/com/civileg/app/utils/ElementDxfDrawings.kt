@@ -163,7 +163,13 @@ object ElementDxfDrawings {
                 ex.addPolyline(pts, "0_REBAR_BOTTOM", closed = false)
             }
         }
-        var x = coverMm
+        // The first stirrup sits at the cover, and that is a statement about this drawing rather than a designed
+        // position: the rule is BeamSteelTakeoff.FIRST_STIRRUP_FROM_FACE_MM clear of the support face, and with no
+        // support width the face is the axis, so the two collapse into one line. The maxOf keeps the run off the face
+        // if a cover tighter than the rule is ever passed; at this sheet's cover of 50 mm it is the cover, so no count
+        // moves. When the support width arrives this becomes face + FIRST_STIRRUP_FROM_FACE_MM.
+        val firstStirrupFromAxisMm = maxOf(coverMm, BeamSteelTakeoff.FIRST_STIRRUP_FROM_FACE_MM)
+        var x = firstStirrupFromAxisMm
         var nSt = 0
         while (x <= spanMm - coverMm) {
             ex.addLine2D(x, elevY + coverMm, x, elevY + depthMm - coverMm, "0_REBAR_STIRRUP")

@@ -57,6 +57,17 @@ object BeamSteelTakeoff {
         const val BOTTOM_CURTAILED = "6"
     }
 
+    /**
+     * The first stirrup's distance from the support FACE, mm: the 5 cm rule, a rule of the drawing rather than of the
+     * design. It is not a spacing and no count is derived from it.
+     *
+     * This app takes no support width, so on this drawing the support face and the support axis are the same line and
+     * the position collapses to the cover. When the support width arrives this stops being the cover and becomes a
+     * computed position - the face, which is the axis less half the width, plus this - and the elevation's stirrup run
+     * starts there instead of at the cover.
+     */
+    const val FIRST_STIRRUP_FROM_FACE_MM = 50.0
+
     /** The cover the beam sheet draws with. The takeoff weighs the drawn bar, so it uses the drawn cover. */
     const val SHEET_COVER_MM = 50.0
 
