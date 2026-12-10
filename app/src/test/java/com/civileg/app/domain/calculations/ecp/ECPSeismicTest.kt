@@ -299,6 +299,26 @@ class ECPSeismicTest {
     }
 
     @Test
+    fun `annexB1_heightLimit_isStatedAbove60mAndNoReplacementPeriodIsInvented`() {
+        // ECP 201 Annex 8-B Eq. B-1 is stated for structures up to 60.0 m. Above that the page says so; it does
+        // not substitute another period.
+        val tall = ECPSeismic(ct = 0.075, storeys = 25, meetsLimitedDuctilityDetailing = false)
+            .calculateBaseShear(25000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 75.0)
+        val tallNote = tall.governingWarningsEn.orEmpty().joinToString(" ")
+        assertTrue("names the limit", tallNote.contains("up to 60.0 m"))
+        assertTrue("names the height", tallNote.contains("H = 75.0 m"))
+        assertTrue("names the alternative routes", tallNote.contains("Rayleigh"))
+        assertFalse("no verdict", tallNote.contains("safe") || tallNote.contains("not allowed"))
+        // The period is still B-1 itself: no replacement was invented.
+        assertEquals(0.075 * Math.pow(75.0, 0.75), tall.fundamentalPeriod, 1e-9)
+
+        // At 60.0 m the note is absent: the limit is inclusive.
+        val atLimit = ECPSeismic(ct = 0.075, storeys = 20, meetsLimitedDuctilityDetailing = false)
+            .calculateBaseShear(20000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 60.0)
+        assertFalse(atLimit.governingWarningsEn.orEmpty().joinToString(" ").contains("up to 60.0 m"))
+    }
+
+    @Test
     fun `type2_usesItsOwnTableColumnAndCarriesTheType`() {
         // Table 8-3 Type (2), soil C: S = 1.15, TB = 0.20, TC = 0.60, TD = 2.00.
         // Same building as the Type (1) vector: T1 = 0.5716 s, between TB and TC, so

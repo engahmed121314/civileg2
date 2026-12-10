@@ -119,11 +119,15 @@ private fun zoneLabelForCode(code: SeismicCodeOption, zone: SeismicZone): String
     if (code == SeismicCodeOption.ECP_201) "${zone.displayName}  (ag = ${ecpZoneAg(zone)}g)"
     else zone.displayName
 
-/** Ct of T1 = Ct x H^0.75 by structural system (ECP 201; ECP 201-2012). */
+/**
+ * Ct of T1 = Ct x H^0.75, the three values ECP 201 Annex 8-B Eq. B-1 gives, in the code's own words: steel
+ * moment-resisting frames, reinforced concrete moment-resisting frames, and all other structures. A selector,
+ * not a typed field: the code tabulates these three and offers no others.
+ */
 private val ECP_CT_OPTIONS = listOf(
-    0.075 to "0.075 - RC moment frames",
-    0.050 to "0.050 - Shear walls / other systems",
-    0.085 to "0.085 - Steel moment frames"
+    0.075 to "0.075 - Reinforced concrete moment-resisting frames",
+    0.050 to "0.050 - All other structures",
+    0.085 to "0.085 - Steel moment-resisting frames"
 )
 
 // ─── Local result holder (bridges domain → UI) ─────────────────────────────

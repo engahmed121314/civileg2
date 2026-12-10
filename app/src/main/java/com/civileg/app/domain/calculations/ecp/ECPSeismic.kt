@@ -10,12 +10,14 @@ import kotlin.math.*
 /**
  * التصميم الزلزالي حسب الكود المصري للأحمال ECP 201-2012 — طريقة الحمل الاستاتيكي المكافئ.
  *
- * المصدر: مسح الكود نفسه (ECP 201-2012) للجدول 8-3، ومذكرات المحاضرة لبقية الجداول والمعادلات:
- *  - المناطق الزلزالية وعجلة الأرض ag (Table 8-1): المذكرة
+ * المصدر: مسح الكود نفسه (ECP 201-2012) للجداول 8-2(أ) و8-3 و8-9 والملحق (8-ب)، ومذكرات المحاضرة لما تبقى:
+ *  - المناطق الزلزالية وعجلة الأرض ag (ECP 201 Table 8-2(أ)، قُرئت 2026-12-10): الكود نفسه
  *  - فئات التربة A-E ومعاملات طيف النوع (1) S, TB, TC, TD (Table 8-3 من مسح الكود، قُرئت 2026-12-10):
  *    الكود نفسه
- *  - معامل الأهمية γI (فئات I..IV = 1.40/1.20/1.00/0.80): المذكرة
- *  - Fb = Sd(T1) × λ × W/g والدور T1 = Ct H^(3/4) وجدول Ct: المذكرة
+ *  - معامل الأهمية γI (فئات I..IV = 1.40/1.20/1.00/0.80، ECP 201 Table 8-9 في البند 8-7-6، قُرئت 2026-12-10):
+ *    الكود نفسه
+ *  - Fb = Sd(T1) × λ × W/g والدور T1 = Ct H^(3/4) ومعاملات Ct (ECP 201 Annex 8-B، Eq. B-1، قُرئت
+ *    2026-12-10): الكود نفسه
  *  - معامل التصحيح λ = 0.85 عند T1 ≤ 2TC وعدد الأدوار > 2 وإلا 1.00 (ECP 201 Eq. 8-16 وشرط λ)
  *  - توزيع القوى Fi = Fb × wiHi / ΣwiHi: المذكرة
  *  - حد الإزاحة الكلية المسموح H/500 إلى H/600 (اشتراطات الاستعمالية): المذكرة
@@ -24,14 +26,19 @@ import kotlin.math.*
  * ملاحظات النطاق:
  *  - فئات التربة في ECP 201 هي A إلى E: الجدول 8-3 يسرد الفئة E بمعاملاتها (S = 1.60، TB = 0.05،
  *    TC = 0.25، TD = 1.20 في طيف النوع 1). النوع (1) لكل مناطق الجمهورية والنوع (2) للساحل (بند 8-4-2-1).
- *  - Ct يُمرَّر من الشاشة حسب النظام الإنشائي (0.075 إطارات خرسانية، 0.050 حوائط قص وأنظمة أخرى،
- *    0.085 إطارات فولاذية) — المذكرة.
+ *  - Ct يُمرَّر من الشاشة حسب النظام الإنشائي بثلاث قيم الكود نفسها (الملحق 8-ب، Eq. B-1): 0.085 إطارات
+ *    فولاذية مقاومة للعزوم، 0.075 إطارات خرسانية مقاومة للعزوم، 0.050 لكل المنشآت الأخرى. والمعادلة B-1
+ *    مقررة للمنشآت حتى ارتفاع 60.0 م، وما فوق ذلك يُذكر في النتيجة ولا تُخترع فترة بديلة.
  *  - الإزاحة المقدرة هي إزاحة القمة من الطيف التصميمي بنموذج المذبذب المكافئ (تقدير إرشادي فقط، وليس تحققاً من الانحراف الطابقي لإطار متعدد الأدوار) (نفس نموذج
  *    الطريقة الاستاتيكية المكافئة): Δ = Sd(T1) × g × (T1/2π)². لا يوجد ضرب إضافي في R لأن
  *    الطيف التصميمي Sd يتضمن الاختزال بـ R أصلاً. الحد هو H/500 (الطرف المحافظ من H/500→H/600).
  */
 class ECPSeismic(
-    /** Ct of T1 = Ct × H^0.75 by structural system (ECP 201-2012). Default: RC moment frames. */
+    /**
+     * Ct of T1 = Ct H^0.75 by structural system (ECP 201 Annex 8-B, Eq. B-1): 0.085 steel moment-resisting
+     * frames, 0.075 reinforced concrete moment-resisting frames, 0.050 all other structures. Default: RC frames.
+     * Method B-1 is stated for structures up to 60.0 m in height; above that the result carries a note.
+     */
     private val ct: Double = 0.075,
     /**
      * Number of storeys above foundation. lambda = 0.85 applies only for T1 < 2TC AND more than
@@ -195,6 +202,21 @@ class ECPSeismic(
                 "drift check (ECP 201 Eqs. 8-30 and 8-31) needs storey-top and storey-bottom displacements from a structural " +
                 "analysis; it is not assessed here and no drift limit is applied."
         )
+
+        // Annex (8-B) method B-1, T1 = Ct H^0.75, is stated for structures up to 60.0 m. Above that height the code
+        // offers Rayleigh (Eq. B-2) or an analysis, and this page applies B-1 at any height. The limit is stated
+        // rather than left silent, and no replacement period is invented here.
+        if (h > 60.0) {
+            governing += Warn(
+                "طريقة الملحق (8-ب) B-1 (T1 = Ct H^(3/4)) مقررة للمنشآت حتى ارتفاع 60.0 متر؛ وهذا المنشأ ارتفاعه " +
+                    "H = ${"%.1f".format(h)} متر، أي أن T1 هنا مأخوذ من طريقة خارج نطاقها المقرر. والملحق يعطي بديلين: " +
+                    "معادلة Rayleigh (B-2) بشرط ألا تزيد على 1.2 مرة قيمة B-1، أو التحليل الإنشائي.",
+                "Annex 8-B method B-1 is stated for structures up to 60.0 m; this building is H = " +
+                    "${"%.1f".format(h)} m, so T1 here comes from a method outside its stated range. The annex gives " +
+                    "two other routes: the Rayleigh formula (Eq. B-2), which must not exceed 1.2 times the B-1 value, " +
+                    "or a structural analysis."
+            )
+        }
 
         // ECP 201 Table 8-4 holds the damping correction factors η and ηv by structural system, and neither of them
         // belongs to any number on this page: η corrects the horizontal ELASTIC spectrum Se (Eqs 8-2 to 8-5, where η
