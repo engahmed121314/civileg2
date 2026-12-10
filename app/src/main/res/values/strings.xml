@@ -1546,7 +1546,10 @@
     <string name="slab_other_pages_hint">Flat slab and post-tensioned slab have their own screens from the home page: Flat Slab (punching per ECP 4-2-2-3, drop panels) and Post-Tensioned.</string>
     <string name="slab_code_label">Design Code</string>
     <string name="slab_dimensions_loading">Geometry &amp; Loading</string>
-    <string name="slab_dl_label">Dead Load (kN/m²)</string>
+    <string name="slab_dl_label">Dead load, including the slab\'s own weight (kN/m²)</string>
+    <string name="slab_own_weight">Slab\'s own weight, t × 25</string>
+    <string name="slab_dead_beyond_slab">Dead load in your figure beyond the slab</string>
+    <string name="slab_unit_kn_m2">kN/m²</string>
     <string name="slab_ll_label">Live Load (kN/m²)</string>
     <string name="slab_thickness_mm">Slab Thickness (mm)</string>
     <string name="slab_bar_diameter_mm">Diameter (mm)</string>

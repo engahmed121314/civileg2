@@ -1548,7 +1548,10 @@
     <string name="slab_other_pages_hint">البلاطة المسطحة وما بعد الشد لهما شاشة تصميم مستقلة من الصفحة الرئيسية: البلاطات المسطحة (القص الثاقب طبقاً للبند ECP 4-2-2-3 والإسقاطات) وما بعد الشد.</string>
     <string name="slab_code_label">كود التصميم</string>
     <string name="slab_dimensions_loading">الأبعاد والأحمال</string>
-    <string name="slab_dl_label">الحمل الميت (kN/m²)</string>
+    <string name="slab_dl_label">الحمل الميت شاملًا وزن البلاطة (kN/m²)</string>
+    <string name="slab_own_weight">وزن البلاطة الذاتي، t × 25</string>
+    <string name="slab_dead_beyond_slab">الزائد في حملك الميت عن وزن البلاطة</string>
+    <string name="slab_unit_kn_m2">kN/m²</string>
     <string name="slab_ll_label">الحمل الحي (kN/m²)</string>
     <string name="slab_thickness_mm">سمك البلاطة (مم)</string>
     <string name="slab_bar_diameter_mm">القطر (مم)</string>

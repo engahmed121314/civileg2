@@ -16,6 +16,7 @@ import com.civileg.app.ui.responsive.dimens
 
 import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.utils.slabSelfWeightKnM2
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -24,6 +25,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import com.civileg.app.domain.validation.FieldKind
 import com.civileg.app.domain.validation.FieldSpec
 import com.civileg.app.domain.validation.FormValidator
+import com.civileg.app.ui.compose.validation.ComputedLine
 import com.civileg.app.ui.compose.validation.FormErrorSummary
 import com.civileg.app.ui.compose.validation.ValidatedNumberField
 import com.civileg.app.ui.compose.validation.rememberFormValidationState
@@ -299,6 +301,28 @@ fun SlabScreen(
                     ValidatedNumberField(form, "deadLoad", deadLoad, stringResource(R.string.slab_dl_label), { deadLoad = it; touch("deadLoad") }, Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
                     ValidatedNumberField(form, "liveLoad", liveLoad, stringResource(R.string.slab_ll_label), { liveLoad = it; touch("liveLoad") }, Modifier.weight(1f))
+                }
+            }
+
+            // This page adds no self-weight: the engine designs on the dead load exactly as typed, so the typed
+            // figure has to be the total. The slab's own weight is derived here so the engineer can build that
+            // total instead of guessing a thickness into it.
+            item {
+                val tsV = thickness.parseUserDouble()
+                val typedDead = deadLoad.parseUserDouble()
+                val ownWeight = tsV?.takeIf { it > 0.0 }?.let { slabSelfWeightKnM2(it) }
+                val beyondSlab = if (typedDead != null && ownWeight != null) typedDead - ownWeight else null
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    ComputedLine(
+                        stringResource(R.string.slab_own_weight),
+                        ownWeight?.let { "%.2f".format(it) } ?: "—",
+                        stringResource(R.string.slab_unit_kn_m2)
+                    )
+                    ComputedLine(
+                        stringResource(R.string.slab_dead_beyond_slab),
+                        beyondSlab?.takeIf { it >= 0.0 }?.let { "%.2f".format(it) } ?: "—",
+                        stringResource(R.string.slab_unit_kn_m2)
+                    )
                 }
             }
 
