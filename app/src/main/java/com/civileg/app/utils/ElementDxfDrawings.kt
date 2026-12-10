@@ -2441,13 +2441,18 @@ object ElementDxfDrawings {
         /** Code lines for the notes block (clause or table the value comes from). */
         codeRefs: List<String> = emptyList(),
         /** English warnings that change how the sheet is read (caller passes exportWarnings). */
-        warnings: List<String> = emptyList()
+        warnings: List<String> = emptyList(),
+        /** Cover to the base face cast against ground when the engine records one; 0 = the base takes [coverMm]. */
+        baseCoverMm: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
         val showBars = view == SheetView.ALL || view == SheetView.REINFORCEMENT
         val showDims = view == SheetView.ALL || view == SheetView.SECTION || view == SheetView.PRESSURE
         val t = wallThicknessMm
         val tb = baseThicknessMm
         val c = coverMm
+        // SBC 304 Table 20.6.1.3.1 gives the face cast against ground 75 and the exposed faces 50 or 40, so a
+        // tank whose base is cast against ground draws its base bars from cb, not from the wall's c.
+        val cb = if (baseCoverMm > 0.0) baseCoverMm else c
         val x0 = -t / 2.0
         val x1 = widthMm + t / 2.0
         val totalH = tb + heightMm
@@ -2488,9 +2493,9 @@ object ElementDxfDrawings {
         }
         // 2: base bars along the bottom.
         if (baseBars != null && baseBars.countPerM > 0) {
-            val y = c + baseBars.diaMm / 2.0
-            if (showBars) ex.addLine2D(x0 + c, y, x1 - c, y, "REBAR")
-            val len = x1 - x0 - 2.0 * c
+            val y = cb + baseBars.diaMm / 2.0
+            if (showBars) ex.addLine2D(x0 + cb, y, x1 - cb, y, "REBAR")
+            val len = x1 - x0 - 2.0 * cb
             shapes += BarShape("2", listOf(0.0 to 0.0, len to 0.0), baseBars.diaMm, 1000.0 / baseBars.countPerM, baseBars.countPerM, cutMm = len, basis = listOf("per 1 m run of wall"))
             if (showBars) callout(ex, "2", (x0 + x1) / 2.0, -dim * 4.4, (x0 + x1) / 2.0, y, r)
         }
@@ -2500,8 +2505,8 @@ object ElementDxfDrawings {
         // without crossing a wall.
         if (baseTopBars != null && baseTopBars.countPerM > 0) {
             val yTop = tb - c - baseTopBars.diaMm / 2.0
-            if (showBars) ex.addLine2D(x0 + c, yTop, x1 - c, yTop, "REBAR")
-            val len = x1 - x0 - 2.0 * c
+            if (showBars) ex.addLine2D(x0 + cb, yTop, x1 - cb, yTop, "REBAR")
+            val len = x1 - x0 - 2.0 * cb
             shapes += BarShape("3", listOf(0.0 to 0.0, len to 0.0), baseTopBars.diaMm, 1000.0 / baseTopBars.countPerM, baseTopBars.countPerM, cutMm = len, basis = listOf("per 1 m run of wall, top face"))
             // The mark sits inside the tank above the base, so its leader runs down to the bar without crossing a wall.
             val mx3 = x0 + t + (x1 - x0 - t) * 0.62

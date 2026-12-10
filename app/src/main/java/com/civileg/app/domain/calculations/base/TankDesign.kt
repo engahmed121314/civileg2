@@ -102,7 +102,13 @@ data class TankResult(
      * The clause and table lines this run applied, in the engine's own words. The sheet and the report print this list,
      * so neither can name a clause the calculation did not use.
      */
-    val codeRefs: List<String> = emptyList()
+    val codeRefs: List<String> = emptyList(),
+    /**
+     * Cover to the base face cast against ground (mm) when it differs from [coverMm]; 0 = the base takes
+     * [coverMm]. SBC 304 Table 20.6.1.3.1 gives that face 75 and the exposed faces 50 or 40, and one field
+     * cannot carry both: the sheet draws the base bars from this one.
+     */
+    val baseCoverMm: Double = 0.0
 ) : Parcelable {
     /** A supported check actually failed (outranks any incomplete assessment). */
     val hasFailedCheck: Boolean get() = safetyChecks.any { !it.isSafe && !it.notAssessed }

@@ -56,6 +56,7 @@ object TankSheet {
             heightMm = res.height * 1000.0,
             wallThicknessMm = res.wallThickness,
             coverMm = res.coverMm,
+            baseCoverMm = res.baseCoverMm,
             barDiaMm = res.wallVerticalBar.diameter.toDouble(),
             barSpacingMm = res.wallVerticalBar.spacing,
             baseThicknessMm = res.baseThickness,

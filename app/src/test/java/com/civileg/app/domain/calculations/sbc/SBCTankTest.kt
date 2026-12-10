@@ -11,7 +11,8 @@ import org.junit.Test
  * Covers:
  *  - calculateTank: happy path for rectangular, circular, underground tanks
  *  - Safety checks: wall shear, crack control, reinforcement ratio
- *  - SBC-specific: cover 50mm, min ρ = 0.002, KSA bar sizes
+ *  - SBC-specific: cover from Table 20.6.1.3.1 (75 cast against ground, 50 or 40 exposed by bar
+ *    diameter), min ρ = 0.002, KSA bar sizes
  *  - InputGuard: zero/negative values throw IllegalArgumentException
  *  - Edge cases: small/large tanks, different tank types
  */
@@ -175,15 +176,37 @@ class SBCTankTest {
     // ══════════════════════════════════════════════════════════════════════
 
     @Test
-    fun `SBC tank uses 50mm cover for water face`() {
-        val result = engine.calculateTank(
+    fun `SBC tank cover follows the Table 20_6_1_3_1 rows`() {
+        val ground = engine.calculateTank(
             length = TYPICAL_LENGTH, width = TYPICAL_WIDTH, height = TYPICAL_HEIGHT,
             waterDepth = TYPICAL_WATER_DEPTH, fcu = TYPICAL_FCU, fy = TYPICAL_FY,
             type = TankType.RECTANGULAR_GROUND
         )
-        // SBC 304: min cover = 50mm for water-retaining structures
-        // Verify the result is valid — cover is internal to the engine
-        assertTrue("Wall thickness should be at least 200mm", result.wallThickness >= 200.0)
+        val refs = ground.codeRefs.joinToString(" | ")
+        // A ground tank's base is cast against ground: that row names all members and all bars, so the
+        // base takes 75, not the 50 the page used to print as a water-face value.
+        assertTrue("the base face cast against ground must take the 75 row: $refs",
+            refs.contains("BASE COVER 75 MM TO THE FACE CAST AGAINST GROUND"))
+        // d is taken to the liquid face, and the table has no liquid-face row. The line must say which
+        // row it used and must not hand the liquid face a cover the table does not name.
+        assertTrue("the wall line must name the row it uses and the liquid face it cannot: $refs",
+            refs.contains("WALL COVER: d IS TAKEN TO THE LIQUID FACE") &&
+                refs.contains("50 MM, THE TABLE'S EXPOSED-FACE VALUE"))
+        assertTrue("wall thickness should be at least 200mm", ground.wallThickness >= 200.0)
+        // The sheet draws the base bars from baseCoverMm; the wall's cover is the one the design used.
+        assertEquals("the base cast against ground must record 75 for the sheet", 75.0, ground.baseCoverMm, 1e-9)
+        assertEquals("the wall cover the design used", 50.0, ground.coverMm, 1e-9)
+
+        val elevated = engine.calculateTank(
+            length = TYPICAL_LENGTH, width = TYPICAL_WIDTH, height = TYPICAL_HEIGHT,
+            waterDepth = TYPICAL_WATER_DEPTH, fcu = TYPICAL_FCU, fy = TYPICAL_FY,
+            type = TankType.RECTANGULAR_ELEVATED
+        )
+        val elevatedRefs = elevated.codeRefs.joinToString(" | ")
+        // An elevated tank's base is a suspended slab: nothing on it is cast against ground.
+        assertFalse("an elevated base is not cast against ground: $elevatedRefs",
+            elevatedRefs.contains("CAST AGAINST GROUND"))
+        assertEquals("an elevated base takes the exposed value", 50.0, elevated.baseCoverMm, 1e-9)
     }
 
     @Test

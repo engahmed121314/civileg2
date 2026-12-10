@@ -561,7 +561,9 @@ class CalculatorEngine @Inject constructor(
          * The clause and table lines the engine applied, printed on the sheet and in the report. Null when the row
          * predates the field (a restored design), which the sheet says in words rather than filling in a guess.
          */
-        val codeRefs: List<String>? = emptyList()
+        val codeRefs: List<String>? = emptyList(),
+        /** Cover to the base face cast against ground (mm); 0 = the base takes [coverMm]. */
+        val baseCoverMm: Double = 0.0
     ) : Parcelable {
         val wallThick: Double get() = wallThickness
         val baseThick: Double get() = baseThickness
@@ -3812,7 +3814,12 @@ class CalculatorEngine @Inject constructor(
             mu = if (tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank) res.maxMomentWall * 1.4 else res.maxMomentWall,
             calculationSteps = steps,
             utilizationRatio = tankUtilization,
-            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,  // ECP: the one tank cover (Table 2-21 over Table 4-13); otherwise MIN_COVER of ACITank/SBCTank
+            // ECP: the one tank cover (Table 2-21 over Table 4-13). SBC records its own, per face (see baseCoverMm below);
+            // 50 is the fallback for an engine that records none, never a value this mapper chooses for a code.
+            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,
+            // The base face cast against ground can take a different cover from the wall (SBC 304 Table
+            // 20.6.1.3.1: 75 against ground, 50 or 40 exposed): the engine's own value passes through.
+            baseCoverMm = res.baseCoverMm,
             wallVerticalBar = if (isCircularWall) tiesBar else wallBar,
             wallHorizontalBar = if (isCircularWall) wallBar else tiesBar,
             warnings = res.warnings,
