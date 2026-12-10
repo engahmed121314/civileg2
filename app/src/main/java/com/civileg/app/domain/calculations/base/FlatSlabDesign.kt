@@ -149,7 +149,11 @@ interface FlatSlabDesign {
         val longTerm: Double,      // mm
         val allowable: Double,     // mm
         val isSafe: Boolean,
-        val ratio: Double
+        val ratio: Double,
+        /** The sentence the row prints. Empty where the result carries no note. */
+        val note: String = "",
+        /** True when the check did not run; [note] then says so and [isSafe] means nothing. */
+        val notAssessed: Boolean = false
     )
 
     /**
