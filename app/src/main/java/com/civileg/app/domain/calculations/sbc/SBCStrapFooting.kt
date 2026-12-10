@@ -75,7 +75,11 @@ class SBCStrapFooting : StrapFootingDesign {
             beamQcu = phiShear * 0.17 * sqrt(fcPrime),
             // As,min on gross area, SBC 304-CR-18 Table 8.6.1.1: 0.0020 for fy<420, max(0.0018*420/fy, 0.0014) for fy>=420 (same rule as SBCFooting)
             footingMinSteelRatio = if (inputs.fy < 420.0) 0.0020 else max(0.0018 * 420.0 / inputs.fy, 0.0014),
-            beamRnMax = rnBal  // phi*Mn/(b d^2) of the balanced section (as the field doc says); was built from fcu
+            beamRnMax = rnBal, // phi*Mn/(b d^2) of the balanced section (as the field doc says); was built from fcu
+            // SBC 304-CR-18 25.2.1, printed page 201: for parallel nonprestressed reinforcement in a horizontal layer,
+            // clear spacing is at least the greatest of 25 mm, db, and (4/3) d_agg. The aggregate itself is an input and
+            // is not defaulted here: when it is absent the engine reports the spacing as not checked.
+            clearSpacingRule = { db, dAgg -> maxOf(25.0, db, 4.0 / 3.0 * dAgg) }
         )
 
         val result = StrapFootingDesignEngine.design(codeInputs)

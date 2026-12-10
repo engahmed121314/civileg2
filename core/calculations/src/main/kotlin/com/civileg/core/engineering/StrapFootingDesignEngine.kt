@@ -49,6 +49,15 @@ object StrapFootingDesignEngine {
         val beamRnMax: Double? = null,
         /** Clear cover to reinforcement for concrete cast against ground, mm. Design input: SBC 304-CR-18 Table 20.6.1.3.1 gives 75 mm; ECP 203-2025 durability minima are Tables 2-21..2-23 (printed..2-34) by exposure class, no single cast-against-earth value located. */
         val cover: Double = 75.0,
+
+        /** Nominal maximum size of coarse aggregate, mm. The clear-spacing rules need it; when it is null the strap
+         *  beam's spacing check is reported as not checked, never assumed. */
+        val maxAggregateMm: Double? = null,
+
+        /** The selected code's clear-spacing rule for parallel nonprestressed bars in one horizontal layer, mm, given
+         *  (bar diameter, nominal maximum aggregate). Supplied only by a lane that has read its own print; when it is
+         *  null the strap beam's spacing check is reported as not checked. Nothing is implied across codes. */
+        val clearSpacingRule: ((barDiameterMm: Double, maxAggregateMm: Double) -> Double)? = null,
         /** Minimum flexural steel ratio on the gross area b*h for the two FOOTING slabs (code table value). When null the legacy 0.0015 is used. Not applied to the strap beam. */
         val footingMinSteelRatio: Double? = null,
         /** When true the footing thickness is also at least the smaller column dimension (ECP 203-2025 6-7-1 item 5, printed). Default false: no such rule is sourced for the other codes here. */
@@ -93,6 +102,14 @@ object StrapFootingDesignEngine {
         val warnings: List<String> = emptyList(),
         /** English twin of [warnings], one string per warning at the same position. */
         val warningsEn: List<String> = emptyList(),
+
+        /** The strap beam's bar clear spacing could not be checked: no rule supplied for this code, or no aggregate.
+         *  Listed rather than assumed, and the design is not safe while this is non-empty. */
+        val spacingIncomplete: List<String> = emptyList(),
+
+        /** Mats whose selected bars cannot be placed in the section's usable width at the code's clear spacing. The
+         *  schedule and the priced quantity must not issue these bars. */
+        val unbuildableMats: List<String> = emptyList(),
         /** False when a reaction was substituted for a geometry the equilibrium does not resolve: the bearing checks
          *  compare pressures nobody computed and are reported as not assessed. */
         val reactionsComputed: Boolean = true,
@@ -175,7 +192,17 @@ object StrapFootingDesignEngine {
     private fun chooseBars(
         asRequiredMm2: Double, widthMm: Double, dia: Double,
         minSpacing: Double, maxSpacing: Double,
-        fails: MutableList<String>? = null, label: String = ""
+        fails: MutableList<String>? = null, label: String = "",
+        /** Width available inside the links after cover, mm. When null the caller has not supplied the geometry and
+         *  the loose full-width measure is used (the footing pads today). */
+        usableWidthMm: Double? = null,
+        /** The code's required clear spacing for this mat, mm, or null when the rule or its inputs are unavailable. */
+        requiredClearMm: Double? = null,
+        incomplete: MutableList<String>? = null,
+        unbuildable: MutableList<String>? = null,
+        /** Why [requiredClearMm] is null, when it is: the missing rule and the missing aggregate are different gaps
+         *  and the sheet has to say which one it is. */
+        requiredClearMissingWhy: String = "no clear-spacing rule supplied for this code"
     ): ReinforcementResult {
         // As مطلوب على العرض الكامل: a TOTAL area for the whole width, never an area per metre. The two callers hold
         // their steel in different units - the footings compute an area per metre of a 1 m strip, the strap beam
@@ -188,28 +215,57 @@ object StrapFootingDesignEngine {
         n = max(n, ceil(widthMm / maxSpacing).toInt())
         n = max(n, 2)
         val spacing = widthMm / n
-        val spacingTooSmall = spacing < minSpacing - 1e-9
-        if (spacingTooSmall) {
-            // The remedy is computed, not guessed: the smallest standard diameter that carries the same steel at or above the minimum spacing.
-            var remedy = "no diameter up to Ø32 fits this steel at ${"%.0f".format(minSpacing)} mm - increase the depth"
-            for (d2 in doubleArrayOf(20.0, 25.0, 32.0)) {
-                val n2 = max(ceil(total / barArea(d2)).toInt(), 2)
-                val s2 = widthMm / n2
-                if (s2 >= minSpacing - 1e-9) {
-                    remedy = "Ø${d2.toInt()} would give $n2 bars at ${"%.0f".format(s2)} mm"
-                    break
+        // Two different measures live here and only one of them is a spacing the code can be checked against.
+        //   widthMm / n is a full-width centre distance: it ignores the cover and the links, so it is not a clear
+        //   distance and it can certify a mat that cannot be placed. It remains only for callers that pass no usable
+        //   width (the two footing pads), which is a separate unfixed step and is named as such.
+        //   When the caller passes the section's usable width and the code's required clear spacing, the check is the
+        //   real one: the clear distance inside the links after cover. If either is missing the check is not run and
+        //   the result says so, instead of quietly falling back to the loose measure.
+        var spacingOk: Boolean
+        if (usableWidthMm == null && requiredClearMm == null) {
+            val spacingTooSmall = spacing < minSpacing - 1e-9
+            if (spacingTooSmall) {
+                // The remedy is computed, not guessed: the smallest standard diameter that carries the same steel at or above the minimum spacing.
+                var remedy = "no diameter up to Ø32 fits this steel at ${"%.0f".format(minSpacing)} mm - increase the depth"
+                for (d2 in doubleArrayOf(20.0, 25.0, 32.0)) {
+                    val n2 = max(ceil(total / barArea(d2)).toInt(), 2)
+                    val s2 = widthMm / n2
+                    if (s2 >= minSpacing - 1e-9) {
+                        remedy = "Ø${d2.toInt()} would give $n2 bars at ${"%.0f".format(s2)} mm"
+                        break
+                    }
                 }
+                fails?.add(
+                    "$label: ${"%.0f".format(asRequiredMm2)} mm² over ${"%.0f".format(widthMm)} mm needs ${n}Ø${dia.toInt()} at " +
+                        "${"%.1f".format(spacing)} mm, below the ${"%.0f".format(minSpacing)} mm minimum; $remedy"
+                )
             }
-            fails?.add(
-                "$label: ${"%.0f".format(asRequiredMm2)} mm² over ${"%.0f".format(widthMm)} mm needs ${n}Ø${dia.toInt()} at " +
-                    "${"%.1f".format(spacing)} mm, below the ${"%.0f".format(minSpacing)} mm minimum; $remedy"
-            )
+            spacingOk = !spacingTooSmall
+        } else {
+            val clear = if (usableWidthMm != null && n > 1) (usableWidthMm - n * dia) / (n - 1) else null
+            if (requiredClearMm == null || clear == null) {
+                spacingOk = false
+                val why = if (requiredClearMm == null) requiredClearMissingWhy else "no usable width for this section"
+                incomplete?.add("$label: clear spacing not checked - $why")
+                fails?.add("$label: clear spacing not checked ($why)")
+            } else if (clear < requiredClearMm - 1e-9) {
+                spacingOk = false
+                unbuildable?.add(label)
+                fails?.add(
+                    "$label: ${"%.0f".format(total)} mm² over ${"%.0f".format(widthMm)} mm needs ${n}Ø${dia.toInt()}; clear spacing " +
+                        "${"%.1f".format(clear)} mm is below the ${"%.1f".format(requiredClearMm)} mm the code requires in " +
+                        "${"%.0f".format(usableWidthMm ?: 0.0)} mm of usable width - no arrangement of these bars fits this section"
+                )
+            } else {
+                spacingOk = true
+            }
         }
         val provided = n * barArea(dia)
         return ReinforcementResult(
             numberOfBars = n,
             barDiameter = dia,
-            isSafe = provided >= total && !spacingTooSmall,
+            isSafe = provided >= total && spacingOk,
             areaRequired = total,
             areaProvided = provided,
             spacing = spacing
@@ -264,6 +320,8 @@ object StrapFootingDesignEngine {
         // English twin of warnings, one string per warning at the same position: the page prints one list or the other
         // by locale, and a warning with no twin would print Arabic on an English sheet.
         val warningsEn = mutableListOf<String>()
+        val spacingIncomplete = mutableListOf<String>()
+        val unbuildableMats = mutableListOf<String>()
         fun warn(ar: String, en: String) { warnings.add(ar); warningsEn.add(en) }
         val codeNotes = mutableListOf<String>()
         val steps = mutableListOf<String>()
@@ -393,12 +451,22 @@ object StrapFootingDesignEngine {
         val steelStrap = flexureSteel(ms, strapW, ds, strapDepth, fy, fcu, inputs.flexureAs, flexFails, "Strap beam")
         if (steelStrap.depthTooSmall) depthTooSmall.add("Strap beam")
         val asStrap = steelStrap.area
-        val strapTop = chooseBars(asStrap, strapW, 20.0, 60.0, 200.0, flexFails, "Strap beam top")
+        val stirrupDia = 8.0
+        // Usable width for the strap beam's longitudinal bars: the beam width inside the links, after cover on both faces.
+        val usableStrapWidth = strapW - 2.0 * cover - 2.0 * stirrupDia
+        val clearTop = inputs.clearSpacingRule?.let { rule -> inputs.maxAggregateMm?.let { agg -> rule(20.0, agg) } }
+        val strapTop = chooseBars(asStrap, strapW, 20.0, 60.0, 200.0, flexFails, "Strap beam top",
+            usableWidthMm = usableStrapWidth, requiredClearMm = clearTop, incomplete = spacingIncomplete, unbuildable = unbuildableMats,
+            requiredClearMissingWhy = if (inputs.clearSpacingRule == null) "no clear-spacing rule supplied for this code"
+                                      else "no nominal maximum aggregate entered")
         val asStrapBottom = max(0.2 * asStrap, 0.0015 * strapW * strapDepth)
-        val strapBottom = chooseBars(asStrapBottom, strapW, 16.0, 60.0, 200.0, flexFails, "Strap beam bottom")
+        val clearBottom = inputs.clearSpacingRule?.let { rule -> inputs.maxAggregateMm?.let { agg -> rule(16.0, agg) } }
+        val strapBottom = chooseBars(asStrapBottom, strapW, 16.0, 60.0, 200.0, flexFails, "Strap beam bottom",
+            usableWidthMm = usableStrapWidth, requiredClearMm = clearBottom, incomplete = spacingIncomplete, unbuildable = unbuildableMats,
+            requiredClearMissingWhy = if (inputs.clearSpacingRule == null) "no clear-spacing rule supplied for this code"
+                                      else "no nominal maximum aggregate entered")
 
         val vcStrap = (inputs.beamQcu ?: (0.17 * sqrt(fcu))) * strapW * ds / 1000.0 // kN
-        val stirrupDia = 8.0
         val stirrupArea = 2.0 * barArea(stirrupDia)
         val stirrupSpacing: Double = if (vs > vcStrap) {
             val sReq = 0.87 * fy * stirrupArea * ds / ((vs - vcStrap) * 1000.0)
@@ -414,7 +482,8 @@ object StrapFootingDesignEngine {
         // ── 8. التقييم ──
         val bearingOk = q1 <= qAllow * 1.001 && q2 <= qAllow * 1.001
         val punchingOk = punch1.first <= punch1.second && punch2.first <= punch2.second
-        val flexureOk = bar1.isSafe && bar2.isSafe && strapTop.isSafe && strapBottom.isSafe && flexFails.isEmpty()
+        val flexureOk = bar1.isSafe && bar2.isSafe && strapTop.isSafe && strapBottom.isSafe && flexFails.isEmpty() &&
+            spacingIncomplete.isEmpty() && unbuildableMats.isEmpty()
         val shearOk = vs <= totalStrapShearCapacity
         val isSafe = bearingOk && punchingOk && flexureOk && shearOk
 
@@ -428,6 +497,12 @@ object StrapFootingDesignEngine {
             "Flexural steel is insufficient - increase the steel or the depth.")
         if (!shearOk) warn("مقاومة القص للكمر الرابط غير كافية — زد التسليح العرضي أو العمق.",
             "Strap beam shear resistance is insufficient - increase the stirrups or the depth.")
+        if (spacingIncomplete.isNotEmpty()) warn(
+            "لم يتم التحقق من المسافة الصافية بين الأسياخ: ${spacingIncomplete.joinToString("; ")}",
+            "Bar clear spacing not checked: ${spacingIncomplete.joinToString("; ")}")
+        if (unbuildableMats.isNotEmpty()) warn(
+            "المسافة الصافية بين الأسياخ أقل من المطلوب في: ${unbuildableMats.joinToString("، ")} — هذا الترتيب لا يمكن تنفيذه",
+            "Bar clear spacing is below the code minimum in: ${unbuildableMats.joinToString(", ")} - these bars cannot be placed as selected")
 
         codeNotes.add("Strap Footing — Unified Engine (uniform soil pressure method)")
         codeNotes.add("Cover = ${"%.0f".format(cover)} mm (design input; each code lane adds its own source note)")
@@ -451,6 +526,8 @@ object StrapFootingDesignEngine {
             isSafe = isSafe,
             warnings = warnings,
             warningsEn = warningsEn,
+            spacingIncomplete = spacingIncomplete,
+            unbuildableMats = unbuildableMats,
             reactionsComputed = reactionsComputed,
             footing1ThicknessSatisfied = thickness1Satisfied,
             footing2ThicknessSatisfied = thickness2Satisfied,
