@@ -140,7 +140,10 @@ class ShearWallNoteArabicCoverageTest {
         assertTrue(ar!!, ar.contains("3000") && ar.contains("200") && ar.contains("9000"))
         val min = ShearWallNoteArabic.note("Minimum wall thickness 120 mm (6-5-1 item 1)")
         assertNotNull(min)
-        assertTrue(min!!, min.contains("120") && min.contains("6-5-1 item 1"))
+        // The clause is kept in the form the page uses: the number as printed and the item worded in Arabic, not the
+        // English "item 1". Asserting the English spelling would push a later reader to put it back, which is how a
+        // citation gets lost; what has to survive is the clause number and the item.
+        assertTrue(min!!, min.contains("120") && min.contains("6-5-1") && min.contains("فقرة 1"))
     }
 
     @Test
