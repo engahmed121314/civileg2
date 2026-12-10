@@ -37,6 +37,11 @@ class ColumnSampleUiTest {
         // page with no result on it, and every text of the result card then reads as missing. waitDesignDone waits for
         // the overlay to be gone AND the page to differ from before the tap, which cannot be true until the new result
         // is composed.
+        // The keyboard has to be down before the tap. With it up, scroll-into-view can leave the button under the
+        // IME window, and the click then lands on the keyboard: a tap that reports as delivered and reaches nothing.
+        // The page shows no overlay, no error and no result in that state, which is the shape the failing run dumped.
+        // hideKeyboard waits for the IME to actually go, not only for the request to be sent.
+        k.hideKeyboard()
         val before = k.screenTexts()
         k.tapClickable(k.L("Design Column Now"))
         k.waitDesignDone(before, k.L("Calculating", substring = true))
