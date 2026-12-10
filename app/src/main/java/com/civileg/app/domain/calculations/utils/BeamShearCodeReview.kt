@@ -33,7 +33,7 @@ object BeamShearCodeReview {
         }
         val av=legs*PI*diameterMm*diameterMm/4.0
         val avPerMm=av/spacingMm
-        val basis=when(code){DesignCode.ECP->"ECP203-2020";DesignCode.ACI->"ACI318M-14";DesignCode.SBC->"SBC304-CR-2018"}
+        val basis=when(code){DesignCode.ECP->"ECP 203";DesignCode.ACI->"ACI 318";DesignCode.SBC->"SBC 304"}
         val capacity:Double
         if(code==DesignCode.ECP) {
             val vc=0.12*sqrt(fcu/1.5)*width*effectiveDepth/1000
@@ -42,9 +42,9 @@ object BeamShearCodeReview {
             capacity=minOf(vc+vs,vmax)
             maximum("Maximum section shear",demandKn,vmax,"kN","4-27","Increase web width/effective depth or concrete strength; closer links alone cannot fix this limit")
             minimum("Web steel per unit length",avPerMm,maxOf(0.4/minOf(fy,420.0),0.0015)*width,"mm2/mm","4-40","Increase link area/legs or reduce spacing")
-            minimum("Link diameter",diameterMm,8.0,"mm","4-2-2-6(a)","Adopt links at least8mm in diameter")
-            minimum("Number of link legs",legs.toDouble(),if(width>=400 || width>depth)4.0 else 2.0,"legs","4-2-2-6(b)","Provide at least4legs and verify transverse leg spacing at most250mm")
-            maximum("Vertical-link longitudinal spacing",spacingMm,200.0,"mm","4-2-2-6(f)","Reduce longitudinal link spacing to at most200mm")
+            minimum("Link diameter",diameterMm,8.0,"mm","ECP 4-2-2-6(a)","Adopt links at least8mm in diameter")
+            minimum("Number of link legs",legs.toDouble(),if(width>=400 || width>depth)4.0 else 2.0,"legs","ECP 4-2-2-6(b)","Provide at least4legs and verify transverse leg spacing at most250mm")
+            maximum("Vertical-link longitudinal spacing",spacingMm,200.0,"mm","ECP 4-2-2-6(f)","Reduce longitudinal link spacing to at most200mm")
         } else {
             // Current app input is cube strength. Conversion is explicitly
             // listed as an unresolved material-basis fact, never code approval.
@@ -56,8 +56,8 @@ object BeamShearCodeReview {
             maximum("Maximum section shear",demandKn,vmax,"kN","22.5.1/22.5.10","Increase web width/effective depth or concrete strength; do not rely on more links alone")
             val requiredVs=maxOf(0.0,linkDemandKn/0.75-vc)
             val maxSpacing=if(maxOf(requiredVs,vs)<=0.33*sqrt(fc)*width*effectiveDepth/1000)minOf(effectiveDepth/2,600.0) else minOf(effectiveDepth/4,300.0)
-            maximum("Vertical-link longitudinal spacing",spacingMm,maxSpacing,"mm","Table9.7.6.2.2","Reduce adopted spacing to computed maximum")
-            if(demandKn>0.5*0.75*vc) minimum("Web steel per unit length",avPerMm,maxOf(0.062*sqrt(fc),0.35)*width/minOf(fy,420.0),"mm2/mm","Table9.6.3.3","Increase link area/legs or reduce spacing")
+            maximum("Vertical-link longitudinal spacing",spacingMm,maxSpacing,"mm","SBC 304 Table 9.7.6.2.2","Reduce adopted spacing to computed maximum")
+            if(demandKn>0.5*0.75*vc) minimum("Web steel per unit length",avPerMm,maxOf(0.062*sqrt(fc),0.35)*width/minOf(fy,420.0),"mm2/mm","SBC 304 Table 9.6.3.3","Increase link area/legs or reduce spacing")
         }
         maximum("Adopted-link shear resistance",linkDemandKn,capacity,"kN",if(code==DesignCode.ECP)"4-30/4-34" else "22.5.10.5.3","Increase links or section within maximum-shear limit, then recalculate")
         val unresolved=buildList {

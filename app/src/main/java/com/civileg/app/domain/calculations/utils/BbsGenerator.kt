@@ -91,10 +91,10 @@ object BbsGenerator {
      * does not: a 60 phi constant is not a substitute for a length the code gives.
      */
     fun columnBbsAllowances(lapIssued: Boolean): String = if (lapIssued)
-        "Ties: two 12 phi hooks per tie (ECP 203-2025 Table 4-7). Longitudinal bars: one lap per bar, from the app's " +
+        "Ties: two 12 phi hooks per tie (ECP 203 Table 4-7). Longitudinal bars: one lap per bar, from the app's " +
             "lap-length function at the strengths this column was designed with."
     else
-        "Ties: two 12 phi hooks per tie (ECP 203-2025 Table 4-7). Longitudinal bars: no lap splice is issued, so each " +
+        "Ties: two 12 phi hooks per tie (ECP 203 Table 4-7). Longitudinal bars: no lap splice is issued, so each " +
             "main bar is one story height."
 
     /**
@@ -423,8 +423,8 @@ object BbsGenerator {
         ),
         if (lapsApplied)
             fsT(
-                "الوصلات بالتراكب محسوبة: القضيب الأطول من 12 م يُقص إلى أطوال المخزون ويُوصل بوصلة 1.3 lb حسب ECP 203-2025 بند 4-2-5-4-1؛ أماكن الوصلات متروكة للمفصِّل",
-                "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203-2025 4-2-5-4-1); splice positions are left to the detailer"
+                "الوصلات بالتراكب محسوبة: القضيب الأطول من 12 م يُقص إلى أطوال المخزون ويُوصل بوصلة 1.3 lb حسب ECP 203 بند 4-2-5-4-1؛ أماكن الوصلات متروكة للمفصِّل",
+                "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203 4-2-5-4-1); splice positions are left to the detailer"
             )
         else
             fsT(
@@ -433,8 +433,8 @@ object BbsGenerator {
             ),
         if (oversizeEcpBarMm != null)
             fsT(
-                "لا يُسمح بوصلة تراكب في الأسياخ التي يزيد قطرها على 32 مم (هذه البلاطة: قطر $oversizeEcpBarMm مم) طبقاً للبند ECP 203-2025 4-2-5-4-1؛ تُوصل باللحام أو بوصلة ميكانيكية، ولا يحد طول السيخ 12 م هذا القضيب",
-                "A bar over 32 mm may not be lapped (this slab: $oversizeEcpBarMm mm) per ECP 203-2025 4-2-5-4-1; it is welded or mechanically coupled, and the 12 m stock length no longer bounds it"
+                "لا يُسمح بوصلة تراكب في الأسياخ التي يزيد قطرها على 32 مم (هذه البلاطة: قطر $oversizeEcpBarMm مم) طبقاً للبند ECP 203 4-2-5-4-1؛ تُوصل باللحام أو بوصلة ميكانيكية، ولا يحد طول السيخ 12 م هذا القضيب",
+                "A bar over 32 mm may not be lapped (this slab: $oversizeEcpBarMm mm) per ECP 203 4-2-5-4-1; it is welded or mechanically coupled, and the 12 m stock length no longer bounds it"
             )
         else null,
         if (crank != null)
@@ -874,13 +874,13 @@ object BbsGenerator {
         sourceSupported: Boolean = true,
         lapsApplied: Boolean = false
     ): List<String> {
-        if (!sourceSupported) return listOf(fsT("جميع القضبان: أطوال الشكل 7-4 من ECP 203-2025 فقط؛ قواعد قطع القضبان والتثبيت في SBC 304-CR-18 (8.7.4, 25.4) غير مُنفَّذة", "All bars: the lengths are ECP 203-2025 Figure 7-4 only; the SBC 304-CR-18 bar cut-off and anchorage rules (8.7.4, 25.4) are not implemented"))
+        if (!sourceSupported) return listOf(fsT("جميع القضبان: أطوال الشكل 7-4 من ECP 203 فقط؛ قواعد قطع القضبان والتثبيت في SBC 304 (8.7.4, 25.4) غير مُنفَّذة", "All bars: the lengths are ECP 203 Figure 7-4 only; the SBC 304 bar cut-off and anchorage rules (8.7.4, 25.4) are not implemented"))
         val out = mutableListOf(
-            fsT("خيار القضبان المكسّحة في الشكل 7-4-ب من ECP 203-2025 غير مُصدَر: كل القضبان السفلية مستقيمة (حديد أكثر، أمان أعلى)", "Bent-up bar option of ECP 203-2025 Figure 7-4-b not issued: all bottom bars straight (more steel, conservative)"),
+            fsT("خيار القضبان المكسّحة في الشكل 7-4-ب من ECP 203 غير مُصدَر: كل القضبان السفلية مستقيمة (حديد أكثر، أمان أعلى)", "Bent-up bar option of ECP 203 Figure 7-4-b not issued: all bottom bars straight (more steel, conservative)"),
             fsT("تثبيت الحافة الخارجية (خطاطيف) غير مُدرج", "Exterior-edge anchorage (hooks) not included"),
             fsT("لا ترخيم في الفلات سلاب: كل القضبان مستقيمة بلا كسحات؛ قاعدة الترخيم للفرش والغطاء في البلاطات المصمتة والهوردي", "No field cranks in a flat slab: all bars are straight; cranking is the farmat/ghata rule of the solid and hordi/waffle families"),
             if (lapsApplied)
-                fsT("الوصلات بالتراكب محسوبة: قصيرة القضبان تُقصّر إلى طول المخزون 12 م وتُوصل بوصلة 1.3 lb حسب ECP 203-2025 بند 4-2-5-4-1؛ أماكن الوصلات وتوزيعها على مراحل متروكة للمفصِّل", "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203-2025 4-2-5-4-1); splice positions and staggering are left to the detailer")
+                fsT("الوصلات بالتراكب محسوبة: قصيرة القضبان تُقصّر إلى طول المخزون 12 م وتُوصل بوصلة 1.3 lb حسب ECP 203 بند 4-2-5-4-1؛ أماكن الوصلات وتوزيعها على مراحل متروكة للمفصِّل", "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203 4-2-5-4-1); splice positions and staggering are left to the detailer")
             else
                 fsT("لا وصلات في الأوزان: حد طول السيخ 12 م وأطوال الوصلات غير مطبقين (مقاومة الخرسانة والحديد غير معروفة)", "No laps in the weights: the 12 m stock limit and the splice lengths are not applied (concrete and steel grades were not supplied)")
         )
