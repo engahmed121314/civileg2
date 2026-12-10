@@ -12,7 +12,7 @@ import org.junit.Test
 /** ECP 203-2025 6-8-3-2: bw >= hu/10, hu = clear storey height (user input). */
 class ShearWallVerdictTest {
     private val engine = ECPShearWall()
-    private val special = ShearWallInput(wallType = WallType.SPECIAL, wallLength = 4000.0, wallThickness = 300.0)
+    private val special = ShearWallInput(wallType = WallType.SPECIAL, wallLength = 4000.0, wallThickness = 300.0, numberOfStories = 10)
 
     @Test
     fun missingClearHeightIsUnassessedNotPass() {

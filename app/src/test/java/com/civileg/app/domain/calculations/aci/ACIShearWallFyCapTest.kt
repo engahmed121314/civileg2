@@ -18,6 +18,7 @@ class ACIShearWallFyCapTest {
     private val wall = ACIShearWall()
 
     private fun wallInput(fyv: Double) = ShearWallInput(
+        numberOfStories = 10,
         wallType = WallType.SPECIAL,
         wallLength = 4000.0,
         wallThickness = 300.0,
@@ -30,6 +31,7 @@ class ACIShearWallFyCapTest {
     )
 
     private fun coupledInput(fy: Double) = ShearWallInput(
+        numberOfStories = 10,
         wallType = WallType.COUPLED,
         wallLength = 4000.0,
         wallThickness = 300.0,
