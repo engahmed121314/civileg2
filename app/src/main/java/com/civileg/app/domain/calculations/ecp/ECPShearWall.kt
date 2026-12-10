@@ -826,10 +826,17 @@ class ECPShearWall : ShearWallDesign {
     // 5. COUPLING BEAM DESIGN
     // ══════════════════════════════════════════════════════════════════
 
-    // Coupling beams (ECP 203-2025 6-8-7): no sourced rule is implemented, so the function
-    // returns null and the coupled-wall case is reported in the unassessed list. The former
-    // body (0.15 diagonal trigger, 30% shear redistribution, transverse spacing rule) was
-    // unsourced and is deleted rather than kept behind a null.
+    // Coupling beams: ECP 203-2025 6-8-3-7 is the clause, and it is not 6-8-7 - the chapter numbers 6-8-3-1
+    // to 6-8-3-7 and then opens 6-9 precast, so 6-8-4 to 6-8-7 do not exist. The rule itself does exist and
+    // is not implemented here: 6-8-3-7 routes the design on the ratio of clear span to total depth with 4 and
+    // 2 as the bounds and either route permitted between them, requires not fewer than four bars in each
+    // diagonal group with each group tied per 6-8-2-3-3 and anchored inside the wall for the tension
+    // development length, gives the diagonal steel of the diagonal route by Eq 6-66 with its
+    // 0.7 sqrt(fcu/gc) ceiling, and counts the diagonal bars in the flexural resistance. So the function
+    // returns null and the coupled-wall case is reported in the unassessed list because nothing of that rule
+    // is computed, not because the code has nothing to say. The former body (0.15 diagonal trigger, 30%
+    // shear redistribution, transverse spacing rule) was unsourced and is deleted rather than kept behind a
+    // null.
     override fun designCouplingBeam(input: ShearWallInput): CouplingBeamResult? = null
 
     // ══════════════════════════════════════════════════════════════════
