@@ -9,12 +9,6 @@ import kotlin.math.*
 /**
  * SBC 304 Shear Wall Design Implementation
  *
- * References:
- *  - SBC 304 §11: Structural walls (general provisions)
- *  - SBC 304 §22.3: Flexural design (K-method with fcu directly)
- *  - SBC 304 §22.5: Shear design
- *  - SBC 304 §4-2-6: Ties and confinement
- *
  * Key SBC differences from ACI 318:
  *  - Uses fcu directly (cube strength), not f'c = 0.8×fcu
  *  - Material safety factors: γc = 1.5, γs = 1.15
