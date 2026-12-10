@@ -307,8 +307,12 @@ class CalculatorEngine @Inject constructor(
         val momentBasisNote: String? = null
     ) : Parcelable {
         /** Text for any consumer that prints the axial capacity. */
+        // The doc above says a placeholder 0.0 "must be shown as not assessed"; this is that rule. The row keeps reading
+        // the label, so no page has to remember the flag. Same words the other not-assessed rows use, so a reader meets one
+        // vocabulary across the app.
         val axialCapacityLabel: String get() =
-            "%.1f kN".format(java.util.Locale.US, axialCapacity)
+            if (!axialAssessed) "Not assessed"
+            else "%.1f kN".format(java.util.Locale.US, axialCapacity)
         /** The only value screens, exports, drawings and saved records may call "safe". */
         val confirmedSafe: Boolean get() = isSafe && assessmentComplete
         /** Informational: 2 bars per face, where the half-steel-per-face model has the same geometry. Not a validation. */
