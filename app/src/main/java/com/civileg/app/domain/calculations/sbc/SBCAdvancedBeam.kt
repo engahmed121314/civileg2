@@ -1175,7 +1175,7 @@ class SBCAdvancedBeam {
         codeNotes.add("SBC 304-CR-18 18.6.2.1: the dimensional limits for beams of special moment frames are (a) clear span ln at least 4d, (b) width bw at least the lesser of 0.3h and 250 mm, (c) projection of the beam width beyond the supporting column on each side not more than the lesser of c2 and 0.75c1. The h/b line above is app guidance, no code limit cited.")
 
         // SBC 304 §21.5.3: التسليح المضغوط الأدنى في مناطق العزم العالي
-        codeNotes.add("SBC 304 §21.5.3: Compression reinforcement required at plastic hinge zones")
+        codeNotes.add("SBC 304 18.6.3.1: Compression reinforcement required at plastic hinge zones")
 
         return warnings to codeNotes
     }
@@ -1257,7 +1257,7 @@ class SBCAdvancedBeam {
         val codeNotes = shearResult.codeNotes.toMutableList()
         val fcPrime = 0.8 * fcu
 
-        codeNotes.add("SBC 304 §21.5.3: Seismic Confinement Zone - Seismic Stirrup Design")
+        codeNotes.add("SBC 304 18.6.4: Seismic Confinement Zone - Seismic Stirrup Design")
 
         // SBC 304 18.6.4.4: تباعد الكانات في منطقة الحصر هو الأقل من d/4 و6db لأصغر سيخ انحناء رئيسي
         // و150 mm، والتطبيق يستخدم 100 mm مكان الـ150. الحد في دالة واحدة تقرأها هذه الدالة ودالة القص
@@ -1330,7 +1330,7 @@ class SBCAdvancedBeam {
         fy: Double
     ): Triple<Double, Boolean, List<String>> {
         val notes = mutableListOf<String>()
-        notes.add("SBC 304 §21.6: Strong Column - Weak Beam Check")
+        notes.add("SBC 304 18.7.3.2: Strong Column - Weak Beam Check")
 
         // حساب عزوم الخضوع للكمرات
         // Mnb = As × fy × (d - a/2) / φ
