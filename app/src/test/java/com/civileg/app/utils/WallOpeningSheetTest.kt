@@ -13,7 +13,9 @@ import kotlin.math.abs
  * the lintel bar line above the opening head, how many stirrups the calculated spacing puts in the lintel, and the
  * sizes of the section. Nothing here is read back out of the sheet to compare against itself.
  *
- * COMPILED-NEVER-RUN: written without an Android build in reach. The first execution is CI.
+ * COMPILED-NEVER-RUN: the file has run on CI (run 48334471227, 4352 tests, one failure - the wrapped no-lintel note
+ * below, asserting the whole sentence as one text entity). This revision of that one test has not been executed
+ * anywhere: its expectation is read off the sheet's own wrap arithmetic and the drawing code, not off a run.
  */
 class WallOpeningSheetTest {
 
@@ -157,7 +159,27 @@ class WallOpeningSheetTest {
     @Test
     fun `a code that produced no lintel section says so instead of drawing an empty one`() {
         val dxf = DxfExporter().renderToString(sheet(lintelDepthMm = 0.0, lintelBarCount = 0))
-        assertTrue(texts(dxf).contains("NO LINTEL SECTION FROM THIS CALCULATION"))
+        val t = texts(dxf)
+        // The note is wrapped into the column the section would have filled, so it is read the way the column reads
+        // it: from its first line on, in order, until the sentence is complete. Asking for the whole sentence as one
+        // text entity asserts the wrap width, which is a layout choice, and not the words the sheet says.
+        val sentence = "NO LINTEL SECTION FROM THIS CALCULATION"
+        val start = t.indexOfFirst { it.startsWith("NO LINTEL") }
+        assertTrue("the sheet says the calculation produced no lintel section", start >= 0)
+        val said = StringBuilder()
+        var i = start
+        while (i < t.size && !said.contains(sentence)) {
+            if (said.isNotEmpty()) said.append(' ')
+            said.append(t[i])
+            i++
+        }
+        assertTrue("the note reads as one sentence across its wrapped lines, got \"$said\"", said.contains(sentence))
+        // The other half of the name: nothing is drawn where the section would be - no wall shape below the baseline
+        // the elevation sits on, no section dimensions, no bars.
+        val below = segs(dxf, "WALLS").filter { maxOf(it.y1, it.y2) < 0.0 }
+        assertTrue("no wall geometry below the baseline", below.isEmpty())
+        assertFalse("no section thickness dimension", t.any { it.startsWith("b = ") })
+        assertFalse("no section depth dimension", t.any { it.startsWith("h = ") })
         assertTrue("no bars without a lintel", DxfLayoutLint.parse(dxf).circles.isEmpty())
     }
 
