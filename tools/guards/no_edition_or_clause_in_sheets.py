@@ -37,11 +37,16 @@ What it cannot see, and what a later lane should not assume is covered:
   - Whether a given string actually reaches a sheet. Interface text is out of scope by
     package, but a log message, a key or a test fixture inside an engine file is checked
     as if it were printed, so the count is an upper bound on what a reader sees.
-  - Comments, permanently. A comment citing a clause is how the code is traced to its
-    source, and a comment saying which printed page a table was read on is the only record
-    that the number was read at all. Stripping those to satisfy a guard would delete the
-    evidence the guard exists to protect. This guard covers strings that reach a reader, not
-    the notes that say where they came from, and it must not be widened to cover them.
+  - Comments, permanently, in both of their forms. A comment citing a clause is how the code
+    is traced to its source, and a comment saying which printed page a table was read on is
+    the only record that the number was read at all. Stripping those to satisfy a guard would
+    delete the evidence the guard exists to protect. This guard covers strings that reach a
+    reader, not the notes that say where they came from, and it must not be widened to cover
+    them. That holds for `//` and equally for `/* */` and KDoc: a literal quoted inside a
+    documentation block is an example, not a citation, and the string it quotes is counted
+    where it is declared. Block-comment spans are computed rather than assumed, and the scan
+    respects string literals first, so a `/*` inside a string does not open a comment that
+    would swallow the rest of the file.
   - Anything outside the source roots: build scripts, Gradle files, assets, documentation.
 
 WHAT A VIOLATION IS, IN MECHANICS
@@ -69,6 +74,7 @@ Known pre-existing violations live in edition_or_clause_baseline.json and must b
 The guard fails on (a) a violation in a file with no baseline entry, (b) a file whose count
 has grown, (c) a baselined file that has been fixed, so the baseline can only shrink.
 """
+import bisect
 import json
 import re
 import sys
@@ -95,6 +101,19 @@ def baseline_note(rel_path):
 # Kotlin string literals: the triple-quoted form first, so its body is not read as a run
 # of single-line literals.
 LITERAL_RE = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"')
+
+# Block comments, for the same reason `//` is skipped: a literal inside one never reaches a
+# reader. The alternation consumes string literals first, so a `/*` or a `//` inside a string is
+# part of that string and cannot open a comment. It consumes `//` comments before block comments,
+# because a `//` comment containing `/*` would otherwise open a phantom block that runs to the next
+# `*/` anywhere later in the file and excuses every literal in between - the failure direction
+# that matters, since a guard that can be made to look away is worse than one that shouts.
+COMMENT_SPAN_RE = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*[\s\S]*?\*/')
+
+
+def block_comment_spans(text):
+    """(start, end) of every /* */ block, including KDoc. String literals and // lines are not."""
+    return [(m.start(), m.end()) for m in COMMENT_SPAN_RE.finditer(text) if m.group(0).startswith("/*")]
 
 # An escape is source text, not output: "\u2066Fixed" is a bidi mark, and its digits would
 # otherwise read as the year 2066. Masked before any pattern runs.
@@ -169,11 +188,16 @@ def is_checked(rel_path):
 def check_kotlin(text):
     """(line number, literal, kinds) for every violating string literal outside a comment."""
     lines = text.splitlines()
+    spans = block_comment_spans(text)
+    starts = [start for start, _ in spans]
     found = []
     for match in LITERAL_RE.finditer(text):
         line_no = text.count("\n", 0, match.start()) + 1
         line_start = text.rfind("\n", 0, match.start()) + 1
         if "//" in lines[line_no - 1][: match.start() - line_start]:
+            continue
+        inside = bisect.bisect_right(starts, match.start()) - 1
+        if inside >= 0 and match.start() < spans[inside][1]:
             continue
         kinds = violations_in(match.group(0))
         if kinds:
