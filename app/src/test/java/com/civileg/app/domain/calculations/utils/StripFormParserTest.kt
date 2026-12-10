@@ -14,7 +14,7 @@ import org.junit.Test
 
 class StripFormParserTest {
     private val col = ColumnText("1000", "400", "400", "840", "600")
-    private val form = Form("6000", "1000", "700", "250", "30", "400", "", DesignCode.ACI, "", "", "", listOf(col, col.copy(x = "5000")))
+    private val form = Form("6000", "1000", "700", "250", "30", "400", "", DesignCode.ACI, "", "", "", listOf(col, col.copy(x = "5000")), maxAggregate = "20")
 
     @Test fun validFormParsesBlankCoverIsCodeMinimumBlankWallIsNoWall() {
         val ok = StripFormParser.parse(form) as Parsed.Ok

@@ -12,7 +12,7 @@ import org.junit.Test
 
 class RaftFormParserTest {
     private val col = ColumnText("1000", "1500", "400", "400", "1200", "800")
-    private val form = Form("6000", "3000", "600", "150", "25", "360", "", "", "", DesignCode.ECP, listOf(col, col.copy(x = "5000")))
+    private val form = Form("6000", "3000", "600", "150", "25", "360", "", "", "", DesignCode.ECP, listOf(col, col.copy(x = "5000")), maxAggregate = "20")
 
     @Test fun validFormParsesAndBlankCoverMeansCodeMinimum() {
         val ok = RaftFormParser.parse(form) as Parsed.Ok
