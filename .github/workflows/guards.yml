@@ -51,6 +51,12 @@ jobs:
 
       - name: Run the page-citation guard's own test
         run: python tools/guards/test_no_page_citations_case.py
+
+      - name: Run orphan-file guard (a source file nothing reads)
+        run: python tools/guards/no_orphan_files.py
+
+      - name: Run the orphan-file guard's own test
+        run: python tools/guards/test_no_orphan_files_case.py
       - name: Run resource strings compile guard
         run: python tools/guards/resource_strings_compile.py
 
