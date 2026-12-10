@@ -12,9 +12,11 @@ import org.junit.Test
  *   side 2438 -> 2450 mm; A = 6.0025 m2; qu = 1500/6.0025 = 249.9 kPa (ultimate, from the factored load).
  * d = 600-75-10 = 515 mm.
  * Punching (SBC 304-CR-18 22.6.4.1 and 22.6.5.3 printed, Table 22.6.5.2 printed, alpha_s = 40):
- *   b0 = 4(400+515) = 3660 mm; fc' = 0.8*30 = 24; sqrt = 4.899
- *   (a) 0.33*4.899 = 1.617; (b) 0.17*(1+2/1)*4.899 = 2.499; (c) 0.083*(2+40*515/3660)*4.899 = 3.02
- *   vc = 1.617 MPa, phi*vc = 0.75*1.617 = 1.212 MPa (the old alpha_s = 4 gave 1.042 and governed wrongly).
+ *   b0 = 4(400+515) = 3660 mm; f'c = 30, the strength entered and used as entered; sqrt = 5.477
+ *   (a) 0.33*5.477 = 1.807; (b) 0.17*(1+2/1)*5.477 = 2.793; (c) 0.083*(2+40*515/3660)*5.477 = 3.468
+ *   vc = 1.807 MPa, phi*vc = 0.75*1.807 = 1.356 MPa (the old alpha_s = 4 gave 1.042 and governed wrongly).
+ *   Before the strength basis was stated the same entry was read as f'c = 0.8*30 = 24 and gave
+ *   phi*vc = 1.2125; every limit rises by 1/sqrt(0.8) = 1.1180.
  *   Vu = 1500 - 249.9*(0.915)^2 = 1290.8 kN; vu = 1290.8e3/(3660*515) = 0.685 MPa.
  */
 class SBCIsolatedFootingHandCheckTest {
@@ -31,7 +33,7 @@ class SBCIsolatedFootingHandCheckTest {
         // service pressure 1000/6.0025
         assertEquals(166.6, r.soilPressure, 0.1)
         assertEquals(0.685, r.punchingShearCheck.appliedShear, 0.005)
-        assertEquals(1.2125, r.punchingShearCheck.shearCapacity, 0.002)
+        assertEquals(1.3556, r.punchingShearCheck.shearCapacity, 0.002)
         assertEquals(3660.0, r.punchingShearCheck.criticalPerimeter, 0.01)
         assertTrue(r.punchingShearCheck.isSafe)
     }
@@ -39,7 +41,7 @@ class SBCIsolatedFootingHandCheckTest {
     @Test
     fun `punching capacity uses alpha_s 40`() {
         val c = footing.checkPunchingShear(30.0, 400.0, 400.0, 515.0, 1290.78, LoadCombination.DEAD_LIVE)
-        assertEquals(0.75 * 0.33 * Math.sqrt(24.0), c.shearCapacity, 0.002)
+        assertEquals(0.75 * 0.33 * Math.sqrt(30.0), c.shearCapacity, 0.002)
         assertEquals(0.685, c.appliedShear, 0.005)
     }
 }
