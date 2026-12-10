@@ -783,26 +783,35 @@ class ECPAdvancedBeam {
         codeNotes.add("As_flexure = ${"%.0f".format(astFlexure)} mm² (min = ${"%.0f".format(minLongSteel)} mm²)")
 
         // ── التسليح الأفقي الأدنى (كلا الوجهين) ──
-        // As_h ≥ 0.0025 × bw × s, وتباعد أقصى = d/2
+        // As_h ≥ ρ × bw × s: البند ك يعطي 0.0030 لحديد 240 و0.0025 للحديد عالي المقاومة، وتباعد أقصى = d/2
         val maxSpacingH = d / 2.0
-        val as_h_per_meter = 0.0025 * width * 1000  // mm²/m (لكل وجه)
+        val webRatio = deepBeamWebSteelRatio(fy)
+        val as_h_per_meter = webRatio * width * 1000  // mm²/m (لكل وجه)
         val stirrupDia_h = if (as_h_per_meter < 100) 8.0 else if (as_h_per_meter < 200) 10.0 else 12.0
         val stirrupArea_h = PI * stirrupDia_h * stirrupDia_h / 4
         val spacing_h = (stirrupArea_h * 1000 / as_h_per_meter).coerceIn(50.0, maxSpacingH)
 
-        codeNotes.add("Horizontal reinforcement (each face): ρ_h = 0.0025, s_max = d/2 = ${"%.0f".format(maxSpacingH)} mm")
+        codeNotes.add("Horizontal reinforcement (each face): ρ_h = ${"%.4f".format(webRatio)} (ECP 203 4-2-2-7-1 item ك), s_max = d/2 = ${"%.0f".format(maxSpacingH)} mm")
         codeNotes.add("Horizontal: Ø${stirrupDia_h.toInt()} @ ${"%.0f".format(spacing_h)} mm (As_h = ${"%.0f".format(as_h_per_meter)} mm²/m per face)")
 
         // ── التسليح الرأسي الأدنى (كلا الوجهين) ──
-        // As_v ≥ 0.0015 × bw × sv, وتباعد أقصى = d/3
+        // As_v ≥ ρ × bw × sv بالمعامل نفسه (البند ك: الاتجاهان سواء)، وتباعد أقصى = d/3
         val maxSpacingV = d / 3.0
-        val as_v_per_meter = 0.0015 * width * 1000  // mm²/m (لكل وجه)
+        val as_v_per_meter = webRatio * width * 1000  // mm²/m (لكل وجه)
         val stirrupDia_v = if (as_v_per_meter < 80) 8.0 else 10.0
         val stirrupArea_v = PI * stirrupDia_v * stirrupDia_v / 4
         val spacing_v = (stirrupArea_v * 1000 / as_v_per_meter).coerceIn(50.0, maxSpacingV)
 
-        codeNotes.add("Vertical reinforcement (each face): ρ_v = 0.0015, s_max = d/3 = ${"%.0f".format(maxSpacingV)} mm")
+        codeNotes.add("Vertical reinforcement (each face): ρ_v = ${"%.4f".format(webRatio)} (ECP 203 4-2-2-7-1 item ك), s_max = d/3 = ${"%.0f".format(maxSpacingV)} mm")
         codeNotes.add("Vertical: Ø${stirrupDia_v.toInt()} @ ${"%.0f".format(spacing_v)} mm (As_v = ${"%.0f".format(as_v_per_meter)} mm²/m per face)")
+
+        // Item ك prints no boundary of its own: the 240 / high-strength split is stated in words at 4-2-2-1-6 item أ,
+        // where the mild side is the named grade 240. A fy between 240 and the next grade the code prints is not a
+        // designation the code lists, so it takes the high-strength value by exclusion, and the sheet says so
+        // rather than naming a grade the print does not carry.
+        if (fy > 240.0 && fy < 350.0) {
+            codeNotes.add("Web steel coefficient: fy = ${"%.0f".format(fy)} MPa is not a grade this code prints; it takes the high-strength ρ = ${"%.4f".format(webRatio)} by exclusion (the printed grades have nothing between 240 and 350).")
+        }
 
         // ── قدرة القص المعززة للكمرات العميقة ──
         // Vn = 0.167×√fcu × bw × d (معزز للكمرات العميقة)
@@ -905,6 +914,15 @@ class ECPAdvancedBeam {
             codeNotes = codeNotes
         )
     }
+
+    /**
+     * ρ for the deep beam's web steel, both directions: ECP 203 4-2-2-7-1 item ك prints 0.0030 for the mild grade and
+     * 0.0025 for ribbed high-strength steel, each per b times the spacing, with the spacing capped at 200 mm. Item ك
+     * carries no boundary of its own; 4-2-2-1-6 item أ states the split in words, where the mild side is the named
+     * grade 240, and the code's printed grade list has nothing between 240 and 350. A fy in that gap is not a
+     * designation the code lists: it takes 0.0025 by exclusion, and the design states that in its notes.
+     */
+    private fun deepBeamWebSteelRatio(fy: Double): Double = if (fy <= 240.0) 0.0030 else 0.0025
 
     // ═══════════════════════════════════════════════════════════════════
     //  4. تصميم كمرة مستمرة - Multi-span Continuous Beam
