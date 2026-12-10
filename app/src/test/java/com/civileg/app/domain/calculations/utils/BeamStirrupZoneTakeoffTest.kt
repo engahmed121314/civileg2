@@ -33,6 +33,19 @@ class BeamStirrupZoneTakeoffTest {
         assertEquals(38, takeoff.line("3")!!.count)
     }
 
+    @Test fun theFirstStationIsTheCoverAndNotACoverPlusAConstant() {
+        // The position rule is the cover, so a sheet at cover 25 and a sheet at cover 50 differ by the cover and by
+        // nothing else. A first stirrup held back from the face by a fixed distance would move every station on every
+        // sheet whose cover is not that distance, and no printed rule has been read for such a distance.
+        val zones = BeamSteelTakeoff.zones(5000.0, 200.0, 200.0, 0.0, 2, 10.0)
+        val at25 = BeamSteelTakeoff.stirrupStations(5000.0, zones, 25.0)
+        val at50 = BeamSteelTakeoff.stirrupStations(5000.0, zones, 50.0)
+        assertEquals(25.0, at25.first(), 1e-9)
+        assertEquals(4825.0, at25.last(), 1e-9)
+        assertEquals(50.0, at50.first(), 1e-9)
+        assertEquals(4850.0, at50.last(), 1e-9)
+    }
+
     @Test fun noGapInsideAZoneIsWiderThanThatZonesSpacing() {
         // The assertion the count follows from, so it holds for any span and any set of spacings: between two
         // consecutive stations, every zone the gap crosses allows at least that gap. A step taken inside the wider

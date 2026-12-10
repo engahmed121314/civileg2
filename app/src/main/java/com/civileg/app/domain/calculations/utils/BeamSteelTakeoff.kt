@@ -27,18 +27,6 @@ object BeamSteelTakeoff {
     /** The cover the beam sheet draws with. The takeoff weighs the drawn bar, so it uses the drawn cover. */
     const val SHEET_COVER_MM = 50.0
 
-    /**
-     * The first stirrup's distance from the support FACE, mm: the 5 cm rule, a rule of the drawing rather than of the
-     * design. It is not a spacing and no count is derived from it; it is the position the walk starts from, which is
-     * why the count is the number of stations the elevation draws and not the number of spaces in the span.
-     *
-     * This app takes no support width, so on this drawing the support face and the support axis are the same line and
-     * the position collapses to the cover. When the support width arrives this stops being the cover and becomes a
-     * computed position - the face, which is the axis less half the width, plus this - and the elevation's stirrup run
-     * starts there instead of at the cover.
-     */
-    const val FIRST_STIRRUP_FROM_FACE_MM = 50.0
-
     /** The tightest spacing the walk will step by. A spacing under it is refused, not walked. */
     const val MIN_STIRRUP_SPACING_MM = 1.0
 
@@ -221,7 +209,11 @@ object BeamSteelTakeoff {
 
     /**
      * The stations the elevation draws, in mm from the support axis: the first stirrup at the cover, then a step of
-     * the spacing of the zone the position falls in, to the last position still inside the far cover.
+     * the spacing of the zone the position falls in, to the last position still inside the far cover. The first one
+     * sits at the cover because this app takes no support width, so the support face and the support axis are the same
+     * line and the cover is the drawn position; a first stirrup held back from the face by a fixed distance is a
+     * detailing habit until a printed rule is read for it, and it would move the first station on every sheet whose
+     * cover is not that distance.
      *
      * A step is clamped to a zone boundary. The spacing in force at a position is the last zone that starts at or
      * before it, so without the clamp a step taken just inside the wider zone lands past the boundary and the tighter
@@ -238,7 +230,7 @@ object BeamSteelTakeoff {
         if (zones.isEmpty()) return emptyList()
         val lastMm = spanMm - coverMm
         val out = ArrayList<Double>()
-        var xMm = maxOf(coverMm, FIRST_STIRRUP_FROM_FACE_MM)
+        var xMm = coverMm
         while (xMm <= lastMm) {
             out += xMm
             val spacingMm = spacingAt(xMm, zones)
