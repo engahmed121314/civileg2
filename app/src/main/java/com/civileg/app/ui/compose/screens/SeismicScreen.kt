@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
+import com.civileg.app.domain.validation.parseUserInt
 import com.civileg.app.ui.responsive.dimens
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -260,7 +262,7 @@ fun SeismicScreen(
         CalculationFactory.getSeismicDesign(selectedCode.designCode)
     }
 
-    val totalHeight = (numFloors.toIntOrNull() ?: 0) * (avgFloorHeight.toDoubleOrNull() ?: 0.0)
+    val totalHeight = (numFloors.parseUserInt() ?: 0) * (avgFloorHeight.parseUserDouble() ?: 0.0)
 
     // A code switch can leave a zone the new code does not offer. Clear it and let the engineer choose
     // again instead of substituting a nearby value on their behalf. Soil class stays put: the ECP list is A to E
@@ -301,21 +303,21 @@ fun SeismicScreen(
             }
             if (missingInputs.isNotEmpty()) throw IllegalArgumentException(missingInputs.joinToString("\n"))
 
-            val nFloors = numFloors.toIntOrNull()?.takeIf { it in 1..50 }
+            val nFloors = numFloors.parseUserInt()?.takeIf { it in 1..50 }
                 ?: throw IllegalArgumentException("Number of floors must be a whole number from 1 to 50 / عدد الأدوار عدد صحيح من 1 إلى 50")
-            val floorH = avgFloorHeight.toDoubleOrNull()?.takeIf { it in 2.0..6.0 }
+            val floorH = avgFloorHeight.parseUserDouble()?.takeIf { it in 2.0..6.0 }
                 ?: throw IllegalArgumentException("Average floor height must be a number from 2 to 6 m / متوسط ارتفاع الدور من 2 إلى 6 م")
-            val w = totalWeight.toDoubleOrNull()?.takeIf { it > 0.0 }
+            val w = totalWeight.parseUserDouble()?.takeIf { it > 0.0 }
                 ?: throw IllegalArgumentException("Total weight must be a positive number (kN) / الوزن الكلي رقم موجب (kN)")
 
             if (selectedCode == SeismicCodeOption.SBC_301) {
                 // The risk category sets Ie and the page cannot know it: refused, not prefilled.
                 val risk = requireNotNull(sbcRisk)
-                val ss = ssText.toDoubleOrNull()?.takeIf { it > 0.0 }
+                val ss = ssText.parseUserDouble()?.takeIf { it > 0.0 }
                     ?: throw IllegalArgumentException("Enter Ss (g) from SBC 301 Figure 22-1 / أدخل Ss من الشكل 22-1")
-                val s1 = s1Text.toDoubleOrNull()?.takeIf { it > 0.0 }
+                val s1 = s1Text.parseUserDouble()?.takeIf { it > 0.0 }
                     ?: throw IllegalArgumentException("Enter S1 (g) from SBC 301 Figure 22-2 / أدخل S1 من الشكل 22-2")
-                val tl = tlText.toDoubleOrNull()?.takeIf { it > 0.0 }
+                val tl = tlText.parseUserDouble()?.takeIf { it > 0.0 }
                     ?: throw IllegalArgumentException("Enter TL (s) from SBC 301 Figure 22-4 / أدخل TL من الشكل 22-4")
                 val sbcInput = SbcElfInput(
                     ss = ss, s1 = s1, tl = tl, siteClass = sbcSite, riskCategory = risk,
@@ -351,9 +353,9 @@ fun SeismicScreen(
             val soil = requireNotNull(selectedSoil)
             val ct = requireNotNull(selectedCt)
 
-            val I = importanceFactor.toDoubleOrNull()?.takeIf { it in 0.5..2.0 }
+            val I = importanceFactor.parseUserDouble()?.takeIf { it in 0.5..2.0 }
                 ?: throw IllegalArgumentException("Importance factor must be a number from 0.5 to 2.0 / معامل الأهمية من 0.5 إلى 2.0")
-            val R = reductionFactor.toDoubleOrNull()?.takeIf { it >= 1.0 }
+            val R = reductionFactor.parseUserDouble()?.takeIf { it >= 1.0 }
                 ?: throw IllegalArgumentException("Response modification factor must be a number of at least 1 / معامل تعديل الاستجابة 1 أو أكبر")
 
             // Floor weights distributed equally
@@ -738,8 +740,8 @@ fun SeismicScreen(
 
             // Total height info chip, shown only once the floors and the storey height are entered.
             item {
-                val enteredFloors = numFloors.toIntOrNull()
-                val enteredStorey = avgFloorHeight.toDoubleOrNull()
+                val enteredFloors = numFloors.parseUserInt()
+                val enteredStorey = avgFloorHeight.parseUserDouble()
                 if (enteredFloors != null && enteredStorey != null) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -792,7 +794,7 @@ fun SeismicScreen(
 
                 // ── Base Shear Card with Utilization Bar ──────────────────────
                 item {
-                    val utilization = (res.baseShearResult.baseShear / (totalWeight.toDoubleOrNull() ?: 5000.0)).coerceIn(0.0, 1.0)
+                    val utilization = (res.baseShearResult.baseShear / (totalWeight.parseUserDouble() ?: 5000.0)).coerceIn(0.0, 1.0)
                     val utilColor = MaterialTheme.colorScheme.onSurfaceVariant  // No clause prints a base-shear coefficient: no band, no colour verdict.
 
                     Card(
@@ -1068,13 +1070,13 @@ fun SeismicScreen(
                             }
                             ProfessionalSeismicDrawing(
                                 buildingHeight = totalHeight,
-                                totalWeight = totalWeight.toDoubleOrNull() ?: 5000.0,
+                                totalWeight = totalWeight.parseUserDouble() ?: 5000.0,
                                 baseShear = res.baseShearResult.baseShear,
                                 zoneFactor = res.baseShearResult.zoneFactor,
                                 soilFactor = res.baseShearResult.soilFactor,
                                 importanceFactor = res.baseShearResult.importanceFactor,
                                 responseModFactor = res.baseShearResult.responseModification,
-                                numFloors = numFloors.toIntOrNull() ?: 5,
+                                numFloors = numFloors.parseUserInt() ?: 5,
                                 floorForces = res.floorForces.mapIndexed { i, f ->
                                     FloorForce(i + 1, f.lateralForce, f.floorHeight)
                                 },
@@ -1120,7 +1122,7 @@ fun SeismicScreen(
                                     labelPdfCode to selectedCode.displayName,
                                     labelZone to zoneText,
                                     labelSoilType to soilText,
-                                    labelNumFloors to (numFloors.toIntOrNull() ?: 5).toString(),
+                                    labelNumFloors to (numFloors.parseUserInt() ?: 5).toString(),
                                     labelHeight to "${"%.1f".format(totalHeight)} m",
                                     labelWeight to "${totalWeight} kN",
                                     labelImportance to (res.sbcElf?.let { "%.2f".format(it.ie) } ?: importanceFactor),
@@ -1159,7 +1161,7 @@ fun SeismicScreen(
                                         } else try {
                                             com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSeismicDrawing(
                                                 totalHeight = totalHeight,
-                                                numFloors = numFloors.toIntOrNull() ?: 5,
+                                                numFloors = numFloors.parseUserInt() ?: 5,
                                                 floorForces = res.floorForces,
                                                 spectrumValues = res.spectrumValues,
                                                 baseShear = res.baseShearResult.baseShear,
@@ -1271,13 +1273,13 @@ fun SeismicScreen(
             Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
                 ProfessionalSeismicDrawing(
                     buildingHeight = totalHeight,
-                    totalWeight = totalWeight.toDoubleOrNull() ?: 5000.0,
+                    totalWeight = totalWeight.parseUserDouble() ?: 5000.0,
                     baseShear = res.baseShearResult.baseShear,
                     zoneFactor = res.baseShearResult.zoneFactor,
                     soilFactor = res.baseShearResult.soilFactor,
                     importanceFactor = res.baseShearResult.importanceFactor,
                     responseModFactor = res.baseShearResult.responseModification,
-                    numFloors = numFloors.toIntOrNull() ?: 5,
+                    numFloors = numFloors.parseUserInt() ?: 5,
                     floorForces = res.floorForces.mapIndexed { i, f ->
                         FloorForce(i + 1, f.lateralForce, f.floorHeight)
                     },
@@ -1375,7 +1377,7 @@ fun SeismicScreen(
                                 zone = res.baseShearResult.zoneFactor,
                                 importance = res.baseShearResult.importanceFactor,
                                 reductionFactor = res.baseShearResult.responseModification,
-                                totalWeight = totalWeight.toDoubleOrNull() ?: 5000.0,
+                                totalWeight = totalWeight.parseUserDouble() ?: 5000.0,
                                 height = totalHeight
                             )
                             val pId = selectedProjectId

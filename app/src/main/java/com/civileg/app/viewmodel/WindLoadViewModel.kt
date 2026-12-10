@@ -1,5 +1,7 @@
 package com.civileg.app.viewmodel
 
+import com.civileg.app.domain.validation.parseUserDouble
+import com.civileg.app.domain.validation.parseUserInt
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -77,12 +79,12 @@ class WindLoadViewModel @Inject constructor(
         // named so the message points at the input, and the whole set is reported at once.
         val flexible = isFlexibleStructure.value == true
         val missing = buildList {
-            if (basicWindSpeed.value?.toDoubleOrNull() == null) add("basic wind speed V (m/s)")
+            if (basicWindSpeed.value?.parseUserDouble() == null) add("basic wind speed V (m/s)")
             if (terrainCategory.value == null) add("terrain category (exposure)")
-            if (topographyFactor.value?.toDoubleOrNull() == null) add("topography factor Kzt")
+            if (topographyFactor.value?.parseUserDouble() == null) add("topography factor Kzt")
             if (openingsInWindward.value == null) add("windward openings: enclosed or partially enclosed")
-            if (flexible && naturalFrequency.value?.toDoubleOrNull() == null) add("natural frequency n1 (Hz)")
-            if (flexible && dampingRatio.value?.toDoubleOrNull() == null) add("damping ratio")
+            if (flexible && naturalFrequency.value?.parseUserDouble() == null) add("natural frequency n1 (Hz)")
+            if (flexible && dampingRatio.value?.parseUserDouble() == null) add("damping ratio")
         }
         require(missing.isEmpty()) {
             "Not calculated. Enter: " + missing.joinToString(", ") +
@@ -90,35 +92,35 @@ class WindLoadViewModel @Inject constructor(
         }
 
         // Rule 1.4: loud failures — validate before any maths (ADR-010)
-        InputGuard.positive("basicWindSpeed", basicWindSpeed.value?.toDoubleOrNull() ?: 0.0)
-        InputGuard.positive("buildingHeight", buildingHeight.value?.toDoubleOrNull() ?: 20.0)
-        InputGuard.positive("buildingWidth", buildingWidth.value?.toDoubleOrNull() ?: 15.0)
-        InputGuard.positive("buildingDepth", buildingDepth.value?.toDoubleOrNull() ?: 10.0)
-        InputGuard.positive("importanceFactor", importanceFactor.value?.toDoubleOrNull() ?: 1.0)
-        InputGuard.positive("topographyFactor", topographyFactor.value?.toDoubleOrNull() ?: 0.0)
-        InputGuard.positive("numberOfFloors", numberOfFloors.value?.toIntOrNull() ?: 5)
+        InputGuard.positive("basicWindSpeed", basicWindSpeed.value?.parseUserDouble() ?: 0.0)
+        InputGuard.positive("buildingHeight", buildingHeight.value?.parseUserDouble() ?: 20.0)
+        InputGuard.positive("buildingWidth", buildingWidth.value?.parseUserDouble() ?: 15.0)
+        InputGuard.positive("buildingDepth", buildingDepth.value?.parseUserDouble() ?: 10.0)
+        InputGuard.positive("importanceFactor", importanceFactor.value?.parseUserDouble() ?: 1.0)
+        InputGuard.positive("topographyFactor", topographyFactor.value?.parseUserDouble() ?: 0.0)
+        InputGuard.positive("numberOfFloors", numberOfFloors.value?.parseUserInt() ?: 5)
         if (flexible) {
-            InputGuard.positive("naturalFrequency", naturalFrequency.value?.toDoubleOrNull() ?: 0.0)
-            InputGuard.positive("dampingRatio", dampingRatio.value?.toDoubleOrNull() ?: 0.0)
-            InputGuard.inRange("dampingRatio", dampingRatio.value?.toDoubleOrNull() ?: 0.0, 0.001, 0.1)
+            InputGuard.positive("naturalFrequency", naturalFrequency.value?.parseUserDouble() ?: 0.0)
+            InputGuard.positive("dampingRatio", dampingRatio.value?.parseUserDouble() ?: 0.0)
+            InputGuard.inRange("dampingRatio", dampingRatio.value?.parseUserDouble() ?: 0.0, 0.001, 0.1)
         }
 
         return WindLoadInput(
             basicWindSpeed      = basicWindSpeed.value!!.toDouble(),
             terrainCategory    = terrainCategory.value!!,
-            buildingHeight     = buildingHeight.value?.toDoubleOrNull() ?: 20.0,
-            buildingWidth      = buildingWidth.value?.toDoubleOrNull() ?: 15.0,
-            buildingDepth      = buildingDepth.value?.toDoubleOrNull() ?: 10.0,
+            buildingHeight     = buildingHeight.value?.parseUserDouble() ?: 20.0,
+            buildingWidth      = buildingWidth.value?.parseUserDouble() ?: 15.0,
+            buildingDepth      = buildingDepth.value?.parseUserDouble() ?: 10.0,
             roofType           = roofType.value ?: RoofType.FLAT,
-            roofSlope          = roofSlope.value?.toDoubleOrNull() ?: 0.0,
-            importanceFactor   = importanceFactor.value?.toDoubleOrNull() ?: 1.0,
+            roofSlope          = roofSlope.value?.parseUserDouble() ?: 0.0,
+            importanceFactor   = importanceFactor.value?.parseUserDouble() ?: 1.0,
             topographyFactor   = topographyFactor.value!!.toDouble(),
-            numberOfFloors     = numberOfFloors.value?.toIntOrNull() ?: 5,
+            numberOfFloors     = numberOfFloors.value?.parseUserInt() ?: 5,
             openingsInWindward = openingsInWindward.value!!,
             isFlexibleStructure = flexible,
             // Not read when the structure is rigid; the engine refuses a flexible structure without them.
-            naturalFrequency   = naturalFrequency.value?.toDoubleOrNull() ?: 0.0,
-            dampingRatio       = dampingRatio.value?.toDoubleOrNull() ?: 0.0
+            naturalFrequency   = naturalFrequency.value?.parseUserDouble() ?: 0.0,
+            dampingRatio       = dampingRatio.value?.parseUserDouble() ?: 0.0
         )
     }
 

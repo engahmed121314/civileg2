@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
@@ -177,7 +178,7 @@ fun SettingsScreen(
                     value = settings.concretePrice.toString(),
                     currency = settings.currency,
                     onValueChange = {
-                        it.toDoubleOrNull()?.let { v -> viewModel.setConcretePrice(v) }
+                        it.parseUserDouble()?.let { v -> viewModel.setConcretePrice(v) }
                     }
                 )
                 SettingsPriceInput(
@@ -185,7 +186,7 @@ fun SettingsScreen(
                     value = settings.steelPrice.toString(),
                     currency = settings.currency,
                     onValueChange = {
-                        it.toDoubleOrNull()?.let { v -> viewModel.setSteelPrice(v) }
+                        it.parseUserDouble()?.let { v -> viewModel.setSteelPrice(v) }
                     }
                 )
                 SettingsPriceInput(
@@ -193,7 +194,7 @@ fun SettingsScreen(
                     value = settings.formworkPrice.toString(),
                     currency = settings.currency,
                     onValueChange = {
-                        it.toDoubleOrNull()?.let { v -> viewModel.setFormworkPrice(v) }
+                        it.parseUserDouble()?.let { v -> viewModel.setFormworkPrice(v) }
                     }
                 )
             }

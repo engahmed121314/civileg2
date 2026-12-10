@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
+import com.civileg.app.domain.validation.parseUserInt
 import androidx.annotation.StringRes
 import com.civileg.app.R
 
@@ -35,7 +37,7 @@ internal fun ConnectionInputProblem.messageRes(): Int = when (this) {
  */
 internal object ConnectionDemandInput {
     private fun number(raw: String): Double? =
-        raw.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }
+        raw.trim().parseUserDouble()?.takeIf { it.isFinite() }
 
     private fun nonNegative(raw: String): Double? = number(raw)?.takeIf { it >= 0.0 }
     private fun positive(raw: String): Double? = number(raw)?.takeIf { it > 0.0 }
@@ -44,7 +46,7 @@ internal object ConnectionDemandInput {
     fun positiveOrNull(raw: String): Double? = positive(raw)
 
     /** Whole number of 1 or more from a text field, or null. */
-    fun countOrNull(raw: String): Int? = raw.trim().toIntOrNull()?.takeIf { it >= 1 }
+    fun countOrNull(raw: String): Int? = raw.trim().parseUserInt()?.takeIf { it >= 1 }
 
     /** Returns the first problem found, or null when every input that applies is valid. */
     fun problem(
@@ -72,7 +74,7 @@ internal object ConnectionDemandInput {
             if (v + t <= 0.0) return ConnectionInputProblem.BOLT_ZERO_LOAD
             if (boltGeometryShown) {
                 if (positive(boltDiameter) == null) return ConnectionInputProblem.BOLT_DIAMETER
-                val n = boltCount.trim().toIntOrNull()
+                val n = boltCount.trim().parseUserInt()
                 if (n == null || n < 1) return ConnectionInputProblem.BOLT_COUNT
                 if (positive(fuPlate) == null) return ConnectionInputProblem.FU_PLATE
             }

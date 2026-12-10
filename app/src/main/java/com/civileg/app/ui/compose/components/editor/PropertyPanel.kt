@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.components.editor
 
+import com.civileg.app.domain.validation.parseUserDouble
 import androidx.compose.foundation.layout.Arrangement
 import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
@@ -95,7 +96,7 @@ fun PropertyPanel(
                     value = xStr,
                     onValueChange = {
                         xStr = it
-                        val newX = it.toDoubleOrNull()
+                        val newX = it.parseUserDouble()
                         if (newX != null) {
                             val cmd = MoveNodeCommand(viewModel, node.id, node.x, node.y, newX, node.y, node.support)
                             undoManager.execute(cmd)
@@ -109,7 +110,7 @@ fun PropertyPanel(
                     value = yStr,
                     onValueChange = {
                         yStr = it
-                        val newY = it.toDoubleOrNull()
+                        val newY = it.parseUserDouble()
                         if (newY != null) {
                             val cmd = MoveNodeCommand(viewModel, node.id, node.x, node.y, node.x, newY, node.support)
                             undoManager.execute(cmd)

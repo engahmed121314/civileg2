@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import com.civileg.app.ui.compose.components.SafetyChecksCard
 import com.civileg.app.ui.compose.components.cardRow
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -134,10 +135,10 @@ fun TankScreen(
 
     val validateInputs: () -> Boolean = {
         var valid = true
-        val cap = capacity.toDoubleOrNull()
-        val h = height.toDoubleOrNull()
-        val f = fcu.toDoubleOrNull()
-        val y = fy.toDoubleOrNull()
+        val cap = capacity.parseUserDouble()
+        val h = height.parseUserDouble()
+        val f = fcu.parseUserDouble()
+        val y = fy.parseUserDouble()
         capacityError = when {
             cap == null -> tankErrInvalid
             cap <= 0 -> tankErrGtZero
@@ -286,14 +287,14 @@ fun TankScreen(
                     label = stringResource(R.string.tank_start_design),
                     onClick = {
                         if (!validateInputs()) return@AppButton
-                        viewModel.excavationDepthM = excavationDepth.toDoubleOrNull() ?: 0.0
-                        viewModel.blindingThicknessM = blindingThickness.toDoubleOrNull() ?: 0.0
+                        viewModel.excavationDepthM = excavationDepth.parseUserDouble() ?: 0.0
+                        viewModel.blindingThicknessM = blindingThickness.parseUserDouble() ?: 0.0
                         viewModel.calculateTankPro(
                             type = selectedType,
-                            capacity = capacity.toDoubleOrNull() ?: 50.0,
-                            height = height.toDoubleOrNull() ?: 3.0,
-                            fcu = fcu.toDoubleOrNull() ?: 30.0,
-                            fy = fy.toDoubleOrNull() ?: 400.0,
+                            capacity = capacity.parseUserDouble() ?: 50.0,
+                            height = height.parseUserDouble() ?: 3.0,
+                            fcu = fcu.parseUserDouble() ?: 30.0,
+                            fy = fy.parseUserDouble() ?: 400.0,
                             preferredDiameter = 12,
                             code = selectedCode
                         )

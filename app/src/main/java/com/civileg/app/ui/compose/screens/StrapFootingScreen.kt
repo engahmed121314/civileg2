@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
+import com.civileg.app.domain.validation.parseUserInt
 import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.ui.responsive.dimens
 
@@ -201,12 +203,12 @@ fun StrapFootingScreen(
                     onClick = {
                         viewModel.clearResult()
                         // Blank or non-numeric fields are rejected, never replaced by a default value.
-                        fun num(v: String): Double? = v.trim().toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
+                        fun num(v: String): Double? = v.trim().parseUserDouble()?.takeIf { it.isFinite() && it > 0.0 }
                         val nC1 = num(col1Load); val nC2 = num(col2Load); val nDist = num(distance)
                         val nW1 = num(col1W); val nD1 = num(col1D); val nW2 = num(col2W); val nD2 = num(col2D)
                         val nSoil = num(soil); val nFcu = num(fcu); val nFy = num(fy)
                         val nStrap = num(strapWidth); val nCover = num(cover)
-                        val nBar = barDia.trim().toIntOrNull()?.takeIf { it > 0 }
+                        val nBar = barDia.trim().parseUserInt()?.takeIf { it > 0 }
                         if (listOf(nC1, nC2, nDist, nW1, nD1, nW2, nD2, nSoil, nFcu, nFy, nStrap, nCover).any { it == null } || nBar == null) {
                             viewModel.reportInputError("Check the inputs: every field must be a number greater than zero / تأكد من إدخال أرقام أكبر من الصفر في كل الحقول")
                             return@AppButton
@@ -261,9 +263,9 @@ fun StrapFootingScreen(
                                 footing2Thickness = res.footing2.thickness,
                                 strapWidth = res.strapBeamWidth,
                                 strapThickness = res.strapBeamDepth,
-                                distanceBetweenColumns = (distance.toDoubleOrNull() ?: 5.0) * 1000.0,
-                                col1Width = col1W.toDoubleOrNull() ?: 300.0,
-                                col2Width = col2W.toDoubleOrNull() ?: 300.0,
+                                distanceBetweenColumns = (distance.parseUserDouble() ?: 5.0) * 1000.0,
+                                col1Width = col1W.parseUserDouble() ?: 300.0,
+                                col2Width = col2W.parseUserDouble() ?: 300.0,
                                 rebar1Dia = res.footing1.reinforcementBottom.diameter.toDouble(),
                                 rebar1Count = res.footing1.reinforcementBottom.numBars,
                                 rebar2Dia = res.footing2.reinforcementBottom.diameter.toDouble(),
@@ -273,7 +275,7 @@ fun StrapFootingScreen(
                                 strapTopDia = res.strapTopReinforcement.diameter.toDouble(),
                                 strapTopCount = if (res.strapTopReinforcement.placeable) res.strapTopReinforcement.numBars else 0,
                                 strapTopRefused = !res.strapTopReinforcement.placeable,
-                                cover = cover.toDoubleOrNull() ?: 75.0,
+                                cover = cover.parseUserDouble() ?: 75.0,
                                 viewMode = selectedViewMode,
                                 resultSummary = strapFootingDrawingSummary(res),
                                 designCode = selectedCode,
@@ -300,9 +302,9 @@ fun StrapFootingScreen(
                                 footing2Thickness = res.footing2.thickness,
                                 strapWidth = res.strapBeamWidth,
                                 strapThickness = res.strapBeamDepth,
-                                distanceBetweenColumns = (distance.toDoubleOrNull() ?: 5.0) * 1000.0,
-                                col1Width = col1W.toDoubleOrNull() ?: 300.0,
-                                col2Width = col2W.toDoubleOrNull() ?: 300.0,
+                                distanceBetweenColumns = (distance.parseUserDouble() ?: 5.0) * 1000.0,
+                                col1Width = col1W.parseUserDouble() ?: 300.0,
+                                col2Width = col2W.parseUserDouble() ?: 300.0,
                                 rebar1Dia = res.footing1.reinforcementBottom.diameter.toDouble(),
                                 rebar1Count = res.footing1.reinforcementBottom.numBars,
                                 rebar2Dia = res.footing2.reinforcementBottom.diameter.toDouble(),
@@ -331,7 +333,7 @@ fun StrapFootingScreen(
 
                     val bbsEntries = runCatching {
                         BbsGenerator.generateStrapFootingBbs(
-                            "SF1", res, (distance.toDoubleOrNull() ?: 5.0) * 1000.0
+                            "SF1", res, (distance.parseUserDouble() ?: 5.0) * 1000.0
                         )
                     }.getOrDefault(emptyList())
                     if (bbsEntries.isNotEmpty()) {
@@ -340,7 +342,7 @@ fun StrapFootingScreen(
 
                     val boqRows = runCatching {
                         BoqEstimator.strapFootingRows(
-                            res, distance.toDoubleOrNull() ?: 5.0, "SF1"
+                            res, distance.parseUserDouble() ?: 5.0, "SF1"
                         )
                     }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {

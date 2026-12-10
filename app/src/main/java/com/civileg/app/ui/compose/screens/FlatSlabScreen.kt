@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import com.civileg.app.domain.entities.DesignCode
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -109,9 +110,9 @@ fun FlatSlabScreen(
     val slabLapContext = remember(designCode, fcu, fy, slabThickness) {
         FlatSlabDetailing.codeContext(
             runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP),
-            fcu.toDoubleOrNull() ?: 0.0,
-            fy.toDoubleOrNull() ?: 0.0,
-            slabThickness.toDoubleOrNull() ?: 0.0
+            fcu.parseUserDouble() ?: 0.0,
+            fy.parseUserDouble() ?: 0.0,
+            slabThickness.parseUserDouble() ?: 0.0
         )
     }
 
@@ -332,7 +333,7 @@ item {
                         onClick = {
                             viewModel.clearResult()
                             // Blank or non-numeric fields are rejected, never replaced by a default value.
-                            fun num(v: String): Double? = v.trim().toDoubleOrNull()?.takeIf { it.isFinite() }
+                            fun num(v: String): Double? = v.trim().parseUserDouble()?.takeIf { it.isFinite() }
                             val nLx = num(lx); val nLy = num(ly); val nT = num(slabThickness)
                             val nCw = num(columnWidth); val nCd = num(columnDepth)
                             val nFcu = num(fcu); val nFy = num(fy); val nLive = num(liveLoad)
@@ -439,11 +440,11 @@ item {
                             BbsGenerator.generateFlatSlabBbs(
                                 mark = "FS1",
                                 result = res,
-                                lxMm = (lx.toDoubleOrNull() ?: 6.0) * 1000.0,
-                                lyMm = (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
-                                columnWidthMm = columnWidth.toDoubleOrNull() ?: 400.0,
-                                columnDepthMm = columnDepth.toDoubleOrNull() ?: 400.0,
-                                hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0,
+                                lxMm = (lx.parseUserDouble() ?: 6.0) * 1000.0,
+                                lyMm = (ly.parseUserDouble() ?: 7.5) * 1000.0,
+                                columnWidthMm = columnWidth.parseUserDouble() ?: 400.0,
+                                columnDepthMm = columnDepth.parseUserDouble() ?: 400.0,
+                                hasDrop = showDropInputs && (dropSizeX.parseUserDouble() ?: 0.0) > 0.0,
                                 sourceSupported = designCode == "ECP",
                                 lapContext = slabLapContext
                             )
@@ -456,7 +457,7 @@ item {
                             item { BbsTableCard(bbsEntries, title = stringResource(R.string.fs_bbs_title)) }
                             item {
                                 val withheld = BbsGenerator.flatSlabBbsWithheld(
-                                    hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0, columnKnown = true,
+                                    hasDrop = showDropInputs && (dropSizeX.parseUserDouble() ?: 0.0) > 0.0, columnKnown = true,
                                     lapsApplied = slabLapContext != null)
                                 AppText(stringResource(R.string.fs_bbs_incomplete_exclusions, withheld.joinToString("; ")),
                                     fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
@@ -466,8 +467,8 @@ item {
                         val boqRows = runCatching {
                             BoqEstimator.flatSlabRows(
                                 res,
-                                lx.toDoubleOrNull() ?: 6.0,
-                                ly.toDoubleOrNull() ?: 7.5,
+                                lx.parseUserDouble() ?: 6.0,
+                                ly.parseUserDouble() ?: 7.5,
                                 "FS1"
                             )
                         }.getOrDefault(emptyList())
@@ -593,9 +594,9 @@ item {
                             if (designCode == "ECP") runCatching {
                                 com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(
                                     res,
-                                    (lx.toDoubleOrNull() ?: 6.0) * 1000.0, (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
-                                    clearCover.toDoubleOrNull() ?: 25.0,
-                                    columnWidth.toDoubleOrNull() ?: 400.0, columnDepth.toDoubleOrNull() ?: 400.0,
+                                    (lx.parseUserDouble() ?: 6.0) * 1000.0, (ly.parseUserDouble() ?: 7.5) * 1000.0,
+                                    clearCover.parseUserDouble() ?: 25.0,
+                                    columnWidth.parseUserDouble() ?: 400.0, columnDepth.parseUserDouble() ?: 400.0,
                                     slabLapContext
                                 )
                             }.getOrNull() else null
@@ -666,10 +667,10 @@ item {
                             runCatching {
                                 BbsGenerator.generateFlatSlabBbs(
                                     "FS1", res,
-                                    (lx.toDoubleOrNull() ?: 6.0) * 1000.0, (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
-                                    clearCover.toDoubleOrNull() ?: 25.0,
-                                    columnWidth.toDoubleOrNull() ?: 400.0, columnDepth.toDoubleOrNull() ?: 400.0,
-                                    showDropInputs && (dropThickness.toDoubleOrNull() ?: 0.0) > 0.0,
+                                    (lx.parseUserDouble() ?: 6.0) * 1000.0, (ly.parseUserDouble() ?: 7.5) * 1000.0,
+                                    clearCover.parseUserDouble() ?: 25.0,
+                                    columnWidth.parseUserDouble() ?: 400.0, columnDepth.parseUserDouble() ?: 400.0,
+                                    showDropInputs && (dropThickness.parseUserDouble() ?: 0.0) > 0.0,
                                     sourceSupported = designCode == "ECP",
                                     lapContext = slabLapContext
                                 )
@@ -686,13 +687,13 @@ item {
                             onViewModeChanged = { selectedViewMode = it },
                             drawingContent = {
                                 ProfessionalFlatSlabDrawing(
-                                    lx = lx.toDoubleOrNull() ?: 6.0,
-                                    ly = ly.toDoubleOrNull() ?: 7.5,
-                                    slabThickness = slabThickness.toDoubleOrNull() ?: 250.0,
-                                    columnWidth = columnWidth.toDoubleOrNull() ?: 400.0,
-                                    columnDepth = columnDepth.toDoubleOrNull() ?: 400.0,
-                                    dropSizeX = if (showDropInputs) (dropSizeX.toDoubleOrNull() ?: 0.0) else 0.0,
-                                    dropSizeY = if (showDropInputs) (dropSizeY.toDoubleOrNull() ?: 0.0) else 0.0,
+                                    lx = lx.parseUserDouble() ?: 6.0,
+                                    ly = ly.parseUserDouble() ?: 7.5,
+                                    slabThickness = slabThickness.parseUserDouble() ?: 250.0,
+                                    columnWidth = columnWidth.parseUserDouble() ?: 400.0,
+                                    columnDepth = columnDepth.parseUserDouble() ?: 400.0,
+                                    dropSizeX = if (showDropInputs) (dropSizeX.parseUserDouble() ?: 0.0) else 0.0,
+                                    dropSizeY = if (showDropInputs) (dropSizeY.parseUserDouble() ?: 0.0) else 0.0,
                                     colStripWidthX = res.columnStripWidthX,
                                     colStripWidthY = res.columnStripWidthY,
                                     punchingPerimeter = res.punchingPerimeter,
@@ -722,10 +723,10 @@ item {
                             runCatching {
                                 BbsGenerator.generateFlatSlabBbs(
                                     "FS1", res,
-                                    (lx.toDoubleOrNull() ?: 6.0) * 1000.0, (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
-                                    clearCover.toDoubleOrNull() ?: 25.0,
-                                    columnWidth.toDoubleOrNull() ?: 400.0, columnDepth.toDoubleOrNull() ?: 400.0,
-                                    showDropInputs && (dropThickness.toDoubleOrNull() ?: 0.0) > 0.0,
+                                    (lx.parseUserDouble() ?: 6.0) * 1000.0, (ly.parseUserDouble() ?: 7.5) * 1000.0,
+                                    clearCover.parseUserDouble() ?: 25.0,
+                                    columnWidth.parseUserDouble() ?: 400.0, columnDepth.parseUserDouble() ?: 400.0,
+                                    showDropInputs && (dropThickness.parseUserDouble() ?: 0.0) > 0.0,
                                     sourceSupported = designCode == "ECP",
                                     lapContext = slabLapContext
                                 )
@@ -738,13 +739,13 @@ item {
                         ) {
                             Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
                                 ProfessionalFlatSlabDrawing(
-                                    lx = lx.toDoubleOrNull() ?: 6.0,
-                                    ly = ly.toDoubleOrNull() ?: 7.5,
-                                    slabThickness = slabThickness.toDoubleOrNull() ?: 250.0,
-                                    columnWidth = columnWidth.toDoubleOrNull() ?: 400.0,
-                                    columnDepth = columnDepth.toDoubleOrNull() ?: 400.0,
-                                    dropSizeX = if (showDropInputs) (dropSizeX.toDoubleOrNull() ?: 0.0) else 0.0,
-                                    dropSizeY = if (showDropInputs) (dropSizeY.toDoubleOrNull() ?: 0.0) else 0.0,
+                                    lx = lx.parseUserDouble() ?: 6.0,
+                                    ly = ly.parseUserDouble() ?: 7.5,
+                                    slabThickness = slabThickness.parseUserDouble() ?: 250.0,
+                                    columnWidth = columnWidth.parseUserDouble() ?: 400.0,
+                                    columnDepth = columnDepth.parseUserDouble() ?: 400.0,
+                                    dropSizeX = if (showDropInputs) (dropSizeX.parseUserDouble() ?: 0.0) else 0.0,
+                                    dropSizeY = if (showDropInputs) (dropSizeY.parseUserDouble() ?: 0.0) else 0.0,
                                     colStripWidthX = res.columnStripWidthX,
                                     colStripWidthY = res.columnStripWidthY,
                                     punchingPerimeter = res.punchingPerimeter,

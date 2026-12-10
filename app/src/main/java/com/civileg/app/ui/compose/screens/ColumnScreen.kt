@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -252,7 +253,7 @@ fun ColumnScreen(
             // The inclined column is not in the code: chapter 6 is written for the vertical column, so every reading this
             // page makes to design an inclined member is stated here, under the inclination input and above the results, and
             // only when the member is inclined. At 0 degrees the block is never composed and the vertical page is unchanged.
-            if ((uiState.inclinationDeg.toDoubleOrNull() ?: 0.0) > 0.0) {
+            if ((uiState.inclinationDeg.parseUserDouble() ?: 0.0) > 0.0) {
                 item {
                     Card(
                         modifier = Modifier.fillMaxWidth(),

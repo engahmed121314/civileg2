@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
 
+import com.civileg.app.domain.validation.parseUserDouble
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -252,24 +253,24 @@ fun WaffleSlabScreen(
                         onClick = {
                             viewModel.clearResult()
                             viewModel.calculateWaffleSlab(
-                                lx = lx.toDoubleOrNull() ?: Double.NaN,
-                                ly = ly.toDoubleOrNull() ?: Double.NaN,
-                                ribSpacing = ribSpacing.toDoubleOrNull() ?: Double.NaN,
-                                ribWidth = ribWidth.toDoubleOrNull() ?: Double.NaN,
-                                ribHeight = ribHeight.toDoubleOrNull() ?: Double.NaN,
-                                toppingThickness = toppingThickness.toDoubleOrNull() ?: Double.NaN,
+                                lx = lx.parseUserDouble() ?: Double.NaN,
+                                ly = ly.parseUserDouble() ?: Double.NaN,
+                                ribSpacing = ribSpacing.parseUserDouble() ?: Double.NaN,
+                                ribWidth = ribWidth.parseUserDouble() ?: Double.NaN,
+                                ribHeight = ribHeight.parseUserDouble() ?: Double.NaN,
+                                toppingThickness = toppingThickness.parseUserDouble() ?: Double.NaN,
                                 solidHeadSize = 0.0,
                                 columnWidth = 0.0,
                                 columnDepth = 0.0,
-                                fcu = fcu.toDoubleOrNull() ?: Double.NaN,
-                                fy = fy.toDoubleOrNull() ?: Double.NaN,
-                                liveLoad = liveLoad.toDoubleOrNull() ?: Double.NaN,
-                                deadLoad = deadLoad.toDoubleOrNull() ?: Double.NaN,
-                                clearCover = clearCover.toDoubleOrNull() ?: Double.NaN,
+                                fcu = fcu.parseUserDouble() ?: Double.NaN,
+                                fy = fy.parseUserDouble() ?: Double.NaN,
+                                liveLoad = liveLoad.parseUserDouble() ?: Double.NaN,
+                                deadLoad = deadLoad.parseUserDouble() ?: Double.NaN,
+                                clearCover = clearCover.parseUserDouble() ?: Double.NaN,
                                 designCode = designCode,
                                 supportCase = supportCase,
                                 spanBasis = spanBasis,
-                                supportWidthMm = supportWidth.toDoubleOrNull() ?: 0.0
+                                supportWidthMm = supportWidth.parseUserDouble() ?: 0.0
                             )
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),

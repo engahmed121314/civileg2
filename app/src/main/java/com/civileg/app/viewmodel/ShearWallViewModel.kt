@@ -1,5 +1,7 @@
 package com.civileg.app.viewmodel
 
+import com.civileg.app.domain.validation.parseUserDouble
+import com.civileg.app.domain.validation.parseUserInt
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -261,12 +263,12 @@ class ShearWallViewModel @Inject constructor(
     fun calculate() {
         val state = _uiState.value
         // Required inputs: a blank or invalid field is an error, never a silent default (no invented 3 m, 10 stories, f 30, fy 400 ...).
-        fun req(label: String, text: String): Double? = text.trim().toDoubleOrNull()
+        fun req(label: String, text: String): Double? = text.trim().parseUserDouble()
         val missing = mutableListOf<String>()
         val wallLenN = req("Wall length", state.wallLength).also { if (it == null) missing.add("Wall length") }
         val wallThkN = req("Wall thickness", state.wallThickness).also { if (it == null) missing.add("Wall thickness") }
         val storyHmN = req("Story height", state.storyHeight).also { if (it == null) missing.add("Story height") }
-        val numStoriesD = state.numberOfStories.trim().toIntOrNull().also { if (it == null) missing.add("Number of stories") }
+        val numStoriesD = state.numberOfStories.trim().parseUserInt().also { if (it == null) missing.add("Number of stories") }
         val axialN = req("Pu", state.axialLoad).also { if (it == null) missing.add("Pu") }
         val shearN = req("Vu", state.shearForce).also { if (it == null) missing.add("Vu") }
         val momentN = req("Mu", state.bendingMoment).also { if (it == null) missing.add("Mu") }
@@ -282,21 +284,21 @@ class ShearWallViewModel @Inject constructor(
         val fcu = fcuN!!; val fy = fyN!!; val fyv = fyvN!!; val cover = coverN!!
         val storyH = storyHmN!! * 1000.0  // m → mm
         val numStories = numStoriesD!!
-        val flangeW = state.flangeWidth.toDoubleOrNull() ?: 0.0
-        val flangeT = state.flangeThickness.toDoubleOrNull() ?: 0.0
-        val cbLen = state.couplingBeamLength.toDoubleOrNull() ?: 0.0
-        val cbH = state.couplingBeamHeight.toDoubleOrNull() ?: 0.0
-        val cbSpan = state.couplingBeamClearSpan.toDoubleOrNull() ?: 0.0
+        val flangeW = state.flangeWidth.parseUserDouble() ?: 0.0
+        val flangeT = state.flangeThickness.parseUserDouble() ?: 0.0
+        val cbLen = state.couplingBeamLength.parseUserDouble() ?: 0.0
+        val cbH = state.couplingBeamHeight.parseUserDouble() ?: 0.0
+        val cbSpan = state.couplingBeamClearSpan.parseUserDouble() ?: 0.0
         // Blank = not entered (optional). A typed value must be a positive number.
         val huText = state.clearHeight.trim()
-        val clearH: Double? = if (huText.isEmpty()) null else huText.toDoubleOrNull()
+        val clearH: Double? = if (huText.isEmpty()) null else huText.parseUserDouble()
         if (huText.isNotEmpty() && (clearH == null || clearH <= 0.0)) {
             _uiState.update { it.copy(clearHeightError = true, errors = listOf("Clear storey height hu must be greater than 0 mm, or left blank")) }
             return
         }
 
         val dText = state.shearDepth.trim()
-        val shearD: Double? = if (dText.isEmpty()) null else dText.toDoubleOrNull()
+        val shearD: Double? = if (dText.isEmpty()) null else dText.parseUserDouble()
         if (dText.isNotEmpty() && (shearD == null || shearD <= 0.0 || shearD > wallLen)) {
             _uiState.update { it.copy(shearDepthError = true, errors = listOf("Effective depth d must be greater than 0 and not more than the wall length, or left blank")) }
             return
@@ -313,7 +315,7 @@ class ShearWallViewModel @Inject constructor(
         if (state.designCode == "ECP" && state.wallType != WallType.ORDINARY) {
             val nT = state.endBarCount.trim(); val dT = state.endBarDiameter.trim(); val lT = state.endZoneLength.trim()
             if (nT.isNotEmpty() || dT.isNotEmpty() || lT.isNotEmpty()) {
-                val n = nT.toIntOrNull(); val dd = dT.toDoubleOrNull(); val ll = lT.toDoubleOrNull()
+                val n = nT.parseUserInt(); val dd = dT.parseUserDouble(); val ll = lT.parseUserDouble()
                 if (n == null || n < 2 || dd == null || dd <= 0.0 || ll == null || ll <= 2 * cover || ll > wallLen / 2.0) {
                     _uiState.update { it.copy(endZoneError = true, errors = listOf("End-zone bars: enter the number per end (2 or more), the diameter and a zone length longer than twice the cover and not more than half the wall length, or leave all three blank")) }
                     return

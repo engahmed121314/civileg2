@@ -39,7 +39,10 @@ class ConnectionDemandInputTest {
     }
     @Test fun hiddenBoltGeometryIsNotRequired() = assertNull(p(geom = false, d = "", n = "", pt = "", fu = ""))
     @Test fun inactiveWeldIgnoresItsFields() = assertNull(p(weld = false, f = "", ws = "", wl = ""))
-    @Test fun commaDecimalIsAccepted() = assertNull(p(v = "12,5", d = "22,5"))
+    @Test fun aCommaIsGroupingSoTwelveCommaFiveIsAProblemNotTwelveAndAHalf() {
+        assertEquals(P.BOLT_DIAMETER, p(v = "12.5", d = "22,5"))
+        assertNull(p(v = "12.5", d = "22.5"))
+    }
 
     @Test fun weldOnlyNeedsPlateThickness() {
         assertEquals(P.PLATE_THICKNESS, p(bolt = false, geom = false, weld = true, pt = ""))
@@ -53,7 +56,10 @@ class ConnectionDemandInputTest {
     @Test fun quickToolParsers() {
         assertNull(ConnectionDemandInput.positiveOrNull(""))
         assertNull(ConnectionDemandInput.positiveOrNull("0"))
-        assertEquals(6.5, ConnectionDemandInput.positiveOrNull("6,5")!!, 1e-9)
+        assertEquals(6.5, ConnectionDemandInput.positiveOrNull("6.5")!!, 1e-9)
+        // A comma groups thousands, so "6,5" is refused rather than read as six and a half.
+        assertNull(ConnectionDemandInput.positiveOrNull("6,5"))
+        assertEquals(6500.0, ConnectionDemandInput.positiveOrNull("6,500")!!, 1e-9)
         assertNull(ConnectionDemandInput.countOrNull("0"))
         assertNull(ConnectionDemandInput.countOrNull("2.5"))
         assertEquals(4, ConnectionDemandInput.countOrNull(" 4 "))

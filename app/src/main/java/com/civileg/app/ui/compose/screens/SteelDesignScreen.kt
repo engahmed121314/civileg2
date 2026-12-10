@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
+import com.civileg.app.domain.validation.parseUserInt
 import android.content.Context
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -333,10 +335,10 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
 
         item {
             val warehouseInputsValid = listOf(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, liveLoad)
-                .all { it.trim().toDoubleOrNull() != null } &&
-                (windSpeed.isBlank() || windSpeed.trim().toDoubleOrNull() != null) &&
-                (soilBearing.isBlank() || (soilBearing.trim().toDoubleOrNull() ?: 0.0) > 0.0) &&
-                listOf(span, spacing, eaveHeight, totalLength).all { (it.trim().toDoubleOrNull() ?: 0.0) > 0.0 }
+                .all { it.trim().parseUserDouble() != null } &&
+                (windSpeed.isBlank() || windSpeed.trim().parseUserDouble() != null) &&
+                (soilBearing.isBlank() || (soilBearing.trim().parseUserDouble() ?: 0.0) > 0.0) &&
+                listOf(span, spacing, eaveHeight, totalLength).all { (it.trim().parseUserDouble() ?: 0.0) > 0.0 }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!warehouseInputsValid) {
@@ -349,10 +351,10 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                 AppButton(
                     label = stringResource(R.string.steel_design_warehouse),
                     onClick = {
-                        val s = span.toDoubleOrNull() ?: return@AppButton
-                        val l = totalLength.toDoubleOrNull() ?: return@AppButton
-                        val h = eaveHeight.toDoubleOrNull() ?: return@AppButton
-                        val sl = roofSlope.toDoubleOrNull() ?: return@AppButton
+                        val s = span.parseUserDouble() ?: return@AppButton
+                        val l = totalLength.parseUserDouble() ?: return@AppButton
+                        val h = eaveHeight.parseUserDouble() ?: return@AppButton
+                        val sl = roofSlope.parseUserDouble() ?: return@AppButton
                         val ridgeH = h + (s / 2.0 * tan(Math.toRadians(sl)))
 
                         val inputs = SteelWarehouseInputs(
@@ -360,23 +362,23 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                             length = l,
                             eaveHeight = h,
                             ridgeHeight = ridgeH,
-                            baySpacing = spacing.toDoubleOrNull() ?: return@AppButton,
+                            baySpacing = spacing.parseUserDouble() ?: return@AppButton,
                             slope = tan(Math.toRadians(sl)),
                             code = selectedCode,
-                            deadLoad = deadLoad.toDoubleOrNull() ?: return@AppButton,
-                            liveLoad = liveLoad.toDoubleOrNull() ?: return@AppButton,
-                            windSpeedKmh = windSpeed.toDoubleOrNull(), // entered only; wind is not designed
+                            deadLoad = deadLoad.parseUserDouble() ?: return@AppButton,
+                            liveLoad = liveLoad.parseUserDouble() ?: return@AppButton,
+                            windSpeedKmh = windSpeed.parseUserDouble(), // entered only; wind is not designed
                             overrideColumnSection = warehouseSection(columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten(), 0),
                             overridePurlinSection = warehouseSection(purlinPick, com.civileg.app.utils.SteelTables.upnSections, 1),
                             overrideBraceSection = warehouseSection(bracePick, com.civileg.app.utils.SteelTables.angleSections, 2),
                             numberOfStories = numberOfStories,
-                            allowableSoilBearingKnM2 = soilBearing.trim().toDoubleOrNull(),
+                            allowableSoilBearingKnM2 = soilBearing.trim().parseUserDouble(),
                             bracedBays = bracedBaysText.trim().takeIf { it.isNotEmpty() }
-                                ?.split(",", " ")?.filter { it.isNotBlank() }?.map { it.trim().toIntOrNull() ?: 0 },
-                            bracingLateralLoadKn = bracingLoad.trim().toDoubleOrNull(),
-                            braceFyMpa = braceFy.trim().toDoubleOrNull(),
-                            braceFuMpa = braceFu.trim().toDoubleOrNull(),
-                            braceNetAreaMm2 = braceAe.trim().toDoubleOrNull()
+                                ?.split(",", " ")?.filter { it.isNotBlank() }?.map { it.trim().parseUserInt() ?: 0 },
+                            bracingLateralLoadKn = bracingLoad.trim().parseUserDouble(),
+                            braceFyMpa = braceFy.trim().parseUserDouble(),
+                            braceFuMpa = braceFu.trim().parseUserDouble(),
+                            braceNetAreaMm2 = braceAe.trim().parseUserDouble()
                         )
                         viewModel.calculateWarehouse(inputs)
                     },
@@ -477,11 +479,11 @@ private fun lastWarehouseInputs(
     dl: String, ll: String, ws: String, stories: Int = 1,
     code: DesignCode = DesignCode.ECP
 ): SteelWarehouseInputs {
-    val s = span.toDoubleOrNull() ?: 20.0
-    val l = length.toDoubleOrNull() ?: 60.0
-    val h = height.toDoubleOrNull() ?: 6.0
-    val sp = spacing.toDoubleOrNull() ?: 6.0
-    val sl = slope.toDoubleOrNull() ?: 10.0
+    val s = span.parseUserDouble() ?: 20.0
+    val l = length.parseUserDouble() ?: 60.0
+    val h = height.parseUserDouble() ?: 6.0
+    val sp = spacing.parseUserDouble() ?: 6.0
+    val sl = slope.parseUserDouble() ?: 10.0
     val ridgeH = h + (s / 2.0 * tan(Math.toRadians(sl)))
     
     return SteelWarehouseInputs(
@@ -492,9 +494,9 @@ private fun lastWarehouseInputs(
         baySpacing = sp,
         slope = tan(Math.toRadians(sl)),
         code = code,
-        deadLoad = dl.toDoubleOrNull() ?: 0.25,
-        liveLoad = ll.toDoubleOrNull() ?: 0.60,
-        windSpeedKmh = ws.toDoubleOrNull(),
+        deadLoad = dl.parseUserDouble() ?: 0.25,
+        liveLoad = ll.parseUserDouble() ?: 0.60,
+        windSpeedKmh = ws.parseUserDouble(),
         numberOfStories = stories
     )
 }
@@ -1038,7 +1040,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                             flangeWidth = section.width,
                             webThickness = section.webThickness,
                             flangeThickness = section.flangeThickness,
-                            memberLength = (length.toDoubleOrNull() ?: 3.0) * 1000.0,
+                            memberLength = (length.parseUserDouble() ?: 3.0) * 1000.0,
                             radius = section.rootRadius,
                             area = section.area,
                             ix = section.ix,
@@ -1084,8 +1086,8 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
         }
 
         item {
-            val sectionInputsValid = listOf(axialLoad, moment, shear, length).all { it.trim().toDoubleOrNull() != null } &&
-                (length.trim().toDoubleOrNull() ?: 0.0) > 0.0
+            val sectionInputsValid = listOf(axialLoad, moment, shear, length).all { it.trim().parseUserDouble() != null } &&
+                (length.trim().parseUserDouble() ?: 0.0) > 0.0
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!sectionInputsValid) {
                     AppText(
@@ -1099,10 +1101,10 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                         label = stringResource(R.string.steel_analyze_section),
                         onClick = {
                             val sec = selectedSection
-                            val pu = axialLoad.trim().toDoubleOrNull()
-                            val mu = moment.trim().toDoubleOrNull()
-                            val vu = shear.trim().toDoubleOrNull()
-                            val lb = length.trim().toDoubleOrNull()
+                            val pu = axialLoad.trim().parseUserDouble()
+                            val mu = moment.trim().parseUserDouble()
+                            val vu = shear.trim().parseUserDouble()
+                            val lb = length.trim().parseUserDouble()
                             if (sec != null && pu != null && mu != null && vu != null && lb != null) {
                                 viewModel.calculateSteelMember(
                                     section = sec,
@@ -1244,7 +1246,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                             flangeWidth = res.sectionType.width,
                             webThickness = res.sectionType.webThickness,
                             flangeThickness = res.sectionType.flangeThickness,
-                            memberLength = (length.toDoubleOrNull() ?: 3.0) * 1000.0,
+                            memberLength = (length.parseUserDouble() ?: 3.0) * 1000.0,
                             isSafe = res.isSafe,
                             utilizationRatio = res.utilizationRatio,
                             viewMode = selectedViewMode,
@@ -1290,7 +1292,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                     flangeWidth = res.sectionType.width,
                     webThickness = res.sectionType.webThickness,
                     flangeThickness = res.sectionType.flangeThickness,
-                    memberLength = (length.toDoubleOrNull() ?: 3.0) * 1000.0,
+                    memberLength = (length.parseUserDouble() ?: 3.0) * 1000.0,
                     isSafe = res.isSafe,
                     utilizationRatio = res.utilizationRatio,
                     viewMode = selectedViewMode,
@@ -1933,8 +1935,8 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             plateThickness = plateThickness.trim().replace(',', '.').toDouble(),
                             fuPlate = fuPlate.trim().replace(',', '.').toDouble(),
                             isDoubleShear = isDoubleShear,
-                            edgeDistance = edgeDistance.toDoubleOrNull(),
-                            spacing = boltSpacing.toDoubleOrNull(),
+                            edgeDistance = edgeDistance.parseUserDouble(),
+                            spacing = boltSpacing.parseUserDouble(),
                             frictionClass = frictionClass,
                             checkBlockShear = true
                         )
@@ -2306,7 +2308,7 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             Modifier.weight(1f)
                         )
                     }
-                    if (anchorBoltCount.trim().toIntOrNull() == null) {
+                    if (anchorBoltCount.trim().parseUserInt() == null) {
                         AppText(
                             stringResource(R.string.steel_bolt_count_required),
                             fontSize = AppFontSize.Caption,
@@ -2351,8 +2353,8 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                 val designer = SteelBasePlateDesign()
                 // The diameter and the hole are typed. An empty one stops the design here rather
                 // than being replaced by a typical bolt the engineer did not choose.
-                val boltDiav = anchorBoltDia.trim().toDoubleOrNull()
-                val holeDiav = anchorHoleDia.trim().toDoubleOrNull()
+                val boltDiav = anchorBoltDia.trim().parseUserDouble()
+                val holeDiav = anchorHoleDia.trim().parseUserDouble()
                 if (boltDiav == null || holeDiav == null) {
                     bpResult = null
                     return@AppButton
@@ -2363,16 +2365,16 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                     0 -> {
                         // Concentric
                         val input = SteelBasePlateDesign.ConcentricInput(
-                            Pu = axialLoad.toDoubleOrNull() ?: 500.0,
-                            Mux = momentM.toDoubleOrNull() ?: 0.0,
+                            Pu = axialLoad.parseUserDouble() ?: 500.0,
+                            Mux = momentM.parseUserDouble() ?: 0.0,
                             Muy = 0.0,
                             Vu = 0.0,
-                            bf = bf.toDoubleOrNull() ?: 300.0,
-                            dc = dc.toDoubleOrNull() ?: 300.0,
-                            Fy = fy.toDoubleOrNull() ?: 250.0,
-                            fpc = fpc.toDoubleOrNull() ?: 25.0,
-                            numAnchorBolts = anchorBoltCount.trim().toIntOrNull(),
-                            a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
+                            bf = bf.parseUserDouble() ?: 300.0,
+                            dc = dc.parseUserDouble() ?: 300.0,
+                            Fy = fy.parseUserDouble() ?: 250.0,
+                            fpc = fpc.parseUserDouble() ?: 25.0,
+                            numAnchorBolts = anchorBoltCount.trim().parseUserInt(),
+                            a2OverA1 = a2OverA1.parseUserDouble() ?: 2.0,
                             boltDiameter = boltDiav,
                             holeDiameter = holeDiav,
                             boltGrade = boltGrade
@@ -2382,16 +2384,16 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                     1 -> {
                         // Eccentric
                         val input = SteelBasePlateDesign.EccentricInput(
-                            Pu = axialLoad.toDoubleOrNull() ?: 500.0,
-                            Mux = momentM.toDoubleOrNull() ?: 0.0,
+                            Pu = axialLoad.parseUserDouble() ?: 500.0,
+                            Mux = momentM.parseUserDouble() ?: 0.0,
                             Muy = 0.0,
                             Vu = 0.0,
-                            bf = bf.toDoubleOrNull() ?: 300.0,
-                            dc = dc.toDoubleOrNull() ?: 300.0,
-                            Fy = fy.toDoubleOrNull() ?: 250.0,
-                            fpc = fpc.toDoubleOrNull() ?: 25.0,
-                            numAnchorBolts = anchorBoltCount.trim().toIntOrNull(),
-                            a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
+                            bf = bf.parseUserDouble() ?: 300.0,
+                            dc = dc.parseUserDouble() ?: 300.0,
+                            Fy = fy.parseUserDouble() ?: 250.0,
+                            fpc = fpc.parseUserDouble() ?: 25.0,
+                            numAnchorBolts = anchorBoltCount.trim().parseUserInt(),
+                            a2OverA1 = a2OverA1.parseUserDouble() ?: 2.0,
                             boltDiameter = boltDiav,
                             holeDiameter = holeDiav,
                             boltGrade = boltGrade
@@ -2401,15 +2403,15 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                     2 -> {
                         // Pocket
                         val input = SteelBasePlateDesign.PocketInput(
-                            Pu = axialLoad.toDoubleOrNull() ?: 500.0,
-                            Mux = momentM.toDoubleOrNull() ?: 0.0,
+                            Pu = axialLoad.parseUserDouble() ?: 500.0,
+                            Mux = momentM.parseUserDouble() ?: 0.0,
                             Muy = 0.0,
                             Vu = 0.0,
-                            bf = bf.toDoubleOrNull() ?: 300.0,
-                            dc = dc.toDoubleOrNull() ?: 300.0,
-                            Fy = fy.toDoubleOrNull() ?: 250.0,
-                            fpc = fpc.toDoubleOrNull() ?: 25.0,
-                            numAnchorBolts = anchorBoltCount.trim().toIntOrNull(),
+                            bf = bf.parseUserDouble() ?: 300.0,
+                            dc = dc.parseUserDouble() ?: 300.0,
+                            Fy = fy.parseUserDouble() ?: 250.0,
+                            fpc = fpc.parseUserDouble() ?: 25.0,
+                            numAnchorBolts = anchorBoltCount.trim().parseUserInt(),
                             boltDiameter = boltDiav,
                             holeDiameter = holeDiav,
                             boltGrade = boltGrade
@@ -2540,8 +2542,8 @@ private fun BasePlateConcentricResultCard(
                         context = context,
                         result = res,
                         colSection = colSection,
-                        bf = bf.toDoubleOrNull() ?: 300.0,
-                        dc = dc.toDoubleOrNull() ?: 300.0
+                        bf = bf.parseUserDouble() ?: 300.0,
+                        dc = dc.parseUserDouble() ?: 300.0
                     ) { }
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -2635,8 +2637,8 @@ private fun BasePlateEccentricResultCard(
                         context = context,
                         result = res as SteelBasePlateDesign.BasePlateResult,
                         colSection = colSection,
-                        bf = bf.toDoubleOrNull() ?: 300.0,
-                        dc = dc.toDoubleOrNull() ?: 300.0
+                        bf = bf.parseUserDouble() ?: 300.0,
+                        dc = dc.parseUserDouble() ?: 300.0
                     ) { }
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -2715,8 +2717,8 @@ private fun BasePlatePocketResultCard(
                         context = context,
                         result = res as SteelBasePlateDesign.BasePlateResult,
                         colSection = colSection,
-                        bf = bf.toDoubleOrNull() ?: 300.0,
-                        dc = dc.toDoubleOrNull() ?: 300.0
+                        bf = bf.parseUserDouble() ?: 300.0,
+                        dc = dc.parseUserDouble() ?: 300.0
                     ) { }
                 },
                 modifier = Modifier.fillMaxWidth(),

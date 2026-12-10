@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
+import com.civileg.app.domain.validation.parseUserInt
 import android.content.Context
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -283,10 +285,10 @@ fun SmartEstimatorProContent(viewModel: BOQViewModel) {
             AppButton(
                 label = stringResource(R.string.boq_generate_report),
                 onClick = {
-                    val a = area.toDoubleOrNull() ?: 0.0
-                    val f = floors.toIntOrNull() ?: 1
-                    val lp = landPrice.toDoubleOrNull() ?: 0.0
-                    val sp = sellingPrice.toDoubleOrNull() ?: 0.0
+                    val a = area.parseUserDouble() ?: 0.0
+                    val f = floors.parseUserInt() ?: 1
+                    val lp = landPrice.parseUserDouble() ?: 0.0
+                    val sp = sellingPrice.parseUserDouble() ?: 0.0
                     when (category) {
                         EstimationEngine.ProjectCategory.FULL_PROJECT,
                         EstimationEngine.ProjectCategory.INVESTMENT_STUDY ->

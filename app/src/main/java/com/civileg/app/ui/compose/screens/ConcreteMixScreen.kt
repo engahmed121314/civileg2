@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import androidx.compose.foundation.Canvas
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -77,7 +78,7 @@ fun ConcreteMixScreen(
     // ── Local UI state ──
     var targetStrength by remember { mutableStateOf("30") }
     var standardDeviation by remember { mutableStateOf("5.0") }
-    val selectedGrade = targetStrength.toDoubleOrNull()
+    val selectedGrade = targetStrength.parseUserDouble()
     var selectedExposure by remember { mutableStateOf(Exposure.MODERATE) }
     var maxAggSize by remember { mutableStateOf(20.0) }
     var finenessModulus by remember { mutableStateOf("2.70") }
@@ -88,12 +89,12 @@ fun ConcreteMixScreen(
     var hasAdmixture by remember { mutableStateOf(false) }
     var selectedAdmixture by remember { mutableStateOf("Water Reducer") }
     var admixtureDosage by remember { mutableStateOf("1.0") }
-    val targetStrengthValue = targetStrength.toDoubleOrNull()
-    val standardDeviationValue = standardDeviation.toDoubleOrNull()
-    val finenessModulusValue = finenessModulus.toDoubleOrNull()
-    val fineAggSGValue = fineAggSG.toDoubleOrNull()
-    val coarseAggSGValue = coarseAggSG.toDoubleOrNull()
-    val admixtureDosageValue = admixtureDosage.toDoubleOrNull()
+    val targetStrengthValue = targetStrength.parseUserDouble()
+    val standardDeviationValue = standardDeviation.parseUserDouble()
+    val finenessModulusValue = finenessModulus.parseUserDouble()
+    val fineAggSGValue = fineAggSG.parseUserDouble()
+    val coarseAggSGValue = coarseAggSG.parseUserDouble()
+    val admixtureDosageValue = admixtureDosage.parseUserDouble()
     val inputIsValid =
         targetStrengthValue?.let { it.isFinite() && it > 0.0 } == true &&
         standardDeviationValue?.let { it.isFinite() && it > 0.0 } == true &&

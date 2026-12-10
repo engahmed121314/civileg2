@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -373,18 +374,18 @@ fun WallOpeningScreen(
                         label = stringResource(R.string.wo_calculate),
                         onClick = {
                             viewModel.calculate(
-                                wallHeightMm = wallHeightMm.toDoubleOrNull() ?: return@AppButton,
-                                wallThicknessMm = wallThicknessMm.toDoubleOrNull() ?: return@AppButton,
-                                openingWidthMm = openingWidthMm.toDoubleOrNull() ?: return@AppButton,
-                                openingHeightMm = openingHeightMm.toDoubleOrNull() ?: return@AppButton,
-                                openingFromBaseMm = openingFromBaseMm.toDoubleOrNull() ?: return@AppButton,
-                                wallLengthMm = wallLengthMm.toDoubleOrNull() ?: return@AppButton,
-                                fcu = fcu.toDoubleOrNull() ?: return@AppButton,
-                                fy = fy.toDoubleOrNull() ?: return@AppButton,
-                                loadAboveOpeningKNm = loadAboveOpeningKNm.toDoubleOrNull() ?: return@AppButton,
+                                wallHeightMm = wallHeightMm.parseUserDouble() ?: return@AppButton,
+                                wallThicknessMm = wallThicknessMm.parseUserDouble() ?: return@AppButton,
+                                openingWidthMm = openingWidthMm.parseUserDouble() ?: return@AppButton,
+                                openingHeightMm = openingHeightMm.parseUserDouble() ?: return@AppButton,
+                                openingFromBaseMm = openingFromBaseMm.parseUserDouble() ?: return@AppButton,
+                                wallLengthMm = wallLengthMm.parseUserDouble() ?: return@AppButton,
+                                fcu = fcu.parseUserDouble() ?: return@AppButton,
+                                fy = fy.parseUserDouble() ?: return@AppButton,
+                                loadAboveOpeningKNm = loadAboveOpeningKNm.parseUserDouble() ?: return@AppButton,
                                 code = selectedCode,
-                                openingOffsetFromLeftMm = openingOffsetLeftMm.trim().toDoubleOrNull(),
-                                coverMm = coverMm.toDoubleOrNull() ?: return@AppButton,
+                                openingOffsetFromLeftMm = openingOffsetLeftMm.trim().parseUserDouble(),
+                                coverMm = coverMm.parseUserDouble() ?: return@AppButton,
                                 loadBasisConfirmed = loadBasisConfirmed,
                                 stressState = wallStressState
                             )
@@ -505,17 +506,17 @@ fun WallOpeningScreen(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
                         ProfessionalWallOpeningDrawing(
-                            wallHeightMm = wallHeightMm.toDoubleOrNull() ?: 3000.0,
-                            wallThicknessMm = wallThicknessMm.toDoubleOrNull() ?: 250.0,
-                            openingWidthMm = openingWidthMm.toDoubleOrNull() ?: 1000.0,
-                            openingHeightMm = openingHeightMm.toDoubleOrNull() ?: 2000.0,
-                            openingFromBaseMm = openingFromBaseMm.toDoubleOrNull() ?: 800.0,
-                            wallLengthMm = wallLengthMm.toDoubleOrNull() ?: 5000.0,
+                            wallHeightMm = wallHeightMm.parseUserDouble() ?: 3000.0,
+                            wallThicknessMm = wallThicknessMm.parseUserDouble() ?: 250.0,
+                            openingWidthMm = openingWidthMm.parseUserDouble() ?: 1000.0,
+                            openingHeightMm = openingHeightMm.parseUserDouble() ?: 2000.0,
+                            openingFromBaseMm = openingFromBaseMm.parseUserDouble() ?: 800.0,
+                            wallLengthMm = wallLengthMm.parseUserDouble() ?: 5000.0,
                             headerBarDia = res.headerBeamReinforcement.barDiameterMm,
                             headerBarCount = res.headerBeamReinforcement.numberOfBars,
                             verticalBarDia = res.lintel?.verticalMeshDiaMm ?: 0.0,
-                            cover = coverMm.toDoubleOrNull() ?: 25.0,
-                            openingOffsetLeftMm = res.lintel?.openingOffsetLeftMm ?: openingOffsetLeftMm.trim().toDoubleOrNull(),
+                            cover = coverMm.parseUserDouble() ?: 25.0,
+                            openingOffsetLeftMm = res.lintel?.openingOffsetLeftMm ?: openingOffsetLeftMm.trim().parseUserDouble(),
                             stirrupDia = res.lintel?.stirrupDiaMm ?: 0.0,
                             stirrupLegs = res.lintel?.stirrupLegs ?: 0,
                             stirrupSpacing = res.lintel?.stirrupSpacingMm ?: 0.0,
@@ -538,18 +539,18 @@ fun WallOpeningScreen(
                         onClick = {
                             viewModel.exportToPdf(
                                 context = context,
-                                wallHeightMm = wallHeightMm.toDoubleOrNull() ?: 3000.0,
-                                wallThicknessMm = wallThicknessMm.toDoubleOrNull() ?: 250.0,
-                                openingWidthMm = openingWidthMm.toDoubleOrNull() ?: 1000.0,
-                                openingHeightMm = openingHeightMm.toDoubleOrNull() ?: 2000.0,
-                                openingFromBaseMm = openingFromBaseMm.toDoubleOrNull() ?: 800.0,
-                                wallLengthMm = wallLengthMm.toDoubleOrNull() ?: 5000.0,
-                                fcu = fcu.toDoubleOrNull() ?: 25.0,
-                                fy = fy.toDoubleOrNull() ?: 360.0,
-                                loadAboveOpeningKNm = loadAboveOpeningKNm.toDoubleOrNull() ?: 0.0,
+                                wallHeightMm = wallHeightMm.parseUserDouble() ?: 3000.0,
+                                wallThicknessMm = wallThicknessMm.parseUserDouble() ?: 250.0,
+                                openingWidthMm = openingWidthMm.parseUserDouble() ?: 1000.0,
+                                openingHeightMm = openingHeightMm.parseUserDouble() ?: 2000.0,
+                                openingFromBaseMm = openingFromBaseMm.parseUserDouble() ?: 800.0,
+                                wallLengthMm = wallLengthMm.parseUserDouble() ?: 5000.0,
+                                fcu = fcu.parseUserDouble() ?: 25.0,
+                                fy = fy.parseUserDouble() ?: 360.0,
+                                loadAboveOpeningKNm = loadAboveOpeningKNm.parseUserDouble() ?: 0.0,
                                 code = selectedCode,
-                                openingOffsetFromLeftMm = openingOffsetLeftMm.trim().toDoubleOrNull(),
-                                coverMm = coverMm.toDoubleOrNull() ?: 25.0
+                                openingOffsetFromLeftMm = openingOffsetLeftMm.trim().parseUserDouble(),
+                                coverMm = coverMm.parseUserDouble() ?: 25.0
                             )
                         },
                         modifier = Modifier
@@ -678,7 +679,7 @@ internal fun validateWallOpeningInputs(
     val errors = LinkedHashMap<Field, String>()
 
     fun requirePositive(field: Field, raw: String): Double? {
-        val value = raw.trim().toDoubleOrNull()
+        val value = raw.trim().parseUserDouble()
         if (value == null) {
             errors[field] = numberMessage
             return null
@@ -699,14 +700,14 @@ internal fun validateWallOpeningInputs(
     requirePositive(Field.FY, fy)
 
     // Offset from base may legitimately be zero (opening sitting on the wall base).
-    val openingFromBase = openingFromBaseMm.trim().toDoubleOrNull()
+    val openingFromBase = openingFromBaseMm.trim().parseUserDouble()
     if (openingFromBase == null) {
         errors[Field.OPENING_FROM_BASE] = numberMessage
     } else if (openingFromBase < 0.0) {
         errors[Field.OPENING_FROM_BASE] = positiveMessage
     }
 
-    val loadAbove = loadAboveOpeningKNm.trim().toDoubleOrNull()
+    val loadAbove = loadAboveOpeningKNm.trim().parseUserDouble()
     if (loadAbove == null) {
         errors[Field.LOAD_ABOVE] = numberMessage
     } else if (loadAbove < 0.0) {
@@ -716,7 +717,7 @@ internal fun validateWallOpeningInputs(
     // Offset from the left wall end: optional (blank = centered), must keep the opening inside the wall.
     val offsetRaw = openingOffsetLeftMm.trim()
     if (offsetRaw.isNotEmpty()) {
-        val offsetLeft = offsetRaw.toDoubleOrNull()
+        val offsetLeft = offsetRaw.parseUserDouble()
         if (offsetLeft == null) {
             errors[Field.OFFSET_LEFT] = numberMessage
         } else if (offsetLeft < 0.0) {

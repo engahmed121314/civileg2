@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.ui.components.AppButton
@@ -85,10 +86,10 @@ fun SiteLayoutScreen() {
                 try {
                     siteError = null
                     recommendation = LayoutOptimizer.analyzeLayout(
-                        plotWidth.toDoubleOrNull() ?: 20.0,
-                        plotLength.toDoubleOrNull() ?: 30.0,
+                        plotWidth.parseUserDouble() ?: 20.0,
+                        plotLength.parseUserDouble() ?: 30.0,
                         columns,
-                        soilCapacity.toDoubleOrNull() ?: 200.0,
+                        soilCapacity.parseUserDouble() ?: 200.0,
                         DesignCode.ECP
                     )
                 } catch (e: Throwable) {
@@ -112,9 +113,9 @@ fun SiteLayoutScreen() {
                         val dxfExporter = DxfExporter.forExport(context)
                         val file = dxfExporter.exportSiteLayout(
                             columns,
-                            plotWidth.toDoubleOrNull() ?: 20.0,
-                            plotLength.toDoubleOrNull() ?: 30.0,
-                            soilCapacity.toDoubleOrNull() ?: 200.0,
+                            plotWidth.parseUserDouble() ?: 20.0,
+                            plotLength.parseUserDouble() ?: 30.0,
+                            soilCapacity.parseUserDouble() ?: 200.0,
                             File(context.cacheDir, "Site_Layout.dxf").absolutePath
                         )
                         ExportUtils.openFile(context, file, "application/dxf")

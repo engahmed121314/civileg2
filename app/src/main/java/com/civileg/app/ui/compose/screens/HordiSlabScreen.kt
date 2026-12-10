@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.compose.foundation.background
@@ -410,26 +411,26 @@ fun HordiSlabScreen(
                         onClick = {
                             viewModel.clearResult()
                             viewModel.calculateHordiSlab(
-                                fcu = fcu.toDoubleOrNull() ?: Double.NaN,
-                                fy = fy.toDoubleOrNull() ?: Double.NaN,
-                                ribWidth = ribWidth.toDoubleOrNull() ?: Double.NaN,
-                                ribSpacing = ribSpacing.toDoubleOrNull() ?: Double.NaN,
-                                totalThickness = totalThickness.toDoubleOrNull() ?: Double.NaN,
-                                toppingThickness = toppingThickness.toDoubleOrNull() ?: Double.NaN,
-                                span = span.toDoubleOrNull() ?: Double.NaN,
-                                designMoment = designMoment.toDoubleOrNull() ?: Double.NaN,
-                                designShear = designShear.toDoubleOrNull() ?: Double.NaN,
+                                fcu = fcu.parseUserDouble() ?: Double.NaN,
+                                fy = fy.parseUserDouble() ?: Double.NaN,
+                                ribWidth = ribWidth.parseUserDouble() ?: Double.NaN,
+                                ribSpacing = ribSpacing.parseUserDouble() ?: Double.NaN,
+                                totalThickness = totalThickness.parseUserDouble() ?: Double.NaN,
+                                toppingThickness = toppingThickness.parseUserDouble() ?: Double.NaN,
+                                span = span.parseUserDouble() ?: Double.NaN,
+                                designMoment = designMoment.parseUserDouble() ?: Double.NaN,
+                                designShear = designShear.parseUserDouble() ?: Double.NaN,
                                 loadCombination = loadCombination,
                                 designCode = designCode,
-                                coverMm = cover.toDoubleOrNull() ?: Double.NaN,
+                                coverMm = cover.parseUserDouble() ?: Double.NaN,
                                 barBondClass = barBondClass,
                                 supportCondition = supportCondition,
                                 loadingApplicability = loadingApplicability,
                                 detailCase = detailDraft.toCase(
-                                    span.toDoubleOrNull() ?: Double.NaN,
-                                    designMoment.toDoubleOrNull() ?: Double.NaN,
-                                    designShear.toDoubleOrNull() ?: Double.NaN,
-                                    cover.toDoubleOrNull() ?: Double.NaN
+                                    span.parseUserDouble() ?: Double.NaN,
+                                    designMoment.parseUserDouble() ?: Double.NaN,
+                                    designShear.parseUserDouble() ?: Double.NaN,
+                                    cover.parseUserDouble() ?: Double.NaN
                                 )
                             )
                         },
