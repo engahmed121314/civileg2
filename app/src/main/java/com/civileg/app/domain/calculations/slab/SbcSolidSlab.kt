@@ -56,10 +56,10 @@ object SbcSolidSlab {
      * the user must confirm that. Two-way: Table 8.3.1.2 needs the stiffness of the supporting beams and 8.3.2 needs a calculated deflection; neither is implemented, so the check stays not assessed.
      */
     fun deflectionExemption(oneWay: Boolean, spanMm: Double, h: Double, fy: Double, confirmed: Boolean): Exemption {
-        if (!confirmed) return Exemption(false, 0.0, 0.0, "", "exemption conditions not confirmed (7.3.1.1: no partitions or other construction likely to be damaged by large deflections)")
-        if (!oneWay) return Exemption(false, 0.0, 0.0, "", "two-way slab: Table 8.3.1.2 needs the beam stiffness (alpha_fm) and 8.3.2 a calculated deflection; neither is implemented")
+        if (!confirmed) return Exemption(false, 0.0, 0.0, "", "SBC 304 exemption conditions not confirmed (7.3.1.1: no partitions or other construction likely to be damaged by large deflections)")
+        if (!oneWay) return Exemption(false, 0.0, 0.0, "", "SBC 304 two-way slab: Table 8.3.1.2 needs the beam stiffness (alpha_fm) and 8.3.2 a calculated deflection; neither is implemented")
         val hMin = hMinOneWaySimple(spanMm, fy)
-        return Exemption(h >= hMin, h, hMin, "mm", "Table 7.3.1.1 simply supported l/20 x (0.4 + fy/700) (7.3.1.1.1): h = ${"%.0f".format(java.util.Locale.US, h)} mm vs ${"%.1f".format(java.util.Locale.US, hMin)} mm; below the limit means the deflections of 7.3.2 must be calculated per 24.2 and checked against 24.2.2, not a failure")
+        return Exemption(h >= hMin, h, hMin, "mm", "SBC 304 Table 7.3.1.1 simply supported l/20 x (0.4 + fy/700) (7.3.1.1.1): h = ${"%.0f".format(java.util.Locale.US, h)} mm vs ${"%.1f".format(java.util.Locale.US, hMin)} mm; below the limit means the deflections of 7.3.2 must be calculated per 24.2 and checked against 24.2.2, not a failure")
     }
 
     /** 22.5.6.1 with Nu = 0 (the 22.5.5.1 equation printed in SBC 304-CR-18 shows only the limit Vu <= phi(Vc + 0.66 sqrt(f'c) b d), lambda = 1 (normal weight), phi = 0.75 (Table 21.2.1 b), kN/m. */
@@ -112,8 +112,8 @@ object SbcSolidSlab {
         val ok = epsT >= EPS_T_MIN
         return Flexure(
             max(asCalc, aMin), d, epsT, phi, ok,
-            if (ok) "" else "net tensile strain ${"%.4f".format(java.util.Locale.US, epsT)} < 0.004 (7.3.3.1): increase thickness",
-            if (ok) "" else "انفعال الشد الصافي ${"%.4f".format(java.util.Locale.US, epsT)} < 0.004 (7.3.3.1): زِد السمك"
+            if (ok) "" else "SBC 304 net tensile strain ${"%.4f".format(java.util.Locale.US, epsT)} < 0.004 (7.3.3.1): increase thickness",
+            if (ok) "" else "SBC 304 انفعال الشد الصافي ${"%.4f".format(java.util.Locale.US, epsT)} < 0.004 (7.3.3.1): زِد السمك"
         )
     }
 
@@ -127,11 +127,11 @@ object SbcSolidSlab {
         val shearOk = vuKn <= cap + 1e-9
         val warnings = mutableListOf<Warn>()
         if (!f.ok) warn(warnings, "$labelAr: ${f.noteAr}", "$label: ${f.note}")
-        if (!shearOk) warnFmt(warnings, "$labelAr: Vu %.1f kN/m يتجاوز phi Vc %.1f kN/m (22.5.6.1 مع Nu = 0، جدول 21.2.1)", "$label: Vu %.1f kN/m exceeds phi Vc %.1f kN/m (22.5.6.1 with Nu = 0, Table 21.2.1)", vuKn, cap)
+        if (!shearOk) warnFmt(warnings, "$labelAr: Vu %.1f kN/m يتجاوز phi Vc %.1f kN/m (SBC 304 22.5.6.1 مع Nu = 0، جدول 21.2.1)", "$label: Vu %.1f kN/m exceeds phi Vc %.1f kN/m (SBC 304 22.5.6.1 with Nu = 0, Table 21.2.1)", vuKn, cap)
         val req = if (f.asReq.isNaN()) 0.0 else f.asReq
         val notes = listOf(
-            "$label: d = h - cover - db/2 = ${"%.1f".format(java.util.Locale.US, f.d)} mm (cover $cover mm, Table 20.6.1.3.1, slab not exposed to weather)",
-            "$label: phi = ${"%.3f".format(java.util.Locale.US, f.phi)} (Table 21.2.2), net tensile strain ${"%.4f".format(java.util.Locale.US, f.epsT)}; As,min ${"%.0f".format(java.util.Locale.US, asMin(fy, h))} mm2/m (Table 7.6.1.1)"
+            "$label: d = h - cover - db/2 = ${"%.1f".format(java.util.Locale.US, f.d)} mm (cover $cover mm, SBC 304 Table 20.6.1.3.1, slab not exposed to weather)",
+            "$label: phi = ${"%.3f".format(java.util.Locale.US, f.phi)} (SBC 304 Table 21.2.2), net tensile strain ${"%.4f".format(java.util.Locale.US, f.epsT)}; As,min ${"%.0f".format(java.util.Locale.US, asMin(fy, h))} mm2/m (Table 7.6.1.1)"
         )
         return SlabDesignResult(
             requiredReinforcement = req,

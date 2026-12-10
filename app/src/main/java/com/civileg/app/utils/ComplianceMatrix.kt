@@ -18,10 +18,13 @@ object ComplianceMatrix {
         val mandatory: Boolean = true
     )
 
+    // One edition per code, and the app implements one edition of each, so a per-row edition was
+    // either redundant with that or wrong about it - "203-2020" named an edition the app has never
+    // run on. The matrix says what is covered; the name says whose checklist it is, and an edition
+    // belongs on the one line that names it, once, if a screen ever needs it.
     data class ComplianceStandard(
         val name: String,
         val code: String, // ECP, ACI, SBC, AISC, AASHTO, ASCE
-        val version: String,
         val checklist: List<ChecklistItem>
     )
 
@@ -141,13 +144,13 @@ object ComplianceMatrix {
     )
 
     val standards: Map<String, ComplianceStandard> = mapOf(
-        "ECP" to ComplianceStandard("Egyptian Code of Practice", "ECP", "203-2020", ecpConcrete + ecpRebar + ecpSteel + soilChecks),
-        "ACI" to ComplianceStandard("ACI 318-19", "ACI", "318-19", aciConcrete + ecpRebar + aiscSteel + soilChecks),
-        "SBC" to ComplianceStandard("Saudi Building Code", "SBC", "304-2018", ecpConcrete + ecpRebar + ecpSteel + soilChecks),
-        "AISC" to ComplianceStandard("AISC 360-16", "AISC", "360-16", aiscSteel),
-        "AASHTO" to ComplianceStandard("AASHTO LRFD", "AASHTO", "8th Ed.", roadsChecks + bridgesChecks),
-        "ASCE" to ComplianceStandard("ASCE 7-16", "ASCE", "7-16", buildingsChecks),
-        "TUNNEL" to ComplianceStandard("Tunnel Standards", "TUNNEL", "NFPA 502 / ISRM", tunnelsChecks)
+        "ECP" to ComplianceStandard("Egyptian Code of Practice", "ECP", ecpConcrete + ecpRebar + ecpSteel + soilChecks),
+        "ACI" to ComplianceStandard("ACI 318", "ACI", aciConcrete + ecpRebar + aiscSteel + soilChecks),
+        "SBC" to ComplianceStandard("Saudi Building Code", "SBC", ecpConcrete + ecpRebar + ecpSteel + soilChecks),
+        "AISC" to ComplianceStandard("AISC 360", "AISC", aiscSteel),
+        "AASHTO" to ComplianceStandard("AASHTO LRFD", "AASHTO", roadsChecks + bridgesChecks),
+        "ASCE" to ComplianceStandard("ASCE 7", "ASCE", buildingsChecks),
+        "TUNNEL" to ComplianceStandard("Tunnel Standards (NFPA 502 / ISRM)", "TUNNEL", tunnelsChecks)
     )
 
     fun getChecklist(designCode: String, discipline: String? = null): List<ChecklistItem> {

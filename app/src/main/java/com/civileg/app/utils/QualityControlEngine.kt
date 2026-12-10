@@ -53,9 +53,9 @@ object QualityControlEngine {
     fun codeName(code: DesignCode): String = code.version
 
     private fun steelCodeBasis(code: DesignCode): String = when (code) {
-        DesignCode.ECP -> "ECP 205-2007 (steel)"
-        DesignCode.ACI -> "AISC 360-22 (US steel; ACI 318 is concrete)"
-        DesignCode.SBC -> "SBC 306-2018 (steel)"
+        DesignCode.ECP -> "ECP 205 (steel)"
+        DesignCode.ACI -> "AISC 360 (US steel; ACI 318 is concrete)"
+        DesignCode.SBC -> "SBC 306 (steel)"
     }
 
     // ==================================================================
@@ -753,13 +753,13 @@ object QualityControlEngine {
 
         val checks = listOf(
             GenericSafetyCheck("Story drift ≤ 2.0% (allowable)", storyDrift * 100.0, allowableDrift * 100.0, "%",
-                storyDrift <= allowableDrift, "ASCE 7-16 Table 12.12-1"),
+                storyDrift <= allowableDrift, "ASCE 7 Table 12.12-1"),
             GenericSafetyCheck("Base shear coefficient C_s,raw ≥ C_s,min", csRaw, csMin, "-",
-                csRaw >= csMin, "ASCE 7-16 §12.8.1.1"),
+                csRaw >= csMin, "ASCE 7 §12.8.1.1"),
             GenericSafetyCheck("Fundamental period T_a ≥ 0.1 s", ta, 0.1, "s",
-                ta >= 0.1, "ASCE 7-16 §12.8.2", direction = CheckDirection.MINIMUM),
+                ta >= 0.1, "ASCE 7 §12.8.2", direction = CheckDirection.MINIMUM),
             GenericSafetyCheck("Structure height ≤ 100 m (ELF applicability)", hn, 100.0, "m",
-                hn <= 100.0, "ASCE 7-16 §12.8.2")
+                hn <= 100.0, "ASCE 7 §12.8.2")
         )
 
         val passed = checks.all { it.passed }

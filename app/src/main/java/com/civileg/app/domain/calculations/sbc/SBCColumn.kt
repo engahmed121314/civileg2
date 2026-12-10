@@ -151,7 +151,7 @@ class SBCColumn : ColumnDesign {
         // longitudinal steel keeps the entered fy, which that table allows up to 550 for ordinary members.
         val fyt = minOf(fy, 420.0)
         if (fy > 420.0) {
-            codeNotes.add("Ties designed with fyt = 420 MPa: the entered fy = ${fy.toInt()} MPa is above the 420 MPa that SBC 304-CR-18 Table 20.2.2.4a permits for stirrups and ties (22.5.3.3)")
+            codeNotes.add("Ties designed with fyt = 420 MPa: the entered fy = ${fy.toInt()} MPa is above the 420 MPa that SBC 304 Table 20.2.2.4a permits for stirrups and ties (22.5.3.3)")
         }
 
         // Asv/s = (Vu - φVc) / (φ × fyt × d), with fyt capped at 420 MPa
@@ -208,7 +208,7 @@ class SBCColumn : ColumnDesign {
             codeNotes.add("Asv/s = ${String.format("%.3f", designAsvPerS)} mm²/mm")
             codeNotes.add("${selectedDia.toInt()}mm ties @ ${selectedSpacing.toInt()}mm c/c")
             codeNotes.add(String.format(
-                "SBC 304-CR-18 18.7.5.3, confined length: s = least of %.0f (minimum dimension / 4), %.0f (6 x smallest longitudinal bar, %.0f mm), %.0f (so, %s) = %.0f mm",
+                "SBC 304 18.7.5.3, confined length: s = least of %.0f (minimum dimension / 4), %.0f (6 x smallest longitudinal bar, %.0f mm), %.0f (so, %s) = %.0f mm",
                 seismicMinDim / 4.0, 6.0 * longitudinalBarDia, longitudinalBarDia, hoopSo(hxMm),
                 if (hxMm == null) "hx not entered, so taken at its 100 mm floor" else String.format("hx = %.0f mm", hxMm),
                 seismicMaxSpacing))

@@ -7,8 +7,8 @@ import kotlin.math.min
 
 /** SBC 304-CR-18 printed pages, supplied text. No panel analysis or fabricated reinforcement. */
 object SBCWaffleReview {
-    const val SBC_LABEL = "SBC 304-CR-18"
-    const val ACI_LABEL = "ACI 318-14 evaluated from SBC 304-CR-18 text"
+    const val SBC_LABEL = "SBC 304"
+    const val ACI_LABEL = "ACI 318 evaluated from SBC 304 text"
 
     fun evaluate(slab: SlabType.Waffle, fcPrime: Double, fy: Double, aci: Boolean = false): WaffleCodeReview {
         InputGuard.positive("f'c (cylinder MPa)", fcPrime)
@@ -26,10 +26,10 @@ object SBCWaffleReview {
         val topping = slab.totalThickness - slab.ribDepth
         val toppingMin = max(50.0, clear / 12.0)
         val checks = listOf(
-            WaffleReviewCheck("Rib width >= 100 mm", slab.ribWidth, 100.0, "mm", slab.ribWidth >= 100.0, "8.8.1.2"),
-            WaffleReviewCheck("Overall rib depth <= 3.5 bw", slab.totalThickness, 3.5 * slab.ribWidth, "mm", slab.totalThickness <= 3.5 * slab.ribWidth, "8.8.1.3"),
-            WaffleReviewCheck("Clear rib spacing <= 750 mm", clear, 750.0, "mm", clear <= 750.0, "8.8.1.4"),
-            WaffleReviewCheck("Topping over removable forms >= max(clear/12, 50 mm)", topping, toppingMin, "mm", topping >= toppingMin, "8.8.3.1")
+            WaffleReviewCheck("Rib width >= 100 mm", slab.ribWidth, 100.0, "mm", slab.ribWidth >= 100.0, "SBC 304 8.8.1.2"),
+            WaffleReviewCheck("Overall rib depth <= 3.5 bw", slab.totalThickness, 3.5 * slab.ribWidth, "mm", slab.totalThickness <= 3.5 * slab.ribWidth, "SBC 304 8.8.1.3"),
+            WaffleReviewCheck("Clear rib spacing <= 750 mm", clear, 750.0, "mm", clear <= 750.0, "SBC 304 8.8.1.4"),
+            WaffleReviewCheck("Topping over removable forms >= max(clear/12, 50 mm)", topping, toppingMin, "mm", topping >= toppingMin, "SBC 304 8.8.3.1")
         )
         val rho = if (fy < 420.0) .0020 else max(.0018 * 420.0 / fy, .0014)
         val sectionInputs = listOf(slab.analysisMomentKnMPerM, slab.adoptedEffectiveDepthMm, slab.adoptedSteelAreaMm2PerRib)
@@ -41,7 +41,7 @@ object SBCWaffleReview {
             InputGuard.positive("adopted effective depth d", d)
             InputGuard.positive("adopted As per rib", steel)
             require(d < slab.totalThickness) { "Effective depth d must be inside total slab depth" }
-            require(fcPrime >= 17.0) { "Section model requires f'c >= 17 MPa (Table 22.2.2.4.3)" }
+            require(fcPrime >= 17.0) { "SBC 304 Section model requires f'c >= 17 MPa (Table 22.2.2.4.3)" }
             // Rectangular web only. Require yielded tensile steel; no compression steel/axial force.
             val beta = when { fcPrime <= 28.0 -> .85; fcPrime >= 55.0 -> .65; else -> .85 - .05 * (fcPrime - 28.0) / 7.0 }
             val a = steel * fy / (.85 * fcPrime * slab.ribWidth)
@@ -58,13 +58,13 @@ object SBCWaffleReview {
         return WaffleCodeReview(
             if (aci) ACI_LABEL else SBC_LABEL, checks, rho * 1000.0 * topping, min(4.0 * topping, 300.0), section,
             listOf(
-                "f'c is entered cylinder strength directly; no cube conversion. Geometry applies to monolithic, regular, nonprestressed two-way ribs and removable forms (8.8.1.1 / 8.8.3.1).",
-                "Temperature steel is a lower bound, NOT topping flexural design: 8.8.1.7; Table 24.4.3.2, spacing 24.4.3.3. No mesh or fabrication schedule is selected.",
-                "Positive-moment section, if supplied: Mu per rib = entered factored kNm/m x spacing in m. Web-only rectangular section, ignoring beneficial flange; adopted As and d are engineer inputs, not selected bars. 22.2.1 / 22.2.2; beta1 Table 22.2.2.4.3; strain-based phi Tables 21.2.1/21.2.2; epsilon_t >= .004 (8.3.3.1); Es 20.2.2.2.",
-                "Negative moment, axial force, compression steel, non-yielding tensile steel and d outside total depth are out of scope. This section check does not assess minimum bar area, bar fit, spacing, cover, anchorage or integrity (8.8.1.6).",
+                "SBC 304 f'c is entered cylinder strength directly; no cube conversion. Geometry applies to monolithic, regular, nonprestressed two-way ribs and removable forms (8.8.1.1 / 8.8.3.1).",
+                "SBC 304 Temperature steel is a lower bound, NOT topping flexural design: 8.8.1.7; Table 24.4.3.2, spacing 24.4.3.3. No mesh or fabrication schedule is selected.",
+                "SBC 304 Positive-moment section, if supplied: Mu per rib = entered factored kNm/m x spacing in m. Web-only rectangular section, ignoring beneficial flange; adopted As and d are engineer inputs, not selected bars. 22.2.1 / 22.2.2; beta1 Table 22.2.2.4.3; strain-based phi Tables 21.2.1/21.2.2; epsilon_t >= .004 (8.3.3.1); Es 20.2.2.2.",
+                "SBC 304 Negative moment, axial force, compression steel, non-yielding tensile steel and d outside total depth are out of scope. This section check does not assess minimum bar area, bar fit, spacing, cover, anchorage or integrity (8.8.1.6).",
                 "Rib section flexure is checked only when the optional moment/d/As group is supplied; without it no rib flexure check runs on this path.",
                 "Panel analysis, shear, punching and deflection need inputs this page does not have: direct design needs the multi-span/adjacency/offset/stiffness inputs of 8.10.2. No unsourced moment coefficients, head size, assumed bar diameter or L/10 thickness is used.",
-                "If joist geometry limits fail, use a slabs-and-beams design (8.8.1.8); the partial section calculation is not approval of that system. Full design INCOMPLETE, or FAIL when a calculated check fails."
+                "SBC 304 If joist geometry limits fail, use a slabs-and-beams design (8.8.1.8); the partial section calculation is not approval of that system. Full design INCOMPLETE, or FAIL when a calculated check fails."
             )
         )
     }

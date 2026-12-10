@@ -37,9 +37,9 @@ object ShearWallNoteArabic {
             val bars = "${it.groupValues[2]}Φ${it.groupValues[3]}$spaced"
             "$which: $bars (As = ${it.groupValues[6]} مم²، المطلوب = ${it.groupValues[8]} مم²)"
         },
-        rule("""^Flexure \(SBC 304-CR-18 22\.2/22\.4, 21\.2\.2\): c = (\S+) mm, a = beta1 c = (\S+) mm, phi = (\S+), phi Mn = (\S+) kN\.m \(Mu = (\S+)\), phi Pn,max = 0\.65 x 0\.80 Po = (\S+) kN\.( Entered strength used as f'c\.)?$""") {
+        rule("""^Flexure \(SBC 304 22\.2/22\.4, 21\.2\.2\): c = (\S+) mm, a = beta1 c = (\S+) mm, phi = (\S+), phi Mn = (\S+) kN\.m \(Mu = (\S+)\), phi Pn,max = 0\.65 x 0\.80 Po = (\S+) kN\.( Entered strength used as f'c\.)?$""") {
             val strength = if (it.groupValues[7].isNotEmpty()) " والمقاومة المُدخلة مستخدمة كـ f'c." else ""
-            "الانحناء (SBC 304-CR-18 22.2/22.4، 21.2.2): c = ${it.groupValues[1]} مم، a = beta1 c = ${it.groupValues[2]} مم، " +
+            "الانحناء (SBC 304 22.2/22.4، 21.2.2): c = ${it.groupValues[1]} مم، a = beta1 c = ${it.groupValues[2]} مم، " +
                 "phi = ${it.groupValues[3]}، phi Mn = ${it.groupValues[4]} ك.ن.م (Mu = ${it.groupValues[5]})، " +
                 "phi Pn,max = 0.65 × 0.80 Po = ${it.groupValues[6]} ك.ن.$strength"
         },
@@ -66,22 +66,22 @@ object ShearWallNoteArabic {
         },
         rule("""^Wall shear \(ECP 203 Eq 6-65\), critical zone: qu = 1\.25 Q/\(bw d\) = (\S+) N/mm2; concrete term 0\.9 ac sqrt\(fcu/gc\) = (\S+) \(ac = (\S+), hw/Lw = (\S+)(.*?)\); mu_st = (\S+); qumax = (\S+) N/mm2\. Vu entered is taken as the shear from earthquake loads\.(, Pu >= 0\.05 fcu Ac: concrete term neglected, 6-8-3-5 c)?$""") {
             val neglected = if (it.groupValues[5].contains("neglected") || it.groupValues[8].isNotEmpty()) {
-                "، Pu ≥ 0.05 fcu Ac: أُهمل حد الخرسانة طبقاً للبند 6-8-3-5 ج"
+                "ECP 203 ، Pu ≥ 0.05 fcu Ac: أُهمل حد الخرسانة طبقاً للبند 6-8-3-5 ج"
             } else ""
             "قص الحائط (ECP 203 معادلة 6-65)، المنطقة الحرجة: qu = 1.25 Q/(bw d) = ${it.groupValues[1]} نيوتن/مم²؛ " +
                 "حد الخرسانة 0.9 ac √(fcu/gc) = ${it.groupValues[2]} (ac = ${it.groupValues[3]}، hw/Lw = ${it.groupValues[4]}$neglected)؛ " +
                 "mu_st = ${it.groupValues[6]}؛ qumax = ${it.groupValues[7]} نيوتن/مم². القص المُدخل Vu مأخوذ كقص ناتج عن أحمال الزلازل."
         },
-        rule("""^6-5-2-2-1 also sets a floor of 0\.50 % of the concrete area required by design \(Ac,req\); this page does not compute Ac,req, so that floor is not applied here\.$""") {
-            "البند 6-5-2-2-1 يضع كذلك حداً أدنى 0.50 % من مساحة الخرسانة المطلوبة بالتصميم (Ac,req)؛ " +
+        rule("""^6-5-2-2-1 also sets a floor of 0\.50 % of the concrete area required by design \(Ac,req\); this page does not compute Ac,req, so that floor is not applied here\.$""") {  // no-citation: a regular expression matched against the note text, never printed
+            "ECP 203 البند 6-5-2-2-1 يضع كذلك حداً أدنى 0.50 % من مساحة الخرسانة المطلوبة بالتصميم (Ac,req)؛ " +
                 "وهذه الصفحة لا تحسب Ac,req، فلا يُطبق ذلك الحد هنا."
         },
         rule("""^Vertical steel minimum \(Table 6-14\): fy = (\S+) MPa takes the 240 column, (\S+) % tension-side steel in bending$""") {
             "الحد الأدنى للتسليح الرأسي (جدول 6-14): fy = ${it.groupValues[1]} ميجاباسكال يأخذ عمود 240، " +
                 "بنسبة ${it.groupValues[2]} % تسليحاً على جانب الشد في الانحناء"
         },
-        rule("""^Horizontal steel minimum \(6-5-2-2-2\): fyv = (\S+) MPa takes the 240 column, (\S+) % of the section$""") {
-            "الحد الأدنى للتسليح الأفقي (6-5-2-2-2): fyv = ${it.groupValues[1]} ميجاباسكال يأخذ عمود 240، " +
+        rule("""^Horizontal steel minimum \(6-5-2-2-2\): fyv = (\S+) MPa takes the 240 column, (\S+) % of the section$""") {  // no-citation: a regular expression matched against the note text, never printed
+            "ECP 203 الحد الأدنى للتسليح الأفقي (6-5-2-2-2): fyv = ${it.groupValues[1]} ميجاباسكال يأخذ عمود 240، " +
                 "بنسبة ${it.groupValues[2]} % من المقطع"
         },
         rule("""^Table 6-14 row: section wholly in compression \(c >= Lw\), minimum 0\.40 % of the section, total of both faces\.$""") {
@@ -149,8 +149,8 @@ object ShearWallNoteArabic {
         rule("""^Neutral axis c = (\S+) mm, a = β1×c = (\S+) mm$""") {
             "محور التعادل c = ${it.groupValues[1]} مم، a = β1 × c = ${it.groupValues[2]} مم"
         },
-        rule("""^ACI 318-14 evaluated from SBC 304-CR-18 text(: .*)?$""") {
-            "ACI 318-14 مُقيَّم من نص SBC 304-CR-18"
+        rule("""^ACI 318 evaluated from SBC 304 text(: .*)?$""") {
+            "ACI 318 مُقيَّم من نص SBC 304"
         },
         rule("""^Special boundary element required by 18\.10\.6\.3 via SBC 304: extreme fibre stress (\S+) MPa > 0\.2 f'c = (\S+) MPa$""") {
             "عنصر حدي خاص مطلوب بالبند 18.10.6.3 من خلال SBC 304: إجهاد الليف الأقصى ${it.groupValues[1]} ميجاباسكال > 0.2 f'c = ${it.groupValues[2]} ميجاباسكال"
@@ -163,14 +163,14 @@ object ShearWallNoteArabic {
         },
         rule("""^Special boundary element required by 18\.10\.6\.3 via SBC 304 \(extreme fibre stress (\S+) MPa > 0\.2 f'c = (\S+) MPa\); detailing to 18\.10\.6\.4 is not applied$""") {
             "عنصر حدي خاص مطلوب بالبند 18.10.6.3 من خلال SBC 304 (إجهاد الليف الأقصى ${it.groupValues[1]} ميجاباسكال > 0.2 f'c = ${it.groupValues[2]} ميجاباسكال)؛ " +
-                "ولا تُطبق تفاصيل البند 18.10.6.4"
+                "ECP 203 ولا تُطبق تفاصيل البند 18.10.6.4"
         },
         rule("""^Special boundary element not required by 18\.10\.6\.3 via SBC 304 \((\S+) MPa <= 0\.2 f'c = (\S+) MPa\); end detailing to 18\.10\.6\.5 is not applied$""") {
             "عنصر حدي خاص غير مطلوب بالبند 18.10.6.3 من خلال SBC 304 (${it.groupValues[1]} ميجاباسكال ≤ 0.2 f'c = ${it.groupValues[2]} ميجاباسكال)؛ " +
-                "ولا تُطبق تفاصيل الطرف بالبند 18.10.6.5"
+                "ECP 203 ولا تُطبق تفاصيل الطرف بالبند 18.10.6.5"
         },
-        rule("""^Coupling beam \(ACI 318-14 18\.10\.7\): the beam demand is not computed from the wall analysis, so 18\.10\.7\.1 to 18\.10\.7\.3 are not checked$""") {
-            "كمرة الربط (ACI 318-14 بند 18.10.7): الطلب على الكمرة لا يُحسب من تحليل الحائط، فلا تُفحص البنود 18.10.7.1 إلى 18.10.7.3"
+        rule("""^Coupling beam \(ACI 318 18\.10\.7\): the beam demand is not computed from the wall analysis, so 18\.10\.7\.1 to 18\.10\.7\.3 are not checked$""") {
+            "كمرة الربط (ACI 318 بند 18.10.7): الطلب على الكمرة لا يُحسب من تحليل الحائط، فلا تُفحص البنود 18.10.7.1 إلى 18.10.7.3"
         },
 
         // ── SBC ─────────────────────────────────────────────────────────────────────────
@@ -192,9 +192,9 @@ object ShearWallNoteArabic {
             val which = if (it.groupValues[1] == "Vertical") "رأسي" else "أفقي"
             "النسبة ρ ($which) = ${it.groupValues[2]} < الحد الأدنى ${it.groupValues[3]}"
         },
-        rule("""^Wall shear, (SBC 304-CR-18 11\.5\.4|SBC 304-CR-18 18\.10\.4|ACI 318-14 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\(0\.75\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\.( .*)?$""") {
+        rule("""^Wall shear, (SBC 304 11\.5\.4|SBC 304 18\.10\.4|ACI 318 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\(0\.75\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\.( .*)?$""") {
             val groupCap = if (it.groupValues[7].isNotEmpty()) {
-                " ويُؤخذ الحائط كأحد مقاطع رأسية تشترك في قوة أفقية واحدة، فيحكم حد المجموعة 0.66 Acv (18.10.4.4)؛ " +
+                "ECP 203  ويُؤخذ الحائط كأحد مقاطع رأسية تشترك في قوة أفقية واحدة، فيحكم حد المجموعة 0.66 Acv (18.10.4.4)؛ " +
                     "ولا يُطبق حد المقطع الواحد 0.83 Acw من البند نفسه."
             } else ""
             "قص الحائط، ${it.groupValues[1]}: d = 0.8 lw = ${it.groupValues[2]} مم، Vn = ${it.groupValues[3]} ك.ن " +
@@ -203,7 +203,7 @@ object ShearWallNoteArabic {
         },
         rule("""^Special/coupled wall shear \(SBC 304 18\.10\.4, phi per 21\.2\.4\.1\): phi = 0\.75 used\. 21\.2\.4\.1 sets phi = 0\.60 where the nominal shear strength is less than the shear at the nominal moment strength; that shear is not computed here, so the 0\.60 case is not covered by this result and no row is reported\.$""") {
             "قص حائط خاص/مزدوج (SBC 304 بند 18.10.4، و phi حسب 21.2.4.1): استُخدم phi = 0.75. " +
-                "والبند 21.2.4.1 يضع phi = 0.60 حيث تقل مقاومة القص الاسمية عن القص عند مقاومة العزم الاسمية؛ " +
+                "ECP 203 والبند 21.2.4.1 يضع phi = 0.60 حيث تقل مقاومة القص الاسمية عن القص عند مقاومة العزم الاسمية؛ " +
                 "وهذا القص غير محسوب هنا، فلا تغطي هذه النتيجة حالة 0.60 ولا يُعرض لها صف."
         },
         rule("""^Slenderness: no SBC 304 slenderness limit is applied on this page$""") {
@@ -213,12 +213,12 @@ object ShearWallNoteArabic {
             "العناصر الحدية (SBC 304 بند 18.10.6.3): حائط بشفة، وإجهاد الشفة الفعال غير ممثل في هذه الصفحة"
         },
         rule("""^Special boundary element required by 18\.10\.6\.3 \(extreme fibre stress (\S+) MPa > 0\.2 f'c = (\S+) MPa, gross section\); detailing to 18\.10\.6\.4 is not applied$""") {
-            "عنصر حدي خاص مطلوب بالبند 18.10.6.3 (إجهاد الليف الأقصى ${it.groupValues[1]} ميجاباسكال > 0.2 f'c = ${it.groupValues[2]} ميجاباسكال، على المقطع الكلي)؛ " +
-                "ولا تُطبق تفاصيل البند 18.10.6.4"
+            "ECP 203 عنصر حدي خاص مطلوب بالبند 18.10.6.3 (إجهاد الليف الأقصى ${it.groupValues[1]} ميجاباسكال > 0.2 f'c = ${it.groupValues[2]} ميجاباسكال، على المقطع الكلي)؛ " +
+                "ECP 203 ولا تُطبق تفاصيل البند 18.10.6.4"
         },
         rule("""^Special boundary element not required by 18\.10\.6\.3 \((\S+) MPa <= 0\.2 f'c = (\S+) MPa\); end detailing to 18\.10\.6\.5 is not applied$""") {
-            "عنصر حدي خاص غير مطلوب بالبند 18.10.6.3 (${it.groupValues[1]} ميجاباسكال ≤ 0.2 f'c = ${it.groupValues[2]} ميجاباسكال)؛ " +
-                "ولا تُطبق تفاصيل الطرف بالبند 18.10.6.5"
+            "ECP 203 عنصر حدي خاص غير مطلوب بالبند 18.10.6.3 (${it.groupValues[1]} ميجاباسكال ≤ 0.2 f'c = ${it.groupValues[2]} ميجاباسكال)؛ " +
+                "ECP 203 ولا تُطبق تفاصيل الطرف بالبند 18.10.6.5"
         },
         rule("""^Coupling beam \(SBC 304 18\.10\.7\): the beam demand is not computed from the wall analysis$""") {
             "كمرة الربط (SBC 304 بند 18.10.7): الطلب على الكمرة لا يُحسب من تحليل الحائط"
@@ -235,17 +235,19 @@ object ShearWallNoteArabic {
             "الحمل المحوري داخل ما يحمله نموذج الكتلة في الضغط (ECP بند 4-2-1-1)"
         },
         rule("""^Wall shear qu <= qumax \(Eq 6-65\)$""") { "قص الحائط: qu ≤ qumax (معادلة 6-65)" },
-        rule("""^Minimum wall thickness 120 mm \(6-5-1-1\)$""") { "أقل سمك للحائط 120 مم (بند 6-5-1-1)" },
+        rule("""^Minimum wall thickness 120 mm \(6-5-1-1\)$""") {  // no-citation: a regular expression matched against the note text, never printed
+            "ECP 203 أقل سمك للحائط 120 مم (بند 6-5-1-1)"
+        },
         rule("""^Vertical steel, total of both faces \(Table 6-14\)$""") { "التسليح الرأسي، مجموع الوجهين (جدول 6-14)" },
         rule("""^Tension-side vertical steel \(Table 6-14, bending\)$""") { "التسليح الرأسي على جانب الشد (جدول 6-14، انحناء)" },
         rule("""^Thickness \(hu/bw <= 10\)$""") { "السمك (hu/bw ≤ 10)" },
         rule("""^Flexure \(Mu/φMn\)$""") { "الانحناء (Mu/φMn)" },
         rule("""^Axial \(Pu/φPn\)$""") { "المحوري (Pu/φPn)" },
-        rule("""^Flexure Mu <= phi Mn \((ACI 318-14 via SBC 304|SBC) 22\.4\)$""") {
+        rule("""^Flexure Mu <= phi Mn \((ACI 318 via SBC 304|SBC) 22\.4\)$""") {
             "الانحناء: Mu ≤ phi Mn (${it.groupValues[1]} بند 22.4)"
         },
-        rule("""^Axial Pu <= phi Pn,max \((ACI 318-14 via SBC 304|SBC) 22\.4\.2\.1\)$""") {
-            "المحوري: Pu ≤ phi Pn,max (${it.groupValues[1]} بند 22.4.2.1)"
+        rule("""^Axial Pu <= phi Pn,max \((ACI 318 via SBC 304|SBC) 22\.4\.2\.1\)$""") {
+            "ECP 203 المحوري: Pu ≤ phi Pn,max (${it.groupValues[1]} بند 22.4.2.1)"
         }
     )
 
@@ -296,7 +298,7 @@ object ShearWallNoteArabic {
             r == "ductile wall: the end-zone bars are not entered (number per end, diameter and zone length), so the layout the flexure runs on is not known" ->
                 "حائط مطيل: تسليح منطقة الطرف غير مُدخل (العدد في كل طرف والقطر وطول المنطقة)، فالتوزيع الذي يعمل عليه الانحناء غير معروف"
             r.startsWith("axial load is above the range solved") ->
-                "الحمل المحوري أعلى من المدى المحلول (قرب الضغط الصافي، ولا يُطبق شرط e0 = 0.002 من البند 4-2-1-1 فقرة 7)"
+                "ECP 203 الحمل المحوري أعلى من المدى المحلول (قرب الضغط الصافي، ولا يُطبق شرط e0 = 0.002 من البند 4-2-1-1 فقرة 7)"
             r == "special wall: placement of the concentrated end steel is not specified" ->
                 "حائط خاص: موضع تسليح الطرف المركّز غير محدد"
             r == "no vertical layout satisfies rho_l >= 0.0025 with spacing >= 100 mm" ->

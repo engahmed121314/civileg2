@@ -16,7 +16,7 @@ class SteelCodeEditionTest {
 
     @Test
     fun `each selection maps to the steel reference its engine runs on`() {
-        assertEquals("AISC 360-16", SteelCodeEdition.of(DesignCode.ACI))
+        assertEquals("AISC 360", SteelCodeEdition.of(DesignCode.ACI))
         assertEquals("SBC 306", SteelCodeEdition.of(DesignCode.SBC))
         assertEquals("ECP 205", SteelCodeEdition.of(DesignCode.ECP))
     }

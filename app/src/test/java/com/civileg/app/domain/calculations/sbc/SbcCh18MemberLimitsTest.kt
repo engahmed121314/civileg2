@@ -67,7 +67,7 @@ class SbcCh18MemberLimitsTest {
         assertEquals(4, r.rows.size)
         assertTrue(r.allPass)
         // 2400 / 160000 = 0.015
-        assertEquals(0.015, r.rows.first { it.clause == "18.7.4.1" && it.atLeast }.value, 1e-9)
+        assertEquals(0.015, r.rows.first { it.clause == "SBC 304 18.7.4.1" && it.atLeast }.value, 1e-9)
     }
 
     @Test
@@ -93,10 +93,10 @@ class SbcCh18MemberLimitsTest {
             designs = listOf(design(1, 2400.0)),
             isPartOfSfrs = true, seismicSystemCode = "C4"
         )
-        val shortSide = r.rows.first { it.clause == "18.7.2.1(a)" }
+        val shortSide = r.rows.first { it.clause == "SBC 304 18.7.2.1(a)" }
         assertEquals(250.0, shortSide.value, 1e-9)
         assertFalse(shortSide.passes)
-        val ratio = r.rows.first { it.clause == "18.7.2.1(b)" }
+        val ratio = r.rows.first { it.clause == "SBC 304 18.7.2.1(b)" }
         assertEquals(250.0 / 700.0, ratio.value, 1e-9)
         assertFalse(ratio.passes)
         assertFalse(r.allPass)
@@ -126,7 +126,7 @@ class SbcCh18MemberLimitsTest {
             column(4, 2, 4, 400.0, 400.0)
         )
         val r = SbcCh18MemberLimits.check(nodes, members, emptyList(), isPartOfSfrs = true, seismicSystemCode = "C4")
-        val width = r.rows.first { it.memberId == 2 && it.clause == "18.6.2.1(b)" }
+        val width = r.rows.first { it.memberId == 2 && it.clause == "SBC 304 18.6.2.1(b)" }
         assertEquals(180.0, width.limit, 1e-9)
         assertEquals(150.0, width.value, 1e-9)
         assertFalse(width.passes)
@@ -142,7 +142,7 @@ class SbcCh18MemberLimitsTest {
             column(4, 2, 4, 300.0, 300.0)
         )
         val r = SbcCh18MemberLimits.check(nodes, members, emptyList(), isPartOfSfrs = true, seismicSystemCode = "C4")
-        val proj = r.rows.first { it.memberId == 2 && it.clause == "18.6.2.1(c)" }
+        val proj = r.rows.first { it.memberId == 2 && it.clause == "SBC 304 18.6.2.1(c)" }
         assertEquals(300.0, proj.value, 1e-9)
         assertEquals(225.0, proj.limit, 1e-9)
         assertFalse(proj.passes)
@@ -158,7 +158,7 @@ class SbcCh18MemberLimitsTest {
             column(4, 2, 4, 400.0, 400.0)
         )
         val r = SbcCh18MemberLimits.check(nodes, members, emptyList(), isPartOfSfrs = true, seismicSystemCode = "C4")
-        val span = r.rows.first { it.memberId == 2 && it.clause == "18.6.2.1(a)" }
+        val span = r.rows.first { it.memberId == 2 && it.clause == "SBC 304 18.6.2.1(a)" }
         assertEquals(600.0, span.value, 1e-6)
         assertEquals(2160.0, span.limit, 1e-6)
         assertFalse(span.passes)

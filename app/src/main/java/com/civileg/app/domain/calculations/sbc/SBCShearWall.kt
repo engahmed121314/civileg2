@@ -118,7 +118,7 @@ class SBCShearWall : ShearWallDesign {
             safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= phi Mn (SBC 22.4)", input.bendingMoment, it.phiMn, "kN.m", it.mnOk))
             safetyChecks.add(ShearWallSafetyCheck("Axial Pu <= phi Pn,max (SBC 22.4.2.1)", input.axialLoad, it.phiPnMax, "kN", it.axialOk))
             codeNotes.add(String.format(
-                "Flexure (SBC 304-CR-18 22.2/22.4, 21.2.2): c = %.1f mm, a = beta1 c = %.1f mm, phi = %.3f, phi Mn = %.1f kN.m (Mu = %.1f), phi Pn,max = 0.65 x 0.80 Po = %.0f kN. Entered strength used as f'c.",
+                "Flexure (SBC 304 22.2/22.4, 21.2.2): c = %.1f mm, a = beta1 c = %.1f mm, phi = %.3f, phi Mn = %.1f kN.m (Mu = %.1f), phi Pn,max = 0.65 x 0.80 Po = %.0f kN. Entered strength used as f'c.",
                 it.c, it.a, it.phi, it.phiMn, input.bendingMoment, it.phiPnMax))
         }
 
@@ -150,9 +150,9 @@ class SBCShearWall : ShearWallDesign {
             unassessed.add(
                 if (sigma.isNaN()) "Boundary elements (SBC 304 18.10.6.3): flanged wall, effective flange stress not modelled"
                 else if (sigma > 0.2 * input.fcu) String.format(
-                    "Special boundary element required by 18.10.6.3 (extreme fibre stress %.1f MPa > 0.2 f'c = %.1f MPa, gross section); detailing to 18.10.6.4 is not applied", sigma, 0.2 * input.fcu)
+                    "SBC 304 Special boundary element required by 18.10.6.3 (extreme fibre stress %.1f MPa > 0.2 f'c = %.1f MPa, gross section); detailing to 18.10.6.4 is not applied", sigma, 0.2 * input.fcu)
                 else String.format(
-                    "Special boundary element not required by 18.10.6.3 (%.1f MPa <= 0.2 f'c = %.1f MPa); end detailing to 18.10.6.5 is not applied", sigma, 0.2 * input.fcu))
+                    "SBC 304 Special boundary element not required by 18.10.6.3 (%.1f MPa <= 0.2 f'c = %.1f MPa); end detailing to 18.10.6.5 is not applied", sigma, 0.2 * input.fcu))
         }
         if (sbcShear == null) {
             unassessed.add("Wall shear (SBC 304 11.5.4): Vu exceeds the 0.83 sqrt(f'c) h d limit or inputs invalid; see check row")
@@ -406,16 +406,16 @@ class SBCShearWall : ShearWallDesign {
         val vn = if (ordinary) min(vc + vs, capVn)
                  else min(acv * (alphaC * rootFc + rhoT * fyt) / 1000.0, capVn)
         val phiVn = PHI_SHEAR * vn
-        val ref = if (ordinary) "SBC 304-CR-18 11.5.4" else "SBC 304-CR-18 18.10.4"
+        val ref = if (ordinary) "SBC 304 11.5.4" else "SBC 304 18.10.4"
         val note = String.format(
             "Wall shear, %s: d = 0.8 lw = %.0f mm, Vn = %.1f kN (cap %.1f kN), phi*Vn(0.75) = %.1f kN vs Vu = %.1f kN. Entered strength used as f'c, lambda = 1.",
             ref, d, vn, capVn, phiVn, vu) +
-            (if (ordinary) "" else " The wall is taken as one of a group of vertical segments sharing a common lateral force, so the group cap 0.66 Acv governs (18.10.4.4); the per-segment cap 0.83 Acw of the same clause is not applied.")
+            (if (ordinary) "" else "SBC 304  The wall is taken as one of a group of vertical segments sharing a common lateral force, so the group cap 0.66 Acv governs (18.10.4.4); the per-segment cap 0.83 Acw of the same clause is not applied.")
         val fails = vu > phiVn + 1e-9
         return if (ordinary) {
-            SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 11.5.4)", vu, phiVn, "kN", !fails), note, null)
+            SbcShear(rebar, ShearWallSafetyCheck("SBC 304 Wall shear Vu <= phi Vn ($label 11.5.4)", vu, phiVn, "kN", !fails), note, null)
         } else if (fails) {
-            SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 18.10.4)", vu, phiVn, "kN", false), note, null)
+            SbcShear(rebar, ShearWallSafetyCheck("SBC 304 Wall shear Vu <= phi Vn ($label 18.10.4)", vu, phiVn, "kN", false), note, null)
         } else {
             SbcShear(rebar, null, note,
                 "Special/coupled wall shear (SBC 304 18.10.4, phi per 21.2.4.1): phi = 0.75 used. 21.2.4.1 sets phi = 0.60 where the nominal shear strength is less than the shear at the nominal moment strength; that shear is not computed here, so the 0.60 case is not covered by this result and no row is reported.")

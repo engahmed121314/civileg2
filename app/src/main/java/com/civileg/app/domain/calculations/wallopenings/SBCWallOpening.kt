@@ -20,27 +20,27 @@ class SBCWallOpening : WallOpeningDesign {
     private companion object {
         private val CORE = AciSbcWallOpeningCore(
             AciSbcWallOpeningCore.Lane(
-                codeName = "SBC 304-CR-2018",
+                codeName = "SBC 304",
                 sbcShear = true,
-                pPhi = "Table 21.2.1, SBC 304-CR-18",
-                pTensionControlled = "Table 21.2.2, SBC 304-CR-18",
-                pEs = "20.2.2.2, SBC 304-CR-18",
-                pStressBlock = "22.2.2.4.1, SBC 304-CR-18",
-                pBeta1 = "Table 22.2.2.4.3, SBC 304-CR-18",
-                pAsMin = "9.6.1.2, SBC 304-CR-18",
-                pShearSection = "9.4.3.2, SBC 304-CR-18",
-                pVc = "Table 22.5.5.1, SBC 304-CR-18",
-                pVs = "22.5.10.5.3, SBC 304-CR-18",
-                pAvMin = "Table 9.6.3.3, SBC 304-CR-18",
-                pSmax = "Table 9.7.6.2.2, SBC 304-CR-18",
-                pDeepScreen = "9.9.1.1, SBC 304-CR-18",
-                pDeepLimit = "9.9.2.1, SBC 304-CR-18",
-                pDeepReinf = "9.9.3.1, SBC 304-CR-18",
-                pDeepSpacing = "9.9.4.3, SBC 304-CR-18",
-                pTwoLayers = "11.7.2.3, SBC 304-CR-18",
-                pWallMin = "Table 11.6.1, SBC 304-CR-18",
-                pWallSpacing = "11.7.2.1 / 11.7.3.1, SBC 304-CR-18",
-                pLambda = "Table 19.2.4.2, SBC 304-CR-18"
+                pPhi = "Table 21.2.1, SBC 304",
+                pTensionControlled = "Table 21.2.2, SBC 304",
+                pEs = "20.2.2.2, SBC 304",
+                pStressBlock = "22.2.2.4.1, SBC 304",
+                pBeta1 = "Table 22.2.2.4.3, SBC 304",
+                pAsMin = "9.6.1.2, SBC 304",
+                pShearSection = "9.4.3.2, SBC 304",
+                pVc = "Table 22.5.5.1, SBC 304",
+                pVs = "22.5.10.5.3, SBC 304",
+                pAvMin = "Table 9.6.3.3, SBC 304",
+                pSmax = "Table 9.7.6.2.2, SBC 304",
+                pDeepScreen = "9.9.1.1, SBC 304",
+                pDeepLimit = "9.9.2.1, SBC 304",
+                pDeepReinf = "9.9.3.1, SBC 304",
+                pDeepSpacing = "9.9.4.3, SBC 304",
+                pTwoLayers = "11.7.2.3, SBC 304",
+                pWallMin = "Table 11.6.1, SBC 304",
+                pWallSpacing = "11.7.2.1 / 11.7.3.1, SBC 304",
+                pLambda = "Table 19.2.4.2, SBC 304"
             )
         )
     }

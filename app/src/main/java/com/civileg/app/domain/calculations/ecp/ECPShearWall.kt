@@ -84,7 +84,7 @@ class ECPShearWall : ShearWallDesign {
         val safetyChecks = mutableListOf<ShearWallSafetyCheck>()
 
         codeNotes.add(CodeReference.ECP.SW_SHEAR)
-        codeNotes.add("ECP 203-2025 §6-8: Shear Wall Design")
+        codeNotes.add("ECP 203 §6-8: Shear Wall Design")
         codeNotes.add("Wall Type: ${input.wallType.displayName}")
         // A coupled wall is designed here as a wall. The beam that couples it is not designed on this page, and saying so
         // is the difference between a page that did less and a page that pretends it did not.
@@ -203,7 +203,7 @@ class ECPShearWall : ShearWallDesign {
                     "concrete term 0.9 ac sqrt(fcu/gc) = %.3f (ac = %.3f, hw/Lw = %.2f%s); mu_st = %.4f; qumax = %.3f N/mm2. " +
                     "Vu entered is taken as the shear from earthquake loads.",
                     ws.qu, ws.qc, ws.alphaC, ws.hwOverLw,
-                    if (ws.qc == 0.0) ", Pu >= 0.05 fcu Ac: concrete term neglected, 6-8-3-5 c" else "",
+                    if (ws.qc == 0.0) ", Pu >= 0.05 fcu Ac: concrete term neglected, ECP 203 6-8-3-5 c" else "",
                     ws.muProv, ws.qumax))
             }
         }
@@ -216,7 +216,7 @@ class ECPShearWall : ShearWallDesign {
         // missing computation that would move a flexure result, and it stays reported.
         if (input.wallType == WallType.ORDINARY) {
             // ECP 203-2025 6-5-1-1 / 6-5-3: wall thickness >= 120 mm.
-            safetyChecks.add(ShearWallSafetyCheck("Minimum wall thickness 120 mm (6-5-1-1)", bw, 120.0, "mm", bw >= 120.0, direction = CheckDirection.MINIMUM))
+            safetyChecks.add(ShearWallSafetyCheck("ECP 203 Minimum wall thickness 120 mm (6-5-1-1)", bw, 120.0, "mm", bw >= 120.0, direction = CheckDirection.MINIMUM))
             // No slenderness row: no second-order rule for an ordinary wall is held, so none is claimed.
             // A grade with no column in the tables takes the 240 column, which is the larger of the two and
             // therefore the conservative one; the note names the column the layout used.
@@ -224,12 +224,12 @@ class ECPShearWall : ShearWallDesign {
             // Ac,req, so the floor is not applied, and that is true of every ordinary wall. It was nested inside the
             // grade band below, so it printed only for a grade that borrows the 240 column and said nothing on the
             // fy 400 wall most pages hold. The band's own note stays where it belongs, inside the band.
-            codeNotes.add("6-5-2-2-1 also sets a floor of 0.50 % of the concrete area required by design (Ac,req); this page does not compute Ac,req, so that floor is not applied here.")
+            codeNotes.add("ECP 203 6-5-2-2-1 also sets a floor of 0.50 % of the concrete area required by design (Ac,req); this page does not compute Ac,req, so that floor is not applied here.")
             if (input.fy != 240.0 && input.fy < 350.0) {
                 codeNotes.add("Vertical steel minimum (Table 6-14): fy = %.0f MPa takes the 240 column, %.2f %% tension-side steel in bending".format(input.fy, tensionSideRatio(input) * 100.0))
             }
             if (input.fyv != 240.0 && input.fyv < 350.0) {
-                codeNotes.add("Horizontal steel minimum (6-5-2-2-2): fyv = %.0f MPa takes the 240 column, %.2f %% of the section".format(input.fyv, minHorizontalRatio(input) * 100.0))
+                codeNotes.add("ECP 203 Horizontal steel minimum (6-5-2-2-2): fyv = %.0f MPa takes the 240 column, %.2f %% of the section".format(input.fyv, minHorizontalRatio(input) * 100.0))
             }
             // Table 6-14 gives a minimum per stress state, and the section's own state selects the row. The all-tension row
             // cannot apply: Pu is entered as compression. Total steel is 0.40 % in both remaining rows (compression, and
@@ -261,7 +261,7 @@ class ECPShearWall : ShearWallDesign {
         // The code requires closed cross ties (>= 4/m2, tying both faces) when distributed vertical
         // steel exceeds 1% of the section or (ordinary) the wall is entirely in compression (c >= Lw).
         // This app does not schedule cross ties, so the row states the requirement instead of a design.
-        val crossTieClause = if (input.wallType == WallType.ORDINARY) "6-5-2-2-2" else "6-8-3-3-2 ج"
+        val crossTieClause = if (input.wallType == WallType.ORDINARY) "ECP 203 6-5-2-2-2" else "ECP 203 6-8-3-3-2 ج"
         val rhoVProv = vertRebar.providedArea / (input.wallThickness * input.wallLength)
         val rhoTrigger = rhoVProv > 0.01 + 1e-9
         val allCompUnknown = input.wallType == WallType.ORDINARY && (flex == null || c.isNaN())
@@ -281,13 +281,13 @@ class ECPShearWall : ShearWallDesign {
         if (thicknessRuleApplies(input)) {
             val hu = input.clearHeight
             if (hu == null || hu <= 0.0) {
-                unassessed.add("Wall thickness bw >= hu/10 (ECP 203-2025 6-8-3-2): clear storey height hu not entered")
+                unassessed.add("Wall thickness bw >= hu/10 (ECP 203 6-8-3-2): clear storey height hu not entered")
             } else {
                 safetyChecks.add(ShearWallSafetyCheck(
                     "Thickness (hu/bw <= 10)", slendernessRatio, 10.0, "ratio", slenderOk
                 ))
                 codeNotes.add(String.format(
-                    "bw >= hu/10 (ECP 203-2025 6-8-3-2): hu = %.0f mm, hu/10 = %.0f mm, bw = %.0f mm",
+                    "bw >= hu/10 (ECP 203 6-8-3-2): hu = %.0f mm, hu/10 = %.0f mm, bw = %.0f mm",
                     hu, hu / 10.0, bw))
             }
         }
@@ -419,7 +419,7 @@ class ECPShearWall : ShearWallDesign {
             return Pair(null, "ductile wall: the end-zone bars are not entered (number per end, diameter and zone length), so the layout the flexure runs on is not known")
         }
         val r = solveFlexure(input.wallLength, input.wallThickness, input.fcu, input.fy, layersFor(input) + (endLayers ?: emptyList()), input.axialLoad * 1000.0)
-            ?: return Pair(null, "axial load is above the range solved (near pure compression, the e0 = 0.002 rule of 4-2-1-1 item 7 is not applied)")
+            ?: return Pair(null, "ECP 203 axial load is above the range solved (near pure compression, the e0 = 0.002 rule of 4-2-1-1 item 7 is not applied)")
         return Pair(r, null)
     }
 

@@ -705,7 +705,7 @@ class SteelConnectionDesign {
             boltDiameter = boltDiameter,
             isDoubleShear = isDoubleShear
         )
-        codeNotes.add("📌 AISC 360-16 Table J3.2 (adopted basis): مقاومة القص = φ × Fnv × Ab = 0.75 × ${getBoltShearStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(shearCapacity * 1000).toInt()} N${if (isDoubleShear) " × 2 (قص مزدوج)" else ""}")
+        codeNotes.add("📌 AISC 360 Table J3.2 (adopted basis): مقاومة القص = φ × Fnv × Ab = 0.75 × ${getBoltShearStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(shearCapacity * 1000).toInt()} N${if (isDoubleShear) " × 2 (قص مزدوج)" else ""}")
 
         // ===================== حساب مقاومة التحمل =====================
 
@@ -726,7 +726,7 @@ class SteelConnectionDesign {
             boltGrade = boltGrade,
             boltDiameter = boltDiameter
         )
-        codeNotes.add("📌 AISC 360-16 Table J3.2 (adopted basis): مقاومة الشد = φ × Fnt × Ab = 0.75 × ${getBoltTensionStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(tensionCapacity * 1000).toInt()} N")
+        codeNotes.add("📌 AISC 360 Table J3.2 (adopted basis): مقاومة الشد = φ × Fnt × Ab = 0.75 × ${getBoltTensionStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(tensionCapacity * 1000).toInt()} N")
 
         // ===================== فحص حسب نوع الوصلة =====================
 

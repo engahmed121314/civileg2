@@ -93,7 +93,7 @@ object SbcDrift301 {
         require(stories.isNotEmpty()) { "Stories are required / الأدوار مطلوبة" }
         require(cd.isFinite() && cd > 0.0) { "Cd (Table 12-1) must be positive / Cd يجب أن يكون موجباً" }
         require(ie.isFinite() && ie > 0.0) { "Ie (Table 1-3) must be positive / Ie يجب أن يكون موجباً" }
-        require(beta.isFinite() && beta > 0.0) { "beta (12.8.7.2) must be positive / β يجب أن يكون موجباً" }
+        require(beta.isFinite() && beta > 0.0) { "SBC 301 beta (12.8.7.2) must be positive / β يجب أن يكون موجباً" }
         stories.forEachIndexed { i, s ->
             require(s.hsxMm.isFinite() && s.hsxMm > 0.0) { "Story height hsx must be positive at level ${i + 1} / ارتفاع الدور موجب" }
             require(s.vx.isFinite() && s.vx > 0.0) { "Story shear Vx must be positive at level ${i + 1} / قص الدور موجب" }
@@ -102,7 +102,7 @@ object SbcDrift301 {
         }
         val rhoEff: Double
         if (momentFramesOnlyInSdcDef) {
-            require(rho != null && rho.isFinite() && rho >= 1.0) { "12.12.1.1 needs the redundancy factor rho (12.3.4.2), entered by the user / معامل التكرار ρ مطلوب" }
+            require(rho != null && rho.isFinite() && rho >= 1.0) { "SBC 301 12.12.1.1 needs the redundancy factor rho (12.3.4.2), entered by the user / معامل التكرار ρ مطلوب" }
             rhoEff = rho
         } else {
             rhoEff = 1.0
@@ -123,23 +123,23 @@ object SbcDrift301 {
             val driftOk: Boolean? = allowableRatio?.let { ratio <= it }
             val theta = s.px * drift * ie / (s.vx * s.hsxMm * cd)               // Eq 12-27
             val notes = mutableListOf<String>()
-            if (singleStoryNoLimit) notes.add("Table 12-8 footnote c: no drift limit for a single-story structure whose walls accommodate the drift; 12.12.3 separation is not waived")
+            if (singleStoryNoLimit) notes.add("SBC 301 Table 12-8 footnote c: no drift limit for a single-story structure whose walls accommodate the drift; 12.12.3 separation is not waived")
             val pdeltaOk = if (theta <= 0.10) {
-                notes.add("12.8.7.1: theta <= 0.10, P-delta effects need not be considered")
+                notes.add("SBC 301 12.8.7.1: theta <= 0.10, P-delta effects need not be considered")
                 true
             } else {
-                if (theta > thetaMax) notes.add("12.8.7.5: theta > theta_max, the structure is potentially unstable and shall be redesigned")
-                else notes.add("12.8.7.2: theta <= theta_max, P-delta effects shall be considered (12.8.7.3 / 12.8.7.4)")
+                if (theta > thetaMax) notes.add("SBC 301 12.8.7.5: theta > theta_max, the structure is potentially unstable and shall be redesigned")
+                else notes.add("SBC 301 12.8.7.2: theta <= theta_max, P-delta effects shall be considered (12.8.7.3 / 12.8.7.4)")
                 theta <= thetaMax
             }
             rows += SbcDriftRow(i + 1, s.deltaXeMm, deltaX, drift, ratio, allowableRatio, driftOk, theta, thetaMax, pdeltaOk, notes)
         }
 
         val na = listOf(
-            "Torsional effects and the amplification Ax (12.8.4.3 to 12.8.4.5): the deflections entered are used as given",
-            "Diaphragm deflection (12.12.2)",
-            "Structure separation (12.12.3)",
-            "The elastic deflections themselves: they come from the structural analysis under the design forces (12.8.6.5), never from this check"
+            "Torsional effects and the amplification Ax (SBC 301 12.8.4.3 to 12.8.4.5): the deflections entered are used as given",
+            "Diaphragm deflection (SBC 301 12.12.2)",
+            "Structure separation (SBC 301 12.12.3)",
+            "The elastic deflections themselves: they come from the structural analysis under the design forces (SBC 301 12.8.6.5), never from this check"
         )
         val allDriftOk = when {
             rows.all { it.driftOk == null } -> null

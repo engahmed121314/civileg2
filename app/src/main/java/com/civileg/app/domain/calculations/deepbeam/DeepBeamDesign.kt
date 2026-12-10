@@ -15,9 +15,9 @@ enum class DeepBeamCode(
     val version: String,
     val usesAciBaseProvisions: Boolean
 ) {
-    ECP("Egyptian Code", "ECP 203-2025", false),
-    ACI("American Code", "ACI 318 (rows from SBC 304-CR-18 text)", true),
-    SBC("Saudi Code (ACI base)", "SBC 304-CR-18", true)
+    ECP("Egyptian Code", "ECP 203", false),
+    ACI("American Code", "ACI 318 (rows from SBC 304 text)", true),
+    SBC("Saudi Code (ACI base)", "SBC 304", true)
 }
 
 /**

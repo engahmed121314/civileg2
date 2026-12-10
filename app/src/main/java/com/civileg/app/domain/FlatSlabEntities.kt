@@ -28,8 +28,8 @@ enum class DesignMethod(val displayName: String) {
      */
     fun displayNameFor(code: DesignCode): String = when (code) {
         DesignCode.ECP -> when (this) {
-            DDM -> "Assumed (empirical) analysis (6-2-5-5)"
-            EFM -> "Equivalent-frame analysis (6-2-5-4; not implemented, empirical 6-2-5-5 computed)"
+            DDM -> "ECP 203 Assumed (empirical) analysis (6-2-5-5)"
+            EFM -> "ECP 203 Equivalent-frame analysis (6-2-5-4; not implemented, empirical 6-2-5-5 computed)"
         }
         else -> displayName
     }
@@ -37,8 +37,8 @@ enum class DesignMethod(val displayName: String) {
     /** Arabic twin of [displayNameFor], for the bilingual ECP notes. */
     fun displayNameArFor(code: DesignCode): String = when (code) {
         DesignCode.ECP -> when (this) {
-            DDM -> "التحليل الفرضي (6-2-5-5)"
-            EFM -> "تحليل البلاطات المسطحة كإطارات مستمرة (6-2-5-4)؛ غير مُنفَّذ، والمحسوب هو التحليل الفرضي 6-2-5-5"
+            DDM -> "ECP 203 التحليل الفرضي (6-2-5-5)"
+            EFM -> "ECP 203 تحليل البلاطات المسطحة كإطارات مستمرة (6-2-5-4)؛ غير مُنفَّذ، والمحسوب هو التحليل الفرضي 6-2-5-5"
         }
         else -> displayName
     }

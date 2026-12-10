@@ -80,7 +80,7 @@ object WarehouseBracing {
                 val american = code == DesignCode.ACI
                 val phiY = if (american) 0.90 else 0.85
                 val phiU = if (american) 0.75 else 0.70
-                val ref = if (american) "AISC 360-16 D2" else "ECP 205 3.1.1 (Eq. 3.1, 3.2)"
+                val ref = if (american) "AISC 360 D2" else "ECP 205 3.1.1 (Eq. 3.1, 3.2)"
                 val fy = fyMpa; val fu = fuMpa; val ae = netAreaMm2
                 val missing = listOfNotNull(if (fy == null || fy <= 0.0) "Fy" else null, if (fu == null || fu <= 0.0) "Fu" else null, if (ae == null || ae <= 0.0) "net area Ae" else null)
                 if (missing.isNotEmpty()) {

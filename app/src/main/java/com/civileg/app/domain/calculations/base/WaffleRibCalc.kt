@@ -48,7 +48,7 @@ object WaffleRibCalc {
             return (if (z > 0.95 * d) mu * 1e6 / (0.95 * d) else x) / fyd
         }
         return Flex(::req, ::cap, { d -> com.civileg.app.domain.calculations.ecp.ECP2025Flexure.rMax(fy) * fcu * b * d * d / 1.5 / 1e6 },
-            "ECP 203-2025 Eq 4-1/4-2 (fy/gs, 0.67fcu/gc, z<=0.95d), Mumax Eq 4-4, Table 4-1")
+            "ECP 203 Eq 4-1/4-2 (fy/gs, 0.67fcu/gc, z<=0.95d), Mumax Eq 4-4, Table 4-1")
     }
 
     /**
@@ -107,7 +107,7 @@ object WaffleRibCalc {
 
         if (cands.isEmpty()) {
             val reason = if (maxMAtBest != null && mu > maxMAtBest + 1e-9)
-                "Rib flexure FAILS: Mu ${f(mu)} kN.m is past the largest moment a ${f0(ribWidth)} mm rib carries in single reinforcement, ${f(maxMAtBest)} kN.m (ECP 203-2025 Eq 4-4 with Table 4-1, at d = ${f0(dBest)} mm). No bar layout is issued: enlarge the rib or its depth, or design compression steel, which is not done here"
+                "Rib flexure FAILS: Mu ${f(mu)} kN.m is past the largest moment a ${f0(ribWidth)} mm rib carries in single reinforcement, ${f(maxMAtBest)} kN.m (ECP 203 Eq 4-4 with Table 4-1, at d = ${f0(dBest)} mm). No bar layout is issued: enlarge the rib or its depth, or design compression steel, which is not done here"
             else
                 "Rib flexure FAILS: no arrangement of the allowed bars carries Mu ${f(mu)} kN.m inside a ${f0(ribWidth)} mm web at ${f0(ribHeight)} mm depth. No bar layout is issued: widen the web or enlarge the rib"
             // Shear demand is statics (load, spacing, span), so a flexure refusal does not take it away. The shear capacity needs the
@@ -134,7 +134,7 @@ object WaffleRibCalc {
         // The web alone is past Eq 4-4 here, but the topping flange is not in the engine's flexure model, so a layout
         // that carries Mu inside the web is still reported, with the limit stated. Only a rib with no layout at all
         // is refused above.
-        if (maxM != null && mu > maxM + 1e-9) warnings.add("Mu ${f(mu)} kN.m is past Mumax = ${f(maxM)} kN.m (ECP 203-2025 Eq 4-4 with Table 4-1), a ceiling computed on the ${f0(ribWidth)} mm web alone: the topping flange is not counted, and compression steel is not designed on this page")
+        if (maxM != null && mu > maxM + 1e-9) warnings.add("Mu ${f(mu)} kN.m is past Mumax = ${f(maxM)} kN.m (ECP 203 Eq 4-4 with Table 4-1), a ceiling computed on the ${f0(ribWidth)} mm web alone: the topping flange is not counted, and compression steel is not designed on this page")
         if (!c.layout.ok) warnings.add(c.layout.problem ?: "Bars do not fit the rib")
         else {
             codeNotes.add("Rib bar layout: ${c.layout.sentence}")

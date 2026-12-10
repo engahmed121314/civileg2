@@ -103,7 +103,7 @@ class BeamNoteArabicTest {
     fun `a line stating what the page does not do is not shown`() {
         assertNull(
             BeamNoteArabic.note(
-                "SBC 304-CR-18 18.6.3.2: positive moment strength at the joint face at least half the " +
+                "SBC 304 18.6.3.2: positive moment strength at the joint face at least half the " +
                     "negative moment strength. Printed, not checked: the page has no joint-face moments to compare."
             )
         )

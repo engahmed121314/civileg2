@@ -230,7 +230,7 @@ object FrameAnalysisPdfExporter {
             }
             document.add(ch18Table)
         }
-        document.add(Paragraph("Still not done here: the strong-column/weak-beam ratio (18.7.3.2), joint shear (18.8), " +
+        document.add(Paragraph("SBC 304 Still not done here: the strong-column/weak-beam ratio (18.7.3.2), joint shear (18.8), " +
             "confinement and detailing, and the 18.14 consequence of a failed ratio.")
             .setFontSize(7f).setMarginTop(3f))
 

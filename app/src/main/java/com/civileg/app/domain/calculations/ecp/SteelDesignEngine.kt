@@ -272,7 +272,7 @@ class SteelDesignEngine {
         val localBucklingCheck = checkLocalBuckling(section, grade)
 
         codeNotes.add(CodeReference.ECP.STEEL_BEAM_FLEXURE)
-        codeNotes.add("ECP 205 / AISC 360-22: LRFD Method")
+        codeNotes.add("ECP 205 / AISC 360: LRFD Method")
         codeNotes.add("Section: ${section.name} (${grade.getGradeName()})")
         codeNotes.add("Steel strength, ${grade.strength(governingThickness(section)).basis}")
         codeNotes.add("Ag=%.0f mm², Zx=%.0f mm³, Sx=%.0f mm³".format(section.A, section.Zx, section.Sx))
@@ -293,9 +293,9 @@ class SteelDesignEngine {
         val lambdaRw = 5.70 * sqrt(E_STEEL / fyOf(section, grade))
         val lambdaWeb = (section.h - 2 * section.tf) / section.tw
         if (lambdaWeb > lambdaRw) {
-            codeNotes.add("Slender web: AISC 360-16 F5 adopted basis (ECP 205 text not available) — Mn = Rpg×Fcr×Sx, Rpg=${"%.3f".format(webRpg(section, grade))} (F5-6)")
+            codeNotes.add("Slender web: AISC 360 F5 adopted basis (ECP 205 text not available) — Mn = Rpg×Fcr×Sx, Rpg=${"%.3f".format(webRpg(section, grade))} (F5-6)")
         } else if (localBucklingCheck.classification.startsWith("Noncompact") || localBucklingCheck.classification.startsWith("Slender")) {
-            codeNotes.add("Flexural capacity includes flange local-buckling reduction — AISC 360-16, adopted basis (ECP 205 text not available), F3-1/F3-2")
+            codeNotes.add("Flexural capacity includes flange local-buckling reduction — AISC 360, adopted basis (ECP 205 text not available), F3-1/F3-2")
         }
 
         return BeamDesignResult(
@@ -632,7 +632,7 @@ class SteelDesignEngine {
             utilizationRatio = max(lambdaFlange / lambdaPf, lambdaWeb / lambdaPw),
             isSafe = true, // هذا فحص تصنيف وليس فحص أمان — القدرة تُخفَّض في localBucklingMn
             classification = classification,
-            details = "Flange λf=${"%.1f".format(lambdaFlange)} (λp=${"%.1f".format(lambdaPf)}, λr=${"%.1f".format(lambdaRf)}), Web λw=${"%.1f".format(lambdaWeb)} (λp=${"%.1f".format(lambdaPw)}, λr=${"%.1f".format(lambdaRw)}) [AISC 360-16 Table B4.1b, adopted basis]"
+            details = "Flange λf=${"%.1f".format(lambdaFlange)} (λp=${"%.1f".format(lambdaPf)}, λr=${"%.1f".format(lambdaRf)}), Web λw=${"%.1f".format(lambdaWeb)} (λp=${"%.1f".format(lambdaPw)}, λr=${"%.1f".format(lambdaRw)}) [AISC 360 Table B4.1b, adopted basis]"
         )
     }
 

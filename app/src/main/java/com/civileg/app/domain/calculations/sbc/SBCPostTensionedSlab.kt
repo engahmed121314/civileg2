@@ -45,7 +45,7 @@ internal object SBCPostTensionedSlab {
         InputGuard.nonNegative("liveLoad", live)
         val edges = listOf(slab.supportConditions.edgeA, slab.supportConditions.edgeB, slab.supportConditions.edgeC, slab.supportConditions.edgeD)
         require(edges.all { it == EdgeCondition.SIMPLY_SUPPORTED }) {
-            "Post-tensioned slab: only simply supported edges are implemented; continuous or fixed ends need the secondary moments of the tendon profile (8.6.2.4) / الأطراف المستمرة تحتاج عزوم ثانوية غير مطبقة"
+            "SBC 304 Post-tensioned slab: only simply supported edges are implemented; continuous or fixed ends need the secondary moments of the tendon profile (8.6.2.4) / الأطراف المستمرة تحتاج عزوم ثانوية غير مطبقة"
         }
         require(slab.tendonType != TendonType.EXTERNAL) {
             "Post-tensioned slab: external tendons are not implemented (no deviator geometry, no second-order effects) / الشد الخارجي غير مطبق"
@@ -66,7 +66,7 @@ internal object SBCPostTensionedSlab {
         val failures = mutableListOf<Warn>()
         val warnings = mutableListOf<Warn>()
         val notes = mutableListOf<String>()
-        notes.add("SBC 304-CR-2018 (ACI 318-14 numbering) post-tensioned strip, 1 m wide, short span ${f(lx, 2)} m, simply supported")
+        notes.add("SBC 304 (ACI 318 numbering) post-tensioned strip, 1 m wide, short span ${f(lx, 2)} m, simply supported")
         notes.add(ld.text)
         notes.add("Pe = ${f(pe, 0)} kN/m effective after losses (entered, not computed), e = ${f(e, 0)} mm below the centroid, dp = ${f(dp, 1)} mm")
 
@@ -82,8 +82,8 @@ internal object SBCPostTensionedSlab {
         // 2. Average prestress, 8.6.2.1
         val fpc = pe * 1000.0 / a
         if (fpc < 0.9) warn(failures,
-            "متوسط الإجهاد المسبق ${f(fpc, 3)} MPa أقل من 0.9 MPa (8.6.2.1، والحد الأدنى للاتجاهين مطبق هنا كحد أدنى): زِد Pe أو قلل السمك",
-            "Average prestress ${f(fpc, 3)} MPa is below 0.9 MPa (8.6.2.1, the two-way minimum applied here as a floor): increase Pe or reduce the thickness")
+            "SBC 304 متوسط الإجهاد المسبق ${f(fpc, 3)} MPa أقل من 0.9 MPa (8.6.2.1، والحد الأدنى للاتجاهين مطبق هنا كحد أدنى): زِد Pe أو قلل السمك",
+            "SBC 304 Average prestress ${f(fpc, 3)} MPa is below 0.9 MPa (8.6.2.1, the two-way minimum applied here as a floor): increase Pe or reduce the thickness")
 
         // 3. Service stresses at midspan
         val mTotal = wService * lx * lx / 8.0
@@ -100,17 +100,17 @@ internal object SBCPostTensionedSlab {
         val fcTopDead = sigmaAxial - sigmaBend + sigmaDead
         val ftAllow = 0.5 * sqrt(fc)
         if (ftBottom > ftAllow) warn(failures,
-            "الخدمة: شد الليف السفلي عند منتصف البحر ${f(ftBottom, 2)} MPa يتجاوز ${f(ftAllow, 2)} MPa (0.5 جذر f'c، أشد من حد الفئة U في 24.5.2.1): زِد Pe أو e أو السمك",
-            "Service: bottom fibre tension at midspan ${f(ftBottom, 2)} MPa exceeds ${f(ftAllow, 2)} MPa (0.5 sqrt(f'c), stricter than the Class U limit of 24.5.2.1): increase Pe, e or the thickness")
+            "SBC 304 الخدمة: شد الليف السفلي عند منتصف البحر ${f(ftBottom, 2)} MPa يتجاوز ${f(ftAllow, 2)} MPa (0.5 جذر f'c، أشد من حد الفئة U في 24.5.2.1): زِد Pe أو e أو السمك",
+            "SBC 304 Service: bottom fibre tension at midspan ${f(ftBottom, 2)} MPa exceeds ${f(ftAllow, 2)} MPa (0.5 sqrt(f'c), stricter than the Class U limit of 24.5.2.1): increase Pe, e or the thickness")
         if (fcTop > 0.60 * fc) warn(failures,
-            "الخدمة: ضغط الليف العلوي تحت الحمل الكلي ${f(fcTop, 2)} MPa يتجاوز ${f(0.60 * fc, 2)} MPa (0.60 f'c، 24.5.4.1)",
-            "Service: top fibre compression under total load ${f(fcTop, 2)} MPa exceeds ${f(0.60 * fc, 2)} MPa (0.60 f'c, 24.5.4.1)")
+            "SBC 304 الخدمة: ضغط الليف العلوي تحت الحمل الكلي ${f(fcTop, 2)} MPa يتجاوز ${f(0.60 * fc, 2)} MPa (0.60 f'c، 24.5.4.1)",
+            "SBC 304 Service: top fibre compression under total load ${f(fcTop, 2)} MPa exceeds ${f(0.60 * fc, 2)} MPa (0.60 f'c, 24.5.4.1)")
         if (fcTopDead > 0.45 * fc) warn(failures,
-            "الخدمة: ضغط الليف العلوي تحت الحمل الميت فقط ${f(fcTopDead, 2)} MPa يتجاوز ${f(0.45 * fc, 2)} MPa (0.45 f'c، 24.5.4.1)",
-            "Service: top fibre compression under dead load only ${f(fcTopDead, 2)} MPa exceeds ${f(0.45 * fc, 2)} MPa (0.45 f'c, 24.5.4.1)")
+            "SBC 304 الخدمة: ضغط الليف العلوي تحت الحمل الميت فقط ${f(fcTopDead, 2)} MPa يتجاوز ${f(0.45 * fc, 2)} MPa (0.45 f'c، 24.5.4.1)",
+            "SBC 304 Service: top fibre compression under dead load only ${f(fcTopDead, 2)} MPa exceeds ${f(0.45 * fc, 2)} MPa (0.45 f'c, 24.5.4.1)")
         if (ftTop > ftAllow) warn(warnings,
-            "شد الألياف العلوية تحت الحمل الميت ${f(ftTop, 2)} MPa يتجاوز ${f(ftAllow, 2)} MPa: حدود الشد 24.5.2.2 عند منطقة الركيزة غير محسوبة",
-            "Top fibre tension under dead load ${f(ftTop, 2)} MPa exceeds ${f(ftAllow, 2)} MPa: the 24.5.2.2 tension limits at the support region are not assessed")
+            "SBC 304 شد الألياف العلوية تحت الحمل الميت ${f(ftTop, 2)} MPa يتجاوز ${f(ftAllow, 2)} MPa: حدود الشد 24.5.2.2 عند منطقة الركيزة غير محسوبة",
+            "SBC 304 Top fibre tension under dead load ${f(ftTop, 2)} MPa exceeds ${f(ftAllow, 2)} MPa: the 24.5.2.2 tension limits at the support region are not assessed")
 
         // 4. Ultimate flexure, 20.3.2.3
         val aps = slab.tendonAreaMm2PerM
@@ -120,8 +120,8 @@ internal object SBCPostTensionedSlab {
         val mu = wu * lx * lx / 8.0
         if (aps == null || fpu == null || aps <= 0.0 || fpu <= 0.0) {
             warn(warnings,
-                "العزم الأقصى: مساحة الأوتار (mm2/m) و fpu (MPa) غير مُدخلة، فـ fps و Mn و phi Mn (20.3.2.3) غير محسوبة والحكم يبقى غير مكتمل",
-                "Ultimate flexure: tendon area (mm2/m) and fpu (MPa) are not entered, so fps, Mn and phi Mn (20.3.2.3) are NOT ASSESSED and the verdict stays incomplete")
+                "SBC 304 العزم الأقصى: مساحة الأوتار (mm2/m) و fpu (MPa) غير مُدخلة، فـ fps و Mn و phi Mn (20.3.2.3) غير محسوبة والحكم يبقى غير مكتمل",
+                "SBC 304 Ultimate flexure: tendon area (mm2/m) and fpu (MPa) are not entered, so fps, Mn and phi Mn (20.3.2.3) are NOT ASSESSED and the verdict stays incomplete")
         } else {
             val fpe = pN / aps
             if (fpe > 0.80 * fpu) warn(failures,
@@ -150,11 +150,11 @@ internal object SBCPostTensionedSlab {
             phiMn = phi * mn
             notes.add("fps = ${f(fps, 1)} MPa (${if (slab.tendonType == TendonType.BONDED) "20.3.2.3.1, gamma_p 0.55" else "20.3.2.3.2, l/dp = ${f(lMm / dp, 1)}"}), rho_p = ${f(rhoP, 5)}, a = ${f(aStr, 1)} mm, eps_t = ${f(epsT, 4)}, Mn = ${f(mn, 1)} kN.m/m, phi = ${f(phi, 3)}, phi Mn = ${f(phi * mn, 1)} kN.m/m vs Mu = ${f(mu, 1)} kN.m/m")
             if (phi * mn < mu) warn(failures,
-                "العزم الأقصى: phi Mn ${f(phi * mn, 1)} kN.m/m أقل من Mu ${f(mu, 1)} kN.m/m (20.3.2.3): زِد الأوتار أو الحديد المُلصق أو السمك",
-                "Ultimate flexure: phi Mn ${f(phi * mn, 1)} kN.m/m is below Mu ${f(mu, 1)} kN.m/m (20.3.2.3): add tendons, bonded steel or thickness")
+                "SBC 304 العزم الأقصى: phi Mn ${f(phi * mn, 1)} kN.m/m أقل من Mu ${f(mu, 1)} kN.m/m (20.3.2.3): زِد الأوتار أو الحديد المُلصق أو السمك",
+                "SBC 304 Ultimate flexure: phi Mn ${f(phi * mn, 1)} kN.m/m is below Mu ${f(mu, 1)} kN.m/m (20.3.2.3): add tendons, bonded steel or thickness")
             if (slab.tendonType == TendonType.UNBONDED) {
                 asBonded = SbcSolidSlab.asMin(fy, h)
-                notes.add("Unbonded tendons: bonded reinforcement As = ${f(asBonded, 0)} mm2/m (24.4.3.2 with the Table 7.6.1.1 minimum) at the tension face")
+                notes.add("SBC 304 Unbonded tendons: bonded reinforcement As = ${f(asBonded, 0)} mm2/m (24.4.3.2 with the Table 7.6.1.1 minimum) at the tension face")
             }
         }
         val asSec = asBonded
@@ -166,8 +166,8 @@ internal object SBCPostTensionedSlab {
         val vu = maxOf(wu * lx / 2.0 - wu * dShear / 1000.0, 0.0)
         val shearFail = vu > phiVc
         if (shearFail) warn(failures,
-            "القص: Vu ${f(vu)} kN/m على مسافة d من وجه الركيزة يتجاوز phi Vc ${f(phiVc)} kN/m (22.5.6.1، جدول 21.2.1؛ ولا تُحسب مساهمة السبق 22.5.5.2): زِد السمك",
-            "Shear: Vu ${f(vu)} kN/m at d from the support face exceeds phi Vc ${f(phiVc)} kN/m (22.5.6.1, Table 21.2.1; the prestress contribution of 22.5.5.2 is not taken): increase the thickness")
+            "SBC 304 القص: Vu ${f(vu)} kN/m على مسافة d من وجه الركيزة يتجاوز phi Vc ${f(phiVc)} kN/m (22.5.6.1، جدول 21.2.1؛ ولا تُحسب مساهمة السبق 22.5.5.2): زِد السمك",
+            "SBC 304 Shear: Vu ${f(vu)} kN/m at d from the support face exceeds phi Vc ${f(phiVc)} kN/m (22.5.6.1, Table 21.2.1; the prestress contribution of 22.5.5.2 is not taken): increase the thickness")
 
         // 6. Balanced load and camber, information only
         val wBal = 8.0 * pe * (e / 1000.0) / (lx * lx)

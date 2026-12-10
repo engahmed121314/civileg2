@@ -168,11 +168,11 @@ object SbcSeismic301 {
     /** Section 11.6 and Tables 11-3, 11-4. Returns SDC letter and a note. */
     fun seismicDesignCategory(risk: SbcRiskCategory, sds: Double, sd1: Double, s1: Double): Pair<String, String> {
         val iv = risk == SbcRiskCategory.IV
-        if (s1 >= 0.75) return (if (iv) "F" else "E") to "11.6.1.1 / 11.6.1.2: S1 >= 0.75 g"
+        if (s1 >= 0.75) return (if (iv) "F" else "E") to "SBC 301 11.6.1.1 / 11.6.1.2: S1 >= 0.75 g"
         val a = sdcFromTable(sds, doubleArrayOf(0.167, 0.33, 0.50), iv)
         val b = sdcFromTable(sd1, doubleArrayOf(0.067, 0.133, 0.20), iv)
         val sdc = if (a >= b) a else b           // letters sort A < B < C < D
-        return sdc to "11.6.2: more severe of Table 11-3 (SDS) = $a and Table 11-4 (SD1) = $b; Table 11-3 alone only where 11.6.3 applies"
+        return sdc to "SBC 301 11.6.2: more severe of Table 11-3 (SDS) = $a and Table 11-4 (SD1) = $b; Table 11-3 alone only where 11.6.3 applies"
     }
 
     /** Design spectrum Sa(T), Eq 11-5 to 11-8. */
@@ -228,8 +228,8 @@ object SbcSeismic301 {
         val sd1 = 2.0 / 3.0 * sm1
         val (sdc, sdcNote) = seismicDesignCategory(input.riskCategory, sds, sd1, input.s1)
         if (input.ss <= 0.15 && input.s1 <= 0.04) notes += Warn(
-            "11.4.1: Ss <= 0.15 و S1 <= 0.04، يجوز إسناد المنشأ إلى فئة التصميم الزلزالي A ولا يحتاج إلا البند 11.7",
-            "11.4.1: Ss <= 0.15 and S1 <= 0.04, the structure may be assigned SDC A and only needs Section 11.7"
+            "SBC 301 11.4.1: Ss <= 0.15 و S1 <= 0.04، يجوز إسناد المنشأ إلى فئة التصميم الزلزالي A ولا يحتاج إلا البند 11.7",
+            "SBC 301 11.4.1: Ss <= 0.15 and S1 <= 0.04, the structure may be assigned SDC A and only needs Section 11.7"
         )
 
         val ie = input.riskCategory.ie
@@ -240,9 +240,9 @@ object SbcSeismic301 {
         val ctx = sys.periodSystem
         val ta = if (input.useTaFromStories) {
             require(ctx == SbcPeriodSystem.CONCRETE_MOMENT_FRAME || ctx == SbcPeriodSystem.STEEL_MOMENT_FRAME) {
-                "Ta = 0.1 N (12.8.2.4.2) applies only where the seismic force-resisting system is entirely concrete or steel moment frames / المعادلة 12-19 للإطارات فقط"
+                "SBC 304 Ta = 0.1 N (12.8.2.4.2) applies only where the seismic force-resisting system is entirely concrete or steel moment frames / المعادلة 12-19 للإطارات فقط"
             }
-            require(input.storyWeights.size <= 12 && input.hn / input.storyWeights.size >= 3.0) { "Ta = 0.1 N needs N <= 12 and average story height >= 3 m (12.8.2.4.2) / شروط 12-19 غير متحققة" }
+            require(input.storyWeights.size <= 12 && input.hn / input.storyWeights.size >= 3.0) { "SBC 304 Ta = 0.1 N needs N <= 12 and average story height >= 3 m (12.8.2.4.2) / شروط 12-19 غير متحققة" }
             0.1 * input.storyWeights.size
         } else ctx.ct * input.hn.pow(ctx.x)
         val cu = cu(sd1)
@@ -251,11 +251,11 @@ object SbcSeismic301 {
         if (input.analysisPeriod != null) {
             require(input.analysisPeriod.isFinite() && input.analysisPeriod > 0.0) { "Analysis period must be positive / الدور يجب أن يكون موجباً" }
             t = min(input.analysisPeriod, cu * ta)
-            periodNote = if (input.analysisPeriod > cu * ta) "12.8.2.2: analysis period ${"%.3f".format(input.analysisPeriod)} s exceeds Cu*Ta, T = Cu*Ta = ${"%.3f".format(cu * ta)} s used"
-            else "12.8.2.1: period from analysis"
+            periodNote = if (input.analysisPeriod > cu * ta) "SBC 301 12.8.2.2: analysis period ${"%.3f".format(input.analysisPeriod)} s exceeds Cu*Ta, T = Cu*Ta = ${"%.3f".format(cu * ta)} s used"
+            else "SBC 301 12.8.2.1: period from analysis"
         } else {
             t = ta
-            periodNote = if (input.useTaFromStories) "12.8.2.3 / Eq 12-19: Ta = 0.1 N" else "12.8.2.3 / Eq 12-18: Ta = Ct hn^x, Ct = ${ctx.ct}, x = ${ctx.x} (Table 12-7)"
+            periodNote = if (input.useTaFromStories) "SBC 301 12.8.2.3 / Eq 12-19: Ta = 0.1 N" else "SBC 301 12.8.2.3 / Eq 12-18: Ta = Ct hn^x, Ct = ${ctx.ct}, x = ${ctx.x} (Table 12-7)"
         }
 
         // Cs, 12.8.1.1
@@ -264,8 +264,8 @@ object SbcSeismic301 {
             2.0 / 3.0 * fa * min(input.ss, 1.5)
         } else {
             if (input.regularLowRise) notes += Warn(
-                "12.8.1.3.1 لا ينطبق (يشترط 5 أدوار أو أقل و T <= 0.5 s)، ولم يُحدَّد Ss",
-                "12.8.1.3.1 not applicable (needs <= 5 stories and T <= 0.5 s), Ss not limited"
+                "SBC 301 12.8.1.3.1 لا ينطبق (يشترط 5 أدوار أو أقل و T <= 0.5 s)، ولم يُحدَّد Ss",
+                "SBC 301 12.8.1.3.1 not applicable (needs <= 5 stories and T <= 0.5 s), Ss not limited"
             )
             sds
         }
@@ -310,9 +310,9 @@ object SbcSeismic301 {
         }
 
         val na = mutableListOf(
-            "Irregularity checks (Tables 12-2, 12-3) and the redundancy factor (12.3.4)",
-            "Torsion (12.8.4.3 to 12.8.4.5)",
-            "The elastic deflections for drift and P-delta (12.8.6.5): they come from the structural analysis; the checks of entered deflections are SbcDrift301 (Eq 12-26 to 12-28, Table 12-8)",
+            "SBC 304 Irregularity checks (Tables 12-2, 12-3) and the redundancy factor (12.3.4)",
+            "SBC 304 Torsion (12.8.4.3 to 12.8.4.5)",
+            "SBC 304 The elastic deflections for drift and P-delta (12.8.6.5): they come from the structural analysis; the checks of entered deflections are SbcDrift301 (Eq 12-26 to 12-28, Table 12-8)",
             "Footnotes of Table 12-1 and the detailing chapter 14 requirements",
             "Site-specific ground motion (Chapter 21)"
         )

@@ -67,7 +67,7 @@ internal object SBCTwoWaySlab {
         val simple = edge == EdgeCondition.SIMPLY_SUPPORTED
         val strips = mutableListOf<SBCSlabCommon.Strip>()
         val notes = mutableListOf<String>()
-        notes.add("SBC 304-CR-2018 two-way slab on line supports; every value comes from the entered inputs")
+        notes.add("SBC 304 two-way slab on line supports; every value comes from the entered inputs")
         notes.add(ld.text)
 
         val shortPos: SBCSlabCommon.Strip
@@ -87,12 +87,12 @@ internal object SBCTwoWaySlab {
             shortPos = SBCSlabCommon.designStrip("Short strip (positive)", "الشريط القصير (موجب)", mx, fc, fy, h, cover, maxS)
             longPos = SBCSlabCommon.designStrip("Long strip (minimum steel)", "الشريط الطويل (حد أدنى)", 0.0, fc, fy, h, cover + shortPos.bar, maxS)
             strips.add(shortPos); strips.add(longPos)
-            notes.add("Simply supported panel, 8.2.1: short strip Mx = wu lx^2/8 = ${f(mx, 2)} kN.m/m carries the full load; long direction As,min = ${f(SbcSolidSlab.asMin(fy, h), 0)} mm2/m (Table 8.6.1.1), as on the solid slab page")
+            notes.add("SBC 304 Simply supported panel, 8.2.1: short strip Mx = wu lx^2/8 = ${f(mx, 2)} kN.m/m carries the full load; long direction As,min = ${f(SbcSolidSlab.asMin(fy, h), 0)} mm2/m (Table 8.6.1.1), as on the solid slab page")
         } else {
             val mo1 = wu * ly * lx * lx / 8.0
             val mo2 = wu * lx * ly * ly / 8.0
-            notes.add("Direct design method 8.10 (edges ${edge.name}): Mo,short = wu ly lx^2/8 = ${f(mo1, 1)} kN.m, Mo,long = wu lx ly^2/8 = ${f(mo2, 1)} kN.m; M- = 0.65 Mo, M+ = 0.35 Mo (8.10.4.2); the 8.10.2 limits (three or more spans, similar spans, uniform load) are the user's assertion")
-            notes.add("Strips: no beam stiffness is entered, so the no-beam shares of 8.10.5 apply: column strip 75 % of M-, 60 % of M+, width ${f(wcs, 2)} m (0.25 min(l1,l2) each side); conservative for slabs on beams")
+            notes.add("SBC 304 Direct design method 8.10 (edges ${edge.name}): Mo,short = wu ly lx^2/8 = ${f(mo1, 1)} kN.m, Mo,long = wu lx ly^2/8 = ${f(mo2, 1)} kN.m; M- = 0.65 Mo, M+ = 0.35 Mo (8.10.4.2); the 8.10.2 limits (three or more spans, similar spans, uniform load) are the user's assertion")
+            notes.add("SBC 304 Strips: no beam stiffness is entered, so the no-beam shares of 8.10.5 apply: column strip 75 % of M-, 60 % of M+, width ${f(wcs, 2)} m (0.25 min(l1,l2) each side); conservative for slabs on beams")
             shortPos = SBCSlabCommon.designStrip("Short column strip (positive)", "شريط العمود القصير (موجب)", 0.60 * 0.35 * mo1 / wcs, fc, fy, h, cover, maxS)
             shortNeg = SBCSlabCommon.designStrip("Short column strip (support)", "شريط العمود القصير (ركيزة)", 0.75 * 0.65 * mo1 / wcs, fc, fy, h, cover, maxS)
             shortMidPos = SBCSlabCommon.designStrip("Short middle strip (positive)", "الشريط الأوسط القصير (موجب)", 0.40 * 0.35 * mo1 / wmsShort, fc, fy, h, cover, maxS)
@@ -113,15 +113,15 @@ internal object SBCTwoWaySlab {
         val vu = wu * lx / 2.0
         val shearFail = vu > phiVc + 1e-9
         if (shearFail) warn(failures,
-            "القص: Vu ${f(vu)} kN/m يتجاوز phi Vc ${f(phiVc)} kN/m (22.5.6.1، جدول 21.2.1): زِد السمك",
-            "Shear: Vu ${f(vu)} kN/m exceeds phi Vc ${f(phiVc)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
+            "SBC 304 القص: Vu ${f(vu)} kN/m يتجاوز phi Vc ${f(phiVc)} kN/m (22.5.6.1، جدول 21.2.1): زِد السمك",
+            "SBC 304 Shear: Vu ${f(vu)} kN/m exceeds phi Vc ${f(phiVc)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
 
         val warnings = mutableListOf<Warn>()
         SBCSlabCommon.selfWeightWarning(dead, h)?.let { warnings.add(it) }
         warn(warnings,
-            "الترخيم: جدول 8.3.1.2 يحتاج نسبة جساءة الكمرات alpha_fm، والبند 8.3.2 يحتاج حساب ترخيم؛ لا هذا ولا ذاك منفَّذ، فالخدمة غير محسوبة",
-            "Deflection: Table 8.3.1.2 needs the beam stiffness ratio alpha_fm and 8.3.2 a calculated deflection; neither is implemented, so serviceability is NOT ASSESSED")
-        notes.add("Spacing at most min(2h, 450) = ${f(maxS, 0)} mm (8.7.2.2). Shear 22.5.6.1 at the face with Vu = wu lx/2. Cover ${f(cover, 0)} mm. f'c = ${f(fc, 1)} MPa as entered")
+            "SBC 304 الترخيم: جدول 8.3.1.2 يحتاج نسبة جساءة الكمرات alpha_fm، والبند 8.3.2 يحتاج حساب ترخيم؛ لا هذا ولا ذاك منفَّذ، فالخدمة غير محسوبة",
+            "SBC 304 Deflection: Table 8.3.1.2 needs the beam stiffness ratio alpha_fm and 8.3.2 a calculated deflection; neither is implemented, so serviceability is NOT ASSESSED")
+        notes.add("SBC 304 Spacing at most min(2h, 450) = ${f(maxS, 0)} mm (8.7.2.2). Shear 22.5.6.1 at the face with Vu = wu lx/2. Cover ${f(cover, 0)} mm. f'c = ${f(fc, 1)} MPa as entered")
 
         val asSec = SbcSolidSlab.asMin(fy, h)
         // The card must report the strip that governs the section, not the short-span positive strip by default: a support strip usually needs more steel,
@@ -146,7 +146,7 @@ internal object SBCTwoWaySlab {
         val shortWidth = if (simple) ly else wcs
         val deflection = DeflectionCheckResult(
             isSafe = true,
-            message = "NOT ASSESSED, deflection calculation (8.3.2) required: Table 8.3.1.2 needs the beam stiffness ratio, which is not entered",
+            message = "SBC 304 NOT ASSESSED, deflection calculation (8.3.2) required: Table 8.3.1.2 needs the beam stiffness ratio, which is not entered",
             recommendation = "Calculate the deflection per 24.2"
         )
         return AdvancedSlabResult(

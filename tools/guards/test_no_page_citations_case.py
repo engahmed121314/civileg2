@@ -9,7 +9,7 @@ from pathlib import Path
 
 spec = importlib.util.spec_from_file_location("g", Path(__file__).with_name("no_page_citations.py"))
 g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
-hit = lambda s: any(p.search(s) for p in g.PATTERNS)
+hit = lambda s: any(p.search(g.flatten(s)) for p in g.PATTERNS)
 
 MUST_CATCH = {
     "capital P, page, range": "Printed page 4-58, clause c",
@@ -31,6 +31,12 @@ MUST_CATCH = {
     "printed dotted page range": "// (Table B4.1b case 10, printed 16.1-18)",
     "printed page of a translation": "// 24.4.3.3 (printed 636 of the supplied translation).",
     "printed page over a slash": "// (printed 197/194): per metre of flight",
+    # Dec 10: the same locators with a directional mark where the pattern expects a space.
+    "Arabic sad, bidi before the number": "// \u0635 \u200e6-55\u200e: \u03c1min",
+    "Arabic sad, RLM": "// \u0635 \u200f47 \u0648\u062c\u062f\u0648\u0644",
+    "printed, isolated digits": "// printed \u20664-58\u2069, clause c",
+    "Arabic page word, bidi digits": "// \u0635\u0641\u062d\u0629 \u200f\u0664-\u0661\u0660",
+    "PDF page behind an isolate": "// PDF page \u206679\u2069",
 }
 MUST_NOT = {
     "bare clause number": "ECP 6-8-1-3 (W)",

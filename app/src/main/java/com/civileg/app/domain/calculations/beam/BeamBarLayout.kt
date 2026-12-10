@@ -23,7 +23,7 @@ object BeamBarLayout {
 
     enum class Code { ECP, SBC_ACI }
 
-    // An app list, not a code list: 12, 16, 20 and 25 mm are ES 262-2/2021 Table 2 diameters (printed 8) and 18
+    // An app list, not a code list: 12, 16, 20 and 25 mm are ES 262-2 Table 2 diameters (printed 8) and 18
     // and 22 mm are permitted by agreement under clause 5, which prints no nominal diameter for them.
     val DIAMETERS = listOf(12, 16, 18, 20, 22, 25)
     const val MAX_ROWS = 3                            // the design reference
@@ -103,7 +103,7 @@ object BeamBarLayout {
             "لا يمكن وضع حديد التسليح المطلوب في هذا المقطع: $total سيخاً بقطر $dia مم يتجاوز حد $MAX_BARS سيخاً في الوجه الواحد. " +
             "استخدم أسياخاً أقل وأكبر قطراً أو مقطعاً أكبر."
         else if (ecp && dia !in DIAMETERS) problem = "Bar dia $dia mm is not one of the diameters this layout offers, " +
-            "12, 16, 18, 20, 22 and 25 mm. That list is the app's: 12, 16, 20 and 25 mm are ES 262-2/2021 Table 2 " +
+            "12, 16, 18, 20, 22 and 25 mm. That list is the app's: 12, 16, 20 and 25 mm are ES 262-2 Table 2 " +
             "diameters, and 18 and 22 mm are not in the table but are permitted by agreement between producer and " +
             "purchaser under clause 5."
         else if (n < MIN_BARS_PER_ROW) problem = "At least two bars per row are needed to form a designable section. " +

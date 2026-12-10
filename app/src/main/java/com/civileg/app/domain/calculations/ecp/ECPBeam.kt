@@ -48,7 +48,7 @@ class ECPBeam : BeamDesign {
         // 420, 500, 600 and 700. No grade lies between 240 and 350, so a value in that band is refused here
         // instead of being classified as ordinary mild steel and given a floor no legal bar can receive.
         require(fy <= 240.0 || fy >= 350.0) {
-            "ECP 203-2025 clause 2-5-2-1 lists no bar grade between 240 and 350 N/mm2 " +
+            "ECP 203 clause 2-5-2-1 lists no bar grade between 240 and 350 N/mm2 " +
                 "(plain 240; ribbed 350, 400, 420, 500, 600, 700): fy = $fy N/mm2 is not a code grade"
         }
 
@@ -70,10 +70,10 @@ class ECPBeam : BeamDesign {
             else -> 0.0
         }
         require(minFcuForGrade != null) {
-            "ECP 203-2025 Table 2-13 permits no concrete grade with fy above 700 N/mm2 (fy = $fy N/mm2)"
+            "ECP 203 Table 2-13 permits no concrete grade with fy above 700 N/mm2 (fy = $fy N/mm2)"
         }
         require(fcu >= minFcuForGrade) {
-            "ECP 203-2025 Table 2-13 puts fcu = $fcu N/mm2 with fy = $fy N/mm2 in the not-permitted block: " +
+            "ECP 203 Table 2-13 puts fcu = $fcu N/mm2 with fy = $fy N/mm2 in the not-permitted block: " +
                 "this grade needs fcu >= $minFcuForGrade N/mm2"
         }
         
@@ -88,7 +88,7 @@ class ECPBeam : BeamDesign {
         // التحقق من أن المقطع غير مفرط التسليح
         // ECP 203-2025 4-2-1-2-4-د: when K > K_bal, doubly-reinforced design is required
         if (K > K_bal) {
-            warnings.add("Section is over the single-reinforcement limit (K=${"%.4f".format(K)} > K_max=${"%.4f".format(K_bal)} = Rmax/gamma_c, ECP 203-2025 Table 4-1 and Eq 4-4; fy between table rows interpolated). Compression steel required (Eq 4-6, 4-7) ")
+            warnings.add("Section is over the single-reinforcement limit (K=${"%.4f".format(K)} > K_max=${"%.4f".format(K_bal)} = Rmax/gamma_c, ECP 203 Table 4-1 and Eq 4-4; fy between table rows interpolated). Compression steel required (Eq 4-6, 4-7) ")
             codeNotes.add(CodeReference.ECP.BEAM_REINFORCEMENT_MAX)
         }
         
@@ -132,7 +132,7 @@ class ECPBeam : BeamDesign {
             val relief = max(floorSteel, min(minSteel, 1.3 * astRequired))
             astRequired = relief
             warnings.add(
-                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-ح item 1: Eq 4-9 on b x d, " +
+                "Minimum reinforcement applied per ECP 203 4-2-1-2-4-ح item 1: Eq 4-9 on b x d, " +
                     "the percentage floor on the gross area Ac = b x h"
             )
         }
@@ -285,11 +285,11 @@ class ECPBeam : BeamDesign {
         val fourBranches = width >= 400.0 || width > depthForTrigger
         val stirrupLegs = if (fourBranches) maxOf(4, ceil(width / 250.0).toInt() + 1) else 2
         if (stirrupLegs > 4) {
-            warnings.add("كانات ٤ فروع على الأقل: البند ٤-٢-٢-١-٦(ب) — عرض جانب الكمرة ${String.format("%.0f", width)} مم والعمق ${String.format("%.0f", depthForTrigger)} مم، والمسافة بين الفروع لا تزيد عن 250 مم. عدد الفروع هنا ${stirrupLegs}، والزائد عن الأربعة التزام من التطبيق بحد 250 مم وليس رقماً يطبعه البند. وحيث لا تُشترط الكانات، تُوزَّع الكانات ذات الخطافات الزلزالية على الطرفين بمسافة لا تزيد عن d/2 على طول الكمرة — البند ١٨-٦-٤-٦")
+            warnings.add("ECP 203 كانات ٤ فروع على الأقل: البند ٤-٢-٢-١-٦(ب) — عرض جانب الكمرة ${String.format("%.0f", width)} مم والعمق ${String.format("%.0f", depthForTrigger)} مم، والمسافة بين الفروع لا تزيد عن 250 مم. عدد الفروع هنا ${stirrupLegs}، والزائد عن الأربعة التزام من التطبيق بحد 250 مم وليس رقماً يطبعه البند. وحيث لا تُشترط الكانات، تُوزَّع الكانات ذات الخطافات الزلزالية على الطرفين بمسافة لا تزيد عن d/2 على طول الكمرة — البند ١٨-٦-٤-٦")
             codeNotes.add("ECP 203 4-2-2-1-6(b): four branches where the web width is 400 mm or more, or where the width exceeds the depth, with the spacing between branches not exceeding 250 mm. Branches here: ${stirrupLegs}. Above four, the extra branches are the app holding the 250 mm bound, not a number the clause prints. Where hoops are not required, stirrups with seismic hooks at both ends are spaced at not more than d/2 throughout the length of the beam (SBC 304 18.6.4.6)")
         }
         if (fourBranches && totalDepthMm <= 0.0) {
-            warnings.add("البند ٤-٢-٢-١-٦(ب) يقارن العرض بالعمق، ولم يُمرَّر العمق الكلي في هذا المسار، فقُورن بالعمق الفعال d = ${String.format("%.0f", effectiveDepth)} مم وهو أصغر من h: كمرة يقع عرضها بين d و h تأخذ أربعة فروع من التطبيق لا من البند")
+            warnings.add("ECP 203 البند ٤-٢-٢-١-٦(ب) يقارن العرض بالعمق، ولم يُمرَّر العمق الكلي في هذا المسار، فقُورن بالعمق الفعال d = ${String.format("%.0f", effectiveDepth)} مم وهو أصغر من h: كمرة يقع عرضها بين d و h تأخذ أربعة فروع من التطبيق لا من البند")
             codeNotes.add("ECP 203 4-2-2-1-6(b): the overall depth was not supplied on this path, so the width-against-depth trigger was evaluated on the effective depth d = ${String.format("%.0f", effectiveDepth)} mm, which is smaller than h. A beam whose width lies between d and h gets four branches from the app, not from the clause")
         }
         val stirrupArea = stirrupLegs * PI * stirrupDiameter * stirrupDiameter / 4
@@ -659,7 +659,7 @@ class ECPBeam : BeamDesign {
         notes.add("As' (compression) = ${String.format("%.0f", AsPrime)} mm²")
         notes.add("Neutral axis depth c = ${String.format("%.1f", neutralAxisDepth)} mm")
         notes.add(CodeReference.ECP.BEAM_FLEXURE)
-        notes.add("ECP 203-2025 4-2-1-2-4-د: doubly reinforced")
+        notes.add("ECP 203 4-2-1-2-4-د: doubly reinforced")
         
         return DoublyReinforcedResult(
             needsCompressionSteel = true,

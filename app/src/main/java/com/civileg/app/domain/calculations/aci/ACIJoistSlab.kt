@@ -85,13 +85,13 @@ class ACIJoistSlab : HordiSlabDesign {
         // toppingThickness is checked separately below, against 9.8.3.1.
         val geometryWarnings = mutableListOf<String>()
         if (bw < 100.0) {
-            geometryWarnings.add("ACI 318M-14 9.8.1.2: rib width ${bw.toInt()} mm < 100 mm minimum — outside joist construction, 9.8.1.8 requires slab-and-beam design")
+            geometryWarnings.add("ACI 318 9.8.1.2: rib width ${bw.toInt()} mm < 100 mm minimum — outside joist construction, 9.8.1.8 requires slab-and-beam design")
         }
         if (h > 3.5 * bw) {
-            geometryWarnings.add("ACI 318M-14 9.8.1.3: overall rib depth ${h.toInt()} mm > 3.5 x rib width = ${(3.5 * bw).toInt()} mm — outside joist construction, 9.8.1.8 requires slab-and-beam design")
+            geometryWarnings.add("ACI 318 9.8.1.3: overall rib depth ${h.toInt()} mm > 3.5 x rib width = ${(3.5 * bw).toInt()} mm — outside joist construction, 9.8.1.8 requires slab-and-beam design")
         }
         if ((ribSpacing - bw) > 750.0) {
-            geometryWarnings.add("ACI 318M-14 9.8.1.4: clear spacing between ribs ${(ribSpacing - bw).toInt()} mm > 750 mm — outside joist construction, 9.8.1.8 requires slab-and-beam design")
+            geometryWarnings.add("ACI 318 9.8.1.4: clear spacing between ribs ${(ribSpacing - bw).toInt()} mm > 750 mm — outside joist construction, 9.8.1.8 requires slab-and-beam design")
         }
         val isGeometrySafe = geometryWarnings.isEmpty()
 
@@ -102,7 +102,7 @@ class ACIJoistSlab : HordiSlabDesign {
         val coverWarnings = mutableListOf<String>()
         val coverOk = coverMm >= COVER_MIN_JOIST
         if (!coverOk) {
-            coverWarnings.add("Cover ${coverMm.toInt()} mm is below the ACI 318M-14 Table 20.6.1.3.1 minimum of ${COVER_MIN_JOIST.toInt()} mm for a slab or joist not exposed to weather — increase cover")
+            coverWarnings.add("Cover ${coverMm.toInt()} mm is below the ACI 318 Table 20.6.1.3.1 minimum of ${COVER_MIN_JOIST.toInt()} mm for a slab or joist not exposed to weather — increase cover")
         }
 
         // 9.8.3.1: with removable forms, or with fillers that do not comply with 9.8.2.1, the slab over
@@ -116,7 +116,7 @@ class ACIJoistSlab : HordiSlabDesign {
         val toppingWarnings = mutableListOf<String>()
         val toppingOk = toppingThickness >= minTopping
         if (!toppingOk) {
-            toppingWarnings.add("ACI 318M-14 9.8.3.1: slab over the ribs ${toppingThickness.toInt()} mm is below the minimum ${String.format("%.1f", minTopping)} mm (greater of 1/12 the clear distance between ribs and 50 mm); this page designs the 9.8.3 case — no filler-shell credit and no filler-type input, so the 40 mm allowance of 9.8.2.1.1 with permanent structural fillers is not assumed")
+            toppingWarnings.add("ACI 318 9.8.3.1: slab over the ribs ${toppingThickness.toInt()} mm is below the minimum ${String.format("%.1f", minTopping)} mm (greater of 1/12 the clear distance between ribs and 50 mm); this page designs the 9.8.3 case — no filler-shell credit and no filler-type input, so the 40 mm allowance of 9.8.2.1.1 with permanent structural fillers is not assumed")
         }
 
         // ── Bar surface — ACI 318M-14 20.2.1.4, R20.2.1.4 and 20.2.2.4 ──
@@ -133,11 +133,11 @@ class ACIJoistSlab : HordiSlabDesign {
         val bondWarnings = mutableListOf<String>()
         val bondMissingInput = mutableListOf<String>()
         if (!bondAssessed) {
-            val w = "Bar surface/bond class not declared — declare deformed or plain bars. ACI 318M-14 20.2.2.4 sends flexural reinforcement to Table 20.2.2.4a, whose entries are all deformed, and R20.2.1.4 permits plain bars only for spiral reinforcement, so the surface decides whether this rib complies"
+            val w = "Bar surface/bond class not declared — declare deformed or plain bars. ACI 318 20.2.2.4 sends flexural reinforcement to Table 20.2.2.4a, whose entries are all deformed, and R20.2.1.4 permits plain bars only for spiral reinforcement, so the surface decides whether this rib complies"
             bondWarnings.add(w)
             bondMissingInput.add(w)
         } else if (!bondOk) {
-            bondWarnings.add("Plain bars are not a permitted type of flexural reinforcement (ACI 318M-14 20.2.1.4 with R20.2.1.4: plain bars are permitted only for spiral reinforcement, and 20.2.2.4 sends flexural reinforcement to the deformed types of Table 20.2.2.4a) — specify deformed bars")
+            bondWarnings.add("Plain bars are not a permitted type of flexural reinforcement (ACI 318 20.2.1.4 with R20.2.1.4: plain bars are permitted only for spiral reinforcement, and 20.2.2.4 sends flexural reinforcement to the deformed types of Table 20.2.2.4a) — specify deformed bars")
         }
 
         // Flexure Design — the steel is sized at the tension-controlled factor and the factor is then
@@ -209,7 +209,7 @@ class ACIJoistSlab : HordiSlabDesign {
         val phiMnFlexure = phiFlexure * asProvided * fy * (d - aCompression / 2.0) / 1e6 // kN.m
         val isFlexureSafe = phiMnFlexure >= designMoment
         if (!isFlexureSafe) {
-            flexureWarnings.add("Flexure: φMn = ${String.format("%.1f", phiMnFlexure)} kN.m < Mu = ${String.format("%.1f", designMoment)} kN.m at φ = ${String.format("%.2f", phiFlexure)}, εt = ${String.format("%.5f", epsilonT)} (21.2.2); enlarge the rib or reduce the bar size")
+            flexureWarnings.add("ACI 318 Flexure: φMn = ${String.format("%.1f", phiMnFlexure)} kN.m < Mu = ${String.format("%.1f", designMoment)} kN.m at φ = ${String.format("%.2f", phiFlexure)}, εt = ${String.format("%.5f", epsilonT)} (21.2.2); enlarge the rib or reduce the bar size")
         }
 
         // ── Shear — ACI 318M-14 22.5.5.1 for a nonprestressed member without axial force ──
@@ -228,7 +228,7 @@ class ACIJoistSlab : HordiSlabDesign {
         val isShearSafe = designShear <= phiVc
         val shearWarnings = mutableListOf<String>()
         if (!isShearSafe) {
-            shearWarnings.add("Shear: design shear ${String.format("%.1f", designShear)} kN exceeds φVc = ${String.format("%.1f", phiVc)} kN (ACI 318M-14 22.5.5.1 at Nu = 0 with the 9.8.1.5 joist factor); shear reinforcement is not designed on this page — enlarge the rib")
+            shearWarnings.add("Shear: design shear ${String.format("%.1f", designShear)} kN exceeds φVc = ${String.format("%.1f", phiVc)} kN (ACI 318 22.5.5.1 at Nu = 0 with the 9.8.1.5 joist factor); shear reinforcement is not designed on this page — enlarge the rib")
         }
 
         // ── Serviceability — ACI 318M-14 Table 9.3.1.1 deemed-to-satisfy l/h ──
@@ -240,7 +240,7 @@ class ACIJoistSlab : HordiSlabDesign {
         if (!serv.evaluated) {
             servWarnings.add("Deflection check needs the support condition and loading: " + serv.summary)
         } else if (!serv.safe) {
-            servWarnings.add("Deflection deemed-to-satisfy FAILED: " + serv.summary + " — increase depth or satisfy ACI 318M-14 9.3.2 calculated deflection limits")
+            servWarnings.add("Deflection deemed-to-satisfy FAILED: " + serv.summary + " — increase depth or satisfy ACI 318 9.3.2 calculated deflection limits")
         } else {
             servNotes.add("Deflection deemed-to-satisfy PASS: " + serv.summary)
         }
@@ -278,15 +278,15 @@ class ACIJoistSlab : HordiSlabDesign {
             missingInputWarnings = bondMissingInput + (if (!serv.evaluated) servWarnings else emptyList<String>()),
             codeNotes = listOf(
                 "Effective depth d = h - coverMm - linkDiaMm - mainBarDiaMm/2 = h - ${HordiEffectiveDepth.deduction(coverMm, linkDiaMm, mainBarDiaMm).toInt()} mm: ${HordiEffectiveDepth.CONVENTION}",
-                "As,min (ACI 318M-14 9.6.1.2) = ${asMin.toInt()} mm2/rib ${if (minGoverns) "GOVERNS" else "(flexure governs)"}",
-                "Flexure: φ = ${String.format("%.2f", phiFlexure)} at εt = ${String.format("%.5f", epsilonT)} (Table 21.2.2 strain state, εty = fy/Es per 21.2.2.1), φMn = ${String.format("%.1f", phiMnFlexure)} kN.m against Mu = ${String.format("%.1f", designMoment)} kN.m",
+                "As,min (ACI 318 9.6.1.2) = ${asMin.toInt()} mm2/rib ${if (minGoverns) "GOVERNS" else "(flexure governs)"}",
+                "ACI 318 Flexure: φ = ${String.format("%.2f", phiFlexure)} at εt = ${String.format("%.5f", epsilonT)} (Table 21.2.2 strain state, εty = fy/Es per 21.2.2.1), φMn = ${String.format("%.1f", phiMnFlexure)} kN.m against Mu = ${String.format("%.1f", designMoment)} kN.m",
                 if (chosenCount > 0) "Bars: $chosenCount x phi${chosenDia.toInt()} per rib = ${asProvided.toInt()} mm2 (req ${astRequired.toInt()})" else "Bars: none fit (see warnings)",
-                "Shear: Vc = 0.17 λ √f'c bw d = ${String.format("%.1f", vcRaw)} kN (ACI 318M-14 22.5.5.1 at Nu = 0, λ = 1.0), x1.1 joist factor (9.8.1.5) = ${String.format("%.1f", vcJoist)} kN, φ 0.75 (Table 21.2.1) → φVc = ${String.format("%.1f", phiVc)} kN against Vu = ${String.format("%.1f", designShear)} kN; √f'c capped at 8.3 MPa per 22.5.3.1 (the 22.5.3.2 minimum web reinforcement exception is not designed on this page)",
-                "Slab over ribs: designed to the 9.8.3 case (removable forms or fillers not meeting 9.8.2.1) — no filler-shell credit is taken and the filler type and strength are not inputs, so the 40 mm allowance of 9.8.2.1.1 for permanent burned clay or concrete tile fillers is not assumed; minimum ${String.format("%.1f", minTopping)} mm, provided ${toppingThickness.toInt()} mm",
-                "Scope: flexure (9.6.1.2 minimum steel, real bar selection inside the rib), one-way shear (22.5.5.1 at Nu = 0 with the 9.8.1.5 joist factor), the 9.3.1.1 deemed-to-satisfy deflection and the bar surface against 20.2.2.4 / 20.2.1.4. Anchorage and detailing are outside this engine.",
+                "Shear: Vc = 0.17 λ √f'c bw d = ${String.format("%.1f", vcRaw)} kN (ACI 318 22.5.5.1 at Nu = 0, λ = 1.0), x1.1 joist factor (9.8.1.5) = ${String.format("%.1f", vcJoist)} kN, φ 0.75 (Table 21.2.1) → φVc = ${String.format("%.1f", phiVc)} kN against Vu = ${String.format("%.1f", designShear)} kN; √f'c capped at 8.3 MPa per 22.5.3.1 (the 22.5.3.2 minimum web reinforcement exception is not designed on this page)",
+                "ACI 318 Slab over ribs: designed to the 9.8.3 case (removable forms or fillers not meeting 9.8.2.1) — no filler-shell credit is taken and the filler type and strength are not inputs, so the 40 mm allowance of 9.8.2.1.1 for permanent burned clay or concrete tile fillers is not assumed; minimum ${String.format("%.1f", minTopping)} mm, provided ${toppingThickness.toInt()} mm",
+                "ACI 318 Scope: flexure (9.6.1.2 minimum steel, real bar selection inside the rib), one-way shear (22.5.5.1 at Nu = 0 with the 9.8.1.5 joist factor), the 9.3.1.1 deemed-to-satisfy deflection and the bar surface against 20.2.2.4 / 20.2.1.4. Anchorage and detailing are outside this engine.",
                 when (barBondClass) {
-                    BarBondClass.DEFORMED -> "Bar surface declared by caller: DEFORMED — the deformed bars, deformed wire and welded deformed bar mats of ACI 318M-14 Table 20.2.2.4a are the permitted flexural reinforcement of 20.2.2.4"
-                    BarBondClass.PLAIN -> "Bar surface declared by caller: PLAIN — not permitted as flexural reinforcement, because ACI 318M-14 R20.2.1.4 permits plain bars only for spiral reinforcement"
+                    BarBondClass.DEFORMED -> "Bar surface declared by caller: DEFORMED — the deformed bars, deformed wire and welded deformed bar mats of ACI 318 Table 20.2.2.4a are the permitted flexural reinforcement of 20.2.2.4"
+                    BarBondClass.PLAIN -> "Bar surface declared by caller: PLAIN — not permitted as flexural reinforcement, because ACI 318 R20.2.1.4 permits plain bars only for spiral reinforcement"
                     BarBondClass.UNKNOWN -> "Bar surface not declared: the surface check did not run, so this result is INCOMPLETE on that input — neither accepted nor failed"
                 }
             ) + servNotes,

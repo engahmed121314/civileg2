@@ -62,7 +62,7 @@ object SbcSlenderness {
             return SbcSlendernessLimit(
                 limit = SWAY_LIMIT,
                 ratio = 0.0,
-                criterion = "6.2.5(a): not braced against sidesway, klu/r <= 22",
+                criterion = "SBC 304 6.2.5(a): not braced against sidesway, klu/r <= 22",
                 combination = ""
             )
         }
@@ -75,9 +75,9 @@ object SbcSlenderness {
             // (a) and (b) are two different criteria, not one formula at two settings: (a) is the sway limit and does not
             // involve the ratio at all, (b) is the braced limit and does, and (c) caps it.
             val criterion = if (raw > CAP) {
-                "6.2.5(b): braced against sidesway, 34 + 12(M1/M2) = %.1f, capped at %.0f by 6.2.5(c)".format(raw, CAP)
+                "SBC 304 6.2.5(b): braced against sidesway, 34 + 12(M1/M2) = %.1f, capped at %.0f by 6.2.5(c)".format(raw, CAP)
             } else {
-                "6.2.5(b): braced against sidesway, 34 + 12(M1/M2) = %.1f".format(raw)
+                "SBC 304 6.2.5(b): braced against sidesway, 34 + 12(M1/M2) = %.1f".format(raw)
             }
             val candidate = SbcSlendernessLimit(limit, r, criterion, end.combination)
             val current = best

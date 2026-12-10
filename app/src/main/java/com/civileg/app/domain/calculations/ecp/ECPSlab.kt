@@ -27,7 +27,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
          * applied by the caller.
          */
         fun slabCover(exposureClass: Int, fcu: Double): Double {
-            require(exposureClass in 1..4) { "Exposure class must be 1 to 4 (ECP 203-2025 Table 4-13)" }
+            require(exposureClass in 1..4) { "Exposure class must be 1 to 4 (ECP 203 Table 4-13)" }
             val high = fcu > 25.0
             return when (exposureClass) {
                 1 -> 20.0
@@ -53,7 +53,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
          */
         fun minSlabThickness(spanMm: Double, condition: com.civileg.app.domain.calculations.base.SlabSupportCondition): Double {
             val ratio = com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.minThicknessRatio(condition)
-                ?: throw IllegalArgumentException("Minimum thickness: no ECP 203-2025 6-2-1-2-1 rule for $condition")
+                ?: throw IllegalArgumentException("Minimum thickness: no ECP 203 6-2-1-2-1 rule for $condition")
             return max(spanMm / ratio, com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.MIN_THICKNESS_FLOOR_MM)
         }
 
@@ -62,8 +62,8 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
          * (printed 4-65) divided by Eq 4-81. An undeclared condition does not get a row.
          */
         fun deflectionExemption(oneWay: Boolean, shortSpanMm: Double, longSpanMm: Double, thicknessMm: Double, fy: Double, liveLoad: Double, conditionsConfirmed: Boolean, condition: com.civileg.app.domain.calculations.base.SlabSupportCondition): Exemption {
-            if (!conditionsConfirmed) return Exemption(false, 0.0, 0.0, "", "exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, 4-3-1-3-1 items c and d)")
-            if (liveLoad > 5.0) return Exemption(false, 0.0, 0.0, "", "live load > 5 kN/m2 (4-3-1-3-1 item a)")
+            if (!conditionsConfirmed) return Exemption(false, 0.0, 0.0, "", "ECP 203 exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, 4-3-1-3-1 items c and d)")
+            if (liveLoad > 5.0) return Exemption(false, 0.0, 0.0, "", "ECP 203 live load > 5 kN/m2 (4-3-1-3-1 item a)")
             if (fy > 500.0) return Exemption(false, 0.0, 0.0, "", "fy > 500 N/mm2 (Table 4-10 note b)")
             if (!oneWay) return deflectionExemption(false, shortSpanMm, longSpanMm, thicknessMm, fy, liveLoad, conditionsConfirmed)
             val deemed = com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.ecp(
@@ -78,9 +78,9 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         }
 
         fun deflectionExemption(oneWay: Boolean, shortSpanMm: Double, longSpanMm: Double, thicknessMm: Double, fy: Double, liveLoad: Double, conditionsConfirmed: Boolean): Exemption {
-            if (!conditionsConfirmed) return Exemption(false, 0.0, 0.0, "", "exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, 4-3-1-3-1 items c and d)")
-            if (liveLoad > 5.0) return Exemption(false, 0.0, 0.0, "", "live load > 5 kN/m2 (4-3-1-3-1 item a)")
-            if (if (oneWay) shortSpanMm > 6000.0 else shortSpanMm >= 6000.0) return Exemption(false, 0.0, 0.0, "", if (oneWay) "span > 6 m (Table 4-10 item d)" else "span >= 6 m (4-3-1-3-2)")
+            if (!conditionsConfirmed) return Exemption(false, 0.0, 0.0, "", "ECP 203 exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, 4-3-1-3-1 items c and d)")
+            if (liveLoad > 5.0) return Exemption(false, 0.0, 0.0, "", "ECP 203 live load > 5 kN/m2 (4-3-1-3-1 item a)")
+            if (if (oneWay) shortSpanMm > 6000.0 else shortSpanMm >= 6000.0) return Exemption(false, 0.0, 0.0, "", if (oneWay) "span > 6 m (Table 4-10 item d)" else "ECP 203 span >= 6 m (4-3-1-3-2)")
             if (fy > 500.0) return Exemption(false, 0.0, 0.0, "", "fy > 500 N/mm2 (Table 4-10 note b)")
             return if (oneWay) {
                 val limit = 25.0 / (0.40 + fy / 700.0)
@@ -106,7 +106,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             if (exposureClass > 2) why += "exposure class $exposureClass"
             if (liveLoad > 5.0) why += "live load > 5 kN/m2"
             if (thicknessMm > 160.0) why += "t > 160 mm"
-            return Exemption(why.isEmpty(), thicknessMm, 160.0, "mm", if (why.isEmpty()) "ECP 203-2025 4-3-2-4 item a.1: fy <= 420, class 1/2, LL <= 5, t <= 160 mm" else "crack-width check required per ECP 203-2025 4-3-2-2, Eq 4-83 to 4-85 (" + why.joinToString(", ") + ") and not implemented")
+            return Exemption(why.isEmpty(), thicknessMm, 160.0, "mm", if (why.isEmpty()) "ECP 203 4-3-2-4 item a.1: fy <= 420, class 1/2, LL <= 5, t <= 160 mm" else "crack-width check required per ECP 203 4-3-2-2, Eq 4-83 to 4-85 (" + why.joinToString(", ") + ") and not implemented")
         }
     }
 
@@ -160,8 +160,8 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         var overReinforced = false
         if (K > K_bal) {
             warnFmt(warnings,
-                "K=%.3f > Kmax=%.3f (ECP 203-2025 جدول 4-1) - مطلوب حديد ضغط، زِد سماكة البلاطة",
-                "K=%.3f > Kmax=%.3f (ECP 203-2025 Table 4-1) - compression steel needed, increase slab thickness", K, K_bal)
+                "K=%.3f > Kmax=%.3f (ECP 203 جدول 4-1) - مطلوب حديد ضغط، زِد سماكة البلاطة",
+                "K=%.3f > Kmax=%.3f (ECP 203 Table 4-1) - compression steel needed, increase slab thickness", K, K_bal)
             overReinforced = true
         }
         
@@ -211,7 +211,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
                 "Shear capacity exceeded - increase thickness")
         }
         
-        codeNotes.add(String.format("qcu = %.2f MPa = 0.16 sqrt(fcu/gc), concrete only (ECP 203-2025 4-2-2-2 item 1, Eq 4-29)", qcu))
+        codeNotes.add(String.format("qcu = %.2f MPa = 0.16 sqrt(fcu/gc), concrete only (ECP 203 4-2-2-2 item 1, Eq 4-29)", qcu))
         
         // التحقق من السمك للانحراف
         if (slabThickness < minThickness) {
@@ -398,9 +398,9 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             // computed here; the field carries no value rather than a number under the wrong name.
             deflectionRatio = Double.NaN,
             recommendation = if (providedThickness < minThickness)
-                String.format("ECP 203-2025 6-2-1-2-1 minimum thickness is not met: %.0f mm provided against %.0f mm required. Deflection control is not satisfied; compute the deflection or thicken the slab", providedThickness, minThickness)
+                String.format("ECP 203 6-2-1-2-1 minimum thickness is not met: %.0f mm provided against %.0f mm required. Deflection control is not satisfied; compute the deflection or thicken the slab", providedThickness, minThickness)
             else
-                String.format("ECP 203-2025 6-2-1-2-1 minimum thickness: %.0f mm provided against %.0f mm required", providedThickness, minThickness)
+                String.format("ECP 203 6-2-1-2-1 minimum thickness: %.0f mm provided against %.0f mm required", providedThickness, minThickness)
         )
     }
 
@@ -415,7 +415,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             // documented two lines up; the row exists.
             SupportCondition.ONE_END_CONTINUOUS -> 35.0
             SupportCondition.CONTINUOUS -> 35.0
-            SupportCondition.CANTILEVER -> throw IllegalArgumentException("Cantilever slab thickness: no ECP 203-2025 clause implemented")
+            SupportCondition.CANTILEVER -> throw IllegalArgumentException("Cantilever slab thickness: no ECP 203 clause implemented")
         }
         return max(span / ratio, 80.0)
     }

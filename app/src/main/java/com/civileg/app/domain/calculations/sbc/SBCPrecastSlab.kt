@@ -40,7 +40,7 @@ internal object SBCPrecastSlab {
         val failures = mutableListOf<Warn>()
         val warnings = mutableListOf<Warn>()
         val notes = mutableListOf<String>()
-        notes.add("SBC 304-CR-2018 (ACI 318-14 numbering) precast plank, 1 m strip, span ${f(span, 2)} m, width ${f(slab.width, 2)} m, h = ${f(h, 0)} mm")
+        notes.add("SBC 304 (ACI 318 numbering) precast plank, 1 m strip, span ${f(span, 2)} m, width ${f(slab.width, 2)} m, h = ${f(h, 0)} mm")
         notes.add(ld.text)
         notes.add("Designed as a reinforced precast plank for the whole factored load. The entered prestress (${slab.prestressType.displayName}) is not credited and not designed: the page collects no strand area, strand strength or transfer strength")
         warn(warnings,
@@ -68,20 +68,20 @@ internal object SBCPrecastSlab {
         val vu = maxOf(wu * span / 2.0 - wu * d / 1000.0, 0.0)
         val shearFail = vu > phiVc
         if (shearFail) warn(failures,
-            "القص: Vu ${f(vu)} kN/m على مسافة d من وجه الركيزة يتجاوز phi Vc ${f(phiVc)} kN/m (22.5.6.1، جدول 21.2.1): زِد السمك",
-            "Shear: Vu ${f(vu)} kN/m at d from the bearing face exceeds phi Vc ${f(phiVc)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
+            "SBC 304 القص: Vu ${f(vu)} kN/m على مسافة d من وجه الركيزة يتجاوز phi Vc ${f(phiVc)} kN/m (22.5.6.1، جدول 21.2.1): زِد السمك",
+            "SBC 304 Shear: Vu ${f(vu)} kN/m at d from the bearing face exceeds phi Vc ${f(phiVc)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
 
         val hMin = SbcSolidSlab.hMinOneWaySimple(lMm, fy)
-        val deflection = SBCSlabCommon.deflectionResult(false, h, hMin, "Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm for l = ${f(span, 2)} m, provided ${f(h, 0)} mm")
+        val deflection = SBCSlabCommon.deflectionResult(false, h, hMin, "SBC 304 Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm for l = ${f(span, 2)} m, provided ${f(h, 0)} mm")
         warn(warnings,
-            "الترخيم: 24.2 غير منفَّذ؛ يُذكر الحد الأدنى للسمك من جدول 7.3.1.1 وليس ترخيمًا",
-            "Deflection: 24.2 is not implemented; the Table 7.3.1.1 minimum thickness is reported, not a deflection")
+            "SBC 304 الترخيم: 24.2 غير منفَّذ؛ يُذكر الحد الأدنى للسمك من جدول 7.3.1.1 وليس ترخيمًا",
+            "SBC 304 Deflection: 24.2 is not implemented; the Table 7.3.1.1 minimum thickness is reported, not a deflection")
         warn(warnings,
-            "الرفع والمناولة: الإجهادات عند فك الشدات والنصب (16.2.3 مع معاملات PCI) غير محسوبة؛ بلاطة سابقة الصب قد يحكمها هذا",
-            "Lifting and handling: the stresses at stripping and erection (16.2.3, with the PCI Design Handbook dynamic factors) are NOT ASSESSED; a precast plank can be governed by them")
+            "SBC 304 الرفع والمناولة: الإجهادات عند فك الشدات والنصب (16.2.3 مع معاملات PCI) غير محسوبة؛ بلاطة سابقة الصب قد يحكمها هذا",
+            "SBC 304 Lifting and handling: the stresses at stripping and erection (16.2.3, with the PCI Design Handbook dynamic factors) are NOT ASSESSED; a precast plank can be governed by them")
         warn(warnings,
-            "تماسك الأوتار (25.4.8.1) والإجهادات عند النقل (24.5.3) غير محسوبة: لا مساحة أوتار ولا مقاومة نقل مُدخلة",
-            "Strand development (25.4.8.1) and the stresses at transfer (24.5.3) are NOT ASSESSED: no strand data and no transfer strength are entered")
+            "SBC 304 تماسك الأوتار (25.4.8.1) والإجهادات عند النقل (24.5.3) غير محسوبة: لا مساحة أوتار ولا مقاومة نقل مُدخلة",
+            "SBC 304 Strand development (25.4.8.1) and the stresses at transfer (24.5.3) are NOT ASSESSED: no strand data and no transfer strength are entered")
 
         SBCSlabCommon.selfWeightWarning(dead, h + slab.toppingThickness)?.let { warnings.add(it) }
 

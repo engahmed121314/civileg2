@@ -25,12 +25,12 @@ object SeismicVerticalDistribution {
     /** The sentence that goes on the result: what k is and where it came from. */
     fun basis(k: Double, periodSeconds: Double?): String =
         if (periodSeconds == null)
-            "k = 1.00 assumed: the distribution is the T <= 0.5 s form of 12.8.3 and no period was supplied, " +
+            "SBC 301 k = 1.00 assumed: the distribution is the T <= 0.5 s form of 12.8.3 and no period was supplied, " +
                 "so a building with a longer period carries a larger upper-storey share than this distribution gives"
         else
             String.format(
                 Locale.US,
-                "k = %.2f from T = %.3f s (12.8.3: k = 1.0 up to 0.5 s, 2.0 from 2.5 s, linear between)",
+                "SBC 301 k = %.2f from T = %.3f s (12.8.3: k = 1.0 up to 0.5 s, 2.0 from 2.5 s, linear between)",
                 k, periodSeconds
             )
 }
