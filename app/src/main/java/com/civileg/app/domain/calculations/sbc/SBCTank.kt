@@ -38,7 +38,8 @@ class SBCTank : TankDesign {
 
     override fun calculateTank(
         length: Double, width: Double, height: Double,
-        waterDepth: Double, fcu: Double, fy: Double, type: TankType
+        waterDepth: Double, fcu: Double, fy: Double, type: TankType,
+        coverInputs: TankCoverInputs?
     ): TankResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("length", length)
@@ -52,6 +53,11 @@ class SBCTank : TankDesign {
         val warnList = mutableListOf<Warn>()
         val safetyChecks = mutableListOf<TankSafetyCheck>()
         val codeNotes = mutableListOf<String>()
+        // The exposure class and the environmental condition are not read on this page: its cover is a fixed value and no
+        // SBC exposure table has been read, so the inputs are carried and ignored rather than mapped.
+        if (coverInputs != null) {
+            codeNotes.add("Exposure class and environmental condition are not used on the SBC tank page: its cover is not derived from an exposure class, and no SBC exposure table is read in this lane")
+        }
 
         // Page scope: SBC 304-CR-18 1.4.8 excludes tanks and reservoirs from the code,
         // so no result on this page is a code tank design. The generic member checks below still run;
@@ -130,6 +136,16 @@ class SBCTank : TankDesign {
         // isSafe = no SUPPORTED check failed; rows outside the sourced scope carry notAssessed and are not failures
         val isSafe = safetyChecks.none { !it.isSafe && !it.notAssessed }
 
+        // What this run applied. SBC 304-CR-18 1.4.8 excludes tanks and reservoirs, so the list says that first and then
+        // names the general member rules the numbers come from; it never claims a tank rule that does not exist.
+        val codeRefs = listOf(
+            "SBC 304-CR-18 1.4.8 EXCLUDES TANKS AND RESERVOIRS: THE CHECKS BELOW ARE GENERAL MEMBER CHECKS, NOT A TANK DESIGN.",
+            "FLUID LOAD FACTOR 1.40: SBC 304-CR-18 5.3.7(a).",
+            "WALL MINIMUM STEEL: SBC 304 TABLE 11.6.1 (LONGITUDINAL ON GROSS AREA).",
+            "FLEXURAL MINIMUM: SBC 304-CR-18 9.6.1.2.",
+            "CRACK CONTROL BY BAR SPACING: SBC 304 TABLE 24.3.2."
+        )
+
         return TankResult(
             wallThickness = wallThickness,
             baseThickness = baseThickness,
@@ -162,7 +178,8 @@ class SBCTank : TankDesign {
                 "Leak test required before backfill"
             ),
             safetyChecks = safetyChecks,
-            warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en }
+            warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
+            codeRefs = codeRefs
         )
     }
 
