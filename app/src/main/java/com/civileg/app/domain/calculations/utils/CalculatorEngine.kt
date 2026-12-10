@@ -1394,7 +1394,11 @@ class CalculatorEngine @Inject constructor(
             )
         var res = designSteel(designMx, designMy)
 
-        // ── Second-order moment magnification (δ = 1/(1 − Pu/Pcr), capped at 2.5) ──
+        // ── Second-order moments: the ECP additional-moment method, or the ACI/SBC factor δ = Cm/(1 - Pu/(0.75 Pc)). ──
+        //    Nothing is capped. The factor has no upper bound in the print, and at or above 0.75 Pc it has no finite
+        //    value at all: that axis is reported UNSTABLE and the design stops, rather than designing on a substitute
+        //    number. (This line used to say "capped at 2.5"; no code here ever applied a cap, and a comment that says
+        //    one exists is how one gets reintroduced.)
         var momentMagnifier = 1.0
         // Largest delta among the axes whose delta is finite (an axis with Pu >= 0.75 Pc has none and is reported as UNSTABLE).
         var finiteDelta = 1.0
