@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.SteelGradeCaveat
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,7 +50,7 @@ fun SoilStructureScreen(
     var soilUnitWeightKNm3 by remember { mutableStateOf("18") }
     var frictionAngleDeg by remember { mutableStateOf("30") }
     var fcu by remember { mutableStateOf("25") }
-    var fy by remember { mutableStateOf("360") }
+    var fy by remember { mutableStateOf("400") }
     var embedmentDepthMm by remember { mutableStateOf("1500") }
     var horizontalForceKN by remember { mutableStateOf("") }
     var columnWidthMm by remember { mutableStateOf("500") }
@@ -127,6 +128,7 @@ fun SoilStructureScreen(
             }
             item {
                 DesignInputField(value = fy, label = "إجهاد الخضوع fy (MPa)", onValueChange = { fy = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                SteelGradeCaveat(fy)
             }
             item {
                 DesignInputField(value = horizontalForceKN, label = "القوة الأفقية H (kN) - اختياري، لفحص الانزلاق", onValueChange = { horizontalForceKN = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))

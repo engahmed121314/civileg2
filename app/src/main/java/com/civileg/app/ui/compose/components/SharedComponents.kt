@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits
 import com.civileg.app.R
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 
@@ -755,4 +756,23 @@ fun WrappingChipRow(
         horizontalArrangement = horizontalArrangement,
         verticalArrangement = verticalArrangement
     ) { content() }
+}
+
+/**
+ * A steel strength the code's steel tables do not admit, on a page that never reads Table 4-1.
+ *
+ * Such a page computes with the number the engineer typed, and that number is his to choose. What the page must not do
+ * is accept it in silence: one line, beside the field, naming the seven grades and where they are printed, so he can
+ * check it against the code in his hand. A page whose engine reads Table 4-1 refuses the design instead and never
+ * shows this.
+ */
+@Composable
+fun SteelGradeCaveat(fyText: String, modifier: Modifier = Modifier) {
+    val fy = fyText.trim().toDoubleOrNull() ?: return
+    if (ECP2025FlexureLimits.isPrinted(fy)) return
+    AppText(
+        text = stringResource(R.string.steel_grade_not_printed, "%.0f".format(fy)),
+        color = MaterialTheme.colorScheme.error,
+        modifier = modifier.fillMaxWidth().testTag("steel_grade_caveat")
+    )
 }

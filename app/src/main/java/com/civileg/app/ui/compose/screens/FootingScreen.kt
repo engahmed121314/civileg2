@@ -131,7 +131,7 @@ fun FootingScreen(
     var colLength by remember { mutableStateOf("600") }
     var colWidth by remember { mutableStateOf("300") }
     var fcu by remember { mutableStateOf("25") }
-    var fy by remember { mutableStateOf("360") }
+    var fy by remember { mutableStateOf("400") }
     
     // Combined Footing and Boundary Parameters
     var axialLoad2 by remember { mutableStateOf("1000") }

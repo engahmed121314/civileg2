@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
 
+import com.civileg.app.ui.compose.components.SteelGradeCaveat
 import androidx.compose.foundation.background
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -287,7 +288,7 @@ private fun WeightCalculatorTab(viewModel: RebarToolViewModel) {
 @Composable
 private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
     var diameter by remember { mutableStateOf("16") }
-    var fy by remember { mutableStateOf("360") }
+    var fy by remember { mutableStateOf("400") }
     var fcu by remember { mutableStateOf("25") }
     var isTopBar by remember { mutableStateOf(false) }
     var excessRatio by remember { mutableStateOf("1.0") }
@@ -321,6 +322,7 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
 
                 InputField(stringResource(R.string.rebar_dia_label), diameter, { diameter = it })
                 InputField(stringResource(R.string.rebar_fy_label), fy, { fy = it })
+                SteelGradeCaveat(fy)
                 InputField(stringResource(R.string.rebar_fcu_label), fcu, { fcu = it })
                 InputField(stringResource(R.string.rebar_excess_ratio), excessRatio, { excessRatio = it })
                 InputField(stringResource(R.string.rebar_clear_cover), clearCover, { clearCover = it })
@@ -397,7 +399,7 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
 @Composable
 private fun LapSpliceTab(viewModel: RebarToolViewModel) {
     var diameter by remember { mutableStateOf("16") }
-    var fy by remember { mutableStateOf("360") }
+    var fy by remember { mutableStateOf("400") }
     var fcu by remember { mutableStateOf("25") }
     var lapType by remember { mutableStateOf("Tension") }
     var code by remember { mutableStateOf("ECP 203") }
@@ -430,6 +432,7 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
 
                 InputField(stringResource(R.string.rebar_dia_label), diameter, { diameter = it })
                 InputField(stringResource(R.string.rebar_fy_label), fy, { fy = it })
+                SteelGradeCaveat(fy)
                 InputField(stringResource(R.string.rebar_fcu_label), fcu, { fcu = it })
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -35,6 +35,12 @@ object ECP2025FlexureLimits {
      */
     val PRINTED_GRADES: List<Double> = TABLE_4_1.map { it.fy }
 
+    /**
+     * Whether Table 4-1 prints a row for [fy]. For a page that carries fy as a strength and never reads the table: such
+     * a page has to be able to say the number is not one of the printed grades without refusing the design.
+     */
+    fun isPrinted(fy: Double): Boolean = PRINTED_GRADES.any { kotlin.math.abs(it - fy) < 1e-9 }
+
     /** The row of the next higher tabulated grade; a grade above 700 takes the 700 row. */
     private fun rowFor(fy: Double): Row = TABLE_4_1.firstOrNull { fy <= it.fy } ?: TABLE_4_1.last()
 

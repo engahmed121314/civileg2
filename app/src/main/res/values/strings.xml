@@ -3927,4 +3927,5 @@
     <string name="frame_ch18_no">no</string>
     <string name="frame_ch18_no_system">none</string>
     <string name="frame_ch18_scope_note">Input, never inferred: chapter 18 is checked only when this frame is part of the seismic-force-resisting system and its seismic system is a special reinforced concrete moment frame (C4).</string>
+    <string name="steel_grade_not_printed">%1$s N/mm² is not one of the seven grades ECP 203 Table 4-1 prints (clause 2-5-2, Tables 2-7 and 2-8); the result is computed with the strength you entered.</string>
 </resources>

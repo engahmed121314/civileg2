@@ -127,7 +127,7 @@ fun StairScreen(
     var liveLoad by remember { mutableStateOf("4.0") }
     var deadLoad by remember { mutableStateOf("5.0") }
     var fcu by remember { mutableStateOf("25") }
-    var fy by remember { mutableStateOf("360") }
+    var fy by remember { mutableStateOf("400") }
     var supportCondition by remember { mutableStateOf(StairSupportCondition.UNSPECIFIED) }
     var landingDeclared by remember { mutableStateOf(false) }
     var landingLength by remember { mutableStateOf("") }
