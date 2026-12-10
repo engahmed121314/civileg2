@@ -219,7 +219,12 @@ class CalculatorEngine @Inject constructor(
          * Bottom-bar curtailment of the span: which bars stop short of the supports and where. Null on a result saved
          * before this field existed, which is not the same as a beam whose bars all run through.
          */
-        val curtailment: com.civileg.app.domain.calculations.beam.BeamBarCurtailment.Result? = null
+        val curtailment: com.civileg.app.domain.calculations.beam.BeamBarCurtailment.Result? = null,
+        /**
+         * The hanger bars: the top steel in the span that holds the stirrup cage, the As it was sized off, and whether
+         * the designed top steel already covers it. Null on a result saved before this field existed.
+         */
+        val hanger: com.civileg.app.domain.calculations.beam.BeamHanger? = null
     ) : Parcelable
 
     @Parcelize
@@ -2415,6 +2420,15 @@ class CalculatorEngine @Inject constructor(
         // formula, so the length is the one this beam's reinforcement was designed from rather than a second opinion
         // about it. No span fraction stands in for a length that could not be solved: a case that cannot be solved says
         // so, and the sheet prints the reason.
+        // The hanger group: top steel in the span holding the stirrup cage, sized off the bottom steel provided at
+        // mid-span rather than off a fraction of the bottom bar count. Reported, not applied - raising the top layer
+        // moves a capacity check and a weight, and that is its own step.
+        val hanger = com.civileg.app.domain.calculations.beam.BeamHanger.of(
+            mainAsMm2 = bottomRes.astProvided,
+            barDiaMm = maxOf(12.0, preferredDiameter - 4.0),
+            asDesignedTopMm2 = topRes.astProvided
+        )
+
         val curtailment = run {
             val staying = (bottomRes.numberOfBars - bentUpCount).coerceAtLeast(0)
             val kept = BeamBarCurtailment.keptFullLength(staying)
@@ -2654,7 +2668,8 @@ class CalculatorEngine @Inject constructor(
             codeNotes = codeNotes + "Design load combination applied: " + loadCombination.description + " (" + loadCombination.name + ")",
             calculationSteps = steps,
             bentUp = bentUp,
-            curtailment = curtailment
+            curtailment = curtailment,
+            hanger = hanger
         )
     }
 

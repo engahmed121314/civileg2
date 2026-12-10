@@ -109,7 +109,9 @@ object ElementDxfDrawings {
         /** Bent-up bars placed by code rules (mark 5); null or a non-designed result draws none. */
         bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null,
         /** Bottom-bar curtailment from the engine: the bars that stop short of the supports, and where. */
-        curtailment: BeamBarCurtailment.Result? = null
+        curtailment: BeamBarCurtailment.Result? = null,
+        /** The hanger group's sentence from the engine: the band, the As it was taken off, and what the design gives. */
+        hangerNote: String? = null
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && depthMm > 0 && spanMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
         val bent = bentUp?.takeIf { it.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED && it.bentBars.isNotEmpty() }
@@ -407,6 +409,7 @@ object ElementDxfDrawings {
         } else {
             termNotes += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED)"
         }
+        if (hangerNote != null) termNotes += hangerNote
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
         if (curtailment != null && curtailment.isCurtailed) {
             termNotes += "Bottom bars: ${curtailment.barsKeptFullLength} run the full length into both supports, at least one third of the layer and never fewer than two (SBC 304-CR-2018 9.7.3.8.1-2); mark ${Marks.BOTTOM_CURTAILED} is the ${curtailment.barsCurtailed} that stop ${fmt(curtailment.cutFromSupportAxisMm)} mm from each support axis, at the point where the bars that stay carry the moment plus ${fmt(curtailment.extensionMm)} mm of extension, the greater of d, 0.3 d + 10 db, 0.3 d + L/20, 0.7 d, 10 db and L/20 (ECP 203-2025 4-2-5-4 (a): the figure numbered 25-4 labels the same distance differently, so the greater of the two readings is taken; borrowed for a positive-moment cut-off, which 4-2-5-3 does not print)"
