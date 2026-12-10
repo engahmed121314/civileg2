@@ -7,7 +7,11 @@ import com.civileg.app.R
 internal class NoteRule(val regex: Regex, val resId: Int)
 
 internal val noteRules: List<NoteRule> = listOf(
-    NoteRule(Regex("""^ECP 203 §4-2-3: Actual e=([\d.]+)mm < e_min=([\d.]+)mm → using e_min for design$"""), R.string.note_col_use_emin),
+    // Keyed on the words and the two numbers, never on the clause: the clause inside a note is exactly what the
+    // citation audits keep correcting, and a rule that hardcodes one goes dead the day that happens, silently, with the
+    // page then showing English inside an Arabic screen. The tail "e_min=... → using e_min for design" belongs to this
+    // note alone; the other note that carries an eccentricity, the P-M check line, has no e_min in it and cannot match.
+    NoteRule(Regex("""Actual e=([\d.]+)mm < e_min=([\d.]+)mm → using e_min for design$"""), R.string.note_col_use_emin),
     NoteRule(Regex("""^Section capacity exceeds demand — minimum reinforcement applied$"""), R.string.note_col_section_exceeds),
     NoteRule(Regex("""^ECP 203: P-M interaction design with e=([\d.]+)mm, moment factor ([\d.]+)$"""), R.string.note_col_pm_design),
     NoteRule(Regex("""^Cover: ([\d.]+)mm minimum$"""), R.string.note_cover_min),
@@ -25,7 +29,6 @@ internal val noteRules: List<NoteRule> = listOf(
     NoteRule(Regex("""^Vu \(([\d.]+) kN\) ≤ Vc → Concrete alone sufficient$"""), R.string.note_col_concrete_alone),
     NoteRule(Regex("""^Minimum reinforcement applied$"""), R.string.note_min_reinf_applied),
     NoteRule(Regex("""^WARNING: Reinforcement exceeds maximum limit! Consider increasing section size\.$"""), R.string.note_reinf_exceeds_max),
-    NoteRule(Regex("""^OUTSIDE FORMULA DOMAIN: e=([\d.]+) mm exceeds max\(0\.05t, 20 mm\)=([\d.]+) mm\..*$""", RegexOption.DOT_MATCHES_ALL), R.string.note_col_outside_domain),
     NoteRule(Regex("""^ECP 203-2025 4-2-1-3 \(ج\), Eq 4-12-a \(valid for e <= max\(0\.05t, 20 mm\)\)$"""), R.string.note_col_axial_ref),
     NoteRule(Regex("""^ECP 203-2025 Sec\. 6-4-7 \(a\): .*$"""), R.string.note_col_rho_min_ref),
     NoteRule(Regex("""^ECP 203-2025 Sec\. 6-4-7 \(b\): .*$"""), R.string.note_col_rho_max_ref),

@@ -114,7 +114,7 @@ class ECPColumn : ColumnDesign {
             if (Pu > 0) "${"%.1f".format(designEccentricityMm)} mm" else "not defined at Pu = 0"
         
         if (eccentricity < minEccentricity && eccentricity > 0) {
-            codeNotes.add("ECP 203-2025 Eq 4-11: Actual e=${"%.1f".format(eccentricity)}mm < e_min=${"%.1f".format(minEccentricity)}mm → using e_min for design")
+            codeNotes.add("ECP 203-2025 4-2-1-3 item ج, Eq 4-11: Actual e=${"%.1f".format(eccentricity)}mm < e_min=${"%.1f".format(minEccentricity)}mm → using e_min for design")
         }
         
         // Steel is sized from the P-M interaction diagram of the actual section (ECP 203-2025 4-1,
