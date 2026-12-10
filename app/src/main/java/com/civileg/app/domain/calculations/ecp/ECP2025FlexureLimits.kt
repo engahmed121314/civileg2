@@ -29,6 +29,12 @@ object ECP2025FlexureLimits {
         Row(700.0, 0.33, 0.155, 1.96e-4)
     )
 
+    /**
+     * The seven steel grades Table 4-1 is printed for, in printed order. A page that asks the engineer to choose a
+     * grade reads this list rather than carrying its own copy, so the choices cannot drift from the table.
+     */
+    val PRINTED_GRADES: List<Double> = TABLE_4_1.map { it.fy }
+
     /** The row of the next higher tabulated grade; a grade above 700 takes the 700 row. */
     private fun rowFor(fy: Double): Row = TABLE_4_1.firstOrNull { fy <= it.fy } ?: TABLE_4_1.last()
 

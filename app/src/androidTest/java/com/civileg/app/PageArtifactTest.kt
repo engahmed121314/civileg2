@@ -529,7 +529,9 @@ class PageArtifactTest {
         val changeLabel: String? = null,
         val changeSub: Boolean = false,
         val changeFrom: String = "",
-        val changeTo: String = ""
+        val changeTo: String = "",
+        /** The steel grade to pick when the page's grade is a picker rather than a typed field. */
+        val grade: Int? = null
     )
 
     /** The page ids of this batch, each with the recipe its case runs. */
@@ -539,9 +541,10 @@ class PageArtifactTest {
             open = "home_beam", design = "beam_design_now",
             tagged = listOf(
                 "span" to "6.0", "width" to "300", "height" to "500", "deadLoad" to "15",
-                "liveLoad" to "10", "fcu" to "30", "fy" to "420", "barDiameter" to "16"
+                "liveLoad" to "10", "fcu" to "30", "barDiameter" to "16"
             ),
-            changeTag = "span", changeFrom = "6.0", changeTo = "6.5"
+            changeTag = "span", changeFrom = "6.0", changeTo = "6.5",
+            grade = 420
         )
         "column" -> PageSpec(
             open = "home_column_biaxial", design = "column_design_now",
@@ -657,6 +660,8 @@ class PageArtifactTest {
         for ((label, value) in s.labelsSub) setFieldSub(k, label, value)
         for ((label, index, value) in s.rows) setFieldAt(k, label, index, value)
         k.hideKeyboard()
+        // A page whose steel grade is a picker needs one chosen before Design, or the page refuses to design.
+        s.grade?.let { BeamGradePicker.select(rule, it) }
 
         val design = designMatcher(k, s)
         val beforeDesign = k.screenTexts()
