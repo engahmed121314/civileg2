@@ -178,13 +178,6 @@ fun ColumnScreen(
                             code = uiState.designCode,
                             onSelected = { viewModel.updateLoadCombination(it) }
                         )
-                        
-                        AppText(
-                            text = loadComboLabel(uiState.loadCombination),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
                     }
                 }
             }
