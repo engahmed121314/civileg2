@@ -1,5 +1,8 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.base.DeflectionNoteState
+import com.civileg.app.domain.calculations.base.SlabDeflectionNotes
+
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
@@ -14,8 +17,23 @@ import kotlin.math.*
  */
 class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double = 12.0) : SlabDesign {
     
-    /** Outcome of a serviceability exemption test: [exempt] false means the check is required and not implemented. */
-    data class Exemption(val exempt: Boolean, val value: Double, val limit: Double, val unit: String, val text: String)
+    /**
+     * Outcome of a serviceability exemption test. [state] carries the four-state answer and [clauses] the
+     * references it rests on; [exempt] stays for the callers that only branch on it. A member the exemption
+     * does not cover is NOT_CALCULATED, not failed: its deflection still has to be calculated.
+     */
+    data class Exemption(
+        val exempt: Boolean,
+        val value: Double,
+        val limit: Double,
+        val unit: String,
+        val text: String,
+        val state: DeflectionNoteState = if (exempt) DeflectionNoteState.EXEMPT else DeflectionNoteState.NOT_CALCULATED,
+        val clauses: List<String> = emptyList(),
+    ) {
+        /** True when the member is exempt by a clause rather than assessed. */
+        val exemptionState: Boolean get() = state == DeflectionNoteState.EXEMPT
+    }
 
     companion object {
         private const val GAMMA_C = 1.5
@@ -58,13 +76,13 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         }
 
         /**
-         * The same waiver for a DECLARED support condition: Table 4-10 solid-slab row 25/28/31/10
-         * (printed 4-65) divided by Eq 4-81. An undeclared condition does not get a row.
+         * The same waiver for a DECLARED support condition: the span-to-depth table's solid-slab row
+         * divided by the steel adjustment. An undeclared condition does not get a row.
          */
         fun deflectionExemption(oneWay: Boolean, shortSpanMm: Double, longSpanMm: Double, thicknessMm: Double, fy: Double, liveLoad: Double, conditionsConfirmed: Boolean, condition: com.civileg.app.domain.calculations.base.SlabSupportCondition): Exemption {
-            if (!conditionsConfirmed) return Exemption(false, 0.0, 0.0, "", "exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, 4-3-1-3-1 items c and d)")
-            if (liveLoad > 5.0) return Exemption(false, 0.0, 0.0, "", "live load > 5 kN/m2 (4-3-1-3-1 item a)")
-            if (fy > 500.0) return Exemption(false, 0.0, 0.0, "", "fy > 500 N/mm2 (Table 4-10 note b)")
+            if (!conditionsConfirmed) return notExempt("exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, 4-3-1-3-1 items c and d)")
+            if (liveLoad > 5.0) return notExempt("live load > 5 kN/m2 (4-3-1-3-1 item a)")
+            if (fy > 500.0) return notExempt("fy > 500 N/mm2 (the table's note b)")
             if (!oneWay) return deflectionExemption(false, shortSpanMm, longSpanMm, thicknessMm, fy, liveLoad, conditionsConfirmed)
             val deemed = com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.ecp(
                 shortSpanMm, thicknessMm, fy, condition,
@@ -73,25 +91,43 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
                 else com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
             )
             val spanCap = if (condition == com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER) 2000.0 else 6000.0
-            if (shortSpanMm > spanCap) return Exemption(false, 0.0, 0.0, "", "span > ${"%.0f".format(spanCap / 1000.0)} m (Table 4-10 note d)")
-            return Exemption(deemed.safe, shortSpanMm / thicknessMm, 0.0, "L/t", deemed.summary)
+            if (shortSpanMm > spanCap) return notExempt("span > ${"%.0f".format(spanCap / 1000.0)} m (the table's note d)")
+            return if (deemed.safe) exempt(deemed.summary, shortSpanMm / thicknessMm, 0.0, "L/t")
+            else notExempt(deemed.summary)
         }
 
         fun deflectionExemption(oneWay: Boolean, shortSpanMm: Double, longSpanMm: Double, thicknessMm: Double, fy: Double, liveLoad: Double, conditionsConfirmed: Boolean): Exemption {
-            if (!conditionsConfirmed) return Exemption(false, 0.0, 0.0, "", "exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, 4-3-1-3-1 items c and d)")
-            if (liveLoad > 5.0) return Exemption(false, 0.0, 0.0, "", "live load > 5 kN/m2 (4-3-1-3-1 item a)")
-            if (if (oneWay) shortSpanMm > 6000.0 else shortSpanMm >= 6000.0) return Exemption(false, 0.0, 0.0, "", if (oneWay) "span > 6 m (Table 4-10 item d)" else "span >= 6 m (4-3-1-3-2)")
-            if (fy > 500.0) return Exemption(false, 0.0, 0.0, "", "fy > 500 N/mm2 (Table 4-10 note b)")
+            if (!conditionsConfirmed) return notExempt("exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, 4-3-1-3-1 items c and d)")
+            if (liveLoad > 5.0) return notExempt("live load > 5 kN/m2 (4-3-1-3-1 item a)")
+            if (if (oneWay) shortSpanMm > 6000.0 else shortSpanMm >= 6000.0) return notExempt(if (oneWay) "span > 6 m (the table's note d)" else "span >= 6 m (4-3-1-3-2)")
+            if (fy > 500.0) return notExempt("fy > 500 N/mm2 (the table's note b)")
             return if (oneWay) {
                 val limit = 25.0 / (0.40 + fy / 700.0)
                 val ratio = shortSpanMm / thicknessMm
-                Exemption(ratio <= limit, ratio, limit, "L/t", "Table 4-10 simply supported solid slab: L/t = ${"%.1f".format(ratio)} vs ${"%.1f".format(limit)} (25 / (0.40 + fy/700), Eq 4-81)")
+                if (ratio <= limit) exempt("Table 4-1 simply supported solid slab: L/t = ${"%.1f".format(ratio)} vs ${"%.1f".format(limit)} (25 / (0.40 + fy/700), Eq 4-81)", ratio, limit, "L/t")
+                else notExempt("Table 4-1 simply supported solid slab: L/t = ${"%.1f".format(ratio)} vs ${"%.1f".format(limit)} (25 / (0.40 + fy/700), Eq 4-81)")
             } else {
                 val a = shortSpanMm
                 val b = longSpanMm
                 val tReq = max(100.0, a * (0.85 + fy / 1600.0) / (15.0 + 25.0 / (b / a)))
-                Exemption(thicknessMm >= tReq, thicknessMm, tReq, "mm", "Eq 4-82, simply supported: t = ${"%.0f".format(thicknessMm)} mm vs max(100, ${"%.1f".format(tReq)}) mm")
+                if (thicknessMm >= tReq) exempt("Eq 4-82 simply supported: t = ${"%.0f".format(thicknessMm)} mm vs max(100, ${"%.1f".format(tReq)}) mm", thicknessMm, tReq, "mm")
+                else notExempt("Eq 4-82 simply supported: t = ${"%.0f".format(thicknessMm)} mm vs max(100, ${"%.1f".format(tReq)}) mm")
             }
+        }
+
+        /** [detail] names the table, the dimension and the limit that exempted the member. */
+        private fun exempt(detail: String, value: Double, limit: Double, unit: String): Exemption {
+            val note = SlabDeflectionNotes.ecpExempt("deflection calculation exempt", exemptedBy = detail)
+            return Exemption(true, value, limit, unit, note.text, note.state, note.clauses)
+        }
+
+        /** The exemption does not cover the member: the deflection itself is what is missing. */
+        private fun notExempt(reason: String): Exemption {
+            val note = SlabDeflectionNotes.ecpNotCalculated(
+                "deflection not calculated: the exemption does not cover this member ($reason); calculate it to 4-3-1-1 and check it against 4-3-1-2",
+                missingInput = "the calculated deflection"
+            )
+            return Exemption(false, 0.0, 0.0, "", note.text, note.state, note.clauses)
         }
 
         /**
