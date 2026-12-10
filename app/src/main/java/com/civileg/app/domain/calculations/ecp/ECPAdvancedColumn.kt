@@ -149,7 +149,7 @@ class ECPAdvancedColumn : ColumnDesign {
             val axisY = additionalMomentMethod(axialLoad, momentY, momentY, sectionWidth, effectiveLength)
             codeNotes.add(String.format(
                 "ECP 203 6-4-5-2: lambda = H0/t about X = %.0f/%.0f = %.2f and about Y = %.0f/%.0f = %.2f; " +
-                    "delta = lambda^2 t/2000 = %.1f mm and %.1f mm (ECP 203 6-37a, 6-37b); Madd = P delta = %.1f and %.1f kN.m (6-36)",
+                    "delta = lambda^2 t / 2000 = %.1f mm and %.1f mm (ECP 203 6-37a, 6-37b); Madd = P delta = %.1f and %.1f kN.m (6-36)",
                 effectiveLength, sectionDepth, axisX.slenderness, effectiveLength, sectionWidth, axisY.slenderness,
                 axisX.deflectionMm, axisY.deflectionMm, axisX.additionalMoment, axisY.additionalMoment
             ))
