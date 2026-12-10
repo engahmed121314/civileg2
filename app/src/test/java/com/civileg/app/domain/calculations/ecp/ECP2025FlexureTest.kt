@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 /** ECP 203-2025 Table 4-1 (PDF) and Eq 4-4 (PDF). */
@@ -13,8 +14,18 @@ class ECP2025FlexureTest {
         assertEquals(0.155, ECP2025Flexure.rMax(700.0), 1e-12)
     }
 
+    /**
+     * The name is the claim this test used to make: it asserted rMax(360) == 0.189, the 400 row, on the convention
+     * that a grade between rows takes the next higher one. That step is the defect: it gives a 360 section the capacity
+     * of a 400 steel. The assertion below is the reversal, and the name is kept so the suite shows what it claimed.
+     */
     @Test fun untabulatedGradeUsesNextHigherRowConservatively() {
-        assertEquals(0.189, ECP2025Flexure.rMax(360.0), 1e-12)
+        try {
+            ECP2025Flexure.rMax(360.0)
+            fail("fy 360 is not a printed grade and must not return an Rmax")
+        } catch (e: SteelGradeNotPrintedException) {
+            assertTrue(e.message!!.contains("not one of them"))
+        }
     }
 
     @Test fun kLimitIsRmaxOverGammaC() {

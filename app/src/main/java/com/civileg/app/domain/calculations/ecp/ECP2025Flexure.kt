@@ -9,24 +9,31 @@ import kotlin.math.sqrt
  *
  * Eq 4-4 (PDF, printed 4-5): Mumax = Rmax * fcu * b * d^2 / gamma_c.
  * Table 4-1 (PDF, printed 4-6): Rmax by steel grade (fy MPa): 240 0.214, 350 0.196, 400 0.189, 420 0.186,
- * 500 0.176, 600 0.165, 700 0.155. For a fy between tabulated grades the next HIGHER grade is used (smaller Rmax,
- * conservative); the printed table carries no note on grades between rows, so interpolation is not prescribed.
+ * 500 0.176, 600 0.165, 700 0.155.
  * Eq 4-1/4-2 (PDF): Mu = (As fy/gs)(d - a/2), a = (As fy/gs)/((0.67 fcu/gc) b); lever arm z <= 0.95 d.
+ *
+ * The table itself is not copied here: [ECP2025FlexureLimits] holds the printed rows and the refusal for a grade the
+ * table does not print, and this object reads its Rmax from there. The second copy that used to sit here stepped a
+ * grade between rows up to the next higher row on its own, which is how a 360 N/mm2 design could come out on the 400
+ * row; one table, one refusal, one answer.
  */
 object ECP2025Flexure {
     const val GAMMA_C = 1.5
-    private val table = listOf(
-        240.0 to 0.214, 350.0 to 0.196, 400.0 to 0.189, 420.0 to 0.186, 500.0 to 0.176, 600.0 to 0.165, 700.0 to 0.155
-    )
 
-    /** Rmax of Table 4-1; grades above 700 MPa are outside the table and use the 700 row (flag at the call site if needed). */
-    fun rMax(fy: Double): Double = (table.firstOrNull { fy <= it.first } ?: table.last()).second
+    /** The printed Table 4-1 row for [fy], or the refusal. */
+    fun rowFor(fy: Double): ECP2025FlexureLimits.Grade = ECP2025FlexureLimits.rowFor(fy)
 
-    /** The tabulated grade that governs [fy]: the next higher row, or 700 above the last row. */
-    fun rowGrade(fy: Double): Double = (table.firstOrNull { fy <= it.first } ?: table.last()).first
+    /** Rmax of Table 4-1 (Eq 4-4), for a grade the table prints. */
+    fun rMax(fy: Double): Double = ECP2025FlexureLimits.rMax(fy)
+
+    /**
+     * The grade whose printed row governs [fy]. Table 4-1 is not stepped, so for a printed grade this is the grade
+     * itself, and for any other grade it is still the entered grade: the row that answers for it is the refusal.
+     */
+    fun rowGrade(fy: Double): Double = ECP2025FlexureLimits.rowFor(fy).fy
 
     /** Largest allowed Mu/(fcu b d^2) for single reinforcement: Rmax / gamma_c (Eq 4-4). */
-    fun kLimit(fy: Double): Double = rMax(fy) / GAMMA_C
+    fun kLimit(fy: Double): Double = ECP2025FlexureLimits.kMax(fy)
 
     /** Lever arm z for K = Mu/(fcu b d^2), capped at 0.95 d. */
     fun leverArm(k: Double, d: Double): Double = min(0.95 * d, d * (0.5 + sqrt(max(0.0, 0.25 - k / 0.893))))

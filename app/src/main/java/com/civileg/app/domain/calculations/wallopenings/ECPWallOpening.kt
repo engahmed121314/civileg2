@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.wallopenings
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
@@ -108,20 +109,11 @@ class ECPWallOpening : WallOpeningDesign {
         private fun area(dia: Double) = PI * dia * dia / 4.0
 
         /**
-         * جدول 4-1 (ECP 203/2025، مطبوع 4-6): Rmax لكل رتبة صلب. الدرجة بين رتبتين تأخذ رتبة الصلب
-         * الأعلى تالياً، وقيمتها هي الأقل في Rmax — أي الاتجاه المتحفظ. الجدول ينتهي عند 700، وما فوقها
-         * يأخذ آخر صف (0.155)، وهو الأقل أيضاً. والجدول لا ينص على أي استيفاء بين الرتب — حاشيته الوحيدة
-         * تتعلق بجداول إجهاد الخضوع — فلا يُستوفى بينها.
+         * جدول 4-1 (ECP 203/2025، مطبوع 4-6): Rmax لكل رتبة صلب، من [ECP2025FlexureLimits] — الجدول في مكان
+         * واحد. الرتبة التي لا يعرضها الجدول لا تُرفع إلى رتبة مجاورة: تُرفض برسالة تسمّي الرتب السبع المدرجة.
+         * (كان هنا لادرّ خاص بهذا الملف يرفع الرتبة إلى الصف الأعلى صامتاً.)
          */
-        internal fun rMax(fy: Double): Double = when {
-            fy <= 240.0 -> 0.214
-            fy <= 350.0 -> 0.196
-            fy <= 400.0 -> 0.189
-            fy <= 420.0 -> 0.186
-            fy <= 500.0 -> 0.176
-            fy <= 600.0 -> 0.165
-            else -> 0.155
-        }
+        internal fun rMax(fy: Double): Double = ECP2025FlexureLimits.rMax(fy)
 
         private val EMPTY = WallOpeningDesign.ReinforcementResult(0.0, 0, 0.0, 0.0, 0.0, true)
     }

@@ -16,6 +16,8 @@ class ECPAdvancedSlab {
 
     // One text for the three K-method paths: the clause, the grade row the ceiling came from, K against K,max, and
     // the three remedies. The sibling ECPSlab message already says this for the paths that were on kMax(fy).
+    // The row the ceiling came from is the entered grade itself: Table 4-1 is not stepped, so a design that reaches
+    // this warning was designed on a printed row (any other grade refuses in ECP2025FlexureLimits before it gets here).
     private fun warnOverReinforced(list: MutableList<Warn>, fy: Double, k: Double, kBal: Double) {
         warnFmt(
             list,
