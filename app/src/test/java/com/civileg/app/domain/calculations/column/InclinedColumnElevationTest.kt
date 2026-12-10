@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.column
 
+import com.civileg.app.domain.drawing.Point2D
 import com.civileg.app.domain.drawing.Primitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,7 +28,7 @@ class InclinedColumnElevationTest {
         widthMm = 300.0, depthMm = 600.0, coverMm = 40.0,
         heightM = 3.0, offsetM = 3.0 * tan(theta), thetaDeg = 10.0, s = 1.0,
         axisLengthMm = 3000.0 / cos(theta),
-        beamDepthBottomMm = 600.0, beamDepthTopMm = 600.0, barDiaMm = 16.0,
+        barDiaMm = 16.0,
         barsNote = "As = 4 D16 (804 mm2), TIES 10 mm",
         detailing = detailing, designAxialKn = 1500.0, designMomentKnM = 120.0, shearDemandKn = 260.0
     )
@@ -108,19 +109,35 @@ class InclinedColumnElevationTest {
 
     @Test
     fun anElevationWithoutBeamDepthsSaysWhereTheZonesAreMeasuredFrom() {
-        val noBeams = InclinedColumnElevation.buildScene(
-            input().copy(beamDepthBottomMm = 0.0, beamDepthTopMm = 0.0)
-        )
-        val noBeamTexts = noBeams.primitives.filterIsInstance<Primitive.Text>().map { it.text }
-        assertTrue(
-            "a sheet with no beam depth must say the zones run from the member ends",
-            noBeamTexts.any { it.contains("BEAM DEPTHS NOT ENTERED") }
-        )
-        val withBeams = InclinedColumnElevation.buildScene(input())
-        val withBeamTexts = withBeams.primitives.filterIsInstance<Primitive.Text>().map { it.text }
+        // The name is kept because the subject is kept: the sheet still has to say where the zones are measured from, and
+        // after this change it says it in geometry instead of in a sentence. The height the page enters is the clear height
+        // between the beam faces - the elevation's own contract for that number, the engine's Ho, and what the page's
+        // assumption notes tell the user - so the faces ARE the member ends and there is no depth left to enter. ECP
+        // 6-8-1-3 (و) measures the critical length from that face, which is the end, so the zones already start where the
+        // clause says they start.
+        val scene = InclinedColumnElevation.buildScene(input())
+        val texts = scene.primitives.filterIsInstance<Primitive.Text>().map { it.text }
         assertFalse(
-            "and must not say it when the depths were entered",
-            withBeamTexts.any { it.contains("BEAM DEPTHS NOT ENTERED") }
+            "the sheet must not ask for a depth the page's height already supplies",
+            texts.any { it.contains("BEAM DEPTHS NOT ENTERED") || it.contains("MEASURED FROM THE MEMBER ENDS") }
+        )
+        val outline = scene.primitives.filterIsInstance<Primitive.Polyline>().first { it.layer.name == "0_OUTLINE" }
+        val bottomMid = Point2D(
+            (outline.points[0].x + outline.points[3].x) / 2.0, (outline.points[0].y + outline.points[3].y) / 2.0
+        )
+        val topMid = Point2D(
+            (outline.points[1].x + outline.points[2].x) / 2.0, (outline.points[1].y + outline.points[2].y) / 2.0
+        )
+        val faces = scene.primitives.filterIsInstance<Primitive.Line>().filter { it.layer.name == "0_HATCH" }
+        assertEquals("one beam face at each end, none inset", 2, faces.size)
+        val mids = faces.map { Point2D((it.p1.x + it.p2.x) / 2.0, (it.p1.y + it.p2.y) / 2.0) }
+        assertTrue(
+            "the bottom face sits on the member's bottom end",
+            mids.any { Math.hypot(it.x - bottomMid.x, it.y - bottomMid.y) < 1e-6 }
+        )
+        assertTrue(
+            "the top face sits on the member's top end",
+            mids.any { Math.hypot(it.x - topMid.x, it.y - topMid.y) < 1e-6 }
         )
     }
 
