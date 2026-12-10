@@ -247,6 +247,26 @@ class ECPSeismicTest {
     }
 
     @Test
+    fun `table84_dampingFactorsEnterNoNumberAndTheResultSaysSo`() {
+        // ECP 201 Table 8-4 (eta and eta_v by structural system) is attached to the ELASTIC spectra: eta to the
+        // horizontal Se (Eqs. 8-2 to 8-5) and eta_v to the vertical Sve (Eqs. 8-6 to 8-9). The base shear comes from
+        // the design spectrum Sd (Eqs. 8-11 to 8-14), which carries no damping factor, so the result must say that
+        // rather than leave the table out silently.
+        val result = ECPSeismic(ct = 0.075, storeys = 5, meetsLimitedDuctilityDetailing = false)
+            .calculateBaseShear(5000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 15.0)
+        val note = result.warningsEn.orEmpty().joinToString(" ")
+        assertTrue("names the table", note.contains("Table 8-4"))
+        assertTrue("names the design-spectrum equations", note.contains("8-11 to 8-14"))
+        assertTrue("says the design spectrum carries no damping factor", note.contains("no damping factor"))
+        assertTrue("names the elastic horizontal equations", note.contains("8-2 to 8-5"))
+        assertTrue("names the vertical equations", note.contains("8-6 to 8-9"))
+        assertTrue("says neither elastic spectrum is computed", note.contains("neither elastic spectrum"))
+        assertFalse("no verdict word", note.contains("safe") || note.contains("allowed"))
+        // Nothing about the numbers changes: the same building on the design spectrum gives the same V.
+        assertEquals(289.410246, result.baseShear, 0.001)
+    }
+
+    @Test
     fun `type2_usesItsOwnTableColumnAndCarriesTheType`() {
         // Table 8-3 Type (2), soil C: S = 1.15, TB = 0.20, TC = 0.60, TD = 2.00.
         // Same building as the Type (1) vector: T1 = 0.5716 s, between TB and TC, so

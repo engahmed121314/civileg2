@@ -190,6 +190,23 @@ class ECPSeismic(
                 "analysis; it is not assessed here and no drift limit is applied."
         )
 
+        // ECP 201 Table 8-4 holds the damping correction factors η and ηv by structural system, and neither of them
+        // belongs to any number on this page: η corrects the horizontal ELASTIC spectrum Se (Eqs 8-2 to 8-5, where η
+        // is defined against that table) and ηv the elastic VERTICAL spectrum Sve (Eqs 8-6 to 8-9), while the base
+        // shear, the storey forces and the plotted curve come from the DESIGN spectrum Sd (Eqs 8-11 to 8-14), which
+        // carries no damping factor at all. This page computes neither elastic spectrum, so the table is stated here
+        // instead of being left out - the same silence the soil-class message had.
+        notes += Warn(
+            "لا يدخل أي معامل من الجدول 8-4 في أي رقم على هذه الصفحة: القص القاعدي وقوى الأدوار والمنحنى محسوبة من " +
+                "الطيف التصميمي Sd (ECP 201 معادلات 8-11 إلى 8-14) وهو لا يحمل معامل إضمحلال. ومعامل η في الجدول 8-4 " +
+                "يصحح الطيف المرن الأفقي Se (المعادلات 8-2 إلى 8-5)، ومعامل ηv يصحح الطيف المرن الرأسي Sve (المعادلات " +
+                "8-6 إلى 8-9)، وهذه الصفحة لا تحسب أي طيف مرن.",
+            "No Table 8-4 factor enters any number on this page: the base shear, the storey forces and the curve are " +
+                "computed from the design spectrum Sd (ECP 201 Eqs. 8-11 to 8-14), which carries no damping factor. " +
+                "Table 8-4's eta corrects the elastic horizontal spectrum Se (Eqs. 8-2 to 8-5) and eta_v the elastic " +
+                "vertical spectrum Sve (Eqs. 8-6 to 8-9), and this page computes neither elastic spectrum."
+        )
+
         return SeismicBaseShearResult(
             baseShear = baseShear,
             zoneFactor = ag,
