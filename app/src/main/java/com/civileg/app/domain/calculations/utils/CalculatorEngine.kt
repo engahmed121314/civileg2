@@ -304,7 +304,17 @@ class CalculatorEngine @Inject constructor(
         /** As required by the engine for the applied loads (mm2), before bar selection. */
         val astRequiredMm2: Double = 0.0,
         /** How the column moment capacity was computed: real bar positions, or the simplified half-steel-per-face model and why. */
-        val momentBasisNote: String? = null
+        val momentBasisNote: String? = null,
+        /**
+         * The cover the design used, mm, when a code rule read one: the ECP cover from Table 4-13 and the clause
+         * 2-4-3-2-7 floor. Null on a result saved before this field existed, and on every code that still reads the
+         * engine constant. A drawing reads this first and ColumnCover.mm(code) only when it is null.
+         */
+        val coverMm: Double? = null,
+        /** The table the cover came from, as the print names it: Table 4-13, or Table 2-21, 2-22 or 2-23. */
+        val coverTable: String? = null,
+        /** The row of that table: the printed condition, and the cover it gave. */
+        val coverRow: String? = null
     ) : Parcelable {
         /** Text for any consumer that prints the axial capacity. */
         // The doc above says a placeholder 0.0 "must be shown as not assessed"; this is that rule. The row keeps reading
@@ -1272,7 +1282,14 @@ class CalculatorEngine @Inject constructor(
          * takes s·H·sin(theta) off the axial force. 0 leaves a vertical column exactly as it was, where the entered
          * horizontal force is simply the shear on the section.
          */
-        horizontalKn: Double = 0.0
+        horizontalKn: Double = 0.0,
+        /**
+         * ECP cover inputs: the exposure class of the tension surface and the durability row from Tables 2-21 to
+         * 2-23, both chosen by the engineer. Null leaves the engine constant (ColumnCover.mm) in place, which is what
+         * every other code and every older caller reads. The ECP page supplies it, so the flat 40 mm stops being the
+         * answer there and the card can print the table and the row it read.
+         */
+        ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null
     ): ColumnResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -1553,6 +1570,23 @@ class CalculatorEngine @Inject constructor(
         // Real bar positions: the perimeter rule of the column drawing. The capacity is computed from them, and the moment
         // check is complete only when EVERY bar was placed and the provided area equals count x bar area.
         val barAreaMm2 = PI * res.barDiameter * res.barDiameter / 4.0
+        // ECP cover: Table 4-13 and the clause 2-4-3-2-7 floor when the page supplied the class and the row, with the
+        // largest bar actually chosen, since the table's footnote makes cover not less than that diameter. Every other
+        // code, and an ECP call that supplied nothing, keeps the engine constant.
+        // The rule is called directly rather than through ColumnCoverRule: the dispatcher's Exposure parameter is the
+        // SBC and ACI axis of where the surface is, and ECP has no row on that axis, so passing one here would be a
+        // fabricated input for the branch that ignores it.
+        val coverRead = if (domainCode == DesignCode.ECP && ecpCover != null)
+            com.civileg.app.domain.calculations.exposure.EcpColumnCover.cover(
+                ecpCover.exposureClass,
+                ecpCover.fcuNmm2,
+                maxOf(res.barDiameter, preferredDiameter.toDouble()),
+                ecpCover.durability,
+                com.civileg.app.domain.calculations.exposure.EcpCoverGroup.GENERAL
+            )
+        else null
+        val cover = (coverRead as? com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover)?.mm
+            ?: com.civileg.app.domain.calculations.column.ColumnCover.mm(domainCode)
         val placement = when {
             isCircular -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.Placement(null,
                 "circular section: the layout rule places bars on the rectangle perimeter, and the compression zone of a circular section is taken as the equivalent square")
@@ -1560,7 +1594,7 @@ class CalculatorEngine @Inject constructor(
                 com.civileg.app.domain.calculations.column.ColumnBarPlacement.Placement(null,
                     "provided steel ${"%.0f".format(res.astProvided)} mm2 is not ${res.numberOfBars} bars x ${"%.0f".format(barAreaMm2)} mm2")
             else -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.rectangular(
-                width, depth, com.civileg.app.domain.calculations.column.ColumnCover.mm(domainCode),
+                width, depth, cover,
                 res.tiesDiameter.takeIf { it > 0.0 } ?: 10.0, res.barDiameter, res.numberOfBars)
         }
         val rowsForMx = placement.points?.let { pts -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.rows(pts.map { it.second }, barAreaMm2) }
@@ -1610,7 +1644,6 @@ class CalculatorEngine @Inject constructor(
         val axialSafe = axialAssessed && puDesign <= axialCapacity + 1e-6
 
         val concreteVolume = grossArea * memberLengthMm / 1e9
-        val cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(domainCode)
 
         // ── Shear on the section: ECP 203/2025 4-2-2-1 ──
         // The inclination puts |Nv sin(theta)| of shear on the section. 4-2-2-1 is the code's shear clause - chapter 6 has
@@ -1805,6 +1838,11 @@ class CalculatorEngine @Inject constructor(
             steelWeight = steelWeight,
             cost = cost,
             code = code,
+            coverMm = cover,
+            coverTable = (coverRead as? com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover)
+                ?.governingTable,
+            coverRow = (coverRead as? com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover)
+                ?.governingRow,
             axialCapacity = axialCapacity,
             appliedAxial = puDesign,
             mxCapacity = mxCapacity,

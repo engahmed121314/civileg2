@@ -364,6 +364,67 @@ fun ColumnScreen(
             }
 
             item {
+                // ECP cover: the class of the tension surface and the environment row, both from the print. Each chip
+                // carries the condition the table states, because that is what the engineer is choosing between, and
+                // the answer prints the table and the row it read. No default is preselected: a class nobody chose is a
+                // fabricated input, and on a cover it stays silent because 40 mm looks plausible.
+                if (uiState.designCode == DesignCode.ECP) {
+                    val exposureClasses = com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries
+                    val durabilityTables = com.civileg.app.domain.calculations.exposure.EcpDurabilityTable.entries
+                    val durabilityRows = com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.entries
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            AppText(stringResource(R.string.column_cover_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            AppText(stringResource(R.string.column_cover_sub), style = MaterialTheme.typography.labelSmall)
+                            Spacer(Modifier.height(8.dp))
+                            AppText(stringResource(R.string.column_cover_class), style = MaterialTheme.typography.labelMedium)
+                            ChipRow {
+                                exposureClasses.forEach { cls ->
+                                    val key = cls.number.toString()
+                                    FilterChip(
+                                        selected = uiState.ecpExposureClass == key,
+                                        onClick = { viewModel.updateEcpExposureClass(if (uiState.ecpExposureClass == key) "" else key) },
+                                        label = { AppText("${cls.number} - ${cls.labelEn} / ${cls.labelAr}", fontSize = AppFontSize.Caption) }
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            AppText(stringResource(R.string.column_cover_environment), style = MaterialTheme.typography.labelMedium)
+                            durabilityTables.forEach { table ->
+                                AppText("Table ${table.number}: ${table.titleEn} / ${table.titleAr}", style = MaterialTheme.typography.labelSmall)
+                                ChipRow {
+                                    durabilityRows.filter { it.table == table }.forEach { row ->
+                                        FilterChip(
+                                            selected = uiState.ecpDurabilityRow == row.name,
+                                            onClick = { viewModel.updateEcpDurabilityRow(if (uiState.ecpDurabilityRow == row.name) "" else row.name) },
+                                            label = { AppText("${row.labelEn} - ${row.coverMm.toInt()} mm / ${row.labelAr}", fontSize = AppFontSize.Caption) }
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(6.dp))
+                            }
+                            uiState.result?.let { result ->
+                                val row = result.coverRow
+                                if (row != null) {
+                                    Spacer(Modifier.height(6.dp))
+                                    AppText(
+                                        stringResource(R.string.column_cover_answer) + " " +
+                                            "${(result.coverMm ?: 0.0).toInt()} mm - ${result.coverTable}: $row",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
                 FormErrorSummary(form)
                 AppButton(
                     label = stringResource(R.string.column_design_now),
@@ -668,11 +729,11 @@ fun ColumnScreen(
                                     result.reinforcement.numBars,
                                     result.reinforcement.diameter.toDouble(),
                                     result.columnType.contains("CIRCULAR", ignoreCase = true),
-                                    com.civileg.app.domain.calculations.column.ColumnCover.mm(result.code)
+                                    com.civileg.app.domain.calculations.column.ColumnCover.of(result)
                                 ),
                                 tieDia = result.stirrups.diameter.toDouble(),
                                 tieSpacing = result.stirrups.spacing.toDouble(),
-                                cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(result.code),
+                                cover = com.civileg.app.domain.calculations.column.ColumnCover.of(result),
                                 isSpiral = false,
                                 sectionType = if (result.columnType.contains("CIRCULAR", ignoreCase = true)) "Circular" else "Rectangular",
                                 zones = result.stirrups.zones.map { com.civileg.app.domain.entities.StirrupZone(it.name, it.startLocation, it.endLocation, it.spacing, it.numLegs, it.diameter, it.description) },
@@ -713,11 +774,11 @@ fun ColumnScreen(
                             result.reinforcement.numBars,
                             result.reinforcement.diameter.toDouble(),
                             result.columnType.contains("CIRCULAR", ignoreCase = true),
-                            com.civileg.app.domain.calculations.column.ColumnCover.mm(result.code)
+                            com.civileg.app.domain.calculations.column.ColumnCover.of(result)
                         ),
                         tieDia = result.stirrups.diameter.toDouble(),
                         tieSpacing = result.stirrups.spacing.toDouble(),
-                        cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(result.code),
+                        cover = com.civileg.app.domain.calculations.column.ColumnCover.of(result),
                         isSpiral = false,
                         sectionType = if (result.columnType.contains("CIRCULAR", ignoreCase = true)) "Circular" else "Rectangular",
                         zones = result.stirrups.zones.map { StirrupZone(it.name, it.startLocation, it.endLocation, it.spacing, it.numLegs, it.diameter, it.description) },

@@ -47,6 +47,13 @@ data class ColumnUiState(
     val bracing: String = "",
     val endCondition: String = "",
     /**
+     * ECP cover inputs: the exposure class of the tension surface (1 to 4, Table 4-11) and the durability row
+     * (Tables 2-21 to 2-23). Blank means the page has not been told, and the engine keeps its constant 40 mm for
+     * ECP, which is what the page did before the cover rule existed.
+     */
+    val ecpExposureClass: String = "",
+    val ecpDurabilityRow: String = "",
+    /**
      * Inclination of the member from vertical, in degrees. "0" is a vertical column. For an inclined member the axial load
      * on this page is the VERTICAL load and the height is the VERTICAL clear height: the engine resolves both onto the axis
      * and prints what the inclination did.
@@ -214,6 +221,16 @@ class ColumnViewModel @Inject constructor(
         calculate()
     }
 
+    fun updateEcpExposureClass(value: String) {
+        _uiState.update { it.copy(ecpExposureClass = value) }
+        calculate()
+    }
+
+    fun updateEcpDurabilityRow(value: String) {
+        _uiState.update { it.copy(ecpDurabilityRow = value) }
+        calculate()
+    }
+
     fun updateEndCondition(endCondition: String) {
         _uiState.update { it.copy(endCondition = endCondition) }
         calculate()
@@ -336,19 +353,39 @@ class ColumnViewModel @Inject constructor(
             try {
                 val engineCode = mapDesignCode(state.designCode)
                 // The engine's own automatic design gives As required for the applied loads; the bar fit is checked against it.
+                // The ECP cover inputs, when the page holds both choices. A blank choice is not a default: the engine
+                // keeps its constant, and the card prints the table and the row it read, so a constant is never shown
+                // as if a table produced it.
+                val ecpCoverInputs = if (engineCode == DesignCode.ECP) {
+                    val cls = state.ecpExposureClass.toIntOrNull()?.let {
+                        runCatching {
+                            com.civileg.app.domain.calculations.exposure.EcpExposureClass.of(it)
+                        }.getOrNull()
+                    }
+                    val row = com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.entries
+                        .firstOrNull { it.name == state.ecpDurabilityRow }
+                    if (cls != null && row != null) {
+                        com.civileg.app.domain.calculations.exposure.EcpColumnInputs(cls, fcuVal, row)
+                    } else {
+                        null
+                    }
+                } else {
+                    null
+                }
                 val auto = calculatorEngine.designColumn(
                     width = w, depth = d, pu = adjustedPu, mx = mxVal, my = myVal, fcu = fcuVal, fy = fyVal,
                     code = engineCode, isCircular = state.isCircular, connectedSlab = state.connectedSlab,
                     hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = dia,
                     autoOptimize = true, manualNumBars = null, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
-                    inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal
+                    inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
+                    ecpCover = ecpCoverInputs
                 )
                 val fitIn = com.civileg.app.domain.calculations.column.ColumnBarFit.Input(
                     code = if (engineCode == DesignCode.ECP) com.civileg.app.domain.calculations.column.ColumnBarFit.Code.ECP
                            else com.civileg.app.domain.calculations.column.ColumnBarFit.Code.SBC_ACI,
                     widthMm = w, depthMm = d, circular = state.isCircular,
-                    coverMm = com.civileg.app.domain.calculations.column.ColumnCover.mm(engineCode),
+                    coverMm = com.civileg.app.domain.calculations.column.ColumnCover.of(auto),
                     tieDiaMm = auto.stirrups.diameter.toDouble(),
                     asRequiredMm2 = auto.astRequiredMm2,
                     maxSteelMm2 = auto.maxReinforcementArea
@@ -403,7 +440,8 @@ class ColumnViewModel @Inject constructor(
                     hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = useDia,
                     autoOptimize = false, manualNumBars = useBars, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
-                    inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal
+                    inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
+                    ecpCover = ecpCoverInputs
                 )
                 
                 // Validate consistency & Dead Load (Axial logic)
@@ -473,7 +511,7 @@ class ColumnViewModel @Inject constructor(
     fun buildDxfDrawing(context: Context, part: Int = 0): com.civileg.app.utils.DxfDrawable? {
         if (_uiState.value.resultIsStale) return null
         val res = _uiState.value.result ?: return null
-        val cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(res.code)
+        val cover = com.civileg.app.domain.calculations.column.ColumnCover.of(res)
         val snap = _uiState.value.snapshot
         // An inclined member is drawn at its angle. The elevation comes from the design's own numbers through
         // InclinedColumnElevation and reaches every output through the same scene, so the sheet, the DXF and the PDF cannot
@@ -608,7 +646,7 @@ class ColumnViewModel @Inject constructor(
                         barDia = res.reinforcement.diameter.toDouble(),
                         tieDia = res.stirrups.diameter.toDouble(),
                         tieSpacing = res.stirrups.spacing,
-                        cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(res.code),
+                        cover = com.civileg.app.domain.calculations.column.ColumnCover.of(res),
                         isSpiral = isSpiralTies,
                         spiralPitch = if (isSpiralTies) res.stirrups.spacing else 0.0,
                         sectionType = if (snap.isCircular) "Circular" else "Rectangular"
