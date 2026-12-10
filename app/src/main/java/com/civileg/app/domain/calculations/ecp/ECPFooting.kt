@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
+import com.civileg.app.domain.entities.CodeProvisions
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
@@ -32,9 +33,8 @@ class ECPFooting : FootingDesign {
         private const val GAMMA_G = 1.4   // الحمل الميت
         private const val GAMMA_Q = 1.6   // الحمل الحي
         // حد ادنى نسبة التسليح في القواعد ECP 203-2025 البند 4-2-1-2-4-ح معادلة 4-9
-        // μmin = max(0.225√fcu/fy, 1.1/fy, floor) — floors: 0.25% mild (fy≤280), 0.15% fcu≤30 / 0.18% fcu≥40 high-grade (linear between)
-        fun minFootingSteelRatio(fcu: Double, fy: Double): Double =
-            maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, ECPBeam.muMinFloor(fcu, fy))
+        // μmin = max(0.225√fcu/fy, 1.1/fy, floor) — floors: 0.25% mild (fy<=240), 0.15% fcu<=30 / 0.18% fcu>=40 high-grade (linear between)
+        fun minFootingSteelRatio(fcu: Double, fy: Double): Double = CodeProvisions.ecpRhoMinEq49(fcu, fy)
 
         /**
          * The layout drawn for both directions: the direction whose governing requirement is larger. The short
