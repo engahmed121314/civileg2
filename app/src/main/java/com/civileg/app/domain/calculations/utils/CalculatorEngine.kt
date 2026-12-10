@@ -1349,13 +1349,23 @@ class CalculatorEngine @Inject constructor(
         // The words the rows and the calculation sheet use when the slenderness was not checked: which input is missing
         // and what it is for. One string, so the page cannot say it three ways. The row's state chip already reads
         // "DID NOT RUN", so the reason does not repeat that; it says what is missing and why it matters.
-        val slendernessRefusalReason: String? = if (!slendernessRefused) null else
-            slendernessMissingKeys.joinToString(" and ") {
+        // Bilingual, like the biaxial refusal: the reader reads Arabic first, and a sentence explaining why his
+        // column was not checked is no use to him in English alone.
+        val slendernessRefusalReason: String? = if (!slendernessRefused) null else {
+            val missingEn = slendernessMissingKeys.joinToString(" and ") {
                 if (it == ColumnSlendernessInputs.KEY_BRACING) "The bracing condition (braced / unbraced)"
                 else "The end condition (fixed / pinned at each end)"
-            } +
-                (if (slendernessMissingKeys.size > 1) " were not entered." else " was not entered.") +
-                " ECP 203-2025 6-4-5 needs both to form the effective length He, and He decides whether a second-order moment exists, so the slenderness of this column was not checked."
+            }
+            val missingAr = slendernessMissingKeys.joinToString(" و") {
+                if (it == ColumnSlendernessInputs.KEY_BRACING) "حالة التدعيم (مدعوم / غير مدعوم)"
+                else "حالة الطرفين (مثبت / مفصلي عند كل طرف)"
+            }
+            val many = slendernessMissingKeys.size > 1
+            missingEn + (if (many) " were not entered." else " was not entered.") +
+                " ECP 203-2025 6-4-5 needs both to form the effective length He, and He decides whether a second-order moment exists, so the slenderness of this column was not checked." +
+                " / " + missingAr + (if (many) " لم تُدخل." else " لم يُدخل.") +
+                " يحتاج البند 6-4-5 من الكود المصري 203-2025 إلى الاثنين لتكوين الطول الفعّال He، وHe يحدد وجود عزم من الرتبة الثانية، لذلك لم يتم فحص نحافة هذا العمود."
+        }
         val bracedAssumed = bracing != ColumnBracing.Unbraced
         // He from Eq 6-33 (braced) / 6-34 (unbraced), Ho the CLEAR height (6-4-5-1), alpha clamped to 1..10. A refused
         // slenderness does not form He at all: the length below is then only what the row would have used, the rows that
