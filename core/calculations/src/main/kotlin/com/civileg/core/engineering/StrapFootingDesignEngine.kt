@@ -110,6 +110,10 @@ object StrapFootingDesignEngine {
         /** Mats whose selected bars cannot be placed in the section's usable width at the code's clear spacing. The
          *  schedule and the priced quantity must not issue these bars. */
         val unbuildableMats: List<String> = emptyList(),
+
+        /** Required structural checks that failed, by name, apart from the bar spacing. An issue gate that looked only
+         *  at spacing would pass a design whose bearing or punching had failed. */
+        val blockingChecks: List<String> = emptyList(),
         /** False when a reaction was substituted for a geometry the equilibrium does not resolve: the bearing checks
          *  compare pressures nobody computed and are reported as not assessed. */
         val reactionsComputed: Boolean = true,
@@ -486,6 +490,16 @@ object StrapFootingDesignEngine {
             spacingIncomplete.isEmpty() && unbuildableMats.isEmpty()
         val shearOk = vs <= totalStrapShearCapacity
         val isSafe = bearingOk && punchingOk && flexureOk && shearOk
+        // The checks that are not the bar spacing, named so an issue gate cannot pass a design whose bearing, punching
+        // or strap shear failed just because the spacing check came out clean.
+        val blockingChecks = mutableListOf<String>()
+        if (!bearingOk) blockingChecks.add("Bearing pressure")
+        if (!punchingOk) blockingChecks.add("Punching shear")
+        if (!shearOk) blockingChecks.add("Strap beam shear")
+        if (!bar1.isSafe) blockingChecks.add("Footing 1 reinforcement")
+        if (!bar2.isSafe) blockingChecks.add("Footing 2 reinforcement")
+        if (depthTooSmall.isNotEmpty()) blockingChecks.add("Depth too small: " + depthTooSmall.joinToString(", "))
+        if (!reactionsComputed) blockingChecks.add("Reactions not computed")
 
         if (!bearingOk) warn("ضغط التربة يتجاوز المسموح — زد أبعاد القواعد.",
             "Soil pressure exceeds the allowable - increase the footing dimensions.")
@@ -528,6 +542,7 @@ object StrapFootingDesignEngine {
             warningsEn = warningsEn,
             spacingIncomplete = spacingIncomplete,
             unbuildableMats = unbuildableMats,
+            blockingChecks = blockingChecks,
             reactionsComputed = reactionsComputed,
             footing1ThicknessSatisfied = thickness1Satisfied,
             footing2ThicknessSatisfied = thickness2Satisfied,
