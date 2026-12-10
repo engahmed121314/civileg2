@@ -204,6 +204,26 @@ object DeflectionNote {
     )
 
     /**
+     * A prestressed member. The nonprestressed member clause (7.3.2, 8.3.2) does not govern a prestressed
+     * slab, and no print of the prestressed clause is held here, so this builder does not borrow the
+     * nonprestressed chain: it carries the one clause the page names and records the method gap.
+     */
+    fun notImplementedPrestressed(
+        code: DesignCode,
+        clause: String,
+        sentence: String,
+        site: String,
+        ar: String = ""
+    ): ServiceabilityNote = ServiceabilityNote(
+        text = sentence,
+        state = NoteState.NOT_CALCULATED,
+        clauses = listOfNotNull(clause.takeIf { it.isNotBlank() }),
+        gap = NoteGap.METHOD_NOT_IMPLEMENTED,
+        site = site,
+        textAr = ar
+    )
+
+    /**
      * The ECP 203-2025 exemption needs the user's answer that the building is ordinary, the loads uniform
      * and not heavy (item d) and that no element the slab carries can be damaged by deflection (item c).
      * One builder for it, because the two ECP entry points wrote the same sentence twice.
