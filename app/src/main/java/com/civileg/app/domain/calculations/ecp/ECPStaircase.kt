@@ -340,7 +340,8 @@ class ECPStaircase : StaircaseDesign {
                 d * 0.7
             }
             val astFlexure = if (fs > 0 && leverArm > 0) Mu / (fs * leverArm) else 0.0
-            minSteelArea = minSteelRatio * b * d
+            // 6-2-1-2-3 measures the ratio on Ac, the gross section b x h: the waist thickness, not d.
+            minSteelArea = minSteelRatio * b * waistThickness
             astRequired = max(astFlexure, minSteelArea)
             mainRebar = selectBars(astRequired)
             mainRebarArea = parseBarArea(mainRebar)
@@ -385,8 +386,10 @@ class ECPStaircase : StaircaseDesign {
         ))
 
         // Minimum main steel — §6-2-1-2-3 item 1:
-        // ratio ≥ 0.6/fy of the effective concrete area (b×d), and ≥ 0.25% for mild steel
-        // or 0.15% (fcu ≤ 30) / 0.18% (fcu ≥ 40) for high-strength steel, linear between.
+        // ratio ≥ 0.6/fy of مساحة القطاع الخرساني الفعلي, the actual concrete section area Ac = b×h, named in the
+        // clause on the 0.6/fy term and on every percentage floor. The clause never mentions an effective depth, and
+        // b×d is not a concrete area; measured on it the minimum came out low by d/h. And ≥ 0.25% for mild steel or
+        // 0.15% (fcu ≤ 30) / 0.18% (fcu ≥ 40) for high-strength steel, linear between.
         // Steel class follows the grade implied by fy: at or below EcpMinSteel.MILD_STEEL_MAX_FY (240, the plain-bar
         // grade) the 0.25 per cent floor applies; above it the high-strength floor by fcu. The sentence below reads
         // the same constant, so the sheet cannot name a floor the design did not use.
@@ -394,7 +397,7 @@ class ECPStaircase : StaircaseDesign {
             name = "Minimum main steel (§6-2-1-2-3)",
             value = mainRebarArea, limit = minSteelArea, unit = "mm²/m",
             isSafe = mainRebarArea >= minSteelArea,
-            description = "§6-2-1-2-3 item 1: ratio ≥ max(0.6/fy = ${"%.3f".format(0.6 / input.fy * 100)}%, floor ${"%.2f".format(EcpMinSteel.floorRatio(input.fcu, input.fy) * 100)}% (${if (input.fy <= EcpMinSteel.MILD_STEEL_MAX_FY) "mild steel" else "high-strength steel, by fcu"})) of b×d; required ${"%.0f".format(minSteelArea)} mm²/m, provided ${"%.0f".format(mainRebarArea)} mm²/m. Steel class taken from fy = ${"%.0f".format(input.fy)} MPa", direction = CheckDirection.MINIMUM
+            description = "§6-2-1-2-3 item 1: ratio ≥ max(0.6/fy = ${"%.3f".format(0.6 / input.fy * 100)}%, floor ${"%.2f".format(EcpMinSteel.floorRatio(input.fcu, input.fy) * 100)}% (${if (input.fy <= EcpMinSteel.MILD_STEEL_MAX_FY) "mild steel" else "high-strength steel, by fcu"})) of Ac = b×h = ${"%.0f".format(b)}×${"%.0f".format(waistThickness)} mm; required ${"%.0f".format(minSteelArea)} mm²/m, provided ${"%.0f".format(mainRebarArea)} mm²/m. Steel class taken from fy = ${"%.0f".format(input.fy)} MPa", direction = CheckDirection.MINIMUM
         ))
         val rho = mainRebarArea / (b * d)
 
@@ -692,7 +695,8 @@ class ECPStaircase : StaircaseDesign {
             require(d > 0.0) { "landing thickness ${"%.0f".format(thicknessMm)} mm leaves no effective depth" }
             k = mKnM * 1e6 / (fcu * b * d * d)
             val z = if (0.25 - k / kDivisor > 0) d * (0.5 + sqrt(0.25 - k / kDivisor)) else d * 0.7
-            ast = max(mKnM * 1e6 / (fs * z), minRatio * b * d)
+            // 6-2-1-2-3 on Ac = b x h, as on the flight: the landing thickness is the gross depth.
+            ast = max(mKnM * 1e6 / (fs * z), minRatio * b * thicknessMm)
             bars = selectBars(ast)
             val r = barDiameterOf(bars) / 2.0
             if (pass == 0 && r > radius) radius = r else break
@@ -737,8 +741,9 @@ class ECPStaircase : StaircaseDesign {
      * Clause 6-2-1-2-3 item 1: one-way slab main steel ratio not less
      * than 0.6/fy of the actual concrete area, and not less than 0.25% for mild steel, or
      * 0.15% (fcu <= 30 N/mm2) / 0.18% (fcu >= 40 N/mm2) for high-grade ribbed steel, with
-     * linear interpolation between. Steel class follows the grade implied by fy: <= 280 MPa
-     * is mild (240/350, 280/450); higher grades (360/520, 400/600, 500/650) are high-grade.
+     * linear interpolation between. Steel class follows the grade implied by fy: at or below
+     * EcpMinSteel.MILD_STEEL_MAX_FY (240, the plain-bar grade of clause 2-5-2-1) the mild floor applies, and
+     * 280/450 and above take the high-grade floor.
      * The rule lives in [EcpMinSteel] so the slab and stair engines share it.
      */
     private fun minMainSteelRatioSlab(fcu: Double, fy: Double): Double = EcpMinSteel.ratioSlab(fcu, fy)
