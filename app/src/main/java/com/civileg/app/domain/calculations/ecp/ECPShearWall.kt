@@ -16,8 +16,8 @@ import com.civileg.app.domain.entities.CheckDirection
  *  - ECP 203-2025 §4-2-2: Shear limit state
  *  - No ECP 201 text is held; the special and ordinary wall requirements are ECP 203-2025 6-8-3
  *  - Ties and confinement: 6-8-3-3-3 item (د) refers the concentrated end bars to the column-tie rule of
- *    6-8-2-3-2, whose item (ي) prints the s0 limits below; the grade branch the app applies is the app's
- *    own, not the column rule's
+ *    6-8-2-3-2, whose item (ي) prints the four s0 terms below; that item carries no steel grade, so no grade
+ *    branch is applied to this spacing
  *
  * Material safety factors: γc = 1.5, γs = 1.15
  *
@@ -240,6 +240,16 @@ class ECPShearWall : ShearWallDesign {
             codeNotes.add(String.format("Boundary element: %s", beType.displayName))
             beRebar?.let {
                 codeNotes.add(String.format("  BE rebar: %dΦ%d @ %d mm", it.bars, it.diameter, it.spacing))
+                // The row above is an upper bound on s0. Without the line below a reader sees a spacing and cannot
+                // tell which of the clause's four terms set it, or that the tie-diameter term was never applied.
+                val terms = tieSpacingTerms(input, it.diameter.toDouble())
+                val governing = terms.filter { t -> t.valueMm != null }.minByOrNull { t -> t.valueMm!! }!!
+                codeNotes.add(String.format(
+                    "  Tie spacing s0 (6-8-2-3-2): the least of 8 x the smallest longitudinal bar = %.0f mm, " +
+                        "24 x the tie bar diameter (not applied: no tie diameter is entered on this page), " +
+                        "half the smallest section dimension = %.0f mm, and 150 mm. Of those, %s governs, so " +
+                        "%.0f mm is an upper bound on s0.",
+                    terms[0].valueMm, terms[2].valueMm, governing.name, governing.valueMm))
             }
         }
 
@@ -796,20 +806,21 @@ class ECPShearWall : ShearWallDesign {
         if (entered) { beBarCount = bn!!; beBarDia = bd!! }
         val provAsBe = beBarCount * PI * beBarDia * beBarDia / 4
 
-        // Ties: 6-8-3-3-3 (d) is a pure referral. It states no tie spacing of its own: the concentrated
-        // vertical bars are tied with ties meeting 6-8-2-3-2, and the whole spacing rule lives in that
-        // clause, item (ي):
-        // s0 = min(bar-dia term, 24 x tie dia, half the smaller section dimension, 150 mm).
-        // The referred column rule gives the bar-dia term as 8 x the smallest bar dia, flat, with no
-        // grade condition. The 8 at 420 steel / 6 at 500 steel split is the beam clause's (6-8-2-3-1 e),
-        // not this one: the app applies it here as its own conservative choice, since a spacing tighter
-        // than the clause demands is always permitted. The 6 branch is the smaller, tighter spacing.
-        // The tie-diameter rule below is the app's: UNVERIFIED, listed in the patch notes.
-        // The 24 x tie-diameter term is in the clause and is not applied because the tie diameter is not an
-        // input: the value is an upper bound on s0.
-        val smallerDim = if (input.endZoneLength > 0) min(input.endZoneLength, bw) else bw
-        val barDiaTerm = if (input.fy > 420.0) 6.0 * beBarDia else 8.0 * beBarDia
-        val tieSpacing = minOf(barDiaTerm, smallerDim / 2.0, 150.0)
+        // Ties: 6-8-3-3-3 item (د) is a pure referral. It states no tie spacing of its own: the concentrated
+        // vertical bars are tied with ties meeting 6-8-2-3-2, whose item (ي) prints the whole rule, as the least
+        // of four terms - eight times the smallest longitudinal bar of the column, 24 times the tie bar diameter,
+        // half the smallest dimension of the column section, and 150 mm. The print puts no steel grade in that
+        // item, so this spacing does not branch on grade: the eight-times term applies at every grade. A
+        // six-times term at 500 steel belongs to the beam item 6-8-2-3-1, which is not the clause that governs
+        // these ties, and the app does not apply it here.
+        // The "column section" is the boundary element itself: its depth is the entered end-zone length and its
+        // width is the wall thickness, so the section term is half the smaller of the two. With no end-zone
+        // length entered only the thickness is known, and half of it is what that term can give.
+        // The 24 x tie-diameter term is printed and not applied: the tie bar diameter is not an input on this
+        // page, and a diameter the user did not enter may not be supplied. Leaving one term out of a least-of set
+        // can only raise the value, so the spacing returned is an upper bound on s0, and the note beside the row
+        // prints all four terms with the one that governed named.
+        val tieSpacing = tieSpacingS0(input, beBarDia)
 
         val rebarResult = RebarResult(
             bars = beBarCount,
@@ -821,6 +832,29 @@ class ECPShearWall : ShearWallDesign {
         )
         return Pair(BoundaryElementType.SPECIAL, rebarResult)
     }
+
+    /** One printed term of s0 (6-8-2-3-2 item (ي)): the clause's own words for it and its value in mm, or null
+     *  when the term cannot be computed from what the user entered. No value is supplied for a term the page has
+     *  no input for. */
+    internal data class TieSpacingTerm(val name: String, val valueMm: Double?)
+
+    /** The four s0 terms in the order item (ي) prints them. The "column section" is the boundary element: its
+     *  depth is the entered end-zone length and its width is the wall thickness. */
+    internal fun tieSpacingTerms(input: ShearWallInput, smallestBarDia: Double): List<TieSpacingTerm> {
+        val bw = input.wallThickness
+        val smallerDim = if (input.endZoneLength > 0) min(input.endZoneLength, bw) else bw
+        return listOf(
+            TieSpacingTerm("8 x the smallest longitudinal bar", 8.0 * smallestBarDia),
+            TieSpacingTerm("24 x the tie bar diameter", null),
+            TieSpacingTerm("half the smallest section dimension", smallerDim / 2.0),
+            TieSpacingTerm("150 mm", 150.0)
+        )
+    }
+
+    /** s0 as far as the entered inputs allow: the least of the terms that can be computed. The term that cannot be
+     *  computed can only reduce s0, so this is an upper bound on it. */
+    internal fun tieSpacingS0(input: ShearWallInput, smallestBarDia: Double): Double =
+        tieSpacingTerms(input, smallestBarDia).mapNotNull { t -> t.valueMm }.minOrNull()!!
 
     // ══════════════════════════════════════════════════════════════════
     // 5. COUPLING BEAM DESIGN
