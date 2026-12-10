@@ -30,7 +30,12 @@ data class ShearWallInput(
     val wallLength: Double = 4000.0,       // mm (total length)
     val wallThickness: Double = 300.0,    // mm
     val wallHeight: Double = 3000.0,      // mm (story height)
-    val numberOfStories: Int = 10,
+    /**
+     * Required, with no default. The storey count multiplies the quantities the page saves (the whole-wall steel and
+     * concrete), so a default here would turn a caller who forgot it into a wall ten times the size rather than a
+     * compile error. The page asks for it and refuses to design without it.
+     */
+    val numberOfStories: Int,
     val axialLoad: Double = 5000.0,       // kN (at base)
     val shearForce: Double = 800.0,       // kN (at base)
     val bendingMoment: Double = 3000.0,   // kN.m (at base)

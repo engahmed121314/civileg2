@@ -82,7 +82,7 @@ class ShearWallFlexureTest {
 
     @Test
     fun engineLayersAreSymmetric() {
-        val input = ShearWallInput(wallType = WallType.ORDINARY, wallLength = 4000.0, wallThickness = 300.0)
+        val input = ShearWallInput(wallType = WallType.ORDINARY, wallLength = 4000.0, wallThickness = 300.0, numberOfStories = 10)
         val xs = engine.layersFor(input).map { it.first }.sorted()
         for (i in xs.indices) assertEquals(4000.0 - xs[xs.size - 1 - i], xs[i], 1e-6)
         // 16 positions per curtain (see ShearWallLayoutTest), two curtains of 14 mm bars. Table 6-14's own rows give a
@@ -96,7 +96,7 @@ class ShearWallFlexureTest {
     @Test
     fun ductileFlexureIsNotAssessed() {
         for (ez in listOf(0.0, 600.0)) {
-            val r = engine.designWall(ShearWallInput(wallType = WallType.SPECIAL, wallLength = 4000.0, wallThickness = 300.0, endZoneLength = ez))
+            val r = engine.designWall(ShearWallInput(wallType = WallType.SPECIAL, wallLength = 4000.0, wallThickness = 300.0, endZoneLength = ez, numberOfStories = 10))
             assertTrue(r.unassessed.any { it.startsWith("Flexure") })
             assertTrue(r.safetyChecks.none { it.name.startsWith("Flexure") })
             assertTrue(r.neutralAxisDepth.isNaN())
@@ -105,7 +105,7 @@ class ShearWallFlexureTest {
 
     @Test
     fun ordinaryFlexureIsAssessed() {
-        val r = engine.designWall(ShearWallInput(wallType = WallType.ORDINARY, wallLength = 4000.0, wallThickness = 300.0))
+        val r = engine.designWall(ShearWallInput(wallType = WallType.ORDINARY, wallLength = 4000.0, wallThickness = 300.0, numberOfStories = 10))
         assertTrue(r.safetyChecks.any { it.name.startsWith("Flexure") })
         assertTrue(r.unassessed.none { it.startsWith("Flexure") })
     }
