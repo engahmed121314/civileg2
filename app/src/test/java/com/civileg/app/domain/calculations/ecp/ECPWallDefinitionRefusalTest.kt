@@ -9,7 +9,7 @@ import org.junit.Test
 /**
  * A member that is not a wall is refused before any design runs.
  *
- * ECP 203 6-5-1-1 item 1: a wall is a vertical plate member whose section's longer dimension
+ * ECP 203 6-5-1 item 1: a wall is a vertical plate member whose section's longer dimension
  * exceeds five times the smaller, and whose thickness is at least 120 mm. A 100 mm member is not a wall under
  * the clause this page implements, and designing it as one produced a steel ratio measured against a rule that
  * never applied to it.
@@ -35,7 +35,7 @@ class ECPWallDefinitionRefusalTest {
     @Test
     fun `a member under five times as long as it is thick is refused with the clause and both dimensions`() {
         val message = refusal(ShearWallInput(numberOfStories = 5, wallLength = 100.0, wallThickness = 160.0))
-        assertTrue("the clause is not named: $message", message.contains("Not a wall under 6-5-1-1"))
+        assertTrue("the clause is not named: $message", message.contains("Not a wall under 6-5-1 item 1"))
         assertTrue("the condition is not stated: $message",
             message.contains("the longer dimension of the section must exceed five times the smaller"))
         assertTrue("the two dimensions are not this member's: $message",
@@ -52,7 +52,7 @@ class ECPWallDefinitionRefusalTest {
         // 1500 / 300 = 5.0, and the clause says the longer dimension must be greater than five times the
         // smaller, so the boundary itself is refused.
         val message = refusal(ShearWallInput(numberOfStories = 5, wallLength = 1500.0, wallThickness = 300.0))
-        assertTrue(message, message.contains("Not a wall under 6-5-1-1"))
+        assertTrue(message, message.contains("Not a wall under 6-5-1 item 1"))
     }
 
     @Test
