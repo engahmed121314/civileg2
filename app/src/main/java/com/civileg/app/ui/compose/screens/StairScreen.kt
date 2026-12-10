@@ -639,28 +639,31 @@ fun StairScreen(
                     // A schedule that is not shown says why. Two states, and they are different: the takeoff refused
                     // (it throws, and the card prints the reason), or the saved result carries no fabrication schedule
                     // at all because it was issued before the sheet's cut geometry existed.
-                    val stairBbs = remember(res) {
-                        runCatching {
-                            BbsGenerator.generateStairBbs(
-                                mark = "ST1",
-                                result = res,
-                                stairWidthMm = res.stairWidthMm,
-                                stepBarDiaMm = stepDia.toDoubleOrNull() ?: 0.0,
-                                stepBarSpacingMm = stepSp.toDoubleOrNull() ?: 0.0,
-                                cageDiaMm = cageDia.toDoubleOrNull() ?: 0.0,
-                                cageSpacingMm = cageSp.toDoubleOrNull() ?: 0.0,
-                                cageHeightMm = cageH.toDoubleOrNull() ?: 0.0,
-                                cageLengthMm = cageL.toDoubleOrNull() ?: 0.0
-                            )
-                        }
+                    // This block is a LazyListScope: remember() and stringResource() are only in scope inside the
+                    // item, so the takeoff is computed here and the three states are rendered in one item. The rows
+                    // are still read below by the BOQ.
+                    val stairBbs = runCatching {
+                        BbsGenerator.generateStairBbs(
+                            mark = "ST1",
+                            result = res,
+                            stairWidthMm = res.stairWidthMm,
+                            stepBarDiaMm = stepDia.toDoubleOrNull() ?: 0.0,
+                            stepBarSpacingMm = stepSp.toDoubleOrNull() ?: 0.0,
+                            cageDiaMm = cageDia.toDoubleOrNull() ?: 0.0,
+                            cageSpacingMm = cageSp.toDoubleOrNull() ?: 0.0,
+                            cageHeightMm = cageH.toDoubleOrNull() ?: 0.0,
+                            cageLengthMm = cageL.toDoubleOrNull() ?: 0.0
+                        )
                     }
                     val bbsEntries = stairBbs.getOrNull().orEmpty()
-                    if (bbsEntries.isNotEmpty() && res.analysisStatus != com.civileg.app.domain.calculations.base.StairAnalysisStatus.UNSUPPORTED_CASE) {
-                        item { BbsTableCard(bbsEntries, title = stringResource(R.string.st_bbs_title)) }
-                    } else if (stairBbs.exceptionOrNull() != null) {
-                        item { BbsNotIssuedCard("ST1", stairBbs.exceptionOrNull()) }
-                    } else if (res.quantityReview?.fabricationScheduleAvailable == false) {
-                        item { BbsNotIssuedCard("ST1", stringResource(R.string.bbs_stair_withheld)) }
+                    item {
+                        if (bbsEntries.isNotEmpty() && res.analysisStatus != com.civileg.app.domain.calculations.base.StairAnalysisStatus.UNSUPPORTED_CASE) {
+                            BbsTableCard(bbsEntries, title = stringResource(R.string.st_bbs_title))
+                        } else if (stairBbs.exceptionOrNull() != null) {
+                            BbsNotIssuedCard("ST1", stairBbs.exceptionOrNull())
+                        } else if (res.quantityReview?.fabricationScheduleAvailable == false) {
+                            BbsNotIssuedCard("ST1", stringResource(R.string.bbs_stair_withheld))
+                        }
                     }
 
                     val boqRows = runCatching {

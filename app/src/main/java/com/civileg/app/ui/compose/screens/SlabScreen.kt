@@ -583,25 +583,25 @@ fun SlabScreen(
                             }
                         }
                     }
-                    // A refused takeoff is a sentence on the page, not a table that quietly does not appear.
-                    val slabBbs = remember(res) {
-                        runCatching {
-                            BbsGenerator.generateSlabBbs(
-                                mark = "S1",
-                                result = res,
-                                lxMm = (sol.lx) * 1000.0,
-                                lyMm = (sol.ly) * 1000.0,
-                                // The cover the engine designed d with; 25 mm only when the result carries none.
-                                coverMm = res.coverMm.takeIf { it > 0.0 } ?: 25.0,
-                                lapContext = solLapContext,
-                                crank = solCrank
-                            )
-                        }
+                    // A refused takeoff is a sentence on the page, not a table that quietly does not appear. The
+                    // takeoff is computed here and the table or the card is one item: this block is a LazyListScope,
+                    // so remember() and stringResource() are only in scope inside the item.
+                    val slabBbs = runCatching {
+                        BbsGenerator.generateSlabBbs(
+                            mark = "S1",
+                            result = res,
+                            lxMm = (sol.lx) * 1000.0,
+                            lyMm = (sol.ly) * 1000.0,
+                            // The cover the engine designed d with; 25 mm only when the result carries none.
+                            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 25.0,
+                            lapContext = solLapContext,
+                            crank = solCrank
+                        )
                     }
                     val bbsEntries = slabBbs.getOrNull().orEmpty()
-                    if (bbsEntries.isNotEmpty()) {
-                        item { BbsTableCard(bbsEntries, title = stringResource(R.string.slab_bbs_title)) }
-                        item {
+                    item {
+                        if (bbsEntries.isNotEmpty()) {
+                            BbsTableCard(bbsEntries, title = stringResource(R.string.slab_bbs_title))
                             AppText(
                                 BbsGenerator.slabBbsWithheld(
                                     lapsApplied = solLapContext != null,
@@ -615,9 +615,9 @@ fun SlabScreen(
                                 ).joinToString("; "),
                                 fontSize = AppFontSize.Small, color = Color(0xFFF57C00)
                             )
+                        } else if (slabBbs.exceptionOrNull() != null) {
+                            BbsNotIssuedCard("S1", slabBbs.exceptionOrNull())
                         }
-                    } else if (slabBbs.exceptionOrNull() != null) {
-                        item { BbsNotIssuedCard("S1", slabBbs.exceptionOrNull()) }
                     }
 
                     val boqRows = runCatching {

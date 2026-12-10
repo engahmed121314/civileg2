@@ -328,19 +328,21 @@ fun StrapFootingScreen(
                 if (res.calculationSteps.isNotEmpty()) {
                     item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.strap_steps_title)) }
 
-                    // A refused takeoff is a sentence on the page, not a table that quietly does not appear.
-                    val strapBbs = remember(res) {
-                        runCatching {
-                            BbsGenerator.generateStrapFootingBbs(
-                                "SF1", res, (distance.toDoubleOrNull() ?: 5.0) * 1000.0
-                            )
-                        }
+                    // A refused takeoff is a sentence on the page, not a table that quietly does not appear. The
+                    // takeoff is computed here and the table or the card is one item: this block is a LazyListScope,
+                    // so remember() and stringResource() are only in scope inside the item.
+                    val strapBbs = runCatching {
+                        BbsGenerator.generateStrapFootingBbs(
+                            "SF1", res, (distance.toDoubleOrNull() ?: 5.0) * 1000.0
+                        )
                     }
                     val bbsEntries = strapBbs.getOrNull().orEmpty()
-                    if (bbsEntries.isNotEmpty()) {
-                        item { BbsTableCard(bbsEntries, title = stringResource(R.string.strap_bbs_title)) }
-                    } else if (strapBbs.exceptionOrNull() != null) {
-                        item { BbsNotIssuedCard("SF1", strapBbs.exceptionOrNull()) }
+                    item {
+                        if (bbsEntries.isNotEmpty()) {
+                            BbsTableCard(bbsEntries, title = stringResource(R.string.strap_bbs_title))
+                        } else if (strapBbs.exceptionOrNull() != null) {
+                            BbsNotIssuedCard("SF1", strapBbs.exceptionOrNull())
+                        }
                     }
 
                     val boqRows = runCatching {

@@ -439,32 +439,32 @@ item {
                         // A refused takeoff is a sentence on the page. A code this schedule does not cover is not a
                         // refusal - the generator says so by returning no rows and the note below already says why -
                         // so only an exception becomes the card.
-                        val flatSlabBbs = remember(res, designCode) {
-                            runCatching {
-                                BbsGenerator.generateFlatSlabBbs(
-                                    mark = "FS1",
-                                    result = res,
-                                    lxMm = (lx.toDoubleOrNull() ?: 6.0) * 1000.0,
-                                    lyMm = (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
-                                    columnWidthMm = columnWidth.toDoubleOrNull() ?: 400.0,
-                                    columnDepthMm = columnDepth.toDoubleOrNull() ?: 400.0,
-                                    hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0,
-                                    sourceSupported = designCode == "ECP",
-                                    lapContext = slabLapContext
-                                )
-                            }
+                        // This block is a LazyListScope: remember() and stringResource() are only in scope inside
+                        // an item, so the takeoff is computed here and the states render in one item below.
+                        val flatSlabBbs = runCatching {
+                            BbsGenerator.generateFlatSlabBbs(
+                                mark = "FS1",
+                                result = res,
+                                lxMm = (lx.toDoubleOrNull() ?: 6.0) * 1000.0,
+                                lyMm = (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
+                                columnWidthMm = columnWidth.toDoubleOrNull() ?: 400.0,
+                                columnDepthMm = columnDepth.toDoubleOrNull() ?: 400.0,
+                                hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0,
+                                sourceSupported = designCode == "ECP",
+                                lapContext = slabLapContext
+                            )
                         }
                         val bbsEntries = flatSlabBbs.getOrNull().orEmpty()
-                        if (designCode != "ECP") item {
-                            AppText(stringResource(R.string.fs_bbs_not_issued, BbsGenerator.flatSlabBbsWithheld(false, true, false).joinToString("; ")),
-                                fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
-                        }
-                        if (bbsEntries.isEmpty() && designCode == "ECP" && flatSlabBbs.exceptionOrNull() != null) {
-                            item { BbsNotIssuedCard("FS1", flatSlabBbs.exceptionOrNull()) }
-                        }
-                        if (bbsEntries.isNotEmpty()) {
-                            item { BbsTableCard(bbsEntries, title = stringResource(R.string.fs_bbs_title)) }
-                            item {
+                        item {
+                            if (designCode != "ECP") {
+                                AppText(stringResource(R.string.fs_bbs_not_issued, BbsGenerator.flatSlabBbsWithheld(false, true, false).joinToString("; ")),
+                                    fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
+                            }
+                            if (bbsEntries.isEmpty() && designCode == "ECP" && flatSlabBbs.exceptionOrNull() != null) {
+                                BbsNotIssuedCard("FS1", flatSlabBbs.exceptionOrNull())
+                            }
+                            if (bbsEntries.isNotEmpty()) {
+                                BbsTableCard(bbsEntries, title = stringResource(R.string.fs_bbs_title))
                                 val withheld = BbsGenerator.flatSlabBbsWithheld(
                                     hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0, columnKnown = true,
                                     lapsApplied = slabLapContext != null)

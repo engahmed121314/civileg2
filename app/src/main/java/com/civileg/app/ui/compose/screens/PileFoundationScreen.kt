@@ -684,13 +684,17 @@ fun PileFoundationScreen(
                     item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.pile_calc_steps_title)) }
 
                     // A refused takeoff is a sentence on the page, not a table that quietly does not appear: the
-                    // generator's own reason names the field that stopped it.
-                    val pileBbs = remember(res) { runCatching { BbsGenerator.generatePileBbs("PG1", res) } }
+                    // generator's own reason names the field that stopped it. The takeoff is computed here and the
+                    // table or the card is one item: this block is a LazyListScope, so remember() and stringResource()
+                    // are only in scope inside the item.
+                    val pileBbs = runCatching { BbsGenerator.generatePileBbs("PG1", res) }
                     val bbsEntries = pileBbs.getOrNull().orEmpty()
-                    if (bbsEntries.isNotEmpty()) {
-                        item { BbsTableCard(bbsEntries, title = stringResource(R.string.pile_bbs_title)) }
-                    } else if (pileBbs.exceptionOrNull() != null) {
-                        item { BbsNotIssuedCard("PG1", pileBbs.exceptionOrNull()) }
+                    item {
+                        if (bbsEntries.isNotEmpty()) {
+                            BbsTableCard(bbsEntries, title = stringResource(R.string.pile_bbs_title))
+                        } else if (pileBbs.exceptionOrNull() != null) {
+                            BbsNotIssuedCard("PG1", pileBbs.exceptionOrNull())
+                        }
                     }
 
                     val boqRows = runCatching {
