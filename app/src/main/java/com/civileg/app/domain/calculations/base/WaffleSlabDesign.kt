@@ -114,7 +114,11 @@ interface WaffleSlabDesign {
         /** True when [utilizationRatio] is not a real demand over resistance (a not-assessed 0.0 or a non-finite value): a display must not print it as a percentage. The ratio value itself is unchanged. */
         val utilizationIsFailureMarker: Boolean = false,
         /** Set when the page refuses the case because the missing piece would make the number invalid. */
-        val refusalReason: String? = null
+        val refusalReason: String? = null,
+        /** Self weight the engine added per m2 of plan, kN/m2: the full solid depth at 25 kN/m3. Null when the panel was not designed. */
+        val ownWeightKnM2: Double? = null,
+        /** The unfactored total dead load the design is built on: the entered superimposed load plus [ownWeightKnM2], kN/m2. Null when the panel was not designed. */
+        val totalDeadLoadKnM2: Double? = null
     ) {
         val hasFailedChecks: Boolean get() = safetyChecks.any { !it.passed && !it.informational }
         /** Persisted by DesignRepository.saveWaffleSlabDesign inputData.assessment. */
@@ -161,11 +165,7 @@ interface WaffleSlabDesign {
         /** Mu at the designed section, kN.m. NaN when the rib was not designed. */
         val momentKnM: Double = Double.NaN,
         /** Single-reinforcement ceiling of Eq 4-4 at the designed depth, kN.m. NaN when the code gives no ceiling. */
-        val momentLimitKnM: Double = Double.NaN,
-        /** Self weight the engine added per m2 of plan, kN/m2: the full solid depth at 25 kN/m3. Null when the panel was not designed. */
-        val ownWeightKnM2: Double? = null,
-        /** The unfactored total dead load the design is built on: the entered superimposed load plus [ownWeightKnM2], kN/m2. Null when the panel was not designed. */
-        val totalDeadLoadKnM2: Double? = null
+        val momentLimitKnM: Double = Double.NaN
     ) : UtilizationBearing
 
     data class SolidHeadDesignResult(
