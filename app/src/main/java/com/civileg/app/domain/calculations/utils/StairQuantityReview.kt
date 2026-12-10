@@ -37,10 +37,11 @@ object StairQuantityReviewer {
         "Bar count closes both covered edge lines with actual spacing no greater than the design spacing"
     )
 
-    /** What the page states when the schedule is issued: its rows are the bar shapes the sheet draws. */
+    /** What the page states when the schedule is issued: the quantity is that schedule's total, so the
+     *  qualifications name what the schedule itself leaves out and nothing else. */
     private val scheduleQualifications = listOf(
         "Cutting lengths and weights follow the bar shapes on this sheet; hooks and bends per SBC 304-CR Tables 25.3.1 and 25.3.2, and the fabricator confirms the bend allowances. Table 25.3.1 carries the standard hook geometry and minimum inside bend diameter for the bars; Table 25.3.2 carries the same for stirrups, ties and hoops",
-        "Stock-length lap splices are not scheduled",
+        "Excluded from the quantity: lap splices, stock-length splices, and anchorage beyond the lengths the scheduled shapes carry",
         "Bar count closes both covered edge lines with actual spacing no greater than the design spacing"
     )
 

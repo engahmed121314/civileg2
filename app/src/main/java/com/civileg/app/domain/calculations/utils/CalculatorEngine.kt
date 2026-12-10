@@ -3584,7 +3584,7 @@ class CalculatorEngine @Inject constructor(
                 quantityReview = quantityReview,
                 documentaryBasisLabel = ref,
                 qualificationNotes = (if (stepCantilever) listOf(
-                    "Net bar lengths only: the anchorage into the wall or spine, hooks, laps and the wall or spine itself are not quantified"
+                    "The anchorage into the wall or spine is the length the scheduled bar carries; lap splices, stock-length splices and the wall or spine itself are not quantified"
                 ) else quantityReview.qualifications) +
                     result.codeNotes.filterNot { Regex("(?:ECP|ACI|SBC)[^;]*20(?:19|21|24|25)").containsMatchIn(it) } +
                     "Legacy edition-specific citations omitted, not verified against supplied reference" +
@@ -3594,7 +3594,18 @@ class CalculatorEngine @Inject constructor(
                         "smallest 10 mm multiple meeting the deemed-to-satisfy span/thickness table (${if (code == DesignCode.ECP) "ECP 203-2020 Table 4-10, solid slab, " + (if (stepCantilever) "cantilever" else "simply supported") else "ACI 318M-14 / SBC 304-CR-18 Table 7.3.1.1, simply supported"}; slab analogy, preliminary), " +
                         "not below the lane minimum ${"%.0f".format(laneMinWaistMm)} mm, which is a practical assumption and not a code check") +
                     if (stepCantilever) listOf("Cantilever steps: the main steel is at the top face of each step, running across the stair width; the distribution bars run along the flight on top of it") else emptyList()
-            )
+            ).let { built ->
+                // The steel quantity is the bar schedule's total for this stair, not the net flight bars.
+                // The page designs the support top steel (Eq 6-2 plus the top-mesh floor) and, for a
+                // dog-leg with its landing inputs, the landing steel; the schedule bills both, so a
+                // quantity that counted only the net flight segments was short of the drawing. A schedule
+                // that is withheld returns no rows, and then the net figure above is what is left, which
+                // is exactly what the withheld qualification says.
+                val scheduledKg = runCatching {
+                    BbsGenerator.generateStairBbs("ST1", built, stairWidthMm).sumOf { it.totalWeightKg }
+                }.getOrNull()?.takeIf { it > 0.0 }
+                if (scheduledKg != null) built.copy(steelWeight = scheduledKg) else built
+            }
         } catch (e: Exception) {
             // ADR-010: لا تُرجع isSafe=true عند الفشل — loud failure, no silent safe
             StairResult(type = type, thickness = 150.0, reinforcement = ReinforcementBar(), distributionReinforcement = ReinforcementBar(), isSafe = false, concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0, code = code, riser = riser, tread = tread, stairWidthMm = stairWidthMm, calculationFailed = true,

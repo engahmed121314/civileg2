@@ -351,6 +351,12 @@ class StairViewModel @Inject constructor(
                         "Landing thickness" to (currentResult.landingThicknessMm?.let { "$it mm" } ?: "Not declared"),
                         "Design Code" to codeName
                     )
+                    // One schedule, one number: the rows the report prints are summed once here, and both
+                    // the results row and the BOQ row read that sum.
+                    val stairBbs = BbsGenerator.generateStairBbs("ST1", currentResult, currentResult.stairWidthMm,
+                        stepBarDiaMm = stepBarDiaMm ?: 0.0, stepBarSpacingMm = stepBarSpacingMm ?: 0.0, cageDiaMm = cageDiaMm ?: 0.0,
+                        cageSpacingMm = cageSpacingMm ?: 0.0, cageHeightMm = cageHeightMm ?: 0.0, cageLengthMm = cageLengthMm ?: 0.0)
+                    val stairScheduledKg = stairBbs.sumOf { it.totalWeightKg }
                     val resultsMap = mapOf(
                         "Analysis status" to when (currentResult.analysisStatus) {
                             StairAnalysisStatus.CASE_MODEL_IMPLEMENTED ->
@@ -367,13 +373,21 @@ class StairViewModel @Inject constructor(
                             "COMPLETE: every check this page runs passed and nothing was left out"
                         else "INCOMPLETE: a check did not pass, or part of the design was not produced",
                         "Qualification notes" to currentResult.qualificationNotes.joinToString("; "),
-                        "Top / landing steel" to "Not designed",
+                        // The designed string and the numbers behind it: the same bar the check row assesses,
+                        // with the provided and required areas it assesses it against.
+                        "Top steel at supports" to (currentResult.flightTopRebar.ifBlank { "Not designed by this code" } +
+                            (currentResult.safetyChecks.firstOrNull { it.name.contains("Support top steel") }?.let {
+                                " (provided ${String.format("%.0f", it.value)} / required ${String.format("%.0f", it.limit)} mm²/m)"
+                            } ?: "")),
+                        "Landing steel" to currentResult.landingRebar.ifBlank {
+                            "Not designed: no landing slab on this flight, or its length, width and thickness were not all entered"
+                        },
                         "Moment Mu" to "${String.format("%.2f", currentResult.mu)} kN.m",
                         "Main Reinforcement" to currentResult.reinforcement.barString,
                         "Distribution" to currentResult.distributionReinforcement.barString,
                         "Concrete Volume" to "${String.format("%.3f", currentResult.concreteVolume)} m³",
-                        "Steel Weight (${com.civileg.app.domain.calculations.base.StairSteelBasis.NOTE})" to "${String.format("%.1f", currentResult.steelWeight)} kg",
-                        "Quantity qualification" to "Final steel/BBS unavailable: excludes anchorage, bends, laps, top and landing steel",
+                        "Steel Weight (${com.civileg.app.domain.calculations.base.StairSteelBasis.NOTE})" to "${String.format("%.1f", stairScheduledKg)} kg",
+                        "Quantity qualification" to "Excludes lap splices, stock-length splices, and anchorage beyond the lengths the scheduled shapes carry",
                         "Flexure check ratio (${currentResult.flexureRatioBasis.ifEmpty { "n/a" }}; one check, not an overall utilization)" to (currentResult.flexureRatio?.let { "${String.format("%.0f", it * 100)}%" } ?: "Unavailable (no assessed flexure row)")
                     )
                     val safetyChecks = currentResult.safetyChecks.map { chk ->
@@ -384,12 +398,6 @@ class StairViewModel @Inject constructor(
                             direction = chk.direction
                         )
                     }
-
-                    // One schedule, used twice: the report prints these entries and the BOQ row names
-                    // their total, so the two cannot disagree about what the schedule weighs.
-                    val stairBbs = BbsGenerator.generateStairBbs("ST1", currentResult, currentResult.stairWidthMm,
-                        stepBarDiaMm = stepBarDiaMm ?: 0.0, stepBarSpacingMm = stepBarSpacingMm ?: 0.0, cageDiaMm = cageDiaMm ?: 0.0,
-                        cageSpacingMm = cageSpacingMm ?: 0.0, cageHeightMm = cageHeightMm ?: 0.0, cageLengthMm = cageLengthMm ?: 0.0)
 
                     // Professional English PDF Report — English only, no Arabic encoding issues
                     val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(

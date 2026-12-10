@@ -135,7 +135,10 @@ class StairContractTest {
         assertNull(q.finalSteelKg)
         // The schedule is issued with the sheet's own bar shapes; one final steel figure is still not produced.
         assertTrue(q.fabricationScheduleAvailable)
-        assertEquals(q.main.totalNetWeightKg + q.distribution.totalNetWeightKg, r.steelWeight, 1e-8)
+        // The engine's steel figure is the schedule's total, not the net flight segments: the schedule bills
+        // the designed support top steel, so a net figure was short of what the drawing shows.
+        assertEquals(BbsGenerator.generateStairBbs("ST1", r, r.stairWidthMm).sumOf { it.totalWeightKg }, r.steelWeight, 1e-8)
+        assertTrue(r.steelWeight > q.main.totalNetWeightKg + q.distribution.totalNetWeightKg)
         assertTrue(q.distribution.totalNetWeightKg > 1.0)
         assertEquals(StairFlightGeometry.from(r.span, r.riser, r.tread).let {
             kotlin.math.sqrt(it.runMm * it.runMm + it.riseMm * it.riseMm)
@@ -225,16 +228,25 @@ class StairContractTest {
         // Shape 3 is straight across the width, no hooks.
         val row3 = rows.first { it.barMark == "03" }
         assertEquals(r.stairWidthMm - 2 * 25.0, row3.totalLengthPerBar, 0.05)
-        // The quantity row stays the net flight figure, which is not the schedule total.
+        // The quantity is the schedule's total, not the net flight segments: the same rows the report prints.
+        // Pinned to those rows and to the marks they carry, so a change that moves the quantity and the rows
+        // together still fails here, and pinned above the net figure the row used to bill.
         val steel = BoqEstimator.stairRows(r, r.stairWidthMm / 1000.0, "ST1")[1]
+        val scheduledKg = rows.sumOf { it.totalWeightKg }
         // Three claims, not one: what the quantity is, what it leaves out, and how it relates to the schedule
         // in the same report. The third is the one that flipped - a schedule is now issued, it counts cut
         // lengths, and it is larger for that reason - so pinning only the first sentence would leave the
         // reversal unguarded and the denial could come back with no test to notice.
-        assertTrue(steel.description.contains("net flight bars over the net flight length"))
-        assertTrue(steel.description.contains("no hooks, bends, laps, top or landing steel"))
-        assertTrue(steel.description.contains("counts cut lengths"))
-        assertEquals(r.quantityReview!!.netFlightSteelKg, steel.quantity, 1e-8)
+        assertEquals(scheduledKg, steel.quantity, 1e-8)
+        assertTrue("the quantity bills more than the net flight segments",
+            steel.quantity > r.quantityReview!!.netFlightSteelKg)
+        // The marks the total carries, by number: the flight's own rows and the designed support top steel.
+        assertEquals(listOf("01", "02", "03"), rows.map { it.barMark })
+        // The description names what is outside the number and stops there: it does not explain the size of a gap.
+        assertTrue(steel.description.contains("the bar schedule's total for this stair"))
+        assertTrue(steel.description.contains("Excluded: lap splices, stock-length splices"))
+        assertTrue(steel.description.contains("anchorage beyond the lengths those shapes carry"))
+        assertFalse(steel.description.contains("the difference of"))
     }
 
     /**
@@ -248,14 +260,18 @@ class StairContractTest {
         val arNote = Regex("name=\"stair_steel_basis\"[^>]*>([^<]*)<")
             .find(res("main/res/values-ar/strings.xml").readText())!!.groupValues[1]
         for (phrase in listOf(
-            "net flight bars over the net flight length",
-            "no hooks, bends, laps, top or landing steel",
-            "counts cut lengths"
+            "total for this stair",
+            "Excluded: lap splices, stock-length splices",
+            "anchorage beyond the lengths those shapes carry"
         )) assertTrue("values/strings.xml stair_steel_basis lost: $phrase", enNote.contains(phrase))
+        // The apostrophe in "schedule's" is escaped for AAPT. A bare one fails the resource compile, which
+        // costs a CI slot to discover; this pins the escape so it cannot come back unescaped.
+        assertTrue("values/strings.xml stair_steel_basis lost its escaped apostrophe",
+            enNote.contains("schedule\\'s total for this stair"))
         for (phrase in listOf(
-            "حديد الدرجة الصافي بطول الميل الصافي",
-            "بدون خطافات أو انحناءات أو أوصال أو حديد علوي أو حديد البسطة",
-            "يحسب الأطوال المقطوعة"
+            "إجمالي جدول تسليح هذه الدرجة",
+            "غير مشمول: أوصال التراكب، وأوصال أطوال التوريد",
+            "التماسك الزائد عن الأطوال التي تحملها هذه الأشكال"
         )) assertTrue("values-ar/strings.xml stair_steel_basis lost: $phrase", arNote.contains(phrase))
     }
 
