@@ -2678,6 +2678,7 @@
     <string name="column_end_pinned_pinned">مفصلي - مفصلي</string>
     <string name="column_slenderness_alpha_note">α من معادلة 6-35: 1 للطرف المثبت، 10 للمفصلي. الطول الفعال من معادلات 6-33 / 6-34 في EcpColumnRules.</string>
     <string name="column_slenderness_not_assessed">غير محسوب</string>
+    <string name="common_not_assessed">غير محسوب</string>
     <string name="column_slenderness_missing_prefix">غير محسوب: </string>
     <string name="column_slenderness_missing_suffix"> لم يُدخل.</string>
     <string name="column_slenderness_missing_join"> و</string>

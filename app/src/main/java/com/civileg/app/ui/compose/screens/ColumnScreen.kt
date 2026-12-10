@@ -852,7 +852,13 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
             
             ResultDataRow(stringResource(R.string.column_applied_pu), "${String.format("%.1f", result.appliedAxial)} kN")
-            ResultDataRow(stringResource(R.string.column_axial_capacity), result.axialCapacityLabel)
+            // The not-assessed state comes from a resource, in the user's language: a domain string carrying English on an
+            // Arabic page reads as a bug, and as a different state from the Arabic row above it that says the same thing.
+            ResultDataRow(
+                stringResource(R.string.column_axial_capacity),
+                if (result.axialAssessed) result.axialCapacityLabel
+                else stringResource(R.string.common_not_assessed)
+            )
             if (!result.slendernessAssessed) {
                 // Not assessed is a state of its own: printing a lambda and a "short" tag from a result that was never
                 // checked is the failure this row exists to prevent. The sentence is built from string resources, so it
