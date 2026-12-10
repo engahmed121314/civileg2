@@ -310,6 +310,18 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
+    /** Whether the methodology section prints at all. A section that prints nothing must not spend a section number: the
+     *  raft report runs no default steps, and taking a number for a section it never writes is what made its sheet read
+     *  1 then 3, which looks like a page that lost a section. */
+    internal fun printsMethodologySection(
+        steps: List<CalculationStep>,
+        notes: List<String>,
+        allowDefaultSteps: Boolean,
+        reportType: ReportType,
+        designCode: String
+    ): Boolean = steps.isNotEmpty() || notes.isNotEmpty() ||
+        (steps.isEmpty() && allowDefaultSteps && getDefaultCalculationSteps(reportType, designCode).isNotEmpty())
+
     private fun addCalculationMethodology(document: Document, designCode: String,
                                           reportType: ReportType,
                                           steps: List<CalculationStep>,
@@ -317,12 +329,16 @@ object ProfessionalEnglishPdfReporter {
                                           /** Steps an engine wrote as text lines. Printed as text: splitting a line into a
                                            *  formula and a value would be a guess about which half is which. */
                                           notes: List<String> = emptyList(),
-                                          heading: String = "2. Calculation Methodology & Verification") {
+                                          heading: String = "Calculation Methodology & Verification",
+                                          /** When given, the section takes its number here, after the early return: a section that
+                                           *  prints nothing must not spend a number, or the sheet runs 1 then 3 and reads as a page
+                                           *  that lost a section. */
+                                          sections: SectionCounter? = null) {
         // A report whose engine ran none of the default steps gets no methodology section at all,
         // rather than an empty heading or a list of steps that were never executed.
+        if (!printsMethodologySection(steps, notes, allowDefaultSteps, reportType, designCode)) return
         val defaults = if (steps.isEmpty() && allowDefaultSteps) getDefaultCalculationSteps(reportType, designCode) else emptyList()
-        if (steps.isEmpty() && notes.isEmpty() && defaults.isEmpty()) return
-        document.add(sectionTitle(heading))
+        document.add(sectionTitle(sections?.label(heading) ?: heading))
         document.add(separator())
         document.add(Paragraph().add(text("Applicable design basis: $designCode", createPdfFont(), 10f, SECONDARY)))
         document.add(emptyLine())
@@ -1081,7 +1097,7 @@ object ProfessionalEnglishPdfReporter {
             } else {
                 addCalculationMethodology(document, designCode, reportType, calculationSteps,
                     defaultCalculationSteps, calculationNotes,
-                    sections.label("Calculation Methodology & Verification"))
+                    "Calculation Methodology & Verification", sections)
             }
 
             // Results

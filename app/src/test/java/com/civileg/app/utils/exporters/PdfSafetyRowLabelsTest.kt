@@ -3,6 +3,7 @@ package com.civileg.app.utils.exporters
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.SafetyCheck
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -44,6 +45,39 @@ class PdfSafetyRowLabelsTest {
                 "5. Bar Bending Schedule"
             ),
             printed
+        )
+    }
+
+    @Test fun aReportThatPrintsNoMethodologyTakesNoNumberForIt() {
+        // The raft report runs no default steps (defaultCalculationSteps = false) and carries no step lines, so it prints
+        // no methodology section. It used to take number 2 for that section anyway, and its sheet ran 1 then 3.
+        assertFalse(
+            "a report with no steps, no notes and no default steps prints no methodology",
+            ProfessionalEnglishPdfReporter.printsMethodologySection(
+                emptyList(), emptyList(), false,
+                ProfessionalEnglishPdfReporter.ReportType.GENERIC, "ECP 203"
+            )
+        )
+        val sections = ProfessionalEnglishPdfReporter.SectionCounter()
+        val printed = mutableListOf<String>()
+        printed += sections.label("Design Parameters")
+        if (ProfessionalEnglishPdfReporter.printsMethodologySection(
+                emptyList(), emptyList(), false,
+                ProfessionalEnglishPdfReporter.ReportType.GENERIC, "ECP 203"
+            )
+        ) printed += sections.label("Calculation Methodology & Verification")
+        printed += sections.label("Design Results")
+        assertEquals(
+            listOf("1. Design Parameters", "2. Design Results"),
+            printed
+        )
+        // A report that does carry steps still prints it, in its own place.
+        assertTrue(
+            ProfessionalEnglishPdfReporter.printsMethodologySection(
+                listOf(ProfessionalEnglishPdfReporter.CalculationStep(1, "t", "f", "v")),
+                emptyList(), false,
+                ProfessionalEnglishPdfReporter.ReportType.GENERIC, "ECP 203"
+            )
         )
     }
 
