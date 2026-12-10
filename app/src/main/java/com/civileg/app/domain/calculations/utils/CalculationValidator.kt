@@ -59,20 +59,15 @@ object CalculationValidator {
         }
 
         // 3. Reinforcement Limits (General)
-        val rho = result.steelRatio
-        if (rho < 0.1) warn(warnings,
+        // steelRatio is a fraction of the section (0.0115 is 1.15 %), and every limit below is stated in percent.
+        val rhoPercent = result.steelRatio * 100.0
+        val rho = n2(rhoPercent)
+        if (rhoPercent < 0.1) warn(warnings,
             "نسبة حديد التسليح منخفضة جدًا ($rho%). تحقق من تحقيق الحد الأدنى لحديد الانكماش.",
             "Steel ratio is very low ($rho%). Ensure the minimum shrinkage reinforcement is met.")
-        if (rho > 4.0) warn(warnings,
+        if (rhoPercent > 4.0) warn(warnings,
             "نسبة حديد التسليح عالية ($rho%). قد يحدث تكدس أثناء الصب.",
             "Steel ratio is high ($rho%). Congestion may occur during casting.")
-        
-        // 4. Professional Audit: Utilization > 90%
-        if (result.utilizationRatio > 0.90 && result.isSafe) {
-            warn(warnings,
-                "التصميم عالي الكفاءة (90%+). تحقق من تفاوتات التنفيذ بالموقع.",
-                "The design is highly efficient (90%+). Verify site execution tolerances.")
-        }
 
         return ValidationReport(errors.isEmpty(), errors, warnings)
     }
@@ -92,25 +87,27 @@ object CalculationValidator {
         }
 
         // 2. Reinforcement Ratio Audit
+        // reinforcementRatio is already a percent here (reinforcementPercent at the engine), so the limits below
+        // are percents too; only the printed number needs a fixed precision.
         val rho = result.reinforcementRatio
         val minRho = if (result.code == DesignCode.ECP) 0.8 else 1.0
         if (rho < minRho - 0.01) {
             if (result.code == DesignCode.SBC) warn(warnings,
-                "نسبة حديد التسليح ($rho%) أقل من الحد الأدنى (1%) في SBC 304-CR-2018 10.6.1.1",
-                "Reinforcement ratio ($rho%) is below the 1% minimum in SBC 304-CR-2018 10.6.1.1",
+                "نسبة حديد التسليح (${n2(rho)}%) أقل من الحد الأدنى (1%) في SBC 304-CR-2018 10.6.1.1",
+                "Reinforcement ratio (${n2(rho)}%) is below the 1% minimum in SBC 304-CR-2018 10.6.1.1",
                 basis = "SBC 304-CR-2018 10.6.1.1")
             else warn(warnings,
-                "نسبة حديد التسليح ($rho%) أقل من الحد الأدنى الذي يطبّقه التطبيق ($minRho%)",
-                "Reinforcement ratio ($rho%) is below the minimum this app applies ($minRho%)")
+                "نسبة حديد التسليح (${n2(rho)}%) أقل من الحد الأدنى الذي يطبّقه التطبيق ($minRho%)",
+                "Reinforcement ratio (${n2(rho)}%) is below the minimum this app applies ($minRho%)")
         }
         if (rho > 8.0) {
             if (result.code == DesignCode.SBC) warn(errors,
-                "نسبة حديد التسليح ($rho%) تتجاوز الحد الأقصى (8%) في SBC 304-CR-2018 10.6.1.1",
-                "Reinforcement ratio ($rho%) exceeds the 8% maximum in SBC 304-CR-2018 10.6.1.1",
+                "نسبة حديد التسليح (${n2(rho)}%) تتجاوز الحد الأقصى (8%) في SBC 304-CR-2018 10.6.1.1",
+                "Reinforcement ratio (${n2(rho)}%) exceeds the 8% maximum in SBC 304-CR-2018 10.6.1.1",
                 basis = "SBC 304-CR-2018 10.6.1.1")
             else warn(errors,
-                "نسبة حديد التسليح ($rho%) تتجاوز الحد الأقصى الذي يطبّقه التطبيق (8%)",
-                "Reinforcement ratio ($rho%) exceeds the maximum this app applies (8%)")
+                "نسبة حديد التسليح (${n2(rho)}%) تتجاوز الحد الأقصى الذي يطبّقه التطبيق (8%)",
+                "Reinforcement ratio (${n2(rho)}%) exceeds the maximum this app applies (8%)")
         }
 
         return ValidationReport(errors.isEmpty(), errors, warnings)
