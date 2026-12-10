@@ -147,7 +147,7 @@ object HordiDeemedToSatisfy {
         // SBCHordiSlabDesign), مدخل المستخدم (st_beam_stir_dia) for who supplied the condition, خرسانة عادية
         // الوزن (promoted here from the comments at SBCAdvancedColumn.kt:1329 and ACISlab.kt:231), الحد الأقصى
         // (wo_shear_stress), and T-section kept Latin because no Arabic term for it exists in the app.
-        val deltaNoteAr = if (tSection) "; T-section: الحد الأساسي ${String.format("%.2f", baseLimit)} x delta ${String.format("%.3f", delta)} (Fig 4-32، b/B = ${String.format("%.3f", webWidthMm / flangeWidthMm)}، وفق البند هـ من جدول 4-10) = الحد المعدّل ${String.format("%.2f", limit)}" else ""
+        val deltaNoteAr = if (tSection) "; على شكل T: الحد الأساسي ${String.format("%.2f", baseLimit)} × معامل ${String.format("%.3f", delta)} (شكل 4-32، b/B = ${String.format("%.3f", webWidthMm / flangeWidthMm)}، وفق البند هـ من جدول 4-10) = الحد المعدّل ${String.format("%.2f", limit)}" else ""
         return DeemedToSatisfy(true, ratio <= limit,
             "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.2f", limit)} (declared normalweight concrete; ECP 203-2025 Table 4-10 ribbed slabs, ${label(cond)}, values divided by Eq. 4-81 factor ${String.format("%.3f", factor)}$deltaNote)",
             summaryAr = "Ln/t = ${String.format("%.1f", ratio)} مقابل الحد الأقصى ${String.format("%.2f", limit)} (خرسانة عادية الوزن كما أدخلها المستخدم؛ ECP 203-2025 جدول 4-10، البلاطة الهوردي، ${labelAr(cond)}، القيم مقسومة على معامل معادلة 4-81 = ${String.format("%.3f", factor)}$deltaNoteAr)")

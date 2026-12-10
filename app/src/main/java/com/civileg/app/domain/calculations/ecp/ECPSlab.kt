@@ -126,7 +126,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
                 val b = longSpanMm
                 val tReq = max(100.0, a * (0.85 + fy / 1600.0) / (15.0 + 25.0 / (b / a)))
                 val sentence = "Eq 4-82, simply supported: t = ${"%.0f".format(thicknessMm)} mm vs max(100, ${"%.1f".format(tReq)}) mm"
-                val sentenceAr = "معادلة 4-82، بسيط الارتكاز: t = ${"%.0f".format(thicknessMm)} مم مقابل أقصى(100، ${"%.1f".format(tReq)}) مم"
+                val sentenceAr = "معادلة 4-82، بسيط الارتكاز: t = ${"%.0f".format(thicknessMm)} مم مقابل ${"%.1f".format(tReq)} مم، ولا تقل عن 100 مم"
                 val note = if (thicknessMm >= tReq) com.civileg.app.domain.calculations.base.DeflectionNote.exempt(DesignCode.ECP, true, sentence, sentenceAr, site)
                 else com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.ECP, true, sentence + "; the required thickness is not reached, so the calculated deflection is required and is not implemented here", site, ar = sentenceAr)
                 Exemption(note.copy(value = thicknessMm, limit = tReq, unit = "mm"))
