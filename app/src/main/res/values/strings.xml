@@ -2812,7 +2812,7 @@
     <string name="note_col_short">Short column (λ=%1$s ≤ %2$s) — no moment magnification needed</string>
     <string name="note_col_long">Long column (λ=%1$s > %2$s) — moment magnification required per ECP 203-2025 Table 6-7</string>
     <string name="note_col_shear_title">%1$s: Column Shear Design</string>
-    <string name="note_col_vc">Vc = 0.17√f'c·b·d = %1$s kN</string>
+    <string name="note_col_vc">%1$s: Vc = 0.17√f\'c·b·d = %2$s kN</string>
     <string name="note_col_stirrups_required">Vu (%1$s kN) > Vc → Stirrups required</string>
     <string name="note_col_asv_s">Asv/s = %1$s mm²/mm</string>
     <string name="note_col_ties">%1$smm ties @ %2$smm c/c</string>

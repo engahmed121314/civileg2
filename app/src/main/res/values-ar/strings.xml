@@ -2815,7 +2815,7 @@
     <string name="note_col_short">‏عمود قصير (λ=%1$s ≤ %2$s): لا حاجة لتكبير العزم</string>
     <string name="note_col_long">‏عمود طويل (λ=%1$s > %2$s): يلزم تكبير العزم حسب ‎ECP 203-2025‎ جدول 6-7</string>
     <string name="note_col_shear_title">%1$s: تصميم القص في العمود</string>
-    <string name="note_col_vc">‏‎Vc = 0.17√f'c·b·d = %1$s kN‎</string>
+    <string name="note_col_vc">%1$s: ‏‎Vc = 0.17√f\'c·b·d = %2$s kN‎</string>
     <string name="note_col_stirrups_required">‏‎Vu (%1$s kN)‎ أكبر من Vc: الكانات مطلوبة</string>
     <string name="note_col_asv_s">‏‎Asv/s‎ = %1$s مم²/مم</string>
     <string name="note_col_ties">‏كانات قطر %1$s مم كل %2$s مم</string>

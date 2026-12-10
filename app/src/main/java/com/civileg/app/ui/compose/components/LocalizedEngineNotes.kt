@@ -29,9 +29,10 @@ internal val noteRules: List<NoteRule> = listOf(
     // "ACI 318 §22.5: Column Shear Design" (ACIColumn.kt:667), so the code name is carried through as a capture
     // instead of being hardcoded to one code.
     NoteRule(Regex("""^(.+): Column Shear Design$"""), R.string.note_col_shear_title),
-    // ECP prints no Vc line. SBC and ACI print "Vc = 0.17√f'c·b·d = X kN" (SBCColumn.kt:204,
-    // ACIColumn.kt:670), which is the line this rule now follows.
-    NoteRule(Regex("""^Vc = 0\.17√f'c·b·d = ([\d.]+) kN$"""), R.string.note_col_vc),
+    // ECP prints no Vc line. SBC and ACI print the same expression, so the note itself now says whose it is
+    // ("SBC 304: Vc = ...", "ACI 318: Vc = ...") and the rule carries that name through instead of the resource
+    // inventing one. Two engines, one formula, and a reader who can tell which code they are looking at.
+    NoteRule(Regex("""^(.+): Vc = 0\.17√f'c·b·d = ([\d.]+) kN$"""), R.string.note_col_vc),
     // SBC 304 and ACI 318 write "> φVc" (SBCColumn.kt:207, ACIColumn.kt:673); the rule asked for "> Vc", so neither
     // engine's line ever reached its Arabic string. The φ is optional so an ECP line written without it still matches,
     // and the rest of the sentence stays exact, which is what keeps this from becoming a catch-all.

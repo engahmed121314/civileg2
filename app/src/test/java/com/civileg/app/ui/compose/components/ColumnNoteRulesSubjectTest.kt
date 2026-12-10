@@ -61,14 +61,15 @@ class ColumnNoteRulesSubjectTest {
     }
 
     @Test
-    fun `the Vc line SBC prints is matched by its rule`() {
+    fun `the Vc line SBC prints is matched by its rule, and names the code`() {
         val notes = SBCColumn().calculateShearDesign(
             Vu = 200.0, width = 300.0, depth = 300.0, fcu = 30.0, fy = 420.0
         ).codeNotes
-        val note = notes.firstOrNull { it.startsWith("Vc = ") }
+        val note = notes.firstOrNull { it.contains("Vc = 0.17") }
         assertNotNull("the SBC shear design no longer writes a Vc line", note)
         val rule = ruleFor(note!!)
         assertNotNull("no rule matches the Vc line the engine writes: $note", rule)
         assertEquals(R.string.note_col_vc, rule!!.resId)
+        assertEquals("the code name is the capture", "SBC 304", rule.regex.find(note)!!.groupValues[1])
     }
 }
