@@ -72,7 +72,7 @@ object ShearWallNoteArabic {
                 "حد الخرسانة 0.9 ac √(fcu/gc) = ${it.groupValues[2]} (ac = ${it.groupValues[3]}، hw/Lw = ${it.groupValues[4]}$neglected)؛ " +
                 "mu_st = ${it.groupValues[6]}؛ qumax = ${it.groupValues[7]} نيوتن/مم². القص المُدخل Vu مأخوذ كقص ناتج عن أحمال الزلازل."
         },
-        rule("""^6-5-2-2-1 also sets a floor of 0\.50 % of the concrete area required by design \(Ac,req\); this page does not compute Ac,req, so that floor is not applied here\.$""") {
+        rule("""^6-5-2-2-1 also sets a floor of 0\.50 % of the concrete area required by design \(Ac,req\); this page does not compute Ac,req, so that floor is not applied here\.$""") {  // no-citation: a regular expression matched against the note text, never printed
             "ECP 203 البند 6-5-2-2-1 يضع كذلك حداً أدنى 0.50 % من مساحة الخرسانة المطلوبة بالتصميم (Ac,req)؛ " +
                 "وهذه الصفحة لا تحسب Ac,req، فلا يُطبق ذلك الحد هنا."
         },
@@ -80,7 +80,7 @@ object ShearWallNoteArabic {
             "الحد الأدنى للتسليح الرأسي (جدول 6-14): fy = ${it.groupValues[1]} ميجاباسكال يأخذ عمود 240، " +
                 "بنسبة ${it.groupValues[2]} % تسليحاً على جانب الشد في الانحناء"
         },
-        rule("""^Horizontal steel minimum \(6-5-2-2-2\): fyv = (\S+) MPa takes the 240 column, (\S+) % of the section$""") {
+        rule("""^Horizontal steel minimum \(6-5-2-2-2\): fyv = (\S+) MPa takes the 240 column, (\S+) % of the section$""") {  // no-citation: a regular expression matched against the note text, never printed
             "ECP 203 الحد الأدنى للتسليح الأفقي (6-5-2-2-2): fyv = ${it.groupValues[1]} ميجاباسكال يأخذ عمود 240، " +
                 "بنسبة ${it.groupValues[2]} % من المقطع"
         },
@@ -235,7 +235,9 @@ object ShearWallNoteArabic {
             "الحمل المحوري داخل ما يحمله نموذج الكتلة في الضغط (ECP بند 4-2-1-1)"
         },
         rule("""^Wall shear qu <= qumax \(Eq 6-65\)$""") { "قص الحائط: qu ≤ qumax (معادلة 6-65)" },
-        rule("""^Minimum wall thickness 120 mm \(6-5-1-1\)$""") { "ECP 203 أقل سمك للحائط 120 مم (بند 6-5-1-1)" },
+        rule("""^Minimum wall thickness 120 mm \(6-5-1-1\)$""") {  // no-citation: a regular expression matched against the note text, never printed
+            "ECP 203 أقل سمك للحائط 120 مم (بند 6-5-1-1)"
+        },
         rule("""^Vertical steel, total of both faces \(Table 6-14\)$""") { "التسليح الرأسي، مجموع الوجهين (جدول 6-14)" },
         rule("""^Tension-side vertical steel \(Table 6-14, bending\)$""") { "التسليح الرأسي على جانب الشد (جدول 6-14، انحناء)" },
         rule("""^Thickness \(hu/bw <= 10\)$""") { "السمك (hu/bw ≤ 10)" },

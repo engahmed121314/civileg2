@@ -42,6 +42,10 @@ MUST_CATCH = {
     "Arabic-Indic edition year": '"ECP \u0662\u0660\u0662\u0665"',
     "year behind a Kotlin escape": '"\\u2066Shear \\u2067ECP 203-2025\\u2069"',
     "clause in a resource string, no code": "Minimum steel is 25.5.1.1",
+    "ASCE with an edition": '"ASCE 7-16 ' + chr(167) + '12.8.1.1"',
+    "ASCE table with an edition": '"ASCE 7-16 Table 12.12-1"',
+    "AISC with an edition": '"AISC 360-16 Chapter D"',
+    "AISC with the other edition": '"AISC 360-22 ' + chr(167) + 'J3.3"',
     # The hyphen trap. A clause written with the code's own designation hyphen - "ACI 318-22.4"
     # for clause 22.4 of ACI 318 - has the shape of an edition suffix, and the dotted part alone
     # is two groups, which the clause shapes do not reach. It is caught by shape, not by the
@@ -58,6 +62,8 @@ KINDS = {
     "a bare clause is a bare clause": ('"Minimum steel is 7.7.3.3"', ["bare-clause"]),
     "a code with its clause is nothing": ('"ECP 6-2-1-1-1(a)"', []),
     "the hyphen form is a year, not a bare clause": ('"ACI 318-22.4 25.2.3"', ["year"]),
+    "an ASCE edition is a year": ('"ASCE 7-16 ' + chr(167) + '12.8.1.1"', ["year"]),
+    "an AISC edition is a year": ('"AISC 360-16 Chapter D"', ["year"]),
 }
 
 MUST_NOT = {
@@ -82,6 +88,36 @@ MUST_NOT = {
     # The pass side of the same shape: the code, a space, then the clause. Nothing here is an
     # edition, and the clause is the code's own number.
     "code, space, dotted clause": '"ACI 318 22.4.4.2"',
+    "ASCE clause, no edition": '"ASCE 7 ' + chr(167) + '12.8.7"',
+    "ASCE table, no edition": '"ASCE 7 Table 12.12-1"',
+    "AISC clause, no edition": '"AISC 360 Chapter J3"',
+    "AISC clause in brackets, no edition": '"AISC 360 (3.1.1)"',
+    "three-part version": '"1.0.0"',
+    "v-prefixed version": '"v1.7.0"',
+    "version with a build number": '"2.0.0"',
+}
+
+Q = chr(34)
+
+# Source-level cases. These go through check_kotlin rather than violations_in because the marker
+# and the placeholder are facts about the source line, not about the rendered text.
+def kinds_of(src):
+    return [kinds for _line, _rendered, kinds in g.check_kotlin(src)]
+
+MARKED_OK = 'val note = ' + Q + 'Minimum wall thickness 120 mm (6-5-1-1)' + Q + '  // no-citation: a regex, never printed'
+MARKED_NO_REASON = 'val note = ' + Q + 'Minimum wall thickness 120 mm (6-5-1-1)' + Q + '  // no-citation:'
+MARKED_TWO = 'val pair = ' + Q + 'Minimum thickness (6-5-1-1)' + Q + ' to ' + Q + 'the (6-5-2-2-2) limit' + Q + '  // no-citation: a regex'
+MARKED_NEXT_LINE = '// no-citation: a regex\nval note = ' + Q + 'Minimum wall thickness (6-5-1-1)' + Q
+LEADING_PLACEHOLDER = 'val note = ' + Q + '$codeName 25.4.2 with Table 25.4.2.2' + Q
+MIDDLE_PLACEHOLDER = 'val note = ' + Q + 'not satisfied within $MAX_STUD_LINES lines (22.6.4.2)' + Q
+
+SOURCE_CASES = {
+    "a marked pattern with a reason is excused": (MARKED_OK, []),
+    "a marker with no reason is itself a failure": (MARKED_NO_REASON, [["exclusion-without-reason"]]),
+    "a marker on a line with two strings excuses neither": (MARKED_TWO, [["ambiguous-exclusion"], ["ambiguous-exclusion"]]),
+    "a marker on the line above excuses nothing": (MARKED_NEXT_LINE, [["bare-clause"]]),
+    "a code supplied by a leading placeholder is not bare": (LEADING_PLACEHOLDER, []),
+    "a placeholder in the middle does not excuse the clause": (MIDDLE_PLACEHOLDER, [["bare-clause"]]),
 }
 
 bad = []
@@ -92,6 +128,11 @@ for name, s in MUST_CATCH.items():
 for name, s in MUST_NOT.items():
     ok = not hit(s)
     print(("ok   " if ok else "FAIL ") + "ignore  " + name)
+    ok or bad.append(name)
+for name, (src, expected) in SOURCE_CASES.items():
+    got = kinds_of(src)
+    ok = got == expected
+    print(("ok   " if ok else "FAIL ") + "source  " + name + ("" if ok else " - got %r" % (got,)))
     ok or bad.append(name)
 for name, (s, expected) in KINDS.items():
     got = g.violations_in(s)
@@ -224,14 +265,30 @@ with tempfile.TemporaryDirectory() as tmp:
     case("a clause wearing the code designation's hyphen fails the run", hyphen.returncode == 1, hyphen.stdout)
     case("the hyphen form is reported as a year", "[year]" in hyphen.stdout, hyphen.stdout)
 
+    # The marker is a fact the run has to honour: a marked pattern with a reason passes, and the
+    # same line without a reason fails on its own kind.
+    target.write_text(CLEAN.replace("object PlantedSheet {",
+        "object PlantedSheet {\n    val pattern = \"^(6-5-1-1)$\"  // no-citation: a regex, never printed\n}"), encoding="utf-8")
+    marked = run(root)
+    case("a marked pattern with a reason passes the run", marked.returncode == 0, marked.stdout + marked.stderr)
+
+    target.write_text(CLEAN.replace("object PlantedSheet {",
+        "object PlantedSheet {\n    val pattern = \"^(6-5-1-1)$\"  // no-citation:\n}"), encoding="utf-8")
+    unmarked = run(root)
+    case("a marker with no reason fails the run", unmarked.returncode == 1, unmarked.stdout)
+    case("the missing reason is named", "[exclusion-without-reason]" in unmarked.stdout, unmarked.stdout)
+
     target.write_text(CLEAN, encoding="utf-8")
     clean = run(root)
     case("a clean tree passes", clean.returncode == 0, clean.stdout + clean.stderr)
 
-# The one baselined entry that is not a citation must explain itself when it goes clean, or the
-# next person "fixes" the app version.
-note = g.baseline_note("app/src/main/java/com/civileg/app/CivilEGApplication.kt")
-case("the version entry explains itself", "version" in note and "not a clause" in note, note)
+# A baselined entry that is not a citation must explain itself, or the next person "fixes" it.
+held = g.baseline_note("app/src/main/java/com/civileg/app/utils/exporters/ProfessionalEnglishPdfReporter.kt")
+case("the held entry names its owner and what happens when it goes",
+     "beam report lane" in held and "must fall" in held, held)
+substituted = g.baseline_note("app/src/main/java/com/civileg/app/utils/exporters/SteelWarehouseProPdfExporter.kt")
+case("the substituted-code entry explains itself",
+     "interpolated value" in substituted and "not to delete" in substituted, substituted)
 case("an ordinary entry carries no note", g.baseline_note("some/other/File.kt") == "", g.baseline_note("some/other/File.kt"))
 
 sys.exit(1 if bad else 0)
