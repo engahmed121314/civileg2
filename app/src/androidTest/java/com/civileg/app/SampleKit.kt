@@ -105,17 +105,21 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     fun R_(name: String): SemanticsMatcher = L(localized(Locale.ENGLISH).getString(res(name)))
 
     /**
-     * Matcher for a label named by its string resource, read in the language the app is showing.
+     * Matcher for a label named by its string resource, read in the language the page is drawing in.
      *
      * R_ resolves the English string and then looks its Arabic twin up in a map keyed by English text, and that map
      * keeps one entry per English string: two resources that share an English string leave the pair ambiguous, and a
-     * case that names one of them can land on the other. This reads the resource itself, so the label a case presses
-     * is the label the page printed, in whichever language the device is set to.
+     * case that names one of them can land on the other.
+     *
+     * The language has to come from the activity, not from the target context. The app's language is a per-app
+     * locale, and the application context keeps the system locale while the activity draws in the chosen one: reading
+     * the target context resolved the mode switch to "View & results" while the page printed العرض والنتائج, and the
+     * case waited twenty seconds for a control that was on the screen. The activity's own resources are what the page
+     * was composed with, so they are what a case reads.
      */
     fun RN(name: String): SemanticsMatcher {
-        // The same expression the app's own isArabicUi() uses, so the locale a case reads is the one the page drew in.
-        val l = context.resources.configuration.locales.get(0) ?: Locale.getDefault()
-        return hasText(localized(l).getString(res(name)))
+        val r = runCatching { rule.activity.resources }.getOrElse { context.resources }
+        return hasText(r.getString(res(name)))
     }
 
     /** Matcher for a content description given by its string resource name, matching either locale.
