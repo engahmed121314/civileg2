@@ -64,8 +64,8 @@ internal object SBCCantileverSlab {
         val hMin = SBCSlabCommon.hMin(lMm, 10.0, fy)
         val serviceOk = h >= hMin
         if (!serviceOk) warn(warnings,
-            "الترخيم: h ${f(h, 0)} مم أقل من جدول 7.3.1.1 l/10 × (0.4 + fy/700) = ${f(hMin, 0)} مم، فحساب الترخيم 24.2 مطلوب وغير منفَّذ هنا",
-            "Deflection: h ${f(h, 0)} mm is below Table 7.3.1.1 l/10 x (0.4 + fy/700) = ${f(hMin, 0)} mm, so the 24.2 deflection calculation is required and is not implemented here")
+            "الترخيم: h ${f(h, 0)} مم أقل من الحد الأدنى بجدول 7.3.1.1 l/10 × (0.4 + fy/700) = ${f(hMin, 0)} مم، فالبند 7.3.2.1 يوجب حساب الترخيم؛ غير محسوب هنا لعدم وجود حساب 24.2 بهذه الصفحة",
+            "Deflection: h ${f(h, 0)} mm is below the SBC 304-CR-2018 Table 7.3.1.1 minimum l/10 x (0.4 + fy/700) = ${f(hMin, 0)} mm, so 7.3.2.1 requires the deflection to be calculated; not calculated here because this page has no 24.2 calculation")
         warn(warnings,
             "جدول 7.3.1.1 ينطبق فقط على بلاطة لا تحمل أو تتصل بإنشاءات يضرها الترخيم الكبير (واجهة البلكونة أو التشطيبات من هذا النوع)؛ الصفحة لا تسأل عن ذلك، فقبول الترخيم يبقى غير مؤكد",
             "Table 7.3.1.1 applies only to a slab that does not support or attach to construction likely to be damaged by large deflections (a balcony facade or finishes are such construction); this page does not ask, so the deflection acceptance stays unconfirmed")
