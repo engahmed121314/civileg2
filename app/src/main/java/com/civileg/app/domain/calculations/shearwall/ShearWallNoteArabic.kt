@@ -61,6 +61,15 @@ object ShearWallNoteArabic {
             "محور التعادل c = ${it.groupValues[1]} مم عند Pu = ${it.groupValues[2]} ك.ن، a = 0.8c = ${it.groupValues[3]} مم، " +
                 "Mn = ${it.groupValues[4]} ك.ن.م (Mu = ${it.groupValues[5]} ك.ن.م)"
         },
+        rule("""^Cracking moment \(4-3-1 Eq 4-71\): f_ctr = (\S+) N/mm2 from (.+?), Ig = (\S+) mm4 about the centroid, y_t = (\S+) mm, so Mcr = (\S+) kN\.m; Mn = (\S+) kN\.m against the floor of (\S+) kN\.m that 6-8-3-4 requires, which is the greater of Mcr and Mu\.$""") {
+            "عزم التشقق (4-3-1 معادلة 4-71): f_ctr = ${it.groupValues[1]} نيوتن/مم² من ${fCtrBranch(it.groupValues[2])}، " +
+                "Ig = ${it.groupValues[3]} مم⁴ حول محور المركز، y_t = ${it.groupValues[4]} مم، إذن Mcr = ${it.groupValues[5]} ك.ن.م؛ " +
+                "Mn = ${it.groupValues[6]} ك.ن.م مقابل الحد ${it.groupValues[7]} ك.ن.م الذي يشترطه البند 6-8-3-4، " +
+                "وهو الأكبر من Mcr و Mu."
+        },
+        rule("""^Flexural resistance >= greater of Mcr and Mu \(6-8-3-4\)$""") {
+            "مقاومة الانحناء ≥ الأكبر من Mcr و Mu (6-8-3-4)"
+        },
         rule("""^Boundary element: (.+?)( \(ACI 18\.10\.6\))?$""") {
             "عنصر حدي: " + boundaryElement(it.groupValues[1])
         },
@@ -339,6 +348,15 @@ object ShearWallNoteArabic {
         "150 mm" -> "150 مم"
         else -> english.trim()
     }
+
+
+    /** Which printed branch of Eq 4-71 the cracking stress took, in Arabic. */
+    private fun fCtrBranch(english: String): String = when (english.trim()) {
+        "Eq 4-71-b, fy 500 or below" -> "معادلة 4-71-b، fy تساوي 500 أو أقل"
+        "Eq 4-71-c, fy above 500" -> "معادلة 4-71-c، fy تزيد على 500"
+        else -> english.trim()
+    }
+
 
     private fun boundaryElement(display: String): String = when (display.trim()) {
         "No Boundary Element Required" -> "لا يحتاج عنصراً حدياً"
