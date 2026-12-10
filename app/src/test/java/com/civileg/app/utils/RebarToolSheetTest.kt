@@ -36,7 +36,10 @@ import org.junit.Test
 class RebarToolSheetTest {
 
     private val weight = WeightResult(
-        weightPerMeter = 1.5783, totalWeight = 757.58, totalLength = 480.00, quantity = 40, diameter = 16
+        // WeightResult.diameter is a Double: 16 here is an Int and the test source would not compile. 16.0 is the same
+        // bar, and the sheet formats it through fmt(), which prints a whole number without a decimal, so every string
+        // this test asserts is unchanged.
+        weightPerMeter = 1.5783, totalWeight = 757.58, totalLength = 480.00, quantity = 40, diameter = 16.0
     )
     private val weightArgs = RebarToolSheets.WeightArgs(diameterMm = 16.0, lengthM = 12.0, quantity = 40)
 
