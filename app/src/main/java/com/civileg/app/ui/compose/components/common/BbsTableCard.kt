@@ -155,6 +155,16 @@ fun BbsNotIssuedCard(
     modifier: Modifier = Modifier
 ) {
     if (throwable == null) return
+    BbsNotIssuedCard(memberMark, refusalSentence(throwable), modifier)
+}
+
+/** The same card for a state that is not an exception: a schedule the page withheld, said in its own words. */
+@Composable
+fun BbsNotIssuedCard(
+    memberMark: String,
+    reason: String,
+    modifier: Modifier = Modifier
+) {
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -178,7 +188,7 @@ fun BbsNotIssuedCard(
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
-            AppText(text = refusalSentence(throwable), style = MaterialTheme.typography.bodySmall)
+            AppText(text = reason, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

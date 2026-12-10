@@ -1259,6 +1259,7 @@
     <string name="field_cap_diameter">قطر سيخ القاعدة</string>
     <string name="field_cap_width">عرض القاعدة</string>
     <string name="field_cap_length">طول القاعدة</string>
+    <string name="bbs_stair_withheld">لا يُعرض جدول تفريد لهذه السلم المحفوظة: صدرت بدون هندسة القطع الخاصة باللوحة، فصفوفها غير متاحة. أعد تصميم السلم لإصدار الجدول.</string>
     <string name="mbbs_skip_unreadable">تعذّرت قراءة النتيجة المحفوظة، فلا يضيف أي حديد</string>
     <string name="mbbs_skip_not_scheduled">هذا النوع لا يُدرج في هذا الجدول</string>
     <string name="mbbs_skip_no_rows">جدوله لم يُنتج أي صفوف</string>
