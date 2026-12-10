@@ -67,13 +67,18 @@ object ShearWallNoteArabic {
         rule("""^\s*BE( rebar)?: (\d+)Φ(\d+) @ (\d+) mm$""") {
             "تسليح العنصر الحدي: ${it.groupValues[2]}Φ${it.groupValues[3]} @ ${it.groupValues[4]} مم"
         },
-        rule("""^Wall shear \(ECP 203 Eq 6-65\), critical zone: qu = 1\.25 Q/\(bw d\) = (\S+) N/mm2; concrete term 0\.9 ac sqrt\(fcu/gc\) = (\S+) \(ac = (\S+), hw/Lw = (\S+)(.*?)\); mu_st = (\S+); qumax = (\S+) N/mm2\. Vu entered is taken as the shear from earthquake loads\.(, Pu >= 0\.05 fcu Ac: concrete term neglected, 6-8-3-5 c)?$""") {
-            val neglected = if (it.groupValues[5].contains("neglected") || it.groupValues[8].isNotEmpty()) {
-                "، Pu ≥ 0.05 fcu Ac: أُهمل حد الخرسانة طبقاً للبند 6-8-3-5 ج"
-            } else ""
+        rule("""^Wall shear \(ECP 203 Eq 6-65\), critical zone: qu = 1\.25 Q/\(bw d\) = (\S+) N/mm2; concrete term 0\.9 ac sqrt\(fcu/gc\) = (\S+) \(ac = (\S+), hw/Lw = (\S+)\); mu_st = (\S+); qumax = (\S+) N/mm2\. Vu entered is taken as the shear from earthquake loads\.$""") {
             "قص الحائط (ECP 203 معادلة 6-65)، المنطقة الحرجة: qu = 1.25 Q/(bw d) = ${it.groupValues[1]} نيوتن/مم²؛ " +
-                "حد الخرسانة 0.9 ac √(fcu/gc) = ${it.groupValues[2]} (ac = ${it.groupValues[3]}، hw/Lw = ${it.groupValues[4]}$neglected)؛ " +
-                "mu_st = ${it.groupValues[6]}؛ qumax = ${it.groupValues[7]} نيوتن/مم². القص المُدخل Vu مأخوذ كقص ناتج عن أحمال الزلازل."
+                "حد الخرسانة 0.9 ac √(fcu/gc) = ${it.groupValues[2]} (ac = ${it.groupValues[3]}، hw/Lw = ${it.groupValues[4]})؛ " +
+                "mu_st = ${it.groupValues[5]}؛ qumax = ${it.groupValues[6]} نيوتن/مم². القص المُدخل Vu مأخوذ كقص ناتج عن أحمال الزلازل."
+        },
+        rule("""^Pu = (\S+) kN is below 0\.05 fcu Ac = (\S+) kN, so 6-8-3-5 neglects the concrete term in the critical regions and the design shear is carried by the reinforcement alone\.$""") {
+            "Pu = ${it.groupValues[1]} ك.ن أقل من 0.05 fcu Ac = ${it.groupValues[2]} ك.ن، فيُهمل البند 6-8-3-5 حد الخرسانة " +
+                "في المناطق الحرجة ويحمل تسليح القص قوى القص التصميمية وحدها."
+        },
+        rule("""^Pu = (\S+) kN is at or above 0\.05 fcu Ac = (\S+) kN, so 6-8-3-5 does not neglect the concrete term in the critical regions\.$""") {
+            "Pu = ${it.groupValues[1]} ك.ن يساوي أو يزيد على 0.05 fcu Ac = ${it.groupValues[2]} ك.ن، فلا يُهمل البند 6-8-3-5 " +
+                "حد الخرسانة في المناطق الحرجة."
         },
         rule("""^6-5-2-2-1 also sets a floor of 0\.50 % of the concrete area required by design \(Ac,req\); this page does not compute Ac,req, so that floor is not applied here\.$""") {
             "البند 6-5-2-2-1 يضع كذلك حداً أدنى 0.50 % من مساحة الخرسانة المطلوبة بالتصميم (Ac,req)؛ " +
