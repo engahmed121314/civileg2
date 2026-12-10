@@ -450,7 +450,16 @@ class CalculatorEngine @Inject constructor(
          *  the member (the beam table applied to a joist), which keeps the verdict INCOMPLETE. NULL = not recorded:
          *  a branch with no such distinction, or a payload that predates the field. It is never defaulted to true,
          *  because an acceptance nobody recorded must not read as one. */
-        val serviceabilityCodeAcceptance: Boolean? = null
+        val serviceabilityCodeAcceptance: Boolean? = null,
+        /** Table 8.3.1.1 verdict for a two-way panel: FALSE = the provided thickness is below the table minimum, so
+         *  deflection control is not satisfied and this app does not calculate a two-way slab deflection. NULL = not
+         *  reported on this path. */
+        val minThicknessMet: Boolean? = null,
+        /** The table row the minimum rests on, printed with the two numbers so a reader knows which basis they are on. */
+        val minThicknessBasis: String? = null,
+        /** The thickness the comparison was made against. On every current path this is the number entered on the form,
+         *  not a value the engine chose, and the note says so. */
+        val minThicknessProvided: Double? = null
     ) : Parcelable {
         /** Engineering acceptance: numeric aggregate AND every qualification
          * dimension. Derived, never persisted — it cannot drift from its
@@ -473,12 +482,17 @@ class CalculatorEngine @Inject constructor(
                 !isSafe -> SlabAssessment.NOT_ATTEMPTED
                 // A check that did not run, or ran but is not a code acceptance for this member, is not a pass.
                 !serviceabilityAssessed || serviceabilityCodeAcceptance == false -> SlabAssessment.INCOMPLETE
+                // A two-way panel below Table 8.3.1.1 is the same state: the table minimum is the
+                // deemed-to-satisfy route for deflection control, and a deflection this app does not
+                // calculate is not a pass.
+                minThicknessMet == false -> SlabAssessment.INCOMPLETE
                 else -> SlabAssessment.COMPLETE
             }
 
         val engineeringAcceptance: Boolean
             get() = isSafe && assessedFailure != true && bondClassAssessed && serviceabilityAssessed &&
-                serviceabilityCodeAcceptance != false && barBondClass != null && barBondClass != com.civileg.app.domain.entities.BarBondClass.UNKNOWN
+                serviceabilityCodeAcceptance != false && minThicknessMet != false && barBondClass != null &&
+                barBondClass != com.civileg.app.domain.entities.BarBondClass.UNKNOWN
     }
 
     /** FAIL = a computed check fails (outranks everything); INCOMPLETE = every computed check passes but a required check is not assessed; COMPLETE = all required checks done and passing. */
@@ -2850,6 +2864,9 @@ class CalculatorEngine @Inject constructor(
                 cost = costVal,
                 unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel,
                 minThickness = declaredMinT,
+                minThicknessMet = mainRes.minThicknessMet,
+                minThicknessBasis = mainRes.minThicknessBasis,
+                minThicknessProvided = mainRes.minThicknessProvided,
                 safetyChecks = listOf(
                     DesignSafetyCheck("Flexure (main)", mainProvided, mainRequired, "mm²/m", flexureSafe),
                     DesignSafetyCheck("Flexure (secondary)", secondaryProvided, secondaryRequired, "mm²/m", secondarySafe),

@@ -39,7 +39,7 @@ interface SlabDesign {
      * التحقق من سمك البلاطة للانحراف والقص
      */
     fun checkSlabThickness(
-        span: Double,               // mm
+        span: Double,               // mm, the clear span for a strip and the longer clear span for a two-way panel
         supportCondition: SupportCondition,
         fy: Double,
         /** The slab thickness the design actually uses, in mm. Without it the check has nothing to compare the
@@ -83,6 +83,7 @@ data class ThicknessCheckResult(
      *  deflection calculation, and checkSlabThickness runs none, so this carries NaN instead of a plausible
      *  number. A caller that needs the ratio has to compute the deflection and fill it in. */
     val deflectionRatio: Double,
+    /** The table row and basis the required thickness came from, plus both numbers, so the row is never anonymous. */
     val recommendation: String
 )
 
