@@ -11,7 +11,9 @@ import com.civileg.app.domain.calculations.fsT
 import com.civileg.app.domain.calculations.SlendernessClassifier
 import com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
+import com.civileg.app.domain.calculations.BeamDesignEngine
 import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
+import com.civileg.app.domain.calculations.aci.PhiFlexure
 import com.civileg.app.domain.calculations.aci.SteelWindEngine
 import com.civileg.app.domain.calculations.base.RetainingWallInput
 import com.civileg.app.domain.calculations.base.StairSupportCondition
@@ -2279,7 +2281,42 @@ class CalculatorEngine @Inject constructor(
             }
             val lever = (d - a / 2.0).coerceAtLeast(0.1 * d)
             val nominal = res.astProvided * (if (code == DesignCode.ECP) fy / 1.15 else fy) * lever / 1e6
-            return if (code == DesignCode.ECP) nominal else 0.9 * nominal
+            return when (code) {
+                // ECP prints its own capacity: the block and the steel strength carry the code's partial factors and
+                // the result is the design resistance, so no phi is applied here.
+                DesignCode.ECP -> nominal
+                // ACI takes phi from the tension strain the provided steel actually reaches, not the fixed 0.9 that
+                // stood here: the block depth a and its width give x = a / beta1, and eps_t = 0.003 (d - x) / x. A
+                // section past the tension-controlled limit was printing its full 0.9 nominal capacity, which is the
+                // one place a beam capacity was stated above what the code allows. beta1 is the engine's single rule
+                // for it (BeamDesignEngine.calculateBeta1, the same call the flexure design on this path already
+                // made), and phi is the single rule in PhiFlexure. A section whose block reaches the steel has
+                // eps_t <= 0, which is compression-controlled and takes phi's 0.65 floor.
+                //
+                // Two things to know before touching this, because the first draft of this change got both wrong.
+                // The block depth above divides by 0.85 x 0.8 fcu: f'c is 0.8 fcu here, the same conversion
+                // calculateBeta1 makes. Read fcu as f'c and the block comes out shallower, the strain higher and phi
+                // more favourable, which is how a worked example came out optimistic. And past the tension-controlled
+                // limit the capacity stops rising: more steel raises the nominal moment and lowers phi by as much, so
+                // As 2900 and As 3200 on a 300 x 500 section both land near 347 kN.m. That flattening is the fact the
+                // fixed 0.9 was hiding.
+                DesignCode.ACI -> {
+                    val x = a / BeamDesignEngine.calculateBeta1(fcu, code)
+                    val epsT = if (x > 0.0) (0.003 * (d - x) / x).coerceAtLeast(0.0) else 0.0
+                    PhiFlexure.phi(epsT, fy, PhiFlexure.Code.ACI_318_19) * nominal
+                }
+                // SBC 304-CR-2018 clause 21.2.2 with Table 21.2.2: the same 0.65 floor and 0.90 top, and the same
+                // eps_ty = fy / Es, but tension-controlled at a fixed 0.005 for every grade rather than at
+                // eps_ty + 0.003. PhiFlexure states both codes side by side; the app already applies the SBC form on
+                // the SBC rib slab (SBCHordiSlabDesign), and the two agree. The fixed 0.9 that stood here was the
+                // tension-controlled value, so an SBC section past its limit was overstated in the direction that
+                // flatters a design.
+                DesignCode.SBC -> {
+                    val x = a / BeamDesignEngine.calculateBeta1(fcu, code)
+                    val epsT = if (x > 0.0) (0.003 * (d - x) / x).coerceAtLeast(0.0) else 0.0
+                    PhiFlexure.phi(epsT, fy, PhiFlexure.Code.SBC_304_CR_2018) * nominal
+                }
+            }
         }
         val topCapacity = capacityOf(topRes, topMoment, effectiveDepth)
         val bottomCapacity = capacityOf(bottomRes, bottomMoment, effectiveDepth)
