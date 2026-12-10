@@ -71,9 +71,6 @@ data class SteelWarehouseAnalysisResult(
     val estimatedTotalCost: Double? = null,
     val costPerM2: Double? = null,
     
-    // Mezzanine Result
-    val mezzanineArea: Double = 0.0,
-    val mezzanineSteelWeight: Double = 0.0,
     val calculationTrace: @RawValue List<String> = emptyList(),
     val footingPreliminary: FootingPlanPreliminary? = null,
     val bracing: BracingPreliminary? = null,
