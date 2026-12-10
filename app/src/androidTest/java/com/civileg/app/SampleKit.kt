@@ -104,6 +104,20 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     }
     fun R_(name: String): SemanticsMatcher = L(localized(Locale.ENGLISH).getString(res(name)))
 
+    /**
+     * Matcher for a label named by its string resource, read in the language the app is showing.
+     *
+     * R_ resolves the English string and then looks its Arabic twin up in a map keyed by English text, and that map
+     * keeps one entry per English string: two resources that share an English string leave the pair ambiguous, and a
+     * case that names one of them can land on the other. This reads the resource itself, so the label a case presses
+     * is the label the page printed, in whichever language the device is set to.
+     */
+    fun RN(name: String): SemanticsMatcher {
+        // The same expression the app's own isArabicUi() uses, so the locale a case reads is the one the page drew in.
+        val l = context.resources.configuration.locales.get(0) ?: Locale.getDefault()
+        return hasText(localized(l).getString(res(name)))
+    }
+
     /** Matcher for a content description given by its string resource name, matching either locale.
      *  Icon content descriptions are localized too, so an English literal never matches the Arabic UI. */
     fun RD(name: String): SemanticsMatcher {

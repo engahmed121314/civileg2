@@ -347,9 +347,13 @@ class PageArtifactTest {
     private fun frame(k: SampleKit) {
         k.open("home_frame")
         k.hideKeyboard()
-        k.tap(k.R_("frame_modeler_view_tab"))
-        // The frame is taken before the walk: dump() scrolls the page from top to bottom, and this capture is the
-        // screen as it opens, with nothing moved - the chips on one row and both cards under the hint.
+        k.tap(k.RN("frame_modeler_view_tab"))
+        // The panel scrolls, so its second card is reachable; a capture of the top of it shows the first card's
+        // Create and not the second's, and a capture that does not show a control is not proof the control is
+        // there. The end of the panel is what 01-page.png has to show, so it is scrolled there first, and the top
+        // of the screen is kept as its own frame.
+        k.shot("09-start-panel-top")
+        scrollStartPanel(k, toEnd = true)
         k.shot("01-page")
         k.dump("01-page")
 
@@ -357,15 +361,18 @@ class PageArtifactTest {
             // Presence, not layout: both card titles are in the tree. Whether the cards are on the glass with the
             // hint above them is what 01-page.png answers, and no assertion over the semantics tree can answer it.
             for (name in listOf("frame_start_portal", "frame_start_two_story")) {
-                if (!k.exists(k.R_(name))) k.failures += "START PANEL: " + name + " is not on the canvas"
+                if (!k.exists(k.RN(name))) k.failures += "START PANEL: " + name + " is not on the canvas"
             }
         }
 
         k.step("input change") {
+            // Back to the top of the panel first: the first card's Create is the control at the top of it, and a
+            // press on a control the panel has scrolled past lands at coordinates the panel no longer shows.
+            scrollStartPanel(k, toEnd = false)
             val beforeDump = k.dump("04-before-input-change")
             val beforeLines = beforeDump.lines().filter { it.isNotBlank() }.toSet()
             val before = k.screenTexts()
-            k.tap(k.R_("frame_start_use"))
+            k.tap(k.RN("frame_start_use") and hasClickAction() and hasAnyAncestor(startPanel(k)))
             val responded = runCatching { k.waitTextChanged(before, 60000) }.isSuccess
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
@@ -384,21 +391,83 @@ class PageArtifactTest {
 
         k.step("dxf") {
             k.settleForeground()
+            dismissStrayDialog(k)
             // The modeler is where this page exports its drawing, and it is the editor mode the page opens in.
-            k.tap(k.R_("frame_modeler_tab"))
+            k.tap(k.RN("frame_modeler_tab"))
             bringIntoView(k.RD("frame_export_dxf"))
             dxfStep(k, k.RD("frame_export_dxf"))
         }
 
         k.step("pdf") {
             k.settleForeground()
-            k.tap(k.R_("frame_modeler_view_tab"))
-            // The page exports its report only once it has results, so the solve comes first and the wait is for
-            // the chip the solve brings, not for a fixed sleep.
-            k.tap(k.R_("frame_solve"))
-            k.waitVisible(k.R_("frame_export_pdf"), 120000)
-            bringIntoView(k.R_("frame_export_pdf"))
+            dismissStrayDialog(k)
+            k.tap(k.RN("frame_modeler_view_tab"))
+            // Solve is a chip in the toolbar row, and that row scrolls horizontally: a chip scrolled out of view is
+            // still in the tree, and a press on it lands at coordinates the window does not have. The press is
+            // anchored on the row - the label the page prints for Solve, a click action, and a scrollable ancestor
+            // - and the row is scrolled to it first.
+            val solve = k.RN("frame_solve") and hasClickAction() and hasAnyAncestor(hasScrollAction())
+            bringIntoView(solve)
+            k.tap(solve)
+            // The page offers Export PDF only once it has results. A wait that ends in a timeout and writes nothing
+            // sends the next reader into the code, so what the toolbar held at that moment is recorded.
+            val exportPdf = k.RN("frame_export_pdf") and hasAnyAncestor(hasScrollAction())
+            if (!runCatching { k.waitVisible(exportPdf, 120000) }.isSuccess) {
+                k.write("08-toolbar.txt",
+                    "Export PDF did not appear on the toolbar after Solve. The page's text at that moment:\n\n" +
+                        k.screenTexts().joinToString("\n")
+                )
+                k.failures += "PDF: the toolbar offered no Export PDF after Solve; its text at that moment is in 08-toolbar.txt"
+                return@step
+            }
+            bringIntoView(exportPdf)
             pdfStep(k, "02-report", label = "frame_export_pdf")
+        }
+    }
+
+    /**
+     * Closes a page dialog left open over the toolbar, and records that it did.
+     *
+     * Run 149588793210 failed a step on a two-minute wait for a control a dialog was covering: a dialog is a window
+     * of its own, and the toolbar behind it is not what the case is pressing. Back closes it, and the file says the
+     * case did that, so the artifact never reads as a run where no dialog was there.
+     */
+    private fun dismissStrayDialog(k: SampleKit) {
+        if (!k.exists(k.RN("frame_open_design"))) return
+        runCatching { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
+        rule.waitForIdle()
+        k.write("08-dialog.txt",
+            "the saved-model dialog was open over the page at the start of this step and was closed with Back\n"
+        )
+    }
+
+    /**
+     * The frames start panel's scroll container, found by its own title.
+     *
+     * Not by being the tallest scrollable: the toolbar pill row and the view-mode tab row scroll too, and a swipe on
+     * one of those leaves the panel where it was.
+     */
+    private fun startPanel(k: SampleKit): SemanticsMatcher =
+        hasScrollAction() and hasAnyDescendant(k.RN("frame_start_title"))
+
+    /**
+     * Scrolls the frames start panel to its end, or back to its top.
+     *
+     * It stops when the page's text stops changing, so a panel whose content already fits costs one swipe and moves
+     * nothing, and a panel that scrolls ends where a reader would end it.
+     */
+    private fun scrollStartPanel(k: SampleKit, toEnd: Boolean) {
+        val panel = startPanel(k)
+        var last: Set<String>? = null
+        for (i in 0 until 12) {
+            val moved = runCatching {
+                rule.onAllNodes(panel)[0].performTouchInput { if (toEnd) swipeUp() else swipeDown() }
+            }.isSuccess
+            if (!moved) return
+            rule.waitForIdle()
+            val now = k.screenTexts()
+            if (now == last) return
+            last = now
         }
     }
 
