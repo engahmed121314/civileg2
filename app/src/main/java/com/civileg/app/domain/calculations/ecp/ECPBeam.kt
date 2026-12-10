@@ -321,7 +321,10 @@ class ECPBeam : BeamDesign {
             isSafe = isSafe,
             utilizationRatio = if (maxShearCapacity > 0) (Vu / 1000) / maxShearCapacity else 2.0,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            // The demand did not reach the concrete capacity, so the spacing above is the minimum-detailing spacing
+            // (capped at the 200 mm maximum), not a spacing a stirrup was sized for. The number is unchanged.
+            spacingIsNominal = !(Vu / 1000 > concreteShearCapacity)
         )
     }
 

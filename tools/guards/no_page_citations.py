@@ -85,6 +85,14 @@ PATTERNS = [
     # range after the word is a citation; a bare "page 1" is a PDF layout
     # comment ("=== Page 1: Frame Geometry ==="), so it stays out.
     re.compile(r"(?i)\bpage\s+\d{1,3}[-\u2013]\d{1,3}\b"),
+    # ── Dec 10: the Arabic word order that puts the page word first ──
+    # "الصفحة المطبوعة 123" and "صفحة مطبوعة 123" put the page word before the printed word, so the
+    # مطبوع pattern above (which wants the printed word immediately before the
+    # number) never saw them. Three of them were written into ECPSeismic.kt by an agent
+    # that this guard had just failed in English, which is the proof the pattern was
+    # the problem. Arabic-Indic digits included; "وهذه الصفحة" (this page, the app page)
+    # stays out because the printed word does not follow it.
+    re.compile("(?:\u0627\u0644)?\u0635\u0641\u062d\u0629\\s*(?:\u0627\u0644)?\u0645\u0637\u0628\u0648\u0639\u0629\\s*[\\d\u0660-\u0669]"),
 ]
 
 # Case-insensitive, for every pattern above and any added later: a capital letter

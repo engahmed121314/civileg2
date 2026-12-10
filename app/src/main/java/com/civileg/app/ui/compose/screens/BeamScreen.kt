@@ -528,6 +528,7 @@ fun BeamScreen(
                                 viewMode = selectedViewMode,
                                 resultSummary = beamDrawingSummary(res),
                                 bentUp = res.bentUp,
+                                stirrupSpacingNominal = res.stirrups.spacingIsNominal,
                                 modifier = Modifier.fillMaxWidth()
                             )
             }
@@ -598,6 +599,7 @@ fun BeamScreen(
                         viewMode = 0,
                         resultSummary = beamDrawingSummary(res),
                         bentUp = res.bentUp,
+                        stirrupSpacingNominal = res.stirrups.spacingIsNominal,
                         modifier = Modifier.fillMaxWidth()
                     )
             }

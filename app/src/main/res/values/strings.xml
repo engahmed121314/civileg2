@@ -1178,6 +1178,7 @@
     <string name="frame_unit_kn_m">kN.m</string>
     <string name="frame_unit_kn">kN</string>
     <string name="frame_result_base_solve">base solve</string>
+    <string name="frame_result_tension_side">bending moment drawn on the tension side</string>
     <string name="frame_result_no_scale">no computed range for this view</string>
     <string name="frame_result_not_drawn">Not drawn: members %1$s have no %2$s points in this solve.</string>
     <string name="frame_result_span_format">%1$s x %2$s m</string>
@@ -2665,7 +2666,7 @@
     <string name="column_seismic_confinement_title">Seismic Confinement</string>
     <string name="column_seismic_confinement_sub">Enable special detailing for earthquake zones</string>
     <string name="column_slenderness_title">Slenderness (ECP 203-2025 6-4-5)</string>
-    <string name="column_slenderness_required">Required: without these two choices the slenderness row is not assessed; the rest of the design still runs</string>
+    <string name="column_slenderness_required">Required: without these two choices the column is not designed. ECP 203-2025 6-4-5 needs both to form the effective length He, and He decides whether a second-order moment exists.</string>
     <string name="column_bracing">Frame bracing</string>
     <string name="column_bracing_braced">Braced</string>
     <string name="column_bracing_unbraced">Unbraced</string>
@@ -2674,7 +2675,14 @@
     <string name="column_end_fixed_pinned">Fixed - Pinned</string>
     <string name="column_end_pinned_pinned">Pinned - Pinned</string>
     <string name="column_slenderness_alpha_note">alpha from Eq 6-35: 1 at a fixed end, 10 at a pinned end. The effective length comes from Eq 6-33 / 6-34 in EcpColumnRules.</string>
+    <string name="column_cover_title">Concrete cover</string>
+    <string name="column_cover_sub">The cover is the largest of Table 4-13 read by exposure class and fcu, the largest bar diameter, and the durability floor of Tables 2-21 to 2-23 under clause 2-4-3-2-7. Choose the class of the tension surface and the environment of the element; the answer prints the table and the row it read.</string>
+    <string name="column_cover_class">Exposure class of the tension surface (Table 4-11)</string>
+    <string name="column_cover_environment">Environment of the element (Tables 2-21 to 2-23)</string>
+    <string name="column_cover_answer">Cover from</string>
     <string name="column_slenderness_not_assessed">Not assessed</string>
+    <!-- One word for one state, used wherever a value was not derived. Same Arabic as the slenderness row. -->
+    <string name="common_not_assessed">Not assessed</string>
     <string name="column_slenderness_missing_prefix">Not assessed: </string>
     <string name="column_slenderness_missing_suffix"> not entered.</string>
     <string name="column_slenderness_missing_join"> and </string>
@@ -2735,6 +2743,8 @@
     <string name="column_applied_mxmy">Applied Mx / My</string>
     <string name="column_cost_unavailable">Unavailable (no price basis)</string>
     <string name="column_check_biaxial">Biaxial moment</string>
+    <!-- The biaxial verdict names the method that produced it: ECP 203-2025 6-4-6 load contour, Eq [6-47]. -->
+    <string name="column_check_biaxial_ecp">Biaxial moment (ECP 6-4-6 load contour)</string>
     <string name="column_check_reinf_ratio">Reinforcement ratio</string>
     <string name="column_load_combo_dead_live_wind">Dead + Live + Wind</string>
     <string name="column_load_combo_dead_live_eq">Dead + Live + Earthquake</string>
@@ -2802,25 +2812,23 @@
     <string name="lbl_fos_overturning">FOS Overturning</string>
     <string name="lbl_fos_sliding">FOS Sliding</string>
     <string name="lbl_cost">Cost</string>
-    <string name="note_col_use_emin">ECP 203 §4-2-3: Actual e=%1$smm &lt; e_min=%2$smm → using e_min for design</string>
-    <string name="note_col_section_exceeds">Section capacity exceeds demand — minimum reinforcement applied</string>
-    <string name="note_col_pm_design">ECP 203: P-M interaction design with e=%1$smm, moment factor %2$s</string>
+    <string name="note_col_use_emin">ECP 203 §4-2-1-3 (ج), Eq 4-11: Actual e=%1$smm &lt; e_min=%2$smm → using e_min for design</string>
+    <string name="note_col_section_exceeds">Minimum reinforcement governs</string>
     <string name="note_cover_min">Cover: %1$smm minimum</string>
     <string name="note_col_pm_within">Strain-compatibility P-M check at e=%1$smm: within the diagram</string>
     <string name="note_col_pm_outside">Strain-compatibility P-M check at e=%1$smm: outside the diagram</string>
     <string name="note_col_pm_limitation">Limitation: the moment capacity is a simplified strain-compatibility check that places half of the steel on each face. It does not use the real bar positions, so it can overestimate capacity for layouts with many intermediate bars. Treat the safe/unsafe label as a screening result, not a final interaction check.</string>
     <string name="note_col_pm_limitation_placed">Limitation: the moment capacity is a strain-compatibility screening check on the bars at their layout positions, not a full interaction-diagram check. Treat the safe/unsafe label as a screening result.</string>
     <string name="note_col_short">Short column (λ=%1$s ≤ %2$s) — no moment magnification needed</string>
-    <string name="note_col_long">Long column (λ=%1$s > %2$s) — moment magnification required per ECP 203 §4-2-3</string>
-    <string name="note_col_shear_title">ECP 203 §4-2-5: Column Shear Design</string>
-    <string name="note_col_vc">Vc = 0.24√fcu·b·d / γc = %1$s kN  (design capacity, γc=%2$s)</string>
+    <string name="note_col_long">Long column (λ=%1$s > %2$s) — moment magnification required per ECP 203-2025 Table 6-7</string>
+    <string name="note_col_shear_title">%1$s: Column Shear Design</string>
+    <string name="note_col_vc">%1$s: Vc = 0.17√f\'c·b·d = %2$s kN</string>
     <string name="note_col_stirrups_required">Vu (%1$s kN) > Vc → Stirrups required</string>
     <string name="note_col_asv_s">Asv/s = %1$s mm²/mm</string>
     <string name="note_col_ties">%1$smm ties @ %2$smm c/c</string>
     <string name="note_col_concrete_alone">Vu (%1$s kN) ≤ Vc → Concrete alone sufficient</string>
     <string name="note_min_reinf_applied">Minimum reinforcement applied</string>
-    <string name="note_reinf_exceeds_max">WARNING: Reinforcement exceeds maximum limit! Consider increasing section size.</string>
-    <string name="note_col_outside_domain">OUTSIDE FORMULA DOMAIN: e=%1$s mm exceeds max(0.05t, 20 mm)=%2$s mm. ECP 203-2025 Eq 4-12-a does not apply; the reinforcement shown is the minimum. Design by the full P-M check.</string>
+    <string name="note_reinf_exceeds_max">Provided steel %1$s mm2 exceeds the %2$s%% limit: increase the section</string>
     <string name="note_col_axial_ref">ECP 203-2025 4-2-1-3 (ج), Eq 4-12-a (valid for e &lt;= max(0.05t, 20 mm))</string>
     <string name="note_col_rho_min_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)</string>
     <string name="note_col_rho_max_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)</string>
@@ -3624,7 +3632,7 @@
     <string name="raft_esoil_optional">Soil modulus Esoil (MPa, optional)</string>
     <string name="raft_stock_required">Stock bar length (mm) - sets the bar lengths, the lap count and the tonnage</string>
     <string name="raft_subgrade_optional">Subgrade modulus K (kN/m3, optional)</string>
-    <string name="raft_rigidity_not_rigid">Not rigid: 6-7-5-2 conditions are not met</string>
+    <string name="raft_rigidity_not_rigid">Not rigid: 6-7-3-2 conditions are not met</string>
     <string name="raft_rigidity_enter_esoil">Enter the soil modulus Esoil to complete the rigidity check</string>
     <string name="raft_rigidity_enter_k">Enter the subgrade modulus K to complete the rigidity check</string>
     <string name="raft_rigidity_enter_esoil_k">Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check</string>
@@ -3657,9 +3665,9 @@
     <string name="strip_wall_hint">Wall on the whole length (leave all three blank for none): line loads in kN per metre</string>
     <string name="strip_esoil">Soil modulus Esoil (MPa, optional)</string>
     <string name="strip_k_subgrade">Subgrade modulus K (kN/m3, optional)</string>
-    <string name="strip_rigidity">Rigid-method check (6-7-5-2)</string>
+    <string name="strip_rigidity">Rigid-method check (6-7-3-2)</string>
     <string name="strip_rigidity_rigid">Rigid</string>
-    <string name="strip_rigidity_not_rigid">Not rigid: 6-7-5-2 conditions are not met; the strip is flexible and needs an elastic-foundation analysis (6-7-5-3)</string>
+    <string name="strip_rigidity_not_rigid">Not rigid: 6-7-3-2 conditions are not met; the strip is flexible and needs an elastic-foundation analysis (6-7-3-3)</string>
     <string name="strip_rigidity_enter_esoil">Enter the soil modulus Esoil to complete the rigidity check</string>
     <string name="strip_rigidity_enter_k">Enter the subgrade modulus K to complete the rigidity check</string>
     <string name="strip_rigidity_enter_esoil_k">Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check</string>

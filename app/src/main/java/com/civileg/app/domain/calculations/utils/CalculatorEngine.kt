@@ -159,7 +159,14 @@ class CalculatorEngine @Inject constructor(
         val zones: List<StirrupZone> = emptyList(),
         val condensationZoneLength: Double = 0.0,
         val spacingAtSupport: Double = 0.0,
-        val spacingAtMidspan: Double = 0.0
+        val spacingAtMidspan: Double = 0.0,
+        /**
+         * True when the shear design did not set [spacing]: the demand did not exceed the concrete capacity the code
+         * allows without stirrups, so the spacing shown is the code maximum (or the minimum-detailing spacing) and
+         * not a spacing a stirrup was sized for. False on every stored result written before this field existed, so
+         * an older record prints exactly as it did.
+         */
+        val spacingIsNominal: Boolean = false
     ) : Parcelable {
         val area: Double get() = numLegs * PI * (diameter.toDouble() / 2.0).pow(2.0)
     }
@@ -269,9 +276,8 @@ class CalculatorEngine @Inject constructor(
         val detailing: com.civileg.app.domain.calculations.column.InclinedColumnDetailing.Result? = null,
         /**
          * The lap splice of the longitudinal bar, from ColumnLap: the length the code gives, the clause that gives it,
-         * or the reason no length is reported (a bar above Dia 36, SBC 304-CR-18 25.5.1.1, and the ECP compression lap,
-         * which this app does not hold). Null on a result saved before this field existed: it was not recorded, and the
-         * page must not print a number for it.
+         * or the reason no length is reported (a bar above Dia 36, SBC 304-CR-18 25.5.1.1). Null on a result saved
+         * before this field existed: it was not recorded, and the page must not print a number for it.
          */
         val columnLap: com.civileg.app.domain.calculations.column.ColumnLap.Result? = null,
         val punchingSafe: Boolean = true,
@@ -305,11 +311,25 @@ class CalculatorEngine @Inject constructor(
         /** As required by the engine for the applied loads (mm2), before bar selection. */
         val astRequiredMm2: Double = 0.0,
         /** How the column moment capacity was computed: real bar positions, or the simplified half-steel-per-face model and why. */
-        val momentBasisNote: String? = null
+        val momentBasisNote: String? = null,
+        /**
+         * The cover the design used, mm, when a code rule read one: the ECP cover from Table 4-13 and the clause
+         * 2-4-3-2-7 floor. Null on a result saved before this field existed, and on every code that still reads the
+         * engine constant. A drawing reads this first and ColumnCover.mm(code) only when it is null.
+         */
+        val coverMm: Double? = null,
+        /** The table the cover came from, as the print names it: Table 4-13, or Table 2-21, 2-22 or 2-23. */
+        val coverTable: String? = null,
+        /** The row of that table: the printed condition, and the cover it gave. */
+        val coverRow: String? = null
     ) : Parcelable {
         /** Text for any consumer that prints the axial capacity. */
+        // The doc above says a placeholder 0.0 "must be shown as not assessed"; this is that rule. The row keeps reading
+        // the label, so no page has to remember the flag. Same words the other not-assessed rows use, so a reader meets one
+        // vocabulary across the app.
         val axialCapacityLabel: String get() =
-            "%.1f kN".format(java.util.Locale.US, axialCapacity)
+            if (!axialAssessed) "Not assessed"
+            else "%.1f kN".format(java.util.Locale.US, axialCapacity)
         /** The only value screens, exports, drawings and saved records may call "safe". */
         val confirmedSafe: Boolean get() = isSafe && assessmentComplete
         /** Informational: 2 bars per face, where the half-steel-per-face model has the same geometry. Not a validation. */
@@ -1248,10 +1268,10 @@ class CalculatorEngine @Inject constructor(
         hasCap: Boolean = false, clearHeight: Double = 3000.0, preferredDiameter: Int = 16,
         autoOptimize: Boolean = true, manualNumBars: Int? = null, autoIncludeSelfWeight: Boolean = true, isSeismic: Boolean = false,
         /**
-         * ECP slenderness inputs (6-4-2, 6-4-5). A null bracing condition or a null end ratio leaves the slenderness row
-         * NOT ASSESSED and every other check still runs; nothing here is defaulted to a design decision. Until the page
-         * passes the engineer's choice the numbers do not move: a null bracing condition is computed as BRACED with
-         * He = Ho, which is exactly what this engine did when bracing was not an input at all.
+         * ECP slenderness inputs (6-4-2, 6-4-5). A null bracing condition or a null end ratio refuses the column: the
+         * rows and the steel are still computed, but no slenderness, no second-order moment and no verdict are reported,
+         * because He decides whether a second-order moment exists at all. Nothing here is defaulted to a design
+         * decision: a default bracing condition is the most dangerous shape a default can take on this page.
          * alpha1 / alpha2 are the two end ratios of Eq 6-35, 1 fully fixed to 10 hinged (clamped in EcpColumnRules).
          */
         bracing: ColumnBracing? = null, alpha1: Double? = null, alpha2: Double? = null,
@@ -1269,10 +1289,24 @@ class CalculatorEngine @Inject constructor(
          * takes s·H·sin(theta) off the axial force. 0 leaves a vertical column exactly as it was, where the entered
          * horizontal force is simply the shear on the section.
          */
-        horizontalKn: Double = 0.0
+        horizontalKn: Double = 0.0,
+        /**
+         * ECP cover inputs: the exposure class of the tension surface and the durability row from Tables 2-21 to
+         * 2-23, both chosen by the engineer. Null leaves the engine constant (ColumnCover.mm) in place, which is what
+         * every other code and every older caller reads. The ECP page supplies it, so the flat 40 mm stops being the
+         * answer there and the card can print the table and the row it read.
+         */
+        ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null
     ): ColumnResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
+        // ECP 203-2025 4-2-1-5 item 4 caps a column's longitudinal steel at 420 N/mm2, and the same cap is in
+        // the fy and fyp definitions of the symbol list of 4-2-1-3. Refuse rather than cap: a capped 500 grade
+        // reports a design for a bar the engineer did not enter, and the cap would have to be carried by every
+        // equation that reads fy, not by the axial check alone.
+        if (EcpColumnRules.columnFyRefused(code, fy)) {
+            throw IllegalArgumentException(EcpColumnRules.columnFyAboveLimit(fy))
+        }
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
         InputGuard.nonNegative("pu", pu)
@@ -1336,13 +1370,37 @@ class CalculatorEngine @Inject constructor(
         val slendernessMissingKeys = if (domainCode == DesignCode.ECP)
             ColumnSlendernessInputs.missingKeys(bracing, alpha1, alpha2) else emptyList()
         val slendernessAssessed = slendernessMissingKeys.isEmpty()
-        // A null bracing condition is computed as braced, so a caller that passes nothing keeps today's numbers. The row is
-        // printed on that basis and the warning says, in plain words, that the bracing condition and the end condition were
-        // not entered.
+        // A column is not designed without the bracing condition and the end condition. They decide He, He decides the
+        // slenderness, and the slenderness decides whether a second-order moment exists, so a design that completes without
+        // them is a design on inputs the engineer did not give. The default that sat underneath them was braced with alpha
+        // not applied: alpha defaults to 10, which is the conservative end for He, but the same default also selects the
+        // braced limit of Table 6-7 (15) over the unbraced one (10) and the shorter Eq 6-33 over Eq 6-34. Conservative on one
+        // term, unconservative on the outcome, which is the most dangerous shape a default can take. It cannot stand in.
+        val slendernessRefused = domainCode == DesignCode.ECP && !slendernessAssessed
+        // The words the rows and the calculation sheet use when the slenderness was not checked: which input is missing
+        // and what it is for. One string, so the page cannot say it three ways. The row's state chip already reads
+        // "DID NOT RUN", so the reason does not repeat that; it says what is missing and why it matters.
+        // Bilingual, like the biaxial refusal: the reader reads Arabic first, and a sentence explaining why his
+        // column was not checked is no use to him in English alone.
+        val slendernessRefusalReason: String? = if (!slendernessRefused) null else {
+            val missingEn = slendernessMissingKeys.joinToString(" and ") {
+                if (it == ColumnSlendernessInputs.KEY_BRACING) "The bracing condition (braced / unbraced)"
+                else "The end condition (fixed / pinned at each end)"
+            }
+            val missingAr = slendernessMissingKeys.joinToString(" و") {
+                if (it == ColumnSlendernessInputs.KEY_BRACING) "حالة التدعيم (مدعوم / غير مدعوم)"
+                else "حالة الطرفين (مثبت / مفصلي عند كل طرف)"
+            }
+            val many = slendernessMissingKeys.size > 1
+            missingEn + (if (many) " were not entered." else " was not entered.") +
+                " ECP 203-2025 6-4-5 needs both to form the effective length He, and He decides whether a second-order moment exists, so the slenderness of this column was not checked." +
+                " / " + missingAr + (if (many) " لم تُدخل." else " لم يُدخل.") +
+                " يحتاج البند 6-4-5 من الكود المصري 203-2025 إلى الاثنين لتكوين الطول الفعّال He، وHe يحدد وجود عزم من الرتبة الثانية، لذلك لم يتم فحص نحافة هذا العمود."
+        }
         val bracedAssumed = bracing != ColumnBracing.Unbraced
-        // He from Eq 6-33 (braced) / 6-34 (unbraced), Ho the CLEAR height (6-4-5-1), alpha clamped to 1..10.
-        // Without both inputs the design still runs, on He = Ho: the braced end of the range, and the length this engine
-        // used when bracing was not an input at all. The warning below states that in plain words.
+        // He from Eq 6-33 (braced) / 6-34 (unbraced), Ho the CLEAR height (6-4-5-1), alpha clamped to 1..10. A refused
+        // slenderness does not form He at all: the length below is then only what the row would have used, the rows that
+        // carry it are printed as checks that did not run, and the warning says which input is missing.
         val effectiveLengthMm = if (domainCode == DesignCode.ECP && slendernessAssessed) {
             if (bracedAssumed) EcpColumnRules.effectiveLengthBraced(memberLengthMm, alpha1 ?: 10.0, alpha2 ?: 10.0)
             else EcpColumnRules.effectiveLengthUnbraced(memberLengthMm, alpha1 ?: 10.0, alpha2 ?: 10.0)
@@ -1365,11 +1423,11 @@ class CalculatorEngine @Inject constructor(
             slenderness > slendernessLimit -> SlendernessClass.Slender
             else -> SlendernessClass.Short
         }
-        val isSlender = slendernessClass != SlendernessClass.Short
+        val isSlender = !slendernessRefused && slendernessClass != SlendernessClass.Short
         // One statement of where He came from, used by the warnings and by the page's basis line.
         val heBasis = when {
             domainCode != DesignCode.ECP -> ""
-            slendernessAssessed -> "He = ${"%.0f".format(effectiveLengthMm)} mm from Eq ${if (bracedAssumed) "6-33" else "6-34"} with Ho = ${"%.0f".format(memberLengthMm)} mm the clear length (6-4-5-1) and alpha1 = ${"%.2f".format(alpha1 ?: 0.0)}, alpha2 = ${"%.2f".format(alpha2 ?: 0.0)} (Eq 6-35, clamped 1 to 10)"
+            slendernessAssessed -> "He = ${"%.0f".format(effectiveLengthMm)} mm from Eq ${if (bracedAssumed) "6-33 (braced)" else "6-34 (unbraced)"} with Ho = ${"%.0f".format(memberLengthMm)} mm the clear length (6-4-5-1) and alpha1 = ${"%.2f".format(alpha1 ?: 0.0)}, alpha2 = ${"%.2f".format(alpha2 ?: 0.0)} (Eq 6-35, clamped 1 to 10)"
             else -> "He is taken as Ho = ${"%.0f".format(memberLengthMm)} mm, braced with alpha not applied: the length this engine used before the bracing condition and the end condition were inputs"
         }
 
@@ -1526,6 +1584,23 @@ class CalculatorEngine @Inject constructor(
         // Real bar positions: the perimeter rule of the column drawing. The capacity is computed from them, and the moment
         // check is complete only when EVERY bar was placed and the provided area equals count x bar area.
         val barAreaMm2 = PI * res.barDiameter * res.barDiameter / 4.0
+        // ECP cover: Table 4-13 and the clause 2-4-3-2-7 floor when the page supplied the class and the row, with the
+        // largest bar actually chosen, since the table's footnote makes cover not less than that diameter. Every other
+        // code, and an ECP call that supplied nothing, keeps the engine constant.
+        // The rule is called directly rather than through ColumnCoverRule: the dispatcher's Exposure parameter is the
+        // SBC and ACI axis of where the surface is, and ECP has no row on that axis, so passing one here would be a
+        // fabricated input for the branch that ignores it.
+        val coverRead = if (domainCode == DesignCode.ECP && ecpCover != null)
+            com.civileg.app.domain.calculations.exposure.EcpColumnCover.cover(
+                ecpCover.exposureClass,
+                ecpCover.fcuNmm2,
+                maxOf(res.barDiameter, preferredDiameter.toDouble()),
+                ecpCover.durability,
+                com.civileg.app.domain.calculations.exposure.EcpCoverGroup.GENERAL
+            )
+        else null
+        val cover = (coverRead as? com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover)?.mm
+            ?: com.civileg.app.domain.calculations.column.ColumnCover.mm(domainCode)
         val placement = when {
             isCircular -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.Placement(null,
                 "circular section: the layout rule places bars on the rectangle perimeter, and the compression zone of a circular section is taken as the equivalent square")
@@ -1533,7 +1608,7 @@ class CalculatorEngine @Inject constructor(
                 com.civileg.app.domain.calculations.column.ColumnBarPlacement.Placement(null,
                     "provided steel ${"%.0f".format(res.astProvided)} mm2 is not ${res.numberOfBars} bars x ${"%.0f".format(barAreaMm2)} mm2")
             else -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.rectangular(
-                width, depth, com.civileg.app.domain.calculations.column.ColumnCover.mm(domainCode),
+                width, depth, cover,
                 res.tiesDiameter.takeIf { it > 0.0 } ?: 10.0, res.barDiameter, res.numberOfBars)
         }
         val rowsForMx = placement.points?.let { pts -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.rows(pts.map { it.second }, barAreaMm2) }
@@ -1560,10 +1635,14 @@ class CalculatorEngine @Inject constructor(
         else
             "Half of the steel is placed on each of the two faces (d' = cover + tie + bar radius) because the bars could not be placed: ${placement.reason}. Bars between the faces are not at their layout positions, so capacity can be overestimated for layouts with intermediate bars."
 
-        // Bresler load-contour check for biaxial bending.
-        val momentReview = ColumnMomentReview.assess(designMx,designMy,mxCapacity,myCapacity)
+        // The biaxial verdict comes from the method its code has, or from none: ColumnMomentReview owns that decision
+        // and the reason when there is no method. A verdict that was not reported is not a failure, so it does not fail
+        // the column; the row says the check did not run, and the status stays preliminary.
+        val momentReview = ColumnMomentReview.assess(
+            domainCode, designMx, designMy, mxCapacity, myCapacity, puDesign, axialCapacity
+        )
         val biaxialUtilization = momentReview.utilization
-        val momentSafe = momentReview.passed
+        val momentSafe = !momentReview.assessed || momentReview.passed
 
         val reinforcementRatio = res.astProvided / grossArea            // fraction
         val reinforcementPercent = reinforcementRatio * 100.0            // %
@@ -1579,7 +1658,6 @@ class CalculatorEngine @Inject constructor(
         val axialSafe = axialAssessed && puDesign <= axialCapacity + 1e-6
 
         val concreteVolume = grossArea * memberLengthMm / 1e9
-        val cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(domainCode)
 
         // ── Shear on the section: ECP 203/2025 4-2-2-1 ──
         // The inclination puts |Nv sin(theta)| of shear on the section. 4-2-2-1 is the code's shear clause - chapter 6 has
@@ -1626,16 +1704,17 @@ class CalculatorEngine @Inject constructor(
         // the beam and slab engines call, with the app's own cube-to-cylinder conversion f'c = 0.8 fcu (SBCBeam/ACIBeam).
         // The lap itself is ColumnLap's: SBC 304-CR-18 Table 25.5.2.1 Class B where the code makes the lap a tension
         // splice (18.7.4.3 for a column of a special moment frame), 25.5.5.1 for a column designed as a compression
-        // member, and ECP 203-2025 4-2-5-4-1 (1.3 lb) for the one ECP lap this app holds. ECP's compression lap is
-        // refused there rather than taken from a development-length table: a lap is not a development length.
+        // member, and ECP 4-2-5-4-1 for both of its cases - 1.3 lb in tension, the bond length in compression.
         // The tie form and the tie effective area are not inputs on this page, so no 10.7.5.2.1 reduction is taken and
         // the note says so; that is the longer, safe side for a tied column and for a spiral one alike.
-        val lapBranch = if (domainCode == DesignCode.ECP || isSeismic)
+        val lapBranch = if (isSeismic)
             com.civileg.app.domain.calculations.column.ColumnLap.Branch.TENSION
         else com.civileg.app.domain.calculations.column.ColumnLap.Branch.COMPRESSION
         val lapBarMm = res.barDiameter.toDouble()
         val lapDevelopment = when (domainCode) {
-            DesignCode.ECP -> com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, lapBarMm)
+            DesignCode.ECP -> if (lapBranch == com.civileg.app.domain.calculations.column.ColumnLap.Branch.COMPRESSION)
+                com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpCompression(fcu, fy, lapBarMm)
+            else com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, lapBarMm)
             DesignCode.SBC -> com.civileg.app.domain.calculations.beam.RcDevelopmentLength.aciSbcTension(
                 fcPrimeMpa = 0.8 * fcu, fyMpa = fy, dbMm = lapBarMm, smallBarLimitMm = 20.0
             ).let { it.copy(basis = it.basis + "; f'c = 0.8 fcu, the app's cube-to-cylinder conversion") }
@@ -1643,20 +1722,19 @@ class CalculatorEngine @Inject constructor(
                 fcPrimeMpa = 0.8 * fcu, fyMpa = fy, dbMm = lapBarMm, smallBarLimitMm = 19.0
             ).let { it.copy(basis = it.basis + "; f'c = 0.8 fcu, the app's cube-to-cylinder conversion") }
         }
+        // Above fy 420 the ECP compression lap is the greater of the tension lap and (0.13 fy - 24) db, so the
+        // tension development length is read there too; the tension lap itself is 1.3 lb of it.
+        val lapTensionDevelopmentMm =
+            if (domainCode == DesignCode.ECP &&
+                lapBranch == com.civileg.app.domain.calculations.column.ColumnLap.Branch.COMPRESSION
+            ) com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, lapBarMm).length
+            else 0.0
         val columnLap = com.civileg.app.domain.calculations.column.ColumnLap.design(
             code = domainCode, branch = lapBranch, barDiameterMm = lapBarMm, fyMpa = fy, fcuMpa = fcu,
             ldMm = lapDevelopment.length, tiedColumn = true, tieAreaMeetsReduction = false,
-            specialMomentFrame = isSeismic && domainCode != DesignCode.ECP, ldBasis = lapDevelopment.basis
-        ).let { lap ->
-            // ECP holds no compression lap, so the tension lap is what the sheet reports for a column designed as a
-            // compression member. Said on the row itself, because a reader who knows the bar is in compression would
-            // otherwise take the number for the compression lap.
-            if (domainCode == DesignCode.ECP && lap.assessed)
-                lap.copy(note = lap.note + " ECP's compression lap is not held in readable form, so this tension lap is" +
-                    " what the sheet reports for a column designed as a compression member; it is not shorter than a" +
-                    " compression lap would be.")
-            else lap
-        }
+            specialMomentFrame = isSeismic && domainCode != DesignCode.ECP, ldBasis = lapDevelopment.basis,
+            tensionLdMm = lapTensionDevelopmentMm
+        )
         val tiePerimeterMm = if (isCircular) {
             PI * (width - 2.0 * cover).coerceAtLeast(50.0)
         } else {
@@ -1690,7 +1768,7 @@ class CalculatorEngine @Inject constructor(
             if (isSlender) {
                 add("Slender column (λ=${"%.1f".format(slenderness)} > ${"%.1f".format(slendernessLimit)})" + if (domainCode == DesignCode.ECP) ": additional moment Madd = Pu x delta added to M2 (ECP 203-2025 6-4-5-2); " + heBasis + "; M1 = M2 (single curvature) is the conservative case" else if (secondOrderStable) ": moments magnified by δ=${"%.2f".format(momentMagnifier)}" else "")
             }
-            if (domainCode == DesignCode.ECP && !slendernessAssessed) add("The " + slendernessMissingKeys.joinToString(" and ") { if (it == ColumnSlendernessInputs.KEY_BRACING) "bracing condition (braced / unbraced)" else "end condition (alpha1 and alpha2 of Eq 6-35)" } + " was not entered, so this column is checked as braced with alpha not applied and the slenderness row is computed on that basis. " + heBasis + ".")
+            if (slendernessRefused) add("Not designed: the " + slendernessMissingKeys.joinToString(" and ") { if (it == ColumnSlendernessInputs.KEY_BRACING) "bracing condition (braced / unbraced)" else "end condition (fixed / pinned at each end)" } + " was not entered. ECP 203-2025 6-4-5 needs both to form He, and He decides whether a second-order moment exists, so no slenderness, no second-order moment and no verdict are reported for this column. Nothing is assumed in their place.")
             if (inclined) add("Inclined column: theta = ${"%.2f".format(inclinationDeg)} deg from vertical, leaning ${if (leanAgainstH) "against" else "with"} the horizontal direction. ECP 203-2025 6-4-5 defines Ho between the restraining members of a VERTICAL column and does not define it for an inclined axis, so the member length is taken along the axis: ${"%.1f".format(memberLengthMm)} mm against ${"%.1f".format(clearHeight)} mm for the same vertical clear height, ${"%.1f".format(memberLengthMm - clearHeight)} mm longer. The entered axial force is vertical, so the design force is N = Nv cos(theta) = ${"%.1f".format(axialOnAxisKn)} kN and the vertical load alone puts V = Nv sin(theta) = ${"%.1f".format(abs(shearOnAxisKn))} kN of shear on the section.")
             if (ecpLowAxial) add("ECP 203-2025 6-4-1 (ج): Pu = ${"%.0f".format(puDesign)} kN does not exceed 0.04 fcu Ac = ${"%.0f".format(0.04 * fcu * grossArea / 1000.0)} kN, so Tables 6-7 and 6-8 do not apply to this column and no slenderness effect is added. λ = ${"%.1f".format(slenderness)} is shown for information only.")
             if (!withinEcpMaxSlenderness) add("FAIL: slenderness λ = ${"%.1f".format(slenderness)} exceeds the Table 6-8 upper limit of ${"%.0f".format(ecpMaxSlenderness)} for a ${if (bracedAssumed) "braced" else "unbraced"} ${if (isCircular) "circular" else "rectangular"} column (ECP 203-2025 6-4-5). Above that limit the code gives no method for the column, so it is not permitted. Not applied here: the 6-4-5-ب relaxation to Table 6-9-أ, which needs primary moments from external loads, an e/t not above 0.05 and an ultimate load not above the tabulated Pu,applied/Pu ratio. Increase the section.")
@@ -1721,7 +1799,7 @@ class CalculatorEngine @Inject constructor(
         val warnings = warnDistinct.map { it.display }
         val warningsEn = warnDistinct.map { it.en }
 
-        val isSafe = res.isSafe && axialSafe && momentSafe && ratioSafe && secondOrderWithinLimit
+        val isSafe = res.isSafe && axialSafe && momentSafe && ratioSafe && secondOrderWithinLimit && !slendernessRefused
 
         return ColumnResult(
             width = width, depth = depth, pu = puDesign, mx = designMx, my = designMy,
@@ -1737,20 +1815,39 @@ class CalculatorEngine @Inject constructor(
             safetyChecks = listOfNotNull(
                 // No row at all when not assessed: a fabricated pass/fail row would be a verdict.
                 if (axialAssessed) DesignSafetyCheck("Axial Capacity", puDesign, axialCapacity, "kN", axialSafe) else null,
-                DesignSafetyCheck("Biaxial Moment", biaxialUtilization * 100.0, 100.0, "%", momentSafe),
+                DesignSafetyCheck(
+                    "Biaxial Moment",
+                    if (momentReview.assessed) biaxialUtilization * 100.0 else 0.0,
+                    // The row carries the check's own verdict, not the column's. momentSafe is !assessed || passed,
+                    // deliberately true for ACI and SBC so a check that never ran cannot fail the column; passing it
+                    // here made the row read notAssessed AND isSafe, a check that did not run printed as a pass.
+                    100.0, "%", momentReview.passed,
+                    notAssessed = !momentReview.assessed,
+                    reason = momentReview.reason
+                ),
                 DesignSafetyCheck("Reinforcement Ratio", reinforcementPercent,
                     maxReinforcementRatio * 100.0, "%", ratioSafe, direction = CheckDirection.MINIMUM),
-                // Always present: lambda is computed for every ECP column. When the bracing condition or the end condition
-                // was not entered the row is computed as braced with He = the clear length, and the warning says so in
-                // plain words. A row that vanished would leave the reader unable to see what the column was checked against.
-                DesignSafetyCheck("Slenderness", slenderness, slendernessLimit, "", !isSlender),
+                // Always present. Without the bracing condition and the end condition there is no He to divide by, so the
+                // row is printed as not assessed and carries the reason: a row that vanished would hide the check, and a
+                // row that read "safe" on He = the clear length would certify an assumption this engine no longer makes.
+                DesignSafetyCheck(
+                    "Slenderness", slenderness, slendernessLimit, "",
+                    !isSlender && !slendernessRefused,
+                    notAssessed = slendernessRefused,
+                    reason = slendernessRefusalReason
+                ),
                 // Code limit 6.2.6 (ACI/SBC): a failing row, not a note. Unstable columns already fail the verdict.
                 if (isSlender && domainCode != DesignCode.ECP && anyFiniteDelta)
                     DesignSafetyCheck("Second-order moment (6.2.6)", finiteDelta, 1.4, "x", withinSecondOrderLimit) else null,
-                if (isSlender && domainCode == DesignCode.ECP)
+                // The ceiling row is printed for a refused slenderness too: the check that was not made is the one the
+                // reader most needs to see, and dropping the row leaves him unable to tell it from a column that passed.
+                if (domainCode == DesignCode.ECP && (isSlender || slendernessRefused))
                     DesignSafetyCheck(
                         "Slender upper limit (Table 6-8); 6-4-5-ب relaxation to Table 6-9-أ not applied (primary moments from external loads, e/t not above 0.05, ultimate load within the tabulated ratio)",
-                        slenderness, ecpMaxSlenderness, "", withinEcpMaxSlenderness
+                        slenderness, ecpMaxSlenderness, "",
+                        withinEcpMaxSlenderness && !slendernessRefused,
+                        notAssessed = slendernessRefused,
+                        reason = slendernessRefusalReason
                     ) else null
             ),
             isSafe = isSafe,
@@ -1758,6 +1855,11 @@ class CalculatorEngine @Inject constructor(
             steelWeight = steelWeight,
             cost = cost,
             code = code,
+            coverMm = cover,
+            coverTable = (coverRead as? com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover)
+                ?.governingTable,
+            coverRow = (coverRead as? com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover)
+                ?.governingRow,
             axialCapacity = axialCapacity,
             appliedAxial = puDesign,
             mxCapacity = mxCapacity,
@@ -1785,7 +1887,13 @@ class CalculatorEngine @Inject constructor(
             maxReinforcementArea = maxReinforcement,
             reinforcementRatio = reinforcementPercent,
             momentCapacity = minOf(mxCapacity, myCapacity),
-            utilizationRatio = if (!axialAssessed) biaxialUtilization else maxOf(biaxialUtilization, puDesign / axialCapacity),
+            // A refused biaxial verdict carries no utilization, so the column's ratio is the axial one alone: an
+            // infinity here would print as a number nobody computed.
+            utilizationRatio = when {
+                !momentReview.assessed -> if (axialAssessed && axialCapacity > 0.0) puDesign / axialCapacity else 0.0
+                !axialAssessed -> biaxialUtilization
+                else -> maxOf(biaxialUtilization, puDesign / axialCapacity)
+            },
             isDuctile = isSafe && ratioSafe,
             // Seismic: SBC 304-CR-18 18.7.5.1, the greatest of the depth, one-sixth of the clear span and 450 mm.
             // No other code's value is held, so ACI and ECP leave it at 0.0 (not computed). Nothing reads this field.
@@ -1800,18 +1908,20 @@ class CalculatorEngine @Inject constructor(
             assessmentComplete = placement.placed && codeConfirmed && momentReview.assessed,
             momentBasisNote = momentBasisNote,
             astRequiredMm2 = res.astRequired,
-            codeNotes = res.codeNotes + (
+            codeNotes = res.codeNotes + listOfNotNull(
+                momentReview.basis.takeIf { it.isNotBlank() },
                 if (placement.placed)
                     "Limitation: the moment capacity is a strain-compatibility screening check on the bars at their layout positions, not a full interaction-diagram check. Treat the safe/unsafe label as a screening result."
                 else
                     "Limitation: the moment capacity is a simplified strain-compatibility check that places half of the steel on each face because the bars could not be placed. It can overestimate capacity for layouts with many intermediate bars. Treat the safe/unsafe label as a screening result, not a final interaction check."
-                ),
+            ),
             calculationSteps = columnSteps(
                 code, pu, puDesign, selfWeightKn, designMx, designMy, fcu, fy, res,
                 width, depth, memberLengthMm, slenderness, slendernessLimit,
                 momentMagnifier, axialCapacity, reinforcementPercent,
                 slendernessAssessed, effectiveLengthMm, if (isCircular) width else min(width, depth),
-                ecpMaxSlenderness, slendernessClass
+                ecpMaxSlenderness, slendernessClass,
+                slendernessRefused, slendernessRefusalReason
             )
         )
     }
@@ -1945,9 +2055,11 @@ class CalculatorEngine @Inject constructor(
         slenderness: Double, slendernessLimit: Double, momentMagnifier: Double,
         axialCapacity: Double, reinforcementPercent: Double,
         // ECP basis of step 5: He, the side it was divided by, the Table 6-8 ceiling and the band. The ACI / SBC branch
-        // keeps its own lambda = l0 / i and does not use them.
+        // keeps its own lambda = l0 / i and does not use them. The refusal is passed in rather than recomputed here: it
+        // and the sentence it prints are formed once, in designColumn, and this function only reports them.
         slendernessAssessed: Boolean = true, heMm: Double = 0.0, tMm: Double = 0.0,
-        maxLimit: Double = 0.0, band: SlendernessClass? = null
+        maxLimit: Double = 0.0, band: SlendernessClass? = null,
+        slendernessRefused: Boolean = false, slendernessRefusalReason: String? = null
     ): List<CalculationStep> {
         val ref = when (code) {   // edition text follows the selected code (DesignCode.version), not a hardcoded year
             DesignCode.ECP -> "${code.version} §4-2"
@@ -2006,17 +2118,16 @@ class CalculatorEngine @Inject constructor(
                 formulaWithValues = when {
                     code != DesignCode.ECP ->
                         "λ = ${"%.1f".format(slenderness)} vs ${"%.0f".format(slendernessLimit)}; δ = ${if (momentMagnifier.isFinite()) "%.2f".format(momentMagnifier) else "none (Pu ≥ Pcr, unstable)"}"
+                    slendernessRefused -> slendernessRefusalReason!!
                     else ->
-                        "λ = He/t = ${"%.0f".format(heMm)}/${"%.0f".format(tMm)} = ${"%.1f".format(slenderness)} vs Table 6-7 ${"%.0f".format(slendernessLimit)}; Table 6-8 ceiling ${"%.0f".format(maxLimit)}; δ = ${if (momentMagnifier.isFinite()) "%.2f".format(momentMagnifier) else "none"}" +
-                            if (!slendernessAssessed) " (bracing and end condition not entered: checked as braced with He = the clear length)" else ""
+                        "λ = He/t = ${"%.0f".format(heMm)}/${"%.0f".format(tMm)} = ${"%.1f".format(slenderness)} vs Table 6-7 ${"%.0f".format(slendernessLimit)}; Table 6-8 ceiling ${"%.0f".format(maxLimit)}; δ = ${if (momentMagnifier.isFinite()) "%.2f".format(momentMagnifier) else "none"}"
                 },
                 result = when {
+                    slendernessRefused -> "Not designed: no slenderness, no second-order moment and no verdict for this column"
                     code != DesignCode.ECP -> if (!slender) "Short column" else if (momentMagnifier.isFinite()) "Slender — second-order effects applied (δ=${"%.2f".format(momentMagnifier)})" else "Slender — UNSTABLE, no second-order result"
                     band == SlendernessClass.NotPermitted -> "Not permitted: above the Table 6-8 ceiling the code gives no method for the column"
-                    band == SlendernessClass.Slender -> "Slender — additional moment Madd applied (6-4-5-2)" +
-                        if (!slendernessAssessed) " (checked as braced, He = the clear length)" else ""
-                    else -> "Short column: at or below the Table 6-7 limit, slenderness effects are not computed" +
-                        if (!slendernessAssessed) " (checked as braced, He = the clear length)" else ""
+                    band == SlendernessClass.Slender -> "Slender — additional moment Madd applied (6-4-5-2)"
+                    else -> "Short column: at or below the Table 6-7 limit, slenderness effects are not computed"
                 },
                 unit = "", codeReference = ref,
                 status = when {
@@ -2478,8 +2589,13 @@ class CalculatorEngine @Inject constructor(
             ),
             stirrups = StirrupReinforcement(
                 diameter = stirrupDia.toInt(), spacing = stirrupSpacing,
-                description = "${shearRes.numLegs}-leg ${stirrupDia.toInt()} mm @ ${stirrupSpacing} mm",
+                // The row a reader sees carries the number and, where the shear design did not set that number, the
+                // words that say so. A governed beam reads exactly as it did.
+                description = "${shearRes.numLegs}-leg ${stirrupDia.toInt()} mm @ ${stirrupSpacing} mm" +
+                    (if (shearRes.spacingIsNominal)
+                        " (nominal minimum detailing: the shear design did not set this spacing)" else ""),
                 numLegs = shearRes.numLegs, weightKg = stirrupWeight,
+                spacingIsNominal = shearRes.spacingIsNominal,
                 // The same three values the takeoff used: the sheet reads them here, so it schedules the count
                 // the card and the BOQ were weighed with.
                 spacingAtSupport = supportSpacingMm, spacingAtMidspan = stirrupSpacing,

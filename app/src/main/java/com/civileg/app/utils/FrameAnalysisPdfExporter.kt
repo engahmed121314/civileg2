@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import com.civileg.app.R
 import com.civileg.app.domain.entities.*
+import com.civileg.app.domain.frameview.DiagramLabels
 import com.civileg.app.domain.calculations.sbc.SbcCh18MemberLimits
 import com.civileg.app.domain.modeler.FrameSceneView
 import com.civileg.app.domain.modeler.ModelerLayerVisibility
@@ -638,7 +639,7 @@ object FrameAnalysisPdfExporter {
                     val annX = x1 + dx * L * tM + nx * (maxPt.value * dScale).toFloat()
                     val annY = y1 + dy * L * tM + ny * (maxPt.value * dScale).toFloat()
                     smallPaint.color = diagColor
-                    canvas.drawText(String.format("%.1f", abs(maxPt.value)), annX + 4f, annY - 4f, smallPaint)
+                    canvas.drawText(DiagramLabels.peak(maxPt.value, "", 1), annX + 4f, annY - 4f, smallPaint)
                 }
             }
         }

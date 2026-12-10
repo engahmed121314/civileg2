@@ -1,0 +1,75 @@
+package com.civileg.app.ui.compose.components
+
+import com.civileg.app.R
+import com.civileg.app.domain.calculations.sbc.SBCColumn
+import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.entities.DesignCode
+import io.mockk.mockk
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Test
+
+/**
+ * Four rules whose subject is still printed but whose sentence had moved on. Each test reads the text out of a real
+ * design, so a change to either the engine's wording or the rule's pattern fails here rather than on a device showing
+ * English inside an Arabic screen.
+ */
+class ColumnNoteRulesSubjectTest {
+    private val engine = CalculatorEngine(mockk(relaxed = true))
+
+    private fun design(pu: Double, mx: Double, dia: Int) = engine.designColumn(
+        width = 300.0, depth = 300.0, pu = pu, mx = mx, my = 0.0, fcu = 25.0, fy = 420.0,
+        code = DesignCode.ECP, clearHeight = 3000.0, preferredDiameter = dia, autoOptimize = false,
+        manualNumBars = 8, autoIncludeSelfWeight = false
+    )
+
+    private fun ruleFor(text: String) = noteRules.firstOrNull { it.regex.find(text) != null }
+
+    @Test
+    fun `the minimum reinforcement warning is matched by its rule`() {
+        val note = design(200.0, 5.0, 16).warnings.firstOrNull { it.contains("Minimum reinforcement governs") }
+        assertNotNull("the engine no longer writes the minimum-reinforcement warning for this case", note)
+        val rule = ruleFor(note!!)
+        assertNotNull("no rule matches the warning the engine writes: $note", rule)
+        assertEquals(R.string.note_col_section_exceeds, rule!!.resId)
+    }
+
+    @Test
+    fun `the provided steel warning is matched by its rule, with both numbers`() {
+        // 8 D25 is 3927 mm2 against a 4% limit of 3600 mm2 on 300 x 300.
+        val note = design(1200.0, 100.0, 25).warnings.firstOrNull { it.contains("exceeds the") }
+        assertNotNull("the engine no longer writes the provided-steel warning for this case", note)
+        val rule = ruleFor(note!!)
+        assertNotNull("no rule matches the warning the engine writes: $note", rule)
+        assertEquals(R.string.note_reinf_exceeds_max, rule!!.resId)
+        val m = rule.regex.find(note)!!
+        assertEquals("provided steel", "3927", m.groupValues[1])
+        assertEquals("4% limit", "4.0", m.groupValues[2])
+    }
+
+    @Test
+    fun `the shear title SBC prints is matched by its rule, and carries the code name`() {
+        val notes = SBCColumn().calculateShearDesign(
+            Vu = 200.0, width = 300.0, depth = 300.0, fcu = 30.0, fy = 420.0
+        ).codeNotes
+        val note = notes.firstOrNull { it.contains("Column Shear Design") }
+        assertNotNull("the SBC shear design no longer writes a title", note)
+        val rule = ruleFor(note!!)
+        assertNotNull("no rule matches the shear title the engine writes: $note", rule)
+        assertEquals(R.string.note_col_shear_title, rule!!.resId)
+        assertEquals("the code name is the capture", "SBC 304", rule.regex.find(note)!!.groupValues[1])
+    }
+
+    @Test
+    fun `the Vc line SBC prints is matched by its rule, and names the code`() {
+        val notes = SBCColumn().calculateShearDesign(
+            Vu = 200.0, width = 300.0, depth = 300.0, fcu = 30.0, fy = 420.0
+        ).codeNotes
+        val note = notes.firstOrNull { it.contains("Vc = 0.17") }
+        assertNotNull("the SBC shear design no longer writes a Vc line", note)
+        val rule = ruleFor(note!!)
+        assertNotNull("no rule matches the Vc line the engine writes: $note", rule)
+        assertEquals(R.string.note_col_vc, rule!!.resId)
+        assertEquals("the code name is the capture", "SBC 304", rule.regex.find(note)!!.groupValues[1])
+    }
+}

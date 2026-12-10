@@ -44,12 +44,16 @@ class EcpColumnRulesTest {
         assertEquals(10.0, EcpColumnRules.tieMinDia(40.0), tol)       // 40/4
     }
 
-    @Test fun alphaN_table612c() { //; interpolation between points is an assumption
+    // Table 6-12-ج read as printed: the row at the largest tabulated ratio not above the demand governs. This test
+    // used to assert interpolated values (1.225 / 1.275 / 1.35); the table carries no interpolation wording, so those
+    // expectations encoded an assumption and are replaced by the tabulated ones.
+    @Test fun alphaN_table612c() {
         assertEquals(1.20, EcpColumnRules.alphaN(0.3), tol)
+        assertEquals(1.20, EcpColumnRules.alphaN(0.5), 1e-12)
         assertEquals(1.25, EcpColumnRules.alphaN(0.6), 1e-12)
-        assertEquals(1.225, EcpColumnRules.alphaN(0.5), 1e-12)
-        assertEquals(1.275, EcpColumnRules.alphaN(0.7), 1e-12)
-        assertEquals(1.35, EcpColumnRules.alphaN(0.9), 1e-12)
+        assertEquals(1.25, EcpColumnRules.alphaN(0.7), 1e-12)
+        assertEquals(1.30, EcpColumnRules.alphaN(0.8), 1e-12)
+        assertEquals(1.30, EcpColumnRules.alphaN(0.9), 1e-12)
         assertEquals(1.40, EcpColumnRules.alphaN(1.0), 1e-12)
     }
 }

@@ -1,5 +1,6 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.calculations.base.SeismicSpectrumType
 import com.civileg.app.domain.calculations.base.SpectrumValue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -29,6 +30,24 @@ class SeismicDxfSheetTest {
     }
 
     // ── Every computed number reaches the sheet ──────────────────────────────
+
+    @Test
+    fun `the sheet names the spectrum type the numbers were computed on`() {
+        val type1 = SeismicSheetFixtures.ecpFiveStoreys(SeismicSpectrumType.TYPE_1)
+        val type2 = SeismicSheetFixtures.ecpFiveStoreys(SeismicSpectrumType.TYPE_2)
+        // The label is built from the engine result inside the fixture, so the two cannot disagree.
+        assertEquals("SPECTRUM TYPE 1", type1.spectrumLabel)
+        assertEquals("SPECTRUM TYPE 2", type2.spectrumLabel)
+        val dxf1 = DxfExporter().renderToString(SeismicDxfSheet.build(type1)!!)
+        val dxf2 = DxfExporter().renderToString(SeismicDxfSheet.build(type2)!!)
+        assertTrue("type 1 named on the sheet", dxf1.contains("SPECTRUM TYPE 1"))
+        assertTrue("type 2 named on the sheet", dxf2.contains("SPECTRUM TYPE 2"))
+        // And the two sheets carry different numbers, because the two spectra are not the same spectrum.
+        assertTrue(dxf1.contains("BASE SHEAR V = ${f(type1.baseShearKn, 2)} kN"))
+        assertTrue(dxf2.contains("BASE SHEAR V = ${f(type2.baseShearKn, 2)} kN"))
+        assertEquals(431.25, type2.baseShearKn, 0.5)
+        assertTrue(abs(type2.baseShearKn - type1.baseShearKn) > 1.0)
+    }
 
     @Test
     fun `the base shear period and design acceleration are on the sheet`() {

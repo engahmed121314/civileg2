@@ -88,6 +88,13 @@ class ECPColumn : ColumnDesign {
         InputGuard.nonNegative("axialLoad", axialLoad)
 
         val Ag = width * depth
+        // ECP 203-2025 Eq 4-12-a forms Ac from the CONCRETE AREA of the section. A circular section's area is pi D^2 / 4,
+        // not D x D, so both uses of that equation in this method take their area from here: the capacity it gives, and
+        // the steel it demands. The 6-4-7 minimum and maximum keep Ag above, which is the basis the code gives them and
+        // a separate question from this one.
+        val axialAreaMm2 = if (circular) PI * width * width / 4.0 else Ag
+        // The depth that makes width x depth that area, for calculateAxialCapacity, which is written for a rectangle.
+        val axialDepthMm = if (circular) width * PI / 4.0 else depth
         // Pu: الحمل المحوري التصميمي (N) - نستخدمه مباشرة بدون قسمة
         val Pu = axialLoad * 1000.0  // N
         val Mu = sqrt(momentX.pow(2) + momentY.pow(2)) * 1e6 // N.mm
@@ -114,7 +121,7 @@ class ECPColumn : ColumnDesign {
             if (Pu > 0) "${"%.1f".format(designEccentricityMm)} mm" else "not defined at Pu = 0"
         
         if (eccentricity < minEccentricity && eccentricity > 0) {
-            codeNotes.add("ECP 203-2025 Eq 4-11: Actual e=${"%.1f".format(eccentricity)}mm < e_min=${"%.1f".format(minEccentricity)}mm → using e_min for design")
+            codeNotes.add("ECP 203-2025 4-2-1-3 item ج, Eq 4-11: Actual e=${"%.1f".format(eccentricity)}mm < e_min=${"%.1f".format(minEccentricity)}mm → using e_min for design")
         }
         
         // Steel is sized from the P-M interaction diagram of the actual section (ECP 203-2025 4-1,
@@ -152,7 +159,7 @@ class ECPColumn : ColumnDesign {
         if (axialOnly) {
             val fyEff = minOf(fy, 420.0)
             val perMm2 = 0.67 * fyEff - 0.35 * fcu
-            val axialSteel = if (perMm2 > 0) max(0.0, (Pu - 0.35 * fcu * Ag) / perMm2) else Double.POSITIVE_INFINITY
+            val axialSteel = if (perMm2 > 0) max(0.0, (Pu - 0.35 * fcu * axialAreaMm2) / perMm2) else Double.POSITIVE_INFINITY
             if (axialSteel > requiredSteelArea + 1e-9) {
                 requiredSteelArea = if (axialSteel.isFinite()) axialSteel else maxSteel
                 axialSteelBinding = true
@@ -165,7 +172,6 @@ class ECPColumn : ColumnDesign {
             // Eq 4-12-a demand above the 4% maximum is reported as it is (never clamped to the maximum), so the page can state
             // "required X exceeds the maximum Y". Without an Eq 4-12-a figure the maximum stays as the reference value.
             requiredSteelArea = if (axialSteelDemand.isFinite() && axialSteelDemand > maxSteel) axialSteelDemand else maxSteel
-            warnEn(warn, "Section cannot carry Pu=${"%.0f".format(axialLoad)} kN with M=${"%.1f".format(designMomentKnm)} kN.m within the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% steel limit: increase the section")
         } else if (!axialSteelBinding && requiredSteelArea <= minSteel + 1e-9) {
             warnEn(warn, "Minimum reinforcement governs")
         }
@@ -200,9 +206,6 @@ class ECPColumn : ColumnDesign {
             codeNotes.add("Bar count rounded from $barsForArea to $numberOfBars: the design reference requires an even number of bars, symmetric about the C.G.")
         }
         val barsFit = fitting != null
-        if (!barsFit) {
-            warnEn(warn, "FAIL: no bar diameter from 12 to 25 mm gives the required steel within the bar-count limit (70 mm clear on the perimeter of ${"%.0f".format(width)} x ${"%.0f".format(depth)} mm). Increase the section.")
-        }
         val astProvided = numberOfBars * barArea
         
         // حساب الكانات
@@ -221,12 +224,39 @@ class ECPColumn : ColumnDesign {
         // Final check with the bars actually provided
         val (pmSafe, momentUtilization) = pmCheck(astProvided)
         // Axial limit: Eq 4-12-a is the upper bound of the axial load for any eccentricity
-        val capacity = calculateAxialCapacity(fcu, fy, width, depth, astProvided, loadCombination)
+        val capacity = calculateAxialCapacity(fcu, fy, width, axialDepthMm, astProvided, loadCombination)
         val axialUtilization = if (capacity > 0) axialLoad / capacity else 2.0
         InputGuard.finite("axialUtilization", axialUtilization)
-        if (astProvided > maxSteel + 1e-9) warnEn(warn, "Provided steel ${"%.0f".format(astProvided)} mm2 exceeds the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% limit: increase the section")
-        
-        val isSafe = barsFit && pmFound && pmSafe && axialUtilization <= 1.0 && astProvided <= maxSteel + 1e-9
+        // The verdict is the absence of reasons, not a boolean the reasons are bolted onto afterwards. Every conjunct of
+        // the verdict appends its own reason at the point its value is established, and isSafe is derived from that list,
+        // so this function cannot return isSafe = false with an empty warning list: a failing check that has no reason
+        // here is a compile-time visible omission, not a silent verdict.
+        val axialCapacityKnown = capacity > 0
+        val failReasons = mutableListOf<String>()
+        if (!barsFit) {
+            failReasons += "FAIL: no bar diameter from 12 to 25 mm gives the required steel within the bar-count limit (70 mm clear on the perimeter of ${"%.0f".format(width)} x ${"%.0f".format(depth)} mm). Increase the section."
+        }
+        if (!pmFound) {
+            failReasons += "Section cannot carry Pu=${"%.0f".format(axialLoad)} kN with M=${"%.1f".format(designMomentKnm)} kN.m within the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% steel limit: increase the section"
+        } else if (!pmSafe) {
+            // A refused diagram check prints no ratio: the 2.0 marker means there was no capacity at this Pu to divide by.
+            failReasons += if (momentUtilization == 2.0) {
+                "The P-M diagram has no moment capacity at Pu=${"%.0f".format(axialLoad)} kN for the provided steel: increase the steel or the section"
+            } else {
+                "Moment demand ${"%.1f".format(designMomentKnm)} kN.m exceeds the capacity of the provided steel (utilisation ${"%.3f".format(momentUtilization)}): increase the steel or the section"
+            }
+        }
+        if (!axialCapacityKnown) {
+            failReasons += "Axial capacity could not be established for this section at fcu=${"%.0f".format(fcu)} N/mm2: the axial check is refused, not passed"
+        } else if (axialUtilization > 1.0) {
+            failReasons += "Axial demand Pu=${"%.0f".format(axialLoad)} kN exceeds the axial capacity ${"%.0f".format(capacity)} kN (utilisation ${"%.3f".format(axialUtilization)}): increase the section"
+        }
+        if (astProvided > maxSteel + 1e-9) {
+            failReasons += "Provided steel ${"%.0f".format(astProvided)} mm2 exceeds the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% limit: increase the section"
+        }
+        failReasons.forEach { warnEn(warn, it) }
+
+        val isSafe = failReasons.isEmpty()
         // momentUtilization is the fixed 2.0 marker when the diagram has no capacity at this Pu; the measured axial ratio
         // (Pu / Eq 4-12-a capacity) is reported instead when it already shows the overload, so no 200% sentinel is displayed.
         val momentIsMarker = momentUtilization == 2.0 && !pmSafe

@@ -511,7 +511,18 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
             warnings.add("Section inadequate for the axial-moment combination (strain-compatibility interaction and bar clear spacing) - increase section dimensions")
             numberOfBars = numberOfBars.coerceAtMost(24)
         } else if (Mux > 0.0 || Muy > 0.0) {
-            codeNotes.add(if (sbc) "Axial-moment interaction checked by strain compatibility incl. biaxial contour (SBC 304 Table 21.2.2, 22.4.2.1)" else "Axial-moment interaction checked by strain compatibility incl. biaxial contour (ACI 318M-14 22.2.1.1/22.2.4.1/22.2.4.2, Table 21.2.2)")
+            // The bars are chosen by a strain-compatibility contour, and that is what this note says. It does not claim
+            // a clause: the previous note cited Table 21.2.2, which is the strength-reduction-factor table, and
+            // 22.4.2.1, which is the maximum axial compressive strength. Neither is a biaxial method, and neither
+            // code body contains one.
+            codeNotes.add(
+                if (sbc)
+                    "Axial-moment interaction checked by strain compatibility. The biaxial contour used to choose these bars is not a method in SBC 304-CR-2018: 10.5.1.1 requires interaction between load effects to be considered and 10.5.2.1 sends Pn and Mn to 22.4, which has no provision for two axes. No biaxial verdict is reported from this section." +
+                        " / تم فحص التفاعل بين القوة المحورية والعزم بالتوافق مع الانفعال. الكنتور ثنائي الاتجاه المستخدم لاختيار هذا التسليح ليس طريقة في الكود السعودي 304-2018: البند 10.5.1.1 يشترط اعتبار التفاعل بين تأثيرات الأحمال، والبند 10.5.2.1 يحيل Pn و Mn إلى 22.4 الذي لا يتضمن حكماً لمحورين. لا يُصدر هذا القسم حكماً للعزم ثنائي الاتجاه."
+                else
+                    "Axial-moment interaction checked by strain compatibility. The biaxial contour used to choose these bars is not a method in the ACI 318 body: it requires interaction between load effects to be considered and leaves the method to the commentary, which this app does not hold. No biaxial verdict is reported from this section." +
+                        " / تم فحص التفاعل بين القوة المحورية والعزم بالتوافق مع الانفعال. الكنتور ثنائي الاتجاه المستخدم لاختيار هذا التسليح ليس طريقة في متن ACI 318: المتن يشترط اعتبار التفاعل بين تأثيرات الأحمال ويترك الطريقة للشرح الذي لا يتوفر لدينا. لا يُصدر هذا القسم حكماً للعزم ثنائي الاتجاه."
+            )
         }
         val astProvided = numberOfBars * barArea
         codeNotes.add((if (sbc) "Bar clear spacing checked vs max(40 mm, 1.5db) per SBC 304 25.2.3" else "Bar clear spacing checked vs max(40mm, 1.5db) per ACI 318M-14 25.2.3") + "; the (4/3)dagg term is not applied because the app has no aggregate-size input")
@@ -655,13 +666,13 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
 
         codeNotes.add("ACI 318 §22.5: Column Shear Design")
         codeNotes.add("f'c = 0.8×fcu = ${String.format("%.0f", fc)} MPa")
-        codeNotes.add("Vc = 0.17√f'c·b·d = ${String.format("%.1f", Vc)} kN")
+        codeNotes.add("ACI 318: Vc = 0.17√f'c·b·d = ${String.format("%.1f", Vc)} kN")
         codeNotes.add(CodeReference.ACI.COLUMN_TIES)
         codeNotes.add("φVc = ${String.format("%.1f", phiVc)} kN  (φ=$phi)")
         if (needsStirrups) {
             codeNotes.add("Vu (${String.format("%.1f", Vu)} kN) > φVc → Stirrups required")
             codeNotes.add("Asv/s = ${String.format("%.3f", designAsvPerS)} mm²/mm")
-            codeNotes.add(String.format("%.1fmm ties @ %.0fmm c/c", selectedDia, selectedSpacing))
+            codeNotes.add(String.format("%.0fmm ties @ %.0fmm c/c", selectedDia, selectedSpacing))
         } else {
             codeNotes.add("Vu (${String.format("%.1f", Vu)} kN) ≤ φVc → Concrete alone sufficient")
         }

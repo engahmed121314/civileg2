@@ -435,6 +435,9 @@ class SBCBeam : BeamDesign {
         }
 
         // ── متطلبات القص الزلزالية — SBC 304 18.6.4 (الكانات) و9.6.3.3 (Av,min) ──
+        // True only when the seismic cap below set the spacing: that is a clause's detailing rule, not a
+        // nominal minimum, so the page must not label it as one.
+        var seismicCapSetSpacing = false
         if (loadCombination == LoadCombination.DEAD_LIVE_EARTHQUAKE ||
             loadCombination == LoadCombination.DEAD_EARTHQUAKE) {
 
@@ -444,6 +447,7 @@ class SBCBeam : BeamDesign {
             val seismicMaxSpacing = hoopSpacingLimit(effectiveDepth, smallestFlexuralBarDiaMm)
             if (stirrupSpacing > seismicMaxSpacing) {
                 stirrupSpacing = seismicMaxSpacing
+                seismicCapSetSpacing = true
                 warnings.add("SBC 304-CR-18 18.6.4.4: تباعد الكانات خُفِّض لـ ${String.format("%.0f", seismicMaxSpacing)}mm (زلزالي)")
             }
 
@@ -470,7 +474,10 @@ class SBCBeam : BeamDesign {
             isSafe = isSafe,
             utilizationRatio = if (maxShearCapacity > 0) (Vu / 1000) / maxShearCapacity else 2.0,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            // Below phi*Vc no stirrup is sized for shear: the spacing above is the code maximum or the minimum
+            // detailing spacing. The number is unchanged; the page says so instead of printing it as designed.
+            spacingIsNominal = !(Vu / 1000 > phiVc) && !seismicCapSetSpacing
         )
     }
 

@@ -218,6 +218,7 @@ class BeamViewModel @Inject constructor(
             stirrupLegs = res.stirrups.numLegs,
             code = res.code.name,
             bentUp = res.bentUp,
+            stirrupSpacingNominal = res.stirrups.spacingIsNominal,
             reviewNotes = listOf(
                 *(if (res.isSafe) emptyArray<String>() else arrayOf(
                     run {
@@ -238,7 +239,11 @@ class BeamViewModel @Inject constructor(
                 *(if (res.bentUp?.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED) arrayOf(
                     "Mark 4 bent-up bars: positions from the flexural cut-off, spacing not above d, 45-degree bend; not included in the cut lengths or weights; stirrups not reduced for them"
                 ) else emptyArray<String>()),
-                "Support zone length from the calc when given, else L/4"
+                "Support zone length from the calc when given, else L/4",
+                *(if (res.stirrups.spacingIsNominal) arrayOf(
+                    "Stirrup spacing is NOMINAL MINIMUM DETAILING: the shear demand does not exceed the concrete capacity the code allows without stirrups, so no stirrup was sized for shear and the spacing is the code maximum, not a designed spacing"
+                ) else emptyArray<String>()),
+                "Cut lengths are drawn bar lengths: the fabricator adds the bend allowances and hook extensions"
             ) + res.warnings   // the engine's warnings change how a reader uses this sheet; the code notes stay in the report
         )
         // The beam BBS is not issued (no verified cutting-length basis); the sheet prints the schedule it has.
