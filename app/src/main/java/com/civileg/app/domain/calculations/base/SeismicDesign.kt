@@ -140,7 +140,13 @@ data class StoreyDriftRow(
     /** ds at this level: 0.7 R dc, capped at the elastic-spectrum displacement, mm. */
     val dsMm: Double,
     /** dr for this storey: ds at this level minus ds at the level under it, mm. */
-    val drMm: Double
+    val drMm: Double,
+    /** Vtot: the shear in this storey from the force distribution the page used, kN. */
+    val shearKn: Double = 0.0,
+    /** Ptot: the total weight at and above this storey's level, kN (8-8-2-2). */
+    val weightAboveKn: Double = 0.0,
+    /** theta of Eq. 8-29: Ptot dr / (Vtot h), the P-Delta sensitivity coefficient of this storey. */
+    val theta: Double = 0.0
 )
 
 data class SeismicForceDistribution(
