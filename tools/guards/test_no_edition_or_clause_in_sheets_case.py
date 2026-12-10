@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""no_edition_or_clause_in_sheets must catch a bare clause number, an edition year (four digits
+or the two-digit suffix of a code designation), the Arabic-Indic spelling of the same numbers
+and a year hidden behind a Kotlin escape. It must pass a clause number whose code is named in
+the same string, which is the wording the sheets use, and leave a date, a decimal, a unit and a
+comment alone.
+
+Two halves. The first is the pattern table: every shape below is a string literal or a
+resource string, exactly as the guard reads it. The second plants a violation in a scratch
+tree and runs the guard against it, because a pattern test proves the regex and only a run
+proves the guard - that it discovers the file, names the line and exits non-zero, and that
+the baseline it carries can only shrink.
+
+Run: python3 tools/guards/test_no_edition_or_clause_in_sheets_case.py
+"""
+import importlib.util
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("g", HERE / "no_edition_or_clause_in_sheets.py")
+g = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(g)
+
+hit = lambda s: bool(g.violations_in(s))
+
+MUST_CATCH = {
+    "bare dotted clause, no code in front of it": '"Minimum steel is 7.7.3.3 in the print"',
+    "bare dashed clause, no code in front of it": '"Punching per 4-2-2-3 at the drop edge"',
+    "bare clause in parentheses": '"Equivalent-frame analysis (6-2-5-4; not implemented)"',
+    "bare table number": '"vu exceeds 0.66 sqrt(fc) (Table 22.6.6.2)"',
+    "code with a four-digit edition year": '"ECP 203-2025 6-2-1-1-1(a)"',
+    "edition year alone": '"ECP 203-2025"',
+    "code designation with a two-digit edition": '"SBC 304-CR-18 25.5.5.1"',
+    "another code designation": '"ACI 318M-14 25.2.3"',
+    "edition year of an older print": '"SBC 301-CR-2007"',
+    "Arabic-Indic clause digits, no code": '"\u0627\u0644\u0628\u0646\u062f \u0664-\u0662-\u0662-\u0663"',
+    "Arabic-Indic dotted clause, no code": '"\u062c\u062f\u0648\u0644 \u0662\u0661.\u0662.\u0662"',
+    "Arabic-Indic edition year": '"ECP \u0662\u0660\u0662\u0665"',
+    "year behind a Kotlin escape": '"\\u2066Shear \\u2067ECP 203-2025\\u2069"',
+    "clause in a resource string, no code": "Minimum steel is 25.5.1.1",
+}
+
+KINDS = {
+    "a four-digit year is a year": ('"ECP 203-2025 6-2-1-1-1(a)"', ["year"]),
+    "a two-digit code edition is a year": ('"SBC 304-CR-18 25.5.5.1"', ["year"]),
+    "a bare clause is a bare clause": ('"Minimum steel is 7.7.3.3"', ["bare-clause"]),
+    "a code with its clause is nothing": ('"ECP 6-2-1-1-1(a)"', []),
+}
+
+MUST_NOT = {
+    "code and clause, no year": '"ECP 6-2-1-1-1(a)"',
+    "the approved slab wording": '"SBC 304 Table 7.6.1.1 for one-way, Table 8.6.1.1 for two-way"',
+    "the approved termination wording": '"SBC 304 7.7.3.8.1-2"',
+    "a bare code number": '"SBC 304 6-8-1-3 (W)"',
+    "the Arabic name of the code": '"\u0627\u0644\u0643\u0648\u062f \u0627\u0644\u0645\u0635\u0631\u064a 6-2-1-1-1(a)"',
+    "date": '"Generated 2025-12-10"',
+    "copyright year": '"Copyright \u00a9 2024-2025 Eng. Ahmed Magdy"',
+    "division by a four-digit number": '"Madd = Pu x lambda^2 x t / 2000"',
+    "date with slashes": '"10/12/2025"',
+    "decimal value": '"0.45 x 400 / 1.15 = 156.5"',
+    "two-group range": '"cover 40-50 mm"',
+    "three bar diameters": '"3-16-20 ties"',
+    "unit": '"lap = 640 mm"',
+    "ratio": '"1.3 lb = 1011.2 mm"',
+    "key material": '"CivilEngineerPro_2024_AhmedMagdy"',
+    "escape that only looks like a year": '"\\u2066Fixed\\u2069"',
+    "Arabic bidi marks alone": '"\\u2066\\u2067\\u2069"',
+    "equation tag in prose": '"Eq. 4-66 with beta 0.45"',
+}
+
+bad = []
+for name, s in MUST_CATCH.items():
+    ok = hit(s)
+    print(("ok   " if ok else "FAIL ") + "catch   " + name)
+    ok or bad.append(name)
+for name, s in MUST_NOT.items():
+    ok = not hit(s)
+    print(("ok   " if ok else "FAIL ") + "ignore  " + name)
+    ok or bad.append(name)
+for name, (s, expected) in KINDS.items():
+    got = g.violations_in(s)
+    ok = got == expected
+    print(("ok   " if ok else "FAIL ") + "kind    " + name + ("" if ok else " - got %r" % (got,)))
+    ok or bad.append(name)
+
+
+# ── The planted violation: a scratch tree, the guard run against it, restored afterwards. ──
+PLANTED = """package com.civileg.app.domain.calculations
+
+object PlantedSheet {
+    val note = "Punching per 4-2-2-3 at the drop edge"
+}
+"""
+CLEAN = """package com.civileg.app.domain.calculations
+
+object PlantedSheet {
+    val note = "Punching at the drop edge"
+}
+"""
+REL = "app/src/main/java/com/civileg/app/domain/calculations/PlantedSheet.kt"
+BASELINE_REL = "tools/guards/edition_or_clause_baseline.json"
+
+
+def run(root):
+    return subprocess.run(
+        [sys.executable, str(HERE / "no_edition_or_clause_in_sheets.py"), "--root", str(root)],
+        capture_output=True, text=True,
+    )
+
+
+def case(name, ok, detail=""):
+    print(("ok   " if ok else "FAIL ") + "run     " + name + ((" - " + detail) if detail and not ok else ""))
+    ok or bad.append(name)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    target = root / REL
+    target.parent.mkdir(parents=True)
+    (root / "tools/guards").mkdir(parents=True)
+
+    target.write_text(PLANTED, encoding="utf-8")
+    first = run(root)
+    case("a planted clause number fails", first.returncode == 1, first.stdout + first.stderr)
+    case("the failure names the file", "PlantedSheet.kt" in first.stdout, first.stdout)
+    case("the failure names the line", "Line 4" in first.stdout, first.stdout)
+    case("the failure names the kind", "[bare-clause]" in first.stdout, first.stdout)
+
+    # The baseline can absorb today's violations, but not one more.
+    (root / BASELINE_REL).write_text(json.dumps({REL: 1}), encoding="utf-8")
+    baselined = run(root)
+    case("a baselined violation passes", baselined.returncode == 0, baselined.stdout + baselined.stderr)
+
+    target.write_text(PLANTED.replace("}", '    val also = "ECP 203-2025"\n}'), encoding="utf-8")
+    grown = run(root)
+    case("a second violation in a baselined file fails", grown.returncode == 1, grown.stdout)
+    case("the growth is reported as a count", "1 -> 2" in grown.stdout, grown.stdout)
+
+    target.write_text(CLEAN, encoding="utf-8")
+    shrunk = run(root)
+    case("a fixed baselined file asks for the baseline to shrink",
+         shrunk.returncode == 1 and ("lower the baseline" in shrunk.stdout or "remove them" in shrunk.stdout),
+         shrunk.stdout)
+
+    # A comment citing the same clause is how the code is traced to its source, and is not printed.
+    target.write_text(CLEAN.replace("object PlantedSheet {",
+        "// ECP 203-2025 4-2-5-4-1 item \u062f: the print gives the lap as the bond length\nobject PlantedSheet {"), encoding="utf-8")
+    (root / BASELINE_REL).unlink()
+    commented = run(root)
+    case("a comment citing the clause passes", commented.returncode == 0, commented.stdout + commented.stderr)
+
+    target.write_text(CLEAN, encoding="utf-8")
+    clean = run(root)
+    case("a clean tree passes", clean.returncode == 0, clean.stdout + clean.stderr)
+
+# The one baselined entry that is not a citation must explain itself when it goes clean, or the
+# next person "fixes" the app version.
+note = g.baseline_note("app/src/main/java/com/civileg/app/CivilEGApplication.kt")
+case("the version entry explains itself", "version" in note and "not a clause" in note, note)
+case("an ordinary entry carries no note", g.baseline_note("some/other/File.kt") == "", g.baseline_note("some/other/File.kt"))
+
+sys.exit(1 if bad else 0)
