@@ -400,7 +400,14 @@ class ECPAdvancedSlab {
         }
         val vu = qu * (panelAreaM2 - insideAreaM2)                  // kN, panel less the load inside the perimeter
         val bo = 4.0 * (slab.dropPanelSize + dOut)                  // mm, d/2 outside the drop edge
-        val capacity = 0.316 * sqrt(fcu / 1.5)                      // MPa, same expression as the column section
+        // The capacity here is Eq 4-46 in full: the smallest of (a), (b) and (c) with the 1.70 N/mm2 ceiling, from
+        // the shared helper the rest of the codebase uses. The bare 0.316 sqrt(fcu/gc) that stood here was the (c)
+        // term alone and carried no ceiling, so a ceiling was being read as the capacity; at this section the (a)
+        // term governs, and the bare form overstated the capacity at every concrete strength.
+        val capacity = ECP2025ConcreteShear.punchingQcup(
+            fcu = fcu, d = dOut, b0 = bo,
+            sideA = slab.dropPanelSize, sideB = slab.dropPanelSize
+        )  // MPa
         val vc = capacity * bo * dOut / 1000.0                      // kN
         val util = if (vc > 0.0) vu / vc else Double.POSITIVE_INFINITY
         val isSafe = vu <= vc
@@ -410,6 +417,11 @@ class ECPAdvancedSlab {
             "Punching at the drop edge (second critical section, ECP 203-2025 4-2-2-3): d = %.0f mm (the slab's own depth, not the drop's), bo = %.0f mm, Vu = %.1f kN, Vc = %.1f kN, U = %.2f -> %s / الثقب عند حد لوحة السقوط (المقطع الحرج الثاني، ECP 203-2025 4-2-2-3): d = %.0f mm (سماكة البلاطة وحدها)، bo = %.0f mm، Vu = %.1f kN، Vc = %.1f kN، U = %.2f",
             dOut, bo, vu, vc, util, if (isSafe) "OK" else "FAIL",
             dOut, bo, vu, vc, util
+        ))
+        notes.add(String.format(
+            java.util.Locale.US,
+            "Capacity at the drop edge: qcup = %.3f N/mm2, the smallest of ECP 203-2025 Eq 4-46-a, 4-46-b and 4-46-c with the 1.70 N/mm2 ceiling, taken with d = %.0f mm, bo = %.0f mm and the %.0f mm drop panel as the loaded area / السعة عند حد لوحة السقوط: qcup = %.3f ن/مم²، وهي أصغر القيم من معادلات 4-46-أ و4-46-ب و4-46-ج بحد أقصى 1.70 ن/مم²، مأخوذة بعمق d = %.0f مم ومحيط bo = %.0f مم ولوحة السقوط %.0f مم كمساحة مُحمَّلة",
+            capacity, dOut, bo, slab.dropPanelSize, capacity, dOut, bo, slab.dropPanelSize
         ))
         notes.add(String.format(
             java.util.Locale.US,

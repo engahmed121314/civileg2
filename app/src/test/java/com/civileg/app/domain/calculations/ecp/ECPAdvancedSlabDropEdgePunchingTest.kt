@@ -54,7 +54,8 @@ class ECPAdvancedSlabDropEdgePunchingTest {
 
     // 6.0 m panel, 220 mm slab, 2000 mm drop 80 mm thicker, 400 mm column, fcu 30, qu = (5 + 4) x 1.5 = 13.5 kN/m2.
     // d at the drop edge = 220 - 30 = 190 mm; bo = 4 x (2000 + 190) = 8760 mm; the area inside it is 2.19^2 = 4.7961 m2,
-    // so Vu = 13.5 x (36 - 4.7961) = 421.25 kN. Vc = 0.316 x sqrt(30/1.5) x 8760 x 190 / 1000 = 2351.7 kN, U = 0.18.
+    // so Vu = 13.5 x (36 - 4.7961) = 421.25 kN. qcup is the smallest of Eq 4-46-a/b/c with the 1.70 ceiling:
+    // (a) 1.0259, (b) 2.1198, (c) 1.4132 MPa, so (a) governs; Vc = 1.0259 x 8760 x 190 / 1000 = 1707.6 kN, U = 0.25.
     @Test
     fun theDropEdgeSectionIsReportedOnTheSheet() {
         val r = design(flatSlab())
@@ -66,7 +67,8 @@ class ECPAdvancedSlabDropEdgePunchingTest {
 
     // 8.0 m panel, 160 mm slab, 800 mm drop 150 mm thicker, 400 mm column, fcu 30, qu = (6 + 4) x 1.5 = 15 kN/m2.
     // Column section: d = 280 mm, bo = 2720 mm, Vu = 15 x (64 - 0.4624) = 953.1 kN, Vc = 1076.2 kN, U = 0.89, passes.
-    // Drop edge: d = 130 mm, bo = 4 x 930 = 3720 mm, Vu = 15 x (64 - 0.8649) = 947.0 kN, Vc = 683.4 kN, U = 1.39, FAILS.
+    // Drop edge: d = 130 mm, bo = 4 x 930 = 3720 mm, Vu = 15 x (64 - 0.8649) = 947.0 kN; Eq 4-46 gives
+    // (a) 1.2157 governing, so Vc = 587.9 kN and U = 1.61, FAILS.
     @Test
     fun aFailingDropEdgeSectionIsNamedOnTheSheet() {
         val r = design(
@@ -77,6 +79,42 @@ class ECPAdvancedSlabDropEdgePunchingTest {
         assertTrue("the column section passes on this case", r.punchingShearCheck!!.isSafe)
         assertTrue(
             "a section at the drop edge that fails must be named on the sheet, not left silent",
+            r.warnings.any { it.contains("drop edge") && it.contains("4-2-2-3") }
+        )
+    }
+
+    // The case where the correction changes the verdict, kept executable so the old-pass/new-fail condition is pinned
+    // rather than described. 9.0 m panel, 200 mm slab, 2600 mm drop, 400 mm column, fcu 25, dead 10, live 6, so
+    // qu = (10 + 6) x 1.5 = 24 kN/m2. d at the drop edge = 200 - 30 = 170 mm, bo = 4 x (2600 + 170) = 11080 mm, the
+    // area inside it is 2.77^2 = 7.6729 m2, so Vu = 24 x (81 - 7.6729) = 1759.9 kN.
+    // Eq 4-46 at this section: (a) 0.8536, (b) 1.9351, (c) 1.2901 MPa, so qcup = 0.8536 MPa and Vc = 1607.6 kN.
+    // The bare (c) term that stood before gives 1.2901 MPa and Vc = 2430.0 kN, which is above the demand: the old
+    // expression passed this section and the clause does not.
+    @Test
+    fun aDemandBetweenTheTwoCapacitiesFlipsFromPassToFail() {
+        val r = design(
+            flatSlab(thickness = 200.0, dropThickness = 300.0, dropSize = 2600.0, panel = 9.0),
+            fcu = 25.0,
+            dead = 10.0,
+            live = 6.0
+        )
+        val p = r.punchingOutsideDropCheck
+        assertNotNull("the drop-edge section must be reported for this fixture", p)
+        // The perimeter and the loaded area come from the drop edge, not from the column: bo = 4 x (drop + d).
+        assertEquals("the section must use the edge perimeter 4 x (2600 + 170)", 11080.0, p!!.criticalPerimeter, 0.5)
+        assertEquals("the demand is the panel less the area inside the edge perimeter", 1759.9, p.appliedShear, 1.0)
+        assertEquals("Eq 4-46 at this section gives 0.8536 MPa", 1607.6, p.shearCapacity, 1.0)
+        assertEquals("U = 1759.9 / 1607.6", 1.0947, p.utilizationRatio, 0.003)
+        assertFalse("the corrected capacity must fail this demand", p.isSafe)
+        // The old expression, computed here independently, passes the same demand. That is the flip this test exists for.
+        val oldCapacityKn = 0.316 * Math.sqrt(25.0 / 1.5) * p.criticalPerimeter * 170.0 / 1000.0
+        assertEquals("the bare (c) term gives 2430.0 kN at this section", 2430.0, oldCapacityKn, 1.0)
+        assertTrue(
+            "the old capacity must be above the demand, or this fixture does not demonstrate a flip: old $oldCapacityKn kN against Vu ${p.appliedShear} kN",
+            oldCapacityKn > p.appliedShear
+        )
+        assertTrue(
+            "a failing drop-edge section must be named in the warnings, not left to the note alone",
             r.warnings.any { it.contains("drop edge") && it.contains("4-2-2-3") }
         )
     }
@@ -109,8 +147,8 @@ class ECPAdvancedSlabDropEdgePunchingTest {
         assertNotNull("the drop-edge section must be reported", p)
         assertEquals(8760.0, p!!.criticalPerimeter, 0.5)
         assertEquals(421.25, p.appliedShear, 0.5)
-        assertEquals(2351.7, p.shearCapacity, 1.0)
-        assertEquals(0.1791, p.utilizationRatio, 0.002)
+        assertEquals(1707.6, p.shearCapacity, 1.0)
+        assertEquals(0.2467, p.utilizationRatio, 0.002)
         assertTrue(p.isSafe)
     }
 }
