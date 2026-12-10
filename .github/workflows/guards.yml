@@ -51,6 +51,13 @@ jobs:
 
       - name: Run the page-citation guard's own test
         run: python tools/guards/test_no_page_citations_case.py
+
+      - name: Run edition-and-clause guard (no edition year, no bare clause number in a sheet)
+        run: python tools/guards/no_edition_or_clause_in_sheets.py
+
+      - name: Run the edition-and-clause guard's own test
+        run: python tools/guards/test_no_edition_or_clause_in_sheets_case.py
+
       - name: Run resource strings compile guard
         run: python tools/guards/resource_strings_compile.py
 
