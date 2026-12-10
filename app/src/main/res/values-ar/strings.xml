@@ -795,7 +795,10 @@
     <string name="fs_fy">fy (ميجاباسكال)</string>
     <string name="fs_loading_section">الأحمال</string>
     <string name="fs_live_load">حمل حي (kN/m²)</string>
-    <string name="fs_floor_finish">التشطيب (kN/m²)</string>
+    <string name="fs_floor_finish">تشطيبات الأرضية بدون وزن البلاطة (kN/m²)</string>
+    <string name="fs_slab_own_weight">وزن البلاطة الذاتي، t × 25</string>
+    <string name="fs_total_dead_load">إجمالي الحمل الميت، الوزن الذاتي + التشطيبات</string>
+    <string name="fs_unit_kn_m2">kN/m²</string>
     <string name="fs_clear_cover">الغطاء الخرساني (مم)</string>
     <string name="fs_edge_offset">المسافة إلى الحد الحر (مم)</string>
     <string name="fs_edge_offset_note">للأعمدة الطرفية والركنية: المسافة الصافية من وجه العمود إلى الحد الحر. اتركها فارغة ليُبنى مقطع الثقب الخارجي على وجه العمود، ويذكر السطر ذلك.</string>

@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
+import com.civileg.app.domain.calculations.utils.slabSelfWeightKnM2
+import com.civileg.app.ui.compose.validation.ComputedLine
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.domain.*
 import com.civileg.app.ui.compose.components.*
@@ -317,6 +319,28 @@ item {
                     ) {
                         PremiumInputField(liveLoad, stringResource(R.string.fs_live_load), { liveLoad = it }, modifier = Modifier.weight(1f))
                         PremiumInputField(floorFinish, stringResource(R.string.fs_floor_finish), { floorFinish = it }, modifier = Modifier.weight(1f))
+                    }
+                }
+
+                // The flat slab engine adds the slab's own weight to this figure on every lane (25 x thickness),
+                // so the field is finishes only. The weight it adds and the total dead load it designs on are
+                // printed here, from the same expression, rather than left in the result.
+                item {
+                    val tsV = slabThickness.parseUserDouble()
+                    val finishV = floorFinish.parseUserDouble()
+                    val ownWeight = tsV?.takeIf { it > 0.0 }?.let { slabSelfWeightKnM2(it) }
+                    val totalDead = if (ownWeight != null && finishV != null) ownWeight + finishV else null
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        ComputedLine(
+                            stringResource(R.string.fs_slab_own_weight),
+                            ownWeight?.let { "%.2f".format(it) } ?: "—",
+                            stringResource(R.string.fs_unit_kn_m2)
+                        )
+                        ComputedLine(
+                            stringResource(R.string.fs_total_dead_load),
+                            totalDead?.let { "%.2f".format(it) } ?: "—",
+                            stringResource(R.string.fs_unit_kn_m2)
+                        )
                     }
                 }
                 item {

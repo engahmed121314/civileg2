@@ -798,7 +798,10 @@
     <string name="fs_fy">fy (MPa)</string>
     <string name="fs_loading_section">Loading</string>
     <string name="fs_live_load">Live Load (kN/m²)</string>
-    <string name="fs_floor_finish">Finish (kN/m²)</string>
+    <string name="fs_floor_finish">Floor finish, without the slab\'s own weight (kN/m²)</string>
+    <string name="fs_slab_own_weight">Slab\'s own weight, t × 25</string>
+    <string name="fs_total_dead_load">Total dead load, own weight + finish</string>
+    <string name="fs_unit_kn_m2">kN/m²</string>
     <string name="fs_clear_cover">Cover (mm)</string>
     <string name="fs_edge_offset">Free edge (mm)</string>
     <string name="fs_edge_offset_note">Edge and corner panels: clear distance from the column face to the free edge. Leave it empty to build the outer punching section on the column face; the row then says so.</string>
