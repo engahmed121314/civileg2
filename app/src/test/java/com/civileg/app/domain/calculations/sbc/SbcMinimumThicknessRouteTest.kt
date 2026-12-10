@@ -3,7 +3,6 @@ package com.civileg.app.domain.calculations.sbc
 import com.civileg.app.domain.entities.*
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -59,9 +58,13 @@ class SbcMinimumThicknessRouteTest {
     }
 
     @Test
-    fun oneWayBelowTheTable_returnsNoCheckAndNamesTheClause() {
+    fun oneWayBelowTheTable_returnsANotCalculatedRowAndNamesTheClause() {
         val result = oneWay(150.0)
-        assertNull("deflectionCheck was ${result.deflectionCheck?.message} for h = 150 mm against a 200 mm table value", result.deflectionCheck)
+        val check = result.deflectionCheck
+        assertNotNull("deflectionCheck was null for h = 150 mm against a 200 mm table value", check)
+        assertFalse("calculated was ${check!!.calculated}", check.calculated)
+        assertFalse("isSafe was ${check.isSafe} on a row whose message reads: ${check.message}", check.isSafe)
+        assertTrue("message was: ${check.message}", check.message.contains("not calculated"))
         val text = lines(result)
         assertTrue("warnings and notes were: $text", text.contains("7.3.1.1"))
         assertTrue("warnings and notes were: $text", text.contains("7.3.2.1"))
@@ -81,9 +84,13 @@ class SbcMinimumThicknessRouteTest {
     }
 
     @Test
-    fun solidBelowTheTable_returnsNoCheckAndNamesTheClause() {
+    fun solidBelowTheTable_returnsANotCalculatedRowAndNamesTheClause() {
         val result = solid(150.0)
-        assertNull("deflectionCheck was ${result.deflectionCheck?.message} for h = 150 mm against a 200 mm table value", result.deflectionCheck)
+        val check = result.deflectionCheck
+        assertNotNull("deflectionCheck was null for h = 150 mm against a 200 mm table value", check)
+        assertFalse("calculated was ${check!!.calculated}", check.calculated)
+        assertFalse("isSafe was ${check.isSafe} on a row whose message reads: ${check.message}", check.isSafe)
+        assertTrue("message was: ${check.message}", check.message.contains("not calculated"))
         val text = lines(result)
         assertTrue("warnings and notes were: $text", text.contains("7.3.2.1"))
         assertTrue("warnings and notes were: $text", text.contains("150"))

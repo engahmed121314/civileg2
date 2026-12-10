@@ -16,7 +16,11 @@ data class DeflectionCheckResult(
     val isSafe: Boolean = true,
     val message: String = "",
     val recommendation: String = "",
-    val warnings: List<String> = emptyList()
+    val warnings: List<String> = emptyList(),
+    /** False when no deflection was calculated and none was exempted: the row exists so the reason can be read,
+     *  and no consumer can mistake its absence for a pass. isSafe is false in that case, because the exemption
+     *  was not granted. */
+    val calculated: Boolean = true
 ) : Parcelable
 
 /**

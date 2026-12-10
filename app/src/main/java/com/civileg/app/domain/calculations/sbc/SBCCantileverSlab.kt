@@ -114,7 +114,10 @@ internal object SBCCantileverSlab {
             slabType = carrier,
             flexureResult = flexure,
             shearCheck = SBCSlabCommon.shearResult(vu, phiVc, top.d, shearFail),
-            deflectionCheck = SBCSlabCommon.deflectionResult(serviceOk, h, hMin, "h ${f(h, 0)} mm vs ${f(hMin, 0)} mm (Table 7.3.1.1 cantilever l/10 x (0.4 + fy/700))"),
+            deflectionCheck = SBCSlabCommon.deflectionResult(
+                serviceOk, h, hMin,
+                "h = ${f(h, 0)} mm against the Table 7.3.1.1 cantilever value l/10 x (0.4 + fy/700) = ${f(hMin, 0)} mm"
+            ),
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(
                 topBars = SBCSlabCommon.bars(top.bar, top.spacing, BarDirection.SHORT, topLen, widthMm),

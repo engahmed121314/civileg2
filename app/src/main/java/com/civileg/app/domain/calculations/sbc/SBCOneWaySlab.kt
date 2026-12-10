@@ -98,7 +98,10 @@ internal object SBCOneWaySlab {
             slabType = slab,
             flexureResult = flexure,
             shearCheck = SBCSlabCommon.shearResult(vu, phiVc, dShear, shearFail),
-            deflectionCheck = SBCSlabCommon.deflectionResult(serviceOk, h, hMin, "h ${f(h, 0)} mm vs ${f(hMin, 0)} mm (Table 7.3.1.1 l/${f(denom, 0)} x (0.4 + fy/700))"),
+            deflectionCheck = SBCSlabCommon.deflectionResult(
+                serviceOk, h, hMin,
+                "h = ${f(h, 0)} mm against the Table 7.3.1.1 value l/${f(denom, 0)} x (0.4 + fy/700) = ${f(hMin, 0)} mm"
+            ),
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(
                 topBars = if (neg != null) SBCSlabCommon.bars(neg.bar, neg.spacing, BarDirection.SHORT, topLen, widthMm) else BarLayout(0.0, 0.0, BarDirection.SHORT, 0.0, 0),

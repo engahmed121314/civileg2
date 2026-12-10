@@ -157,12 +157,25 @@ internal object SBCSlabCommon {
      * so no deflection check is returned at all: a check that never ran carries no verdict, and the reason travels
      * in the warning the caller writes.
      */
-    fun deflectionResult(satisfied: Boolean, h: Double, hMin: Double, text: String): DeflectionCheckResult? =
-        if (!satisfied) null else DeflectionCheckResult(
+    fun deflectionResult(
+        satisfied: Boolean,
+        h: Double,
+        hMin: Double,
+        comparison: String,
+        notCalculatedTail: String = "so 7.3.2.1 requires the deflection to be calculated; this page has no 24.2 calculation"
+    ): DeflectionCheckResult =
+        if (satisfied) DeflectionCheckResult(
             ratio = if (hMin > 0.0) h / hMin else 0.0,
             isSafe = true,
-            message = "SBC 304-CR-2018 7.3.1.1 minimum-thickness route satisfied: $text",
+            message = "SBC 304-CR-2018 7.3.1.1 minimum-thickness route satisfied: $comparison",
             recommendation = ""
+        ) else DeflectionCheckResult(
+            ratio = if (hMin > 0.0) h / hMin else 0.0,
+            // Not a failed check: the exemption was not granted. False is the direction that cannot be read as exempt.
+            isSafe = false,
+            message = "Deflection: not calculated. $comparison, $notCalculatedTail",
+            recommendation = "Increase the thickness to at least ${f(hMin, 0)} mm, or calculate the deflection (this page does not)",
+            calculated = false
         )
 
     /** Builds the SlabDesignResult of the governing strip. [failures] decide isSafe.

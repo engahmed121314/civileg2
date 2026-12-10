@@ -106,7 +106,7 @@ internal object SBCSolidSlabKind {
             ),
             deflectionCheck = SBCSlabCommon.deflectionResult(
                 thicknessRouteOk, h, hMin,
-                "h = ${f(h, 0)} mm vs the Table 7.3.1.1 value l/20 x (0.4 + fy/700) = ${f(hMin, 0)} mm"
+                "h = ${f(h, 0)} mm against the Table 7.3.1.1 value l/20 x (0.4 + fy/700) = ${f(hMin, 0)} mm"
             ),
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(

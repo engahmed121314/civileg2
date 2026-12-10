@@ -90,7 +90,11 @@ class SBCCantileverSlabTest {
     fun thinCantilever_isNotAssessedForDeflection() {
         val r = run(h = 100.0, l = 2.5, dead = 2.4, live = 2.0)
         assertFalse(r.flexureResult.serviceabilityAssessed)
-        assertTrue(r.deflectionCheck!!.message.contains("NOT ASSESSED"))
+        val check = r.deflectionCheck ?: throw AssertionError("deflectionCheck was null: the not-calculated row must exist so its reason can be read")
+        assertFalse("calculated was ${check.calculated}", check.calculated)
+        assertFalse("isSafe was ${check.isSafe} on a row whose message reads: ${check.message}", check.isSafe)
+        assertTrue("message was: ${check.message}", check.message.contains("not calculated"))
+        assertTrue("message was: ${check.message}", check.message.contains("7.3.1.1"))
         assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("Deflection") })
     }
 

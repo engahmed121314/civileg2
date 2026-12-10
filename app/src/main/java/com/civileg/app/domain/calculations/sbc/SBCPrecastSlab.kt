@@ -74,7 +74,11 @@ internal object SBCPrecastSlab {
         val hMin = SbcSolidSlab.hMinOneWaySimple(lMm, fy)
         // 7.3.1.1 covers solid NONPRESTRESSED slabs, so the table value is printed as a reference and does not
         // govern a precast plank; 24.2 is not implemented on this page either way, so no check is returned.
-        val deflection = SBCSlabCommon.deflectionResult(false, h, hMin, "")
+        val deflection = SBCSlabCommon.deflectionResult(
+            false, h, hMin,
+            "h = ${f(h, 0)} mm against the Table 7.3.1.1 value l/20 x (0.4 + fy/700) = ${f(hMin, 0)} mm is a reference only, because 7.3.1.1 covers solid nonprestressed slabs and does not govern a precast plank",
+            notCalculatedTail = "and this page has no 24.2 calculation"
+        )
         warn(warnings,
             "الترخيم: غير محسوب (لا يوجد حساب 24.2 بهذه الصفحة). جدول 7.3.1.1 يعطي حدًا أدنى للسمك ${f(hMin, 0)} مم للبحر ${f(span, 2)} م مقابل سمك مُدخل ${f(h, 0)} مم، لكن الجدول للبلاطات المصمتة غير السابقة الإجهاد فلا يحكم بلاطة سابقة الصب",
             "Deflection: not calculated (this page has no 24.2 calculation). Table 7.3.1.1 gives a minimum thickness of ${f(hMin, 0)} mm for the ${f(span, 2)} m span against the ${f(h, 0)} mm provided, but that table is for solid nonprestressed slabs and does not govern a precast plank")
