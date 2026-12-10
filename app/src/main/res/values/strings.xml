@@ -1246,6 +1246,15 @@
     <string name="boq_not_priced">Not priced</string>
     <string name="boq_partial_suffix">(partial — unpriced lines excluded)</string>
     <string name="mbbs_no_schedule_rows">None of the saved designs in this project produces a bar schedule.</string>
+    <string name="mbbs_skipped_title">Not in this schedule</string>
+    <string name="mbbs_skip_unreadable">its saved result could not be read, so it contributes no bars</string>
+    <string name="mbbs_skip_refused">the schedule generator refused this record, so it contributes no bars</string>
+    <string name="mbbs_skip_failed">the schedule could not be generated for this record, so it contributes no bars</string>
+    <string name="mbbs_skip_not_scheduled">this type is not scheduled on this page</string>
+    <string name="mbbs_skip_beam_not_issued">no beam schedule is issued on this page, so it contributes no bars</string>
+    <string name="mbbs_skip_no_rows">its schedule produced no rows</string>
+    <string name="mbbs_beam_excluded_title">Beam bars are not in this schedule</string>
+    <string name="mbbs_beam_excluded_body">This page issues no beam schedule: cutting lengths depend on hook, anchorage, lap and bend rules of the selected code edition, and those rules are not verified yet. No beam cutting length and no beam bar weight is included in this table or in its total.</string>
     <string name="beam_bbs_unavailable_title">Bar bending schedule not issued</string>
     <string name="beam_bbs_unavailable_body">Cutting lengths depend on hook, anchorage, lap and bend rules of the selected code edition. Those rules are not verified yet, so no cutting lengths or bar weights are shown, and the drawing and PDF omit the schedule. Bar counts, diameters and stirrup spacing above are unaffected.</string>
     <string name="column_bbs_lap_not_issued_title">Column bars: no lap splice issued</string>
@@ -3283,6 +3292,7 @@
     <string name="mbbs_title">Project Master BBS</string>
     <string name="mbbs_subtitle">Factory Fabrication List</string>
     <string name="mbbs_no_data">No design data found for BBS generation.</string>
+    <string name="mbbs_load_failed">The project schedule could not be generated.</string>
     <string name="mbbs_shape">Ø%1$s - Shape %2$s</string>
     <string name="mbbs_qty">Qty: %1$d</string>
     <string name="frame_templates">Templates</string>

@@ -1242,6 +1242,15 @@
     <string name="boq_not_priced">بدون تسعير</string>
     <string name="boq_partial_suffix">(جزئي — بنود غير مسعّرة غير مشمولة)</string>
     <string name="mbbs_no_schedule_rows">لا يوجد تصميم محفوظ في هذا المشروع يُنتج جدول تفريد حديد.</string>
+    <string name="mbbs_skipped_title">غير مدرج في هذا الجدول</string>
+    <string name="mbbs_skip_unreadable">تعذّرت قراءة النتيجة المحفوظة، فلا يضيف أي حديد</string>
+    <string name="mbbs_skip_refused">رفض مُولِّد الجدول هذه النتيجة، فلا يضيف أي حديد</string>
+    <string name="mbbs_skip_failed">تعذّر إنشاء الجدول لهذه النتيجة، فلا يضيف أي حديد</string>
+    <string name="mbbs_skip_not_scheduled">هذا النوع لا يُدرج في هذا الجدول</string>
+    <string name="mbbs_skip_beam_not_issued">لا يُصدر هذا الجدول جدول تفريد للكمرات، فلا يضيف أي حديد</string>
+    <string name="mbbs_skip_no_rows">جدوله لم يُنتج أي صفوف</string>
+    <string name="mbbs_beam_excluded_title">حديد الكمرات غير مشمول في هذا الجدول</string>
+    <string name="mbbs_beam_excluded_body">هذه الصفحة لا تُصدر جدول تفريد للكمرات: أطوال القطع تعتمد على اشتراطات الخطاطيف والتثبيت والوصلات والتكسيح في إصدار الكود المختار، وهذه الاشتراطات لم يتم التحقق منها بعد. لا يُشمل أي طول قطع أو وزن حديد للكمرات في هذا الجدول ولا في إجماليه.</string>
     <string name="beam_bbs_unavailable_title">جدول تفريد الحديد غير مُصدَر</string>
     <string name="beam_bbs_unavailable_body">أطوال القطع تعتمد على اشتراطات الخطاطيف والتثبيت والوصلات والتكسيح في إصدار الكود المختار، وهذه الاشتراطات لم يتم التحقق منها بعد، لذلك لا تُعرض أطوال قطع ولا أوزان حديد، ويخلو الرسم وملف PDF من الجدول. أعداد الأسياخ وأقطارها وتباعد الكانات أعلاه لا تتأثر.</string>
     <string name="column_bbs_lap_not_issued_title">حديد الأعمدة: لا يوجد وصلة تراكب</string>
@@ -3284,6 +3293,7 @@
     <string name="mbbs_title">جدول حصر الحديد الرئيسي للمشروع</string>
     <string name="mbbs_subtitle">قائمة التصنيع بالمصنع</string>
     <string name="mbbs_no_data">لا توجد بيانات تصميم لإنشاء جدول حصر الحديد.</string>
+    <string name="mbbs_load_failed">تعذر إنشاء جدول التسليح للمشروع.</string>
     <string name="mbbs_shape">Ø%1$s - شكل %2$s</string>
     <string name="mbbs_qty">العدد: %1$d</string>
     <string name="frame_templates">قوالب جاهزة</string>
