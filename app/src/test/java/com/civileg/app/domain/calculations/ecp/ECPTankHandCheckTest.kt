@@ -247,21 +247,23 @@ class ECPTankHandCheckTest {
 
     @Test fun baseBottomMinimumIsItem2s015AtEveryThickness() {
         // Clause 4-3-2-7 item هـ-2 gives the bottom face of a base cast on the ground 0.15 per cent of b.t at every
-        // thickness, while item هـ-1's ramp gives the face that carries the support moment its thickness-dependent
-        // minimum. Two rules, not one. The dashed 0.25 per cent line the same chart draws is for the top steel of a slab
-        // on the ground, so it does not govern this bottom face; the top face is a separate question and is answered
-        // where that face is designed.
+        // thickness, while item هـ-1's ramp gives the top face its thickness-dependent minimum. Two rules, not one, and
+        // each face is scheduled at its own: the chart under clause 4-3-2-7 draws one requirement line for the top
+        // face, the ramp, and one for the bottom face, the flat 0.15 per cent. The dashed 0.25 per cent line on that
+        // chart is a y-axis gridline, not a second top-face rule - at 0.15 and 0.30 the chart draws a heavy solid line
+        // on top of the same dashed gridline, and at 0.25 there is only the gridline.
         val e = ECPTank()
         assertEquals("0.15% of b.t, the same at every thickness", 0.0015, ECPTank.BASE_BOTTOM_RHO_MIN, 1e-12)
 
         // A base deep enough that the ramp would read 0.30% still takes 0.15% on its bottom face.
         val deep = e.calculateTank(10000.0, 10000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
-        val note = deep.baseReinforcement.codeNotes.firstOrNull { it.startsWith("Base minimum steel:") }
-        assertNotNull("the base must say which face governs and at what ratio", note)
-        assertTrue(
-            "at 625 mm the bottom face still reads item هـ-2's 0.15%, not the ramp's 0.30%: $note",
-            note!!.contains("bottom face") && note.contains("item 2") && note.contains("0.15%")
-        )
-        assertFalse("the ramp's value must not reach the bottom face: $note", note.contains("0.300%"))
+        val bottom = deep.baseReinforcement.codeNotes.firstOrNull { it.startsWith("Base minimum steel, bottom face:") }
+        assertNotNull("the base must schedule its bottom face", bottom)
+        assertTrue("at 625 mm the bottom face reads 0.15%, not the ramp: $bottom", bottom!!.contains("0.15%"))
+        assertFalse("the ramp's value must not reach the bottom face: $bottom", bottom.contains("0.300%"))
+
+        val top = deep.baseReinforcement.codeNotes.firstOrNull { it.startsWith("Base minimum steel, top face:") }
+        assertNotNull("the base must schedule its top face as well as the one that carries the moment", top)
+        assertTrue("the top face carries the printed ramp: $top", top!!.contains("0.300%"))
     }
 }

@@ -248,7 +248,8 @@ class ECPTank : TankDesign {
             "WALL MINIMUM STEEL: ECP 203-2025 CLAUSE 4-3-2-7, DESIGN OF SECTIONS OF MEMBERS OF THE THIRD AND FOURTH CLASS, ITEM 1 (THE PER-FACE BAND), TABLE 6-14 BENDING ROW (THE TENSION-FACE VALUE AND THE 0.40% TOTAL ON BOTH FACES); THE GREATER OF THE THREE GOVERNS.",
             "CRACK CONTROL: ECP 203-2025 TABLES 4-14 / 4-15 (SERVICE STEEL STRESS), NOT A CRACK-WIDTH CALCULATION.",
             "SHEAR: ECP 203-2025 EQ 4-29.",
-            "BASE MINIMUM STEEL: ECP 203-2025 CLAUSE 4-3-2-7, DESIGN OF SECTIONS OF MEMBERS OF THE THIRD AND FOURTH CLASS, ITEM 1 (TOP FACE) AND ITEM 2 (BOTTOM FACE, 0.15%)."
+            "BASE MINIMUM STEEL: ECP 203-2025 CLAUSE 4-3-2-7, DESIGN OF SECTIONS OF MEMBERS OF THE THIRD AND FOURTH CLASS, ITEM 1 (TOP FACE) AND ITEM 2 (BOTTOM FACE, 0.15%).",
+            "BASE REINFORCEMENT: ${baseDesignResult.description.uppercase()}."
         )
         if (isCircular) {
             codeRefs.add("CIRCULAR WALL AND BASE MODEL (HOOP TENSION, t = H/12, M = gw h^3/15) IS THE APP'S OWN MODEL, NOT A CODE RULE.")
@@ -809,33 +810,55 @@ class ECPTank : TankDesign {
         val wf = baseThickness / 1000.0 * CONCRETE_DENSITY + GAMMA_W * hW
         val supportM = GAMMA_W * hW * hW * hW / 6.0
         val spanM = alpha * wf * ls * ls / 8.0 - supportM
-        // One bar set, placed on the face whose moment governs, and the minimum that applies is that face's minimum:
-        // clause 4-3-2-7 item 1 on the top face (support moment at the wall), item 2 (0.15% of b.t) on the bottom face.
+        // Two faces, each scheduled at its own printed minimum, with the moment steel added to the face whose moment
+        // governs. The chart under clause 4-3-2-7 draws one requirement line for the top face - the ramp, 0.15 % at
+        // 200 mm rising linearly to 0.30 % at 600 mm, per face and per direction - and one for the bottom face, 0.15 %
+        // at every thickness. The
+        // two minima do not depend on which face carries the moment, so the face without the moment steel still needs
+        // its minimum as scheduled steel: a stated value on a sheet is not steel a reader can build from.
         val supportGoverns = supportM >= spanM
-        val rhoMinFace = if (supportGoverns) rhoMinSection3(baseThickness) else BASE_BOTTOM_RHO_MIN
         val m = max(supportM, spanM)
-        val des = designWaterFlexure(m * LOAD_FACTOR_RECT * 1e6, fcu, fy, baseThickness, cover, rhoMinFace)
-        val barsPerMeter = ceil(1000.0 / des.spacing).toInt()
-        if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى للقاعدة ρmin = ${"%.3f".format(des.rhoMin * 100)}% (ECP 203-2025)")
+        val muGoverning = m * LOAD_FACTOR_RECT * 1e6
+        val rhoTop = rhoMinSection3(baseThickness)
+        val top = designWaterFlexure(if (supportGoverns) muGoverning else 0.0, fcu, fy, baseThickness, cover, rhoTop)
+        val bottom = designWaterFlexure(
+            if (supportGoverns) 0.0 else muGoverning, fcu, fy, baseThickness, cover, BASE_BOTTOM_RHO_MIN
+        )
+        val topBars = ceil(1000.0 / top.spacing).toInt()
+        val bottomBars = ceil(1000.0 / bottom.spacing).toInt()
+        val governing = if (top.asRequired >= bottom.asRequired) top else bottom
+        if (governing.minGoverned) codeNotes.add("حكم التسليح الأدنى للقاعدة ρmin = ${"%.3f".format(governing.rhoMin * 100)}% (ECP 203-2025)")
         codeNotes.add("Base floor: wf = ${"%.2f".format(wf)} kN/m², α = ${"%.2f".format(alpha)}, M_span = ${"%.2f".format(spanM)}, M_support = ${"%.2f".format(supportM)} kN.m/m (the tank design notes)")
-        codeNotes.add("Base: ${barsPerMeter}Ø${des.dia.toInt()} @ ${des.spacing.toInt()}mm (each way), βcr = ${"%.2f".format(des.beta)}")
         codeNotes.add(
-            "Base minimum steel: " + (if (supportGoverns) "top face, clause 4-3-2-7 (design of sections of members of the third and fourth class) item 1, " + "%.3f".format(rhoMinFace * 100) + "% of b.t" else "bottom face, clause 4-3-2-7 (design of sections of members of the third and fourth class) item 2, 0.15% of b.t")
-                + "; the 5 bars of 12 mm per metre floor applies on top of it"
+            "Base minimum steel, top face: ${topBars}Ø${top.dia.toInt()} @ ${top.spacing.toInt()}mm each way = " +
+                "${"%.1f".format(top.asProvided)} mm²/m, required ${"%.1f".format(top.asRequired)} mm²/m " +
+                "(${if (supportGoverns) "the support moment and " else ""}the printed top-face minimum, " +
+                "${"%.3f".format(rhoTop * 100)}% of b.t at ${baseThickness.toInt()} mm)"
+        )
+        codeNotes.add(
+            "Base minimum steel, bottom face: ${bottomBars}Ø${bottom.dia.toInt()} @ ${bottom.spacing.toInt()}mm each way = " +
+                "${"%.1f".format(bottom.asProvided)} mm²/m, required ${"%.1f".format(bottom.asRequired)} mm²/m " +
+                "(${if (!supportGoverns) "the span moment and " else ""}0.15% of b.t at every thickness)"
+        )
+        codeNotes.add(
+            "The 5 bars of 12 mm per metre floor on each base face is the project's tank design notes' rule, not an ECP " +
+                "rule: no clause of ECP 203-2025 sets a 5Ø12/m minimum for a tank base slab. It decides the minimum on a " +
+                "thin base and does nothing on a thick one, where the printed percentage governs."
         )
         return ReinforcementResult(
-            astRequired = des.asRequired,
-            astProvided = des.asProvided,
-            barDiameter = des.dia,
-            numberOfBars = barsPerMeter,
-            tiesDiameter = des.dia,
-            tiesSpacing = des.spacing,
-            isSafe = des.asProvided >= des.asRequired - 1e-6,
-            utilizationRatio = des.asRequired / des.asProvided,
-            spacing = des.spacing,
+            astRequired = governing.asRequired,
+            astProvided = governing.asProvided,
+            barDiameter = governing.dia,
+            numberOfBars = ceil(1000.0 / governing.spacing).toInt(),
+            tiesDiameter = governing.dia,
+            tiesSpacing = governing.spacing,
+            isSafe = top.asProvided >= top.asRequired - 1e-6 && bottom.asProvided >= bottom.asRequired - 1e-6,
+            utilizationRatio = governing.asRequired / governing.asProvided,
+            spacing = governing.spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
-            description = "${barsPerMeter}Ø${des.dia.toInt()} @ ${des.spacing.toInt()}mm (each way)"
+            description = "top face ${topBars}Ø${top.dia.toInt()} @ ${top.spacing.toInt()}mm, " +
+                "bottom face ${bottomBars}Ø${bottom.dia.toInt()} @ ${bottom.spacing.toInt()}mm (each way)"
         )
     }
 
