@@ -86,7 +86,8 @@ class ECPTank : TankDesign {
         // letting the engine pick a class on the engineer's behalf.
         val coverChoice = coverInputs ?: throw IllegalArgumentException(
             "Cover needs two site inputs and neither has a default: the exposure class (ECP 203-2025 Table 4-11, which " +
-                "sets the minimum cover from Table 4-13 at this fcu) and the environmental condition (Table 2-21, which " +
+                "classifies an element by the exposure of its tension surface and puts a water tank in class three by " +
+                "name; Table 4-13 then sets the cover at this fcu) and the environmental condition (Table 2-21, which " +
                 "sets the durability cover). Choose both and run the design again."
         )
         val coverSel = coverSelection(fcu, coverChoice)
@@ -157,7 +158,7 @@ class ECPTank : TankDesign {
                 "The base is designed as a floor slab carried on the four wall lines, the model the tank design notes print; a base bearing on soil has no sourced model in the references held, so the app does not judge the base",
                 notAssessed = true
             ))
-            codeNotes.add("Exposure: class ${coverChoice.exposureClass.label} (ECP 203-2025 Table 4-11, chosen on the page); environmental condition ${coverChoice.environment.label} (Table 2-21)")
+            codeNotes.add("Exposure: class ${coverChoice.exposureClass.label} (ECP 203-2025 Table 4-11, which lists water tanks under class three, chosen on the page); environmental condition ${coverChoice.environment.label} (Table 2-21)")
         } else {
             safetyChecks.add(TankSafetyCheck(
                 "Circular Tank Method", 0.0, 1.0, "-", false,
