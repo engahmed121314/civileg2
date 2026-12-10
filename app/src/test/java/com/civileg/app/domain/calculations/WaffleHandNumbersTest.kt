@@ -33,6 +33,14 @@ class WaffleHandNumbersTest {
             )
 
     @Test
+    fun `the result carries the own weight and the unfactored total dead load`() {
+        val result = ecp.design(page)
+        // 25 (ts + h) = 25 x (50 + 300) / 1000 = 8.75 kN/m2; total dead = 3.0 superimposed + 8.75 = 11.75 kN/m2.
+        assertEquals(8.75, result.ownWeightKnM2, 1e-9)
+        assertEquals(11.75, result.totalDeadLoadKnM2, 1e-9)
+    }
+
+    @Test
     fun `Rib flexure - both rib rows carry the hand-derived utilization`() {
         val result = ecp.design(page)
 

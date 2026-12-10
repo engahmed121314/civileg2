@@ -197,6 +197,10 @@ class WaffleSlabViewModel @Inject constructor(
                 if (res.concreteVolume > 0.0) resultsMap["Actual geometry concrete volume, not a complete BOQ"] = "${"%.3f".format(res.concreteVolume)} m3"
                 res.safetyChecks.forEach { resultsMap[it.name] = "${it.calculated} / ${it.limit} ${it.unit}: ${if (it.passed) "PASS" else "FAIL"}" }
                 res.warnings.forEachIndexed { i, text -> resultsMap["Scope ${i + 1}"] = text }
+                // Read from the result, never re-derived here: the same number the Wu line below factors, printed at the
+                // same two decimals and in the same unit, so a reader adding it by eye reaches the Wu the engine used.
+                if (res.totalDeadLoadKnM2 > 0.0) resultsMap["Total dead load, unfactored (superimposed + own weight)"] =
+                    String.format(java.util.Locale.US, "%.2f", res.totalDeadLoadKnM2) + " kN/m2"
                 res.codeNotes.forEachIndexed { i, text -> resultsMap["Calculation ${i + 1}"] = text }
 
                 val safetyChecks = res.safetyChecks.map {

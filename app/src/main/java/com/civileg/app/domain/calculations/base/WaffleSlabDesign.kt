@@ -103,6 +103,10 @@ interface WaffleSlabDesign {
         val concreteVolume: Double = 0.0,
         val steelWeight: Double = 0.0,
         val cost: Double = 0.0,
+        /** The panel's own weight the design adds, kN/m2: the full solid depth at 25 kN/m3 (the envelope), 0.0 when the case was refused. */
+        val ownWeightKnM2: Double = 0.0,
+        /** The unfactored dead load the design is built on, kN/m2: the entered superimposed dead load plus [ownWeightKnM2]. */
+        val totalDeadLoadKnM2: Double = 0.0,
         /** Full engineering assessment, false for every currently supported scoped result. Known check failures still take priority in [verdict]. */
         val assessed: Boolean = false,
         /** Voids (domes) per direction and the void size e = S - bw, solid part X at each beam: the design reference layout. 0 = no layout computed. */
