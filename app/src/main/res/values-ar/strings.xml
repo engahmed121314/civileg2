@@ -2668,7 +2668,7 @@
     <string name="column_seismic_confinement_title">التقييد الزلزالي للكانات</string>
     <string name="column_seismic_confinement_sub">تفعيل تفاصيل تسليح خاصة لمناطق الزلازل</string>
     <string name="column_slenderness_title">الانبعاج (ECP 203-2025 6-4-5)</string>
-    <string name="column_slenderness_required">مطلوب: بدون هذين الاختيارين لا تُحسب خانة الانبعاج، وباقي التصميم يعمل</string>
+    <string name="column_slenderness_required">مطلوب: بدون هذين الاختيارين لا يتم تصميم العمود. البند 6-4-5 من الكود المصري 203-2025 يحتاج الاثنين لتكوين الطول الفعّال He، وهو الذي يحدد وجود عزم من الرتبة الثانية.</string>
     <string name="column_bracing">تقيد الإطار</string>
     <string name="column_bracing_braced">مقيد جانبيًا</string>
     <string name="column_bracing_unbraced">غير مقيد جانبيًا</string>
@@ -2677,7 +2677,13 @@
     <string name="column_end_fixed_pinned">مثبت - مفصلي</string>
     <string name="column_end_pinned_pinned">مفصلي - مفصلي</string>
     <string name="column_slenderness_alpha_note">α من معادلة 6-35: 1 للطرف المثبت، 10 للمفصلي. الطول الفعال من معادلات 6-33 / 6-34 في EcpColumnRules.</string>
+    <string name="column_cover_title">الغطاء الخرساني</string>
+    <string name="column_cover_sub">الغطاء هو الأكبر من جدول 4-13 مقروءاً بقسم تعرض سطح الشد وfcu، وقطر أكبر سيخ، والحد الأدنى للديمومة من الجداول 2-21 إلى 2-23 طبقاً للبند 2-4-3-2-7. اختر قسم تعرض سطح الشد وبيئة العنصر، وتطبع النتيجة الجدول والصف المقروء.</string>
+    <string name="column_cover_class">قسم تعرض سطح الشد (جدول 4-11)</string>
+    <string name="column_cover_environment">بيئة العنصر (الجداول 2-21 إلى 2-23)</string>
+    <string name="column_cover_answer">الغطاء من</string>
     <string name="column_slenderness_not_assessed">غير محسوب</string>
+    <string name="common_not_assessed">غير محسوب</string>
     <string name="column_slenderness_missing_prefix">غير محسوب: </string>
     <string name="column_slenderness_missing_suffix"> لم يُدخل.</string>
     <string name="column_slenderness_missing_join"> و</string>
@@ -2738,6 +2744,7 @@
     <string name="column_applied_mxmy">العزمان المطبقان Mx / My</string>
     <string name="column_cost_unavailable">غير متاح (لا يوجد أساس سعر)</string>
     <string name="column_check_biaxial">العزم ثنائي الاتجاه</string>
+    <string name="column_check_biaxial_ecp">العزم ثنائي الاتجاه (كنتور الحمل 6-4-6)</string>
     <string name="column_check_reinf_ratio">نسبة التسليح</string>
     <string name="column_load_combo_dead_live_wind">ميت + حي + رياح</string>
     <string name="column_load_combo_dead_live_eq">ميت + حي + زلزال</string>
