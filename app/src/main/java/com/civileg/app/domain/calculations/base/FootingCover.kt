@@ -113,6 +113,26 @@ object FootingCoverRule {
         "Cover: ${mmText(coverMm)}mm clear, the value this app carries for a footing cast against ground. It is an " +
             "app value, not a figure quoted from ACI 318."
 
+    /**
+     * The cover line an SBC pile result prints. A pile page has two covers - the pile's own bars and the cap - and this
+     * line names the one the design ran on instead of saying "cover" once for both. The table row is named as what the
+     * page assumes, never as a value substituted for the entered one.
+     */
+    fun sbcPileCoverNote(pileCoverMm: Double): String =
+        "Cover: the pile design ran on ${mmText(pileCoverMm)}mm clear for the pile's own bars, taken from the cover " +
+            "input on the page; the cap cover is a separate input the cap design reads, not this number. " +
+            "$SBC_COVER_TABLE gives ${mmText(CAST_AGAINST_GROUND_MM)}mm cast against and permanently in contact with " +
+            "ground, which is the row the page assumes; the design does not substitute that value for the entered one."
+
+    /**
+     * The same line on an ACI pile page. No clause number and no SBC table: we hold no ACI cover text, so the number is
+     * the app's and the line says so.
+     */
+    fun appCarriedPileCoverNote(pileCoverMm: Double): String =
+        "Cover: the pile design ran on ${mmText(pileCoverMm)}mm clear for the pile's own bars, taken from the cover " +
+            "input on the page; the cap cover is a separate input the cap design reads, not this number. It is an app " +
+            "value, not a figure quoted from ACI 318."
+
     /** True when the code states a cover for this element, so the page must ask which row applies. */
     fun requiresRow(code: DesignCode): Boolean = code == DesignCode.SBC
 
