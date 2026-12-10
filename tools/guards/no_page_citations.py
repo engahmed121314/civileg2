@@ -35,6 +35,16 @@ the honest count of a blind guard, not a dirtier repo: nothing was burned down
 in the same commit, because a baseline burned against a blind guard is a
 number that means nothing.
 
+Dec 10: bidi marks were the fourth blind spot of the same kind. «ص \u200e6-55\u200e»
+is a page locator, but the mark between the word and the number is not whitespace,
+so every pattern that expects the two to touch missed it. Each line is now flattened
+before it is matched: the marks are removed, the text is otherwise unchanged, and a
+citation hidden behind a mark is a citation like any other. On the tree where this
+landed the fix revealed three lines, all three in values-ar/strings.xml, all of them
+the same «ص 6-55» column note - and they were already gone, because the resource
+patch that removed the edition year from those strings took the locator with it. So
+the baseline did not move. The fix is not about those three; it is about the next one.
+
 Known pre-existing citations live in page_citations_baseline.json and must
 burn down. The guard fails on (a) any citation NOT in the baseline and (b) any
 baseline entry that has been fixed - so the baseline can only shrink.
@@ -91,6 +101,16 @@ PATTERNS = [
 # alone ("Printed page 4-58", "P. 6-80") must not take a citation out of the guard.
 PATTERNS = [re.compile(p.pattern, p.flags | re.IGNORECASE) for p in PATTERNS]
 
+# Directional formatting: LRM, RLM, ALM and the embedding/isolate ranges. They are invisible
+# in the editor and they sit exactly where a pattern expects a space, so a line is flattened
+# before it is matched.
+BIDI_RE = re.compile("[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+
+
+def flatten(line):
+    """The line as the patterns should see it: directional marks removed."""
+    return BIDI_RE.sub("", line)
+
 
 def cites():
     found = {}
@@ -107,7 +127,7 @@ def cites():
                 continue
             n = 0
             for line in lines:
-                if any(p.search(line) for p in PATTERNS):
+                if any(p.search(flatten(line)) for p in PATTERNS):
                     n += 1
             if n:
                 found[str(path)] = n
