@@ -777,7 +777,7 @@ class SBCAdvancedBeam {
         val allowableDeflection = span * 1000.0 / 240.0
         val Ec = EC_COEFFICIENT * sqrt(fcPrime.coerceAtLeast(1.0))
         val Ig = width * depth.pow(3) / 12.0
-        val immediateDeflection = 5.0 * (serviceLoad / 1000.0) * (span * 1000.0).pow(4) / (384.0 * Ec * Ig)
+        val immediateDeflection = 5.0 * serviceLoad * (span * 1000.0).pow(4) / (384.0 * Ec * Ig)
         val longTermDeflection = immediateDeflection * (1.0 + SBC_LONG_TERM_MULTIPLIER)
         val deflectionRatio = longTermDeflection / allowableDeflection
 
@@ -1434,7 +1434,7 @@ class SBCAdvancedBeam {
         }
 
         // الانحراف الفوري
-        val w = serviceLoad / 1000.0  // N/mm
+        val w = serviceLoad  // kN/m is N/mm: 1 kN/m = 1000 N / 1000 mm = 1 N/mm, so no conversion
         val L = span * 1000.0  // mm
 
         val alpha = when (beamType) {

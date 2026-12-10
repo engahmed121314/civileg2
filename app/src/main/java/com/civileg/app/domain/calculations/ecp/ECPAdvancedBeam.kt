@@ -1340,7 +1340,7 @@ class ECPAdvancedBeam {
     ): DeflectionCheckResult {
         // Ec = 4400 × √(fcu) MPa (ECP 203)
         val Ec = 4400.0 * sqrt(fcu)
-        val w = load / 1000.0  // kN/m → N/mm (1 kN/m = 1 N/mm)
+        val w = load  // kN/m is N/mm: 1 kN/m = 1000 N / 1000 mm = 1 N/mm, so no conversion
         val L = span * 1000.0  // m → mm
         val h = depth
         // Effective depth: when the bars sit in more than one row the steel centroid is lower, so d is reduced by that shift
