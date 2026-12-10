@@ -45,7 +45,11 @@ object TankSheet {
     ): DxfDrawable? {
         if (res.coverMm <= 0.0) return null
         val base = res.baseReinforcement
-        val baseCount = if (base.spacing > 0.0) Math.round(1000.0 / base.spacing).toInt() else base.numBars
+        // Both base faces when the engine scheduled both: the section draws the bottom face and, above it, the top face.
+        val baseBottom = res.baseBottomBar ?: base
+        val baseBottomCount = if (baseBottom.spacing > 0.0) Math.round(1000.0 / baseBottom.spacing).toInt() else baseBottom.numBars
+        val baseTop = res.baseTopBar
+        val baseTopCount = baseTop?.let { if (it.spacing > 0.0) Math.round(1000.0 / it.spacing).toInt() else it.numBars } ?: 0
         return ElementDxfDrawings.tankSection(
             title = sheetTitle(res.type),
             widthMm = res.width * 1000.0,
@@ -55,7 +59,8 @@ object TankSheet {
             barDiaMm = res.wallVerticalBar.diameter.toDouble(),
             barSpacingMm = res.wallVerticalBar.spacing,
             baseThicknessMm = res.baseThickness,
-            baseBars = if (baseCount > 0) ElementDxfDrawings.BarsPerM(base.diameter.toDouble(), baseCount) else null,
+            baseBars = if (baseBottomCount > 0) ElementDxfDrawings.BarsPerM(baseBottom.diameter.toDouble(), baseBottomCount) else null,
+            baseTopBars = if (baseTop != null && baseTopCount > 0) ElementDxfDrawings.BarsPerM(baseTop.diameter.toDouble(), baseTopCount) else null,
             wallHDiaMm = res.wallHorizontalBar.diameter.toDouble().takeIf { it > 0.0 },
             wallHSpacingMm = res.wallHorizontalBar.spacing.takeIf { it > 0.0 },
             view = view,

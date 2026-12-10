@@ -533,6 +533,10 @@ class CalculatorEngine @Inject constructor(
         val type: TankType, val length: Double, val width: Double, val height: Double,
         val wallThickness: Double, val baseThickness: Double,
         val wallReinforcement: ReinforcementBar, val baseReinforcement: ReinforcementBar = ReinforcementBar(spacing = 200.0, diameter = 12),
+        /** Base steel on the top face when the engine schedules two faces; null on a one-face engine. */
+        val baseTopBar: ReinforcementBar? = null,
+        /** Base steel on the bottom face when the engine schedules two faces; null on a one-face engine. */
+        val baseBottomBar: ReinforcementBar? = null,
         val isSafe: Boolean, val concreteVolume: Double, val steelWeight: Double, val cost: Double, val code: DesignCode,
         val waterPressure: Double = 0.0, val soilPressure: Double = 0.0, val mu: Double = 0.0, val capacity: Double = 0.0,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(),
@@ -3711,6 +3715,21 @@ class CalculatorEngine @Inject constructor(
             spacing = res.baseReinforcement.spacing.takeIf { it > 0 } ?: 200.0,
             weightKg = res.steelWeight * 0.5
         )
+        // The two base faces travel with the result so the sheet can draw both. A one-face engine leaves them null.
+        val baseTopBar = res.baseTopFace?.let { f ->
+            ReinforcementBar(
+                numBars = f.numberOfBars,
+                diameter = f.barDiameter.toInt().takeIf { d -> d > 0 } ?: preferredDiameter,
+                spacing = f.spacing.takeIf { sp -> sp > 0 } ?: 200.0
+            )
+        }
+        val baseBottomBar = res.baseBottomFace?.let { f ->
+            ReinforcementBar(
+                numBars = f.numberOfBars,
+                diameter = f.barDiameter.toInt().takeIf { d -> d > 0 } ?: preferredDiameter,
+                spacing = f.spacing.takeIf { sp -> sp > 0 } ?: 200.0
+            )
+        }
 
         val checks = res.safetyChecks.map {
             DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed, reason = it.description, direction = it.direction)
@@ -3780,6 +3799,7 @@ class CalculatorEngine @Inject constructor(
             type = type, length = sideM, width = sideM, height = heightM,
             wallThickness = res.wallThickness, baseThickness = res.baseThickness,
             wallReinforcement = wallBar, baseReinforcement = baseBar,
+            baseTopBar = baseTopBar, baseBottomBar = baseBottomBar,
             isSafe = res.isSafe && !res.hasFailedCheck && !steelShortfall, concreteVolume = res.concreteVolume, steelWeight = res.steelWeight,
             cost = res.cost, code = code, waterPressure = res.pressure,
             codeAcceptanceComplete = res.assessmentComplete,

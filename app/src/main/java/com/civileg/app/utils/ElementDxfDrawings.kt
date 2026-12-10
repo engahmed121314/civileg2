@@ -2428,6 +2428,8 @@ object ElementDxfDrawings {
         barSpacingMm: Double,
         baseThicknessMm: Double = wallThicknessMm,
         baseBars: BarsPerM? = null,
+        /** Base bars on the top face (the second scheduled face). Null = not drawn, not listed. */
+        baseTopBars: BarsPerM? = null,
         /** Horizontal wall bars, each face (cut across by the section, drawn as dots). Null = not drawn, not listed. */
         wallHDiaMm: Double? = null,
         wallHSpacingMm: Double? = null,
@@ -2493,6 +2495,19 @@ object ElementDxfDrawings {
             if (showBars) callout(ex, "2", (x0 + x1) / 2.0, -dim * 4.4, (x0 + x1) / 2.0, y, r)
         }
 
+        // 3: base bars on the top face. The schedule carries both faces, so the section draws both rather than one
+        // and a note. The mark sits inside the tank above the base, so its leader runs straight down to the bar
+        // without crossing a wall.
+        if (baseTopBars != null && baseTopBars.countPerM > 0) {
+            val yTop = tb - c - baseTopBars.diaMm / 2.0
+            if (showBars) ex.addLine2D(x0 + c, yTop, x1 - c, yTop, "REBAR")
+            val len = x1 - x0 - 2.0 * c
+            shapes += BarShape("3", listOf(0.0 to 0.0, len to 0.0), baseTopBars.diaMm, 1000.0 / baseTopBars.countPerM, baseTopBars.countPerM, cutMm = len, basis = listOf("per 1 m run of wall, top face"))
+            // The mark sits inside the tank above the base, so its leader runs down to the bar without crossing a wall.
+            val mx3 = x0 + t + (x1 - x0 - t) * 0.62
+            if (showBars) callout(ex, "3", mx3, tb + r * 2.4, mx3, yTop, r)
+        }
+
         if (showDims) {
             ex.addDimensionH(x0, x0 + t, -dim, fmt(t), offset = dim)
             ex.addDimensionH(x0 + t, x1 - t, -dim, fmt(widthMm - t), offset = dim)
@@ -2533,7 +2548,13 @@ object ElementDxfDrawings {
             ) + (if (hDraw) listOf("WALL HORIZONTAL Ø${fmt(wallHDiaMm!!)} @ ${fmt(wallHSpacingMm!!)} EACH FACE (SHOWN AS DOTS).") else emptyList()) + listOf(
                 "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
             ) + (if (baseBars != null && baseBars.countPerM > 0) listOf(
-                "BASE STEEL IS TWO-WAY. THIS SECTION CUTS ONE DIRECTION ONLY; THE SECOND DIRECTION IS IN THE BAR SCHEDULE (SHAPE 2), SAME BAR AND SPACING, AT THE SAME COVER."
+                if (baseTopBars != null && baseTopBars.countPerM > 0) {
+                    "BASE STEEL IS SCHEDULED ON BOTH FACES AND TWO-WAY. THIS SECTION CUTS ONE DIRECTION ONLY: THE SECOND " +
+                        "DIRECTION IS THE SAME BAR AND SPACING ON EACH FACE, IN THE BAR SCHEDULE AS SHAPE 2 (BOTTOM FACE) " +
+                        "AND SHAPE 3 (TOP FACE)."
+                } else {
+                    "BASE STEEL IS TWO-WAY. THIS SECTION CUTS ONE DIRECTION ONLY; THE SECOND DIRECTION IS IN THE BAR SCHEDULE (SHAPE 2), SAME BAR AND SPACING, AT THE SAME COVER."
+                }
             ) else emptyList()) + codeRefs + warningLines(warnings),
             topGap = dim * 5.0
         )

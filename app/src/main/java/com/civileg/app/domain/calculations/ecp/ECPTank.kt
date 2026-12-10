@@ -173,10 +173,11 @@ class ECPTank : TankDesign {
         }
 
         // 5. تصميم القاعدة
-        val baseDesignResult = designBase(
+        val baseFaces = designBase(
             L, B, H, hW, fcu, fy, baseThickness, wallThickness,
             isCircular, isUnderground, warnList, codeNotes, safetyChecks, coverSel
         )
+        val baseDesignResult = baseFaces.governing
 
         // The cover the design used, and the table it came from. Table 4-13 sets a minimum by exposure class and Table
         // 2-21 by environmental condition. The print requires both and does not rank them; taking the greater is the
@@ -263,6 +264,8 @@ class ECPTank : TankDesign {
             baseThickness = baseThickness,
             wallReinforcement = wallDesignResult,
             baseReinforcement = baseDesignResult,
+            baseTopFace = baseFaces.top,
+            baseBottomFace = baseFaces.bottom,
             capacityM3 = capacityM3,
             concreteVolume = concreteVolume,
             steelWeight = steelWeight,
@@ -558,7 +561,7 @@ class ECPTank : TankDesign {
         isCircular: Boolean, isUnderground: Boolean,
         warnList: MutableList<Warn>, codeNotes: MutableList<String>,
         safetyChecks: MutableList<TankSafetyCheck>, coverSel: CoverSelection
-    ): ReinforcementResult {
+    ): BaseFaces {
         val b = 1000.0
         if (!isCircular) return designRectBase(L, B, hW, fcu, fy, baseThickness, wallThickness, warnList, codeNotes, coverSel)
         val d = baseThickness - coverSel.mm - 8.0
@@ -640,23 +643,51 @@ class ECPTank : TankDesign {
         )
         codeNotes.add("السطح السفلي للقاعدة الدائرية: التسليح الأدنى ${bottomBars}Ø${bottom.dia.toInt()} @ ${bottom.spacing.toInt()} مم/م في كل اتجاه = ${"%.0f".format(bottom.asProvided)} مم²/م (0.15% من b·t، ECP 203-2025 البند 4-3-2-7 تصميم قطاعات منشآت القسمين الثالث والرابع فقرة 2)")
 
-        return ReinforcementResult(
-            astRequired = asTopRequired,
-            astProvided = asProvided,
-            barDiameter = barDiameter,
-            numberOfBars = barsPerMeter,
-            tiesDiameter = barDiameter, // same both ways
-            tiesSpacing = spacing,
-            isSafe = asProvided >= asTopRequired - 1e-6 && bottom.asProvided >= bottom.asRequired - 1e-6 &&
-                baseShearSafe,
-            utilizationRatio = asTopRequired / asProvided,
-            spacing = spacing,
-            warnings = warnList.map { it.display },
-            codeNotes = codeNotes,
-            description = "${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm top face, " +
-                "${bottomBars}Ø${bottom.dia.toInt()} @ ${bottom.spacing.toInt()}mm bottom face (each way)"
+        val combined = "${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm top face, " +
+            "${bottomBars}Ø${bottom.dia.toInt()} @ ${bottom.spacing.toInt()}mm bottom face (each way)"
+        return BaseFaces(
+            governing = faceSteel(
+                asTopRequired, asProvided, barDiameter, spacing,
+                asProvided >= asTopRequired - 1e-6 && bottom.asProvided >= bottom.asRequired - 1e-6 &&
+                    baseShearSafe,
+                warnList, codeNotes, combined
+            ),
+            top = faceSteel(
+                asTopRequired, asProvided, barDiameter, spacing, asProvided >= asTopRequired - 1e-6,
+                warnList, codeNotes, "${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm each way"
+            ),
+            bottom = faceSteel(
+                bottom.asRequired, bottom.asProvided, bottom.dia, bottom.spacing,
+                bottom.asProvided >= bottom.asRequired - 1e-6, warnList, codeNotes,
+                "${bottomBars}Ø${bottom.dia.toInt()} @ ${bottom.spacing.toInt()}mm each way"
+            )
         )
     }
+
+    /** The two base faces as scheduled steel; [governing] is the face the single-set fields report. */
+    internal class BaseFaces(
+        val governing: ReinforcementResult,
+        val top: ReinforcementResult,
+        val bottom: ReinforcementResult
+    )
+
+    private fun faceSteel(
+        asRequired: Double, asProvided: Double, dia: Double, spacing: Double, isSafe: Boolean,
+        warnList: MutableList<Warn>, codeNotes: MutableList<String>, description: String
+    ): ReinforcementResult = ReinforcementResult(
+        astRequired = asRequired,
+        astProvided = asProvided,
+        barDiameter = dia,
+        numberOfBars = ceil(1000.0 / spacing).toInt(),
+        tiesDiameter = dia,
+        tiesSpacing = spacing,
+        isSafe = isSafe,
+        utilizationRatio = if (asProvided > 0.0) asRequired / asProvided else 0.0,
+        spacing = spacing,
+        warnings = warnList.map { it.display },
+        codeNotes = codeNotes,
+        description = description
+    )
 
 
     /**
@@ -822,7 +853,7 @@ class ECPTank : TankDesign {
     private fun designRectBase(
         L: Double, B: Double, hW: Double, fcu: Double, fy: Double, baseThickness: Double, wallThickness: Double,
         warnList: MutableList<Warn>, codeNotes: MutableList<String>, coverSel: CoverSelection
-    ): ReinforcementResult {
+    ): BaseFaces {
         val cover = coverSel.mm
         val ls = min(L, B)
         val r = max(L, B) / ls
@@ -833,8 +864,8 @@ class ECPTank : TankDesign {
         // Two faces, each scheduled at its own printed minimum, with the moment steel added to the face whose moment
         // governs. The chart under clause 4-3-2-7 draws one requirement line for the top face - the ramp, 0.15 % at
         // 200 mm rising linearly to 0.30 % at 600 mm, per face and per direction - and one for the bottom face, 0.15 %
-        // at every thickness. The
-        // two minima do not depend on which face carries the moment, so the face without the moment steel still needs
+        // at every thickness. The two minima do not depend on which face carries the moment, so the face without the
+        // moment steel still needs
         // its minimum as scheduled steel: a stated value on a sheet is not steel a reader can build from.
         val supportGoverns = supportM >= spanM
         val m = max(supportM, spanM)
@@ -865,20 +896,24 @@ class ECPTank : TankDesign {
                 "rule: no clause of ECP 203-2025 sets a 5Ø12/m minimum for a tank base slab. It decides the minimum on a " +
                 "thin base and does nothing on a thick one, where the printed percentage governs."
         )
-        return ReinforcementResult(
-            astRequired = governing.asRequired,
-            astProvided = governing.asProvided,
-            barDiameter = governing.dia,
-            numberOfBars = ceil(1000.0 / governing.spacing).toInt(),
-            tiesDiameter = governing.dia,
-            tiesSpacing = governing.spacing,
-            isSafe = top.asProvided >= top.asRequired - 1e-6 && bottom.asProvided >= bottom.asRequired - 1e-6,
-            utilizationRatio = governing.asRequired / governing.asProvided,
-            spacing = governing.spacing,
-            warnings = warnList.map { it.display },
-            codeNotes = codeNotes,
-            description = "top face ${topBars}Ø${top.dia.toInt()} @ ${top.spacing.toInt()}mm, " +
-                "bottom face ${bottomBars}Ø${bottom.dia.toInt()} @ ${bottom.spacing.toInt()}mm (each way)"
+        val combined = "top face ${topBars}Ø${top.dia.toInt()} @ ${top.spacing.toInt()}mm, " +
+            "bottom face ${bottomBars}Ø${bottom.dia.toInt()} @ ${bottom.spacing.toInt()}mm (each way)"
+        return BaseFaces(
+            governing = faceSteel(
+                governing.asRequired, governing.asProvided, governing.dia, governing.spacing,
+                top.asProvided >= top.asRequired - 1e-6 && bottom.asProvided >= bottom.asRequired - 1e-6,
+                warnList, codeNotes, combined
+            ),
+            top = faceSteel(
+                top.asRequired, top.asProvided, top.dia, top.spacing,
+                top.asProvided >= top.asRequired - 1e-6, warnList, codeNotes,
+                "top face ${topBars}Ø${top.dia.toInt()} @ ${top.spacing.toInt()}mm each way"
+            ),
+            bottom = faceSteel(
+                bottom.asRequired, bottom.asProvided, bottom.dia, bottom.spacing,
+                bottom.asProvided >= bottom.asRequired - 1e-6, warnList, codeNotes,
+                "bottom face ${bottomBars}Ø${bottom.dia.toInt()} @ ${bottom.spacing.toInt()}mm each way"
+            )
         )
     }
 

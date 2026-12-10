@@ -73,6 +73,13 @@ data class TankResult(
     val baseThickness: Double,
     val wallReinforcement: ReinforcementResult,
     val baseReinforcement: ReinforcementResult,
+    /**
+     * Base steel on the top face, scheduled at its own minimum (clause 4-3-2-7 item 1 at the thickness, with the moment
+     * when the top face carries it). Null when the engine predates the two-face base; the sheet then draws one face.
+     */
+    val baseTopFace: ReinforcementResult? = null,
+    /** Base steel on the bottom face (clause 4-3-2-7 item 2, 0.15 % of b.t at every thickness). Null as above. */
+    val baseBottomFace: ReinforcementResult? = null,
     val capacityM3: Double,
     val concreteVolume: Double,
     val steelWeight: Double,
