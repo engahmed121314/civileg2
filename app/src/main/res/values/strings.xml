@@ -2665,7 +2665,7 @@
     <string name="seismic_sbc_inputs_note">Ss, S1 and TL are read from SBC 301-CR-2018 Figures 22-1, 22-2 and 22-4 for the site; Site Class D applies where soil data are not known (11.4.2.2). Equal story weights are assumed.</string>
     <string name="column_seismic_confinement_title">Seismic Confinement</string>
     <string name="column_seismic_confinement_sub">Enable special detailing for earthquake zones</string>
-    <string name="column_slenderness_title">Slenderness (ECP 203-2025 6-4-5)</string>
+    <string name="column_slenderness_title">Slenderness (ECP 203-2025 6-4-4, 6-4-5)</string>
     <string name="column_slenderness_required">Required: without these two choices the column is not designed. ECP 203-2025 6-4-5 needs both to form the effective length He, and He decides whether a second-order moment exists.</string>
     <string name="column_bracing">Frame bracing</string>
     <string name="column_bracing_braced">Braced</string>
@@ -2709,7 +2709,7 @@
     <string name="column_assumption_2">The section is designed for the axial force N and the moment M by the vertical-column clauses of chapter 6, applied to the forces on a section perpendicular to the member axis. Assumption: applying the vertical-column clauses to an inclined member.</string>
     <string name="column_assumption_3">The shear on the section is the horizontal force at the top times cos(theta), plus N times sin(theta) from the vertical load, combined into one force before q_u is formed. Assumption: combining the two components into one force; 4-2-2-1-1 defines the shear force as the largest shear at the section and does not address two components. A shear taken from the frame analysis is already perpendicular to the member axis and no component is added to it.</string>
     <string name="column_assumption_4">The effective length He is taken along the member axis. Assumption: 6-4-5-1 defines Ho as the clear height between the restraining members of a vertical column and is silent on an inclined axis, so Ho here is the axis length, not the vertical clear height.</string>
-    <string name="column_assumption_5">Slenderness is evaluated in the direction of the lean. He in the second direction is not established by the code or by any source found, so it is not assumed equal to the first.</string>
+    <string name="column_assumption_5">The slenderness row is ONE direction. 6-4-4 (أ) computes lambda for a rectangular section in both directions, with He the effective length in the direction under consideration. This page has one bracing condition and one end condition, so it forms one He along the member axis and takes t as the smaller section side: that is the weaker side, and it is not necessarily the direction of the lean. The lean direction is not evaluated separately and the second direction is not checked, because He in the second direction is not established by the code or by any source found.</string>
     <string name="column_assumption_6">Lap splices are not permitted in an inclined column: full-length bars. The project requirement, not a code clause.</string>
     <string name="column_assumption_7">Basis used on this page: the member is checked as a column in axial force and moment interaction. Practice for a steep lean on a short member uses a strut-and-tie model (ACI 318 Chapter 23) instead; this page has no input for a steep lean or a short member, so it always uses the column basis.</string>
     <string name="column_inclination_row">Inclination from vertical</string>
