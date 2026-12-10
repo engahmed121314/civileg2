@@ -47,7 +47,12 @@ data class TankResult(
     /** English twin of [warnings], index-parallel; empty when not migrated. */
     val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
     /** Cover the engine used (mm); 0 = not recorded. */
-    val coverMm: Double = 0.0
+    val coverMm: Double = 0.0,
+    /**
+     * The clause and table lines this run applied, in the engine's own words. The sheet and the report print this list,
+     * so neither can name a clause the calculation did not use.
+     */
+    val codeRefs: List<String> = emptyList()
 ) : Parcelable {
     /** A supported check actually failed (outranks any incomplete assessment). */
     val hasFailedCheck: Boolean get() = safetyChecks.any { !it.isSafe && !it.notAssessed }
