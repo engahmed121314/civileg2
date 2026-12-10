@@ -330,10 +330,6 @@ fun AppNavigation(
                 composable(AppScreen.FootingDesign.route) {
                     FootingScreen(
                         onNavigateBack = { navController.popBackStack() },
-                        onNavigateToStrap = { navController.navigate(AppScreen.StrapFooting.route) },
-                        onNavigateToPile = { navController.navigate(AppScreen.PileFoundation.route) },
-                        onNavigateToRaft = { navController.navigate(AppScreen.RaftFoundation.route) },
-                        onNavigateToStrip = { navController.navigate(AppScreen.StripFoundation.route) }
                     )
                 }
                 composable(AppScreen.StairDesign.route) {
@@ -352,10 +348,6 @@ fun AppNavigation(
                     FootingScreen(
                         projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L,
                         onNavigateBack = { navController.popBackStack() },
-                        onNavigateToStrap = { navController.navigate(AppScreen.StrapFooting.route) },
-                        onNavigateToPile = { navController.navigate(AppScreen.PileFoundation.route) },
-                        onNavigateToRaft = { navController.navigate(AppScreen.RaftFoundation.route) },
-                        onNavigateToStrip = { navController.navigate(AppScreen.StripFoundation.route) }
                     )
                 }
                 composable(AppScreen.StairForProject.route) { e ->
