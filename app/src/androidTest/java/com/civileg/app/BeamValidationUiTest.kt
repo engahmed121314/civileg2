@@ -139,16 +139,19 @@ class BeamValidationUiTest {
    throw AssertionError("Incomplete-acceptance Beam issued no completed PDF within 60s\n"+d.take(2500)+"\n...\n"+d.takeLast(4000))
   }
   val text=pdfText(issued)
-  // The status band carries the verdict the checks produce. The assertion that survives the change is the one that
-  // matters on a filed sheet: the band must not claim compliance over a row that failed. Which verdict this sample
-  // produces is the engine's business, so the band is read from the file rather than assumed.
-  val band = text.lineSequence().map { it.trim() }.firstOrNull { it.startsWith("STATUS: ") }
-    ?: throw AssertionError("Beam PDF carries no status band")
-  assertTrue("Beam PDF status band is not one of the engine's verdicts: $band",
-    listOf("STATUS: SAFE", "STATUS: UNSAFE", "STATUS: FAIL", "STATUS: PRELIMINARY").any { band.startsWith(it) })
-  val failedRow = text.lineSequence().map { it.trim() }
-    .any { !it.startsWith("STATUS: ") && (it.endsWith(" FAIL") || it.endsWith("FAIL")) }
-  assertTrue("Beam PDF claims compliance over a failed check: $band", !(failedRow && band.contains("Design Complies with Code")))
+  // The status band carries the verdict the checks produce. What matters on a filed sheet is that a band exists and
+  // that it does not claim compliance over a row that failed; which verdict this sample produces is the engine's
+  // business, so the band is read from the file rather than assumed.
+  //
+  // pdfText() collapses every run of whitespace to one space, so the band has to be found anywhere in the text, not
+  // at the start of a line: the first version of this assertion looked for a line beginning "STATUS: " and could
+  // never match, so it proved nothing until this test finally ran.
+  val band = Regex("STATUS: (SAFE|UNSAFE|FAIL|PRELIMINARY)\\b[^.]*").find(text)?.value
+    ?: throw AssertionError("Beam PDF carries no status band. Text: " + text.take(1500))
+  // A band that claims compliance cannot sit over a document with a failed row in it: the reporter derives the band
+  // from the rows, so a SAFE band with FAIL anywhere in the table means the two disagree.
+  assertTrue("Beam PDF claims compliance over a failed check: $band",
+    !(band.startsWith("STATUS: SAFE") && text.contains("FAIL")))
   File(out,"pdf-status.txt").writeText("Actual Beam PDF button invoked. PDF issued (${issued.name}) with the status band reading \"$band\"; band agrees with the check table. Not engineering acceptance.\n")
   // The last step reads the compose tree through the activity's window, so the activity has to be the resumed one when it
   // runs. Waiting on the activity names that precondition instead of failing later with a missing hierarchy.
