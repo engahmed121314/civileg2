@@ -219,8 +219,14 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     /** Short upward swipe (30% of the viewport) so LazyColumn items are never skipped between two reads. */
     fun smallUp() { runCatching { rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
-    fun tap(m: SemanticsMatcher) { scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle() }
+    fun tap(m: SemanticsMatcher) { hideKeyboard(); scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle() }
     fun tapClickable(m: SemanticsMatcher) {
+        // A click while the soft keyboard is up can be swallowed by the keyboard's own window. The field typed into
+        // last sits just above the button, performScrollToNode parks the button at the bottom edge of the scroll
+        // viewport, and the keyboard covers exactly that edge: the click then returns with no exception and no state
+        // change, which on the page reads as a dead button. PR #1074 case 6 spent a run on that shape. Dismiss the
+        // keyboard first and scroll after it, so the target is inside the visible viewport when the click lands.
+        hideKeyboard()
         scrollTo(m)
         val merged = m and hasClickAction()
         when {
@@ -404,15 +410,16 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * read as a page that responded.
      */
     fun dump(name: String): String {
-        // text -> (top, left) in the page's own coordinates. A text seen at two scroll offsets - a sticky
-        // header, a column heading repeated down a table - keeps the topmost sighting, which is the one that
-        // orders the page.
-        val seen = LinkedHashMap<String, Pair<Float, Float>?>()
+        // One line per occurrence, keyed by the text and the position it sits at in the page's own coordinates, so a
+        // value that repeats under two labels - 400 under العمق and 400 under fy - is written twice, once at each
+        // position, instead of collapsing to one line and leaving the second label looking empty. The position is a
+        // page coordinate rather than a viewport one, so the same node seen at two scroll offsets is one occurrence.
+        // A text whose node reported no bounds is kept once, separately, and listed last.
+        val seen = LinkedHashSet<Pair<String, Pair<Float, Float>>>()
+        val noBounds = LinkedHashSet<String>()
         fun sample() {
             for ((t, pos) in positioned()) {
-                val have = seen[t]
-                if (pos != null && (have == null || pos.first < have.first)) seen[t] = pos
-                else if (!seen.containsKey(t)) seen[t] = null
+                if (pos == null) noBounds.add(t) else seen.add(t to pos)
             }
         }
         toTop()
@@ -421,9 +428,9 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         // reads, and its text then never enters the walk even though it is on the page.
         var quiet = 0
         for (pass in 0 until 220) {
-            val before = seen.size
+            val before = seen.size + noBounds.size
             sample()
-            quiet = if (seen.size == before) quiet + 1 else 0
+            quiet = if (seen.size + noBounds.size == before) quiet + 1 else 0
             if (quiet >= 8) break
             smallUp()
             rule.waitForIdle()
@@ -447,22 +454,20 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         // could not be cited at all - which is the shape of half the defects this ledger records.
         // A string whose node reported no bounds has no place in page order, so it is listed last, kept and
         // marked rather than dropped.
-        val ordered = seen.entries.sortedWith(
-            compareBy({ it.value?.first ?: Float.MAX_VALUE }, { it.value?.second ?: Float.MAX_VALUE })
-        )
-        lastDump = ordered.joinToString("\n") { it.key }
+        val ordered = seen.sortedWith(compareBy({ it.second.first }, { it.second.second }))
+        val unmeasured = noBounds.filter { t -> ordered.none { it.first == t } }
+        // The text-only view, for the comparisons that must not see a layout change: one entry per distinct string.
+        lastDump = (ordered.map { it.first } + unmeasured).distinct().joinToString("\n")
         write(
             "$name.txt",
-            "# one line per distinct string, in page order. top and left are the node's own coordinates in the\n" +
-                "# page, not in the viewport, so the line under a label is the value that label carries.\n" +
+            "# one line per occurrence, in page order. top and left are the node's own coordinates in the\n" +
+                "# page, not in the viewport, so the line under a label is the value that label carries. A value\n" +
+                "# that repeats under two labels is written twice, once at each position.\n" +
                 "# A string whose node reported no bounds is kept and marked bounds=missing, and is listed last:\n" +
                 "# a text that vanished because its node could not be measured makes a page read clean when it is not.\n" +
                 "# A string that contains a newline continues on the following line with no top= prefix.\n" +
-                ordered.joinToString("\n") {
-                    val at = it.value
-                    if (at == null) "bounds=missing " + it.key
-                    else "top=" + at.first.toInt() + " left=" + at.second.toInt() + " " + it.key
-                }
+                (ordered.joinToString("\n") { "top=" + it.second.first.toInt() + " left=" + it.second.second.toInt() + " " + it.first } +
+                    (if (unmeasured.isEmpty()) "" else "\n" + unmeasured.joinToString("\n") { "bounds=missing " + it }))
         )
         return lastDump
     }
