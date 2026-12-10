@@ -3150,6 +3150,8 @@
     <string name="col_eq_1_na" formatted="false">1. معادلة الحمل المحوري لا تنطبق: اللامركزية أكبر من ‎max(0.05 t, 20 mm)‎</string>
     <string name="col_eq_2" formatted="false">‏2. ‎e min = Mu / Pu‎، ولا تقل عن ‎max(0.05 t, 20 mm)‎</string>
     <string name="col_eq_2n" formatted="false">أقل لامركزية ‎(ECP, Eq 4-11)‎</string>
+    <string name="col_steel_rule" formatted="false">As = %1$s مم²؛ As,min = %2$s%% × %3$s = %4$s مم²؛ As,max = %5$s%% × %3$s = %6$s مم² (قاعدة التطبيق)</string>
+    <string name="col_tie_rule" formatted="false">s ≤ %1$s مم، والمُنفَّذ %2$s مم؛ قطر الكانة ≥ %3$s مم، والمُنفَّذ %4$s مم (قاعدة التطبيق)</string>
     <string name="col_eq_3" formatted="false">3. حديد التسليح الطولي: لا يقل عن 0.8% من المساحة المطلوبة ولا عن 0.6% من Ag، ولا يزيد عن 4% في الأعمدة الوسطية و5% الطرفية و6% الركنية، و8% عند الوصلات فقط ‎(ECP)‎</string>
     <string name="col_eq_4" formatted="false">4. الكانات: التباعد لا يزيد عن الأصغر من 15 x أصغر قطر سيخ و200 مم، وقطر الكانة لا يقل عن الأكبر من 8 مم و1/4 أكبر قطر سيخ ‎(ECP)‎</string>
 

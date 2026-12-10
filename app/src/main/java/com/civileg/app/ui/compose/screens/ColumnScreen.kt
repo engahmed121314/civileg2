@@ -914,11 +914,46 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult, equationsCit
                 FormulaLtr("2.", "e = max(Mu / Pu, 0.05 t, 20 mm)")
                 AppText(stringResource(R.string.col_eq_2n), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            // The two rows the page used to answer with a clause sentence. The sentence is gone and the
+            // substitution is here: the areas the engine computed, the gross area it used, and the percentages
+            // read back off those two numbers so the line cannot drift from them. No clause is cited for either
+            // row, because the printed clause asks for a quantity the app does not compute (0.8% of the required
+            // area with a 0.6% Ag floor, against the app's 0.8% of Ag), and a wrong citation is worse than none.
             val steelNote: @Composable () -> Unit = {
-                FormulaItem(stringResource(R.string.col_eq_3))
+                val grossArea = result.width * result.depth
+                val minPct = if (grossArea > 0.0) 100.0 * result.minReinforcementArea / grossArea else 0.0
+                val maxPct = if (grossArea > 0.0) 100.0 * result.maxReinforcementArea / grossArea else 0.0
+                AppText(
+                    stringResource(
+                        R.string.col_steel_rule,
+                        String.format("%.0f", result.reinforcementArea),
+                        String.format("%.1f", minPct),
+                        String.format("%.0f", grossArea),
+                        String.format("%.0f", result.minReinforcementArea),
+                        String.format("%.1f", maxPct),
+                        String.format("%.0f", result.maxReinforcementArea)
+                    ),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = AppFontSize.Small,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             val tieNote: @Composable () -> Unit = {
-                FormulaItem(stringResource(R.string.col_eq_4))
+                // Both limits are the design's own numbers, carried on the result: the spacing limit the engine
+                // applied and the diameter floor the app keeps (stricter than the code's 8 mm, which is why this
+                // row says "app rule" and cites no clause).
+                AppText(
+                    stringResource(
+                        R.string.col_tie_rule,
+                        String.format("%.0f", result.tieMaxSpacingMm),
+                        String.format("%.0f", result.stirrups.spacing),
+                        String.format("%.0f", result.tieDiameterFloorMm),
+                        String.format("%.0f", result.stirrups.diameter.toDouble())
+                    ),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = AppFontSize.Small,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(

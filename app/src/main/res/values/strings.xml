@@ -3147,6 +3147,8 @@
     <string name="col_eq_1_na" formatted="false">1. The axial formula does not apply: e is above max(0.05 t, 20 mm)</string>
     <string name="col_eq_2" formatted="false">2. e min = Mu / Pu, not less than max(0.05 t, 20 mm)</string>
     <string name="col_eq_2n" formatted="false">Minimum eccentricity (ECP Eq 4-11)</string>
+    <string name="col_steel_rule" formatted="false">As = %1$s mm²; As,min = %2$s%% × %3$s = %4$s mm²; As,max = %5$s%% × %3$s = %6$s mm² (app rule)</string>
+    <string name="col_tie_rule" formatted="false">s ≤ %1$s mm, provided %2$s mm; tie dia ≥ %3$s mm, provided %4$s mm (app rule)</string>
     <string name="col_eq_3" formatted="false">3. Longitudinal steel: min 0.8% of the required area and not below 0.6% of Ag; max 4% middle, 5% edge, 6% corner, 8% only at laps (ECP)</string>
     <string name="col_eq_4" formatted="false">4. Ties: spacing at most the smaller of 15 x smallest bar dia and 200 mm; tie dia at least the larger of 8 mm and 1/4 x largest bar (ECP)</string>
 
