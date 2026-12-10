@@ -148,9 +148,9 @@ class ECPSeismic(
         if (!meetsLimitedDuctilityDetailing) {
             governing += Warn(
                 "خُفِّض معامل التصرف R إلى 85% من القيمة المدخلة (${"%.2f".format(responseModificationFactor)} -> " +
-                    "${"%.2f".format(rDesign)}): لم تُثبت اشتراطات المطاوعة المحدودة، ولا يُسمح بهذا التخفيض إلا إذا كان المنشأ محللاً ومصمماً ومفصلاً وفق اشتراطات المطاوعة للأعمدة والكمرات",
+                    "${"%.2f".format(rDesign)}): لم تُثبت اشتراطات المطاوعة المحدودة. ولا يُسمح بهذا التخفيض إلا إذا كان المنشأ محللاً ومصمماً ومفصلاً وفق اشتراطات المطاوعة للأعمدة والكمرات، وهذه الصفحة لا تتحقق من هذا التفصيل؛ لذلك طُبِّق التخفيض وحُسب القص القاعدي بهذا المعامل",
                 "R reduced to 85% of the typed value (${"%.2f".format(responseModificationFactor)} -> " +
-                    "${"%.2f".format(rDesign)}): the limited-ductility detailing is not confirmed, and the reduction is allowed only where the structure is analysed, designed and detailed to the ductility provisions for columns and beams"
+                    "${"%.2f".format(rDesign)}): the limited-ductility detailing is not confirmed. The reduction is permitted only where the structure is analysed, designed and detailed to those provisions, and this page cannot confirm that detailing, so the reduction is applied and this R is the one the base shear was computed with"
             )
         }
 
