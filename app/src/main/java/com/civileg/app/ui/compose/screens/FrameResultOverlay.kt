@@ -68,7 +68,12 @@ internal fun formatComputed(v: Double): String = when {
 }
 
 @Composable
-fun FrameResultLegend(view: FrameResultView, modifier: Modifier = Modifier) {
+fun FrameResultLegend(
+    view: FrameResultView,
+    /** The factor the deformed shape was drawn at, when this view draws one. The canvas prints the same number. */
+    deformationAmplification: Double? = null,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     Surface(
         modifier = modifier.widthIn(max = 190.dp),
@@ -92,6 +97,16 @@ fun FrameResultLegend(view: FrameResultView, modifier: Modifier = Modifier) {
                 fontSize = 9.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (deformationAmplification != null) {
+                Text(
+                    text = androidx.compose.ui.res.stringResource(
+                        R.string.frame_deform_amplification,
+                        com.civileg.app.domain.frameview.FrameDeformation.label(deformationAmplification)
+                    ),
+                    fontSize = 9.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             val scale = view.scale
             if (!view.drawable || scale == null) {
                 // No computed range: print the reason, never a ramp.

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.civileg.app.R
 import com.civileg.app.domain.calculations.SteelFrameDesign
+import com.civileg.app.domain.frameview.FrameDeformation
 import com.civileg.app.domain.frameview.FrameResultViews
 import com.civileg.app.domain.frameview.FrameViewType
 import com.civileg.app.domain.entities.*
@@ -84,9 +85,10 @@ fun FrameDrawingCanvas(
         if (canvasW <= 0f || canvasH <= 0f) return@Box
 
         // The table views take the whole surface: they are read, not drawn on.
-        if (viewMode == 0 && (activeView == FrameViewType.REACT || activeView == FrameViewType.CHECK)) {
+        if (viewMode == 0 && (activeView == FrameViewType.REACT || activeView == FrameViewType.CHECK || activeView == FrameViewType.VALUES)) {
             when (activeView) {
                 FrameViewType.REACT -> FrameReactionTable(resultView, Modifier.fillMaxSize())
+                FrameViewType.VALUES -> FrameValuesTable(resultView, Modifier.fillMaxSize())
                 else -> FrameCheckTable(resultView, Modifier.fillMaxSize())
             }
             return@Box
@@ -116,6 +118,13 @@ fun FrameDrawingCanvas(
             val sy = (-y * scale + offsetY).toFloat()
             Offset(if (sx.isFinite()) sx else 0f, if (sy.isFinite()) sy else 0f)
         }
+
+        // The deformed shape is stretched by a stated factor: the largest nodal displacement drawn at a fixed fraction of
+        // the frame's largest span. The same number goes on the canvas and in the legend - one number, printed twice.
+        val deformationAmplification = FrameDeformation.amplification(
+            maxDisplacementM = resultView.nodeValues.maxOfOrNull { it.magnitude } ?: 0.0,
+            frameSpanM = max(xSpan, ySpan)
+        )
 
         Canvas(
             modifier = Modifier
@@ -152,6 +161,7 @@ fun FrameDrawingCanvas(
                     // The deformed shape is its own view now; it used to ride along under BMD only.
                     showDeformed = activeView == FrameViewType.DEFORM ||
                         (isDiagramView && diagramType == DiagramType.BMD),
+                    deformationAmplification = deformationAmplification,
                     toScreen, scale, offsetX, offsetY,
                     xRange, yRange, textMeasurer, colorScheme, context
                 )
@@ -168,10 +178,12 @@ fun FrameDrawingCanvas(
         }
 
         // A legend explains a drawn diagram. Before Analyze there is no diagram, so there is nothing to explain and the
-        // card stays off the canvas.
-        if (viewMode == 0 && result?.hasResults == true) {
+        // card stays off the canvas. The loads view carries no computed range either - it paints the model - so it gets no
+        // legend instead of a card that prints "no scale" where a range would go.
+        if (viewMode == 0 && result?.hasResults == true && activeView != FrameViewType.LOADS) {
             FrameResultLegend(
                 view = resultView,
+                deformationAmplification = if (activeView == FrameViewType.DEFORM) deformationAmplification else null,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(8.dp)
@@ -200,6 +212,7 @@ private fun DrawScope.drawFrameView(
     selectedMemberId: Int?,
     showDiagrams: Boolean,
     showDeformed: Boolean,
+    deformationAmplification: Double?,
     toScreen: (Double, Double) -> Offset,
     scale: Float,
     offsetX: Float,
@@ -340,8 +353,20 @@ private fun DrawScope.drawFrameView(
     if (showDeformed) {
         drawDeformedShape(
             members, nodes, result?.nodeResults ?: emptyList(),
-            toScreen, scale
+            toScreen, deformationAmplification
         )
+        // The number the shape was stretched by, on the canvas itself: the legend carries it too, and both print the one
+        // value that was used to draw.
+        deformationAmplification?.let { amp ->
+            val layout = textMeasurer.measure(
+                context.getString(R.string.frame_deform_amplification, FrameDeformation.label(amp)),
+                TextStyle(color = Color(0xFFBF360C), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            )
+            drawText(
+                textLayoutResult = layout,
+                topLeft = Offset(6f, (size.height - layout.size.height - 30f).coerceAtLeast(2f))
+            )
+        }
     }
 
     // === Scale Bar ===
@@ -1516,11 +1541,11 @@ private fun DrawScope.drawDeformedShape(
     nodes: List<FrameNode>,
     nodeResults: List<NodeResult>,
     toScreen: (Double, Double) -> Offset,
-    scale: Float
+    amplification: Double?
 ) {
-    val maxDisp = nodeResults.maxOfOrNull { (max(abs(it.dx), abs(it.dy)) * scale).toFloat() } ?: 0f
-    if (maxDisp < 0.5f) return
-    val deformScale = 50f / maxDisp.coerceAtLeast(1f)
+    // The amplification is the stated number, not a factor chosen here: no number, no shape.
+    if (amplification == null || !amplification.isFinite() || amplification <= 0.0) return
+    if (nodeResults.isEmpty()) return
 
     for (member in members) {
         val ni = nodes.find { it.id == member.nodeI } ?: continue
@@ -1528,10 +1553,10 @@ private fun DrawScope.drawDeformedShape(
         val ri = nodeResults.find { it.nodeId == member.nodeI }
         val rj = nodeResults.find { it.nodeId == member.nodeJ } ?: continue
 
-        val p1 = toScreen(ni.x + (ri?.dx ?: 0.0) * deformScale / scale,
-                          ni.y + (ri?.dy ?: 0.0) * deformScale / scale)
-        val p2 = toScreen(nj.x + (rj?.dx ?: 0.0) * deformScale / scale,
-                          nj.y + (rj?.dy ?: 0.0) * deformScale / scale)
+        val p1 = toScreen(ni.x + (ri?.dx ?: 0.0) * amplification,
+                          ni.y + (ri?.dy ?: 0.0) * amplification)
+        val p2 = toScreen(nj.x + (rj?.dx ?: 0.0) * amplification,
+                          nj.y + (rj?.dy ?: 0.0) * amplification)
 
         drawLine(
             color = Color(0xFFFF5722).copy(alpha = 0.6f),

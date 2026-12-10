@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -23,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.civileg.app.R
 import com.civileg.app.domain.frameview.FrameResultView
+import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.components.AppTextRole
 
 /**
  * The two table surfaces: reactions and the check.
@@ -219,3 +222,69 @@ private fun androidx.compose.foundation.layout.RowScope.BodyCell(
         color = if (colour == Color.Unspecified) MaterialTheme.colorScheme.onSurface else colour
     )
 }
+
+/**
+ * The values table: one row per member, the extremes the drawn views paint, under the combination they were computed for.
+ *
+ * The combination line is the point of the surface. The page solves per combination and shows whichever one is selected,
+ * so a table of numbers with no case on it cannot be checked against anything - the same table would look identical under
+ * every combination. A component the engine produced no points for prints as not drawn, never as a zero.
+ */
+@Composable
+fun FrameValuesTable(view: FrameResultView, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    Surface(
+        modifier = modifier.fillMaxSize().padding(8.dp),
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        if (!view.drawable) {
+            AppText(
+                text = view.unavailableReason ?: context.getString(R.string.frame_result_no_scale),
+                role = AppTextRole.Body,
+                modifier = Modifier.padding(12.dp)
+            )
+            return@Surface
+        }
+        Column(modifier = Modifier.fillMaxSize().padding(10.dp)) {
+            AppText(text = context.getString(R.string.frame_values_title), role = AppTextRole.Title)
+            AppText(
+                text = if (view.combination.isBlank()) {
+                    context.getString(R.string.frame_result_base_solve)
+                } else {
+                    view.combination
+                },
+                role = AppTextRole.Caption
+            )
+            Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    AppText("member", role = AppTextRole.Caption, modifier = Modifier.width(60.dp))
+                    AppText("M kN.m", role = AppTextRole.Caption, modifier = Modifier.weight(1f))
+                    AppText("V kN", role = AppTextRole.Caption, modifier = Modifier.weight(1f))
+                    AppText("N kN", role = AppTextRole.Caption, modifier = Modifier.weight(1f))
+                }
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    for (row in view.valueRows) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                            AppText("${row.memberId}", role = AppTextRole.Result, modifier = Modifier.width(60.dp))
+                            AppText(valueText(row.momentKnM), role = AppTextRole.Result, modifier = Modifier.weight(1f))
+                            AppText(valueText(row.shearKn), role = AppTextRole.Result, modifier = Modifier.weight(1f))
+                            AppText(valueText(row.axialKn), role = AppTextRole.Result, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+            if (view.notDrawn.isNotEmpty()) {
+                AppText(
+                    text = "not drawn: " + view.notDrawn.joinToString(", ") { "member $it" },
+                    role = AppTextRole.Caption,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+        }
+    }
+}
+
+/** A computed extreme as the table prints it: no number is printed for a component the engine did not produce. */
+private fun valueText(v: Double): String =
+    if (!v.isFinite()) "not drawn" else if (kotlin.math.abs(v) < 0.005) "0" else "%.2f".format(v)
