@@ -67,6 +67,12 @@ object ShearWallNoteArabic {
         rule("""^\s*BE( rebar)?: (\d+)Φ(\d+) @ (\d+) mm$""") {
             "تسليح العنصر الحدي: ${it.groupValues[2]}Φ${it.groupValues[3]} @ ${it.groupValues[4]} مم"
         },
+        rule("""^Tie spacing s0 \(6-8-2-3-2\): the least of 8 x the smallest longitudinal bar = (\S+) mm, 24 x the tie bar diameter \(not applied: no tie diameter is entered on this page\), half the smallest section dimension = (\S+) mm, and 150 mm\. Of those, (.+?) governs, so (\S+) mm is an upper bound on s0\.$""") {
+            "تباعد الكانات s0 (6-8-2-3-2): الأقل من 8 أمثال قطر أصغر سيخ طولي = ${it.groupValues[1]} مم، " +
+                "و24 مثل قطر كانة العمود (غير مطبَّق: قطر الكانة غير مُدخل في هذه الصفحة)، " +
+                "ونصف أصغر بعد لقطاع العمود = ${it.groupValues[2]} مم، و150 مم. " +
+                "الحاكم منها ${tieTerm(it.groupValues[3])}، لذا فإن ${it.groupValues[4]} مم حد أعلى لـ s0."
+        },
         rule("""^Wall shear \(ECP 203 Eq 6-65\), critical zone: qu = 1\.25 Q/\(bw d\) = (\S+) N/mm2; concrete term 0\.9 ac sqrt\(fcu/gc\) = (\S+) \(ac = (\S+), hw/Lw = (\S+)\); mu_st = (\S+); qumax = (\S+) N/mm2\. Vu entered is taken as the shear from earthquake loads\.$""") {
             "قص الحائط (ECP 203 معادلة 6-65)، المنطقة الحرجة: qu = 1.25 Q/(bw d) = ${it.groupValues[1]} نيوتن/مم²؛ " +
                 "حد الخرسانة 0.9 ac √(fcu/gc) = ${it.groupValues[2]} (ac = ${it.groupValues[3]}، hw/Lw = ${it.groupValues[4]})؛ " +
@@ -324,6 +330,14 @@ object ShearWallNoteArabic {
         "Special Shear Wall" -> "حائط قص خاص"
         "Coupled Shear Wall" -> "حائط قص مزدوج"
         else -> display.trim()
+    }
+
+    /** The s0 terms the tie-spacing note names, in the clause's own words. */
+    private fun tieTerm(english: String): String = when (english.trim()) {
+        "8 x the smallest longitudinal bar" -> "8 أمثال قطر أصغر سيخ طولي"
+        "half the smallest section dimension" -> "نصف أصغر بعد لقطاع العمود"
+        "150 mm" -> "150 مم"
+        else -> english.trim()
     }
 
     private fun boundaryElement(display: String): String = when (display.trim()) {
