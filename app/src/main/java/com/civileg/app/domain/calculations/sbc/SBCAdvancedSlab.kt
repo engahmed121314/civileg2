@@ -870,7 +870,9 @@ class SBCAdvancedSlab {
             providedReinforcement = asFinal,
             barDiameter = ribBarDiameter,
             barSpacing = ribSpacing,
-            minThickness = minThicknessSBC,
+            // The one-way hordi requirement: the table thickness times the hot-climate factor, the same
+            // expression the deflection note above compares against.
+            minThickness = tableThickness * hotClimateDeflectionFactor,
             shearCapacity = Vc,
             // The flexure card's verdict is the flexure comparison. The shear verdict belongs to the
             // shear check above it: a rib short on steel must not read safe because shear passed.

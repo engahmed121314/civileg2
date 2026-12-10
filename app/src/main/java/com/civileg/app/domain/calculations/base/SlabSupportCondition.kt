@@ -35,6 +35,18 @@ data class DeemedToSatisfy(val assessed: Boolean, val safe: Boolean, val summary
 }
 
 /**
+ * The tail of every rejection sentence. One string, so the six places that send a reader to the
+ * calculated deflection cannot drift into six different promises.
+ *
+ * File level, not a member of [HordiDeemedToSatisfy]: the solid-slab object below builds the same
+ * sentence, and a private copy in each object is how six promises become two.
+ */
+private const val CALCULATION_REQUIRED = "detailed deflection calculation required"
+
+/** A rejection that sends the reader to the calculated deflection, with the reason in front of it. */
+private fun calculationRequired(reason: String): String = "$reason — $CALCULATION_REQUIRED"
+
+/**
  * Code-grounded deemed-to-satisfy deflection limits for one-way ribbed (hordi) slabs.
  *
  * Citations, and one that is deliberately absent. Table 4-10 sits on printed page 4-65 of ECP 203-2025,
@@ -62,15 +74,6 @@ object HordiDeemedToSatisfy {
         SlabSupportCondition.BOTH_ENDS_CONTINUOUS -> "both ends continuous"
         SlabSupportCondition.CANTILEVER -> "cantilever"
     }
-
-    /**
-     * The tail of every rejection sentence. One string, so the six places that send a reader to the
-     * calculated deflection cannot drift into six different promises.
-     */
-    const val CALCULATION_REQUIRED = "detailed deflection calculation required"
-
-    /** A rejection that sends the reader to the calculated deflection, with the reason in front of it. */
-    fun calculationRequired(reason: String): String = "$reason — $CALCULATION_REQUIRED"
 
     private fun gate(cond: SlabSupportCondition, loading: DeflectionLoadingApplicability, codeLabel: String): String? = when {
         cond == SlabSupportCondition.UNSPECIFIED ->
