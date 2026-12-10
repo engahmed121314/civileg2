@@ -2425,7 +2425,19 @@ class CalculatorEngine @Inject constructor(
             val halfSpanM = span / 2.0
             val xMaxM = if (wu > 0.0) minOf(vu / wu, span) else halfSpanM
             val maxMoment = maxOf(0.0, saggingMomentKnM(xMaxM))
-            val ext = maxOf(effectiveDepth, 0.3 * effectiveDepth + 10.0 * bottomRes.barDiameter)
+            // The extension past the cut-off. ECP 203/2025 4-2-5-4 (a) on printed page 4-56 prints it for a point of
+            // zero moment as the larger of (0.3 d + 10 db), (0.3 d + L/20) and d; the figure numbered 25-4 on printed
+            // page 4-55 labels the same distance as (0.7 d or 10 db) or L/20. The print disagrees with itself about one
+            // distance, so the greater of every term either reading carries is taken and the sheet says which two it
+            // chose between. None of it is 4-2-5-3's own: the positive-moment clause prints no extension.
+            val ext = maxOf(
+                effectiveDepth,
+                0.3 * effectiveDepth + 10.0 * bottomRes.barDiameter,
+                0.3 * effectiveDepth + span * 1000.0 / 20.0,
+                0.7 * effectiveDepth,
+                10.0 * bottomRes.barDiameter,
+                span * 1000.0 / 20.0
+            )
             val nought = "%.0f"
             when {
                 // A propped cantilever has a hogging moment at one end and none at the other, and a cantilever is in
