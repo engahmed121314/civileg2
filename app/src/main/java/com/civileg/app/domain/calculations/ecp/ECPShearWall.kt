@@ -277,23 +277,49 @@ class ECPShearWall : ShearWallDesign {
             }
         }
 
-        // ── Cross ties: 6-8-3-3-2 ج (ductile) / 6-5-2-2-2 (ordinary) ──
-        // The code requires closed cross ties (>= 4/m2, tying both faces) when distributed vertical
-        // steel exceeds 1% of the section or (ordinary) the wall is entirely in compression (c >= Lw).
-        // This app does not schedule cross ties, so the row states the requirement instead of a design.
-        val crossTieClause = if (input.wallType == WallType.ORDINARY) "6-5-2-2-2" else "6-8-3-3-2 ج"
+        // ── Cross ties: 6-8-3-3-2 (ج) ductile / 6-5-2-2-2 ordinary ──
+        // Two clauses carry two rules, and the page prints them apart so it says which one this wall met
+        // and by how much. Ductile, 6-8-3-3-2 (ج): distributed vertical steel above 1 % of the section
+        // requires closed hoops. Ordinary, 6-5-2-2-2: distributed vertical steel above 1 % of the section,
+        // OR stresses on the wall all compressive, requires closed hoops. The hoop size is not the same in
+        // the two clauses: 8 mm or 0.25 x the vertical bar diameter for a ductile wall, 6 mm or 0.25 x for
+        // an ordinary one, whichever is greater, tying the vertical and horizontal steel together on both
+        // faces through the wall thickness, at least four points per square metre. This app does not
+        // schedule the hoops, so the page states the requirement instead of a design.
+        val ordinaryWall = input.wallType == WallType.ORDINARY
+        val crossTieClause = if (ordinaryWall) "6-5-2-2-2" else "6-8-3-3-2 (ج)"
+        val hoopDiaFloor = if (ordinaryWall) 6 else 8
         val rhoVProv = vertRebar.providedArea / (input.wallThickness * input.wallLength)
         val rhoTrigger = rhoVProv > 0.01 + 1e-9
-        val allCompUnknown = input.wallType == WallType.ORDINARY && (flex == null || c.isNaN())
-        if (rhoTrigger || (!allCompUnknown && input.wallType == WallType.ORDINARY && c >= input.wallLength)) {
-            // A limitation, not a failed design: the code requires the ties, this app does not schedule them.
-            val tieNote = "Cross ties ($crossTieClause): required where the distributed vertical steel exceeds 1%% of the section or the whole section is in compression (%.2f %% provided); cross ties are not part of this page's output".format(rhoVProv * 100.0)
-            codeNotes.add(tieNote)
-        } else if (allCompUnknown) {
-            val tieNote = "Cross ties ($crossTieClause): required where the whole section is in compression (c >= Lw); " +
-                "flexure did not run, and cross ties are not part of this page's output"
-            codeNotes.add(tieNote)
-        } else {
+        // The compression condition is the ordinary wall's own; a ductile wall is held to the 1 % test alone.
+        val compressionKnown = !ordinaryWall || (flex != null && !c.isNaN())
+        val compressionMet = ordinaryWall && compressionKnown && c >= input.wallLength
+        val tieRequired = rhoTrigger || compressionMet
+        if (rhoTrigger) {
+            codeNotes.add(String.format(
+                "Cross ties (%s): the distributed vertical steel is %.2f %% of the section, above the 1.00 %% that requires closed hoops.",
+                crossTieClause, rhoVProv * 100.0))
+        }
+        if (compressionMet) {
+            codeNotes.add(String.format(
+                "Cross ties (%s): c = %.0f mm against Lw = %.0f mm, so the whole section is in compression, which requires closed hoops.",
+                crossTieClause, c, input.wallLength))
+        }
+        if (ordinaryWall && !compressionKnown) {
+            // The condition did not run, so the page says that rather than what its answer would have been.
+            codeNotes.add(String.format(
+                "Cross ties (%s): whether the whole section is in compression could not be determined, because flexure did not run, and closed hoops are required where it is.",
+                crossTieClause))
+        }
+        if (tieRequired) {
+            codeNotes.add(String.format(
+                "Closed hoops not less than %d mm or 0.25 x the vertical bar diameter, whichever is greater, " +
+                    "tying the vertical and horizontal steel together on both faces through the wall thickness, " +
+                    "at least four points per square metre; this page does not schedule them.",
+                hoopDiaFloor))
+        } else if (compressionKnown) {
+            // The row prints only when both conditions were evaluated, so it never reports "not required"
+            // for a wall whose compression condition did not run.
             safetyChecks.add(ShearWallSafetyCheck(
                 "Cross ties not required ($crossTieClause)",
                 rhoVProv * 100.0, 1.0, "%", true))
