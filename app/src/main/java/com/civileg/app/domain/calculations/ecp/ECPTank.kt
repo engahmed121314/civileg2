@@ -178,12 +178,13 @@ class ECPTank : TankDesign {
         )
 
         // The cover the design used, and the table it came from. Table 4-13 sets a minimum by exposure class and Table
-        // 2-21 by environmental condition; both apply at once, so the greater governs and the row names it.
+        // 2-21 by environmental condition. The print requires both and does not rank them; taking the greater is the
+        // app's rule, so the row says that and names the table it came from.
         safetyChecks.add(TankSafetyCheck(
             "Concrete Cover", coverSel.mm, coverSel.mm, "mm", true,
             "Table 4-13 class ${coverChoice.exposureClass.label} gives ${coverSel.table413Mm.toInt()} mm; Table 2-21 " +
                 "${coverChoice.environment.label} gives ${coverSel.table221Mm.toInt()} mm on the normal-concrete column; " +
-                "${coverSel.governingTable} governs",
+                "${coverSel.governingTable} governs (the print requires both tables; taking the greater is the app's rule)",
             direction = CheckDirection.MINIMUM
         ))
         val largestBar = listOf(
@@ -232,7 +233,7 @@ class ECPTank : TankDesign {
         // 9. التوصيات
         recommendations.add("استخدام SBR أو Water-stop في المفاصل الإنشائية")
         recommendations.add("الغطاء ${coverSel.mm.toInt()} مم: القسم ${coverChoice.exposureClass.labelAr} في جدول 4-13 يعطي ${coverSel.table413Mm.toInt()} مم، والحالة البيئية ${coverChoice.environment.labelAr} في جدول 2-21 تعطي ${coverSel.table221Mm.toInt()} مم للخرسانة العادية، والأكبر هو المعتمد (${coverSel.governingTable}).")
-        codeNotes.add("Cover ${coverSel.mm.toInt()} mm: Table 4-13 class ${coverChoice.exposureClass.label} gives ${coverSel.table413Mm.toInt()} mm at fcu ${fcu.toInt()}; Table 2-21 ${coverChoice.environment.label} gives ${coverSel.table221Mm.toInt()} mm on the normal-concrete column; ${coverSel.governingTable} governs. The cover is applied on every face: the print was read as applying it to the water-side face, and applying it to both is the app's conservative reading.")
+        codeNotes.add("Cover ${coverSel.mm.toInt()} mm: Table 4-13 class ${coverChoice.exposureClass.label} gives ${coverSel.table413Mm.toInt()} mm at fcu ${fcu.toInt()}; Table 2-21 ${coverChoice.environment.label} gives ${coverSel.table221Mm.toInt()} mm on the normal-concrete column; ${coverSel.governingTable} governs, the greater being the app's rule because the print requires both tables and does not rank them. The cover is applied on every face: the print was read as applying it to the water-side face, and applying it to both is the app's conservative reading.")
         recommendations.add("معالجة بمياه نظيفة لمدة 7 أيام على الأقل")
         recommendations.add("اختبار التسريب قبل الردم (للخزانات تحت الأرض)")
         if (isUnderground) recommendations.add("توفير طبقة ردم نظيفة حول الخزان")
@@ -241,7 +242,7 @@ class ECPTank : TankDesign {
         // The clause lines the sheet and the report print: only rules this run applied, plus the one model that is the
         // app's own. Each is a clause or table number, never a page.
         val codeRefs = mutableListOf(
-            "COVER ${coverSel.mm.toInt()} mm: ECP 203-2025 ${coverSel.governingTable.uppercase()} (TABLE 4-13 BY EXPOSURE CLASS OF THE TENSION SURFACE, TABLE 2-21 BY ENVIRONMENTAL CONDITION), GREATER GOVERNS.",
+            "COVER ${coverSel.mm.toInt()} mm: ECP 203-2025 ${coverSel.governingTable.uppercase()} (TABLE 4-13 BY EXPOSURE CLASS OF THE TENSION SURFACE, TABLE 2-21 BY ENVIRONMENTAL CONDITION). THE PRINT REQUIRES BOTH TABLES; TAKING THE GREATER IS THE APP'S RULE.",
             "LIQUID LOAD FACTOR 1.40: ECP 203-2025 EQ 3-3.",
             "WALL MINIMUM STEEL: ECP 203-2025 CLAUSE 4-3-2-7, DESIGN OF SECTIONS OF MEMBERS OF THE THIRD AND FOURTH CLASS, ITEM 1 (THE PER-FACE BAND), TABLE 6-14 BENDING ROW (THE TENSION-FACE VALUE AND THE 0.40% TOTAL ON BOTH FACES); THE GREATER OF THE THREE GOVERNS.",
             "CRACK CONTROL: ECP 203-2025 TABLES 4-14 / 4-15 (SERVICE STEEL STRESS), NOT A CRACK-WIDTH CALCULATION.",
@@ -636,15 +637,14 @@ class ECPTank : TankDesign {
     }
 
 
-    /** ECP 203-2025 Table 4-13: min cover, Section 3 walls/slabs: 30 mm (fcu <= 25), 25 mm (fcu > 25). */
+    /**
+     * The class-three wall row of ECP 203-2025 Table 4-13: 30 mm at fcu <= 25, 25 mm above it. coverSelection applies it
+     * as a floor whatever class the site names. That floor is the app's decision and not the print's: Table 4-13 sets no
+     * cross-class floor, and its class-one wall row is 20/20. Conservative on purpose - a tank under-covered for
+     * durability is not a condition to design for.
+     */
     internal fun coverSection3(fcu: Double): Double = if (fcu <= 25.0) 30.0 else 25.0
 
-    /**
-     * The one cover every tank path uses (design depth, shear depth, bar schedule, sheet and drawing). The code asks for the
-     * crack-control cover (Table 4-13) and the durability cover at once, so the larger governs: 35 mm, which is the
-     * near-continuous wetting and drying row of Table 2-21 (the permanently wet row of the same table gives 25 mm).
-     * Applying it on every face is an app decision (conservative): the print was read as applying to the water side only.
-     */
     /**
      * ECP 203-2025 Table 4-13, minimum cover for a WALL, by the exposure class of the tension surface. The print gives a
      * general column and a wall-and-solid-slab column at fcu <= 25 and fcu > 25; the wall column is used here: class one
@@ -674,9 +674,11 @@ class ECPTank : TankDesign {
     }
 
     /**
-     * The cover the design uses: the greater of the Section 3 crack-control floor of Table 4-13, the Table 4-13 class
-     * row and the Table 2-21 environmental row. The selection carries the table that governed, so the row and the sheet
-     * can name it instead of the engine carrying a constant.
+     * The cover the design uses: the greatest of the Table 4-13 class-three floor, the Table 4-13 class row and the
+     * Table 2-21 environmental row. Taking the greatest is the app's rule. What the print states is only that both
+     * tables must be observed: Table 2-21's note requires the minimum cover of the clause it names to be observed as
+     * well, and Table 4-13's note puts the cover in no case below the largest bar diameter. Neither page ranks the two.
+     * The selection carries the table that governed, so the row and the sheet can name it.
      */
     internal fun coverSelection(fcu: Double, inputs: TankCoverInputs): CoverSelection {
         val table413 = max(coverSection3(fcu), table413WallCover(inputs.exposureClass, fcu))

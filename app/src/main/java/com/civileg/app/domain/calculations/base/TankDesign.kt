@@ -51,8 +51,8 @@ enum class TankEnvironment(val label: String, val labelAr: String) {
 /**
  * The two site conditions that set a tank's concrete cover, both user inputs with no default: a blank one stops the
  * design. The exposure class selects a row of Table 4-13 (minimum cover by exposure of the tension surface) and the
- * environmental condition selects a row of Table 2-21 (durability cover). The greater governs and the row says which
- * table it came from.
+ * environmental condition selects a row of Table 2-21 (durability cover). The print requires both to be observed and
+ * does not rank them; taking the greater is the app's rule, and the row says which table it came from.
  */
 data class TankCoverInputs(
     val exposureClass: TankExposureClass,

@@ -13,7 +13,8 @@ import org.junit.Test
 /**
  * The two cover tables and the rule that joins them. Every number here is read off the print, not derived:
  * Table 4-13 gives a wall minimum by exposure class at fcu <= 25 and fcu > 25, Table 2-21 gives a durability cover by
- * environmental condition on the normal-concrete column, and the greater of the two governs.
+ * environmental condition on the normal-concrete column. The print requires both and does not rank them; the engine
+ * taking the greater of the two is the app's rule.
  */
 class ECPTankCoverTest {
 
