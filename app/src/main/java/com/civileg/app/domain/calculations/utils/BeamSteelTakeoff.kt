@@ -75,6 +75,14 @@ object BeamSteelTakeoff {
      * the schedule, its total, the results card and the BOQ are one arithmetic: the zone is L/4 when the
      * design gives none, exactly as the sheet has always drawn it.
      */
+    /**
+     * How many stirrups each length is drawn with: that length divided by its own spacing, rounded up. The
+     * schedule row's count is the sum of this list and the sheet labels each length with its own entry, so the
+     * drawing, the label and the row cannot count three different sets.
+     */
+    fun zoneCounts(lengths: List<ZoneLength>): List<Int> =
+        lengths.map { ceil(it.lengthMm / it.spacingMm).toInt() }
+
     fun of(
         spanMm: Double,
         widthMm: Double,
@@ -145,7 +153,7 @@ object BeamSteelTakeoff {
         // drawing steps from the start of each length while the step is inside it, which is that same count. With no
         // zones the support-zone rule stands as it was.
         val stirrupCount = if (zoneLengths.isNotEmpty()) {
-            zoneLengths.sumOf { ceil(it.lengthMm / it.spacingMm).toInt() }
+            zoneCounts(zoneLengths).sum()
         } else {
             nSup + nMid
         }

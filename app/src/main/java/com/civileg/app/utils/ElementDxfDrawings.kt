@@ -118,6 +118,30 @@ object ElementDxfDrawings {
         val sSup = supportSpacingMm.coerceAtLeast(50.0)
         val sMid = (if (midSpacingMm > 0.0) midSpacingMm else supportSpacingMm).coerceAtLeast(50.0)
         val zone = if (supportZoneMm > 0.0) supportZoneMm.coerceAtMost(spanMm / 2.0) else spanMm / 4.0
+        // The stirrup lengths the design computed (BeamShearZones), in order along the span. One length or none
+        // means one spacing and the support-zone rule above. More than one means the elevation steps each length
+        // at its own spacing, the boundary is drawn where the calculation put it, and the mark 3 label carries one
+        // spacing per length with that length's own count, read from BeamSteelTakeoff.zoneCounts - the same
+        // function the schedule row's count is summed from, so the drawing, the label and the row cannot count
+        // three different sets of stirrups.
+        val stirrupZones = zoneLengths.takeIf { it.size > 1 }
+        val stirrupZoneCounts = if (stirrupZones != null) BeamSteelTakeoff.zoneCounts(stirrupZones) else emptyList()
+        val stirrupZoneBounds = ArrayList<Double>()
+        run {
+            var acc = 0.0
+            for (z in stirrupZones.orEmpty().dropLast(1)) { acc += z.lengthMm; stirrupZoneBounds += acc }
+        }
+        val stirrupZoneSpacings = stirrupZones.orEmpty().map { it.spacingMm }.distinct()
+        val widestZoneSpacing = stirrupZones?.maxOf { it.spacingMm } ?: 0.0
+        fun zoneFrom(i: Int) = if (i == 0) 0.0 else stirrupZoneBounds[i - 1]
+        fun zoneTo(i: Int) = if (i == stirrupZoneBounds.size) spanMm else stirrupZoneBounds[i]
+        // One "@" per length: the spacing, the length it covers and the count the schedule row counts for it.
+        fun zoneTag(i: Int): String {
+            val sp = stirrupZones!![i].spacingMm
+            val minimum = stirrupZoneSpacings.size > 1 && sp >= widestZoneSpacing - 1e-6
+            return "@ ${fmt(sp)}" + (if (minimum) " MIN" else "") +
+                " (${stirrupZoneCounts[i]} OFF, ${fmt(zoneFrom(i))}-${fmt(zoneTo(i))} mm)"
+        }
         val f = 3.0 // section drawn at 3:1 so the bars are readable next to the full-span elevation; labels keep true mm
         val secBottom = 800.0
         val allElevY = secBottom + depthMm * f + 1100.0
@@ -148,17 +172,42 @@ object ElementDxfDrawings {
                 ex.addPolyline(pts, "0_REBAR_BOTTOM", closed = false)
             }
         }
-        var x = coverMm
-        var nSt = 0
-        while (x <= spanMm - coverMm) {
-            ex.addLine2D(x, elevY + coverMm, x, elevY + depthMm - coverMm, "0_REBAR_STIRRUP")
-            nSt++
-            x += if (x < zone || x > spanMm - zone) sSup else sMid
+        val tagH = maxOf(r * 0.7, spanMm / 110.0)
+        if (stirrupZones != null) {
+            // Each length steps at its own spacing from its own start, drawn with exactly the count the schedule
+            // row adds up for it, so the elevation shows the stirrups the schedule counts.
+            var zStart = 0.0
+            for ((i, z) in stirrupZones.withIndex()) {
+                val zEnd = (zStart + z.lengthMm).coerceAtMost(spanMm)
+                val step = z.spacingMm.coerceAtLeast(50.0)
+                val first = if (i == 0) maxOf(zStart, coverMm) else zStart
+                for (k in 0 until stirrupZoneCounts[i]) {
+                    val px = (first + k * step).coerceAtMost(zEnd).coerceAtMost(spanMm - coverMm)
+                    ex.addLine2D(px, elevY + coverMm, px, elevY + depthMm - coverMm, "0_REBAR_STIRRUP")
+                }
+                zStart = zEnd
+            }
+            // The boundary between two lengths, at the length the calculation gives: a mark under the beam and
+            // one above it, so the section where the spacing changes is found by eye and not only by arithmetic.
+            for (b in stirrupZoneBounds) {
+                ex.addLine2D(b, elevY - 150.0, b, elevY - 40.0, "TEXT")
+                ex.addLine2D(b, elevY + depthMm, b, elevY + depthMm + 90.0, "TEXT")
+            }
+            for (i in stirrupZones.indices) {
+                val tag = zoneTag(i)
+                ex.addText((zoneFrom(i) + zoneTo(i)) / 2.0 - tag.length * tagH * 0.30, elevY - 200.0, tag, tagH, "TEXT")
+            }
+        } else {
+            var x = coverMm
+            while (x <= spanMm - coverMm) {
+                ex.addLine2D(x, elevY + coverMm, x, elevY + depthMm - coverMm, "0_REBAR_STIRRUP")
+                x += if (x < zone || x > spanMm - zone) sSup else sMid
+            }
+            ex.addLine2D(zone, elevY - 120.0, zone, elevY - 40.0, "TEXT")
+            ex.addLine2D(spanMm - zone, elevY - 120.0, spanMm - zone, elevY - 40.0, "TEXT")
+            ex.addText(zone * 0.25, elevY - 200.0, "@ ${fmt(sSup)}", tagH, "TEXT")
+            ex.addText(spanMm * 0.45, elevY - 200.0, "@ ${fmt(sMid)}", tagH, "TEXT")
         }
-        ex.addLine2D(zone, elevY - 120.0, zone, elevY - 40.0, "TEXT")
-        ex.addLine2D(spanMm - zone, elevY - 120.0, spanMm - zone, elevY - 40.0, "TEXT")
-        ex.addText(zone * 0.25, elevY - 200.0, "@ ${fmt(sSup)}", maxOf(r * 0.7, spanMm / 110.0), "TEXT")
-        ex.addText(spanMm * 0.45, elevY - 200.0, "@ ${fmt(sMid)}", maxOf(r * 0.7, spanMm / 110.0), "TEXT")
         ex.addDimensionH(0.0, spanMm, elevY - 420.0, fmt(spanMm), offset = 100.0)
         // Supports of the selected case, under the elevation ends (the Compose drawing on the page draws
         // the same set): pin + roller for the hinged cases, a fixed wall at each fixed end, the wall on
@@ -200,7 +249,9 @@ object ElementDxfDrawings {
             var ly = elevY - 700.0
             ex.addText(0.0, ly, "1 BOTTOM ${(bottomCount - bentN).coerceAtLeast(0)}\u00D8${fmt(bottomDiaMm)} FULL LENGTH" + (if (bentN > 0) " (+${bentN} BENT UP, MARK 5)" else ""), lh, "TEXT"); ly -= lh * 1.8
             if (topCount > 0 && topDiaMm > 0.0) { ex.addText(0.0, ly, "2 TOP ${topCount}\u00D8${fmt(topDiaMm)} FULL LENGTH", lh, "TEXT"); ly -= lh * 1.8 }
-            val stirTxt = if (kotlin.math.abs(sSup - sMid) < 1e-6) "@ ${fmt(sMid)}" else "@ ${fmt(sSup)} SUPPORT ZONE, @ ${fmt(sMid)} MID-SPAN"
+            val stirTxt = if (stirrupZones != null) {
+                stirrupZones.indices.joinToString(", ") { i -> zoneTag(i) }
+            } else if (kotlin.math.abs(sSup - sMid) < 1e-6) "@ ${fmt(sMid)}" else "@ ${fmt(sSup)} SUPPORT ZONE, @ ${fmt(sMid)} MID-SPAN"
             ex.addText(0.0, ly, "3 STIRRUP \u00D8${fmt(stirrupDiaMm)} $stirTxt" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""), lh, "TEXT")
             if (bent != null) { ly -= lh * 1.8; ex.addText(0.0, ly, "MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES, STIRRUPS NOT REDUCED)", lh, "TEXT") }
             if (stirrupLegs > 2) { ly -= lh * 1.8; ex.addText(0.0, ly, "5 INTERNAL LEGS \u00D8${fmt(stirrupDiaMm)} (${stirrupLegs - 2} PER STIRRUP, SAME SPACING)", lh, "TEXT") }
@@ -271,14 +322,25 @@ object ElementDxfDrawings {
             var ly = secBottom + sd - lh
             fun leg(t: String) { ex.addText(lx, ly, t, lh, "TEXT"); ly -= lh * 1.9 }
             val shownSpacing = if (sectionCut == BeamSectionCut.SUPPORT) sSup else sMid
+            // The stirrup row and the zone caption on the section carry the lengths the schedule counts, so a
+            // section cut is never labelled with a spacing the beam does not have.
+            val stirrupSpacingTxt = if (stirrupZoneSpacings.size > 1) stirrupZoneSpacings.joinToString(" / ") { fmt(it) } else fmt(shownSpacing)
             leg("1 BOTTOM ${shownBottom}\u00D8${fmt(bottomDiaMm)}")
             if (atSupportBent) leg("MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent!!.barDiaMm)} ON TOP HERE")
             if (topCount > 0 && topDiaMm > 0.0) leg("2 TOP ${topCount}\u00D8${fmt(topDiaMm)}")
-            leg("3 STIRRUP \u00D8${fmt(stirrupDiaMm)} @ ${fmt(shownSpacing)}" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""))
+            leg("3 STIRRUP \u00D8${fmt(stirrupDiaMm)} @ $stirrupSpacingTxt" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""))
             when (sectionCut) {
                 BeamSectionCut.SUPPORT -> leg("ZONE: 0 TO ${fmt(zone)} AND ${fmt(spanMm - zone)} TO ${fmt(spanMm)} mm")
                 BeamSectionCut.MID -> leg("ZONE: ${fmt(zone)} TO ${fmt(spanMm - zone)} mm")
-                BeamSectionCut.A -> leg("ZONE: WHOLE SPAN, ONE STIRRUP SPACING")
+                BeamSectionCut.A -> if (stirrupZones != null) {
+                    // One line per length, inside the panel: a single line listing three lengths ran past the
+                    // frame on the section-only sheet.
+                    for (i in stirrupZones.indices) {
+                        val sp = stirrupZones[i].spacingMm
+                        val minimum = stirrupZoneSpacings.size > 1 && sp >= widestZoneSpacing - 1e-6
+                        leg("ZONE ${fmt(zoneFrom(i))}-${fmt(zoneTo(i))} mm @ ${fmt(sp)}" + (if (minimum) " MIN" else "") + " (${stirrupZoneCounts[i]} OFF)")
+                    }
+                } else leg("ZONE: WHOLE SPAN, ONE STIRRUP SPACING")
             }
             if (sectionCut != BeamSectionCut.A) {
                 if (bent != null) {
@@ -353,7 +415,9 @@ object ElementDxfDrawings {
         }
         takeoff.line("3")?.let { l ->
             shapes += BarShape("3", closedStirrupPath(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, Detailing.stirrupExt(stirrupDiaMm)), stirrupDiaMm, l.spacingMm, l.count, closedStirrupNoLabel, l.cutMm,
-                weightKg = l.kg)
+                weightKg = l.kg,
+                // One row of 38 stirrups is not all at 117.6: the cell prints every spacing the row's stirrups use.
+                spacingText = if (stirrupZoneSpacings.size > 1) stirrupZoneSpacings.joinToString("/") { fmt(it) } else "")
         }
         // Internal legs of a multi-leg stirrup are their own mark 4: (legs - 2) straight legs of clear height h - 2 cover per stirrup,
         // the same length rule as the takeoff and CalculateElementBoq.calculateStirrupsWeight. No hook or bend is added.
@@ -2925,7 +2989,12 @@ object ElementDxfDrawings {
         /** Stock-length split with lap splices when the bar is longer than the stock (see [Detailing.stockSplit]). */
         val stock: Detailing.StockSplit? = null,
         /** Row weight from the caller's own arithmetic (the shared slab helper's d^2/162); 0 = the panel computes kg per metre. */
-        val weightKg: Double = 0.0
+        val weightKg: Double = 0.0,
+        /**
+         * The SPACING cell when one row's bars do not all share one spacing (the stirrup row of a beam whose web
+         * steel changes along the span). Empty = the row prints [spacingMm].
+         */
+        val spacingText: String = ""
     )
 
     /**
@@ -3306,7 +3375,8 @@ object ElementDxfDrawings {
             val cutShown = if (sh.cutMm > 0.0) sh.cutMm else total
             val kg = if (sh.weightKg > 0.0) sh.weightKg else if (sh.diameterMm > 0.0 && sh.count > 0) Detailing.kgPerM(sh.diameterMm) * cutShown / 1000.0 * sh.count else 0.0
             totalKg += kg
-            listOf(sh.mark, if (sh.diameterMm > 0.0) "Ø${fmt(sh.diameterMm)}" else "-", if (sh.diameterMm > 0.0) fmt(cutShown) else "-", if (sh.spacingMm > 0.0) fmt(sh.spacingMm) else "-", if (sh.count > 0) sh.count.toString() else "-", if (kg > 0.0) String.format(java.util.Locale.US, "%.1f", kg) else "-")
+            val spacingCell = if (sh.spacingText.isNotEmpty()) sh.spacingText else if (sh.spacingMm > 0.0) fmt(sh.spacingMm) else "-"
+            listOf(sh.mark, if (sh.diameterMm > 0.0) "Ø${fmt(sh.diameterMm)}" else "-", if (sh.diameterMm > 0.0) fmt(cutShown) else "-", spacingCell, if (sh.count > 0) sh.count.toString() else "-", if (kg > 0.0) String.format(java.util.Locale.US, "%.1f", kg) else "-")
         }
         val totalText = String.format(java.util.Locale.US, "%.1f", totalKg)
         val chars = DoubleArray(6) { c -> (rowsText.map { it[c].length } + heads[c].length + (if (c == 5) totalText.length else 0)).max() + 1.6 }
