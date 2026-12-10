@@ -111,6 +111,8 @@ object ConcreteFrameDesign {
             governingAxialCombination = column.governingCombination,
             forcesFromEnvelope = envelope != null,
             isSafe = column.isSafe,
+            basis = "${code.version}; P-M interaction with the slenderness check" +
+                (if (column.shearComputed) " and shear" else ", shear not checked"),
             warnings = column.warnings,
             codeNotes = column.codeNotes,
             column = column
@@ -213,6 +215,7 @@ object ConcreteFrameDesign {
             stirrupSpacing = stirrupSpacing,
             stirrupLegs = shear.legs,
             vuCapacity = vuCap,
+            basis = "${code.version}; flexure and shear only, deflection and crack width not checked",
             momentUtilization = momentUtil,
             shearUtilization = shearUtil,
             governingMomentCombination = envelope?.governingMomentCombination ?: "",

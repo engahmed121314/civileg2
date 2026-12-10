@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import com.civileg.app.R
 import com.civileg.app.domain.entities.*
+import com.civileg.app.domain.calculations.DesignVerdict
 import com.civileg.app.domain.calculations.sbc.SbcCh18MemberLimits
 import com.civileg.app.domain.modeler.FrameSceneView
 import com.civileg.app.domain.modeler.ModelerLayerVisibility
@@ -332,7 +333,7 @@ object FrameAnalysisPdfExporter {
                             " | Shear: ${fmt(col.shearKn)} kN, ${String.format("%.0f", col.shearUtilization * 100)}%"
                         else ""
                         document.add(styledEnglishParagraph(
-                            "Utilization - P-M: ${String.format("%.0f", col.pmUtilization * 100)}%$axialRow$shearRow | ${if (col.isSafe) "SAFE" else "UNSAFE"}",
+                            "Utilization - P-M: ${String.format("%.0f", col.pmUtilization * 100)}%$axialRow$shearRow | ${DesignVerdict.text(col.isSafe, cr.basis)}",
                             arabicFont, 9f))
                         for (w in col.warnings) document.add(styledEnglishParagraph(w, arabicFont, 8f))
                         continue
@@ -352,7 +353,7 @@ object FrameAnalysisPdfExporter {
                     }
                     if (cr.stirrupDia > 0)
                         document.add(styledEnglishParagraph("Stirrups: T${cr.stirrupDia.toInt()} @ ${cr.stirrupSpacing.toInt()} mm", arabicFont, 9f))
-                    document.add(styledEnglishParagraph("Utilization - Moment: ${String.format("%.0f", cr.momentUtilization * 100)}% | Shear: ${String.format("%.0f", cr.shearUtilization * 100)}% | ${if (cr.isSafe) "SAFE" else "UNSAFE"}", arabicFont, 9f))
+                    document.add(styledEnglishParagraph("Utilization - Moment: ${String.format("%.0f", cr.momentUtilization * 100)}% | Shear: ${String.format("%.0f", cr.shearUtilization * 100)}% | ${DesignVerdict.text(cr.isSafe, cr.basis)}", arabicFont, 9f))
                 }
             }
 
@@ -369,9 +370,7 @@ object FrameAnalysisPdfExporter {
                         if (sr.governingMomentCombination != sr.governingShearCombination)
                             document.add(styledEnglishParagraph("Moment and shear are governed by different load combinations.", arabicFont, 9f))
                     }
-                    // Steel section checks here are not verified against a supplied steel code
-                    // edition, so a pass reads PRELIMINARY with the basis stated, never SAFE.
-                    document.add(styledEnglishParagraph("Utilization - Flexure: ${String.format("%.0f", sr.flexuralUtilization * 100)}% | Shear: ${String.format("%.0f", sr.shearUtilization * 100)}% | Combined: ${String.format("%.0f", sr.combinedUtilization * 100)}% | ${if (sr.isSafe) "CHECKS PASS (PRELIMINARY - steel code edition unverified)" else "UNSAFE"}", arabicFont, 9f))
+                    document.add(styledEnglishParagraph("Utilization - Flexure: ${String.format("%.0f", sr.flexuralUtilization * 100)}% | Shear: ${String.format("%.0f", sr.shearUtilization * 100)}% | Combined: ${String.format("%.0f", sr.combinedUtilization * 100)}% | ${DesignVerdict.text(sr.isSafe, sr.basis)}", arabicFont, 9f))
                 }
             }
         }
