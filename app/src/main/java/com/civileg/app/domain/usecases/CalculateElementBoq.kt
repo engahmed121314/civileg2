@@ -111,7 +111,8 @@ class CalculateElementBoq @Inject constructor() {
         // at 50 mm, so handing it 0 would invent a 50 mm stirrup spacing and count four times the stirrups the beam has.
         val sSup = if (supportSpacingMm > 0.0) supportSpacingMm else stirrupSpacingMm
         val sMid = if (midSpacingMm > 0.0) midSpacingMm else stirrupSpacingMm
-        val zone = supportZoneMm   // 0.0 still means the takeoff's L/4 fallback
+        // The takeoff no longer defaults a zero zone to L/4, so the fallback is passed explicitly here.
+        val zone = if (supportZoneMm > 0.0) supportZoneMm else spanMm / 4.0
         val takeoff = BeamSteelTakeoff.of(
             spanMm = spanMm, widthMm = width, depthMm = depth,
             bottomDiaMm = bottomDiaMm, bottomCount = bottomCount,
