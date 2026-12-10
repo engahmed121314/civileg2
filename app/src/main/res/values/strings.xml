@@ -2824,7 +2824,7 @@
     <string name="agg_steel_beam" formatted="false">Beam steel from the design engine: top, bottom and stirrup bar weights from the designed bars over the span, with no laps, hooks or anchorage; no beam bar schedule is issued.</string>
     <string name="agg_steel_slab" formatted="false">Slab steel from the design engine: provided steel per square metre x the panel area for the main, secondary and top mesh bars, with no laps, cranks or hooks.</string>
     <string name="agg_steel_other" formatted="false">Steel as the design engine stored it for this member: designed bars over the member\'s own dimensions, with no laps or hooks added here, and not a take-off from a bar schedule. The member\'s own page states its basis.</string>
-    <string name="stair_steel_basis" formatted="false">net flight bars only (main along the slope, distribution across the width), not a take-off from the bar schedule (no stair bar schedule is issued)</string>
+    <string name="stair_steel_basis" formatted="false">net flight bars over the net flight length: no hooks, bends, laps, top or landing steel. The bar review schedule in this report counts cut lengths and is larger for that reason</string>
     <string name="rw_steel_basis_schedule" formatted="false">bar schedule total for the whole wall (designed bars from that schedule), not a designed-bar area product</string>
     <string name="rw_steel_basis_estimate" formatted="false">stem main bars per metre run x wall length, not the bar schedule total (no schedule could be built for this wall)</string>
     <string name="tank_steel_basis" formatted="false">indicative ratio of 120 kg/m3 of concrete volume, not designed bars and not a take-off from a bar schedule</string>

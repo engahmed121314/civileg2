@@ -97,6 +97,9 @@ object BoqEstimator {
         val inclinedLengthM = sqrt(runM * runM + riseM * riseM)
         return listOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
+            // The quantity is the net flight bars. The report's bar review schedule is a different,
+            // larger number because it counts cut lengths with hooks and bends; the line says so, so a
+            // reader comparing the two is told why they differ instead of finding a 15 per cent gap.
             item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.StairSteelBasis.NOTE})", "kg", result.quantityReview?.netFlightSteelKg ?: result.steelWeight),
             item(3, "Formwork - $mark (inclined soffit)", "m2", inclinedLengthM * widthM)
         )
