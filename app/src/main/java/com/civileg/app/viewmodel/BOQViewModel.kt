@@ -261,7 +261,14 @@ if (w > 0 && d > 0 && span > 0 && mainDia > 0 && stirDia > 0 && stirSp > 0 && ti
                             bottomDiaMm = mainDia, bottomCount = mainBars,
                             topDiaMm = input.optDouble("topDia", 0.0), topCount = input.optInt("topBars", 0),
                             stirrupDiaMm = stirDia, stirrupLegs = input.optInt("stirrupLegs", 2), stirrupSpacingMm = stirSp,
-                            prices = prices
+                            prices = prices,
+                            // A record that carries the two-spacing design is priced with it, so the page shows the stirrups
+                            // the card showed. A record without those keys gets one spacing over the span, never a quarter
+                            // span. DesignRepositoryImpl.saveBeamDesign writes no beam input keys today, so a beam saved
+                            // from the app lands on the one-spacing answer, which is the card's own.
+                            supportSpacingMm = input.optDouble("supportSpacingMm", 0.0),
+                            midSpacingMm = input.optDouble("midSpacingMm", 0.0),
+                            supportZoneMm = input.optDouble("supportZoneMm", 0.0)
                         )
                     } else emptyList()
                 }

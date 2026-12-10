@@ -77,7 +77,7 @@ object ElementDxfDrawings {
      * Beam sheet driven by the calc result: elevation with bottom bars (mark 1), top bars (mark 2) and stirrups (mark 3)
      * in the support and mid-span zones, section A-A with the bars placed in layers and the closed stirrup, mark callouts,
      * bar shapes panel and schedule (the design reference beam detailing, same method as the stair sheet).
-     * Support zone length L/4 and the stirrup tail 10 dia are DERIVED (code page pending); bars are drawn straight, hooks and laps not issued.
+     * The support zone is the length the design computed; a zone of zero is one stirrup spacing over the whole span. The stirrup tail 10 dia is DERIVED (code page pending); bars are drawn straight, hooks and laps not issued.
      */
     fun beamSheet(
         title: String,
@@ -115,7 +115,10 @@ object ElementDxfDrawings {
         val r = (depthMm / 9.0).coerceIn(50.0, 110.0)
         val sSup = supportSpacingMm.coerceAtLeast(50.0)
         val sMid = (if (midSpacingMm > 0.0) midSpacingMm else supportSpacingMm).coerceAtLeast(50.0)
-        val zone = if (supportZoneMm > 0.0) supportZoneMm.coerceAtMost(spanMm / 2.0) else spanMm / 4.0
+        // Zero means zero, the same rule the takeoff prices with: a zone of zero is one spacing over the whole span, not
+        // a quarter span nobody computed. While this line defaulted to L/4 the elevation drew three runs and the schedule
+        // on the same sheet counted the one run the takeoff was given, so the sheet contradicted itself.
+        val zone = supportZoneMm.coerceIn(0.0, spanMm / 2.0)
         val f = 3.0 // section drawn at 3:1 so the bars are readable next to the full-span elevation; labels keep true mm
         val secBottom = 800.0
         val allElevY = secBottom + depthMm * f + 1100.0
@@ -151,12 +154,17 @@ object ElementDxfDrawings {
         while (x <= spanMm - coverMm) {
             ex.addLine2D(x, elevY + coverMm, x, elevY + depthMm - coverMm, "0_REBAR_STIRRUP")
             nSt++
-            x += if (x < zone || x > spanMm - zone) sSup else sMid
+            x += if (zone > 0.0 && (x < zone || x > spanMm - zone)) sSup else sMid
         }
-        ex.addLine2D(zone, elevY - 120.0, zone, elevY - 40.0, "TEXT")
-        ex.addLine2D(spanMm - zone, elevY - 120.0, spanMm - zone, elevY - 40.0, "TEXT")
-        ex.addText(zone * 0.25, elevY - 200.0, "@ ${fmt(sSup)}", maxOf(r * 0.7, spanMm / 110.0), "TEXT")
-        ex.addText(spanMm * 0.45, elevY - 200.0, "@ ${fmt(sMid)}", maxOf(r * 0.7, spanMm / 110.0), "TEXT")
+        // The two runs and their spacings are drawn and labelled only when there are two: a zone of zero is one spacing
+        // over the span, and a support label at x = 0 over a spacing that covers the whole beam would name a zone the
+        // schedule does not price.
+        if (zone > 0.0) {
+            ex.addLine2D(zone, elevY - 120.0, zone, elevY - 40.0, "TEXT")
+            ex.addLine2D(spanMm - zone, elevY - 120.0, spanMm - zone, elevY - 40.0, "TEXT")
+            ex.addText(zone * 0.25, elevY - 200.0, "@ ${fmt(sSup)}", maxOf(r * 0.7, spanMm / 110.0), "TEXT")
+        }
+        ex.addText(if (zone > 0.0) spanMm * 0.45 else spanMm * 0.4, elevY - 200.0, "@ ${fmt(sMid)}", maxOf(r * 0.7, spanMm / 110.0), "TEXT")
         ex.addDimensionH(0.0, spanMm, elevY - 420.0, fmt(spanMm), offset = 100.0)
         // Supports of the selected case, under the elevation ends (the Compose drawing on the page draws
         // the same set): pin + roller for the hinged cases, a fixed wall at each fixed end, the wall on
@@ -274,7 +282,9 @@ object ElementDxfDrawings {
             if (topCount > 0 && topDiaMm > 0.0) leg("2 TOP ${topCount}\u00D8${fmt(topDiaMm)}")
             leg("3 STIRRUP \u00D8${fmt(stirrupDiaMm)} @ ${fmt(shownSpacing)}" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""))
             when (sectionCut) {
-                BeamSectionCut.SUPPORT -> leg("ZONE: 0 TO ${fmt(zone)} AND ${fmt(spanMm - zone)} TO ${fmt(spanMm)} mm")
+                BeamSectionCut.SUPPORT -> leg(
+                    if (zone > 0.0) "ZONE: 0 TO ${fmt(zone)} AND ${fmt(spanMm - zone)} TO ${fmt(spanMm)} mm"
+                    else "ZONE: WHOLE SPAN, ONE STIRRUP SPACING")
                 BeamSectionCut.MID -> leg("ZONE: ${fmt(zone)} TO ${fmt(spanMm - zone)} mm")
                 BeamSectionCut.A -> leg("ZONE: WHOLE SPAN, ONE STIRRUP SPACING")
             }
