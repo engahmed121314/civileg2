@@ -244,7 +244,10 @@ class ACIBeam : BeamDesign {
             isSafe = isSafe,
             utilizationRatio = if (maxShearCapacity > 0) (Vu / 1000) / maxShearCapacity else 2.0,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            // Below phi*Vc no stirrup is sized for shear: the spacing above is the code maximum or the minimum
+            // detailing spacing. The number is unchanged; the page says so instead of printing it as designed.
+            spacingIsNominal = !(Vu / 1000 > phiVc)
         )
     }
 
