@@ -413,6 +413,10 @@ data class ConcreteMemberDesignResult(
     // No verdict by omission: every construction site passes the flag from the checks that ran, and a result built without
     // it is not green. A result that was never asked whether it is safe must not print as safe.
     val isSafe: Boolean = false,
+    // Why a pass is PRELIMINARY, in the words the sheet prints: what this result actually checked, written by the engine
+    // that produced it. Null when the engine cannot say, and the sheet then states that the verdict carries no basis
+    // rather than composing one of its own.
+    val basis: String? = null,
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList(),
     // Present when the member was designed by the column route; the beam fields above (top/bottom bars, rho_min on b*d)
@@ -451,6 +455,9 @@ data class SteelMemberDesignResult(
     val forcesFromEnvelope: Boolean = false,
     // No verdict by omission, same as the concrete result: both construction sites pass this from their own utilizations.
     val isSafe: Boolean = false,
+    // Same contract as ConcreteMemberDesignResult.basis: the engine states what the pass rests on, and the sheet prints
+    // it instead of a sentence of its own.
+    val basis: String? = null,
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList()
 ) : Parcelable
