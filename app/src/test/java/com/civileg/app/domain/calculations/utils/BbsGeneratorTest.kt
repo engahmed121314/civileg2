@@ -199,6 +199,17 @@ class BbsGeneratorTest {
     }
 
     @Test
+    fun `slab bbs refuses a missing panel length instead of returning an empty schedule`() {
+        val result = io.mockk.mockk<CalculatorEngine.SlabResult>()
+        try {
+            BbsGenerator.generateSlabBbs("S1", result, 0.0, 5000.0)
+            fail("expected the slab takeoff to refuse a missing panel length")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("panelLength"))
+        }
+    }
+
+    @Test
     fun `strap footing bbs refuses a missing distance instead of returning an empty schedule`() {
         // The screen used to swallow this into an empty list. The guard runs before the result is read, so a mock
         // result is enough to prove the refusal and that it names the field.

@@ -1259,6 +1259,13 @@
     <string name="field_cap_diameter">قطر سيخ القاعدة</string>
     <string name="field_cap_width">عرض القاعدة</string>
     <string name="field_cap_length">طول القاعدة</string>
+    <string name="field_panel_length">طول البلاطة</string>
+    <string name="field_panel_width">عرض البلاطة</string>
+    <string name="field_cover">الغطاء الخرساني</string>
+    <string name="field_main_diameter">قطر الحديد الرئيسي</string>
+    <string name="field_main_spacing">تباعد الحديد الرئيسي</string>
+    <string name="field_secondary_diameter">قطر الحديد الثانوي</string>
+    <string name="field_secondary_spacing">تباعد الحديد الثانوي</string>
     <string name="field_strap_distance">المسافة بين القاعدتين</string>
     <string name="field_footing_length">طول القاعدة</string>
     <string name="bbs_stair_withheld">لا يُعرض جدول تفريد لهذه السلم المحفوظة: صدرت بدون هندسة القطع الخاصة باللوحة، فصفوفها غير متاحة. أعد تصميم السلم لإصدار الجدول.</string>

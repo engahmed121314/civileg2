@@ -55,6 +55,7 @@ import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.SlabLapContext
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.ui.compose.components.common.BbsNotIssuedCard
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.domain.calculations.base.SlabSteelBasis
@@ -582,18 +583,22 @@ fun SlabScreen(
                             }
                         }
                     }
-                    val bbsEntries = runCatching {
-                        BbsGenerator.generateSlabBbs(
-                            mark = "S1",
-                            result = res,
-                            lxMm = (sol.lx) * 1000.0,
-                            lyMm = (sol.ly) * 1000.0,
-                            // The cover the engine designed d with; 25 mm only when the result carries none.
-                            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 25.0,
-                            lapContext = solLapContext,
-                            crank = solCrank
-                        )
-                    }.getOrDefault(emptyList())
+                    // A refused takeoff is a sentence on the page, not a table that quietly does not appear.
+                    val slabBbs = remember(res) {
+                        runCatching {
+                            BbsGenerator.generateSlabBbs(
+                                mark = "S1",
+                                result = res,
+                                lxMm = (sol.lx) * 1000.0,
+                                lyMm = (sol.ly) * 1000.0,
+                                // The cover the engine designed d with; 25 mm only when the result carries none.
+                                coverMm = res.coverMm.takeIf { it > 0.0 } ?: 25.0,
+                                lapContext = solLapContext,
+                                crank = solCrank
+                            )
+                        }
+                    }
+                    val bbsEntries = slabBbs.getOrNull().orEmpty()
                     if (bbsEntries.isNotEmpty()) {
                         item { BbsTableCard(bbsEntries, title = stringResource(R.string.slab_bbs_title)) }
                         item {
@@ -611,6 +616,8 @@ fun SlabScreen(
                                 fontSize = AppFontSize.Small, color = Color(0xFFF57C00)
                             )
                         }
+                    } else if (slabBbs.exceptionOrNull() != null) {
+                        item { BbsNotIssuedCard("S1", slabBbs.exceptionOrNull()) }
                     }
 
                     val boqRows = runCatching {
