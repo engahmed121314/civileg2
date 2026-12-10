@@ -1838,7 +1838,8 @@ class CalculatorEngine @Inject constructor(
                 width, depth, memberLengthMm, slenderness, slendernessLimit,
                 momentMagnifier, axialCapacity, reinforcementPercent,
                 slendernessAssessed, effectiveLengthMm, if (isCircular) width else min(width, depth),
-                ecpMaxSlenderness, slendernessClass
+                ecpMaxSlenderness, slendernessClass,
+                slendernessRefused, slendernessRefusalReason
             )
         )
     }
@@ -1972,9 +1973,11 @@ class CalculatorEngine @Inject constructor(
         slenderness: Double, slendernessLimit: Double, momentMagnifier: Double,
         axialCapacity: Double, reinforcementPercent: Double,
         // ECP basis of step 5: He, the side it was divided by, the Table 6-8 ceiling and the band. The ACI / SBC branch
-        // keeps its own lambda = l0 / i and does not use them.
+        // keeps its own lambda = l0 / i and does not use them. The refusal is passed in rather than recomputed here: it
+        // and the sentence it prints are formed once, in designColumn, and this function only reports them.
         slendernessAssessed: Boolean = true, heMm: Double = 0.0, tMm: Double = 0.0,
-        maxLimit: Double = 0.0, band: SlendernessClass? = null
+        maxLimit: Double = 0.0, band: SlendernessClass? = null,
+        slendernessRefused: Boolean = false, slendernessRefusalReason: String? = null
     ): List<CalculationStep> {
         val ref = when (code) {   // edition text follows the selected code (DesignCode.version), not a hardcoded year
             DesignCode.ECP -> "${code.version} §4-2"
