@@ -21,8 +21,8 @@ import com.civileg.app.domain.entities.CheckDirection
  *
  * المراجع:
  * - SBC 304 البند 13 (القواعد والجدران الاستنادية)
- * - SBC 304 البند 9.3 (معاملات الاختزال)
- * - SBC 304 البند 4 (متطلبات عامة — غطاء خرساني)
+ * - SBC 304 البند 21.2 (معاملات الاختزال)
+ * - SBC 304 البند 20.6.1.3 (متطلبات عامة — غطاء خرساني)
  * - SBC 304 البند 18 (متطلبات زلزالية)
  */
 class SBCRetainingWall : RetainingWallDesign {
