@@ -62,7 +62,7 @@ fun RaftFoundationScreen(
     var fcu by remember { mutableStateOf("25") }
     var fy by remember { mutableStateOf("360") }
     var cover by remember { mutableStateOf("") } // blank = the selected code's minimum cover
-    var esoil by remember { mutableStateOf("") } // blank = not entered; feeds only the ECP 6-7-5-2 rigidity check
+    var esoil by remember { mutableStateOf("") } // blank = not entered; feeds only the ECP 6-7-3-2 rigidity check
     var subgrade by remember { mutableStateOf("") }
     // Required project input with no assumed value: the nominal maximum aggregate of the mix being placed. ECP 203 7-3-3-1
     // takes the bar spacing from it, so without it the spacing rule has not run and the raft is not issued.
@@ -211,7 +211,7 @@ fun RaftFoundationScreen(
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             // Verdict: SAFE or NOT SAFE only. Checks pass but the rigid method is not shown to apply:
-                            // blank soil values get a plain input prompt (user-input state), a failed 6-7-5-2 gets its own line.
+                            // blank soil values get a plain input prompt (user-input state), a failed 6-7-3-2 gets its own line.
                             val rigidityPrompt = stringResource(
                                 when {
                                     res.rigidity.krX == null && res.rigidity.needsK && res.rigidity.beta == null -> R.string.raft_rigidity_enter_esoil_k
