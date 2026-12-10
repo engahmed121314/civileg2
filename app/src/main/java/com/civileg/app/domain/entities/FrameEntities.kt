@@ -456,6 +456,22 @@ data class SteelMemberDesignResult(
 ) : Parcelable
 
 /**
+ * One load combination's own solve, kept beside the envelope so the page can show and design each combination
+ * separately instead of only the worst of them.
+ *
+ * These are the same numbers the envelope is built from (maxMoment, minMoment, maxShear, minShear, maxAxial, minAxial
+ * per member, and the concurrent end sets). The envelope is a summary of this list, never a source of new values.
+ * Held in memory only: the saved record does not read a result back (loadFrameDesign re-solves), so a save strips it.
+ */
+@Parcelize
+data class CombinationSolve(
+    val combination: String,
+    val nodeResults: List<NodeResult> = emptyList(),
+    val memberEndForces: List<MemberEndForces> = emptyList(),
+    val memberDiagrams: List<MemberDiagram> = emptyList()
+) : Parcelable
+
+/**
  * نتيجة التحليل الكاملة
  */
 @Parcelize
@@ -474,8 +490,26 @@ data class FrameAnalysisResult(
     val equilibriumFy: Double = 0.0,
     val equilibriumMz: Double = 0.0,
     // ── المرحلة الثانية (C9): مغلف القوى عبر توافيق الأحمال ──
-    val loadEnvelopes: List<MemberForceEnvelope> = emptyList()
+    val loadEnvelopes: List<MemberForceEnvelope> = emptyList(),
+    // Each combination's own solve, in the order the settings list them. Empty when no combination was defined, in
+    // which case the base solve above is the only result there is.
+    val combinationSolves: List<CombinationSolve> = emptyList()
 ) : Parcelable {
+    /**
+     * The same result with one combination's own solve standing in for the base solve, so every surface that reads
+     * nodeResults, memberEndForces or memberDiagrams shows that combination. The design results are the ones already
+     * computed and are not re-run here. A name that is not in [combinationSolves] returns the result unchanged.
+     */
+    fun forCombination(name: String?): FrameAnalysisResult {
+        if (name == null) return this
+        val chosen = combinationSolves.firstOrNull { it.combination == name } ?: return this
+        return copy(
+            nodeResults = chosen.nodeResults,
+            memberEndForces = chosen.memberEndForces,
+            memberDiagrams = chosen.memberDiagrams
+        )
+    }
+
     val hasResults: Boolean get() = isSolved && errorMessage == null
 
     /**
@@ -583,7 +617,15 @@ data class FrameAnalysisSettings(
     // The two directions are declared separately. A plane frame braces the in-plane direction and says nothing about the
     // other one, so a minor axis that was never declared used to read as if it had been checked. Unbraced is the
     // conservative declaration and the page states which one it used.
-    val columnBracingMinor: ColumnBracing = ColumnBracing.Unbraced
+    val columnBracingMinor: ColumnBracing = ColumnBracing.Unbraced,
+    /**
+     * Is this frame part of the seismic-force-resisting system? SBC 304 chapter 18 applies to members of special moment
+     * frames that form part of it (18.7.1.1, 18.8.1.1), so this is an input and is never inferred from the member types.
+     * False, the default, means the chapter is not checked and the page says so.
+     */
+    val isPartOfSfrs: Boolean = false,
+    /** The seismic system row of the governing load code (e.g. SBC 301 Table 12-1 "C4"). Blank = not selected. */
+    val seismicSystemCode: String = ""
 ) : Parcelable {
     companion object {
         /**
@@ -634,4 +676,11 @@ data class LoadCombinationFrame(
     val wlFactor: Double,
     val nameEn: String = "",                    // English name for the PDF and English UI; empty = use [name]
     val requiresSpecialCheck: Boolean = false   // true: allowed only with an approved special check; the UI must say so
-) : Parcelable
+) : Parcelable {
+    /**
+     * The name to print on a page in [arabic]. The stored [name] carries the citation in the language it was written in -
+     * the ECP defaults cite "مع.3-1" there and "Eq 3-1" in [nameEn] - so an English page that prints [name] shows an
+     * Arabic citation inside an English label. A name the modeler typed has no [nameEn] and prints as typed.
+     */
+    fun displayName(arabic: Boolean): String = if (!arabic && nameEn.isNotBlank()) nameEn else name
+}

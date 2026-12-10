@@ -146,9 +146,17 @@ class SBCColumn : ColumnDesign {
 
         val needsStirrups = Vu > phiVc
 
-        // Asv/s = (Vu - φVc) / (φ × fy × d)
+        // The yield strength used for shear reinforcement is capped at 420 MPa. SBC 304-CR-18 22.5.3.3: the values of fy and fyt used to calculate Vs shall not exceed the limits in 20.2.2.4, and
+        // Table 20.2.2.4a permits 420 MPa for stirrups, ties and hoops in deformed bars. The
+        // longitudinal steel keeps the entered fy, which that table allows up to 550 for ordinary members.
+        val fyt = minOf(fy, 420.0)
+        if (fy > 420.0) {
+            codeNotes.add("Ties designed with fyt = 420 MPa: the entered fy = ${fy.toInt()} MPa is above the 420 MPa that SBC 304-CR-18 Table 20.2.2.4a permits for stirrups and ties (22.5.3.3)")
+        }
+
+        // Asv/s = (Vu - φVc) / (φ × fyt × d), with fyt capped at 420 MPa
         val requiredAsvPerS = if (needsStirrups) {
-            (Vu - phiVc) * 1000.0 / (phi * fy * d)  // mm²/mm
+            (Vu - phiVc) * 1000.0 / (phi * fyt * d)  // mm²/mm
         } else 0.0
 
         // Max spacing per SBC 304 (adopts ACI 318-19 §25.7.2.2): min(b/4, 6×db, 150mm)
@@ -158,7 +166,7 @@ class SBCColumn : ColumnDesign {
         val seismicMaxSpacing = hoopSpacingLimit(seismicMinDim, longitudinalBarDia, hxMm)
 
         // Min Asv per ACI 22.5.10.1 (adopted by SBC)
-        val minAsvPerS = max(0.062 * sqrt(fc) * b / fy, 0.35 * b / fy)
+        val minAsvPerS = max(0.062 * sqrt(fc) * b / fyt, 0.35 * b / fyt)
 
         val designAsvPerS = max(requiredAsvPerS, if (needsStirrups) minAsvPerS else 0.0)
 
@@ -187,13 +195,13 @@ class SBCColumn : ColumnDesign {
             2.0 * PI * selectedDia * selectedDia / 4.0 / selectedSpacing
         } else 0.0
 
-        val totalCapacity = phiVc + if (needsStirrups) phi * fy * providedAsvPerS * d / 1000.0 else 0.0
+        val totalCapacity = phiVc + if (needsStirrups) phi * fyt * providedAsvPerS * d / 1000.0 else 0.0
         val utilizationRatio = if (totalCapacity > 0) Vu / totalCapacity else 2.0
 
         codeNotes.add(CodeReference.SBC.COLUMN_TIES)
         codeNotes.add("SBC 304: Column Shear Design")
         codeNotes.add("f'c = 0.8×fcu = ${String.format("%.0f", fc)} MPa")
-        codeNotes.add("Vc = 0.17√f'c·b·d = ${String.format("%.1f", Vc)} kN")
+        codeNotes.add("SBC 304: Vc = 0.17√f'c·b·d = ${String.format("%.1f", Vc)} kN")
         codeNotes.add("φVc = ${String.format("%.1f", phiVc)} kN  (φ=$phi)")
         if (needsStirrups) {
             codeNotes.add("Vu (${String.format("%.1f", Vu)} kN) > φVc → Stirrups required")

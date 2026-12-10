@@ -3,7 +3,8 @@ package com.civileg.app.domain.calculations.column
 /**
  * The two inputs the columns page must be given before the ECP slenderness row can be assessed, and what is missing when
  * it is not. No default: a default bracing condition or end restraint would be a design decision taken for the engineer,
- * so a missing input leaves the row NOT ASSESSED, and every other check on the page still runs.
+ * so a missing input refuses the column: the rows and the steel are still shown, but no slenderness, no second-order
+ * moment and no verdict are reported, because He decides whether a second-order moment exists at all.
  *
  * This object carries KEYS, never sentences: the words come from the screen's string resources, so the row explains
  * itself in the user's own language instead of printing an English sentence on an Arabic page.

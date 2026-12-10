@@ -27,8 +27,10 @@ class SBCStaircase : StaircaseDesign {
     companion object {
         private const val PHI_FLEXURE = 0.9
         private const val PHI_SHEAR = 0.75
-        private const val GAMMA_D = 1.4       // SBC 304-CR-2018 Table 5.3.1, Eq 5.3.1b
-        private const val GAMMA_L = 1.7       // SBC 304-CR-2018 Table 5.3.1, Eq 5.3.1b
+        // Read from CodeProvisions rather than typed here: SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L, and
+        // the reduced 1.2D + 1.6L of footnote [1] needs a special inspection professional the app cannot record.
+        private val GAMMA_D = CodeProvisions.forCode(DesignCode.SBC).loadFactorDead
+        private val GAMMA_L = CodeProvisions.forCode(DesignCode.SBC).loadFactorLive
         private const val COVER_INTERIOR = 40.0   // mm - SBC (أعلى من ACI)
         private const val COVER_EXTERIOR = 65.0   // mm - بيئة مالحة
         private const val COVER_COASTAL = 75.0    // mm - مناطق ساحلية
@@ -149,7 +151,9 @@ class SBCStaircase : StaircaseDesign {
         ))
 
         // ========== 3. الأحمال ==========
-        val horizontalLoad = GAMMA_D * input.deadLoad / cosTheta.coerceAtLeast(0.1) + GAMMA_L * input.liveLoad
+        // Dead load is per square metre in plan, as the page asks for it; dividing by cos(theta) again
+        // counted the slope twice. See the ECP engine for the full note.
+        val horizontalLoad = GAMMA_D * input.deadLoad + GAMMA_L * input.liveLoad
         val factoredOnSlope = horizontalLoad * cosTheta
 
         codeNotes.add("Factored horizontal load = ${String.format("%.2f", horizontalLoad)} kN/m²")
@@ -163,17 +167,33 @@ class SBCStaircase : StaircaseDesign {
         // one-way slabs with two or more spans, not a stair flight over a landing). The conservative simply
         // supported wL²/8 is therefore used and the result is marked as an unverified model, never as implemented.
         val caseSupported = input.stairType == StairType.STRAIGHT || input.stairType == StairType.DOG_LEG
+        // Declared continuity is refused, never replaced: this lane has no continuous-flight model,
+        // so designing the flight simply supported and printing the declared continuity beside it
+        // would tell a reader the continuity was used when it was discarded.
+        val continuityRefused = caseSupported &&
+            input.supportCondition == StairSupportCondition.CONTINUOUS_OVER_LANDING
         val analysisStatus = when {
             !caseSupported -> StairAnalysisStatus.UNSUPPORTED_CASE
+            continuityRefused -> StairAnalysisStatus.UNSUPPORTED_CASE
             input.stairType == StairType.STRAIGHT && input.supportCondition == StairSupportCondition.SIMPLY_SUPPORTED ->
                 StairAnalysisStatus.CASE_MODEL_IMPLEMENTED
             else -> StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED
         }
-        when (analysisStatus) {
-            StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> codeNotes.add(
+        val caseModelReason = when {
+            continuityRefused -> STAIR_CONTINUITY_REFUSAL
+            !caseSupported -> "No implemented analysis model for ${input.stairType}"
+            analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> "Implemented analysis model for this stair case"
+            input.stairType == StairType.DOG_LEG -> "No restraint is credited: each flight is analysed simply " +
+                "supported (M = wL²/8); the landing slab is not designed in this lane"
+            else -> "No support condition is declared: the flight is analysed simply supported (M = wL²/8) " +
+                "and no restraint is credited, so this is the conservative design for the span moment"
+        }
+        when {
+            continuityRefused -> codeNotes.add(STAIR_CONTINUITY_REFUSAL)
+            analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> codeNotes.add(
                 "Case model: single flight, simply supported one-way inclined strip, M = wL²/8 on the horizontal projection"
             )
-            StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED -> codeNotes.add(
+            analysisStatus == StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED -> codeNotes.add(
                 "Case model: analyzed simply supported (M = wL²/8). Declared support ${input.supportCondition}" +
                     (if (input.stairType == StairType.DOG_LEG) " and landing continuity" else "") +
                     " is not used in the analysis: the flight is taken simply supported"
@@ -185,7 +205,7 @@ class SBCStaircase : StaircaseDesign {
             value = if (caseSupported) 1.0 else 0.0, limit = 1.0, unit = "",
             isSafe = analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
             notAssessed = analysisStatus != StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
-            description = if (caseSupported) "Analysis model available for this stair case (see status for verification level)" else "No implemented analysis model for ${input.stairType}"
+            description = caseModelReason
         ))
         if (input.stairType == StairType.DOG_LEG) {
             codeNotes.add("The landing slab itself and the top steel over the landing are NOT designed by this engine")
@@ -265,7 +285,7 @@ class SBCStaircase : StaircaseDesign {
 
         // Distribution bars are shrinkage and temperature steel: SBC 304-CR-18 7.6.4.1 sends one-way slabs to 24.4,
         // Table 24.4.3.2 (printed 197): same ratios as Table 7.6.1.1, on Ag. The earlier 20% of main steel is the
-        // ECP 203 rule (6-2-1-3-2 item 7); no SBC clause supplies it, so it is not used.
+        // ECP 203 rule (6-2-1-2-3 item 7); no SBC clause supplies it, so it is not used.
         // Area is mm2 per metre of flight length; bars run across the width, spacing is along the flight.
         val distAreaFinal = distributionAreaPerM(input.fy, waistThickness)
         val distributionRebar = selectDistBars(distAreaFinal, waistThickness)
@@ -290,6 +310,14 @@ class SBCStaircase : StaircaseDesign {
             isSafe = shearSafe,
             description = "SBC 304-CR-18 22.5.1.2: upper limit on the section size, Vu <= phi(Vc + 0.66 sqrt(fc') b d). It is not the shear strength check; see the next row"
         ))
+        // The yield strength used for shear reinforcement is capped at 420 MPa. SBC 304-CR-18 22.5.3.3: the values of fy and fyt used to calculate Vs shall not exceed the limits in 20.2.2.4, and
+        // Table 20.2.2.4a permits 420 MPa for stirrups, ties and hoops in deformed bars; its
+        // 550 MPa row is marked Not permitted in the deformed-bar column and is the welded deformed wire value.
+        // The flexural steel above keeps the entered fy, which that table allows up to 550 for ordinary members.
+        val fyt = minOf(input.fy, 420.0)
+        if (input.fy > 420.0) {
+            codeNotes.add("Shear reinforcement designed with fyt = 420 MPa: the entered fy = ${input.fy.toInt()} MPa is above the 420 MPa that SBC 304-CR-18 Table 20.2.2.4a permits for stirrups (22.5.3.3)")
+        }
         val requiredStirrups: String
         val stirrupDiameter: Double
         val stirrupSpacing: Double
@@ -301,8 +329,8 @@ class SBCStaircase : StaircaseDesign {
             codeNotes.add("φVc = ${String.format("%.2f", phiVc)} kN/m ≥ Vu = ${String.format("%.2f", adjustedShear)} kN/m")
         } else {
             val minAvs = max(
-                0.062 * sqrt(fc) * b / input.fy,
-                0.35 * b / input.fy
+                0.062 * sqrt(fc) * b / fyt,
+                0.35 * b / fyt
             ) * 1000.0
 
             if ((Vu / 1000.0) <= phiVc) {
@@ -314,7 +342,7 @@ class SBCStaircase : StaircaseDesign {
                 codeNotes.add("Minimum shear reinforcement per SBC 304")
             } else {
                 val Vs = ((Vu / 1000.0) - phiVc) / PHI_SHEAR
-                val asvRequired = Vs * 1000.0 / (input.fy * d) * 1000.0
+                val asvRequired = Vs * 1000.0 / (fyt * d) * 1000.0
                 val asvFinal = max(asvRequired, minAvs)
 
                 stirrupDiameter = 10.0
@@ -328,7 +356,7 @@ class SBCStaircase : StaircaseDesign {
         // SBC 304-CR-18 22.5.1.1: phi Vn >= Vu with Vn = Vc + Vs (22.5.10.5.3: Vs = Av fyt d / s). The check uses the
         // stirrups that were designed above; with none provided Vs = 0, so it reduces to Vu <= phi Vc.
         val vsProvided = if (stirrupDiameter > 0.0 && stirrupSpacing > 0.0) {
-            (2 * PI * stirrupDiameter * stirrupDiameter / 4.0) / stirrupSpacing * input.fy * d / 1000.0   // kN/m
+            (2 * PI * stirrupDiameter * stirrupDiameter / 4.0) / stirrupSpacing * fyt * d / 1000.0   // kN/m
         } else 0.0
         val phiVn = phiVc + PHI_SHEAR * vsProvided
         safetyChecks.add(StairSafetyCheck(
@@ -443,10 +471,13 @@ class SBCStaircase : StaircaseDesign {
     }
 
     /**
-     * اختيار أسياخ رئيسية (مقاسات السوق السعودي)
+     * اختيار أسياخ رئيسية
+     * Candidates are ES 262-2/2021 Table 2 diameters: 12, 16, 20, 25, 28, 32, plus 22, which clause 5
+     * permits by agreement between producer and purchaser. 19 and 29 were ASTM No. 6 and No. 9 in millimetres; ES
+     * 262 prints neither and no Saudi producer rolls them.
      */
     private fun selectBars(requiredArea: Double): String {
-        val availableBars = listOf(12.0, 16.0, 19.0, 22.0, 25.0, 29.0, 32.0)
+        val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0, 28.0, 32.0)
         val barDia = availableBars.firstOrNull {
             val area = PI * it * it / 4
             val numBars = ceil(requiredArea / area).toInt()

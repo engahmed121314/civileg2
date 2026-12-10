@@ -31,6 +31,14 @@ class BeamBarLayoutTest {
         assertTrue(l.problem!!.contains("3 rows"))
     }
 
+    @Test fun aCountPastTheHardStopIsRefused() {
+        // The limit is the app's, on every code: more bars than MAX_BARS in one face is not a section this app places.
+        assertTrue(BeamBarLayout.layout(BeamBarLayout.Code.SBC_ACI, 300.0, 12, BeamBarLayout.MAX_BARS, 40.0, 10.0).ok)
+        val over = BeamBarLayout.layout(BeamBarLayout.Code.SBC_ACI, 300.0, 12, BeamBarLayout.MAX_BARS + 1, 40.0, 10.0)
+        assertFalse(over.ok)
+        assertTrue(over.problem!!.contains("limit of ${BeamBarLayout.MAX_BARS} bars"))
+    }
+
     @Test fun distributeMatchesTheBook() {
         assertEquals(listOf(2, 2), BeamBarLayout.distribute(4, 3))
         assertEquals(listOf(3, 2), BeamBarLayout.distribute(5, 3))

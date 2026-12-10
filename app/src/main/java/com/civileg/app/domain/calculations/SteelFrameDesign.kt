@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.domain.entities.*
 import com.civileg.app.utils.SteelTables
 import com.civileg.app.domain.calculations.InputGuard
@@ -104,7 +105,7 @@ object SteelFrameDesign {
             codeNotes.add("لم يتم العثور على قطاع مناسب - يرجى مراجعة الأحمال")
             return SteelMemberDesignResult(
                 memberId = member.id,
-                memberName = member.name.ifEmpty { "عضو ${member.id}" },
+                memberName = member.name.ifEmpty { memberLabel(member.id) },
                 memberType = member.memberType,
                 selectedSection = largest.name,
                 sectionIx = largest.iy, sectionSx = largest.effectiveSx, sectionZx = largest.effectiveZx,
@@ -174,7 +175,7 @@ object SteelFrameDesign {
 
         return SteelMemberDesignResult(
             memberId = member.id,
-            memberName = member.name.ifEmpty { "عضو ${member.id}" },
+            memberName = member.name.ifEmpty { memberLabel(member.id) },
             memberType = member.memberType,
             selectedSection = bestSection.name,
             sectionIx = bestSection.iy,
@@ -236,3 +237,7 @@ object SteelFrameDesign {
         }
     }
 }
+
+/** The label for a member the modeler did not name, in the language the page is in. */
+private fun memberLabel(id: Int): String =
+    if (LocaleHelper.isArabic()) "عضو $id" else "Member $id"

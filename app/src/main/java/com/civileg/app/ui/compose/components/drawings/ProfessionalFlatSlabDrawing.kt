@@ -24,7 +24,7 @@ import kotlin.math.*
 // ============================================================================
 // PROFESSIONAL FLAT SLAB ENGINEERING DRAWING
 // v2.0 — Comprehensive Multi-View Flat Slab Detailing
-// Codes: ECP 203-2020 Ch. 6, ACI 318-19 Ch. 8 & 13, SBC 304-2018
+// Codes: ECP 203 Ch. 6, ACI 318 Ch. 8 & 13, SBC 304
 // ============================================================================
 
 /**
@@ -95,18 +95,25 @@ fun ProfessionalFlatSlabDrawing(
     InputGuard.positive("columnWidth", columnWidth)
     InputGuard.positive("columnDepth", columnDepth)
 
-    // Verified-edition label, same convention as DrawingSummaryFactory.flatSlabDrawingSummary:
-    // the flat-slab checks are page-cited against these editions, so the sheet names them.
+    // The sheet names the code family, not the edition: which print of the code was read is not a fact this
+    // header can carry, and the clause pointers below are the same in every print we hold.
     val codeLabel = when (designCode) {
-        DesignCode.ECP -> "ECP 203-2025"
-        DesignCode.SBC -> "SBC 304-CR-2018"
-        DesignCode.ACI -> "ACI 318-14 (from SBC 304-CR-18 text)"
+        DesignCode.ECP -> "ECP 203"
+        DesignCode.SBC -> "SBC 304-CR"
+        DesignCode.ACI -> "ACI 318 (from the SBC concrete code text)"
         else -> designCode.version
     }
     val clauseRef = when (designCode) {
-        DesignCode.SBC -> "SBC 304-CR-18 §8.10"
-        DesignCode.ACI -> "ACI 318-14 §8.10 (evaluated from SBC 304-CR-18 text)"
-        else -> "ECP 203-2025 §6-2-5"
+        DesignCode.SBC -> "SBC 304-CR §8.10"
+        DesignCode.ACI -> "ACI 318 §8.10 (evaluated from the SBC concrete code text)"
+        else -> "ECP 203 §6-2-5"
+    }
+    // The analysis the numbers on this drawing come from, under the governing code's own name. ECP 203 has
+    // no "Direct Design Method": 6-2-5-5 is the assumed (empirical) analysis this engine computes, and 6-2-5-4 is
+    // the flat slab analysed as continuous frames. The ACI and SBC headers are unchanged.
+    val methodName = when (designCode) {
+        DesignCode.ECP -> "Assumed (empirical) analysis"
+        else -> "Direct Design Method"
     }
     val cfg = drawingDimensionsConfig()
 
@@ -142,7 +149,7 @@ fun ProfessionalFlatSlabDrawing(
         val headerH = cfg.headerHeight + 10f
 
         // ── Header band ────────────────────────────────────────────────────
-        drawFlatSlabHeader(W, cfg, codeLabel, clauseRef, panelType, isSafe, notAssessed, textColor, safeColor, unsafeColor)
+        drawFlatSlabHeader(W, cfg, codeLabel, methodName, clauseRef, panelType, isSafe, notAssessed, textColor, safeColor, unsafeColor)
 
         // ── Routing by viewMode ────────────────────────────────────────────
         when (viewMode) {
@@ -283,7 +290,7 @@ fun ProfessionalFlatSlabDrawing(
 
 private fun DrawScope.drawFlatSlabHeader(
     W: Float, cfg: DrawingDimensionsConfig,
-    codeLabel: String, clauseRef: String, panelType: PanelType, isSafe: Boolean, notAssessed: Boolean,
+    codeLabel: String, methodName: String, clauseRef: String, panelType: PanelType, isSafe: Boolean, notAssessed: Boolean,
     textColor: Color, safeColor: Color, unsafeColor: Color
 ) {
     val hBg = Color(0xFF263238)
@@ -296,10 +303,12 @@ private fun DrawScope.drawFlatSlabHeader(
     }
     drawTextAnnotated(title, W / 2f, cfg.headerHeight * 0.45f, textColor, titleSize, center = true, bold = true)
     // Subtitle
-    val statusTxt = if (notAssessed) "STATUS: NOT ASSESSED" else if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗"
+    // A state label that can be scanned as a verdict says nothing the reader can act on: the header says what
+    // was not calculated, and the reason itself is printed with the checks on the page and in the report.
+    val statusTxt = if (notAssessed) "STATUS: NOT CALCULATED" else if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗"
     val statusClr = if (notAssessed) Color(0xFFF57C00) else if (isSafe) safeColor else unsafeColor
     drawTextAnnotated(
-        "Direct Design Method per $clauseRef  •  $statusTxt",
+        "$methodName per $clauseRef  •  $statusTxt",
         W / 2f, cfg.headerHeight * 0.94f,
         statusClr, cfg.annotationTextSmall * 0.85f, center = true, bold = true
     )
@@ -724,7 +733,7 @@ private fun DrawScope.drawFlatSlabBBSTable(
         textColor = textColor
     )
 
-    val sumTxt = "Total Steel: ${String.format(us, "%.1f", grandTotal)} kg (ECP 203-2025 Fig 7-4-b lengths; 12 m stock, bars over 12 m spliced with lap = 1.3 lb; no hooks or edge anchorage)"
+    val sumTxt = "Total Steel: ${String.format(us, "%.1f", grandTotal)} kg (ECP 203 Fig 7-4-b lengths; 12 m stock, bars over 12 m spliced with lap = 1.3 lb; no hooks or edge anchorage)"
     val sumY = top + tcfg.tableHeaderHeight + tcfg.tableRowHeight * rows.size + 14f
     drawTextAnnotated(sumTxt, left + width / 2f, sumY,
         DrawingColorDefaults.SafeGreen, fitTextSize(sumTxt, cfg.annotationTextSmall, width), center = true, bold = true)

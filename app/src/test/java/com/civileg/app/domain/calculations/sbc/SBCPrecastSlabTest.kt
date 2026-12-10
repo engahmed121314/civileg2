@@ -15,7 +15,7 @@ class SBCPrecastSlabTest {
         SlabType.Precast(h, width, length, topping, type)
 
     private fun design(s: SlabType.Precast = slab(), fc: Double = 35.0, dead: Double = 6.0, live: Double = 3.0, combo: LoadCombination = LoadCombination.DEAD_LIVE) =
-        engine.designSlab(s, fc, 420.0, dead, live, null, combo, false, 1.15)
+        engine.designSlab(s, fc, 420.0, dead, live, null, combo, SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER, 1.15)
 
     @Test
     fun computesTheEnteredPlank_andIsNotTheFlatPlateFallback() {
@@ -79,7 +79,7 @@ class SBCPrecastSlabTest {
             SlabType.Precast(200.0, 1.2, 6.0, 0.0, PrestressType.PRETENSIONED)
         )
         for (kind in kinds) {
-            val r = engine.designSlab(kind, 35.0, 420.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE, false, 1.15)
+            val r = engine.designSlab(kind, 35.0, 420.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE, SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER, 1.15)
             assertTrue("${kind.displayName} still returns the 5x5 plate", Math.abs(r.formworkArea - 25.0) > 1e-9)
             assertTrue("${kind.displayName} has no code notes", r.codeNotes.isNotEmpty())
         }

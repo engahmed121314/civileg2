@@ -78,7 +78,9 @@ data class DeepBeamResult(
     val isSafe: Boolean,
     val checks: List<DeepBeamCheck>,
     val warnings: List<String>,
-    val notes: List<String>
+    val notes: List<String>,
+    /** The gravity pair behind [factoredLoad], as printed on the card ("1.4D + 1.7L"), so the number has a visible source. */
+    val loadPair: String = ""
 )
 
 /**
@@ -113,8 +115,18 @@ class DeepBeamDesign {
         validate(input)
 
         val selfWeight = input.width * input.depth * 25.0 / 1e6 // kN/m
-        val deadFactor = if (input.code == DeepBeamCode.ECP) 1.4 else 1.2
-        val liveFactor = 1.6
+        // Gravity pair of the selected code: ECP 203 Eq [3-1] is 1.4D + 1.6L, ACI 318 5.3.1 is 1.2D + 1.6L, and
+        // SBC 304 Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L. SBC's reduced 1.2D + 1.6L is note 1's exception, allowed only
+        // with an approved special inspection professional, and the page records nothing about that, so it is not
+        // offered for SBC.
+        val deadFactor = when (input.code) {
+            DeepBeamCode.ACI -> 1.2
+            DeepBeamCode.ECP, DeepBeamCode.SBC -> 1.4
+        }
+        val liveFactor = when (input.code) {
+            DeepBeamCode.SBC -> 1.7
+            DeepBeamCode.ECP, DeepBeamCode.ACI -> 1.6
+        }
         val factoredLoad = deadFactor * (input.deadLoad + selfWeight) + liveFactor * input.liveLoad
         val factoredPoint = liveFactor * input.pointLoad
 
@@ -212,7 +224,30 @@ class DeepBeamDesign {
         if (factoredShear > shearCapacity) warnings.add("Shear capacity is insufficient")
         if (bearingStress > bearingCapacity) warnings.add("Node bearing stress exceeds the limit")
 
+        // The equation behind factoredLoad, on the card. The card shows the pair in a row and the clause in a note,
+        // in both languages: a factored load printed without the combination that produced it is a number with no
+        // visible source, which is the same defect whether the pair behind it is right or wrong.
+        val loadPair = when (input.code) {
+            DeepBeamCode.ECP -> "1.4D + 1.6L"
+            DeepBeamCode.ACI -> "1.2D + 1.6L"
+            DeepBeamCode.SBC -> "1.4D + 1.7L"
+        }
+        val loadClauseEn = when (input.code) {
+            DeepBeamCode.ECP -> "ECP 203 Eq [3-1]"
+            DeepBeamCode.ACI -> "ACI 318 5.3.1"
+            DeepBeamCode.SBC -> "SBC 304 Table 5.3.1, Eq 5.3.1b (no Lr or R on this page)"
+        }
+        val loadClauseAr = when (input.code) {
+            DeepBeamCode.ECP -> "ECP 203 المعادلة [3-1]"
+            DeepBeamCode.ACI -> "ACI 318 البند 5.3.1"
+            DeepBeamCode.SBC -> "SBC 304 جدول 5.3.1، المعادلة 5.3.1ب (لا يوجد حمل سطح أو مطر على هذه الصفحة)"
+        }
+
         val notes = mutableListOf<String>()
+        notes.add(
+            "Factored load wu = $loadPair = ${"%.2f".format(factoredLoad)} kN/m, self-weight included as dead load ($loadClauseEn) / " +
+                "الحمل المصمم wu = $loadPair = ${"%.2f".format(factoredLoad)} kN/m، الوزن الذاتي محسوب كحمل ميت ($loadClauseAr)"
+        )
         notes.add("Design basis: ${input.code.version}")
         if (input.code == DeepBeamCode.SBC) {
             notes.add("SBC 304 local amendments are not independently modeled; ACI-base provisions are used for this screening.")
@@ -253,7 +288,8 @@ class DeepBeamDesign {
             isSafe = isSafe,
             checks = checks,
             warnings = warnings,
-            notes = notes
+            notes = notes,
+            loadPair = loadPair
         )
     }
 

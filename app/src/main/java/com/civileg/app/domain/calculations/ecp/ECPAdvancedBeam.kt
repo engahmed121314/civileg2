@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.beam.BeamBarLayout
+import com.civileg.app.domain.calculations.beam.BeamDeepClassification
 import com.civileg.app.domain.calculations.beam.BeamRowFit
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
@@ -16,6 +17,18 @@ class ECPAdvancedBeam {
         private const val GAMMA_C = 1.5
         private const val GAMMA_S = 1.15
         private const val COVER = 50.0  // mm - غطاء خرساني + كانة
+
+        /**
+         * The basis sentence the sheet carries, written once because four design paths print it.
+         *
+         * Crack width and deflection are read on the loads the section carries in service; the design moments and the
+         * reinforcement are the factored ones. Without the sentence a reader cannot tell which moment a width came
+         * from, and this engine used to feed the factored moment to both checks.
+         */
+        private const val SERVICEABILITY_BASIS =
+            "Serviceability: crack width and deflection are checked on the service load (dead + live, unfactored); " +
+                "the design moments and the reinforcement are the factored ones."
+
         private const val MIN_SLAB_ON_SHEAR = 80.0  // mm - ECP 203-2025 clause 6-3-1-8
         private const val E_S = 200000.0  // MPa - معامل مرونة الحديد
     }
@@ -51,7 +64,12 @@ class ECPAdvancedBeam {
     )
 
     /**
-     * تصميم متقدم للكمرات بجميع أنواعها حسب الكود المصري ECP 203
+     * تصميم متقدم للكمرة المستطيلة حسب الكود المصري ECP 203.
+     *
+     * Refuses every section type but RECTANGULAR. The T and L bodies below are complete and tested but
+     * unreachable: no page collects a flange width or thickness, so nothing calls them except their own
+     * row-fit recursion. Wiring them is a product decision, not a repair, so until then the requested
+     * type is refused by name rather than echoed into a rectangular design.
      */
     fun designBeam(
         beamType: BeamType,
@@ -65,6 +83,13 @@ class ECPAdvancedBeam {
         inventory: RebarInventory?,
         loadCombination: LoadCombination
     ): AdvancedBeamResult {
+        // The engine designs one shape. Refusing the others by name is the point: echoing the
+        // requested type into the result would stamp a T-Section on a rectangular design.
+        require(sectionType == BeamSectionType.RECTANGULAR) {
+            "The app does not design a ${sectionType.displayName} on this page: the advanced beam designs a rectangular section only / " +
+                "لا يصمم التطبيق مقطع ${sectionType.displayName} في هذه الصفحة: تصميم الكمرة المتقدم لمقطع مستطيل فقط"
+        }
+
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -77,6 +102,13 @@ class ECPAdvancedBeam {
         InputGuard.notNull("beamType", beamType)
         InputGuard.notNull("loadCombination", loadCombination)
 
+        // ECP 203 6-2-6-1-1, Eq [6-28]: a beam whose effective span to effective depth is at or below 4.0 is a deep
+        // beam, and this engine designs ordinary beams only. It refuses rather than design one as ordinary, because
+        // the sheet it would print would look complete for a member the code sends to a strut-and-tie method.
+        // d is the same depth - 50 mm the flexure and shear below use.
+        val deepRatio = BeamDeepClassification.ratio(BeamDeepClassification.spanMm(beamType), depth - 50.0)
+        require(deepRatio > BeamDeepClassification.LIMIT) { BeamDeepClassification.refusal(deepRatio) }
+
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         
@@ -86,6 +118,13 @@ class ECPAdvancedBeam {
         // حساب القوى القصوى بناءً على نوع الكمرة
         val maxMoment = beamType.getMaxMoment(totalLoad)
         val maxShear = beamType.getMaxShear(totalLoad)
+
+        // The serviceability checks below are not designed against the factored load: crack width and deflection are
+        // read on the loads the section carries in service. The factored load designs the section; these two check it,
+        // and this engine used to hand them the factored load, so a beam that is fine in service could fail here and a
+        // crack width was printed on a load the section never sees.
+        val serviceLoad = deadLoad + liveLoad
+        val serviceMoment = beamType.getMaxMoment(serviceLoad)
         
         // تصميم الانحناء (Flexure Design)
         val flexureResult = baseBeam.calculateFlexureReinforcement(
@@ -105,7 +144,7 @@ class ECPAdvancedBeam {
             is BeamType.Continuous -> beamType.spans.maxOrNull() ?: 1.0
             else -> 5.0
         }
-        val deflectionCheck = checkDeflection(span, depth, fcu, totalLoad, width, flexureResult)
+        val deflectionCheck = checkDeflection(span, depth, fcu, serviceLoad, width, flexureResult)
         
         // تحليل المخزون (Inventory Analysis)
         val inventoryAnalysis = inventory?.let { inv ->
@@ -113,7 +152,7 @@ class ECPAdvancedBeam {
         }
         
         // التحقق من عرض الشروخ (Crack Width)
-        val crackWidth = checkCrackWidth(flexureResult, fcu, maxMoment)
+        val crackWidth = checkCrackWidth(flexureResult, fcu, serviceMoment, depth - COVER)
         
         // التحقق من طول التماسك (Development Length)
         val devLength = checkDevelopmentLength(flexureResult, fcu, fy)
@@ -121,6 +160,7 @@ class ECPAdvancedBeam {
         codeNotes.add(CodeReference.ECP.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ECP.BEAM_SHEAR)
         codeNotes.add("Beam Type: ${beamType.displayName}")
+        codeNotes.add(SERVICEABILITY_BASIS)
         
         return AdvancedBeamResult(
             beamType = beamType,
@@ -221,6 +261,11 @@ class ECPAdvancedBeam {
      * @param inventory مخزون الحديد
      * @param loadCombination مجموعة التحميل
      * @return AdvancedBeamResult مع sectionType = T_SECTION
+     *
+     * Unreachable from the app: [designBeam] refuses every section type but RECTANGULAR, and no page
+     * collects a flange width or thickness, so the only caller is this function's own row-fit recursion.
+     * Kept because it is complete and tested; wiring it needs inputs the page does not have, which is a
+     * product decision rather than a repair.
      */
     fun designTBeam(
         beamType: BeamType,
@@ -256,6 +301,10 @@ class ECPAdvancedBeam {
         val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
         val maxMoment = beamType.getMaxMoment(totalLoad)
         val maxShear = beamType.getMaxShear(totalLoad)
+
+        // Service load and service moment for the two serviceability checks; the factored pair above designs.
+        val serviceLoad = deadLoad + liveLoad
+        val serviceMoment = beamType.getMaxMoment(serviceLoad)
 
         val totalDepth = flangeThickness + webDepth
         val d = totalDepth - COVER - dShiftMm  // العمق الفعال (dShiftMm: steel centroid shift when the bars need >1 row)
@@ -399,7 +448,7 @@ class ECPAdvancedBeam {
             // bars sit in the web, in rows: spacing of the first row across the web width (was b_eff, the flange width)
             spacing = if (pick.layout.rows[0] > 1) (webWidth - 2 * COVER) / (pick.layout.rows[0] - 1) else 0.0
         )
-        val deflectionCheck = checkDeflection(span, totalDepth, fcu, totalLoad, webWidth, dummyFlexResult)
+        val deflectionCheck = checkDeflection(span, totalDepth, fcu, serviceLoad, webWidth, dummyFlexResult)
 
         // ── تحليل المخزون ──
         val inventoryAnalysis = inventory?.let { inv ->
@@ -407,13 +456,14 @@ class ECPAdvancedBeam {
         }
 
         // ── التحقق من الشروخ ──
-        val crackWidth = checkCrackWidth(dummyFlexResult, fcu, maxMoment, d)
+        val crackWidth = checkCrackWidth(dummyFlexResult, fcu, serviceMoment, d)
         val devLength = checkDevelopmentLength(dummyFlexResult, fcu, fy)
 
         codeNotes.add(CodeReference.ECP.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ECP.BEAM_SHEAR)
         codeNotes.add("As_total = ${"%.0f".format(finalAst)} mm² → ${numBars}Ø${selectedDia.toInt()} (${"%.0f".format(astProvided)} mm²)")
         codeNotes.add("T-Section: b_eff=${beff.toInt()}, bw=${webWidth.toInt()}, hf=${flangeThickness.toInt()}, h=${totalDepth.toInt()} mm")
+        codeNotes.add(SERVICEABILITY_BASIS)
 
         return AdvancedBeamResult(
             beamType = beamType,
@@ -450,6 +500,11 @@ class ECPAdvancedBeam {
      * @param inventory مخزون الحديد
      * @param loadCombination مجموعة التحميل
      * @return AdvancedBeamResult مع sectionType = L_SECTION
+     *
+     * Unreachable from the app: [designBeam] refuses every section type but RECTANGULAR, and no page
+     * collects a flange width or thickness, so the only caller is this function's own row-fit recursion.
+     * Kept because it is complete and tested; wiring it needs inputs the page does not have, which is a
+     * product decision rather than a repair.
      */
     fun designLBeam(
         beamType: BeamType,
@@ -485,6 +540,10 @@ class ECPAdvancedBeam {
         val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
         val maxMoment = beamType.getMaxMoment(totalLoad)
         val maxShear = beamType.getMaxShear(totalLoad)
+
+        // Service load and service moment for the two serviceability checks; the factored pair above designs.
+        val serviceLoad = deadLoad + liveLoad
+        val serviceMoment = beamType.getMaxMoment(serviceLoad)
 
         val totalDepth = flangeThickness + webDepth
         val d = totalDepth - COVER - dShiftMm   // dShiftMm: steel centroid shift when the bars need >1 row
@@ -609,18 +668,19 @@ class ECPAdvancedBeam {
             // bars sit in the web, in rows: spacing of the first row across the web width (was b_eff, the flange width)
             spacing = if (pick.layout.rows[0] > 1) (webWidth - 2 * COVER) / (pick.layout.rows[0] - 1) else 0.0
         )
-        val deflectionCheck = checkDeflection(span, totalDepth, fcu, totalLoad, webWidth, dummyFlexResult)
+        val deflectionCheck = checkDeflection(span, totalDepth, fcu, serviceLoad, webWidth, dummyFlexResult)
 
         val inventoryAnalysis = inventory?.let { inv ->
             analyzeBeamInventory(dummyFlexResult, span, inv)
         }
-        val crackWidth = checkCrackWidth(dummyFlexResult, fcu, maxMoment, d)
+        val crackWidth = checkCrackWidth(dummyFlexResult, fcu, serviceMoment, d)
         val devLength = checkDevelopmentLength(dummyFlexResult, fcu, fy)
 
         codeNotes.add(CodeReference.ECP.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ECP.BEAM_SHEAR)
         codeNotes.add("As_total = ${"%.0f".format(finalAst)} mm² → ${numBars}Ø${selectedDia.toInt()} (${"%.0f".format(astProvided)} mm²)")
         codeNotes.add("L-Section: b_eff=${beff.toInt()}, bw=${webWidth.toInt()}, hf=${flangeThickness.toInt()}, h=${totalDepth.toInt()} mm")
+        codeNotes.add(SERVICEABILITY_BASIS)
 
         return AdvancedBeamResult(
             beamType = beamType,
@@ -655,6 +715,11 @@ class ECPAdvancedBeam {
      * @param liveLoad kN/m
      * @param loadCombination مجموعة التحميل
      * @return AdvancedBeamResult (يستخدم RECTANGULAR لأن DEEP_BEAM غير موجود في الـ enum)
+     *
+     * Unreachable from the app: [designBeam] refuses every section type but RECTANGULAR, and no page
+     * collects a flange width or thickness, so the only caller is this function's own row-fit recursion.
+     * Kept because it is complete and tested; wiring it needs inputs the page does not have, which is a
+     * product decision rather than a repair.
      */
     fun designDeepBeam(
         span: Double,
@@ -709,7 +774,7 @@ class ECPAdvancedBeam {
         val leverArm = d * 0.5
         var astFlexure = Mu / (fsDesign * leverArm)
 
-        // حد أدنى للتسليح الطولي (ECP 203-2025 6-2-6-4-أ: نسبة التسليح الرئيسي لا تقل عما ورد في 4-2-1-2-4-ج)
+        // حد أدنى للتسليح الطولي (ECP 203-2025 6-2-6-4-أ: نسبة التسليح الرئيسي لا تقل عما ورد في 4-2-1-2-4-ح)
         val Ag = width * d
         val minLongSteel = 0.0025 * Ag
         astFlexure = max(astFlexure, minLongSteel)
@@ -827,7 +892,14 @@ class ECPAdvancedBeam {
             momentDiagram = generateMomentDiagram(beamType, totalLoad),
             shearDiagram = generateShearDiagram(beamType, totalLoad),
             inventoryAnalysis = null,
-            crackWidthCheck = null,  // غير حرج للكمرات العميقة
+            // A deep beam gets a stated reason instead of a silently absent card.
+            crackWidthCheck = CrackWidthCheckResult(
+                calculatedWidth = null,
+                allowableWidth = 0.30,
+                notComputed = CrackWidthNotComputedReason.OUT_OF_SCOPE_FOR_SECTION,
+                codeReference = "ECP 203: Section 4-4 (Crack Width Control)",
+                clause = "ECP 203 Section 4-4"
+            ),
             developmentLengthCheck = null,
             warnings = warnings,
             codeNotes = codeNotes
@@ -852,6 +924,9 @@ class ECPAdvancedBeam {
      * @param depth mm
      * @param inventory مخزون الحديد
      * @param loadCombination مجموعة التحميل
+     * @param chapter8QualityControlAsserted the engineer's assertion that the concrete quality-control
+     *        requirements of Chapter 8 are fully met. It is the only thing that opens redistribution above
+     *        10%: the app cannot verify Chapter 8 and does not assume it.
      * @return قائمة نتائج لكل مقطع حرج (دعامة + وسط بحر)
      */
     fun designContinuousBeam(
@@ -861,7 +936,8 @@ class ECPAdvancedBeam {
         deadLoad: Double, liveLoad: Double,
         width: Double, depth: Double,
         inventory: RebarInventory?,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        chapter8QualityControlAsserted: Boolean = false
     ): List<AdvancedBeamResult> {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -875,6 +951,7 @@ class ECPAdvancedBeam {
 
         val results = mutableListOf<AdvancedBeamResult>()
         val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
+        val serviceLoad = deadLoad + liveLoad
         val d = depth - COVER
 
         code_notes@ for (i in spans.indices) {
@@ -940,20 +1017,29 @@ class ECPAdvancedBeam {
                 if (absMoment < 0.01) continue
 
                 // ── إعادة توزيع العزوم (Moment Redistribution) ──
-                // ECP 203 البند 4-2-2-4: أقصى إعادة توزيع 20%
-                // إذا كان المقطع يتحكم بالشد (K ≤ 0.156) يسمح بإعادة التوزيع
+                // ECP 203-2025: the clause that carries Eq [4-4] and Eq [4-5] puts a section whose moments are
+                // redistributed under Table 4-2, never Table 4-1. The percentage is not the app's to choose:
+                // the page gives 20% where the steel ratio falls to half the Table 4-2 mu_max, 10% at the full
+                // mu_max, and the maximum between the two by proportion. The 20% end is also conditional on
+                // full compliance with the concrete quality-control requirements of Chapter 8, which this app
+                // cannot check, so it opens only on the engineer's assertion.
                 val K = (absMoment * 1e6) / (fcu * width * d * d)
-                val K_bal = calculateKBal(fcu, fy)
-                val isTensionControlled = K <= K_bal
+                val muMax42 = ECP2025FlexureLimits.muMaxRedistributed(fcu, fy)
+                val rMax42 = ECP2025FlexureLimits.rMaxRedistributed(fy)
+                val muRequired = steelRatioRequired(absMoment, fcu, fy, width, d)
+                val maxRedistribution = maxRedistributionRatio(
+                    muRequired = muRequired,
+                    muMax42 = muMax42,
+                    chapter8QualityControlAsserted = chapter8QualityControlAsserted
+                )
 
-                val delta = when {
-                    K <= 0.104 -> 0.8
-                    K <= K_bal -> 0.8 + 0.2 * (K_bal - K) / (K_bal - 0.104)
-                    else -> 1.0
-                }
-                val redistributionFactor = delta
-
-                val redistributedMoment = absMoment * redistributionFactor
+                val redistributedMoment = absMoment * (1.0 - maxRedistribution)
+                // The service moment carries the same redistribution: the factor belongs to the section the design
+                // produced, not to the load level, so the service check reads the distribution the sheet shows.
+                val serviceMoment =
+                    if (totalLoad > 0.0) redistributedMoment * (serviceLoad / totalLoad) else 0.0
+                // Rmax of Table 4-2 caps the moment the redistributed section is designed for (Eq [4-4]).
+                val momentCap42 = rMax42 * fcu * width * d * d / GAMMA_C / 1e6
 
                 // تصميم الانحناء
                 val flexureResult = baseBeam.calculateFlexureReinforcement(
@@ -974,13 +1060,13 @@ class ECPAdvancedBeam {
 
                 // الانحراف
                 val deflectionCheck = checkDeflection(
-                    spanLength, depth, fcu, totalLoad, width, flexureResult
+                    spanLength, depth, fcu, serviceLoad, width, flexureResult
                 )
 
                 val inventoryAnalysis = inventory?.let { inv ->
                     analyzeBeamInventory(flexureResult, spanLength, inv)
                 }
-                val crackWidth = checkCrackWidth(flexureResult, fcu, redistributedMoment, d)
+                val crackWidth = checkCrackWidth(flexureResult, fcu, serviceMoment, d)
                 val devLength = checkDevelopmentLength(flexureResult, fcu, fy)
 
                 val codeNotes = mutableListOf<String>()
@@ -991,8 +1077,21 @@ class ECPAdvancedBeam {
                 codeNotes.add("Moment coefficient = $coeff (wL² = ${"%.1f".format(wL2)} kN.m)")
                 codeNotes.add("M_design = ${"%.2f".format(absMoment)} kN.m")
 
-                if (redistributionFactor < 1.0) {
-                    codeNotes.add("Moment redistribution: ${(redistributionFactor * 100).toInt()}% → M_red = ${"%.2f".format(redistributedMoment)} kN.m")
+                if (maxRedistribution > 0.0) {
+                    codeNotes.add(
+                        "Moment redistribution ${ "%.1f".format(maxRedistribution * 100) }% of the design moment, " +
+                            "from the steel ratio mu = ${ "%.5f".format(muRequired) } against Table 4-2 mu_max = " +
+                            "${ "%.5f".format(muMax42) }: M_red = ${ "%.2f".format(redistributedMoment) } kN.m"
+                    )
+                    codeNotes.add(
+                        "Redistributed section: Table 4-2 Rmax = ${ "%.3f".format(rMax42) }, K = " +
+                            "${ "%.4f".format(K) } against Rmax/γc = ${ "%.4f".format(rMax42 / GAMMA_C) } (Eq 4-4)"
+                    )
+                } else {
+                    codeNotes.add(
+                        "No moment redistribution: mu = ${ "%.5f".format(muRequired) } is not below Table 4-2 " +
+                            "mu_max = ${ "%.5f".format(muMax42) }, so the Table 4-1 limits apply"
+                    )
                 }
                 if (!isPositive) {
                     codeNotes.add("TOP reinforcement at support")
@@ -1001,9 +1100,15 @@ class ECPAdvancedBeam {
                 }
 
                 codeNotes.add(cutoffInfo)
+                codeNotes.add(SERVICEABILITY_BASIS)
 
-                if (isTensionControlled) {
-                    codeNotes.add("Section is tension-controlled (K = ${"%.4f".format(K)} ≤ 0.156)")
+                if (redistributedMoment > momentCap42) {
+                    sectionWarnings.add(
+                        "Section exceeds Table 4-2 Rmax = ${ "%.3f".format(rMax42) } (Eq 4-4): " +
+                            "Mu_red = ${ "%.2f".format(redistributedMoment) } kN.m against Rmax fcu b d²/γc = " +
+                            "${ "%.2f".format(momentCap42) } kN.m; a redistributed section is outside Table 4-2 " +
+                            "and compression steel per Eq 4-6/4-7 is not implemented"
+                    )
                 }
 
                 val beamType = BeamType.Continuous(spans, supportConditions)
@@ -1404,7 +1509,36 @@ class ECPAdvancedBeam {
         // عرض الشروخ حسب ECP 203 البند 4-4 (مشابه لـ BS 8110 / EC2)
         // wk = 3.3 × εm × acr
         val d_eff = if (effectiveDepth > 0) effectiveDepth else (result.barDiameter * 50)
-        val fs = if (result.astProvided > 0) (moment * 1e6) / (result.astProvided * 0.85 * d_eff) else 0.0
+        // A missing input used to be substituted with a zero stress, which produced a real 0.000 mm and read as a
+        // pass. The three cases now name themselves and carry no width.
+        if (result.astProvided <= 0) {
+            return CrackWidthCheckResult(
+                calculatedWidth = null,
+                allowableWidth = 0.30,
+                notComputed = CrackWidthNotComputedReason.NO_PROVIDED_STEEL,
+                codeReference = "ECP 203: Section 4-4 (Crack Width Control)",
+                clause = "ECP 203 Section 4-4"
+            )
+        }
+        if (d_eff <= 0.0) {
+            return CrackWidthCheckResult(
+                calculatedWidth = null,
+                allowableWidth = 0.30,
+                notComputed = CrackWidthNotComputedReason.NO_EFFECTIVE_DEPTH,
+                codeReference = "ECP 203: Section 4-4 (Crack Width Control)",
+                clause = "ECP 203 Section 4-4"
+            )
+        }
+        if (moment <= 0.0) {
+            return CrackWidthCheckResult(
+                calculatedWidth = null,
+                allowableWidth = 0.30,
+                notComputed = CrackWidthNotComputedReason.ZERO_SERVICE_MOMENT,
+                codeReference = "ECP 203: Section 4-4 (Crack Width Control)",
+                clause = "ECP 203 Section 4-4"
+            )
+        }
+        val fs = (moment * 1e6) / (result.astProvided * 0.85 * d_eff)
         val Es = 200000.0
         val epsilon_m = fs / Es
 
@@ -1416,7 +1550,7 @@ class ECPAdvancedBeam {
         return CrackWidthCheckResult(
             calculatedWidth = crackWidth,
             allowableWidth = allowable,
-            isSafe = crackWidth <= allowable,
+            clause = "ECP 203 Section 4-4",
             codeReference = "ECP 203: Section 4-4 (Crack Width Control)"
         )
     }
@@ -1447,12 +1581,39 @@ class ECPAdvancedBeam {
     }
 
     /**
-     * حساب K_bal ديناميكياً حسب fcu و fy
-     * K_bal = (0.67/γc) × (a/d) × (1 - a/(2d))
+     * The steel ratio mu = As/(b d) the moment requires, from the equilibrium Eq [4-5] prints:
+     * mu = (0.67 fcu/γc)(a/d)/(fy/γs), with a/d = 1 - sqrt(1 - 2 K γc/0.67) and K = Mu/(fcu b d²).
+     * Beyond the singly reinforced range there is no a/d to solve, and the ratio returned is larger than any
+     * tabulated mu_max, which is the answer the caller needs: no redistribution.
      */
-    private fun calculateKBal(fcu: Double, fy: Double): Double {
-        val aOverD = calculateAOverDBal(fy)
-        return (0.67 / GAMMA_C) * aOverD * (1.0 - aOverD / 2.0)
+    internal fun steelRatioRequired(moment: Double, fcu: Double, fy: Double, width: Double, d: Double): Double {
+        val kDenom = fcu * width * d * d
+        if (kDenom <= 0.0 || moment <= 0.0) return 0.0
+        val k = moment * 1e6 / kDenom
+        val discriminant = 1.0 - 2.0 * k * GAMMA_C / 0.67
+        if (discriminant <= 0.0) return Double.MAX_VALUE
+        val aOverD = 1.0 - sqrt(discriminant)
+        return (0.67 * fcu / GAMMA_C) * aOverD / (fy / GAMMA_S)
+    }
+
+    /**
+     * The largest redistribution percentage the printed rule allows for a section of steel ratio [muRequired]:
+     * none above the Table 4-2 mu_max, 10% at the full mu_max, 20% at half of it, and by proportion between the
+     * two. The 20% end also needs the engineer's Chapter 8 assertion, so without it the ceiling is 10%.
+     */
+    internal fun maxRedistributionRatio(
+        muRequired: Double,
+        muMax42: Double,
+        chapter8QualityControlAsserted: Boolean
+    ): Double {
+        if (muMax42 <= 0.0) return 0.0
+        val halfMuMax42 = 0.5 * muMax42
+        val byProportion = when {
+            muRequired <= halfMuMax42 -> 0.20
+            muRequired <= muMax42 -> 0.10 + 0.10 * (muMax42 - muRequired) / (muMax42 - halfMuMax42)
+            else -> 0.0
+        }
+        return if (chapter8QualityControlAsserted) byProportion else min(byProportion, 0.10)
     }
 
     /**

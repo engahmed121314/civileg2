@@ -511,7 +511,18 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
             warnings.add("Section inadequate for the axial-moment combination (strain-compatibility interaction and bar clear spacing) - increase section dimensions")
             numberOfBars = numberOfBars.coerceAtMost(24)
         } else if (Mux > 0.0 || Muy > 0.0) {
-            codeNotes.add(if (sbc) "Axial-moment interaction checked by strain compatibility incl. biaxial contour (SBC 304 Table 21.2.2, 22.4.2.1)" else "Axial-moment interaction checked by strain compatibility incl. biaxial contour (ACI 318M-14 22.2.1.1/22.2.4.1/22.2.4.2, Table 21.2.2)")
+            // The bars are chosen by a strain-compatibility contour, and that is what this note says. It does not claim
+            // a clause: the previous note cited Table 21.2.2, which is the strength-reduction-factor table, and
+            // 22.4.2.1, which is the maximum axial compressive strength. Neither is a biaxial method, and neither
+            // code body contains one.
+            codeNotes.add(
+                if (sbc)
+                    "Axial-moment interaction checked by strain compatibility. The biaxial contour used to choose these bars is not a method in SBC 304-CR-2018: 10.5.1.1 requires interaction between load effects to be considered and 10.5.2.1 sends Pn and Mn to 22.4, which has no provision for two axes. No biaxial verdict is reported from this section." +
+                        " / تم فحص التفاعل بين القوة المحورية والعزم بالتوافق مع الانفعال. الكنتور ثنائي الاتجاه المستخدم لاختيار هذا التسليح ليس طريقة في الكود السعودي 304-2018: البند 10.5.1.1 يشترط اعتبار التفاعل بين تأثيرات الأحمال، والبند 10.5.2.1 يحيل Pn و Mn إلى 22.4 الذي لا يتضمن حكماً لمحورين. لا يُصدر هذا القسم حكماً للعزم ثنائي الاتجاه."
+                else
+                    "Axial-moment interaction checked by strain compatibility. The biaxial contour used to choose these bars is not a method in the ACI 318 body: it requires interaction between load effects to be considered and leaves the method to the commentary, which this app does not hold. No biaxial verdict is reported from this section." +
+                        " / تم فحص التفاعل بين القوة المحورية والعزم بالتوافق مع الانفعال. الكنتور ثنائي الاتجاه المستخدم لاختيار هذا التسليح ليس طريقة في متن ACI 318: المتن يشترط اعتبار التفاعل بين تأثيرات الأحمال ويترك الطريقة للشرح الذي لا يتوفر لدينا. لا يُصدر هذا القسم حكماً للعزم ثنائي الاتجاه."
+            )
         }
         val astProvided = numberOfBars * barArea
         codeNotes.add((if (sbc) "Bar clear spacing checked vs max(40 mm, 1.5db) per SBC 304 25.2.3" else "Bar clear spacing checked vs max(40mm, 1.5db) per ACI 318M-14 25.2.3") + "; the (4/3)dagg term is not applied because the app has no aggregate-size input")
@@ -573,6 +584,8 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
      * @param fcu    concrete cube strength (MPa);  f'c = 0.8 × fcu
      * @param fy     steel yield strength (MPa)
      * @param cover  concrete cover (mm), default 40
+     *
+     * Ties are designed with fyt = min(fy, 420) MPa, and the entered fy stays visible in the notes when the cap binds.
      */
     fun calculateShearDesign(
         Vu: Double,
@@ -600,17 +613,26 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
 
         val needsStirrups = Vu > phiVc
 
-        // Asv/s = (Vu - φVc) / (φ × fy × d)
+        // The yield strength used for shear reinforcement is capped at 420 MPa. The limit is printed in both code
+        // sources this app carries: SBC 304-CR-18 Table 20.2.2.4a (stirrups, ties and hoops in deformed bars) and
+        // ECP 203-2025 clause 4-2-2-1-6-1 item (هـ). No ACI print is held, so no ACI clause number is cited here;
+        // the cap can only reduce the capacity credited, never increase it.
+        val fyt = minOf(fy, 420.0)
+        if (fy > 420.0) {
+            codeNotes.add("Ties designed with fyt = 420 MPa: the entered fy = ${fy.toInt()} MPa is above the 420 MPa limit for shear reinforcement")
+        }
+
+        // Asv/s = (Vu - φVc) / (φ × fyt × d), with fyt capped at 420 MPa
         val requiredAsvPerS = if (needsStirrups) {
-            (Vu - phiVc) * 1000.0 / (phi * fy * d)  // mm²/mm
+            (Vu - phiVc) * 1000.0 / (phi * fyt * d)  // mm²/mm
         } else 0.0
 
         // Max spacing per ACI 318 §25.7.2.2: min(b/4, 6×db, 150mm)
         val maxSpacing = minOf(min(width, depth) / 4.0, 6.0 * longitudinalBarDia, 150.0)
 
-        // Min Asv per ACI 22.5.10.1: Av,min = 0.062√f'c × b×s / fy  (but not less than 0.35×b×s/fy)
-        // As Av/s:  minAvPerS = max(0.062√f'c × b / fy,  0.35 × b / fy)
-        val minAsvPerS = max(0.062 * sqrt(fc) * b / fy, 0.35 * b / fy)
+        // Min Asv per ACI 22.5.10.1: Av,min = 0.062√f'c × b×s / fyt  (but not less than 0.35×b×s/fyt),
+        // with fyt capped at 420 MPa:  minAvPerS = max(0.062√f'c × b / fyt,  0.35 × b / fyt)
+        val minAsvPerS = max(0.062 * sqrt(fc) * b / fyt, 0.35 * b / fyt)
 
         val designAsvPerS = max(requiredAsvPerS, if (needsStirrups) minAsvPerS else 0.0)
 
@@ -639,18 +661,18 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
             2.0 * PI * selectedDia * selectedDia / 4.0 / selectedSpacing
         } else 0.0
 
-        val totalCapacity = phiVc + if (needsStirrups) phi * fy * providedAsvPerS * d / 1000.0 else 0.0
+        val totalCapacity = phiVc + if (needsStirrups) phi * fyt * providedAsvPerS * d / 1000.0 else 0.0
         val utilizationRatio = if (totalCapacity > 0) Vu / totalCapacity else 2.0
 
         codeNotes.add("ACI 318 §22.5: Column Shear Design")
         codeNotes.add("f'c = 0.8×fcu = ${String.format("%.0f", fc)} MPa")
-        codeNotes.add("Vc = 0.17√f'c·b·d = ${String.format("%.1f", Vc)} kN")
+        codeNotes.add("ACI 318: Vc = 0.17√f'c·b·d = ${String.format("%.1f", Vc)} kN")
         codeNotes.add(CodeReference.ACI.COLUMN_TIES)
         codeNotes.add("φVc = ${String.format("%.1f", phiVc)} kN  (φ=$phi)")
         if (needsStirrups) {
             codeNotes.add("Vu (${String.format("%.1f", Vu)} kN) > φVc → Stirrups required")
             codeNotes.add("Asv/s = ${String.format("%.3f", designAsvPerS)} mm²/mm")
-            codeNotes.add(String.format("%.1fmm ties @ %.0fmm c/c", selectedDia, selectedSpacing))
+            codeNotes.add(String.format("%.0fmm ties @ %.0fmm c/c", selectedDia, selectedSpacing))
         } else {
             codeNotes.add("Vu (${String.format("%.1f", Vu)} kN) ≤ φVc → Concrete alone sufficient")
         }

@@ -11,6 +11,7 @@ import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.ui.DesignCodeStore
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -20,13 +21,15 @@ import java.io.File
 import javax.inject.Inject
 
 data class SeismicUiState(
-    // Building parameters
-    val totalWeight: String = "50000",            // kN
-    val seismicZone: String = "ZONE_3",           // SeismicZone enum name
-    val soilType: String = "C",                   // SoilType enum name
-    val importanceFactor: String = "1.0",         // I
-    val responseModFactor: String = "5.0",        // R
-    val buildingHeight: String = "30.0",          // m
+    // No input that decides the base shear carries a default. The page refuses the zone, the soil
+    // class, the importance factor and R until the engineer enters them (SeismicRequiredInputs), and
+    // this state follows the same rule so a path wired up later cannot produce a design nobody entered.
+    val totalWeight: String = "",                 // kN
+    val seismicZone: String = "",                 // SeismicZone enum name
+    val soilType: String = "",                    // SoilType enum name
+    val importanceFactor: String = "",            // I
+    val responseModFactor: String = "",           // R
+    val buildingHeight: String = "",              // m
     // Floor data
     val floorWeights: List<Double> = emptyList(), // kN per floor
     val floorHeights: List<Double> = emptyList(), // m per floor from base
@@ -85,85 +88,46 @@ class SeismicViewModel @Inject constructor(
         _uiState.update { it.copy(floorWeights = floorWeights, floorHeights = floorHeights) }
     }
 
-    fun calculate() {
-        val state = _uiState.value
-        val totalWt = state.totalWeight.toDoubleOrNull() ?: return
-        val impFactor = state.importanceFactor.toDoubleOrNull() ?: 1.0
-        val respMod = state.responseModFactor.toDoubleOrNull() ?: 5.0
-        val bldgH = state.buildingHeight.toDoubleOrNull() ?: 0.0
 
-        val zone = try { SeismicZone.valueOf(state.seismicZone) } catch (_: Exception) { SeismicZone.ZONE_3 }
-        val soil = try { SoilType.valueOf(state.soilType) } catch (_: Exception) { SoilType.C }
+    /**
+     * The result the page is showing, handed over by the screen at the end of its calculate().
+     *
+     * The screen computes into its own Compose state and never wrote that result here, so a drawing built from
+     * [uiState] could only ever be empty: the page's missing DXF was a missing wire, not a missing drawing. The
+     * drawing reads this instead, and it is cleared whenever the page has no result to show.
+     */
+    @Volatile
+    private var dxfSheet: com.civileg.app.utils.SeismicSheetData? = null
 
-        InputGuard.positive("totalWeight", totalWt)
-        InputGuard.positive("importanceFactor", impFactor)
-        InputGuard.positive("responseModFactor", respMod)
-        InputGuard.positive("buildingHeight", bldgH)
-
-        viewModelScope.launch {
-            pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
-            _uiState.update { it.copy(isLoading = true) }
-            try {
-                val designer: SeismicDesign = CalculationFactory.getSeismicDesign(
-                    DesignCode.valueOf(state.designCode)
-                )
-
-                // Base shear
-                val baseShearResult = designer.calculateBaseShear(
-                    totalWeight = totalWt,
-                    seismicZone = zone,
-                    soilType = soil,
-                    importanceFactor = impFactor,
-                    responseModificationFactor = respMod,
-                    buildingHeight = bldgH
-                )
-
-                // Response spectrum for multiple periods (0.1s to 2.0s)
-                val spectrum = (1..20).map { i ->
-                    val period = i * 0.1
-                    designer.getResponseSpectrum(
-                        period = period,
-                        dampingRatio = 0.05,
-                        soilType = soil,
-                        importanceFactor = impFactor
-                    )
-                }
-
-                // Force distribution (if floor data provided)
-                val forces = if (state.floorWeights.isNotEmpty() && state.floorHeights.isNotEmpty()) {
-                    designer.distributeSeismicForces(
-                        baseShear = baseShearResult.baseShear,
-                        floorWeights = state.floorWeights,
-                        floorHeights = state.floorHeights,
-                        fundamentalPeriod = baseShearResult.fundamentalPeriod.takeIf { it > 0.0 }
-                    )
-                } else {
-                    emptyList()
-                }
-
-                _uiState.update {
-                    it.copy(
-                        result = baseShearResult,
-                        spectrumValues = spectrum,
-                        forceDistribution = forces,
-                        isLoading = false,
-                        errors = emptyList()
-                    )
-                }
-            } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, errors = listOf(e.message ?: "Error")) }
-            }
-        }
+    /** Called by the screen with the result it is displaying, or null when it has none. */
+    fun setDxfSheet(sheet: com.civileg.app.utils.SeismicSheetData?) {
+        dxfSheet = sheet
     }
 
-    /** No sheet: a base-shear result has no geometry to draw. The old sheet was a 600 x 400 mm rectangle with invented W/H dimensions. */
-    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? = null
+    /**
+     * The drawing for the result on screen: [com.civileg.app.utils.SeismicDxfSheet] over the numbers that result
+     * holds. Null only when the page has no result, which is also when the screen offers no export control.
+     */
+    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? =
+        dxfSheet?.let { com.civileg.app.utils.SeismicDxfSheet.build(it) }
 
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: Context, onComplete: (File?) -> Unit = {}) {
+        val drawing = buildDxfDrawing()
+        if (drawing == null) {
+            // No drawing means no file. Say so instead of returning quietly: a tap that writes nothing and says
+            // nothing is the failure this whole change exists to remove.
+            android.widget.Toast.makeText(
+                context,
+                context.getString(com.civileg.app.R.string.plan2d_dxf_failed),
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            onComplete(null)
+            return
+        }
         com.civileg.app.utils.DxfQuickExport.export(
             context = context,
-            drawing = buildDxfDrawing(),
+            drawing = drawing,
             baseName = "Seismic",
             scope = viewModelScope,
             onComplete = onComplete
@@ -193,8 +157,8 @@ class SeismicViewModel @Inject constructor(
                     "Design Code" to state.designCode
                 )
                 val resultsMap = mapOf(
-                    "Base Shear V" to "${"%.1f".format(res.baseShear)} kN",
-                    "Zone Factor Z" to "${"%.3f".format(res.zoneFactor)}",
+                    "Base Shear Fb" to "${"%.1f".format(res.baseShear)} kN",
+                    "Zone Factor ag" to "${"%.3f".format(res.zoneFactor)}",
                     "Soil Factor S" to "${"%.3f".format(res.soilFactor)}",
                     "Importance Factor I" to "${"%.2f".format(res.importanceFactor)}",
                     "Response Modification R" to "${"%.1f".format(res.responseModification)}",
@@ -220,7 +184,7 @@ class SeismicViewModel @Inject constructor(
                 } catch (_: Exception) { null }
                 pendingDrawingBitmap = null  // consume after use
 
-                val codeName = when (DesignCode.valueOf(state.designCode)) {
+                val codeName = when (runCatching { DesignCode.valueOf(state.designCode) }.getOrDefault(DesignCodeStore.current())) {
                     DesignCode.ECP -> "ECP 201-2012"
                     DesignCode.ACI -> "ASCE 7 / IBC"
                     DesignCode.SBC -> "SBC 301"
@@ -237,7 +201,9 @@ class SeismicViewModel @Inject constructor(
                     isSafe = SeismicExportStatus.isSafe(res),
                     assessmentPending = SeismicExportStatus.assessmentPending(res),
                     drawingBitmap = drawingBitmap,
-                    outputPath = file.absolutePath
+                    outputPath = file.absolutePath,
+                    // No methodology section rather than a canned one: SeismicResult carries no calculation steps.
+                    defaultCalculationSteps = false,
                 ).pdfFile
 
                 kotlinx.coroutines.withContext(Dispatchers.Main) {
@@ -255,13 +221,14 @@ class SeismicViewModel @Inject constructor(
     }
 
     fun reset() {
+        dxfSheet = null
         _uiState.value = SeismicUiState()
     }
 
     fun saveDesign(projectId: Long, name: String) {
         val res = _uiState.value.result ?: return
         viewModelScope.launch {
-            val engineCode = DesignCode.valueOf(_uiState.value.designCode)
+            val engineCode = runCatching { DesignCode.valueOf(_uiState.value.designCode) }.getOrDefault(DesignCodeStore.current())
             repository.saveSeismicDesign(projectId, name, com.civileg.app.domain.calculations.utils.CalculatorEngine.SeismicResult(
                 baseShear = res.baseShear,
                 storyDrift = res.maxStoryDrift,  // mm — equivalent-SDOF drift estimate

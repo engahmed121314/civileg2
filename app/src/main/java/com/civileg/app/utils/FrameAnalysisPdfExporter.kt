@@ -9,6 +9,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import com.civileg.app.R
 import com.civileg.app.domain.entities.*
+import com.civileg.app.domain.frameview.DiagramLabels
+import com.civileg.app.domain.calculations.sbc.SbcCh18MemberLimits
 import com.civileg.app.domain.modeler.FrameSceneView
 import com.civileg.app.domain.modeler.ModelerLayerVisibility
 import com.civileg.app.viewmodel.DiagramType
@@ -73,7 +75,8 @@ object FrameAnalysisPdfExporter {
         settings: FrameAnalysisSettings,
         result: FrameAnalysisResult?,
         slabs: List<SlabPanel> = emptyList(),
-        sceneView: FrameSceneView? = null
+        sceneView: FrameSceneView? = null,
+        concreteResults: List<ConcreteMemberDesignResult> = emptyList()
     ): File {
         val file = File(context.getExternalFilesDir(null) ?: context.cacheDir, "FrameAnalysis_${System.currentTimeMillis()}.pdf")
         try {
@@ -93,7 +96,7 @@ object FrameAnalysisPdfExporter {
             .setMarginBottom(5f))
         fun comboEn(name: String): String {
             val c = settings.loadCombinations.firstOrNull { it.name == name } ?: return name
-            val base = if (c.nameEn.isNotBlank()) c.nameEn else c.name
+            val base = c.displayName(arabic = false)
             return if (c.requiresSpecialCheck) "$base [requires an approved special check]" else base
         }
         document.add(Paragraph("Design Code: ${settings.designCode.version}")
@@ -179,6 +182,58 @@ object FrameAnalysisPdfExporter {
             }
             document.add(slabTable)
         }
+
+        // === SBC 304 Chapter 18 member limits ===
+        // Both scope inputs are printed, because the check is an input and never an inference. A check whose inputs
+        // the page does not hold is its own row saying so - the report never prints a limit it did not compute.
+        val ch18 = SbcCh18MemberLimits.check(
+            nodes = nodes, members = members, designs = concreteResults,
+            isPartOfSfrs = settings.isPartOfSfrs, seismicSystemCode = settings.seismicSystemCode
+        )
+        document.add(styledEnglishParagraph("SBC 304 chapter 18 - special moment frame member limits", arabicBold, 14f, bold = true).setMarginTop(15f))
+        document.add(Paragraph(
+            "Part of the seismic-force-resisting system: ${if (settings.isPartOfSfrs) "yes" else "no"}" +
+                "    Seismic system: ${settings.seismicSystemCode.ifBlank { "none" }}"
+        ).setFontSize(8f))
+        if (!ch18.assessed) {
+            document.add(Paragraph("Chapter 18 is not checked: ${ch18.reason}")
+                .setFontSize(8f)
+                .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(230, 81, 0)))
+        } else {
+            val ch18Table = Table(UnitValue.createPercentArray(floatArrayOf(15f, 13f, 28f, 12f, 12f, 20f))).useAllAvailableWidth()
+            ch18Table.addHeaderCell(Cell().add(Paragraph("Member").setFontSize(8f).setBold()))
+            ch18Table.addHeaderCell(Cell().add(Paragraph("Clause").setFontSize(8f).setBold()))
+            ch18Table.addHeaderCell(Cell().add(Paragraph("Check").setFontSize(8f).setBold()))
+            ch18Table.addHeaderCell(Cell().add(Paragraph("Value").setFontSize(8f).setBold()))
+            ch18Table.addHeaderCell(Cell().add(Paragraph("Limit").setFontSize(8f).setBold()))
+            ch18Table.addHeaderCell(Cell().add(Paragraph("Result").setFontSize(8f).setBold()))
+            for (row in ch18.rows) {
+                ch18Table.addCell(Cell().add(Paragraph(row.memberName).setFontSize(7f)))
+                ch18Table.addCell(Cell().add(Paragraph(row.clause).setFontSize(7f)))
+                ch18Table.addCell(Cell().add(Paragraph(row.item).setFontSize(7f)))
+                ch18Table.addCell(Cell().add(Paragraph("${fmt(row.value)} ${row.unit}").setFontSize(7f)))
+                ch18Table.addCell(Cell().add(Paragraph(
+                    "${if (row.atLeast) ">=" else "<="} ${fmt(row.limit)} ${row.unit}").setFontSize(7f)))
+                ch18Table.addCell(Cell().add(Paragraph(if (row.passes) "satisfied" else "NOT satisfied")
+                    .setFontSize(7f)
+                    .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(
+                        if (row.passes) 46 else 198, if (row.passes) 125 else 40, if (row.passes) 50 else 40))))
+            }
+            for (nf in ch18.notFormed) {
+                ch18Table.addCell(Cell().add(Paragraph(nf.memberName).setFontSize(7f)))
+                ch18Table.addCell(Cell().add(Paragraph("-").setFontSize(7f)))
+                ch18Table.addCell(Cell().add(Paragraph(nf.item).setFontSize(7f)))
+                ch18Table.addCell(Cell().add(Paragraph("-").setFontSize(7f)))
+                ch18Table.addCell(Cell().add(Paragraph("-").setFontSize(7f)))
+                ch18Table.addCell(Cell().add(Paragraph("not formed: ${nf.reason}")
+                    .setFontSize(7f)
+                    .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(230, 81, 0))))
+            }
+            document.add(ch18Table)
+        }
+        document.add(Paragraph("Still not done here: the strong-column/weak-beam ratio (18.7.3.2), joint shear (18.8), " +
+            "confinement and detailing, and the 18.14 consequence of a failed ratio.")
+            .setFontSize(7f).setMarginTop(3f))
 
         // === Results (if solved) ===
         if (result != null && result.hasResults) {
@@ -584,7 +639,7 @@ object FrameAnalysisPdfExporter {
                     val annX = x1 + dx * L * tM + nx * (maxPt.value * dScale).toFloat()
                     val annY = y1 + dy * L * tM + ny * (maxPt.value * dScale).toFloat()
                     smallPaint.color = diagColor
-                    canvas.drawText(String.format("%.1f", abs(maxPt.value)), annX + 4f, annY - 4f, smallPaint)
+                    canvas.drawText(DiagramLabels.peak(maxPt.value, "", 1), annX + 4f, annY - 4f, smallPaint)
                 }
             }
         }

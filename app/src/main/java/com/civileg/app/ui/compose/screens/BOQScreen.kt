@@ -67,7 +67,12 @@ fun BOQScreen(
     onNavigateBack: () -> Unit = {}
 ) {
     var selectedMainTab by remember { mutableIntStateOf(0) }
-    val mainTabs = listOf(stringResource(R.string.boq_title), stringResource(R.string.boq_subtitle))
+    val mainTabs = listOf(
+        stringResource(R.string.boq_title),
+        stringResource(R.string.boq_subtitle),
+        // The takeoff sheet sits beside the estimate, as its own page: the estimate is not replaced by it.
+        stringResource(R.string.takeoff_title)
+    )
     val errorMessage by boqViewModel.errorMessage.observeAsState()
     val isLoading by boqViewModel.isLoading.observeAsState(false)
     val snackbarHostState = remember { SnackbarHostState() }
@@ -154,6 +159,7 @@ fun BOQScreen(
                     }
                 }
                 1 -> SmartEstimatorProContent(boqViewModel)
+                2 -> TakeoffSheetContent(modifier = Modifier.weight(1f))
             }
         }
     }

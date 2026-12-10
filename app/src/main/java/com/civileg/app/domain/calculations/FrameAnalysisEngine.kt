@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.modeler.FrameModelValidator
 import com.civileg.app.domain.modeler.FrameValidationCode
+import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.utils.SteelTables
 import java.util.TreeSet
 import kotlin.math.*
@@ -138,7 +139,7 @@ object FrameAnalysisEngine {
         loadCaseLabelError(nodalLoads, memberLoads)?.let { return FrameAnalysisResult(errorMessage = it) }
 
         // ── C9: مغلف القوى عبر توافيق الأحمال (حل منفصل لكل توفيق) ──
-        val envelopes = computeLoadEnvelopes(
+        val pass = computeLoadEnvelopes(
             nodes, members, effectiveNodalLoads, effectiveMemberLoads, settings, startTimeNs
         )
 
@@ -147,8 +148,10 @@ object FrameAnalysisEngine {
             nodes, members, effectiveNodalLoads, effectiveMemberLoads, settings, startTimeNs
         )
         if (!baseResult.isSolved) return baseResult
-        if (envelopes != null) return baseResult.copy(loadEnvelopes = envelopes)
-        return baseResult
+        return baseResult.copy(
+            loadEnvelopes = pass.envelopes.orEmpty(),
+            combinationSolves = pass.solves
+        )
     }
 
     /**
@@ -789,6 +792,12 @@ object FrameAnalysisEngine {
         )
     }
 
+    /** One pass over the combinations: the envelope each member gets, and each combination's own solve. */
+    private data class EnvelopePass(
+        val envelopes: List<MemberForceEnvelope>?,
+        val solves: List<CombinationSolve>
+    )
+
     private fun computeLoadEnvelopes(
         nodes: List<FrameNode>,
         members: List<FrameMember>,
@@ -796,11 +805,12 @@ object FrameAnalysisEngine {
         memberLoads: List<MemberLoad>,
         settings: FrameAnalysisSettings,
         startTimeNs: Long
-    ): List<MemberForceEnvelope>? {
+    ): EnvelopePass {
         val combos = settings.loadCombinations
-        if (combos.isEmpty()) return null
+        if (combos.isEmpty()) return EnvelopePass(null, emptyList())
 
         val perMember = HashMap<Int, MutableList<DiagramExtremes>>()
+        val solves = mutableListOf<CombinationSolve>()
         for (combo in combos) {
             // صفّ الأحمال حسب التوفيق
             val scaledNodal = nodalLoads.map { nl ->
@@ -819,6 +829,17 @@ object FrameAnalysisEngine {
             val comboSettings = settings.copy(loadCombinations = emptyList())
             val result = solveCore(nodes, members, scaledNodal, scaledMember, comboSettings, startTimeNs)
             if (!result.isSolved) continue
+
+            // The combination's own solve is kept whole, not just its extremes: the page shows and designs each
+            // combination from these numbers, and the envelope below is a summary of them.
+            solves.add(
+                CombinationSolve(
+                    combination = combo.name,
+                    nodeResults = result.nodeResults,
+                    memberEndForces = result.memberEndForces,
+                    memberDiagrams = result.memberDiagrams
+                )
+            )
 
             for (diag in result.memberDiagrams) {
                 if (diag.momentDiagram.isEmpty() || diag.shearDiagram.isEmpty() || diag.axialDiagram.isEmpty()) continue
@@ -841,10 +862,10 @@ object FrameAnalysisEngine {
             }
         }
 
-        if (perMember.isEmpty()) return emptyList()
+        if (perMember.isEmpty()) return EnvelopePass(emptyList(), solves)
 
         // بناء المغلف لكل عضو — التوفيق الحاكم = الأعلى |M|
-        return members.map { m ->
+        return EnvelopePass(members.map { m ->
             val list = perMember[m.id]
             if (list.isNullOrEmpty()) {
                 MemberForceEnvelope(m.id, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, "—")
@@ -865,7 +886,7 @@ object FrameAnalysisEngine {
                     endForceSets = list.flatMap { it.endSets }
                 )
             }
-        }
+        }, solves)
     }
 
     /**
@@ -1518,10 +1539,17 @@ object FrameAnalysisEngine {
             FrameNode(4, 0.0, height, SupportType.Free)
         )
         val concreteSec = ConcreteSectionProps(300.0, 600.0)
+        // A template names its members in the language the page is in when it is used. The name is the modeler's data
+        // once it exists, so this is where the language belongs: writing Arabic into the name made the English page show
+        // Arabic labels for a frame the app created itself.
+        val arabic = LocaleHelper.isArabic()
         val members = listOf(
-            FrameMember(1, 1, 4, FrameMaterialType.Concrete, FrameMemberType.Column, concreteSec, name = "عمود أيسر"),
-            FrameMember(2, 2, 3, FrameMaterialType.Concrete, FrameMemberType.Column, concreteSec, name = "عمود أيمن"),
-            FrameMember(3, 4, 3, FrameMaterialType.Concrete, FrameMemberType.Beam, ConcreteSectionProps(250.0, 500.0), name = "كمر سقف")
+            FrameMember(1, 1, 4, FrameMaterialType.Concrete, FrameMemberType.Column, concreteSec,
+                name = if (arabic) "عمود أيسر" else "Left column"),
+            FrameMember(2, 2, 3, FrameMaterialType.Concrete, FrameMemberType.Column, concreteSec,
+                name = if (arabic) "عمود أيمن" else "Right column"),
+            FrameMember(3, 4, 3, FrameMaterialType.Concrete, FrameMemberType.Beam, ConcreteSectionProps(250.0, 500.0),
+                name = if (arabic) "كمر سقف" else "Roof beam")
         )
         val loads = listOf(
             MemberLoad(3, MemberLoadType.UDL, udl, loadCase = "DL")
@@ -1576,7 +1604,7 @@ object FrameAnalysisEngine {
                 members.add(FrameMember(
                     memberId++, lowerNode, upperNode,
                     FrameMaterialType.Concrete, FrameMemberType.Column, colSec,
-                    name = "عمود $i طابق ${s + 1}"
+                    name = if (LocaleHelper.isArabic()) "عمود $i طابق ${s + 1}" else "Column $i, storey ${s + 1}"
                 ))
             }
         }
@@ -1589,7 +1617,7 @@ object FrameAnalysisEngine {
                 members.add(FrameMember(
                     memberId++, leftNode, rightNode,
                     FrameMaterialType.Concrete, FrameMemberType.Beam, beamSec,
-                    name = "كمر $i طابق ${s + 1}"
+                    name = if (LocaleHelper.isArabic()) "كمر $i طابق ${s + 1}" else "Beam $i, storey ${s + 1}"
                 ))
             }
         }

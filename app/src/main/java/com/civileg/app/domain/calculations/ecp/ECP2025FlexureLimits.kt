@@ -29,6 +29,12 @@ object ECP2025FlexureLimits {
         Row(700.0, 0.33, 0.155, 1.96e-4)
     )
 
+    /**
+     * The seven steel grades Table 4-1 is printed for, in printed order. A page that asks the engineer to choose a
+     * grade reads this list rather than carrying its own copy, so the choices cannot drift from the table.
+     */
+    val PRINTED_GRADES: List<Double> = TABLE_4_1.map { it.fy }
+
     /** The row of the next higher tabulated grade; a grade above 700 takes the 700 row. */
     private fun rowFor(fy: Double): Row = TABLE_4_1.firstOrNull { fy <= it.fy } ?: TABLE_4_1.last()
 
@@ -43,6 +49,37 @@ object ECP2025FlexureLimits {
 
     /** Printed mu_max of Table 4-1 (Eq 4-5), as a steel ratio: mu_max = (printed coefficient) x fcu. */
     fun muMax(fcu: Double, fy: Double): Double = rowFor(fy).muMaxPerFcu * fcu
+
+    // ---- Table 4-2: the limits that govern whenever moments are redistributed ----
+
+    /**
+     * One printed row of Table 4-2: the same three columns as Table 4-1, for sections whose moments are
+     * redistributed by 10%. Every Rmax in this table is below the Table 4-1 row of the same grade, and its
+     * mu_max is a smaller coefficient on fcu, so Table 4-2 is never the looser of the two.
+     */
+    private data class Row42(val fy: Double, val cMaxOverD: Double, val rMax: Double, val muMaxPerFcu: Double)
+
+    private val TABLE_4_2 = listOf(
+        Row42(240.0, 0.40, 0.180, 6.85e-4),
+        Row42(350.0, 0.35, 0.161, 4.11e-4),
+        Row42(400.0, 0.32, 0.150, 3.29e-4),
+        Row42(420.0, 0.31, 0.146, 3.03e-4),
+        Row42(500.0, 0.29, 0.137, 2.38e-4),
+        Row42(600.0, 0.27, 0.128, 1.83e-4),
+        Row42(700.0, 0.25, 0.120, 1.46e-4)
+    )
+
+    /** The Table 4-2 row of the next higher tabulated grade, on the same convention as Table 4-1. */
+    private fun row42For(fy: Double): Row42 = TABLE_4_2.firstOrNull { fy <= it.fy } ?: TABLE_4_2.last()
+
+    /** Printed c_max/d of Table 4-2. */
+    fun cMaxOverDRedistributed(fy: Double): Double = row42For(fy).cMaxOverD
+
+    /** Printed Rmax of Table 4-2: the cap on a section designed on a redistributed moment (Eq 4-4). */
+    fun rMaxRedistributed(fy: Double): Double = row42For(fy).rMax
+
+    /** Printed mu_max of Table 4-2 as a steel ratio: (printed coefficient) x fcu (Eq 4-5). */
+    fun muMaxRedistributed(fcu: Double, fy: Double): Double = row42For(fy).muMaxPerFcu * fcu
 
     // ---- Cross-check only. The two columns rebuilt from c_max/d and the 0.8 c block. Not used for design. ----
 

@@ -206,7 +206,6 @@ class SBCShearWall : ShearWallDesign {
             flexuralOk = flexOk, momentCapacity = phiMn, axialCapacity = phiPn,
             compressionDepth = a, neutralAxisDepth = c, verticalReinforcement = vertRebar,
             boundaryElementType = BoundaryElementType.NONE, boundaryElementReinforcement = null,
-            shearOk = sbcShear?.check?.isSafe ?: false,
             shearCapacity = Double.NaN,
             concreteShearCapacity = Double.NaN, steelShearCapacity = Double.NaN,
             horizontalReinforcement = horzRebar,
@@ -351,7 +350,7 @@ class SBCShearWall : ShearWallDesign {
 
     /**
      * In-plane wall shear, SBC 304-CR-18. The entered strength is used as f'c (SBC 304 is cylinder based and gives
-     * no cube conversion); normal weight concrete, lambda = 1; fyt = fyv (no gamma_s in SBC 304); d = 0.8 lw (11.5.4.2);
+     * no cube conversion); normal weight concrete, lambda = 1; fyt = fyv capped at 420 MPa (22.5.3.3 with Table 20.2.2.4a, printed 174 and 162), no gamma_s in SBC 304; d = 0.8 lw (11.5.4.2);
      * phi = 0.75 (Table 21.2.1 b); h = wall thickness; Av = both curtains per spacing.
      *  ORDINARY: 11.5.4: Vn = Vc + Vs (11.5.4.4), Vc = 0.17 lambda sqrt(f'c) h d, compression (11.5.4.5, Table 11.5.4.6 a),
      *   Vs = Av fyt d / s (11.5.4.8), Vn <= 0.83 sqrt(f'c) h d (11.5.4.3), rho_t >= 0.0025 (11.6.2 b), s <= min(lw/5, 3h, 450) (11.7.3.1).
@@ -377,7 +376,10 @@ class SBCShearWall : ShearWallDesign {
         val alphaC = when { r <= 1.5 -> 0.25; r >= 2.0 -> 0.17; else -> 0.25 + (0.17 - 0.25) * (r - 1.5) / 0.5 }
         val vc = 0.17 * rootFc * h * d / 1000.0
         val capVn = if (ordinary) 0.83 * rootFc * h * d / 1000.0 else 0.66 * rootFc * acv / 1000.0
-        val fyt = input.fyv
+        // Capped at 420 MPa: SBC 304-CR-18 22.5.3.3 sends the fy and fyt used to calculate Vs to
+        // 20.2.2.4, and Table 20.2.2.4a permits 420 MPa for stirrups, ties and hoops in deformed
+        // bars. The flexural steel of the wall keeps the entered fy.
+        val fyt = minOf(input.fyv, 420.0)
         val minRatio = 0.0025
         // Required total horizontal steel ratio (Av/(h s)) so that phi Vn >= Vu with phi = 0.75
         val needVn = vu / PHI_SHEAR
@@ -553,7 +555,10 @@ class SBCShearWall : ShearWallDesign {
         val VcFactored = PHI_SHEAR * Vc
         val VsRequired = max(0.0, Vu - VcFactored)
         // SBC 304 لا يستخدم معاملات تخفيض للمواد (γc/γs)؛ معامل المقاومة φ وحده (جدول 21.2.1)
-        val fyvDesign = fyv
+        // Shear steel yield strength capped at 420 MPa: SBC 304-CR-18 22.5.3.3 sends the fy
+        // and fyt used to calculate Vs to 20.2.2.4, and Table 20.2.2.4a permits 420 MPa for
+        // stirrups, ties and hoops in deformed bars.
+        val fyvDesign = minOf(fyv, 420.0)
 
         // Select horizontal reinforcement
         val minAsvPerS = RHO_H_MIN * bw
@@ -916,7 +921,9 @@ class SBCShearWall : ShearWallDesign {
         val Lw = input.wallLength
         val bw = input.wallThickness
         val fyv = input.fyv
-        val fyvDesign = fyv  // no gamma_s in SBC 304 (Table 21.2.1)
+        // Horizontal (shear) steel yield strength capped at 420 MPa: SBC 304-CR-18 22.5.3.3
+        // and Table 20.2.2.4a, 420 MPa for stirrups, ties and hoops in deformed bars.
+        val fyvDesign = minOf(fyv, 420.0)  // no gamma_s in SBC 304 (Table 21.2.1)
         val Vu = input.shearForce
 
         // Vs required against factored Vc
@@ -932,19 +939,31 @@ class SBCShearWall : ShearWallDesign {
         val reqAreaPerMeter = designAsvPerS * 1000.0
 
         val maxSpacing = minOf(Lw / 5.0, 3 * bw, 450.0)
+        val minSpacing = 75.0  // buildability floor, not an achieved spacing
 
-        var selDia = 10.0
-        var selSpacing = 200.0
-        var selCount = 5
-
+        // A diameter provides designAsvPerS at asBar / designAsvPerS mm. When that falls below the floor the
+        // bar cannot provide the ratio at a spacing anyone can build, so the loop moves to the next diameter.
+        // The previous version coerced the required spacing up to the floor and then tested the coerced value
+        // against the floor, so that test could not fail: it always took the first bar, 8 mm at 75 mm, and
+        // reported 670 mm2/m against the 750 this function had just computed as its own minimum.
+        var selDia = SMALL_BAR_DIAMETERS.last()
+        var selSpacing = minSpacing
+        var met = false
         for (dia in SMALL_BAR_DIAMETERS) {
-            val barArea = PI * dia * dia / 4
-            val spacing = (barArea / designAsvPerS).coerceIn(75.0, maxSpacing)
-            val barsPerMeter = (1000.0 / spacing).toInt().coerceAtLeast(2)
-            if (spacing >= 75.0 && spacing <= maxSpacing) {
-                selDia = dia; selSpacing = spacing; selCount = barsPerMeter; break
-            }
+            val required = PI * dia * dia / 4 / designAsvPerS
+            if (required < minSpacing) continue
+            selDia = dia
+            selSpacing = minOf(required, maxSpacing)
+            met = true
+            break
         }
+        // No diameter meets the ratio at the floor: the largest bar at the floor is the most steel a buildable
+        // wall takes, and the ratio returned below reports the shortfall instead of hiding it behind the floor.
+        if (!met) {
+            selDia = SMALL_BAR_DIAMETERS.last()
+            selSpacing = minSpacing
+        }
+        val selCount = (1000.0 / selSpacing).toInt().coerceAtLeast(2)
 
         val provAreaPerMeter = PI * selDia * selDia / 4 * 1000.0 / selSpacing
 

@@ -10,6 +10,8 @@ import com.civileg.app.domain.calculations.base.WaffleSlabDesign.SolidHeadDesign
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.PunchingShearCheck
 import com.civileg.app.domain.RebarResult
 import com.civileg.app.domain.SafetyCheckItem
+import com.civileg.app.domain.entities.CodeProvisions
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.ShearReinforcementResult
@@ -172,6 +174,8 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
     }
 
     private fun getFactoredLoad(deadLoad: Double, liveLoad: Double): Double {
-        return 1.4 * deadLoad + 1.6 * liveLoad
+        // ECP 203 3-2-1-1 Eq [3-1], read from CodeProvisions, the one object that holds the pair.
+        val gravity = CodeProvisions.forCode(DesignCode.ECP)
+        return gravity.loadFactorDead * deadLoad + gravity.loadFactorLive * liveLoad
     }
 }

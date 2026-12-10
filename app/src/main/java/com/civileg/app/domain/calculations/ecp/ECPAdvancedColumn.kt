@@ -76,6 +76,7 @@ class ECPAdvancedColumn : ColumnDesign {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
+        if (fy > EcpColumnRules.COLUMN_FY_LIMIT_MPA + 1e-9) throw IllegalArgumentException(EcpColumnRules.columnFyAboveLimit(fy))
         InputGuard.positive("unsupportedLength", unsupportedLength)
         InputGuard.nonNegative("axialLoad", axialLoad)
         InputGuard.notNull("columnType", columnType)
@@ -445,7 +446,7 @@ class ECPAdvancedColumn : ColumnDesign {
         return analyzer.analyze(result.astRequired, result.numberOfBars * height, inventory, DesignCode.ECP, height)
     }
     
-    // Biaxial bending, ECP 203-2025 Eq 6-47 (Table 6-12-c): (Mux/Mux0)^a + (Muy/Muy0)^a <= 1.
+    // Biaxial bending, ECP 203-2025 Eq 6-47 (Table 6-12-ج): (Mux/Mux0)^a + (Muy/Muy0)^a <= 1.
     // Mux0 and Muy0 are the uniaxial capacities of the section WITH THE STEEL PROVIDED at the actual Pu, taken from the
     // P-M interaction of ECPColumn; a = alpha_n(Pu/Po) with Po the axial capacity of the same section and steel.
     internal fun checkBiaxialAtActualSteel(type: ColumnType, Pu: Double, Mx: Double, My: Double, fcu: Double, fy: Double, astProvided: Double): BiaxialCheckResult {
@@ -468,7 +469,7 @@ class ECPAdvancedColumn : ColumnDesign {
         return BiaxialCheckResult(
             abs(Mx), abs(My), factor,
             factor <= 1.0,
-            String.format("ECP 203-2025 Eq 6-47 with Table 6-12-c, alpha=%.2f, Mux0 %.1f, Muy0 %.1f kN.m at Pu %.0f kN, steel provided %.0f mm2; Eq 3-16-a/b gamma_c %.3f / %.3f, gamma_s %.3f / %.3f (x / y axis)", alpha, mx0, my0, Pu, astProvided, fx.gammaC, fy2.gammaC, fx.gammaS, fy2.gammaS)
+            String.format("ECP 203-2025 Eq 6-47 with Table 6-12-ج, alpha=%.2f, Mux0 %.1f, Muy0 %.1f kN.m at Pu %.0f kN, steel provided %.0f mm2; Eq 3-16-a/b gamma_c %.3f / %.3f, gamma_s %.3f / %.3f (x / y axis)", alpha, mx0, my0, Pu, astProvided, fx.gammaC, fy2.gammaC, fx.gammaS, fy2.gammaS)
         )
     }
 
@@ -756,14 +757,15 @@ class ECPAdvancedColumn : ColumnDesign {
     }
 
     // ──────────────────────────────────────────────────────────────────────────────
-    // 3) تصميم عمود حلزوني (Spiral Column)  —  ECP 203 البند 4-2-6
+    // 3) تصميم عمود حلزوني (Spiral Column)  —  ECP 203 4-1-2-4 (columns), Eqs 4-12-b and 4-12-c
     //    Spiral Reinforcement Design for Circular Columns
     // ──────────────────────────────────────────────────────────────────────────────
 
     /**
-     * تصميم عمود دائري حلزوني حسب الكود المصري ECP 203 البند 4-2-6
+     * تصميم عمود دائري حلزوني حسب الكود المصري ECP 203 4-1-2-4، بالمعادلتين 4-12-ب و4-12-ج
      *
-     * يستخدم معامل φ = 0.75 بدلاً من 0.65 للأعمدة العادية
+     * لا تحمل المعادلة أي معامل تخفيض للمقاومة: Pu هي الأصغر من 4-12-ب و4-12-ج،
+     * والتخفيضات الوحيدة هي معاملات المواد داخل 0.35/0.40 fcu و0.67/0.76 fy.
      *
      * @param fcu مقاومة الخرسانة (MPa)
      * @param fy  إجهاد خضوع الحديد (MPa)
@@ -774,6 +776,8 @@ class ECPAdvancedColumn : ColumnDesign {
      * @param endConditions ظروف التثبيت
      * @param inventory مخزون الحديد (اختياري)
      * @param loadCombination مجموعة التحميل
+     * @param spiralBarDiameterMm قطر سيخ الحلزون Asp (mm)
+     * @param spiralPitchMm تباعد الحلزون p (mm) — 0 يعني التباعد الناتج من نسبة التسليح
      * @return AdvancedColumnResult مع ملاحظات الحلزون
      */
     fun designSpiralColumn(
@@ -785,7 +789,9 @@ class ECPAdvancedColumn : ColumnDesign {
         unsupportedLength: Double,      // m
         endConditions: ColumnEndConditions,
         inventory: RebarInventory?,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        spiralBarDiameterMm: Double = 8.0,   // Asp, the spiral bar
+        spiralPitchMm: Double = 0.0          // p; 4-7-4 holds it to 30..80 mm. 0 = the pitch the steel requirement gives
     ): AdvancedColumnResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -797,14 +803,14 @@ class ECPAdvancedColumn : ColumnDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        // معامل أمان للأعمدة الحلزونية: α_spiral = 0.85 (ECP 203 — sole reduction, no separate φ)
-        val ALPHA_SPIRAL = 0.85
-        codeNotes.add("ECP 203 البند 4-2-6: عمود حلزوني (Spiral Column)")
-        codeNotes.add(String.format("معامل التخفيض α_spiral = %.2f (بدل 0.80 للأعمدة العادية)", ALPHA_SPIRAL))
+        // ECP 203 4-1-2-4 with Eqs 4-12-b and 4-12-c: the axial strength of a spiral column is
+        // the LESSER of the two, and neither equation carries a strength-reduction factor. The only reductions are the
+        // material ones already inside the coefficients: 0.35 / 0.40 fcu and 0.67 / 0.76 fy.
+        codeNotes.add("ECP 203 4-1-2-4 with Eq 4-12-b and Eq 4-12-c: spiral column")
 
         val Ag = PI * diameter * diameter / 4.0
         val cover = COVER
-        val dSpiral = 8.0  // قطر الحلزون الافتراضي (mm)
+        val dSpiral = spiralBarDiameterMm  // Asp: the spiral bar, an input rather than a constant
         val coreDiameter = diameter - 2.0 * cover
         val Ac = PI * coreDiameter * coreDiameter / 4.0  // مساحة اللب
 
@@ -843,6 +849,19 @@ class ECPAdvancedColumn : ColumnDesign {
 
         val sProvided = sRequired.coerceIn(25.0, sMax)
 
+        // 4-12-d: v_sp = pi Asp Dk / p, the spiral's steel volume per unit length of column. 4-7-4 holds the pitch
+        // between 30 and 80 mm, so a pitch given or derived outside that range is brought into it and the note says so.
+        val pitchRaw = if (spiralPitchMm > 0.0) spiralPitchMm else sProvided
+        val pitchProvided = pitchRaw.coerceIn(30.0, 80.0)
+        if (abs(pitchRaw - pitchProvided) > 1e-9) {
+            codeNotes.add(String.format("Pitch %.0f mm is outside the 30 to 80 mm of 4-7-4: taken as %.0f mm", pitchRaw, pitchProvided))
+        }
+        if (pitchProvided > sRequired) {
+            warnings.add(String.format("Spiral pitch %.0f mm is coarser than the %.0f mm the required spiral ratio gives; Eq 4-12-b is evaluated at %.0f mm",
+                pitchProvided, sRequired, pitchProvided))
+        }
+        val vSp = PI * asSpiral * coreDiameter / pitchProvided   // mm3 of spiral steel per mm of column
+
         codeNotes.add(String.format("المساحة الكلية Ag = %.0f mm², مساحة اللب Ac = %.0f mm²", Ag, Ac))
         codeNotes.add(String.format("نسبة التسليح الحلزوني المطلوبة ρs = %.4f", rhoSRequired))
         codeNotes.add(String.format("قطر الحلزون = %.0f mm, التباعد = %.0f mm (أقصى = %.0f mm)", dSpiral, sProvided, sMax))
@@ -868,15 +887,31 @@ class ECPAdvancedColumn : ColumnDesign {
             warnings.add(String.format("⚠️ عمود حلزوني نحيف! λ = %.1f > %.0f — يجب مراعاة تأثيرات الدرجة الثانية", slendernessRatio, EcpColumnRules.shortLimitLambdaD(true)))
         }
 
-        // ── Axial capacity with spiral φ ──
-        val axialCapacity = calculateAxialCapacityWithPhi(fcu, fy, Ag, reinforcementResult.astProvided, ALPHA_SPIRAL)
+        // ── Axial strength: the lesser of Eqs 4-12-b and 4-12-c, at the printed coefficients ──
+        // 4-12-b: Pu = 0.35 fcu (Ak - Asc) + 0.67 fy Asc + 1.38 fyp v_sp
+        // 4-12-c: Pu = 0.40 fcu (Ac - Asc) + 0.76 fy Asc
+        // fy and fyp are both capped at 420 N/mm2 in the clause. Neither equation carries a strength-reduction factor.
+        val asc = reinforcementResult.astProvided
+        val fyCap = min(fy, 420.0)
+        val puEqB = 0.35 * fcu * (Ac - asc) + 0.67 * fyCap * asc + 1.38 * fyCap * vSp   // N
+        val puEqC = 0.40 * fcu * (Ac - asc) + 0.76 * fyCap * asc                        // N
+        val governsB = puEqB <= puEqC
+        val axialCapacity = min(puEqB, puEqC) / 1000.0                                   // kN
 
         // ── Moment capacity (approximate for circular) ──
         val dEff = diameter - cover - STIRRUP_DIA
         val muCap = reinforcementResult.astProvided * (fy / GAMMA_S) * 0.8 * dEff / 1e6
 
-        codeNotes.add(String.format("القدرة المحورية (مع α=%.2f) = %.1f kN", ALPHA_SPIRAL, axialCapacity))
-        codeNotes.add(String.format("تباعد الكانات الحلزونية s = %.0f mm", sProvided))
+        codeNotes.add(String.format("Eq 4-12-b = %.1f kN, Eq 4-12-c = %.1f kN: %s governs",
+            puEqB / 1000.0, puEqC / 1000.0, if (governsB) "Eq 4-12-b" else "Eq 4-12-c"))
+        codeNotes.add(String.format("v_sp = pi Asp Dk / p = %.1f mm2 at Asp %.1f mm2, Dk %.0f mm, p %.0f mm",
+            vSp, asSpiral, coreDiameter, pitchProvided))
+        codeNotes.add(String.format("Pu applied = %.1f kN against an axial strength of %.1f kN", axialLoad, axialCapacity))
+        codeNotes.add("No biaxial check was performed for this circular section: this path checks one axis at a time " +
+            "and performs no load-contour, Bresler or interaction check for two moments acting together.")
+        if (axialCapacity < axialLoad) {
+            warnings.add(String.format("Axial strength %.1f kN is below the applied %.1f kN", axialCapacity, axialLoad))
+        }
 
         val inventoryAnalysis = inventory?.let { inv ->
             analyzeInventory(reinforcementResult, unsupportedLength, inv)
@@ -892,29 +927,14 @@ class ECPAdvancedColumn : ColumnDesign {
             effectiveLength = effectiveLength,
             reinforcementResult = reinforcementResult,
             inventoryAnalysis = inventoryAnalysis,
-            biaxialCheck = null,  // circular columns don't have biaxial bending
+            biaxialCheck = null,
             punchingCheck = null,
             warnings = warnings,
             codeNotes = codeNotes,
             steelWeightPerMeter = reinforcementResult.astProvided * 7850.0 / 1e6 +
-                                   (4.0 * asSpiral * PI * coreDiameter / max(sProvided, 1.0)) * 7850.0 / 1e6,
+                                   (4.0 * asSpiral * PI * coreDiameter / max(pitchProvided, 1.0)) * 7850.0 / 1e6,
             concreteVolumePerMeter = Ag / 1e6
         )
-    }
-
-    /**
-     * حساب القدرة المحورية مع معامل تخفيض مخصص
-     * Axial capacity with a custom reduction factor (α=0.80 tied, α=0.85 spiral)
-     * The factor is the SOLE reduction — material safety factors (γc, γs) are already inside.
-     */
-    private fun calculateAxialCapacityWithPhi(
-        fcu: Double, fy: Double, Ag: Double, Ast: Double, phi: Double
-    ): Double {
-        val ast = Ast.coerceAtMost(Ag * 0.08)
-        val concreteStress = 0.67 * fcu / GAMMA_C
-        val steelStress = fy / GAMMA_S
-        val nominalCapacity = concreteStress * (Ag - ast) + steelStress * ast
-        return phi * nominalCapacity / 1000.0  // kN  (phi is the sole reduction: 0.80 or 0.85 spiral)
     }
 
     // ──────────────────────────────────────────────────────────────────────────────
@@ -1048,7 +1068,7 @@ class ECPAdvancedColumn : ColumnDesign {
 
     /**
      * فحص الانحناء الثنائي المحسّن بطريقة Bresler وطريقة Load Contour
-     * Enhanced biaxial bending check per ECP 203 Section 4-2-6
+     * Enhanced biaxial bending check per ECP 203 6-4-6 (biaxially loaded columns)
      *
      * @param type نوع العمود
      * @param Pu الحمل المحوري (kN)
@@ -1123,7 +1143,7 @@ class ECPAdvancedColumn : ColumnDesign {
         // (Mux/Mnx)^α + (Muy/Mny)^α ≤ 1
         // α = 1.0 for Pu ≈ 0, α → 2.0 for Pu → P平衡
         // Accurate α based on Pu/Po ratio
-        // ECP 203-2025 Table 6-12-c: alpha_n from the table, replaces the Hsu fit
+        // ECP 203-2025 Table 6-12-ج: alpha_n from the table, replaces the Hsu fit
         val alphaEffective = EcpColumnRules.alphaN(if (Po > 0) Pu / Po else 0.0)
 
         val contourFactor = if (Mnx > 0 && Mny > 0) {

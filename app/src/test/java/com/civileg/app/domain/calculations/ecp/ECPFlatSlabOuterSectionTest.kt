@@ -168,4 +168,21 @@ class ECPFlatSlabOuterSectionTest {
         assertTrue("studs ${r.punchingReinforcement!!.bars}", r.punchingReinforcement!!.bars > 0)
         assertTrue("the outer section is named on the row", r.codeNotes.any { it.contains("4-2-2-3") })
     }
+
+    @Test
+    fun `the quarter-span cap binds on a short panel and the numbers it prints are the ones checked`() {
+        // 1640 x 1600 panel, 400 column, s = 105, the two-row minimum: 200 + 2 x 105 = 410 mm from the column axis
+        // against a cap of 1600/4 = 400, so the extent is past the cap and the design is refused, not trimmed.
+        val short = engine.studZoneQuarterSpan(2, 105.0, 400.0, 400.0, 1640.0, 1600.0)
+        assertTrue(short.pastCap)
+        assertEquals(410.0, short.neededMm, 1e-9)
+        assertEquals(400.0, short.capMm, 1e-9)
+        assertEquals(1600.0, short.shortSpanMm, 1e-9)
+        // The DXF panel: the floor's eight rows reach 1040 mm from the axis against a cap of 6000/4 = 1500, so on
+        // that panel the cap is dead and the floor is what sized the zone.
+        val dxf = engine.studZoneQuarterSpan(8, 105.0, 400.0, 400.0, 8000.0, 6000.0)
+        assertTrue(!dxf.pastCap)
+        assertEquals(1040.0, dxf.neededMm, 1e-9)
+        assertEquals(1500.0, dxf.capMm, 1e-9)
+    }
 }

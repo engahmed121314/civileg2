@@ -3585,14 +3585,17 @@ object PdfDrawingGenerator {
         stirrupDia: Double = 0.0,
         stirrupLegs: Int = 0,
         stirrupSpacing: Double = 0.0,
+        /** Opening trim bars the engine reports (diameter, count per side); 0 means none were reported. */
+        trimBarDia: Double = 0.0,
+        trimBarCount: Int = 0,
         vMeshDia: Double = 0.0,
         vMeshSpacing: Double = 0.0,
         hMeshDia: Double = 0.0,
         hMeshSpacing: Double = 0.0,
         spanToDepth: Double = 0.0,
         codeLabel: String = "ECP 203-2025",
-        /** Strength label for the schedule: "f'cu" on ECP, "f'c" on ACI/SBC. */
-        fcLabel: String = "f'cu"
+        /** Strength label for the schedule: "fcu" on ECP (cube, no prime), "f'c" on ACI/SBC (cylinder). */
+        fcLabel: String = "fcu"
     ): Bitmap {
         val W = 800; val H = 800
         val (bitmap, canvas) = createCanvas(W, H)
@@ -3647,6 +3650,29 @@ object PdfDrawingGenerator {
             canvas.drawLine(oL, barY, oL + oW, barY, rebarP)
         }
 
+        // Opening trim bars: the engine's count and diameter, one closed line per bar around the opening, with
+        // the corner anchorage legs drawn to a graphic size (no dimension is claimed on the sheet).
+        if (trimBarCount > 0 && trimBarDia > 0.0) {
+            val trimP = createPaint(REBAR_BLUE, 2f)
+            val barPx = (trimBarDia * sc).toFloat().coerceAtLeast(1.5f)
+            val cvT = (cover * sc).toFloat()
+            for (i in 0 until trimBarCount) {
+                val inset = cvT + barPx * (i + 0.5f)
+                canvas.drawRect(oL - inset, oT - inset, oL + oW + inset, oT + oH + inset, trimP)
+            }
+            val hook = barPx * 4f
+            val ci = cvT + barPx * 0.5f
+            for (sx in listOf(-1f, 1f)) {
+                for (sy in listOf(-1f, 1f)) {
+                    val cx = if (sx < 0f) oL - ci else oL + oW + ci
+                    val cy = if (sy < 0f) oT - ci else oT + oH + ci
+                    canvas.drawLine(cx, cy, cx + sx * hook, cy, trimP)
+                    canvas.drawLine(cx, cy, cx, cy + sy * hook, trimP)
+                }
+            }
+            canvas.drawText("${trimBarCount}T${trimBarDia.toInt()} trim", oL + 6f, oT + oH * 0.72f, trimP)
+        }
+
         // Dimensions: two rows below the wall (offset, then overall length); sizes inside/right so nothing overprints
         if (oL - wL > 60f) canvas.drawHDim(wL, oL, wT + wH, "${offset.toInt()}", 18f)
         canvas.drawHDim(wL, wL + wW, wT + wH, "L = ${wallLength.toInt()} mm", 70f)
@@ -3690,6 +3716,7 @@ object PdfDrawingGenerator {
         if (spanToDepth > 0.0) row("L/d = ${"%.2f".format(spanToDepth)}")
         if (lintelBarCount > 0) row("Lintel bottom: ${lintelBarCount}T${lintelBarDia.toInt()}")
         if (stirrupDia > 0.0 && stirrupSpacing > 0.0) row("Stirrups: T${stirrupDia.toInt()} x $stirrupLegs legs @ ${stirrupSpacing.toInt()}")
+        if (trimBarCount > 0) row("Opening trim: ${trimBarCount}T${trimBarDia.toInt()} each side")
         if (vMeshDia > 0.0) row("Wall vertical: T${vMeshDia.toInt()} @ ${vMeshSpacing.toInt()} each face")
         if (hMeshDia > 0.0) row("Wall horizontal: T${hMeshDia.toInt()} @ ${hMeshSpacing.toInt()} each face")
 
@@ -3705,8 +3732,7 @@ object PdfDrawingGenerator {
         width: Double,
         depth: Double,
         qzMax: Double,
-        baseShear: Double,
-        buildingShape: String
+        baseShear: Double
     ): Bitmap {
         val W = 800; val H = 800
         val (bitmap, canvas) = createCanvas(W, H)

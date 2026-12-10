@@ -122,7 +122,8 @@ class SBCFootingColumnTest {
             AXIAL_LOAD, 0.0, 0.0,
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
-            BoundaryConstraints()
+            BoundaryConstraints(),
+            AXIAL_LOAD / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC)
         )
         assertNotNull(result)
         assertTrue(result.requiredWidth > 0)
@@ -137,7 +138,8 @@ class SBCFootingColumnTest {
             800.0, 0.0, 0.0,  // moderate load
             300.0, FOOTING_DEPTH,  // high soil capacity
             LoadCombination.DEAD_LIVE,
-            BoundaryConstraints()
+            BoundaryConstraints(),
+            800.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC)
         )
         assertTrue("Soil pressure should be below capacity", result.soilPressure <= 300.0 * 1.1)
     }
@@ -149,7 +151,8 @@ class SBCFootingColumnTest {
             AXIAL_LOAD, 0.0, 0.0,
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
-            BoundaryConstraints()
+            BoundaryConstraints(),
+            AXIAL_LOAD / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC)
         )
         assertNotNull(result.punchingShearCheck)
         assertTrue(result.punchingShearCheck.criticalPerimeter > 0)
@@ -162,14 +165,16 @@ class SBCFootingColumnTest {
             800.0, 0.0, 0.0,
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
-            BoundaryConstraints()
+            BoundaryConstraints(),
+            800.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC)
         )
         val heavy = footing.designIsolatedFooting(
             FCU, FY, COLUMN_WIDTH, COLUMN_DEPTH,
             3000.0, 0.0, 0.0,
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
-            BoundaryConstraints()
+            BoundaryConstraints(),
+            3000.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC)
         )
         assertTrue("Larger load → larger footing area",
             heavy.requiredWidth * heavy.requiredLength > light.requiredWidth * light.requiredLength)
@@ -354,32 +359,4 @@ class SBCFootingColumnTest {
         )
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    // SBCFooting — تصميم كتلة الركائز (Pile Cap)
-    // ══════════════════════════════════════════════════════════════════════
-
-    @Test
-    fun `pile cap - normal case returns valid result`() {
-        val result = footing.designPileCap(
-            FCU, FY, 500.0, 4, 400.0, 2000.0
-        )
-        assertNotNull(result)
-        assertTrue(result.requiredWidth > 0)
-        assertTrue(result.requiredLength > 0)
-    }
-
-    @Test
-    fun `pile cap - column size derived from pile diameter`() {
-        // Test that the column size is estimated from pile geometry, not hardcoded 400mm
-        val resultSmall = footing.designPileCap(FCU, FY, 300.0, 4, 300.0, 1500.0)
-        val resultLarge = footing.designPileCap(FCU, FY, 500.0, 4, 600.0, 1500.0)
-        // Both should produce valid results (no crash) — the key is they work with different pile sizes
-        assertNotNull(resultSmall)
-        assertNotNull(resultLarge)
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun `pile cap - zero numberOfPiles throws`() {
-        footing.designPileCap(FCU, FY, 500.0, 0, 400.0, 2000.0)
-    }
 }

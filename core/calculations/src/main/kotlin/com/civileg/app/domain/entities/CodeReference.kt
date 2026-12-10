@@ -34,8 +34,8 @@ object CodeReference {
         const val FOOTING_REINFORCEMENT = "ECP 203: Section 7-4 (clause not verified)"
         
         // الزلازل
-        const val SEISMIC_BASE_SHEAR = "ECP 201-2012: Fb = Sd(T1) x lambda x W/g (Eq. 8-13; zones Table 8-1, soil Table 8-3, lambda rule) - via ECP 201-2012"
-        const val SEISMIC_RESPONSE_SPECTRUM = "ECP 201-2012: design spectrum Sd(T), Type (1) (Tables 8-1/8-3, Eq. 8-13) - via ECP 201-2012"
+        const val SEISMIC_BASE_SHEAR = "ECP 201: Fb = Sd(T1) x lambda x W/g (Eq. 8-16; zone Table 8-2-a, soil Table 8-3, lambda rule) - via ECP 201"
+        const val SEISMIC_RESPONSE_SPECTRUM = "ECP 201: design spectrum Sd(T), Type (1) (Table 8-2-a, Table 8-3; 8-4-2-5, Eqs 8-11 to 8-14) - via ECP 201"
         
         // الحوائط (السند والقِص)
         const val RW_LATERAL_EARTH = "ECP 203: Section 8-1 (Lateral Earth Pressure) (clause not verified)"
@@ -254,7 +254,7 @@ object CodeReference {
 
         // ── P4-4 (§9.38): بنود العناصر المتبقية — SBC 304 يتبع ترقيم ACI 318-14 ──
         // توليفات الأحمال
-        const val LOAD_COMBINATION = "SBC 304: Section 5.3.1 (1.2D + 1.6L) (clause not verified)"
+        const val LOAD_COMBINATION = "SBC 304: Table 5.3.1 Eq 5.3.1b (1.4D + 1.7L)"
 
         // الأغطية الخرسانية (بيئة السعودية الحارة/المالحة)
         const val BEAM_COVER = "SBC 304-CR 2018 Table 20.6.1.3.1 (beams: 40 mm not exposed; 50 mm exposed to weather for Dia 18 to 50, 40 mm for Dia 16 and smaller; 75 mm cast against ground)"

@@ -1,0 +1,312 @@
+name: Page Device Artifacts
+
+# One page, one downloadable artifact: the device screenshot, the PDF the page exports, the DXF
+# drawing, the view dump and a run where an input is changed and the page responds.
+#
+# A page is done when five things hold. The last one is not a machine's call:
+#   1 the screenshot, the exported PDF and the DXF are in the artifact (page exit 0)
+#   2 an input was changed and the page responded (the test's manifest and view dump)
+#   3 the sheet questions were answered from the files themselves (04-overlaps.txt; page exit 4 when
+#     text is stacked on text on a tracked sheet, 5 when the questions were not answered at all)
+#   4 the manifest names the build the artifacts came from (sha, version name, version code)
+#   5 someone read the exported PDF and says the content is that sheet's own. A checker answers "do
+#     boxes overlap"; it cannot see an empty Reason column or one canned Ref line under every step, and
+#     both of those shipped green. Three minutes per page, and it is the reader who closes it.
+#
+# Separate from android.yml on purpose. That workflow's jobs, gate and checks are untouched, so
+# nothing here can break a PR in the queue; this is not a required check and no pull_request
+# trigger is wired to it. A lane asks for one page with "Run workflow", and the nightly run covers
+# every page in the matrix.
+
+on:
+  workflow_dispatch:
+    inputs:
+      page:
+        description: 'Page id from the matrix (e.g. stair). "all" or empty runs every page.'
+        required: false
+        default: 'all'
+        type: string
+  schedule:
+    - cron: '20 1 * * *'
+
+concurrency:
+  group: page-artifacts-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # The page filter lives in the matrix, not in a job-level if: matrix is not available there, and a
+  # dispatch died on exactly that ("Unrecognized named-value: matrix"). One job builds the matrix from
+  # the input, so a mistyped page fails loudly instead of running nothing.
+  plan:
+    name: Plan the pages
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Decide which pages run
+        id: plan
+        env:
+          REQUESTED: ${{ inputs.page }}
+        run: |
+          set -eu
+          # One list, one place. A page id here must also have a branch in PageArtifactTest.page(),
+          # and it must be the app's own route (Screen.kt) so the artifact, the sweep's pageId and the
+          # row that closes all carry one name: stairs, footing, beam, column, slab, flat_slab, ...
+          PAGES="stairs footing seismic beam column slab strip raft strap_footing pile retaining_wall shear_wall tank steel hordi_slab flat_slab waffle_slab post_tensioned"
+          REQ="${REQUESTED:-all}"
+          if [ -z "$REQ" ] || [ "$REQ" = "all" ]; then
+            LIST="$PAGES"
+          else
+            case " $PAGES " in
+              *" $REQ "*) LIST="$REQ" ;;
+              *) echo "::error::'$REQ' is not a page with an artifact case; known pages: $PAGES"; exit 1 ;;
+            esac
+          fi
+          JSON=$(python3 -c 'import json,sys; print(json.dumps({"page": sys.argv[1].split()}))' "$LIST")
+          echo "matrix=$JSON" >> "$GITHUB_OUTPUT"
+          echo "pages: $LIST"
+
+  # A missing import in the instrumentation sources reddens every page in the matrix at once: run
+  # 48037721613 spent three page jobs, about twenty minutes each, to discover one line. This job
+  # compiles the same sources the page job installs, so that class of error costs three minutes
+  # instead of three red pages. It carries no condition and no continue-on-error on purpose: a gate
+  # that can be skipped is a gate that will one day not run while the pages go green on nothing. An
+  # unknown task name fails this job rather than passing it.
+  compile:
+    name: Compile the instrumentation sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [plan]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build the app and the instrumentation APK
+        run: ./gradlew assembleFreeDebugAndroidTest --no-daemon --stacktrace
+
+  page:
+    name: Page artifacts (${{ matrix.page }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    needs: [plan, compile]
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # The sheet checker reads the exported PDF through pdftotext, and the runner image does not
+      # guarantee it. Without it the checker exits 2 ("cannot read") and the run used to go green
+      # anyway: a verdict over a file nobody read. Installed and verified before anything reads a PDF.
+      - name: Install the PDF text extractor
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils
+          pdftotext -v 2>&1 | head -2
+          command -v pdftotext >/dev/null || { echo "::error::poppler-utils did not install pdftotext"; exit 1; }
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the page on an emulator
+        id: page
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: true
+          script: bash tools/ci/run-page-artifacts.sh ${{ matrix.page }}
+
+      - name: Read the page result
+        id: result
+        if: always()
+        run: |
+          FILE="app/build/page-artifacts/${{ matrix.page }}/result.txt"
+          CODE=$(sed -n 's/^exit=//p' "$FILE" 2>/dev/null | head -1)
+          echo "code=${CODE:-3}" >> "$GITHUB_OUTPUT"
+          echo "page ${{ matrix.page }} exit=${CODE:-3}"
+
+      # The emulator job has failed on an SDK zip read error and on a refused connection to 5554,
+      # producing no samples at all. That is worth one clean retry; a page that genuinely fails is
+      # not retried, so a real defect still costs one run.
+      - name: Retry once when the emulator produced nothing
+        if: steps.result.outputs.code == '3'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data
+          disable-animations: true
+          script: bash tools/ci/run-page-artifacts.sh ${{ matrix.page }}
+
+      # A page's closing evidence has to be readable without a credential. The artifact download needs a
+      # token this lane does not hold (run 48076371437 returned CRAWL_HTTP_401), so every run prints the
+      # verdict, the field read-backs and the direction statements into the log where anyone can read
+      # them. Printed after the retry step, so a retry that produced the files is what gets printed.
+      - name: Print the closing evidence
+        if: always()
+        run: |
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          for f in result.txt failures.txt 08-fields.txt 08-direction.txt 06-input-change.txt 04-overlaps.txt 03-drawing.txt 02-report.txt; do
+            echo "::group::page ${{ matrix.page }} $f"
+            if [ -s "$OUT/$f" ]; then cat "$OUT/$f"; else echo "(absent or empty)"; fi
+            echo "::endgroup::"
+          done
+
+      # The checker's exit code is a contract: 0 clean, 1 text stacked on text, 2 a file could not be
+      # read. Every non-zero code fails this step, because a checker that could not open the file has no
+      # verdict to give. Run 48024869052 went green with 04-overlaps.txt reading "cannot read: 'pdftotext'"
+      # for the PDF: the step that ran the checker mapped only 1 to a red page, so 2 read as clean. For a
+      # page whose sheet is not the tracked claim an overlap is reported without reddening the run, but
+      # "could not read" is never tolerated on any page.
+      - name: Check the sheet answers
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          TRACKED=" footing "
+          # Name the file that is missing, and the page it is missing from. The guard fires on either file
+          # alone, so "no exported PDF or DXF to check" sent the reader to the wrong half of the output on
+          # run 48076371437: seismic's PDF was there, readable, five pages, and only the DXF was absent.
+          MISSING=""
+          [ -s "$OUT/02-report.pdf" ] || MISSING="$MISSING 02-report.pdf"
+          [ -s "$OUT/03-drawing.dxf" ] || MISSING="$MISSING 03-drawing.dxf"
+          if [ -n "$MISSING" ]; then
+            echo "::error::page ${{ matrix.page }} has no sheet to check, missing:$MISSING"
+            exit 1
+          fi
+          command -v pdftotext >/dev/null || { echo "::error::pdftotext is missing: the PDF cannot be read"; exit 1; }
+          python3 tools/ci/check-sheet-overlaps.py "$OUT/02-report.pdf" "$OUT/03-drawing.dxf" 2>&1 | tee "$OUT/04-overlaps.txt"
+          CODE=${PIPESTATUS[0]}
+          echo "checker exit=$CODE (0 clean, 1 text stacked on text, 2 a file could not be read)"
+          case "$CODE" in
+            0) echo "sheet: clean" ;;
+            1)
+              if [ "${TRACKED#* ${{ matrix.page }} }" != "$TRACKED" ]; then
+                echo "::error::text stacked on text on ${{ matrix.page }}: see 04-overlaps.txt"
+                exit 1
+              fi
+              echo "::warning::text stacked on text; reported, not part of this page's verdict" ;;
+            2)
+              echo "::error::the checker could not read one of the files (exit 2): a sheet nobody read is not a clean sheet"
+              exit 1 ;;
+            *)
+              echo "::error::the checker exited $CODE, which is not a verdict"
+              exit 1 ;;
+          esac
+
+      # The sheet is counted from what it prints, not from the code that drew it, so the exported DXF is
+      # read back here: every TEXT/MTEXT/ATTRIB with the coordinates it sits at, appended to the page's own
+      # 03-drawing.txt rather than replacing what the instrument wrote, plus a raster of the drawing. The
+      # text entities are what let a sheet row be counted; the raster is the only evidence for an overlap
+      # or a block drawn on top of itself, and both have shipped this week.
+      - name: Read the sheet back and draw it
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          if [ ! -s "$OUT/03-drawing.dxf" ]; then
+            echo "no 03-drawing.dxf for ${{ matrix.page }}: nothing to read back"
+            exit 0
+          fi
+          python3 -m pip install --quiet 'ezdxf==1.4.5' 'matplotlib==3.10.9'
+          {
+            echo ""
+            echo "# --- read back from 03-drawing.dxf by tools/ci/dxf-sheet.py ---"
+            python3 tools/ci/dxf-sheet.py "$OUT/03-drawing.dxf" "$OUT/03-drawing.png"
+          } | tee -a "$OUT/03-drawing.txt"
+
+      # The report is the artifact the reader prints, and the page's own 02-report.txt held a byte count and a
+      # page count: no report row could be closed from it. The text is appended to that file and one image per
+      # page is written beside it, so a column that is empty, a line that is canned under every step and a table
+      # that runs off the sheet can be seen without opening the PDF on a device.
+      - name: Read the report back
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          if [ ! -s "$OUT/02-report.pdf" ]; then
+            echo "no 02-report.pdf for ${{ matrix.page }}: nothing to read back"
+            exit 0
+          fi
+          command -v pdftotext >/dev/null || { echo "::error::pdftotext is missing: the report cannot be read"; exit 1; }
+          command -v pdftoppm >/dev/null || { echo "::error::pdftoppm is missing: the report cannot be drawn"; exit 1; }
+          {
+            echo ""
+            echo "# --- read back from 02-report.pdf by the workflow (pdftotext -layout) ---"
+            pdftotext -layout "$OUT/02-report.pdf" -
+          } | tee -a "$OUT/02-report.txt"
+          # A report with no text layer is a scan, and a scan cannot be counted or checked: say so and fail
+          # rather than append nothing and leave a file that reads like a report nobody had a question about.
+          LINES=$(pdftotext -layout "$OUT/02-report.pdf" - 2>/dev/null | grep -c '[^[:space:]]' || true)
+          echo "report text lines=$LINES"
+          if [ "${LINES:-0}" -eq 0 ]; then
+            echo "::error::the report has no text layer: nothing in it can be read, so nothing in it can be checked"
+            exit 1
+          fi
+          pdftoppm -r 110 -png -l 12 "$OUT/02-report.pdf" "$OUT/02-report-page"
+          ls -l "$OUT"/02-report-page*.png
+
+      - name: Upload the page artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: page-${{ matrix.page }}-artifacts
+          path: app/build/page-artifacts/${{ matrix.page }}/
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Upload the instrumentation report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: page-${{ matrix.page }}-test-report
+          path: app/build/reports/androidTests/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Fail when the page is not complete
+        if: always()
+        run: |
+          FILE="app/build/page-artifacts/${{ matrix.page }}/result.txt"
+          CODE=$(sed -n 's/^exit=//p' "$FILE" 2>/dev/null | head -1)
+          CODE=${CODE:-3}
+          cat "$FILE" 2>/dev/null || echo "no result.txt: the page test never wrote anything"
+          if [ "$CODE" != "0" ]; then
+            echo "::error::page ${{ matrix.page }} is not complete (exit $CODE): 0 complete, 2 incomplete, 3 nothing came back, 4 text stacked on text on a tracked sheet, 5 the sheet questions were not answered (the checker was missing, could not read a file, or gave no verdict), 6 what this page owes was never declared in tools/ci/page-artifact-contract.txt. See result.txt and 04-overlaps.txt in the artifact."
+            exit 1
+          fi

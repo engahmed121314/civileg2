@@ -1,6 +1,7 @@
 package com.civileg.app.utils
 
 
+import com.civileg.app.domain.calculations.beam.RcDevelopmentLength
 import kotlin.math.*
 
 /**
@@ -14,8 +15,12 @@ import kotlin.math.*
 object RebarCalculator {
 
     // ── Standard metric bar diameters (mm) ──
+    // 6, 8, 10, 12, 14, 16, 20, 25, 28, 32, 40 and 50 are ES 262-2/2021 Table 2 diameters (printed 8).
+    // 18, 22 and 36 are not in that table: clause 5 permits other nominal diameters by agreement between
+    // producer and purchaser, so they are offered as app values and labelled as such wherever a row names
+    // the standard. See Es262RebarTable.rowLabel.
     val STANDARD_DIAMETERS = listOf(
-        6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40
+        6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40, 50
     )
 
     // ── Design Code enum ──
@@ -213,143 +218,128 @@ object RebarCalculator {
     // ══════════════════════════════════════════════════════════════
 
     /**
-     * Calculate development length per ECP 203.
-     * Ld = (0.5 * fy / sqrt(fcu)) * dia * modifiers
+     * ECP 203 development length of a deformed bar in tension, section 4-2-5-1:
+     * Ld = alpha beta eta (fy / gamma_s) / (4 fbu) * db, with fbu = 0.30 sqrt(fcu / gamma_c),
+     * gamma_s = 1.15, gamma_c = 1.5, beta = 0.75 for a deformed bar in tension, alpha = 1.0 for a
+     * straight end, and eta = 1.30 for a horizontal bar with more than 300 mm of concrete cast
+     * below it. Minimum: 40 db or 300 mm, whichever is larger.
+     *
+     * The arithmetic is not repeated here. It lives in RcDevelopmentLength.ecpTension, which every
+     * other engine in the app calls, so this tool and the beam, slab and detailing engines cannot
+     * drift apart. This function maps that result into the tool's shape and applies the
+     * excess-reinforcement reduction the tool offers.
      */
     fun developmentLengthECP(
         diameterMm: Double,
-        fy: Double,     // N/mm² (yield strength)
-        fcu: Double,    // N/mm² (concrete compressive strength)
+        fyMpa: Double,
+        fcuMpa: Double,
         isTopBar: Boolean = false,
-        isConfined: Boolean = false,
-        excessReinforcementRatio: Double = 1.0, // As provided / As required
-        barType: String = "deformed" // "deformed" or "plain"
+        excessReinforcementRatio: Double = 1.0
     ): DevelopmentLengthResult {
+        val ecp = RcDevelopmentLength.ecpTension(
+            fcuMpa = fcuMpa,
+            fyMpa = fyMpa,
+            dbMm = diameterMm,
+            topBarWithMoreThan300mmBelow = isTopBar
+        )
+        val excessModifier = if (excessReinforcementRatio > 1.0) 1.0 / excessReinforcementRatio else 1.0
+        val modified = maxOf(ecp.formulaLength * excessModifier, ecp.minimum)
+        val eta = if (isTopBar) 1.30 else 1.00
+        val fbu = 0.30 * sqrt(fcuMpa / 1.5)
         val notes = mutableListOf<String>()
-
-        // Basic development length
-        var basicLd = (0.5 * fy / sqrt(fcu)) * diameterMm
-        notes.add("Basic Ld = (0.5 × $fy / √$fcu) × $diameterMm = ${"%.1f".format(basicLd)} mm")
-
-        // Bar type modifier
-        val barTypeModifier = if (barType == "plain") 1.4 else 1.0
-        if (barType == "plain") notes.add("Plain bar modifier: ×1.4")
-
-        // Top bar modifier (ECP 203: 1.3 for horizontal bars with >300mm fresh concrete below)
-        val topBarModifier = if (isTopBar) 1.3 else 1.0
-        if (isTopBar) notes.add("Top bar modifier (fresh concrete > 300mm below): ×1.3")
-
-        // Confinement modifier
-        val confinementModifier = if (isConfined) 0.7 else 1.0
-        if (isConfined) notes.add("Confinement modifier (tied/stirrup confined): ×0.7")
-
-        // Excess reinforcement modifier
-        val excessModifier = if (excessReinforcementRatio > 1.0) {
-            val m = 1.0 / excessReinforcementRatio
-            m
-        } else {
-            1.0
-        }
+        notes.add("ECP 203 section 4-2-5-1, Eq 4-66 with Eq 4-67: Ld = alpha beta eta (fy / gamma_s) / (4 fbu) * db, with fbu = 0.30 sqrt(fcu / gamma_c) = ${"%.3f".format(fbu)} MPa, gamma_s = 1.15, gamma_c = 1.5")
+        notes.add("alpha = 1.00 straight end, beta = 0.75 deformed bar, eta = ${"%.2f".format(eta)} (${if (isTopBar) "more than 300 mm of concrete cast below the bar" else "no concrete cast below the bar"})")
+        notes.add("Minimum 40 db or 300 mm = ${"%.0f".format(ecp.minimum)} mm${if (ecp.formulaLength < ecp.minimum) "; the minimum governs" else ""}")
         if (excessReinforcementRatio > 1.0) {
-            notes.add("Excess reinforcement (As/As,req = ${"%.2f".format(excessReinforcementRatio)}): ×${"%.2f".format(excessModifier)}")
+            notes.add("Excess reinforcement (As provided / As required = ${"%.2f".format(excessReinforcementRatio)}): x${"%.2f".format(excessModifier)}")
         }
-
-        val modifiedLd = basicLd * barTypeModifier * topBarModifier * confinementModifier * excessModifier
-
-        // Minimum development length per ECP 203
-        val minLd = maxOf(12.0 * diameterMm, 200.0)
-        val finalLd = maxOf(modifiedLd, minLd)
-
-        if (modifiedLd < minLd) {
-            notes.add("Minimum Ld = max(12d, 200mm) = $minLd mm applied")
-        }
-
         return DevelopmentLengthResult(
-            basicLd = basicLd,
-            modifiedLd = finalLd,
+            basicLd = ecp.formulaLength,
+            modifiedLd = modified,
             code = DesignCode.ECP_203,
-            topBarModifier = topBarModifier,
-            confinementModifier = confinementModifier,
+            topBarModifier = eta,
+            confinementModifier = 1.0,
             excessRebarModifier = excessModifier,
             notes = notes
         )
     }
 
     /**
-     * Calculate development length per ACI 318.
-     * Ld = (fy * ψt * ψe * ψs) / (1.1 * λ * sqrt(f'c)) * db
-     * Simplified for normal weight concrete, deformed bars.
+     * ACI 318 and SBC 304 development length of a deformed bar in tension, 25.4.2: ld is the greater
+     * of the Table 25.4.2.2 value and 300 mm.
+     *
+     * Table 25.4.2.2, metric edition, is four numbers: the spacing and cover row gives
+     * fy psi_t psi_e / (2.1 lambda sqrt(fc')) db for a bar of 20 mm and under and / (1.7 ...) for a
+     * larger bar, and the other-cases row gives / (1.4 ...) and / (1.1 ...). The spacing and cover
+     * row needs clear spacing of at least db, clear cover of at least db and minimum ties through
+     * ld, or clear spacing of at least 2 db and clear cover of at least db. This tool asks for the
+     * cover and the spacing and takes the second of those two conditions; ties are not an input, so
+     * a tie-only case cannot reach the shorter row. When the numbers are not entered the row is
+     * other cases, and the card says which row it used and why: the longer length is the code's own
+     * answer for the case where the condition is not established, not a cover assumed on the user's
+     * behalf.
+     *
+     * fc' is the cylinder strength and the tool's input is the cube strength, so fc' = 0.8 fcu is
+     * applied once here and printed. lambda = 1.0 for normalweight concrete and psi_e = 1.0 for an
+     * uncoated bar are the code's values for the only concrete and the only bar the tool can mean.
+     * The bar size effect is inside the table row, so there is no separate psi_s.
+     *
+     * The arithmetic lives in RcDevelopmentLength.aciSbcTension for the whole app.
      */
-    fun developmentLengthACI(
+    fun developmentLengthAciSbc(
         diameterMm: Double,
-        fy: Double,       // psi
-        fPrimeC: Double,  // psi
+        fyMpa: Double,
+        fcuMpa: Double,
+        code: DesignCode,
         isTopBar: Boolean = false,
-        isConfined: Boolean = false,
-        excessReinforcementRatio: Double = 1.0,
-        epoxyCoated: Boolean = false,
-        lightweightConcrete: Boolean = false
+        clearCoverMm: Double? = null,
+        clearSpacingMm: Double? = null,
+        excessReinforcementRatio: Double = 1.0
     ): DevelopmentLengthResult {
-        val notes = mutableListOf<String>()
-
-        // Convert mm to inches for ACI formulas (1 inch = 25.4 mm)
-        val db = diameterMm / 25.4
-
-        // Location modifier ψt
+        val sbc = code == DesignCode.SBC_304
+        val smallBarLimit = if (sbc) 20.0 else 19.0
+        val smallBar = diameterMm <= smallBarLimit
+        val coverMet = clearCoverMm != null && clearSpacingMm != null &&
+            clearCoverMm >= diameterMm && clearSpacingMm >= 2.0 * diameterMm
+        val fcPrime = 0.8 * fcuMpa
+        val aci = RcDevelopmentLength.aciSbcTension(
+            fcPrimeMpa = fcPrime,
+            fyMpa = fyMpa,
+            dbMm = diameterMm,
+            smallBarLimitMm = smallBarLimit,
+            spacingAndCoverMet = coverMet,
+            topBarWithMoreThan300mmBelow = isTopBar
+        )
+        val excessModifier = if (excessReinforcementRatio > 1.0) 1.0 / excessReinforcementRatio else 1.0
+        val modified = maxOf(aci.formulaLength * excessModifier, aci.minimum)
         val psiT = if (isTopBar) 1.3 else 1.0
-        if (isTopBar) notes.add("Top bar modifier ψt = 1.3")
-
-        // Coating modifier ψe
-        val psiE = when {
-            epoxyCoated && diameterMm <= 19.0 -> 1.5
-            epoxyCoated -> 1.2
-            else -> 1.0
+        val codeName = if (sbc) "SBC 304" else "ACI 318"
+        val rowName = if (coverMet) "spacing and cover row" else "other-cases row"
+        val sizeText = if (smallBar) {
+            if (sbc) "bar of 20 mm and under" else "bar of 19 mm and under"
+        } else {
+            "bar larger than ${"%.0f".format(smallBarLimit)} mm"
         }
-        if (epoxyCoated) notes.add("Epoxy coating modifier ψe = $psiE")
-
-        // Bar size modifier ψs
-        val psiS = if (diameterMm <= 19.0) 1.0 else 1.0
-        notes.add("Bar size modifier ψs = $psiS")
-
-        // Lightweight modifier λ
-        val lambda = if (lightweightConcrete) 0.75 else 1.0
-        if (lightweightConcrete) notes.add("Lightweight concrete modifier λ = 0.75")
-
-        // Basic development length (inches)
-        var basicLdIn = (fy * psiT * psiE * psiS) / (1.1 * lambda * sqrt(fPrimeC)) * db
-        notes.add("Basic Ld = (${"%.0f".format(fy)} × $psiT × $psiE × $psiS) / (1.1 × $lambda × √${"%.0f".format(fPrimeC)}) × ${"%.3f".format(db)}")
-
-        // Convert to mm
-        var basicLdMm = basicLdIn * 25.4
-
-        // Confinement modifier
-        val confinementModifier = if (isConfined) 0.67 else 1.0
-        if (isConfined) notes.add("Confinement modifier: ×0.67")
-
-        // Excess reinforcement
-        val excessModifier = if (excessReinforcementRatio > 1.0) {
-            1.0 / excessReinforcementRatio
-        } else 1.0
+        val notes = mutableListOf<String>()
+        notes.add("$codeName 25.4.2 with Table 25.4.2.2: $rowName, $sizeText")
+        notes.add(
+            when {
+                coverMet -> "Clear cover ${"%.0f".format(clearCoverMm!!)} mm >= db = ${"%.0f".format(diameterMm)} mm and clear spacing ${"%.0f".format(clearSpacingMm!!)} mm >= 2 db = ${"%.0f".format(2.0 * diameterMm)} mm, so the spacing and cover row applies"
+                clearCoverMm == null || clearSpacingMm == null -> "Clear cover and clear spacing are not both entered, so the spacing and cover condition is not established and the other-cases row applies"
+                else -> "Clear cover ${"%.0f".format(clearCoverMm)} mm and clear spacing ${"%.0f".format(clearSpacingMm)} mm do not meet the spacing and cover condition (cover >= db = ${"%.0f".format(diameterMm)} mm and spacing >= 2 db = ${"%.0f".format(2.0 * diameterMm)} mm), so the other-cases row applies"
+            }
+        )
+        notes.add("fc' = 0.8 fcu = ${"%.1f".format(fcPrime)} MPa, lambda = 1.0 normalweight, psi_e = 1.0 uncoated, psi_t = ${"%.1f".format(psiT)}; the bar size effect is in the table row, so there is no separate psi_s")
+        notes.add("Minimum 300 mm${if (aci.formulaLength < aci.minimum) "; the minimum governs" else ""}")
         if (excessReinforcementRatio > 1.0) {
-            notes.add("Excess reinforcement: ×${"%.2f".format(excessModifier)}")
+            notes.add("Excess reinforcement (As provided / As required = ${"%.2f".format(excessReinforcementRatio)}): x${"%.2f".format(excessModifier)}")
         }
-
-        val modifiedLdMm = basicLdMm * confinementModifier * excessModifier
-
-        // Minimum per ACI 318
-        val minLd = 300.0
-        val finalLd = maxOf(modifiedLdMm, minLd)
-
-        if (modifiedLdMm < minLd) {
-            notes.add("Minimum Ld = 300mm applied")
-        }
-
         return DevelopmentLengthResult(
-            basicLd = basicLdMm,
-            modifiedLd = finalLd,
-            code = DesignCode.ACI_318,
+            basicLd = aci.formulaLength,
+            modifiedLd = modified,
+            code = code,
             topBarModifier = psiT,
-            confinementModifier = confinementModifier,
+            confinementModifier = 1.0,
             excessRebarModifier = excessModifier,
             notes = notes
         )
@@ -371,27 +361,12 @@ object RebarCalculator {
         lapType: LapType,
         code: DesignCode,
         isTopBar: Boolean = false,
-        isConfined: Boolean = false,
         spliceClass: String = "B" // "A" or "B"
     ): LapSpliceResult {
         val devResult = when (code) {
-            DesignCode.ECP_203 -> developmentLengthECP(
-                diameterMm, fy, fcu, isTopBar, isConfined
-            )
-            DesignCode.ACI_318, DesignCode.SBC_304 -> {
-                // Convert to psi (SBC 304 follows ACI 318 methodology)
-                val fyPsi = fy * 145.038
-                val fcPsi = fcu * 145.038
-                val aci = developmentLengthACI(
-                    diameterMm, fyPsi, fcPsi, isTopBar, isConfined
-                )
-                if (code == DesignCode.SBC_304) {
-                    aci.copy(
-                        code = DesignCode.SBC_304,
-                        notes = aci.notes + "SBC 304-2018 adopts ACI 318 methodology with Saudi modifications (psi factors identical)"
-                    )
-                } else aci
-            }
+            DesignCode.ECP_203 -> developmentLengthECP(diameterMm, fy, fcu, isTopBar)
+            DesignCode.ACI_318, DesignCode.SBC_304 ->
+                developmentLengthAciSbc(diameterMm, fy, fcu, code, isTopBar)
         }
 
         val modifier = when (lapType) {

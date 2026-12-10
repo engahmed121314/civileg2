@@ -1,0 +1,553 @@
+package com.civileg.app.utils
+
+import com.civileg.app.domain.calculations.base.SeismicForceDistribution
+import com.civileg.app.domain.calculations.base.SpectrumValue
+import com.civileg.app.domain.drawing.SheetText
+import com.civileg.app.domain.entities.DesignCode
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.log10
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+
+/**
+ * The numbers the seismic page has in hand when it exports its drawing.
+ *
+ * Every field is a value the page computed or the engineer entered: nothing here is derived for the drawing, and
+ * the sheet prints these values as they are. [spectrum] and [storeyForces] are the engine's own lists, so the curve
+ * and the arrows cannot disagree with the result table next to them.
+ */
+data class SeismicSheetData(
+    val code: DesignCode,
+    /** The code as the page names it, e.g. "ECP 201-2012". */
+    val codeLabel: String,
+    /**
+     * Which spectrum of that code the numbers were computed on, e.g. "SPECTRUM TYPE 2"; empty where the code has no
+     * such choice. It is printed in the subtitle beside the code and the zone, so a reader never has to guess which
+     * of the two curves produced the base shear.
+     */
+    val spectrumLabel: String = "",
+    /** The zone or hazard label the page shows, e.g. "Zone 3 - High  (ag = 0.15g)". */
+    val zoneLabel: String,
+    /** The engine's own code reference for the base shear. */
+    val codeReference: String,
+    /** The engine's own base-shear formula line, with lambda and Ct as it computed them. */
+    val calculationFormula: String,
+    val baseShearKn: Double,
+    val totalWeightKn: Double,
+    /** Zone factor ag (ECP) or the mapped Ss (SBC); the row is labelled from [code]. */
+    val zoneFactor: Double,
+    /** Soil factor S (ECP) or the site coefficient Fa (SBC); the row is labelled from [code]. */
+    val soilFactor: Double,
+    val importanceFactor: Double,
+    val responseModification: Double,
+    val fundamentalPeriodS: Double,
+    /** Sd(T1), in g, from the same spectrum the base shear came from. */
+    val spectralAccelAtT1G: Double,
+    val buildingHeightM: Double,
+    /** The design spectrum the page plotted, in g against period in seconds. */
+    val spectrum: List<SpectrumValue> = emptyList(),
+    /** The vertical distribution the engine returned, one row per storey, lowest first. */
+    val storeyForces: List<SeismicForceDistribution> = emptyList(),
+    /** English twin of the result's warnings; empty when the result carries none. */
+    val warningsEn: List<String> = emptyList(),
+    /** How many warnings the result holds in total, both buckets. Larger than [warningsEn] means some have no English text. */
+    val warningCount: Int = 0
+)
+
+/**
+ * SeismicDxfSheet - the seismic page's drawing as a [DxfDrawable].
+ *
+ * What it draws, and where each number comes from:
+ *  - the design spectrum Sd(T) the page plotted, as the engine's own points, on axes whose tick values are printed
+ *    so a reader takes a value off the scale rather than off the screen;
+ *  - the design point T1 and Sd(T1), marked on that curve with its projection to both axes;
+ *  - the elevation at the real storey count and storey height, one arrow per storey carrying the lateral force the
+ *    engine distributed, and the base shear at the base;
+ *  - a storey table with the height, the weight, the lateral force and the cumulative shear of every storey, and a
+ *    result table with the base shear, the period, the design acceleration and the factors behind them.
+ *
+ * What it deliberately does not draw: the building's plan dimensions, its width, or any storey geometry other than
+ * the height. The page computes none of them (it takes the storey count and the average storey height, and weights
+ * each storey with W/n), so the elevation is a stick model and says so in its notes instead of dimensioning a
+ * width nobody calculated. The same rule is why the arrows are scaled to the largest force and labelled with their
+ * values: the drawing has no horizontal scale to measure a force against.
+ *
+ * ADR-009: English only, ASCII only.
+ */
+object SeismicDxfSheet {
+
+    // ── Layers. Keys the office layer table knows resolve to its own names; the rest keep these names. ──
+    private const val LAYER_STRUCTURE = "COLUMNS"
+    private const val LAYER_FORCE = "SEISMIC_FORCES"
+    private const val LAYER_SPECTRUM = "SEISMIC_SPECTRUM"
+    private const val LAYER_TEXT = "TEXT"
+    private const val LAYER_DIM = "DIMENSIONS"
+    private const val LAYER_GROUND = "AXIS"
+    private const val LAYER_TABLE = "TABLES"
+    private const val LAYER_HATCH = "HATCH"
+
+    // ── Sheet layout, in millimetres of model space ──────────────────────────
+    private const val SHEET_TITLE_Y = 212.0
+    private const val SHEET_SUBTITLE_Y = 204.0
+    private const val CONTENT_TOP = 198.0
+    private const val ELEV_TITLE_Y = 190.0
+    private const val ELEV_MAX_H = 186.0
+    private const val ELEV_STICK_X = 46.0
+    private const val RIGHT_X0 = 165.0
+    private const val RIGHT_X1 = 390.0
+
+    private const val TITLE_H = 6.0
+    private const val SUB_H = 3.2
+    private const val PANEL_H = 3.4
+    private const val BODY_H = 2.8
+    private const val CELL_H = 2.4
+    private const val NOTE_H = 2.6
+    private const val ROW_H = 4.2
+
+    /** Longest storey-force arrow, mm. The arrow length is the force over the largest force times this. */
+    private const val ARROW_MAX_LEN = 34.0
+    private const val ARROW_MIN_LEN = 7.0
+
+    /** The storey heights the elevation may be drawn at, largest sheet first. */
+    private val ELEV_SCALES = intArrayOf(20, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 2500, 3000, 5000)
+
+    private fun n(v: Double, decimals: Int): String = String.format(Locale.US, "%.${decimals}f", v)
+
+    /**
+     * The sheet, or null when the page has no result to draw.
+     *
+     * Null is not the old stub coming back: the page offers the control only with a result in hand, and a sheet with
+     * no computed number on it would be the invented rectangle this drawing replaces.
+     */
+    fun build(data: SeismicSheetData): DxfDrawable? {
+        val levels = data.storeyForces.sortedBy { it.floorIndex }
+        val curve = data.spectrum
+            .filter { it.period > 0.0 && it.spectralAcceleration > 0.0 && it.period.isFinite() && it.spectralAcceleration.isFinite() }
+            .sortedBy { it.period }
+        if (data.baseShearKn <= 0.0 && levels.isEmpty() && curve.isEmpty()) return null
+        return DxfDrawable { ex -> draw(ex, data, levels, curve) }
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // The sheet
+    // ══════════════════════════════════════════════════════════════════════════
+
+    private fun draw(
+        ex: DxfExporter,
+        data: SeismicSheetData,
+        levels: List<SeismicForceDistribution>,
+        curve: List<SpectrumValue>
+    ) {
+        val heightMm = data.buildingHeightM * 1000.0
+        val scale = elevationScale(heightMm)
+        // The engine reports each level's height above the base, so the storey heights are the differences between
+        // consecutive levels (the first level's height is already the first storey's height). Reading floorHeight
+        // as the storey height would make every multi-storey building look like a building of varying storeys.
+        val storeyHeights = storeyHeightsM(levels)
+        val uniformStorey = storeyHeights.isNotEmpty() && storeyHeights.all { abs(it - storeyHeights.first()) < 1e-6 }
+
+        // ── Sheet title ──────────────────────────────────────────────────────
+        ex.addViewTitle(0.0, SHEET_TITLE_Y, "SEISMIC ANALYSIS - EQUIVALENT LATERAL FORCE", TITLE_H, LAYER_TEXT)
+        ex.addText(
+            0.0, SHEET_SUBTITLE_Y,
+            "${data.codeLabel}  |  " + (if (data.spectrumLabel.isBlank()) "" else "${data.spectrumLabel}  |  ") +
+                "${data.zoneLabel}  |  T1 = ${n(data.fundamentalPeriodS, 3)} s  |  V = ${n(data.baseShearKn, 2)} kN",
+            SUB_H, LAYER_TEXT
+        )
+
+        drawElevation(ex, data, levels, heightMm, scale, uniformStorey)
+        drawSpectrum(ex, data, curve)
+        val storeyTableBottom = drawStoreyTable(ex, data, levels)
+        drawResultTable(ex, data, levels, uniformStorey)
+        drawNotes(ex, data, levels, curve, scale, storeyTableBottom)
+
+        // ── Frame and title block, over everything that was drawn ────────────
+        val contentWidth = RIGHT_X1
+        val contentHeight = SHEET_TITLE_Y + TITLE_H
+        ex.addSheetFrame(
+            contentWidth = contentWidth,
+            contentHeight = contentHeight,
+            title = "SEISMIC ANALYSIS",
+            subtitle = data.codeLabel,
+            scaleText = "1:$scale (ELEVATION)"
+        )
+    }
+
+    // ── Elevation ────────────────────────────────────────────────────────────
+
+    /** Storey heights from the engine's level heights: level heights above the base, differenced. */
+    private fun storeyHeightsM(levels: List<SeismicForceDistribution>): List<Double> =
+        levels.mapIndexed { i, row -> if (i == 0) row.floorHeight else row.floorHeight - levels[i - 1].floorHeight }
+
+    private fun elevationScale(heightMm: Double): Int {
+        if (heightMm <= 0.0) return ELEV_SCALES.first()
+        return ELEV_SCALES.firstOrNull { heightMm / it <= ELEV_MAX_H } ?: ELEV_SCALES.last()
+    }
+
+    private fun drawElevation(
+        ex: DxfExporter,
+        data: SeismicSheetData,
+        levels: List<SeismicForceDistribution>,
+        heightMm: Double,
+        scale: Int,
+        uniformStorey: Boolean
+    ) {
+        ex.addViewTitle(
+            0.0, ELEV_TITLE_Y,
+            "ELEVATION 1:$scale" + if (levels.isEmpty()) " - NO STOREY FORCES IN THIS RESULT" else "",
+            PANEL_H, LAYER_TEXT
+        )
+        if (heightMm <= 0.0 && levels.isEmpty()) {
+            ex.addText(0.0, ELEV_TITLE_Y - 6.0, "THE RESULT CARRIES NO HEIGHT AND NO STOREY: NOTHING TO DRAW", NOTE_H, LAYER_TEXT)
+            return
+        }
+
+        val levelY = levels.map { it.floorHeight * 1000.0 / scale }
+        val topY = max(heightMm / scale, levelY.maxOrNull() ?: 0.0)
+        val stickX = ELEV_STICK_X
+
+        // Ground line and the soil band under it: schematic, no dimension.
+        ex.addLine2D(stickX - 20.0, 0.0, stickX + 20.0, 0.0, LAYER_GROUND)
+        ex.addHatch(
+            "ANSI31", 20.0,
+            listOf(
+                (stickX - 20.0) to -7.0, (stickX + 20.0) to -7.0,
+                (stickX + 20.0) to 0.0, (stickX - 20.0) to 0.0
+            ),
+            LAYER_HATCH
+        )
+
+        // The stick: one line, the storey levels across it. A stick model is what the calculation is; the width of
+        // the building is not an input and is not drawn.
+        ex.addLine2D(stickX, 0.0, stickX, topY, LAYER_STRUCTURE)
+
+        // Storey levels and their labels.
+        val levelSpacing = if (levelY.size >= 2) levelY[1] - levelY[0] else topY
+        val levelLabelH = min(CELL_H, max(1.2, levelSpacing * 0.5))
+        val labelLevels = levelSpacing >= 5.0
+        for ((i, y) in levelY.withIndex()) {
+            ex.addLine2D(stickX - 8.0, y, stickX + 8.0, y, LAYER_STRUCTURE)
+            if (labelLevels) {
+                val label = "${i + 1}F"
+                val w = label.length * 0.62 * levelLabelH
+                ex.addText(stickX - 11.0 - w, y - levelLabelH * 0.4, label, levelLabelH, LAYER_TEXT)
+            }
+        }
+        // Roof line when the top of the calculated height is above the last storey level (it is the same point for
+        // the equal-storey case, so this only draws when the two disagree).
+        if (topY - (levelY.maxOrNull() ?: 0.0) > 0.5) {
+            ex.addLine2D(stickX - 8.0, topY, stickX + 8.0, topY, LAYER_STRUCTURE)
+        }
+
+        // Storey forces: one arrow per storey, length in proportion to the largest force, each labelled with its
+        // own value, because the drawing has no scale to measure a force against.
+        val maxForce = levels.maxOfOrNull { it.lateralForce } ?: 0.0
+        if (levels.isNotEmpty() && maxForce > 0.0) {
+            val arrowLabelH = min(CELL_H, max(1.2, levelSpacing * 0.5))
+            val labelArrows = levelSpacing >= 5.0
+            for ((i, row) in levels.withIndex()) {
+                val y = levelY[i]
+                val len = ARROW_MIN_LEN + (ARROW_MAX_LEN - ARROW_MIN_LEN) * (row.lateralForce / maxForce)
+                val x0 = stickX + 10.0
+                val x1 = x0 + len
+                ex.addLine2D(x0, y, x1, y, LAYER_FORCE)
+                ex.addLine2D(x1, y, x1 - 3.0, y + 1.4, LAYER_FORCE)
+                ex.addLine2D(x1, y, x1 - 3.0, y - 1.4, LAYER_FORCE)
+                if (labelArrows) {
+                    ex.addText(x1 + 2.0, y - arrowLabelH * 0.4, "F${i + 1} = ${n(row.lateralForce, 2)} kN", arrowLabelH, LAYER_TEXT)
+                }
+            }
+        } else if (levels.isNotEmpty()) {
+            ex.addText(
+                stickX + 12.0, 2.0,
+                "EVERY STOREY FORCE IN THIS RESULT IS ZERO: NO ARROWS DRAWN",
+                NOTE_H, LAYER_TEXT
+            )
+        }
+
+        // Total height and one storey height, both at the calculated values.
+        if (topY > 1.0) {
+            // The overall height sits clear of the storey dimension below it: the exporter draws dimension text
+            // 12 mm high, so the two vertical dimensions need their own lanes on the left.
+            ex.addDimensionV(0.0, topY, -26.0, n(heightMm, 0), LAYER_DIM, offset = 6.0)
+        }
+        if (levels.isNotEmpty() && levelY.first() > 1.0) {
+            ex.addDimensionV(
+                0.0, levelY.first(), -4.0,
+                n(levels.first().floorHeight * 1000.0, 0) + if (uniformStorey) " (TYP.)" else "",
+                LAYER_DIM, offset = 4.0
+            )
+        }
+
+        // Base shear, under the ground line where it cannot collide with the storey arrows.
+        if (data.baseShearKn > 0.0) {
+            val y = -14.0
+            ex.addLine2D(20.0, y, 56.0, y, LAYER_FORCE)
+            ex.addLine2D(56.0, y, 52.0, y + 2.0, LAYER_FORCE)
+            ex.addLine2D(56.0, y, 52.0, y - 2.0, LAYER_FORCE)
+            ex.addText(58.0, y - BODY_H * 0.5, "BASE SHEAR V = ${n(data.baseShearKn, 2)} kN", BODY_H, LAYER_TEXT)
+        }
+
+        // Dimension text is queued by the exporter; flush it here, before the frame measures the sheet.
+        ex.flushDimensionText(NOTE_H)
+    }
+
+    // ── Design spectrum ──────────────────────────────────────────────────────
+
+    private fun drawSpectrum(ex: DxfExporter, data: SeismicSheetData, curve: List<SpectrumValue>) {
+        val titleY = spectrumTitleY(data)
+        ex.addText(RIGHT_X0, titleY, "DESIGN SPECTRUM Sd(T)", PANEL_H, LAYER_TEXT)
+        if (curve.isEmpty()) {
+            ex.addText(RIGHT_X0, titleY - 6.0, "THE RESULT CARRIES NO SPECTRUM POINTS: NOTHING TO PLOT", NOTE_H, LAYER_TEXT)
+            return
+        }
+
+        val plotLeft = RIGHT_X0 + 26.0
+        val plotRight = RIGHT_X1
+        val plotTop = titleY - 8.0
+        val plotH = 62.0
+        val plotBottom = plotTop - plotH
+        val plotW = plotRight - plotLeft
+
+        val maxCurveT = curve.maxOf { it.period }
+        val t1 = data.fundamentalPeriodS
+        // The axis reaches past T1 when the design period is longer than the plotted curve, so the design point is
+        // on the sheet. The curve itself stops where the page's points stop and the note says so.
+        val axisMaxT = max(maxCurveT, ceil((t1 * 1.05) / 0.5) * 0.5).coerceAtLeast(0.5)
+        val maxSd = curve.maxOf { it.spectralAcceleration }
+        val yStep = niceStep(maxSd, 5)
+        val yTop = max(ceil(maxSd / yStep) * yStep, yStep)
+
+        fun px(t: Double): Double = plotLeft + (t / axisMaxT) * plotW
+        fun py(sd: Double): Double = plotBottom + (sd / yTop) * plotH
+
+        // Axes.
+        ex.addLine2D(plotLeft, plotBottom, plotRight, plotBottom, LAYER_SPECTRUM)
+        ex.addLine2D(plotLeft, plotBottom, plotLeft, plotTop, LAYER_SPECTRUM)
+
+        // Horizontal grid and the Sd labels.
+        val yDecimals = when {
+            yStep >= 0.1 -> 1
+            yStep >= 0.01 -> 2
+            else -> 3
+        }
+        var k = 1
+        while (k * yStep <= yTop + 1e-9) {
+            val value = k * yStep
+            val y = py(value)
+            ex.addLine2D(plotLeft, y, plotRight, y, LAYER_SPECTRUM)
+            val label = n(value, yDecimals)
+            val w = label.length * 0.62 * CELL_H
+            ex.addText(plotLeft - 2.0 - w, y - CELL_H * 0.45, label, CELL_H, LAYER_TEXT)
+            k++
+        }
+
+        // Vertical grid and the T labels.
+        val tStep = if (axisMaxT <= 3.0) 0.5 else 1.0
+        var j = 1
+        while (j * tStep <= axisMaxT + 1e-9) {
+            val value = j * tStep
+            val x = px(value)
+            ex.addLine2D(x, plotBottom, x, plotTop, LAYER_SPECTRUM)
+            val label = n(value, 1)
+            val w = label.length * 0.62 * CELL_H
+            ex.addText(x - w / 2.0, plotBottom - 4.2, label, CELL_H, LAYER_TEXT)
+            j++
+        }
+        ex.addText(plotLeft - 2.0 - 1.0 * 0.62 * CELL_H, plotBottom - 4.2, "0.0", CELL_H, LAYER_TEXT)
+        ex.addText(plotLeft, plotTop + 2.0, "Sd (g)", CELL_H, LAYER_TEXT)
+        ex.addText(plotRight - 6.0 * 0.62 * CELL_H, plotBottom - 8.6, "T (s)", CELL_H, LAYER_TEXT)
+
+        // The curve, as the engine's own points.
+        ex.addPolyline(curve.map { px(it.period) to py(it.spectralAcceleration) }, LAYER_SPECTRUM)
+
+        // The design point: T1 and Sd(T1), projected to both axes and labelled with both numbers.
+        if (t1 > 0.0 && data.spectralAccelAtT1G > 0.0) {
+            val x1 = px(t1)
+            val y1 = py(data.spectralAccelAtT1G)
+            ex.addLine2D(plotLeft, y1, x1, y1, LAYER_SPECTRUM)
+            ex.addLine2D(x1, plotBottom, x1, y1, LAYER_SPECTRUM)
+            ex.addCircle(x1, y1, 1.2, LAYER_SPECTRUM)
+            val label = "T1 = ${n(t1, 3)} s, Sd(T1) = ${n(data.spectralAccelAtT1G, 4)} g"
+            val w = label.length * 0.62 * CELL_H
+            var lx = x1 + 3.0
+            if (lx + w > plotRight) lx = max(plotLeft + 1.0, x1 - 3.0 - w)
+            var ly = y1 + 3.0
+            if (ly + CELL_H > plotTop) ly = max(plotBottom + 1.0, y1 - 3.0 - CELL_H)
+            ex.addText(lx, ly, label, CELL_H, LAYER_TEXT)
+        }
+    }
+
+    // ── Result table ─────────────────────────────────────────────────────────
+
+    private fun resultRows(data: SeismicSheetData, levels: List<SeismicForceDistribution>, uniformStorey: Boolean): List<Pair<String, String>> {
+        val zoneLabel = when (data.code) {
+            DesignCode.ECP -> "ZONE FACTOR ag (g)"
+            DesignCode.SBC -> "Ss (g)"
+            DesignCode.ACI -> "SDS (g)"
+        }
+        val soilLabel = when (data.code) {
+            DesignCode.ECP -> "SOIL FACTOR S"
+            DesignCode.SBC -> "SITE COEFF. Fa"
+            DesignCode.ACI -> "SITE COEFF. Fa"
+        }
+        val storeyHeight = when {
+            levels.isEmpty() -> "NOT REPORTED"
+            uniformStorey -> n(levels.first().floorHeight, 2) + " m"
+            else -> "VARIES - SEE STOREY TABLE"
+        }
+        val vOverW = if (data.totalWeightKn > 0.0) data.baseShearKn / data.totalWeightKn else 0.0
+        return listOf(
+            "DESIGN CODE" to data.codeLabel,
+            "STOREY COUNT" to if (levels.isEmpty()) "NOT REPORTED" else "${levels.size}",
+            "STOREY HEIGHT" to storeyHeight,
+            "BUILDING HEIGHT H" to n(data.buildingHeightM, 2) + " m",
+            "SEISMIC WEIGHT W" to n(data.totalWeightKn, 1) + " kN",
+            zoneLabel to n(data.zoneFactor, 3) + " g",
+            soilLabel to n(data.soilFactor, 3),
+            "IMPORTANCE FACTOR I" to n(data.importanceFactor, 2),
+            "RESPONSE MODIFICATION R" to n(data.responseModification, 2),
+            "PERIOD T1" to n(data.fundamentalPeriodS, 3) + " s",
+            "Sd(T1)" to n(data.spectralAccelAtT1G, 4) + " g",
+            "BASE SHEAR V" to n(data.baseShearKn, 2) + " kN",
+            "V / W" to n(vOverW, 3)
+        )
+    }
+
+    private fun resultTableHeight(data: SeismicSheetData, levels: List<SeismicForceDistribution>, uniformStorey: Boolean): Double =
+        PANEL_H * 2.0 + resultRows(data, levels, uniformStorey).size * ROW_H
+
+    private fun drawResultTable(
+        ex: DxfExporter,
+        data: SeismicSheetData,
+        levels: List<SeismicForceDistribution>,
+        uniformStorey: Boolean
+    ) {
+        val rows = resultRows(data, levels, uniformStorey)
+        val top = CONTENT_TOP
+        ex.addText(RIGHT_X0, top, "DESIGN RESULT", PANEL_H, LAYER_TEXT)
+        ex.addLine2D(RIGHT_X0, top - 2.0, RIGHT_X1, top - 2.0, LAYER_TABLE)
+        var y = top - 2.0 - ROW_H
+        for ((label, value) in rows) {
+            ex.addText(RIGHT_X0 + 2.0, y + ROW_H * 0.25, label, BODY_H, LAYER_TEXT)
+            ex.addText(RIGHT_X0 + 105.0, y + ROW_H * 0.25, value, BODY_H, LAYER_TEXT)
+            y -= ROW_H
+        }
+        ex.addLine2D(RIGHT_X0, y + ROW_H, RIGHT_X1, y + ROW_H, LAYER_TABLE)
+    }
+
+    // ── Storey table ─────────────────────────────────────────────────────────
+
+    private fun spectrumTitleY(data: SeismicSheetData): Double {
+        val rows = resultRows(data, emptyList(), true).size
+        return CONTENT_TOP - 2.0 - rows * ROW_H - 12.0
+    }
+
+    private fun storeyTableTop(data: SeismicSheetData, levels: List<SeismicForceDistribution>): Double {
+        val titleY = spectrumTitleY(data)
+        val plotTop = titleY - 8.0
+        val plotBottom = plotTop - 62.0
+        return plotBottom - 24.0
+    }
+
+    private fun drawStoreyTable(ex: DxfExporter, data: SeismicSheetData, levels: List<SeismicForceDistribution>): Double {
+        val top = storeyTableTop(data, levels)
+        ex.addText(RIGHT_X0, top, "STOREY FORCES", PANEL_H, LAYER_TEXT)
+        if (levels.isEmpty()) {
+            ex.addText(RIGHT_X0, top - 6.0, "THE ENGINE RETURNED NO STOREY FORCES FOR THIS RESULT", NOTE_H, LAYER_TEXT)
+            return top - 6.0
+        }
+        val headerY = top - 2.0 - ROW_H
+        val colX = doubleArrayOf(RIGHT_X0 + 2.0, RIGHT_X0 + 30.0, RIGHT_X0 + 62.0, RIGHT_X0 + 100.0, RIGHT_X0 + 140.0)
+        val headers = arrayOf("LEVEL", "H (m)", "W (kN)", "Fi (kN)", "Vi (kN)")
+        for (i in headers.indices) {
+            ex.addText(colX[i], headerY + ROW_H * 0.2, headers[i], CELL_H, LAYER_TEXT)
+        }
+        ex.addLine2D(RIGHT_X0, headerY - 1.2, RIGHT_X1, headerY - 1.2, LAYER_TABLE)
+        var y = headerY - 1.2 - ROW_H
+        for (row in levels) {
+            val cells = arrayOf(
+                "${row.floorIndex + 1}F",
+                n(row.floorHeight, 2),
+                n(row.floorWeight, 1),
+                n(row.lateralForce, 2),
+                n(row.storyShear, 2)
+            )
+            for (i in cells.indices) {
+                ex.addText(colX[i], y + ROW_H * 0.25, cells[i], CELL_H, LAYER_TEXT)
+            }
+            ex.addLine2D(RIGHT_X0, y, RIGHT_X1, y, LAYER_TABLE)
+            y -= ROW_H
+        }
+        return y
+    }
+
+    // ── Notes ────────────────────────────────────────────────────────────────
+
+    private fun drawNotes(
+        ex: DxfExporter,
+        data: SeismicSheetData,
+        levels: List<SeismicForceDistribution>,
+        curve: List<SpectrumValue>,
+        scale: Int,
+        storeyTableBottom: Double
+    ) {
+        val notes = mutableListOf<String>()
+        notes.add("- CODE BASIS: ${data.codeReference}")
+        notes.add("- BASE SHEAR: ${data.calculationFormula}")
+        levels.firstOrNull()?.exponentBasis?.takeIf { it.isNotBlank() }?.let {
+            notes.add("- VERTICAL DISTRIBUTION: $it")
+        }
+        notes.add(
+            "- STOREY TABLE: H IS THE LEVEL HEIGHT ABOVE THE BASE, THE HEIGHT THE DISTRIBUTION WEIGHS. THE STOREY " +
+                "HEIGHT IS THE DIFFERENCE BETWEEN CONSECUTIVE ROWS."
+        )
+        notes.add(
+            "- ELEVATION IS A STICK MODEL AT 1:$scale. THE CALCULATION REPORTS STOREY HEIGHTS AND STOREY FORCES, NOT " +
+                "PLAN DIMENSIONS, SO NO HORIZONTAL DIMENSION IS DRAWN AND NO STOREY WIDTH IS ASSUMED."
+        )
+        if (curve.size >= 2) {
+            val step = curve[1].period - curve[0].period
+            notes.add(
+                "- SPECTRUM: ${curve.size} COMPUTED POINTS FROM ${n(curve.first().period, 2)} s TO " +
+                    "${n(curve.last().period, 2)} s AT ${n(step, 2)} s STEPS. THE PLOT IS TO THE AXIS VALUES PRINTED " +
+                    "ON IT, NOT TO 1:$scale."
+            )
+        }
+        notes.add(
+            "- THIS SHEET IS THE SEISMIC ANALYSIS OUTPUT. IT IS NOT A FABRICATION DETAIL AND CARRIES NO REINFORCEMENT."
+        )
+        if (data.warningsEn.isNotEmpty()) {
+            data.warningsEn.forEach { notes.add("- WARNING: $it") }
+        } else if (data.warningCount > 0) {
+            notes.add(
+                "- ${data.warningCount} WARNING(S) CHANGE THIS RESULT. THEY ARE SHOWN ON THE APP PAGE AND CARRY NO " +
+                    "ENGLISH TEXT, SO THEY ARE NOT REPRODUCED HERE."
+            )
+        }
+
+        val noteTop = min(-24.0, storeyTableBottom - 6.0)
+        ex.addText(0.0, noteTop, "NOTES", PANEL_H, LAYER_TEXT)
+        var y = noteTop - ROW_H
+        val maxChars = SheetText.charsFor(RIGHT_X0 - 12.0, NOTE_H)
+        for (line in notes) {
+            for (wrapped in SheetText.wrapNote(line, maxChars)) {
+                ex.addText(0.0, y, wrapped, NOTE_H, LAYER_TEXT)
+                y -= NOTE_H * 1.55
+            }
+        }
+    }
+
+    /** The smallest step from {1, 2, 2.5, 5} x 10^n that splits [maxValue] into at most [maxIntervals] intervals. */
+    private fun niceStep(maxValue: Double, maxIntervals: Int): Double {
+        if (maxValue <= 0.0 || !maxValue.isFinite()) return 1.0
+        val raw = maxValue / maxIntervals
+        val magnitude = 10.0.pow(floor(log10(raw)))
+        val step = doubleArrayOf(1.0, 2.0, 2.5, 5.0, 10.0).firstOrNull { it * magnitude >= raw } ?: 10.0
+        return step * magnitude
+    }
+}

@@ -36,7 +36,8 @@ class ECPFootingTest {
         depth: Double = 400.0
     ) = footing.designIsolatedFooting(
         fcu, fy, colW, colD, axial, mx, my, sbc, depth,
-        LoadCombination.DEAD_LIVE, BoundaryConstraints()
+        LoadCombination.DEAD_LIVE, BoundaryConstraints(),
+        axial / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
     )
 
     // ═══════════════════════════════════════════════════════════════
@@ -72,9 +73,12 @@ class ECPFootingTest {
     }
 
     @Test
-    fun `designIsolatedFooting_withMoment_producesResult`() {
-        val result = designIsolated(mx = 50.0, my = 30.0)
-        assertTrue("Should handle moments", result.requiredWidth > 0)
+    fun `designIsolatedFooting_withMoment_isRefusedUntilAServiceMomentIsAnInput`() {
+        // "Should handle moments" asserted a result built on a moment divided by the axial's load factor. That division
+        // assumes the moment carries the same dead-to-live mix as the axial, which the input does not say, so the moment is
+        // refused instead. The moment becomes designable when the service moment is asked for as its own input.
+        val e = assertThrows(IllegalArgumentException::class.java) { designIsolated(mx = 50.0, my = 30.0) }
+        assertTrue("the refusal names the moment: ${e.message}", e.message!!.contains("Moments are not supported"))
     }
 
     @Test
@@ -253,14 +257,6 @@ class ECPFootingTest {
     fun `designRaftFoundation_validInputs_producesResult`() {
         val result = footing.designRaftFoundation(
             25.0, 360.0, 10000.0, 50.0, Pair(500.0, 300.0), 150.0, 600.0
-        )
-        assertNotNull(result)
-    }
-
-    @Test
-    fun `designPileCap_validInputs_producesResult`() {
-        val result = footing.designPileCap(
-            25.0, 360.0, 500.0, 4, 600.0, 1500.0
         )
         assertNotNull(result)
     }

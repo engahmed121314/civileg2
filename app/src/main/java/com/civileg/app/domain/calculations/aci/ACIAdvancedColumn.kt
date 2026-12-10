@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
 import com.civileg.app.domain.calculations.ColumnPlacement
+import com.civileg.app.domain.calculations.column.SecondOrderLimit
 import com.civileg.app.domain.calculations.PunchingPerimeter
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.ColumnDesign
@@ -134,6 +135,19 @@ class ACIAdvancedColumn : ColumnDesign {
         val MxDesign = momentX * magnifierX
         val MyDesign = momentY * magnifierY
 
+        // ACI 318 6.2.5.3: Mu including second-order effects shall not exceed 1.4 Mu from first-order effects. The
+        // magnified moment above stays the one the section is designed for - the ratio is reported, never clamped - and
+        // past the limit the verdict is a failure of this check rather than a smaller number. 0.75 Pc is the same
+        // denominator calculateMomentMagnification uses, so "stable" means that denominator was positive.
+        val secondOrderDelta = max(magnifierX, magnifierY)
+        val secondOrderStable = short || Pu * 1000.0 < 0.75 * Pc
+        val secondOrderOk = secondOrderStable && SecondOrderLimit.within(secondOrderDelta, DesignCode.ACI)
+        if (!short && secondOrderStable && !secondOrderOk) {
+            warnings.add(
+                "⚠️ معامل التضخيم %.2f يزيد عن حد 1.4 (ACI 318 6.2.5.3): العزم مع تأثيرات الدرجة الثانية لا يجوز أن يزيد عن 1.4 مرة العزم من الدرجة الأولى. زِد القطاع أو قلّل الطول الفعّال.".format(secondOrderDelta)
+            )
+        }
+
         if (magnifierX > 1.05 || magnifierY > 1.05) {
             codeNotes.add(String.format("ACI 22.4.2.1: Moment magnification δx=%.2f, δy=%.2f", magnifierX, magnifierY))
         }
@@ -242,7 +256,14 @@ class ACIAdvancedColumn : ColumnDesign {
             warnings = warnings,
             codeNotes = codeNotes,
             steelWeightPerMeter = steelWeightPerMeter,
-            concreteVolumePerMeter = concreteVolumePerMeter
+            concreteVolumePerMeter = concreteVolumePerMeter,
+            // A short column has no second-order ratio to report: the magnifiers above are 1.0 and a row saying "1.00,
+            // not above 1.4" would be noise. A slender column reports the ratio it actually designed with.
+            secondOrderDelta = if (short) null else secondOrderDelta,
+            secondOrderOk = secondOrderOk,
+            secondOrderStable = secondOrderStable,
+            designMomentX = if (short) null else MxDesign,
+            designMomentY = if (short) null else MyDesign
         )
     }
 

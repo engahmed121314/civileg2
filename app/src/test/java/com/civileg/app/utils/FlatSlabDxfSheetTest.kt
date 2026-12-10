@@ -38,10 +38,11 @@ class FlatSlabDxfSheetTest {
             "FLAT SLAB - TYPICAL DESIGNED PANEL (INTERIOR PANEL)",
             "COLUMN STRIP X = 3000", "COLUMN STRIP Y = 3000",
             "C1: 400 x 400",
-            "CS-X BOT: 22%%c10@135", "MS-X BOT: 34%%c8@130",
-            "CS-Y BOT: 30%%c10@100", "MS-Y BOT: 28%%c8@105",
-            "CS-X TOP: 28%%c12@105 (0.30 LN)", "MS-X TOP: 34%%c8@130 (0.22 LN)",
-            "CS-Y TOP: 30%%c14@100 (0.30 LN)", "MS-Y TOP: 28%%c8@105 (0.22 LN)",
+            // The office's bar-mark grammar: <count> <T><dia>-<spacing>, T their letter for a deformed high-grade bar.
+            "CS-X BOT: 22 T10-135", "MS-X BOT: 34 T8-130",
+            "CS-Y BOT: 30 T10-100", "MS-Y BOT: 28 T8-105",
+            "CS-X TOP: 28 T12-105 (0.30 LN)", "MS-X TOP: 34 T8-130 (0.22 LN)",
+            "CS-Y TOP: 30 T14-100 (0.30 LN)", "MS-Y TOP: 28 T8-105 (0.22 LN)",
             // Item 6 of 4-2-2-3 sets the stud extension from the column axes: at least one-sixth
             // of the larger bay, at most one-quarter of the smaller. On this panel the larger bay is 7500, so the
             // floor is 7500/6 = 1250 mm from the axis; the stud lines sit at k x 105 from the column face, so the
@@ -76,8 +77,9 @@ class FlatSlabDxfSheetTest {
             )
         )
         // The concrete line, verbatim: the verdict word, then what did not run in the clause's own words. The sheet
-        // never prints the phrase that used to label these rows, and never a verdict word on its own.
-        assertTrue("missing verdict line", dxf.contains("VERDICT: INCOMPLETE - " + reason))
+        // never prints the phrase that used to label these rows, and never a verdict word on its own. The word
+        // is NOT CALCULATED because it says what the reader is holding; INCOMPLETE described the app, not the sheet.
+        assertTrue("missing verdict line", dxf.contains("VERDICT: NOT CALCULATED - " + reason))
         assertFalse("the retired label must not appear on a sheet", dxf.contains("NOT ASSESSED"))
     }
 
@@ -103,5 +105,40 @@ class FlatSlabDxfSheetTest {
         assertTrue("missing schedule banner", dxf.contains("BAR BENDING SCHEDULE (BBS)"))
         assertTrue("missing schedule total", dxf.contains("TOTAL STEEL WEIGHT = $total kg"))
         assertEquals("schedule must be drawn once, on the sheet", 1, dxf.split("BAR BENDING SCHEDULE (BBS)").size - 1)
+    }
+
+    @Test
+    fun ecpSheetNamesTheEmpiricalAnalysisAndTheAciSheetIsUnchanged() {
+        // The method label is per code. ECP 203 has no "Direct Design Method": its empirical analysis is
+        // 6-2-5-5, and that is what the ECP sheet names. The ACI and SBC surfaces keep the enum's own name,
+        // character for character, which the assertions on their strings below pin down.
+        val input = defaultInput()
+        assertEquals("Direct Design Method", DesignMethod.DDM.displayNameFor(DesignCode.ACI))
+        assertEquals("Direct Design Method", DesignMethod.DDM.displayNameFor(DesignCode.SBC))
+        assertEquals("Equivalent Frame Method", DesignMethod.EFM.displayNameFor(DesignCode.SBC))
+
+        val ecpRes = CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input)
+        val ecpDxf = DxfExporter().renderToString(
+            FlatSlabDxfSheet.typicalPanelSheet(
+                input, ecpRes, "ECP 203-2025", "fcu = 30.0 MPa (cube)",
+                methodLabel = input.designMethod.displayNameFor(DesignCode.ECP)
+            )
+        )
+        assertTrue(
+            "the ECP sheet must name 6-2-5-5",
+            ecpDxf.contains("METHOD: Assumed (empirical) analysis (6-2-5-5); PANEL: Interior Panel")
+        )
+        assertFalse("the ECP sheet must not print the ACI label", ecpDxf.contains("Direct Design Method"))
+
+        // The ACI path is untouched: the engine note and the sheet line read exactly as they did before.
+        val aciRes = CalculationFactory.getFlatSlabDesign(DesignCode.ACI).design(input)
+        assertTrue(aciRes.codeNotes.any { it == "Method: Direct Design Method" })
+        val aciDxf = DxfExporter().renderToString(
+            FlatSlabDxfSheet.typicalPanelSheet(
+                input, aciRes, "ACI 318-14 from SBC 304-CR-18 text", "f'c = 30.0 MPa (cylinder)",
+                methodLabel = input.designMethod.displayNameFor(DesignCode.ACI)
+            )
+        )
+        assertTrue(aciDxf.contains("METHOD: Direct Design Method; PANEL: Interior Panel"))
     }
 }

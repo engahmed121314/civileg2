@@ -82,10 +82,10 @@ fun ProfessionalTankDrawing(
     InputGuard.positive("verticalRebarDia", verticalRebarDia)
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    // ECP 203-2020: water load γ_w = 10 kN/m³, hydrostatic pressure
-    // ACI 318-19:  Chapter 5 — liquid-containing structures, working stress
-    // SBC 304-2018: adopts ACI provisions with SBC environmental factors
-    val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
+    // ECP 203: water load γ_w = 10 kN/m³, hydrostatic pressure
+    // ACI 318:  Chapter 5 — liquid-containing structures, working stress
+    // SBC 304: adopts ACI provisions with SBC environmental factors
+    val codeLabel = designCode.version  // e.g. "ECP 203 (edition not verified)"
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 

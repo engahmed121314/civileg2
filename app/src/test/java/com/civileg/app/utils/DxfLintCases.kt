@@ -1,5 +1,7 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.entities.DesignCode
+
 import com.civileg.app.domain.calculations.detailing.SlabBarDetailing
 
 /**
@@ -37,29 +39,29 @@ object DxfLintCases {
     // ---- Slab ----
     private val slab = listOf(
         LintCase("slab section span 4.0 m") { ElementDxfDrawings.slabSection("SLAB S1", 4000.0, 150.0, 20.0, 10.0, 150.0, 8.0) },
-        LintCase("slab sheet 4.0 x 5.0 m") { ElementDxfDrawings.slabSheet("SLAB S1", 4000.0, 5000.0, 150.0, 20.0, 10.0, 150.0, 8.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0) },
+        LintCase("slab sheet 4.0 x 5.0 m") { ElementDxfDrawings.slabSheet("SLAB S1", 4000.0, 5000.0, 150.0, 20.0, 10.0, 150.0, 8.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0, code = DesignCode.SBC) },
         LintCase("slab sheet square 4.0 x 4.0 m with top mesh") {
-            ElementDxfDrawings.slabSheet("SLAB S2", 4000.0, 4000.0, 160.0, 20.0, 10.0, 125.0, 10.0, 125.0, fyMpa = 400.0, fcuMpa = 30.0, topDiaMm = 10.0, topSpacingMm = 200.0)
+            ElementDxfDrawings.slabSheet("SLAB S2", 4000.0, 4000.0, 160.0, 20.0, 10.0, 125.0, 10.0, 125.0, fyMpa = 400.0, fcuMpa = 30.0, code = DesignCode.SBC, topDiaMm = 10.0, topSpacingMm = 200.0)
         },
         // ECP (fcCylMpa = 0) with a span over the 12 m stock: mark 1 splits with ECP lap splices.
         LintCase("slab sheet ECP 14.0 x 5.0 m stock laps") {
-            ElementDxfDrawings.slabSheet("SLAB S3", 14000.0, 5000.0, 150.0, 20.0, 12.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0)
+            ElementDxfDrawings.slabSheet("SLAB S3", 14000.0, 5000.0, 150.0, 20.0, 12.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0, code = DesignCode.SBC)
         },
         // ECP with a Ø40 main bar over the stock: no lapped schedule, the no-lap warning prints under the shape.
         LintCase("slab sheet ECP 14.0 m oversize bar no-lap warning") {
-            ElementDxfDrawings.slabSheet("SLAB S4", 14000.0, 5000.0, 200.0, 20.0, 40.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0)
+            ElementDxfDrawings.slabSheet("SLAB S4", 14000.0, 5000.0, 200.0, 20.0, 40.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0, code = DesignCode.SBC)
         },
         // Scheduled path: the shared slab helper's lists drive the panel (stock split + 1.3 lb lap on the
         // 14 m mark, half the bottom bars cranked at 45 deg), one schedule row per piece.
         LintCase("slab sheet scheduled ECP laps and cranks") {
-            ElementDxfDrawings.slabSheet("SLAB S5", 14000.0, 5000.0, 150.0, 20.0, 12.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0, slabGroups = listOf(
+            ElementDxfDrawings.slabSheet("SLAB S5", 14000.0, 5000.0, 150.0, 20.0, 12.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0, code = DesignCode.SBC, slabGroups = listOf(
                 SlabBarDetailing.Group("1", 12, 34, SlabBarDetailing.Role.BOTTOM, 13960.0, clearSpanMm = 13960.0, crankRiseMm = 98.0, crankFraction = 0.5, barSpacingMm = 150.0),
                 SlabBarDetailing.Group("2", 10, 70, SlabBarDetailing.Role.BOTTOM, 4960.0, clearSpanMm = 4960.0, crankRiseMm = 100.0, crankFraction = 0.5, barSpacingMm = 200.0)
             ), slabCtx = SlabBarDetailing.CodeContext(SlabBarDetailing.Code.ECP, 30.0, 400.0))
         },
         // Scheduled path with an oversize ECP bar: geometric cut and the no-lap warning, no lapped pieces.
         LintCase("slab sheet scheduled ECP oversize no-lap warning") {
-            ElementDxfDrawings.slabSheet("SLAB S6", 14000.0, 5000.0, 200.0, 20.0, 40.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0, slabGroups = listOf(
+            ElementDxfDrawings.slabSheet("SLAB S6", 14000.0, 5000.0, 200.0, 20.0, 40.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0, code = DesignCode.SBC, slabGroups = listOf(
                 SlabBarDetailing.Group("1", 40, 34, SlabBarDetailing.Role.BOTTOM, 13960.0, barSpacingMm = 150.0)
             ), slabCtx = SlabBarDetailing.CodeContext(SlabBarDetailing.Code.ECP, 30.0, 400.0))
         }
@@ -213,5 +215,22 @@ object DxfLintCases {
         }
     )
 
-    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + plan + other
+    // ---- Seismic ----
+    private val seismic = listOf(
+        // The page's own run: 5 storeys at 3.0 m, W = 5000 kN, zone 3, soil C, R 5.00 with 6-8-2-2 unconfirmed.
+        LintCase("seismic sheet ECP 5 storeys 3.0 m W 5000 kN") {
+            SeismicDxfSheet.build(SeismicSheetFixtures.ecpFiveStoreys())!!
+        },
+        // A taller building: the elevation scale drops and the storey table grows, the layout the lint must hold too.
+        LintCase("seismic sheet ECP 20 storeys 3.0 m W 20000 kN") {
+            SeismicDxfSheet.build(SeismicSheetFixtures.ecp(storeys = 20, storeyHeightM = 3.0, weightKn = 20000.0))!!
+        },
+        // Storeys of different heights: the elevation's levels are uneven and the result table has to say the storey
+        // height varies instead of printing one of them.
+        LintCase("seismic sheet ECP 3 storeys 3.0 4.0 3.0 m W 3000 kN") {
+            SeismicDxfSheet.build(SeismicSheetFixtures.ecpVariedHeights(listOf(3.0, 4.0, 3.0), 3000.0))!!
+        }
+    )
+
+    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + plan + other + seismic
 }

@@ -227,10 +227,45 @@ class StairContractTest {
         assertEquals(r.stairWidthMm - 2 * 25.0, row3.totalLengthPerBar, 0.05)
         // The quantity row stays the net flight figure, which is not the schedule total.
         val steel = BoqEstimator.stairRows(r, r.stairWidthMm / 1000.0, "ST1")[1]
-        assertTrue(steel.description.contains("net flight bars only"))
-        assertTrue(steel.description.contains("no stair bar schedule is issued"))
+        // Three claims, not one: what the quantity is, what it leaves out, and how it relates to the schedule
+        // in the same report. The third is the one that flipped - a schedule is now issued, it counts cut
+        // lengths, and it is larger for that reason - so pinning only the first sentence would leave the
+        // reversal unguarded and the denial could come back with no test to notice.
+        assertTrue(steel.description.contains("net flight bars over the net flight length"))
+        assertTrue(steel.description.contains("no hooks, bends, laps, top or landing steel"))
+        assertTrue(steel.description.contains("counts cut lengths"))
         assertEquals(r.quantityReview!!.netFlightSteelKg, steel.quantity, 1e-8)
     }
+
+    /**
+     * The steel note is printed from [StairSteelBasis.NOTE] in the PDF and from `R.string.stair_steel_basis` on
+     * the screen, so the same three claims have to hold in both resource files. The English file carries the
+     * same sentence as the constant; the Arabic twin is a translation of it, and nothing else pins it.
+     */
+    @Test fun theSteelNoteCarriesTheSameThreeClaimsInBothLanguages() {
+        val enNote = Regex("name=\"stair_steel_basis\"[^>]*>([^<]*)<")
+            .find(res("main/res/values/strings.xml").readText())!!.groupValues[1]
+        val arNote = Regex("name=\"stair_steel_basis\"[^>]*>([^<]*)<")
+            .find(res("main/res/values-ar/strings.xml").readText())!!.groupValues[1]
+        for (phrase in listOf(
+            "net flight bars over the net flight length",
+            "no hooks, bends, laps, top or landing steel",
+            "counts cut lengths"
+        )) assertTrue("values/strings.xml stair_steel_basis lost: $phrase", enNote.contains(phrase))
+        for (phrase in listOf(
+            "حديد الدرجة الصافي بطول الميل الصافي",
+            "بدون خطافات أو انحناءات أو أوصال أو حديد علوي أو حديد البسطة",
+            "يحسب الأطوال المقطوعة"
+        )) assertTrue("values-ar/strings.xml stair_steel_basis lost: $phrase", arNote.contains(phrase))
+    }
+
+    /** [rel] is relative to the src folder, e.g. "main/res/values/x.xml". The failure names every path tried. */
+    private fun res(rel: String): java.io.File {
+        val tried = listOf(java.io.File("src/$rel"), java.io.File("app/src/$rel"))
+        return tried.firstOrNull { it.exists() }
+            ?: error("resource $rel not found, tried: ${tried.map { it.absolutePath }}")
+    }
+
     @Test fun persistedResultRetainsGeometryAndPartialQuantityScope() {
         val original = design(support = StairSupportCondition.SIMPLY_SUPPORTED, landing = 1600.0)
         val gson = com.google.gson.Gson()

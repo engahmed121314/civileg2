@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.ecp
 import com.civileg.app.domain.calculations.base.BoundaryConstraints
 import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,26 +14,29 @@ class ECPFootingFoundationFixesTest {
     private fun design(axial: Double = 1500.0, mx: Double = 0.0, my: Double = 0.0, sbc: Double = 200.0, depth: Double = 500.0) =
         footing.designIsolatedFooting(
             25.0, 360.0, 400.0, 400.0, axial, mx, my, sbc, depth,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(),
+            axial / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
         )
 
+    // A moment is refused, not scaled. The engine holds one moment and the input does not say which load case it came
+    // from, so its service component is not available: scaling it by the axial's service-to-factored ratio assumes both
+    // loads came from the same mix, which is an averaged factor wearing another hat. The biaxial hand check this case
+    // used to assert (Mx = My = 150, p = 1500/factor, e = (150/factor)/p, q = qAvg(1 + 6e/B + 6e/L)) becomes assertable
+    // again when the page takes a service moment as its own input; until then the design has no service moment to size on.
     @Test
-    fun biaxialMomentAddsBothEccentricities() {
-        val r = design(mx = 150.0, my = 150.0)
-        val factor = LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
-        val p = 1500.0 / factor
-        val e = 150.0 / factor / p
-        val b = r.requiredWidth / 1000.0
-        val l = r.requiredLength / 1000.0
-        val qAvg = p / (b * l)
-        val expected = qAvg * (1 + 6 * e / b + 6 * e / l)
-        assertEquals(expected, r.maxSoilPressure, 0.5)
+    fun aMomentWithNoServiceMomentIsRefusedRatherThanScaled() {
+        val e = assertThrows(IllegalArgumentException::class.java) { design(mx = 150.0, my = 150.0) }
+        assertTrue("the refusal names the moment: ${e.message}", e.message!!.contains("Moments are not supported"))
+        assertTrue("and the ungrounded division: ${e.message}", e.message!!.contains("not a grounded conversion"))
     }
 
     @Test
-    fun footingGrowsUntilEdgePressureWithinAllowable() {
-        val r = design(mx = 200.0, my = 200.0)
-        assertTrue("edge pressure ${r.maxSoilPressure} must not exceed 200 kPa", r.maxSoilPressure <= 200.0 + 1e-6)
+    fun theFootingDoesNotGrowForAMomentItCannotSizeFor() {
+        // This case used to assert that the footing grew until the biaxial edge pressure was within the allowable. With the
+        // moment refused there is no biaxial case, and what must be true instead is that the design refuses rather than
+        // returning a uniform-pressure footing that silently ignores the moment.
+        val e = assertThrows(IllegalArgumentException::class.java) { design(mx = 200.0, my = 200.0) }
+        assertTrue("a moment is not dropped silently: ${e.message}", e.message!!.contains("Moments are not supported"))
     }
 
     @Test
@@ -57,7 +61,8 @@ class ECPFootingFoundationFixesTest {
     // d = 375 - 50 - 0.75*12 = 316 (a larger bar changes d by < 3 mm). cantX = 0.925, cantY = 1.025, qcu = 0.16*sqrt(25/1.5) = 0.6532 MPa.
     // X: Vc = 0.6532*2.35*0.316*1000 = 485 kN. Vu at d/2 = 296.9*2.35*(0.925-0.158) = 535 kN > Vc (at d: 296.9*2.35*(0.925-0.316) = 425 kN, passing).
     // Y: Vc = 0.6532*2.15*0.316*1000 = 444 kN. Vu at d/2 = 296.9*2.15*(1.025-0.158) = 553 kN > Vc (at d: 296.9*2.15*(1.025-0.316) = 453 kN, also over).
-    // X fails only because the section is at d/2: it passes at d. It would pass at d/2 only for d >= 343 mm, far above the 313-316 mm range of the bar choices.
+    // X fails only because the section is at d/2: it passes at d. It would pass at d/2 only for d >= 343 mm, far above the
+    // 300-313 mm the bar choices give at t = 375 (d = t - cover - phi, one diameter both ways: 313 mm at 12, 300 mm at 25).
     @Test
     fun oneWayShearIsTakenAtHalfDepthFromColumnFace() {
         val r = footing.designIsolatedFooting(
@@ -72,8 +77,10 @@ class ECPFootingFoundationFixesTest {
         assertEquals(false, r.isSafe)
     }
 
-    // 400 mm column with t = 375: the thickness is raised to 400 (6-7-1 item 5, printed), d = 341 and the X shear then passes:
-    // Vc = 0.6532*2.35*0.341*1000 = 523 kN, Vu at d/2 = 296.9*2.35*(0.875-0.1705) = 492 kN.
+    // 400 mm column with t = 375: the thickness is raised to 400 (6-7-1 item 5), and the X shear then passes. This case
+    // selects 12 mm one way and 14 mm the other, so the mean effective depth is (d_x + d_y)/2 with
+    // d_x = 400 - 50 - 12/2 = 344 mm and d_y = 400 - 50 - 12 - 14/2 = 331 mm, d = 337.5 mm:
+    // Vc = 0.6532*2.35*0.3375*1000 = 518.1 kN, Vu at d/2 = 296.9*2.35*(0.875-0.16875) = 492.8 kN.
     @Test
     fun thicknessIsRaisedToTheSmallerColumnSide() {
         val r = footing.designIsolatedFooting(

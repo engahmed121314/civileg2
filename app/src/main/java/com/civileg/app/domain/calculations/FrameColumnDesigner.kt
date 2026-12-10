@@ -66,6 +66,16 @@ object FrameColumnDesigner {
         val lenMm = member.getLength(nodes) * 1000.0
         if (b <= 0.0 || h <= 0.0 || lenMm <= 0.0) return null
         val ecp = code == DesignCode.ECP
+        // ECP 203-2025 4-2-1-5 item 4 caps a column's longitudinal steel at 420 N/mm2, and the same cap is in the
+        // fy definition of the symbol list of 4-2-1-3. A frame section above it is refused member by member with the
+        // clause in the reason, rather than designed from a capped fy the engineer did not enter.
+        if (EcpColumnRules.columnFyRefused(code, fy)) {
+            return FrameColumnDesign(
+                memberId = member.id,
+                assessed = false,
+                reason = "member ${member.id}: " + EcpColumnRules.columnFyAboveLimit(fy)
+            )
+        }
         val codeLabel = when (code) {
             DesignCode.ECP -> "ECP 203-2025"
             DesignCode.ACI -> "ACI 318"
@@ -228,6 +238,14 @@ object FrameColumnDesigner {
                     "out-of-plane lambda_b = ${fmt(lambdaOut)} is above the Table 6-8 limit of ${fmt(outMaxLimit)}: " +
                         "the column is not permitted at this section and this minor-axis effective length"
                 )
+                // The code has a route past this limit and this page does not take it. Name the clause and what it
+                // requires, and print no number for a relief that was not computed: the same sentence the columns page
+                // carries for the same limit, so one column reads the same way on both pages.
+                if (ecp) add(
+                    "ECP 203 6-4-5-ب relaxes the Table 6-8 limit to Table 6-9-أ, which needs primary moments from " +
+                        "external loads, an e/t not above 0.05 and an ultimate load not above the tabulated " +
+                        "Pu,applied/Pu ratio. Not applied here: this page takes no relief above Table 6-8."
+                )
             }
             return FrameColumnDesign(
                 memberId = member.id, assessed = true,
@@ -338,7 +356,9 @@ object FrameColumnDesigner {
         val vuKn = shearPair?.let { abs(it.shearKn) } ?: 0.0
         // axialKn is tension-positive (FrameAnalysisEngine C12); Eq 4-31 takes compression positive.
         val shearAxialCompressionKn = -(shearPair?.axialKn ?: 0.0)
-        // Eq 4-32 covers a member in tension and is not implemented here, so a tension pair's shear is named, not computed.
+        // Eq 4-32 is implemented in EcpColumnShear now, but this page does not pass a net-tension pair to it yet, so a
+        // tension pair's shear is named, not computed. The warning text below still reads "not implemented" and changes
+        // with the wiring, not with the engine.
         val shearOnTensionPair = ecp && shearAxialCompressionKn < 0.0
         val shearComputed = vuKn > 0.0 && !shearOnTensionPair
         val shear = when {
@@ -360,9 +380,10 @@ object FrameColumnDesigner {
         val steelOk = astProvided >= steelMin - 1e-6 && astProvided <= steelMax + 1e-6
         val pmOk = governing.isSafe
         val axialOk = !axialAssessed || axialUtilization <= 1.0 + 1e-9
-        // A shear that could not be assessed is not a passed shear. Eq 4-32 (the tension shear factor) is not implemented,
-        // so a member whose largest shear acts on a net-tension pair carries the reason and no pass: a green verdict beside
-        // a warning that says the check never ran states a shear design the page did not perform.
+        // A shear that could not be assessed is not a passed shear. Eq 4-32 (the tension shear factor) is implemented in
+        // EcpColumnShear but is not applied from here yet, so a member whose largest shear acts on a net-tension pair
+        // carries the reason and no pass: a green verdict beside a warning that says the check never ran states a shear
+        // design the page did not perform.
         val shearOk = when {
             shearOnTensionPair -> false
             !shearComputed -> true

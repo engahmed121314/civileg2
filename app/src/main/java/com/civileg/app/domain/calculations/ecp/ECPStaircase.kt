@@ -15,7 +15,7 @@ import com.civileg.app.domain.entities.CheckDirection
  *   والبند 4-2-2-2: البلاطات والقواعد تقاوم القص بالخرسانة فقط
  * - الترخيم: البند 4-3 وجدول 4-10 ومعادلة 4-81
  * - السمك الأدنى للبلاطات: معادلة 6-6a: tmin = a/35 بسيطة الارتكاز
- * - تسليح البلاطات ذات الاتجاه الواحد: البند 6-2-1-3-2
+ * - تسليح البلاطات ذات الاتجاه الواحد: البند 6-2-1-2-3
  * - الغطاء الخرساني: جدول 2-21 كربنة: 25 مم عناصر داخلية محمية
  * - الأحمال: حمل حي للسلالم 4 kN/m²
  *
@@ -63,8 +63,6 @@ class ECPStaircase : StaircaseDesign {
         fun finitePositive(v: Double?): Boolean = v != null && v.isFinite() && v > 0.0
         val landingSupplied = finitePositive(input.landingLengthMm) &&
             finitePositive(input.landingWidthMm) && finitePositive(input.landingThicknessMm)
-        val continuityDeclared = input.stairType == StairType.DOG_LEG &&
-            input.supportCondition == StairSupportCondition.CONTINUOUS_OVER_LANDING && landingSupplied
         // No landing restraint is credited: no located clause
         // (the contents list no stair/landing heading) grounds a reduced positive-moment
         // coefficient or an L/d for a flight over a landing, and declared continuity plus
@@ -178,7 +176,11 @@ class ECPStaircase : StaircaseDesign {
         // w_horiz = 1.4×dead/cos(θ) + 1.6×live (مُسقط أفقياً)
         // §2-3-1: Load combination factors γg=1.4, γq=1.6
         val cosThetaSafe = cosTheta.coerceAtLeast(0.1)  // Prevent division by near-zero cos(θ)
-        val horizontalLoad = GAMMA_G * input.deadLoad / cosThetaSafe + GAMMA_Q * input.liveLoad
+        // The dead load is per square metre of stair in plan, not per metre along the slope: the page asks
+        // for "Dead Load (kN/m²)" and the engine's own landing line reads it that way, subtracting the waist
+        // self-weight as 25 x t / cos(theta) to recover the finishes. Dividing it by cos again counted the
+        // slope twice on the self-weight and applied a slope factor to finishes that have none.
+        val horizontalLoad = GAMMA_G * input.deadLoad + GAMMA_Q * input.liveLoad
         val factoredOnSlope = horizontalLoad * cosTheta  // kN/m² on slope
 
         codeNotes.add("Factored horizontal load = ${String.format("%.2f", horizontalLoad)} kN/m²")
@@ -195,17 +197,34 @@ class ECPStaircase : StaircaseDesign {
         val span = if (cantilever) input.stairWidth else analysisSpan
         val caseSupported: Boolean
         val analysisStatus: StairAnalysisStatus
-        when (input.stairType) {
+        val caseModelReason: String
+        // Declared continuity is refused, never replaced. A flight continuous over a landing
+        // carries a hogging moment there, and a simply supported analysis produces no moment at
+        // that support at all, so the top steel the declared condition needs is never designed.
+        // Designing the flight simply supported and printing the declared continuity beside it
+        // tells a reader the continuity was used when it was discarded: the flight is designed
+        // simply supported only when simply supported is what is declared.
+        if (input.supportCondition == StairSupportCondition.CONTINUOUS_OVER_LANDING && !continuousOverLanding &&
+            (input.stairType == StairType.STRAIGHT || input.stairType == StairType.DOG_LEG ||
+                input.stairType == StairType.OPEN_WELL)
+        ) {
+            caseSupported = false
+            analysisStatus = StairAnalysisStatus.UNSUPPORTED_CASE
+            caseModelReason = STAIR_CONTINUITY_REFUSAL
+            codeNotes.add(caseModelReason)
+        } else when (input.stairType) {
             StairType.STRAIGHT -> {
                 caseSupported = true
                 if (input.supportCondition == StairSupportCondition.SIMPLY_SUPPORTED) {
                     analysisStatus = StairAnalysisStatus.CASE_MODEL_IMPLEMENTED
+                    caseModelReason = "Implemented analysis model for this stair case"
                     codeNotes.add("Case model: single flight — one-way inclined slab strip (1 m), simply supported, M = wL²/8, V = wL/2 on the horizontal projection")
                 } else {
-                    // Declared support not modeled (UNSPECIFIED or continuity): the
-                    // wL²/8 numbers are conservative, not a verified model of the
-                    // declared support.
+                    // No support condition declared: the wL²/8 numbers are conservative, not a
+                    // verified model of a restraint nobody declared.
                     analysisStatus = StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED
+                    caseModelReason = "No support condition is declared: the flight is analysed simply supported " +
+                        "(M = wL²/8) and no restraint is credited, so this is the conservative design for the span moment"
                     codeNotes.add("Case model: single flight analyzed simply supported (M = wL²/8); declared support ${input.supportCondition} is not used in the analysis")
                 }
             }
@@ -213,19 +232,15 @@ class ECPStaircase : StaircaseDesign {
                 caseSupported = true
                 if (continuousOverLanding) {
                     analysisStatus = StairAnalysisStatus.CASE_MODEL_IMPLEMENTED
+                    caseModelReason = "Implemented analysis model for this stair case"
                     codeNotes.add("Case model: double flight — M = wL²/10 per flight, continuity over the supplied landing (${input.landingLengthMm?.toInt()} mm × ${input.landingThicknessMm?.toInt()} mm) restrains the flight (analysis-model adoption, not a code equation)")
                 } else {
-                    // No assumed restraint: support/landing UNSPECIFIED, or
-                    // continuity declared without usable landing dimensions →
-                    // conservative simply-supported per-flight model.
+                    // No restraint credited: each flight is analysed on its own as a
+                    // simply-supported strip, whatever the landing supplies.
                     analysisStatus = StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED
-                    if (continuityDeclared) {
-                        codeNotes.add("Declared CONTINUOUS_OVER_LANDING with landing dimensions is not used in the analysis: per-flight M = wL²/8 and L/d 20 are used")
-                    } else if (input.supportCondition == StairSupportCondition.CONTINUOUS_OVER_LANDING) {
-                        codeNotes.add("WARNING: CONTINUOUS_OVER_LANDING declared but landing dimensions are missing or not finite-positive (L/W/t); per-flight M = wL²/8 is used")
-                    } else {
-                        codeNotes.add("Case model: double flight with UNSPECIFIED support/landing — no restraint assumed; conservative simply-supported per-flight M = wL²/8.")
-                    }
+                    caseModelReason = "No restraint is credited: each flight is analysed simply supported " +
+                        "(M = wL²/8) and the landing slab is designed on its own"
+                    codeNotes.add("Case model: double flight — no restraint credited; each flight analyzed simply supported, M = wL²/8")
                 }
             }
             StairType.CANTILEVER -> {
@@ -234,6 +249,7 @@ class ECPStaircase : StaircaseDesign {
                 // same factored area load: M = wu W^2/2, V = wu W.
                 caseSupported = true
                 analysisStatus = StairAnalysisStatus.CASE_MODEL_IMPLEMENTED
+                caseModelReason = "Implemented analysis model for this stair case"
                 codeNotes.add("Case model: cantilever stair — each step projects from the wall or spine over the stair width ${"%.0f".format(input.stairWidth * 1000)} mm; a 1 m wide strip along the flight is a cantilever of span W, M = wu W^2/2 and V = wu W. The wall or spine anchorage, the torsion of the step group and any edge beam are not part of this model")
             }
             StairType.OPEN_WELL -> {
@@ -243,10 +259,8 @@ class ECPStaircase : StaircaseDesign {
                 // per-flight design. The entered rise and run describe one flight.
                 caseSupported = true
                 analysisStatus = StairAnalysisStatus.CASE_MODEL_IMPLEMENTED
+                caseModelReason = "Implemented analysis model for this stair case"
                 codeNotes.add("Case model: open-well (three-flight) stair — each flight is designed as a one-way inclined strip 1 m wide, simply supported between its landings, M = wL²/8, V = wL/2 on the horizontal projection; the entered rise and run describe one flight. The well opening, edge beams, landing beams and any torsional action between flights are not part of this model")
-                if (input.supportCondition == StairSupportCondition.CONTINUOUS_OVER_LANDING) {
-                    codeNotes.add("Declared CONTINUOUS_OVER_LANDING is not used for the open-well case: no located clause grounds a reduced moment coefficient, so every flight is analysed simply supported")
-                }
             }
             StairType.SPIRAL -> {
                 // Spiral stair carried on a central column: each step is a cantilever from the
@@ -255,11 +269,13 @@ class ECPStaircase : StaircaseDesign {
                 // the design strip: M = wu W^2/2, V = wu W.
                 caseSupported = true
                 analysisStatus = StairAnalysisStatus.CASE_MODEL_IMPLEMENTED
+                caseModelReason = "Implemented analysis model for this stair case"
                 codeNotes.add("Case model: spiral stair — each step is a cantilever from the central column over the stair width ${"%.0f".format(input.stairWidth * 1000)} mm, with the going taken at the walk line; a 1 m wide strip along the walk line is designed for M = wu W^2/2 and V = wu W. The column itself, the step-to-column connection, the varying going across the width and any continuous helical waist with its torsion are not part of this model")
             }
             else -> {
                 caseSupported = false
                 analysisStatus = StairAnalysisStatus.UNSUPPORTED_CASE
+                caseModelReason = "No analysis model is implemented for ${input.stairType}"
                 codeNotes.add("WARNING: no analysis model is implemented for ${input.stairType}")
             }
         }
@@ -268,7 +284,7 @@ class ECPStaircase : StaircaseDesign {
             value = if (caseSupported) 1.0 else 0.0, limit = 1.0, unit = "",
             isSafe = analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
             notAssessed = analysisStatus != StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
-            description = if (caseSupported) "Implemented analysis model for this stair case" else "No analysis model is implemented for ${input.stairType}"
+            description = caseModelReason
         ))
         val momentCoefficient = if (cantilever) 1.0 / 2.0 else if (continuousOverLanding) 1.0 / 10.0 else 1.0 / 8.0
         val adjustedMoment = horizontalLoad * span * span * momentCoefficient
@@ -351,7 +367,7 @@ class ECPStaircase : StaircaseDesign {
         }
         val dEffective = d
         if (astRequired == minSteelArea) {
-            codeNotes.add("Minimum steel governs: ${String.format("%.0f", minSteelArea)} mm²/m (§6-2-1-3-2 item 1: ratio ≥ max(0.6/fy, class floor) of b×d)")
+            codeNotes.add("Minimum steel governs: ${String.format("%.0f", minSteelArea)} mm²/m (§6-2-1-2-3 item 1: ratio ≥ max(0.6/fy, class floor) of b×d)")
         }
 
         codeNotes.add("K = ${String.format("%.4f", K)}, K_max = Rmax/γc = ${String.format("%.4f", kMax)} (Rmax = ${String.format("%.3f", rMax)} for fy = ${"%.0f".format(input.fy)}, Table 4-1, no redistribution)")
@@ -368,19 +384,21 @@ class ECPStaircase : StaircaseDesign {
             }
         ))
 
-        // Minimum main steel — §6-2-1-3-2 item 1:
+        // Minimum main steel — §6-2-1-2-3 item 1:
         // ratio ≥ 0.6/fy of the effective concrete area (b×d), and ≥ 0.25% for mild steel
         // or 0.15% (fcu ≤ 30) / 0.18% (fcu ≥ 40) for high-strength steel, linear between.
-        // Steel class follows the grade implied by fy (≤ 280 mild, higher = high-strength).
+        // Steel class follows the grade implied by fy: at or below EcpMinSteel.MILD_STEEL_MAX_FY (240, the plain-bar
+        // grade) the 0.25 per cent floor applies; above it the high-strength floor by fcu. The sentence below reads
+        // the same constant, so the sheet cannot name a floor the design did not use.
         safetyChecks.add(StairSafetyCheck(
-            name = "Minimum main steel (§6-2-1-3-2)",
+            name = "Minimum main steel (§6-2-1-2-3)",
             value = mainRebarArea, limit = minSteelArea, unit = "mm²/m",
             isSafe = mainRebarArea >= minSteelArea,
-            description = "§6-2-1-3-2 item 1: ratio ≥ max(0.6/fy = ${"%.3f".format(0.6 / input.fy * 100)}%, ${if (input.fy <= 280.0) "0.25% mild" else "0.15/0.18% high-strength by fcu"} floor) of b×d; required ${"%.0f".format(minSteelArea)} mm²/m, provided ${"%.0f".format(mainRebarArea)} mm²/m. Steel class taken from fy = ${"%.0f".format(input.fy)} MPa", direction = CheckDirection.MINIMUM
+            description = "§6-2-1-2-3 item 1: ratio ≥ max(0.6/fy = ${"%.3f".format(0.6 / input.fy * 100)}%, floor ${"%.2f".format(EcpMinSteel.floorRatio(input.fcu, input.fy) * 100)}% (${if (input.fy <= EcpMinSteel.MILD_STEEL_MAX_FY) "mild steel" else "high-strength steel, by fcu"})) of b×d; required ${"%.0f".format(minSteelArea)} mm²/m, provided ${"%.0f".format(mainRebarArea)} mm²/m. Steel class taken from fy = ${"%.0f".format(input.fy)} MPa", direction = CheckDirection.MINIMUM
         ))
         val rho = mainRebarArea / (b * d)
 
-        // حديد التوزيع — §6-2-1-3-2 item 7: distribution bars
+        // حديد التوزيع — §6-2-1-2-3 item 7: distribution bars
         // perpendicular to the main steel: area ≥ 1/5 of the main steel, and at least
         // 4 bars per metre (spacing ≤ 250 mm). The bars run across the stair width and are
         // spaced along the flight length; the issued spec is a per-metre spacing spec.
@@ -389,9 +407,9 @@ class ECPStaircase : StaircaseDesign {
         val distributionRebarArea = parseDistBarArea(distributionRebar)
 
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
-        codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m) — ≥ 20% of main and ≥ 4 bars/m (§6-2-1-3-2 item 7)")
+        codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m) — ≥ 20% of main and ≥ 4 bars/m (§6-2-1-2-3 item 7)")
         codeNotes.add("Deflection is not computed")
-        codeNotes.add("Detailing per §6-2-1-3-2: bottom bars extended into the supports ≥ 1/3 of the midspan bottom steel (item 5); max main-bar spacing in moment zones 200 mm (item 4) — extension lengths not computed")
+        codeNotes.add("Detailing per §6-2-1-2-3: bottom bars extended into the supports ≥ 1/3 of the midspan bottom steel (item 5); max main-bar spacing in moment zones 200 mm (item 4) — extension lengths not computed")
 
         // ========== 5ب. حديد علوي عند الركائز ==========
         // Support top steel — two grounded code minimums:
@@ -400,7 +418,7 @@ class ECPStaircase : StaircaseDesign {
         //      support moment taken into account is at least M = −w·L²/16. Stair flights
         //      are cast monolithic with the landing and floor beams, so this minimum top
         //      steel is required even with the simply supported positive-moment model.
-        //  (b) §6-2-1-3-2 item 9: slabs thicker than 160 mm need a top mesh
+        //  (b) §6-2-1-2-3 item 9: slabs thicker than 160 mm need a top mesh
         //      in each direction ≥ 20% of the main steel and not less than 5Ø8/m.
         // Extension/anchorage lengths are not computed — no clause for them was located.
         val muNeg = horizontalLoad * span * span / 16.0 * 1e6
@@ -431,11 +449,11 @@ class ECPStaircase : StaircaseDesign {
         }
 
         safetyChecks.add(StairSafetyCheck(
-            name = "Support top steel (Eq. 6-2 / §6-2-1-3-2-9)",
+            name = "Support top steel (Eq. 6-2 / §6-2-1-2-3 item 9)",
             value = topRebarArea, limit = topRequired, unit = "mm²/m",
             isSafe = topRebarArea >= topRequired,
             description = "Negative support moment −w·L²/16 (Eq. 6-2, partial fixity at monolithic supports)" +
-                (if (topMeshFloor > 0.0) "; waist > 160 mm → mandatory top mesh ≥ max(20% of main, 5Ø8/m) (§6-2-1-3-2 item 9)" else "") +
+                (if (topMeshFloor > 0.0) "; waist > 160 mm → mandatory top mesh ≥ max(20% of main, 5Ø8/m) (§6-2-1-2-3 item 9)" else "") +
                 ". Required ${"%.0f".format(topRequired)} mm²/m, provided ${"%.0f".format(topRebarArea)} mm²/m; anchorage/extension not computed (no clause located)", direction = CheckDirection.MINIMUM
         ))
         codeNotes.add("Top steel at supports: $topRebar (${"%.0f".format(topRebarArea)} mm²/m) per Eq. 6-2" + (if (topMeshFloor > 0.0) " and the t>160 mm top-mesh rule" else "") + "; extension into the span not computed (no clause located)")
@@ -647,9 +665,9 @@ class ECPStaircase : StaircaseDesign {
      *    width, from the flight design) taken as a point load at mid span. That position is a
      *    conservative assumption: the real bearing position is not an input.
      *  - M = w·Ls²/8 + R·Ls/4 ; V = w·Ls/2 + R/2
-     *  - flexure K-method of §4-2-1-2 with the Table 4-1 cap; minimum steel §6-2-1-3-2;
+     *  - flexure K-method of §4-2-1-2 with the Table 4-1 cap; minimum steel §6-2-1-2-3;
      *    concrete-only shear Eq. 4-29 (slab, §4-2-2-1-6). Deflection is not computed.
-     *  - distribution steel 1/5 of the main steel (§6-2-1-3-2 item 7) is reported in the notes.
+     *  - distribution steel 1/5 of the main steel (§6-2-1-2-3 item 7) is reported in the notes.
      */
     internal fun designLanding(
         lengthMm: Double, widthMm: Double, thicknessMm: Double, fcu: Double, fy: Double,
@@ -686,7 +704,7 @@ class ECPStaircase : StaircaseDesign {
         val notes = listOf(
             "Landing slab (1 m strip): Ls = ${"%.2f".format(ls)} m, wu = ${"%.2f".format(wu)} kN/m², flight reaction ${"%.2f".format(flightReactionKnM)} kN/m at mid span (conservative)",
             "Landing M = ${"%.2f".format(mKnM)} kN.m/m, V = ${"%.2f".format(vKn)} kN/m, K = ${"%.4f".format(k)}, As,req = ${"%.0f".format(ast)} mm²/m",
-            "Landing bottom steel: $bars (${"%.0f".format(provided)} mm²/m), distribution $dist (≥ 1/5 of main, §6-2-1-3-2 item 7)"
+            "Landing bottom steel: $bars (${"%.0f".format(provided)} mm²/m), distribution $dist (≥ 1/5 of main, §6-2-1-2-3 item 7)"
         )
         val checks = listOf(
             StairSafetyCheck(
@@ -716,7 +734,7 @@ class ECPStaircase : StaircaseDesign {
     }
 
     /**
-     * Clause 6-2-1-3-2 item 1: one-way slab main steel ratio not less
+     * Clause 6-2-1-2-3 item 1: one-way slab main steel ratio not less
      * than 0.6/fy of the actual concrete area, and not less than 0.25% for mild steel, or
      * 0.15% (fcu <= 30 N/mm2) / 0.18% (fcu >= 40 N/mm2) for high-grade ribbed steel, with
      * linear interpolation between. Steel class follows the grade implied by fy: <= 280 MPa
@@ -727,7 +745,7 @@ class ECPStaircase : StaircaseDesign {
 
     /**
      * اختيار أسياخ رئيسية (مقاسات مترية)
-     * Spacing kept within 100–200 mm: the 200 mm cap is §6-2-1-3-2 item 4
+     * Spacing kept within 100–200 mm: the 200 mm cap is §6-2-1-2-3 item 4
      * (max main-bar spacing in moment zones); 100 mm is a practical floor.
      * النتيجة بصيغة: "Ø12 @ 150 mm c/c"
      */
@@ -747,7 +765,7 @@ class ECPStaircase : StaircaseDesign {
     }
 
     /**
-     * اختيار أسياخ التوزيع — §6-2-1-3-2 item 7:
+     * اختيار أسياخ التوزيع — §6-2-1-2-3 item 7:
      * area ≥ 1/5 of the main steel and at least 4 bars per metre (spacing ≤ 250 mm).
      * The spec is per metre of flight length; bars run across the stair width.
      */

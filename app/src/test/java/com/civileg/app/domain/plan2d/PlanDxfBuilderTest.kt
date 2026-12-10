@@ -22,7 +22,7 @@ class PlanDxfBuilderTest {
 
     @Test fun `output has the plan layers and marks`() {
         val dxf = render()
-        listOf("GRID", "COLUMNS", "FOOTINGS", "DIMS").forEach { assertTrue("missing layer $it", dxf.contains(it)) }
+        listOf("SD-Axes", "SD-Column", "FOOTINGS", "DIMS").forEach { assertTrue("missing layer $it", dxf.contains(it)) }
         assertTrue(dxf.contains("C1 300x600"))
         assertTrue(dxf.contains("C2 300x600"))
         assertTrue(dxf.contains("F1 1800x1800"))
@@ -30,8 +30,8 @@ class PlanDxfBuilderTest {
 
     @Test fun `two columns and one footing give three element polylines plus the sheet frame`() {
         val dxf = render()
-        val layers = Regex("LWPOLYLINE\\n(?:[0-9]+\\n[^\\n]*\\n)*?8\\n(\\w+)").findAll(dxf).map { it.groupValues[1] }.toList()
-        assertEquals(3, layers.count { it == "COLUMNS" || it == "FOOTINGS" })
+        val layers = Regex("LWPOLYLINE\\n(?:[0-9]+\\n[^\\n]*\\n)*?8\\n([^\\n]+)").findAll(dxf).map { it.groupValues[1] }.toList()
+        assertEquals(3, layers.count { it == "SD-Column" || it == "FOOTINGS" })
         assertTrue("missing sheet frame", layers.contains("SHEET"))
         assertTrue("missing title block", layers.contains("TITLE"))
     }
@@ -77,8 +77,8 @@ class PlanDxfBuilderTest {
         // (2 columns + FT1). The v3 cross marker (commit 6f92a1b5) is two LINE entities on the FAILED
         // layer, not polylines; the raw LWPOLYLINE count of 5 is 3 elements + the SHEET border + the
         // TITLE block. The old count-3 expectation forgot the frame and was born red in v3.
-        val layers = Regex("LWPOLYLINE\\n(?:[0-9]+\\n[^\\n]*\\n)*?8\\n(\\w+)").findAll(dxf).map { it.groupValues[1] }.toList()
-        assertEquals(3, layers.count { it == "COLUMNS" || it == "FOOTINGS" })
+        val layers = Regex("LWPOLYLINE\\n(?:[0-9]+\\n[^\\n]*\\n)*?8\\n([^\\n]+)").findAll(dxf).map { it.groupValues[1] }.toList()
+        assertEquals(3, layers.count { it == "SD-Column" || it == "FOOTINGS" })
         assertEquals(5, Regex("LWPOLYLINE").findAll(dxf).count())
         assertEquals(2, Regex("0\nLINE\n(?:[0-9]+\n[^\n]*\n)*?8\nFAILED").findAll(dxf).count())
         // The legend names the failed type without inventing a size.

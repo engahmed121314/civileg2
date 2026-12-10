@@ -181,14 +181,17 @@ class SeismicViewModelTest {
     // 10. reset() → state returns to initial
     // ═══════════════════════════════════════════════════════════════════════
     @Test
-    fun `initial state has default values`() {
+    fun `initial state carries no prefilled input that decides the base shear`() {
+        // The page refuses these until the engineer enters them, so the state cannot open holding a
+        // design nobody entered: zone 3, soil C, I = 1.0, R = 5.0 and a 30 m / 50 000 kN building
+        // were the unsafe prefill.
         val initial = SeismicUiState()
-        assertEquals("50000", initial.totalWeight)
-        assertEquals("ZONE_3", initial.seismicZone)
-        assertEquals("C", initial.soilType)
-        assertEquals("1.0", initial.importanceFactor)
-        assertEquals("5.0", initial.responseModFactor)
-        assertEquals("30.0", initial.buildingHeight)
+        assertEquals("", initial.totalWeight)
+        assertEquals("", initial.seismicZone)
+        assertEquals("", initial.soilType)
+        assertEquals("", initial.importanceFactor)
+        assertEquals("", initial.responseModFactor)
+        assertEquals("", initial.buildingHeight)
         assertEquals("ECP", initial.designCode)
         assertNull(initial.result)
         assertTrue(initial.spectrumValues.isEmpty())
@@ -310,10 +313,11 @@ class SeismicViewModelTest {
     }
 
     @Test
-    fun `ECP provides soil factors for classes A to D only`() {
-        // ECP 201 Type (1) spectrum (ECP 201-2012): classes A-D, no E
+    fun `ECP provides soil factors for classes A to E`() {
+        // ECP 201 Table 8-3, Type (1) spectrum: classes A-E, class E included (read 2026-12-10)
         val soilFactors = ecpSeismic.getSoilFactors()
-        assertEquals("Should have 4 soil classes", 4, soilFactors.size)
+        assertEquals("Should have 5 soil classes", 5, soilFactors.size)
         assertTrue("Soil A factor should be >= 1.0", soilFactors[SoilType.A]!! >= 1.0)
+        assertEquals("Class E carries its own Table 8-3 factor", 1.60, soilFactors[SoilType.E]!!, 1e-9)
     }
 }

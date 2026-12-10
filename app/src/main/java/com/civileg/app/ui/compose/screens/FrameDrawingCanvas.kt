@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.civileg.app.R
 import com.civileg.app.domain.calculations.SteelFrameDesign
+import com.civileg.app.domain.frameview.DiagramLabels
 import com.civileg.app.domain.frameview.FrameResultViews
 import com.civileg.app.domain.frameview.FrameViewType
 import com.civileg.app.domain.entities.*
@@ -1468,7 +1469,7 @@ private fun DrawScope.drawDiagrams(
                     DiagramType.BMD -> context.getString(R.string.frame_unit_kn_m)
                     DiagramType.SFD, DiagramType.AFD -> context.getString(R.string.frame_unit_kn)
                 }
-                val label = "${abs(maxPt.value).formatValue(2)} $unit"
+                val label = DiagramLabels.peak(maxPt.value, unit)
                 // Measured unwrapped and clamped inside the canvas so a label at the right edge neither wraps
                 // one character per line nor clips; pushed outward along the diagram side to clear the member name.
                 val layout = textMeasurer.measure(
