@@ -410,7 +410,7 @@ private fun BuildUpRowCard(
             row.rate?.let { stamp ->
                 Spacer(Modifier.width(10.dp))
                 AppText(
-                    money(stamp.value) + " " + stamp.currency + " · " + stamp.date,
+                    money(stamp.value) + " " + stamp.currency + " · " + stamp.dateLabel(arabic),
                     role = AppTextRole.Caption
                 )
             }

@@ -70,13 +70,40 @@ data class RateStamp(
     val value: Double,
     val currency: String,
     val region: Country,
-    /** ISO `yyyy-MM-dd`, the day the price was valid. Kept as text so it prints exactly as entered. */
+    /**
+     * ISO `yyyy-MM-dd`, the day the price was valid. Kept as text so it prints exactly as entered.
+     * On a composite this is the day its newest component was priced.
+     */
     val date: String,
     val origin: RateOrigin,
-    val source: String = ""
+    val source: String = "",
+    /**
+     * True when the rate is a sum of rows that were not all priced on the same day. [date] is then the
+     * latest of them and [pricedFrom] says how far back the sum reaches.
+     */
+    val mixedDates: Boolean = false,
+    /** The earliest day any component of the sum was priced. Empty on a rate that is not a composite. */
+    val pricedFrom: String = "",
+    /** How many rows the sum was built from. Zero on a rate that is not a composite. */
+    val componentCount: Int = 0
 ) {
     val valid: Boolean
         get() = value.isFinite() && value > 0.0 && currency.isNotBlank() && BoqDates.isIsoDate(date)
+
+    /**
+     * The day as the page prints it.
+     *
+     * A composite whose rows were priced on different days prints the range it was built over and how
+     * many rows it came from, because one bare day there would claim every component was priced on it.
+     * The range lives here, on the stamp, rather than being worked out again by whoever prints it: a
+     * surface that recomputes it would print a bare date the moment it forgot to. A composite whose
+     * rows share one day prints that day and says nothing about a range.
+     */
+    fun dateLabel(arabic: Boolean): String = when {
+        !mixedDates || pricedFrom.isBlank() -> date
+        arabic -> "مسعّر من " + pricedFrom + " إلى " + date + "، مركّب من " + componentCount + " صف، الأحدث " + date
+        else -> "priced " + pricedFrom + " to " + date + ", composite of " + componentCount + " rows, latest " + date
+    }
 
     companion object {
         fun of(

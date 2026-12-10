@@ -218,7 +218,14 @@ class BoqRepository @Inject constructor(private val dao: BoqDao) {
         return BoqLineInput(itemId = itemId, quantity = quantity, choice = choice, parameters = parameters)
     }
 
-    /** The four values of a rate the user typed, as they are stored. */
+    /**
+     * The four values of a rate the user typed, as they are stored.
+     *
+     * There is no composite range here because this column only ever holds a rate the user typed, and
+     * a typed rate has no components to range over. A composite is never stored at all: it is a sum of
+     * rows of the imported table, re-read from that table every time the page is built, so its value
+     * and its range always come from the same rows at the same moment.
+     */
     private data class StampJson(
         val value: Double = 0.0,
         val currency: String = "",

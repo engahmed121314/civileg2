@@ -95,9 +95,13 @@ the row brings its currency, region, date and unit with it. A row priced in anot
 another unit than the line's, refuses on the line with its gap. It is never dropped from the sheet and
 never re-stamped with the project's region.
 
-A composite rate is a sum of rows. When those rows are dated differently the sum has no single date, so
-the estimate tab refuses it with `NO_RATE` and names both dates in the note, rather than stamping it
-with a date picked out of the set.
+A composite rate is a sum of rows, and its rows are normally priced on different days: labour one day,
+material another, plant on the invoice date. The sum is stamped with the day its newest component was
+priced, which is the date of the newest evidence in it, and it carries the range the rest of it reaches
+back over. It never prints one bare day as though every component was priced on it: the range is part of
+the stamp, so every surface that prints the rate prints the range too, and no surface works it out again
+from rows that may have been edited since. A composite whose rows share one day prints that day and says
+nothing about a range.
 
 The old BOQ rate a user types carries all four values too: the value and the day it was priced are
 typed, the region is the project's, and the currency is the project's. A stored old rate that has none
@@ -133,9 +137,11 @@ description.
 
 The four values are proved to travel together across both pages: one price row resolved through the
 estimate tab and through the build-up sheet's bridge produces the same stamp (value, currency, region,
-date). An old rate stamped in another region refuses, a composite built from rows dated differently
-refuses and names both dates, a price row whose country states no currency is refused at import, and
-two currencies give two subtotals with no combined total.
+date). An old rate stamped in another region refuses, a price row whose country states no currency is
+refused at import, two currencies give two subtotals with no combined total, and a composite built from
+rows dated differently is stamped with the latest day, carries the range, and prints the range on both
+pages. The range is proved to survive a save and a reload inside the stamp itself, so a stored sheet
+cannot print a date it worked out again.
 
 What is **not** proved here: a comparison against the original workbook file itself. The workbook is
 the user's own file, it is not in this repository, and nothing of it is bundled. The reference used for

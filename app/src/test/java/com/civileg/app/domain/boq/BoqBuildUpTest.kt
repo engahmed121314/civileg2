@@ -83,6 +83,36 @@ class BoqBuildUpTest {
     }
 
     @Test
+    fun aCompositeRangeIsStoredWithItsStampAndComesBackUnchanged() {
+        val stamp = RateStamp(
+            value = 300.0,
+            currency = "EGP",
+            region = Country.EGYPT,
+            date = "2026-11-15",
+            origin = RateOrigin.IMPORTED,
+            source = "483+484",
+            mixedDates = true,
+            pricedFrom = "2026-11-01",
+            componentCount = 2
+        )
+        val theMap = map(line("1.1", 1, "b002"))
+        val json = BoqBuildUpStore.encode(
+            BoqBuildUpStore.Snapshot(
+                region = egypt,
+                map = theMap,
+                entries = mapOf("1.1" to BuildUpEntry("1.1", quantity = 10.0, rate = stamp))
+            )
+        )
+        val reloaded = BoqBuildUpStore.decode(json)!!.entries.getValue("1.1").rate!!
+        // The range is inside the stored stamp, so a reload prints the same range rather than working
+        // one out again from rows that may have been edited since.
+        assertEquals(stamp, reloaded)
+        assertEquals(stamp.dateLabel(arabic = false), reloaded.dateLabel(arabic = false))
+        assertEquals("2026-11-01", reloaded.pricedFrom)
+        assertTrue(reloaded.mixedDates)
+    }
+
+    @Test
     fun aPriceRowFromAnotherRegionRefusesOnItsLineAndIsNotDropped() {
         val table = PriceTable(
             name = "t",

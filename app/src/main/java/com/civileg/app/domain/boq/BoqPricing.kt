@@ -161,11 +161,6 @@ sealed class PriceWaiting {
     /** A rate the user typed is missing one of its four values. */
     data class IncompleteRate(val problem: RateProblem) : PriceWaiting()
 
-    /**
-     * A composite is built from rows priced on different days, so the sum has no single date. It is
-     * refused by name rather than stamped with a date chosen out of the set.
-     */
-    data class MixedRateDates(val earliest: String, val latest: String) : PriceWaiting()
 }
 
 /** A component that did resolve, kept so the screen and the export can show the make-up of a rate. */
@@ -388,22 +383,24 @@ object BoqPricing {
         if (!rate.isFinite() || rate <= 0.0) {
             return unpriced(PriceWaiting.InvalidPrice(recipe.components.first().no), resolved, recipe.note)
         }
-        // A composite is a sum of rows, and a sum has one date only when every row it is built from
-        // was priced on the same day. Rows dated differently give a number that was never a price on
-        // any one day, so it is refused by name rather than stamped with a date picked out of them.
+        // A composite is a sum of rows, and its rows are normally priced on different days: labour one
+        // day, material another, plant on the invoice. The sum is stamped with the day its newest
+        // component was priced, which is the date of the newest evidence in it, and carries the range
+        // the rest of it reaches back over. What it never does is print one bare day as though every
+        // component had been priced on it: the range is part of the stamp and every surface prints it.
         val dates = componentDates.distinct().sorted()
-        if (dates.size > 1) {
-            return unpriced(PriceWaiting.MixedRateDates(dates.first(), dates.last()), resolved, recipe.note)
-        }
         val currency = table.currencyFor(country)
         if (currency.isBlank()) return unpriced(PriceWaiting.NoCurrency(country), resolved, recipe.note)
         val stamp = RateStamp(
             value = rate,
             currency = currency,
             region = country,
-            date = dates.first(),
+            date = dates.last(),
             origin = RateOrigin.IMPORTED,
-            source = recipe.components.joinToString("+") { it.no.toString() }
+            source = recipe.components.joinToString("+") { it.no.toString() },
+            mixedDates = dates.size > 1,
+            pricedFrom = dates.first(),
+            componentCount = recipe.components.size
         )
         return PriceResolution(PriceSource.COMPOSITE, stamp, null, resolved, recipe.note)
     }

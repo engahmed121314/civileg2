@@ -444,6 +444,15 @@ private fun ItemRow(
             )
         }
 
+        // A composite whose rows were priced on different days says the range it was built over, on
+        // the row, rather than one day that only its newest component was priced on.
+        row.resolution.stamp?.takeIf { it.mixedDates }?.let { stamp ->
+            Text(
+                stamp.dateLabel(arabic),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         reasonText(row, arabic)?.let {
             Text(it, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -621,8 +630,6 @@ private fun reasonText(row: BoqRow, arabic: Boolean): String? = when (val waitin
         if (arabic) "السعر مسعّر في ${waiting.rateRegion.labelAr}" else "the rate is priced in ${waiting.rateRegion.labelEn}"
     is PriceWaiting.IncompleteRate ->
         if (arabic) waiting.problem.labelAr else waiting.problem.labelEn
-    is PriceWaiting.MixedRateDates ->
-        if (arabic) "أسعار المكوّنات بتواريخ مختلفة" else "the component prices are dated differently"
 }
 
 private fun trimNumber(value: Double): String =

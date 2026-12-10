@@ -56,13 +56,15 @@ enum class MapSource(val labelAr: String, val labelEn: String) {
 
 data class WorkbookMap(val source: MapSource, val sheets: List<WorkbookSheet>) {
 
-    val lines: List<WorkbookLine> by lazy { sheets.flatMap { it.lines } }
+    // These are computed from the sheets rather than kept in fields, and that is deliberate: the
+    // sheet's snapshot is written and read back with reflection, and a delegated field is neither
+    // written nor readable that way. A field here is a field that comes back null from the store.
+    val lines: List<WorkbookLine> get() = sheets.flatMap { it.lines }
 
-    private val byLineId: Map<String, WorkbookLine> by lazy { lines.associateBy { it.lineId } }
+    private val byLineId: Map<String, WorkbookLine> get() = lines.associateBy { it.lineId }
 
-    private val byItem: Map<String, List<WorkbookLine>> by lazy {
-        lines.filter { it.catalogueKey != null }.groupBy { it.catalogueKey!! }
-    }
+    private val byItem: Map<String, List<WorkbookLine>>
+        get() = lines.filter { it.catalogueKey != null }.groupBy { it.catalogueKey!! }
 
     fun line(lineId: String): WorkbookLine? = byLineId[lineId]
 

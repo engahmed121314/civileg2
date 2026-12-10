@@ -317,7 +317,7 @@ class BoqPricingTest {
     }
 
     @Test
-    fun aCompositeOfRowsDatedDifferentlyHasNoSingleDateAndIsRefused() {
+    fun aCompositeOfRowsDatedDifferentlyIsStampedWithTheLatestDayAndCarriesTheRange() {
         val twoDates = table(
             row(483, 240.55),
             PriceRow(Country.EGYPT, 484, "رمل", BoqUnit.M3, 10.0, "2026-11-15")
@@ -330,8 +330,37 @@ class BoqPricingTest {
             ),
             PriceChoice.FromRecipe
         )
-        assertFalse(out.priced)
-        assertEquals(PriceWaiting.MixedRateDates("2026-11-01", "2026-11-15"), out.waiting)
+        assertTrue(out.priced)
+        val stamp = out.stamp!!
+        // The day is the newest evidence in the sum, and the range says how far back the rest reaches.
+        assertEquals("2026-11-15", stamp.date)
+        assertEquals("2026-11-01", stamp.pricedFrom)
+        assertTrue(stamp.mixedDates)
+        assertEquals(2, stamp.componentCount)
+        assertEquals(
+            "priced 2026-11-01 to 2026-11-15, composite of 2 rows, latest 2026-11-15",
+            stamp.dateLabel(arabic = false)
+        )
+    }
+
+    @Test
+    fun aCompositeOfRowsPricedOnOneDayPrintsThatDayAndNoRange() {
+        val oneDate = table(
+            row(483, 240.55),
+            PriceRow(Country.EGYPT, 484, "رمل", BoqUnit.M3, 10.0, "2026-11-01")
+        )
+        val out = BoqPricing.resolve(
+            m3Item, egypt, oneDate,
+            Recipe(
+                m3Item.id, egypt, RecipeKind.COMPOSITE,
+                listOf(RecipeComponent(483, BoqUnit.M3), RecipeComponent(484, BoqUnit.M3))
+            ),
+            PriceChoice.FromRecipe
+        )
+        val stamp = out.stamp!!
+        assertFalse(stamp.mixedDates)
+        assertEquals("2026-11-01", stamp.date)
+        assertEquals("2026-11-01", stamp.dateLabel(arabic = false))
     }
 
     @Test

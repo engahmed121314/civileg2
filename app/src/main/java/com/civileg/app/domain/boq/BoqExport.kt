@@ -145,13 +145,13 @@ object BoqExport {
                     if (arabic) "السعر مسعّر في ${waiting.rateRegion.labelAr}" else "the rate is priced in ${waiting.rateRegion.labelEn}"
                 is PriceWaiting.IncompleteRate ->
                     if (arabic) waiting.problem.labelAr else waiting.problem.labelEn
-                is PriceWaiting.MixedRateDates ->
-                    if (arabic) "أسعار المكوّنات بتواريخ مختلفة: ${waiting.earliest} و${waiting.latest}"
-                    else "the component prices are dated ${waiting.earliest} and ${waiting.latest}"
             }
         }
+        // A composite prints the range it was priced over, from its stamp, so the file never carries a
+        // rate with a bare day that only one of its rows was priced on.
+        val range = row.resolution.stamp?.takeIf { it.mixedDates }?.dateLabel(arabic)
         val issue = row.item.dataIssue?.let { if (arabic) "خطأ في المصدر لم يُصحَّح" else "source defect, not corrected" }
-        return listOfNotNull(reason, issue).joinToString("; ")
+        return listOfNotNull(reason, range, issue).joinToString("; ")
     }
 
     /** Money always carries its two decimals, so a column of figures lines up and reads as money. */
