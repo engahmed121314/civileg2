@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.components
 
+import androidx.compose.ui.focus.onFocusChanged
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.compose.animation.AnimatedVisibility
@@ -369,15 +370,24 @@ fun DesignInputField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     isError: Boolean = false,
-    supportingText: String? = null
+    supportingText: String? = null,
+    /** The unit the number is in, shown inside the field. A label that already carries its unit leaves this null. */
+    suffix: String? = null,
+    /** Called when the user leaves the field, which is when a value is finished and worth checking. */
+    onCompleted: (() -> Unit)? = null
 ) {
+    var hadFocus by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = value,
         onValueChange = { onValueChange(normalizeNumericInput(it)) },
         label = { AppText(label, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = modifier,
+        suffix = suffix?.let { { AppText(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+        modifier = modifier.onFocusChanged { state ->
+            if (hadFocus && !state.isFocused) onCompleted?.invoke()
+            hadFocus = state.isFocused
+        },
         shape = RoundedCornerShape(12.dp),
         enabled = enabled,
         isError = isError,
