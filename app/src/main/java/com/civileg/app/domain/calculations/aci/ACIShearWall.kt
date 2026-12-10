@@ -193,6 +193,14 @@ class ACIShearWall : ShearWallDesign {
         val vertWeight = vertBars * input.wallHeight / 1000.0 * PI * (vertRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
         val horzBars = (input.wallHeight / horzRebar.spacing) + 1
         val horzWeight = horzBars * Lw / 1000.0 * PI * (horzRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
+        // The whole wall over every storey, the member the checks above are made on. See the same block in
+        // ECPShearWall: the horizontal layers are counted at Hw, not as the per-storey count times the storeys.
+        val concreteVolTotal = Lw * bw * Hw / 1e9
+        val vertBarsTotal = (Lw / vertRebar.spacing) + 1
+        val vertWeightTotal = vertBarsTotal * Hw / 1000.0 * PI * (vertRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
+        val horzBarsTotal = (Hw / horzRebar.spacing) + 1
+        val horzWeightTotal = horzBarsTotal * Lw / 1000.0 * PI * (horzRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
+        val totalWeightAll = vertWeightTotal + horzWeightTotal
 
         // ── 9. Overall ──────────────────────────────────────────────
         // Rows built above from sources we do not hold are cleared here; what follows is the SBC 304-CR-18
@@ -261,6 +269,8 @@ class ACIShearWall : ShearWallDesign {
             couplingBeamResult = null,
             concreteVolumePerStory = concreteVol,
             steelWeightPerStory = vertWeight + horzWeight,
+            concreteVolumeTotal = concreteVolTotal,
+            steelWeightTotal = totalWeightAll,
             warnings = warnings,
             codeNotes = codeNotes,
             safetyChecks = safetyChecks,

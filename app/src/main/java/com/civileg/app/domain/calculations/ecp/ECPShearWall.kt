@@ -302,6 +302,18 @@ class ECPShearWall : ShearWallDesign {
         val horzWeight = horzLength * PI * (horzRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
         val totalWeight = vertWeight + horzWeight
 
+        // The member is the whole wall: Hw above is wallHeight x numberOfStories, and every check in this
+        // function is made on it. What a project total may add is therefore the full-height quantity. The
+        // horizontal layers are counted at Hw rather than multiplying the per-storey count by the number of
+        // storeys: the "+1" above puts a layer at the top of every storey, so a multiplication would count the
+        // layer at each floor level twice, once as the top of the storey below and once as the bottom of the one
+        // above. The vertical bars are the same bars continued over the full height; laps are not counted.
+        val concreteVolTotal = Lw * bw * Hw / 1e9  // m³
+        val vertWeightTotal = vertBarsCount * Hw / 1000.0 * PI * (vertRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
+        val horzBarsTotal = 2.0 * ((Hw / horzRebar.spacing) + 1)
+        val horzWeightTotal = horzBarsTotal * Lw / 1000.0 * PI * (horzRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
+        val totalWeightAll = vertWeightTotal + horzWeightTotal
+
         // ── 9. Overall safety ──────────────────────────────────────
         val beOk = beRebar?.let { it.providedArea >= it.requiredArea } ?: true
         if (beRebar != null) {
@@ -342,6 +354,8 @@ class ECPShearWall : ShearWallDesign {
             couplingBeamResult = null,  // invented coupling-beam estimate removed (see unassessed)
             concreteVolumePerStory = concreteVolPerStory,
             steelWeightPerStory = totalWeight,
+            concreteVolumeTotal = concreteVolTotal,
+            steelWeightTotal = totalWeightAll,
             warnings = warnings,
             codeNotes = codeNotes,
             safetyChecks = safetyChecks,
