@@ -142,10 +142,42 @@ class ECPSeismicTest {
     }
 
     @Test
-    fun `getResponseSpectrum_dampingRatioAffectsResult`() {
+    fun `elasticSpectrum_takesEtaFromTable84ByStructuralSystem`() {
+        // ECP 201 Table 8-4 gives eta by structural system: reinforced concrete 1.00, welded steel 1.20,
+        // reinforced masonry walls 0.95. T = 0.20 s is between TB (0.10) and TC (0.25) on soil C, so
+        // Se = 2.5 ag I S eta (Eq. 8-3).
+        fun se(system: SeismicStructuralSystem) =
+            ECPSeismic(structuralSystem = system)
+                .getResponseSpectrum(0.2, 0.05, SoilType.C, 0.15, 1.0).spectralAcceleration
+        assertEquals(2.5 * 0.15 * 1.0 * 1.5 * 1.00, se(SeismicStructuralSystem.REINFORCED_CONCRETE), 1e-9)
+        assertEquals(2.5 * 0.15 * 1.0 * 1.5 * 1.20, se(SeismicStructuralSystem.WELDED_STEEL), 1e-9)
+        assertEquals(2.5 * 0.15 * 1.0 * 1.5 * 0.95, se(SeismicStructuralSystem.REINFORCED_MASONRY_WALLS), 1e-9)
+    }
+
+    @Test
+    fun `elasticSpectrum_dampingRatioNoLongerChoosesTheFactor`() {
+        // The Eurocode 8 damping expression sqrt(10/(5+100 zeta)) that used to sit in this function is not in
+        // ECP 201. The damping ratio is reported on the value; it does not scale the spectrum.
         val lowDamp = seismic.getResponseSpectrum(0.2, 0.02, SoilType.C, 0.15, 1.0)
         val highDamp = seismic.getResponseSpectrum(0.2, 0.20, SoilType.C, 0.15, 1.0)
-        assertTrue("Higher damping → lower acceleration", highDamp.spectralAcceleration <= lowDamp.spectralAcceleration)
+        assertEquals(lowDamp.spectralAcceleration, highDamp.spectralAcceleration, 1e-12)
+        assertEquals(0.05, seismic.getResponseSpectrum(0.2, 0.05, SoilType.C, 0.15, 1.0).dampingRatio, 1e-12)
+    }
+
+    @Test
+    fun `table84_holdsTheFiveRowsOfTheCode`() {
+        // ECP 201 Table 8-4, read 2026-12-10: eta for the horizontal elastic spectrum, eta_v for the vertical one.
+        assertEquals(5, SeismicStructuralSystem.entries.size)
+        assertEquals(1.20, SeismicStructuralSystem.WELDED_STEEL.eta, 1e-9)
+        assertEquals(1.00, SeismicStructuralSystem.WELDED_STEEL.etaV, 1e-9)
+        assertEquals(1.05, SeismicStructuralSystem.RIVETED_BOLTED_STEEL.eta, 1e-9)
+        assertEquals(0.75, SeismicStructuralSystem.RIVETED_BOLTED_STEEL.etaV, 1e-9)
+        assertEquals(1.00, SeismicStructuralSystem.REINFORCED_CONCRETE.eta, 1e-9)
+        assertEquals(0.70, SeismicStructuralSystem.REINFORCED_CONCRETE.etaV, 1e-9)
+        assertEquals(1.05, SeismicStructuralSystem.PRESTRESSED_CONCRETE.eta, 1e-9)
+        assertEquals(0.75, SeismicStructuralSystem.PRESTRESSED_CONCRETE.etaV, 1e-9)
+        assertEquals(0.95, SeismicStructuralSystem.REINFORCED_MASONRY_WALLS.eta, 1e-9)
+        assertEquals(0.65, SeismicStructuralSystem.REINFORCED_MASONRY_WALLS.etaV, 1e-9)
     }
 
     // ═══════════════════════════════════════════════════════════════

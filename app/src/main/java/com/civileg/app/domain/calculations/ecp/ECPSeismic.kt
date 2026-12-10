@@ -53,7 +53,13 @@ class ECPSeismic(
      * it for the site; nothing here infers it from a zone or a city. Type (1) is the default, so every result that
      * existed before this parameter is the same result.
      */
-    val spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1
+    val spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1,
+    /**
+     * Structural system whose Table 8-4 row supplies eta, the damping correction factor of the ELASTIC horizontal
+     * spectrum (8-4-2-2, Eqs 8-2 to 8-5). It does not enter the design spectrum the base shear is computed from
+     * (Eqs 8-11 to 8-14), which carries no damping factor. Reinforced concrete is eta = 1.00, the default.
+     */
+    val structuralSystem: SeismicStructuralSystem = SeismicStructuralSystem.REINFORCED_CONCRETE
 ) : SeismicDesign {
 
     /**
@@ -268,7 +274,11 @@ class ECPSeismic(
         val ag = if (peakGroundAcceleration > 0) peakGroundAcceleration else 0.15
         val i = importanceFactor
         val p = soilParams(soilType)
-        val eta = sqrt(10.0 / (5.0 + dampingRatio * 100.0)).coerceAtLeast(0.55)
+        // ECP 201 Table 8-4 gives eta by structural system, not as a function of the damping ratio. The expression
+        // that stood here, sqrt(10 / (5 + 100 zeta)), is Eurocode 8's damping correction and appears nowhere in the
+        // Egyptian code; at 5 per cent it evaluates to 1.00, which is why it looked right on a reinforced-concrete
+        // frame. The damping ratio is still reported on the value, it just does not choose the factor.
+        val eta = structuralSystem.eta
 
         val spectralAcceleration = when {
             period <= p.tb -> ag * i * p.s * (1.0 + (period / p.tb) * (2.5 * eta - 1.0))
@@ -279,9 +289,15 @@ class ECPSeismic(
 
         val usingDefaults = peakGroundAcceleration <= 0
         val desc = if (usingDefaults) {
-            String.format("ECP 201-2012 elastic spectrum [default ag=0.15, I=%.1f, %s]", i, soilType.displayName)
+            String.format(
+                "ECP 201-2012 elastic spectrum Se, Table 8-4 eta=%.2f (%s) [default ag=0.15, I=%.1f, %s]",
+                eta, structuralSystem.displayName, i, soilType.displayName
+            )
         } else {
-            String.format("ECP 201-2012 elastic spectrum [ag=%.3f, I=%.1f, %s]", ag, i, soilType.displayName)
+            String.format(
+                "ECP 201-2012 elastic spectrum Se, Table 8-4 eta=%.2f (%s) [ag=%.3f, I=%.1f, %s]",
+                eta, structuralSystem.displayName, ag, i, soilType.displayName
+            )
         }
 
         return SpectrumValue(

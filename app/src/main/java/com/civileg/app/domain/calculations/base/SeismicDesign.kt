@@ -151,3 +151,26 @@ enum class SeismicSpectrumType(val displayName: String, val appliesTo: String) {
     TYPE_1("Type 1", "All zones of the Republic"),
     TYPE_2("Type 2", "Coastal strip within 40 km of the Mediterranean (8-4-2-1)")
 }
+
+/**
+ * The structural system, and with it the row of ECP 201-2012 Table 8-4 that supplies the correction damping
+ * factors of the two ELASTIC spectra: eta corrects the horizontal elastic spectrum Se (Eqs. 8-2 to 8-5) and
+ * eta_v the vertical elastic spectrum Sve (Eqs. 8-6 to 8-9). Neither factor belongs to the horizontal DESIGN
+ * spectrum Sd (Eqs. 8-11 to 8-14), which carries no damping factor at all, so a base shear is the same whatever
+ * this enum says. Reinforced concrete is the default because its eta is 1.00: every result that existed before
+ * this parameter is the same result.
+ *
+ * Table 8-4, read 2026-12-10: welded steel 1.20 / 1.00, riveted or bolted steel 1.05 / 0.75, reinforced concrete
+ * 1.00 / 0.70, prestressed concrete 1.05 / 0.75, reinforced masonry walls 0.95 / 0.65.
+ */
+enum class SeismicStructuralSystem(
+    val displayName: String,
+    val eta: Double,
+    val etaV: Double
+) {
+    WELDED_STEEL("Steel, welded connections", 1.20, 1.00),
+    RIVETED_BOLTED_STEEL("Steel, riveted or bolted connections", 1.05, 0.75),
+    REINFORCED_CONCRETE("Reinforced concrete", 1.00, 0.70),
+    PRESTRESSED_CONCRETE("Prestressed concrete", 1.05, 0.75),
+    REINFORCED_MASONRY_WALLS("Reinforced masonry walls", 0.95, 0.65)
+}
