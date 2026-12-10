@@ -618,8 +618,10 @@ class ECPAdvancedSlab {
         } else 200.0
         val astProvided = barArea * 1000.0 / barSpacing
 
-        // فحص القص - ECP 203 البند 4-3-1-2
-        val qcu = 0.24 * sqrt(fcu / 1.5)
+        // فحص القص - ECP 203-2025 Eq 4-29: qcu = 0.16 sqrt(fcu/gc); slabs and footings resist shear
+        // by concrete only. 0.24 is Eq 4-39, the cap on q_sub carried by bent-up bars, not a
+        // concrete resistance.
+        val qcu = ECP2025ConcreteShear.oneWayQcu(fcu)  // MPa
         val shearCapacity = qcu * b * effectiveDepth / 1000.0  // kN/m
         val Vu = loadPerMeter * span_m / 2.0
 
@@ -679,8 +681,10 @@ class ECPAdvancedSlab {
         }
         val d = thickness - 20.0 - 6.0  // effective depth (cover 20mm + bar/2)
         val Vu = totalLoad * span / 2.0  // kN/m (القوة القصية التصميمية)
-        // ECP 203 البند 4-3-1-2: qcu = 0.24 × √(fcu/γc) MPa
-        val qcu = 0.24 * sqrt(fcu / 1.5)
+        // ECP 203-2025 Eq 4-29: qcu = 0.16 × √(fcu/γc) MPa. Slabs and footings resist shear by
+        // concrete only. 0.24 is Eq 4-39, the cap on q_sub carried by bent-up bars, not a
+        // concrete resistance.
+        val qcu = ECP2025ConcreteShear.oneWayQcu(fcu)  // MPa
         val capacity = qcu * 1000.0 * d / 1000.0  // kN/m
         return ShearCheckResult(
             appliedShear = Vu,
