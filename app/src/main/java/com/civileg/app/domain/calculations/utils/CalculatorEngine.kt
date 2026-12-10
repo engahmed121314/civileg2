@@ -143,9 +143,19 @@ class CalculatorEngine @Inject constructor(
         val description: String = "",
         val weightKg: Double = 0.0,
         val barLength: Double = 0.0,
-        val shapeCode: Int = 0
+        val shapeCode: Int = 0,
+        /** FALSE when the engine refused this row: the bars do not fit the section, so there is no layout to print. */
+        val placeable: Boolean = true,
+        /** Why the row was refused, with the section width it would need. Printed in place of a bar count, so no sheet,
+         *  schedule or screen prints a bar schedule for a mat that cannot be built. */
+        val placementProblem: String? = null
     ) : Parcelable {
-        val barString: String get() = if (numBars > 0) "${numBars}Ø${diameter}" else if (spacing > 0) "${(1000/spacing).toInt()}Ø${diameter}/m'" else description
+        val barString: String get() = when {
+            !placeable -> placementProblem ?: description
+            numBars > 0 -> "${numBars}Ø${diameter}"
+            spacing > 0 -> "${(1000/spacing).toInt()}Ø${diameter}/m'"
+            else -> description
+        }
         val area: Double get() = if (numBars > 0) numBars * PI * (diameter.toDouble() / 2.0).pow(2.0) else if (spacing > 0) (1000.0/spacing) * PI * (diameter.toDouble() / 2.0).pow(2.0) else 0.0
     }
 
@@ -3320,7 +3330,9 @@ class CalculatorEngine @Inject constructor(
         val r2 = res.footing2.reinforcement
         val steel1 = padSteelKg(r1.numberOfBars, r1.barDiameter.toInt().toDouble(), res.footing1.length, res.footing1.width)
         val steel2 = padSteelKg(r2.numberOfBars, r2.barDiameter.toInt().toDouble(), res.footing2.length, res.footing2.width)
-        val steelStrap = strapBarsKg(res.strapBeam.topReinforcement.numberOfBars, res.strapBeam.topReinforcement.barDiameter.toInt().toDouble()) +
+        val steelStrap = (if (res.strapBeam.topReinforcement.placeable)
+            strapBarsKg(res.strapBeam.topReinforcement.numberOfBars, res.strapBeam.topReinforcement.barDiameter.toInt().toDouble())
+        else 0.0) + // a refused mat is not issued, so it is not priced: the engine's own rule, stated in the refusal
             strapBarsKg(res.strapBeam.bottomReinforcement.numberOfBars, res.strapBeam.bottomReinforcement.barDiameter.toInt().toDouble())
         val totalSteelW = steel1 + steel2 + steelStrap
 
@@ -3435,7 +3447,9 @@ class CalculatorEngine @Inject constructor(
             strapTopReinforcement = ReinforcementBar(
                 numBars = res.strapBeam.topReinforcement.numberOfBars,
                 diameter = res.strapBeam.topReinforcement.barDiameter.toInt(),
-                spacing = res.strapBeam.topReinforcement.spacing
+                spacing = res.strapBeam.topReinforcement.spacing,
+                placeable = res.strapBeam.topReinforcement.placeable,
+                placementProblem = res.strapBeam.topReinforcement.placementProblem
             ),
             strapBottomReinforcement = ReinforcementBar(
                 numBars = res.strapBeam.bottomReinforcement.numberOfBars,
