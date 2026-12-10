@@ -247,21 +247,28 @@ object SolidSlabDeemedToSatisfy {
             return DeemedToSatisfy(false, true, "ordinary-loading / no-damage-sensitive-elements applicability not declared (Table 4-10 notes ج/د) — waiver not performed")
         }
         if (loading == DeflectionLoadingApplicability.SENSITIVE_OR_IRREGULAR) {
-            return DeemedToSatisfy(false, true, calculationRequired("Table 4-10 inapplicable to deflection-sensitive or irregular loading (notes ج/د)"))
+            return DeemedToSatisfy(false, true, calculationRequired("Table 4-10 inapplicable to deflection-sensitive or irregular loading (notes ج/د)"),
+                summaryAr = calculationRequiredAr("جدول 4-10 لا ينطبق على تحميل حساس للترخيم أو غير منتظم (البندان ج/د)"))
         }
         val spanCapMm = if (cond == SlabSupportCondition.CANTILEVER) 2000.0 else 6000.0
         if (clearSpanMm > spanCapMm) {
-            return DeemedToSatisfy(false, true, calculationRequired("clear span ${"%.0f".format(java.util.Locale.US, clearSpanMm)} mm exceeds Table 4-10 applicability (${"%.0f".format(java.util.Locale.US, spanCapMm)} mm, note د)"))
+            return DeemedToSatisfy(false, true, calculationRequired("clear span ${"%.0f".format(java.util.Locale.US, clearSpanMm)} mm exceeds Table 4-10 applicability (${"%.0f".format(java.util.Locale.US, spanCapMm)} mm, note د)"),
+                summaryAr = calculationRequiredAr("البحر الصافي ${"%.0f".format(java.util.Locale.US, clearSpanMm)} مم يتجاوز حدود تطبيق جدول 4-10 (${"%.0f".format(java.util.Locale.US, spanCapMm)} مم، البند د)"))
         }
         if (fy > 500.0) {
-            return DeemedToSatisfy(false, true, calculationRequired("fy ${"%.0f".format(java.util.Locale.US, fy)} N/mm² exceeds 500: Table 4-10 does not apply (note ب)"))
+            return DeemedToSatisfy(false, true, calculationRequired("fy ${"%.0f".format(java.util.Locale.US, fy)} N/mm² exceeds 500: Table 4-10 does not apply (note ب)"),
+                summaryAr = calculationRequiredAr("fy ${"%.0f".format(java.util.Locale.US, fy)} N/mm² يتجاوز 500: جدول 4-10 لا ينطبق (البند ب)"))
         }
         val base = table410Base(cond) ?: return DeemedToSatisfy(false, true, "unreachable: gated above")
         val factor = 0.40 + fy / 700.0
         val limit = base / factor
         val ratio = clearSpanMm / thicknessMm
+        // The Arabic twin from the same ratio, limit, base and factor; بلاطة مصمتة is solid_slab and the
+        // support labels are HordiDeemedToSatisfy.labelAr, so this row reads like the one beside it.
         return DeemedToSatisfy(true, ratio <= limit,
             "clear span/t = ${"%.2f".format(java.util.Locale.US, ratio)} vs limit ${"%.2f".format(java.util.Locale.US, limit)} " +
-                "(ECP 203-2025 Table 4-10 solid slabs, ${label(cond)}, ${"%.0f".format(java.util.Locale.US, base)} divided by Eq 4-81 factor ${"%.4f".format(java.util.Locale.US, factor)})")
+                "(ECP 203-2025 Table 4-10 solid slabs, ${label(cond)}, ${"%.0f".format(java.util.Locale.US, base)} divided by Eq 4-81 factor ${"%.4f".format(java.util.Locale.US, factor)})",
+            summaryAr = "البحر الصافي/السمك = ${"%.2f".format(java.util.Locale.US, ratio)} مقابل الحد الأقصى ${"%.2f".format(java.util.Locale.US, limit)} " +
+                "(ECP 203-2025 جدول 4-10 بلاطة مصمتة، ${HordiDeemedToSatisfy.labelAr(cond)}، ${"%.0f".format(java.util.Locale.US, base)} مقسومة على معامل معادلة 4-81 = ${"%.4f".format(java.util.Locale.US, factor)})")
     }
 }
