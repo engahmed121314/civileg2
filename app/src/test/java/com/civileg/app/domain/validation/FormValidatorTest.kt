@@ -26,7 +26,9 @@ class FormValidatorTest {
     }
 
     @Test fun nanInfinityHexSuffixAndGarbageAreRejected() {
-        for (bad in listOf("NaN", "Infinity", "-Infinity", "1e999", "0x1p3", "5d", "5f", "1,000.5", "abc", "1..2", "--1", "1 2")) {
+        // "1,000.5" used to be here. It is a grouped thousand with a fraction and the parser reads it as
+        // 1000.5 by design (the comma test below asserts it), so it is a legal number and not garbage.
+        for (bad in listOf("NaN", "Infinity", "-Infinity", "1e999", "0x1p3", "5d", "5f", "abc", "1..2", "--1", "1 2")) {
             val r = FormValidator.validate(listOf(spec("a", bad, FieldKind.FINITE)))
             assertEquals("input '$bad'", IssueCode.NOT_A_NUMBER, r.issues.single().code)
         }
@@ -35,8 +37,23 @@ class FormValidatorTest {
     @Test fun arabicDigitsAndDecimalMarksParse() {
         assertEquals(12.5, FormValidator.parseNumber("١٢٫٥")!!, 0.0)
         assertEquals(12.5, FormValidator.parseNumber("۱۲.۵")!!, 0.0)
-        assertEquals(12.5, FormValidator.parseNumber("12,5")!!, 0.0)
-        assertEquals(1500.0, FormValidator.parseNumber("1.5e3")!!, 0.0)
+        // Exponent notation is not part of what a person types into a field, and the screens refused it before
+        // this parser existed, so the parser refuses it too: a field that silently accepts a power of ten is a way
+        // to lose a factor of 100000 on a dimension. Overflow such as "1e999" is refused for the same reason.
+        assertNull(FormValidator.parseNumber("1.5e3"))
+        assertNull(FormValidator.parseNumber("1e999"))
+    }
+
+    @Test fun aCommaGroupsThousandsInThreesAndIsNeverADecimalMark() {
+        // A comma on a construction app is grouping: 1,500 mm is fifteen hundred millimetres.
+        assertEquals(1500.0, FormValidator.parseNumber("1,500")!!, 0.0)
+        assertEquals(1234567.0, FormValidator.parseNumber("1,234,567")!!, 0.0)
+        assertEquals(1500.5, FormValidator.parseNumber("1,500.5")!!, 0.0)
+        assertEquals(1500.0, FormValidator.parseNumber("\u0661\u066C\u0665\u0660\u0660")!!, 0.0)
+        // Any other grouping is refused rather than guessed at: 1,5 must never become 1.5 or 15.
+        for (bad in listOf("1,5", "1,50", "1,2345", "12,5000", "1,500,50", "1.500,5", ",500", "1,,500")) {
+            assertNull("'$bad' must not parse", FormValidator.parseNumber(bad))
+        }
     }
 
     @Test fun kindRules() {

@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -370,7 +371,7 @@ private fun ItemRow(
                 value = quantityText,
                 onValueChange = { text ->
                     quantityText = text
-                    onQuantity(text.trim().toDoubleOrNull())
+                    onQuantity(text.trim().parseUserDouble())
                 },
                 label = { Text(stringResource(R.string.boqws_quantity), fontSize = 10.sp) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -448,7 +449,7 @@ private fun ItemRow(
                 value = text,
                 onValueChange = {
                     text = it
-                    onParameter(waiting.componentNo, it.trim().toDoubleOrNull())
+                    onParameter(waiting.componentNo, it.trim().parseUserDouble())
                 },
                 label = {
                     Text(
@@ -521,8 +522,8 @@ private fun NumberEntryDialog(title: String, onDismiss: () -> Unit, onConfirm: (
         },
         confirmButton = {
             TextButton(
-                onClick = { text.trim().toDoubleOrNull()?.let(onConfirm) },
-                enabled = (text.trim().toDoubleOrNull() ?: 0.0) > 0.0
+                onClick = { text.trim().parseUserDouble()?.let(onConfirm) },
+                enabled = (text.trim().parseUserDouble() ?: 0.0) > 0.0
             ) { Text(stringResource(R.string.boqws_choose_price)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.boqws_clear)) } }
