@@ -1,0 +1,4 @@
+{
+  "comment": "Rules in LocalizedEngineNotes.kt that match no string any engine writes. Empty on purpose: after #1136 every rule matches an engine string, and the guard is what keeps it that way. A rule added here needs a reason in this file and should be a note no engine writes at all, not a note that drifted - drift is a fix, not a baseline entry.",
+  "known_dead": {}
+}

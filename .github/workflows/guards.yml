@@ -56,3 +56,9 @@ jobs:
 
       - name: Run leading-operator guard (no Kotlin line may begin with an operator)
         run: python tools/guards/leading_operator_continuations.py
+
+      - name: Run note-rule coverage guard (every localization rule must match an engine string)
+        run: python tools/guards/note_rule_coverage.py
+
+      - name: Run the note-rule coverage guard's own test
+        run: python tools/guards/test_note_rule_coverage_case.py
