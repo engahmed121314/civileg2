@@ -29,15 +29,26 @@ class BeamShearUnitContractTest {
     @Test fun `code checks reject excessive spacing legs and demand with redesign reasons`() {
         val good=BeamShearCodeReview.review(DesignCode.ECP,25.0,400.0,250.0,600.0,542.0,100.0,10.0,2,200.0)
         assertTrue(good.numericChecksPass)
-        // Every row the review prints is a comparison the code states, so a design that meets them all is a design the
-        // review accepts. The verdict used to be held down by a list of sentences about what the page does not do.
-        assertTrue("a design that meets every printed row accepts the code", good.codeAcceptanceComplete)
+        // The verdict needs both halves: every row the review prints passed, and every caveat the case left open was
+        // answered. A design that meets every printed row but never declared its link steel is still open, and the
+        // review says which questions it is waiting on.
+        assertFalse("an undeclared case keeps the verdict open", good.codeAcceptanceComplete)
+        assertTrue("an undeclared case names the caveats it is waiting on", good.unresolved.isNotEmpty())
+        val answered=BeamShearCodeReview.review(DesignCode.ECP,25.0,400.0,250.0,600.0,542.0,100.0,10.0,2,200.0,
+            declared=BeamShearCodeReview.CaseDeclarations(
+                linkSteelIsHighGradeDeformed=true,
+                gravityNoTorsionNoSeismic=true,
+                detailingFromCaseData=true))
+        assertTrue("a case that answered every caveat accepts the code", answered.codeAcceptanceComplete)
+        assertTrue("an answered case has no caveat left to print", answered.unresolved.isEmpty())
         val bad=BeamShearCodeReview.review(DesignCode.ECP,25.0,400.0,450.0,600.0,542.0,5000.0,6.0,2,250.0)
         assertTrue(bad.checks.count { !it.passed }>=4)
         assertTrue(bad.checks.filterNot { it.passed }.all { it.redesign.isNotBlank() })
         assertFalse("a failed row must keep the verdict open", bad.codeAcceptanceComplete)
         val spacing=BeamShearCodeReview.review(DesignCode.ACI,25.0,400.0,250.0,600.0,200.0,100.0,10.0,2,150.0)
         assertFalse(spacing.checks.first { it.name.contains("spacing") }.passed)
+        assertTrue("an ACI case that did not declare a cylinder strength says so", spacing.unresolved.any { it.contains("cylinder") })
+        assertFalse("and its verdict stays open for that reason", spacing.codeAcceptanceComplete)
     }
     @Test fun `independent arithmetic and high strength caps follow selected code equations`() {
         val ecp=BeamShearCodeReview.review(DesignCode.ECP,25.0,500.0,250.0,600.0,542.0,100.0,10.0,2,200.0)
