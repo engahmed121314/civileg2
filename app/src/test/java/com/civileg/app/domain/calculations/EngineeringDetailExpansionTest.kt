@@ -341,6 +341,15 @@ class EngineeringDetailExpansionTest {
         assertTrue(circ.safetyChecks.any { it.name == "Base Model (floor on wall supports)" && it.notAssessed })
         assertTrue("no NOT ASSESSED surrogate remains",
             circ.baseReinforcement.codeNotes.none { it.contains("NOT ASSESSED") })
+        // Two faces on both shapes: the top face at the wall and the bottom face, each with its own bars.
+        for (res in listOf(circ, rect)) {
+            val bottom = res.baseBottomReinforcement
+            assertTrue("the base carries a bottom face on ${res.type}", bottom != null)
+            assertTrue("the bottom face is designed, not implied", bottom!!.astRequired > 0.0 && bottom.astProvided >= bottom.astRequired - 1e-6)
+        }
+        // Same plan, different base thickness: the bottom face minimum follows the thickness, 0.15% of b.t each.
+        assertEquals(565.5, rect.baseBottomReinforcement!!.astRequired, 0.5)   // 325 mm: the 5 bars of 12 mm floor
+        assertEquals(750.0, circ.baseBottomReinforcement!!.astRequired, 0.5)   // 500 mm: 0.15% of b.t governs
     }
 
     @Test
@@ -573,7 +582,10 @@ class EngineeringDetailExpansionTest {
             capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 420.0,
             preferredDiameter = 12, code = DesignCode.ECP
         )
-        assertEquals("six design steps; the base punching row is removed (no source), the note stays in codeNotes", 6, r.calculationSteps.size)
+        assertEquals(
+            "seven design steps: the base punching row is removed (no source) and the base carries one step per face",
+            7, r.calculationSteps.size
+        )
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
 
         // The verdict step MAY read NOT ASSESSED, but only with the reason attached. For this ground tank the
@@ -588,10 +600,10 @@ class EngineeringDetailExpansionTest {
 
         // Every value step (all but the verdict line) must carry real computed values, never a placeholder.
         val valueSteps = r.calculationSteps.filterNot { it.title == "Safety Checks" }
-        assertEquals("five value steps stay assessed with real numbers", 5, valueSteps.size)
+        assertEquals("six value steps stay assessed with real numbers", 6, valueSteps.size)
         assertTrue("value steps must show computed numbers: $valueSteps",
             valueSteps.all { step -> step.result.any { it.isDigit() } })
-        r.calculationSteps.filter { it.title == "Wall Reinforcement" || it.title == "Base Reinforcement" }.forEach {
+        r.calculationSteps.filter { it.title == "Wall Reinforcement" || it.title.startsWith("Base Reinforcement") }.forEach {
             assertTrue("step text must show provided steel: ${it.formulaWithValues}", it.formulaWithValues.contains("provided"))
         }
         assertTrue("wall steel step must exist", r.calculationSteps.any { it.title == "Wall Reinforcement" })

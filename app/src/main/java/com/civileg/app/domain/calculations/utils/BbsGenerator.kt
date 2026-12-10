@@ -651,6 +651,10 @@ object BbsGenerator {
         InputGuard.positive("wallSpacing", result.wallReinforcement.spacing)
         InputGuard.positive("baseDiameter", result.baseReinforcement.diameter)
         InputGuard.positive("baseSpacing", result.baseReinforcement.spacing)
+        result.baseBottomReinforcement?.let {
+            InputGuard.positive("baseBottomDiameter", it.diameter)
+            InputGuard.positive("baseBottomSpacing", it.spacing)
+        }
 
         val entries = mutableListOf<BbsEntry>()
 
@@ -671,32 +675,41 @@ object BbsGenerator {
             )
         )
 
-        val baseDia = result.baseReinforcement.diameter
-        val baseSpacing = result.baseReinforcement.spacing
         val baseLengthMm = result.length * 1000.0
         val baseWidthMm = result.width * 1000.0
-        val barsAlongLength = (((baseWidthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
-        val barsAlongWidth = (((baseLengthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
-        val baseLenX = (baseLengthMm - 2 * coverMm) + 2 * 9 * baseDia
-        val baseLenY = (baseWidthMm - 2 * coverMm) + 2 * 9 * baseDia
-        entries.add(
-            BbsEntry(
-                memberMark = mark, barMark = "02",
-                diameter = baseDia, shapeCode = 0, count = barsAlongLength,
-                lengthA = baseLengthMm - 2 * coverMm,
-                totalLengthPerBar = baseLenX,
-                totalWeightKg = barsAlongLength * baseLenX / 1000.0 * (baseDia.toDouble().pow(2) / 162.0)
+
+        // Both base faces are scheduled: marks 02/03 are the top face at the wall (the support moment),
+        // marks 04/05 are the bottom face (the span moment). A face with no design in the result is not
+        // scheduled at all, so the schedule never shows steel the design does not carry.
+        fun scheduleBaseFace(face: ReinforcementBar, markX: String, markY: String) {
+            val dia = face.diameter
+            val spacing = face.spacing
+            val barsAlongLength = (((baseWidthMm - 2 * coverMm) / spacing).toInt() + 1).coerceAtLeast(1)
+            val barsAlongWidth = (((baseLengthMm - 2 * coverMm) / spacing).toInt() + 1).coerceAtLeast(1)
+            val baseLenX = (baseLengthMm - 2 * coverMm) + 2 * 9 * dia
+            val baseLenY = (baseWidthMm - 2 * coverMm) + 2 * 9 * dia
+            entries.add(
+                BbsEntry(
+                    memberMark = mark, barMark = markX,
+                    diameter = dia, shapeCode = 0, count = barsAlongLength,
+                    lengthA = baseLengthMm - 2 * coverMm,
+                    totalLengthPerBar = baseLenX,
+                    totalWeightKg = barsAlongLength * baseLenX / 1000.0 * (dia.toDouble().pow(2) / 162.0)
+                )
             )
-        )
-        entries.add(
-            BbsEntry(
-                memberMark = mark, barMark = "03",
-                diameter = baseDia, shapeCode = 0, count = barsAlongWidth,
-                lengthA = baseWidthMm - 2 * coverMm,
-                totalLengthPerBar = baseLenY,
-                totalWeightKg = barsAlongWidth * baseLenY / 1000.0 * (baseDia.toDouble().pow(2) / 162.0)
+            entries.add(
+                BbsEntry(
+                    memberMark = mark, barMark = markY,
+                    diameter = dia, shapeCode = 0, count = barsAlongWidth,
+                    lengthA = baseWidthMm - 2 * coverMm,
+                    totalLengthPerBar = baseLenY,
+                    totalWeightKg = barsAlongWidth * baseLenY / 1000.0 * (dia.toDouble().pow(2) / 162.0)
+                )
             )
-        )
+        }
+
+        scheduleBaseFace(result.baseReinforcement, "02", "03")
+        result.baseBottomReinforcement?.let { scheduleBaseFace(it, "04", "05") }
         return entries
     }
 

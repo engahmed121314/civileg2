@@ -109,6 +109,8 @@ private fun rememberStepLocalizer(): (String) -> String {
         "Wall Thickness" to stringResource(R.string.stp_wall_t),
         "Wall Reinforcement" to stringResource(R.string.stp_wall_r),
         "Base Reinforcement" to stringResource(R.string.stp_base_r),
+        "Base Reinforcement (top face)" to stringResource(R.string.stp_base_r_top),
+        "Base Reinforcement (bottom face)" to stringResource(R.string.stp_base_r_bottom),
         "Safety Checks" to stringResource(R.string.stp_safety),
         "Flexure · shear · crack width" to stringResource(R.string.stp_flex_shear_crack),
         "Applicability, load model and critical perimeter unverified; no verdict" to stringResource(R.string.stp_punch_note),

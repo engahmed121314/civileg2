@@ -538,6 +538,35 @@ class BbsGeneratorTest {
     }
 
     @Test
+    fun `tank bbs schedules both base faces and omits a face the design does not carry`() {
+        fun tank(bottom: ReinforcementBar?) = TankResult(
+            type = TankType.UNDERGROUND,
+            length = 4.0,
+            width = 3.0,
+            height = 2.5,
+            wallThickness = 0.25,
+            baseThickness = 0.30,
+            wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+            baseReinforcement = ReinforcementBar(diameter = 12, spacing = 160.0, numBars = 0),
+            baseBottomReinforcement = bottom,
+            isSafe = true,
+            concreteVolume = 12.0,
+            steelWeight = 600.0,
+            cost = 0.0,
+            code = DesignCode.ECP
+        )
+
+        val twoFaces = BbsGenerator.generateTankBbs("T1", tank(ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0)))
+        assertEquals(listOf("01", "02", "03", "04", "05"), twoFaces.map { it.barMark })
+        // the bottom face is 200 mm where the top is 160 mm, so it carries fewer bars over the same plan
+        assertTrue(twoFaces.first { it.barMark == "04" }.count < twoFaces.first { it.barMark == "02" }.count)
+        assertTrue(twoFaces.filter { it.barMark in setOf("04", "05") }.all { it.count > 0 && it.totalWeightKg > 0.0 })
+
+        val oneFace = BbsGenerator.generateTankBbs("T1", tank(null))
+        assertEquals(listOf("01", "02", "03"), oneFace.map { it.barMark })
+    }
+
+    @Test
     fun `retaining wall bbs schedules stem and base per wall length`() {
         val result = RetainingWallResult(
             height = 4.0,

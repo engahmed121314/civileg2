@@ -173,7 +173,7 @@ class ECPTank : TankDesign {
         // 5. تصميم القاعدة
         // One base model for both plan shapes: the floor slab carried on the wall lines (rectangular) or on the
         // wall ring (circular). The circular cantilever from the wall face had no printed source and is deleted.
-        val baseDesignResult = designRectBase(L, B, hW, fcu, fy, baseThickness, wallThickness, warnList, codeNotes)
+        val baseDesign = designRectBase(L, B, hW, fcu, fy, baseThickness, wallThickness, warnList, codeNotes)
 
         // 6. حساب الكميات
         val wallThicknessM = wallThickness / 1000.0
@@ -221,7 +221,8 @@ class ECPTank : TankDesign {
             wallThickness = wallThickness,
             baseThickness = baseThickness,
             wallReinforcement = wallDesignResult,
-            baseReinforcement = baseDesignResult,
+            baseReinforcement = baseDesign.top,
+            baseBottomReinforcement = baseDesign.bottom,
             capacityM3 = capacityM3,
             concreteVolume = concreteVolume,
             steelWeight = steelWeight,
@@ -516,31 +517,11 @@ class ECPTank : TankDesign {
      * governing of the two moments designed (one bar set used both ways), betaCr route, cover Table 4-13, rho_min.
      * A base bearing on soil has no sourced model in the references held: the "Base Model (floor on wall supports)" row is not assessed, so the app does not judge the base on either shape.
      */
-    private fun designRectBase(
-        L: Double, B: Double, hW: Double, fcu: Double, fy: Double, baseThickness: Double, wallThickness: Double,
-        warnList: MutableList<Warn>, codeNotes: MutableList<String>
-    ): ReinforcementResult {
-        val cover = tankCover(fcu)
-        val ls = min(L, B)
-        val r = max(L, B) / ls
-        val alpha = if (r >= 2.0) 1.0 else r.pow(4) / (1.0 + r.pow(4))
-        val wf = baseThickness / 1000.0 * CONCRETE_DENSITY + GAMMA_W * hW
-        val supportM = GAMMA_W * hW * hW * hW / 6.0
-        val spanM = alpha * wf * ls * ls / 8.0 - supportM
-        // One bar set, placed on the face whose moment governs, and the minimum that applies is that face's minimum:
-        // clause 4-3-2-7 item 1 on the top face (support moment at the wall), item 2 (0.15% of b.t) on the bottom face.
-        val supportGoverns = supportM >= spanM
-        val rhoMinFace = if (supportGoverns) rhoMinSection3(baseThickness) else BASE_BOTTOM_RHO_MIN
-        val m = max(supportM, spanM)
-        val des = designWaterFlexure(m * LOAD_FACTOR_RECT * 1e6, fcu, fy, baseThickness, cover, rhoMinFace)
+    /** The two faces of a tank base: the top face at the wall, and the bottom face. */
+    internal class BaseDesign(val top: ReinforcementResult, val bottom: ReinforcementResult)
+
+    private fun baseFaceResult(des: FlexureDesign, warnList: MutableList<Warn>, codeNotes: MutableList<String>): ReinforcementResult {
         val barsPerMeter = ceil(1000.0 / des.spacing).toInt()
-        if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى للقاعدة ρmin = ${"%.3f".format(des.rhoMin * 100)}% (ECP 203-2025)")
-        codeNotes.add("Base floor: wf = ${"%.2f".format(wf)} kN/m², α = ${"%.2f".format(alpha)}, M_span = ${"%.2f".format(spanM)}, M_support = ${"%.2f".format(supportM)} kN.m/m (the tank design notes)")
-        codeNotes.add("Base: ${barsPerMeter}Ø${des.dia.toInt()} @ ${des.spacing.toInt()}mm (each way), βcr = ${"%.2f".format(des.beta)}")
-        codeNotes.add(
-            "Base minimum steel: " + (if (supportGoverns) "top face, clause 4-3-2-7 item 1, " + "%.3f".format(rhoMinFace * 100) + "% of b.t" else "bottom face, clause 4-3-2-7 item 2, 0.15% of b.t")
-                + "; the 5 bars of 12 mm per metre floor applies on top of it"
-        )
         return ReinforcementResult(
             astRequired = des.asRequired,
             astProvided = des.asProvided,
@@ -555,6 +536,39 @@ class ECPTank : TankDesign {
             codeNotes = codeNotes,
             description = "${barsPerMeter}Ø${des.dia.toInt()} @ ${des.spacing.toInt()}mm (each way)"
         )
+    }
+
+    private fun designRectBase(
+        L: Double, B: Double, hW: Double, fcu: Double, fy: Double, baseThickness: Double, wallThickness: Double,
+        warnList: MutableList<Warn>, codeNotes: MutableList<String>
+    ): BaseDesign {
+        val cover = tankCover(fcu)
+        val ls = min(L, B)
+        val r = max(L, B) / ls
+        val alpha = if (r >= 2.0) 1.0 else r.pow(4) / (1.0 + r.pow(4))
+        val wf = baseThickness / 1000.0 * CONCRETE_DENSITY + GAMMA_W * hW
+        val supportM = GAMMA_W * hW * hW * hW / 6.0
+        val spanM = alpha * wf * ls * ls / 8.0 - supportM
+        // Two bar sets, one per face, each against the moment that face carries and against its own printed minimum:
+        // clause 4-3-2-7 item 1 on the top face (the wall's base moment at the perimeter), item 2 (0.15% of b.t) on the
+        // bottom face (the span moment). One set on the governing face left the other face with no bars at all: a face
+        // the page called designed that nothing could see, because a face with no bars draws as a plain edge.
+        val top = designWaterFlexure(supportM * LOAD_FACTOR_RECT * 1e6, fcu, fy, baseThickness, cover, rhoMinSection3(baseThickness))
+        val bottom = designWaterFlexure(spanM * LOAD_FACTOR_RECT * 1e6, fcu, fy, baseThickness, cover, BASE_BOTTOM_RHO_MIN)
+        codeNotes.add("Base floor: wf = ${"%.2f".format(wf)} kN/m², α = ${"%.2f".format(alpha)}, M_span = ${"%.2f".format(spanM)}, M_support = ${"%.2f".format(supportM)} kN.m/m (the tank design notes)")
+        codeNotes.add(
+            "Base top face: M = ${"%.2f".format(supportM)} kN.m/m (the wall's base moment at the perimeter), As = ${"%.1f".format(top.asRequired)} mm²/m" +
+                (if (top.minGoverned) " (the minimum governs)" else "") +
+                ", ${ceil(1000.0 / top.spacing).toInt()}Ø${top.dia.toInt()} @ ${top.spacing.toInt()} mm each way, provided ${"%.1f".format(top.asProvided)} mm²/m"
+        )
+        codeNotes.add(
+            "Base bottom face: " + (if (spanM > 0.0) "M = ${"%.2f".format(spanM)} kN.m/m (the span moment)" else "the model gives no positive span moment on this geometry (M_span = ${"%.2f".format(spanM)} kN.m/m), so the face carries its printed minimum") +
+                ", As = ${"%.1f".format(bottom.asRequired)} mm²/m" + (if (bottom.minGoverned) " (the minimum governs)" else "") +
+                ", ${ceil(1000.0 / bottom.spacing).toInt()}Ø${bottom.dia.toInt()} @ ${bottom.spacing.toInt()} mm each way, provided ${"%.1f".format(bottom.asProvided)} mm²/m"
+        )
+        codeNotes.add("Base minimum steel, top face: clause 4-3-2-7 item 1, ${"%.3f".format(top.rhoMin * 100)}% of b.t; the 5 bars of 12 mm per metre floor (the tank design notes) applies on top of it")
+        codeNotes.add("Base minimum steel, bottom face: clause 4-3-2-7 item 2, 0.15% of b.t, the same at every thickness; the 5 bars of 12 mm per metre floor (the tank design notes) applies on top of it")
+        return BaseDesign(top = baseFaceResult(top, warnList, codeNotes), bottom = baseFaceResult(bottom, warnList, codeNotes))
     }
 
     /**

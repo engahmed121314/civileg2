@@ -2416,7 +2416,10 @@ object ElementDxfDrawings {
         barDiaMm: Double,
         barSpacingMm: Double,
         baseThicknessMm: Double = wallThicknessMm,
-        baseBars: BarsPerM? = null,
+        /** Top face bars (the face at the wall). Null = not recorded. */
+        baseTopBars: BarsPerM? = null,
+        /** Bottom face bars. Null = not recorded on this design: the sheet says so instead of drawing a one-line base. */
+        baseBottomBars: BarsPerM? = null,
         /** Horizontal wall bars, each face (cut across by the section, drawn as dots). Null = not drawn, not listed. */
         wallHDiaMm: Double? = null,
         wallHSpacingMm: Double? = null,
@@ -2473,13 +2476,20 @@ object ElementDxfDrawings {
                 y += hs
             }
         }
-        // 2: base bars along the bottom.
-        if (baseBars != null && baseBars.countPerM > 0) {
-            val y = c + baseBars.diaMm / 2.0
+        // 2: the base's top face, at the wall. 3: its bottom face. One line per face: the design carries two sets now,
+        // and a face drawn without bars would read as a face without steel.
+        val lenBase = x1 - x0 - 2.0 * c
+        if (baseTopBars != null && baseTopBars.countPerM > 0) {
+            val y = tb - c - baseTopBars.diaMm / 2.0
             if (showBars) ex.addLine2D(x0 + c, y, x1 - c, y, "REBAR")
-            val len = x1 - x0 - 2.0 * c
-            shapes += BarShape("2", listOf(0.0 to 0.0, len to 0.0), baseBars.diaMm, 1000.0 / baseBars.countPerM, baseBars.countPerM, cutMm = len, basis = listOf("per 1 m run of wall"))
+            shapes += BarShape("2", listOf(0.0 to 0.0, lenBase to 0.0), baseTopBars.diaMm, 1000.0 / baseTopBars.countPerM, baseTopBars.countPerM, cutMm = lenBase, basis = listOf("per 1 m run of wall"))
             if (showBars) callout(ex, "2", (x0 + x1) / 2.0, -dim * 4.4, (x0 + x1) / 2.0, y, r)
+        }
+        if (baseBottomBars != null && baseBottomBars.countPerM > 0) {
+            val y = c + baseBottomBars.diaMm / 2.0
+            if (showBars) ex.addLine2D(x0 + c, y, x1 - c, y, "REBAR")
+            shapes += BarShape("3", listOf(0.0 to 0.0, lenBase to 0.0), baseBottomBars.diaMm, 1000.0 / baseBottomBars.countPerM, baseBottomBars.countPerM, cutMm = lenBase, basis = listOf("per 1 m run of wall"))
+            if (showBars) callout(ex, "3", (x0 + x1) / 2.0, -dim * 6.2, (x0 + x1) / 2.0, y, r)
         }
 
         if (showDims) {
@@ -2520,6 +2530,9 @@ object ElementDxfDrawings {
             listOf(
                 "WALL MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}, COVER ${fmt(c)} mm.",
             ) + (if (hDraw) listOf("WALL HORIZONTAL Ø${fmt(wallHDiaMm!!)} @ ${fmt(wallHSpacingMm!!)} EACH FACE (SHOWN AS DOTS).") else emptyList()) + listOf(
+                if (baseTopBars != null) "BASE TOP FACE (2): Ø${fmt(baseTopBars.diaMm)} @ ${fmt(1000.0 / baseTopBars.countPerM)} mm." else "BASE TOP FACE: NO RECORDED BARS ON THIS DESIGN.",
+                if (baseBottomBars != null) "BASE BOTTOM FACE (3): Ø${fmt(baseBottomBars.diaMm)} @ ${fmt(1000.0 / baseBottomBars.countPerM)} mm." else "BASE BOTTOM FACE: NO RECORDED BARS ON THIS DESIGN."
+            ) + listOf(
                 "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
             ) + codeRefs + warningLines(warnings),
             topGap = dim * 5.0
