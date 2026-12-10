@@ -34,8 +34,8 @@ class BeamNoteArabicCoverageTest {
     /** Shapes whose wording depends on the interpolated text, so the sample has to look like a real note. */
     private val samples = listOf(
         "Bar layout: " to "Bar layout: 3 dia 16: one row of 3 (3 fit per row at 25 mm clear)",
-        "SBC 304-CR-18 18.6.2.1(b): beam width " to
-            "SBC 304-CR-18 18.6.2.1(b): beam width 300mm against the limit 400mm " +
+        "SBC 304 18.6.2.1(b): beam width " to
+            "SBC 304 18.6.2.1(b): beam width 300mm against the limit 400mm " +
             "(lesser of 0.3h = 400mm and 250mm): below the limit"
     )
 
