@@ -259,8 +259,16 @@ class BeamViewModel @Inject constructor(
             return
         }
         val res = _result.value
+        // A refused takeoff is a reason on the screen, not an empty schedule: the same rule the master BBS page
+        // applies. The drawing still exports; it exports without a schedule and the user is told which input stopped it.
         val bbs = if (res != null) {
-            runCatching { com.civileg.app.domain.calculations.utils.BbsGenerator.generateBeamBbs("B1", res, lastFcu, lastFy) }.getOrDefault(emptyList())
+            try {
+                com.civileg.app.domain.calculations.utils.BbsGenerator.generateBeamBbs("B1", res, lastFcu, lastFy)
+            } catch (e: com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.TakeoffInputException) {
+                _error.value = e.reason.message
+                _errorMessage.value = e.reason.message
+                emptyList()
+            }
         } else {
             emptyList()
         }

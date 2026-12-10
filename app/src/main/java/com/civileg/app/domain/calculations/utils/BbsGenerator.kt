@@ -208,9 +208,10 @@ object BbsGenerator {
     const val BEAM_BBS_ALLOWANCES =
         "Cut length is the span less cover at each end; no end hook, no anchorage extension and no curtailment is " +
             "added, so a bar is scheduled as the drawing draws it. A bar longer than the 12 m stock is split with one " +
-            "lap splice of 1.3 x lb (ECP 203-2025 4-2-5-4-1) under ECP; under ACI 318 and SBC 304 no splice is added " +
-            "and the bar is scheduled in one piece. The 12 m stock length is the project's own commercial length, not " +
-            "a code value."
+            "lap splice under ECP, of 1.3 x lb (ECP 203-2025 4-2-5-4-1 item (c), the multiplier the code gives when " +
+            "more than half the bars are spliced at one section, which every cut in this schedule is); under ACI 318 " +
+            "and SBC 304 no splice is added and the bar is scheduled in one piece. The 12 m stock length is the " +
+            "project's own commercial length, not a code value."
 
     /**
      * Generates a Bar Bending Schedule for a designed Column.

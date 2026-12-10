@@ -2941,7 +2941,7 @@ object ElementDxfDrawings {
      * Lap splices: SBC path needs cylinder f'c; the ECP path works from cube fcu directly. ECP 203-2025:
      * development length lb per clause 4-2-5-4-1 (Eq. 4-66/4-67 with Tables 4-7, 4-8 and 4-9), delegated to
      * RcDevelopmentLength.ecpTension, the single ECP implementation; lap = 1.3 x lb per clause 4-2-5-4-1
-     * (verified on the code scan, printed eq. 4-57/4-58).
+     * (read from the printed clause, item c).
      * PRELIMINARY: the fabricator confirms bend allowances.
      */
     object Detailing {
@@ -3024,9 +3024,9 @@ object ElementDxfDrawings {
         const val MAX_LAP_DIA_MM = 32.0
 
         /**
-         * ECP lap splice length = 1.3 x lb, ECP 203-2025 4-2-5-4-1 (verified on the code scan, printed
-         * eq. 4-57/4-58): every cut lands all splices of the bar at the same section, the case that takes
-         * the 1.3 multiplier. Bars over [MAX_LAP_DIA_MM] may not be lap spliced at all (coupler or weld) -
+         * ECP lap splice length = 1.3 x lb, ECP 203-2025 4-2-5-4-1 (read from the printed clause 4-2-5-4-1
+         * item c): every cut lands all splices of the bar at the same section, the case that takes the
+         * 1.3 multiplier. Bars over [MAX_LAP_DIA_MM] may not be lap spliced at all (coupler or weld) -
          * [ecpStockWire] turns that case into a printed warning instead of a lapped schedule.
          */
         fun lapEcp(db: Double, fyMpa: Double, fcuMpa: Double, top: Boolean): Double = 1.3 * ldEcp(db, fyMpa, fcuMpa, top)

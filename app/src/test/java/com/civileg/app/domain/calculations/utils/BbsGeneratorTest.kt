@@ -123,7 +123,7 @@ class BbsGeneratorTest {
         assertEquals(entries.sumOf { it.totalWeightKg },
             BbsGenerator.beamTakeoff(validBeamResult()).totalKg, 1e-9)
         // What the schedule does not cover is said in words beside it, with the clause and the stock length named.
-        assertTrue(BbsGenerator.BEAM_BBS_ALLOWANCES.contains("ECP 203-2025 4-2-5-4-1"))
+        assertTrue(BbsGenerator.BEAM_BBS_ALLOWANCES.contains("ECP 203-2025 4-2-5-4-1 item (c)"))
     }
 
     @Test(expected = IllegalArgumentException::class)
