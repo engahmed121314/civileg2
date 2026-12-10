@@ -48,7 +48,10 @@ object ShearWallNoteArabic {
         },
 
         // ── ECP ─────────────────────────────────────────────────────────────────────────
-        rule("""^ECP 203(-\d{4})? §6-8: Shear Wall Design$""") { "ECP 203 بند 6-8: تصميم حوائط القص" },
+        rule("""^ECP 203(-\d{4})? §6-5: Walls$""") { "ECP 203 بند 6-5: الحوائط" },
+        rule("""^ECP 203(-\d{4})? §6-8: special requirements for resisting earthquake loads$""") {
+            "ECP 203 بند 6-8: الاشتراطات الخاصة لمقاومة أحمال الزلازل"
+        },
         rule("""^Wall Type: (.+)$""") { "نوع الحائط: " + wallType(it.groupValues[1]) },
         rule("""^γc = (\S+), γs = (\S+)$""") { "γc = ${it.groupValues[1]}، γs = ${it.groupValues[2]}" },
         rule("""^Flange: (\S+) × (\S+) mm, effective bw = (\S+) mm$""") {
