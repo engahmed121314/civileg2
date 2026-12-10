@@ -1,0 +1,132 @@
+package com.civileg.app.domain.calculations.beam
+
+import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.StirrupZone
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sqrt
+
+/**
+ * The stirrup spacing as it changes along the span, computed from the shear diagram the case already has.
+ *
+ * The clause this is cut from, read on the printed ECP 203/2025 pages: figure 4-9 draws the shear demand falling
+ * along the span and the required web reinforcement as a region near each support, and the end of clause
+ * 4-2-2-1-4 says figure 4-9 shows the regions that require web reinforcement, with the minimum-ratio clause
+ * 4-2-2-1-6 governing the other regions. Clause 4-2-2-1-3-1 designs a member on the concrete alone where the
+ * demand does not exceed q_cu(uncracked) of Eq [4-29], and clause 4-2-2-1-6(w) caps the longitudinal spacing of
+ * vertical stirrups at 200 mm along the axis.
+ *
+ * The demand: the beam page carries a uniform load and a prismatic member, so dV/dx is -wu for every case it can
+ * form and the shear at a distance x from the face the design shear was taken at is vu - wu*x. The magnitude is
+ * used, because a propped cantilever's diagram crosses zero inside the span and rises again to the other end: the
+ * magnitude falls, crosses, and rises, and a rule written as "falling" would be wrong there.
+ *
+ * What this does not do: it does not take the reduced minimum of Eq [4-41]. That equation scales the minimum by
+ * q_u/q_cu(uncracked) below the concrete-only level, and whether the floors of clause 4-2-2-1-6(a) still bind a
+ * reduced value has not been read. The full minimum of Eq [4-40] with those floors is used instead, so the
+ * concrete-only length gets at least the web steel the rest of the engine gives it.
+ *
+ * ACI 318M-14 and SBC 304-CR-18 return no zones: the region rule for those codes has not been read here, so the
+ * one spacing the engine designs for the whole span stands rather than being divided on an assumption.
+ */
+object BeamShearZones {
+
+    /** The engine's gamma_c on the concrete terms. */
+    private const val GAMMA_C = 1.5
+
+    /** Clause 4-2-2-1-6(w): vertical stirrups, longitudinal spacing along the member axis. */
+    private const val MAX_SPACING_MM = 200.0
+    private const val MIN_SPACING_MM = 50.0
+
+    data class Input(
+        val code: DesignCode,
+        val fcu: Double,
+        val fy: Double,
+        val bMm: Double,
+        val dMm: Double,
+        val spanM: Double,
+        /** The factored uniform load the case carries, kN/m: the shear changes by this much per metre. */
+        val wuKnPerM: Double,
+        /** The design shear at the face it was taken at, kN, signed as the diagram runs. */
+        val vuKn: Double,
+        val stirrupDiaMm: Double,
+        val legs: Int,
+        /** The spacing the engine adopted for the face demand, mm: the ceiling for every zone here. */
+        val adoptedSpacingMm: Double
+    )
+
+    data class Result(
+        /** Ascending along the span from the face the design shear was taken at, in mm from that face. */
+        val zones: List<StirrupZone>,
+        /** kN: the shear at which the concrete alone is enough, Eq [4-29]. */
+        val concreteOnlyKn: Double,
+        /** mm from that face where the demand magnitude falls to [concreteOnlyKn], ascending. */
+        val boundariesMm: List<Double>
+    )
+
+    fun alongSpan(input: Input): Result {
+        val none = Result(emptyList(), 0.0, emptyList())
+        if (input.code != DesignCode.ECP) return none
+        if (input.bMm <= 0.0 || input.dMm <= 0.0 || input.spanM <= 0.0) return none
+        if (input.wuKnPerM <= 0.0 || input.vuKn <= 0.0) return none
+        if (input.stirrupDiaMm <= 0.0 || input.legs < 2) return none
+
+        val spanMm = input.spanM * 1000.0
+        val wuPerMm = input.wuKnPerM / 1000.0
+        // Eq [4-29], q_cu(uncracked) = 0.16 sqrt(fcu/gamma_c), as the shear force it corresponds to.
+        val concreteOnlyKn = 0.16 * sqrt(input.fcu / GAMMA_C) * input.bMm * input.dMm / 1000.0
+
+        // The minimum web reinforcement: Eq [4-40] with the floors of clause 4-2-2-1-6(a), including 5D8/m.
+        val stirrupArea = input.legs * PI * input.stirrupDiaMm * input.stirrupDiaMm / 4.0
+        val muMin = maxOf(0.4 / input.fy, if (input.fy <= 280.0) 0.0015 else 0.0010)
+        val fiveEightPerMetre = 5.0 * PI * 8.0 * 8.0 / 4.0
+        val minSteelPerMetre = maxOf(muMin * input.bMm * 1000.0, fiveEightPerMetre)
+        val minimumSpacingMm = (stirrupArea * 1000.0 / minSteelPerMetre).coerceIn(MIN_SPACING_MM, MAX_SPACING_MM)
+        val designSpacingMm = input.adoptedSpacingMm.coerceIn(MIN_SPACING_MM, MAX_SPACING_MM)
+
+        // Where the demand magnitude reaches the concrete-only level. Two roots when the diagram crosses zero
+        // inside the span; a root outside the span is not a boundary.
+        val cuts = mutableListOf(0.0, spanMm)
+        val roots = doubleArrayOf(
+            (input.vuKn - concreteOnlyKn) / wuPerMm,
+            (input.vuKn + concreteOnlyKn) / wuPerMm
+        )
+        roots.forEach { x -> if (x > 1e-6 && x < spanMm - 1e-6) cuts.add(x) }
+        cuts.sort()
+
+        // One spacing per length between the cuts: the designed one where the demand is above the concrete-only
+        // level, the minimum where it is not.
+        val lengths = cuts.zipWithNext().map { (from, to) ->
+            val demand = abs(input.vuKn - wuPerMm * 0.5 * (from + to))
+            Triple(from, to, if (demand > concreteOnlyKn) designSpacingMm else minimumSpacingMm)
+        }
+
+        // Lengths that end up with the same spacing are one zone: a beam whose designed spacing is the minimum has
+        // one zone, and so does a beam the concrete alone carries.
+        val merged = mutableListOf<Triple<Double, Double, Double>>()
+        lengths.forEach { length ->
+            val last = merged.lastOrNull()
+            if (last != null && abs(last.third - length.third) < 1e-9) {
+                merged[merged.size - 1] = Triple(last.first, length.second, last.third)
+            } else {
+                merged.add(length)
+            }
+        }
+
+        val zones = merged.mapIndexed { index, length ->
+            val isMinimum = abs(length.third - minimumSpacingMm) < 1e-9
+            StirrupZone(
+                name = if (merged.size == 1) "Full span" else "Zone ${index + 1}",
+                startLocation = length.first,
+                endLocation = length.second,
+                spacing = length.third,
+                numLegs = input.legs,
+                diameter = input.stirrupDiaMm.toInt(),
+                description = "${input.legs}-leg ${input.stirrupDiaMm.toInt()} mm @ ${length.third} mm" +
+                    (if (isMinimum) " (minimum web reinforcement: the concrete alone carries this length)" else "")
+            )
+        }
+
+        return Result(zones, concreteOnlyKn, cuts.filter { it > 1e-6 && it < spanMm - 1e-6 })
+    }
+}

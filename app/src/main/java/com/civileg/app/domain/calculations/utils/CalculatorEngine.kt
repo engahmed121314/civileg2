@@ -158,7 +158,20 @@ class CalculatorEngine @Inject constructor(
         val zones: List<StirrupZone> = emptyList(),
         val condensationZoneLength: Double = 0.0,
         val spacingAtSupport: Double = 0.0,
-        val spacingAtMidspan: Double = 0.0
+        val spacingAtMidspan: Double = 0.0,
+        /**
+         * The spacing as it changes along the span, from the shear diagram the case already has: the length near each
+         * support where the demand exceeds the concrete-only level of Eq [4-29] carries the designed spacing, the
+         * length beyond it carries the minimum web reinforcement. Empty when the code's region rule has not been read
+         * (ACI and SBC), when a moment or a shear was entered by hand, and on every result written before this field
+         * existed.
+         *
+         * NOT DRAWN: the drawing path reads [zones], which stays empty until the drawing patch, so the DXF and the
+         * zone drawing print what they printed before this field existed.
+         */
+        val spanZones: List<StirrupZone> = emptyList(),
+        /** What [spanZones] shows, in the words the page prints: the concrete-only level and where the demand reaches it. */
+        val spanZonesNote: String = ""
     ) : Parcelable {
         val area: Double get() = numLegs * PI * (diameter.toDouble() / 2.0).pow(2.0)
     }
@@ -2329,6 +2342,47 @@ class CalculatorEngine @Inject constructor(
         // this engine designs one spacing for the whole beam and computes no support zone.
         val supportSpacingMm = stirrupSpacing
         val supportZoneMm = 0.0
+        // ── The spacing along the span ──
+        // The demand falls with distance from the face, so the web steel follows it: that is what ECP figure 4-9
+        // draws, full web reinforcement over the length near each support where the demand exceeds the concrete-only
+        // level and the minimum ratio beyond it. A moment or a shear entered by hand has no case to integrate, so the
+        // zones are absent there rather than defaulted, and the codes whose region rule has not been read return none.
+        val spanZonesResult = if (customMoment == null && customShear == null)
+            com.civileg.app.domain.calculations.beam.BeamShearZones.alongSpan(
+                com.civileg.app.domain.calculations.beam.BeamShearZones.Input(
+                    code = code, fcu = fcu, fy = fy, bMm = width, dMm = effectiveDepth, spanM = span,
+                    wuKnPerM = wu, vuKn = vu, stirrupDiaMm = stirrupDia, legs = shearRes.numLegs,
+                    adoptedSpacingMm = stirrupSpacing
+                )
+            )
+        else com.civileg.app.domain.calculations.beam.BeamShearZones.Result(emptyList(), 0.0, emptyList())
+        val spanZonesNote = when {
+            spanZonesResult.zones.isEmpty() -> ""
+            spanZonesResult.boundariesMm.isNotEmpty() ->
+                ("The demand falls to the concrete-only level (q_cu(uncracked) = %.3f MPa, %.1f kN) at %s mm from " +
+                    "the face the design shear was taken at; the length between those sections carries the minimum " +
+                    "web reinforcement and the lengths outside them carry the designed spacing.")
+                    .format(
+                        spanZonesResult.concreteOnlyKn / (width * effectiveDepth / 1000.0),
+                        spanZonesResult.concreteOnlyKn,
+                        spanZonesResult.boundariesMm.joinToString(" and ") { "%.0f".format(it) }
+                    )
+            vu <= spanZonesResult.concreteOnlyKn ->
+                ("The design shear is at or below the concrete-only level (q_cu(uncracked) = %.3f MPa, %.1f kN) at " +
+                    "every section, so the minimum web reinforcement covers the span.")
+                    .format(
+                        spanZonesResult.concreteOnlyKn / (width * effectiveDepth / 1000.0),
+                        spanZonesResult.concreteOnlyKn
+                    )
+            else ->
+                ("The demand stays above the concrete-only level (q_cu(uncracked) = %.3f MPa, %.1f kN) along the " +
+                    "whole span and the minimum spacing the code requires is the spacing the design adopted, so one " +
+                    "spacing covers it.")
+                    .format(
+                        spanZonesResult.concreteOnlyKn / (width * effectiveDepth / 1000.0),
+                        spanZonesResult.concreteOnlyKn
+                    )
+        }
         // One steel takeoff for the beam: the same lines, cut lengths and counts the sheet schedules, so the
         // results card, the schedule total and the BOQ print one number (BeamSteelTakeoff). It weighs what is
         // drawn: the sheet's cover (50 mm) and its support-zone rule, not the design cover, because the cut
@@ -2475,7 +2529,11 @@ class CalculatorEngine @Inject constructor(
                 // The same three values the takeoff used: the sheet reads them here, so it schedules the count
                 // the card and the BOQ were weighed with.
                 spacingAtSupport = supportSpacingMm, spacingAtMidspan = stirrupSpacing,
-                condensationZoneLength = supportZoneMm
+                condensationZoneLength = supportZoneMm,
+                // The zones are data on the result and nothing else: the drawing path reads [zones], which stays empty
+                // here, so the sheet and the zone drawing print what they printed before this field existed.
+                spanZones = spanZonesResult.zones,
+                spanZonesNote = spanZonesNote
             ),
             safetyChecks = safetyChecks,
             isSafe = flexureSafe && shearSafe && defCheck.isSafe,
