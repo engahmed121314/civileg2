@@ -167,8 +167,16 @@ class ECPColumn(private val position: ColumnPosition? = null) : ColumnDesign {
         if (!pmFound) {
             // Eq 4-12-a demand above the 4% maximum is reported as it is (never clamped to the maximum), so the page can state
             // "required X exceeds the maximum Y". Without an Eq 4-12-a figure the maximum stays as the reference value.
-            requiredSteelArea = if (axialSteelDemand.isFinite() && axialSteelDemand > maxSteel) axialSteelDemand else maxSteel
-            warnEn(warn, "Section cannot carry Pu=${"%.0f".format(axialLoad)} kN with M=${"%.1f".format(designMomentKnm)} kN.m within the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% steel limit: increase the section")
+            val eq412aGoverns = axialSteelDemand.isFinite() && axialSteelDemand > maxSteel
+            requiredSteelArea = if (eq412aGoverns) axialSteelDemand else maxSteel
+            // One sentence, with the numbers in it: the area Eq 4-12-a reaches, and the maximum that forbids it. "Increase
+            // the section" alone told the engineer neither which clause set the area nor how far past the limit it is.
+            warnEn(warn, if (eq412aGoverns)
+                "ECP 203-2025 Eq 4-12-a requires As = ${"%.0f".format(axialSteelDemand)} mm2, more than the " +
+                    "${"%.0f".format(maxSteel)} mm2 the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% limit allows: increase the section"
+            else
+                "Section cannot carry Pu=${"%.0f".format(axialLoad)} kN with M=${"%.1f".format(designMomentKnm)} kN.m within the " +
+                    "${"%.1f".format(getMaxReinforcementRatio() * 100)}% steel limit: increase the section")
         } else if (!axialSteelBinding && requiredSteelArea <= minSteel + 1e-9) {
             warnEn(warn, "Minimum reinforcement governs")
         }
