@@ -72,7 +72,10 @@ class SBCOneWaySlabTest {
         val r = run(h = 100.0, span = 5.0, dead = 3.0, live = 2.0)
         assertFalse(r.flexureResult.serviceabilityAssessed)
         assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("Deflection") })
-        assertTrue(r.deflectionCheck!!.message.contains("NOT ASSESSED"))
+        // The state, not the verdict word: required, under the one-way member clause 7.3.2 and its 24.2.
+        assertTrue(r.deflectionCheck!!.message.contains("check required"))
+        assertTrue(r.deflectionCheck!!.message.contains("7.3.2"))
+        assertFalse(r.deflectionCheck!!.message.contains("NOT ASSESSED"))
         assertEquals(false, r.flexureResult.serviceabilityCodeAcceptance)
     }
 
