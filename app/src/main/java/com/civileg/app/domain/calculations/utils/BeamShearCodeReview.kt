@@ -78,10 +78,12 @@ object BeamShearCodeReview {
             val vmax=minOf(0.7*sqrt(fcu/1.5),4.4)*width*effectiveDepth/1000
             capacity=minOf(vc+vs,vmax)
             maximum("Maximum section shear",demandKn,vmax,"kN","4-27","Increase web width/effective depth or concrete strength; closer links alone cannot fix this limit")
-            // 0.0015 is the plain-steel floor. It is the conservative basis only while the link steel type is
-            // undeclared; once the case says the links are high-grade deformed, the code's relaxation applies.
-            val plainSteelFloor=if(declared.linkSteelIsHighGradeDeformed)0.0 else 0.0015
-            minimum("Web steel per unit length",avPerMm,maxOf(0.4/minOf(fy,420.0),plainSteelFloor)*width,"mm2/mm","4-40","Increase link area/legs or reduce spacing")
+            // 4-2-2-1-6 with Eq [4-40]: the minimum web steel is 0.4/fy, and not less than 0.15% of b, or 0.10%
+            // when the links are high-grade deformed. A case that declares high-grade links takes the clause's
+            // 0.10% floor, not no floor: 0.4/fy is 0.000952 at fy 420, so a zero floor gave the declared case
+            // 0.000952 b where the clause asks 0.0010 b, about 5% less web steel than the code requires.
+            val shearFloor=if(declared.linkSteelIsHighGradeDeformed)0.0010 else 0.0015
+            minimum("Web steel per unit length",avPerMm,maxOf(0.4/minOf(fy,420.0),shearFloor)*width,"mm2/mm","4-40","Increase link area/legs or reduce spacing")
             minimum("Link diameter",diameterMm,8.0,"mm","4-2-2-6(a)","Adopt links at least8mm in diameter")
             minimum("Number of link legs",legs.toDouble(),if(width>=400 || width>depth)4.0 else 2.0,"legs","4-2-2-6(b)","Provide at least4legs and verify transverse leg spacing at most250mm")
             maximum("Vertical-link longitudinal spacing",spacingMm,200.0,"mm","4-2-2-6(f)","Reduce longitudinal link spacing to at most200mm")
@@ -107,8 +109,8 @@ object BeamShearCodeReview {
                 "Explicit cylinder concrete strength required; existing0.8cube conversion is not verified project material data",
                 "Basis: the entered concrete strength is a cube value, and cylinder strength is taken as 0.8 of it. No project cylinder strength was supplied."))
             if(code==DesignCode.ECP) add(Caveat(declared.linkSteelIsHighGradeDeformed,
-                "Link steel type not entered; minimum ratio conservatively uses plain-steel floor0.0015, not high-grade deformed-steel relaxation",
-                "Basis: the link steel type was not entered, so the minimum web steel uses the plain-steel floor 0.0015 rather than the high-grade deformed relaxation."))
+                "Link steel type is not asked on this page; the minimum web steel assumes plain-steel links and uses the 0.15% floor of 4-2-2-1-6 (Eq 4-40), not the 0.10% high-grade floor",
+                "Basis: the page does not ask for the link steel type, so the minimum web steel assumes plain-steel links and takes the 0.15% floor of 4-2-2-1-6 (Eq 4-40) rather than the 0.10% floor for high-grade deformed links."))
             add(Caveat(declared.gravityNoTorsionNoSeismic,
                 "Confirm ordinary nonprestressed gravity beam applicability, no torsion/seismic design requirement",
                 "Basis: the design assumes an ordinary nonprestressed gravity beam, with no torsion and no seismic requirement."))
