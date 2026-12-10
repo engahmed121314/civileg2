@@ -2117,6 +2117,7 @@
     <string name="steel_result_detail">تفاصيل النتيجة</string>
     <string name="steel_result_detail_hint">أوزان كل عنصر، وأرقام القاعدة والشدادات، وكل ما لا تحسبه هذه الصفحة.</string>
     <string name="optional_inputs_title">مدخلات اختيارية</string>
+    <string name="steel_optional_caveat">القطاع الذي تُدخله ليس تصميمًا مُتحقَّقًا منه</string>
     <string name="optional_inputs_hint">لو سيبتها فاضية، الحساب المرتبط بيها مبيتنفذش، ومفيش قيمة بتُفترض مكانها.</string>
     <string name="steel_roof_slope_deg">ميل السقف (°)</string>
     <string name="steel_design_warehouse">تحليل الهنجر</string>

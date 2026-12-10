@@ -297,14 +297,20 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
         item {
             CollapsibleCard(
                 title = stringResource(R.string.optional_inputs_title),
-                subtitle = stringResource(R.string.optional_inputs_hint),
+                // One line, and it is the caveat: an entered section is not a checked design. There is no
+                // exclamation on this block because there is nothing at this block to prove - the check that
+                // uses a section runs in the results, per member - and a mark that opened a limit statement
+                // would teach the reader that the tray contains limits.
+                subtitle = stringResource(R.string.steel_optional_caveat),
                 icon = Icons.Default.Tune,
                 initiallyExpanded = false
             ) {
-                AppText("Members: an entered section is NOT a checked design. Column: axial and shear only. Purlin: no check. Brace: issued only if its checks pass.", fontSize = AppFontSize.Caption)
-                WarehouseSectionPicker("Column section (none = not designed)", columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten().map { it.name }) { columnPick = it }
-                WarehouseSectionPicker("Purlin section (none = not designed)", purlinPick, com.civileg.app.utils.SteelTables.upnSections.map { it.name }) { purlinPick = it }
-                WarehouseSectionPicker("Brace section (none = bracing not issued)", bracePick, com.civileg.app.utils.SteelTables.angleSections.map { it.name }) { bracePick = it }
+                // What each member is checked for is stated on its own row rather than in a paragraph here:
+                // the column for axial and shear only, the purlin for nothing, the brace only if its checks
+                // pass. A sentence listing all three was the paragraph this block exists without.
+                WarehouseSectionPicker("Column section (none = not designed; axial and shear only)", columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten().map { it.name }) { columnPick = it }
+                WarehouseSectionPicker("Purlin section (none = not designed; no check)", purlinPick, com.civileg.app.utils.SteelTables.upnSections.map { it.name }) { purlinPick = it }
+                WarehouseSectionPicker("Brace section (none = bracing not issued; issued only if its checks pass)", bracePick, com.civileg.app.utils.SteelTables.angleSections.map { it.name }) { bracePick = it }
                 SteelInputField(soilBearing, stringResource(R.string.steel_soil_bearing), { soilBearing = it }, Modifier.fillMaxWidth())
                 SteelInputField(bracedBaysText, stringResource(R.string.steel_braced_bays), { bracedBaysText = it }, Modifier.fillMaxWidth())
                 SteelInputField(bracingLoad, stringResource(R.string.steel_brace_lateral_load), { bracingLoad = it }, Modifier.fillMaxWidth())
