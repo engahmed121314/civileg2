@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,7 +40,16 @@ fun FrameStartPanel(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 3.dp
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        // Scrolls rather than clips. The panel sits in the canvas area, which is only the height left over on a
+        // phone, and a Column that overflows a Surface is cut off at the Surface's edge: that is how the two template
+        // cards went missing while the hint above them stayed visible. A scroll container measures to its content
+        // when the content fits, so this changes nothing on a screen with room and keeps the cards reachable on one
+        // without.
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(14.dp)
+        ) {
             Text(
                 text = stringResource(R.string.frame_start_title),
                 fontSize = 15.sp,
