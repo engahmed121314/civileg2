@@ -91,4 +91,22 @@ class WaffleDxfDrawingTest {
         assertTrue("the ACI reason must name ACI 318, got: $aciReason", aciReason!!.contains("ACI 318"))
         assertNull("a refused ECP case must still produce no sheet", WaffleDxfDrawing.build(WaffleSlabInput(), engine.design(WaffleSlabInput())))
     }
+
+    @Test fun `the rib sentence names the analysis that is missing, not only the absence`() {
+        val sbc = SBCWaffleSlabDesign().design(base.copy(designCode = DesignCode.SBC))
+        val reason = sbc.ribDesignNotComputedReason ?: ""
+        assertTrue("the reason must name 8.10, got: $reason", reason.contains("8.10"))
+        assertTrue("the reason must name 8.11, got: $reason", reason.contains("8.11"))
+        assertFalse("the reason must not promise the design is coming, got: $reason", reason.contains("will"))
+        assertTrue("the notes must name the clauses that would govern the rib, 6.3.2.1 and 8.8.1.5, got: ${sbc.codeNotes}",
+            sbc.codeNotes.any { it.contains("6.3.2.1") && it.contains("8.8.1.5") })
+
+        // 8.8.1.8: outside the geometry limits the code requires slabs and beams, and the page says so rather than only failing a check.
+        val narrow = SBCWaffleSlabDesign().design(base.copy(designCode = DesignCode.SBC, ribWidth = 90.0))
+        assertTrue("a rib narrower than the 8.8.1.2 minimum must add the 8.8.1.8 sentence, got: ${narrow.warnings}",
+            narrow.warnings.any { it.contains("8.8.1.8") })
+        val inside = SBCWaffleSlabDesign().design(base.copy(designCode = DesignCode.SBC))
+        assertFalse("a section inside the limits must not carry the 8.8.1.8 sentence, got: ${inside.warnings}",
+            inside.warnings.any { it.contains("8.8.1.8") })
+    }
 }
