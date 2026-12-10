@@ -4,6 +4,7 @@ import com.civileg.app.db.BoqDao
 import com.civileg.app.db.BoqImportEntity
 import com.civileg.app.db.BoqLineEntity
 import com.civileg.app.db.BoqProjectEntity
+import com.civileg.app.domain.boq.BoqBuildUpStore
 import com.civileg.app.domain.boq.BoqImport
 import com.civileg.app.domain.boq.BoqLineInput
 import com.civileg.app.domain.boq.BoqWorkspace
@@ -101,6 +102,28 @@ class BoqRepository @Inject constructor(private val dao: BoqDao) {
         cachedTable = null
         cachedRecipes = null
     }
+
+    // ── the build-up sheet ──────────────────────────────────────────────────────────────────
+
+    /**
+     * Keeps the build-up sheet for [key] (one per project, or the standalone page). It is stored in
+     * the same table as the imported files because it is the same kind of record: a payload the page
+     * wrote and the page reads back, with no schema of its own to migrate.
+     */
+    suspend fun saveBuildUp(key: String, json: String) {
+        dao.saveImport(
+            BoqImportEntity(
+                kind = BoqBuildUpStore.KIND,
+                name = key,
+                basis = key,
+                importedAt = System.currentTimeMillis(),
+                payload = json
+            )
+        )
+    }
+
+    suspend fun buildUp(key: String): String? =
+        dao.importOf(BoqBuildUpStore.KIND, key)?.payload?.takeIf { BoqBuildUpStore.looksLikeBuildUp(it) }
 
     // ── estimates ────────────────────────────────────────────────────────────────────────────
 

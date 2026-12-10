@@ -57,6 +57,9 @@ data class BoqUnit(
         fun fromLabel(raw: String): BoqUnit {
             val t = raw.trim().replace("\u200f", "").replace("\u200e", "").replace(" ", "")
             if (t.isEmpty()) return BoqUnit("", UnitDimension.OTHER, raw.trim(), raw.trim(), null)
+            // A file may carry the app's own code rather than a symbol, so a code round-trips before
+            // the symbol table is consulted.
+            known.firstOrNull { it.code.equals(t, ignoreCase = true) }?.let { return it }
             return when (t) {
                 "م3", "م³", "م٣", "m3", "m³", "M3" -> M3
                 "م2", "م²", "م٢", "m2", "m²", "M2" -> M2
