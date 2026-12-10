@@ -390,6 +390,9 @@ class ShearWallViewModel @Inject constructor(
         lines.add("CODE: ${snap.designCode}" + (if (snap.designCode == "ACI") " (ACI 318-14 EVALUATED FROM SBC 304-CR-18 TEXT)" else ""))
         lines.add("VERDICT: " + if (res.verdict == com.civileg.app.domain.ShearWallVerdict.INCOMPLETE) "PRELIMINARY" else res.verdict.name)
         res.safetyChecks.forEach { lines.add("${it.name}: ${"%.3f".format(it.value)} / ${"%.3f".format(it.limit)} ${it.unit} ${if (it.isSafe) "PASS" else "FAIL"}") }
+        // The line that says what the flexure row above is worth. Built with the other summary lines, not at the
+        // drawing site, so every sheet that prints the checks prints this qualification too.
+        com.civileg.app.domain.calculations.shearwall.ShearWallSheetNotes.verticalSteelSearchCaveat(res)?.let { lines.add(it) }
         return com.civileg.app.utils.ElementDxfDrawings.wallElevation(
             title = "SHEAR WALL ${snap.wallType.displayName}",
             widthMm = inp.wallLength,
