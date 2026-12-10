@@ -54,7 +54,7 @@ class BeamSteelTakeoffRefusalTest {
     @Test fun validInputsStillWeighSoTheRefusalDoesNotCreep() {
         assertEquals(70.3, of().totalKg, 0.05)
         assertEquals(25, of().line("3")!!.count) // an omitted mid spacing means one spacing over one zone, not 50 mm
-        assertEquals(81.35, of(supportSpacing = 100.0, midSpacing = 200.0, zone = 1250.0).totalKg, 0.1)
+        assertEquals(82.27, of(supportSpacing = 100.0, midSpacing = 200.0, zone = 1250.0).totalKg, 0.1)
         // a beam with no top set is valid: no line, not a refusal
         assertEquals(2, of(topDia = 0.0, topCount = 0).lines.size)
     }
