@@ -453,10 +453,10 @@ class ECPAdvancedSlab {
     ): PunchingShearCheckResult {
         // Every value here is entered: the panel from the page, the column from the page, the thickness of the kind.
         val d = thicknessMm - 20.0 - 10.0  // effective depth
-        // محيط الاختراق عند بعد d/2 من وجه العمود (ECP 203 البند 4-3-2)
+        // محيط الاختراق عند بعد d/2 من وجه العمود (ECP 203 البند 4-2-2-3)
         val criticalPerimeter = 2.0 * (columnSideMm + columnSideMm) + 4.0 * d  // bo = 2(c1+c2) + 4d
         val criticalAreaM2 = (columnSideMm + d) * (columnSideMm + d) / 1e6     // m², inside the critical perimeter
-        val reference = "ECP 203: Section 4-3-2 (Punching Shear)"
+        val reference = "ECP 203: Section 4-2-2-3 (Punching Shear)"
 
         // A panel that does not exceed the critical area gives a negative net area, hence a negative demand, and a negative
         // demand would read as a pass. It is refused by name instead: there is no punching check to make on this geometry.
