@@ -881,7 +881,7 @@ class BbsGeneratorFootingCoverTest {
     @org.junit.Test fun schedulePricesTheLengthTheDesignRecorded() {
         // A record that carries the length the design priced is priced at that length, straight, whatever the schedule's own
         // fallback shape would have been.
-        val r = footing(75.0).copy(bottomBarLengthXMm = 4150.0, bottomBarLengthYMm = 1750.0)
+        val r = footing(75.0).copy(bottomBarDesignLengthXMm = 4150.0, bottomBarDesignLengthYMm = 1750.0)
         val e = BbsGenerator.generateFootingBbs("CF1", r)
         org.junit.Assert.assertEquals(0, e[0].shapeCode)
         org.junit.Assert.assertEquals(4150.0, e[0].totalLengthPerBar, 1e-9)
