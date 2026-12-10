@@ -84,7 +84,9 @@ fun BoqTableCard(
                     Cell(row.item, 0.4f, TextAlign.Start)
                     Cell(localizedBoqText(row.description), 2.2f, TextAlign.Start)
                     Cell(row.unit, 0.5f)
-                    Cell(format(row.quantity), 0.8f)
+                    // A row that issues nothing has no quantity to print: a dash, so no renderer shows a zero that reads
+                    // as a measurement.
+                    Cell(if (row.hasQuantity) format(row.quantity) else "—", 0.8f)
                 }
             }
             }

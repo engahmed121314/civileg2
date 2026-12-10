@@ -185,6 +185,12 @@ class BoqEstimatorTest {
         assertTrue(rows[1].description.contains("not issued"))
         assertTrue(rows[1].description.contains("strap top mat cannot be placed"))
         assertEquals("no priced steel anywhere in the list", 0, rows.count { it.unit == "kg" })
+        assertFalse("the row has no quantity for a renderer to print", rows[1].hasQuantity)
+
+        // The screen passes the reason in the reader's language; the estimator prints what it is given.
+        val arabic = BoqEstimator.strapFootingRows(result, 5.0, "SF1", notIssuedReason = "لا يمكن ترتيب حديد الشداد")
+        assertTrue(arabic[1].description.contains("لا يمكن ترتيب حديد الشداد"))
+        assertFalse(arabic[1].hasQuantity)
     }
 
     @Test

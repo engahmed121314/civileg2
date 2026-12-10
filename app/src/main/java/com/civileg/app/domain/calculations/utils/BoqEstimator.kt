@@ -223,7 +223,10 @@ object BoqEstimator {
     fun strapFootingRows(
         result: StrapFootingResult,
         distanceM: Double,
-        mark: String = "Strap footing"
+        mark: String = "Strap footing",
+        /** Printed in place of the weight when nothing is issued, in the reader's language. The screen passes the
+         *  Arabic reason on an Arabic screen; the report passes the English one, since the report is English only. */
+        notIssuedReason: String = result.issueReasonEn
     ): List<BoqRow> {
         val f1 = result.footing1
         val f2 = result.footing2
@@ -238,7 +241,7 @@ object BoqEstimator {
             if (issuedSteelKg != null)
                 item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.StrapFootingSteelBasis.NOTE})", "kg", issuedSteelKg)
             else
-                item(2, "Reinforcement steel - $mark: not issued (${result.issueReasonEn})", "n/a", 0.0),
+                item(2, "Reinforcement steel - $mark: not issued ($notIssuedReason)", "n/a", 0.0),
             item(3, "Formwork - pads + strap sides", "m2", padFormwork + strapFormwork)
         )
     }

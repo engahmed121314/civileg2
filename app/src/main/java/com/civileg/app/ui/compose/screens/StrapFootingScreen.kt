@@ -355,7 +355,9 @@ fun StrapFootingScreen(
 
                     val boqRows = runCatching {
                         BoqEstimator.strapFootingRows(
-                            res, distance.toDoubleOrNull() ?: 5.0, "SF1"
+                            res, distance.toDoubleOrNull() ?: 5.0, "SF1",
+                            // The reason a reader sees in the priced list is in the reader's own language.
+                            notIssuedReason = if (com.civileg.app.utils.LocaleHelper.isArabic()) res.issueReasonAr else res.issueReasonEn
                         )
                     }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {

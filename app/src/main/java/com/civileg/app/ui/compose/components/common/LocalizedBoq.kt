@@ -72,6 +72,8 @@ fun localizedBoqText(text: String): String {
         "excludes anchorage, bends, laps, top and landing steel" to stringResource(R.string.bx_excludes),
         "Reinforcement Steel" to stringResource(R.string.bx_steel),
         "Reinforcement steel" to stringResource(R.string.bx_steel),
+        // A row that refuses a quantity: the refusal is a phrase the table can show in the reader's language.
+        "not issued" to stringResource(R.string.lbl_not_issued),
         "Blinding concrete" to stringResource(R.string.bx_blinding),
         "Concrete" to stringResource(R.string.bx_concrete),
         "Excavation" to stringResource(R.string.bx_excavation),

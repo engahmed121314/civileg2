@@ -102,7 +102,10 @@ object ProfessionalEnglishPdfReporter {
         val description: String,
         val unit: String,
         val quantity: Double
-    )
+    ) {
+        /** A row whose unit is not a unit ("n/a") is a refusal, not a measurement, and has no quantity to print. */
+        val hasQuantity: Boolean get() = unit.isNotBlank() && !unit.equals("n/a", ignoreCase = true)
+    }
 
     data class CalculationStep(
         val stepNumber: Int,
@@ -927,7 +930,11 @@ object ProfessionalEnglishPdfReporter {
             table.addCell(dataCell(row.item, 8f, false, bg, TextAlignment.LEFT))
             table.addCell(dataCell(row.description, 8f, false, bg, TextAlignment.LEFT))
             table.addCell(dataCell(row.unit, 8f, false, bg))
-            table.addCell(dataCell(String.format(Locale.US, if (incompleteReview) "%.3f" else "%.2f", row.quantity), 8f, false, bg))
+            // A refused row prints a dash where the quantity would be: the list never shows a zero that reads as measured.
+            table.addCell(dataCell(
+                if (row.hasQuantity) String.format(Locale.US, if (incompleteReview) "%.3f" else "%.2f", row.quantity) else "—",
+                8f, false, bg
+            ))
         }
         document.add(table)
         document.add(emptyLine())

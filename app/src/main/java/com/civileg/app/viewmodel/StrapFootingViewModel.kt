@@ -181,11 +181,13 @@ class StrapFootingViewModel @Inject constructor(
                     "Strap Width" to String.format("%.0f", res.strapBeamWidth) + " mm",
                     "Strap Depth" to String.format("%.0f", res.strapBeamDepth) + " mm",
                     "Concrete Volume" to String.format("%.3f", res.concreteVolume) + " m³",
-                    // The report prints a quantity only when one was issued; otherwise it prints the reason in the same
-                    // row, so the reader is not left to notice an absence.
-                    "Steel Weight" to (res.issuedSteelWeightKg?.let {
-                        String.format("%.1f", it) + " kg - " + com.civileg.app.domain.calculations.base.StrapFootingSteelBasis.NOTE
-                    } ?: ("not issued - " + res.issueReasonEn)),
+                    // The report prints a quantity only when one was issued; otherwise the refusal and its reason, so the
+                    // reader is not left to notice an absence. The rule is a pure function, executed by its own test.
+                    "Steel Weight" to com.civileg.app.domain.calculations.base.StrapFootingReportLine.steelRowValue(
+                        res.issuedSteelWeightKg,
+                        com.civileg.app.domain.calculations.base.StrapFootingSteelBasis.NOTE,
+                        res.issueReasonEn
+                    ),
                     "Utilization" to String.format("%.0f", res.utilizationRatio * 100) + "%",
                     "Is Safe" to if (res.isSafe) "YES" else "NO"
                 )
