@@ -199,6 +199,21 @@ class BbsGeneratorTest {
     }
 
     @Test
+    fun `flat slab bbs refuses a missing panel length and returns no rows for a code it does not cover`() {
+        val result = io.mockk.mockk<CalculatorEngine.FlatSlabResult>()
+        try {
+            BbsGenerator.generateFlatSlabBbs("FS1", result, 0.0, 7500.0)
+            fail("expected the flat slab takeoff to refuse a missing panel length")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("panelLength"))
+        }
+        // A code the schedule does not cover is a state, not a refusal: no throw, no rows.
+        assertTrue(
+            BbsGenerator.generateFlatSlabBbs("FS1", result, 6000.0, 7500.0, sourceSupported = false).isEmpty()
+        )
+    }
+
+    @Test
     fun `slab bbs refuses a missing panel length instead of returning an empty schedule`() {
         val result = io.mockk.mockk<CalculatorEngine.SlabResult>()
         try {

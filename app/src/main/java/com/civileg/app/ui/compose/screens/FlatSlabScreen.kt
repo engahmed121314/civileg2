@@ -33,6 +33,7 @@ import com.civileg.app.R
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.domain.*
 import com.civileg.app.ui.compose.components.*
+import com.civileg.app.ui.compose.components.common.BbsNotIssuedCard
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.domain.calculations.base.FlatSlabSteelBasis
@@ -435,22 +436,31 @@ item {
                     if (res.calculationSteps.isNotEmpty()) {
                         item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.fs_calc_steps_title)) }
 
-                        val bbsEntries = runCatching {
-                            BbsGenerator.generateFlatSlabBbs(
-                                mark = "FS1",
-                                result = res,
-                                lxMm = (lx.toDoubleOrNull() ?: 6.0) * 1000.0,
-                                lyMm = (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
-                                columnWidthMm = columnWidth.toDoubleOrNull() ?: 400.0,
-                                columnDepthMm = columnDepth.toDoubleOrNull() ?: 400.0,
-                                hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0,
-                                sourceSupported = designCode == "ECP",
-                                lapContext = slabLapContext
-                            )
-                        }.getOrDefault(emptyList())
+                        // A refused takeoff is a sentence on the page. A code this schedule does not cover is not a
+                        // refusal - the generator says so by returning no rows and the note below already says why -
+                        // so only an exception becomes the card.
+                        val flatSlabBbs = remember(res, designCode) {
+                            runCatching {
+                                BbsGenerator.generateFlatSlabBbs(
+                                    mark = "FS1",
+                                    result = res,
+                                    lxMm = (lx.toDoubleOrNull() ?: 6.0) * 1000.0,
+                                    lyMm = (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
+                                    columnWidthMm = columnWidth.toDoubleOrNull() ?: 400.0,
+                                    columnDepthMm = columnDepth.toDoubleOrNull() ?: 400.0,
+                                    hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0,
+                                    sourceSupported = designCode == "ECP",
+                                    lapContext = slabLapContext
+                                )
+                            }
+                        }
+                        val bbsEntries = flatSlabBbs.getOrNull().orEmpty()
                         if (designCode != "ECP") item {
                             AppText(stringResource(R.string.fs_bbs_not_issued, BbsGenerator.flatSlabBbsWithheld(false, true, false).joinToString("; ")),
                                 fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
+                        }
+                        if (bbsEntries.isEmpty() && designCode == "ECP" && flatSlabBbs.exceptionOrNull() != null) {
+                            item { BbsNotIssuedCard("FS1", flatSlabBbs.exceptionOrNull()) }
                         }
                         if (bbsEntries.isNotEmpty()) {
                             item { BbsTableCard(bbsEntries, title = stringResource(R.string.fs_bbs_title)) }
