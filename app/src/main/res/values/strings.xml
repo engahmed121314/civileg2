@@ -1608,7 +1608,7 @@
     <string name="stair_tread_range">Tread range error</string>
     <string name="stair_dimensions">Stair Geometry</string>
     <string name="stair_horizontal_length">Horiz. Length (m)</string>
-    <string name="stair_dead_load_kn_m2">Dead Load (kN/m²)</string>
+    <string name="stair_dead_load_kn_m2">Dead load, per m² in plan, waist included (kN/m²)</string>
     <string name="stair_live_load_kn_m2">Live Load (kN/m²)</string>
     <string name="stair_fcu_mpa">Concrete fcu (MPa)</string>
     <string name="stair_fy_mpa">Steel fy (MPa)</string>
@@ -4022,4 +4022,10 @@
     <string name="hordi_proof_shear">V = w L / 2 = %1$s × %2$s / 2 = %3$s kN</string>
     <string name="hordi_proof_clause_ecp">ECP 203 3-2-1-1, Eq [3-1]</string>
     <string name="hordi_proof_clause_sbc">SBC 304 Table 5.3.1, Eq 5.3.1b</string>
+    <string name="stair_waist_adopted">Waist the app adopts</string>
+    <string name="stair_waist_weight_plan">Waist slab, part of the figure above</string>
+    <string name="stair_unit_mm">mm</string>
+    <string name="stair_unit_kn_m2">kN/m²</string>
+    <string name="stair_landing_own_weight">Landing slab weight the app adds</string>
+    <string name="stair_landing_finishes">Landing finishes left from the figure above</string>
 </resources>

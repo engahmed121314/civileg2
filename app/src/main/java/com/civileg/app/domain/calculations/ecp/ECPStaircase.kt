@@ -181,6 +181,17 @@ class ECPStaircase : StaircaseDesign {
         // self-weight as 25 x t / cos(theta) to recover the finishes. Dividing it by cos again counted the
         // slope twice on the self-weight and applied a slope factor to finishes that have none.
         val horizontalLoad = GAMMA_G * input.deadLoad + GAMMA_Q * input.liveLoad
+        // A typed dead load below the waist slab's own weight cannot be the total the flight reads it as: the waist
+        // alone weighs 25 t / cos per m2 of plan, and the flight uses the figure as given, so nothing else would say
+        // it. One check, on the shared path, so a single-flight stair hears it too and not only one with a landing.
+        val waistWeightOnPlanKnM2 = 25.0 * waistThickness / 1000.0 / cosThetaSafe
+        if (input.deadLoad < waistWeightOnPlanKnM2) {
+            codeNotes.add(
+                "The dead load entered, " + "%.2f".format(input.deadLoad) + " kN/m2, is below the waist slab's own weight of " +
+                    "%.2f".format(waistWeightOnPlanKnM2) + " kN/m2 (25 x " + "%.0f".format(waistThickness) +
+                    " mm / cos theta), so it cannot cover the waist the design reads it as containing. Check the entered figure."
+            )
+        }
         val factoredOnSlope = horizontalLoad * cosTheta  // kN/m² on slope
 
         codeNotes.add("Factored horizontal load = ${String.format("%.2f", horizontalLoad)} kN/m²")
@@ -600,7 +611,16 @@ class ECPStaircase : StaircaseDesign {
             val landing = designLanding(
                 lengthMm = input.landingLengthMm!!, widthMm = input.landingWidthMm!!,
                 thicknessMm = input.landingThicknessMm!!, fcu = input.fcu, fy = input.fy,
-                finishesKnM2 = max(0.0, input.deadLoad - 25.0 * waistThickness / 1000.0 / cosThetaSafe),
+                finishesKnM2 = max(0.0, input.deadLoad - waistWeightOnPlanKnM2).also {
+                    // The impossible-input note above is the shared one. This is the landing's own consequence of it:
+                    // flooring the finishes at zero is a design decision the engineer never made, so it is named here.
+                    if (input.deadLoad < waistWeightOnPlanKnM2) {
+                        codeNotes.add(
+                            "Landing: after the waist slab is taken out of the typed figure, no finishes are left " +
+                                "(finishes floored at 0.00 kN/m2), so the landing is designed on its own slab weight only."
+                        )
+                    }
+                },
                 liveKnM2 = input.liveLoad, flightReactionKnM = adjustedShear
             )
             landingRebar = landing.bottomRebar

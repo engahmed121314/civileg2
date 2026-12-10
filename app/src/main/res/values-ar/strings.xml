@@ -1610,7 +1610,7 @@
     <string name="stair_tread_range">خطأ في مدى النائمة</string>
     <string name="stair_dimensions">أبعاد السلم</string>
     <string name="stair_horizontal_length">الطول الأفقي (م)</string>
-    <string name="stair_dead_load_kn_m2">الحمل الميت (kN/m²)</string>
+    <string name="stair_dead_load_kn_m2">الحمل الميت، لكل م² مسقط، شامل الكمرة (kN/m²)</string>
     <string name="stair_live_load_kn_m2">الحمل الحي (kN/m²)</string>
     <string name="stair_fcu_mpa">مقاومة الخرسانة fcu (MPa)</string>
     <string name="stair_fy_mpa">مقاومة الحديد fy (MPa)</string>
@@ -4027,4 +4027,10 @@
     <string name="hordi_proof_shear">V = w L / 2 = %1$s × %2$s / 2 = %3$s kN</string>
     <string name="hordi_proof_clause_ecp">ECP 203 3-2-1-1، معادلة [3-1]</string>
     <string name="hordi_proof_clause_sbc">SBC 304 جدول 5.3.1، معادلة 5.3.1ب</string>
+    <string name="stair_waist_adopted">سمك الكمرة الذي يعتمده التطبيق</string>
+    <string name="stair_waist_weight_plan">الكمرة، جزء من الرقم أعلاه</string>
+    <string name="stair_unit_mm">مم</string>
+    <string name="stair_unit_kn_m2">kN/m²</string>
+    <string name="stair_landing_own_weight">وزن بلاطة البسطة الذي يضيفه التطبيق</string>
+    <string name="stair_landing_finishes">التشطيبات المتبقية للبسطة من الرقم أعلاه</string>
 </resources>
