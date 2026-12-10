@@ -208,7 +208,11 @@ class BeamViewModel @Inject constructor(
             topCount = res.reinforcementTop.numBars,
             stirrupDiaMm = res.stirrups.diameter.toDouble(),
             supportSpacingMm = supportSpacing,
-            midSpacingMm = res.stirrups.spacing,
+            // The two spacings the design produced, not the one it adopted at the face: the sheet steps by the zone
+            // it is drawing in, so handing it the face spacing twice drew one spacing on a beam whose schedule now
+            // counts three lengths. A result saved before the zones existed carries zero here and falls back to the
+            // single spacing it was designed with.
+            midSpacingMm = if (res.stirrups.spacingAtMidspan > 0.0) res.stirrups.spacingAtMidspan else res.stirrups.spacing,
             supportZoneMm = res.stirrups.condensationZoneLength,
             fyMpa = lastFy,
             fcuMpa = lastFcu,
