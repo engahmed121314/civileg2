@@ -29,6 +29,8 @@ class DeepBeamDesignTest {
         live: Double = 10.0,
         point: Double = 0.0,
         providedTie: Double = 0.0,
+        providedStirrup: Double = 157.0,
+        spacing: Double = 150.0,
         continuous: Boolean = false
     ) = DeepBeamInput(
         code = code,
@@ -41,6 +43,8 @@ class DeepBeamDesignTest {
         liveLoad = live,
         pointLoad = point,
         providedTieArea = providedTie,
+        providedStirrupArea = providedStirrup,
+        stirrupSpacing = spacing,
         isContinuous = continuous
     )
 
@@ -193,6 +197,45 @@ class DeepBeamDesignTest {
         assertFalse(result.isDeepBeam)
         assertFalse(result.isSafe)
         assertTrue(result.warnings.any { it.contains("not classified") })
+    }
+
+    // ── Distributed web steel ─────────────────────────────────────────
+
+    @Test
+    fun `the distributed minimum is a section total and carries its clause`() {
+        val result = design.design(input(code = DeepBeamCode.SBC))
+        // 0.0025 x 300 mm x 1000 = 750 mm2 per metre, the same requirement in both directions.
+        assertTrue(result.notes.any { it.contains("9.9.3.1") && it.contains("750") && it.contains("not per face") })
+        assertTrue(result.notes.any { it.contains("neither counts toward the other") })
+    }
+
+    @Test
+    fun `a section with no distributed steel fails the web check`() {
+        val result = design.design(input(code = DeepBeamCode.SBC, providedStirrup = 0.0))
+        assertFalse(result.isSafe)
+        assertTrue(result.warnings.any { it.contains("Distributed transverse steel") })
+        assertFalse(result.checks.first { it.name == "Distributed transverse steel Av" }.passed)
+    }
+
+    @Test
+    fun `the spacing cap is the lesser of d over five and 300 mm`() {
+        // depth 1000, cover 40, bar allowance 10 gives d = 950, so d/5 = 190 mm governs over 300.
+        val atCap = design.design(input(code = DeepBeamCode.SBC, providedStirrup = 157.0, spacing = 190.0))
+        assertTrue(atCap.checks.first { it.name == "Distributed steel spacing s" }.passed)
+        val overCap = design.design(input(code = DeepBeamCode.SBC, providedStirrup = 157.0, spacing = 250.0))
+        assertFalse(overCap.checks.first { it.name == "Distributed steel spacing s" }.passed)
+        assertTrue(overCap.warnings.any { it.contains("9.9.4.3") })
+    }
+
+    @Test
+    fun `ECP takes its own ratio and its own spacing cap`() {
+        // ECP 203 4-2-2-7-1 item ك: 0.0030 at fy <= 240, 0.0025 above, spacing capped at 200 mm.
+        val lowFy = design.design(input(code = DeepBeamCode.ECP, fy = 240.0))
+        assertTrue(lowFy.notes.any { it.contains("4-2-2-7-1") && it.contains("900") })
+        val highFy = design.design(input(code = DeepBeamCode.ECP, fy = 400.0))
+        assertTrue(highFy.notes.any { it.contains("750") })
+        val wideSpacing = design.design(input(code = DeepBeamCode.ECP, providedStirrup = 157.0, spacing = 250.0))
+        assertFalse(wideSpacing.checks.first { it.name == "Distributed steel spacing s" }.passed)
     }
 
     // ── Validation ────────────────────────────────────────────────────
