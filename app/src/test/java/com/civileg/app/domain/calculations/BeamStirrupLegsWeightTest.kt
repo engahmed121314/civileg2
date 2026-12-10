@@ -23,13 +23,25 @@ class BeamStirrupLegsWeightTest {
             deadLoad = 20.0, liveLoad = 10.0, preferredDiameter = 16, code = DesignCode.ECP
         )
         assertEquals(4, r.stirrups.numLegs)
+        // The takeoff rebuilt below has to be the one the engine built, or it is a second opinion about a different
+        // beam. Three things make it the same call: the engine's own two spacings and zone, the engine's own curtailment
+        // (the bars that stop short are a shorter line of their own, mark 6, and leaving it out prices a full-length
+        // bottom layer the drawing no longer carries), and no bent-up bars, whose drawn extra length the engine computes
+        // from the incline and this test cannot reproduce from the result. That last one is asserted, not assumed, so a
+        // case that grows bent-up bars says so here instead of quietly weighing a different beam.
+        assertTrue(
+            "this case must carry no bent-up bars for the rebuild to be the engine's own call",
+            r.bentUp == null || r.bentUp!!.bentBars.isEmpty()
+        )
         val takeoff = BeamSteelTakeoff.of(
             spanMm = r.span * 1000.0, widthMm = r.width, depthMm = r.depth,
             bottomDiaMm = r.reinforcementBottom.diameter.toDouble(), bottomCount = r.reinforcementBottom.numBars,
             topDiaMm = r.reinforcementTop.diameter.toDouble(), topCount = r.reinforcementTop.numBars,
             stirrupDiaMm = r.stirrups.diameter.toDouble(), stirrupLegs = r.stirrups.numLegs,
-            supportSpacingMm = r.stirrups.spacing, midSpacingMm = r.stirrups.spacing, supportZoneMm = 0.0,
-            code = r.code.name, fyMpa = 360.0, fcuMpa = 25.0
+            supportSpacingMm = r.stirrups.spacingAtSupport, midSpacingMm = r.stirrups.spacingAtMidspan,
+            supportZoneMm = r.stirrups.condensationZoneLength,
+            code = r.code.name, fyMpa = 360.0, fcuMpa = 25.0,
+            curtailment = r.curtailment
         )
         assertEquals(takeoff.kg("3") + takeoff.kg("4"), r.stirrups.weightKg, 1e-6)
         assertTrue(takeoff.kg("4") > 0.0)

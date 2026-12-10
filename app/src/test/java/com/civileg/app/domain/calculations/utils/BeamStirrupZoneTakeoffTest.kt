@@ -68,7 +68,10 @@ class BeamStirrupZoneTakeoffTest {
             stirrupDiaMm = 10.0, stirrupLegs = 2,
             supportSpacingMm = 200.0, midSpacingMm = 200.0, supportZoneMm = 1250.0
         )
-        assertEquals(27, uniform.line("3")!!.count)
+        // One 200 mm spacing over the span: the cover, then 250, 450 ... 4850, which is 25 stirrups. The closed form
+        // read 27 here for the same reason it read 39 above - it counted from the support axis and charged the boundary
+        // stirrup to both the end run and the middle one.
+        assertEquals(25, uniform.line("3")!!.count)
         assertTrue(takeoff.totalKg > uniform.totalKg)
     }
 }
