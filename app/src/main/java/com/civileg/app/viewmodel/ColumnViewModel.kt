@@ -174,6 +174,10 @@ class ColumnViewModel @Inject constructor(
             deadLoad != null || liveLoad != null || mxD != null || mxL != null || myD != null || myL != null || isSeismic != null || isCircular != null ||
             connectedSlab != null || hasCap != null || inclinationDeg != null || leanAgainstH != null || horizontalKn != null ||
             deadIncludesSelfWeight != null
+        if (invalidates && _uiState.value.result != null)
+            ColumnTrace.mark("updateInputs clears the shown result, fields=" + listOf(
+                "width" to width, "depth" to depth, "height" to height, "fcu" to fcu, "fy" to fy, "dead" to deadLoad,
+                "live" to liveLoad, "mxD" to mxD, "mxL" to mxL, "myD" to myD, "myL" to myL).filter { it.second != null }.joinToString { it.first })
         _uiState.update { state ->
             val newManualNumBars = manualNumBars ?: state.manualNumBars
             val newPreferredDiameter = preferredDiameter ?: state.preferredDiameter
@@ -305,9 +309,11 @@ class ColumnViewModel @Inject constructor(
     private fun calculate(mode: RebarMode = RebarMode.CURRENT) {
         pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
         val state = _uiState.value
+        ColumnTrace.mark("calculate enter mode=$mode mx=${state.mxD}/${state.mxL} my=${state.myD}/${state.myL} hadResult=${state.result != null}")
         // Economic / Safer choose their own bars, so the custom-bar fields are not required for them.
         val checked = validateInputs(if (mode == RebarMode.CURRENT) state else state.copy(autoOptimize = true))
         if (!checked.isValid) {
+            ColumnTrace.mark("calculate refused by validation: " + checked.issues.joinToString { it.fieldId })
             _uiState.update {
                 // Keep the shown result only when every issue is on the custom-rebar card
                 // (that card is part of the result view, so clearing it would hide the error).
@@ -363,6 +369,7 @@ class ColumnViewModel @Inject constructor(
             // here and lowered in the finally below, so every exit path clears it - the two early returns, the
             // failure branch and the success.
             _uiState.update { it.copy(isLoading = true) }
+            ColumnTrace.mark("calculate launched, loading raised")
             try {
                 val engineCode = mapDesignCode(state.designCode)
                 // The engine's own automatic design gives As required for the applied loads; the bar fit is checked against it.
@@ -439,6 +446,7 @@ class ColumnViewModel @Inject constructor(
                 )
                 
                 // Validate consistency & Dead Load (Axial logic)
+                ColumnTrace.mark("engine returned ast=${res.astRequiredMm2}")
                 val report = CalculationValidator.validateColumn(res)
                 // The comparison says "the input is smaller than the column's own weight, so add it". With the
                 // field meaning "without the column's own weight" a smaller figure is normal, so it runs only
@@ -463,9 +471,11 @@ class ColumnViewModel @Inject constructor(
                     )
                 }
             } catch (e: Exception) {
+                ColumnTrace.mark("calculate threw ${e::class.java.simpleName}: ${e.message}")
                 _uiState.update { it.copy(result = null, snapshot = null, validationReport = null, errors = listOf(e.message ?: "Error")) }
                 _errorMessage.value = "Column calculation error / خطأ في حساب العمود: ${e.message}"
             } finally {
+                ColumnTrace.mark("calculate finished, loading lowered")
                 _uiState.update { it.copy(isLoading = false) }
             }
         }
@@ -854,4 +864,20 @@ class ColumnViewModel @Inject constructor(
         _uiState.value = if (fresh.loadCombination in offered) fresh
         else fresh.copy(loadCombination = offered.first())
     }
+}
+
+
+/**
+ * Event log for the page-artifact run's column case 6. Off unless the instrumented test switches it on, and it only
+ * appends a line: no state, no branch and no result depends on it. It exists so a design press that leaves no card
+ * can say whether the handler ran, whether the engine returned, and whether a later edit cleared the result.
+ */
+object ColumnTrace {
+    @Volatile var enabled = false
+    private val lines = java.util.Collections.synchronizedList(mutableListOf<String>())
+    fun reset() { lines.clear() }
+    fun mark(what: String) {
+        if (enabled) lines += "t=" + android.os.SystemClock.elapsedRealtime() + " thread=" + Thread.currentThread().name + " " + what
+    }
+    fun dump(): String = synchronized(lines) { lines.joinToString("\n") }
 }

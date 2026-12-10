@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
+import com.civileg.app.viewmodel.ColumnTrace
 
 /**
  * Column page sample (ECP 203-2025, fcu 25, fy 400, 300 x 300 unless stated, H 3.0 m, no moments).
@@ -43,6 +44,42 @@ class ColumnSampleUiTest {
         k.expectCard(case, k.E("column_applied_pu"))
         k.shotCard("$case-results", k.R_("column_applied_pu"))
         k.shotCard("$case-boq", k.R_("column_boq_title"))
+    }
+
+    /**
+     * The same press as [design], with its own record kept in 6-diagnostic.txt: when each step happened, whether the
+     * screen changed before the wait gave up, and the view model's event log (handler entered, engine returned, a later
+     * edit clearing the result). It asserts nothing and the card assertion stays in [design]'s path: the case still goes
+     * through expectCard, so a missing card fails exactly as before.
+     */
+    private fun designRecorded(case: String) {
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        val log = StringBuilder()
+        fun at(what: String) { log.append("t=").append(android.os.SystemClock.elapsedRealtime()).append(" (+").append(android.os.SystemClock.elapsedRealtime() - t0).append(" ms) test ").append(what).append('\n') }
+        ColumnTrace.reset(); ColumnTrace.enabled = true
+        try {
+            val before = k.screenTexts()
+            at("before tap, ${before.size} texts on screen")
+            k.tapClickable(k.L("Design Column Now"))
+            at("tap returned")
+            var changed = false
+            val deadline = System.currentTimeMillis() + 5000
+            while (System.currentTimeMillis() < deadline) {
+                rule.waitForIdle()
+                if (k.screenTexts() != before) { changed = true; break }
+                android.os.SystemClock.sleep(120)
+            }
+            at(if (changed) "screen text changed after the press" else "screen text did NOT change within 5000 ms")
+            k.toTop(); k.shot("$case-viewall"); at("screenshot taken")
+            k.dump("$case-result"); at("dump finished")
+            k.expectCard(case, k.E("column_applied_pu"))
+            k.shotCard("$case-results", k.R_("column_applied_pu"))
+            k.shotCard("$case-boq", k.R_("column_boq_title"))
+            at("card checks done")
+        } finally {
+            ColumnTrace.enabled = false
+            k.write("$case-diagnostic.txt", log.toString() + "--- view model events ---\n" + ColumnTrace.dump() + "\n")
+        }
     }
 
     @Test fun columnOwnerCases() {
@@ -98,7 +135,7 @@ class ColumnSampleUiTest {
             k.setField("Depth (t) mm", "400")
             k.setField("Moment Mx from D (kN.m)", "20"); k.setField("Moment Mx from L (kN.m)", "7.5")
             k.setField("Moment My from D (kN.m)", "10"); k.setField("Moment My from L (kN.m)", "10")
-            design("6")
+            designRecorded("6")
             k.expect("6", "960")
             // e = 49.4 mm is above max(0.05t, 20 mm) = 20 mm, so the page states the Eq 4-12-a limit as a plain fact
             // and leaves the axial capacity row out; the Eq 4-12-a axial DESIGN note is not printed either. The wording
