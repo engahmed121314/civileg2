@@ -1057,6 +1057,10 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
     }
 }
 
+/**
+ * One row of the safety-check list. A check that did not run states its reason and prints no numbers: a zero against a
+ * limit reads as a computed value, which is the failure this row exists to prevent.
+ */
 @Composable
 private fun ResultCheckRow(check: CalculatorEngine.DesignSafetyCheck) {
     Row(
@@ -1066,28 +1070,47 @@ private fun ResultCheckRow(check: CalculatorEngine.DesignSafetyCheck) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         AppText(
-            if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check),
-            color = if (check.isSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            when {
+                check.notAssessed -> stringResource(R.string.check_did_not_run)
+                check.isSafe -> stringResource(R.string.safe_check)
+                else -> stringResource(R.string.unsafe_check)
+            },
+            color = when {
+                check.notAssessed -> MaterialTheme.colorScheme.onSurfaceVariant
+                check.isSafe -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.error
+            },
             fontWeight = FontWeight.Bold,
             fontSize = AppFontSize.Body
         )
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
             AppText(
+                // The biaxial label names the method that produced the verdict. Only the ECP lane has one today, so an
+                // assessed biaxial row is the ECP 6-4-6 contour, and a row that did not run names no method.
                 when (check.name) {
                     "Axial Capacity" -> stringResource(R.string.column_axial_capacity)
-                    "Biaxial Moment" -> stringResource(R.string.column_check_biaxial)
+                    "Biaxial Moment" -> if (check.notAssessed) stringResource(R.string.column_check_biaxial)
+                        else stringResource(R.string.column_check_biaxial_ecp)
                     "Reinforcement Ratio" -> stringResource(R.string.column_check_reinf_ratio)
                     "Slenderness" -> stringResource(R.string.column_slenderness)
                     else -> check.name
                 },
                 fontSize = AppFontSize.Body, fontWeight = FontWeight.Medium
             )
-            AppText(
-                "\u2066${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}\u2069",
-                fontSize = AppFontSize.Caption,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (check.notAssessed) {
+                AppText(
+                    check.reason.orEmpty(),
+                    fontSize = AppFontSize.Caption,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                AppText(
+                    "\u2066${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}\u2069",
+                    fontSize = AppFontSize.Caption,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

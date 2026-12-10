@@ -2739,6 +2739,7 @@
     <string name="column_applied_mxmy">العزمان المطبقان Mx / My</string>
     <string name="column_cost_unavailable">غير متاح (لا يوجد أساس سعر)</string>
     <string name="column_check_biaxial">العزم ثنائي الاتجاه</string>
+    <string name="column_check_biaxial_ecp">العزم ثنائي الاتجاه (كنتور الحمل 6-4-6)</string>
     <string name="column_check_reinf_ratio">نسبة التسليح</string>
     <string name="column_load_combo_dead_live_wind">ميت + حي + رياح</string>
     <string name="column_load_combo_dead_live_eq">ميت + حي + زلزال</string>

@@ -1577,10 +1577,14 @@ class CalculatorEngine @Inject constructor(
         else
             "Half of the steel is placed on each of the two faces (d' = cover + tie + bar radius) because the bars could not be placed: ${placement.reason}. Bars between the faces are not at their layout positions, so capacity can be overestimated for layouts with intermediate bars."
 
-        // Bresler load-contour check for biaxial bending.
-        val momentReview = ColumnMomentReview.assess(designMx,designMy,mxCapacity,myCapacity)
+        // The biaxial verdict comes from the method its code has, or from none: ColumnMomentReview owns that decision
+        // and the reason when there is no method. A verdict that was not reported is not a failure, so it does not fail
+        // the column; the row says the check did not run, and the status stays preliminary.
+        val momentReview = ColumnMomentReview.assess(
+            domainCode, designMx, designMy, mxCapacity, myCapacity, puDesign, axialCapacity
+        )
         val biaxialUtilization = momentReview.utilization
-        val momentSafe = momentReview.passed
+        val momentSafe = !momentReview.assessed || momentReview.passed
 
         val reinforcementRatio = res.astProvided / grossArea            // fraction
         val reinforcementPercent = reinforcementRatio * 100.0            // %
@@ -1754,7 +1758,13 @@ class CalculatorEngine @Inject constructor(
             safetyChecks = listOfNotNull(
                 // No row at all when not assessed: a fabricated pass/fail row would be a verdict.
                 if (axialAssessed) DesignSafetyCheck("Axial Capacity", puDesign, axialCapacity, "kN", axialSafe) else null,
-                DesignSafetyCheck("Biaxial Moment", biaxialUtilization * 100.0, 100.0, "%", momentSafe),
+                DesignSafetyCheck(
+                    "Biaxial Moment",
+                    if (momentReview.assessed) biaxialUtilization * 100.0 else 0.0,
+                    100.0, "%", momentSafe,
+                    notAssessed = !momentReview.assessed,
+                    reason = momentReview.reason
+                ),
                 DesignSafetyCheck("Reinforcement Ratio", reinforcementPercent,
                     maxReinforcementRatio * 100.0, "%", ratioSafe, direction = CheckDirection.MINIMUM),
                 // Always present. Without the bracing condition and the end condition there is no He to divide by, so the
@@ -1812,7 +1822,13 @@ class CalculatorEngine @Inject constructor(
             maxReinforcementArea = maxReinforcement,
             reinforcementRatio = reinforcementPercent,
             momentCapacity = minOf(mxCapacity, myCapacity),
-            utilizationRatio = if (!axialAssessed) biaxialUtilization else maxOf(biaxialUtilization, puDesign / axialCapacity),
+            // A refused biaxial verdict carries no utilization, so the column's ratio is the axial one alone: an
+            // infinity here would print as a number nobody computed.
+            utilizationRatio = when {
+                !momentReview.assessed -> if (axialAssessed && axialCapacity > 0.0) puDesign / axialCapacity else 0.0
+                !axialAssessed -> biaxialUtilization
+                else -> maxOf(biaxialUtilization, puDesign / axialCapacity)
+            },
             isDuctile = isSafe && ratioSafe,
             // Seismic: SBC 304-CR-18 18.7.5.1, the greatest of the depth, one-sixth of the clear span and 450 mm.
             // No other code's value is held, so ACI and ECP leave it at 0.0 (not computed). Nothing reads this field.
@@ -1827,12 +1843,13 @@ class CalculatorEngine @Inject constructor(
             assessmentComplete = placement.placed && codeConfirmed && momentReview.assessed,
             momentBasisNote = momentBasisNote,
             astRequiredMm2 = res.astRequired,
-            codeNotes = res.codeNotes + (
+            codeNotes = res.codeNotes + listOfNotNull(
+                momentReview.basis.takeIf { it.isNotBlank() },
                 if (placement.placed)
                     "Limitation: the moment capacity is a strain-compatibility screening check on the bars at their layout positions, not a full interaction-diagram check. Treat the safe/unsafe label as a screening result."
                 else
                     "Limitation: the moment capacity is a simplified strain-compatibility check that places half of the steel on each face because the bars could not be placed. It can overestimate capacity for layouts with many intermediate bars. Treat the safe/unsafe label as a screening result, not a final interaction check."
-                ),
+            ),
             calculationSteps = columnSteps(
                 code, pu, puDesign, selfWeightKn, designMx, designMy, fcu, fy, res,
                 width, depth, memberLengthMm, slenderness, slendernessLimit,

@@ -141,16 +141,20 @@ object EcpColumnRules {
     fun tieMinDia(largestBarDia: Double): Double = max(8.0, largestBarDia / 4.0)
 
     /**
-     * Table 6-12-ج: alpha_n by Pu/Po: <=0.40: 1.20, 0.6: 1.25, 0.8: 1.30, 1.0: 1.40.
-     * ASSUMPTION: linear interpolation between tabulated points (interpolation wording not read).
+     * Table 6-12-ج (printed 6-54): alpha_c by Pu,applied/Pu: <=0.40: 1.20, 0.6: 1.25, 0.8: 1.30, 1.0: 1.40.
+     *
+     * Read as printed: the row at the largest tabulated ratio not above the demand governs, and no interpolation is
+     * applied. The table carries no interpolation wording, and a straight line drawn between two of its rows is a
+     * number the code does not contain. It would also be the unconservative direction, lifting alpha_c above the lower
+     * tabulated value and so admitting a larger moment pair than the print allows.
      */
     fun alphaN(puOverPo: Double): Double {
         val r = puOverPo.coerceIn(0.0, 1.0)
         return when {
-            r <= 0.4 -> 1.20
-            r <= 0.6 -> 1.20 + (r - 0.4) / 0.2 * 0.05
-            r <= 0.8 -> 1.25 + (r - 0.6) / 0.2 * 0.05
-            else -> 1.30 + (r - 0.8) / 0.2 * 0.10
+            r < 0.6 -> 1.20
+            r < 0.8 -> 1.25
+            r < 1.0 -> 1.30
+            else -> 1.40
         }
     }
 

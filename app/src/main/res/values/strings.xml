@@ -2737,6 +2737,8 @@
     <string name="column_applied_mxmy">Applied Mx / My</string>
     <string name="column_cost_unavailable">Unavailable (no price basis)</string>
     <string name="column_check_biaxial">Biaxial moment</string>
+    <!-- The biaxial verdict names the method that produced it: ECP 203-2025 6-4-6 load contour, Eq [6-47]. -->
+    <string name="column_check_biaxial_ecp">Biaxial moment (ECP 6-4-6 load contour)</string>
     <string name="column_check_reinf_ratio">Reinforcement ratio</string>
     <string name="column_load_combo_dead_live_wind">Dead + Live + Wind</string>
     <string name="column_load_combo_dead_live_eq">Dead + Live + Earthquake</string>
