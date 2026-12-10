@@ -149,7 +149,7 @@ object BeamDrawingPackageBuilder {
                     shapeParams = BbsShapeParams(a = spanMm),
                     startLocationMm = 0.0,
                     endLocationMm = spanMm,
-                    clause = "ECP 203-2025 clause 6-3-1-9 items 5 and 6 / ACI 318 §9.7.6"
+                    clause = "ECP 203 clause 6-3-1-9 items 5 and 6 / ACI 318 §9.7.6"
                 )
             )
         }

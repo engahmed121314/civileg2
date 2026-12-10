@@ -70,7 +70,7 @@ data class ColumnOutputModel(
         /** The card quantity is net steel; the drawing schedule adds the foot hook, lap and tie hooks. */
         fun bbsStatus(r: ColumnResult): String =
             "Bar bending schedule: the drawing lists cut lengths with the foot hook, lap and 135 deg tie hooks per SBC 304-CR Table 25.3.1, Table 25.3.2. " +
-                "Table 25.3.1 carries the standard hook geometry and minimum inside bend diameter for the main bars; Table 25.3.2 carries the same for stirrups, ties and hoops. " +
+                "SBC 304 Table 25.3.1 carries the standard hook geometry and minimum inside bend diameter for the main bars; Table 25.3.2 carries the same for stirrups, ties and hoops. " +
                 "This card's steel quantity " + f("%.1f", r.steelWeight) + " kg is net (main bars and ties over the clear height, no laps or hooks)."
     }
 }
