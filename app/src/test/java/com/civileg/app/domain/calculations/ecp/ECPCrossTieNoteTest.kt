@@ -16,10 +16,11 @@ import org.junit.Test
  * pin that the page prints which condition this wall met, with its own two numbers, and prints the hoop size
  * of the clause it cited. A wall whose compression condition did not run says so and gets no verdict row.
  *
- * The 1 % branch is not tested here, because no member that is a wall under 6-5-1 item 1 can reach it while the
- * vertical steel is the minimum ratio laid out as whole bars: the provided ratio lands between 0.41 % and
- * 0.57 % on every wall this page can be given. The branch becomes reachable when the vertical steel is sized
- * from the moment, and it needs a test then.
+ * The 1 % branch is tested in ShearWallHoopTriggerReachedTest, not here: it became reachable when the vertical steel
+ * started being sized from the moment rather than laid out at the minimum ratio, and a wall given a large moment now
+ * lands on 2 % and above. The two tests below therefore give their walls the small moments that leave the ratio
+ * under 1 %, because their subject is the compression condition and the condition that could not run, not the ratio
+ * test. Without that the ratio test decides first and prints its own line, which is what CI caught on 10 Dec.
  */
 class ECPCrossTieNoteTest {
 
@@ -34,9 +35,12 @@ class ECPCrossTieNoteTest {
 
     @Test
     fun `an ordinary wall wholly in compression prints c against Lw and the 6 mm hoop of its clause`() {
-        // 5000 kN on 2000 x 200 puts the neutral axis at 2127 mm, past the 2000 mm wall: the compression
-        // condition is met while the steel ratio is 0.45 %, well under the 1 % test.
-        val notes = notes(ShearWallInput(numberOfStories = 5, wallLength = 2000.0, wallThickness = 200.0))
+        // 5000 kN and 200 kN.m on 2000 x 200 puts the neutral axis at 2127 mm, past the 2000 mm wall: the compression
+        // condition is met while the steel ratio is 0.45 %, well under the 1 % test. The moment is entered small on
+        // purpose: at the 3000 kN.m default the vertical search sizes 50 T20, the ratio is 3.93 %, and the 1 % branch
+        // prints instead. The wall this test is about is the one whose section is wholly in compression.
+        val notes = notes(ShearWallInput(numberOfStories = 5, wallLength = 2000.0, wallThickness = 200.0,
+            bendingMoment = 200.0))
         val tie = noteStartingWith(notes, "Cross ties (6-5-2-2-2):")
         assertTrue("the trigger is not reported: $notes", tie != null)
         assertTrue("the proof is not a depth against a depth: $tie",
@@ -52,10 +56,13 @@ class ECPCrossTieNoteTest {
 
     @Test
     fun `a wall whose flexure did not run says the condition could not be determined`() {
-        // 12000 kN on 2000 x 300 is above what the block model carries, so flexure returns no depth and the
-        // compression condition cannot be answered either way. The section is a wall (2000 > 5 x 300).
+        // 20000 kN and 200 kN.m on 2000 x 300 is above what the block model carries even with the largest layout the
+        // vertical search will produce for the section, so flexure returns no depth and the compression condition
+        // cannot be answered either way. It was 12000 kN until 10 Dec, which the search now reaches by sizing 46 T20:
+        // the block model carries 12000 kN once that steel is in it, so the case had stopped being the case. The
+        // section is a wall (2000 > 5 x 300).
         val input = ShearWallInput(numberOfStories = 5, wallLength = 2000.0, wallThickness = 300.0,
-            axialLoad = 12000.0)
+            axialLoad = 20000.0, bendingMoment = 200.0)
         val notes = notes(input)
         val tie = noteStartingWith(notes, "Cross ties (6-5-2-2-2):")
         assertTrue("the condition is not reported: $notes", tie != null)
