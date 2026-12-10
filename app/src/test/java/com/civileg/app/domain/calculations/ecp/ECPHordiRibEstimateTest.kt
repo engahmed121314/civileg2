@@ -97,8 +97,8 @@ class ECPHordiRibEstimateTest {
         // blockK = 2550 and asCalc = 114.4 — distinct from the ECP 144.86 above.
         val r = design(moment = 10.0)
         assertEquals(144.86, r.requiredReinforcement, 0.5)
-        assertTrue(r.codeNotes.any { it.contains("ECP 203-2025") })
-        assertTrue(r.codeNotes.any { it.startsWith("ECP 203-2025 limit-state rib estimate") }) // the engine note is no longer the hardcoded 2020 constant
+        assertTrue(r.codeNotes.any { it.contains("ECP 203") })
+        assertTrue(r.codeNotes.any { it.startsWith("ECP 203 limit-state rib estimate") }) // the engine note is no longer the hardcoded 2020 constant
     }
 
     @Test

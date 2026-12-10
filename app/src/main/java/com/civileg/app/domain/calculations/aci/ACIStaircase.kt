@@ -271,7 +271,7 @@ class ACIStaircase : StaircaseDesign {
             name = "Flexure (ρ ≤ ρ_max_tc)",
             value = rho, limit = rhoMaxTc, unit = "",
             isSafe = flexureSolutionExists && rho <= rhoMaxTc,
-            description = "ACI 318M-14 7.3.3.1 (nonprestressed slabs: epsilon_t >= 0.004). The limit used is the stricter epsilon_t = 0.005 (c/d <= 0.375). 9.3.3.1 applies to beams, not slabs"
+            description = "ACI 318 7.3.3.1 (nonprestressed slabs: epsilon_t >= 0.004). The limit used is the stricter epsilon_t = 0.005 (c/d <= 0.375). 9.3.3.1 applies to beams, not slabs"
         ))
 
         // اختيار حديد رئيسي (مقاسات أمريكية: 12, 16, 19, 22, 25 mm)
@@ -289,7 +289,7 @@ class ACIStaircase : StaircaseDesign {
                 // fixed. Its two hand-check tests pin value = the Table 7.6.1.1 ratio; that fix is not this change.
                 value = minSteelRatio, limit = providedRatioAg, unit = "",
                 isSafe = providedRatioAg >= minSteelRatio - 1e-9,
-                description = "ACI 318M-14 Table 7.6.1.1: As,min = ${"%.4f".format(minSteelRatio)} Ag for fy ${input.fy.toInt()} MPa. Provided ${"%.3f".format(providedRatioAg * 100)}% of b x h; required ${"%.3f".format(minSteelRatio * 100)}%"
+                description = "ACI 318 Table 7.6.1.1: As,min = ${"%.4f".format(minSteelRatio)} Ag for fy ${input.fy.toInt()} MPa. Provided ${"%.3f".format(providedRatioAg * 100)}% of b x h; required ${"%.3f".format(minSteelRatio * 100)}%"
             ))
         }
 
@@ -310,7 +310,7 @@ class ACIStaircase : StaircaseDesign {
         // ========== 6. تصميم القص ==========
         val Vu = adjustedShear * 1000.0
         // Vc per ACI 22.5.5.1: Vc = 0.17λ√(f'c) × b × d
-        val Vc = 0.17 * 1.0 * sqrt(fc) * b * d  // N, ACI 318-14 Eq. 22.5.5.1 (lambda = 1.0 normal weight)
+        val Vc = 0.17 * 1.0 * sqrt(fc) * b * d  // N, ACI 318 Eq. 22.5.5.1 (lambda = 1.0 normal weight)
         val phiVc = PHI_SHEAR * Vc / 1000.0  // kN
 
         // Maximum shear per ACI 22.5.1.2
@@ -322,13 +322,13 @@ class ACIStaircase : StaircaseDesign {
             name = "Shear section limit (22.5.1.2)",
             value = adjustedShear, limit = maxShearCapacity, unit = "kN/m",
             isSafe = shearSafe,
-            description = "ACI 318M-14 22.5.1.2: upper limit on the section size, Vu <= phi(Vc + 0.66 sqrt(fc') b d). It is not the shear strength check; see the next row"
+            description = "ACI 318 22.5.1.2: upper limit on the section size, Vu <= phi(Vc + 0.66 sqrt(fc') b d). It is not the shear strength check; see the next row"
         ))
         safetyChecks.add(StairSafetyCheck(
             name = "Shear Vu <= phi*Vc (no stirrups)",
             value = adjustedShear, limit = phiVc, unit = "kN/m",
             isSafe = (Vu / 1000.0) <= phiVc,
-            description = "ACI 318M-14 22.5.5.1(a): Vc = 0.17 lambda sqrt(fc') b d, lambda = 1.0; slab flight without stirrups. Fails when stirrups would be needed (not designed for a slab flight)"
+            description = "ACI 318 22.5.5.1(a): Vc = 0.17 lambda sqrt(fc') b d, lambda = 1.0; slab flight without stirrups. Fails when stirrups would be needed (not designed for a slab flight)"
         ))
 
         // The yield strength used for shear reinforcement is capped at 420 MPa. The limit is printed in both code
@@ -402,9 +402,9 @@ class ACIStaircase : StaircaseDesign {
             value = actualRatio, limit = allowableRatio, unit = "",
             isSafe = deflectionOk,
             description = if (deflectionOk) {
-                "ACI 318M-14 Table 7.3.1.1 and 7.3.1.1.1: l/h = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid one-way slab, simply supported l/20 x (0.4+fy/700)); deflection computation may be omitted"
+                "ACI 318 Table 7.3.1.1 and 7.3.1.1.1: l/h = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid one-way slab, simply supported l/20 x (0.4+fy/700)); deflection computation may be omitted"
             } else {
-                "ACI 318M-14 Table 7.3.1.1: l/h = ${"%.1f".format(actualRatio)} > ${"%.1f".format(allowableRatio)}; h of at least ${"%.0f".format(minThicknessMm)} mm meets the table, otherwise a computed deflection (7.3.2) is required"
+                "ACI 318 Table 7.3.1.1: l/h = ${"%.1f".format(actualRatio)} > ${"%.1f".format(allowableRatio)}; h of at least ${"%.0f".format(minThicknessMm)} mm meets the table, otherwise a computed deflection (7.3.2) is required"
             }
         ))
 
@@ -432,7 +432,7 @@ class ACIStaircase : StaircaseDesign {
         codeNotes.add(CodeReference.ACI.SLAB_ONE_WAY)
         codeNotes.add("ACI 318: Chapter 9 (Flexure - one-way slab)")
         codeNotes.add("ACI 318: Chapter 22 (Shear)")
-        codeNotes.add("ACI 318M-14 Table 7.3.1.1 deflection is deemed-to-satisfy only when no partitions or other construction likely to be damaged by deflection is supported; no computed deflection is reported")
+        codeNotes.add("ACI 318 Table 7.3.1.1 deflection is deemed-to-satisfy only when no partitions or other construction likely to be damaged by deflection is supported; no computed deflection is reported")
         codeNotes.add("IBC Section 1011 (Stair geometry requirements)")
         codeNotes.add("f'c = 0.8 × fcu (cube to cylinder conversion)")
         codeNotes.add("φ = $PHI_FLEXURE flexure, φ = $PHI_SHEAR shear")

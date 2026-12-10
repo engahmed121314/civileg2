@@ -334,7 +334,7 @@ fun pileInputPrompts(input: PileInput): List<String> {
 fun pileCapNeedsStrutTie(input: PileInput): Boolean = input.spacing <= 3.0
 
 const val PILE_CAP_STRUT_TIE_NOTE =
-    "ECP 203-2025 6-7-2-4: a pile cap may be designed by a strut-and-tie (space-truss) model (6-7-2-4-1, 6-7-2-4-3). Where pile centres are more than 3 pile diameters apart, spread the main tie steel over 1.5 pile diameters about each pile axis (6-7-2-4-2)."
+    "ECP 203 6-7-2-4: a pile cap may be designed by a strut-and-tie (space-truss) model (6-7-2-4-1, 6-7-2-4-3). Where pile centres are more than 3 pile diameters apart, spread the main tie steel over 1.5 pile diameters about each pile axis (6-7-2-4-2)."
 
 /**
  * The app rule that goes with [PILE_CAP_STRUT_TIE_NOTE]: the 3D threshold is this page's, not the code's.

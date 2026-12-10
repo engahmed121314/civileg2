@@ -84,7 +84,7 @@ class ECPShearWall : ShearWallDesign {
         val safetyChecks = mutableListOf<ShearWallSafetyCheck>()
 
         codeNotes.add(CodeReference.ECP.SW_SHEAR)
-        codeNotes.add("ECP 203-2025 §6-8: Shear Wall Design")
+        codeNotes.add("ECP 203 §6-8: Shear Wall Design")
         codeNotes.add("Wall Type: ${input.wallType.displayName}")
         // A coupled wall is designed here as a wall. The beam that couples it is not designed on this page, and saying so
         // is the difference between a page that did less and a page that pretends it did not.
@@ -281,13 +281,13 @@ class ECPShearWall : ShearWallDesign {
         if (thicknessRuleApplies(input)) {
             val hu = input.clearHeight
             if (hu == null || hu <= 0.0) {
-                unassessed.add("Wall thickness bw >= hu/10 (ECP 203-2025 6-8-3-2): clear storey height hu not entered")
+                unassessed.add("Wall thickness bw >= hu/10 (ECP 203 6-8-3-2): clear storey height hu not entered")
             } else {
                 safetyChecks.add(ShearWallSafetyCheck(
                     "Thickness (hu/bw <= 10)", slendernessRatio, 10.0, "ratio", slenderOk
                 ))
                 codeNotes.add(String.format(
-                    "bw >= hu/10 (ECP 203-2025 6-8-3-2): hu = %.0f mm, hu/10 = %.0f mm, bw = %.0f mm",
+                    "bw >= hu/10 (ECP 203 6-8-3-2): hu = %.0f mm, hu/10 = %.0f mm, bw = %.0f mm",
                     hu, hu / 10.0, bw))
             }
         }

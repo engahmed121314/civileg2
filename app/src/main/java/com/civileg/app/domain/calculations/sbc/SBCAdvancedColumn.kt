@@ -38,7 +38,7 @@ class SBCAdvancedColumn : ColumnDesign {
         private const val EPSILON_CU = 0.003
         private const val NS_LIMIT = 22.0              // حد النحافة - non-sway, tied
         private const val NS_LIMIT_SPIRAL = 28.0       // حد النحافة - non-sway, spiral
-        private const val SECOND_ORDER_LIMIT = 1.4     // SBC 304-CR-18 6.2.6: Mu with second-order effects <= 1.4 Mu
+        private const val SECOND_ORDER_LIMIT = 1.4     // SBC 304 6.2.6: Mu with second-order effects <= 1.4 Mu
         private const val ES = 200000.0                // معامل مرونة الحديد (MPa)
 
         // أقطار الحديد المتاحة في السوق السعودي
@@ -126,7 +126,7 @@ class SBCAdvancedColumn : ColumnDesign {
         val kFactor = getSBCEffectiveLengthFactor(endConditions)
         val effectiveLength = kFactor * unsupportedLength * 1000.0 // mm
         codeNotes.add(String.format(
-            "SBC 304-CR-18 6.6.4.4.3: k = %.2f - nonsway members are permitted 1.0, and a sway member's k is at least 1.0 from analysis, which this page does not perform; He = k L = %.0f mm. The 1.0 is the clause's; a factor above it is this app's own end-condition factor (free end 2.0, partially fixed 0.8) - no clause read here tabulates k by end condition",
+            "SBC 304 6.6.4.4.3: k = %.2f - nonsway members are permitted 1.0, and a sway member's k is at least 1.0 from analysis, which this page does not perform; He = k L = %.0f mm. The 1.0 is the clause's; a factor above it is this app's own end-condition factor (free end 2.0, partially fixed 0.8) - no clause read here tabulates k by end condition",
             kFactor, effectiveLength))
 
         val radiusOfGyration = calculateRadiusOfGyration(columnType)
@@ -207,7 +207,7 @@ class SBCAdvancedColumn : ColumnDesign {
             // SBC 304-CR-18 6.2.6: Mu with second-order effects shall not exceed 1.4 Mu from first-order effects.
             secondOrderOk = secondOrderDelta <= SECOND_ORDER_LIMIT + 1e-9
             codeNotes.add(String.format(
-                "SBC 304-CR-18 6.6.4.5: delta = %.3f about X and %.3f about Y (6.6.4.5.2 with Cm = 1.0 of " +
+                "SBC 304 6.6.4.5: delta = %.3f about X and %.3f about Y (6.6.4.5.2 with Cm = 1.0 of " +
                     "6.6.4.5.3b, beta_dns = 1.0 in 6.6.4.4.4b); M2 is not taken below Pu(15 + 0.03h) (6.6.4.5.4), so " +
                     "M2 = %.1f and %.1f kN.m; design moment Mc = delta M2 = %.1f and %.1f kN.m",
                 axisX.delta, axisY.delta, axisX.firstOrderMoment, axisY.firstOrderMoment,
@@ -215,7 +215,7 @@ class SBCAdvancedColumn : ColumnDesign {
             ))
             if (!secondOrderOk) {
                 warnings.add(String.format(
-                    "Second-order delta = %.2f is above the 1.4 limit of SBC 304-CR-18 6.2.6: this section is too " +
+                    "Second-order delta = %.2f is above the 1.4 limit of SBC 304 6.2.6: this section is too " +
                         "slender for the moment magnification method. Increase the section or shorten the effective " +
                         "length.",
                     secondOrderDelta

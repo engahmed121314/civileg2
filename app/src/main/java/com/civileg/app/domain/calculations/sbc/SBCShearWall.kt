@@ -118,7 +118,7 @@ class SBCShearWall : ShearWallDesign {
             safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= phi Mn (SBC 22.4)", input.bendingMoment, it.phiMn, "kN.m", it.mnOk))
             safetyChecks.add(ShearWallSafetyCheck("Axial Pu <= phi Pn,max (SBC 22.4.2.1)", input.axialLoad, it.phiPnMax, "kN", it.axialOk))
             codeNotes.add(String.format(
-                "Flexure (SBC 304-CR-18 22.2/22.4, 21.2.2): c = %.1f mm, a = beta1 c = %.1f mm, phi = %.3f, phi Mn = %.1f kN.m (Mu = %.1f), phi Pn,max = 0.65 x 0.80 Po = %.0f kN. Entered strength used as f'c.",
+                "Flexure (SBC 304 22.2/22.4, 21.2.2): c = %.1f mm, a = beta1 c = %.1f mm, phi = %.3f, phi Mn = %.1f kN.m (Mu = %.1f), phi Pn,max = 0.65 x 0.80 Po = %.0f kN. Entered strength used as f'c.",
                 it.c, it.a, it.phi, it.phiMn, input.bendingMoment, it.phiPnMax))
         }
 
@@ -406,7 +406,7 @@ class SBCShearWall : ShearWallDesign {
         val vn = if (ordinary) min(vc + vs, capVn)
                  else min(acv * (alphaC * rootFc + rhoT * fyt) / 1000.0, capVn)
         val phiVn = PHI_SHEAR * vn
-        val ref = if (ordinary) "SBC 304-CR-18 11.5.4" else "SBC 304-CR-18 18.10.4"
+        val ref = if (ordinary) "SBC 304 11.5.4" else "SBC 304 18.10.4"
         val note = String.format(
             "Wall shear, %s: d = 0.8 lw = %.0f mm, Vn = %.1f kN (cap %.1f kN), phi*Vn(0.75) = %.1f kN vs Vu = %.1f kN. Entered strength used as f'c, lambda = 1.",
             ref, d, vn, capVn, phiVn, vu) +

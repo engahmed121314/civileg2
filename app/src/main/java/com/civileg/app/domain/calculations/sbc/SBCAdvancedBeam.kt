@@ -1159,7 +1159,7 @@ class SBCAdvancedBeam {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        codeNotes.add("SBC 304-CR-18 18.6: seismic provisions for beams of special moment frames")
+        codeNotes.add("SBC 304 18.6: seismic provisions for beams of special moment frames")
 
         // 18.6.2.1(b) and 18.6.3.1 are checked in SBCBeam.calculateFlexureReinforcement, which this page calls
         // with the same load combination. That is where the check belongs: it compares the ratio against the
@@ -1172,7 +1172,7 @@ class SBCAdvancedBeam {
         if (depthWidthRatio > 4.0) {
             warnings.add("h/b = ${"%.1f".format(depthWidthRatio)} > 4: app guidance, no code limit cited")
         }
-        codeNotes.add("SBC 304-CR-18 18.6.2.1: the dimensional limits for beams of special moment frames are (a) clear span ln at least 4d, (b) width bw at least the lesser of 0.3h and 250 mm, (c) projection of the beam width beyond the supporting column on each side not more than the lesser of c2 and 0.75c1. The h/b line above is app guidance, no code limit cited.")
+        codeNotes.add("SBC 304 18.6.2.1: the dimensional limits for beams of special moment frames are (a) clear span ln at least 4d, (b) width bw at least the lesser of 0.3h and 250 mm, (c) projection of the beam width beyond the supporting column on each side not more than the lesser of c2 and 0.75c1. The h/b line above is app guidance, no code limit cited.")
 
         // SBC 304 §21.5.3: التسليح المضغوط الأدنى في مناطق العزم العالي
         codeNotes.add("SBC 304 §21.5.3: Compression reinforcement required at plastic hinge zones")
@@ -1206,23 +1206,23 @@ class SBCAdvancedBeam {
                 if (supportC1Mm == null) "c1" else null,
                 if (supportC2Mm == null) "c2" else null
             ).joinToString(" and ")
-            notes.add("SBC 304-CR-18 18.6.2.1: supporting column $which not entered, taken as the beam width ${f(widthMm)} mm")
+            notes.add("SBC 304 18.6.2.1: supporting column $which not entered, taken as the beam width ${f(widthMm)} mm")
         }
 
         val ln = spanMm - c1
         val limitA = 4.0 * effectiveDepthMm
         val okA = ln >= limitA
-        notes.add("SBC 304-CR-18 18.6.2.1(a): ln = span - c1 = ${f(spanMm)} - ${f(c1)} = ${f(ln)} mm, 4d = ${f(limitA)} mm, " +
+        notes.add("SBC 304 18.6.2.1(a): ln = span - c1 = ${f(spanMm)} - ${f(c1)} = ${f(ln)} mm, 4d = ${f(limitA)} mm, " +
                 if (okA) "ln >= 4d, satisfied" else "ln < 4d, not satisfied")
-        if (!okA) warnings.add("SBC 304-CR-18 18.6.2.1(a): ln = ${f(ln)} mm is less than 4d = ${f(limitA)} mm")
+        if (!okA) warnings.add("SBC 304 18.6.2.1(a): ln = ${f(ln)} mm is less than 4d = ${f(limitA)} mm")
 
         val projection = maxOf(0.0, (widthMm - c2) / 2.0)
         val limitC = minOf(c2, 0.75 * c1)
         val okC = projection <= limitC
-        notes.add("SBC 304-CR-18 18.6.2.1(c): projection (bw - c2) / 2 = (${f(widthMm)} - ${f(c2)}) / 2 = ${f(projection)} mm each side, " +
+        notes.add("SBC 304 18.6.2.1(c): projection (bw - c2) / 2 = (${f(widthMm)} - ${f(c2)}) / 2 = ${f(projection)} mm each side, " +
                 "limit min(c2, 0.75 c1) = min(${f(c2)}, ${f(0.75 * c1)}) = ${f(limitC)} mm, " +
                 if (okC) "satisfied" else "not satisfied")
-        if (!okC) warnings.add("SBC 304-CR-18 18.6.2.1(c): beam width projects ${f(projection)} mm each side beyond the column, limit min(c2, 0.75 c1) = ${f(limitC)} mm")
+        if (!okC) warnings.add("SBC 304 18.6.2.1(c): beam width projects ${f(projection)} mm each side beyond the column, limit min(c2, 0.75 c1) = ${f(limitC)} mm")
         return warnings to notes
     }
 

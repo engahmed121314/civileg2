@@ -88,8 +88,8 @@ class RaftSampleUiTest {
             k.tapClickable(k.L("Saudi Code"))
             // Switching from ECP to SBC clears the strength field (cube vs cylinder, no conversion): enter f'c 25 again.
             k.setField("f'c (cylinder) (MPa)", "25"); design("4")
-            k.expect("4", "M+ 128 / M- 600 kN.m", "SBC 304-CR-2018: a mat foundation is designed per 13.3.4")
-            k.expectAbsent("4", "Rigidity (ECP 203-2025 6-7-5-2)")
+            k.expect("4", "M+ 128 / M- 600 kN.m", "SBC 304: a mat foundation is designed per 13.3.4")
+            k.expectAbsent("4", "Rigidity (ECP 203 6-7-5-2)")
         }
         k.step("5-input-change-pair") {
             k.setField("Allowable soil (kPa)", "100"); design("5a")

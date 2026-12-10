@@ -188,7 +188,7 @@ class ECPRetainingWall : RetainingWallDesign {
 
         // Shear check
         val qu = Vu * 1000 / (b * d)
-        val qcu = 0.16 * sqrt(fcu / GAMMA_C)  // ECP 203-2025 Eq 4-29 (printed 4-19): concrete shear strength, no shear reinf
+        val qcu = 0.16 * sqrt(fcu / GAMMA_C)  // ECP 203 Eq 4-29 (printed 4-19): concrete shear strength, no shear reinf
         val qcuLimit = 0.45 * sqrt(fcu / GAMMA_C)  // ECP 203
         val needStirrups = qu > qcu  // ECP 203: direct comparison
 

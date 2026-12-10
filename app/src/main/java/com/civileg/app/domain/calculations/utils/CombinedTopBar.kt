@@ -13,10 +13,10 @@ package com.civileg.app.domain.calculations.utils
  */
 object CombinedTopBar {
     const val HOOK_TAIL_FACTOR = 12.0
-    const val SOURCE = "Cover to cover, one 90 deg hook per bar (12 phi tail): the design reference; ECP 203-2025 Table 4-7 (hook), cut length excludes the bend arc"
+    const val SOURCE = "Cover to cover, one 90 deg hook per bar (12 phi tail): the design reference; ECP 203 Table 4-7 (hook), cut length excludes the bend arc"
     /** Plain statement printed next to every top-bar length. No source in the references held gives a bend allowance (Table 4-7 gives only the bend diameter D). */
     const val BEND_NOTE = "Cut length excludes the bend arc: not a fabrication length"
-    const val SHORT = "the design reference, ECP 203-2025 Table 4-7"
+    const val SHORT = "the design reference, ECP 203 Table 4-7"
     const val SOURCE_NO_HOOK = "Cover to cover, straight length (hook does not fit in t - 2 cover): the design reference; hook not included"
 
     /** Straight length, cover to cover, mm. */

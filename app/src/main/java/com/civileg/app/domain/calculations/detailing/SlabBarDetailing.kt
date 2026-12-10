@@ -143,7 +143,7 @@ object SlabBarDetailing {
                 ctx.fcuMpa, ctx.fyMpa, diameterMm.toDouble(),
                 topBarWithMoreThan300mmBelow = topBar
             ).length
-            // SBC 304-CR-18 Table 25.4.2.2 splits at "Dia 20 and smaller"; ACI 318M-14 at "No. 19 and smaller".
+            // SBC 304 Table 25.4.2.2 splits at "Dia 20 and smaller"; ACI 318 at "No. 19 and smaller".
             Code.SBC -> RcDevelopmentLength.aciSbcTension(
                 ctx.fcuMpa, ctx.fyMpa, diameterMm.toDouble(), smallBarLimitMm = 20.0,
                 topBarWithMoreThan300mmBelow = topBar
@@ -210,7 +210,7 @@ object SlabBarDetailing {
             val lap = spliced.first().lapLengthMm
             notes.add(
                 "Splices: lap = 1.3 lb = ${fmt(lap)} mm, spliced bars at one section not more than " +
-                    "${fmt(spliceSpacingLimitMm(lap))} mm apart, centre to centre (ECP 203-2025 4-2-5-4-1 a)"
+                    "${fmt(spliceSpacingLimitMm(lap))} mm apart, centre to centre (ECP 203 4-2-5-4-1 a)"
             )
         }
         val cranked = scheduled.filter { it.crankedCount > 0 }
@@ -282,7 +282,7 @@ object SlabBarDetailing {
         }
         if (lapRefused) {
             notes.add(
-                "Bar diameter ${g.diameterMm} mm exceeds 32 mm: NO lapped splice (ECP 203-2025 4-2-5-4-1 item ح); " +
+                "Bar diameter ${g.diameterMm} mm exceeds 32 mm: NO lapped splice (ECP 203 4-2-5-4-1 item ح); " +
                     "weld or use a mechanical coupler, and the stock length no longer bounds this bar"
             )
         }
@@ -313,13 +313,13 @@ object SlabBarDetailing {
      */
     fun citationNote(ctx: CodeContext): String = when (ctx.code) {
         Code.ECP ->
-            "Lap lengths: ECP 203-2025 4-2-5-4-1 (lap = 1.3 lb), lb from Eq. 4-66 and Eq. 4-67, " +
+            "Lap lengths: ECP 203 4-2-5-4-1 (lap = 1.3 lb), lb from Eq. 4-66 and Eq. 4-67, " +
                 "minimum max(40 phi, 300 mm); fcu = ${fmt(ctx.fcuMpa)} MPa, fy = ${fmt(ctx.fyMpa)} MPa"
         Code.SBC ->
-            "Lap lengths: SBC 304-CR-2018 25.5.2.1 Class B (1.3 ld), ld from 25.4.2.1 with Table 25.4.2.2, " +
+            "Lap lengths: SBC 304 25.5.2.1 Class B (1.3 ld), ld from 25.4.2.1 with Table 25.4.2.2, " +
                 "f'c = ${fmt(ctx.fcuMpa)} MPa, fy = ${fmt(ctx.fyMpa)} MPa"
         Code.ACI ->
-            "Lap lengths: ACI 318M-14 25.5.2.1 Class B (1.3 ld) evaluated from the SBC 304-CR-18 text, " +
+            "Lap lengths: ACI 318 25.5.2.1 Class B (1.3 ld) evaluated from the SBC 304 text, " +
                 "f'c = ${fmt(ctx.fcuMpa)} MPa, fy = ${fmt(ctx.fyMpa)} MPa"
     }
 

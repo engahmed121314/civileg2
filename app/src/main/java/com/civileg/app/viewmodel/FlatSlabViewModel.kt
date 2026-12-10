@@ -156,9 +156,9 @@ class FlatSlabViewModel @Inject constructor(
             input = input,
             res = res,
             codeLabel = when (lastCode) {
-                DesignCode.ACI -> "ACI 318-14 from SBC 304-CR-18 text"
-                DesignCode.SBC -> "SBC 304-CR-18"
-                else -> "ECP 203-2025"
+                DesignCode.ACI -> "ACI 318 from SBC 304 text"
+                DesignCode.SBC -> "SBC 304"
+                else -> "ECP 203"
             },
             concreteLabel = if (lastCode == DesignCode.ECP)
                 "fcu = ${input.fcu} MPa (cube)" else "f'c = ${input.fcu} MPa (cylinder)",
@@ -234,9 +234,9 @@ class FlatSlabViewModel @Inject constructor(
                     "LL" to "${input.liveLoad} kN/m²",
                     "Wu" to "${"%.2f".format(res.totalFactoredLoad)} kN/m²",
                     "Design Code" to when (lastCode) {
-                        DesignCode.ACI -> "ACI 318-14 evaluated from SBC 304-CR-18 text"
-                        DesignCode.SBC -> "SBC 304-CR-18 (clause numbers as ACI 318-14)"
-                        else -> "ECP 203-2025"
+                        DesignCode.ACI -> "ACI 318 evaluated from SBC 304 text"
+                        DesignCode.SBC -> "SBC 304 (clause numbers as ACI 318)"
+                        else -> "ECP 203"
                     }   // the app names the code family; no edition is claimed beyond what each cited check states
                 )
 
