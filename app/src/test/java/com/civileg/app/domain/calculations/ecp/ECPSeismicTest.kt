@@ -236,7 +236,7 @@ class ECPSeismicTest {
 
     @Test
     fun `getSoilFactors_returnsAllTypes`() {
-        // ECP 201 Table 8-3, Type (1) spectrum: subsoil classes A to E (printed page 123; read 2026-12-10)
+        // ECP 201 Table 8-3, Type (1) spectrum: subsoil classes A to E (read 2026-12-10)
         val factors = seismic.getSoilFactors()
         assertEquals(5, factors.size)
         assertEquals(1.00, factors[SoilType.A]!!, 1e-9)

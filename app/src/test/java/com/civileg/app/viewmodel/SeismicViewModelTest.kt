@@ -314,7 +314,7 @@ class SeismicViewModelTest {
 
     @Test
     fun `ECP provides soil factors for classes A to E`() {
-        // ECP 201 Table 8-3, Type (1) spectrum: classes A-E, class E included (printed page 123; read 2026-12-10)
+        // ECP 201 Table 8-3, Type (1) spectrum: classes A-E, class E included (read 2026-12-10)
         val soilFactors = ecpSeismic.getSoilFactors()
         assertEquals("Should have 5 soil classes", 5, soilFactors.size)
         assertTrue("Soil A factor should be >= 1.0", soilFactors[SoilType.A]!! >= 1.0)

@@ -84,7 +84,7 @@ private enum class SeismicCodeOption(val displayName: String, val designCode: De
 }
 
 private fun getSoilTypesForCode(code: SeismicCodeOption): List<SoilType> = when (code) {
-    // ECP 201 Table 8-3 lists subsoil classes A to E for both spectrum types (printed page 123; read 2026-12-10)
+    // ECP 201 Table 8-3 lists subsoil classes A to E for both spectrum types (read 2026-12-10)
     SeismicCodeOption.ECP_201 -> listOf(SoilType.A, SoilType.B, SoilType.C, SoilType.D, SoilType.E)
     else -> SoilType.entries
 }
