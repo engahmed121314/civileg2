@@ -68,9 +68,19 @@ class ColumnSeismicEndDetailingTest {
     }
 
     @Test
-    fun anInclinedMemberKeepsTheDetailingAndTheNoLapRequirement() {
-        val det = designRect(isSeismic = false, inclinationDeg = 15.0).detailing
-        assertTrue("an inclined member keeps the numbers it had", det != null)
+    fun anInclinedMemberThatIsNotSeismicIsNotDetailedToASeismicClause() {
+        val r = designRect(isSeismic = false, inclinationDeg = 15.0)
+        assertNull("a member that is not marked seismic gets ordinary column detailing", r.detailing)
+        assertTrue(
+            "the page must say why the rows are absent",
+            r.warningsEn.orEmpty().any { it == "Seismic end detailing not applied: the member is not marked seismic." }
+        )
+    }
+
+    @Test
+    fun anInclinedSeismicMemberIsDetailedAndCarriesNoLap() {
+        val det = designRect(isSeismic = true, inclinationDeg = 15.0).detailing
+        assertTrue("an inclined seismic member is detailed at its ends", det != null)
         assertTrue("no lap splice is placed in an inclined member", !det!!.lapSplicesPermitted)
     }
 

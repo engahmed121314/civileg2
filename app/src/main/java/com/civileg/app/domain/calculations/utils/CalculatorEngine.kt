@@ -262,9 +262,9 @@ class CalculatorEngine @Inject constructor(
         val shearDesign: com.civileg.app.domain.calculations.column.EcpColumnShear.Result? = null,
         /**
          * ECP 203/2025 6-8-1-3 (و) and 6-8-2-2-6 (أ) detailing of the member's ends, or null when it was not computed: a
-         * column that is neither inclined nor seismic, a code other than ECP, or a circular section (the tie rules are
-         * written from the smaller side of a rectangular section). Null means the page prints no detailing numbers; it
-         * never means they were checked.
+         * column not marked seismic, a code other than ECP, or a circular section (the tie rules are written from the
+         * smaller side of a rectangular section). Null means the page prints no detailing numbers; it never means they were
+         * checked. A member that is not marked seismic carries the reason in its warnings.
          */
         val detailing: com.civileg.app.domain.calculations.column.InclinedColumnDetailing.Result? = null,
         /**
@@ -1606,18 +1606,18 @@ class CalculatorEngine @Inject constructor(
         } else null
 
         // ── Detailing of the ends: ECP 203/2025 6-8-1-3 (و) and 6-8-2-2-6 (أ) ──
-        // These are seismic end-detailing clauses: the critical length at each end and the tie spacing inside it. They were
-        // computed for an inclined member only, which meant a VERTICAL column in a seismic zone carried no L0, no critical
-        // zone and no tightened tie spacing at its ends, and its tie count came from the general spacing from end to end.
-        // The gate is the seismic flag as well as the inclination: an inclined member keeps exactly the numbers it had, and
-        // a vertical member gains them when the page says the column is seismic. The ductility class is not an input on
-        // this page, so the limited-ductility clause is the one applied, which is the same reading an inclined member
-        // already takes.
+        // These are seismic end-detailing clauses: the critical length at each end and the tie spacing inside it. The gate
+        // used to be the inclination alone, which was wrong both ways: a vertical column in a seismic zone carried no L0, no
+        // critical zone and no tightened tie spacing at its ends, and an inclined member was detailed to a seismic clause
+        // whether or not it was seismic. The gate is the seismic flag, and only that. A member that is not marked seismic
+        // gets ordinary column detailing, and a warning below says so in words, as a fact about the member rather than as a
+        // statement about what the code requires. The ductility class is not an input on this page, so the
+        // limited-ductility clause is the one applied when the flag is set.
         // Ho is taken along the member axis (memberLengthMm), the same assumption the slenderness row and the note print.
         // The smallest longitudinal bar is the engine's chosen bar diameter and the ties are the ties it sized. A circular
         // section is left out for the same reason its shear is: the tie rules are written from the smaller side of a
         // rectangular section.
-        val detailing = if (domainCode == DesignCode.ECP && !isCircular && (inclined || isSeismic)) {
+        val detailing = if (isSeismic && domainCode == DesignCode.ECP && !isCircular) {
             com.civileg.app.domain.calculations.column.InclinedColumnDetailing.design(
                 clearHeightAlongAxisMm = memberLengthMm,
                 largerSectionMm = kotlin.math.max(width, depth),
@@ -1707,6 +1707,10 @@ class CalculatorEngine @Inject constructor(
                 add("Slender column (λ=${"%.1f".format(slenderness)} > ${"%.1f".format(slendernessLimit)})" + if (domainCode == DesignCode.ECP) ": additional moment Madd = Pu x delta added to M2 (ECP 203-2025 6-4-5-2); " + heBasis + "; M1 = M2 (single curvature) is the conservative case" else if (secondOrderStable) ": moments magnified by δ=${"%.2f".format(momentMagnifier)}" else "")
             }
             if (domainCode == DesignCode.ECP && !slendernessAssessed) add("The " + slendernessMissingKeys.joinToString(" and ") { if (it == ColumnSlendernessInputs.KEY_BRACING) "bracing condition (braced / unbraced)" else "end condition (alpha1 and alpha2 of Eq 6-35)" } + " was not entered, so this column is checked as braced with alpha not applied and the slenderness row is computed on that basis. " + heBasis + ".")
+            // The member that used to be detailed to a seismic clause without being seismic: the numbers are gone, so the
+            // reason is stated. A fact about this member, not a claim about what the code requires.
+            if (inclined && !isSeismic && domainCode == DesignCode.ECP && !isCircular)
+                add("Seismic end detailing not applied: the member is not marked seismic.")
             if (inclined) add("Inclined column: theta = ${"%.2f".format(inclinationDeg)} deg from vertical, leaning ${if (leanAgainstH) "against" else "with"} the horizontal direction. ECP 203-2025 6-4-5 defines Ho between the restraining members of a VERTICAL column and does not define it for an inclined axis, so the member length is taken along the axis: ${"%.1f".format(memberLengthMm)} mm against ${"%.1f".format(clearHeight)} mm for the same vertical clear height, ${"%.1f".format(memberLengthMm - clearHeight)} mm longer. The entered axial force is vertical, so the design force is N = Nv cos(theta) = ${"%.1f".format(axialOnAxisKn)} kN and the vertical load alone puts V = Nv sin(theta) = ${"%.1f".format(abs(shearOnAxisKn))} kN of shear on the section.")
             if (ecpLowAxial) add("ECP 203-2025 6-4-1 (ج): Pu = ${"%.0f".format(puDesign)} kN does not exceed 0.04 fcu Ac = ${"%.0f".format(0.04 * fcu * grossArea / 1000.0)} kN, so Tables 6-7 and 6-8 do not apply to this column and no slenderness effect is added. λ = ${"%.1f".format(slenderness)} is shown for information only.")
             if (!withinEcpMaxSlenderness) add("FAIL: slenderness λ = ${"%.1f".format(slenderness)} exceeds the Table 6-8 upper limit of ${"%.0f".format(ecpMaxSlenderness)} for a ${if (bracedAssumed) "braced" else "unbraced"} ${if (isCircular) "circular" else "rectangular"} column (ECP 203-2025 6-4-5). Above that limit the code gives no method for the column, so it is not permitted. Not applied here: the 6-4-5-ب relaxation to Table 6-9-أ, which needs primary moments from external loads, an e/t not above 0.05 and an ultimate load not above the tabulated Pu,applied/Pu ratio. Increase the section.")
