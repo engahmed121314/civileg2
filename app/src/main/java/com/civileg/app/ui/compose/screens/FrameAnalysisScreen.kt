@@ -57,6 +57,7 @@ import com.civileg.app.ui.theme.CivilEngineerTheme
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.domain.frameview.FrameResultCsv
@@ -700,14 +701,14 @@ private fun DrawingTab(
                 ) {
                     AppText(
                         stringResource(R.string.frame_ch18_scope_label),
-                        fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0)
+                        fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     WrappingChipRow(modifier = Modifier.weight(1f)) {
                         FilterChip(
                             selected = settingsVal.isPartOfSfrs,
                             onClick = { viewModel.setSfrsDesignation(!settingsVal.isPartOfSfrs) },
-                            label = { AppText(stringResource(R.string.frame_ch18_sfrs), fontSize = 11.sp) },
+                            label = { AppText(stringResource(R.string.frame_ch18_sfrs), fontSize = AppFontSize.Caption) },
                             modifier = Modifier.padding(end = 4.dp),
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = Color(0xFF1565C0),
@@ -724,7 +725,7 @@ private fun DrawingTab(
                                         if (settingsVal.seismicSystemCode == code) "" else code
                                     )
                                 },
-                                label = { AppText(code, fontSize = 11.sp) },
+                                label = { AppText(code, fontSize = AppFontSize.Caption) },
                                 modifier = Modifier.padding(end = 4.dp),
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = Color(0xFF1565C0),
@@ -736,7 +737,7 @@ private fun DrawingTab(
                 }
                 AppText(
                     stringResource(R.string.frame_ch18_scope_note),
-                    fontSize = 10.sp,
+                    fontSize = AppFontSize.Tiny,
                     color = Color.Gray,
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp)
                 )
@@ -2075,7 +2076,7 @@ private fun Ch18Card(
         colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F8E9))
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            AppText(stringResource(R.string.frame_ch18_title), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            AppText(stringResource(R.string.frame_ch18_title), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
             Spacer(Modifier.height(4.dp))
             AppText(
                 stringResource(
@@ -2083,31 +2084,31 @@ private fun Ch18Card(
                     stringResource(if (settings.isPartOfSfrs) R.string.frame_ch18_yes else R.string.frame_ch18_no),
                     settings.seismicSystemCode.ifBlank { stringResource(R.string.frame_ch18_no_system) }
                 ),
-                fontSize = 11.sp,
+                fontSize = AppFontSize.Caption,
                 color = Color(0xFF1565C0)
             )
             Spacer(Modifier.height(4.dp))
             if (!ch18.assessed) {
                 AppText(
                     stringResource(R.string.frame_ch18_not_checked, ch18.reason),
-                    fontSize = 11.sp, color = Color(0xFFE65100)
+                    fontSize = AppFontSize.Caption, color = Color(0xFFE65100)
                 )
             } else {
                 for (row in ch18.rows) {
                     AppText(
                         "${row.memberName} - ${row.text()}",
-                        fontSize = 11.sp,
+                        fontSize = AppFontSize.Caption,
                         color = if (row.passes) Color(0xFF2E7D32) else Color(0xFFC62828)
                     )
                 }
                 for (nf in ch18.notFormed) {
                     AppText(
                         stringResource(R.string.frame_ch18_not_formed, "${nf.memberName} - ${nf.item}: ${nf.reason}"),
-                        fontSize = 11.sp, color = Color(0xFFE65100)
+                        fontSize = AppFontSize.Caption, color = Color(0xFFE65100)
                     )
                 }
             }
-            AppText(stringResource(R.string.frame_ch18_still_missing), fontSize = 10.sp, color = Color.Gray)
+            AppText(stringResource(R.string.frame_ch18_still_missing), fontSize = AppFontSize.Tiny, color = Color.Gray)
         }
     }
 }
