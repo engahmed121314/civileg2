@@ -10,6 +10,7 @@ import com.civileg.app.db.DesignRepository
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.utils.columnSelfWeightKn
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter
 import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.calculations.utils.CalculationValidator
@@ -33,6 +34,12 @@ data class ColumnUiState(
     /** Service (unfactored) dead and live loads in kN. The selected code's own combination turns them into Pu. */
     val deadLoad: String = "600",
     val liveLoad: String = "250",
+    /**
+     * The dead-load field means the axial dead load delivered by the superstructure, without the column's
+     * own weight, which the engine adds (times the code's dead factor). This flag is the engineer saying
+     * his figure already includes that weight, and it is the only thing that changes the arithmetic.
+     */
+    val deadIncludesSelfWeight: Boolean = false,
     /** Service (unfactored) moments from dead and live load, kN.m, factored with the same gammas as the axial load. */
     val mxD: String = "0",
     val mxL: String = "0",
@@ -165,13 +172,15 @@ class ColumnViewModel @Inject constructor(
         manualNumBars: String? = null,
         inclinationDeg: String? = null,
         leanAgainstH: Boolean? = null,
-        horizontalKn: String? = null
+        horizontalKn: String? = null,
+        deadIncludesSelfWeight: Boolean? = null
     ) {
         // Rebar-card edits (manualNumBars / preferredDiameter) keep the shown result until the
         // "update rebar" action; every other edit makes the old result stale.
         val invalidates = width != null || depth != null || height != null || fcu != null || fy != null ||
             deadLoad != null || liveLoad != null || mxD != null || mxL != null || myD != null || myL != null || isSeismic != null || isCircular != null ||
-            connectedSlab != null || hasCap != null || inclinationDeg != null || leanAgainstH != null || horizontalKn != null
+            connectedSlab != null || hasCap != null || inclinationDeg != null || leanAgainstH != null || horizontalKn != null ||
+            deadIncludesSelfWeight != null
         _uiState.update { state ->
             val newManualNumBars = manualNumBars ?: state.manualNumBars
             val newPreferredDiameter = preferredDiameter ?: state.preferredDiameter
@@ -198,6 +207,7 @@ class ColumnViewModel @Inject constructor(
                 inclinationDeg = inclinationDeg ?: state.inclinationDeg,
                 leanAgainstH = leanAgainstH ?: state.leanAgainstH,
                 horizontalKn = horizontalKn ?: state.horizontalKn,
+                deadIncludesSelfWeight = deadIncludesSelfWeight ?: state.deadIncludesSelfWeight,
                 preferredDiameter = newPreferredDiameter,
                 manualNumBars = newManualNumBars,
                 autoOptimize = if (shouldDisableAuto) false else state.autoOptimize,
@@ -287,10 +297,25 @@ class ColumnViewModel @Inject constructor(
                 FieldSpec("myL", state.myL, FieldKind.NON_NEGATIVE, group = "live"),
                 FieldSpec("preferredDiameter", state.preferredDiameter, FieldKind.POSITIVE_INT),
                 // Custom rebar (auto-optimise off): the bar count is required, not guessed.
-                FieldSpec("manualNumBars", state.manualNumBars, FieldKind.POSITIVE_INT, group = "manualRebar")
+                FieldSpec("manualNumBars", state.manualNumBars, FieldKind.POSITIVE_INT, group = "manualRebar"),
+                // Present only while the switch is on: it exists so the rule below runs only then.
+                FieldSpec("deadIncludesSelfWeight", "1", FieldKind.FINITE, group = "deadIncludes")
             ),
             activeGroups = (if (state.autoOptimize) emptySet() else setOf("manualRebar")) +
-                (if (state.loadCombination == LoadCombination.DEAD_ONLY) emptySet() else setOf("live"))
+                (if (state.loadCombination == LoadCombination.DEAD_ONLY) emptySet() else setOf("live")) +
+                (if (state.deadIncludesSelfWeight) setOf("deadIncludes") else emptySet()),
+            // A dead load that already includes the column's own weight cannot be smaller than it.
+            crossRules = listOf(
+                com.civileg.app.domain.validation.CrossRule(
+                    "deadLoad",
+                    setOf("deadLoad", "width", "depth", "height", "deadIncludesSelfWeight"),
+                    "dead_below_self"
+                ) { v ->
+                    v.getValue("deadLoad") >= columnSelfWeightKn(
+                        v.getValue("width"), v.getValue("depth"), v.getValue("height") * 1000.0, state.isCircular
+                    )
+                }
+            )
         )
     }
 
@@ -376,7 +401,8 @@ class ColumnViewModel @Inject constructor(
                     width = w, depth = d, pu = adjustedPu, mx = mxVal, my = myVal, fcu = fcuVal, fy = fyVal,
                     code = engineCode, isCircular = state.isCircular, connectedSlab = state.connectedSlab,
                     hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = dia,
-                    autoOptimize = true, manualNumBars = null, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
+                    autoOptimize = true, manualNumBars = null,
+                    autoIncludeSelfWeight = !state.deadIncludesSelfWeight, isSeismic = state.isSeismic,
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
                     inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
                     ecpCover = ecpCoverInputs
@@ -438,7 +464,8 @@ class ColumnViewModel @Inject constructor(
                     width = w, depth = d, pu = adjustedPu, mx = mxVal, my = myVal, fcu = fcuVal, fy = fyVal,
                     code = engineCode, isCircular = state.isCircular, connectedSlab = state.connectedSlab,
                     hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = useDia,
-                    autoOptimize = false, manualNumBars = useBars, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
+                    autoOptimize = false, manualNumBars = useBars,
+                    autoIncludeSelfWeight = !state.deadIncludesSelfWeight, isSeismic = state.isSeismic,
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
                     inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
                     ecpCover = ecpCoverInputs
@@ -446,7 +473,13 @@ class ColumnViewModel @Inject constructor(
                 
                 // Validate consistency & Dead Load (Axial logic)
                 val report = CalculationValidator.validateColumn(res)
-                val dlReport = CalculationValidator.inspectDeadLoadConsistency("COLUMN", mapOf("width" to w, "depth" to d, "height" to h), deadKn)
+                // The comparison says "the input is smaller than the column's own weight, so add it". With the
+                // field meaning "without the column's own weight" a smaller figure is normal, so it runs only
+                // when the engineer says his figure already includes the weight.
+                val dlReport = if (state.deadIncludesSelfWeight)
+                    CalculationValidator.inspectDeadLoadConsistency("COLUMN", mapOf("width" to w, "depth" to d, "height" to h), deadKn)
+                else
+                    CalculationValidator.ValidationReport(true, emptyList(), emptyList())
                 
                 val combinedWarnings = report.warnings + dlReport.warnings
                 _uiState.update {

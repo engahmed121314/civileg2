@@ -1360,7 +1360,7 @@ class CalculatorEngine @Inject constructor(
         // ── Design axial load: include the column's own factored self-weight ──
         // The screen input is the load delivered by the superstructure; the column's own
         // weight is a dead action and must be factored by the code's dead-load factor.
-        val selfWeightKn = 25.0 * grossArea * memberLengthMm / 1e9
+        val selfWeightKn = columnSelfWeightKn(width, depth, memberLengthMm, isCircular)
         // SBC 304-CR-18 Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L, so a dead action takes 1.4 for SBC as for ECP.
         // The factor comes from DesignCode, so this site cannot drift from the code provisions again.
         val deadFactor = domainCode.getDeadLoadFactor()

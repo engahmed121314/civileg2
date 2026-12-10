@@ -10,6 +10,10 @@ import com.civileg.app.ui.compose.components.localizedEngineNote
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.ui.compose.validation.FormErrorSummary
 import com.civileg.app.ui.compose.validation.ValidatedNumberField
+import com.civileg.app.ui.compose.validation.ComputedLine
+import com.civileg.app.ui.compose.validation.AdvancedPanel
+import com.civileg.app.ui.compose.validation.AdvancedAffordance
+import com.civileg.app.ui.compose.validation.checkOnComplete
 import com.civileg.app.ui.compose.validation.rememberFormValidationState
 import com.civileg.app.ui.compose.validation.scrollItemToCenter
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -55,6 +59,8 @@ import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.validation.FieldKind
+import com.civileg.app.domain.calculations.utils.columnSelfWeightKn
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.ColumnViewModel
 import com.civileg.app.ui.compose.components.common.BbsTableCard
@@ -130,6 +136,20 @@ fun ColumnScreen(
             }
         } else form.clearAll()
     }
+    // The dead-load field means the axial dead load without the column's own weight; this opens the one
+    // option that changes that meaning, on the field that owns it.
+    var showDeadAdvanced by remember { mutableStateOf(false) }
+    // The error for a figure that claims to include the column's own weight and is smaller than it carries
+    // the number for the section and height on screen, so the user can check it against the fields above.
+    val ownWeightNow = run {
+        val b = uiState.width.parseUserDouble()
+        val d = uiState.depth.parseUserDouble()
+        val h = uiState.height.parseUserDouble()
+        if (b != null && d != null && h != null) columnSelfWeightKn(b, d, h * 1000.0, uiState.isCircular) else null
+    }
+    val deadCrossMessages = mapOf(
+        "dead_below_self" to stringResource(R.string.column_dead_below_self_weight, ownWeightNow?.let(::kn) ?: "-")
+    )
     var showSaveDialog by remember { mutableStateOf(false) }
     var selectedProjectId by remember { mutableLongStateOf(projectId) }
     val columnDefaultName = stringResource(R.string.column_default_name)
@@ -209,9 +229,53 @@ fun ColumnScreen(
             item { SectionHeader(stringResource(R.string.column_applied_loads), R.drawable.ic_design) }
             
             item(key = "column_applied_loads") {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "deadLoad", uiState.deadLoad, stringResource(R.string.column_dead_load_d), { form.clear("deadLoad"); viewModel.updateInputs(deadLoad = it) }, Modifier.weight(1f))
-                    ValidatedNumberField(form, "liveLoad", uiState.liveLoad, stringResource(R.string.column_live_load_l), { form.clear("liveLoad"); viewModel.updateInputs(liveLoad = it) }, Modifier.weight(1f))
+                Column {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            ValidatedNumberField(
+                                form, "deadLoad", uiState.deadLoad,
+                                stringResource(
+                                    if (uiState.deadIncludesSelfWeight) R.string.column_dead_load_incl
+                                    else R.string.column_dead_load_excl
+                                ),
+                                { form.clear("deadLoad"); viewModel.updateInputs(deadLoad = it) },
+                                Modifier.fillMaxWidth(),
+                                crossMessages = deadCrossMessages,
+                                onCompleted = { form.checkOnComplete("deadLoad", uiState.deadLoad, FieldKind.NON_NEGATIVE) }
+                            )
+                            AdvancedAffordance(
+                                expanded = showDeadAdvanced,
+                                onToggle = { showDeadAdvanced = !showDeadAdvanced },
+                                label = stringResource(R.string.column_advanced)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            ValidatedNumberField(
+                                form, "liveLoad", uiState.liveLoad, stringResource(R.string.column_live_load_l),
+                                { form.clear("liveLoad"); viewModel.updateInputs(liveLoad = it) },
+                                Modifier.fillMaxWidth(),
+                                onCompleted = { form.checkOnComplete("liveLoad", uiState.liveLoad, FieldKind.NON_NEGATIVE) }
+                            )
+                        }
+                    }
+                    AdvancedPanel(showDeadAdvanced) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = uiState.deadIncludesSelfWeight,
+                                onCheckedChange = { viewModel.updateInputs(deadIncludesSelfWeight = it) }
+                            )
+                            AppText(stringResource(R.string.column_dead_includes_self), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    // The engine adds the column's own weight (times the code's dead factor) and the page said
+                    // nothing. Printing it, from the same function the engine uses, makes the field's meaning
+                    // visible instead of documented.
+                    Spacer(Modifier.height(4.dp))
+                    ComputedLine(
+                        stringResource(R.string.column_own_weight),
+                        ownWeightNow?.let(::kn) ?: "—",
+                        stringResource(R.string.column_unit_kn)
+                    )
                 }
             }
 
@@ -1394,3 +1458,6 @@ private fun generateBarPositions(width: Double, depth: Double, numBars: Int, dia
 
     return positions
 }
+
+/** Two decimals for a derived load, the precision the result cards print. */
+private fun kn(v: Double): String = String.format(java.util.Locale.ROOT, "%.2f", v)

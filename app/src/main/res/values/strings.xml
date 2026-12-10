@@ -1317,7 +1317,14 @@
     <string name="column_depth_t_mm">Depth (t) mm</string>
     <string name="column_fcu_label">Concrete fcu (MPa)</string>
     <string name="column_fy_label">Steel fy (MPa)</string>
-    <string name="column_applied_loads">Applied Factored Loads</string>
+    <string name="column_dead_load_excl">Axial dead load D, without the column\'s own weight (kN)</string>
+    <string name="column_dead_load_incl">Axial dead load D, including the column\'s own weight (kN)</string>
+    <string name="column_dead_includes_self">This figure already includes the column\'s own weight</string>
+    <string name="column_own_weight">Column\'s own weight, b × d × L × 25</string>
+    <string name="column_advanced">Advanced</string>
+    <string name="column_dead_below_self_weight">This figure is below the column\'s own weight, %1$s kN.</string>
+    <string name="column_unit_kn">kN</string>
+    <string name="column_applied_loads">Applied loads (service)</string>
     <string name="column_axial_load_pu">Axial Load Pu (kN)</string>
     <string name="column_dead_load_d">Dead Load D (kN)</string>
     <string name="column_live_load_l">Live Load L (kN)</string>
