@@ -915,7 +915,7 @@ class CalculatorEngine @Inject constructor(
         warnings.addAll(comp.warnings)
         codeNotes.addAll(flex.codeNotes)
         codeNotes.addAll(comp.codeNotes)
-        codeNotes.add("AISC 360-16 — utilization = ${"%.3f".format(utilization)}")
+        codeNotes.add("AISC 360 — utilization = ${"%.3f".format(utilization)}")
 
         val bucklingCheck = if (memberType == SteelMemberType.COLUMN || Pu > 0) BucklingCheckResult(
             slendernessRatio = comp.slendernessRatio,

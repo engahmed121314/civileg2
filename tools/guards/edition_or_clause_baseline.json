@@ -3,7 +3,7 @@
   "app/src/main/java/com/civileg/app/domain/calculations/FlatSlab318Core.kt": 60,
   "app/src/main/java/com/civileg/app/domain/calculations/shearwall/ShearWallNoteArabic.kt": 3,
   "app/src/main/java/com/civileg/app/domain/drawing/SheetComposer.kt": 1,
-  "app/src/main/java/com/civileg/app/utils/ComplianceMatrix.kt": 4,
+  "app/src/main/java/com/civileg/app/utils/ComplianceMatrix.kt": 2,
   "app/src/main/java/com/civileg/app/utils/QualityControlEngine.kt": 3,
   "app/src/main/java/com/civileg/app/utils/RebarCalculator.kt": 1,
   "app/src/main/java/com/civileg/app/utils/exporters/SteelWarehouseProPdfExporter.kt": 1
