@@ -3725,7 +3725,7 @@
     <string name="site_structure">Volume of work inside the excavation (m3), optional</string>
     <string name="site_compute">Compute and save</string>
     <string name="site_saved">Saved to the project</string>
-    <string name="site_invalid">Check the numbers entered: length, width and any filled field must be numbers</string>
+    <string name="site_invalid">Check the numbers entered: length and width must be numbers greater than zero, and any filled field must be a number</string>
     <string name="site_depth_missing">Enter an excavation depth greater than zero</string>
     <string name="site_r_plan_area">Excavation bottom area</string>
     <string name="site_r_cut">Excavation under the bottom</string>
