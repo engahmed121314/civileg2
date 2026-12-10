@@ -29,11 +29,14 @@ object EcpMinSteel {
         else 0.0015 + (0.0018 - 0.0015) * ((fcu - 30.0).coerceIn(0.0, 10.0) / 10.0)
 
     /**
-     * Eq 4-9: mu_min = 0.225 sqrt(fcu)/fy, not less than 1.1/fy, with the percentage
-     * floors of the same clause. Used for sections in flexure (beams), on b x d.
+     * Eq 4-9: mu_min = 0.225 sqrt(fcu)/fy, not less than 1.1/fy, on b x d.
+     *
+     * The equation and nothing else. The percentage floors of the same clause are measured on Ac = b x h, so they are
+     * applied by [floorRatio] where Ac is known, in [governingSteel], and never folded in here: folded in, the floor was
+     * computed on one area and applied on another inside a single max, which reads as one expression and hides it.
      */
     fun ratioEq49(fcu: Double, fy: Double): Double =
-        max(max(0.225 * sqrt(fcu) / fy, 1.1 / fy), floorRatio(fcu, fy))
+        max(0.225 * sqrt(fcu) / fy, 1.1 / fy)
 
     /**
      * Slabs and stairs, ECP 203-2025 6-2-1-2-3 item 1: the main-direction ratio is not
@@ -44,8 +47,62 @@ object EcpMinSteel {
      */
     fun ratioSlab(fcu: Double, fy: Double): Double = max(0.6 / fy, floorRatio(fcu, fy))
 
-    /** As,min for a beam section on b x d (Eq 4-9). */
+    /** The Eq [4-9] area on b x d. It is one term of the rule, not the minimum: [governingSteel] is the rule. */
     fun beamArea(fcu: Double, fy: Double, b: Double, d: Double): Double = ratioEq49(fcu, fy) * b * d
+
+    /**
+     * The steel that governs a section in flexure, from ECP 203-2025 4-2-1-2-4-ح item 1 - the rule stated once, for
+     * every page that applies a minimum.
+     *
+     * The item is not a floor. Read in order it says: where the computed reinforcement ratio for the flexural moment
+     * is less than the value of Eq [4-9], the minimum reinforcement ratio shall be taken as 30 per cent above that
+     * computed ratio, provided the increased ratio does not exceed the value of Eq [4-9]; and the section's
+     * reinforcement ratio shall not fall below the percentage floors that follow, which the print measures on the
+     * actual concrete area Ac. So the steel is
+     *
+     *   max( min(1.30 x As,required, Eq [4-9] area)   when As,required is below the Eq [4-9] area,
+     *        As,required otherwise,
+     *        floor ratio x Ac )
+     *
+     * The basis, which the print does not name and item 1 settles by consistency rather than by naming an area: the
+     * comparison in that item is between the computed ratio and the Eq [4-9] value, and the computed ratio is
+     * As,required/(b d), so both sides of that one comparison are the same quantity on the same base and the Eq [4-9]
+     * area is taken on b x d. The percentage floors are a separate sentence and name Ac = b x h in so many words.
+     *
+     * @param asRequired the steel the flexural design needs, before any minimum.
+     * @param floorRatio the percentage floor, on Ac. The default is this clause's; a caller whose member is governed by
+     *   another clause's floor (the joist rules read the steel class rather than fy) passes its own, so the shape of
+     *   the rule is shared while the floor it applies stays that member's.
+     */
+    fun governingSteel(
+        fcu: Double, fy: Double, b: Double, h: Double, d: Double, asRequired: Double,
+        floorRatio: Double = floorRatio(fcu, fy)
+    ): Double {
+        val equationArea = beamArea(fcu, fy, b, d)
+        val demandAlternative = if (asRequired < equationArea) minOf(1.3 * asRequired, equationArea) else asRequired
+        return max(demandAlternative, floorRatio * b * h)
+    }
+
+    /**
+     * The note a page prints when the minimum governed, so both pages say it the same way and neither announces a ratio
+     * it did not use. Which of the two branches fired is the whole point: the 1.30 with the Eq [4-9] cap, or the floor.
+     */
+    fun governingSteelNote(
+        fcu: Double, fy: Double, b: Double, h: Double, d: Double, asRequired: Double,
+        floorRatio: Double = floorRatio(fcu, fy)
+    ): String {
+        val equationArea = beamArea(fcu, fy, b, d)
+        val demandAlternative = if (asRequired < equationArea) minOf(1.3 * asRequired, equationArea) else asRequired
+        val floorArea = floorRatio * b * h
+        return if (floorArea > demandAlternative) {
+            "Minimum reinforcement applied: the percentage floor governs, rho = ${"%.3f".format(floorRatio * 100)}% of " +
+                "Ac = b x h, As = ${"%.0f".format(floorArea)} mm²"
+        } else {
+            "Minimum reinforcement applied: 1.30 x the computed steel, capped by Eq 4-9, As = " +
+                "${"%.0f".format(demandAlternative)} mm² (computed ${"%.0f".format(asRequired)} mm², " +
+                "Eq 4-9 ${"%.0f".format(equationArea)} mm²)"
+        }
+    }
 
     /** As,min for a slab on the actual concrete area b x h (6-2-1-2-3). */
     fun slabArea(fcu: Double, fy: Double, b: Double, h: Double): Double = ratioSlab(fcu, fy) * b * h

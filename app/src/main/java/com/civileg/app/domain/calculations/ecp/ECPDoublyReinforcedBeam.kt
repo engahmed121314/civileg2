@@ -219,10 +219,14 @@ class ECPDoublyReinforcedBeam {
             // Required tension steel
             var asReq = Mu / (fs * z)
 
-            // Apply minimum steel
-            if (asReq < asMinValue) {
-                asReq = asMinValue
-                warnings.add("Minimum reinforcement applied per ECP 203-2025 Eq 4-9")
+            // Apply the minimum, ECP 203-2025 4-2-1-2-4-ح item 1 through [EcpMinSteel.governingSteel]: 1.30 times the
+            // computed steel, capped by Eq 4-9 on b x d, floored on the percentage of Ac = b x h. Eq 4-9 alone is not
+            // a floor, which is what this branch applied before.
+            val computedReq = asReq
+            val governedReq = EcpMinSteel.governingSteel(fcu, fy, b, h, d, computedReq)
+            if (governedReq > computedReq) {
+                asReq = governedReq
+                warnings.add(EcpMinSteel.governingSteelNote(fcu, fy, b, h, d, computedReq))
             }
 
             // Neutral axis depth for current reinforcement
@@ -309,10 +313,11 @@ class ECPDoublyReinforcedBeam {
         // Total tension steel
         var asTotal = asTensionConcrete + asTensionFromCompValue
 
-        // Apply minimum steel check
-        if (asTotal < asMinValue) {
-            asTotal = asMinValue
-            warnings.add("Minimum reinforcement applied per ECP 203 Clause 4-2-1-2")
+        // Apply the minimum, ECP 203-2025 4-2-1-2-4-ح item 1 through [EcpMinSteel.governingSteel].
+        val governedTotal = EcpMinSteel.governingSteel(fcu, fy, b, h, d, asTotal)
+        if (governedTotal > asTotal) {
+            warnings.add(EcpMinSteel.governingSteelNote(fcu, fy, b, h, d, asTotal))
+            asTotal = governedTotal
         }
 
         // Maximum steel check

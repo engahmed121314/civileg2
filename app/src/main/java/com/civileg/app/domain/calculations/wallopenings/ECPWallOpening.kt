@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.wallopenings
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.ecp.EcpMinSteel
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
@@ -383,9 +384,15 @@ class ECPWallOpening : WallOpeningDesign {
             ok = false
             warn(notes, "العزم Mu = ${"%.2f".format(mu)} ك.ن.م أكبر من Mu,max = ${"%.2f".format(muMax)} (Eq.4-4): زد ارتفاع العتب أو سماكة الحائط أو fcu.", "Moment Mu = ${fmt2(mu)} kN.m exceeds Mu,max = ${fmt2(muMax)} (Eq.4-4): increase the lintel depth, the wall thickness or fcu.")
         }
-        val muMin = max(0.225 * sqrt(fcu) / fy, 1.1 / fy)   // Eq.4-9
-        val asMin = muMin * b * d
-        val asDesign = if (asReq.isInfinite()) asMin else max(asReq, min(asMin, 1.3 * asReq))
+        // ECP 203-2025 4-2-1-2-4-ح item 1, the rule stated once in [EcpMinSteel.governingSteel]: 1.30 times the
+        // computed steel, capped by the Eq 4-9 value, and never below the percentage floor on Ac = b x h. A section the
+        // flexural design cannot size takes the Eq 4-9 area, floored the same way.
+        val asMin = if (asReq.isInfinite()) {
+            EcpMinSteel.governingSteel(fcu, fy, b, h, d, EcpMinSteel.beamArea(fcu, fy, b, d))
+        } else {
+            EcpMinSteel.governingSteel(fcu, fy, b, h, d, asReq)
+        }
+        val asDesign = asMin
         val barArea = area(bd)
         val n = max(2, ceil(asDesign / barArea).toInt())
         val provided = n * barArea
