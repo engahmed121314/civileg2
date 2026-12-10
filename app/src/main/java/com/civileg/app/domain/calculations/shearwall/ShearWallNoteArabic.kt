@@ -102,13 +102,22 @@ object ShearWallNoteArabic {
             "جدول 6-14: لم تُثبت حالة انحناء (الحمل المحوري أعلى من القوة عند a = Lw = ${it.groupValues[1]} ك.ن، " +
                 "فلا يوجد عمق تعادل لنموذج الكتلة المستطيلة)، ولم يُختَر أي صف حالة. ويظل صف المجموع 0.40 % أعلاه قائماً."
         },
-        rule("""^Cross ties \((.+)\): required where the distributed vertical steel exceeds 1% of the section or the whole section is in compression \((\S+) % provided\); cross ties are not part of this page's output$""") {
-            "الكانات المتقاطعة (${it.groupValues[1]}): مطلوبة حيث يزيد التسليح الرأسي الموزع على 1 % من المقطع أو يكون المقطع في ضغط كامل " +
-                "(المُوفر ${it.groupValues[2]} %)؛ والكانات المتقاطعة ليست من مخرجات هذه الصفحة"
+        rule("""^Cross ties \((.+)\): the distributed vertical steel is (\S+) % of the section, above the 1\.00 % that requires closed hoops\.$""") {
+            "الكانات المتقاطعة (${it.groupValues[1]}): التسليح الرأسي الموزع ${it.groupValues[2]} % من مساحة المقطع، " +
+                "وهو أعلى من 1.00 % التي تُوجب الحبايات المغلقة."
         },
-        rule("""^Cross ties \((.+)\): required where the whole section is in compression \(c >= Lw\); flexure did not run, and cross ties are not part of this page's output$""") {
-            "الكانات المتقاطعة (${it.groupValues[1]}): مطلوبة حيث يكون المقطع في ضغط كامل (c ≥ Lw)؛ " +
-                "والانحناء لم يُشغَّل، والكانات المتقاطعة ليست من مخرجات هذه الصفحة"
+        rule("""^Cross ties \((.+)\): c = (\S+) mm against Lw = (\S+) mm, so the whole section is in compression, which requires closed hoops\.$""") {
+            "الكانات المتقاطعة (${it.groupValues[1]}): c = ${it.groupValues[2]} مم مقابل Lw = ${it.groupValues[3]} مم، " +
+                "فالمقطع في ضغط كامل، وهذا يُوجب الحبايات المغلقة."
+        },
+        rule("""^Cross ties \((.+)\): whether the whole section is in compression could not be determined, because flexure did not run, and closed hoops are required where it is\.$""") {
+            "الكانات المتقاطعة (${it.groupValues[1]}): لم يمكن تحديد ما إذا كان المقطع في ضغط كامل، لأن الانحناء لم يُشغَّل، " +
+                "والحبايات المغلقة مطلوبة حيث يكون المقطع كذلك."
+        },
+        rule("""^Closed hoops not less than (\d+) mm or 0\.25 x the vertical bar diameter, whichever is greater, tying the vertical and horizontal steel together on both faces through the wall thickness, at least four points per square metre; this page does not schedule them\.$""") {
+            "حبايات مغلقة لا يقل قطرها عن ${it.groupValues[1]} مم أو 0.25 من قطر التسليح الرأسي أيهما أكبر، " +
+                "تربط التسليح الرأسي والأفقي معاً على جانبي الحائط مخترقة سمك الحائط، بواقع أربع نقاط على الأقل في المتر المسطح؛ " +
+                "وهذه الصفحة لا تُدرجها في مخرجاتها."
         },
         rule("""^bw >= hu/10 \(ECP 203(-\d{4})? 6-8-3-2\): hu = (\S+) mm, hu/10 = (\S+) mm, bw = (\S+) mm$""") {
             "bw ≥ hu/10 (ECP 203 بند 6-8-3-2): hu = ${it.groupValues[2]} مم، hu/10 = ${it.groupValues[3]} مم، bw = ${it.groupValues[4]} مم"

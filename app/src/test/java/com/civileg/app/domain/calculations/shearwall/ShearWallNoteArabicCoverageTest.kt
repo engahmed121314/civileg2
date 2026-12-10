@@ -42,12 +42,6 @@ class ShearWallNoteArabicCoverageTest {
 
     /** Emissions whose argument is a variable, with the text each variable can carry. */
     private val variableSamples = mapOf(
-        "tieNote" to listOf(
-            "Cross ties (6-5-2-2-2): required where the distributed vertical steel exceeds 1% of the section " +
-                "or the whole section is in compression (1.25 % provided); cross ties are not part of this page's output",
-            "Cross ties (6-8-3-3-2 ج): required where the whole section is in compression (c >= Lw); " +
-                "flexure did not run, and cross ties are not part of this page's output"
-        ),
         "note" to shearNoteSamples,
         "it" to shearNoteSamples,
         "SW_SHEAR" to listOf(
