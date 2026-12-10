@@ -3,9 +3,9 @@ package com.civileg.app.domain.calculations.aci
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.calculations.ecp.ECPAdvancedColumn
+import com.civileg.app.domain.calculations.testCalculatorEngine
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.*
-import com.civileg.app.utils.SettingsManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -110,7 +110,10 @@ class AciSecondOrderLimitTest {
 
     @Test
     fun theStandalonePageStillReportsTheSameRatioAndTheSameFailure() {
-        val r = CalculatorEngine(SettingsManager()).designColumn(
+        // The engine's one constructor argument is a SettingsManager, and that now needs its SharedPreferences store, so
+        // SettingsManager() has no candidate. The shared test helper builds the engine with a store that throws on every
+        // read, which also keeps this test proving that the column path reads no settings.
+        val r = testCalculatorEngine().designColumn(
             width = 400.0, depth = 400.0, pu = 1000.0, mx = 20.0, my = 10.0,
             fcu = 24.0, fy = 420.0, code = DesignCode.ACI, clearHeight = 5000.0
         )
