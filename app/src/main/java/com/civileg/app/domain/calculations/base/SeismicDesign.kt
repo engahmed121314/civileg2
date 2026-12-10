@@ -76,6 +76,12 @@ data class SeismicBaseShearResult(
     val driftRatio: Double = 0.0,         // Δ/h
     val driftIsSafe: Boolean = true,
     /**
+     * The ECP 201 spectrum type this result was computed on (the Table 8-3 column), null on the lanes that have no
+     * such choice. It rides with the result, so a page or a drawing cannot print a spectrum type the numbers under
+     * it were not computed on.
+     */
+    val spectrumType: SeismicSpectrumType? = null,
+    /**
      * English twin of [warnings], index-parallel: the app's warning text is Arabic, and by the time a warning is a
      * String the English original is gone, so an export cannot force it at the boundary. Empty when the page has no
      * warnings, null on a row saved before the field existed (see exportWarnings).
@@ -133,4 +139,15 @@ enum class SoilType(val displayName: String, val description: String) {
     C("Type C", "Dense Soil"),
     D("Type D", "Medium Soil"),
     E("Type E", "Soft Soil")
+}
+
+/**
+ * The spectrum type of ECP 201-2012 Figure 8-2 and Table 8-3, which the engineer states for the site (8-4-2-1):
+ * Type (1) is the spectrum for all zones of the Republic, Type (2) for the coastal strip within 40 km of the
+ * Mediterranean. The two carry different S, TB, TC and TD for the same subsoil class, so a base shear computed on
+ * one is not the base shear of the other, and the type is never inferred from a city or a zone.
+ */
+enum class SeismicSpectrumType(val displayName: String, val appliesTo: String) {
+    TYPE_1("Type 1", "All zones of the Republic"),
+    TYPE_2("Type 2", "Coastal strip within 40 km of the Mediterranean (8-4-2-1)")
 }

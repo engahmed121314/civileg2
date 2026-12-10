@@ -247,6 +247,28 @@ class ECPSeismicTest {
     }
 
     @Test
+    fun `type2_usesItsOwnTableColumnAndCarriesTheType`() {
+        // Table 8-3 Type (2), soil C: S = 1.15, TB = 0.20, TC = 0.60, TD = 2.00.
+        // Same building as the Type (1) vector: T1 = 0.5716 s, between TB and TC, so
+        //   Sd(T1) = 0.15 x 1.0 x 1.15 x (2.5/4.25) = 0.10147 g
+        //   lambda = 0.85 because T1 <= 2 TC = 1.20 s and the building has more than two storeys
+        //   V = 0.10147 x 0.85 x 5000 = 431.25 kN
+        val type2 = ECPSeismic(ct = 0.075, storeys = 5, meetsLimitedDuctilityDetailing = false,
+            spectrumType = SeismicSpectrumType.TYPE_2)
+            .calculateBaseShear(5000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 15.0)
+        assertEquals(SeismicSpectrumType.TYPE_2, type2.spectrumType)
+        assertEquals(1.15, type2.soilFactor, 1e-9)
+        assertEquals(431.25, type2.baseShear, 0.5)
+
+        // The same building on Type (1) is a different structure, not a rounding difference.
+        val type1 = ECPSeismic(ct = 0.075, storeys = 5, meetsLimitedDuctilityDetailing = false)
+            .calculateBaseShear(5000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 15.0)
+        assertEquals(SeismicSpectrumType.TYPE_1, type1.spectrumType)
+        assertEquals(1.50, type1.soilFactor, 1e-9)
+        assertEquals(289.41, type1.baseShear, 0.5)
+    }
+
+    @Test
     fun `everySoilClass_thePageOffersHasAnEcp201TableRow`() {
         // The page offers all five classes on the ECP lane, so the engine must hold a Table 8-3 row for each one:
         // a class with no row would come back as a refusal built on a table this code does not have.

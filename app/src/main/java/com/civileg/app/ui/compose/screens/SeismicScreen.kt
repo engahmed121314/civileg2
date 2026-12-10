@@ -148,10 +148,12 @@ private fun SeismicUiResult.toSheetData(
     codeLabel: String,
     zoneLabel: String,
     buildingHeightM: Double,
-    totalWeightKn: Double
+    totalWeightKn: Double,
+    spectrumLabel: String = ""
 ): SeismicSheetData = SeismicSheetData(
     code = code,
     codeLabel = codeLabel,
+    spectrumLabel = spectrumLabel,
     zoneLabel = zoneLabel,
     codeReference = baseShearResult.codeReference,
     calculationFormula = baseShearResult.calculationFormula,
@@ -209,6 +211,10 @@ fun SeismicScreen(
     var reductionFactor by remember { mutableStateOf("") }
     // Ct of T1 = Ct x H^0.75 (ECP 201; ECP 201-2012) - ECP only
     var selectedCt by remember { mutableStateOf<Double?>(null) }
+    // ECP 201 spectrum type (the Table 8-3 column; 8-4-2-1). The engineer states it for the site: Type (1) for
+    // every zone of the Republic, Type (2) for the coastal strip within 40 km of the Mediterranean. It is never
+    // inferred from a zone or a city, and Type (1) is the default so an untouched page behaves as it always did.
+    var selectedSpectrum by remember { mutableStateOf(SeismicSpectrumType.TYPE_1) }
     // ECP 203-2025 clause 6-8-2-2 detailing: when it is not confirmed, clause 6-8-2-1 computes the
     // seismic loads with 85% of the R value. Unconfirmed by default.
     var detailingMet by remember { mutableStateOf(false) }
@@ -354,7 +360,10 @@ fun SeismicScreen(
             // spectrum Sd(T) the base shear comes from (ECP 201 Eq. 8-13), so the plot,
             // the result table and the drawing can never disagree.
             val ecpEngine = if (selectedCode == SeismicCodeOption.ECP_201)
-                ECPSeismic(ct = ct, storeys = nFloors, meetsLimitedDuctilityDetailing = detailingMet)
+                ECPSeismic(
+                    ct = ct, storeys = nFloors, meetsLimitedDuctilityDetailing = detailingMet,
+                    spectrumType = selectedSpectrum
+                )
             else null
             // The plotted curve uses the same R as the base shear: 85% of the entered value unless the
             // clause 6-8-2-2 detailing is confirmed (ECP 203-2025 clause 6-8-2-1).
@@ -428,7 +437,10 @@ fun SeismicScreen(
                     codeLabel = selectedCode.displayName,
                     zoneLabel = zoneLabelForCode(selectedCode, zone),
                     buildingHeightM = totalHeight,
-                    totalWeightKn = w
+                    totalWeightKn = w,
+                    // Read off the result, not off the selector: the sheet names the spectrum the numbers came from.
+                    spectrumLabel = ecpResult.baseShearResult.spectrumType
+                        ?.let { "SPECTRUM ${it.displayName.uppercase(java.util.Locale.US)}" } ?: ""
                 )
             )
         } catch (e: Exception) {
@@ -542,6 +554,37 @@ fun SeismicScreen(
 
             // ═══ Section 2: Site Parameters ═══════════════════════════════════
             item { SectionHeader(stringResource(R.string.seismic_site_data), R.drawable.ic_calculator) }
+
+            // The spectrum type sits with the site parameters because it is a statement about the site. The two
+            // columns of Table 8-3 carry different S, TB, TC and TD for the same soil, so this choice moves the base
+            // shear; the result row below prints the type it was actually computed on.
+            if (selectedCode == SeismicCodeOption.ECP_201) item {
+                Column {
+                    AppText(
+                        "Spectrum type (ECP 201 Table 8-3; 8-4-2-1)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                    ) {
+                        SeismicSpectrumType.entries.forEach { type ->
+                            FilterChip(
+                                selected = type == selectedSpectrum,
+                                onClick = { selectedSpectrum = type },
+                                label = { AppText(type.displayName, style = MaterialTheme.typography.labelSmall) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                    AppText(
+                        selectedSpectrum.appliesTo,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
 
             if (selectedCode != SeismicCodeOption.SBC_301) item {
                 ExposedDropdownMenuBox(
@@ -863,6 +906,11 @@ fun SeismicScreen(
                             }
                             ResultRow(stringResource(R.string.seismic_importance_factor_val), "${"%.2f".format(res.baseShearResult.importanceFactor)}")
                             ResultRow(stringResource(R.string.seismic_response_mod_val), "${"%.1f".format(res.baseShearResult.responseModification)}")
+                            // The spectrum type the numbers were computed on, carried by the result itself, so the
+                            // page cannot name a type the base shear was not computed on.
+                            res.baseShearResult.spectrumType?.let { type ->
+                                ResultRow("Spectrum type", "${type.displayName} - ${type.appliesTo}")
+                            }
                             AppText(
                                 stringResource(R.string.seismic_reference, res.baseShearResult.codeReference),
                                 style = MaterialTheme.typography.labelSmall,

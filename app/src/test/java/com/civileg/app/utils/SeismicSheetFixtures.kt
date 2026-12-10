@@ -1,10 +1,12 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.calculations.base.SeismicSpectrumType
 import com.civileg.app.domain.calculations.base.SeismicZone
 import com.civileg.app.domain.calculations.base.SoilType
 import com.civileg.app.domain.calculations.base.SpectrumValue
 import com.civileg.app.domain.calculations.ecp.ECPSeismic
 import com.civileg.app.domain.entities.DesignCode
+import java.util.Locale
 
 /**
  * Seismic sheet fixtures, built through the page's own calculation path rather than from numbers typed into a test.
@@ -14,15 +16,19 @@ import com.civileg.app.domain.entities.DesignCode
  */
 object SeismicSheetFixtures {
 
-    fun ecpFiveStoreys(): SeismicSheetData = ecp(storeys = 5, storeyHeightM = 3.0, weightKn = 5000.0)
+    fun ecpFiveStoreys(spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1): SeismicSheetData =
+        ecp(storeys = 5, storeyHeightM = 3.0, weightKn = 5000.0, spectrumType = spectrumType)
 
-    fun ecp(storeys: Int, storeyHeightM: Double, weightKn: Double): SeismicSheetData =
-        ecpVariedHeights(List(storeys) { storeyHeightM }, weightKn)
+    fun ecp(storeys: Int, storeyHeightM: Double, weightKn: Double,
+            spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1): SeismicSheetData =
+        ecpVariedHeights(List(storeys) { storeyHeightM }, weightKn, spectrumType)
 
     /** A building whose storeys are not all the same height, for the case where the sheet must say they vary. */
-    fun ecpVariedHeights(storeyHeightsM: List<Double>, weightKn: Double): SeismicSheetData {
+    fun ecpVariedHeights(storeyHeightsM: List<Double>, weightKn: Double,
+                         spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1): SeismicSheetData {
         val storeys = storeyHeightsM.size
-        val engine = ECPSeismic(ct = 0.075, storeys = storeys, meetsLimitedDuctilityDetailing = false)
+        val engine = ECPSeismic(ct = 0.075, storeys = storeys, meetsLimitedDuctilityDetailing = false,
+            spectrumType = spectrumType)
         // The engine takes each level's height above the base, so the heights accumulate.
         val levelHeights = storeyHeightsM.runningReduce { acc, h -> acc + h }
         val height = levelHeights.last()
@@ -55,6 +61,9 @@ object SeismicSheetFixtures {
         return SeismicSheetData(
             code = DesignCode.ECP,
             codeLabel = "ECP 201-2012",
+            // Taken from the result the engine returned, not from the argument: the sheet cannot name a spectrum
+            // type the numbers were not computed on.
+            spectrumLabel = result.spectrumType?.let { "SPECTRUM ${it.displayName.uppercase(Locale.US)}" } ?: "",
             zoneLabel = "Zone 3 - High  (ag = 0.150g)",
             codeReference = result.codeReference,
             calculationFormula = result.calculationFormula,

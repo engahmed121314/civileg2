@@ -46,7 +46,14 @@ class ECPSeismic(
      * chapters 3, 4, 6 and 7 for columns and beams. false is the conservative default: the reduction applies
      * unless the detailing is confirmed.
      */
-    private val meetsLimitedDuctilityDetailing: Boolean = false
+    private val meetsLimitedDuctilityDetailing: Boolean = false,
+    /**
+     * Which spectrum of ECP 201 Figure 8-2 this run is computed on (Table 8-3 column): Type (1) for every zone of
+     * the Republic, Type (2) for the coastal strip within 40 km of the Mediterranean (8-4-2-1). The engineer states
+     * it for the site; nothing here infers it from a zone or a city. Type (1) is the default, so every result that
+     * existed before this parameter is the same result.
+     */
+    val spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1
 ) : SeismicDesign {
 
     /**
@@ -66,14 +73,24 @@ class ECPSeismic(
             SeismicZone.ZONE_5B to 0.30
         )
 
-        // معاملات التربة — طيف النوع (1) Table 8-3، الصفحة المطبوعة 123 من مسح الكود (قُرئت 2026-12-10).
-        // كل صفوف A إلى D مطابقة لما كان في المذكرة، والفئة E (التربة اللينة) مأخوذة من الصف نفسه على الصفحة.
-        private val SOIL_PARAMS = mapOf(
+        // معاملات التربة — الجدول 8-3، الصفحة المطبوعة 123 من مسح الكود (قُرئت 2026-12-10).
+        // النوع (1): العمود المستخدم لكل مناطق الجمهورية. كل صفوف A إلى D مطابقة لما كان في المذكرة، والفئة E
+        // (التربة اللينة) مأخوذة من الصف نفسه على الصفحة.
+        private val SOIL_PARAMS_TYPE_1 = mapOf(
             SoilType.A to SoilParameters(1.0, 0.05, 0.25, 1.2),
             SoilType.B to SoilParameters(1.35, 0.05, 0.25, 1.2),
             SoilType.C to SoilParameters(1.5, 0.10, 0.25, 1.2),
             SoilType.D to SoilParameters(1.8, 0.10, 0.30, 1.2),
             SoilType.E to SoilParameters(1.6, 0.05, 0.25, 1.2)
+        )
+
+        // النوع (2): الشريط الساحلي على البحر المتوسط حتى 40 كم (بند 8-4-2-1) — نفس الجدول، العمود الثاني.
+        private val SOIL_PARAMS_TYPE_2 = mapOf(
+            SoilType.A to SoilParameters(1.0, 0.15, 0.40, 2.0),
+            SoilType.B to SoilParameters(1.2, 0.15, 0.50, 2.0),
+            SoilType.C to SoilParameters(1.15, 0.20, 0.60, 2.0),
+            SoilType.D to SoilParameters(1.35, 0.20, 0.80, 2.0),
+            SoilType.E to SoilParameters(1.4, 0.15, 0.50, 2.0)
         )
 
         /** حد الإزاحة الكلية المسموح = H/500 (الطرف المحافظ من H/500→H/600) — المذكرة */
@@ -84,8 +101,12 @@ class ECPSeismic(
      * missing key is a programming error in this file, not a statement about the code: it throws an
      * [IllegalStateException] and names the class, instead of telling the engineer the code has no such class.
      */
+    /** The Table 8-3 column the chosen spectrum type selects. */
+    private fun soilTable(): Map<SoilType, SoilParameters> =
+        if (spectrumType == SeismicSpectrumType.TYPE_2) SOIL_PARAMS_TYPE_2 else SOIL_PARAMS_TYPE_1
+
     private fun soilParams(soilType: SoilType): SoilParameters =
-        SOIL_PARAMS[soilType] ?: error("no ECP 201 Table 8-3 row is held for subsoil class $soilType")
+        soilTable()[soilType] ?: error("no ECP 201 Table 8-3 row is held for subsoil class $soilType")
 
     /**
      * حساب القص القاعدي (Base Shear) وفقاً لطيف الاستجابة التصميمي Sd(T)
@@ -186,7 +207,8 @@ class ECPSeismic(
             maxStoryDrift = 0.0,
             allowableDrift = 0.0,
             driftRatio = 0.0,
-            driftIsSafe = true
+            driftIsSafe = true,
+            spectrumType = spectrumType
         )
     }
 
@@ -304,5 +326,5 @@ class ECPSeismic(
 
     override fun getZoneFactors(): Map<SeismicZone, Double> = ZONE_FACTORS
 
-    override fun getSoilFactors(): Map<SoilType, Double> = SOIL_PARAMS.mapValues { it.value.s }
+    override fun getSoilFactors(): Map<SoilType, Double> = soilTable().mapValues { it.value.s }
 }
