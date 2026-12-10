@@ -61,7 +61,7 @@ class ACIFooting : FootingDesign {
         // assumes the moment came from the same case with the same dead-to-live mix, which is an averaged factor
         // wearing another hat. Refused rather than assumed; a page that needs service moments asks for them.
         require(momentX == 0.0 && momentY == 0.0) {
-            "Moments are not supported together with an entered service load: the service and factored moment components are not available, and dividing by a load factor is not a grounded conversion."
+            "Moments are not supported: the engine holds one moment and the input does not say which load case it came from, so its service component is not available, and dividing it by a load factor is not a grounded conversion."
         }
         val Mx_service = momentX
         val My_service = momentY

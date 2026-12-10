@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.ecp
 import com.civileg.app.domain.calculations.base.BoundaryConstraints
 import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -17,23 +18,25 @@ class ECPFootingFoundationFixesTest {
             axial / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
         )
 
+    // A moment is refused, not scaled. The engine holds one moment and the input does not say which load case it came
+    // from, so its service component is not available: scaling it by the axial's service-to-factored ratio assumes both
+    // loads came from the same mix, which is an averaged factor wearing another hat. The biaxial hand check this case
+    // used to assert (Mx = My = 150, p = 1500/factor, e = (150/factor)/p, q = qAvg(1 + 6e/B + 6e/L)) becomes assertable
+    // again when the page takes a service moment as its own input; until then the design has no service moment to size on.
     @Test
-    fun biaxialMomentAddsBothEccentricities() {
-        val r = design(mx = 150.0, my = 150.0)
-        val factor = LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
-        val p = 1500.0 / factor
-        val e = 150.0 / factor / p
-        val b = r.requiredWidth / 1000.0
-        val l = r.requiredLength / 1000.0
-        val qAvg = p / (b * l)
-        val expected = qAvg * (1 + 6 * e / b + 6 * e / l)
-        assertEquals(expected, r.maxSoilPressure, 0.5)
+    fun aMomentWithNoServiceMomentIsRefusedRatherThanScaled() {
+        val e = assertThrows(IllegalArgumentException::class.java) { design(mx = 150.0, my = 150.0) }
+        assertTrue("the refusal names the moment: ${e.message}", e.message!!.contains("Moments are not supported"))
+        assertTrue("and the ungrounded division: ${e.message}", e.message!!.contains("not a grounded conversion"))
     }
 
     @Test
-    fun footingGrowsUntilEdgePressureWithinAllowable() {
-        val r = design(mx = 200.0, my = 200.0)
-        assertTrue("edge pressure ${r.maxSoilPressure} must not exceed 200 kPa", r.maxSoilPressure <= 200.0 + 1e-6)
+    fun theFootingDoesNotGrowForAMomentItCannotSizeFor() {
+        // This case used to assert that the footing grew until the biaxial edge pressure was within the allowable. With the
+        // moment refused there is no biaxial case, and what must be true instead is that the design refuses rather than
+        // returning a uniform-pressure footing that silently ignores the moment.
+        val e = assertThrows(IllegalArgumentException::class.java) { design(mx = 200.0, my = 200.0) }
+        assertTrue("a moment is not dropped silently: ${e.message}", e.message!!.contains("Moments are not supported"))
     }
 
     @Test
