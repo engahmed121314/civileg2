@@ -1363,7 +1363,7 @@ class SBCSteelDesignEngine {
         // 1. SBC 301-CR-18 §2.3.2 معادلة (2-1) بند 2*: 1.4D + 1.7L (+ 0.5 Lr أو R)
         val gravity = CodeProvisions.forCode(DesignCode.SBC)
         combinations.add(SBCLoadCombination(
-            name = "SBC 301-CR-18 §2.3.2 (2-1) بند 2*: 1.4D + 1.7L",
+            name = "SBC 301 §2.3.2 (2-1) بند 2*: 1.4D + 1.7L",
             factorD = gravity.loadFactorDead, factorL = gravity.loadFactorLive, factorW = 0.0, factorE = 0.0,
             Pu = gravity.loadFactorDead * deadLoad + gravity.loadFactorLive * liveLoad,
             Mu = 0.0 // تُحسب من التوزيع الفعلي
