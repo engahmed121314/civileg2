@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -175,7 +176,7 @@ fun TakeoffSheetContent(
                         val clean = normalizeNumericInput(raw)
                         if (clean.isBlank()) typedCells.remove("${row.id}:${field.name}")
                         else typedCells["${row.id}:${field.name}"] = clean
-                        grid = grid.update(row.id, field, clean.toDoubleOrNull())
+                        grid = grid.update(row.id, field, clean.parseUserDouble())
                     },
                     onBlur = { field -> typedCells.remove("${row.id}:${field.name}") },
                     onItemNo = { grid = grid.setItemNo(row.id, it) },

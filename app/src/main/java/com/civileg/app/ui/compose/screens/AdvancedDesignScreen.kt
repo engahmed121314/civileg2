@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
+import com.civileg.app.domain.validation.parseUserInt
 import com.civileg.app.ui.responsive.dimens
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -1487,7 +1489,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.pileContent(
         item {
             StatusBanner(
                 isSafe = result.isSafe,
-                incomplete = form.pH.toDoubleOrNull()?.let { it > 0.0 } == true
+                incomplete = form.pH.parseUserDouble()?.let { it > 0.0 } == true
             )
         }
         item {
@@ -2239,7 +2241,7 @@ internal fun String.num(name: String): Double {
     val n = normalizeNumericText(this)
     // Kotlin/Java also accept "2.5f", "1d", "1e5" and hex floats; none of those are valid entries here.
     if (!Regex("[+-]?(\\d+(\\.\\d*)?|\\.\\d+)").matches(n)) throw IllegalArgumentException("Invalid number for $name")
-    val v = n.toDoubleOrNull()
+    val v = n.parseUserDouble()
         ?: throw IllegalArgumentException("Invalid number for $name")
     // "NaN" and "Infinity" parse as doubles but are never valid inputs.
     if (!v.isFinite()) throw IllegalArgumentException("Invalid number for $name")
@@ -2247,12 +2249,12 @@ internal fun String.num(name: String): Double {
 }
 
 internal fun String.int(name: String): Int =
-    normalizeNumericText(this).toIntOrNull() ?: throw IllegalArgumentException("Invalid integer for $name")
+    normalizeNumericText(this).parseUserInt() ?: throw IllegalArgumentException("Invalid integer for $name")
 
 internal fun String.intOrNull(name: String): Int? {
     val text = normalizeNumericText(this)
     if (text.isEmpty()) return null
-    val value = text.toIntOrNull() ?: throw IllegalArgumentException("Invalid integer for $name")
+    val value = text.parseUserInt() ?: throw IllegalArgumentException("Invalid integer for $name")
     // Blank or 0 means "not provided". A negative count is a mistake and must not be ignored silently.
     if (value < 0) throw IllegalArgumentException("$name must not be negative")
     return if (value == 0) null else value

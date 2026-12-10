@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import android.content.Intent
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -1097,8 +1098,8 @@ private fun MemberPropsDialog(
                 fillMaxWidth = false,
                 style = AppButtonStyle.Text,
                 onClick = {
-                    val w = widthMm.toDoubleOrNull() ?: 250.0
-                    val d = depthMm.toDoubleOrNull() ?: 500.0
+                    val w = widthMm.parseUserDouble() ?: 250.0
+                    val d = depthMm.parseUserDouble() ?: 500.0
                     val updated = member.copy(
                         materialType = material,
                         memberType = type,
@@ -1161,15 +1162,15 @@ private fun NodeInspector(
                 Spacer(Modifier.width(6.dp))
                 AppButton(
                     label = t("تطبيق", "Apply"),
-                    enabled = xText.toDoubleOrNull() != null &&
-                        yText.toDoubleOrNull() != null &&
-                        (xText.toDoubleOrNull() != node.x || yText.toDoubleOrNull() != node.y),
+                    enabled = xText.parseUserDouble() != null &&
+                        yText.parseUserDouble() != null &&
+                        (xText.parseUserDouble() != node.x || yText.parseUserDouble() != node.y),
                     style = AppButtonStyle.Text,
                     fillMaxWidth = false,
                     fontSize = 12.sp,
                     onClick = {
-                        val x = xText.toDoubleOrNull() ?: return@AppButton
-                        val y = yText.toDoubleOrNull() ?: return@AppButton
+                        val x = xText.parseUserDouble() ?: return@AppButton
+                        val y = yText.parseUserDouble() ?: return@AppButton
                         onUpdate(x, y)
                     }
                 )
@@ -1378,11 +1379,11 @@ private fun MemberPropertiesDialog(
     var steelExpanded by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
 
-    val widthValue = width.toDoubleOrNull()
-    val depthValue = depth.toDoubleOrNull()
-    val fcuValue = fcu.toDoubleOrNull()
-    val fyValue = fy.toDoubleOrNull()
-    val coverValue = cover.toDoubleOrNull()
+    val widthValue = width.parseUserDouble()
+    val depthValue = depth.parseUserDouble()
+    val fcuValue = fcu.parseUserDouble()
+    val fyValue = fy.parseUserDouble()
+    val coverValue = cover.parseUserDouble()
     val concreteValid = widthValue != null && widthValue > 0.0 &&
         depthValue != null && depthValue > 0.0 &&
         fcuValue != null && fcuValue > 0.0 &&
@@ -1765,9 +1766,9 @@ private fun NodalLoadDialog(
                 style = AppButtonStyle.Text,
                 onClick = {
                     onConfirm(
-                        fx.toDoubleOrNull() ?: 0.0,
-                        fy.toDoubleOrNull() ?: 0.0,
-                        mz.toDoubleOrNull() ?: 0.0,
+                        fx.parseUserDouble() ?: 0.0,
+                        fy.parseUserDouble() ?: 0.0,
+                        mz.parseUserDouble() ?: 0.0,
                         loadCase.ifBlank { "DL" }
                     )
                 }
@@ -1861,8 +1862,8 @@ private fun MemberLoadDialog(
                 onClick = {
                     onConfirm(
                         loadType,
-                        value.toDoubleOrNull() ?: 0.0,
-                        position.toDoubleOrNull() ?: 0.0,
+                        value.parseUserDouble() ?: 0.0,
+                        position.parseUserDouble() ?: 0.0,
                         loadCase.ifBlank { "DL" }
                     )
                 }
@@ -1973,8 +1974,8 @@ private fun SlabDialog(
                 style = AppButtonStyle.Text,
                 onClick = {
                     onConfirm(
-                        thickness.toDoubleOrNull() ?: 200.0,
-                        load.toDoubleOrNull() ?: 10.0,
+                        thickness.parseUserDouble() ?: 200.0,
+                        load.parseUserDouble() ?: 10.0,
                         loadCase.ifBlank { "DL" },
                         distribution
                     )
@@ -2038,8 +2039,8 @@ private fun EditSlabDialog(
                 onClick = {
                     onSave(
                         panel.copy(
-                            thicknessMm = thickness.toDoubleOrNull() ?: panel.thicknessMm,
-                            loadKNm2 = load.toDoubleOrNull() ?: panel.loadKNm2,
+                            thicknessMm = thickness.parseUserDouble() ?: panel.thicknessMm,
+                            loadKNm2 = load.parseUserDouble() ?: panel.loadKNm2,
                             loadCase = loadCase.ifBlank { panel.loadCase },
                             distribution = distribution
                         )

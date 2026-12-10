@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -175,7 +176,7 @@ private fun GridEditor(grid: GridSpec, onChange: (GridSpec) -> Unit) {
 private fun parseSpans(s: String): List<Double>? {
     val parts = s.split(',').map { it.trim() }.filter { it.isNotEmpty() }
     if (parts.isEmpty()) return null
-    val v = parts.map { it.toDoubleOrNull() ?: return null }
+    val v = parts.map { it.parseUserDouble() ?: return null }
     return if (v.all { it > 0.0 }) v else null
 }
 
@@ -216,12 +217,12 @@ private fun TypeEditor(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick = {
-                val v = listOf(b, d, pu, fcu, fy).map { it.toDoubleOrNull() }
+                val v = listOf(b, d, pu, fcu, fy).map { it.parseUserDouble() }
                 if (v.any { it == null || it <= 0.0 }) err = errColumn
                 else { err = null; onAddColumn(ColumnTypeDef(nextColumnId, nextColumnId, v[0]!!, v[1]!!, v[2]!!, v[3]!!, v[4]!!, code)) }
             }) { Text(stringResource(R.string.plan2d_add_column_type)) }
             OutlinedButton(onClick = {
-                val v = listOf(b, d, pu, ps, soil, fcu, fy).map { it.toDoubleOrNull() }
+                val v = listOf(b, d, pu, ps, soil, fcu, fy).map { it.parseUserDouble() }
                 if (v.any { it == null || it <= 0.0 }) err = errFooting
                 else { err = null; onAddFooting(FootingTypeDef(nextFootingId, nextFootingId, v[2]!!, v[3]!!, v[4]!!, v[0]!!, v[1]!!, v[5]!!, v[6]!!, code)) }
             }) { Text(stringResource(R.string.plan2d_add_footing_type)) }
