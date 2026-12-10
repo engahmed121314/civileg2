@@ -23,10 +23,13 @@ internal val noteRules: List<NoteRule> = listOf(
     NoteRule(Regex("""^Long column \(λ=([\d.]+) > ([\d.]+)\) — moment magnification required per ECP 203 §4-2-3$"""), R.string.note_col_long),
     NoteRule(Regex("""^ECP 203 §4-2-5: Column Shear Design$"""), R.string.note_col_shear_title),
     NoteRule(Regex("""^Vc = 0\.24√fcu·b·d / γc = ([\d.]+) kN {1,2}\(design capacity, γc=([\d.]+)\)$"""), R.string.note_col_vc),
-    NoteRule(Regex("""^Vu \(([\d.]+) kN\) > Vc → Stirrups required$"""), R.string.note_col_stirrups_required),
+    // SBC 304 and ACI 318 write "> φVc" (SBCColumn.kt:207, ACIColumn.kt:673); the rule asked for "> Vc", so neither
+    // engine's line ever reached its Arabic string. The φ is optional so an ECP line written without it still matches,
+    // and the rest of the sentence stays exact, which is what keeps this from becoming a catch-all.
+    NoteRule(Regex("""^Vu \(([\d.]+) kN\) > (?:φ)?Vc → Stirrups required$"""), R.string.note_col_stirrups_required),
     NoteRule(Regex("""^Asv/s = ([\d.]+) mm²/mm$"""), R.string.note_col_asv_s),
     NoteRule(Regex("""^(\d+)mm ties @ (\d+)mm c/c$"""), R.string.note_col_ties),
-    NoteRule(Regex("""^Vu \(([\d.]+) kN\) ≤ Vc → Concrete alone sufficient$"""), R.string.note_col_concrete_alone),
+    NoteRule(Regex("""^Vu \(([\d.]+) kN\) ≤ (?:φ)?Vc → Concrete alone sufficient$"""), R.string.note_col_concrete_alone),
     NoteRule(Regex("""^Minimum reinforcement applied$"""), R.string.note_min_reinf_applied),
     NoteRule(Regex("""^WARNING: Reinforcement exceeds maximum limit! Consider increasing section size\.$"""), R.string.note_reinf_exceeds_max),
     NoteRule(Regex("""^ECP 203-2025 4-2-1-3 \(ج\), Eq 4-12-a \(valid for e <= max\(0\.05t, 20 mm\)\)$"""), R.string.note_col_axial_ref),
