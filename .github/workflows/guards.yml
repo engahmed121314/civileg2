@@ -56,3 +56,9 @@ jobs:
 
       - name: Run leading-operator guard (no Kotlin line may begin with an operator)
         run: python tools/guards/leading_operator_continuations.py
+
+      - name: Run verdict-placement guard (a verdict string is never behind a disclosure)
+        run: python tools/guards/no_verdict_behind_disclosure.py
+
+      - name: Run the verdict-placement guard's own test
+        run: python tools/guards/test_no_verdict_behind_disclosure_case.py
