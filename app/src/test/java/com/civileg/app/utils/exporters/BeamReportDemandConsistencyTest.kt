@@ -28,8 +28,10 @@ import java.util.Locale
  * It is deliberately not a test of the builder against a fixture: a fixture types its numbers by hand and can invent
  * a defect as easily as hide one.
  *
- * What it can and cannot prove: the number it checks against is the engine's own output, so it catches anything that
- * goes wrong between the engine and the sheet, and it cannot catch the engine computing the wrong demand. A value
+ * What it can and cannot prove: this is an export fidelity guard. Both sides of every comparison come from the engine,
+ * so it catches anything that goes wrong between the engine and the sheet - a demand read from the wrong field, a
+ * stale row, a check table built from a different object - and it cannot catch the engine computing the wrong demand,
+ * because the number it checks against is the engine's own output. A value
  * pinned to a hand calculation is a different test.
  */
 @RunWith(RobolectricTestRunner::class)
