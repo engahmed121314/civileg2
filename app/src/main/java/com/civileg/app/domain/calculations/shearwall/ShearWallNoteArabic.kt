@@ -258,6 +258,35 @@ object ShearWallNoteArabic {
         },
         rule("""^Axial Pu <= phi Pn,max \((ACI 318-14 via SBC 304|SBC) 22\.4\.2\.1\)$""") {
             "المحوري: Pu ≤ phi Pn,max (${it.groupValues[1]} بند 22.4.2.1)"
+        },
+
+        // ── the vertical-steel demand search (6-5-2-1-1 (أ)) ─────────────────────────────
+        rule("""^Vertical steel basis \(6-5-2-1-1 \(a\)\): the wall section is designed as a column section under """ +
+            """bending moment accompanied by axial compression, and the distributed vertical bars are sized from the """ +
+            """entered moment by the strain-compatibility section design this page applies\.$""") {
+            "أساس التسليح الرأسي (6-5-2-1-1 (أ)): يُصمم قطاع الحائط كقطاع عمود معرض لعزوم انحناء مصحوبة بقوى " +
+                "ضغط محورية، ويُحدد التسليح الرأسي الموزع من العزم المُدخل بطريقة تصميم القطاع بالانفعالات التي " +
+                "تطبقها هذه الصفحة."
+        },
+        rule("""^Vertical steel search: the least layout covering Mu = (\S+) kN\.m, widest spacing and smallest bar """ +
+            """first, over Φ(\d+) to Φ(\d+) mm at (\S+) mm spacing steps from (\S+) mm down to (\S+) mm; """ +
+            """(\d+)Φ(\d+) @ (\d+) mm gives Mn = (\S+) kN\.m\. The searched range and the order are this app's choice """ +
+            """\(no clause read here sets a maximum distributed bar diameter\), and the flexure row above is """ +
+            """this layout's own capacity rather than a second opinion\.$""") {
+            val g = it.groupValues
+            "بحث التسليح الرأسي: أقل توزيع يغطي Mu = ${g[1]} ك.ن.م، بالأولوية للتباعد الأوسع ثم أقل قطر، " +
+                "على الأقطار Φ${g[2]} إلى Φ${g[3]} مم بخطوات تباعد ${g[4]} مم من ${g[5]} مم حتى ${g[6]} مم؛ " +
+                "${g[7]}Φ${g[8]} @ ${g[9]} مم يعطي Mn = ${g[10]} ك.ن.م. المدى المبحوث وترتيبه اختيار هذا التطبيق " +
+                "(ولا يضع أي بند مقروء هنا حداً أقصى لقطر التسليح الموزع)، وسطر الانحناء أعلاه هو مقاومة هذا " +
+                "التوزيع نفسه وليس رأياً ثانياً."
+        },
+        rule("""^Vertical steel search: no layout in the searched range covers Mu = (\S+) kN\.m\. The largest this """ +
+            """page can place, (\d+)Φ(\d+) @ (\d+) mm, gives Mn = (\S+) kN\.m; the section or the load has to change, """ +
+            """or the vertical steel has to be given outside this page\.$""") {
+            val g = it.groupValues
+            "بحث التسليح الرأسي: لا يوجد توزيع في المدى المبحوث يغطي Mu = ${g[1]} ك.ن.م. أكبر توزيع تستطيع " +
+                "هذه الصفحة وضعه، ${g[2]}Φ${g[3]} @ ${g[4]} مم، يعطي Mn = ${g[5]} ك.ن.م؛ يجب تغيير القطاع أو " +
+                "الحمل، أو إعطاء التسليح الرأسي خارج هذه الصفحة."
         }
     )
 
