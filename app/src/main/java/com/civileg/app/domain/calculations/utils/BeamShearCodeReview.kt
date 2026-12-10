@@ -7,20 +7,42 @@ import java.io.Serializable
 /** Numeric vertical-link checks for the stated editions. Failure requires redesign, never input clamping.
  *
  * Every row this review returns is a comparison the code prints and the review computed: value, limit, unit and
- * the clause it came from. A verdict is therefore reachable - [Review.codeAcceptanceComplete] is true when all of
- * them pass - instead of being held down by a list of sentences about what the page does not do, which is not a
- * check and cannot be closed by anything the user enters.
+ * the clause it came from. [Review.codeAcceptanceComplete] needs both halves: every numeric row passed AND every
+ * caveat the case left open was answered.
+ *
+ * The caveats are the assumptions a check rests on - a cube-to-cylinder conversion, an undeclared link steel, a
+ * gravity case nobody confirmed, detailing that needs the real drawing. Each one is listed only while its own
+ * [CaseDeclarations] flag is false, so it is a question the case can answer, not a sentence that is always there.
+ * A review that dropped them entirely would clear a verdict while the concrete strength was never confirmed as
+ * project data, which is a silence, not a pass.
  */
 object BeamShearCodeReview {
     data class Check(val name: String,val value: Double,val limit: Double,val unit: String,
         val passed: Boolean,val clause: String,val redesign: String): Serializable
-    data class Review(val basis: String,val capacityKn: Double,val checks: List<Check>): Serializable {
+    data class Review(val basis: String,val capacityKn: Double,val checks: List<Check>,
+        val unresolved: List<String>): Serializable {
         val numericChecksPass: Boolean get()=checks.all { it.passed }
-        val codeAcceptanceComplete: Boolean get()=numericChecksPass
+        val codeAcceptanceComplete: Boolean get()=numericChecksPass && unresolved.isEmpty()
     }
+
+    /**
+     * What the case declared beyond its numbers. Each flag answers one caveat, and each false flag keeps its
+     * caveat on the review, so the default is the same conservative review this engine has always returned.
+     */
+    data class CaseDeclarations(
+        /** The strength entered IS the project's cylinder strength, not a cube value converted by 0.8. */
+        val cylinderStrengthFromProjectData: Boolean = false,
+        /** The links are high-grade deformed steel, so the plain-steel minimum ratio 0.0015 is not the basis. */
+        val linkSteelIsHighGradeDeformed: Boolean = false,
+        /** The case confirms an ordinary nonprestressed gravity beam, with no torsion or seismic requirement. */
+        val gravityNoTorsionNoSeismic: Boolean = false,
+        /** Effective depth, link anchorage/closure, leg arrangement and critical section come from case data. */
+        val detailingFromCaseData: Boolean = false
+    )
+
     fun review(code: DesignCode,fcu: Double,fy: Double,width: Double,depth: Double,
         effectiveDepth: Double,demandKn: Double,diameterMm: Double,legs: Int,spacingMm: Double,
-        bentShearKn: Double = 0.0): Review {
+        bentShearKn: Double = 0.0,declared: CaseDeclarations = CaseDeclarations()): Review {
         require(listOf(fcu,fy,width,depth,effectiveDepth,diameterMm,spacingMm).all { it.isFinite() && it>0 })
         require(demandKn.isFinite() && demandKn>=0 && legs>=2 && effectiveDepth<depth)
         require(bentShearKn.isFinite() && bentShearKn>=0)
@@ -43,14 +65,18 @@ object BeamShearCodeReview {
             val vmax=minOf(0.7*sqrt(fcu/1.5),4.4)*width*effectiveDepth/1000
             capacity=minOf(vc+vs,vmax)
             maximum("Maximum section shear",demandKn,vmax,"kN","4-27","Increase web width/effective depth or concrete strength; closer links alone cannot fix this limit")
-            minimum("Web steel per unit length",avPerMm,maxOf(0.4/minOf(fy,420.0),0.0015)*width,"mm2/mm","4-40","Increase link area/legs or reduce spacing")
+            // 0.0015 is the plain-steel floor. It is the conservative basis only while the link steel type is
+            // undeclared; once the case says the links are high-grade deformed, the code's relaxation applies.
+            val plainSteelFloor=if(declared.linkSteelIsHighGradeDeformed)0.0 else 0.0015
+            minimum("Web steel per unit length",avPerMm,maxOf(0.4/minOf(fy,420.0),plainSteelFloor)*width,"mm2/mm","4-40","Increase link area/legs or reduce spacing")
             minimum("Link diameter",diameterMm,8.0,"mm","4-2-2-6(a)","Adopt links at least8mm in diameter")
             minimum("Number of link legs",legs.toDouble(),if(width>=400 || width>depth)4.0 else 2.0,"legs","4-2-2-6(b)","Provide at least4legs and verify transverse leg spacing at most250mm")
             maximum("Vertical-link longitudinal spacing",spacingMm,200.0,"mm","4-2-2-6(f)","Reduce longitudinal link spacing to at most200mm")
         } else {
-            // Current app input is cube strength. Conversion is explicitly
-            // listed as an unresolved material-basis fact, never code approval.
-            val fc=0.8*fcu
+            // The app's input is cube strength unless the case declared the entered value as the project's own
+            // cylinder strength. The conversion is an assumption, so it is listed as an unresolved material-basis
+            // fact while it is applied, and it is not applied when the case answered the question.
+            val fc=if(declared.cylinderStrengthFromProjectData)fcu else 0.8*fcu
             val vc=0.17*sqrt(fc)*width*effectiveDepth/1000
             val vs=avPerMm*minOf(fy,420.0)*effectiveDepth/1000
             val vmax=0.75*(vc+0.66*sqrt(fc)*width*effectiveDepth/1000)
@@ -62,6 +88,14 @@ object BeamShearCodeReview {
             if(demandKn>0.5*0.75*vc) minimum("Web steel per unit length",avPerMm,maxOf(0.062*sqrt(fc),0.35)*width/minOf(fy,420.0),"mm2/mm","Table9.6.3.3","Increase link area/legs or reduce spacing")
         }
         maximum("Adopted-link shear resistance",linkDemandKn,capacity,"kN",if(code==DesignCode.ECP)"4-30/4-34" else "22.5.10.5.3","Increase links or section within maximum-shear limit, then recalculate")
-        return Review(basis,capacity,checks.toList())
+        // Each sentence names an assumption this review made, and it is listed only while the case has not answered
+        // it. The wording is the wording the notes map to Arabic (BeamNoteArabic), so it is not reworded here.
+        val unresolved=buildList {
+            if(code!=DesignCode.ECP && !declared.cylinderStrengthFromProjectData) add("Explicit cylinder concrete strength required; existing0.8cube conversion is not verified project material data")
+            if(code==DesignCode.ECP && !declared.linkSteelIsHighGradeDeformed) add("Link steel type not entered; minimum ratio conservatively uses plain-steel floor0.0015, not high-grade deformed-steel relaxation")
+            if(!declared.gravityNoTorsionNoSeismic) add("Confirm ordinary nonprestressed gravity beam applicability, no torsion/seismic design requirement")
+            if(!declared.detailingFromCaseData) add("Actual effective depth, link anchorage/closure, transverse leg arrangement and critical-section/load position require case data")
+        }
+        return Review(basis,capacity,checks.toList(),unresolved)
     }
 }

@@ -2038,7 +2038,9 @@ class CalculatorEngine @Inject constructor(
         // The combination the beam is designed for. It defaults to gravity because every existing caller
         // designs gravity, and it is threaded to the engine instead of being assumed inside it: a seismic
         // combination reaches the 18.6.4.4 hoop requirements, and the result says which one was applied.
-        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE
+        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
+        /** What the case declared beyond its numbers; each false flag keeps its caveat on the verdict. */
+        declarations: BeamShearCodeReview.CaseDeclarations = BeamShearCodeReview.CaseDeclarations()
     ): BeamResult {
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -2267,7 +2269,7 @@ class CalculatorEngine @Inject constructor(
 
         val linkCapacity = shearPhi * (vcWithLinks + vsKn)
         val codeMaximum = if(shearRes.utilizationRatio>0 && vu>0) vu/shearRes.utilizationRatio else Double.POSITIVE_INFINITY
-        val shearReview=BeamShearCodeReview.review(code,fcu,fy,width,height,effectiveDepth,vu,stirrupDia,shearRes.numLegs,stirrupSpacing,bentCapacityKn)
+        val shearReview=BeamShearCodeReview.review(code,fcu,fy,width,height,effectiveDepth,vu,stirrupDia,shearRes.numLegs,stirrupSpacing,bentCapacityKn,declarations)
         // The bent bars are capacity on top of the links, and the section ceiling still governs the total.
         val totalShearCapacity = minOf(minOf(linkCapacity,codeMaximum,shearReview.capacityKn) + bentCapacityKn, codeMaximum)
         val shearSafe = shearRes.isSafe && shearReview.numericChecksPass && vu <= totalShearCapacity + 1e-6
@@ -2386,7 +2388,8 @@ class CalculatorEngine @Inject constructor(
 
         val warnings = (topRes.warnings + bottomRes.warnings + shearRes.warnings + defCheck.warnings +
             listOfNotNull(defCheck.message.takeIf { it.isNotBlank() }) +
-            shearReview.checks.filterNot { it.passed }.map { "${it.name}: ${it.value} ${it.unit}; limit ${it.limit}. ${it.redesign} [${it.clause}]" }).distinct()
+            shearReview.checks.filterNot { it.passed }.map { "${it.name}: ${it.value} ${it.unit}; limit ${it.limit}. ${it.redesign} [${it.clause}]" } +
+            shearReview.unresolved.map { "PRELIMINARY: $it" }).distinct()
         val codeNotes = (topRes.codeNotes + bottomRes.codeNotes + shearRes.codeNotes).distinct()
         val ref = when (code) {   // edition text follows the selected code (DesignCode.version), not a hardcoded year
             DesignCode.ECP -> "${code.version} §4"
@@ -2456,9 +2459,10 @@ class CalculatorEngine @Inject constructor(
         // The combination the design used is part of the result: a page that designs one combination and
         // prints a verdict has to say which combination the verdict belongs to.
         //
-        // Code acceptance is the shear review's own verdict, not a constant: every numeric row the review
-        // prints was computed against its clause, so "all of them passed" is a state this design can reach.
-        // It was pinned to false, which made the report's PRELIMINARY band a verdict nothing could ever clear.
+        // Code acceptance is the shear review's own verdict: every numeric row it prints passed against its clause
+        // AND every caveat the case left open was answered. It was pinned to false, which made the report's
+        // PRELIMINARY band a verdict nothing could clear; it is not a constant any more, and it is not the numeric
+        // rows alone either - a verdict that cleared over an unconfirmed concrete strength would be a silence.
 
         return BeamResult(
             width = width, depth = height, mu = mu, vu = vu,
