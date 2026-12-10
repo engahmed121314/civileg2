@@ -2159,7 +2159,10 @@ class CalculatorEngine @Inject constructor(
         // The combination the beam is designed for. It defaults to gravity because every existing caller
         // designs gravity, and it is threaded to the engine instead of being assumed inside it: a seismic
         // combination reaches the 18.6.4.4 hoop requirements, and the result says which one was applied.
-        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE
+        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
+        // Clear cover to the stirrup, mm. Null keeps the code's own value (ECP 40, ACI 40, SBC 50), so every
+        // caller that does not pass it gets exactly the number it got before.
+        coverMm: Double? = null
     ): BeamResult {
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -2172,7 +2175,7 @@ class CalculatorEngine @Inject constructor(
         val domainCode = code
         val beamEngine = CalculationFactory.getBeamDesign(domainCode)
 
-        val selfWeight = if (autoIncludeSelfWeight) 25.0 * (width / 1000.0) * (height / 1000.0) else 0.0
+        val selfWeight = if (autoIncludeSelfWeight) beamSelfWeightKnPerM(width, height) else 0.0
         val wDl = deadLoad + selfWeight
         val wLl = liveLoad
         // The gravity pair comes from CodeProvisions and nowhere else. SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b is
@@ -2233,12 +2236,7 @@ class CalculatorEngine @Inject constructor(
         }
         val mu = maxOf(topMoment, bottomMoment)
 
-        val cover = when (code) {
-            DesignCode.ECP -> 40.0
-            DesignCode.ACI -> 40.0
-            DesignCode.SBC -> 50.0
-            else -> 40.0
-        }
+        val cover = coverMm ?: defaultBeamCoverMm(code)
 
         // ── Effective depth: cover + stirrup + half the main bar ──
         var stirrupDiameter = 8.0

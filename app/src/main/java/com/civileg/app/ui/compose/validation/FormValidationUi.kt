@@ -32,6 +32,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.civileg.app.R
 import com.civileg.app.domain.validation.FieldIssue
+import com.civileg.app.domain.validation.FieldKind
+import com.civileg.app.domain.validation.FieldSpec
+import com.civileg.app.domain.validation.FormValidator
 import com.civileg.app.domain.validation.IssueCode
 import com.civileg.app.domain.validation.ValidationResult
 import com.civileg.app.ui.components.AppText
@@ -73,6 +76,14 @@ class FormValidationState {
     /** The user edited [id]: its stale error goes away. */
     fun clear(id: String) {
         if (_issues.remove(id) != null) errorCount = _issues.size
+    }
+
+    /** Put one field's issue in place, or clear that field when [issue] is null. The others are untouched. */
+    fun setIssue(id: String, issue: FieldIssue?) {
+        if (issue == null) clear(id) else {
+            _issues[id] = issue
+            errorCount = _issues.size
+        }
     }
 
     fun clearAll(ids: Collection<String>) = ids.forEach { clear(it) }
@@ -156,7 +167,11 @@ fun ValidatedNumberField(
     label: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    crossMessages: Map<String, String> = emptyMap()
+    crossMessages: Map<String, String> = emptyMap(),
+    suffix: String? = null,
+    /** Shown under the field while it holds no error, such as the code's own value for an optional field. */
+    hint: String? = null,
+    onCompleted: (() -> Unit)? = null
 ) {
     val issue = form.issues[id]
     val reason = issue?.reasonText(crossMessages)
@@ -168,8 +183,29 @@ fun ValidatedNumberField(
             .validated(form, id)
             .semantics { if (reason != null) error(reason) },
         isError = issue != null,
-        supportingText = reason
+        supportingText = reason ?: hint,
+        suffix = suffix,
+        onCompleted = onCompleted
     )
+}
+
+/**
+ * Validate one field when the user leaves it, which is the only moment a number is finished.
+ * A blank field is not an error here: the user may simply not have reached it, and the Design
+ * press reports it. Everything else is reported at once, so no error appears mid-keystroke.
+ */
+fun FormValidationState.checkOnComplete(
+    id: String,
+    raw: String,
+    kind: FieldKind,
+    min: Double? = null,
+    max: Double? = null
+) {
+    if (raw.isBlank()) {
+        clear(id)
+        return
+    }
+    setIssue(id, FormValidator.validate(listOf(FieldSpec(id, raw, kind, null, min, max))).issues.firstOrNull())
 }
 
 /** "Fix N field(s) marked in red" line shown above the Solve/Design button after a failed attempt. */
