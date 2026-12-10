@@ -223,7 +223,8 @@ class ECPHordiRibEstimateTest {
         assertFalse(noSupport.serviceabilityAssessed)
         assertFalse(noSupport.engineeringAcceptance)
         assertFalse(noSupport.isSafe)
-        assertTrue(noSupport.warnings.any { it.contains("support condition not specified") })
+        assertTrue("warnings were $${noSupport.warnings}",
+            noSupport.warnings.any { it.contains("support condition not declared") && it.contains("Table 7.3.1.1") })
         // Support selected but loading applicability UNDECLARED: still no check.
         val noLoading = design(moment = 10.0,
             loading = com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.UNDECLARED,

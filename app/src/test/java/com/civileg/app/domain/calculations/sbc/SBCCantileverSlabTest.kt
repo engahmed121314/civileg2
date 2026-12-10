@@ -94,7 +94,9 @@ class SBCCantileverSlabTest {
         assertTrue(r.deflectionCheck!!.message.contains("check required"))
         assertTrue(r.deflectionCheck!!.message.contains("7.3.2"))
         assertFalse(r.deflectionCheck!!.message.contains("NOT ASSESSED"))
-        assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("Deflection") })
+        val en = r.flexureResult.warningsEn.orEmpty()
+        assertTrue("English warnings were $en",
+            en.any { it.contains("7.3.2") && it.contains("24.2") && it.contains("is required") })
     }
 
     @Test

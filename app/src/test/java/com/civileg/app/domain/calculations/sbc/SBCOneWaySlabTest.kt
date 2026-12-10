@@ -71,7 +71,9 @@ class SBCOneWaySlabTest {
     fun thinSlab_isNotAssessedForDeflectionAndNeverAcceptedAsExempt() {
         val r = run(h = 100.0, span = 5.0, dead = 3.0, live = 2.0)
         assertFalse(r.flexureResult.serviceabilityAssessed)
-        assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("Deflection") })
+        val en = r.flexureResult.warningsEn.orEmpty()
+        assertTrue("English warnings were $en",
+            en.any { it.contains("7.3.2") && it.contains("24.2") && it.contains("is required") })
         // The state, not the verdict word: required, under the one-way member clause 7.3.2 and its 24.2.
         assertTrue(r.deflectionCheck!!.message.contains("check required"))
         assertTrue(r.deflectionCheck!!.message.contains("7.3.2"))
