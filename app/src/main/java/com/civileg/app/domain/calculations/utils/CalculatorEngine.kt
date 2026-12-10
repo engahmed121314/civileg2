@@ -156,7 +156,14 @@ class CalculatorEngine @Inject constructor(
         val zones: List<StirrupZone> = emptyList(),
         val condensationZoneLength: Double = 0.0,
         val spacingAtSupport: Double = 0.0,
-        val spacingAtMidspan: Double = 0.0
+        val spacingAtMidspan: Double = 0.0,
+        /**
+         * True when the shear design did not set [spacing]: the demand did not exceed the concrete capacity the code
+         * allows without stirrups, so the spacing shown is the code maximum (or the minimum-detailing spacing) and
+         * not a spacing a stirrup was sized for. False on every stored result written before this field existed, so
+         * an older record prints exactly as it did.
+         */
+        val spacingIsNominal: Boolean = false
     ) : Parcelable {
         val area: Double get() = numLegs * PI * (diameter.toDouble() / 2.0).pow(2.0)
     }
@@ -2433,8 +2440,13 @@ class CalculatorEngine @Inject constructor(
             ),
             stirrups = StirrupReinforcement(
                 diameter = stirrupDia.toInt(), spacing = stirrupSpacing,
-                description = "${shearRes.numLegs}-leg ${stirrupDia.toInt()} mm @ ${stirrupSpacing} mm",
+                // The row a reader sees carries the number and, where the shear design did not set that number, the
+                // words that say so. A governed beam reads exactly as it did.
+                description = "${shearRes.numLegs}-leg ${stirrupDia.toInt()} mm @ ${stirrupSpacing} mm" +
+                    (if (shearRes.spacingIsNominal)
+                        " (nominal minimum detailing: the shear design did not set this spacing)" else ""),
                 numLegs = shearRes.numLegs, weightKg = stirrupWeight,
+                spacingIsNominal = shearRes.spacingIsNominal,
                 // The same three values the takeoff used: the sheet reads them here, so it schedules the count
                 // the card and the BOQ were weighed with.
                 spacingAtSupport = supportSpacingMm, spacingAtMidspan = stirrupSpacing,
