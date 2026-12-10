@@ -128,7 +128,13 @@ fun stackedSummaryStripRows(summary: DrawingResultSummary): Int =
 fun sheetBlockLines(
     summary: DrawingResultSummary?,
     drawingTitle: String,
-    designCode: String
+    designCode: String,
+    /**
+     * The project this sheet names, or null when none was saved. Defaulted so the callers that assert the block's
+     * numbers do not have to name a project; the drawing passes the saved one. The line is emitted here and only
+     * here, so no drawing can print a project the helper did not produce.
+     */
+    projectName: String? = null
 ): List<Pair<String, Boolean>> {
     val us = java.util.Locale.US
     val lines = mutableListOf<Pair<String, Boolean>>() // text, bold/status row
@@ -145,7 +151,11 @@ fun sheetBlockLines(
         summary.steelLine?.let { lines += it to false }
         summary.steelBasisLines.forEach { lines += it to false }
     }
-    lines += "CivilEG - $drawingTitle" to true
+    // The title stands alone: the application name in front of it named the software in the project's place, and a
+    // reader could not tell the project had never been entered. The project prints on its own line, from the name
+    // the user saved, or not at all.
+    lines += drawingTitle to true
+    if (!projectName.isNullOrBlank()) lines += "PROJECT: $projectName" to false
     if (designCode.isNotBlank()) lines += "CODE: $designCode" to false
     lines += "SCALE: NTS" to false
     return lines

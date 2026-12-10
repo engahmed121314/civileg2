@@ -77,7 +77,9 @@ class SheetSteelRowTest {
     @Test
     fun `no summary still draws a block`() {
         val block = sheetBlockLines(null, "Beam Detail", "")
-        assertEquals(listOf("CivilEG - Beam Detail" to true, "SCALE: NTS" to false), block)
+        // The title stands alone and no project line is printed when none was saved: the application name used to
+        // stand in front of the title, which named the software in the project's place.
+        assertEquals(listOf("Beam Detail" to true, "SCALE: NTS" to false), block)
         assertFalse(block.any { it.first.startsWith("STEEL:") })
     }
 }

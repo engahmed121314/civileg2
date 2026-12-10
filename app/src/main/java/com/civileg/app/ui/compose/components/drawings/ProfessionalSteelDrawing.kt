@@ -373,7 +373,7 @@ fun ProfessionalSteelDrawing(
             cw - cfg.titleBlockWidth - cfg.margin,
             ch - cfg.titleBlockHeight - cfg.margin,
             cfg,
-            "CivilEG", "Steel Detail", "NTS", "ST-001", codeLabel,
+            savedProjectName(), "Steel Detail", "NTS", "ST-001", codeLabel,
             DimWhite, ExtGray
         )
     }
