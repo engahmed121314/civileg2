@@ -104,6 +104,6 @@ class BeamBbsScheduleTest {
         val text = BbsGenerator.BEAM_BBS_ALLOWANCES
         assertTrue(text.contains("ECP 203-2025 4-2-5-4-1 item (c)"))
         assertTrue(text.contains("12 m"))
-        assertTrue(text.contains("no code value"))
+        assertTrue(text.contains("not a code value"))
     }
 }

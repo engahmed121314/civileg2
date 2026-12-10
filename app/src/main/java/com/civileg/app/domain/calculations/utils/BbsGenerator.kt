@@ -814,9 +814,12 @@ object BbsGenerator {
         // 0 = use the cover the wall was designed with (result.coverMm: ECP 50, ACI/SBC 75), so the schedule cannot disagree with the calc.
         coverMmOverride: Double = 0.0
     ): List<BbsEntry> {
-        val coverMm = if (coverMmOverride > 0.0) coverMmOverride else result.coverMm.takeIf { it > 0.0 } ?: 50.0
+        // The caller's own inputs are checked before anything is read off the design result, the order the slab and
+        // flat slab schedules in this file already use: a missing wall length is the input the refusal has to name,
+        // and it must not surface as a property read on a result the caller has not got to yet.
         InputGuard.notBlank("memberMark", mark)
         InputGuard.positive("wallLength", wallLengthM)
+        val coverMm = if (coverMmOverride > 0.0) coverMmOverride else result.coverMm.takeIf { it > 0.0 } ?: 50.0
         InputGuard.positive("wallHeight", result.height)
         InputGuard.positive("stemThickness", result.stemThickness)
         InputGuard.positive("baseWidth", result.baseWidth)

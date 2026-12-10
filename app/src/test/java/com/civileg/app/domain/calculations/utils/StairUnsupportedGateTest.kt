@@ -55,7 +55,9 @@ class StairUnsupportedGateTest {
         try {
             BbsGenerator.generateStairBbs(mark = "ST1", result = unsupported, stairWidthMm = unsupported.stairWidthMm)
             throw AssertionError("expected the stair takeoff to refuse an unusable case")
-        } catch (e: IllegalStateException) {
+        } catch (e: IllegalArgumentException) {
+            // The refusal is the schedule's input guard, which is the type the other two tests of this same refusal
+            // already assert: IllegalArgumentException, as the slab, flat slab, pile and retaining wall refusals are.
             assertTrue(e.message.orEmpty().contains("not an assessed design"))
         }
     }
