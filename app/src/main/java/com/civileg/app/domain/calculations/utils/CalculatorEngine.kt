@@ -262,8 +262,9 @@ class CalculatorEngine @Inject constructor(
         val shearDesign: com.civileg.app.domain.calculations.column.EcpColumnShear.Result? = null,
         /**
          * ECP 203/2025 6-8-1-3 (و) and 6-8-2-2-6 (أ) detailing of the member's ends, or null when it was not computed: a
-         * vertical column, a code other than ECP, or a circular section (the tie rules are written from the smaller side of
-         * a rectangular section). Null means the page prints no detailing numbers; it never means they were checked.
+         * column that is neither inclined nor seismic, a code other than ECP, or a circular section (the tie rules are
+         * written from the smaller side of a rectangular section). Null means the page prints no detailing numbers; it
+         * never means they were checked.
          */
         val detailing: com.civileg.app.domain.calculations.column.InclinedColumnDetailing.Result? = null,
         /**
@@ -1605,11 +1606,18 @@ class CalculatorEngine @Inject constructor(
         } else null
 
         // ── Detailing of the ends: ECP 203/2025 6-8-1-3 (و) and 6-8-2-2-6 (أ) ──
+        // These are seismic end-detailing clauses: the critical length at each end and the tie spacing inside it. They were
+        // computed for an inclined member only, which meant a VERTICAL column in a seismic zone carried no L0, no critical
+        // zone and no tightened tie spacing at its ends, and its tie count came from the general spacing from end to end.
+        // The gate is the seismic flag as well as the inclination: an inclined member keeps exactly the numbers it had, and
+        // a vertical member gains them when the page says the column is seismic. The ductility class is not an input on
+        // this page, so the limited-ductility clause is the one applied, which is the same reading an inclined member
+        // already takes.
         // Ho is taken along the member axis (memberLengthMm), the same assumption the slenderness row and the note print.
         // The smallest longitudinal bar is the engine's chosen bar diameter and the ties are the ties it sized. A circular
         // section is left out for the same reason its shear is: the tie rules are written from the smaller side of a
         // rectangular section.
-        val detailing = if (inclined && domainCode == DesignCode.ECP && !isCircular) {
+        val detailing = if (domainCode == DesignCode.ECP && !isCircular && (inclined || isSeismic)) {
             com.civileg.app.domain.calculations.column.InclinedColumnDetailing.design(
                 clearHeightAlongAxisMm = memberLengthMm,
                 largerSectionMm = kotlin.math.max(width, depth),
@@ -1617,7 +1625,7 @@ class CalculatorEngine @Inject constructor(
                 smallestBarMm = res.barDiameter.toDouble(),
                 tieDiameterMm = (res.tiesDiameter.takeIf { it > 0.0 } ?: 10.0).toDouble(),
                 fyMpa = fy,
-                inclined = true
+                inclined = inclined
             )
         } else null
         // ── Lap splice of the longitudinal bar ──
@@ -1663,7 +1671,16 @@ class CalculatorEngine @Inject constructor(
                 (depth - 2.0 * cover).coerceAtLeast(50.0))
         }
         val tieSpacing = (res.tiesSpacing ?: 200.0).toDouble().coerceIn(75.0, 300.0)
-        val tieCount = (memberLengthMm / tieSpacing).toInt() + 1
+        // Tie count. Where the end detailing exists the ties are not evenly spaced: so inside the critical length at each
+        // end, the wider spacing between them, and the first tie so/2 from the face. The elevation already draws those
+        // stations from InclinedColumnElevation.tieStations, so the quantity and the drawing now come from one function
+        // instead of the drawing taking the end zones and the bill taking a uniform spacing.
+        val tieCount = detailing?.let { d ->
+            com.civileg.app.domain.calculations.column.InclinedColumnElevation.tieStations(
+                clearMm = memberLengthMm, l0 = d.criticalLengthMm, s0 = d.tieSpacingCriticalMm,
+                firstTie = d.firstTieFromFaceMm, sElsewhere = d.tieSpacingElsewhereMm
+            ).size
+        }?.takeIf { it > 0 } ?: ((memberLengthMm / tieSpacing).toInt() + 1)
         val tieWeight = tieCount * tiePerimeterMm *
             (PI / 4.0 * res.tiesDiameter * res.tiesDiameter) * 7850.0 / 1e9
         val mainSteelWeight = res.astProvided * memberLengthMm * 7850.0 / 1e9
@@ -1768,7 +1785,7 @@ class CalculatorEngine @Inject constructor(
             slendernessClass = slendernessClass,
             slendernessEffectiveLengthMm = effectiveLengthMm,
             inclinationDeg = inclinationDeg,
-            axisLengthMm = if (inclined) memberLengthMm else 0.0,
+            axisLengthMm = if (inclined || detailing != null) memberLengthMm else 0.0,
             shearOnAxisKn = if (inclined || horizontalKn > 0.0) abs(shearOnAxisKn) else 0.0,
             horizontalKn = horizontalKn,
             shearDesign = shearDesign,

@@ -2730,7 +2730,7 @@
     <string name="column_detailing_splice_none">Not permitted in an inclined column: full-length bars. The project requirement, with no clause number.</string>
     <string name="column_lap_splice">Lap splice of the longitudinal bar</string>
     <string name="column_lap_splice_value">%1$s mm (%2$s)</string>
-    <string name="column_detailing_note">L0 and the tie spacings are read from the code page: 6-8-1-3 (و) and 6-8-2-2-6 (أ). Ho is the clear height of the column (6-4-5-1); the code defines it between the restraining members of a vertical column and says nothing about an inclined axis, so Ho is taken along the member axis here, %1$s mm, not the vertical clear height.</string>
+    <string name="column_detailing_note">L0 and the tie spacings are read from the code page: 6-8-1-3 (و) and 6-8-2-2-6 (أ). Ho is the clear height of the column (6-4-5-1), taken here along the member axis: %1$s mm. For an inclined member that axis is longer than the vertical clear height; for a vertical one the two are the same.</string>
     <string name="column_not_permitted_tag">Not permitted</string>
     <string name="column_applied_mxmy">Applied Mx / My</string>
     <string name="column_cost_unavailable">Unavailable (no price basis)</string>
