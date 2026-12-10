@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.entities.DesignCode
 
 import com.civileg.app.domain.entities.StirrupZone
@@ -211,7 +212,7 @@ class BbsGeneratorTest {
 
     @Test
     fun `flat slab bbs refuses a missing panel length and returns no rows for a code it does not cover`() {
-        val result = io.mockk.mockk<CalculatorEngine.FlatSlabResult>()
+        val result = io.mockk.mockk<FlatSlabResult>()
         try {
             BbsGenerator.generateFlatSlabBbs("FS1", result, 0.0, 7500.0)
             fail("expected the flat slab takeoff to refuse a missing panel length")
