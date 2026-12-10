@@ -61,7 +61,9 @@ object WaffleBeamDesign {
         val e = spacing - bw
         if (e <= 0.0) return WaffleSlabDesign.refused("rib spacing ${spacing.toInt()} mm must exceed the rib width ${bw.toInt()} mm")
 
-        notes.add("Support case: slab carried on beams (the design reference case 1); designed as a two-way hollow-block slab without blocks. Beam design is not part of this page.")
+        // The support case is a statement about the case this page uses, so the family owns the words and
+        // the page prints them; a change to the support table is read beside this line.
+        notes.add(SupportConditionNote.WAFFLE_ON_BEAMS)
 
         // ── Loads ──
         val sw = 25.0 * (input.toppingThickness + input.ribHeight) / 1000.0

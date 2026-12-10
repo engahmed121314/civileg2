@@ -19,6 +19,15 @@ object SupportConditionNote {
     /** The member whose row is being looked up. */
     enum class Member { SOLID_ONE_WAY, RIBBED_ONE_WAY, TWO_WAY_PANEL }
 
+    /**
+     * The waffle page's support case, in one place. It is not a note about a declared condition - that page
+     * designs every panel as carried on beams on all sides and asks for no condition - so it is a statement
+     * about the case the page uses. It lives here so that a change to the support table is read beside it.
+     */
+    const val WAFFLE_ON_BEAMS =
+        "Support case: slab carried on beams (the design reference case 1); designed as a two-way " +
+            "hollow-block slab without blocks. Beam design is not part of this page."
+
     /** One row of the table: the condition, its span/depth divisor and the clause that carries it. */
     data class Row(val condition: SlabSupportCondition, val divisor: Double?, val table: String, val clause: String)
 
