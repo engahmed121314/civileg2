@@ -122,10 +122,9 @@ internal object SBCTwoWaySlab {
         val deflNote = com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(
             DesignCode.SBC, true,
             "Table 8.3.1.2 needs the beam stiffness ratio alpha_fm and 8.3.2 a calculated deflection; neither is implemented, so serviceability is not assessed",
-            "SBCTwoWaySlab.design")
-        warn(warnings,
-            "الترخيم: جدول 8.3.1.2 يحتاج نسبة جساءة الكمرات alpha_fm، والبند 8.3.2 يحتاج حساب ترخيم؛ لا هذا ولا ذاك منفَّذ، فالخدمة غير محسوبة",
-            deflNote.text)
+            "SBCTwoWaySlab.design",
+            ar = "الترخيم: جدول 8.3.1.2 يحتاج نسبة جساءة الكمرات alpha_fm، والبند 8.3.2 يحتاج حساب ترخيم؛ لا هذا ولا ذاك منفَّذ، فالخدمة غير محسوبة")
+        warn(warnings, deflNote.textAr, deflNote.text)
         notes.add("Spacing at most min(2h, 450) = ${f(maxS, 0)} mm (8.7.2.2). Shear 22.5.6.1 at the face with Vu = wu lx/2. Cover ${f(cover, 0)} mm. f'c = ${f(fc, 1)} MPa as entered")
 
         val asSec = SbcSolidSlab.asMin(fy, h)

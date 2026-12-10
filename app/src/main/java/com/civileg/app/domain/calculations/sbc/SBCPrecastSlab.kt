@@ -75,11 +75,10 @@ internal object SBCPrecastSlab {
         val deflNote = com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(
             DesignCode.SBC, false,
             "Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm for l = ${f(span, 2)} m, provided ${f(h, 0)} mm, so the calculated deflection of 7.3.2 per 24.2 is required and is not implemented here",
-            "SBCPrecastSlab.design")
+            "SBCPrecastSlab.design",
+            ar = "الترخيم: 24.2 غير منفَّذ؛ يُذكر الحد الأدنى للسمك من جدول 7.3.1.1 وليس ترخيمًا")
         val deflection = SBCSlabCommon.deflectionResult(deflNote, h, hMin)
-        warn(warnings,
-            "الترخيم: 24.2 غير منفَّذ؛ يُذكر الحد الأدنى للسمك من جدول 7.3.1.1 وليس ترخيمًا",
-            deflNote.text)
+        warn(warnings, deflNote.textAr, deflNote.text)
         warn(warnings,
             "الرفع والمناولة: الإجهادات عند فك الشدات والنصب (16.2.3 مع معاملات PCI) غير محسوبة؛ بلاطة سابقة الصب قد يحكمها هذا",
             "Lifting and handling: the stresses at stripping and erection (16.2.3, with the PCI Design Handbook dynamic factors) are NOT ASSESSED; a precast plank can be governed by them")

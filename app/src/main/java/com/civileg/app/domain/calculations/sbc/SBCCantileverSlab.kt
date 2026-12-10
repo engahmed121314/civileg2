@@ -65,16 +65,9 @@ internal object SBCCantileverSlab {
         val serviceOk = h >= hMin
         val deflNote = com.civileg.app.domain.calculations.base.DeflectionNote.thickness(
             DesignCode.SBC, false, h, hMin, "Table 7.3.1.1 cantilever l/10 x (0.4 + fy/700)", "SBCCantileverSlab.design")
-        if (!serviceOk) warn(warnings,
-            "الترخيم: h ${f(h, 0)} مم أقل من جدول 7.3.1.1 l/10 × (0.4 + fy/700) = ${f(hMin, 0)} مم، فحساب الترخيم 24.2 مطلوب وغير منفَّذ هنا",
-            deflNote.text)
-        val applicability = com.civileg.app.domain.calculations.base.DeflectionNote.missingInput(
-            DesignCode.SBC, false,
-            "Table 7.3.1.1 applies only to a slab that does not support or attach to partitions or other construction likely to be damaged by large deflections (a balcony facade or finishes are such construction); this page does not ask, so the exemption stays unconfirmed",
-            "SBCCantileverSlab.design")
-        warn(warnings,
-            "جدول 7.3.1.1 ينطبق فقط على بلاطة لا تحمل أو تتصل بإنشاءات يضرها الترخيم الكبير (واجهة البلكونة أو التشطيبات من هذا النوع)؛ الصفحة لا تسأل عن ذلك، فقبول الترخيم يبقى غير مؤكد",
-            applicability.text)
+        if (!serviceOk) warn(warnings, deflNote.textAr, deflNote.text)
+        val applicability = com.civileg.app.domain.calculations.base.DeflectionNote.sbcApplicabilityUnconfirmed("SBCCantileverSlab.design")
+        warn(warnings, applicability.textAr, applicability.text)
         warn(warnings,
             "البحر الخلفي: البلاطة خلف الركيزة يجب أن تُصمَّم للعزم السالب Mu- = ${f(mu, 2)} kN.m/m ولرد فعل الركيزة؛ هذا الفحص ليس جزءًا من هذا الشريط",
             "Back span: the slab behind the support must be designed for the negative moment Mu- = ${f(mu, 2)} kN.m/m and the support reaction; that check is not part of this strip")

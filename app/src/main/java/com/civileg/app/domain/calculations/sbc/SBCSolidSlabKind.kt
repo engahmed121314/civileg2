@@ -71,10 +71,9 @@ internal object SBCSolidSlabKind {
         val deflNote = com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(
             DesignCode.SBC, false,
             "the Table 7.3.1.1 minimum thickness ${f(hMin, 0)} mm is reported for the ${f(h, 0)} mm provided, not a deflection: the calculated deflection of 7.3.2 per 24.2 is required and is not implemented here",
-            "SBCSolidSlabKind.design")
-        warn(warnings,
-            "الترخيم: 24.2 غير منفَّذ؛ يُذكر الحد الأدنى للسمك من جدول 7.3.1.1 (${f(hMin, 0)} مم) وليس ترخيمًا",
-            deflNote.text)
+            "SBCSolidSlabKind.design",
+            ar = "الترخيم: 24.2 غير منفَّذ؛ يُذكر الحد الأدنى للسمك من جدول 7.3.1.1 (${f(hMin, 0)} مم) وليس ترخيمًا")
+        warn(warnings, deflNote.textAr, deflNote.text)
         SBCSlabCommon.selfWeightWarning(dead, h)?.let { warnings.add(it) }
 
         val d = if (main.barDiameter > 0.0) h - cover - main.barDiameter / 2.0 else h - cover - 5.0

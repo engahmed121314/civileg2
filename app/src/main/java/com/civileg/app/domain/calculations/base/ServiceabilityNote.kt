@@ -31,7 +31,9 @@ data class ServiceabilityNote(
     val unit: String = "",
     val gap: NoteGap = NoteGap.NONE,
     val passes: Boolean? = null,
-    val site: String = ""
+    val site: String = "",
+    /** The same note in Arabic, when the page prints an Arabic twin. Empty when it does not. */
+    val textAr: String = ""
 ) {
     /** True when the clause's requirement is settled: exempt, or calculated and within its limit. */
     val assessed: Boolean get() = state != NoteState.NOT_CALCULATED
@@ -53,6 +55,13 @@ data class ServiceabilityNote(
      * The page line: what happened to the check, then the sentence that says why, with its clause.
      * A calculated value reads as a result; the other two read as a status.
      */
+    /** The Arabic twin of [line], rendered from the same state. */
+    fun lineAr(labelAr: String = "الترخيم"): String = when (state) {
+        NoteState.EXEMPT -> "$labelAr: الفحص معفى. ${textAr.trim()}"
+        NoteState.CALCULATED -> "$labelAr: ${textAr.trim()}"
+        NoteState.NOT_CALCULATED -> "$labelAr: الفحص مطلوب. ${textAr.trim()}"
+    }
+
     fun line(label: String = "Deflection"): String = when (state) {
         NoteState.EXEMPT -> "$label: check exempt. ${sentence()}"
         NoteState.CALCULATED -> "$label: ${sentence()}"

@@ -117,6 +117,15 @@ object DeflectionNote {
                 (if (calculationClause(code, twoWay).isNotEmpty()) " per ${calculationClause(code, twoWay)}," else "") +
                 " is required and is not implemented here"
         }
+        // The Arabic twin is generated from the same numbers, so a page cannot print an Arabic sentence
+        // that says something the English does not.
+        val textAr = if (exempt) {
+            "h ${mm(providedMm)} مم ≥ ${mm(requiredMm)} مم، فحساب الترخيم معفى" + (if (owner.isNotEmpty()) " ($owner)" else "")
+        } else {
+            "h ${mm(providedMm)} مم أقل من ${mm(requiredMm)} مم، فحساب الترخيم" +
+                (if (calculationClause(code, twoWay).isNotEmpty()) " ${calculationClause(code, twoWay)}" else "") +
+                " مطلوب وغير منفَّذ هنا"
+        }
         return ServiceabilityNote(
             text = text,
             state = if (exempt) NoteState.EXEMPT else NoteState.NOT_CALCULATED,
@@ -126,9 +135,21 @@ object DeflectionNote {
             unit = "mm",
             gap = if (exempt) NoteGap.NONE else NoteGap.METHOD_NOT_IMPLEMENTED,
             passes = exempt,
-            site = site
+            site = site,
+            textAr = textAr
         )
     }
+
+    /**
+     * The SBC 304-CR-2018 Table 7.3.1.1 scope answer the two SBC slab pages ask for and neither can get:
+     * one sentence, one Arabic twin, two sites.
+     */
+    fun sbcApplicabilityUnconfirmed(site: String): ServiceabilityNote = missingInput(
+        DesignCode.SBC, false,
+        "Table 7.3.1.1 applies only to a slab that does not support or attach to partitions or other construction likely to be damaged by large deflections (a balcony facade or finishes are such construction); this page does not ask, so the exemption stays unconfirmed",
+        site,
+        ar = "جدول 7.3.1.1 ينطبق فقط على بلاطة لا تحمل أو تتصل بحوائط أو إنشاءات يضرها الترخيم الكبير (واجهة البلكونة أو التشطيبات من هذا النوع)؛ الصفحة لا تسأل عن ذلك، فقبول الترخيم يبقى غير مؤكد"
+    )
 
     /** The exemption is confirmed and holds. [sentence] is the site's own line, kept verbatim. */
     fun exempt(code: DesignCode, twoWay: Boolean, sentence: String, site: String, extraClauses: List<String> = emptyList()): ServiceabilityNote =
@@ -138,7 +159,8 @@ object DeflectionNote {
             clauses = clauses(code, twoWay, exemption = true) + extraClauses,
             gap = NoteGap.NONE,
             passes = true,
-            site = site
+            site = site,
+            textAr = ar
         )
 
     /** A calculated deflection compared with a code limit. */
@@ -149,7 +171,8 @@ object DeflectionNote {
         limitMm: Double,
         sentence: String,
         site: String,
-        extraClauses: List<String> = emptyList()
+        extraClauses: List<String> = emptyList(),
+        ar: String = ""
     ): ServiceabilityNote = ServiceabilityNote(
         text = sentence,
         state = NoteState.CALCULATED,
@@ -159,7 +182,8 @@ object DeflectionNote {
         unit = "mm",
         gap = NoteGap.NONE,
         passes = valueMm <= limitMm + 1e-9,
-        site = site
+        site = site,
+        textAr = ar
     )
 
     /** The clause requires a calculated deflection and no method for it is implemented on this page. */
@@ -168,13 +192,15 @@ object DeflectionNote {
         twoWay: Boolean,
         sentence: String,
         site: String,
-        extraClauses: List<String> = emptyList()
+        extraClauses: List<String> = emptyList(),
+        ar: String = ""
     ): ServiceabilityNote = ServiceabilityNote(
         text = sentence,
         state = NoteState.NOT_CALCULATED,
         clauses = clauses(code, twoWay, exemption = false) + extraClauses,
         gap = NoteGap.METHOD_NOT_IMPLEMENTED,
-        site = site
+        site = site,
+        textAr = ar
     )
 
     /**
@@ -194,12 +220,14 @@ object DeflectionNote {
         twoWay: Boolean,
         what: String,
         site: String,
-        extraClauses: List<String> = emptyList()
+        extraClauses: List<String> = emptyList(),
+        ar: String = ""
     ): ServiceabilityNote = ServiceabilityNote(
         text = what,
         state = NoteState.NOT_CALCULATED,
         clauses = clauses(code, twoWay, exemption = true) + extraClauses,
         gap = NoteGap.MISSING_INPUT,
-        site = site
+        site = site,
+        textAr = ar
     )
 }

@@ -70,16 +70,9 @@ internal object SBCOneWaySlab {
         val serviceOk = h >= hMin
         val deflNote = com.civileg.app.domain.calculations.base.DeflectionNote.thickness(
             DesignCode.SBC, false, h, hMin, "Table 7.3.1.1 l/${f(denom, 0)} x (0.4 + fy/700)", "SBCOneWaySlab.design")
-        if (!serviceOk) warn(warnings,
-            "الترخيم: h ${f(h, 0)} مم أقل من جدول 7.3.1.1 l/${f(denom, 0)} × (0.4 + fy/700) = ${f(hMin, 0)} مم، فحساب الترخيم 24.2 مطلوب وغير منفَّذ هنا",
-            deflNote.text)
-        val applicability = com.civileg.app.domain.calculations.base.DeflectionNote.missingInput(
-            DesignCode.SBC, false,
-            "Table 7.3.1.1 applies only to a slab that does not support or attach to partitions or other construction likely to be damaged by large deflections (a balcony facade or finishes are such construction); this page does not ask, so the exemption stays unconfirmed",
-            "SBCOneWaySlab.design")
-        warn(warnings,
-            "جدول 7.3.1.1 ينطبق فقط على بلاطة لا تحمل أو تتصل بحوائط أو إنشاءات يضرها الترخيم الكبير؛ الصفحة لا تسأل عن ذلك، فقبول الترخيم يبقى غير مؤكد",
-            applicability.text)
+        if (!serviceOk) warn(warnings, deflNote.textAr, deflNote.text)
+        val applicability = com.civileg.app.domain.calculations.base.DeflectionNote.sbcApplicabilityUnconfirmed("SBCOneWaySlab.design")
+        warn(warnings, applicability.textAr, applicability.text)
         SBCSlabCommon.selfWeightWarning(dead, h)?.let { warnings.add(it) }
 
         val topLen = neg?.let { spanMm / 3.0 + SBCSlabCommon.developmentLength(fc, fy, it.bar, cover, it.spacing, true, h) } ?: 0.0
