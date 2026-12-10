@@ -87,18 +87,38 @@ object BoqEstimator {
     fun stairRows(
         result: StairResult,
         widthM: Double,
-        mark: String = "Stair"
+        mark: String = "Stair",
+        /** The bar review schedule's total for the same stair, when the caller has it. The BOQ bills
+         *  the net flight bars, a smaller quantity: naming both and their difference is what stops the
+         *  two numbers reading as a contradiction. */
+        scheduleSteelKg: Double? = null
     ): List<BoqRow> {
         // A case that is not an assessed design has no quantities to bill: no rows, not a thrown export.
         if (!com.civileg.app.utils.StairResultGate.isDesignUsable(result)) return emptyList()
+        val netFlightKg = result.quantityReview?.netFlightSteelKg ?: result.steelWeight
         val geometry = StairFlightGeometry.from(result.span, result.riser, result.tread)
         val runM = geometry.runMm / 1000.0
         val riseM = geometry.riseMm / 1000.0
         val inclinedLengthM = sqrt(runM * runM + riseM * riseM)
         return listOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.StairSteelBasis.NOTE})", "kg", result.quantityReview?.netFlightSteelKg ?: result.steelWeight),
+            // The quantity is the net flight bars. The report's bar review schedule is a different,
+            // larger number because it counts cut lengths with hooks and bends; the line says so, so a
+            // reader comparing the two is told why they differ instead of finding a 15 per cent gap.
+            item(2, stairSteelDescription(mark, netFlightKg, scheduleSteelKg), "kg", netFlightKg),
             item(3, "Formwork - $mark (inclined soffit)", "m2", inclinedLengthM * widthM)
+        )
+    }
+
+    /** The steel row's description: what the quantity is, and how it relates to the schedule in the same report. */
+    private fun stairSteelDescription(mark: String, netFlightKg: Double, scheduleSteelKg: Double?): String {
+        val basis = "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.StairSteelBasis.NOTE})"
+        if (scheduleSteelKg == null || scheduleSteelKg <= 0.0) return basis
+        val difference = scheduleSteelKg - netFlightKg
+        return basis + String.format(
+            java.util.Locale.US,
+            "; the bar review schedule totals %.2f kg against %.2f kg on this line, and the difference of %.2f kg is hooks, bends and anchorage",
+            scheduleSteelKg, netFlightKg, difference
         )
     }
 
