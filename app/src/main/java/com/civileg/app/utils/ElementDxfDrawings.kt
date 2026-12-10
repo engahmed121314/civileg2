@@ -306,7 +306,7 @@ object ElementDxfDrawings {
             bottomDiaMm = bottomDiaMm, bottomCount = bottomCount,
             topDiaMm = topDiaMm, topCount = topCount,
             stirrupDiaMm = stirrupDiaMm, stirrupLegs = stirrupLegs,
-            supportSpacingMm = supportSpacingMm, midSpacingMm = midSpacingMm, supportZoneMm = supportZoneMm,
+            zones = BeamSteelTakeoff.zones(spanMm, sSup, sMid, zone, stirrupLegs, stirrupDiaMm),
             code = code, fyMpa = fyMpa, fcuMpa = fcuMpa
         )
         // The stirrup count is the takeoff's, not a second copy of the rule (BeamSteelTakeoff owns it).

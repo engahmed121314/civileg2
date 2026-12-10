@@ -1,7 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.entities.StirrupZone
 import com.civileg.app.utils.ElementDxfDrawings.Detailing
-import kotlin.math.ceil
 
 /**
  * One takeoff for a beam's steel: the single place a steel weight is computed for the beam sheet, its
@@ -26,6 +26,21 @@ object BeamSteelTakeoff {
 
     /** The cover the beam sheet draws with. The takeoff weighs the drawn bar, so it uses the drawn cover. */
     const val SHEET_COVER_MM = 50.0
+
+    /**
+     * The first stirrup's distance from the support FACE, mm: the 5 cm rule, a rule of the drawing rather than of the
+     * design. It is not a spacing and no count is derived from it; it is the position the walk starts from, which is
+     * why the count is the number of stations the elevation draws and not the number of spaces in the span.
+     *
+     * This app takes no support width, so on this drawing the support face and the support axis are the same line and
+     * the position collapses to the cover. When the support width arrives this stops being the cover and becomes a
+     * computed position - the face, which is the axis less half the width, plus this - and the elevation's stirrup run
+     * starts there instead of at the cover.
+     */
+    const val FIRST_STIRRUP_FROM_FACE_MM = 50.0
+
+    /** The tightest spacing the walk will step by. A spacing under it is refused, not walked. */
+    const val MIN_STIRRUP_SPACING_MM = 1.0
 
     /**
      * Why a takeoff could not be produced. A missing input stops the quantity; it never becomes a default.
@@ -65,9 +80,53 @@ object BeamSteelTakeoff {
     }
 
     /**
-     * The takeoff of the beam the sheet draws. The support-zone rule and the cover are the sheet's own, so
-     * the schedule, its total, the results card and the BOQ are one arithmetic: the zone is L/4 when the
-     * design gives none, exactly as the sheet has always drawn it.
+     * The beam's stirrup zones, in the order the drawing draws them: a support length at each end at the tighter
+     * spacing and, between them, the length at the spacing the design adopts there. One entry when the face spacing
+     * already is the midspan spacing, because one zone is the degenerate case of the same rule and not a mode.
+     *
+     * This is the only place a beam's zones are built. The engine puts this list on the result, the elevation draws
+     * it and the takeoff counts it, so the three cannot describe three different beams. A boundary that is not
+     * positive is no boundary: the face spacing then runs the whole span and the list is one entry.
+     */
+    fun zones(
+        spanMm: Double,
+        supportSpacingMm: Double,
+        midSpacingMm: Double,
+        supportZoneMm: Double,
+        numLegs: Int,
+        stirrupDiaMm: Double
+    ): List<StirrupZone> {
+        val zone = supportZoneMm.coerceIn(0.0, spanMm / 2.0)
+        val dia = stirrupDiaMm.toInt()
+        if (zone <= 0.0) return listOf(
+            StirrupZone(
+                "Full span", 0.0, spanMm, supportSpacingMm, numLegs, dia,
+                "one spacing of $supportSpacingMm mm over the span: the face spacing already is the midspan spacing"
+            )
+        )
+        return listOf(
+            StirrupZone(
+                "Support", 0.0, zone, supportSpacingMm, numLegs, dia,
+                "s = $supportSpacingMm mm over $zone mm from the face"
+            ),
+            StirrupZone(
+                "Middle", zone, spanMm - zone, midSpacingMm, numLegs, dia,
+                "governing spacing $midSpacingMm mm at midspan"
+            ),
+            StirrupZone(
+                "Support", spanMm - zone, spanMm, supportSpacingMm, numLegs, dia,
+                "s = $supportSpacingMm mm over $zone mm from the face"
+            )
+        )
+    }
+
+    /**
+     * The takeoff of the beam the sheet draws. It counts the stirrups the elevation draws: one walk from the first
+     * stirrup at the cover to the last position still inside the far cover, stepping by the spacing of the zone the
+     * position falls in, so the schedule cannot price a station the drawing never showed.
+     *
+     * [zones] is the list the drawing reads, and [zones] builds it. It is required: a takeoff with no spacing is not a
+     * takeoff, and a spacing this function derived for itself would be a design quantity it has no business inventing.
      */
     fun of(
         spanMm: Double,
@@ -80,10 +139,8 @@ object BeamSteelTakeoff {
         topCount: Int = 0,
         stirrupDiaMm: Double,
         stirrupLegs: Int = 2,
-        supportSpacingMm: Double,
-        /** null = one spacing over the whole span; 0 is not a spacing and is refused. */
-        midSpacingMm: Double? = null,
-        supportZoneMm: Double = 0.0,
+        /** The stirrup zones the drawing draws, in order along the span ([zones]). Never empty. */
+        zones: List<StirrupZone>,
         code: String = "",
         fyMpa: Double = 0.0,
         fcuMpa: Double = 0.0,
@@ -109,9 +166,12 @@ object BeamSteelTakeoff {
         if (bentUpCount > 0 && !(bentUpExtraMm.isFinite() && bentUpExtraMm >= 0.0)) throw TakeoffInputException(Reason.GEOMETRY)
         if (topCount > 0 && !(topDiaMm.isFinite() && topDiaMm > 0.0)) throw TakeoffInputException(Reason.BAR)
         if (!stirrupDiaMm.isFinite() || stirrupDiaMm <= 0.0) throw TakeoffInputException(Reason.BAR)
-        if (!supportSpacingMm.isFinite() || supportSpacingMm <= 0.0) throw TakeoffInputException(Reason.STIRRUP_SPACING)
-        val midResolved = midSpacingMm ?: supportSpacingMm
-        if (!midResolved.isFinite() || midResolved <= 0.0) throw TakeoffInputException(Reason.STIRRUP_SPACING)
+        // A spacing is required, and it is walked rather than divided into, so it is also bounded below: a spacing
+        // under 1 mm would put more stirrups in the span than a walk can finish, and no beam carries one.
+        if (zones.isEmpty()) throw TakeoffInputException(Reason.STIRRUP_SPACING)
+        if (zones.any { !it.spacing.isFinite() || it.spacing < MIN_STIRRUP_SPACING_MM }) {
+            throw TakeoffInputException(Reason.STIRRUP_SPACING)
+        }
 
         val barLen = spanMm - 2.0 * coverMm
         // ECP only: bars longer than the 12 m stock are split with 1.3 x lb laps (ECP 203-2025 4-2-5-4-1 clause ج),
@@ -121,15 +181,24 @@ object BeamSteelTakeoff {
         val split1 = if (ecpLaps) Detailing.stockSplit(barLen, bottomDiaMm, fyMpa, fcuMpa, 0.0, false) else null
         val split2 = if (ecpLaps && topCount > 0 && topDiaMm > 0.0) Detailing.stockSplit(barLen, topDiaMm, fyMpa, fcuMpa, 0.0, topEta) else null
 
-        val sSup = supportSpacingMm
-        val sMid = midResolved
-        // Zero means zero: a caller that wants a quarter span passes a quarter span and says so. The former L/4
-        // fallback was a length nobody computed, priced into a weight, and it made 0.0 a sentinel for "default" on a
-        // money surface, where the engine's own one-zone case legitimately produces a boundary of zero.
-        val zone = supportZoneMm.coerceIn(0.0, spanMm / 2.0)
-        val nSup = 2 * ceil(zone / sSup).toInt()
-        val nMid = ceil((spanMm - 2.0 * zone) / sMid).toInt()
-        val stirrupCount = nSup + nMid
+        // The schedule row prints the spacing it is drawn at the face with; the count below is the drawing's own.
+        val sSup = zones.first().spacing
+        // The count is the number of stirrups the sheet DRAWS, walked the way the elevation walks it: the first one at
+        // the cover, which is the position the drawing uses while the app has no support width, then a step of the
+        // spacing of the zone that position falls in, to the last position still within the cover at the far end.
+        //
+        // The former closed form, 2 x ceil(zone / sSup) + ceil((span - 2 zone) / sMid), counted from the support axis
+        // while the elevation counts from the cover, and it charged the stirrup that sits on a zone boundary to both
+        // the end run and the middle run. On a 5000 mm span at 200 mm with one spacing it priced 27 stirrups where the
+        // elevation draws 25, and the sheet has always drawn 25. One walk, one number: this is the same loop the
+        // elevation uses, so the two cannot drift again.
+        val firstStirrupMm = maxOf(coverMm, FIRST_STIRRUP_FROM_FACE_MM)
+        var stirrupCount = 0
+        var xMm = firstStirrupMm
+        while (xMm <= spanMm - coverMm) {
+            stirrupCount++
+            xMm += spacingAt(xMm, zones)
+        }
 
         val lines = ArrayList<Line>()
         lines += Line("1", bottomDiaMm, split1?.totalCutMm ?: barLen, bottomCount, stock = split1)
@@ -155,4 +224,11 @@ object BeamSteelTakeoff {
         }
         return Takeoff(lines)
     }
+
+    /**
+     * The spacing in force at [xMm]: the last zone that starts at or before it. A position exactly on a boundary
+     * therefore steps with the spacing beyond the boundary, which is the rule the elevation's own walk uses.
+     */
+    private fun spacingAt(xMm: Double, zones: List<StirrupZone>): Double =
+        zones.lastOrNull { it.startLocation <= xMm }?.spacing ?: zones.first().spacing
 }
