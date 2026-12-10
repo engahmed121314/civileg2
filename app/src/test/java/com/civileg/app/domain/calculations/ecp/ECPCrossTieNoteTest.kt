@@ -16,7 +16,7 @@ import org.junit.Test
  * pin that the page prints which condition this wall met, with its own two numbers, and prints the hoop size
  * of the clause it cited. A wall whose compression condition did not run says so and gets no verdict row.
  *
- * The 1 % branch is not tested here, because no member that is a wall under 6-5-1-1 can reach it while the
+ * The 1 % branch is not tested here, because no member that is a wall under 6-5-1 item 1 can reach it while the
  * vertical steel is the minimum ratio laid out as whole bars: the provided ratio lands between 0.41 % and
  * 0.57 % on every wall this page can be given. The branch becomes reachable when the vertical steel is sized
  * from the moment, and it needs a test then.
