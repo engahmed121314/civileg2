@@ -314,6 +314,16 @@ fun WaffleSlabScreen(
                             )
                         }
                     }
+                    // A page that designs no rib states it in the same card, so the absence is read as an answer.
+                    if (res.ribDesign == null) item {
+                        ResultDataCard(
+                            stringResource(R.string.wfs_x),
+                            listOf(stringResource(R.string.wfs_rib_not_calculated) to
+                                (res.ribDesignNotComputedReason ?: "not calculated: the engine produced no rib design for this case")),
+                            icon = Icons.Default.ViewColumn,
+                            accentColor = Color(0xFFE53935)
+                        )
+                    }
 
                     if (res.concreteVolume > 0.0) item {
                         ResultDataCard(stringResource(R.string.wfs_geometry), listOf(stringResource(R.string.wfs_concrete) to String.format("%.3f m³", res.concreteVolume)), icon = Icons.Default.Inventory2)
@@ -322,6 +332,15 @@ fun WaffleSlabScreen(
                     res.ribDesignY?.let { rib -> item {
                         ResultDataCard(stringResource(R.string.wfs_y), ribRows(rib), icon = Icons.Default.ViewColumn, accentColor = if (rib.isSafe) Color(0xFF546E7A) else Color(0xFFE53935))
                     } }
+                    if (res.ribDesignY == null) item {
+                        ResultDataCard(
+                            stringResource(R.string.wfs_y),
+                            listOf(stringResource(R.string.wfs_rib_not_calculated) to
+                                (res.ribDesignNotComputedReason ?: "not calculated: the engine produced no rib design for this case")),
+                            icon = Icons.Default.ViewColumn,
+                            accentColor = Color(0xFFE53935)
+                        )
+                    }
                     // Safety Checks List
                     if (res.safetyChecks.isNotEmpty()) {
                         item {

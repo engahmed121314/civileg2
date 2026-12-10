@@ -114,7 +114,9 @@ interface WaffleSlabDesign {
         /** True when [utilizationRatio] is not a real demand over resistance (a not-assessed 0.0 or a non-finite value): a display must not print it as a percentage. The ratio value itself is unchanged. */
         val utilizationIsFailureMarker: Boolean = false,
         /** Set when the page refuses the case because the missing piece would make the number invalid. */
-        val refusalReason: String? = null
+        val refusalReason: String? = null,
+        /** Why no rib design was produced, on a code whose waffle page does not compute one. Null when the ribs were designed, and null on a refusal, which carries [refusalReason] instead. */
+        val ribDesignNotComputedReason: String? = null
     ) {
         val hasFailedChecks: Boolean get() = safetyChecks.any { !it.passed && !it.informational }
         /** Persisted by DesignRepository.saveWaffleSlabDesign inputData.assessment. */

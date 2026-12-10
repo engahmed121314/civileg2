@@ -28,7 +28,10 @@ class ACIWaffleSlabDesign : WaffleSlabDesign {
             isSafe = false, utilizationRatio = 0.0, assessed = false, utilizationIsFailureMarker = true,
             safetyChecks = r.geometryChecks.map { SafetyCheckItem(it.name + " (" + it.source + ")", it.actual, it.limit, it.unit, it.passed) },
             warnings = listOf("Checks run: geometry limits and topping temperature steel. Support case " + input.supportCase.name + ": panel analysis, punching, serviceability and fabrication schedule are not produced on this path"),
-            codeNotes = listOf(r.referenceLabel) + r.notes + listOf("Topping temperature minimum only: ${r.toppingTemperatureMinimumMm2PerM} mm2/m; maximum spacing ${r.toppingTemperatureMaxSpacingMm} mm. No mesh selection or quantities.")
+            codeNotes = listOf(r.referenceLabel) + r.notes + listOf("Topping temperature minimum only: ${r.toppingTemperatureMinimumMm2PerM} mm2/m; maximum spacing ${r.toppingTemperatureMaxSpacingMm} mm. No mesh selection or quantities."),
+            // No rib design is produced on this path. The page and the sheet read this field and say so, instead of
+            // dropping the rib rows and leaving a page that reads as if there were nothing to report.
+            ribDesignNotComputedReason = "no rib reinforcement is calculated on this page: the ACI 318 waffle page runs the rib geometry limits and the topping minimum only, and produces no rib flexure or shear design, so there is no bar area, effective depth or utilization to report here"
         )
     }
 
