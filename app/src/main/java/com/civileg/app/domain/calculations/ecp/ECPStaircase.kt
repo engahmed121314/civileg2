@@ -367,7 +367,7 @@ class ECPStaircase : StaircaseDesign {
         }
         val dEffective = d
         if (astRequired == minSteelArea) {
-            codeNotes.add("Minimum steel governs: ${String.format("%.0f", minSteelArea)} mm²/m (§6-2-1-2-3 item 1: ratio ≥ max(0.6/fy, class floor) of b×d)")
+            codeNotes.add("ECP 203 Minimum steel governs: ${String.format("%.0f", minSteelArea)} mm²/m (§6-2-1-2-3 item 1: ratio ≥ max(0.6/fy, class floor) of b×d)")
         }
 
         codeNotes.add("K = ${String.format("%.4f", K)}, K_max = Rmax/γc = ${String.format("%.4f", kMax)} (Rmax = ${String.format("%.3f", rMax)} for fy = ${"%.0f".format(input.fy)}, Table 4-1, no redistribution)")
@@ -378,7 +378,7 @@ class ECPStaircase : StaircaseDesign {
             value = K, limit = kMax, unit = "",
             isSafe = K <= kMax,
             description = if (K <= kMax) {
-                "§4-2-1-2, Table 4-1 (no redistribution): K = ${"%.4f".format(K)} ≤ Rmax/γc = ${"%.4f".format(kMax)} (Rmax = ${"%.3f".format(rMax)} for fy = ${"%.0f".format(input.fy)}; Eq. 4-4 Mumax = Rmax·fcu·b·d²/γc)"
+                "ECP 203 §4-2-1-2, Table 4-1 (no redistribution): K = ${"%.4f".format(K)} ≤ Rmax/γc = ${"%.4f".format(kMax)} (Rmax = ${"%.3f".format(rMax)} for fy = ${"%.0f".format(input.fy)}; Eq. 4-4 Mumax = Rmax·fcu·b·d²/γc)"
             } else {
                 "K = ${"%.4f".format(K)} exceeds Rmax/γc = ${"%.4f".format(kMax)} (Table 4-1, no redistribution): increase the waist thickness; compression steel per Eq. 4-5..4-7 is not implemented"
             }
@@ -391,10 +391,10 @@ class ECPStaircase : StaircaseDesign {
         // grade) the 0.25 per cent floor applies; above it the high-strength floor by fcu. The sentence below reads
         // the same constant, so the sheet cannot name a floor the design did not use.
         safetyChecks.add(StairSafetyCheck(
-            name = "Minimum main steel (§6-2-1-2-3)",
+            name = "ECP 203 Minimum main steel (§6-2-1-2-3)",
             value = mainRebarArea, limit = minSteelArea, unit = "mm²/m",
             isSafe = mainRebarArea >= minSteelArea,
-            description = "§6-2-1-2-3 item 1: ratio ≥ max(0.6/fy = ${"%.3f".format(0.6 / input.fy * 100)}%, floor ${"%.2f".format(EcpMinSteel.floorRatio(input.fcu, input.fy) * 100)}% (${if (input.fy <= EcpMinSteel.MILD_STEEL_MAX_FY) "mild steel" else "high-strength steel, by fcu"})) of b×d; required ${"%.0f".format(minSteelArea)} mm²/m, provided ${"%.0f".format(mainRebarArea)} mm²/m. Steel class taken from fy = ${"%.0f".format(input.fy)} MPa", direction = CheckDirection.MINIMUM
+            description = "ECP 203 §6-2-1-2-3 item 1: ratio ≥ max(0.6/fy = ${"%.3f".format(0.6 / input.fy * 100)}%, floor ${"%.2f".format(EcpMinSteel.floorRatio(input.fcu, input.fy) * 100)}% (${if (input.fy <= EcpMinSteel.MILD_STEEL_MAX_FY) "mild steel" else "high-strength steel, by fcu"})) of b×d; required ${"%.0f".format(minSteelArea)} mm²/m, provided ${"%.0f".format(mainRebarArea)} mm²/m. Steel class taken from fy = ${"%.0f".format(input.fy)} MPa", direction = CheckDirection.MINIMUM
         ))
         val rho = mainRebarArea / (b * d)
 
@@ -407,9 +407,9 @@ class ECPStaircase : StaircaseDesign {
         val distributionRebarArea = parseDistBarArea(distributionRebar)
 
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
-        codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m) — ≥ 20% of main and ≥ 4 bars/m (§6-2-1-2-3 item 7)")
+        codeNotes.add("ECP 203 Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m) — ≥ 20% of main and ≥ 4 bars/m (§6-2-1-2-3 item 7)")
         codeNotes.add("Deflection is not computed")
-        codeNotes.add("Detailing per §6-2-1-2-3: bottom bars extended into the supports ≥ 1/3 of the midspan bottom steel (item 5); max main-bar spacing in moment zones 200 mm (item 4) — extension lengths not computed")
+        codeNotes.add("ECP 203 Detailing per §6-2-1-2-3: bottom bars extended into the supports ≥ 1/3 of the midspan bottom steel (item 5); max main-bar spacing in moment zones 200 mm (item 4) — extension lengths not computed")
 
         // ========== 5ب. حديد علوي عند الركائز ==========
         // Support top steel — two grounded code minimums:
@@ -449,11 +449,11 @@ class ECPStaircase : StaircaseDesign {
         }
 
         safetyChecks.add(StairSafetyCheck(
-            name = "Support top steel (Eq. 6-2 / §6-2-1-2-3 item 9)",
+            name = "ECP 203 Support top steel (Eq. 6-2 / §6-2-1-2-3 item 9)",
             value = topRebarArea, limit = topRequired, unit = "mm²/m",
             isSafe = topRebarArea >= topRequired,
             description = "Negative support moment −w·L²/16 (Eq. 6-2, partial fixity at monolithic supports)" +
-                (if (topMeshFloor > 0.0) "; waist > 160 mm → mandatory top mesh ≥ max(20% of main, 5Ø8/m) (§6-2-1-2-3 item 9)" else "") +
+                (if (topMeshFloor > 0.0) "; waist > 160 mm → mandatory top mesh ≥ max(20% of main, 5Ø8/m) (ECP 203 6-2-1-2-3 item 9)" else "") +
                 ". Required ${"%.0f".format(topRequired)} mm²/m, provided ${"%.0f".format(topRebarArea)} mm²/m; anchorage/extension not computed (no clause located)", direction = CheckDirection.MINIMUM
         ))
         codeNotes.add("Top steel at supports: $topRebar (${"%.0f".format(topRebarArea)} mm²/m) per Eq. 6-2" + (if (topMeshFloor > 0.0) " and the t>160 mm top-mesh rule" else "") + "; extension into the span not computed (no clause located)")
@@ -491,16 +491,16 @@ class ECPStaircase : StaircaseDesign {
         // shear path for the waist: when Vu exceeds the Eq. 4-29 capacity the compliant
         // response is a thicker waist, not links.
         if ((Vu / 1000.0) <= concreteShearCapacity) {
-            requiredStirrups = "None (links not permitted in slabs, §4-2-2-2)"
+            requiredStirrups = "ECP 203 None (links not permitted in slabs, §4-2-2-2)"
             stirrupDiameter = 0.0
             stirrupSpacing = 0.0
             codeNotes.add("Vc = ${String.format("%.2f", concreteShearCapacity)} kN/m ≥ Vu = ${String.format("%.2f", adjustedShear)} kN/m (Eq. 4-29, concrete-only basis)")
-            codeNotes.add("No shear reinforcement: §4-2-2-2 requires slabs to be designed on a concrete-only shear basis")
+            codeNotes.add("ECP 203 No shear reinforcement: §4-2-2-2 requires slabs to be designed on a concrete-only shear basis")
             safetyChecks.add(StairSafetyCheck(
                 name = "Shear (concrete-only, Eq. 4-29)",
                 value = adjustedShear, limit = concreteShearCapacity, unit = "kN/m",
                 isSafe = true,
-                description = "Eq. 4-29 + §4-2-2-1-6(د)(1) + §4-2-2-2: slabs designed on concrete-only shear basis"
+                description = "ECP 203 Eq. 4-29 + §4-2-2-1-6(د)(1) + §4-2-2-2: slabs designed on concrete-only shear basis"
             ))
         } else {
             // Vu > Eq. 4-29 concrete capacity: links are NOT permitted — the waist
@@ -508,12 +508,12 @@ class ECPStaircase : StaircaseDesign {
             requiredStirrups = "None (waist inadequate — increase thickness)"
             stirrupDiameter = 0.0
             stirrupSpacing = 0.0
-            codeNotes.add("WARNING: Vu = ${String.format("%.2f", adjustedShear)} kN/m > Vc = ${String.format("%.2f", concreteShearCapacity)} kN/m (Eq. 4-29). Links are not permitted in slabs (§4-2-2-2) — increase waist thickness")
+            codeNotes.add("ECP 203 WARNING: Vu = ${String.format("%.2f", adjustedShear)} kN/m > Vc = ${String.format("%.2f", concreteShearCapacity)} kN/m (Eq. 4-29). Links are not permitted in slabs (§4-2-2-2) — increase waist thickness")
             safetyChecks.add(StairSafetyCheck(
                 name = "Shear (concrete-only, Eq. 4-29)",
                 value = adjustedShear, limit = concreteShearCapacity, unit = "kN/m",
                 isSafe = false,
-                description = "Eq. 4-29 + §4-2-2-2: Vu exceeds concrete-only capacity — increase waist thickness (links not permitted in slabs)"
+                description = "ECP 203 Eq. 4-29 + §4-2-2-2: Vu exceeds concrete-only capacity — increase waist thickness (links not permitted in slabs)"
             ))
         }
 
@@ -564,7 +564,7 @@ class ECPStaircase : StaircaseDesign {
             else "Waist >= a/35 (Eq. 6-6a one-way slab minimum, analogy)",
             value = waistThickness, limit = tMinSlabMm, unit = "mm",
             isSafe = waistThickness >= tMinSlabMm,
-            description = "§6-2-1-6, Eq. 6-6a: t ≥ $slabRatioText one-way slabs; stair waist treated as a slab (analogy); analysis span used as the effective span a (conservative)", direction = CheckDirection.MINIMUM
+            description = "ECP 203 §6-2-1-6, Eq. 6-6a: t ≥ $slabRatioText one-way slabs; stair waist treated as a slab (analogy); analysis span used as the effective span a (conservative)", direction = CheckDirection.MINIMUM
         ))
         codeNotes.add("Deflection: Table 4-10 span/depth limit (computed deflection not performed)")
 
@@ -590,8 +590,8 @@ class ECPStaircase : StaircaseDesign {
 
         // ========== 9. ملاحظات الكود ==========
         codeNotes.add(CodeReference.ECP.SLAB_ONE_WAY)
-        codeNotes.add("Flexure design of the waist slab: Section 4-2-1 + Table 4-1")
-        codeNotes.add("One-way slab analysis and reinforcement rules: Section 6-2-1")
+        codeNotes.add("ECP 203 Flexure design of the waist slab: Section 4-2-1 + Table 4-1")
+        codeNotes.add("ECP 203 One-way slab analysis and reinforcement rules: Section 6-2-1")
         codeNotes.add("Staircase live load = 4.0 kN/m²")
 
         // ========== 9. بلاطة البسطة (دوج-ليج) ==========
@@ -704,16 +704,16 @@ class ECPStaircase : StaircaseDesign {
         val notes = listOf(
             "Landing slab (1 m strip): Ls = ${"%.2f".format(ls)} m, wu = ${"%.2f".format(wu)} kN/m², flight reaction ${"%.2f".format(flightReactionKnM)} kN/m at mid span (conservative)",
             "Landing M = ${"%.2f".format(mKnM)} kN.m/m, V = ${"%.2f".format(vKn)} kN/m, K = ${"%.4f".format(k)}, As,req = ${"%.0f".format(ast)} mm²/m",
-            "Landing bottom steel: $bars (${"%.0f".format(provided)} mm²/m), distribution $dist (≥ 1/5 of main, §6-2-1-2-3 item 7)"
+            "ECP 203 Landing bottom steel: $bars (${"%.0f".format(provided)} mm²/m), distribution $dist (≥ 1/5 of main, §6-2-1-2-3 item 7)"
         )
         val checks = listOf(
             StairSafetyCheck(
                 name = "Landing flexure (K ≤ Rmax/γc, Table 4-1)", value = k, limit = kMax, unit = "", isSafe = k <= kMax,
-                description = "§4-2-1-2, Table 4-1: landing K = ${"%.4f".format(k)} against ${"%.4f".format(kMax)}"
+                description = "ECP 203 §4-2-1-2, Table 4-1: landing K = ${"%.4f".format(k)} against ${"%.4f".format(kMax)}"
             ),
             StairSafetyCheck(
                 name = "Landing shear (slab, concrete only, Eq. 4-29)", value = vKn, limit = vCap, unit = "kN/m", isSafe = vKn <= vCap,
-                description = "§4-2-2-1-6, Eq. 4-29: V = ${"%.1f".format(vKn)} kN/m against ${"%.1f".format(vCap)} kN/m"
+                description = "ECP 203 §4-2-2-1-6, Eq. 4-29: V = ${"%.1f".format(vKn)} kN/m against ${"%.1f".format(vCap)} kN/m"
             )
         )
         return LandingDesign(bars, notes, checks, mKnM, vKn, ast)
