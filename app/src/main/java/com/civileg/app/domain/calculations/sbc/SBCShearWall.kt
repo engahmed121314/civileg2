@@ -10,9 +10,9 @@ import kotlin.math.*
  * SBC 304 Shear Wall Design Implementation
  *
  * References:
- *  - SBC 304 §6-7: Structural walls (general provisions)
- *  - SBC 304 §4-2: Flexural design (K-method with fcu directly)
- *  - SBC 304 §4-3: Shear design
+ *  - SBC 304 §11: Structural walls (general provisions)
+ *  - SBC 304 §22.3: Flexural design (K-method with fcu directly)
+ *  - SBC 304 §22.5: Shear design
  *  - SBC 304 §4-2-6: Ties and confinement
  *
  * Key SBC differences from ACI 318:
@@ -426,7 +426,7 @@ class SBCShearWall : ShearWallDesign {
 
     /**
      * Calculate nominal flexural (Mn) and axial (Pn) capacity.
-     * Uses K-method per SBC 304 §4-2 with fcu directly.
+     * Uses K-method per SBC 304 §22.3 with fcu directly.
      * φ factors are applied in designWall, not here.
      *
      * @return Pair<Mn_kN_m, Pn_kN> (nominal, before φ)
@@ -508,7 +508,7 @@ class SBCShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 3. SHEAR STRENGTH — SBC 304 §4-3
+    // 3. SHEAR STRENGTH — SBC 304 §22.5
     // ══════════════════════════════════════════════════════════════════
 
     /**
@@ -591,7 +591,7 @@ class SBCShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 4. BOUNDARY ELEMENT DESIGN — SBC 304 §6-7
+    // 4. BOUNDARY ELEMENT DESIGN — SBC 304 §11
     // ══════════════════════════════════════════════════════════════════
 
     /**
@@ -714,7 +714,7 @@ class SBCShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 5. COUPLING BEAM DESIGN — SBC 304 §6-7
+    // 5. COUPLING BEAM DESIGN — SBC 304 §11
     // ══════════════════════════════════════════════════════════════════
 
     override fun designCouplingBeam(input: ShearWallInput): CouplingBeamResult? {
@@ -973,7 +973,7 @@ class SBCShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 12. DEVELOPMENT LENGTH — SBC 304 §5-2
+    // 12. DEVELOPMENT LENGTH — SBC 304 §25.4
     // ══════════════════════════════════════════════════════════════════
 
     /**
@@ -989,7 +989,7 @@ class SBCShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 13. MINIMUM WALL THICKNESS — SBC 304 §6-7
+    // 13. MINIMUM WALL THICKNESS — SBC 304 §11
     // ══════════════════════════════════════════════════════════════════
 
     private fun checkMinThickness(input: ShearWallInput): Pair<Boolean, Double> {
