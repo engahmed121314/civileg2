@@ -95,7 +95,7 @@ class ECPWallOpening : WallOpeningDesign {
     }
 
     companion object {
-        /** The print has no clause for an opening in a wall. Shown as a page banner on the ECP lane, never as a result warning. */
+        /** Page banner on the ECP lane: the lintel is designed under the beam provisions. Shown as a banner, never as a result warning. */
         const val COVERAGE_STATEMENT_AR = "العتب فوق الفتحة مصمم ببنود الكمرات في الكود المصري 203 (بند 6-3-1)، وهذه الصفحة لا تدّعي بندًا خاصًا بفتحة في حائط."
         const val COVERAGE_STATEMENT_EN = "The lintel over the opening is designed under the beam provisions of ECP 203 (6-3-1); this page does not claim a clause that treats an opening in a wall."
         private const val GAMMA_C = 1.5   //
