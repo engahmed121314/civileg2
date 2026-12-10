@@ -153,6 +153,43 @@ with tempfile.TemporaryDirectory() as tmp:
     commented = run(root)
     case("a comment citing the clause passes", commented.returncode == 0, commented.stdout + commented.stderr)
 
+    # A block comment and a KDoc block are comments too, and neither reaches a reader.
+    target.write_text(CLEAN.replace("object PlantedSheet {",
+        "/* ECP 203-2025 4-2-5-4-1 item \u062f: the lap is the bond length, read on the page */\nobject PlantedSheet {"), encoding="utf-8")
+    block = run(root)
+    case("a literal inside a block comment passes", block.returncode == 0, block.stdout + block.stderr)
+
+    target.write_text(CLEAN.replace("object PlantedSheet {",
+        "/**\n * The sheet used to print \"4-2-5-4-1\" and \"ECP 203-2025\" here; both are gone.\n */\nobject PlantedSheet {"), encoding="utf-8")
+    kdoc = run(root)
+    case("a literal inside a KDoc block passes", kdoc.returncode == 0, kdoc.stdout + kdoc.stderr)
+
+    # The comment ends where it ends: a literal after it on the same line is printed.
+    target.write_text(CLEAN.replace("object PlantedSheet {",
+        "/* reviewed */ object PlantedSheet {\n    val also = \"4-2-5-4-1\"\n}"), encoding="utf-8")
+    after = run(root)
+    case("a literal after a block comment on the same line is caught", after.returncode == 1, after.stdout)
+
+    # A comment marker inside a string does not open a comment, or it would hide the rest of the file.
+    target.write_text(CLEAN.replace("object PlantedSheet {",
+        "object PlantedSheet {\n    val also = \"/* 4-2-5-4-1\"\n}"), encoding="utf-8")
+    in_string = run(root)
+    case("a comment marker inside a string does not open a comment", in_string.returncode == 1, in_string.stdout)
+
+    # A line comment containing a block opener must not open a phantom block that runs to the
+    # next real block comment and excuses every literal in between - the failure direction that
+    # lets a guard look away.
+    target.write_text(CLEAN.replace("object PlantedSheet {",
+        "object PlantedSheet {\n    // the print puts the lap note /* here, in the column note\n    val also = \"4-2-5-4-1\"\n    /* reviewed against the print */\n}"), encoding="utf-8")
+    phantom = run(root)
+    case("a line comment containing a block opener excuses nothing", phantom.returncode == 1, phantom.stdout)
+
+    # The same shape from the other side: a string containing // is a string, not a comment.
+    target.write_text(CLEAN.replace("object PlantedSheet {",
+        "object PlantedSheet {\n    val also = \"// 4-2-5-4-1\"\n}"), encoding="utf-8")
+    string_slash = run(root)
+    case("a literal inside a string that contains // is still caught", string_slash.returncode == 1, string_slash.stdout)
+
     target.write_text(CLEAN, encoding="utf-8")
     clean = run(root)
     case("a clean tree passes", clean.returncode == 0, clean.stdout + clean.stderr)
