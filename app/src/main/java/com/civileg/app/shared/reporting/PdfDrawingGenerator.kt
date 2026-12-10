@@ -3732,8 +3732,7 @@ object PdfDrawingGenerator {
         width: Double,
         depth: Double,
         qzMax: Double,
-        baseShear: Double,
-        buildingShape: String
+        baseShear: Double
     ): Bitmap {
         val W = 800; val H = 800
         val (bitmap, canvas) = createCanvas(W, H)
