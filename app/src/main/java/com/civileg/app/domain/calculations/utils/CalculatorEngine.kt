@@ -1294,6 +1294,13 @@ class CalculatorEngine @Inject constructor(
     ): ColumnResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
+        // ECP 203-2025 4-2-1-5 item 4 caps a column's longitudinal steel at 420 N/mm2, and the same cap is in
+        // the fy and fyp definitions of the symbol list of 4-2-1-3. Refuse rather than cap: a capped 500 grade
+        // reports a design for a bar the engineer did not enter, and the cap would have to be carried by every
+        // equation that reads fy, not by the axial check alone.
+        if (EcpColumnRules.columnFyRefused(code, fy)) {
+            throw IllegalArgumentException(EcpColumnRules.columnFyAboveLimit(fy))
+        }
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
         InputGuard.nonNegative("pu", pu)

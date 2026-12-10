@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.max
 import kotlin.math.min
 
@@ -9,6 +10,30 @@ import kotlin.math.min
  */
 object EcpColumnRules {
     enum class Position { MIDDLE, EDGE, CORNER }
+
+    /**
+     * ECP 203-2025 4-2-1-5 item 4: the yield stress of the longitudinal reinforcement of a column shall not exceed
+     * 420 N/mm2. The same cap sits inside the definitions of fy and fyp in the symbol list of 4-2-1-3, so it limits a
+     * column's steel as such and not one equation of it.
+     */
+    const val COLUMN_FY_LIMIT_MPA = 420.0
+
+    /**
+     * True when the code caps a column's fy and the value entered is above that cap. ECP is the only code this app
+     * carries a column fy cap for; ACI and SBC keep whatever their own codes allow.
+     */
+    fun columnFyRefused(code: DesignCode, fyMpa: Double): Boolean =
+        code == DesignCode.ECP && fyMpa > COLUMN_FY_LIMIT_MPA + 1e-9
+
+    /** The refusal a column design gives when fy is above that cap, in both languages the page is printed in. */
+    fun columnFyAboveLimit(fyMpa: Double): String {
+        val limit = COLUMN_FY_LIMIT_MPA.toInt()
+        val entered = "%.1f".format(fyMpa)
+        return "ECP 203-2025 4-2-1-5 item 4 caps the yield stress of a column's longitudinal reinforcement at " +
+            "$limit N/mm2, and fy = $entered N/mm2 was entered. No design is reported: enter a grade of $limit N/mm2 or less." +
+            " / البند 4-2-1-5 فقرة 4 من الكود المصري 203-2025 يحدد إجهاد خضوع حديد التسليح الطولي للأعمدة بحد أقصى " +
+            "$limit ن/مم2، والقيمة المدخلة $entered ن/مم2. لا يتم إصدار تصميم: أدخل رتبة بحد أقصى $limit ن/مم2."
+    }
 
     /** Eq 4-11 / 6-4-3: e_min = max(0.05 x dimension in bending direction, 20 mm). */
     /** Material factors of ECP 203-2025 3-2-1-2 for one bending check. */
