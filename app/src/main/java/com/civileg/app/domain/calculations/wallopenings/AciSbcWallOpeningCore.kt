@@ -225,7 +225,7 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             } else {
                 WallOpeningDesign.Status.NOT_ASSESSED
             }
-            val deepMsg = "Lintel is a deep beam (${lane.pDeepScreen}): design by strut-and-tie per 9.9.1.3 / Chapter 23 is required and is not implemented here. The 9.9.2.1 dimensional check still applies and can FAIL."
+            val deepMsg = "SBC 304 Lintel is a deep beam (${lane.pDeepScreen}): design by strut-and-tie per 9.9.1.3 / Chapter 23 is required and is not implemented here. The 9.9.2.1 dimensional check still applies and can FAIL."
             warnList.add(if (status == WallOpeningDesign.Status.FAIL) 1 else 0, Warn(deepMsg, deepMsg))
             util = if (limitN > 0.0) vuKn * 1000.0 / limitN else Double.POSITIVE_INFINITY
         } else {
@@ -289,10 +289,10 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         codeNotes.add("Analysis model (not a code provision): simply supported lintel strip over the opening, span L = min(pier c/c, Ln + d), uniform factored load; the user confirms the factored load basis on screen.")
         codeNotes.add("lambda = 1.0 (normalweight concrete), ${lane.pLambda}. phi = 0.90 flexure / 0.75 shear, ${lane.pPhi}.")
         if (lane.sbcShear) {
-            codeNotes.add("SBC 22.5.5.1 as printed: \"Vu <= phi(Vc + 0.66*sqrt(fc')*bw*d)\"; the 0.17*sqrt(fc') equation is not printed in SBC 304-CR-18 and is not used. Vc here is computed by the detailed Table 22.5.5.1, least of rows (a)-(c).")
+            codeNotes.add("SBC 22.5.5.1 as printed: \"Vu <= phi(Vc + 0.66*sqrt(fc')*bw*d)\"; the 0.17*sqrt(fc') equation is not printed in SBC 304 and is not used. Vc here is computed by the detailed Table 22.5.5.1, least of rows (a)-(c).")
         }
         if (!deep) {
-            codeNotes.add("Wall mesh minima from ${lane.pWallMin}, whose condition (in-plane Vu <= 0.5*phi*Vc, clause 11.6.1) is not computed here; the ratios shown are the table minimums.")
+            codeNotes.add("SBC 304 Wall mesh minima from ${lane.pWallMin}, whose condition (in-plane Vu <= 0.5*phi*Vc, clause 11.6.1) is not computed here; the ratios shown are the table minimums.")
         }
         codeNotes.add("Detailing choices, not code requirements: stirrup legs = 2, bar/mesh diameters (T8-T25, mesh T10/T8), up to $MAX_BARS_ONE_LAYER bottom bars in one layer, stirrup spacing not under ${fmt(MIN_PRACTICAL_STIRRUP_S)} mm.")
         codeNotes.add("No sill formula exists in ${lane.codeName} for this configuration; the sill row is omitted rather than invented.")
