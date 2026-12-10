@@ -1339,15 +1339,14 @@ class SBCSteelDesignEngine {
     }
 
     // =====================================================================
-    // 8. توافقات التحميل حسب SBC 306
+    // 8. توافقات التحميل حسب SBC 301 §2.3.2 (كود الأحمال، وهو المرجع الذي يحيل إليه SBC 306)
     // =====================================================================
 
     /**
-     * حساب توافقات التحميل حسب SBC 306
-     * SBC 306 يستخدم توافقات مختلفة عن AISC 360:
-     * - الرياح: SBC يرجع للكود السعودي للرياح بدلاً من ASCE 7
-     * - الزلازل: SBC 301 بدلاً من ASCE 7
-     * - نفس معاملات LRFD (1.2D + 1.6L, إلخ)
+     * حساب توافقات التحميل حسب SBC 301-CR-18 §2.3.2، معادلة (2-1):
+     * - توافقة الجاذبية 1.4D + 1.7L (بند 2*)، وتخفيضها إلى 1.2D + 1.6L لا يجوز
+     *   إلا باستثناء (1) من المعادلة: مهندس فحص خاص معتمد من مسؤول الإشراف
+     * - الرياح 1.0W و الزلازل 1.0E بمستوى القوة (بنود 4 إلى 7)
      *
      * @param deadLoad الحمل الميت (kN)
      * @param liveLoad الحمل الحي (kN)
@@ -1361,21 +1360,18 @@ class SBCSteelDesignEngine {
     ): List<SBCLoadCombination> {
         val combinations = mutableListOf<SBCLoadCombination>()
 
-        // 1. SBC 304-CR-2018 جدول 5.3.1: الافتراضي 1.4D + 1.7L
+        // 1. SBC 301-CR-18 §2.3.2 معادلة (2-1) بند 2*: 1.4D + 1.7L (+ 0.5 Lr أو R)
+        val gravity = CodeProvisions.forCode(DesignCode.SBC)
         combinations.add(SBCLoadCombination(
-            name = "SBC 304 جدول 5.3.1 (1): 1.4D + 1.7L",
-            factorD = 1.4, factorL = 1.7, factorW = 0.0, factorE = 0.0,
-            Pu = 1.4 * deadLoad + 1.7 * liveLoad,
+            name = "SBC 301-CR-18 §2.3.2 (2-1) بند 2*: 1.4D + 1.7L",
+            factorD = gravity.loadFactorDead, factorL = gravity.loadFactorLive, factorW = 0.0, factorE = 0.0,
+            Pu = gravity.loadFactorDead * deadLoad + gravity.loadFactorLive * liveLoad,
             Mu = 0.0 // تُحسب من التوزيع الفعلي
         ))
 
-        // 1ب. 1.2D + 1.6L لا يجوز إلا مع مهندس فحص خاص معتمد - ملاحظة [1] من الجدول
-        combinations.add(SBCLoadCombination(
-            name = "SBC 304 جدول 5.3.1 (1ب): 1.2D + 1.6L (فحص خاص معتمد فقط)",
-            factorD = 1.2, factorL = 1.6, factorW = 0.0, factorE = 0.0,
-            Pu = 1.2 * deadLoad + 1.6 * liveLoad,
-            Mu = 0.0
-        ))
+        // 1ب. التخفيض إلى 1.2D + 1.6L مشروط باستثناء (1) من معادلة (2-1): مهندس فحص
+        // خاص معتمد من مسؤول الإشراف. التطبيق لا يستطيع التحقق من هذا الشرط ولا
+        // يعرضه، فلا تُعرض التوافقة المخفضة كخيار.
 
         // 2. SBC 304 جدول 5.3.1: 1.2D + 1.0L + 1.0W (الرياح بمستوى القوة 1.0W)
         if (windLoad > 0) {

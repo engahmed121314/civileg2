@@ -23,7 +23,7 @@ import kotlin.math.*
  * response spectrum curve, force distribution bar chart,
  * and results table with key seismic parameters.
  *
- * ECP 201-2012: seismic hazard, zone factor Z, soil type S
+ * ECP 201: seismic hazard, zone factor Z, soil type S
  * ASCE 7-22:    equivalent lateral force procedure, Section 12.8
  * IBC 2021:     Cs = Sds / (R / Ie)
  */
@@ -61,9 +61,9 @@ fun ProfessionalSeismicDrawing(
 
     // ── Code-reference annotation ──────────────────────────────────────────
     val codeLabel = when (designCode) {
-        DesignCode.ECP -> "ECP 201-2012"
-        DesignCode.ACI -> "ASCE 7-16"
-        DesignCode.SBC -> "SBC 301-CR-2018"
+        DesignCode.ECP -> "ECP 201"
+        DesignCode.ACI -> "ASCE 7"
+        DesignCode.SBC -> "SBC 301-CR"
     }
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
@@ -369,7 +369,7 @@ fun ProfessionalSeismicDrawing(
                 DesignCode.SBC -> "Site Coeff. Fa"
             }
             val rows = listOf(
-                listOf("Base Shear Vb", String.format(loc, "%.1f kN", safeBaseShear)),
+                listOf("Base Shear Fb", String.format(loc, "%.1f kN", safeBaseShear)),
                 listOf("Total Weight W", String.format(loc, "%.0f kN", safeWeight)),
                 listOf(zoneRowLabel, String.format(loc, "%.3f", zoneFactor)),
                 listOf(soilRowLabel, String.format(loc, "%.2f", soilFactor)),

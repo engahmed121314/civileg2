@@ -16,6 +16,7 @@ import org.junit.Test
  *   one-way Vu at d/2 from col2 inner face (ECP 203-2025 Fig 6-33a, printed): x = 4.4182 - 0.2075 = 4.2107, V = 578.94*4.2107 - 1500 = 937.7 kN (inner col1 side 848.3); at d it was 817.6. Vc = 0.16*sqrt(25/1.5)*2300*415/1000 = 623.5 kN (fails, warned)
  *   transverse bars = total 1296.9*5.7 = 7392 mm2 spread along the length -> 49 Phi14 (was 12 Phi16 before the fix)
  *   steel weight = 648 kg (was 468 t: mm-vs-m slip, x1000)
+ *   spacing across the width = (2300 - 2*75) / (20 - 1) = 2150/19 = 113.2 mm centre to centre (the layout number, not 1000/20 = 50)
  */
 class ECPCombinedFootingHandCheckTest {
     private val r = ECPCombinedFooting().design(
@@ -38,6 +39,12 @@ class ECPCombinedFootingHandCheckTest {
     @Test fun barCountsSpreadInTheRightDirection() {
         // Longitudinal bars across the 2.3 m width: 20 Phi14 = 3079 mm2 >= 2984
         assertTrue(r.longBottomBars.startsWith("20"))
+        // The spacing that count implies, at the 75 mm cover the engine assumes:
+        //   (2300 - 2*75) / (20 - 1) = 2150 / 19 = 113.2 mm centre to centre.
+        // This is the layout number across the width. It is not 1000/count: 1000/20 = 50 is a per-metre count and
+        // would read as a spacing while being wrong by more than half. Asserted so the page's substituted 150 cannot
+        // come back without a test failing.
+        assertEquals(113.2, r.longBottomBarSpacing, 0.1)
         // Transverse total 7392 mm2 along the 5.7 m length: 49 Phi14 = 7543 mm2
         assertTrue(r.transBottomBars.startsWith("49"))
     }
@@ -76,7 +83,7 @@ class ECPCombinedFootingHandCheckTest {
     }
 
     @Test fun rigidFootingConditionIsGatedNotHidden() {
-        // ECP 203-2025 6-7-5-2: linear pressure needs Kr >= 0.5 or spacing < 1.75/beta, both need the soil modulus (not an input).
+        // ECP 203-2025 6-7-3-2: linear pressure needs Kr >= 0.5 or spacing < 1.75/beta, both need the soil modulus (not an input).
         assertEquals(listOf(ECPCombinedFooting.RIGIDITY_NOT_ASSESSED), r.assessmentIncomplete)
         // The gate never turns a computed failure into pending: the one-way shear failure above still gives isSafe = false.
         assertFalse(r.isSafe)

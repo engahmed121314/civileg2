@@ -14,17 +14,17 @@ class ColumnActivePathTest {
 
  @Test fun unavailableCapacityWithDemandDoesNotPass() {
   for(c in listOf(0.0,Double.NaN,Double.POSITIVE_INFINITY,-1.0)) {
-   val r=ColumnMomentReview.assess(10.0,0.0,c,100.0)
+   val r=ColumnMomentReview.assess(DesignCode.ECP,10.0,0.0,c,100.0)
    assertFalse(r.passed);assertFalse(r.assessed)
   }
  }
  @Test fun unusedAxisCapacityDoesNotInvalidateAssessedAxis() {
-  val r=ColumnMomentReview.assess(10.0,0.0,100.0,0.0)
+  val r=ColumnMomentReview.assess(DesignCode.ECP,10.0,0.0,100.0,0.0)
   assertTrue(r.passed);assertTrue(r.assessed)
  }
  @Test fun biaxialSumStillGoverns() {
-  assertFalse(ColumnMomentReview.assess(80.0,80.0,100.0,100.0).passed)
-  assertTrue(ColumnMomentReview.assess(50.0,50.0,100.0,100.0).passed)
+  assertFalse(ColumnMomentReview.assess(DesignCode.ECP,80.0,80.0,100.0,100.0).passed)
+  assertTrue(ColumnMomentReview.assess(DesignCode.ECP,50.0,50.0,100.0,100.0).passed)
  }
  // Hand calc: 8 bars phi20 -> As = 8 * pi * 20^2 / 4 = 8 * 314.159 = 2513.27 mm2 (gross 400x400 = 160000, 1.57 percent).
  // Entered bars must be returned as entered and be the steel used by the checks; they never become automatic bars.
@@ -65,5 +65,23 @@ class ColumnActivePathTest {
   assertFalse(round.confirmedSafe)
   val big=engine().designColumn(300.0,300.0,3000.0,0.0,0.0,25.0,400.0,DesignCode.ECP,clearHeight=3000.0)
   assertFalse(big.confirmedSafe)
+ }
+
+ // The page prints the refusal in place of the numbers, and the row name carries no method when no method ran.
+ @Test fun engineRowRefusesForAciAndSbcAndNamesTheMethodForEcp() {
+  for(code in DesignCode.values()) {
+   val r=engine().designColumn(400.0,400.0,1000.0,10.0,10.0,30.0,400.0,code,clearHeight=3000.0)
+   val row=r.safetyChecks.first{it.name=="Biaxial Moment"}
+   if(code==DesignCode.ECP) {
+    assertFalse("ECP: the contour ran",row.notAssessed)
+    assertNull(row.reason)
+    assertTrue(row.value>0.0)
+   } else {
+    assertTrue("$code: the row must not run",row.notAssessed)
+    assertFalse(row.isSafe)
+    assertEquals(0.0,row.value,0.0)
+    assertTrue(row.reason!!.contains("No biaxial moment verdict"))
+   }
+  }
  }
 }

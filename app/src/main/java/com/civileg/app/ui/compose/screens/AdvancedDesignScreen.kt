@@ -14,6 +14,8 @@ import com.civileg.app.ui.defaultDesignCode
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -662,10 +664,13 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                         finishesInstalledAt = form.slFinishesAt
                     ) else null
                 )
+                // SBC 304-CR-18 Table 20.6.1.3.1 gives cover by exposure condition and bar size, and
+                // this page has no exposure input yet, so it names the one row it is entitled to: not exposed to
+                // weather, slabs/joists/walls, Dia 36 bar and smaller, 20 mm. The engine has no default of its own.
                 DesignCode.SBC -> if (form.slabKind == SlabKind.CANTILEVER) {
                     val c = type as SlabType.OneWay
-                    SBCAdvancedSlab().designCantileverKind(c.thickness, c.span, form.slSpan2.num("back span"), c.width, fcu, fy, dead, live, form.slabCombo)
-                } else SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo, hotClimateDeflectionFactor = form.slHotDeflection.num("hot-climate deflection multiplier"))
+                    SBCAdvancedSlab().designCantileverKind(c.thickness, c.span, form.slSpan2.num("back span"), c.width, fcu, fy, dead, live, form.slabCombo, coverRow = SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER)
+                } else SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo, coverRow = SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER, hotClimateDeflectionFactor = form.slHotDeflection.num("hot-climate deflection multiplier"))
                 DesignCode.ACI -> ACIAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
             }
         }.onSuccess {
@@ -941,9 +946,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
     }
     item { CalculateButton(onCalculate) }
     result?.let { r ->
+        // The crack width is one of the checks on this page, so the banner reads it. A width above the allowable is a
+        // failure; a width that was never produced is an incomplete assessment, not a pass and not a failure.
+        val structuralChecksPassed = r.flexureResult.isSafe && r.shearResult.isSafe && r.deflectionCheck.isSafe
+        val crack = r.crackWidthCheck
+        val crackFails = crack != null && crack.isComputed && !crack.isSafe
+        val crackIncomplete = crack == null || crack.isIncomplete
         item {
             StatusBanner(
-                isSafe = r.flexureResult.isSafe && r.shearResult.isSafe && r.deflectionCheck.isSafe
+                isSafe = structuralChecksPassed && !crackFails,
+                incomplete = structuralChecksPassed && !crackFails && crackIncomplete
             )
         }
         item {
@@ -972,8 +984,22 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
         r.crackWidthCheck?.let { cw ->
             item {
                 ResultCard("\u2066Crack width / \u2067عرض الشقوق\u2069\u2069") {
-                    ResultRow("Calculated", "%.3f mm".format(cw.calculatedWidth), bold = true)
-                    ResultRow("Allowable", "%.3f mm".format(cw.allowableWidth))
+                    val width = cw.calculatedWidth
+                    val reason = cw.notComputed
+                    if (width != null) {
+                        ResultRow("Calculated", "%.3f mm".format(width), bold = true)
+                        ResultRow("Allowable", "%.3f mm".format(cw.allowableWidth))
+                        ResultRow("Check passed?", yesNo(cw.isSafe))
+                    } else {
+                        ResultRow("Calculated", "\u2066Not computed / \u2067لم يُحسب\u2069\u2069", bold = true)
+                        if (reason != null) {
+                            ResultRow(
+                                "Reason",
+                                AdvancedLocale.loc("\u2066${reason.labelEn} / \u2067${reason.labelAr}\u2069\u2069")
+                            )
+                        }
+                    }
+                    if (cw.clause.isNotBlank()) ResultRow("Basis", cw.clause)
                 }
             }
         }
@@ -1077,7 +1103,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 val secondOrderDelta = r.secondOrderDelta
                 if (secondOrderDelta != null || !r.secondOrderStable) {
                     ResultRow(
-                        "Second-order moment (6.2.6)",
+                        "Second-order moment (1.4 x first-order limit)",
                         when {
                             !r.secondOrderStable -> "\u2066Design stops: Pu is not below 0.75 Pc, so no finite magnification factor exists and no capacity is shown / \u2067يتوقف التصميم: Pu ليس أقل من 0.75 Pc، فلا يوجد معامل تضخيم منته ولا قدرة تُعرض\u2069\u2069"
                             r.secondOrderOk -> "\u2066delta = %.2f, not above the 1.4 limit / \u2067معامل التضخيم %.2f لا يزيد عن حد 1.4\u2069\u2069".format(secondOrderDelta, secondOrderDelta)
@@ -1103,7 +1129,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 ResultRow("Effective length", "%.2f m".format(r.effectiveLength))
                 ResultRow("Slenderness ratio", "%.1f".format(r.slendernessRatio), bold = true)
                 ResultRow("Slender?", if (r.isSlender) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
-                r.secondOrderDelta?.let { ResultRow("Magnification factor delta (6.6.4.5.2)", "%.3f".format(it)) }
+                r.secondOrderDelta?.let { ResultRow("Magnification factor delta", "%.3f".format(it)) }
                 r.designMomentX?.let { ResultRow("Design moment X = delta x M2", "%.1f kN.m".format(it), bold = true) }
                 r.designMomentY?.let { ResultRow("Design moment Y = delta x M2", "%.1f kN.m".format(it), bold = true) }
             }
@@ -1367,6 +1393,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.deepContent(
         item { StatusBanner(result.isSafe) }
         item {
             ResultCard("\u2066Analysis / \u2067التحليل\u2069\u2069") {
+                ResultRow(
+                    "\u2066Factored load wu / \u2067الحمل المصمم wu\u2069\u2069",
+                    "${result.loadPair} = ${fmt(result.factoredLoad)} kN/m"
+                )
                 ResultRow("Classification ln/h", fmt(result.spanToDepthRatio, 2))
                 ResultRow("Limit", fmt(result.spanToDepthLimit, 2))
                 ResultRow("Deep beam", yesNo(result.isDeepBeam))
@@ -1632,7 +1662,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         // no seismic design category input. The line names the clause and what would switch it on.
         item {
             Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                AppTextBlock("\u2066SBC 304-CR-2018 18.12 applies to a slab acting as a diaphragm in seismic design category D, E or F. This page does not compute the seismic design category, so the diaphragm provisions are not applied to this result. / \u2067يطبق البند 18.12 من SBC 304-CR-2018 على البلاطة التي تعمل كحجاب في فئة التصميم الزلزالي D أو E أو F. هذه الصفحة لا تحسب فئة التصميم الزلزالي، ولذلك لا تطبق اشتراطات الحجاب على هذه النتيجة.\u2069\u2069",
+                AppTextBlock("\u2066SBC 304 18.12 applies to a slab acting as a diaphragm in seismic design category D, E or F. This page does not compute the seismic design category, so the diaphragm provisions are not applied to this result. / \u2067يطبق البند 18.12 من SBC 304 على البلاطة التي تعمل كحجاب في فئة التصميم الزلزالي D أو E أو F. هذه الصفحة لا تحسب فئة التصميم الزلزالي، ولذلك لا تطبق اشتراطات الحجاب على هذه النتيجة.\u2069\u2069",
                     modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -1945,11 +1975,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                     ResultRow("Capacity", "%.1f kN".format(p.shearCapacity), bold = true)
                     ResultRow("Utilization", "%.2f".format(p.utilizationRatio))
                     ResultRow("Check passed?", if (p.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
-                    // SBC 304-CR-2018 18.14.5.1 is a drift-ratio test on a slab-column connection, and this
+                    // SBC 304 18.14.5.1 is a drift-ratio test on a slab-column connection, and this
                     // page takes no drift ratio. The line names the clause, the threshold and the missing input.
                     if (form.slabCode == DesignCode.SBC &&
                         (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.FLAT_SLAB)) {
-                        AppTextBlock("\u2066SBC 304-CR-2018 18.14.5.1 requires slab shear reinforcement at a slab-column connection of a two-way slab without beams where the drift ratio exceeds 0.035 - (1/20)(vug / phi vc), with vs at least 0.29 sqrt(f'c), extending four slab thicknesses from the face of the support. This page takes no drift ratio, so that test does not run here. / \u2067يشترط البند 18.14.5.1 من SBC 304-CR-2018 تسليح قص عند وصلة البلاطة بالعمود في البلاطات ثنائية الاتجاه بدون كمرات إذا تجاوزت نسبة الإزاحة 0.035 - (1/20)(vug / φvc)، بحيث لا تقل vs عن 0.29√f'c وتمتد أربعة أضعاف سمك البلاطة من وجه الارتكاز. هذه الصفحة لا تأخذ نسبة إزاحة، ولذلك لا ينفذ هذا الفحص هنا.\u2069\u2069",
+                        AppTextBlock("\u2066SBC 304 18.14.5.1: for a two-way slab without beams, slab shear reinforcement is required at the slab-column connection where the drift ratio Δx/hsx ≥ 0.035 - (1/20)(vug / phi vc). This page takes no drift ratio, so that test does not run here. / \u2067البند 18.14.5.1 من SBC 304: في البلاطات ثنائية الاتجاه بدون كمرات، يشترط تسليح قص عند وصلة البلاطة بالعمود إذا كانت نسبة الإزاحة \u2066Δx/hsx ≥ 0.035 - (1/20)(vug / φvc)\u2069. هذه الصفحة لا تأخذ نسبة إزاحة، ولذلك لا ينفذ هذا الفحص هنا.\u2069\u2069",
                             style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -1990,13 +2020,20 @@ private fun SectionTitle(english: String, arabic: String) {
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun <T> CodeChips(
     options: List<T>,
     selected: T,
     label: (T) -> String,
     onSelected: (T) -> Unit
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Wrapping, not a plain Row: a Row that runs out of width pushes its last chips past the card edge and their
+    // labels are cut mid-string. This is the same combination-chip defect the column page's chip row had.
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         options.forEach { option ->
             FilterChip(
                 selected = option == selected,

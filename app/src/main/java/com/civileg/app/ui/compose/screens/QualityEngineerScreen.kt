@@ -3241,8 +3241,8 @@ private fun qcCheckDetail(check: com.civileg.app.domain.entities.GenericSafetyCh
 private fun ProjectSettingsDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("project_settings", Context.MODE_PRIVATE) }
-    var projectName by remember { mutableStateOf(prefs.getString("project_name", "Civil EG Project") ?: "Civil EG Project") }
-    var engineerName by remember { mutableStateOf(prefs.getString("engineer_name", "Structural Engineer") ?: "Structural Engineer") }
+    var projectName by remember { mutableStateOf(prefs.getString("project_name", "") ?: "") }
+    var engineerName by remember { mutableStateOf(prefs.getString("engineer_name", "") ?: "") }
     var companyName by remember { mutableStateOf(prefs.getString("company_name", "Civil EG") ?: "Civil EG") }
 
     AlertDialog(

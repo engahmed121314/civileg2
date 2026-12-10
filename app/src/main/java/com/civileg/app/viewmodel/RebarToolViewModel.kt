@@ -79,7 +79,8 @@ class RebarToolViewModel : ViewModel() {
         fy: Double,
         fcu: Double,
         isTopBar: Boolean,
-        isConfined: Boolean,
+        clearCoverMm: Double?,
+        clearSpacingMm: Double?,
         excessRatio: Double,
         code: DesignCode
     ) {
@@ -92,19 +93,16 @@ class RebarToolViewModel : ViewModel() {
             InputGuard.nonNegative("excessRatio", excessRatio)
             InputGuard.inRange("excessRatio", excessRatio, 0.0, 10.0)
 
+            if (clearCoverMm != null) InputGuard.positive("clearCover", clearCoverMm)
+            if (clearSpacingMm != null) InputGuard.positive("clearSpacing", clearSpacingMm)
+
             val result = when (code) {
                 DesignCode.ECP_203 -> RebarCalculator.developmentLengthECP(
-                    diameter, fy, fcu, isTopBar, isConfined, excessRatio
+                    diameter, fy, fcu, isTopBar, excessRatio
                 )
-                DesignCode.ACI_318, DesignCode.SBC_304 -> {
-                    // SBC 304 follows ACI 318 methodology
-                    val fyPsi = fy * 145.038
-                    val fcPsi = fcu * 145.038
-                    val aci = RebarCalculator.developmentLengthACI(
-                        diameter, fyPsi, fcPsi, isTopBar, isConfined, excessRatio
-                    )
-                    if (code == DesignCode.SBC_304) aci.copy(code = DesignCode.SBC_304) else aci
-                }
+                DesignCode.ACI_318, DesignCode.SBC_304 -> RebarCalculator.developmentLengthAciSbc(
+                    diameter, fy, fcu, code, isTopBar, clearCoverMm, clearSpacingMm, excessRatio
+                )
             }
             _devLengthResult.value = result
         } catch (e: IllegalArgumentException) {
@@ -134,7 +132,6 @@ class RebarToolViewModel : ViewModel() {
         lapType: LapType,
         code: DesignCode,
         isTopBar: Boolean,
-        isConfined: Boolean,
         spliceClass: String
     ) {
         _isLoading.value = true
@@ -146,7 +143,7 @@ class RebarToolViewModel : ViewModel() {
             InputGuard.notBlank("spliceClass", spliceClass)
 
             val result = RebarCalculator.lapSpliceLength(
-                diameter, fy, fcu, lapType, code, isTopBar, isConfined, spliceClass
+                diameter, fy, fcu, lapType, code, isTopBar, spliceClass
             )
             _lapResult.value = result
         } catch (e: IllegalArgumentException) {
@@ -376,6 +373,8 @@ class RebarToolViewModel : ViewModel() {
                     isSafe = false,
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath,
+                    // No methodology section rather than a canned one: a bar schedule computes no calculation steps.
+                    defaultCalculationSteps = false,
                     openPdfOnComplete = true
                 )
                 onComplete(bundle.pdfFile)

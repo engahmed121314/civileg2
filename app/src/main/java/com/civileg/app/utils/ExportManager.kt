@@ -62,7 +62,7 @@ class ExportManager(private val context: Context) {
         outputPath: String,
         onComplete: (File?) -> Unit
     ) {
-        val exporter = DxfExporter()
+        val exporter = DxfExporter.forExport(context)
         exporter.exportDxf(drawing, outputPath)?.let { file ->
             ExportUtils.openFile(context, file, "application/dxf")
             onComplete(file)
@@ -114,7 +114,7 @@ class ExportManager(private val context: Context) {
         )
 
         val dxfFile = drawing?.let {
-            DxfExporter().exportDxf(it, File(outputDir, "$baseName.dxf").absolutePath)
+            DxfExporter.forExport(context).exportDxf(it, File(outputDir, "$baseName.dxf").absolutePath)
         }
 
         if (openPdfOnComplete && pdfFile != null) {
@@ -155,6 +155,10 @@ class ExportManager(private val context: Context) {
         drawingBitmap: Bitmap? = null,
         drawing: DxfDrawable? = null,
         calculationSteps: List<DomainCalculationStep> = emptyList(),
+        /** Steps the engine wrote as text lines (no formula/value split). Printed as text under the
+         *  methodology heading. Distinct from [calculationSteps] so a text line cannot be handed to the
+         *  step shape and silently mangled. */
+        calculationNotes: List<String> = emptyList(),
         bbsEntries: List<BbsEntry> = emptyList(),
         /** Disclosure notes printed under the PDF's Bar Bending Schedule. EN only (the PDF is EN-only, ADR-005/009).
          *  Pass the same note list the screen shows (for example BbsGenerator.slabBbsWithheld) so the PDF never differs from the screen. */
@@ -197,6 +201,7 @@ class ExportManager(private val context: Context) {
                 includeDiagnosticDrawing=includeDiagnosticDrawing,
                 assessmentPending = assessmentPending,
                 defaultCalculationSteps = defaultCalculationSteps,
+                calculationNotes = calculationNotes,
                 bbsRows = bbsEntries.map { entry ->
                     ProfessionalEnglishPdfReporter.BbsRow(
                         memberMark = entry.memberMark,

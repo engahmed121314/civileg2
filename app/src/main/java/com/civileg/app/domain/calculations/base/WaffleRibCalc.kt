@@ -189,6 +189,11 @@ object WaffleRibCalc {
         return WaffleSlabDesign.RibDesignResult(
             flexure, sh, safe, combinedUtil, warnings.toList(), codeNotes.toList(), c.layout.rows, c.dUsed, shearDemandKn,
             utilizationIsFailureMarker = shear == null || !combinedUtil.isFinite(),
+            utilizationMarkerCheck = when {
+                shear == null -> "rib shear capacity (concrete shear) was not formed"
+                !combinedUtil.isFinite() -> "the combined utilization is not a finite number"
+                else -> null
+            },
             flexureUtilization = flexUtil, flexureIsSafe = flexOk, momentKnM = mu, momentLimitKnM = maxM ?: Double.NaN
         )
     }
@@ -221,6 +226,8 @@ object WaffleRibCalc {
             ribEffectiveDepthMm = 0.0,
             shearDemandKn = shearDemandKn,
             utilizationIsFailureMarker = true,
+            // The refusal's own sentence names the gate: it is the one thing this result reports.
+            utilizationMarkerCheck = reason,
             flexureUtilization = Double.POSITIVE_INFINITY,
             flexureIsSafe = false,
             momentKnM = muKnM,

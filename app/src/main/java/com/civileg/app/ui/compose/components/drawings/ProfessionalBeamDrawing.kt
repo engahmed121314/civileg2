@@ -119,6 +119,12 @@ fun ProfessionalBeamDrawing(
     resultSummary: DrawingResultSummary? = null,
     /** Mark 4 bent-up bars, drawn where the result puts them and at the ends the result names. */
     bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null,
+    /**
+     * True when the shear design did not set the stirrup spacing: the demand did not reach the concrete capacity, so the
+     * spacing drawn is the code maximum or the minimum-detailing spacing. The number is unchanged; the drawing marks it
+     * NOMINAL instead of presenting it as a spacing a stirrup was sized for.
+     */
+    stirrupSpacingNominal: Boolean = false,
     modifier: Modifier = Modifier,
     viewMode: Int = 0
 ) {
@@ -132,10 +138,10 @@ fun ProfessionalBeamDrawing(
     InputGuard.positive("cover", cover)
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    // ECP 203-2020: φ = 0.87, γ_c = 1.5, γ_s = 1.15, lever arm z = 0.87d
-    // ACI 318-19:  φ = 0.90, strength reduction factor, z = 0.9d
-    // SBC 304-2018: adopts ACI φ factors with SBC load combinations
-    val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
+    // ECP 203: φ = 0.87, γ_c = 1.5, γ_s = 1.15, lever arm z = 0.87d
+    // ACI 318:  φ = 0.90, strength reduction factor, z = 0.9d
+    // SBC 304: adopts ACI φ factors with SBC load combinations
+    val codeLabel = designCode.version  // e.g. "ECP 203 (edition not verified)"
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 
@@ -235,7 +241,8 @@ fun ProfessionalBeamDrawing(
                 hasTopSteel = hasTopSteel,
                 topRebarDia = topRebarDia, topRebarCount = topRebarCount,
                 zones = zones,
-                bentUp = bentUp
+                bentUp = bentUp,
+                stirrupSpacingNominal = stirrupSpacingNominal
             )
 
             drawDevelopmentAndLap(
@@ -287,6 +294,7 @@ fun ProfessionalBeamDrawing(
                 topRebarDia = topRebarDia, topRebarCount = topRebarCount,
                 developmentLength = developmentLength,
                 cover = cover,
+                stirrupSpacingNominal = stirrupSpacingNominal,
                 tableZoneTop = tableZoneTop
             )
         }
@@ -569,7 +577,9 @@ private fun DrawScope.drawCutawayReinforcement(
     hasTopSteel: Boolean,
     topRebarDia: Double, topRebarCount: Int,
     zones: List<StirrupZone> = emptyList(),
-    bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null
+    bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null,
+    /** True when the shear design did not set the spacing: the label then says NOMINAL beside the number. */
+    stirrupSpacingNominal: Boolean = false
 ) {
     val dimLineW = 1.dp.toPx()
 
@@ -833,7 +843,7 @@ private fun DrawScope.drawCutawayReinforcement(
     // Stirrup label (only if zones empty)
     if (zones.isEmpty()) {
         drawTextAnnotated(
-            text = "Ø${stirrupDia.toInt()} @ ${stirrupSpacing.toInt()}",
+            text = "Ø${stirrupDia.toInt()} @ ${stirrupSpacing.toInt()}" + (if (stirrupSpacingNominal) " (NOMINAL)" else ""),
             x = cutRight - 80f, y = beamTop + coverPx + 18f,
             color = StirrupPurple, size = 20f
         )
@@ -1330,6 +1340,7 @@ private fun DrawScope.drawReinforcementSchedule(
     cover: Double,
     isContinuous: Boolean = false,
     zones: List<StirrupZone> = emptyList(),
+    stirrupSpacingNominal: Boolean = false,
     tableZoneTop: Float = 0f
 ) {
     val tableLeft = 16f
@@ -1428,7 +1439,7 @@ private fun DrawScope.drawReinforcementSchedule(
         "Ø${stirrupDia.toInt()}",
         "${stirrupCount}",
         "NOT ISSUED",
-        "@ ${stirrupSpacing.toInt()} mm"
+        if (stirrupSpacingNominal) "@ ${stirrupSpacing.toInt()} NOMINAL" else "@ ${stirrupSpacing.toInt()} mm"
     )
     cx = tableLeft
     for (i in row2Data.indices) {

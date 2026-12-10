@@ -95,6 +95,9 @@ class ECPWallOpening : WallOpeningDesign {
     }
 
     companion object {
+        /** The print has no clause for an opening in a wall. Shown as a page banner on the ECP lane, never as a result warning. */
+        const val COVERAGE_STATEMENT_AR = "العتب فوق الفتحة مصمم ببنود الكمرات في الكود المصري 203 (بند 6-3-1)، وهذه الصفحة لا تدّعي بندًا خاصًا بفتحة في حائط."
+        const val COVERAGE_STATEMENT_EN = "The lintel over the opening is designed under the beam provisions of ECP 203 (6-3-1); this page does not claim a clause that treats an opening in a wall."
         private const val GAMMA_C = 1.5   //
         private const val GAMMA_S = 1.15  //
         private val BAR_DIAS = doubleArrayOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
@@ -172,6 +175,9 @@ class ECPWallOpening : WallOpeningDesign {
         )
 
         val warnList = mutableListOf<Warn>()
+        // The coverage statement is page-level, not a result warning: COVERAGE_STATEMENT_AR / _EN, shown once on the
+        // page and carried on the PDF. It says what the page does, not that the code has no such clause: absence of a
+        // clause we have not found is not the same claim as an absence of a clause.
         val steps = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 

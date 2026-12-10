@@ -9,23 +9,27 @@ import org.junit.Test
 class SBCCantileverSlabTest {
     private val engine = SBCAdvancedSlab()
 
+    // The cantilever is a slab not exposed to weather or in contact with ground, with Dia 36 bars and
+    // smaller, so it takes SBC 304-CR-18 Table 20.6.1.3.1's 20 mm row - the same row the advanced slab
+    // page passes. The golden vector's d = 200 - 20 - 5 = 175 is that row's cover.
     private fun run(
         h: Double = 200.0, l: Double = 1.5, back: Double = 3.0, width: Double = 1.0,
         dead: Double = 5.0, live: Double = 3.0, fc: Double = 25.0, fy: Double = 420.0,
         combo: LoadCombination = LoadCombination.DEAD_LIVE
-    ) = engine.designCantileverKind(h, l, back, width, fc, fy, dead, live, combo)
+    ) = engine.designCantileverKind(h, l, back, width, fc, fy, dead, live, combo,
+        coverRow = SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER)
 
     private fun mu(r: AdvancedSlabResult): Double =
         r.codeNotes.first { it.startsWith("Mu- = ") }.substringAfter("= ", "").substringAfter("= ").substringBefore(" kN.m/m").toDouble()
 
     @Test
     fun goldenVector() {
-        // wu = 1.2*5 + 1.6*3 = 10.8; Mu- = 10.8*1.5^2/2 = 12.15 kN.m/m; d = 200-20-5 = 175; flexure As = 186 < As,min = 0.0018*1000*200 = 360
+        // wu = 1.4*5 + 1.7*3 = 12.1 (SBC 304 Table 5.3.1 Eq 5.3.1b); Mu- = 12.1*1.5^2/2 = 13.6125 kN.m/m; d = 200-20-5 = 175; flexure As = 208 < As,min = 0.0018*1000*200 = 360
         val r = run()
-        assertEquals(12.15, mu(r), 0.005)
+        assertEquals(13.61, mu(r), 0.005)
         assertEquals(360.0, r.flexureResult.requiredReinforcement, 0.5)
-        // Vu at d = wu*(l - d) = 10.8*(1.5 - 0.175) = 14.31 kN/m
-        assertEquals(14.31, r.shearCheck.appliedShear, 0.01)
+        // Vu at d = wu*(l - d) = 12.1*(1.5 - 0.175) = 16.03 kN/m
+        assertEquals(16.03, r.shearCheck.appliedShear, 0.01)
         // Table 7.3.1.1 cantilever l/10: 1500/10 = 150 <= 200
         assertEquals(150.0, r.flexureResult.minThickness, 1e-9)
         assertTrue(r.flexureResult.serviceabilityAssessed)
@@ -39,7 +43,13 @@ class SBCCantileverSlabTest {
     fun lengthSensitivity_momentGrowsWithLengthSquared() {
         val a = run(l = 1.5)
         val b = run(l = 3.0)
-        assertEquals(4.0, mu(b) / mu(a), 1e-6)
+        // mu = wu l^2/2 with wu = 1.4*5 + 1.7*3 = 12.1 (SBC 304 Table 5.3.1 Eq 5.3.1b) and nothing added to the
+        // moment: 12.1*1.5^2/2 = 13.6125 and 12.1*3.0^2/2 = 54.45. The note prints two decimals, so the text
+        // carries 13.61 and 54.45, and the ratio of those two prints is 4.000734753857458: the moments
+        // themselves are exactly in the ratio 4, and 1e-6 on the ratio of two two-decimal prints was an
+        // assertion about the note's formatting, not about the model. Both moments are pinned instead.
+        assertEquals(13.61, mu(a), 0.0)
+        assertEquals(54.45, mu(b), 0.0)
         val heavyA = run(h = 300.0, l = 2.0, dead = 8.0, live = 5.0)
         val heavyB = run(h = 300.0, l = 3.0, dead = 8.0, live = 5.0)
         assertTrue(heavyB.flexureResult.requiredReinforcement > heavyA.flexureResult.requiredReinforcement)

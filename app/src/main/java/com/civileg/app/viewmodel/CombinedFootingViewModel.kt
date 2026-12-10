@@ -13,6 +13,7 @@ import com.civileg.app.domain.calculations.base.FootingDesign
 import com.civileg.app.domain.calculations.ecp.CombinedFootingResult
 import com.civileg.app.domain.calculations.ecp.ECPCombinedFooting
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.ui.DesignCodeStore
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.entities.LoadCombination
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -153,7 +154,7 @@ class CombinedFootingViewModel @Inject constructor(
                     }
                     else -> {
                         // ACI/SBC: route through FootingDesign interface
-                        val code = DesignCode.valueOf(state.designCode)
+                        val code = runCatching { DesignCode.valueOf(state.designCode) }.getOrDefault(DesignCodeStore.current())
                         val designer: FootingDesign = CalculationFactory.getCombinedFootingDesign(code)
                         val result = designer.designCombinedFooting(
                             fcu = fcu,
@@ -231,7 +232,7 @@ class CombinedFootingViewModel @Inject constructor(
                         "Concrete Volume" to "${"%.2f".format(ecpRes.concreteVolume)} m³",
                         "Steel Weight" to "${"%.1f".format(ecpRes.steelWeight)} kg - ${com.civileg.app.domain.calculations.base.CombinedFootingSteelBasis.NOTE}",
                         "Is Safe" to if (ecpRes.isSafe) "YES" else "NO"
-                    ) + (if (ecpRes.assessmentIncomplete.isNotEmpty()) mapOf("Not assessed" to ecpRes.assessmentIncomplete.joinToString("; ")) else emptyMap())
+                    ) + (if (ecpRes.assessmentIncomplete.isNotEmpty()) mapOf("Assessment notes" to ecpRes.assessmentIncomplete.joinToString("; ")) else emptyMap())
                 } else {
                     val fr = footingRes!!
                     mutableMapOf(
@@ -240,15 +241,21 @@ class CombinedFootingViewModel @Inject constructor(
                         "Soil Pressure" to "${"%.1f".format(fr.soilPressure)} kPa",
                         "Max Soil Pressure" to "${"%.1f".format(fr.maxSoilPressure)} kPa",
                         "Is Safe" to if (fr.isSafe) "YES" else "NO",
+                        // The screen already prints the engine's reason for this check; this map is the exported
+                        // results table and it still carried the phrase the app is removing. The engine's reason
+                        // opens with the condition and names the clause, so it is printed as it comes rather than
+                        // re-worded here, and only a reason-less result falls back to a sentence of this file's own.
                         "Punching Col1" to when {
-                            !fr.punchingShearCheck.assessed -> "NOT ASSESSED"
+                            !fr.punchingShearCheck.assessed ->
+                                fr.punchingShearCheck.notAssessedReason
+                                    ?: "punching at this column did not run and the engine returned no reason, so it is reported as not run rather than as a pass (ECP 203-2025 4-2-2-3)"
                             fr.punchingShearCheck.isSafe -> "PASS"
                             else -> "FAIL"
                         },
                         "Punching Utilization" to "${"%.2f".format(fr.punchingShearCheck.utilizationRatio)}"
                     ).also { map ->
                         if (fr.assessmentIncomplete.isNotEmpty()) {
-                            map["Not assessed"] = fr.assessmentIncomplete.joinToString("; ")
+                            map["Assessment notes"] = fr.assessmentIncomplete.joinToString("; ")
                         }
                         if (fr.warnings.isNotEmpty()) {
                             map["Warnings"] = fr.warnings.joinToString("; ")
@@ -365,7 +372,9 @@ class CombinedFootingViewModel @Inject constructor(
                         com.civileg.app.domain.calculations.utils.BoqEstimator.combinedFootingRows(r, "CF1", excavationDepthM, workingSpaceM, blindingThicknessM)
                     } ?: emptyList(),
                     drawingBitmap = drawingBitmap,
-                    outputPath = file.absolutePath
+                    outputPath = file.absolutePath,
+                    // No methodology section rather than a canned one: CombinedFootingResult carries no calculation steps.
+                    defaultCalculationSteps = false,
                 ).pdfFile
 
                 kotlinx.coroutines.withContext(Dispatchers.Main) {
@@ -389,7 +398,7 @@ class CombinedFootingViewModel @Inject constructor(
     fun saveDesign(projectId: Long, name: String) {
         val ecpRes = _uiState.value.result ?: return
         viewModelScope.launch {
-            val engineCode = DesignCode.valueOf(_uiState.value.designCode)
+            val engineCode = runCatching { DesignCode.valueOf(_uiState.value.designCode) }.getOrDefault(DesignCodeStore.current())
             repository.saveFootingDesign(projectId, name, com.civileg.app.domain.calculations.utils.CalculatorEngine.FootingResult(
                 type = com.civileg.app.domain.calculations.utils.CalculatorEngine.FootingType.COMBINED,
                 width = ecpRes.footingWidth * 1000, // m to mm

@@ -1,9 +1,13 @@
 package com.civileg.app
 
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.core.os.LocaleListCompat
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
 
 /**
  * Column page sample (ECP 203-2025, fcu 25, fy 400, 300 x 300 unless stated, H 3.0 m, no moments).
@@ -46,6 +50,10 @@ class ColumnSampleUiTest {
             design("1")
             k.expect("1", "Eq 4-12-a", "required As = 1260 mm2")
             k.export("1-ecp-default", k.L("PDF Report"))
+            // Diagnostic only, no assertion: the export is what is being measured, so the screen immediately after
+            // the tap says which way it went - a "PDF Error" line means the writer threw, an unchanged page means
+            // the export never started.
+            k.dump("1-after-export")
         }
         k.step("2-ecp-axial-governs") {
             k.setField("Dead Load D (kN)", "400"); k.setField("Live Load L (kN)", "400"); design("2")
@@ -93,6 +101,36 @@ class ColumnSampleUiTest {
             // must never be "NOT ASSESSED" - that reads as a verdict the page did not make.
             k.expect("6", "Eq 4-12-a covers", "no axial capacity is derived")
             k.expectAbsent("6", "axial load needs As", "NOT ASSESSED")
+        }
+        k.finish()
+    }
+
+    /**
+     * The load-combination chip row on the Arabic page, as a device screenshot rather than an argument.
+     *
+     * The page opens on DEAD_LIVE, the longest label the row can print - "ميت + حي (1.4D+1.6L / 1.2D+1.6L)" - so the
+     * page at rest is already the widest case the page can produce. The image is the evidence that the label is whole:
+     * a label cut at the card edge still appears complete in the semantics dump, so the dump cannot show the defect the
+     * row was opened for, and only the frame can.
+     */
+    @Test fun columnChipRowArabic() {
+        k.step("chips-ar") {
+            // try/finally rather than runCatching: a failure in the case has to fail it, and the locale has to go back
+            // either way.
+            try {
+                rule.runOnUiThread { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("ar")) }
+                rule.activityRule.scenario.recreate(); rule.waitForIdle()
+                k.open("home_column_biaxial")
+                k.waitVisible(k.L("Design Column Now"), 30000)
+                k.toTop(); k.shot("column-chips-ar"); k.dump("column-chips-ar")
+                // The four ECP combinations and the row's own label, in the Arabic the page prints.
+                k.expect("chips-ar", "تركيب الأحمال", "(1.4D+1.6L / 1.2D+1.6L)", "ميت + حي + رياح", "ميت + حي + زلزال")
+                // The frame is the whole point of the case, so its absence fails here instead of being noticed later.
+                assertTrue("column-chips-ar.png was not written", File(k.out, "column-chips-ar.png").length() > 0)
+            } finally {
+                rule.runOnUiThread { AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList()) }
+                rule.activityRule.scenario.recreate(); rule.waitForIdle()
+            }
         }
         k.finish()
     }

@@ -34,6 +34,9 @@ jobs:
       - name: Run Arabic PDF export guard
         run: python tools/guards/no_arabic_in_exports.py
 
+      - name: Run the Arabic-in-exports guard's own test
+        run: python tools/guards/test_no_arabic_in_exports_case.py
+
       - name: Run contrast + theme guard
         run: python -I tools/guards/contrast_check.py .
 
@@ -45,5 +48,11 @@ jobs:
 
       - name: Run page-citation guard (no page numbers in the app or the code)
         run: python tools/guards/no_page_citations.py
+
+      - name: Run the page-citation guard's own test
+        run: python tools/guards/test_no_page_citations_case.py
       - name: Run resource strings compile guard
         run: python tools/guards/resource_strings_compile.py
+
+      - name: Run leading-operator guard (no Kotlin line may begin with an operator)
+        run: python tools/guards/leading_operator_continuations.py

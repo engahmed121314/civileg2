@@ -38,11 +38,43 @@ permissions:
   contents: read
 
 jobs:
+  # ─── Job 0: Compile gate ──────────────────────────────────────────────
+  # The cheapest job in the pipeline and the one everything else waits on.
+  # It compiles the debug variant and the androidTest sources, so a branch
+  # that does not compile leaves the runner here instead of occupying four
+  # runners for twenty to forty-five minutes each. It is also the only place
+  # androidTest is compiled for a branch whose unit tests do not pass.
+  compile:
+    name: Compile (app + androidTest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v6
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # The androidTest Kotlin task is named explicitly rather than left to the assemble task's own
+      # dependencies. It is the task that broke a lane at 19:26 with one unresolved reference, and a job
+      # whose log never shows its name makes "did this gate compile the tests" a question someone has to
+      # answer from a job title. Naming it costs nothing: assembleFreeDebugAndroidTest already depends on
+      # it, so the graph is the same and the log now proves what ran.
+      - name: Compile debug variant and androidTest sources
+        run: ./gradlew assembleFreeDebug assembleFreeDebugAndroidTest :app:compileFreeDebugAndroidTestKotlin --no-daemon
+
   # ─── Job 2: Lint Check ────────────────────────────────────────────────
   lint:
     name: Lint Check
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    needs: [compile]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -59,8 +91,18 @@ jobs:
       # Lint always runs to completion so the report exists for the budget
       # check and the uploaded artifacts, even when errors are found.
       - name: Run Android Lint
-        run: ./gradlew lintFreeDebug --no-daemon
-        continue-on-error: true
+        # No continue-on-error. With it, a failing Gradle run still reported
+        # success, so a build error read as a lint result. The step now proves
+        # the report it is graded on exists before it claims anything.
+        run: |
+          set -euo pipefail
+          ./gradlew lintFreeDebug --no-daemon
+          REPORT=app/build/reports/lint-results-freeDebug.xml
+          if [ ! -f "$REPORT" ]; then
+            echo "::error::lintFreeDebug produced no report at $REPORT; this step has no lint result to report"
+            exit 1
+          fi
+          echo "Lint report written to $REPORT"
 
       # Ratchet: fail only when errors exceed the budget recorded in
       # .github/lint-error-budget, so NEW lint errors block the build while
@@ -70,7 +112,7 @@ jobs:
         run: |
           REPORT=app/build/reports/lint-results-freeDebug.xml
           if [ ! -f "$REPORT" ]; then
-            echo "::error::Lint report not found at $REPORT - lint did not run to completion (build/configuration failure)"
+            echo "::error::The lint report $REPORT does not exist, so the error budget cannot be evaluated. This is not a lint finding and not a budget overrun: the lint run itself produced no report."
             exit 1
           fi
           ERRORS=$(grep -c 'severity="Error"' "$REPORT" || true)
@@ -103,7 +145,7 @@ jobs:
     name: Unit Tests
     runs-on: ubuntu-latest
     timeout-minutes: 35
-    needs: [lint]
+    needs: [compile, lint]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -215,7 +257,7 @@ jobs:
     name: Build Debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    needs: [lint, test]
+    needs: [compile, lint, test]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -248,7 +290,7 @@ jobs:
     name: Compose UI Tests (Emulator)
     runs-on: ubuntu-latest
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && inputs.shard != 'all' && 300 || 45 }}
-    needs: [test]
+    needs: [compile, test]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -284,6 +326,13 @@ jobs:
 
       - name: Run instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # The commit the sweep's work is measured against, which is not GITHUB_SHA: on a
+          # pull_request GITHUB_SHA is the merge commit, and the base is the branch it is being
+          # compared against; on a push it is the head master had before the push. Any other event
+          # leaves it empty, and the suite records it as not supplied rather than substituting a
+          # value that means something else.
+          SWEEP_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || (github.event_name == 'push' && github.event.before || '') }}
         with:
           api-level: 33
           target: google_apis
@@ -295,22 +344,22 @@ jobs:
           script: bash tools/ci/run-instrumentation-samples.sh
 
       - name: Upload actual design-page and PDF samples
-        if: always()
+        if: always() && (github.event_name != 'workflow_dispatch' || inputs.shard == 'all' || inputs.shard == '')
         uses: actions/upload-artifact@v7
         with:
           name: actual-drawing-samples
           path: app/build/drawing-samples/
           retention-days: 14
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: Upload actual toolbox portrait and rotation samples
-        if: always()
+        if: always() && (github.event_name != 'workflow_dispatch' || inputs.shard == 'all' || inputs.shard == '')
         uses: actions/upload-artifact@v7
         with:
           name: actual-toolbox-samples
           path: app/build/toolbox-samples/
           retention-days: 14
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: Upload instrumentation results
         if: always()
@@ -326,12 +375,13 @@ jobs:
     name: Build Summary
     runs-on: ubuntu-latest
     if: always()
-    needs: [lint, test, build-debug, ui-test]
+    needs: [compile, lint, test, build-debug, ui-test]
     steps:
       - name: Check results
         run: |
           echo "## Build Pipeline Summary" >> $GITHUB_STEP_SUMMARY
           echo "| Job | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "| Compile | ${{ needs.compile.result == 'success' && 'Passed' || 'Failed' }} |" >> $GITHUB_STEP_SUMMARY
           echo "|-----|--------|" >> $GITHUB_STEP_SUMMARY
           echo "| Lint | ${{ needs.lint.result == 'success' && 'Passed' || 'Failed' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Unit Tests | ${{ needs.test.result == 'success' && 'Passed' || 'Failed' }} |" >> $GITHUB_STEP_SUMMARY
@@ -340,12 +390,13 @@ jobs:
   gate:
     name: CI Gate
     if: always()
-    needs: [lint, test, build-debug, ui-test]
+    needs: [compile, lint, test, build-debug, ui-test]
     runs-on: ubuntu-latest
     # The export guards run in guards.yml, which cannot be a needs entry of this
     # workflow, so they are not a gate input. A guards failure shows as its own
     # check run on the PR. The gate checks exactly the four jobs it lists.
     env:
+      COMPILE_RESULT: ${{ needs.compile.result }}
       LINT_RESULT: ${{ needs.lint.result }}
       TEST_RESULT: ${{ needs.test.result }}
       BUILD_RESULT: ${{ needs.build-debug.result }}
@@ -353,8 +404,8 @@ jobs:
     steps:
       - name: Fail if any required job did not succeed
         run: |
-          echo "lint=$LINT_RESULT test=$TEST_RESULT build=$BUILD_RESULT ui-test=$UITEST_RESULT"
-          for r in "$LINT_RESULT" "$TEST_RESULT" "$BUILD_RESULT" "$UITEST_RESULT"; do
+          echo "compile=$COMPILE_RESULT lint=$LINT_RESULT test=$TEST_RESULT build=$BUILD_RESULT ui-test=$UITEST_RESULT"
+          for r in "$COMPILE_RESULT" "$LINT_RESULT" "$TEST_RESULT" "$BUILD_RESULT" "$UITEST_RESULT"; do
             if [ "$r" != "success" ]; then
               echo "CI Gate: a required job did not succeed ($r)"
               exit 1

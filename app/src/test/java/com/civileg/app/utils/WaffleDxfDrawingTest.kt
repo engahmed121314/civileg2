@@ -38,12 +38,13 @@ class WaffleDxfDrawingTest {
         assertEquals(xs[0].last(), xs[1].last(), 1e-9)
     }
 
-    @Test fun `default page draws every calculated bar and says shear is not assessed`() {
+    @Test fun `default page draws every calculated bar and says the shear row did not run`() {
         val s = sheet(base)
         assertEquals(4 + 3, circles(s))
         assertTrue(s.contains("4 %%c12 per rib (2 + 2)"))
         assertTrue(s.contains("3 %%c12 per rib"))
-        assertTrue(s.contains("shear NOT ASSESSED"))
+        assertTrue(s.contains("shear not computed"))
+        assertFalse(s.contains("NOT ASSESSED"))
         assertTrue(s.contains("REVIEW SHEET, NOT FOR CONSTRUCTION"))
         assertTrue(s.contains("STATUS: FAIL"))
         assertTrue(s.contains("Lx 6000") && s.contains("Ly 7500"))
@@ -56,7 +57,7 @@ class WaffleDxfDrawingTest {
         assertEquals(3 + 2, circles(s))
         assertTrue(s.contains("Lx 5000") && s.contains("Ly 6250"))
         assertFalse(s.contains("Lx 6000"))
-        assertFalse(s.contains("shear NOT ASSESSED"))
+        assertFalse(s.contains("shear not computed"))
         assertFalse(s.contains("4 %%c12 per rib"))
         assertFalse(s.contains("NaN"))
     }

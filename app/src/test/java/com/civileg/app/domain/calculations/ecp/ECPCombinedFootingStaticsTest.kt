@@ -8,9 +8,13 @@ import org.junit.Test
 class ECPCombinedFootingStaticsTest {
     private val engine = ECPCombinedFooting()
 
+    /** Bearing capacity 150 kPa, not 200: at 200 the plan came out 1000 mm wide on a 400 mm column, narrower than the
+     *  column plus the 615 mm effective depth, so the d/2 punching section ran off both side edges and the engine
+     *  refused the footing. The statics this class asserts (uniform pressure, centroid on the resultant) do not
+     *  depend on the plan size; the section closing does. */
     private fun run(p1: Double, p2: Double, dist: Double = 4000.0, t: Double = 700.0) = engine.design(
         p1 = p1, p2 = p2, col1Width = 400.0, col1Depth = 400.0, col2Width = 400.0, col2Depth = 400.0,
-        distanceBetweenColumns = dist, soilBearingCapacity = 200.0, footingThickness = t, fcu = 25.0, fy = 400.0
+        distanceBetweenColumns = dist, soilBearingCapacity = 150.0, footingThickness = t, fcu = 25.0, fy = 400.0
     )
 
     @Test

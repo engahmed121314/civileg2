@@ -49,6 +49,19 @@ enum class StairAnalysisStatus {
 }
 
 /**
+ * The sentence every lane reports when the support is declared CONTINUOUS_OVER_LANDING and the
+ * lane has no continuous-flight analysis model. Designing the flight simply supported instead
+ * would leave the hogging moment at the landing, and the top steel it needs, undesigned while
+ * the page prints the declared continuity beside numbers that never used it.
+ */
+const val STAIR_CONTINUITY_REFUSAL: String =
+    "The support is declared continuous over the landing, and no continuous-flight analysis model " +
+        "is implemented: the hogging moment at the landing is not computed, so the top steel over " +
+        "the landing is not designed. Declaring the stair simply supported gives the conservative " +
+        "flight design, but no landing top steel either: the landing's top reinforcement must be " +
+        "designed separately, outside this page, because neither analysis on this page produces it."
+
+/**
  * بيانات الإدخال لتصميم السلم
  */
 data class StaircaseInput(
@@ -216,12 +229,13 @@ interface StaircaseDesign {
 }
 
 /**
- * The stair steel quantity this app issues: the net flight bars only, main along the slope and distribution across
- * the width, counted over the net length. It is a take-off from the designed bars but not the bar schedule total:
- * no stair bar schedule is issued (the net flight review has no approved cutting geometry).
+ * The stair steel quantity the BOQ bills: the net flight bars only, main along the slope and distribution across the
+ * width, counted over the net length. It is a take-off from the designed bars, and it is not the bar review schedule
+ * total: the schedule counts cut lengths, so it carries the hooks, bends and anchorage this line leaves out. Both
+ * numbers are real and they are not the same quantity, which is why the note says which one it is.
  */
 object StairSteelBasis {
     /** The sentence the page, the BOQ row and the report print beside the number, so the basis travels with it. */
-    val NOTE: String = "net flight bars only (main along the slope, distribution across the width), not a take-off " +
-        "from the bar schedule (no stair bar schedule is issued)"
+    val NOTE: String = "net flight bars over the net flight length: no hooks, bends, laps, top or landing steel. " +
+        "The bar review schedule in this report counts cut lengths and is larger for that reason"
 }

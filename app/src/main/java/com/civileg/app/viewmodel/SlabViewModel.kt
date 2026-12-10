@@ -157,15 +157,37 @@ class SlabViewModel @Inject constructor(
         }
     }
 
+    // The rows this page wrote last. A recalculation replaces them; saving as new clears them so the next save
+    // appends a second record. Without this the same slab's concrete and steel are counted twice in the BOQ, in
+    // ProjectSummary and in the design count.
+    private var savedProjectId: Long = 0L
+    private var savedDesignId: Long = 0L
+    private var savedSlabId: Long = 0L
+
+    private fun rowsFor(projectId: Long): Pair<Long, Long> {
+        if (projectId != savedProjectId) { savedProjectId = projectId; savedDesignId = 0L; savedSlabId = 0L }
+        return savedDesignId to savedSlabId
+    }
+
     fun saveSlab(projectId: Long, name: String, result: CalculatorEngine.SlabResult) {
         viewModelScope.launch {
+            val (designId, slabId) = rowsFor(projectId)
             val inputs = lastInputs
-            if (inputs != null) {
-                repository.saveSlabDesign(projectId, name, result, inputs.lx, inputs.ly, inputs.fcu, inputs.fy)
+            val rows = if (inputs != null) {
+                repository.saveSlabDesign(projectId, name, result, inputs.lx, inputs.ly, inputs.fcu, inputs.fy, designId, slabId)
             } else {
-                repository.saveSlabDesign(projectId, name, result)
+                repository.saveSlabDesign(projectId, name, result, id = designId, detailId = slabId)
             }
+            savedDesignId = rows.designId
+            savedSlabId = rows.detailId
         }
+    }
+
+    /** Save this slab as a new record instead of replacing the one this page wrote last. */
+    fun saveSlabAsNew(projectId: Long, name: String, result: CalculatorEngine.SlabResult) {
+        savedDesignId = 0L
+        savedSlabId = 0L
+        saveSlab(projectId, name, result)
     }
 
     /** Standalone DXF sheet for the current slab design (null when no result). */
@@ -196,12 +218,12 @@ class SlabViewModel @Inject constructor(
                 // A result reloaded from an older save has no top mesh field (Gson leaves it null), hence the nullable view.
                 topDiaMm = if ((res.topMeshBar as CalculatorEngine.ReinforcementBar?)?.let { it.spacing > 0.0 } == true) res.topMeshBar.diameter.toDouble() else 0.0,
                 topSpacingMm = (res.topMeshBar as CalculatorEngine.ReinforcementBar?)?.spacing ?: 0.0,
-                sbcMinSteelNote = res.code != DesignCode.ECP,
+                code = res.code,
                 reviewNotes = (if (res.code == DesignCode.ACI) listOf("ACI 318-14 evaluated from SBC 304-CR-18 text") else emptyList()) + listOf(
                     "Bottom mesh of a simply supported slab only, as calculated; support top steel, continuity, curtailment and bent-up bars are not designed or drawn",
                     coverNote,
-                    if (res.code == DesignCode.ECP) "Bars straight, clear length less cover; a bar longer than the 12 m stock length (assumed) splits with ECP lap splices (ECP 203-2025 4-2-5-4-1), shown in the schedule"
-                    else "Bars straight, clear length less cover; laps only above the 12 m stock length (assumed), SBC 304-CR-2018 Table 25.5.2.1",
+                    if (res.code == DesignCode.ECP) "Bars straight, clear length less cover; a bar longer than the 12 m stock length (an app assumption, not a code requirement) splits with ECP lap splices (ECP 203 4-2-5-4-1), drawn in the BAR SHAPES panel"
+                    else "Bars straight, clear length less cover; laps only above the 12 m stock length (an app assumption, not a code requirement), SBC 304 Table 25.5.2.1",
                     // Never claim "not issued" next to a number: with both user unit prices the line is the cost; without them the original wording stays.
                     if (res.unitPriceConcrete != null && res.unitPriceSteel != null)
                         "Cost " + String.format(java.util.Locale.US, "%,.2f", res.cost) + " from user-entered unit prices (concrete " + String.format(java.util.Locale.US, "%,.2f", res.unitPriceConcrete) + " per m3, steel " + String.format(java.util.Locale.US, "%,.2f", res.unitPriceSteel) + " per kg)"

@@ -22,6 +22,9 @@ object ECP2025Flexure {
     /** Rmax of Table 4-1; grades above 700 MPa are outside the table and use the 700 row (flag at the call site if needed). */
     fun rMax(fy: Double): Double = (table.firstOrNull { fy <= it.first } ?: table.last()).second
 
+    /** The tabulated grade that governs [fy]: the next higher row, or 700 above the last row. */
+    fun rowGrade(fy: Double): Double = (table.firstOrNull { fy <= it.first } ?: table.last()).first
+
     /** Largest allowed Mu/(fcu b d^2) for single reinforcement: Rmax / gamma_c (Eq 4-4). */
     fun kLimit(fy: Double): Double = rMax(fy) / GAMMA_C
 

@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.FootingLoadInput
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.ReinforcementResult
 import com.civileg.app.domain.entities.ShearCheckResult
@@ -46,14 +47,24 @@ class ACIFooting : FootingDesign {
             warnings.add("ACI 318: Minimum footing thickness is 300mm")
         }
 
-        // 2. تحويل الأحمال للخدمة (لحساب أبعاد القاعدة)
-        val factor = loadCombination.getFactorForCode(DesignCode.ACI)
-        require(serviceAxialLoad == null || (momentX == 0.0 && momentY == 0.0)) {
-            "Moments are not supported together with an entered service load: the service and factored moment components are not available, and dividing by a load factor is not a grounded conversion."
+        // Loads. The factored and service pair comes from the entered dead and live loads, or from a typed
+        // pair; neither is divided by a load factor, because an averaged factor assumes dead equals live.
+        val loads = FootingLoadInput.resolve(
+            code = DesignCode.ACI,
+            factoredKn = axialLoad,
+            serviceKn = serviceAxialLoad
+        )
+        val P_service = loads.serviceKn
+        // Service moments scale with the service-to-factored ratio of the load that was entered or formed.
+        // A moment cannot be split into service and factored components here: the engine holds one moment and the
+        // input does not say which load case it came from. Scaling it by the axial's service-to-factored ratio
+        // assumes the moment came from the same case with the same dead-to-live mix, which is an averaged factor
+        // wearing another hat. Refused rather than assumed; a page that needs service moments asks for them.
+        require(momentX == 0.0 && momentY == 0.0) {
+            "Moments are not supported: the engine holds one moment and the input does not say which load case it came from, so its service component is not available, and dividing it by a load factor is not a grounded conversion."
         }
-        val P_service = serviceAxialLoad ?: (axialLoad / factor)
-        val Mx_service = momentX / factor
-        val My_service = momentY / factor
+        val Mx_service = momentX
+        val My_service = momentY
 
         // 3. حساب المساحة المطلوبة
         val t_m = footingDepth / 1000.0
@@ -105,7 +116,7 @@ class ACIFooting : FootingDesign {
         }
 
         // Factored soil pressure for flexure and one-way shear design (ultimate level)
-        val q_factored = if (serviceAxialLoad != null && A_actual > 0) axialLoad / A_actual else q_avg * factor
+        val q_factored = loads.factoredKn / A_actual
 
         // 8. السمك الفعال
         val d = footingDepth - getMinCover() - 10.0
@@ -137,7 +148,7 @@ class ACIFooting : FootingDesign {
         codeNotes.add(String.format("One-way shear capacity: %.2f MPa", vc_oneWay))
 
         // 11. فحص قص الاختراق
-        val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, axialLoad, loadCombination)
+        val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, loads.factoredKn, loadCombination)
 
         // 12. تصميم التسليح في الاتجاهين
         val reinfX = flexurePerMeter(fcu, fy, footingDepth, d, Mu_x / (L / 1000.0), FootingDirection.SHORT)
@@ -568,91 +579,7 @@ class ACIFooting : FootingDesign {
         )
     }
 
-    override fun designPileCap(
-        fcu: Double,
-        fy: Double,
-        pileLoad: Double,
-        numberOfPiles: Int,
-        pileDiameter: Double,
-        columnLoads: Double
-    ): FootingDesignResult {
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("numberOfPiles", numberOfPiles)
-        InputGuard.positive("pileDiameter", pileDiameter)
-        val warnings = mutableListOf<String>()
-        val codeNotes = mutableListOf<String>()
-        
-        // ترتيب الركائز
-        val rows = ceil(sqrt(numberOfPiles.toDouble())).toInt()
-        val cols = ceil(numberOfPiles.toDouble() / rows).toInt()
-        
-        // المسافة بين الركائز ≥ 3× قطر الركيزة (ACI 318-13.4.1)
-        val spacing = max(3.0 * pileDiameter, 750.0)
-        val edgeDist = pileDiameter + 100.0
-        
-        val capW = ((rows - 1) * spacing + 2 * edgeDist).let { ceil(it / 50.0) * 50.0 }
-        val capL = ((cols - 1) * spacing + 2 * edgeDist).let { ceil(it / 50.0) * 50.0 }
-        
-        // السمك الأدنى: max(spacing/3, 400mm) حسب ACI 318
-        val minThickness = max(spacing / 3.0, 400.0)
-        val capThickness = ceil(minThickness / 50.0) * 50.0
-        val d = capThickness - getMinCover() - 10.0
-        
-        // فحص قص الاختراق عند العمود (ACI 318-22.6.5)
-        val colSize = 400.0
-        val punchingResult = checkPunchingShear(
-            fcu, colSize, colSize, d, columnLoads, LoadCombination.DEAD_LIVE
-        )
-        
-        // فحص قص الركيزة (One-way shear at pile perimeter)
-        val loadPerPile = columnLoads / numberOfPiles
-        val pilePerimeter = PI * pileDiameter
-        val pileShearStress = (loadPerPile * 1000.0) / (pilePerimeter * d)
-        val fc_prime = 0.8 * fcu
-        val pileShearCap = PHI_SHEAR * 0.33 * sqrt(fc_prime)
-        
-        if (pileShearStress > pileShearCap) {
-            warnings.add("ACI: Pile one-way shear exceeds capacity - increase cap thickness")
-        }
-        
-        // عزم الانحناء (ناتئ من وجه العمود لوسط الركيزة)
-        val projection = (spacing / 2.0 + pileDiameter / 2.0 - colSize / 2.0) / 1000.0
-        val Mu = loadPerPile * projection
-        
-        val reinf = flexurePerMeter(
-            fcu, fy, capThickness, d, Mu / (capW / 1000.0), FootingDirection.SHORT
-        )
-        
-        // فحص زاوية الخرسانة المضغوطة (Strut-and-Tie Model)
-        val strutAngle = atan2(d, projection * 1000.0) * 180.0 / PI
-        if (strutAngle < 40.0) {
-            warnings.add(String.format("ACI: Strut angle %.1f° < 40° - increase thickness", strutAngle))
-        }
-        
-        codeNotes.add("ACI 318: Pile Cap (Strut-and-Tie Model)")
-        codeNotes.add(String.format("Layout: %dx%d piles, Spacing: %.0fmm", rows, cols, spacing))
-        codeNotes.add(String.format("Strut angle: %.1f° (min 40°)", strutAngle))
-        codeNotes.add(String.format("Load/pile: %.0f kN", loadPerPile))
-        
-        return FootingDesignResult(
-            code = DesignCode.ACI,
-            requiredWidth = capW,
-            requiredLength = capL,
-            requiredThickness = capThickness,
-            soilPressure = loadPerPile,
-            maxSoilPressure = pileLoad,
-            reinforcement = reinf,
-            punchingShearCheck = punchingResult,
-            isSafe = punchingResult.isSafe
-                && pileShearStress <= pileShearCap
-                && strutAngle >= 40.0,
-            warnings = warnings,
-            codeNotes = codeNotes
-        )
-    }
-
-    override fun getMinFootingThickness(): Double = 300.0
+        override fun getMinFootingThickness(): Double = 300.0
     override fun getMinCover(): Double = 75.0
     override fun getPunchingShearCapacity(fcu: Double, perimeter: Double, effectiveDepth: Double): Double {
         InputGuard.positive("fcu", fcu)

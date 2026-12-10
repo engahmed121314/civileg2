@@ -220,6 +220,18 @@ fun StairScreen(
                                 onClick = {
                                     if (selectedType != type) viewModel.clearResult()
                                     selectedType = type
+                                    // A step model has no support condition to declare: keep the
+                                    // declaration only where a model reads it.
+                                    if (type == CalculatorEngine.StairType.CANTILEVER ||
+                                        type == CalculatorEngine.StairType.SPIRAL) {
+                                        supportCondition = StairSupportCondition.UNSPECIFIED
+                                    }
+                                    // The landing dimensions are read by the double-flight landing
+                                    // design only: a declaration made under another type must not be
+                                    // inherited by a double flight later.
+                                    if (type != CalculatorEngine.StairType.DOUBLE_FLIGHT) {
+                                        landingDeclared = false
+                                    }
                                     expandedType = false
                                 }
                             )
@@ -258,42 +270,61 @@ fun StairScreen(
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppText(stringResource(R.string.st_support_cond))
-                    StairSupportCondition.values().forEach { condition ->
-                        FilterChip(
-                            selected = supportCondition == condition,
-                            onClick = { supportCondition = condition; viewModel.clearResult() },
-                            label = { AppText(when (condition) {
-                                StairSupportCondition.UNSPECIFIED -> stringResource(R.string.st_sup_unspec)
-                                StairSupportCondition.SIMPLY_SUPPORTED -> stringResource(R.string.st_sup_simple)
-                                StairSupportCondition.CONTINUOUS_OVER_LANDING -> stringResource(R.string.st_sup_cont)
-                            }) }
-                        )
+                    val stepModel = selectedType == CalculatorEngine.StairType.CANTILEVER ||
+                        selectedType == CalculatorEngine.StairType.SPIRAL
+                    if (stepModel) {
+                        // The step models do not read a support condition. Offering the chips would
+                        // collect a declaration no analysis uses, and the results page would print it
+                        // beside a cantilever design as if it were the design basis.
+                        AppText(stringResource(R.string.st_sup_no_condition))
+                    } else {
+                        AppText(stringResource(R.string.st_support_cond))
+                        StairSupportCondition.values().forEach { condition ->
+                            FilterChip(
+                                selected = supportCondition == condition,
+                                onClick = { supportCondition = condition; viewModel.clearResult() },
+                                label = { AppText(when (condition) {
+                                    StairSupportCondition.UNSPECIFIED -> stringResource(R.string.st_sup_unspec)
+                                    StairSupportCondition.SIMPLY_SUPPORTED -> stringResource(R.string.st_sup_simple)
+                                    StairSupportCondition.CONTINUOUS_OVER_LANDING -> stringResource(R.string.st_sup_cont)
+                                }) }
+                            )
+                        }
                     }
-                    Row(
-                        modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = landingDeclared, role = Role.Checkbox, onValueChange = { landingDeclared = it; viewModel.clearResult() }),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(checked = landingDeclared, onCheckedChange = null)
-                        AppText(stringResource(R.string.st_declare_landing))
+                    // Only the double flight designs a landing slab from these numbers. Offered for
+                    // every type, they were collected and discarded on the others, and a set entered
+                    // under another type was read by a later double flight.
+                    if (selectedType == CalculatorEngine.StairType.DOUBLE_FLIGHT) {
+                        Row(
+                            modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = landingDeclared, role = Role.Checkbox, onValueChange = { landingDeclared = it; viewModel.clearResult() }),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = landingDeclared, onCheckedChange = null)
+                            AppText(stringResource(R.string.st_declare_landing))
+                        }
+                        if (landingDeclared) {
+                            ValidatedNumberField(form, "landingLength", landingLength, stringResource(R.string.st_landing_len), { landingLength = it; touch("landingLength") })
+                            ValidatedNumberField(form, "landingWidth", landingWidth, stringResource(R.string.st_landing_w), { landingWidth = it; touch("landingWidth") })
+                            ValidatedNumberField(form, "landingThickness", landingThickness, stringResource(R.string.st_landing_t), { landingThickness = it; touch("landingThickness") })
+                        }
                     }
-                    if (landingDeclared) {
-                        ValidatedNumberField(form, "landingLength", landingLength, stringResource(R.string.st_landing_len), { landingLength = it; touch("landingLength") })
-                        ValidatedNumberField(form, "landingWidth", landingWidth, stringResource(R.string.st_landing_w), { landingWidth = it; touch("landingWidth") })
-                        ValidatedNumberField(form, "landingThickness", landingThickness, stringResource(R.string.st_landing_t), { landingThickness = it; touch("landingThickness") })
-                    }
-                    Row(
-                        modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = manualSteel, role = Role.Checkbox, onValueChange = { manualSteel = it; viewModel.clearResult() }),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(checked = manualSteel, onCheckedChange = null)
-                        AppText(stringResource(if (manualSteel) R.string.st_steel_manual else R.string.st_steel_auto))
-                    }
-                    if (manualSteel) {
-                        ValidatedNumberField(form, "botDia", botDia, stringResource(R.string.st_bot_dia), { botDia = it; touch("botDia") })
-                        ValidatedNumberField(form, "botSp", botSp, stringResource(R.string.st_bot_sp), { botSp = it; touch("botSp") })
-                        ValidatedNumberField(form, "topDia", topDia, stringResource(R.string.st_top_dia), { topDia = it; touch("topDia") })
-                        ValidatedNumberField(form, "topSp", topSp, stringResource(R.string.st_top_sp), { topSp = it; touch("topSp") })
+                    // Entered bars are applied on the ECP lane only: the ACI and SBC lanes refuse the
+                    // whole run when bars are entered, so offering the block there walked a user into
+                    // a refusal for a design the page could have run on its own bars.
+                    if (selectedCode == DesignCode.ECP) {
+                        Row(
+                            modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = manualSteel, role = Role.Checkbox, onValueChange = { manualSteel = it; viewModel.clearResult() }),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = manualSteel, onCheckedChange = null)
+                            AppText(stringResource(if (manualSteel) R.string.st_steel_manual else R.string.st_steel_auto))
+                        }
+                        if (manualSteel) {
+                            ValidatedNumberField(form, "botDia", botDia, stringResource(R.string.st_bot_dia), { botDia = it; touch("botDia") })
+                            ValidatedNumberField(form, "botSp", botSp, stringResource(R.string.st_bot_sp), { botSp = it; touch("botSp") })
+                            ValidatedNumberField(form, "topDia", topDia, stringResource(R.string.st_top_dia), { topDia = it; touch("topDia") })
+                            ValidatedNumberField(form, "topSp", topSp, stringResource(R.string.st_top_sp), { topSp = it; touch("topSp") })
+                        }
                     }
                     Row(
                         modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = beamSupported, role = Role.Checkbox, onValueChange = { beamSupported = it; viewModel.clearResult() }),
@@ -323,7 +354,13 @@ fun StairScreen(
             item {
                 DesignCodeSelectorRow(
                     selectedCode = selectedCode,
-                    onCodeSelected = { if (selectedCode != it) viewModel.clearResult(); selectedCode = it }
+                    onCodeSelected = {
+                        if (selectedCode != it) viewModel.clearResult()
+                        // Entered bars are applied on the ECP lane only; on another code they would
+                        // refuse the whole run, so the block is cleared with the lane.
+                        if (it != DesignCode.ECP) manualSteel = false
+                        selectedCode = it
+                    }
                 )
             }
 
@@ -334,6 +371,10 @@ fun StairScreen(
                     label = stringResource(R.string.stair_design_now),
                     onClick = {
                         viewModel.clearResult() // never leave a stale result on screen
+                        // The landing dimensions belong to the double-flight landing design; no other
+                        // type reads them, so they are neither validated nor passed on another type.
+                        val useLanding = landingDeclared && selectedType == CalculatorEngine.StairType.DOUBLE_FLIGHT
+                        val useManualSteel = manualSteel && selectedCode == DesignCode.ECP
                         // Physical input checks only. Unverified legacy UI cutoffs are not code limits.
                         val checked = FormValidator.validate(
                             listOf(
@@ -345,11 +386,11 @@ fun StairScreen(
                                 FieldSpec("fcu", fcu, FieldKind.POSITIVE),
                                 FieldSpec("fy", fy, FieldKind.POSITIVE),
                                 FieldSpec("stairWidth", stairWidth, FieldKind.POSITIVE)
-                            ) + (if (landingDeclared) listOf(
+                            ) + (if (useLanding) listOf(
                                 FieldSpec("landingLength", landingLength, FieldKind.POSITIVE),
                                 FieldSpec("landingWidth", landingWidth, FieldKind.POSITIVE),
                                 FieldSpec("landingThickness", landingThickness, FieldKind.POSITIVE)
-                            ) else emptyList()) + (if (manualSteel) listOf(
+                            ) else emptyList()) + (if (useManualSteel) listOf(
                                 FieldSpec("botDia", botDia, FieldKind.POSITIVE),
                                 FieldSpec("botSp", botSp, FieldKind.POSITIVE),
                                 FieldSpec("topDia", topDia, FieldKind.POSITIVE),
@@ -400,13 +441,13 @@ fun StairScreen(
                             code = selectedCode,
                             stairWidthMm = checked.value("stairWidth"),
                             supportCondition = supportCondition,
-                            landingLengthMm = if (landingDeclared) checked.value("landingLength") else null,
-                            landingWidthMm = if (landingDeclared) checked.value("landingWidth") else null,
-                            landingThicknessMm = if (landingDeclared) checked.value("landingThickness") else null,
-                            manualMainDia = if (manualSteel) checked.value("botDia").toInt() else null,
-                            manualMainSpacing = if (manualSteel) checked.value("botSp") else null,
-                            manualTopDia = if (manualSteel) checked.value("topDia").toInt() else null,
-                            manualTopSpacing = if (manualSteel) checked.value("topSp") else null,
+                            landingLengthMm = if (useLanding) checked.value("landingLength") else null,
+                            landingWidthMm = if (useLanding) checked.value("landingWidth") else null,
+                            landingThicknessMm = if (useLanding) checked.value("landingThickness") else null,
+                            manualMainDia = if (useManualSteel) checked.value("botDia").toInt() else null,
+                            manualMainSpacing = if (useManualSteel) checked.value("botSp") else null,
+                            manualTopDia = if (useManualSteel) checked.value("topDia").toInt() else null,
+                            manualTopSpacing = if (useManualSteel) checked.value("topSp") else null,
                             beam = if (beamSupported) com.civileg.app.utils.ElementDxfDrawings.StairBeam(
                                 widthMm = checked.value("beamW"), depthMm = checked.value("beamH"), coverMm = checked.value("beamCover"),
                                 stirrupDiaMm = checked.value("stirDia"), stirrupSpacingMm = checked.value("stirSp"),
@@ -461,7 +502,13 @@ fun StairScreen(
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                AppText(stringResource(R.string.st_no_model))
+                                // The engine's own reason for the case-model row, not a standing line:
+                                // a refused declared continuity names the model that is missing, and a
+                                // stair type the lane does not carry names the type.
+                                val noDesignReason = res.safetyChecks
+                                    .firstOrNull { it.notAssessed && it.name.contains("Case model support") }
+                                    ?.reason?.takeIf { it.isNotBlank() }
+                                AppText(noDesignReason ?: stringResource(R.string.st_no_model))
                             }
                         }
                     }
@@ -550,13 +597,23 @@ fun StairScreen(
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            if (res.supportCondition != StairSupportCondition.UNSPECIFIED) {
-                                ResultRow(stringResource(R.string.st_support_cond), stringResource(when (res.supportCondition) {
-                                    StairSupportCondition.UNSPECIFIED -> R.string.st_sup_unspec
-                                    StairSupportCondition.SIMPLY_SUPPORTED -> R.string.st_sup_simple
-                                    StairSupportCondition.CONTINUOUS_OVER_LANDING -> R.string.st_sup_cont
-                                }))
-                            }
+                            // Printed for every result, UNSPECIFIED included: the row used to be
+                            // suppressed in exactly the case where the engine applied a fallback, which
+                            // is the case a reader has to see the declared support for. A step model
+                            // reads no support condition, so a declaration restored with an older design
+                            // is printed with that qualifier instead of as a design basis.
+                            val declaredSupport = stringResource(when (res.supportCondition) {
+                                StairSupportCondition.UNSPECIFIED -> R.string.st_sup_unspec
+                                StairSupportCondition.SIMPLY_SUPPORTED -> R.string.st_sup_simple
+                                StairSupportCondition.CONTINUOUS_OVER_LANDING -> R.string.st_sup_cont
+                            })
+                            val stepModelResult = res.type == CalculatorEngine.StairType.CANTILEVER ||
+                                res.type == CalculatorEngine.StairType.SPIRAL
+                            ResultRow(
+                                stringResource(R.string.st_support_cond),
+                                if (stepModelResult) declaredSupport + " " + stringResource(R.string.st_sup_not_used)
+                                else declaredSupport
+                            )
                             if (designUsable) {
                             ResultRow(stringResource(R.string.stair_slab_thickness), "${res.thickness.toInt()} mm")
                             ResultRow(stringResource(R.string.stair_main_reinforcement), res.reinforcement.barString)
@@ -599,7 +656,8 @@ fun StairScreen(
                         BoqEstimator.stairRows(
                             res,
                             (res.stairWidthMm) / 1000.0,
-                            "ST1"
+                            "ST1",
+                            scheduleSteelKg = bbsEntries.sumOf { it.totalWeightKg }
                         )
                     }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {

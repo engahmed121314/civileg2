@@ -109,6 +109,21 @@ suspend fun LazyListState.scrollItemToCenter(itemIndex: Int) {
     animateScrollToItem(itemIndex, scrollOffset = -(viewport / 3))
 }
 
+/** Resolve a stable lazy-item key against the current list, then center its current position. */
+suspend fun LazyListState.scrollItemToCenter(itemKey: Any) {
+    var nextIndex = 0
+    while (nextIndex < layoutInfo.totalItemsCount) {
+        scrollToItem(nextIndex)
+        val target = layoutInfo.visibleItemsInfo.firstOrNull { it.key == itemKey }
+        if (target != null) {
+            val viewport = layoutInfo.viewportSize.height
+            animateScrollToItem(target.index, scrollOffset = -(viewport / 3))
+            return
+        }
+        nextIndex = (layoutInfo.visibleItemsInfo.maxOfOrNull { it.index } ?: nextIndex) + 1
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 fun Modifier.validated(form: FormValidationState, id: String): Modifier =
     this.bringIntoViewRequester(form.bringIntoViewRequester(id))

@@ -72,19 +72,66 @@ data class ShearReinforcementResult(
     val isSafe: Boolean = true,
     val utilizationRatio: Double = 0.0,
     val warnings: List<String> = emptyList(),
-    val codeNotes: List<String> = emptyList()
+    val codeNotes: List<String> = emptyList(),
+    /**
+     * True when the shear design did not set [stirrupSpacing]: the demand did not exceed the concrete capacity the
+     * code allows without stirrups, so the spacing that stands is the code maximum (or the spacing the minimum
+     * detailing requires), not a spacing a stirrup was sized for. The number is unchanged either way; this only
+     * lets a page say the spacing is nominal minimum detailing instead of printing it as a designed spacing.
+     */
+    val spacingIsNominal: Boolean = false
 ) : Parcelable
 
 /**
+ * Why a crack width was not produced. A state, not a verdict: the page renders the sentence from it and nothing
+ * downstream parses a string.
+ */
+enum class CrackWidthNotComputedReason(val labelEn: String, val labelAr: String) {
+    NO_PROVIDED_STEEL(
+        "the section has no provided steel, so there is no bar to stress",
+        "القطاع لا يحتوي على حديد مُستخدم، فلا يوجد سيخ لحساب إجهاده"
+    ),
+    NO_EFFECTIVE_DEPTH(
+        "the section has no effective depth, so the distance to the steel is unknown",
+        "القطاع ليس له عمق فعال، فالمسافة إلى الحديد غير معروفة"
+    ),
+    ZERO_SERVICE_MOMENT(
+        "the service moment is zero, so the section has no crack to measure",
+        "عزم الخدمة صفر، فلا يوجد شرخ في القطاع لقياسه"
+    ),
+    OUT_OF_SCOPE_FOR_SECTION(
+        "this page does not check the crack width for this section",
+        "هذه الصفحة لا تفحص عرض الشروخ لهذا القطاع"
+    )
+}
+
+/**
  * نتائج التحقق من عرض الشروخ (Crack Width)
+ *
+ * [calculatedWidth] is null when no width was produced, never 0.0 standing in for "no width": zero is a real
+ * answer for a section with no service moment, and a zero that means "did not compute" reads as a perfect pass.
  */
 @Parcelize
 data class CrackWidthCheckResult(
-    val calculatedWidth: Double = 0.0,
+    val calculatedWidth: Double? = null,
     val allowableWidth: Double = 0.0,
-    val isSafe: Boolean = true,
-    val codeReference: String = ""
-) : Parcelable
+    /** Set exactly when [calculatedWidth] is null. */
+    val notComputed: CrackWidthNotComputedReason? = null,
+    val codeReference: String = "",
+    /** The clause the engine cites, in the code's own numbering, with no page locator. */
+    val clause: String = ""
+) : Parcelable {
+    val isComputed: Boolean get() = calculatedWidth != null
+
+    /** A check that did not run is not a check that passed. */
+    val isSafe: Boolean
+        get() {
+            val width = calculatedWidth ?: return false
+            return notComputed == null && width <= allowableWidth
+        }
+
+    val isIncomplete: Boolean get() = calculatedWidth == null
+}
 
 /**
  * نتائج التحقق من طول التماسك (Development Length)

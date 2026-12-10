@@ -249,9 +249,8 @@ class ACIShearWall : ShearWallDesign {
             compressionDepth = fr?.a ?: Double.NaN,
             neutralAxisDepth = fr?.c ?: Double.NaN,
             verticalReinforcement = vertRebar,
-            boundaryElementType = BoundaryElementType.NONE,
+            boundaryElementType = null,
             boundaryElementReinforcement = null,
-            shearOk = aciShear?.check?.isSafe ?: false,
             shearCapacity = Double.NaN,
             concreteShearCapacity = Double.NaN,
             steelShearCapacity = Double.NaN,
@@ -380,7 +379,13 @@ class ACIShearWall : ShearWallDesign {
      */
     override fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double> {
         val fc = input.fcu * CUBE_TO_CYLINDER
-        val fyv = input.fyv
+        // The yield used to calculate Vs is capped at 420 MPa. SBC 304-CR-18 22.5.3.3 sends the fy and
+        // fyt used to calculate Vs to the limits in 20.2.2.4, which sends nonprestressed deformed reinforcement to
+        // Table 20.2.2.4a. The only Shear row for a deformed bar in that table is the stirrups, ties,
+        // hoops row at 420 MPa; the 550 printed in the same usage belongs to welded wire reinforcement, with deformed
+        // bars not permitted in that row. The table has no row naming bent or diagonal bars. Uncapped before, which
+        // credited 19 per cent more Vs than the table allows at fyv 500.
+        val fyv = minOf(input.fyv, 420.0)
         val Lw = input.wallLength
         val bw = input.wallThickness
         val d = 0.8 * Lw
@@ -588,7 +593,10 @@ class ACIShearWall : ShearWallDesign {
         if (input.couplingBeamLength <= 0 || input.couplingBeamHeight <= 0) return null
 
         val fc = input.fcu * CUBE_TO_CYLINDER
-        val fy = input.fy
+        // Capped at 420 MPa for the same reason as the wall web steel above: the diagonal bars are shear
+        // reinforcement, and 22.5.3.3 sends the yield used to calculate Vs to Table 20.2.2.4a, whose only
+        // deformed-bar Shear row is 420 MPa. No row in that table names diagonal reinforcement.
+        val fy = minOf(input.fy, 420.0)
         val Lb = input.couplingBeamClearSpan.let { if (it > 0) it else input.couplingBeamLength }
         val hb = input.couplingBeamHeight
         val bw = input.wallThickness
@@ -764,19 +772,31 @@ class ACIShearWall : ShearWallDesign {
         val reqAreaPerMeter = designAsvPerS * 1000.0
 
         val maxSpacing = minOf(Lw / 5.0, 3 * bw, 450.0)
-        var selDia = 10.0
-        var selSpacing = 200.0
-        var selCount = 5
+        val minSpacing = 75.0  // buildability floor, not an achieved spacing
 
+        // A diameter provides designAsvPerS at asBar / designAsvPerS mm. When that falls below the floor the
+        // bar cannot provide the ratio at a spacing anyone can build, so the loop moves to the next diameter.
+        // The previous version coerced the required spacing up to the floor and then tested the coerced value
+        // against the floor, so that test could not fail: it always took the first bar, 8 mm at 75 mm, and
+        // reported 670 mm2/m against the 750 this function had just computed as its own minimum.
+        var selDia = SMALL_BAR_DIAMETERS.last()
+        var selSpacing = minSpacing
+        var met = false
         for (dia in SMALL_BAR_DIAMETERS) {
-            val barArea = PI * dia * dia / 4
-            val spacing = (barArea / designAsvPerS).coerceIn(75.0, maxSpacing)
-            if (spacing >= 75.0 && spacing <= maxSpacing) {
-                selDia = dia; selSpacing = spacing
-                selCount = (1000.0 / spacing).toInt().coerceAtLeast(2)
-                break
-            }
+            val required = PI * dia * dia / 4 / designAsvPerS
+            if (required < minSpacing) continue
+            selDia = dia
+            selSpacing = minOf(required, maxSpacing)
+            met = true
+            break
         }
+        // No diameter meets the ratio at the floor: the largest bar at the floor is the most steel a buildable
+        // wall takes, and the ratio returned below reports the shortfall instead of hiding it behind the floor.
+        if (!met) {
+            selDia = SMALL_BAR_DIAMETERS.last()
+            selSpacing = minSpacing
+        }
+        val selCount = (1000.0 / selSpacing).toInt().coerceAtLeast(2)
         val provAreaPerMeter = PI * selDia * selDia / 4 * 1000.0 / selSpacing
 
         return RebarResult(

@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.utils.RaftFoundationEngine.Input
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,7 +20,7 @@ import org.junit.Test
  * One-way shear at d + c/2 = 0.54 + 0.2 = 0.74 m (ECP d = 600 - 50 - 10 = 540): V(1.74) = 400 x 1.74 - 1200 = -504 kN.
  * Punching, d = 600 - 50 - 20 = 530, interior: critical box 930 x 930, bo = 3720, net = 1200 - 133.33 x 0.8649 = 1084.7 kN, 0.5502 MPa.
  *
- * ECP 203-2025 6-7-5-2 rigidity, same raft (B 6000, L 3000, h 600, fcu 25): Ec = 4400 sqrt(25) = 22000 MPa.
+ * ECP 203-2025 6-7-3-2 rigidity, same raft (B 6000, L 3000, h 600, fcu 25): Ec = 4400 sqrt(25) = 22000 MPa.
  *   x direction (strip length B, width L): I_B = (3000 x 600^3 / 12) / 6000 = 9.0e6 mm3, Kr = 22000 x 9.0e6 / (Esoil x 3000^3) = 7.333 / Esoil.
  *   y direction (strip length L, width B): I_B = (6000 x 600^3 / 12) / 3000 = 3.6e7 mm3, Kr = 22000 x 3.6e7 / (Esoil x 6000^3) = 3.667 / Esoil.
  *   Esoil 5: Kr 1.467 / 0.733, both >= 0.5. Esoil 10: 0.733 / 0.367, condition (a) fails. Esoil 20: 0.367 / 0.183, fails.
@@ -39,7 +40,10 @@ class RaftFoundationEngineTest {
     )
 
     @Test fun ecpStripMomentsAreAtTheColumnCentreAndTopAtMidSpan() {
-        val r = RaftFoundationEngine.design(input(DesignCode.ECP))
+        // 6-7-3-2 selects the method before there is a strip design to read: Esoil 5 MPa gives Kr 1.467 / 0.733,
+        // RIGID by condition (a) (the hand check is in ecpKrNeedsBothDirections).
+        val r = RaftFoundationEngine.design(input(DesignCode.ECP).copy(esoilMpa = 5.0))
+        assertNull(r.stripRefusal)
         val x = r.strips.first { it.axis == RaftFoundationEngine.Axis.X }
         assertEquals(1.0, x.pressureScale, 1e-6)
         assertEquals(200.0, x.mBottomKnM, 0.5)
@@ -84,7 +88,7 @@ class RaftFoundationEngineTest {
 
     @Test fun codeNotesAreSourcedAndNothingIsLabeledNotComputed() {
         val ecp = RaftFoundationEngine.design(input(DesignCode.ECP))
-        assertTrue(ecp.notes.any { it.contains("6-7-5-1") && it.contains("6-7-5-2") })
+        assertTrue(ecp.notes.any { it.contains("6-7-3-1") && it.contains("6-7-3-2") })
         val sbc = RaftFoundationEngine.design(input(DesignCode.SBC))
         assertTrue(sbc.notes.any { it.contains("13.3.4.1") && it.contains("13.3.4.3") })
         DesignCode.entries.forEach { c ->

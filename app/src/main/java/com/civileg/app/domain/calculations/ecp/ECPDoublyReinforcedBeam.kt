@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.ecp
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.beam.BeamBarLayout
 import com.civileg.app.domain.calculations.beam.BeamRowFit
+import com.civileg.app.domain.calculations.beam.RcDevelopmentLength
 import kotlin.math.*
 
 /**
@@ -12,7 +13,7 @@ import kotlin.math.*
  * compression steel is added to increase the moment capacity.
  *
  * Key equations:
- * - K_bal uses strain compatibility per ECP 203-2025 §4-2-1-2-4-أ (printed pp.4-4, 4-5)
+ * - K_bal uses strain compatibility per ECP 203-2025 §4-2-1-2-4-أ
  * - R = Mu / (fcu/γc × b × d²)
  * - If R > R_bal -> need compression steel
  * - As' = (Mu - Mu_bal) / (fy/γs × (d - d'))
@@ -348,17 +349,22 @@ class ECPDoublyReinforcedBeam {
         val utilizationRatio = if (capacity > 0) mu / capacity else 2.0
 
         // ===== Development Length Check =====
-        // fbd = 0.6 * sqrt(fcu) for deformed bars per ECP 203
-        val fbd = 0.6 * sqrt(fcu)
+        // ECP 4-2-5-1 is one rule and the app already implements it: RcDevelopmentLength.ecpTension gives Eq 4-66 with
+        // Eq 4-67's fbu, Table 4-7 alpha, Table 4-8 beta, eta and the item (c) minimum. The private transcription that
+        // stood here (fbd = 0.6 sqrt(fcu), La = 0.5 (fy/gammaS) phi / fbd) was the pre-4-2-5-1 bond stress with no
+        // gamma_c, no alpha, beta or eta and no minimum, under a 5-2-2 cite.
         if (tensionBarDia > 0) {
-            // ECP 203 §5-2-2: La = 0.5 * (fy/γs) * φ / fbd
-            val laTension = 0.5 * (fy / GAMMA_S) * tensionBarDia / fbd.coerceAtLeast(0.1)
+            val laTension = RcDevelopmentLength.ecpTension(fcu, fy, tensionBarDia.toDouble()).length
             if (laTension > d * 0.8) {
                 warnings.add("Tension development length L_a = ${String.format("%.0f", laTension)} mm may be excessive")
             }
         }
         if (compBarDia > 0 && asCompressionValue > 0) {
-            val laComp = 0.5 * (fy / GAMMA_S) * compBarDia / fbd.coerceAtLeast(0.1)
+            // Compression steel is anchored by the compression length of 4-2-5-1 and 4-2-5-2: Eq 4-66 with the
+            // compression coefficient of Table 4-8 (0.45 ribbed, 0.70 plain) and the item (ج) minimum.
+            // Measuring it with the tension length over-stated it by the ratio of the two coefficients, 67 per cent
+            // at fy 500 where the 40 phi minimum governs at 640 mm against the tension formula's 1065 mm.
+            val laComp = RcDevelopmentLength.ecpCompression(fcu, fy, compBarDia.toDouble()).length
             if (laComp > d * 0.6) {
                 warnings.add("Compression development length L_a = ${String.format("%.0f", laComp)} mm - verify anchorage")
             }
@@ -463,23 +469,4 @@ class ECPDoublyReinforcedBeam {
         return count to "${count}\u03A6${barDia}"
     }
 
-    /**
-     * Calculate bond stress per ECP 203.
-     * fbd = 0.6 * sqrt(fcu) for deformed bars
-     * fbd = 0.3 * sqrt(fcu) for plain bars
-     */
-    private fun calculateBondStress(fcu: Double, isDeformed: Boolean = true): Double {
-        val factor = if (isDeformed) 0.6 else 0.3
-        return factor * sqrt(fcu)
-    }
-
-    /**
-     * Calculate development length per ECP 203.
-     * La = 0.5 * fy * dia / fbd
-     */
-    private fun calculateDevelopmentLength(fy: Double, dia: Double, fcu: Double): Double {
-        val fbd = calculateBondStress(fcu)
-        // ECP 203 §5-2-2: La = 0.5 * (fy/γs) * φ / fbd
-        return 0.5 * (fy / GAMMA_S) * dia / fbd.coerceAtLeast(0.1)
-    }
 }

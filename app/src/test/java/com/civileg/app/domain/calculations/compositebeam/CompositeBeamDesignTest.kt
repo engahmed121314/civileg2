@@ -241,4 +241,54 @@ class CompositeBeamDesignTest {
         assertFalse(full.notes.any { it.contains("Partial shear connection") })
         assertTrue(full.warnings.isEmpty())
     }
+
+    // ── SBC 304-CR-18 Table 5.3.1, the gravity pair this page applies ────────────────────────────────────
+    // (5.3.1a) U = 1.4D and (5.3.1b) U = 1.4D + 1.7L + 0.5(Lr or R). This page takes no roof live load,
+    // so (5.3.1b) reduces to 1.4D + 1.7L here. The reduced 1.2D + 1.6L is footnote [1] to (5.3.1b): it is
+    // allowed only where a special inspection professional approved by the authority having jurisdiction is
+    // on the work, and nothing in the app establishes that condition.
+
+    /** D = 24.0 kN/m3 x 0.125 m x 2.0 m = 6.0 kN/m, L = 3.0 kPa x 2.0 m = 6.0 kN/m, span 8.0 m. */
+    private fun plainLoads(code: CompositeDesignCode): CompositeBeamInput =
+        CompositeBeamInput(
+            code = code,
+            spanM = 8.0,
+            beamSpacingM = 2.0,
+            slabThicknessMm = 125.0,
+            steelBeamDepthMm = 500.0,
+            steelBeamAreaMm2 = 8000.0,
+            steelBeamInertiaMm4 = 400_000_000.0,
+            steelYieldStrengthMPa = 345.0,
+            concreteStrengthMPa = 30.0,
+            liveLoadKPa = 3.0,
+            superimposedDeadLoadKPa = 0.0,
+            steelSelfWeightKNPerM = 0.0
+        )
+
+    @Test
+    fun sbcFactoredDemandIsTheTableGravityPair() {
+        val sbc = plainLoads(CompositeDesignCode.SBC)
+        assertEquals(6.0, CompositeBeamDesign.deadLoadKNPerM(sbc), 1e-9)
+        assertEquals(6.0, CompositeBeamDesign.liveLoadKNPerM(sbc), 1e-9)
+        // 1.4 x 6.0 + 1.7 x 6.0 = 8.4 + 10.2 = 18.6 kN/m
+        assertEquals(18.6, CompositeBeamDesign.factoredLoadKNPerM(sbc), 1e-9)
+    }
+
+    @Test
+    fun sbcNeverAppliesTheReducedPairWithoutTheInspectionCondition() {
+        val sbc = CompositeBeamDesign.factoredLoadKNPerM(plainLoads(CompositeDesignCode.SBC))
+        val aci = CompositeBeamDesign.factoredLoadKNPerM(plainLoads(CompositeDesignCode.ACI))
+        // ACI 318 keeps 1.2D + 1.6L: 1.2 x 6.0 + 1.6 x 6.0 = 7.2 + 9.6 = 16.8 kN/m
+        assertEquals(16.8, aci, 1e-9)
+        // The reduced pair is footnote [1] to (5.3.1b) and the app asks no inspection question, so the SBC
+        // page must not fall back to it.
+        assertTrue(sbc > aci)
+        assertEquals(18.6, sbc, 1e-9)
+    }
+
+    @Test
+    fun sbcPlainLoadCaseDesignMomentIsHandCheckable() {
+        // 18.6 kN/m on an 8.0 m simply supported span: 18.6 x 8.0^2 / 8 = 148.8 kNm
+        assertEquals(148.8, CompositeBeamDesign.designMomentKNm(plainLoads(CompositeDesignCode.SBC)), 1e-9)
+    }
 }

@@ -32,6 +32,38 @@ object ECP2025FootingRules {
         return if (requested >= minT) requested else ceil(minT / 50.0) * 50.0
     }
 
+    /**
+     * ECP 203 section 7-3-3-1, chapter 7 detailing.
+     * The clause asks for CLEAR distances, and its figures label them a, b and c:
+     *  - b, between adjacent bars in a layer for single bars: the greater of the largest bar diameter, the equivalent
+     *    bundle diameter, and 1.5 x the nominal maximum aggregate;
+     *  - a, between layers for single bars and between bundles for bundled bars: the greater of the equivalent bundle
+     *    diameter, 1.5 x the nominal maximum aggregate, and the nominal maximum aggregate + 15 mm;
+     *  - c, the cover.
+     * A footing mat is single bars in a layer, so b governs bar to bar and a governs the gap between layers. The two
+     * are not interchangeable: applying a to bar-to-bar spacing asks 15 mm more than the clause does and would widen
+     * a footing that the code allows.
+     *
+     * There is deliberately no default for maxAggregateMm. The nominal maximum aggregate is a property of the mix the
+     * user is placing, not something this app may assume: a fabricated value here would produce a spacing that looks
+     * checked and is not. A caller that does not have the number must not call these functions.
+     */
+    fun clearSpacingBarToBarMm(
+        largestBarDiameterMm: Double,
+        equivalentBundleDiameterMm: Double,
+        maxAggregateMm: Double
+    ): Double = max(max(largestBarDiameterMm, equivalentBundleDiameterMm), 1.5 * maxAggregateMm)
+
+    fun clearSpacingBetweenLayersMm(equivalentBundleDiameterMm: Double, maxAggregateMm: Double): Double =
+        max(max(equivalentBundleDiameterMm, 1.5 * maxAggregateMm), maxAggregateMm + 15.0)
+
+    /** The bar-to-bar floor expressed on centres, which is the quantity the footing engines hold a spacing against. */
+    fun minCentresBarToBarMm(
+        barDiameterMm: Double,
+        equivalentBundleDiameterMm: Double,
+        maxAggregateMm: Double
+    ): Double = clearSpacingBarToBarMm(barDiameterMm, equivalentBundleDiameterMm, maxAggregateMm) + barDiameterMm
+
     /** Minimum steel (mm2) for a strip of width b (mm) in a footing of thickness t (mm): the larger of the section-area ratio and the 5 phi 12 per metre floor. */
     fun minSteelMm2(fcu: Double, fy: Double, bMm: Double, tMm: Double): Double =
         max(minSteelSectionRatio(fcu, fy) * bMm * tMm, MIN_BARS_AS_PER_M * bMm / 1000.0)

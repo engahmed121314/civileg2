@@ -51,13 +51,13 @@ object StripFootingEngine {
         val fcu: Double, val fy: Double,
         val code: DesignCode,
         val coverMm: Double? = null,
-        /** Soil modulus of elasticity, MPa. Needed for the ECP 203-2025 6-7-5-2 rigidity check. Null = not entered. */
+        /** Soil modulus of elasticity, MPa. Needed for the ECP 203-2025 6-7-3-2 rigidity check. Null = not entered. */
         val esoilMpa: Double? = null,
-        /** Modulus of subgrade reaction K, kN/m3. Needed for the column-spacing limit of 6-7-5-2 (b). Null = not entered. */
+        /** Modulus of subgrade reaction K, kN/m3. Needed for the column-spacing limit of 6-7-3-2 (b). Null = not entered. */
         val subgradeKnM3: Double? = null
     )
 
-    /** ECP 203-2025 6-7-5-2 rigid-foundation test. [status] decides whether the linear-pressure (rigid) method may be used. */
+    /** ECP 203-2025 6-7-3-2 rigid-foundation test. [status] decides whether the linear-pressure (rigid) method may be used. */
     enum class RigidStatus { RIGID, NOT_RIGID, NOT_ASSESSED, NOT_REQUIRED }
 
     data class Rigidity(
@@ -304,7 +304,7 @@ object StripFootingEngine {
         else engine.getMinFootingThickness()
         val thicknessOk = h >= minT
         val volume = b * len * h / 1e9
-        // A known numeric failure is a failure whatever the rigidity status says; the rigid method only gives SAFE when 6-7-5-2 is met (ECP).
+        // A known numeric failure is a failure whatever the rigidity status says; the rigid method only gives SAFE when 6-7-3-2 is met (ECP).
         val checksOk = bearingOk && contactOk && thicknessOk && punching.all { it.ok } &&
             longitudinal.oneWayOk && transverse.oneWayOk && bottom.isSafe && top.isSafe && transBars.isSafe
         val safe = checksOk &&
@@ -316,7 +316,7 @@ object StripFootingEngine {
     }
 
     /**
-     * ECP 203-2025 6-7-5-2 (Eq 6-60a, 6-60b): the rigid method (linear soil pressure) is allowed only when
+     * ECP 203-2025 6-7-3-2 (Eq 6-60a, 6-60b): the rigid method (linear soil pressure) is allowed only when
      *  (a) Kr = Ec I_B / (Esoil b^3) >= 0.5, I_B the strip inertia per unit length of the strip (B h^3 / 12 divided by L), b the strip width, and
      *  (b) the average spacing of adjacent columns is below 1.75 / beta, beta = (K b / (4 Ec I))^(1/4) (N and m), Ec I the strip bending stiffness.
      * Ec = 4400 sqrt(fcu) (4-1-1-1). Without two columns there is no column spacing, so (b) does not apply.
@@ -330,7 +330,7 @@ object StripFootingEngine {
         val esoil = input.esoilMpa
         val cols = input.columns.sortedBy { it.xMm }
         val needK = cols.size >= 2
-        // 6-7-5-2 makes the strip rigid when EITHER condition is met: (a) Kr >= 0.5 (needs Esoil),
+        // 6-7-3-2 makes the strip rigid when EITHER condition is met: (a) Kr >= 0.5 (needs Esoil),
         // (b) mean column spacing < 1.75 / beta (needs K and at least two columns).
         // Each condition is checked only when its own input exists; Kr is left uncomputed when Esoil is blank.
         var kr: Double? = null; var krOk: Boolean? = null
@@ -366,11 +366,11 @@ object StripFootingEngine {
         val spPart = if (needK && beta != null) String.format(java.util.Locale.US, "; beta = %.4f 1/m, mean column spacing %.0f mm vs 1.75/beta = %.0f mm (Eq 6-60b)", beta, mean, limit)
             else if (needK) "; the spacing check needs the subgrade modulus K" else "; no column spacing to check (fewer than two columns)"
         val concl = when (status) {
-            RigidStatus.RIGID -> ": a 6-7-5-2 condition is met, the rigid method applies."
-            RigidStatus.NOT_RIGID -> ": NEITHER 6-7-5-2 condition is met; the strip is flexible and 6-7-5-3 requires an elastic-foundation analysis; the verdict cannot be SAFE."
-            else -> ": the met condition is not enough yet; enter the missing soil value to complete the check (the rigid method applies when EITHER 6-7-5-2 condition is met)."
+            RigidStatus.RIGID -> ": a 6-7-3-2 condition is met, the rigid method applies."
+            RigidStatus.NOT_RIGID -> ": NEITHER 6-7-3-2 condition is met; the strip is flexible and 6-7-3-3 requires an elastic-foundation analysis; the verdict cannot be SAFE."
+            else -> ": the met condition is not enough yet; enter the missing soil value to complete the check (the rigid method applies when EITHER 6-7-3-2 condition is met)."
         }
-        val msg = String.format(java.util.Locale.US, "Rigidity (ECP 203-2025 6-7-5-2): %s%s%s", krPart, spPart, concl)
+        val msg = String.format(java.util.Locale.US, "Rigidity (ECP 203-2025 6-7-3-2): %s%s%s", krPart, spPart, concl)
         return Rigidity(status, kr, krOk, beta, mean, limit, spOk, needK, msg)
     }
 }
