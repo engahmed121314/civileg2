@@ -539,35 +539,25 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     }
 
     /**
-     * Waits for a press to land on one of the page's terminal states, and names the ones that never came.
+     * The English value of a string resource, for assertions that read the dump.
      *
-     * waitTextChanged never throws, by design, so a press that changes nothing at all is silent: the case then
-     * fails later on the strings it expected the result to carry, and the reader has to redo the arithmetic to
-     * find out that the page never drew a card. This is the shotCard note one level up: the harness held the
-     * fact that the press produced nothing and recorded it as nothing. Together they make a page that does
-     * nothing the hardest failure in this suite to see.
-     *
-     * [before] is the text on screen before the press. A state that was already there belongs to the previous
-     * case, so an outcome only counts once the page has moved past [before]. The failure names the states that
-     * were waited for, so the next reader knows which one to look for in the dump.
+     * The dump is substring-based (dumpHas compares with contains), while a semantics matcher is not, and a matcher
+     * can only see a node that is composed: a card below the fold is on the page and invisible to onAllNodes. That is
+     * why a card is asserted from the dump and not from a matcher.
      */
-    fun waitForOutcome(before: Set<String>, what: String, vararg outcomes: SemanticsMatcher) {
-        val deadline = System.currentTimeMillis() + 20000
-        var moved = false
-        while (System.currentTimeMillis() < deadline) {
-            rule.waitForIdle()
-            if (!moved) moved = screenTexts() != before
-            if (moved && outcomes.any { m ->
-                    runCatching { rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
-                }
-            ) return
-            android.os.SystemClock.sleep(120)
-        }
-        failures += "OUTCOME $what: " + (if (!moved)
-            "the press changed nothing on the page and none of the expected states arrived"
-        else
-            "the page changed but none of the expected states arrived") +
-            ". Waited for: " + outcomes.joinToString(" | ") { it.description }
+    fun E(name: String): String = localized(Locale.ENGLISH).getString(res(name))
+
+    /**
+     * Fails the case when the card the case is about was never drawn, in its own words.
+     *
+     * An absence check about a row is satisfied by a card that does not exist, so a page that draws nothing is
+     * reported as a list of the strings the card would have carried, and the reader has to redo the arithmetic to
+     * find out that no card was ever there. One row of the card, asserted first, makes that a single named failure.
+     */
+    fun expectCard(case: String, cardRow: String) {
+        if (dumpHas(cardRow)) return
+        failures += "CARD $case: the result card is not on the page after the press: no line in the dump carries \"" +
+            cardRow + "\". The dump records what the press did leave behind."
     }
 
     private val aliases = listOf(
