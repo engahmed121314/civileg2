@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.base.dropPanelEquivalentThicknessMm
+import com.civileg.app.domain.calculations.base.ribbedSectionEquivalentThicknessMm
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.warnFmt
@@ -221,6 +223,10 @@ class ECPAdvancedSlab {
     ): SlabDesignResult {
         val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
+        // A rib spacing at or below zero forms no web. There is no rib per metre of slab to carry the load and
+        // no rib concrete to count, so the moment, the reinforcement and the volume would each print a number
+        // built on nothing - the volume as the topping alone. Refused here, at the start of the waffle path.
+        InputGuard.positive("ribSpacing", slab.ribSpacing)
         val ribSpacing = slab.ribSpacing / 1000.0
         val loadPerRib = totalLoad * ribSpacing
         // عزم البلاطة ذات الاتجاهين (معامل 10 للبلاطات المستمرة)
@@ -317,13 +323,24 @@ class ECPAdvancedSlab {
             is SlabType.FlatPlate -> slab.panelLength * slab.panelWidth
             is SlabType.FlatSlab -> slab.panelLength * slab.panelWidth
         }
+        // Every kind's thickness now comes from a dimension the page collects. Three of them were formed from
+        // an invented number: the waffle section at t x 0.6, the drop panels at 0.2 x their thickness, and a
+        // flat 200 mm for every kind the when did not name. A fraction of an entered thickness is not a
+        // quantity, and 200 mm is a thickness none of those pages enters.
         val thickness = when (slab) {
             is SlabType.Solid -> slab.thickness
             is SlabType.OneWay -> slab.thickness
             is SlabType.TwoWay -> slab.thickness
-            is SlabType.Waffle -> slab.totalThickness * 0.6
-            is SlabType.FlatSlab -> slab.thickness + (slab.dropPanelThickness * 0.2)
-            else -> 200.0
+            is SlabType.Hordi -> throw IllegalStateException("Hordi is returned before this when")
+            is SlabType.Waffle -> ribbedSectionEquivalentThicknessMm(
+                slab.totalThickness, slab.ribDepth, slab.ribWidth, slab.ribSpacing
+            )
+            is SlabType.FlatSlab -> slab.thickness + dropPanelEquivalentThicknessMm(
+                slab.dropPanelSize, slab.dropPanelThickness, slab.panelLength * slab.panelWidth
+            )
+            is SlabType.PostTensioned -> slab.thickness
+            is SlabType.Precast -> slab.thickness + slab.toppingThickness
+            is SlabType.FlatPlate -> slab.thickness
         }
         return (area * thickness) / 1000.0
     }

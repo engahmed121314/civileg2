@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.base.dropPanelEquivalentThicknessMm
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
@@ -1093,14 +1094,25 @@ class ACIAdvancedSlab {
             is SlabType.FlatPlate -> slab.panelLength * slab.panelWidth
             is SlabType.FlatSlab -> slab.panelLength * slab.panelWidth
         }
+        // Every kind's thickness comes from a dimension the page collects. The waffle section and the drop
+        // panels were formed from a fraction of the entered thickness, and every kind the when did not name
+        // from a flat 200 mm. The waffle branch is unreachable today, because designSlab returns the sourced
+        // review above for that kind, and it is stated here rather than left as an invented fraction.
         val effectiveThickness = when (slab) {
             is SlabType.Solid -> slab.thickness
             is SlabType.OneWay -> slab.thickness
             is SlabType.TwoWay -> slab.thickness
-            is SlabType.Waffle -> slab.totalThickness * 0.55
-            is SlabType.FlatSlab -> slab.thickness + slab.dropPanelThickness * 0.15
+            is SlabType.Hordi -> throw IllegalStateException("Hordi is returned before this when")
+            // Waffle reaches this engine only as the sourced review, which returns before the quantities are
+            // computed, so there is no waffle section to form a volume from here. It used to carry t x 0.55.
+            // A path that is wired later reads the same helper the other kinds use, not a fraction.
+            is SlabType.Waffle -> throw IllegalStateException("Waffle is returned before this when")
+            is SlabType.FlatSlab -> slab.thickness + dropPanelEquivalentThicknessMm(
+                slab.dropPanelSize, slab.dropPanelThickness, slab.panelLength * slab.panelWidth
+            )
+            is SlabType.PostTensioned -> slab.thickness
             is SlabType.Precast -> slab.thickness + slab.toppingThickness
-            else -> 200.0
+            is SlabType.FlatPlate -> slab.thickness
         }
         // The page enters plan dimensions in metres and thickness in mm: m² x mm / 1000 = m³.
         return area * effectiveThickness / 1000.0  // m³
