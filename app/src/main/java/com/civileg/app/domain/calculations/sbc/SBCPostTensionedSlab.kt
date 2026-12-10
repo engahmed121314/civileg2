@@ -189,11 +189,13 @@ internal object SBCPostTensionedSlab {
             slabType = slab,
             flexureResult = flexure,
             shearCheck = SBCSlabCommon.shearResult(vu, phiVc, dShear, shearFail),
-            deflectionCheck = DeflectionCheckResult(
-                ratio = 0.0,
-                isSafe = true,
-                message = "NOT ASSESSED, deflection calculation (24.2) required; balanced load ${f(wBal, 2)} kN/m2, elastic camber ${f(camber, 2)} mm",
-                recommendation = "Calculate the deflection per 24.2 with the cracked section and the long-term multiplier"
+            // No minimum-thickness route exists for this kind: 7.3.1.1 covers solid nonprestressed slabs, and
+            // 7.3.2.1 requires the calculation for a prestressed slab outright, so the row is the shared
+            // not-calculated one with hMin = 0 (no table value to compare against).
+            deflectionCheck = SBCSlabCommon.deflectionResult(
+                false, h, 0.0,
+                "the balanced load ${f(wBal, 2)} kN/m2 and the elastic camber ${f(camber, 2)} mm on the uncracked section are information only, and 7.3.2.1 requires the immediate and time-dependent deflections of a prestressed slab to be calculated",
+                notCalculatedTail = "and this page has no 24.2 calculation"
             ),
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(

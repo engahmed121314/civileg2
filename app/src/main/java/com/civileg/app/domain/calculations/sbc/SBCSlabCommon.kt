@@ -174,7 +174,9 @@ internal object SBCSlabCommon {
             // Not a failed check: the exemption was not granted. False is the direction that cannot be read as exempt.
             isSafe = false,
             message = "Deflection: not calculated. $comparison, $notCalculatedTail",
-            recommendation = "Increase the thickness to at least ${f(hMin, 0)} mm, or calculate the deflection (this page does not)",
+            recommendation = if (hMin > 0.0)
+                "Increase the thickness to at least ${f(hMin, 0)} mm, or calculate the deflection (this page does not)"
+            else "Calculate the deflection (this page does not)",
             calculated = false
         )
 
