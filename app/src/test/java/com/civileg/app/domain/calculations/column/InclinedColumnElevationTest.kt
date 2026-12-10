@@ -108,13 +108,11 @@ class InclinedColumnElevationTest {
     }
 
     @Test
-    fun anElevationWithoutBeamDepthsSaysWhereTheZonesAreMeasuredFrom() {
-        // The name is kept because the subject is kept: the sheet still has to say where the zones are measured from, and
-        // after this change it says it in geometry instead of in a sentence. The height the page enters is the clear height
-        // between the beam faces - the elevation's own contract for that number, the engine's Ho, and what the page's
-        // assumption notes tell the user - so the faces ARE the member ends and there is no depth left to enter. ECP
-        // 6-8-1-3 (و) measures the critical length from that face, which is the end, so the zones already start where the
-        // clause says they start.
+    fun elevationDrawsBothBeamFacesOnTheMemberEnds() {
+        // The height the page enters is the clear height between the beam faces - the elevation's own contract for that
+        // number, the engine's Ho, and what the page's assumption notes tell the user - so the faces ARE the member ends
+        // and there is no depth left to enter. ECP 6-8-1-3 (و) measures the critical length from that face, which is the
+        // end, so the zones already start where the clause says they start.
         val scene = InclinedColumnElevation.buildScene(input())
         val texts = scene.primitives.filterIsInstance<Primitive.Text>().map { it.text }
         assertFalse(
