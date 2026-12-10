@@ -247,7 +247,7 @@ object ShearWallNoteArabic {
             "الحمل المحوري داخل ما يحمله نموذج الكتلة في الضغط (ECP بند 4-2-1-1)"
         },
         rule("""^Wall shear qu <= qumax \(Eq 6-65\)$""") { "قص الحائط: qu ≤ qumax (معادلة 6-65)" },
-        rule("""^Minimum wall thickness 120 mm \(6-5-1-1\)$""") { "أقل سمك للحائط 120 مم (بند 6-5-1-1)" },
+        rule("""^Minimum wall thickness 120 mm \(6-5-1 item 1\)$""") { "أقل سمك للحائط 120 مم (بند 6-5-1 فقرة 1)" },
         rule("""^Vertical steel, total of both faces \(Table 6-14\)$""") { "التسليح الرأسي، مجموع الوجهين (جدول 6-14)" },
         rule("""^Tension-side vertical steel \(Table 6-14, bending\)$""") { "التسليح الرأسي على جانب الشد (جدول 6-14، انحناء)" },
         rule("""^Thickness \(hu/bw <= 10\)$""") { "السمك (hu/bw ≤ 10)" },

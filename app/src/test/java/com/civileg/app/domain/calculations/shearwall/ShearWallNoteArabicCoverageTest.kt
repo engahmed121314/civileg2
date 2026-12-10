@@ -138,9 +138,9 @@ class ShearWallNoteArabicCoverageTest {
         val ar = ShearWallNoteArabic.note("Lw = 3000 mm, bw = 200 mm, Hw = 9000 mm (3 stories)")
         assertNotNull(ar)
         assertTrue(ar!!, ar.contains("3000") && ar.contains("200") && ar.contains("9000"))
-        val min = ShearWallNoteArabic.note("Minimum wall thickness 120 mm (6-5-1-1)")
+        val min = ShearWallNoteArabic.note("Minimum wall thickness 120 mm (6-5-1 item 1)")
         assertNotNull(min)
-        assertTrue(min!!, min.contains("120") && min.contains("6-5-1-1"))
+        assertTrue(min!!, min.contains("120") && min.contains("6-5-1 item 1"))
     }
 
     @Test

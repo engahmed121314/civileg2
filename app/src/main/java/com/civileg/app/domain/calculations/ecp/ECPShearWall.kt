@@ -88,11 +88,11 @@ class ECPShearWall : ShearWallDesign {
         input.shearDepth?.let { InputGuard.positive("shearDepth", it) }
 
         // ── The member has to be a wall before it is designed as one ──
-        // ECP 203 6-5-1-1 item 1: a wall is a vertical plate member whose section's longer
+        // ECP 203 6-5-1 item 1: a wall is a vertical plate member whose section's longer
         // dimension exceeds five times the smaller one, and whose thickness is at least 120 mm. A member
         // outside that is not a wall under the clause this page implements, so it is refused here, before
         // any design runs: no result, no sheet, no numbers. The thickness half stays a check on the page
-        // ("Minimum wall thickness 120 mm (6-5-1-1)"), which is the same clause.
+        // ("Minimum wall thickness 120 mm (6-5-1 item 1)"), which is the same clause.
         // The condition is on the section, so it is the longer dimension against five times the smaller.
         // The SBC and ACI engines carry the narrower form, Lw against 5 bw, which agrees for a normal wall
         // and disagrees with the print for a section wider than it is long; the print's form is the one
@@ -101,12 +101,12 @@ class ECPShearWall : ShearWallDesign {
         val smallerDim = min(input.wallLength, input.wallThickness)
         require(longerDim > 5.0 * smallerDim) {
             String.format(
-                "Not a wall under 6-5-1-1: the longer dimension of the section must exceed five times the " +
+                "Not a wall under 6-5-1 item 1: the longer dimension of the section must exceed five times the " +
                     "smaller, and the thickness must be at least 120 mm. Lw = %.0f mm against bw = %.0f mm: " +
                     "the longer dimension is %.0f mm and would have to exceed %.0f mm. Design it on the column page.",
                 input.wallLength, input.wallThickness, longerDim, 5.0 * smallerDim) +
                 String.format(
-                    " / ليس حائطاً طبقاً للبند 6-5-1-1: يجب أن يزيد البعد الأطول للمقطع على خمسة أضعاف " +
+                    " / ليس حائطاً طبقاً للبند 6-5-1 فقرة 1: يجب أن يزيد البعد الأطول للمقطع على خمسة أضعاف " +
                         "البعد الأصغر، وألا يقل السمك عن 120 مم. Lw = %.0f مم وbw = %.0f مم: البعد الأطول " +
                         "%.0f مم وكان يجب أن يزيد على %.0f مم. يُصمم هذا العنصر في صفحة الأعمدة.",
                     input.wallLength, input.wallThickness, longerDim, 5.0 * smallerDim)
@@ -153,7 +153,7 @@ class ECPShearWall : ShearWallDesign {
         }
 
         // (Removed earlier: a "bw < 150 mm" warning had no ECP 203 source. A "Lw < 5 bw" warning was removed
-        // here too, as unsourced, and that was wrong: 6-5-1-1 item 1 defines a wall by exactly that ratio, with
+        // here too, as unsourced, and that was wrong: 6-5-1 item 1 defines a wall by exactly that ratio, with
         // the 120 mm thickness. It is not a warning now - designWall refuses the member before any
         // design runs.)
 
@@ -297,8 +297,8 @@ class ECPShearWall : ShearWallDesign {
         // that a user could satisfy. The axial-load case above the solved range is NOT deleted: that one is a
         // missing computation that would move a flexure result, and it stays reported.
         if (input.wallType == WallType.ORDINARY) {
-            // ECP 203-2025 6-5-1-1 / 6-5-3: wall thickness >= 120 mm.
-            safetyChecks.add(ShearWallSafetyCheck("Minimum wall thickness 120 mm (6-5-1-1)", bw, 120.0, "mm", bw >= 120.0, direction = CheckDirection.MINIMUM))
+            // ECP 203-2025 6-5-1 item 1 / 6-5-3: wall thickness >= 120 mm.
+            safetyChecks.add(ShearWallSafetyCheck("Minimum wall thickness 120 mm (6-5-1 item 1)", bw, 120.0, "mm", bw >= 120.0, direction = CheckDirection.MINIMUM))
             // No slenderness row: no second-order rule for an ordinary wall is held, so none is claimed.
             // A grade with no column in the tables takes the 240 column, which is the larger of the two and
             // therefore the conservative one; the note names the column the layout used.
@@ -352,11 +352,11 @@ class ECPShearWall : ShearWallDesign {
         val crossTieClause = if (ordinaryWall) "6-5-2-2-2" else "6-8-3-3-2 (ج)"
         val hoopDiaFloor = if (ordinaryWall) 6 else 8
         val rhoVProv = vertRebar.providedArea / (input.wallThickness * input.wallLength)
-        // The 1 % branch below is UNREACHED, not dead: no legal input reaches it while the distributed
-        // vertical steel is the minimum ratio laid out as whole bars, because a member that is a wall under
-        // 6-5-1-1 cannot get above 1 % that way. Unreached code is kept, with a row and a test that arrives
-        // with the wiring; dead code is deleted. The row that sizes the steel from the moment makes this
-        // branch reachable, and it carries the obligation to bring its test with it.
+        // The 1 % branch below is now REACHED, and it was unreached until the vertical steel was sized from the
+        // moment: while the distributed steel was the minimum ratio laid out as whole bars, a member that is a
+        // wall under 6-5-1 item 1 could not get above 1 % that way. The row that sizes the steel from the moment
+        // made it reachable and this commit brings the test it owed (ShearWallHoopTriggerReachedTest): a 4000 x
+        // 300 wall at Mu = 15000 lands on 2.09 % of the section and the note below prints.
         val rhoTrigger = rhoVProv > 0.01 + 1e-9
         // The compression condition is the ordinary wall's own; a ductile wall is held to the 1 % test alone.
         val compressionKnown = !ordinaryWall || (flex != null && !c.isNaN())

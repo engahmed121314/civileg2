@@ -41,7 +41,7 @@ class LimitDirectionCensusTest {
         "domain/calculations/base/WaffleBeamDesign.kt" to 3,
         "domain/calculations/ecp/ECPFlatSlab.kt" to 2,
         "domain/calculations/ecp/ECPRetainingWall.kt" to 3,
-        // ECPShearWall.kt marks four floors, each a provided >= required comparison: wall thickness 120 mm (6-5-1-1),
+        // ECPShearWall.kt marks four floors, each a provided >= required comparison: wall thickness 120 mm (6-5-1 item 1),
         // vertical steel total of both faces >= 0.40 % (Table 6-14), the bending row's tension-side ratio (Table 6-14),
         // and the end-zone As,prov >= As,req. The middle two arrived with the stress-state row, and the value in both is
         // the provided steel, so both are floors: two rows joined the file and the census follows them.
