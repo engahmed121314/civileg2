@@ -137,7 +137,7 @@ class DesignPagesUiTest {
             hasSetTextAction() and hasText(arString(R.string.column_width_t_mm))
         ).performTextReplacement("400")
         rule.onNode(
-            hasSetTextAction() and hasText(arString(R.string.column_dead_load_d))
+            hasSetTextAction() and hasText(arString(R.string.column_dead_load_excl))
         ).performTextReplacement("300")
         rule.onNode(
             hasSetTextAction() and hasText(arString(R.string.column_live_load_l))
@@ -169,7 +169,7 @@ class DesignPagesUiTest {
             hasSetTextAction() and hasText(arString(R.string.column_width_t_mm))
         ).performTextReplacement("400")
         rule.onNode(
-            hasSetTextAction() and hasText(arString(R.string.column_dead_load_d))
+            hasSetTextAction() and hasText(arString(R.string.column_dead_load_excl))
         ).performTextReplacement("1200")
         rule.onNode(
             hasSetTextAction() and hasText(arString(R.string.column_live_load_l))
