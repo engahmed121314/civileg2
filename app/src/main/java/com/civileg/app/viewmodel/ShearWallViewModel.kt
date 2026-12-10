@@ -9,6 +9,8 @@ import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.shearwall.MissingInput
+import com.civileg.app.domain.calculations.shearwall.ShearWallMissingInputs
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
@@ -18,8 +20,13 @@ import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
 
 data class ShearWallUiState(
-    // Wall type & shape
-    val wallType: WallType = WallType.ORDINARY,
+    // Wall class. The page asks the two questions the code distinguishes instead of asking the user to name his wall,
+    // and the engine takes the class the answers give. Both start unanswered: no default, because a class nobody
+    // chose is exactly the defect this page used to have (a special wall detailed as ordinary, silently).
+    /** Is this wall part of the structural system resisting the lateral earthquake loads? null = not answered. */
+    val lateralSystemWall: Boolean? = null,
+    /** Ductile wall only: is it linked to an adjacent wall by coupling beams? null = not answered. */
+    val coupledByBeams: Boolean? = null,
     val wallShape: String = "Rectangular",  // Rectangular, L-shaped, T-shaped
     val designCode: String = "ECP",
     // Geometry. Required inputs start blank: a prefilled field is a number the user did not enter, and
@@ -66,12 +73,20 @@ data class ShearWallUiState(
     val isLoading: Boolean = false,
     val isExporting: Boolean = false,
     val errors: List<String> = emptyList()
-)
+) {
+    /** The class the two answers give; null while a question the class needs is unanswered. */
+    val wallType: WallType? get() = wallTypeFor(lateralSystemWall, coupledByBeams)
+
+    /** Ductile wall: the d, hu and end-zone inputs belong to it. An unanswered class is not a ductile wall. */
+    val isDuctileWall: Boolean get() = wallType != null && wallType != WallType.ORDINARY
+
+    val isCoupledWall: Boolean get() = wallType == WallType.COUPLED
+}
 
 /** Rows of the PDF inputs table, from the calculated snapshot. d and hu are shown for ECP only (the other engines do not use them). */
 internal fun shearWallPdfInputs(state: ShearWallUiState): Map<String, String> {
     val inputsMap = mapOf(
-        "Wall Type" to state.wallType.displayName,
+        "Wall class" to (state.wallType?.sheetBasis ?: "not answered"),
         "Wall Shape" to state.wallShape,
         "Wall Length" to "${state.wallLength} mm",
         "Wall Thickness" to "${state.wallThickness} mm",
@@ -88,7 +103,7 @@ internal fun shearWallPdfInputs(state: ShearWallUiState): Map<String, String> {
         if (state.designCode == "ECP") {
             m["Effective depth d (Eq 6-65)"] = if (state.shearDepth.isBlank()) "not entered" else "${state.shearDepth} mm"
             m["Clear storey height hu"] = if (state.clearHeight.isBlank()) "not entered" else "${state.clearHeight} mm"
-            if (state.wallType != WallType.ORDINARY) {
+            if (state.isDuctileWall) {
                 m["End-zone bars per end"] = if (state.endBarCount.isBlank() || state.endBarDiameter.isBlank()) "not entered" else "${state.endBarCount} T${state.endBarDiameter}"
                 m["End-zone length"] = if (state.endZoneLength.isBlank()) "not entered" else "${state.endZoneLength} mm"
             }
@@ -129,7 +144,7 @@ internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult):
 }
 
 private fun ShearWallUiState.inputKey(): List<Any?> = listOf(
-    wallType, wallShape, designCode, wallLength, wallThickness, storyHeight, numberOfStories,
+    lateralSystemWall, coupledByBeams, wallShape, designCode, wallLength, wallThickness, storyHeight, numberOfStories,
     axialLoad, shearForce, bendingMoment, fcu, fy, fyv, clearCover, flangeWidth, flangeThickness,
     couplingBeamLength, couplingBeamHeight, couplingBeamClearSpan, clearHeight, shearDepth,
     endBarCount, endBarDiameter, endZoneLength)
@@ -153,8 +168,22 @@ class ShearWallViewModel @Inject constructor(
     var pendingDrawingBitmap: android.graphics.Bitmap? = null
 
 
-    fun updateWallType(type: WallType) {
-        _uiState.update { it.copy(wallType = type) }
+    /** The role the code asks about (ECP 203-2025 6-8-3-1). Answering it re-derives the class and recalculates. */
+    fun updateLateralSystemWall(partOfLateralSystem: Boolean) {
+        _uiState.update {
+            it.copy(
+                lateralSystemWall = partOfLateralSystem,
+                // A wall outside the lateral system has no coupling answer: the question no longer applies, and a
+                // stale answer would decide the class of a different wall.
+                coupledByBeams = if (partOfLateralSystem) it.coupledByBeams else null
+            )
+        }
+        calculate()
+    }
+
+    /** Ductile walls only: linked to an adjacent wall by coupling beams (ECP 203-2025 6-8-3-7). */
+    fun updateCoupledByBeams(coupled: Boolean) {
+        _uiState.update { it.copy(coupledByBeams = coupled) }
         calculate()
     }
 
@@ -262,23 +291,32 @@ class ShearWallViewModel @Inject constructor(
     fun calculate() {
         val state = _uiState.value
         // Required inputs: a blank or invalid field is an error, never a silent default (no invented 3 m, 10 stories, f 30, fy 400 ...).
-        fun req(label: String, text: String): Double? = text.trim().toDoubleOrNull()
-        val missing = mutableListOf<String>()
-        val wallLenN = req("Wall length", state.wallLength).also { if (it == null) missing.add("Wall length") }
-        val wallThkN = req("Wall thickness", state.wallThickness).also { if (it == null) missing.add("Wall thickness") }
-        val storyHmN = req("Story height", state.storyHeight).also { if (it == null) missing.add("Story height") }
-        val numStoriesD = state.numberOfStories.trim().toIntOrNull().also { if (it == null) missing.add("Number of stories") }
-        val axialN = req("Pu", state.axialLoad).also { if (it == null) missing.add("Pu") }
-        val shearN = req("Vu", state.shearForce).also { if (it == null) missing.add("Vu") }
-        val momentN = req("Mu", state.bendingMoment).also { if (it == null) missing.add("Mu") }
-        val fcuN = req("f", state.fcu).also { if (it == null) missing.add("Concrete strength") }
-        val fyN = req("fy", state.fy).also { if (it == null) missing.add("fy") }
-        val fyvN = req("fyv", state.fyv).also { if (it == null) missing.add("fyv") }
-        val coverN = req("cover", state.clearCover).also { if (it == null) missing.add("Clear cover") }
+        fun req(field: MissingInput, text: String): Double? = text.trim().toDoubleOrNull()
+        val missing = mutableListOf<MissingInput>()
+        // The wall class first: it is the first question on the page, and it is not a number.
+        val wallClass = state.wallType
+        if (wallClass == null) {
+            missing.add(
+                if (state.lateralSystemWall == true) ShearWallMissingInputs.couplingBeams
+                else ShearWallMissingInputs.wallClass
+            )
+        }
+        val wallLenN = req(ShearWallMissingInputs.wallLength, state.wallLength).also { if (it == null) missing.add(ShearWallMissingInputs.wallLength) }
+        val wallThkN = req(ShearWallMissingInputs.wallThickness, state.wallThickness).also { if (it == null) missing.add(ShearWallMissingInputs.wallThickness) }
+        val storyHmN = req(ShearWallMissingInputs.storyHeight, state.storyHeight).also { if (it == null) missing.add(ShearWallMissingInputs.storyHeight) }
+        val numStoriesD = state.numberOfStories.trim().toIntOrNull().also { if (it == null) missing.add(ShearWallMissingInputs.numberOfStories) }
+        val axialN = req(ShearWallMissingInputs.axialLoad, state.axialLoad).also { if (it == null) missing.add(ShearWallMissingInputs.axialLoad) }
+        val shearN = req(ShearWallMissingInputs.shearForce, state.shearForce).also { if (it == null) missing.add(ShearWallMissingInputs.shearForce) }
+        val momentN = req(ShearWallMissingInputs.bendingMoment, state.bendingMoment).also { if (it == null) missing.add(ShearWallMissingInputs.bendingMoment) }
+        val fcuN = req(ShearWallMissingInputs.concreteStrength, state.fcu).also { if (it == null) missing.add(ShearWallMissingInputs.concreteStrength) }
+        val fyN = req(ShearWallMissingInputs.fy, state.fy).also { if (it == null) missing.add(ShearWallMissingInputs.fy) }
+        val fyvN = req(ShearWallMissingInputs.fyv, state.fyv).also { if (it == null) missing.add(ShearWallMissingInputs.fyv) }
+        val coverN = req(ShearWallMissingInputs.clearCover, state.clearCover).also { if (it == null) missing.add(ShearWallMissingInputs.clearCover) }
         if (missing.isNotEmpty()) {
-            _uiState.update { it.copy(errors = listOf(LocaleHelper.text("لم يتم الحساب، أدخل قيمة لكل من: " + missing.joinToString(", "), "Not calculated. Enter a number for: " + missing.joinToString(", ")))) }
+            _uiState.update { it.copy(errors = listOf(ShearWallMissingInputs.sentence(missing))) }
             return
         }
+        val wallType = wallClass!!
         val wallLen = wallLenN!!; val wallThk = wallThkN!!; val axial = axialN!!; val shear = shearN!!; val moment = momentN!!
         val fcu = fcuN!!; val fy = fyN!!; val fyv = fyvN!!; val cover = coverN!!
         val storyH = storyHmN!! * 1000.0  // m → mm
@@ -311,7 +349,7 @@ class ShearWallViewModel @Inject constructor(
 
         // The end-zone bars of a ductile ECP wall are all or none: a part-entered arrangement cannot run the flexure.
         var endCount: Int? = null; var endDia: Double? = null; var endLen = 0.0
-        if (state.designCode == "ECP" && state.wallType != WallType.ORDINARY) {
+        if (state.designCode == "ECP" && wallType != WallType.ORDINARY) {
             val nT = state.endBarCount.trim(); val dT = state.endBarDiameter.trim(); val lT = state.endZoneLength.trim()
             if (nT.isNotEmpty() || dT.isNotEmpty() || lT.isNotEmpty()) {
                 val n = nT.toIntOrNull(); val dd = dT.toDoubleOrNull(); val ll = lT.toDoubleOrNull()
@@ -340,7 +378,7 @@ class ShearWallViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true) }
             try {
                 val input = ShearWallInput(
-                    wallType = state.wallType,
+                    wallType = wallType,
                     wallLength = wallLen,
                     wallThickness = wallThk,
                     wallHeight = storyH,
@@ -394,7 +432,7 @@ class ShearWallViewModel @Inject constructor(
         // drawing site, so every sheet that prints the checks prints this qualification too.
         com.civileg.app.domain.calculations.shearwall.ShearWallSheetNotes.verticalSteelSearchCaveat(res)?.let { lines.add(it) }
         return com.civileg.app.utils.ElementDxfDrawings.wallElevation(
-            title = "SHEAR WALL ${snap.wallType.displayName}",
+            title = "SHEAR WALL - ${snap.wallType?.sheetLabel ?: "class not recorded"}",
             widthMm = inp.wallLength,
             heightMm = inp.wallHeight,
             coverMm = inp.clearCover,
@@ -460,8 +498,8 @@ class ShearWallViewModel @Inject constructor(
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم حائط قص",
                     titleEn = "Shear Wall Design Report",
-                    subtitle = "${state.wallType.displayName} — ${state.designCode}",
-                    designType = state.wallType.displayName,
+                    subtitle = "${state.wallType?.sheetLabel ?: "class not recorded"} — ${state.designCode}",
+                    designType = "SHEAR WALL",
                     inputs = inputsMap,
                     results = resultsMap,
                     safetyChecks = safetyChecks,
@@ -492,10 +530,18 @@ class ShearWallViewModel @Inject constructor(
     }
 
     fun saveDesign(projectId: Long, name: String) {
-        val res = _uiState.value.result ?: return
+        val st = _uiState.value
+        val res = st.result ?: return
+        // The class the numbers were computed as, from the input they were computed from. A saved row that cannot
+        // say its own basis is the defect this change removes, one layer down.
+        val wallType = st.resultInput?.wallType
+        if (wallType == null) {
+            _uiState.update { it.copy(errors = listOf("Nothing to save: calculate first / لا يوجد ما يمكن حفظه، احسب أولاً")) }
+            return
+        }
         viewModelScope.launch {
             try {
-                repository.saveShearWallDesign(projectId, name, res)
+                repository.saveShearWallDesign(projectId, name, res, wallType)
             } catch (e: Exception) {
                 _uiState.update { it.copy(errors = listOf(LocaleHelper.errorText("فشل الحفظ: ", "Save failed: ", e.message))) }
             }

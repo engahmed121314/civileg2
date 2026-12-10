@@ -6,10 +6,47 @@ import com.civileg.app.domain.entities.CheckDirection
 // ENUMS
 // ══════════════════════════════════════════════════════════════
 
-enum class WallType(val displayName: String) {
-    ORDINARY("Ordinary Shear Wall"),
-    SPECIAL("Special Shear Wall"),
-    COUPLED("Coupled Shear Wall")
+/**
+ * The wall's class, as ECP 203-2025 6-8-3-1 draws it: the requirements of 6-8-3 apply to ductile structural walls
+ * that are part of the structural system resisting the lateral earthquake loads, and 6-5 may not be used outside
+ * the limits 6-8-3 states. [displayName] is the app's own label; [sheetBasis] is what a sheet prints, and it says
+ * what the print says, with the clause that fixes the class, because a reader has to see which basis produced the
+ * numbers.
+ */
+enum class WallType(val displayName: String, val sheetLabel: String, val sheetBasis: String) {
+    ORDINARY(
+        "Ordinary Shear Wall",
+        "wall outside the lateral earthquake-resisting system",
+        "outside the lateral earthquake-resisting system (ECP 203-2025 6-5; 6-8-3-1 limits the use of 6-5 to walls outside that system)"
+    ),
+    SPECIAL(
+        "Special Shear Wall",
+        "ductile structural wall, part of the lateral earthquake-resisting system",
+        "ductile structural wall, part of the lateral earthquake-resisting system (ECP 203-2025 6-8-3, applied by 6-8-3-1)"
+    ),
+    COUPLED(
+        "Coupled Shear Wall",
+        "ductile structural wall coupled by beams, part of the lateral earthquake-resisting system",
+        "ductile structural wall, part of the lateral earthquake-resisting system, linked to an adjacent wall by coupling beams (ECP 203-2025 6-8-3 applied by 6-8-3-1; coupling beams 6-8-3-7)"
+    )
+}
+
+/**
+ * The class the two questions on the page give, in the order the print distinguishes them (ECP 203-2025 6-8-3-1):
+ * a wall outside the lateral earthquake-resisting system takes 6-5; a wall inside it is a ductile structural wall,
+ * and a ductile wall linked to an adjacent wall by coupling beams is a coupled wall (6-8-3-7).
+ *
+ * null while a question the class needs is unanswered. An unanswered role is not "outside the system" and an
+ * unanswered coupling question is not "not coupled": either would be a class the user never chose.
+ */
+fun wallTypeFor(partOfLateralSystem: Boolean?, coupledByBeams: Boolean?): WallType? = when (partOfLateralSystem) {
+    null -> null
+    false -> WallType.ORDINARY
+    true -> when (coupledByBeams) {
+        null -> null
+        false -> WallType.SPECIAL
+        true -> WallType.COUPLED
+    }
 }
 
 /** One verdict per wall: a failed check outranks any unassessed item. */
@@ -26,7 +63,9 @@ enum class BoundaryElementType(val displayName: String) {
 // ══════════════════════════════════════════════════════════════
 
 data class ShearWallInput(
-    val wallType: WallType = WallType.ORDINARY,
+    /** Required, and chosen by the user: the page derives it from the two questions it asks (see [wallTypeFor]),
+     *  and no engine, page or test may reach a check with a class nobody selected. */
+    val wallType: WallType,
     val wallLength: Double = 4000.0,       // mm (total length)
     val wallThickness: Double = 300.0,    // mm
     val wallHeight: Double = 3000.0,      // mm (story height)

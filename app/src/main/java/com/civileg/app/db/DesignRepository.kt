@@ -424,8 +424,19 @@ class DesignRepository @Inject constructor(
         return SavedRows(designId)
     }
 
-    suspend fun saveShearWallDesign(projectId: Long, name: String, result: com.civileg.app.domain.ShearWallResult, id: Long = 0L): SavedRows {
+    suspend fun saveShearWallDesign(
+        projectId: Long,
+        name: String,
+        result: com.civileg.app.domain.ShearWallResult,
+        wallType: com.civileg.app.domain.WallType,
+        id: Long = 0L
+    ): SavedRows {
         val inputData = JSONObject().apply {
+            // The class the row was designed as, and the basis that class carries, so a saved design says which
+            // rules produced its numbers. Written from the calculated input: the engines state it in
+            // result.basis, which only the ECP engine fills today.
+            put("wallType", wallType.name)
+            put("wallClassBasis", wallType.sheetBasis)
             // Capacity numbers are not stored: flexure/shear are unassessed (see result.unassessed).
             put("verdict", result.verdict.name)
             put("unassessed", org.json.JSONArray(result.unassessed))

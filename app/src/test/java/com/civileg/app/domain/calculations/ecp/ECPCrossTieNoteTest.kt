@@ -39,7 +39,7 @@ class ECPCrossTieNoteTest {
         // condition is met while the steel ratio is 0.45 %, well under the 1 % test. The moment is entered small on
         // purpose: at the 3000 kN.m default the vertical search sizes 50 T20, the ratio is 3.93 %, and the 1 % branch
         // prints instead. The wall this test is about is the one whose section is wholly in compression.
-        val notes = notes(ShearWallInput(numberOfStories = 5, wallLength = 2000.0, wallThickness = 200.0,
+        val notes = notes(ShearWallInput(wallType = WallType.ORDINARY, numberOfStories = 5, wallLength = 2000.0, wallThickness = 200.0,
             bendingMoment = 200.0))
         val tie = noteStartingWith(notes, "Cross ties (6-5-2-2-2):")
         assertTrue("the trigger is not reported: $notes", tie != null)
@@ -61,7 +61,7 @@ class ECPCrossTieNoteTest {
         // cannot be answered either way. It was 12000 kN until 10 Dec, which the search now reaches by sizing 46 T20:
         // the block model carries 12000 kN once that steel is in it, so the case had stopped being the case. The
         // section is a wall (2000 > 5 x 300).
-        val input = ShearWallInput(numberOfStories = 5, wallLength = 2000.0, wallThickness = 300.0,
+        val input = ShearWallInput(wallType = WallType.ORDINARY, numberOfStories = 5, wallLength = 2000.0, wallThickness = 300.0,
             axialLoad = 20000.0, bendingMoment = 200.0)
         val notes = notes(input)
         val tie = noteStartingWith(notes, "Cross ties (6-5-2-2-2):")
@@ -77,7 +77,7 @@ class ECPCrossTieNoteTest {
 
     @Test
     fun `a wall that meets neither condition gets the verdict row and no note`() {
-        val input = ShearWallInput(numberOfStories = 5)
+        val input = ShearWallInput(wallType = WallType.ORDINARY, numberOfStories = 5)
         val notes = notes(input)
         assertTrue("a note is printed for a wall that needs no hoops: $notes",
             notes.none { it.startsWith("Cross ties") || it.startsWith("Closed hoops") })
