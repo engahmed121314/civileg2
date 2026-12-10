@@ -80,7 +80,7 @@ class ACIAdvancedColumn : ColumnDesign {
         hasCap: Boolean,
         inventory: RebarInventory?,
         loadCombination: LoadCombination,
-        columnPlacement: ColumnPlacement,
+        columnPlacement: ColumnPlacement?,
         isSpiral: Boolean = false,
         clearCover: Double = CLEAR_COVER,
         slabDepth: Double = 200.0
@@ -210,7 +210,7 @@ class ACIAdvancedColumn : ColumnDesign {
 
         // ── Step 7: Punching shear check (flat slab only) ──
         val punchingCheck = if (connectedSlab == ConnectedSlabType.FLAT) {
-            checkPunchingShear(columnType, Pu, fcPrime, slabDepth, clearCover, hasCap, columnPlacement, warnings, codeNotes)
+            columnPlacement?.let { checkPunchingShear(columnType, Pu, fcPrime, slabDepth, clearCover, hasCap, it, warnings, codeNotes) }
         } else null
 
         // ── Step 8: Inventory analysis ──

@@ -81,7 +81,7 @@ class SBCAdvancedColumn : ColumnDesign {
         hasCap: Boolean,
         inventory: RebarInventory?,
         loadCombination: LoadCombination,
-        columnPlacement: ColumnPlacement,
+        columnPlacement: ColumnPlacement?,
         isSpiral: Boolean = false,
         isSeismicZone: Boolean = false
     ): AdvancedColumnResult {
@@ -255,7 +255,7 @@ class SBCAdvancedColumn : ColumnDesign {
 
         // ===== 5. فحص القص الاختراقي (للبلاطات المسطحة فقط) =====
         val punchingResult = if (connectedSlab == ConnectedSlabType.FLAT) {
-            checkPunching(columnType, axialLoad, fcPrime, hasCap, columnPlacement, isSeismicZone)
+            columnPlacement?.let { checkPunching(columnType, axialLoad, fcPrime, hasCap, it, isSeismicZone) }
         } else {
             null
         }

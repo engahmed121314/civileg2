@@ -170,7 +170,9 @@ private class AdvancedFormState {
     var colTop by mutableStateOf(EndCondition.PINNED)
     var colBottom by mutableStateOf(EndCondition.FIXED)
     var colSlab by mutableStateOf(ConnectedSlabType.SOLID)
-    var colPosition by mutableStateOf(ColumnPosition.INTERIOR)
+    // No preselected position: an unpicked answer is not "interior". The chips start unselected and the result
+    // says which limit it used and why.
+    var colPosition by mutableStateOf<ColumnPosition?>(null)
     var colEdgeOffset by mutableStateOf("")
     var colHasCap by mutableStateOf(true)
     var colWidth by mutableStateOf("300")
@@ -527,13 +529,15 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
             val ends = ColumnEndConditions(form.colTop, form.colBottom)
             // One placement for the three engines: the position the engineer picked here, and, for an edge or corner
             // column, the distance to the free edge. A blank distance there is an input error, not a default.
-            val placement = ColumnPlacement(
-                form.colPosition,
-                if (form.colPosition == ColumnPosition.INTERIOR) null
-                else form.colEdgeOffset.num("distance from the column face to the free edge")
-            )
+            val placement = form.colPosition?.let {
+                ColumnPlacement(
+                    it,
+                    if (it == ColumnPosition.INTERIOR) null
+                    else form.colEdgeOffset.num("distance from the column face to the free edge")
+                )
+            }
             when (form.colCode) {
-                DesignCode.ECP -> ECPAdvancedColumn().designAdvancedColumn(
+                DesignCode.ECP -> ECPAdvancedColumn(form.colPosition).designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
                     form.colSlab, form.colHasCap, null, form.colCombo, placement
                 )
@@ -1076,7 +1080,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             label = { AdvancedLocale.loc(columnPositionLabel(it)) },
             onSelected = { form.colPosition = it }
         )
-        if (form.colPosition != ColumnPosition.INTERIOR) {
+        if (form.colPosition != null && form.colPosition != ColumnPosition.INTERIOR) {
             Spacer(Modifier.height(4.dp))
             NumField("Free edge (mm)", form.colEdgeOffset, Modifier.fillMaxWidth()) { form.colEdgeOffset = it }
         }
@@ -2023,7 +2027,7 @@ private fun SectionTitle(english: String, arabic: String) {
 @OptIn(ExperimentalLayoutApi::class)
 private fun <T> CodeChips(
     options: List<T>,
-    selected: T,
+    selected: T?,
     label: (T) -> String,
     onSelected: (T) -> Unit
 ) {

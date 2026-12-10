@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.ColumnPosition
+
 import kotlin.math.max
 import kotlin.math.min
 
@@ -8,7 +10,6 @@ import kotlin.math.min
  * Every constant carries its PDF page / printed page. Nothing here is invented; assumptions are labelled ASSUMPTION.
  */
 object EcpColumnRules {
-    enum class Position { MIDDLE, EDGE, CORNER }
 
     /** Eq 4-11 / 6-4-3: e_min = max(0.05 x dimension in bending direction, 20 mm). */
     /** Material factors of ECP 203-2025 3-2-1-2 for one bending check. */
@@ -111,12 +112,16 @@ object EcpColumnRules {
     /** Table 6-7: short-column limit on lambda_i (general sections only): 50 braced, 35 unbraced. */
     fun shortLimitLambdaI(braced: Boolean): Double = if (braced) 50.0 else 35.0
 
-    /** Max longitudinal steel: 4% middle, 5% edge, 6% corner columns; 8% only at laps. */
-    fun maxSteelRatio(position: Position, atLap: Boolean = false): Double =
+        /**
+     * Max longitudinal steel, ECP 203-2025 6-4-7 (ب): 4% for a middle column, 5% for an edge column, 6% for a corner
+     * column, and not more than 8% at a lap splice. The position is [ColumnPosition], the one enum the app uses for
+     * where a column sits, so the steel limit and the punching factor cannot disagree about which position it is in.
+     */
+    fun maxSteelRatio(position: ColumnPosition, atLap: Boolean = false): Double =
         if (atLap) 0.08 else when (position) {
-            Position.MIDDLE -> 0.04
-            Position.EDGE -> 0.05
-            Position.CORNER -> 0.06
+            ColumnPosition.INTERIOR -> 0.04
+            ColumnPosition.EDGE -> 0.05
+            ColumnPosition.CORNER -> 0.06
         }
 
     /**

@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.ColumnPosition
+
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warnEn
@@ -12,7 +14,7 @@ import com.civileg.app.domain.entities.ReinforcementResult
 import com.civileg.app.domain.entities.SlendernessCheckResult
 import kotlin.math.*
 
-class ECPColumn : ColumnDesign {
+class ECPColumn(private val position: ColumnPosition? = null) : ColumnDesign {
     
     companion object {
         private const val ALPHA = 0.8          // عامل اختزال الخرسانة
@@ -36,8 +38,9 @@ class ECPColumn : ColumnDesign {
         InputGuard.positive("depth", depth)
 
         val Ag = width * depth                          // مساحة المقطع الكلية (mm²)
-        // ECP 203-2025: max 4% middle / 5% edge / 6% corner / 8% only at laps. No position input yet: MIDDLE (4%) used. UNTESTED.
-        val Ast = reinforcementArea.coerceAtMost(Ag * EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE))
+        // ECP 203-2025 6-4-7 (ب): max 4% middle / 5% edge / 6% corner / 8% only at laps. A caller that has not asked
+        // for the position gets the strictest of the three, which is what getMaxReinforcementRatio returns.
+        val Ast = reinforcementArea.coerceAtMost(Ag * getMaxReinforcementRatio())
         
         // ECP 203-2025 Eq 4-12-a, tied columns with e <= max(0.05t, 20 mm) (Eq 4-11, same page):
         // Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu(applied).
@@ -164,8 +167,16 @@ class ECPColumn : ColumnDesign {
         if (!pmFound) {
             // Eq 4-12-a demand above the 4% maximum is reported as it is (never clamped to the maximum), so the page can state
             // "required X exceeds the maximum Y". Without an Eq 4-12-a figure the maximum stays as the reference value.
-            requiredSteelArea = if (axialSteelDemand.isFinite() && axialSteelDemand > maxSteel) axialSteelDemand else maxSteel
-            warnEn(warn, "Section cannot carry Pu=${"%.0f".format(axialLoad)} kN with M=${"%.1f".format(designMomentKnm)} kN.m within the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% steel limit: increase the section")
+            val eq412aGoverns = axialSteelDemand.isFinite() && axialSteelDemand > maxSteel
+            requiredSteelArea = if (eq412aGoverns) axialSteelDemand else maxSteel
+            // One sentence, with the numbers in it: the area Eq 4-12-a reaches, and the maximum that forbids it. "Increase
+            // the section" alone told the engineer neither which clause set the area nor how far past the limit it is.
+            warnEn(warn, if (eq412aGoverns)
+                "ECP 203-2025 Eq 4-12-a requires As = ${"%.0f".format(axialSteelDemand)} mm2, more than the " +
+                    "${"%.0f".format(maxSteel)} mm2 the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% limit allows: increase the section"
+            else
+                "Section cannot carry Pu=${"%.0f".format(axialLoad)} kN with M=${"%.1f".format(designMomentKnm)} kN.m within the " +
+                    "${"%.1f".format(getMaxReinforcementRatio() * 100)}% steel limit: increase the section")
         } else if (!axialSteelBinding && requiredSteelArea <= minSteel + 1e-9) {
             warnEn(warn, "Minimum reinforcement governs")
         }
@@ -435,7 +446,7 @@ class ECPColumn : ColumnDesign {
     }
 
     override fun getMinReinforcementRatio(): Double = 0.008  // 0.8%
-    override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) // 4% middle; edge 5%, corner 6%, 8% at laps
+    override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(position ?: ColumnPosition.INTERIOR) // 4% interior; edge 5%, corner 6%, 8% at laps; no position entered -> 4%
     override fun getMinSpacing(): Double = 100.0
     override fun getMaxSpacing(): Double = 300.0
     override fun getMinCover(): Double = 40.0
