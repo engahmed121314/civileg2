@@ -417,6 +417,8 @@ fun TankScreen(
                             ResultRow(stringResource(R.string.tank_base_thickness), "${res.baseThickness.toInt()} mm")
                             ResultRow(stringResource(R.string.tank_max_water_pressure), "${"%.1f".format(res.waterPressure)} kN/m²")
                             ResultRow(stringResource(R.string.tank_wall_reinforcement), res.wallReinforcement.barString)
+                            ResultRow(stringResource(R.string.stp_base_r_top), res.baseReinforcement.barString)
+                            ResultRow(stringResource(R.string.stp_base_r_bottom), res.baseBottomReinforcement?.barString ?: stringResource(R.string.tank_base_bottom_not_recorded))
                             ResultRow("Wall horizontal / أفقي", res.wallHorizontalBar.barString)
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
                             ResultRow(stringResource(R.string.lbl_steel_indicative), "${"%.1f".format(res.steelWeight)} kg")
@@ -428,7 +430,7 @@ fun TankScreen(
                 if (res.calculationSteps.isNotEmpty()) {
                     item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.tk_calc_steps)) }
 
-                    // Not issued: generator omits horizontal wall bars and the top base layer (unverified, incomplete).
+                    // Not issued: the generator still omits the horizontal wall bars (each face), so the schedule is incomplete.
                     val bbsEntries = emptyList<com.civileg.app.domain.calculations.utils.BbsEntry>()
                     if (bbsEntries.isNotEmpty()) {
                         item { BbsTableCard(bbsEntries, title = stringResource(R.string.tk_bbs_title)) }

@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import io.mockk.mockk
 import org.junit.Test
@@ -32,12 +33,37 @@ class RetainingWallTankSheetTest {
         val s = dxf(
             ElementDxfDrawings.tankSection(
                 "TANK", 6000.0, 3500.0, 250.0, 50.0, 16.0, 150.0,
-                baseThicknessMm = 600.0, baseBars = ElementDxfDrawings.BarsPerM(16.0, 7)
+                baseThicknessMm = 600.0, baseTopBars = ElementDxfDrawings.BarsPerM(16.0, 7)
             )
         )
         assertTrue(s.contains("600"))      // base thickness dim, not the wall thickness
         assertTrue(s.contains("4100"))     // 600 + 3500
         assertTrue(s.contains("6250"))     // wall centreline span + one wall thickness
+    }
+
+    @Test
+    fun tankSheet_drawsBothBaseFaces_andSaysWhenOneIsNotRecorded() {
+        val both = dxf(
+            ElementDxfDrawings.tankSection(
+                "TANK", 6000.0, 3500.0, 250.0, 50.0, 16.0, 150.0,
+                baseThicknessMm = 400.0,
+                baseTopBars = ElementDxfDrawings.BarsPerM(12.0, 5),
+                baseBottomBars = ElementDxfDrawings.BarsPerM(12.0, 8)
+            )
+        )
+        assertTrue(both.contains("BASE TOP FACE (2): \u00D812 @ 200 mm"))
+        assertTrue(both.contains("BASE BOTTOM FACE (3): \u00D812 @ 125 mm"))
+        assertFalse(both.contains("NO RECORDED BARS"))
+
+        val topOnly = dxf(
+            ElementDxfDrawings.tankSection(
+                "TANK", 6000.0, 3500.0, 250.0, 50.0, 16.0, 150.0,
+                baseThicknessMm = 400.0, baseTopBars = ElementDxfDrawings.BarsPerM(12.0, 5)
+            )
+        )
+        assertTrue("a base drawn with one face must say the other is not recorded",
+            topOnly.contains("BASE BOTTOM FACE: NO RECORDED BARS ON THIS DESIGN"))
+        assertNotEquals("two faces must not draw the same sheet as one", both, topOnly)
     }
 
     @Test
@@ -90,7 +116,7 @@ class RetainingWallTankSheetTest {
     private fun tank(v: ElementDxfDrawings.SheetView) = dxf(
         ElementDxfDrawings.tankSection(
             "TANK", 6000.0, 3500.0, 250.0, 30.0, 16.0, 150.0,
-            baseThicknessMm = 400.0, baseBars = ElementDxfDrawings.BarsPerM(16.0, 7),
+            baseThicknessMm = 400.0, baseTopBars = ElementDxfDrawings.BarsPerM(16.0, 7),
             wallHDiaMm = 12.0, wallHSpacingMm = 200.0,
             view = v, waterDepthMm = 3200.0, basePressureKpa = 31.4,
             codeRefs = listOf("COVER: ECP 203-2025 TABLE 4-13 (SECTION 3, WATER-RETAINING).")

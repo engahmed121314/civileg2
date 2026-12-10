@@ -2756,7 +2756,7 @@
     <string name="check_code_scope">Code scope</string>
     <string name="chk_tank_cantilever_scope">Cantilever Wall Scope (h &lt;= 3.0 m)</string>
     <string name="chk_tank_crack_grade">Crack-Control Table Grade (fy 240/350/420)</string>
-    <string name="chk_tank_floor_model">Floor Model (floor on wall supports)</string>
+    <string name="chk_tank_floor_model">Base Model (floor on wall supports)</string>
     <string name="chk_tank_floor_support">Floor Support Confirmation</string>
     <string name="chk_tank_circular">Circular Tank Method</string>
     <string name="chk_tank_uplift_info">Uplift Safety Factor (informational)</string>
@@ -2946,6 +2946,9 @@
     <string name="stp_wall_t" formatted="false">Wall Thickness</string>
     <string name="stp_wall_r" formatted="false">Wall Reinforcement</string>
     <string name="stp_base_r" formatted="false">Base Reinforcement</string>
+    <string name="stp_base_r_top" formatted="false">Base Reinforcement (top face)</string>
+    <string name="tank_base_bottom_not_recorded" formatted="false">not recorded on this design</string>
+    <string name="stp_base_r_bottom" formatted="false">Base Reinforcement (bottom face)</string>
     <string name="stp_safety" formatted="false">Safety Checks</string>
     <string name="stp_flex_shear_crack" formatted="false">Flexure · shear · crack width</string>
     <string name="stp_punch_note" formatted="false">Applicability, load model and critical perimeter unverified; no verdict</string>

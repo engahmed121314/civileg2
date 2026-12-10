@@ -532,6 +532,8 @@ class CalculatorEngine @Inject constructor(
         val type: TankType, val length: Double, val width: Double, val height: Double,
         val wallThickness: Double, val baseThickness: Double,
         val wallReinforcement: ReinforcementBar, val baseReinforcement: ReinforcementBar = ReinforcementBar(spacing = 200.0, diameter = 12),
+        /** The base's bottom face. Null on a design saved before the engine designed both faces. */
+        val baseBottomReinforcement: ReinforcementBar? = null,
         val isSafe: Boolean, val concreteVolume: Double, val steelWeight: Double, val cost: Double, val code: DesignCode,
         val waterPressure: Double = 0.0, val soilPressure: Double = 0.0, val mu: Double = 0.0, val capacity: Double = 0.0,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(),
@@ -3700,6 +3702,14 @@ class CalculatorEngine @Inject constructor(
             spacing = res.baseReinforcement.spacing.takeIf { it > 0 } ?: 200.0,
             weightKg = res.steelWeight * 0.5
         )
+        // The base's second face: the bar schedule and the drawing both carry it, so it is a bar set here and not a note.
+        val baseBottomBar = res.baseBottomReinforcement?.let {
+            ReinforcementBar(
+                numBars = it.numberOfBars,
+                diameter = it.barDiameter.toInt().takeIf { d -> d > 0 } ?: preferredDiameter,
+                spacing = it.spacing.takeIf { sp -> sp > 0.0 } ?: 200.0
+            )
+        }
 
         val checks = res.safetyChecks.map {
             DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed, reason = it.description, direction = it.direction)
@@ -3710,6 +3720,7 @@ class CalculatorEngine @Inject constructor(
         val tankUtilization = listOfNotNull(
             res.wallReinforcement.astRequired / res.wallReinforcement.astProvided.coerceAtLeast(1e-9),
             res.baseReinforcement.astRequired / res.baseReinforcement.astProvided.coerceAtLeast(1e-9),
+            res.baseBottomReinforcement?.let { it.astRequired / it.astProvided.coerceAtLeast(1e-9) },
             res.safetyChecks.firstOrNull { it.name == "Wall Shear Capacity" }?.let { it.value / it.limit.coerceAtLeast(1e-9) }
         ).maxOrNull() ?: 0.0
         // Steel demand above capacity (bar cap reached) is a real failure only inside the sourced scope; the screen shows red on the same
@@ -3747,7 +3758,7 @@ class CalculatorEngine @Inject constructor(
                 status = if (res.wallReinforcement.astProvided >= res.wallReinforcement.astRequired - 1e-6) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
             CalculationStep(
-                stepNumber = 5, title = "Base Reinforcement",
+                stepNumber = 5, title = "Base Reinforcement (top face)",
                 formula = "As = M / (0.87fy·j·d)",
                 formulaWithValues = "As,req = ${"%.0f".format(res.baseReinforcement.astRequired)} mm²/m; provided ${"%.0f".format(res.baseReinforcement.astProvided)} mm²/m at ${"%.0f".format(res.baseReinforcement.spacing)} mm spacing (${baseBar.barString})",
                 result = baseBar.barString, unit = "",
@@ -3755,7 +3766,23 @@ class CalculatorEngine @Inject constructor(
                 status = if (res.baseReinforcement.astProvided >= res.baseReinforcement.astRequired - 1e-6) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
             CalculationStep(
-                stepNumber = 6, title = "Safety Checks",
+                stepNumber = 6, title = "Base Reinforcement (bottom face)",
+                formula = "As = M / (0.87fy·j·d)",
+                formulaWithValues = res.baseBottomReinforcement?.let {
+                    "As,req = ${"%.0f".format(it.astRequired)} mm²/m; provided ${"%.0f".format(it.astProvided)} mm²/m at ${"%.0f".format(it.spacing)} mm spacing (${baseBottomBar?.barString ?: ""})"
+                } ?: "No bottom face recorded on this design",
+                result = baseBottomBar?.barString ?: "not recorded", unit = "",
+                codeReference = ref,
+                // isPass is not nullable on CalculationStep: an unrecorded face is not a pass, and its status says WARNING.
+                isPass = res.baseBottomReinforcement?.let { it.astProvided >= it.astRequired - 1e-6 } ?: false,
+                status = when {
+                    res.baseBottomReinforcement == null -> StepStatus.WARNING
+                    res.baseBottomReinforcement.astProvided >= res.baseBottomReinforcement.astRequired - 1e-6 -> StepStatus.CHECK_PASS
+                    else -> StepStatus.CHECK_FAIL
+                }
+            ),
+            CalculationStep(
+                stepNumber = 7, title = "Safety Checks",
                 formula = "Wall shear · steel ratio · uplift (as applicable)",
                 formulaWithValues = "${res.safetyChecks.count { it.isSafe }}/${res.safetyChecks.size} checks passed" + (res.safetyChecks.count { it.notAssessed }.let { n -> if (n > 0) ", $n not assessed" else "" }),
                 result = if (!res.isSafe || res.hasFailedCheck || (res.assessmentComplete && tankUtilization > 1.0 + 1e-9)) "UNSAFE" else if (!res.assessmentComplete) "NOT ASSESSED (outside sourced scope)" else "SAFE", unit = "",
@@ -3768,7 +3795,7 @@ class CalculatorEngine @Inject constructor(
         return TankResult(
             type = type, length = sideM, width = sideM, height = heightM,
             wallThickness = res.wallThickness, baseThickness = res.baseThickness,
-            wallReinforcement = wallBar, baseReinforcement = baseBar,
+            wallReinforcement = wallBar, baseReinforcement = baseBar, baseBottomReinforcement = baseBottomBar,
             isSafe = res.isSafe && !res.hasFailedCheck && !steelShortfall, concreteVolume = res.concreteVolume, steelWeight = res.steelWeight,
             cost = res.cost, code = code, waterPressure = res.pressure,
             codeAcceptanceComplete = res.assessmentComplete,

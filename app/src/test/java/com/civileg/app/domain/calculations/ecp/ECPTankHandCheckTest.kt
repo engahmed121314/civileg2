@@ -56,9 +56,15 @@ class ECPTankHandCheckTest {
 
     @Test fun baseFloorStripModel() {
         assertEquals(32.18, r.maxMomentBase, 0.01)   // support moment governs (span 21.90)
+        // Top face at the wall: the support moment, item هـ-1's ramp on 325 mm.
         assertEquals(639.8, r.baseReinforcement.astRequired, 0.5)
         assertEquals(12.0, r.baseReinforcement.barDiameter, 1e-9)
         assertEquals(160.0, r.baseReinforcement.spacing, 1e-9)
+        // Bottom face: its own set, on item هـ-2's 0.15% and the 5 bars of 12 mm floor.
+        val bottom = r.baseBottomReinforcement!!
+        assertEquals(565.5, bottom.astRequired, 0.5)
+        assertEquals(12.0, bottom.barDiameter, 1e-9)
+        assertEquals(200.0, bottom.spacing, 1e-9)
     }
 
     private fun tank(h: Double = 3000.0, hw: Double = 2700.0, fy: Double = 420.0) =
@@ -191,7 +197,7 @@ class ECPTankHandCheckTest {
 
         // A base deep enough that the ramp would read 0.30% still takes 0.15% on its bottom face.
         val deep = e.calculateTank(10000.0, 10000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
-        val note = deep.baseReinforcement.codeNotes.firstOrNull { it.startsWith("Base minimum steel:") }
+        val note = deep.baseReinforcement.codeNotes.firstOrNull { it.startsWith("Base minimum steel, bottom face:") }
         assertNotNull("the base must say which face governs and at what ratio", note)
         assertTrue(
             "at 625 mm the bottom face still reads item هـ-2's 0.15%, not the ramp's 0.30%: $note",

@@ -2949,6 +2949,9 @@
     <string name="stp_wall_t" formatted="false">سمك الحائط</string>
     <string name="stp_wall_r" formatted="false">تسليح الحائط</string>
     <string name="stp_base_r" formatted="false">تسليح القاعدة</string>
+    <string name="stp_base_r_top" formatted="false">تسليح القاعدة (الوجه العلوي)</string>
+    <string name="tank_base_bottom_not_recorded" formatted="false">غير مسجل في هذا التصميم</string>
+    <string name="stp_base_r_bottom" formatted="false">تسليح القاعدة (الوجه السفلي)</string>
     <string name="stp_safety" formatted="false">فحوصات الأمان</string>
     <string name="stp_flex_shear_crack" formatted="false">الانحناء · القص · عرض الشرخ</string>
     <string name="stp_punch_note" formatted="false">نطاق التطبيق ونموذج الحمل والمحيط الحرج غير متحقق منها؛ لا يوجد حكم</string>

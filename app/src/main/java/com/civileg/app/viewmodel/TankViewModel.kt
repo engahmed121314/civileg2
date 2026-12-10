@@ -123,6 +123,7 @@ class TankViewModel @Inject constructor(
                 "COVER: ECP 203-2025 TABLE 4-13 (SECTION 3, WATER-RETAINING).",
                 "LIQUID LOAD FACTOR 1.4: ECP 203-2025 EQ 3-3.".takeIf { rectangular },
                 "MIN STEEL PER FACE AND DIRECTION: APP VALUE, ECP 203-2025 TABLE 6-14 HAS NO THICKNESS RULE.".takeIf { rectangular },
+                "BASE: TWO BAR SETS, ONE PER FACE (TOP = THE WALL'S BASE MOMENT AT THE PERIMETER, BOTTOM = THE SPAN MOMENT). THE 5 BARS OF 12 mm PER METRE FLOOR ON BOTH FACES IS THE TANK DESIGN NOTES' RULE, NOT AN ECP CLAUSE FOR TANK SLABS.",
                 "MIN STEEL: APP VALUE, ECP 203-2025 CLAUSE NOT LOCATED.".takeIf { !rectangular },
                 "CRACK CONTROL BETA-CR: ECP 203-2025 TABLES 4-14 / 4-15.".takeIf { rectangular },
                 "CRACK WIDTH CHECK NOT COMPUTED (NO LOCATED CLAUSE).".takeIf { !rectangular }
@@ -164,6 +165,10 @@ class TankViewModel @Inject constructor(
         if (res.coverMm <= 0.0) return null  // cover not recorded: no sheet, the screen keeps its fallback
         val base = res.baseReinforcement
         val baseCount = if (base.spacing > 0.0) Math.round(1000.0 / base.spacing).toInt() else base.numBars
+        val baseBottom = res.baseBottomReinforcement
+        val baseBottomCount = baseBottom?.let { b ->
+            if (b.spacing > 0.0) Math.round(1000.0 / b.spacing).toInt() else b.numBars
+        }
         return com.civileg.app.utils.ElementDxfDrawings.tankSection(
             title = tankSheetTitle(res.type),
             widthMm = res.width * 1000.0,
@@ -173,7 +178,9 @@ class TankViewModel @Inject constructor(
             barDiaMm = res.wallVerticalBar.diameter.toDouble(),
             barSpacingMm = res.wallVerticalBar.spacing,
             baseThicknessMm = res.baseThickness,
-            baseBars = if (baseCount > 0) com.civileg.app.utils.ElementDxfDrawings.BarsPerM(base.diameter.toDouble(), baseCount) else null,
+            baseTopBars = if (baseCount > 0) com.civileg.app.utils.ElementDxfDrawings.BarsPerM(base.diameter.toDouble(), baseCount) else null,
+            baseBottomBars = if (baseBottom != null && baseBottomCount != null && baseBottomCount > 0)
+                com.civileg.app.utils.ElementDxfDrawings.BarsPerM(baseBottom.diameter.toDouble(), baseBottomCount) else null,
             wallHDiaMm = res.wallHorizontalBar.diameter.toDouble().takeIf { it > 0.0 },
             wallHSpacingMm = res.wallHorizontalBar.spacing.takeIf { it > 0.0 },
             view = view,
@@ -254,7 +261,8 @@ class TankViewModel @Inject constructor(
                     "Design Moment" to "${String.format("%.1f", res.mu)} kN.m/m",
                     "Wall Reinforcement" to res.wallReinforcement.barString,
                     "Wall Horizontal Steel (each face)" to res.wallHorizontalBar.barString,
-                    "Base Reinforcement" to res.baseReinforcement.barString,
+                    "Base Reinforcement (top face, at the wall)" to res.baseReinforcement.barString,
+                    "Base Reinforcement (bottom face)" to (res.baseBottomReinforcement?.barString ?: "not recorded on this design"),
                     "Status" to res.safetyCheck,
                     "Utilization" to String.format("%.2f", res.utilizationRatio),
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
@@ -286,8 +294,8 @@ class TankViewModel @Inject constructor(
                     // NOT ASSESSED prints as PRELIMINARY - NOT FULLY CHECKED; a real failed check still prints UNSAFE
                     assessmentPending = res.isSafe && !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,
-                    // Tank bar schedule not issued: the generator schedules only vertical wall bars and one base mat
-                    // (no horizontal wall bars, no top base layer), so it is not a designed-bar schedule.
+                    // Tank bar schedule not issued: the generator now schedules both base faces but still omits the
+                    // horizontal wall bars (each face), so it is not yet a complete designed-bar schedule.
                     bbsEntries = emptyList(),
                     boqRows = BoqEstimator.tankRows(
                         res.concreteVolume, res.steelWeight, res.length, res.width, res.height,

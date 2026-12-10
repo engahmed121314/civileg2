@@ -29,7 +29,14 @@ data class TankResult(
     val wallThickness: Double,
     val baseThickness: Double,
     val wallReinforcement: ReinforcementResult,
+    /** The base's top face: the bars at the wall, designed for the wall's base moment at the perimeter. */
     val baseReinforcement: ReinforcementResult,
+    /**
+     * The base's bottom face, designed for the span moment and for the printed minimum where the model gives no
+     * positive span moment. Null only on a result saved before the engine designed both faces: the sheet says so
+     * rather than drawing one line as if that were the whole base.
+     */
+    val baseBottomReinforcement: ReinforcementResult? = null,
     val capacityM3: Double,
     val concreteVolume: Double,
     val steelWeight: Double,
