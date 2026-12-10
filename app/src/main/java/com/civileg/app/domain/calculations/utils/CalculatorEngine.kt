@@ -2661,11 +2661,12 @@ class CalculatorEngine @Inject constructor(
             }
         }
 
+        // One number for the whole page: what the design runs on, and what the page prints. It is computed
+        // before the try so a refused design still reports the load it was refused on.
+        val ownWeightKnM2 = slabSelfWeightKnM2(ts)
+        val deadLoadUsed = if (deadIncludesSelfWeight) deadLoad else deadLoad + ownWeightKnM2
         return try {
             val domainCode = code
-            // One number for the whole page: what the design runs on, and what the page prints.
-            val ownWeightKnM2 = slabSelfWeightKnM2(ts)
-            val deadLoadUsed = if (deadIncludesSelfWeight) deadLoad else deadLoad + ownWeightKnM2
             
             if (type == SlabType.HOLLOW_BLOCK) {
                 val hordiDesign = CalculationFactory.getHordiSlabDesign(domainCode)
@@ -2754,7 +2755,16 @@ class CalculatorEngine @Inject constructor(
                     fcu = fcu,
                     fy = fy,
                     liveLoad = liveLoad,
-                    deadLoad = deadLoadUsed,
+                    // The waffle engine adds the panel's own weight itself (25 x (topping + rib)). deadLoadUsed
+                    // already carries it, on both switch positions: the total on, the typed figure plus t x 25 off.
+                    // Passing deadLoadUsed here counted the panel's own weight twice, so the panel was designed
+                    // for its own weight twice over. The engine gets the superimposed part and nothing else, which
+                    // makes the load it designs on the same number the page prints as the total.
+                    // A typed total below the panel's own weight cannot be a total: subtracting the weight the
+                    // engine adds back would hand it a negative superimposed load and it would refuse the design
+                    // with a message about a number the engineer never typed. Zero superimposed is the smallest
+                    // dead load a panel can have, and the warning below says the design ran on it.
+                    deadLoad = max(0.0, deadLoadUsed - ownWeightKnM2),
                     designCode = domainCode,
                     supportCase = WaffleSlabDesign.SupportCase.ON_COLUMNS
                 )
@@ -2788,7 +2798,12 @@ class CalculatorEngine @Inject constructor(
                     // The ACI and SBC waffle engines produce no panel design; the ECP one does. Report that honestly
                     // so the verdict reader can tell "nothing attempted" from "a check failed".
                     assessedFailure = if (waffleResult.assessed) !waffleResult.isSafe else false,
-                    warnings = waffleResult.warnings,
+                    warnings = waffleResult.warnings + if (deadLoadUsed < ownWeightKnM2) listOf(
+                        "The typed dead load ${"%.2f".format(deadLoadUsed)} kN/m2 is below the panel's own weight " +
+                            "${"%.2f".format(ownWeightKnM2)} kN/m2, so it cannot be the total this page reads it as. " +
+                            "The panel was designed on its own weight plus the live load, which is the lightest " +
+                            "dead load it can have; correct the entered figure."
+                    ) else emptyList(),
                     safetyChecks = waffleResult.safetyChecks.map {
                         DesignSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, direction = it.direction)
                     }
@@ -3046,6 +3061,8 @@ class CalculatorEngine @Inject constructor(
         } catch (e: Exception) {
             // ADR-010: لا تُرجع isSafe=true عند الفشل — loud failure, no silent safe
             SlabResult(thickness = ts, isSafe = false, code = code, type = type,
+                deadLoadUsedKnM2 = deadLoadUsed, slabSelfWeightKnM2 = ownWeightKnM2,
+                deadIncludesSelfWeight = deadIncludesSelfWeight,
                 suggestions = listOf("Calculation failed: ${e.message?.take(200) ?: "Unknown error"} / فشل الحساب"))
         }
     }
