@@ -1414,21 +1414,35 @@ private fun DrawScope.drawReinforcementSchedule(
 
     // --- Row 2: Stirrups ---
     val row2Y = row1Y + rowH
+    // The same rule the sheet's schedule counts with, so the screen and the PDF cannot count two numbers: each
+    // length divided by its own spacing and rounded up. (length / spacing) + 1 agreed with it on the worked case
+    // and is one more whenever a length is an exact multiple of its spacing.
     val stirrupCount = if (zones.isNotEmpty()) {
-        zones.sumOf { zone ->
-            val zoneLength = zone.endLocation - zone.startLocation
-            if (zoneLength > 0 && zone.spacing > 0) ((zoneLength / zone.spacing) + 1).toInt() else 0
-        }
+        com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.zoneCounts(
+            zones.filter { it.endLocation - it.startLocation > 0 && it.spacing > 0 }.map {
+                com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.ZoneLength(
+                    it.endLocation - it.startLocation, it.spacing
+                )
+            }
+        ).sum()
     } else {
         ((span / stirrupSpacing) + 1).toInt()
     }
+    // One row of stirrups is not all at one spacing when the web steel changes along the span: the cell names
+    // every spacing the row's stirrups use, the way the sheet's schedule cell does.
+    fun spacingCellText(v: Double): String =
+        if (kotlin.math.abs(v - v.toInt()) < 1e-6) v.toInt().toString()
+        else String.format(java.util.Locale.US, "%.1f", v)
+    val spacingCell = if (zones.isNotEmpty()) {
+        zones.map { it.spacing }.filter { it > 0 }.distinct().joinToString("/") { spacingCellText(it) }
+    } else spacingCellText(stirrupSpacing)
     // Stirrup bend allowances and hook lengths are not qualified here.
     val row2Data = arrayOf(
         "S1",
         "Ø${stirrupDia.toInt()}",
         "${stirrupCount}",
         "NOT ISSUED",
-        "@ ${stirrupSpacing.toInt()} mm"
+        "@ $spacingCell mm"
     )
     cx = tableLeft
     for (i in row2Data.indices) {
