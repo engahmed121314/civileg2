@@ -543,6 +543,15 @@ class PageArtifactTest {
             ),
             changeTag = "span", changeFrom = "6.0", changeTo = "6.5"
         )
+        // The wall opening page's form is valid as it opens, so the case drives one field: the opening
+        // width, which moves the design. The offset is deliberately not the driven field - it moves the
+        // drawing and may change no text at all, and a before/after pair that shows nothing is not a
+        // page responding. Label-driven: the page's inputs are DesignInputField, which carries no
+        // field_<id> tag, so the label text is what the case types into.
+        "wall_opening" -> PageSpec(
+            open = "home_wall_opening", design = "wo_calculate",
+            changeLabel = "Opening Width (mm)", changeFrom = "1000", changeTo = "1200"
+        )
         "column" -> PageSpec(
             open = "home_column_biaxial", design = "column_design_now",
             tagged = listOf(
