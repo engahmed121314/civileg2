@@ -31,11 +31,15 @@ class ColumnSampleUiTest {
     private val k by lazy { SampleKit(rule, "column") }
 
     private fun design(case: String) {
-        // Waiting on "PDF Report" is satisfied by the previous case's screen; wait for the
-        // screen itself to move so the dump cannot read a pre-design state (same pattern as FlatSlab).
+        // Waiting on "PDF Report" is satisfied by the previous case's screen, and waiting on "the screen changed" is
+        // satisfied by the page's own "Calculating..." overlay, which appears the moment the design starts: the design
+        // runs on Dispatchers.IO, so Compose's idle check does not cover it either. A dump taken on that wait walks a
+        // page with no result on it, and every text of the result card then reads as missing. waitDesignDone waits for
+        // the overlay to be gone AND the page to differ from before the tap, which cannot be true until the new result
+        // is composed.
         val before = k.screenTexts()
         k.tapClickable(k.L("Design Column Now"))
-        k.waitTextChanged(before)
+        k.waitDesignDone(before, k.L("Calculating", substring = true))
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
         k.shotCard("$case-results", k.R_("column_applied_pu"))
         k.shotCard("$case-boq", k.R_("column_boq_title"))
