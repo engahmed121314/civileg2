@@ -333,7 +333,9 @@ object ECPStoreyDrift {
                 "الجدول 8-10 لمجموعة الأهمية التي يقابلها γI = %.2f، والحد المطبق هو حد %s = %.4f·h. وفي الدور %d: " +
                 "dr = %.1f مم، drv = %.1f مم، h = %.0f مم، الحد = %.1f مم، والنسبة drv/الحد = %.2f، أي أن drv %s. " +
                 "وعلى الشكل الخطي تكون نسبة dr/h واحدة في كل الأدوار، فهذه النسبة الواحدة هي الفحص. " +
-                "وحد H/500 الذي كانت تعنيه تعليقات قديمة في هذا الملف لم يكن حداً تطبقه الصفحة، ولا يوجد في ECP 201.",
+                "وحد H/500 الذي كانت تعنيه تعليقات قديمة في هذا الملف لم يكن حداً تطبقه الصفحة، ولا يوجد في ECP 201. " +
+                "والبند 8-8-3-2 احتياطي: يُطبَّق حيث لا تضع أكواد تصميم المواد حدوداً للإزاحة النسبية بين الأدوار، فهو " +
+                "الحد الذي تفحصه الصفحة عند غياب حد المواد، لا القاعدة الحاكمة للتصميم.",
             nu, importanceFactor, elements.displayNameAr, elements.limitRatio,
             row.storey, row.drMm, drv, row.storeyHeightM * 1000.0, limit, ratio,
             if (within) "في حدود البند" else "يتجاوز حد البند"
@@ -345,7 +347,9 @@ object ECPStoreyDrift {
                 "%.4f h. At storey %d: dr = %.1f mm, drv = %.1f mm, h = %.0f mm, limit = %.1f mm, drv/limit = " +
                 "%.2f, so drv %s. On the linear shape dr/h is the same at every storey, so this one ratio is the check. " +
                 "The H/500 that older comments in this file named was never a limit this page " +
-                "applied, and is not in ECP 201.",
+                "applied, and is not in ECP 201. And 8-8-3-2 is a fallback: it applies where the design codes of " +
+                "the materials do not set interstorey drift limits, so it is the limit this page checks in the " +
+                "absence of a material-code limit, not the governing rule of the design.",
             nu, importanceFactor, elements.displayName, elements.limitRatio,
             row.storey, row.drMm, drv, row.storeyHeightM * 1000.0, limit, ratio,
             if (within) "is within the code's limit" else "exceeds the code's limit"
@@ -370,7 +374,8 @@ object ECPStoreyDrift {
             "لم تُذكر فئة العناصر غير الإنشائية، فلم يُطبَّق أي حد للإزاحة النسبية ولم يُعطَ حكم عليها (بند 8-8-3-2). " +
                 "والكود يعطي ثلاثة حدود على drv = dr·ν في الدور %d (h = %.0f مم): %.1f مم للعناصر الهشة (معادلة " +
                 "8-30، وهي الأشد)، و%.1f مم للمطيلة (8-31)، و%.1f مم للمثبتة بحيث لا تتعارض مع حركة المبنى (8-32). " +
-                "تحديد الفئة هو ما يطبّق حدها.",
+                "تحديد الفئة هو ما يطبّق حدها. والبند 8-8-3-2 احتياطي: يُطبَّق حيث لا تضع أكواد تصميم المواد " +
+                "حدوداً للإزاحة النسبية بين الأدوار، فلا يُعرض على أنه القاعدة الحاكمة.",
             row.storey, hMm, brittle, ductile, free
         )
         val en = String.format(
@@ -379,7 +384,8 @@ object ECPStoreyDrift {
                 "is given (8-8-3-2). The code gives three limits on drv = dr nu at storey %d (h = %.0f mm): %.1f mm for " +
                 "brittle elements (Eq. 8-30, the strictest), %.1f mm for ductile ones (8-31), and %.1f mm for elements " +
                 "fixed so they do not interfere with the building's movement (8-32). Stating the category is what " +
-                "applies its limit.",
+                "applies its limit. And 8-8-3-2 is a fallback: it applies where the design codes of the materials do " +
+                "not set interstorey drift limits, so it is not presented as the governing rule.",
             row.storey, hMm, brittle, ductile, free
         )
         return ar to en
