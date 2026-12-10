@@ -66,6 +66,16 @@ object FrameColumnDesigner {
         val lenMm = member.getLength(nodes) * 1000.0
         if (b <= 0.0 || h <= 0.0 || lenMm <= 0.0) return null
         val ecp = code == DesignCode.ECP
+        // ECP 203-2025 4-2-1-5 item 4 caps a column's longitudinal steel at 420 N/mm2, and the same cap is in the
+        // fy definition of the symbol list of 4-2-1-3. A frame section above it is refused member by member with the
+        // clause in the reason, rather than designed from a capped fy the engineer did not enter.
+        if (EcpColumnRules.columnFyRefused(code, fy)) {
+            return FrameColumnDesign(
+                memberId = member.id,
+                assessed = false,
+                reason = "member ${member.id}: " + EcpColumnRules.columnFyAboveLimit(fy)
+            )
+        }
         val codeLabel = when (code) {
             DesignCode.ECP -> "ECP 203-2025"
             DesignCode.ACI -> "ACI 318"
