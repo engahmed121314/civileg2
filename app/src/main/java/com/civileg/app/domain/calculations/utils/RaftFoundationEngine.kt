@@ -205,13 +205,21 @@ object RaftFoundationEngine {
         // 6-7-5-2 is not a caveat on the method, it is what chooses the method: while it cannot run, the strip design is not
         // produced at all. Geometry, contact pressure, punching, the rigidity check and the lifting verdict are.
         val rigidity = rigidityCheck(input)
-        val stripRefusal: String? = if (input.code == DesignCode.ECP && rigidity.status == RigidStatus.NOT_ASSESSED)
-            "Strip design withheld: ECP 203 6-7-5-2 decides whether the rigid method applies, and it cannot run until " +
-                when {
-                    rigidity.krX == null && rigidity.needsK && rigidity.beta == null -> "Esoil and K are entered."
-                    rigidity.krX == null -> "Esoil is entered."
-                    else -> "K is entered."
-                } + " Moments, steel, the bar schedule and the quantities are not issued from a method the code has not selected yet."
+        // The refusal is not ECP's alone. The rigidity check is what selects the method the strip design is produced by, and it
+        // is run for every code that reaches this engine; while it cannot run, no code has selected a method, so no strip design
+        // and no quantity is issued. It used to be gated on ECP, so an ACI or SBC raft printed moments, steel, a bar schedule and
+        // a BOQ under a note saying the condition was unconfirmed.
+        val missingForRigidity: String = when {
+            rigidity.krX == null && rigidity.needsK && rigidity.beta == null -> "the soil modulus Esoil and the subgrade reaction K"
+            rigidity.krX == null -> "the soil modulus Esoil"
+            else -> "the subgrade reaction K"
+        }
+        val stripRefusal: String? = if (rigidity.status == RigidStatus.NOT_ASSESSED)
+            "Strip design withheld: ECP 203 6-7-5-2 decides whether the rigid method applies, and it cannot run until these " +
+                "inputs are entered: $missingForRigidity. The analysis below (contact pressure, punching, the rigidity check) " +
+                "stands as a stated intermediate; moments, steel, the bar schedule and the quantities are not issued from a " +
+                "method no code has selected yet. Those inputs settle Kr and beta in Eq 6-60a and Eq 6-60b, and that is what " +
+                "releases the strip design, the schedule and the quantities."
         else null
         if (stripRefusal != null) notes += stripRefusal
         if (input.stockLengthMm == null) notes +=
@@ -293,8 +301,8 @@ object RaftFoundationEngine {
 
         notes += "Conventional (rigid) method, statics only; the raft is taken as stiff compared with the soil, so the contact pressure under it is linear. Punching is checked without shear reinforcement; edge strips and cantilevers are not part of this model."
         when (input.code) {
-            DesignCode.ECP -> notes += "ECP 203-2025 6-7-5: combined footings and rafts follow the relative stiffness of the foundation and the soil (6-7-5-1); the rigid method applies when a 6-7-5-2 condition is met (Kr >= 0.5, Eq 6-60a, or mean column spacing below 1.75/beta, Eq 6-60b), otherwise the raft is flexible and 6-7-5-3 requires an elastic-foundation analysis."
-            DesignCode.SBC -> notes += "SBC 304-CR-2018: a mat foundation is designed per 13.3.4 and Chapter 8 (13.3.4.1); the direct design method is not used (13.3.4.2); the bearing-pressure distribution is consistent with the soil and the structure (13.3.4.3, linear here); minimum reinforcement per 8.6.1.1 (13.3.4.4)."
+            DesignCode.ECP -> notes += "ECP 203 6-7-5: combined footings and rafts follow the relative stiffness of the foundation and the soil (6-7-5-1); the rigid method applies when a 6-7-5-2 condition is met (Kr >= 0.5, Eq 6-60a, or mean column spacing below 1.75/beta, Eq 6-60b), otherwise the raft is flexible and 6-7-5-3 requires an elastic-foundation analysis."
+            DesignCode.SBC -> notes += "SBC 304: a mat foundation is designed per 13.3.4 and Chapter 8 (13.3.4.1); the direct design method is not used (13.3.4.2); the bearing-pressure distribution is consistent with the soil and the structure (13.3.4.3, linear here); minimum reinforcement per 8.6.1.1 (13.3.4.4)."
             else -> {}
         }
         val minT = engine.getMinFootingThickness()
@@ -365,8 +373,36 @@ object RaftFoundationEngine {
             RigidStatus.NOT_RIGID -> ": NEITHER 6-7-5-2 condition is met; the raft is flexible and 6-7-5-3 requires an elastic-foundation analysis; the verdict cannot be SAFE."
             else -> ": the met condition is not enough yet; enter the missing soil value to complete the check (the rigid method applies when EITHER 6-7-5-2 condition is met)."
         }
-        val msg = String.format(java.util.Locale.US, "Rigidity (ECP 203-2025 6-7-5-2): %s%s%s", krPart, spPart, concl)
+        val msg = String.format(java.util.Locale.US, "Rigidity (ECP 203 6-7-5-2): %s%s%s", krPart, spPart, concl)
         return Rigidity(status, krX, krY, krOk, beta, mean, limit, spOk, needK, msg)
+    }
+
+    /**
+     * The notes block of the raft sheet. The sheet draws what the calculation produced, so when the strip design is withheld
+     * the sheet says so and claims no bar: a reader must not be told about bottom and top bars that are not on the drawing.
+     * No edition year appears here either - the sheet is read like the report.
+     */
+    internal fun raftSheetNotes(rigidity: RaftFoundationEngine.Rigidity, hasStrips: Boolean): List<String> {
+        val method = when (rigidity.status) {
+            RaftFoundationEngine.RigidStatus.RIGID -> " Rigid method: ECP 203 6-7-5-2 conditions met."
+            RaftFoundationEngine.RigidStatus.NOT_RIGID -> " Neither ECP 203 6-7-5-2 condition is met: the raft is flexible and 6-7-5-3 requires an elastic-foundation analysis."
+            RaftFoundationEngine.RigidStatus.NOT_ASSESSED -> " Enter " + when {
+                rigidity.krX == null && rigidity.needsK && rigidity.beta == null -> "Esoil and K"
+                rigidity.krX == null -> "Esoil"
+                else -> "K"
+            } + " to complete the ECP 203 6-7-5-2 rigidity check (the rigid method applies when either condition is met)."
+            RaftFoundationEngine.RigidStatus.NOT_REQUIRED -> ""
+        }
+        return listOf(
+            "REVIEW ONLY - NOT A FABRICATION DETAIL",
+            if (hasStrips) {
+                "Conventional strip method. X strips: bars along X, outer layer; Y strips: bars along Y, inner layer. Strip tags X1.. (by Y) and Y1.. (by X)."
+            } else {
+                "No bar is drawn and no bar mark, count or cut length is given: the strip design is withheld until the inputs below are entered, and a bar schedule is not issued from a method no code has selected yet."
+            },
+            (if (hasStrips) "Bottom bars under the columns, top bars between the columns, per metre width of the band, from the calc result."
+                else "This sheet carries the raft plan, the column positions and the geometry only.") + method
+        )
     }
 
     /** Number of bars of one layer across a band of [bandWidthMm]: the per-metre bar count scaled to the band, or from the spacing. */

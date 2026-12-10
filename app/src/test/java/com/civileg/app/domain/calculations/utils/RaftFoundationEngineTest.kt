@@ -62,6 +62,37 @@ class RaftFoundationEngineTest {
         assertEquals(600.0, s.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mTopKnM, 0.5)
     }
 
+    @Test fun theSheetClaimsNoBarItDidNotDraw() {
+        // The DXF draws only what the calculation produced. With the strip design withheld there are no bars, no marks, no
+        // counts and no cut lengths on it, and its notes must not describe bars that are not there - nor carry an edition year.
+        val withheld = RaftFoundationEngine.raftSheetNotes(RaftFoundationEngine.design(input(DesignCode.ECP)).rigidity, hasStrips = false)
+        assertTrue("the sheet says the design is withheld: $withheld", withheld.any { it.contains("strip design is withheld") })
+        assertTrue("and claims no bar mark or count", withheld.none { it.contains("Bottom bars under the columns") })
+        assertTrue("no edition year on the sheet: $withheld", withheld.none { it.contains("203-2025") })
+        val drawn = RaftFoundationEngine.raftSheetNotes(RaftFoundationEngine.design(input(DesignCode.ECP)).rigidity, hasStrips = true)
+        assertTrue("a sheet with bars describes them", drawn.any { it.contains("Bottom bars under the columns") })
+        assertTrue("and still carries no edition year", drawn.none { it.contains("203-2025") })
+    }
+
+    @Test fun everyCodeWithholdsTheScheduleUntilTheMethodIsSelected() {
+        // The 6-7-5-2 check is what selects the method the strip design is produced by, and it runs for every code. While it
+        // cannot run, no code has selected a method, so no code may print moments, steel, a schedule or a BOQ: an ACI or SBC
+        // raft used to print all four under a note saying the condition was unconfirmed.
+        for (code in listOf(DesignCode.ECP, DesignCode.ACI, DesignCode.SBC)) {
+            val inp = input(code, listOf(
+                Column(1000.0, 1000.0, 400.0, 400.0, 1200.0, 800.0),
+                Column(5000.0, 2000.0, 400.0, 400.0, 1200.0, 800.0)
+            )).copy(stockLengthMm = 6000.0)
+            val r = RaftFoundationEngine.design(inp)
+            assertEquals("$code: the condition cannot be settled without Esoil or K", RaftFoundationEngine.RigidStatus.NOT_ASSESSED, r.rigidity.status)
+            assertTrue("$code: no strip design", r.strips.isEmpty())
+            assertTrue("$code: no bar schedule", RaftTakeoff.bbs(inp, r).isEmpty())
+            assertTrue("$code: no steel in the BOQ", RaftTakeoff.boq(inp, r).none { it.description.contains("Reinforcement steel") })
+            assertTrue("$code: the note names the missing field", r.notes.any { it.contains("Esoil") })
+            assertTrue("$code: and what entering it produces", r.notes.any { it.contains("releases the strip design") })
+        }
+    }
+
     @Test fun servicePressureAndPunchingMatchTheHandValues() {
         val r = RaftFoundationEngine.design(input(DesignCode.ECP))
         r.serviceCornerPressuresKpa.forEach { assertEquals(1600.0 / 18.0, it, 1e-6) }
