@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.ColumnPosition
+
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -24,10 +26,10 @@ class EcpColumnRulesTest {
     }
 
     @Test fun maxSteel_byPosition() { //; 400x400 = 160000 mm2
-        assertEquals(6400.0, 160000.0 * EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE), 1e-6)
-        assertEquals(8000.0, 160000.0 * EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.EDGE), 1e-6)
-        assertEquals(9600.0, 160000.0 * EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.CORNER), 1e-6)
-        assertEquals(12800.0, 160000.0 * EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.CORNER, atLap = true), 1e-6)
+        assertEquals(6400.0, 160000.0 * EcpColumnRules.maxSteelRatio(ColumnPosition.INTERIOR), 1e-6)
+        assertEquals(8000.0, 160000.0 * EcpColumnRules.maxSteelRatio(ColumnPosition.EDGE), 1e-6)
+        assertEquals(9600.0, 160000.0 * EcpColumnRules.maxSteelRatio(ColumnPosition.CORNER), 1e-6)
+        assertEquals(12800.0, 160000.0 * EcpColumnRules.maxSteelRatio(ColumnPosition.CORNER, atLap = true), 1e-6)
     }
 
     @Test fun minSteel_short_slender_general() { //

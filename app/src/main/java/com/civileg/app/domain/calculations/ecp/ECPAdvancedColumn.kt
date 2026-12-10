@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.ColumnPosition
+
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.PunchingPerimeter
 import com.civileg.app.domain.calculations.InputGuard
@@ -51,9 +53,9 @@ data class ColumnSlendernessResult(
     val notes: List<String>          // explanatory notes in Arabic/English
 )
 
-class ECPAdvancedColumn : ColumnDesign {
+class ECPAdvancedColumn(private val position: ColumnPosition? = null) : ColumnDesign {
     
-    private val baseDesign = ECPColumn()
+    private val baseDesign = ECPColumn(position)
 
     /**
      * تصميم متقدم للأعمدة بجميع أنواعها حسب الكود المصري ECP 203
@@ -71,7 +73,7 @@ class ECPAdvancedColumn : ColumnDesign {
         hasCap: Boolean,
         inventory: RebarInventory?,
         loadCombination: LoadCombination,
-        columnPlacement: ColumnPlacement
+        columnPlacement: ColumnPlacement?
     ): AdvancedColumnResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -198,6 +200,15 @@ class ECPAdvancedColumn : ColumnDesign {
             }
         }
         
+        // The limit a reader needs to see beside the steel: which of the three figures of 6-4-7 (ب) was applied, and
+        // when none was entered, that the strictest one was used and why. Printed rather than silent, because a bound
+        // that names itself is the difference between "this page cannot do better" and "this design is at the limit".
+        codeNotes.add(
+            "Maximum longitudinal steel " + "%.1f".format(getMaxReinforcementRatio() * 100) + "% of Ag (ECP 203-2025 6-4-7 ب): " +
+                (position?.let { "the column is " + it.name.lowercase() + "." }
+                    ?: "the column position was not entered, so the strictest of the three applies.")
+        )
+
         // ── ECP 203-2025 6-4-5-أ: the Table 6-8 ceiling, and the 6-4-5-ب relaxation named and not applied ──
         // The ceiling is the number a design is read against, so it prints first, per shape and per axis. 6-4-5-ب
         // would relax that ceiling to Table 6-9 for a column meeting four conditions; this page can establish three of
@@ -310,7 +321,7 @@ class ECPAdvancedColumn : ColumnDesign {
 
         // فحص القص الاختراقي (Punching Shear Check) - للبلاطات المسطحة فقط
         val punchingResult = if (connectedSlab == ConnectedSlabType.FLAT) {
-            checkPunching(columnType, axialLoad, fcu, hasCap, columnPlacement, footingDepth = 200.0)
+            columnPlacement?.let { checkPunching(columnType, axialLoad, fcu, hasCap, it, footingDepth = 200.0) }
         } else null
 
         if (punchingResult != null && punchingResult.assessed && !punchingResult.isSafe) {
@@ -433,7 +444,7 @@ class ECPAdvancedColumn : ColumnDesign {
         val GAMMA_S = 1.15
         val ALPHA = 0.8
         // ECP 203 does NOT use a separate phi factor - gamma_c and gamma_s are sufficient
-        val ast = if (Ast > 0) Ast.coerceAtMost(Ag * EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE)) else 0.008 * Ag
+        val ast = if (Ast > 0) Ast.coerceAtMost(Ag * getMaxReinforcementRatio()) else 0.008 * Ag
         val concreteStress = 0.67 * fcu / GAMMA_C
         val steelStress = fy / GAMMA_S
         val designCapacity = ALPHA * (concreteStress * (Ag - ast) + steelStress * ast)
@@ -495,7 +506,7 @@ class ECPAdvancedColumn : ColumnDesign {
     }
     
     override fun getMinReinforcementRatio(): Double = 0.008
-    override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) //
+    override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(position ?: ColumnPosition.INTERIOR) //
     override fun getMinSpacing(): Double = 100.0
     // ECP 203-2025 6-4-7 (ز): tie spacing s <= min(15 x smallest longitudinal bar, 200 mm).
     // No bar diameter reaches this override, so it returns the 200 mm ceiling of that rule; the column's own
