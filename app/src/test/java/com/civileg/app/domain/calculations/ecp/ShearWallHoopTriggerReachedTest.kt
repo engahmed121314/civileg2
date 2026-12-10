@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.ShearWallInput
+import com.civileg.app.domain.WallType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,6 +24,7 @@ class ShearWallHoopTriggerReachedTest {
     private fun design(mu: Double) =
         ECPShearWall().designWall(
             ShearWallInput(
+                wallType = WallType.ORDINARY,
                 wallLength = 4000.0, wallThickness = 300.0, numberOfStories = 1,
                 axialLoad = 5000.0, bendingMoment = mu, wallHeight = 3000.0
             )

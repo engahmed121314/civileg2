@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.ShearWallInput
+import com.civileg.app.domain.WallType
 import com.civileg.app.domain.ShearWallVerdict
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -24,7 +25,7 @@ class ECPIsSafeMatchesItsDefinitionTest {
     @Test
     fun `a wall whose flexure row fails is not safe`() {
         // 60000 kN.m against the minimum layout's 8708 kN.m: the row fails, so the field must fail with it.
-        val r = engine.designWall(ShearWallInput(numberOfStories = 5, bendingMoment = 60000.0))
+        val r = engine.designWall(ShearWallInput(wallType = WallType.ORDINARY, numberOfStories = 5, bendingMoment = 60000.0))
         val flexure = r.safetyChecks.first { it.name.startsWith("Flexure Mu <= Mn") }
         assertFalse("the row did not fail, so this test is not testing what it says: $flexure", flexure.isSafe)
         assertFalse("a failed check left the field true", r.isSafe)
@@ -33,7 +34,7 @@ class ECPIsSafeMatchesItsDefinitionTest {
 
     @Test
     fun `a wall with no failing row and no gap is safe`() {
-        val r = engine.designWall(ShearWallInput(numberOfStories = 5, bendingMoment = 3000.0))
+        val r = engine.designWall(ShearWallInput(wallType = WallType.ORDINARY, numberOfStories = 5, bendingMoment = 3000.0))
         assertTrue("a row failed on the reference wall: ${r.safetyChecks.filter { !it.isSafe }}",
             r.safetyChecks.all { it.isSafe })
         assertTrue("the unassessed list is not empty: ${r.unassessed}", r.unassessed.isEmpty())

@@ -267,8 +267,8 @@ private fun DrawScope.drawWallElevation(
     drawVerticalDimension(wallTop, wallTop + storyH, wallLeft - 10f,
         "${"%.1f".format(storyHeight / 1000.0)}m", C.DimLine, 14f, 18f)
 
-    // Wall type label
-    drawTextAnnotated(wallType.name, wallLeft + wallW / 2f, wallBottom + 45f,
+    // Wall class label: the role the code distinguishes, not the app's internal name for it.
+    drawTextAnnotated(wallType.sheetLabel, wallLeft + wallW / 2f, wallBottom + 45f,
         C.White, 14f, center = true)
 }
 

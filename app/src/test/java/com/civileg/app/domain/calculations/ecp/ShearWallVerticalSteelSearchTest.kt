@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.ShearWallInput
+import com.civileg.app.domain.WallType
 import com.civileg.app.domain.calculations.shearwall.ShearWallNoteArabic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,6 +26,7 @@ class ShearWallVerticalSteelSearchTest {
     private fun design(mu: Double, L: Double = 4000.0, bw: Double = 300.0) =
         ECPShearWall().designWall(
             ShearWallInput(
+                wallType = WallType.ORDINARY,
                 wallLength = L, wallThickness = bw, numberOfStories = 1,
                 axialLoad = 5000.0, bendingMoment = mu, wallHeight = 3000.0
             )
