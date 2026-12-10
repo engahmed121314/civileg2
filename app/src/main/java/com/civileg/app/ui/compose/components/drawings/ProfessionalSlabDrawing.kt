@@ -584,8 +584,16 @@ fun ProfessionalSlabDrawing(
             val mainLength = spanX
             val distLength = spanY
 
-            // Build rows
+            // Build rows. The numbers a row draws are kept beside the text that draws them, because this table
+            // used to read its own formatted cells back into numbers, and the two readings of the same text did
+            // not agree: the As comparison below parsed a cell with the app's parser, and the total at the foot of
+            // the table parsed the same kind of cell after rewriting a comma to a dot. On a device whose locale
+            // writes a decimal comma or Arabic-Indic digits, those two readings gave different answers from the
+            // same text. Nothing here is parsed any more, so the drawing cannot disagree with itself.
             val rows = mutableListOf<List<String>>()
+            val rowAsProvided = mutableListOf<Double>()
+            val rowAsRequired = mutableListOf<Double>()
+            val rowWeightKg = mutableListOf<Double>()
             rows.add(listOf(
                 "①",
                 L_main_bottom_x,
@@ -596,6 +604,8 @@ fun ProfessionalSlabDrawing(
                 String.format("%.0f", mainAsProvided),
                 String.format("%.1f", mainAsProvided * mainLength * 0.00785)
             ))
+            rowAsProvided.add(mainAsProvided); rowAsRequired.add(mainAsReq)
+            rowWeightKg.add(mainAsProvided * mainLength * 0.00785)
             rows.add(listOf(
                 "②",
                 L_dist_bottom_y,
@@ -606,6 +616,8 @@ fun ProfessionalSlabDrawing(
                 String.format("%.0f", distAsProvided),
                 String.format("%.1f", distAsProvided * distLength * 0.00785)
             ))
+            rowAsProvided.add(distAsProvided); rowAsRequired.add(distAsReq)
+            rowWeightKg.add(distAsProvided * distLength * 0.00785)
 
             // Top mesh (marks 3 and 4, one bar set each way) only when the engine supplied it
             if (topMeshDia > 0.0 && topMeshSpacing > 0.0) {
@@ -615,11 +627,15 @@ fun ProfessionalSlabDrawing(
                     "${(mainLength * 1000).toInt()}", reqText(topMeshAsReqFromEngine ?: Double.NaN),
                     String.format("%.0f", topAsProvided), String.format("%.1f", topAsProvided * mainLength * 0.00785)
                 ))
+                rowAsProvided.add(topAsProvided); rowAsRequired.add(topMeshAsReqFromEngine ?: Double.NaN)
+                rowWeightKg.add(topAsProvided * mainLength * 0.00785)
                 rows.add(listOf(
                     "④", L_top_mesh_y, topMeshDia.toInt().toString(), topMeshSpacing.toInt().toString(),
                     "${(distLength * 1000).toInt()}", reqText(topMeshAsReqFromEngine ?: Double.NaN),
                     String.format("%.0f", topAsProvided), String.format("%.1f", topAsProvided * distLength * 0.00785)
                 ))
+                rowAsProvided.add(topAsProvided); rowAsRequired.add(topMeshAsReqFromEngine ?: Double.NaN)
+                rowWeightKg.add(topAsProvided * distLength * 0.00785)
             }
 
             // Compute available height for table rows
@@ -670,8 +686,11 @@ fun ProfessionalSlabDrawing(
                     val cellColor = when {
                         cIdx == 0 -> mainBarColor  // Mark column
                         cIdx == 6 -> {  // As Prov — color based on ≥ As Req
-                            val provided = cell.toDoubleOrNull() ?: 0.0
-                            val required = row[5].toDoubleOrNull() ?: 0.0
+                            val provided = rowAsProvided[idx]
+                            // An unknown As,req still reads as zero here, which is today's rule and not this
+                            // patch's business: it is why a row with no As,req supplied colours safe, and that is
+                            // its own decision to make rather than one to change inside a parsing fix.
+                            val required = rowAsRequired[idx].let { if (it.isNaN()) 0.0 else it }
                             if (provided >= required) safeColor else unsafeColor
                         }
                         else -> tableCellText
@@ -685,7 +704,10 @@ fun ProfessionalSlabDrawing(
             }
 
             // ── Totals row ─────────────────────────────────────────
-            val totalSteelWeight = rows.sumOf { it.last().replace(",", ".").toDoubleOrNull() ?: 0.0 }
+            // The sum of the weights the rows drew, not a re-reading of the text they drew them as. The weight
+            // column is written with String.format and no locale, so on an Arabic device its digits are
+            // Arabic-Indic and the old read-back found no number at all: the sheet printed 0.00 kg.
+            val totalSteelWeight = rowWeightKg.sum()
             drawRect(color = headerBg, topLeft = Offset(tblLeft, rowY), size = Size(tblWidth, totalsRowH))
             dt("Σ", tblLeft + colWidths[0] / 2f, rowY + totalsRowH / 2f + 4f * density, palette.totalsGold, 12f, bold = true)
             dt(L_total_weight, tblLeft + colWidths[0] + colWidths[1] / 2f, rowY + totalsRowH / 2f + 4f * density, palette.totalsGold, 10f, bold = true)
