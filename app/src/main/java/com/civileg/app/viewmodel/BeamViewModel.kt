@@ -435,7 +435,11 @@ class BeamViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
                     assessmentPending = !res.codeAcceptanceComplete,
-                    designNotes = listOf(com.civileg.app.domain.calculations.base.BeamSteelBasis.NOTE),
+                    // The steel basis, then the assumptions this particular case left open. Each basis line names
+                    // what a printed number rests on, so a reader who was not in the room can check it. A case that
+                    // answered the questions has none, and the sheet prints none.
+                    designNotes = listOf(com.civileg.app.domain.calculations.base.BeamSteelBasis.NOTE) +
+                        (res.shearCodeReview?.basisNotes ?: emptyList()),
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
                         com.civileg.app.domain.calculations.utils.BbsGenerator.generateBeamBbs("B1", res, res.span * 1000.0)

@@ -130,6 +130,8 @@ class BeamReportDemandConsistencyTest {
             drawingBitmap = null,
             outputPath = file.absolutePath,
             calculationSteps = reportSteps(res),
+            // The basis lines the sheet must carry, fed the way BeamViewModel feeds them.
+            designNotes = res.shearCodeReview?.basisNotes ?: emptyList(),
             assessmentPending = !res.codeAcceptanceComplete,
             fonts = reportFonts()
         )
@@ -157,6 +159,17 @@ class BeamReportDemandConsistencyTest {
             assertTrue(
                 "check '${chk.name}' prints no value matching the engine's ${two(chk.value)}",
                 text.contains(two(chk.value))
+            )
+        }
+
+        // A number that rests on an assumption has to say so on the sheet, not only in a general band. This case is
+        // ECP with no link steel declared, so the plain-steel floor is behind its minimum web steel row.
+        val openBasis = res.shearCodeReview?.basisNotes.orEmpty()
+        assertTrue("this case should leave at least one caveat open", openBasis.isNotEmpty())
+        openBasis.forEach { note ->
+            assertTrue(
+                "the sheet does not carry the basis line: $note",
+                flatText.contains(flat(note).take(60))
             )
         }
     }

@@ -20,7 +20,13 @@ object BeamShearCodeReview {
     data class Check(val name: String,val value: Double,val limit: Double,val unit: String,
         val passed: Boolean,val clause: String,val redesign: String): Serializable
     data class Review(val basis: String,val capacityKn: Double,val checks: List<Check>,
-        val unresolved: List<String>): Serializable {
+        val unresolved: List<String>,
+        /**
+         * The same open caveats, worded for the sheet: what the number rests on, not what is missing. A report that
+         * prints a floor or a conversion without saying so is a number a reader cannot check, and the general band
+         * ("the basis is not yet audited") does not say which assumption is behind which row.
+         */
+        val basisNotes: List<String> = emptyList()): Serializable {
         val numericChecksPass: Boolean get()=checks.all { it.passed }
         val codeAcceptanceComplete: Boolean get()=numericChecksPass && unresolved.isEmpty()
     }
@@ -39,6 +45,13 @@ object BeamShearCodeReview {
         /** Effective depth, link anchorage/closure, leg arrangement and critical section come from case data. */
         val detailingFromCaseData: Boolean = false
     )
+
+    /**
+     * One assumption a check rests on, in both wordings: [question] is what the page shows while the case has not
+     * answered it, [basis] is the line the sheet prints so a reader knows what the number rests on. One list, so the
+     * two cannot drift apart.
+     */
+    private data class Caveat(val answered: Boolean, val question: String, val basis: String)
 
     fun review(code: DesignCode,fcu: Double,fy: Double,width: Double,depth: Double,
         effectiveDepth: Double,demandKn: Double,diameterMm: Double,legs: Int,spacingMm: Double,
@@ -88,14 +101,23 @@ object BeamShearCodeReview {
             if(demandKn>0.5*0.75*vc) minimum("Web steel per unit length",avPerMm,maxOf(0.062*sqrt(fc),0.35)*width/minOf(fy,420.0),"mm2/mm","Table9.6.3.3","Increase link area/legs or reduce spacing")
         }
         maximum("Adopted-link shear resistance",linkDemandKn,capacity,"kN",if(code==DesignCode.ECP)"4-30/4-34" else "22.5.10.5.3","Increase links or section within maximum-shear limit, then recalculate")
-        // Each sentence names an assumption this review made, and it is listed only while the case has not answered
-        // it. The wording is the wording the notes map to Arabic (BeamNoteArabic), so it is not reworded here.
-        val unresolved=buildList {
-            if(code!=DesignCode.ECP && !declared.cylinderStrengthFromProjectData) add("Explicit cylinder concrete strength required; existing0.8cube conversion is not verified project material data")
-            if(code==DesignCode.ECP && !declared.linkSteelIsHighGradeDeformed) add("Link steel type not entered; minimum ratio conservatively uses plain-steel floor0.0015, not high-grade deformed-steel relaxation")
-            if(!declared.gravityNoTorsionNoSeismic) add("Confirm ordinary nonprestressed gravity beam applicability, no torsion/seismic design requirement")
-            if(!declared.detailingFromCaseData) add("Actual effective depth, link anchorage/closure, transverse leg arrangement and critical-section/load position require case data")
+        // Each caveat carries both of its wordings; the ones this case has not answered are listed in both forms.
+        val caveats=buildList {
+            if(code!=DesignCode.ECP) add(Caveat(declared.cylinderStrengthFromProjectData,
+                "Explicit cylinder concrete strength required; existing0.8cube conversion is not verified project material data",
+                "Basis: the entered concrete strength is a cube value, and cylinder strength is taken as 0.8 of it. No project cylinder strength was supplied."))
+            if(code==DesignCode.ECP) add(Caveat(declared.linkSteelIsHighGradeDeformed,
+                "Link steel type not entered; minimum ratio conservatively uses plain-steel floor0.0015, not high-grade deformed-steel relaxation",
+                "Basis: the link steel type was not entered, so the minimum web steel uses the plain-steel floor 0.0015 rather than the high-grade deformed relaxation."))
+            add(Caveat(declared.gravityNoTorsionNoSeismic,
+                "Confirm ordinary nonprestressed gravity beam applicability, no torsion/seismic design requirement",
+                "Basis: the design assumes an ordinary nonprestressed gravity beam, with no torsion and no seismic requirement."))
+            add(Caveat(declared.detailingFromCaseData,
+                "Actual effective depth, link anchorage/closure, transverse leg arrangement and critical-section/load position require case data",
+                "Basis: effective depth, link anchorage and closure, transverse leg arrangement and critical-section position are taken from the entered geometry, not from case data."))
         }
-        return Review(basis,capacity,checks.toList(),unresolved)
+        return Review(basis,capacity,checks.toList(),
+            caveats.filterNot { it.answered }.map { it.question },
+            caveats.filterNot { it.answered }.map { it.basis })
     }
 }
