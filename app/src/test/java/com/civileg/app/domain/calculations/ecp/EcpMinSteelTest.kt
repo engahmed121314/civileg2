@@ -80,6 +80,20 @@ class EcpMinSteelTest {
     }
 
     @Test
+    fun `the floor can be taken on the area a T section actually has`() {
+        // T section: effective flange 1200 wide and 150 thick over a 300 wide web 550 deep, so
+        // Ac = 1200 x 150 + 300 x (550 - 150) = 300 000 mm2, where the web alone is 300 x 550 = 165 000.
+        // fcu 25, fy 240, d 480: the floor is 0.0025 x 300 000 = 750, against 412.5 on web x h.
+        val acArea = 1200.0 * 150.0 + 300.0 * (550.0 - 150.0)
+        assertEquals(750.0, EcpMinSteel.governingSteel(25.0, 240.0, 300.0, 550.0, 480.0, 0.0, acArea = acArea), 1e-9)
+        val note = EcpMinSteel.governingSteelNote(
+            25.0, 240.0, 300.0, 550.0, 480.0, 0.0, acArea = acArea, acLabel = "beff x hf + bw x (h - hf)"
+        )
+        assertTrue("the note names the area the percentage was taken on", note.contains("beff x hf + bw x (h - hf)"))
+        assertTrue("and its size", note.contains("300000"))
+    }
+
+    @Test
     fun `the note names the term that governed, with its numbers`() {
         val thirty = EcpMinSteel.governingSteelNote(25.0, 360.0, 250.0, 500.0, 440.0, 148.0)
         assertTrue(thirty, thirty.contains("192") && thirty.contains("1.30") && thirty.contains("Eq 4-9"))

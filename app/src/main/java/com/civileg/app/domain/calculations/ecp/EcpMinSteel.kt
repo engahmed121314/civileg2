@@ -73,14 +73,18 @@ object EcpMinSteel {
      * @param floorRatio the percentage floor, on Ac. The default is this clause's; a caller whose member is governed by
      *   another clause's floor (the joist rules read the steel class rather than fy) passes its own, so the shape of
      *   the rule is shared while the floor it applies stays that member's.
+     * @param acArea Ac, the concrete section area the floor is a percentage of. The default is b x h; a section whose
+     *   concrete is not a rectangle over its full depth passes its own, so the percentage is taken on the area the
+     *   member actually has and not on a smaller one.
      */
     fun governingSteel(
         fcu: Double, fy: Double, b: Double, h: Double, d: Double, asRequired: Double,
-        floorRatio: Double = floorRatio(fcu, fy)
+        floorRatio: Double = floorRatio(fcu, fy),
+        acArea: Double = b * h
     ): Double {
         val equationArea = beamArea(fcu, fy, b, d)
         val demandAlternative = if (asRequired < equationArea) minOf(1.3 * asRequired, equationArea) else asRequired
-        return max(demandAlternative, floorRatio * b * h)
+        return max(demandAlternative, floorRatio * acArea)
     }
 
     /**
@@ -89,14 +93,16 @@ object EcpMinSteel {
      */
     fun governingSteelNote(
         fcu: Double, fy: Double, b: Double, h: Double, d: Double, asRequired: Double,
-        floorRatio: Double = floorRatio(fcu, fy)
+        floorRatio: Double = floorRatio(fcu, fy),
+        acArea: Double = b * h,
+        acLabel: String = "b x h"
     ): String {
         val equationArea = beamArea(fcu, fy, b, d)
         val demandAlternative = if (asRequired < equationArea) minOf(1.3 * asRequired, equationArea) else asRequired
-        val floorArea = floorRatio * b * h
+        val floorArea = floorRatio * acArea
         return if (floorArea > demandAlternative) {
             "Minimum reinforcement applied: the percentage floor governs, rho = ${"%.3f".format(floorRatio * 100)}% of " +
-                "Ac = b x h, As = ${"%.0f".format(floorArea)} mm²"
+                "Ac = $acLabel = ${"%.0f".format(acArea)} mm², As = ${"%.0f".format(floorArea)} mm²"
         } else {
             "Minimum reinforcement applied: 1.30 x the computed steel, capped by Eq 4-9, As = " +
                 "${"%.0f".format(demandAlternative)} mm² (computed ${"%.0f".format(asRequired)} mm², " +
