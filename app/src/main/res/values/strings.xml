@@ -3972,4 +3972,6 @@
     <string name="boqbu_price_row_label">Row number in the imported table</string>
     <string name="boqws_price_value">The rate</string>
     <string name="boqws_price_old_date">The day it was priced (yyyy-mm-dd)</string>
+    <!-- Shear wall: printed wherever the basis field is null, which is every lane that does not state one. -->
+    <string name="shear_wall_basis_not_stated">The design basis is not stated.</string>
 </resources>
