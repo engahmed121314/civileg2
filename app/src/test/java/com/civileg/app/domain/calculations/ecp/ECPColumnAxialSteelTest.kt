@@ -29,11 +29,16 @@ class ECPColumnAxialSteelTest {
         assertTrue(r.isSafe)
     }
 
-    @Test fun `moment above Pu e_min keeps the P-M steel`() {
-        // 300 x 400, Pu 1012.6, M = 50 kN.m: e = 49 mm > e_min = 20 mm, so Eq 4-12-a does not apply.
-        val r = run(300.0, 400.0, 1012.6, 40.0, 30.0)
-        assertEquals(960.0, r.astRequired, 0.5)
-        assertTrue(r.isSafe)
+    @Test fun `moment above Pu e_min keeps the P-M steel and a sub-minimum second axis changes nothing`() {
+        // 300 x 400, Pu 1012.6 kN, Mx = 40 kN.m: e_x = 39.5 mm, above the 6-4-3 minimum of 20 mm, so the diagram
+        // governs about x. My = 15 kN.m gives e_y = 14.8 mm, below that minimum, so 6-4-6-1 item 2 drops the axis and
+        // the section is the uniaxial one: the same steel as My = 0. Pu e_min = 1012.6 x 0.020 = 20.25 kN.m, so Mx
+        // stays above the minimum and Eq 4-12-a does not apply. The minimum steel 0.8 % of 120 000 = 960 mm2 carries it.
+        val uniaxial = run(300.0, 400.0, 1012.6, 40.0, 0.0)
+        val droppedAxis = run(300.0, 400.0, 1012.6, 40.0, 15.0)
+        assertEquals(960.0, uniaxial.astRequired, 0.5)
+        assertEquals(uniaxial.astRequired, droppedAxis.astRequired, 1e-9)
+        assertTrue(uniaxial.isSafe)
     }
 
     @Test fun `section that cannot carry the load reports the measured axial ratio not 200 percent`() {

@@ -90,63 +90,146 @@ class ECPColumn : ColumnDesign {
         val Ag = width * depth
         // Pu: الحمل المحوري التصميمي (N) - نستخدمه مباشرة بدون قسمة
         val Pu = axialLoad * 1000.0  // N
-        val Mu = sqrt(momentX.pow(2) + momentY.pow(2)) * 1e6 // N.mm
-        InputGuard.finite("Mu", Mu)
-        
-        val eccentricity = if (Pu > 0) Mu / Pu else 0.0
-        
+        // Every moment stays on its own axis: Mx bends across the depth, My across the width. No resultant is formed
+        // anywhere in this engine.
+        val mxNmm = abs(momentX) * 1e6
+        val myNmm = abs(momentY) * 1e6
+        InputGuard.finite("Mx", mxNmm)
+        InputGuard.finite("My", myNmm)
+
         val warn = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
-        // تصميم العزم المحوري — ECP 203-2025 البند 6-4 (الأعمدة، مطبوع ص.6-41)
-        // Use P-M interaction diagram for proper combined axial-flexural check
-        // Apply minimum eccentricity per ECP 203-2025 Eq 4-11: e_min = max(0.05 t, 20 mm),
-        // t being the dimension in the bending direction (b/20 and h/20 below are that 0.05 t).
-        // ECP 203-2025 Eq 4-11 (p.4-11): max(0.05 t, 20 mm), t = dimension in bending direction. ASSUMPTION: Mx acts across depth, My across width.
-        val bendDim = if (abs(momentX) >= abs(momentY)) depth else width
-        val minEccentricity = EcpColumnRules.minEccentricity(bendDim)
-        val designMoment = max(Mu, Pu * minEccentricity)  // N.mm: actual moment, not below Pu x e_min
-        // The eccentricity the diagram is actually built at: the design moment over Pu. With no moment entered the
-        // design moment is Pu x e_min, so the used value is e_min - the old expression kept 0.0 there, and the P-M
-        // note printed "e=0.0 mm" beside a 21.2 kN.m moment. At Pu = 0 there is no eccentricity to report at all.
-        val designEccentricityMm = if (Pu > 0) designMoment / Pu else minEccentricity
-        val designEccentricityText =
-            if (Pu > 0) "${"%.1f".format(designEccentricityMm)} mm" else "not defined at Pu = 0"
-        
-        if (eccentricity < minEccentricity && eccentricity > 0) {
-            codeNotes.add("ECP 203-2025 Eq 4-11: Actual e=${"%.1f".format(eccentricity)}mm < e_min=${"%.1f".format(minEccentricity)}mm → using e_min for design")
+        fun mm(v: Double): String = "%.1f".format(v)
+
+        // ECP 203-2025 6-4-3 with 6-4-6-1 item 2: the eccentricity taken in the section design is not below
+        // e_min = max(0.05 x the section dimension in that direction, 20 mm), and a moment may be neglected only when
+        // the eccentricity it produces is below that minimum. That test, and nothing else, decides whether an axis is
+        // dropped: the two moment components are never compared with each other, so a moment pair either side of an
+        // equal-component point gets one section, not two.
+        val eMinX = EcpColumnRules.minEccentricity(depth)
+        val eMinY = EcpColumnRules.minEccentricity(width)
+        fun eccentricityOf(mNmm: Double): Double = when {
+            Pu > 0.0 -> mNmm / Pu
+            mNmm > 0.0 -> Double.POSITIVE_INFINITY   // no axial force to divide by: the moment is above any minimum
+            else -> 0.0
         }
-        
-        // Steel is sized from the P-M interaction diagram of the actual section (ECP 203-2025 4-1,
-        // Table 4-1 stress block 0.67 fcu/gc over a = 0.8 c, eps_cu 0.003, steel stress fy/gs), at the
-        // design moment Pu x max(e, e_min). The previous moment factor 1 + Mu/(Pu 0.1 h) had no source.
+        val eX = eccentricityOf(mxNmm)
+        val eY = eccentricityOf(myNmm)
+        val keepX = eX >= eMinX - 1e-9
+        val keepY = eY >= eMinY - 1e-9
+        val biaxial = keepX && keepY
+        // The print offers the 6-4-6 method for a rectangular section only; for any other shape under biaxial bending
+        // its route is the strain-compatibility method, which this app does not implement with the neutral axis at an
+        // angle. A non-rectangular section under a biaxial pair is therefore refused here instead of being designed on
+        // an equivalent square the print does not give.
+        val biaxialRefused = biaxial && circular
+        // A circular section's interaction capacity is not computed by this page at all. The diagram behind it is built
+        // over a rectangular outline, and a rectangle of side D standing in for a circle of pi D squared over four
+        // overestimates the concrete by about 27 per cent, on the unconservative side. Until the integration is written
+        // over the circular outline, a circular section reports its axial capacity and the 6-4-7 minimum and claims no
+        // moment capacity, for a uniaxial demand and a biaxial pair alike.
+        val circularMomentNotComputed = circular
+        // The axis a uniaxial design is made about. When both moments are below their minimum no direction is left to
+        // follow, so the section is designed for Pu x e_min about the deeper side, the larger of the two minimums
+        // (4-2-1-3 item ج); that choice of side is the app's, and the note below says so.
+        val uniaxialAlongDepth = when {
+            keepX -> true
+            keepY -> false
+            else -> depth >= width
+        }
+        val uniaxialDepth = if (uniaxialAlongDepth) depth else width
+        val uniaxialWidth = if (uniaxialAlongDepth) width else depth
+        val uniaxialMomentNmm = when {
+            biaxial -> 0.0
+            keepX -> mxNmm
+            keepY -> myNmm
+            else -> Pu * EcpColumnRules.minEccentricity(uniaxialDepth)
+        }
+        val minEccentricity = EcpColumnRules.minEccentricity(uniaxialDepth)
+        val designMomentKnm = uniaxialMomentNmm / 1e6
+        // The eccentricity the uniaxial design is made at: never below e_min (Eq 4-11).
+        val designEccentricityMm = if (Pu > 0) uniaxialMomentNmm / Pu else minEccentricity
+        val designEccentricityText =
+            if (Pu > 0) mm(designEccentricityMm) + " mm" else "not defined at Pu = 0"
+
+        if (!biaxial) {
+            codeNotes.add(
+                when {
+                    keepX -> "ECP 203-2025 6-4-6-1 item 2: My is neglected, its eccentricity " + mm(eY) +
+                        " mm being below the 6-4-3 minimum of " + mm(eMinY) + " mm; the section is designed about x for Mx = " +
+                        "%.1f".format(mxNmm / 1e6) + " kN.m"
+                    keepY -> "ECP 203-2025 6-4-6-1 item 2: Mx is neglected, its eccentricity " + mm(eX) +
+                        " mm being below the 6-4-3 minimum of " + mm(eMinX) + " mm; the section is designed about y for My = " +
+                        "%.1f".format(myNmm / 1e6) + " kN.m"
+                    else -> "ECP 203-2025 6-4-3: both moments are below the minimum eccentricity (e_x = " + mm(eX) +
+                        " mm against " + mm(eMinX) + " mm, e_y = " + mm(eY) + " mm against " + mm(eMinY) +
+                        " mm); the section is designed for Pu x e_min = " + "%.1f".format(designMomentKnm) +
+                        " kN.m about the " + (if (uniaxialAlongDepth) "depth" else "width") + " (4-2-1-3 item ج, app choice of side)"
+                }
+            )
+        }
+
         val minSteel = getMinReinforcementRatio() * Ag
         val maxSteel = getMaxReinforcementRatio() * Ag
-        // bending dimension t is the depth of the diagram, the other side is the width
-        val diagramDepth = bendDim
-        val diagramWidth = if (bendDim == depth) width else depth
-        val designMomentKnm = designMoment / 1e6
-        // Bending with axial compression: material factors of ECP 203-2025 3-2-1-2, Eq 3-16-a/b (flat 1.5 / 1.15 only for Pu = 0)
-        val materialFactors = EcpColumnRules.bendingWithAxialFactors(Pu, designMoment, bendDim)
+        // ECP 203-2025 3-2-1-2, Eq 3-16-a/b factors, one per axis, each at that axis's own design eccentricity.
+        val factorsX = EcpColumnRules.bendingWithAxialFactors(
+            Pu, if (biaxial) mxNmm else if (uniaxialAlongDepth) uniaxialMomentNmm else 0.0, depth
+        )
+        val factorsY = EcpColumnRules.bendingWithAxialFactors(
+            Pu, if (biaxial) myNmm else if (uniaxialAlongDepth) 0.0 else uniaxialMomentNmm, width
+        )
+        fun diagram(
+            depthMm: Double, widthMm: Double, factors: EcpColumnRules.MaterialFactors, ast: Double
+        ) = generateInteractionDiagram(
+            fcu, fy, widthMm, depthMm, ast, numPoints = 48, gammaC = factors.gammaC, gammaS = factors.gammaS
+        )
+
+        // Uniaxial check about the axis the code leaves in: the applied moment against the capacity at the same Pu.
         fun pmCheck(ast: Double): Pair<Boolean, Double> {
-            val diagram = generateInteractionDiagram(fcu, fy, diagramWidth, diagramDepth, ast, numPoints = 48,
-                gammaC = materialFactors.gammaC, gammaS = materialFactors.gammaS)
-            val mCap = momentCapacityAt(diagram, axialLoad)
-            val ok = mCap >= designMomentKnm - 1e-9
-            return ok to (if (mCap > 0) designMomentKnm / mCap else if (designMomentKnm <= 0.0) 0.0 else 2.0)
+            val factors = if (uniaxialAlongDepth) factorsX else factorsY
+            val cap = momentCapacityAt(diagram(uniaxialDepth, uniaxialWidth, factors, ast), axialLoad)
+            val ok = cap >= designMomentKnm - 1e-9
+            return ok to (if (cap > 0) designMomentKnm / cap else if (designMomentKnm <= 0.0) 0.0 else 2.0)
         }
+
+        // ECP 203-2025 6-4-6 item 5, Eq 6-47: (Mx/M'x)^alpha_c + (My/M'y)^alpha_c <= 1, with M'x and M'y the uniaxial
+        // capacities of this section at the same Pu and alpha_c from Table 6-12-ج against Pu,applied/Pu, Pu being the
+        // axial resistance of Eq 4-12-a. The clause puts no restriction on the bar distribution, which is what this
+        // page's layout needs. The 6-4-6-2 shortcuts are not implemented beside it, so no two methods can disagree.
+        fun contour(ast: Double): EcpColumnRules.LoadContour = EcpColumnRules.loadContour(
+            mxKnM = abs(momentX), myKnM = abs(momentY),
+            mxCapacityKnM = momentCapacityAt(diagram(depth, width, factorsX, ast), axialLoad),
+            myCapacityKnM = momentCapacityAt(diagram(width, depth, factorsY, ast), axialLoad),
+            puAppliedKn = axialLoad,
+            puCapacityKn = calculateAxialCapacity(fcu, fy, width, depth, ast, loadCombination)
+        )
+
         var requiredSteelArea = minSteel
         var pmFound = false
         var trial = minSteel
-        while (trial <= maxSteel + 1e-9) {
-            if (pmCheck(trial).first) { requiredSteelArea = trial; pmFound = true; break }
+        while (trial <= maxSteel + 1e-9 && !biaxialRefused && !circularMomentNotComputed) {
+            val satisfied = if (biaxial) {
+                (contour(trial) as? EcpColumnRules.LoadContour.Formed)?.passed == true
+            } else pmCheck(trial).first
+            if (satisfied) {
+                requiredSteelArea = trial
+                pmFound = true
+                break
+            }
             trial += 0.0005 * Ag
+        }
+        if (biaxial) {
+            if (factorsX.applied) codeNotes.add(factorsX.note())
+            if (factorsY.applied) codeNotes.add(factorsY.note())
+        } else {
+            val factors = if (uniaxialAlongDepth) factorsX else factorsY
+            if (factors.applied) codeNotes.add(factors.note())
         }
         // ECP 203-2025 4-2-1-3 (ج): when the applied moment is not above Pu x e_min the member is designed for Pu x e_min and
         // its resistance may be taken from Eq 4-12-a: 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu (fy not above 420 N/mm2).
         // The P-M diagram alone can accept less steel than Eq 4-12-a needs, so the larger of the two governs.
-        if (materialFactors.applied) codeNotes.add(materialFactors.note())
-        val axialOnly = eccentricity <= minEccentricity + 1e-9
+        val axialOnly = !keepX && !keepY
         var axialSteelBinding = false
         var axialSteelDemand = 0.0
         if (axialOnly) {
@@ -158,18 +241,53 @@ class ECPColumn : ColumnDesign {
                 axialSteelBinding = true
                 axialSteelDemand = axialSteel
                 pmFound = pmFound && axialSteel <= maxSteel + 1e-9
-                codeNotes.add("ECP 203-2025 Eq 4-12-a (4-2-1-3 item ج): axial load needs As = ${"%.0f".format(axialSteel)} mm2, more than the P-M diagram at e_min; the larger governs")
+                codeNotes.add("ECP 203-2025 Eq 4-12-a (4-2-1-3 item ج): axial load needs As = " + "%.0f".format(axialSteel) + " mm2, more than the P-M diagram at e_min; the larger governs")
             }
         }
-        if (!pmFound) {
+        if (biaxialRefused) {
+            codeNotes.add(
+                "ECP 203-2025: this section is not rectangular. The 6-4-6 method is offered for rectangular sections " +
+                    "only, and biaxial design of other shapes is by strain compatibility, which this page does not " +
+                    "perform. The interaction capacity of a circular section is not computed by this page at all, so " +
+                    "no moment capacity is claimed. The reinforcement shown is the 6-4-7 minimum, not a design for Mx = " +
+                    "%.1f".format(abs(momentX)) + " kN.m and My = " + "%.1f".format(abs(momentY)) + " kN.m"
+            )
+        } else if (circularMomentNotComputed) {
+            codeNotes.add(
+                "ECP 203-2025: the interaction capacity of a circular section is not computed by this page. The axial " +
+                    "capacity from Eq 4-12-a and the 6-4-7 minimum are reported, and no moment capacity is claimed for " +
+                    "the applied Mx = " + "%.1f".format(abs(momentX)) + " kN.m and My = " +
+                    "%.1f".format(abs(momentY)) + " kN.m"
+            )
+        } else if (!pmFound) {
             // Eq 4-12-a demand above the 4% maximum is reported as it is (never clamped to the maximum), so the page can state
             // "required X exceeds the maximum Y". Without an Eq 4-12-a figure the maximum stays as the reference value.
             requiredSteelArea = if (axialSteelDemand.isFinite() && axialSteelDemand > maxSteel) axialSteelDemand else maxSteel
-            warnEn(warn, "Section cannot carry Pu=${"%.0f".format(axialLoad)} kN with M=${"%.1f".format(designMomentKnm)} kN.m within the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% steel limit: increase the section")
+            val demandText = if (biaxial)
+                "Mx = " + "%.1f".format(abs(momentX)) + " kN.m and My = " + "%.1f".format(abs(momentY)) +
+                    " kN.m (6-4-6 load contour, Eq 6-47)"
+            else "M = " + "%.1f".format(designMomentKnm) + " kN.m"
+            warnEn(warn, "Section cannot carry Pu=" + "%.0f".format(axialLoad) + " kN with " + demandText +
+                " within the " + "%.1f".format(getMaxReinforcementRatio() * 100) + "% steel limit: increase the section")
         } else if (!axialSteelBinding && requiredSteelArea <= minSteel + 1e-9) {
             warnEn(warn, "Minimum reinforcement governs")
         }
-        codeNotes.add("ECP 203-2025: steel from the P-M interaction at Pu=${"%.0f".format(axialLoad)} kN, design moment ${"%.1f".format(designMomentKnm)} kN.m (e=${designEccentricityText}): required As = ${"%.0f".format(requiredSteelArea)} mm2")
+        codeNotes.add(
+            if (biaxialRefused)
+                "ECP 203-2025: reinforcement of " + "%.0f".format(requiredSteelArea) + " mm2 is the 6-4-7 minimum, not " +
+                    "a design for the biaxial pair (biaxial bending is not assessed on a non-rectangular section)"
+            else if (circularMomentNotComputed)
+                "ECP 203-2025: reinforcement of " + "%.0f".format(requiredSteelArea) + " mm2 is the 6-4-7 minimum, not " +
+                    "a design for the applied moments (no moment capacity is computed for a circular section)"
+            else if (biaxial)
+                "ECP 203-2025: steel from the 6-4-6 load contour at Pu=" + "%.0f".format(axialLoad) + " kN, Mx = " +
+                    "%.1f".format(abs(momentX)) + " kN.m and My = " + "%.1f".format(abs(momentY)) +
+                    " kN.m: required As = " + "%.0f".format(requiredSteelArea) + " mm2"
+            else
+                "ECP 203-2025: steel from the P-M interaction at Pu=" + "%.0f".format(axialLoad) + " kN, design moment " +
+                    "%.1f".format(designMomentKnm) + " kN.m (e=" + designEccentricityText + "): required As = " +
+                    "%.0f".format(requiredSteelArea) + " mm2"
+        )
 
         // اختيار قطر حديد مناسب (12, 16, 20, 22, 25 مم)
         val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0)
@@ -218,8 +336,16 @@ class ECPColumn : ColumnDesign {
             )
         }
         
-        // Final check with the bars actually provided
-        val (pmSafe, momentUtilization) = pmCheck(astProvided)
+        // Final check with the bars actually provided: the same check the steel was sized by.
+        val finalContour = if (biaxial && !biaxialRefused && !circularMomentNotComputed) contour(astProvided) else null
+        val (pmSafe, momentUtilization) = if (biaxialRefused || circularMomentNotComputed) false to 2.0 else when (finalContour) {
+            is EcpColumnRules.LoadContour.Formed -> finalContour.passed to finalContour.utilization
+            is EcpColumnRules.LoadContour.NotFormed -> {
+                warnEn(warn, "FAIL: the ECP 203-2025 6-4-6 load contour (Eq 6-47) could not be formed: " + finalContour.reason + ".")
+                false to 2.0
+            }
+            null -> pmCheck(astProvided)
+        }
         // Axial limit: Eq 4-12-a is the upper bound of the axial load for any eccentricity
         val capacity = calculateAxialCapacity(fcu, fy, width, depth, astProvided, loadCombination)
         val axialUtilization = if (capacity > 0) axialLoad / capacity else 2.0
@@ -230,7 +356,11 @@ class ECPColumn : ColumnDesign {
         // momentUtilization is the fixed 2.0 marker when the diagram has no capacity at this Pu; the measured axial ratio
         // (Pu / Eq 4-12-a capacity) is reported instead when it already shows the overload, so no 200% sentinel is displayed.
         val momentIsMarker = momentUtilization == 2.0 && !pmSafe
-        val utilizationRatio = if (momentIsMarker && axialUtilization > 1.0) axialUtilization else max(axialUtilization, momentUtilization)
+        // A refused biaxial row has no utilization: the ratio reported is the axial one, which was measured, and the page
+        // prints the refusal text in place of a utilization (ColumnResult.momentNotAssessedReason).
+        val utilizationRatio = if (biaxialRefused || circularMomentNotComputed) axialUtilization
+            else if (momentIsMarker && axialUtilization > 1.0) axialUtilization
+            else max(axialUtilization, momentUtilization)
         
         // ملاحظات الكود
         // Eq 4-12-a (and its note) is listed only where it applies: e <= max(0.05 t, 20 mm).
@@ -239,7 +369,10 @@ class ECPColumn : ColumnDesign {
         codeNotes.add(CodeReference.ECP.COLUMN_REINFORCEMENT_MAX)
         codeNotes.add(CodeReference.ECP.COLUMN_COVER)
         codeNotes.add("Cover: ${getMinCover()}mm minimum")
-        codeNotes.add("Strain-compatibility P-M check at e=${"%.1f".format(maxOf(designEccentricityMm, minEccentricity))}mm: ${if (pmSafe) "within" else "outside"} the diagram")
+        codeNotes.add(
+            if (biaxial) "ECP 203-2025 6-4-6 item 5, Eq 6-47 load contour at the provided steel: " + (if (pmSafe) "within 1.0" else "outside 1.0")
+            else "Strain-compatibility P-M check at e=" + "%.1f".format(maxOf(designEccentricityMm, minEccentricity)) + "mm: " + (if (pmSafe) "within" else "outside") + " the diagram"
+        )
         
         return ReinforcementResult(
             astRequired = requiredSteelArea,

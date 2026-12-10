@@ -305,7 +305,14 @@ class CalculatorEngine @Inject constructor(
         /** As required by the engine for the applied loads (mm2), before bar selection. */
         val astRequiredMm2: Double = 0.0,
         /** How the column moment capacity was computed: real bar positions, or the simplified half-steel-per-face model and why. */
-        val momentBasisNote: String? = null
+        val momentBasisNote: String? = null,
+        /**
+         * Set when the biaxial moment row was REFUSED rather than checked: the reason, in words. A refused check has no
+         * utilization, so the page prints this text instead of a utilization for the column, and [utilizationRatio] then
+         * carries the axial ratio alone (the only ratio that was measured). Null means the moment row was assessed or was
+         * not part of this result.
+         */
+        val momentNotAssessedReason: String? = null
     ) : Parcelable {
         /** Text for any consumer that prints the axial capacity. */
         val axialCapacityLabel: String get() =
@@ -1538,13 +1545,15 @@ class CalculatorEngine @Inject constructor(
         }
         val rowsForMx = placement.points?.let { pts -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.rows(pts.map { it.second }, barAreaMm2) }
         val rowsForMy = placement.points?.let { pts -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.rows(pts.map { it.first }, barAreaMm2) }
-        val mxCapacity = columnMomentCapacity(
+        // A circular section's capacities are not derived: the app would be forming them from an equivalent square the
+        // print does not give, and an unconservative number printed as a capacity is worse than no number.
+        val mxCapacity = if (isCircular) 0.0 else columnMomentCapacity(
             code = domainCode, width = momentWidth, depth = momentDepth,
             reinforcementArea = res.astProvided, barDiameter = res.barDiameter,
             fcu = fcu, fy = fy, axialKn = puDesign,
             gammaC = ecpFactorsX.gammaC, gammaS = ecpFactorsX.gammaS, steelRows = rowsForMx
         )
-        val myCapacity = columnMomentCapacity(
+        val myCapacity = if (isCircular) 0.0 else columnMomentCapacity(
             code = domainCode, width = momentDepth, depth = momentWidth,
             reinforcementArea = res.astProvided, barDiameter = res.barDiameter,
             fcu = fcu, fy = fy, axialKn = puDesign,
@@ -1560,8 +1569,36 @@ class CalculatorEngine @Inject constructor(
         else
             "Half of the steel is placed on each of the two faces (d' = cover + tie + bar radius) because the bars could not be placed: ${placement.reason}. Bars between the faces are not at their layout positions, so capacity can be overestimated for layouts with intermediate bars."
 
-        // Bresler load-contour check for biaxial bending.
-        val momentReview = ColumnMomentReview.assess(designMx,designMy,mxCapacity,myCapacity)
+        // Load-contour check for biaxial bending. ECP 203-2025 6-4-6 item 5 (Eq 6-47) takes its exponent alpha_c from
+        // Table 6-12-ج against Pu,applied/Pu, Pu being the column's axial resistance from Eq 4-12-a: a property of the
+        // section and its steel, formed here whether or not the axial verdict row is assessed. ACI and SBC keep 1.5.
+        val contourPuCapacityKn = if (domainCode == DesignCode.ECP && !isCircular)
+            engine.calculateAxialCapacity(
+                fcu = fcu, fy = fy, width = width, depth = axialDepth,
+                reinforcementArea = res.astProvided, loadCombination = LoadCombination.DEAD_LIVE
+            ) else 0.0
+        val contourRatio = if (contourPuCapacityKn > 0.0) puDesign / contourPuCapacityKn else Double.NaN
+        val contourRow = if (domainCode == DesignCode.ECP && !isCircular) EcpColumnRules.alphaC(contourRatio) else null
+        // A check whose exponent the table does not give is refused, never given the 1.5 default: the reason is
+        // reported on the page instead of a verdict.
+        val contourRefusal = when {
+            domainCode != DesignCode.ECP -> null
+            // The print offers the 6-4-6 method for a rectangular section only; for any other shape its route is the
+            // strain-compatibility method, which the app does not implement with the neutral axis at an angle. Refused
+            // rather than checked on an equivalent square the print does not give.
+            isCircular ->
+                "the interaction capacity of a circular section is not computed by this page, so no moment capacity is claimed for it: the axial capacity and the 6-4-7 minimum are reported instead"
+            !(contourPuCapacityKn > 0.0) ->
+                "the Eq 4-12-a axial resistance could not be formed for this section and steel, so the Table 6-12-ج ratio Pu,applied/Pu has no denominator"
+            contourRow == null ->
+                "Pu,applied/Pu = " + "%.2f".format(contourRatio) + " is above the last row of Table 6-12-ج (1.00), so the table gives no alpha_c for it"
+            else -> null
+        }
+        val momentReview = when {
+            contourRefusal != null -> ColumnMomentReview.Review(Double.POSITIVE_INFINITY, false, false)
+            contourRow != null -> ColumnMomentReview.assess(designMx, designMy, mxCapacity, myCapacity, contourRow.alphaC)
+            else -> ColumnMomentReview.assess(designMx, designMy, mxCapacity, myCapacity)
+        }
         val biaxialUtilization = momentReview.utilization
         val momentSafe = momentReview.passed
 
@@ -1702,7 +1739,10 @@ class CalculatorEngine @Inject constructor(
             if (isSlender && domainCode != DesignCode.ECP) add("Slender column: braced (nonsway) frame assumed with k = 1.0 (6.6.4.4.3); M1/M2 and the sustained-load share are not inputs, so Cm = 1.0 and beta_dns = 1.0 are used (6.6.4.5.2, 6.6.4.4.4b); M2 is not taken below Pu(15 + 0.03h) (6.6.4.5.4).")
             if (!placement.placed) add("Moment capacity is not computed at the real bar positions: ${placement.reason}")
             else if (!codeConfirmed) add(codeGateNote)
-            if (!momentReview.assessed) add("No biaxial moment verdict is reported: the section has no computed moment capacity to compare the demand against.")
+            if (!momentReview.assessed) add(
+                if (contourRefusal != null) "No biaxial moment verdict is reported: " + contourRefusal + "."
+                else "No biaxial moment verdict is reported: the section has no computed moment capacity to compare the demand against."
+            )
             if (!momentSafe) add("Biaxial moment demand exceeds the section capacity — increase the section or reinforcement")
             if (!ratioSafe) add(
                 if (specialMomentFrameColumn)
@@ -1723,6 +1763,21 @@ class CalculatorEngine @Inject constructor(
 
         val isSafe = res.isSafe && axialSafe && momentSafe && ratioSafe && secondOrderWithinLimit
 
+        // The load-contour check as its own line: both applied moments against both capacities, the Table 6-12-ج row
+        // used and the utilization, so a reader can repeat the arithmetic without the engine.
+        fun ratioText(demand: Double, capacity: Double): String =
+            if (capacity > 0.0) "%.3f".format(abs(demand) / capacity) else "n/a"
+        val contourNote = if (domainCode == DesignCode.ECP && momentReview.assessed && contourRow != null) {
+            "ECP 203-2025 6-4-6 item 5, Eq 6-47 (load contour): Mx = " + "%.1f".format(abs(designMx)) +
+                " kN.m against M'x = " + "%.1f".format(mxCapacity) + " kN.m, My = " + "%.1f".format(abs(designMy)) +
+                " kN.m against M'y = " + "%.1f".format(myCapacity) + " kN.m; alpha_c = " +
+                "%.2f".format(contourRow.alphaC) + " from Table 6-12-ج row " + contourRow.label +
+                " (Pu,applied/Pu = " + "%.2f".format(contourRatio) + "); utilization = (" +
+                ratioText(designMx, mxCapacity) + ")^" + "%.2f".format(contourRow.alphaC) + " + (" +
+                ratioText(designMy, myCapacity) + ")^" + "%.2f".format(contourRow.alphaC) + " = " +
+                "%.3f".format(biaxialUtilization) + " <= 1"
+        } else null
+
         return ColumnResult(
             width = width, depth = depth, pu = puDesign, mx = designMx, my = designMy,
             reinforcement = ReinforcementBar(
@@ -1737,7 +1792,8 @@ class CalculatorEngine @Inject constructor(
             safetyChecks = listOfNotNull(
                 // No row at all when not assessed: a fabricated pass/fail row would be a verdict.
                 if (axialAssessed) DesignSafetyCheck("Axial Capacity", puDesign, axialCapacity, "kN", axialSafe) else null,
-                DesignSafetyCheck("Biaxial Moment", biaxialUtilization * 100.0, 100.0, "%", momentSafe),
+                DesignSafetyCheck("Biaxial Moment", if (contourRefusal != null) 0.0 else biaxialUtilization * 100.0,
+                    100.0, "%", momentSafe, notAssessed = contourRefusal != null, reason = contourRefusal),
                 DesignSafetyCheck("Reinforcement Ratio", reinforcementPercent,
                     maxReinforcementRatio * 100.0, "%", ratioSafe, direction = CheckDirection.MINIMUM),
                 // Always present: lambda is computed for every ECP column. When the bracing condition or the end condition
@@ -1785,7 +1841,9 @@ class CalculatorEngine @Inject constructor(
             maxReinforcementArea = maxReinforcement,
             reinforcementRatio = reinforcementPercent,
             momentCapacity = minOf(mxCapacity, myCapacity),
-            utilizationRatio = if (!axialAssessed) biaxialUtilization else maxOf(biaxialUtilization, puDesign / axialCapacity),
+            utilizationRatio = if (contourRefusal != null) {
+                if (axialCapacity > 0.0) puDesign / axialCapacity else 0.0
+            } else if (!axialAssessed) biaxialUtilization else maxOf(biaxialUtilization, puDesign / axialCapacity),
             isDuctile = isSafe && ratioSafe,
             // Seismic: SBC 304-CR-18 18.7.5.1, the greatest of the depth, one-sixth of the clear span and 450 mm.
             // No other code's value is held, so ACI and ECP leave it at 0.0 (not computed). Nothing reads this field.
@@ -1799,8 +1857,9 @@ class CalculatorEngine @Inject constructor(
             axialEccentricityLimitMm = ecpEccentricityLimitMm,
             assessmentComplete = placement.placed && codeConfirmed && momentReview.assessed,
             momentBasisNote = momentBasisNote,
+            momentNotAssessedReason = contourRefusal,
             astRequiredMm2 = res.astRequired,
-            codeNotes = res.codeNotes + (
+            codeNotes = res.codeNotes + listOfNotNull(contourNote) + listOf(
                 if (placement.placed)
                     "Limitation: the moment capacity is a strain-compatibility screening check on the bars at their layout positions, not a full interaction-diagram check. Treat the safe/unsafe label as a screening result."
                 else

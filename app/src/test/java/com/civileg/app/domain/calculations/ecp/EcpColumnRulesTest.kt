@@ -1,6 +1,9 @@
 package com.civileg.app.domain.calculations.ecp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Hand-computed regression values. Clause cites: ECP 203-2025 scan PDF page / printed page. UNTESTED (not compiled in sandbox). */
@@ -44,13 +47,45 @@ class EcpColumnRulesTest {
         assertEquals(10.0, EcpColumnRules.tieMinDia(40.0), tol)       // 40/4
     }
 
-    @Test fun alphaN_table612c() { //; interpolation between points is an assumption
-        assertEquals(1.20, EcpColumnRules.alphaN(0.3), tol)
-        assertEquals(1.25, EcpColumnRules.alphaN(0.6), 1e-12)
-        assertEquals(1.225, EcpColumnRules.alphaN(0.5), 1e-12)
-        assertEquals(1.275, EcpColumnRules.alphaN(0.7), 1e-12)
-        assertEquals(1.35, EcpColumnRules.alphaN(0.9), 1e-12)
-        assertEquals(1.40, EcpColumnRules.alphaN(1.0), 1e-12)
+    @Test fun alphaC_table612c_is_stepped_not_interpolated() {
+        // The table prints 1.20 for a ratio not above 0.40, then 1.25 / 1.30 / 1.40 at 0.6 / 0.8 / 1.0, and gives no
+        // value between its entries and no interpolation rule. A ratio between entries takes the row below it, which is
+        // the conservative side: a smaller alpha_c makes the contour sum larger.
+        assertEquals(1.20, EcpColumnRules.alphaC(0.3)!!.alphaC, tol)
+        assertEquals(1.20, EcpColumnRules.alphaC(0.5)!!.alphaC, tol)
+        assertEquals("Pu,applied/Pu up to 0.40", EcpColumnRules.alphaC(0.5)!!.label)
+        assertEquals(1.25, EcpColumnRules.alphaC(0.6)!!.alphaC, tol)
+        assertEquals(1.25, EcpColumnRules.alphaC(0.7)!!.alphaC, tol)
+        assertEquals(1.30, EcpColumnRules.alphaC(0.9)!!.alphaC, tol)
+        assertEquals(1.40, EcpColumnRules.alphaC(1.0)!!.alphaC, tol)
+        assertNull("above the last row the table gives nothing", EcpColumnRules.alphaC(1.01))
+    }
+
+    @Test fun loadContour_eq647_hand_values() {
+        // Pu,applied/Pu = 1000/2500 = 0.40 -> alpha_c 1.20. Mx = My = 60 against 100 each:
+        // (0.6)^1.2 = 0.541696, twice = 1.083392 > 1, so the section fails the contour.
+        val over = EcpColumnRules.loadContour(60.0, 60.0, 100.0, 100.0, 1000.0, 2500.0)
+        assertTrue(over is EcpColumnRules.LoadContour.Formed)
+        over as EcpColumnRules.LoadContour.Formed
+        assertEquals(1.20, over.row.alphaC, tol)
+        assertEquals(1.0834, over.utilization, 1e-3)
+        assertFalse(over.passed)
+        // The same capacities at 50 each: (0.5)^1.2 = 0.435275, twice = 0.870550, inside the contour.
+        val inside = EcpColumnRules.loadContour(50.0, 50.0, 100.0, 100.0, 1000.0, 2500.0)
+        inside as EcpColumnRules.LoadContour.Formed
+        assertEquals(0.8706, inside.utilization, 1e-3)
+        assertTrue(inside.passed)
+    }
+
+    @Test fun loadContour_refuses_what_it_cannot_form() {
+        // No axial resistance: the table's ratio has no denominator.
+        assertTrue(EcpColumnRules.loadContour(10.0, 10.0, 100.0, 100.0, 1000.0, 0.0) is EcpColumnRules.LoadContour.NotFormed)
+        // Ratio above the table's last row.
+        assertTrue(EcpColumnRules.loadContour(10.0, 10.0, 100.0, 100.0, 3000.0, 2000.0) is EcpColumnRules.LoadContour.NotFormed)
+        // A demanded axis with no capacity at this Pu.
+        assertTrue(EcpColumnRules.loadContour(10.0, 10.0, 0.0, 100.0, 1000.0, 2500.0) is EcpColumnRules.LoadContour.NotFormed)
+        // A zero demand against a zero capacity is still zero demand, not a refusal.
+        assertTrue(EcpColumnRules.loadContour(0.0, 10.0, 0.0, 100.0, 1000.0, 2500.0) is EcpColumnRules.LoadContour.Formed)
     }
 }
 

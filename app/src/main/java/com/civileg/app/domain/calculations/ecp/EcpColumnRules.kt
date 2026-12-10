@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import kotlin.math.max
+import kotlin.math.pow
 import kotlin.math.min
 
 /**
@@ -141,17 +142,80 @@ object EcpColumnRules {
     fun tieMinDia(largestBarDia: Double): Double = max(8.0, largestBarDia / 4.0)
 
     /**
-     * Table 6-12-ج: alpha_n by Pu/Po: <=0.40: 1.20, 0.6: 1.25, 0.8: 1.30, 1.0: 1.40.
-     * ASSUMPTION: linear interpolation between tabulated points (interpolation wording not read).
+     * One row of Table 6-12-ج: the contour exponent alpha_c the row gives and the tabulated load ratio it belongs to.
+     * [label] names the row on the page, so a reader can find it in the table without the engine.
      */
-    fun alphaN(puOverPo: Double): Double {
-        val r = puOverPo.coerceIn(0.0, 1.0)
-        return when {
-            r <= 0.4 -> 1.20
-            r <= 0.6 -> 1.20 + (r - 0.4) / 0.2 * 0.05
-            r <= 0.8 -> 1.25 + (r - 0.6) / 0.2 * 0.05
-            else -> 1.30 + (r - 0.8) / 0.2 * 0.10
+    data class LoadContourRow(val alphaC: Double, val ratioLimit: Double) {
+        val label: String get() = "Pu,applied/Pu up to " + "%.2f".format(ratioLimit)
+    }
+
+    /** The four entries of Table 6-12-ج, in the order the table prints them. */
+    private val contourRows = listOf(
+        LoadContourRow(1.20, 0.40),
+        LoadContourRow(1.25, 0.60),
+        LoadContourRow(1.30, 0.80),
+        LoadContourRow(1.40, 1.00)
+    )
+
+    /**
+     * Table 6-12-ج (ECP 203-2025 6-4-6 item 5): alpha_c by Pu(applied)/Pu, Pu being the column's axial resistance from
+     * Eq 4-12-a. The table prints four entries and gives no value between them and no interpolation rule, so the ratio
+     * takes the row at the largest tabulated ratio not above it: a tabulated ratio keeps its printed value, and a ratio
+     * between two entries takes the row below. That is the conservative side, because the smaller alpha_c of the lower
+     * row makes the contour sum larger for a demand below capacity. Null above 1.0, where the table stops and the
+     * column is over its axial resistance anyway.
+     */
+    fun alphaC(puOverCapacity: Double): LoadContourRow? {
+        if (!puOverCapacity.isFinite() || puOverCapacity < 0.0) return null
+        if (puOverCapacity > 1.00 + 1e-12) return null
+        return contourRows.lastOrNull { it.ratioLimit <= puOverCapacity + 1e-12 } ?: contourRows.first()
+    }
+
+    /**
+     * The load-contour check of ECP 203-2025 6-4-6 item 5, Eq 6-47: (Mx/M'x)^alpha_c + (My/M'y)^alpha_c <= 1, with
+     * M'x and M'y the uniaxial moment capacities of the section at the same Pu. A check that cannot be formed says so
+     * and carries no number, so a caller never reads a missing result as a passing one.
+     */
+    sealed class LoadContour {
+        data class Formed(
+            val utilization: Double, val mxCapacityKnM: Double, val myCapacityKnM: Double,
+            val row: LoadContourRow, val loadRatio: Double
+        ) : LoadContour() {
+            val passed: Boolean get() = utilization <= 1.0 + 1e-9
         }
+        data class NotFormed(val reason: String) : LoadContour()
+    }
+
+    /**
+     * Eq 6-47 for one section at one axial load. The ratio that selects alpha_c is Pu(applied)/Pu with Pu the axial
+     * resistance of Eq 4-12-a; a term is zero only when its demand is zero, and any other missing capacity refuses the
+     * check instead of passing it.
+     */
+    fun loadContour(
+        mxKnM: Double, myKnM: Double, mxCapacityKnM: Double, myCapacityKnM: Double,
+        puAppliedKn: Double, puCapacityKn: Double
+    ): LoadContour {
+        if (!puCapacityKn.isFinite() || puCapacityKn <= 0.0)
+            return LoadContour.NotFormed(
+                "the axial resistance of Eq 4-12-a could not be formed, so the Table 6-12-ج ratio has no denominator"
+            )
+        val ratio = puAppliedKn / puCapacityKn
+        val row = alphaC(ratio) ?: return LoadContour.NotFormed(
+            "Pu,applied/Pu = " + "%.2f".format(ratio) +
+                " is above the last row of Table 6-12-ج (1.00), so the table gives no alpha_c for it"
+        )
+        fun term(moment: Double, capacity: Double): Double? = when {
+            moment == 0.0 -> 0.0
+            !capacity.isFinite() || capacity <= 0.0 -> null
+            else -> (moment / capacity).pow(row.alphaC)
+        }
+        val x = term(mxKnM, mxCapacityKnM) ?: return LoadContour.NotFormed(
+            "no uniaxial moment capacity about x at Pu = " + "%.0f".format(puAppliedKn) + " kN, so M'x cannot be formed"
+        )
+        val y = term(myKnM, myCapacityKnM) ?: return LoadContour.NotFormed(
+            "no uniaxial moment capacity about y at Pu = " + "%.0f".format(puAppliedKn) + " kN, so M'y cannot be formed"
+        )
+        return LoadContour.Formed(x + y, mxCapacityKnM, myCapacityKnM, row, ratio)
     }
 
     /**
