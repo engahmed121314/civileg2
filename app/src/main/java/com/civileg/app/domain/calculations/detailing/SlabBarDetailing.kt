@@ -214,7 +214,7 @@ object SlabBarDetailing {
             val lapCitation = when (ctx.code) {
                 Code.ECP -> "ECP 203 4-2-5-4-1 a"
                 Code.SBC -> "SBC 304 25.5.2.1 Class B"
-                Code.ACI -> "ACI 318M-14 25.5.2.1 Class B, evaluated from the SBC 304-CR-18 text"
+                Code.ACI -> "ACI 318 25.5.2.1 Class B, evaluated from the SBC 304 text"
             }
             notes.add(
                 "Splices: lap = 1.3 $lapSymbol = ${fmt(lap)} mm, spliced bars at one section not more than " +
@@ -290,7 +290,7 @@ object SlabBarDetailing {
         }
         if (lapRefused) {
             notes.add(
-                "Bar diameter ${g.diameterMm} mm exceeds 32 mm: NO lapped splice (ECP 203-2025 4-2-5-4-1 item ح); " +
+                "Bar diameter ${g.diameterMm} mm exceeds 32 mm: NO lapped splice (ECP 203 4-2-5-4-1 item ح); " +
                     "weld or use a mechanical coupler, and the stock length no longer bounds this bar"
             )
         }
@@ -327,7 +327,7 @@ object SlabBarDetailing {
             "Lap lengths: SBC 304 25.5.2.1 Class B (1.3 ld), ld from 25.4.2.1 with Table 25.4.2.2, " +
                 "f'c = ${fmt(ctx.fcuMpa)} MPa, fy = ${fmt(ctx.fyMpa)} MPa"
         Code.ACI ->
-            "Lap lengths: ACI 318M-14 25.5.2.1 Class B (1.3 ld) evaluated from the SBC 304-CR-18 text, " +
+            "Lap lengths: ACI 318 25.5.2.1 Class B (1.3 ld) evaluated from the SBC 304 text, " +
                 "f'c = ${fmt(ctx.fcuMpa)} MPa, fy = ${fmt(ctx.fyMpa)} MPa"
     }
 
