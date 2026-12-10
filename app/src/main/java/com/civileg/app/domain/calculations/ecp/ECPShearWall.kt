@@ -170,6 +170,20 @@ class ECPShearWall : ShearWallDesign {
             safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= Mn (strain compatibility)", input.bendingMoment, Mn, "kN.m", flexOk))
             codeNotes.add(String.format("Neutral axis c = %.1f mm at Pu = %.0f kN, a = 0.8c = %.1f mm, Mn = %.1f kN.m (Mu = %.1f kN.m)",
                 c, input.axialLoad, a, Mn, input.bendingMoment))
+            // 6-8-3-4 item (ج) is two requirements, not one: the maximum flexural resistance must be not less than
+            // the greater of the cracking resistance and the moments applied to the section. The row above checks the
+            // applied moment; this one checks the other half, so a wall whose Mn sits below Mcr fails here instead of
+            // passing unremarked. The capacity is not clamped to Mcr: Mn stays the number the section gives and the
+            // row reports whether it clears the floor.
+            val mcr = crackingMomentKn(input)
+            val flexFloor = maxOf(mcr, input.bendingMoment)
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Flexural resistance >= greater of Mcr and Mu (6-8-3-4)", Mn, flexFloor, "kN.m", Mn >= flexFloor))
+            codeNotes.add(String.format(
+                "Cracking moment (4-3-1 Eq 4-71): f_ctr = %.3f N/mm2 from %s, Ig = %.0f mm4 about the centroid, " +
+                    "y_t = %.0f mm, so Mcr = %.1f kN.m; Mn = %.1f kN.m against the floor of %.1f kN.m that 6-8-3-4 " +
+                    "requires, which is the greater of Mcr and Mu.",
+                fCtr(input), fCtrClause(input), grossInertia(input), input.wallLength / 2.0, mcr, Mn, flexFloor))
         }
 
         // ── 3. Vertical reinforcement selection ────────────────────
@@ -311,13 +325,15 @@ class ECPShearWall : ShearWallDesign {
                 }
             }
         }
-        // Three statements of absence stood here and are deleted rather than kept as open items: the coupling
-        // beam shear demand (6-8-3-7), the minimum flexural strength (6-8-3-4 c) and the 24 x tie diameter term
-        // of s0 (6-8-3-3-3 d). None of them was a computation this page could ever complete, so each held every
-        // ductile and coupled wall at PRELIMINARY for the life of the page while claiming nothing. The page now
-        // says nothing about them, which is true, instead of saying something is missing, which reads as a check
-        // that a user could satisfy. The axial-load case above the solved range is NOT deleted: that one is a
-        // missing computation that would move a flexure result, and it stays reported.
+        // Two statements of absence stood here and are deleted rather than kept as open items: the coupling beam
+        // shear demand (6-8-3-7) and the 24 x tie diameter term of s0 (6-8-3-3-3 d). Neither is a computation this
+        // page can complete, so each held every ductile and coupled wall at PRELIMINARY for the life of the page
+        // while claiming nothing; the page says nothing about them, which is true, instead of saying something is
+        // missing, which reads as a check a user could satisfy. The third statement that stood here, the minimum
+        // flexural strength of 6-8-3-4, was deleted on the same ground and that ground was wrong: Mcr = f_ctr Ig / y_t
+        // is two lines on geometry this page already has, so the requirement is now a row above rather than a
+        // statement of absence. The axial-load case above the solved range is NOT deleted: that one is a missing
+        // computation that would move a flexure result, and it stays reported.
         if (input.wallType == WallType.ORDINARY) {
             // ECP 203-2025 6-5-1 item 1 / 6-5-3: wall thickness >= 120 mm.
             safetyChecks.add(ShearWallSafetyCheck("Minimum wall thickness 120 mm (6-5-1 item 1)", bw, 120.0, "mm", bw >= 120.0, direction = CheckDirection.MINIMUM))
@@ -1132,6 +1148,27 @@ class ECPShearWall : ShearWallDesign {
     /** Eq 6-65 upper cap qumax <= 0.55 √(fcu/γc), as force in kN with d = 0.8 Lw (no source for d). */
     fun maxWallShearKn(input: ShearWallInput): Double =
         ECP2025WallShear.maxShearStress(input.fcu, GAMMA_C) * input.wallThickness * 0.8 * input.wallLength / 1000.0
+
+    /** Cracking tensile stress f_ctr, N/mm2: ECP 203-2025 4-3-1 Eq 4-71-b for fy <= 500 and Eq 4-71-c above it.
+     *  The branch is the wall's own steel grade, not its concrete: 0.37 is 62 per cent of 0.6, so taking the wrong
+     *  one makes the cracking moment smaller than the print says and lets a section pass that should not. */
+    internal fun fCtr(input: ShearWallInput): Double =
+        if (input.fy > 500.0) 0.37 * sqrt(input.fcu) else 0.6 * sqrt(input.fcu)
+
+    /** Which printed branch [fCtr] took, for the page to print beside the value. */
+    internal fun fCtrClause(input: ShearWallInput): String =
+        if (input.fy > 500.0) "Eq 4-71-c, fy above 500" else "Eq 4-71-b, fy 500 or below"
+
+    /** Gross moment of inertia of the wall section about its centroid axis, mm4: Eq 4-71-a's Ig, cracks ignored and
+     *  steel neglected, so bw Lw^3 / 12 on the rectangle. */
+    internal fun grossInertia(input: ShearWallInput): Double =
+        input.wallThickness * input.wallLength * input.wallLength * input.wallLength / 12.0
+
+    /** Cracking moment, kN.m: Eq 4-71-a Mcr = f_ctr Ig / y_t with y_t from the centroid axis to the extreme tension
+     *  fibre, Lw / 2 on the rectangle, cracks ignored and steel neglected. Rectangular section only: on a flanged
+     *  wall both Ig and y_t move to the flange, which is the same reason the flexure refuses there. */
+    internal fun crackingMomentKn(input: ShearWallInput): Double =
+        fCtr(input) * grossInertia(input) / (input.wallLength / 2.0) / 1.0e6
 
     /** Concrete shear stress of the wall, N/mm2 (see calculateShearStrength for sources). */
     fun wallConcreteShearStress(input: ShearWallInput): Double {
