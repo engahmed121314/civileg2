@@ -67,7 +67,7 @@ class SBCAdvancedSlab {
 
         // SBC 304 Flat plate minimum thickness (mm) — Table 8.3.1.1
         private const val FLAT_PLATE_MIN_THICKNESS = 200.0
-        private const val RIB_MIN_WIDTH = 100.0                   // mm, SBC 304-8.12
+        private const val RIB_MIN_WIDTH = 100.0                   // mm, SBC 304 9.8
         private const val RIB_MAX_SPACING = 900.0                 // mm center-to-center
         private const val TOPPING_MIN_THICKNESS = 50.0            // mm
 
@@ -599,14 +599,14 @@ class SBCAdvancedSlab {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // 3. ONE-WAY HORDI / RIBBED SLAB — SBC 304 §8.12
+    // 3. ONE-WAY HORDI / RIBBED SLAB — SBC 304 9.8
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
      * تصميم البلاطة المقلوبة/البردورية ذات الاتجاه الواحد (One-Way Hordi/Ribbed Slab)
      * Very common in Saudi construction (Hordi blocks + ribs + topping)
      *
-     * SBC 304 §8.12 requirements:
+     * SBC 304 9.8 requirements:
      * - Rib width ≥ 100 mm
      * - Rib spacing ≤ 900 mm center-to-center
      * - Clear depth of rib ≤ 3.5 × rib width
@@ -669,7 +669,7 @@ class SBCAdvancedSlab {
         val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
         codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC conversion)", fcu, fcPrime))
 
-        // SBC 304 §8.12: Validate rib dimensions
+        // SBC 304 9.8: Validate rib dimensions
         if (ribWidth < RIB_MIN_WIDTH) {
             warnings.add(String.format("SBC 304 §8.12.1: Rib width %.0f mm < minimum %.0f mm", ribWidth, RIB_MIN_WIDTH))
         }
@@ -743,7 +743,7 @@ class SBCAdvancedSlab {
         codeNotes.add(String.format("NA in %s: As_req = %.0f mm² per rib", 
             if (isInFlange) "flange" else "web", asRequired))
 
-        // Minimum reinforcement per rib (SBC 304-8.12)
+        // Minimum reinforcement per rib (SBC 304 9.8)
         val ribConcreteArea = ribWidth * ribDepth
         val asMinPerRib = max(MIN_REIN_RATIO * ribConcreteArea, 2.0 * PI * 10.0 * 10.0 / 4.0)
         val asRequiredPerRib = max(asRequired, asMinPerRib)
@@ -840,14 +840,14 @@ class SBCAdvancedSlab {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // 4. TWO-WAY WAFFLE SLAB — SBC 304 §8.12
+    // 4. TWO-WAY WAFFLE SLAB — SBC 304 8.8
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
      * تصميم البلاطة الوافل ذات الاتجاهين (Two-Way Waffle Slab)
      * Ribs in both directions with solid heads at columns
      *
-     * SBC 304 §8.12 extended for two-way:
+     * SBC 304 8.8 extended for two-way:
      * - Both direction ribs
      * - Solid head at columns (for punching resistance)
      * - SBC punching shear with enlarged perimeter
@@ -1197,7 +1197,7 @@ class SBCAdvancedSlab {
         val vcBeta1 = 0.33 * sqrt(fcPrime)
         val phiVcBeta1 = PHI_SHEAR * vcBeta1 * bo * d / 1000.0
 
-        // Maximum shear capacity (SBC 304 §8.6.3): vn_max = 0.5√fc'
+        // Maximum shear capacity (SBC 304 22.6.6.2): vn_max = 0.5√fc'
         val vnMax = 0.5 * sqrt(fcPrime)
         val phiVnMax = PHI_SHEAR * vnMax * bo * d / 1000.0
 
@@ -1257,7 +1257,7 @@ class SBCAdvancedSlab {
 
     /**
      * Moment, shear and minimum-thickness coefficients for one ribbed span, by support type, from the
-     * SBC 304 §8.12 ribbed-slab table this engine cites.
+     * SBC 304 9.8 ribbed-slab table this engine cites.
      */
     private data class RibSupportCoefficients(val moment: Double, val shear: Double, val thicknessDivisor: Double)
 
