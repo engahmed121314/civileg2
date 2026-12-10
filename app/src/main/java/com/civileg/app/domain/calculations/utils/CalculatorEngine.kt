@@ -3340,11 +3340,13 @@ class CalculatorEngine @Inject constructor(
             stirrupSpacingMm = res.strapBeam.stirrupSpacing,
             col1WidthMm = col1W, col1DepthMm = col1D, col2WidthMm = col2W, col2DepthMm = col2D,
             distanceMm = distance,
+            // Each line arrives with the clause that governs it, produced where the line is produced: one borrowed citation
+            // under all of them told a reader on the moment step about punching, and no line named what governs flexure.
             calculationSteps = res.calculationSteps.mapIndexed { i, line ->
                 CalculationStep(
                     stepNumber = i + 1, title = "Strap Design ${i + 1}",
-                    formula = "", formulaWithValues = "", result = line,
-                    codeReference = if (code == DesignCode.ECP) "ECP 203-2025 (strap: Eq 4-46 punching, Eq 4-30 shear, Table 4-1 K-method; other clauses not compared)" else codeNoteRef(code)
+                    formula = "", formulaWithValues = "", result = line.text,
+                    codeReference = line.reference
                 )
             }
         )

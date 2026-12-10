@@ -251,7 +251,7 @@ class StrapFootingAdvancedTest {
     @Test
     fun calculationStepsContainKeyInfo() {
         val res = ECPStrapFooting().design(lightLoad)
-        val stepsText = res.calculationSteps.joinToString(" ")
+        val stepsText = res.calculationSteps.joinToString(" ") { it.text }
 
         assertTrue("steps must mention reactions", stepsText.contains("R1") || stepsText.contains("رد الفعل"))
         assertTrue("steps must mention footing dimensions", stepsText.contains("قاعدة") || stepsText.contains("footing"))

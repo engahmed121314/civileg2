@@ -51,6 +51,13 @@ class ECPStrapFooting : StrapFootingDesign {
                 else mu * 1e6 / (fy / GAMMA_S * ECP2025Flexure.leverArm(k, d))
             },
             beamQcu = 0.12 * sqrt(inputs.fcu / ECP2025ConcreteShear.GAMMA_C),
+            // Each line of the step list states the clause that governs it; a line with no established clause prints the app-rule
+            // sentence instead. Punching (Eq 4-46) belongs to the footing lines, not to the strap beam's moment or stirrups.
+            stepRefs = mapOf(
+                com.civileg.core.engineering.StrapFootingDesignEngine.StrapStep.STRAP_MOMENT to "ECP 203-2025 Eq 4-4, Table 4-1",
+                com.civileg.core.engineering.StrapFootingDesignEngine.StrapStep.STRAP_SHEAR_STEEL to "ECP 203-2025 Eq 4-4, Table 4-1",
+                com.civileg.core.engineering.StrapFootingDesignEngine.StrapStep.STRAP_STIRRUPS to "ECP 203-2025 Eq 4-30"
+            ),
             beamRnMax = ECP2025Flexure.kLimit(inputs.fy) * inputs.fcu,  // Eq 4-4 / Table 4-1 (ECP 203-2025 printed 4-5..4-6)
             // ECP 203-2025 6-7-1 items 2 and 5: footing min steel on b*t (0.25% mild, 0.15%-0.18% high grade), at least 5 phi 12 per metre,
             // and a thickness of at least 300 mm and not less than the smaller column dimension. Replaces the unsourced 0.0015*b*h for the footing slabs.

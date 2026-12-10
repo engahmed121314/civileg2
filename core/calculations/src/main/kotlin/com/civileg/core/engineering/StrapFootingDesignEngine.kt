@@ -22,6 +22,16 @@ import kotlin.math.*
  * معامل تحميل واحد محافظ `γ = max(γD, γL)` لتصميم القطاعات الخرسانية.
  */
 object StrapFootingDesignEngine {
+    /** One line of the design's step list, with the clause that governs it. A line whose rule is the app's own carries the
+     *  app-rule sentence and never another line's clause number: one borrowed citation under a whole list told a reader that
+     *  the moment step was governed by punching. */
+    data class StepLine(val text: String, val reference: String)
+
+    /** Which requirement a step line belongs to, so the code lane can give each line its own reference. */
+    enum class StrapStep { REACTIONS, PLAN_AREA, THICKNESS, FOOTING_STEEL, STRAP_MOMENT, STRAP_SHEAR_STEEL, STRAP_STIRRUPS }
+
+    /** What a line prints when the code lane holds no clause for it: the rule is the app's, and the line says so. */
+    const val APP_RULE_REF = "App rule: the app's own method; no clause number is held for this step"
 
     data class Inputs(
         val column1Load: Double,             // kN (External/Edge column)
@@ -37,6 +47,9 @@ object StrapFootingDesignEngine {
         val strapBeamWidth: Double = 400.0,  // mm
         val deadLoadFactor: Double = 1.4,
         val liveLoadFactor: Double = 1.6,
+        /** The clause each step line prints, per code lane. A step absent here prints [APP_RULE_REF]: a gap that says it is a
+         *  gap, rather than a clause borrowed from another step. */
+        val stepRefs: Map<StrapStep, String> = emptyMap(),
         /** Code hook: punching concrete stress capacity, MPa, from (fcu, d, b0, colB, colT, edgeColumn). When null the legacy ACI-style 0.33*sqrt(fcu) is used. */
         val punchingQcup: ((Double, Double, Double, Double, Double, Boolean) -> Double)? = null,
         /** Code hook: required tension steel mm2 for (Mu kN.m, b, d, fcu, fy); NaN when the section is over-reinforced. When null the legacy phi/Rn method is used. */
@@ -115,7 +128,7 @@ object StrapFootingDesignEngine {
         val strapAsRequired: Double = 0.0,      // mm²
         val strapAsProvided: Double = 0.0,      // mm²
         val strapShearCapacity: Double = 0.0,   // kN
-        val calculationSteps: List<String> = emptyList()
+        val calculationSteps: List<StepLine> = emptyList()
     )
 
     private const val PI = Math.PI
@@ -260,7 +273,8 @@ object StrapFootingDesignEngine {
         val warningsEn = mutableListOf<String>()
         fun warn(ar: String, en: String) { warnings.add(ar); warningsEn.add(en) }
         val codeNotes = mutableListOf<String>()
-        val steps = mutableListOf<String>()
+        val steps = mutableListOf<StepLine>()
+        fun line(step: StrapStep, text: String) = StepLine(text, inputs.stepRefs[step] ?: APP_RULE_REF)
         // False once a reaction had to be substituted for a geometry the equilibrium does not resolve: the bearing
         // checks then compare pressures nobody computed, and the page reports them as not assessed.
         var reactionsComputed = true
@@ -310,8 +324,8 @@ object StrapFootingDesignEngine {
             reactionsComputed = false
         }
 
-        steps.add("R1 = P1·L/(x2−c1) = ${"%.1f".format(p1)}·${"%.2f".format(dcc)}/(${"%.2f".format(x2)}−${"%.2f".format(c1)}) = ${"%.1f".format(r1)} kN")
-        steps.add("R2 = (P1+P2) − R1 = ${"%.1f".format(p1 + p2)} − ${"%.1f".format(r1)} = ${"%.1f".format(r2)} kN")
+        steps.add(line(StrapStep.REACTIONS, "R1 = P1·L/(x2−c1) = ${"%.1f".format(p1)}·${"%.2f".format(dcc)}/(${"%.2f".format(x2)}−${"%.2f".format(c1)}) = ${"%.1f".format(r1)} kN"))
+        steps.add(line(StrapStep.REACTIONS, "R2 = (P1+P2) − R1 = ${"%.1f".format(p1 + p2)} − ${"%.1f".format(r1)} = ${"%.1f".format(r2)} kN"))
 
         // ── 3. أبعاد القواعد (service) ──
         val a1 = roundUp(max(r1 / qAllow / l1, 1.00), 0.05)   // m width
@@ -323,8 +337,8 @@ object StrapFootingDesignEngine {
         val area2 = a2 * b2
         val q2 = r2 / area2                                  // kPa
 
-        steps.add("Footing 1: A = R1/q = ${"%.1f".format(r1)}/${"%.1f".format(qAllow)} = ${"%.2f".format(r1 / qAllow)} m² → ${"%.2f".format(l1)}×${"%.2f".format(a1)} m (q = ${"%.1f".format(q1)} kPa)")
-        steps.add("Footing 2: A = R2/q = ${"%.2f".format(r2 / qAllow)} m² → ${"%.2f".format(a2)}×${"%.2f".format(b2)} m (q = ${"%.1f".format(q2)} kPa)")
+        steps.add(line(StrapStep.PLAN_AREA, "Footing 1: A = R1/q = ${"%.1f".format(r1)}/${"%.1f".format(qAllow)} = ${"%.2f".format(r1 / qAllow)} m² → ${"%.2f".format(l1)}×${"%.2f".format(a1)} m (q = ${"%.1f".format(q1)} kPa)"))
+        steps.add(line(StrapStep.PLAN_AREA, "Footing 2: A = R2/q = ${"%.2f".format(r2 / qAllow)} m² → ${"%.2f".format(a2)}×${"%.2f".format(b2)} m (q = ${"%.1f".format(q2)} kPa)"))
 
         // ── 4. السماكة من قص الاختراق ──
         // Vu = Pu(column) − qu·A_crit, where qu is the factored SOIL PRESSURE under each footing = R·γ/A
@@ -339,7 +353,7 @@ object StrapFootingDesignEngine {
         val d1 = h1 - cover
         val d2 = h2 - cover
 
-        steps.add("Thickness 1 (punching) = ${"%.0f".format(h1)} mm ; Thickness 2 = ${"%.0f".format(h2)} mm")
+        steps.add(line(StrapStep.THICKNESS, "Thickness 1 (punching) = ${"%.0f".format(h1)} mm ; Thickness 2 = ${"%.0f".format(h2)} mm"))
 
         // ── 5. فحص الاختراق الفعلي ──
         val punch1 = punching(pu1, inputs.column1Width, inputs.column1Depth, h1, qu1, fcu, inputs.punchingQcup, true, cover)
@@ -371,8 +385,8 @@ object StrapFootingDesignEngine {
             return "As $name = ${"%.0f".format(asPerM)} mm²/m × ${"%.0f".format(widthMm)} mm = ${"%.0f".format(bar.areaRequired)} mm² " +
                 "→ ${bar.numberOfBars}Ø${bar.barDiameter.toInt()}@${"%.1f".format(bar.spacing)} mm$verdict"
         }
-        steps.add(barStep("footing 1", as1, a1 * 1000.0, bar1, 100.0))
-        steps.add(barStep("footing 2", as2, b2 * 1000.0, bar2, 100.0))
+        steps.add(line(StrapStep.FOOTING_STEEL, barStep("footing 1", as1, a1 * 1000.0, bar1, 100.0)))
+        steps.add(line(StrapStep.FOOTING_STEEL, barStep("footing 2", as2, b2 * 1000.0, bar2, 100.0)))
 
         // ── 7. تصميم الكاميرا الرابطة ──
         val e1 = abs(c1 - x1)
@@ -401,9 +415,9 @@ object StrapFootingDesignEngine {
         val stirrupShearCapacity = 0.87 * fy * stirrupArea * ds / (stirrupSpacing * 1000.0)
         val totalStrapShearCapacity = vcStrap + stirrupShearCapacity
 
-        steps.add("Strap: M = R1·|c1−x1|·γ = ${"%.1f".format(r1)}×${"%.2f".format(e1)}×${"%.1f".format(loadFactor)} = ${"%.1f".format(ms)} kN.m")
-        steps.add("Strap: V = |P1−R1|·γ = ${"%.1f".format(vs)} kN ; Asₜ = ${"%.0f".format(asStrap)} mm² → ${strapTop.numberOfBars}Ø${strapTop.barDiameter.toInt()}")
-        steps.add("Strap stirrups: Ø${stirrupDia.toInt()}@${"%.0f".format(stirrupSpacing)} mm; Vn = ${"%.1f".format(totalStrapShearCapacity)} kN")
+        steps.add(line(StrapStep.STRAP_MOMENT, "Strap: M = R1·|c1−x1|·γ = ${"%.1f".format(r1)}×${"%.2f".format(e1)}×${"%.1f".format(loadFactor)} = ${"%.1f".format(ms)} kN.m"))
+        steps.add(line(StrapStep.STRAP_SHEAR_STEEL, "Strap: V = |P1−R1|·γ = ${"%.1f".format(vs)} kN ; Asₜ = ${"%.0f".format(asStrap)} mm² → ${strapTop.numberOfBars}Ø${strapTop.barDiameter.toInt()}"))
+        steps.add(line(StrapStep.STRAP_STIRRUPS, "Strap stirrups: Ø${stirrupDia.toInt()}@${"%.0f".format(stirrupSpacing)} mm; Vn = ${"%.1f".format(totalStrapShearCapacity)} kN"))
 
         // ── 8. التقييم ──
         val bearingOk = q1 <= qAllow * 1.001 && q2 <= qAllow * 1.001
