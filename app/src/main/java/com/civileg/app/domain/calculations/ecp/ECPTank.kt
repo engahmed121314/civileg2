@@ -588,21 +588,21 @@ class ECPTank : TankDesign {
             d * 0.7
         }
 
-        var asRequired = Mu_Nmm / (fs * leverArm)
-        // Clause 4-3-2-7 item 1: the tension face of the cantilever base (the top face) takes rho_min of b.t per face,
-        // never less than the tank notes' 5 bars of 12 mm per metre.
+        val asFlexural = Mu_Nmm / (fs * leverArm)
+        // Two faces, each scheduled at its own printed minimum - the same shape as the rectangular base. The cantilever
+        // moment puts its tension in the top face, so the top face carries the moment steel and the item 1 ramp; the
+        // bottom face carries item 2's 0.15 % of b.t at every thickness. The minimum on each face does not depend on
+        // the moment, so the face without moment steel is scheduled rather than disclosed as a stated value.
         val rhoTop = rhoMinSection3(baseThickness)
-        val asMin = max(rhoTop * b * baseThickness, 5.0 * PI * 12.0 * 12.0 / 4.0)
-        if (asRequired < asMin) {
-            asRequired = asMin
+        val asTopRequired = max(asFlexural, max(rhoTop * b * baseThickness, 5.0 * PI * 12.0 * 12.0 / 4.0))
+        if (asFlexural < asTopRequired) {
             codeNotes.add("تم تطبيق التسليح الأدنى للسطح العلوي للقاعدة ρmin = ${"%.3f".format(rhoTop * 100)}% (ECP 203-2025 البند 4-3-2-7 تصميم قطاعات منشآت القسمين الثالث والرابع)")
         }
-        val asBottomMin = max(BASE_BOTTOM_RHO_MIN * b * baseThickness, 5.0 * PI * 12.0 * 12.0 / 4.0)
-        codeNotes.add("Circular base bottom face: minimum ${"%.0f".format(asBottomMin)} mm²/m each way (0.15% of b·t, ECP 203-2025 clause 4-3-2-7 (design of sections of members of the third and fourth class) item 2). The circular base is modelled with one layer, so this bottom layer is a stated value and is not in the bar schedule.")
-        codeNotes.add("السطح السفلي للقاعدة الدائرية: التسليح الأدنى ${"%.0f".format(asBottomMin)} مم²/م في كل اتجاه (0.15% من b·t، ECP 203-2025 البند 4-3-2-7 تصميم قطاعات منشآت القسمين الثالث والرابع فقرة 2). القاعدة الدائرية مصممة بطبقة واحدة، لذلك هذه الطبقة السفلية قيمة مذكورة وليست في جدول التسليح")
+        val bottom = designWaterFlexure(0.0, fcu, fy, baseThickness, coverSel.mm, BASE_BOTTOM_RHO_MIN)
+        val bottomBars = ceil(1000.0 / bottom.spacing).toInt()
 
         // اختيار التسليح
-        val (barDiameter, spacing) = selectBarsSafeECP(asRequired)
+        val (barDiameter, spacing) = selectBarsSafeECP(asTopRequired)
         val barArea = PI * barDiameter * barDiameter / 4
         val barsPerMeter = ceil(1000.0 / spacing).toInt()
         val asProvided = (1000.0 / spacing) * barArea
@@ -620,21 +620,38 @@ class ECPTank : TankDesign {
         ))
         if (!baseShearSafe) warnEn(warnList, "ECP 203: Base one-way shear FAILED — increase base thickness")
 
-        codeNotes.add("Base: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm (each way)")
+        codeNotes.add(
+            "Base minimum steel, top face: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm each way = " +
+                "${"%.1f".format(asProvided)} mm²/m, required ${"%.1f".format(asTopRequired)} mm²/m (the cantilever " +
+                "moment and the printed top-face minimum, ${"%.3f".format(rhoTop * 100)}% of b.t at ${baseThickness.toInt()} mm)"
+        )
+        codeNotes.add(
+            "Base minimum steel, bottom face: ${bottomBars}Ø${bottom.dia.toInt()} @ ${bottom.spacing.toInt()}mm each way = " +
+                "${"%.1f".format(bottom.asProvided)} mm²/m, required ${"%.1f".format(bottom.asRequired)} mm²/m " +
+                "(0.15% of b.t at every thickness)"
+        )
+        codeNotes.add(
+            "The 5 bars of 12 mm per metre floor on each base face is the project's tank design notes' rule, not an ECP " +
+                "rule: no clause of ECP 203-2025 sets a 5Ø12/m minimum for a tank base slab. It decides the minimum on a " +
+                "thin base and does nothing on a thick one, where the printed percentage governs."
+        )
+        codeNotes.add("السطح السفلي للقاعدة الدائرية: التسليح الأدنى ${bottomBars}Ø${bottom.dia.toInt()} @ ${bottom.spacing.toInt()} مم/م في كل اتجاه = ${"%.0f".format(bottom.asProvided)} مم²/م (0.15% من b·t، ECP 203-2025 البند 4-3-2-7 تصميم قطاعات منشآت القسمين الثالث والرابع فقرة 2)")
 
         return ReinforcementResult(
-            astRequired = asRequired,
+            astRequired = asTopRequired,
             astProvided = asProvided,
             barDiameter = barDiameter,
             numberOfBars = barsPerMeter,
             tiesDiameter = barDiameter, // same both ways
             tiesSpacing = spacing,
-            isSafe = asProvided >= asRequired - 1e-6 && baseShearSafe,
-            utilizationRatio = asRequired / asProvided,
+            isSafe = asProvided >= asTopRequired - 1e-6 && bottom.asProvided >= bottom.asRequired - 1e-6 &&
+                baseShearSafe,
+            utilizationRatio = asTopRequired / asProvided,
             spacing = spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
-            description = "${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm (each way)"
+            description = "${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm top face, " +
+                "${bottomBars}Ø${bottom.dia.toInt()} @ ${bottom.spacing.toInt()}mm bottom face (each way)"
         )
     }
 
