@@ -158,7 +158,7 @@ object BeamNoteArabic {
         }
 
         // ── SBC 304 ──
-        if (text.startsWith("SBC 304-CR-18 18.6.2.1(b): عرض الكمرة")) return text
+        if (text.startsWith("SBC 304 18.6.2.1(b): عرض الكمرة")) return text
         SBC_WIDTH.matchEntire(text)?.let { m ->
             val verdict = if (m.groupValues[4] == "satisfied") "مطابق" else "أقل من الحد"
             return "SBC 304-CR-18 البند 18.6.2.1(ب): عرض الكمرة ${m.groupValues[1]} مم مقابل الحد " +
@@ -192,10 +192,10 @@ object BeamNoteArabic {
             return "SBC 304-CR-18 البند 22.5.3.2: Av ${m.groupValues[1]} ≥ Av,min ${m.groupValues[2]} مم²/م، " +
                 "لذلك تُستخدم Vc كاملة (22.5.5.1)"
         }
-        if (text.startsWith("SBC 304-CR-18 9.6.3.3: minimum shear reinforcement applied")) {
+        if (text.startsWith("SBC 304 9.6.3.3: minimum shear reinforcement applied")) {
             return "طُبِّق أقل تسليح قص وفق SBC 304-CR-18 البند 9.6.3.3"
         }
-        if (text.startsWith("SBC 304-CR-18 22.5.1.2: shear exceeds the section limit")) {
+        if (text.startsWith("SBC 304 22.5.1.2: shear exceeds the section limit")) {
             return "SBC 304-CR-18 البند 22.5.1.2: القص يتجاوز حد المقطع — كبِّر المقطع أو fcu"
         }
         SBC_FY_CAP.matchEntire(text)?.let { m ->
@@ -395,15 +395,15 @@ object BeamNoteArabic {
     private val MIN_PER_ROW = Regex("""^At least (\d+) bars are required in a row.*$""")
     private val TOO_MANY_ROWS = Regex("""^(\d+) bars of dia (\d+) mm need (\d+) rows at (\d+) per row; at most (\d+) rows.*$""")
     private val UPPER_ROW = Regex("""^The upper row would hold (\d+) bar; at least (\d+) per row.*$""")
-    private val SBC_WIDTH = Regex("""^SBC 304-CR-18 18\.6\.2\.1\(b\): beam width (\d+)mm against the limit (\d+)mm \(lesser of 0\.3h = (\d+)mm and \d+mm\): (satisfied|below the limit).*$""")
-    private val SBC_RHO_MIN = Regex("""^SBC 304-CR-18 18\.6\.3\.1 with 9\.6\.1\.2: seismic rho minimum = .* = ([\d.]+); provided rho = ([\d.]+).*$""")
-    private val SBC_RHO_MAX = Regex("""^SBC 304-CR-18 18\.6\.3\.1: rho maximum = ([\d.]+); provided rho = ([\d.]+).*$""")
-    private val SBC_RHO_BELOW = Regex("""^SBC 304-CR-18 18\.6\.3\.1: ρ_actual=([\d.]+) < ρ_min=([\d.]+).*$""")
-    private val SBC_RHO_ABOVE = Regex("""^SBC 304-CR-18 18\.6\.3\.1: ρ_actual=([\d.]+) > ρ_max=([\d.]+).*$""")
+    private val SBC_WIDTH = Regex("""^SBC 304 18\.6\.2\.1\(b\): beam width (\d+)mm against the limit (\d+)mm \(lesser of 0\.3h = (\d+)mm and \d+mm\): (satisfied|below the limit).*$""")
+    private val SBC_RHO_MIN = Regex("""^SBC 304 18\.6\.3\.1 with 9\.6\.1\.2: seismic rho minimum = .* = ([\d.]+); provided rho = ([\d.]+).*$""")
+    private val SBC_RHO_MAX = Regex("""^SBC 304 18\.6\.3\.1: rho maximum = ([\d.]+); provided rho = ([\d.]+).*$""")
+    private val SBC_RHO_BELOW = Regex("""^SBC 304 18\.6\.3\.1: ρ_actual=([\d.]+) < ρ_min=([\d.]+).*$""")
+    private val SBC_RHO_ABOVE = Regex("""^SBC 304 18\.6\.3\.1: ρ_actual=([\d.]+) > ρ_max=([\d.]+).*$""")
     private val SBC_PHI = Regex("""^SBC 304 §21\.2\.2 / Table 21\.2\.2: φ = ([\d.]+).*$""")
     private val SBC_FC = Regex("""^f'c = 0\.8 × fcu = ([\d.]+) MPa$""")
-    private val SBC_VC = Regex("""^SBC 304-CR-18 22\.5\.6\.1: Vc = ([\d.]+) kN, φVc = ([\d.]+) kN$""")
-    private val SBC_AV = Regex("""^SBC 304-CR-18 22\.5\.3\.2: Av ([\d.]+) >= Av,min ([\d.]+) mm²/m.*$""")
+    private val SBC_VC = Regex("""^SBC 304 22\.5\.6\.1: Vc = ([\d.]+) kN, φVc = ([\d.]+) kN$""")
+    private val SBC_AV = Regex("""^SBC 304 22\.5\.3\.2: Av ([\d.]+) >= Av,min ([\d.]+) mm²/m.*$""")
     private val SBC_FY_CAP = Regex("""^fy (\d+) MPa exceeds 420 MPa: the shear design used 420 MPa for the stirrups \(SBC.*$""")
     private val ACI_PHI = Regex("""^φ = ([\d.]+) for tension-controlled sections$""")
     private val ACI_FY_CAP = Regex("""^fy (\d+) MPa exceeds 420 MPa: the shear design used 420 MPa for the stirrups \(ACI.*$""")
