@@ -137,6 +137,15 @@ object EcpColumnRules {
     /** Ties: spacing <= min(15 x smallest long. bar dia, 200 mm). */
     fun tieMaxSpacing(smallestBarDia: Double): Double = min(15.0 * smallestBarDia, 200.0)
 
+    /**
+     * The tie diameter floor the app applies, which is stricter than the 8 mm the code prints.
+     *
+     * It is named here so the sheet can print the floor the design actually used: the number lived in a display
+     * string while its real value lived in the engine, and the two disagreed (8 mm printed, 10 mm applied) for as
+     * long as the sentence sat beside the row.
+     */
+    const val APP_TIE_DIA_FLOOR_MM: Double = 10.0
+
     /** Ties: dia >= max(8 mm, 1/4 largest long. bar). */
     fun tieMinDia(largestBarDia: Double): Double = max(8.0, largestBarDia / 4.0)
 

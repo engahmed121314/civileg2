@@ -277,6 +277,10 @@ class CalculatorEngine @Inject constructor(
         val columnType: String = "RECTANGULAR",
         val reinforcementArea: Double = 0.0,
         val minReinforcementArea: Double = 0.0,
+        /** The tie diameter floor the design applied (ECP: the app's own, stricter than the code's). 0 when not held. */
+        val tieDiameterFloorMm: Double = 0.0,
+        /** The tie spacing limit the design applied (ECP: min(15 x smallest bar, 200 mm)). 0 when not held. */
+        val tieMaxSpacingMm: Double = 0.0,
         val maxReinforcementArea: Double = 0.0,
         val reinforcementRatio: Double = 0.0,
         val steelWasteKg: Double = 0.0,
@@ -1787,6 +1791,10 @@ class CalculatorEngine @Inject constructor(
             },
             reinforcementArea = res.astProvided,
             minReinforcementArea = minReinforcement,
+            tieDiameterFloorMm = if (domainCode == DesignCode.ECP)
+                com.civileg.app.domain.calculations.ecp.EcpColumnRules.APP_TIE_DIA_FLOOR_MM else 0.0,
+            tieMaxSpacingMm = if (domainCode == DesignCode.ECP)
+                com.civileg.app.domain.calculations.ecp.EcpColumnRules.tieMaxSpacing(res.barDiameter.toDouble()) else 0.0,
             maxReinforcementArea = maxReinforcement,
             reinforcementRatio = reinforcementPercent,
             momentCapacity = minOf(mxCapacity, myCapacity),

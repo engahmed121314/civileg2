@@ -206,7 +206,7 @@ class ECPColumn : ColumnDesign {
         val astProvided = numberOfBars * barArea
         
         // حساب الكانات
-        val tiesDiameter = max(10.0, EcpColumnRules.tieMinDia(barDiameter)) // app keeps 10 mm floor (stricter than code 8 mm)
+        val tiesDiameter = max(EcpColumnRules.APP_TIE_DIA_FLOOR_MM, EcpColumnRules.tieMinDia(barDiameter)) // app floor, stricter than code 8 mm
         val tiesSpacing = calculateTiesSpacing(barDiameter, tiesDiameter, width, depth)
 
         // Crossties: ECP 203-2025 6-4-7 (و) A circular section uses circular ties.
