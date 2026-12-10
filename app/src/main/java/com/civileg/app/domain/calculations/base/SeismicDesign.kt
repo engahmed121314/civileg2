@@ -80,9 +80,15 @@ data class SeismicBaseShearResult(
     val designRoofDisplacementMm: Double = 0.0,
     /** The storey drifts of 8-7-4, one row per storey; empty where the storey levels were not supplied. */
     val storeyDrifts: List<StoreyDriftRow> = emptyList(),
-    val maxStoryDrift: Double = 0.0,      // mm (average per storey)
-    val allowableDrift: Double = 0.0,     // mm
-    val driftRatio: Double = 0.0,         // Δ/h
+    /**
+     * mm: the drift at the governing storey, the one with the largest drift/limit ratio. Not the largest drift
+     * in the building - it is reported with [allowableDrift] from the same storey, so the two can be compared.
+     */
+    val maxStoryDrift: Double = 0.0,
+    /** mm: the limit at that same governing storey. */
+    val allowableDrift: Double = 0.0,
+    /** The drift at the governing storey as a fraction of its height, drv/h. */
+    val driftRatio: Double = 0.0,
     /**
      * Never true until a drift was actually computed and compared with a limit: false is the "no verdict" value,
      * because a pass flag nothing earned reads as a pass to every consumer. See [driftAssessed].
@@ -139,8 +145,22 @@ data class StoreyDriftRow(
     val shearKn: Double = 0.0,
     /** Ptot: the total weight at and above this storey's level, kN (8-8-2-2). */
     val weightAboveKn: Double = 0.0,
-    /** theta of Eq. 8-29: Ptot dr / (Vtot h), the P-Delta sensitivity coefficient of this storey. */
-    val theta: Double = 0.0
+    /**
+     * theta of Eq. 8-29: Ptot dr / (Vtot h). Null when the stability pass could not run, so no reader can print
+     * 0.000 and read it as "no P-Delta effect" on a storey nothing checked.
+     */
+    val theta: Double? = null,
+    /** nu of Table 8-10, the displacement reduction factor applied to dr for the 8-8-3-2 limits. Null: no limit. */
+    val nu: Double? = null,
+    /** drv = dr nu: the quantity 8-30 to 8-32 limit against the storey height, mm. Null: no limit was applied. */
+    val drvMm: Double? = null,
+    /** The limit of the applicable 8-30 / 8-31 / 8-32 case at this storey, mm. Null: no limit was applied. */
+    val limitMm: Double? = null,
+    /**
+     * drv / limit at this storey: above 1.0 the storey is outside the code's limit. Null, never 0.0, when no limit
+     * was applied - a zero here would print as a perfect pass on a storey nothing limited.
+     */
+    val ratio: Double? = null
 )
 
 data class SeismicForceDistribution(

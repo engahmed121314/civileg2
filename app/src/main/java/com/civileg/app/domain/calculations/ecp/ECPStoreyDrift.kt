@@ -191,7 +191,8 @@ object ECPStoreyDrift {
     }
 
     /** The storey carrying the largest theta: the one the code's four cases are read at first. */
-    fun governingTheta(chain: Chain): StoreyDriftRow? = chain.rows.maxByOrNull { it.theta }
+    fun governingTheta(chain: Chain): StoreyDriftRow? =
+        chain.rows.filter { it.theta != null }.maxByOrNull { it.theta!! }
 
     /**
      * The sentence that goes on the result: theta at its governing storey, the numbers under it, and which of the
@@ -201,7 +202,8 @@ object ECPStoreyDrift {
      */
     fun thetaNote(chain: Chain): Pair<String, String> {
         val row = governingTheta(chain) ?: return "" to ""
-        val b = band(row.theta)
+        val theta = row.theta ?: return "" to ""
+        val b = band(theta)
         val arCase = when (b) {
             ThetaBand.NEGLIGIBLE ->
                 "وهو لا يوجب أخذ التأثيرات الثانوية (P-Δ) في الاعتبار (فقرة 2)"
@@ -224,14 +226,14 @@ object ECPStoreyDrift {
             ThetaBand.NOT_PERMITTED ->
                 "which is above the 0.30 the code does not permit (item 5)"
         }
-        val factor = if (row.theta < 1.0) 1.0 / (1.0 - row.theta) else Double.POSITIVE_INFINITY
+        val factor = if (theta < 1.0) 1.0 / (1.0 - theta) else Double.POSITIVE_INFINITY
         val ar = String.format(
             Locale.US,
             "معامل حساسية الإزاحة النسبية θ = Ptot dr / (Vtot h) (بند 8-8-2-2، معادلة 8-29): Ptot وزن ما هو أعلى " +
                 "الدور، وVtot قص الدور من توزيع القوى في هذه الصفحة، وdr من الشكل الخطي أعلاه. أقصى قيمة θ = %.3f في " +
                 "الدور %d (Ptot = %.1f كيلونيوتن، Vtot = %.1f كيلونيوتن، dr = %.1f مم، h = %.0f مم)، " +
                 arCase.format(Locale.US, factor),
-            row.theta, row.storey, row.weightAboveKn, row.shearKn, row.drMm, row.storeyHeightM * 1000.0
+            theta, row.storey, row.weightAboveKn, row.shearKn, row.drMm, row.storeyHeightM * 1000.0
         )
         val en = String.format(
             Locale.US,
@@ -239,7 +241,146 @@ object ECPStoreyDrift {
                 "and above the storey, Vtot the storey shear from the distribution this page used, and dr the drift " +
                 "of the linear shape above. Largest theta = %.3f at storey %d (Ptot = %.1f kN, Vtot = %.1f kN, " +
                 "dr = %.1f mm, h = %.0f mm), " + enCase.format(Locale.US, factor),
-            row.theta, row.storey, row.weightAboveKn, row.shearKn, row.drMm, row.storeyHeightM * 1000.0
+            theta, row.storey, row.weightAboveKn, row.shearKn, row.drMm, row.storeyHeightM * 1000.0
+        )
+        return ar to en
+    }
+
+    /**
+     * Which of 8-8-3-2's three drift limits applies, chosen by the building's non-structural elements. The code
+     * states one condition in three forms, all on drv = dr nu against the storey height.
+     */
+    enum class NonStructuralElements(
+        val displayName: String,
+        val displayNameAr: String,
+        /** The 8-30 / 8-31 / 8-32 limit as a fraction of the storey height h. */
+        val limitRatio: Double
+    ) {
+        BRITTLE_MASONRY(
+            "non-structural elements of brittle character, such as unreinforced masonry infill (Eq. 8-30)",
+            "عناصر غير إنشائية هشة مثل الحوائط غير المسلحة (معادلة 8-30)",
+            0.0050
+        ),
+        DUCTILE(
+            "non-structural elements of ductile character (Eq. 8-31)",
+            "عناصر غير إنشائية مطيلة (معادلة 8-31)",
+            0.0075
+        ),
+        NON_INTERFERING(
+            "non-structural elements fixed so they do not interfere with the building's movement (Eq. 8-32)",
+            "عناصر غير إنشائية مثبتة بحيث لا تتعارض مع حركة المبنى (معادلة 8-32)",
+            0.0100
+        )
+    }
+
+    /**
+     * nu of Table 8-10, the displacement reduction factor, read off the importance group that the
+     * importance factor of Table 8-9 stands for: I 1.40 -> 0.4, II 1.20 -> 0.4, III 1.00 -> 0.5, IV 0.80 -> 0.5.
+     * Returns null when the importance factor is not one of Table 8-9's four values, because then the group is not
+     * known and nu cannot be read from the table - inventing a nu would put a number under the limit that the code
+     * does not give.
+     */
+    fun nu(importanceFactor: Double): Double? = when {
+        !importanceFactor.isFinite() -> null
+        kotlin.math.abs(importanceFactor - 1.40) < 1e-9 -> 0.4
+        kotlin.math.abs(importanceFactor - 1.20) < 1e-9 -> 0.4
+        kotlin.math.abs(importanceFactor - 1.00) < 1e-9 -> 0.5
+        kotlin.math.abs(importanceFactor - 0.80) < 1e-9 -> 0.5
+        else -> null
+    }
+
+    /**
+     * Applies the 8-8-3-2 limit to every storey: drv = dr nu against limitRatio h.
+     *
+     * Returns null when the chain carries no drift or no storey height to compare against.
+     */
+    fun applyLimit(chain: Chain, elements: NonStructuralElements, nu: Double): Chain? {
+        if (chain.rows.isEmpty()) return null
+        if (!nu.isFinite() || nu <= 0.0) return null
+        val rows = chain.rows.map { row ->
+            val hMm = row.storeyHeightM * 1000.0
+            if (hMm <= 0.0) return null
+            val limit = elements.limitRatio * hMm
+            val drv = row.drMm * nu
+            row.copy(nu = nu, drvMm = drv, limitMm = limit, ratio = if (limit > 0.0) drv / limit else 0.0)
+        }
+        return chain.copy(rows = rows)
+    }
+
+    /** The storey with the largest drv / limit: the one the code's limit is read at first. */
+    fun governingRatio(chain: Chain): StoreyDriftRow? =
+        chain.rows.filter { it.ratio != null }.maxByOrNull { it.ratio!! }
+
+    /**
+     * The sentence that goes on the result: the three limits the code states, which one was applied, the numbers at
+     * the governing storey, and the fact that the H/500 older comments in this file named was never a limit this
+     * page applied.
+     */
+    fun limitNote(
+        chain: Chain,
+        elements: NonStructuralElements,
+        nu: Double,
+        importanceFactor: Double
+    ): Pair<String, String> {
+        val row = governingRatio(chain) ?: return "" to ""
+        val ratio = row.ratio ?: return "" to ""
+        val limit = row.limitMm ?: return "" to ""
+        val drv = row.drvMm ?: return "" to ""
+        val within = ratio <= 1.0
+        val ar = String.format(
+            Locale.US,
+            "فحص الإزاحة النسبية بين الأدوار (بند 8-8-3-2، معادلات 8-30 و8-31 و8-32): drv = dr·ν، وν = %.2f من " +
+                "الجدول 8-10 لمجموعة الأهمية التي يقابلها γI = %.2f، والحد المطبق هو حد %s = %.4f·h. وفي الدور %d: " +
+                "dr = %.1f مم، drv = %.1f مم، h = %.0f مم، الحد = %.1f مم، والنسبة drv/الحد = %.2f، أي أن drv %s. " +
+                "وعلى الشكل الخطي تكون نسبة dr/h واحدة في كل الأدوار، فهذه النسبة الواحدة هي الفحص. " +
+                "وحد H/500 الذي كانت تعنيه تعليقات قديمة في هذا الملف لم يكن حداً تطبقه الصفحة، ولا يوجد في ECP 201.",
+            nu, importanceFactor, elements.displayNameAr, elements.limitRatio,
+            row.storey, row.drMm, drv, row.storeyHeightM * 1000.0, limit, ratio,
+            if (within) "في حدود البند" else "يتجاوز حد البند"
+        )
+        val en = String.format(
+            Locale.US,
+            "Interstorey drift check (8-8-3-2, Eqs 8-30, 8-31 and 8-32): drv = dr nu, with nu = %.2f from Table 8-10 for " +
+                "the importance group that gamma_I = %.2f stands for, and the limit applied is the one for %s = " +
+                "%.4f h. At storey %d: dr = %.1f mm, drv = %.1f mm, h = %.0f mm, limit = %.1f mm, drv/limit = " +
+                "%.2f, so drv %s. On the linear shape dr/h is the same at every storey, so this one ratio is the check. " +
+                "The H/500 that older comments in this file named was never a limit this page " +
+                "applied, and is not in ECP 201.",
+            nu, importanceFactor, elements.displayName, elements.limitRatio,
+            row.storey, row.drMm, drv, row.storeyHeightM * 1000.0, limit, ratio,
+            if (within) "is within the code's limit" else "exceeds the code's limit"
+        )
+        return ar to en
+    }
+
+    /**
+     * The sentence for a result where the engineer has not stated the non-structural elements. No limit is applied
+     * and no verdict is given: the clause gives three limits and which one applies is the engineer's statement, not
+     * something this page may assume. All three are printed at the governing storey's height so the information is
+     * there without a boolean deciding a case nobody chose.
+     */
+    fun categoryUnstatedNote(chain: Chain): Pair<String, String> {
+        val row = chain.governing ?: return "" to ""
+        val hMm = row.storeyHeightM * 1000.0
+        val brittle = NonStructuralElements.BRITTLE_MASONRY.limitRatio * hMm
+        val ductile = NonStructuralElements.DUCTILE.limitRatio * hMm
+        val free = NonStructuralElements.NON_INTERFERING.limitRatio * hMm
+        val ar = String.format(
+            Locale.US,
+            "لم تُذكر فئة العناصر غير الإنشائية، فلم يُطبَّق أي حد للإزاحة النسبية ولم يُعطَ حكم عليها (بند 8-8-3-2). " +
+                "والكود يعطي ثلاثة حدود على drv = dr·ν في الدور %d (h = %.0f مم): %.1f مم للعناصر الهشة (معادلة " +
+                "8-30، وهي الأشد)، و%.1f مم للمطيلة (8-31)، و%.1f مم للمثبتة بحيث لا تتعارض مع حركة المبنى (8-32). " +
+                "تحديد الفئة هو ما يطبّق حدها.",
+            row.storey, hMm, brittle, ductile, free
+        )
+        val en = String.format(
+            Locale.US,
+            "The category of non-structural elements is not stated, so no drift limit is applied and no drift verdict " +
+                "is given (8-8-3-2). The code gives three limits on drv = dr nu at storey %d (h = %.0f mm): %.1f mm for " +
+                "brittle elements (Eq. 8-30, the strictest), %.1f mm for ductile ones (8-31), and %.1f mm for elements " +
+                "fixed so they do not interfere with the building's movement (8-32). Stating the category is what " +
+                "applies its limit.",
+            row.storey, hMm, brittle, ductile, free
         )
         return ar to en
     }
