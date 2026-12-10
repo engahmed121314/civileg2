@@ -71,10 +71,23 @@ data class SeismicBaseShearResult(
     // ── Story-drift estimate (equivalent SDOF spectral-displacement method) ──
     val fundamentalPeriod: Double = 0.0,  // s
     val roofDisplacement: Double = 0.0,   // mm (design/inelastic)
+    /**
+     * The roof displacement from the ELASTIC horizontal spectrum of 8-4-2-2, mm. ECP 201 clause 8-7-4 says ds may
+     * not exceed the displacement computed with that spectrum, so this is the upper bound the chain is capped at.
+     */
+    val roofElasticDisplacementMm: Double = 0.0,
+    /** ds at the roof from Eq. 8-25, 0.7 R dc, mm: before the elastic-spectrum upper bound is applied. */
+    val designRoofDisplacementMm: Double = 0.0,
+    /** The storey drifts of 8-7-4, one row per storey; empty where the storey levels were not supplied. */
+    val storeyDrifts: List<StoreyDriftRow> = emptyList(),
     val maxStoryDrift: Double = 0.0,      // mm (average per storey)
     val allowableDrift: Double = 0.0,     // mm
     val driftRatio: Double = 0.0,         // Δ/h
-    val driftIsSafe: Boolean = true,
+    /**
+     * Never true until a drift was actually computed and compared with a limit: false is the "no verdict" value,
+     * because a pass flag nothing earned reads as a pass to every consumer. See [driftAssessed].
+     */
+    val driftIsSafe: Boolean = false,
     /**
      * The ECP 201 spectrum type this result was computed on (the Table 8-3 column), null on the lanes that have no
      * such choice. It rides with the result, so a page or a drawing cannot print a spectrum type the numbers under
@@ -109,6 +122,25 @@ data class SpectrumValue(
     val period: Double,
     val dampingRatio: Double,
     val description: String
+)
+
+/**
+ * One storey of the ECP 201-2012 8-7-4 displacement chain: the design displacement dc at its top, the design
+ * displacement ds = 0.7 R dc there, and the drift dr between that level and the one under it.
+ */
+data class StoreyDriftRow(
+    /** 1-based storey number, counted from the foundation. */
+    val storey: Int,
+    /** Height of this storey's floor level above the base, m. */
+    val levelHeightM: Double,
+    /** Height of this storey itself, m: the level minus the level under it. */
+    val storeyHeightM: Double,
+    /** dc at this level: the design-spectrum displacement, mm. */
+    val dcMm: Double,
+    /** ds at this level: 0.7 R dc, capped at the elastic-spectrum displacement, mm. */
+    val dsMm: Double,
+    /** dr for this storey: ds at this level minus ds at the level under it, mm. */
+    val drMm: Double
 )
 
 data class SeismicForceDistribution(
