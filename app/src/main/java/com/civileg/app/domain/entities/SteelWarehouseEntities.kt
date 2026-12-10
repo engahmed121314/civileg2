@@ -21,7 +21,6 @@ data class SteelWarehouseInputs(
     // a pressure field.
     val windSpeedMps: Double? = null,
     val snowLoad: Double = 0.0,    // kN/m2
-    val claddingWeight: Double = 0.15, // kN/m2
     val usePurlins: Boolean = true,
     val purlinSpacing: Double = 1.5, // m
     val useBracing: Boolean = true,
