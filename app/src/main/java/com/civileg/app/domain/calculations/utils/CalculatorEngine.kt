@@ -1804,7 +1804,10 @@ class CalculatorEngine @Inject constructor(
                 DesignSafetyCheck(
                     "Biaxial Moment",
                     if (momentReview.assessed) biaxialUtilization * 100.0 else 0.0,
-                    100.0, "%", momentSafe,
+                    // The row carries the check's own verdict, not the column's. momentSafe is !assessed || passed,
+                    // deliberately true for ACI and SBC so a check that never ran cannot fail the column; passing it
+                    // here made the row read notAssessed AND isSafe, a check that did not run printed as a pass.
+                    100.0, "%", momentReview.passed,
                     notAssessed = !momentReview.assessed,
                     reason = momentReview.reason
                 ),

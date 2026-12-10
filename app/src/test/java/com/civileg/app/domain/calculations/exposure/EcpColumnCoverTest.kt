@@ -55,7 +55,9 @@ class EcpColumnCoverTest {
         ) as CoverOutcome.Cover
         assertEquals(60.0, r.mm, 0.0)
         assertEquals("Table 2-22", r.governingTable)
-        assertTrue(r.governingRow, r.governingRow.contains("chlorides"))
+        // The print's own wording, which is "chloride salts"; the test looked for "chlorides" and failed on a
+        // row that was right.
+        assertTrue(r.governingRow, r.governingRow.contains("chloride salts"))
         assertTrue(r.governingRow, r.governingRow.contains("60 mm"))
     }
 
