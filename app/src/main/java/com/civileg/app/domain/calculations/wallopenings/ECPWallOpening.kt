@@ -251,6 +251,38 @@ class ECPWallOpening : WallOpeningDesign {
         val hSpacing = min(min(15.0 * vDia, 200.0), floorTo5(area(hDia) * 1000.0 / asHFace))
         steps.add("شبكة الحائط (جدول 6-14، ${vRow.ar}): رأسي ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} مم²/م لكل وجه → Φ${vDia.toInt()}@${fmt(vSpacing)}، أفقي ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} مم²/م لكل وجه → Φ${hDia.toInt()}@${fmt(hSpacing)}")
 
+        // ───────── بند 6-5-3-7: الصلب على جانبي الفتحة ─────────
+        // النص: "في الحوائط التي بها فتحات يجب ألا يقل صلب التسليح على كل من جانبي الفتحة عن نصف مساحة
+        // الصلب غير المستخدم بسبب الفتحة لهذا الاتجاه، وبحيث لا يقل هذا الصلب عن سيخين قطر ١٦ مم في حالة
+        // الصلب الطولي أو سيخين قطر ١٢ مم في حالة الصلب عالي المقاومة، ويجب وضع صلب التسليح على جانبي
+        // الحائط إذا زاد السمك عن ١٥٠ مم."
+        // القراءة المستخدمة هنا: المقطوع يُقاس على مجموع الوجهين، والنصف لكل جانب، والأرضية سيخان ١٦ مم
+        // لكل جانب (وهي تُحقّق بديل ١٢ مم للصلب عالي المقاومة لأنها أكبر منه)، وتُوزَّع على الوجهين إذا
+        // زاد السمك عن ١٥٠ مم. الأسياخ المرسومة هي نفسها التي كانت تُرسم قبل هذا الفحص: سيخان ١٦ مم على
+        // كل جانب، فصار لها بند ورقم وحكم بدل أن تكون ملاحظة تفصيلية.
+        val faces = if (t > 150.0) 2 else 1
+        val interruptedV = asVFace * faces * clear / 1000.0   // مم² الصلب الرأسي الذي تقطعه الفتحة
+        val interruptedH = asHFace * faces * clear / 1000.0   // مم² الصلب الأفقي الذي تقطعه الفتحة
+        val interrupted = maxOf(interruptedV, interruptedH)
+        val trimRequired = maxOf(0.5 * interrupted, 2.0 * area(16.0))
+        // الأسياخ: أصغر قطر من ١٦ مم فأكبر يُحقّق المطلوب، بحد أقصى ما يتسع له أضيق جانب عند تباعد ١٠٠ مم.
+        // التباعد ١٠٠ مم اختيار تفصيلي من التطبيق وليس نص البند؛ ما يفرضه البند هو المساحة فقط.
+        val minTrimSpacing = 100.0
+        val maxTrimBars = maxOf(2, (minOf(pierLeft, pierRight) / minTrimSpacing).toInt())
+        var trimDia = BAR_DIAS.last()
+        var trimBars = maxOf(2, ceil(trimRequired / area(trimDia)).toInt())
+        for (dia in BAR_DIAS.filter { it >= 16.0 }) {
+            val n = maxOf(2, ceil(trimRequired / area(dia)).toInt())
+            if (n <= maxTrimBars) { trimDia = dia; trimBars = n; break }
+        }
+        val trimProvided = trimBars * area(trimDia)
+        val trimOk = trimProvided >= trimRequired - 1e-9 && trimBars <= maxTrimBars
+        steps.add("بند 6-5-3-7: الصلب المقطوع بسبب الفتحة رأسيًا = ${fmt(interruptedV)} مم² وأفقيًا = ${fmt(interruptedH)} مم² (على ${faces} وجه)، والاتجاه الأكبر ${fmt(interrupted)} مم². المطلوب على كل جانب = 0.50 × ${fmt(interrupted)} وبحد أدنى 2Φ16 = ${fmt(trimRequired)} مم²، والمرسوم ${trimBars}Φ${trimDia.toInt()} = ${fmt(trimProvided)} مم² لكل جانب → ${if (trimOk) "كافٍ" else "غير كافٍ"}")
+        codeNotes.add("تسليح جانبي الفتحة (بند 6-5-3-7): ${trimBars}Φ${trimDia.toInt()} على كل جانب${if (faces == 2) "، على وجهي الحائط لأن السمك ${fmt(t)} مم يزيد على 150 مم" else ""}. المطلوب نصف الصلب الذي تقطعه الفتحة في الاتجاه الأكبر وبحد أدنى سيخان ١٦ مم؛ بديل ١٢ مم للصلب عالي المقاومة محقَّق تلقائيًا لأن المستخدم ١٦ مم.")
+        if (!trimOk) {
+            warn(warnList, "بند 6-5-3-7: الصلب المطلوب على كل جانب من جانبي الفتحة ${fmt(trimRequired)} مم² (نصف الصلب المقطوع، وبحد أدنى 2Φ16)، وأضيق جانب يتسع لـ ${maxTrimBars} سيخاً عند تباعد ١٠٠ مم، وأقصى ما يُوفَّر ${fmt(trimProvided)} مم². وسّع جانب الفتحة أو زد سمك الحائط ليحمل الصلب المطلوب.", "Clause 6-5-3-7: the steel required on each side of the opening is ${fmt(trimRequired)} mm2 (half the interrupted steel, not less than 2T16); the narrower side holds ${maxTrimBars} bars at 100 mm spacing, and the most that can be provided is ${fmt(trimProvided)} mm2. Widen the pier beside the opening or thicken the wall to carry the required steel.")
+        }
+
         // ───────── الحكم الوحيد للصفحة ─────────
         var util = 0.0
         val status: WallOpeningDesign.Status = when (mode) {
@@ -273,6 +305,10 @@ class ECPWallOpening : WallOpeningDesign {
                 st
             }
         }
+
+        // A requirement the print states and the page does not meet is a failure whatever else the page
+        // could not assess: 6-5-3-7 is computed here, so its verdict is not conditional on the lintel.
+        val finalStatus = if (!trimOk) WallOpeningDesign.Status.FAIL else status
 
         if (mode == "DEEP" || mode == "BEAM") {
             steps.add("البحر الفعال (بند 6-3-1-2): Le = min(مراكز الدعامات = ${fmt1(cToC)}، الصافي + d = ${fmt1(clear + d)}، 1.05×الصافي = ${fmt1(1.05 * clear)}) = ${fmt1(le)} مم")
@@ -331,12 +367,19 @@ class ECPWallOpening : WallOpeningDesign {
         )
 
         return WallOpeningDesign.Result(
-            openingReinforcement = EMPTY,
+            openingReinforcement = WallOpeningDesign.ReinforcementResult(
+                barDiameterMm = trimDia,
+                numberOfBars = trimBars,
+                spacingMm = 0.0,
+                areaProvidedMm2 = trimProvided,
+                areaRequiredMm2 = trimRequired,
+                isSafe = trimOk
+            ),
             headerBeamReinforcement = lintelRes,
             sillReinforcement = EMPTY,
             verticalReinforcementEachSide = vRes,
             maxStressMpa = 0.0,
-            status = status,
+            status = finalStatus,
             warnings = warnList.map { it.display },
             warningsEn = warnList.map { it.en },
             codeNotes = codeNotes,
