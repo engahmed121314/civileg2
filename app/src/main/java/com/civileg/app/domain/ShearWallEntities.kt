@@ -84,6 +84,14 @@ data class ShearWallResult(
     val compressionDepth: Double,          // mm (a = 0.8c, NaN if flexure not assessed)
     val neutralAxisDepth: Double = Double.NaN, // mm (c, NaN if flexure not assessed)
     val verticalReinforcement: RebarResult,
+    /**
+     * true only when the distributed vertical bars were sized from a required area. False means they are the
+     * code's minimum ratio with the app choosing the bar and the spacing, which is what the page has to print
+     * beside them: the checks run on these bars as they stand, so they are neither indicative nor designed to a
+     * demand. null means the engine that produced this result does not state it, and the page says nothing rather
+     * than guess; an engine not yet taught to state it is a gap to close, not a licence to assume.
+     */
+    val verticalBarsSizedFromDemand: Boolean? = null,
     val boundaryElementType: BoundaryElementType?,
     val boundaryElementReinforcement: RebarResult?,
     // Shear
@@ -91,6 +99,9 @@ data class ShearWallResult(
     val concreteShearCapacity: Double,     // kN
     val steelShearCapacity: Double,        // kN
     val horizontalReinforcement: RebarResult,
+    /** true when the horizontal bars were sized from the shear demand, false when the minimum ratio set them,
+     *  null when the engine that produced this result does not state it. */
+    val horizontalBarsSizedFromDemand: Boolean? = null,
     // Stability
     val slendernessOk: Boolean,
     val slendernessRatio: Double,

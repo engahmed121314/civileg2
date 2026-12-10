@@ -133,7 +133,8 @@ class ECPShearWall : ShearWallDesign {
         }
 
         // ── 3. Vertical reinforcement selection ────────────────────
-        val vertRebar = designVerticalReinforcement(input, a, d, c)
+        val vertLayout = designVerticalReinforcement(input, a, d, c)
+        val vertRebar = vertLayout.rebar
         codeNotes.add(String.format("Vertical: %dΦ%d @ %d mm c/c (As = %.0f mm², req = %.0f mm²)",
             vertRebar.bars, vertRebar.diameter, vertRebar.spacing,
             vertRebar.providedArea, vertRebar.requiredArea))
@@ -152,7 +153,8 @@ class ECPShearWall : ShearWallDesign {
         val ws = wallShearEval(input)
 
         // Horizontal reinforcement (sized for shear when the Eq 6-65 row runs and qu is within the 0.55 sqrt cap)
-        val horzRebar = designHorizontalReinforcement(input, ws?.let { if (it.qu <= it.cap) it.muReq else 0.0 } ?: 0.0)
+        val horzLayout = designHorizontalReinforcement(input, ws?.let { if (it.qu <= it.cap) it.muReq else 0.0 } ?: 0.0)
+        val horzRebar = horzLayout.rebar
         ws?.let {
             it.muProv = horzRebar.providedArea / (bw * 1000.0)   // mu_st = Ast/(b s), Eq 4-34
             // qu above 0.55 sqrt(fcu/gc): no steel can raise qumax past the Eq 6-65 cap, so the cap is the limit shown
@@ -343,12 +345,14 @@ class ECPShearWall : ShearWallDesign {
             compressionDepth = a,
             neutralAxisDepth = c,
             verticalReinforcement = vertRebar,
+            verticalBarsSizedFromDemand = vertLayout.sizedFromDemand,
             boundaryElementType = beType,
             boundaryElementReinforcement = beRebar,
             shearCapacity = Vn,
             concreteShearCapacity = Vc,
             steelShearCapacity = Vs,
             horizontalReinforcement = horzRebar,
+            horizontalBarsSizedFromDemand = horzLayout.sizedFromDemand,
             slendernessOk = slenderOk,
             slendernessRatio = slendernessRatio,
             couplingBeamResult = null,  // invented coupling-beam estimate removed (see unassessed)
@@ -391,12 +395,18 @@ class ECPShearWall : ShearWallDesign {
     /** Neutral axis c (mm), Mn at the applied Pu (kN.m), pMax = axial force at a = Lw (kN). */
     internal data class FlexureResult(val c: Double, val mn: Double, val pMax: Double)
 
+    /** Bars laid out by this engine, with the fact the page has to print beside them: were they sized from a
+     *  required area, or are they the code's minimum ratio with the app choosing the bar? The flag is set inside
+     *  the function that makes the choice, so the screen reads a fact instead of inferring one from whether a
+     *  check ran. */
+    private data class WallBarLayout(val rebar: RebarResult, val sizedFromDemand: Boolean)
+
     /** Distributed bars of the laid-out wall (two curtains, evenly spread between the covers). Ordinary walls only:
      *  the coordinates of the concentrated end steel of ductile walls are not specified by the code (Fig 6-43
      *  gives no placement), so ductile flexure is not assessed. */
     internal fun layersFor(input: ShearWallInput): List<Pair<Double, Double>> {
         val Lw = input.wallLength
-        val vert = designVerticalReinforcement(input, 0.0, 0.0, 0.0)
+        val vert = designVerticalReinforcement(input, 0.0, 0.0, 0.0).rebar
         val perCurtain = vert.bars / 2
         val area = 2.0 * PI * vert.diameter * vert.diameter / 4.0
         val span = Lw - 2 * input.clearCover
@@ -769,7 +779,7 @@ class ECPShearWall : ShearWallDesign {
      */
     private fun designVerticalReinforcement(
         input: ShearWallInput, a: Double, d: Double, c: Double
-    ): RebarResult {
+    ): WallBarLayout {
         val Lw = input.wallLength
         val bw = input.wallThickness
         val reqTotal = minVerticalRatio(input) * bw * Lw                       // mm2
@@ -779,10 +789,16 @@ class ECPShearWall : ShearWallDesign {
         val perCurtain = Math.floor((Lw - 2 * input.clearCover) / s).toInt() + 1
         val bars = 2 * perCurtain
         val prov = bars * PI * dia * dia / 4.0
-        return RebarResult(
-            bars = bars, diameter = dia.toInt(), spacing = s.toInt(),
-            providedArea = prov, requiredArea = reqTotal,
-            ratio = if (reqTotal > 0) prov / reqTotal else 1.0
+        // a, d and c are not used: the area is the minimum ratio and the bar is the app's pick. The bars this
+        // function returns are therefore never sized from a required area, and it says so here rather than
+        // leaving the page to infer it from whether some other check ran.
+        return WallBarLayout(
+            RebarResult(
+                bars = bars, diameter = dia.toInt(), spacing = s.toInt(),
+                providedArea = prov, requiredArea = reqTotal,
+                ratio = if (reqTotal > 0) prov / reqTotal else 1.0
+            ),
+            sizedFromDemand = false
         )
     }
 
@@ -817,20 +833,26 @@ class ECPShearWall : ShearWallDesign {
 
     private fun designHorizontalReinforcement(
         input: ShearWallInput, shearRatio: Double = 0.0
-    ): RebarResult {
+    ): WallBarLayout {
         val bw = input.wallThickness
-        val vert = designVerticalReinforcement(input, 0.0, 0.0, 0.0)
+        val vert = designVerticalReinforcement(input, 0.0, 0.0, 0.0).rebar
         val ordinary = input.wallType == WallType.ORDINARY
         val minDia = if (ordinary) max(8.0, 0.25 * vert.diameter) else 10.0
         val sMax = if (ordinary) min(15.0 * vert.diameter, 200.0) else 200.0
-        val reqPerM = max(minHorizontalRatio(input), shearRatio) * bw * 1000.0   // mm2/m, both faces
+        val minRatio = minHorizontalRatio(input)
+        val reqPerM = max(minRatio, shearRatio) * bw * 1000.0   // mm2/m, both faces
         val (dia, s) = pickCurtain(reqPerM / 2.0, sMax, minDia, listOf(8.0) + SMALL_BAR_DIAMETERS)
         val perM = 2 * Math.ceil(1000.0 / s).toInt()
         val prov = 2.0 * PI * dia * dia / 4.0 * 1000.0 / s
-        return RebarResult(
-            bars = perM, diameter = dia.toInt(), spacing = s.toInt(),
-            providedArea = prov, requiredArea = reqPerM,
-            ratio = if (reqPerM > 0) prov / reqPerM else 1.0
+        // The demand sized the bars only when it set the required area, i.e. when it is above the minimum ratio.
+        // At or below it the minimum governs, and the bars are the code's minimum laid out by the app.
+        return WallBarLayout(
+            RebarResult(
+                bars = perM, diameter = dia.toInt(), spacing = s.toInt(),
+                providedArea = prov, requiredArea = reqPerM,
+                ratio = if (reqPerM > 0) prov / reqPerM else 1.0
+            ),
+            sizedFromDemand = shearRatio > minRatio + 1e-12
         )
     }
 
