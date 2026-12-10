@@ -377,6 +377,34 @@ object RaftFoundationEngine {
         return Rigidity(status, krX, krY, krOk, beta, mean, limit, spOk, needK, msg)
     }
 
+    /**
+     * The notes block of the raft sheet. The sheet draws what the calculation produced, so when the strip design is withheld
+     * the sheet says so and claims no bar: a reader must not be told about bottom and top bars that are not on the drawing.
+     * No edition year appears here either - the sheet is read like the report.
+     */
+    internal fun raftSheetNotes(rigidity: RaftFoundationEngine.Rigidity, hasStrips: Boolean): List<String> {
+        val method = when (rigidity.status) {
+            RaftFoundationEngine.RigidStatus.RIGID -> " Rigid method: ECP 203 6-7-5-2 conditions met."
+            RaftFoundationEngine.RigidStatus.NOT_RIGID -> " Neither ECP 203 6-7-5-2 condition is met: the raft is flexible and 6-7-5-3 requires an elastic-foundation analysis."
+            RaftFoundationEngine.RigidStatus.NOT_ASSESSED -> " Enter " + when {
+                rigidity.krX == null && rigidity.needsK && rigidity.beta == null -> "Esoil and K"
+                rigidity.krX == null -> "Esoil"
+                else -> "K"
+            } + " to complete the ECP 203 6-7-5-2 rigidity check (the rigid method applies when either condition is met)."
+            RaftFoundationEngine.RigidStatus.NOT_REQUIRED -> ""
+        }
+        return listOf(
+            "REVIEW ONLY - NOT A FABRICATION DETAIL",
+            if (hasStrips) {
+                "Conventional strip method. X strips: bars along X, outer layer; Y strips: bars along Y, inner layer. Strip tags X1.. (by Y) and Y1.. (by X)."
+            } else {
+                "No bar is drawn and no bar mark, count or cut length is given: the strip design is withheld until the inputs below are entered, and a bar schedule is not issued from a method no code has selected yet."
+            },
+            (if (hasStrips) "Bottom bars under the columns, top bars between the columns, per metre width of the band, from the calc result."
+                else "This sheet carries the raft plan, the column positions and the geometry only.") + method
+        )
+    }
+
     /** Number of bars of one layer across a band of [bandWidthMm]: the per-metre bar count scaled to the band, or from the spacing. */
     fun barCount(r: ReinforcementResult, bandWidthMm: Double): Int = when {
         r.numberOfBars > 0 -> kotlin.math.ceil(r.numberOfBars * bandWidthMm / 1000.0).toInt().coerceAtLeast(2)

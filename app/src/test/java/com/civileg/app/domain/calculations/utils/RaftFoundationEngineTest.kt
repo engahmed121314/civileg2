@@ -62,6 +62,18 @@ class RaftFoundationEngineTest {
         assertEquals(600.0, s.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mTopKnM, 0.5)
     }
 
+    @Test fun theSheetClaimsNoBarItDidNotDraw() {
+        // The DXF draws only what the calculation produced. With the strip design withheld there are no bars, no marks, no
+        // counts and no cut lengths on it, and its notes must not describe bars that are not there - nor carry an edition year.
+        val withheld = RaftFoundationEngine.raftSheetNotes(RaftFoundationEngine.design(input(DesignCode.ECP)).rigidity, hasStrips = false)
+        assertTrue("the sheet says the design is withheld: $withheld", withheld.any { it.contains("strip design is withheld") })
+        assertTrue("and claims no bar mark or count", withheld.none { it.contains("Bottom bars under the columns") })
+        assertTrue("no edition year on the sheet: $withheld", withheld.none { it.contains("203-2025") })
+        val drawn = RaftFoundationEngine.raftSheetNotes(RaftFoundationEngine.design(input(DesignCode.ECP)).rigidity, hasStrips = true)
+        assertTrue("a sheet with bars describes them", drawn.any { it.contains("Bottom bars under the columns") })
+        assertTrue("and still carries no edition year", drawn.none { it.contains("203-2025") })
+    }
+
     @Test fun everyCodeWithholdsTheScheduleUntilTheMethodIsSelected() {
         // The 6-7-5-2 check is what selects the method the strip design is produced by, and it runs for every code. While it
         // cannot run, no code has selected a method, so no code may print moments, steel, a schedule or a BOQ: an ACI or SBC
