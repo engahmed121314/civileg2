@@ -76,7 +76,7 @@ object SbcLoadCombinations301 {
      */
     fun seismic(e: SbcLoadEffects, sds: Double, rho: Double, omega0: Double? = null, halfLiveFactor: Boolean = false): List<SbcCombo> {
         require(sds.isFinite() && sds >= 0.0) { "SDS must be non-negative / SDS غير سالب" }
-        require(rho.isFinite() && rho >= 1.0) { "Redundancy factor rho must be entered (>= 1.0, 12.3.4) / معامل التكرار ρ مطلوب" }
+        require(rho.isFinite() && rho >= 1.0) { "Redundancy factor rho must be entered (>= 1.0, SBC 301 12.3.4) / معامل التكرار ρ مطلوب" }
         val lf = if (halfLiveFactor) 0.5 else 1.0
         val lfTxt = if (halfLiveFactor) "0.5L" else "L"
         val evOn = sds > 0.125
