@@ -17,7 +17,8 @@ import org.junit.Test
  *   Wall: t = max(H/10, 250) = 300 mm; cover 35 mm (Table 2-21 water contact, above Table 4-13 Section 3 = 25)
  *     M = 9.81*2.7^3/6 = 32.18 ; Mu = 1.4*M = 45.05 kNm/m
  *     Φ12: d = 259; K = 45.05e6/(30*1000*259^2) = 0.02239; z = 252.3; betaCr = 0.83 (fy 420, 12 mm)
- *     As = 45.05e6/(0.83*(420/1.15)*252.3) = 589.0 mm2 ; rho_min = 0.1875% -> 562.5
+ *     As,flex = 45.05e6/(0.83*(420/1.15)*252.3) = 589.0 mm2 ; face minimum = max(0.1875% band (4-3-2-7),
+ *       Table 6-14 tension face 0.18%, half of the Table 6-14 0.40% two-face total = 0.20%) = 0.20% -> 600 governs
  *     n = 6 -> spacing 160 -> provided 706.9
  *     horizontal: max(562.5, 5Φ10 = 392.7) = 562.5 -> Φ10 n = 8, spacing 120
  *     shear: Vu = 1.4*9.81*2.7^2/2 = 50.06 ; Vc = 0.16*sqrt(30/1.5)*1000*259/1000 = 185.3
@@ -36,10 +37,34 @@ class ECPTankHandCheckTest {
     }
 
     @Test fun wallVerticalSteel() {
-        assertEquals(589.0, r.wallReinforcement.astRequired, 0.5)
+        // The flexural area is 589.0; the Table 6-14 floor (0.20% of b·t on the face) is 600 and governs the selection.
+        assertEquals(600.0, r.wallReinforcement.astRequired, 0.5)
         assertEquals(12.0, r.wallReinforcement.barDiameter, 1e-9)
         assertEquals(160.0, r.wallReinforcement.spacing, 1e-9)
         assertEquals(706.9, r.wallReinforcement.astProvided, 0.5)
+    }
+
+    @Test fun wallVerticalMinimumsCarryTable614() {
+        val face = check(r, "Wall Reinforcement Ratio")
+        assertEquals(0.20, face.limit, 1e-9)              // half of the Table 6-14 two-face total governs the face
+        assertEquals(0.2356, face.value, 5e-4)            // 706.9 / (1000 * 300)
+        assertTrue(face.isSafe)
+        val both = check(r, "Wall Vertical Steel, Both Faces")
+        assertEquals(0.40, both.limit, 1e-9)              // Table 6-14 bending row footnote
+        assertEquals(0.4713, both.value, 1e-3)
+        assertTrue(both.isSafe)
+    }
+
+    /** Same wall, shallower water: the flexural area falls to ~315 and the Table 6-14 face minimum decides the bars. */
+    @Test fun wallVerticalMinimumGovernsAtLowMoment() {
+        val low = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2200.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
+        assertEquals(600.0, low.wallReinforcement.astRequired, 0.5)
+        assertEquals(12.0, low.wallReinforcement.barDiameter, 1e-9)
+        assertEquals(160.0, low.wallReinforcement.spacing, 1e-9)
+        assertEquals(706.9, low.wallReinforcement.astProvided, 0.5)
+        val both = low.safetyChecks.first { it.name == "Wall Vertical Steel, Both Faces" }
+        assertTrue(both.isSafe)
+        assertEquals(0.4713, both.value, 1e-3)
     }
 
     @Test fun wallHorizontalSteelIsTheSourcedMinimum() {
