@@ -922,7 +922,7 @@
     <string name="seismic_est_height">Total building height ≈ %.1f m</string>
     <string name="seismic_calc_button">Analyze Base Shear</string>
     <string name="seismic_results">Seismic Analysis Results</string>
-    <string name="seismic_base_shear_v">Base Shear (V)</string>
+    <string name="seismic_base_shear_v">Base Shear (Fb)</string>
     <string name="seismic_fundamental_period">Fund. Period (T)</string>
     <string name="seismic_spectral_accel">Spectral Accel. (Sd)</string>
     <string name="seismic_zone_factor">Zone Factor (ag)</string>
@@ -935,7 +935,7 @@
     <string name="seismic_floor">Floor</string>
     <string name="seismic_force_kn">Force Fi (kN)</string>
     <string name="seismic_shear_kn">Shear Vi (kN)</string>
-    <string name="seismic_moment_knm">Moment Mi (kNm)</string>
+    <string name="seismic_moment_knm">Moment Mo (kNm)</string>
     <string name="seismic_floor_n">Floor %d</string>
     <string name="seismic_total">TOTAL</string>
     <string name="seismic_response_spectrum">Design Response Spectrum</string>
@@ -947,8 +947,10 @@
     <string name="seismic_pdf_title">Seismic Analysis Report</string>
     <string name="seismic_reference_equations">Reference Equations</string>
     <string name="seismic_formula_period">Fundamental Period: T = Ct * H^0.75</string>
-    <string name="seismic_formula_v">Base Shear: V = (Sd(T1) * W * λ) / g</string>
-    <string name="seismic_formula_mot">Overturning Moment: Mo = Σ (Fi * hi)</string>
+    <string name="seismic_formula_v">Base Shear: Fb = Sd(T1) * λ * W / g  (Eq. 8-16)</string>
+    <string name="seismic_formula_mot">Overturning Moment (derived from Fi): Mo = Σ (Fi * hi)</string>
+    <string name="seismic_derived_columns_note">Fi is the height-proportional share of the base shear (Eq. 8-18); the shear and moment columns are the app\'s own running totals of Fi.</string>
+    <string name="seismic_vw_ratio_label">V/W ratio (app\'s own ratio, not a code quantity)</string>
     <string name="seismic_save_dialog_title">Save Seismic Analysis</string>
     <string name="seismic_design_name_hint">Project/Analysis Name</string>
 

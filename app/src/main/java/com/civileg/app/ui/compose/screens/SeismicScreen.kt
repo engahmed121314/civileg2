@@ -743,12 +743,7 @@ fun SeismicScreen(
                 // ── Base Shear Card with Utilization Bar ──────────────────────
                 item {
                     val utilization = (res.baseShearResult.baseShear / (totalWeight.toDoubleOrNull() ?: 5000.0)).coerceIn(0.0, 1.0)
-                    val utilColor = when {
-                        utilization > 0.3 -> Color(0xFFE53935)
-                        utilization > 0.15 -> Color(0xFFFF9800)
-                        utilization > 0.05 -> Color(0xFF4CAF50)
-                        else -> Color(0xFF2196F3)
-                    }
+                    val utilColor = MaterialTheme.colorScheme.onSurfaceVariant  // No clause prints a base-shear coefficient: no band, no colour verdict.
 
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f)),
@@ -817,7 +812,7 @@ fun SeismicScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    AppText("V/W ratio", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    AppText(stringResource(R.string.seismic_vw_ratio_label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     AppText("${"%.3f".format(utilization)}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = utilColor)
                                 }
 
@@ -963,6 +958,16 @@ fun SeismicScreen(
                                 Spacer(Modifier.weight(2f))
                             }
 
+                            // The shear and moment columns are this app's running totals of Fi. No held clause prints
+                            // a storey shear or an overturning moment, so the table says where they come from instead
+                            // of standing as a third code output.
+                            AppText(
+                                stringResource(R.string.seismic_derived_columns_note),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
+
                             // What the vertical distribution rests on. The exponent k is a function of the period;
                             // where the page had no period to give, the line says the T <= 0.5 s form was assumed.
                             res.floorForces.firstOrNull()?.exponentBasis?.takeIf { it.isNotBlank() }?.let { basis ->
@@ -1064,7 +1069,16 @@ fun SeismicScreen(
                                     labelHeight to "${"%.1f".format(totalHeight)} m",
                                     labelWeight to "${totalWeight} kN",
                                     labelImportance to (res.sbcElf?.let { "%.2f".format(it.ie) } ?: importanceFactor),
-                                    labelReduction to (res.sbcElf?.let { "${it.r}" } ?: reductionFactor),
+                                    // The sheet prints the R its own base shear was computed at. With the limited-ductility
+                                    // detailing unconfirmed the engine computes at 85% of the typed value, and a sheet showing
+                                    // the typed 5.00 over a base shear computed at 4.25 cannot be reproduced from the page.
+                                    labelReduction to (res.sbcElf?.let { "${it.r}" } ?: if (detailingMet) {
+                                        "%.2f".format(res.baseShearResult.responseModification)
+                                    } else {
+                                        "%.2f (85%% of the typed %s: the limited-ductility detailing is not confirmed, and the reduction is allowed only where the structure is analysed, designed and detailed to the ductility provisions for columns and beams)".format(
+                                            res.baseShearResult.responseModification, reductionFactor
+                                        )
+                                    }),
                                     labelBaseShear to "${"%.2f".format(res.baseShearResult.baseShear)} kN",
                                     labelPeriod to "${"%.3f".format(res.fundamentalPeriod)} sec",
                                     labelSpectral to "${"%.4f".format(res.spectralAccel)} g",
@@ -1116,7 +1130,8 @@ fun SeismicScreen(
                                             isSafe = res.sbcElf?.heightLimitOk != false,
                                             drawingBitmap = drawingBitmap,
                                             fileName = "Seismic_Report_${System.currentTimeMillis()}",
-                                            assessmentPending = com.civileg.app.viewmodel.SeismicExportStatus.assessmentPending(res.baseShearResult)
+                                            assessmentPending = com.civileg.app.viewmodel.SeismicExportStatus.assessmentPending(res.baseShearResult),
+                                            designNotes = listOf(seismicStatementOfBasis)
                                         )
                                         if (filePath == null) {
                                             android.widget.Toast.makeText(context, labelError, android.widget.Toast.LENGTH_LONG).show()
@@ -1175,9 +1190,8 @@ fun SeismicScreen(
                             if (selectedCode == SeismicCodeOption.SBC_301) {
                                 SbcFormulaRows.rows().forEach { FormulaItem(it) }
                             } else {
-                                FormulaItem("V = Sd(T₁) × W")
                                 FormulaItem(stringResource(R.string.seismic_formula_period))
-                                FormulaItem("Fi = (Wi × hi) / Σ(Wj × hj) × V")
+                                FormulaItem("Fi = (Wi × hi) / Σ(Wj × hj) × Fb  (Eq. 8-18)")
                                 FormulaItem(stringResource(R.string.seismic_formula_v))
                                 FormulaItem(stringResource(R.string.seismic_formula_mot))
                             }
@@ -1354,7 +1368,7 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
                     Spacer(Modifier.height(8.dp))
                 }
                 AppText(
-                    "An interstorey drift check (ECP 201 8-8-3-2; SBC 301 12.8.6, Eq 12-26, Table 12-8) and P-delta " +
+                    "An interstorey drift check (ECP 201 Eqs 8-30 and 8-31; SBC 301 12.8.6, Eq 12-26, Table 12-8) and P-delta " +
                         "(12.8.7) need the storey-top and storey-bottom displacements from a structural analysis. " +
                         "No drift limit and no drift verdict is shown here.",
                     style = MaterialTheme.typography.bodySmall
@@ -1549,6 +1563,24 @@ private fun ResultRow(label: String, value: String) {
     }
 }
 }
+
+/**
+ * What the sheet says about itself. The screen states which quantities are code quantities, which are the app's own
+ * arithmetic, and what it did not check; without this the sheet printed a base shear and a reference line and nothing
+ * about either, which reads as a finished design. It is a statement of basis, not a verdict: no status, no banner.
+ */
+private val seismicStatementOfBasis =
+    "Statement of basis: code quantities are the zone factor a_g (8-4-1, Table 8-2-a), the soil factor S " +
+        "(Table 8-3), the importance factor I (8-7-6) and the response modification factor R (Annex 8-A) as entered, " +
+        "the design spectrum Sd(T1) (8-4-2-5, Eqs. 8-11 to 8-14), the base shear Fb = Sd(T1) x lambda x W / g " +
+        "(Eq. 8-16) and the floor force Fi as the height-proportional distribution of that base shear (Eq. 8-18). The " +
+        "fundamental period T1 = Ct H^0.75 is Annex 8-B Eq. 8-1; the Ct values are the app's own, with no clause " +
+        "behind them. Derived by the app and not printed by a clause: the storey shear (running sum of Fi), the " +
+        "overturning moment (sum of Fi hi), the V/W ratio and the roof displacement estimate. Not checked here: " +
+        "interstorey drift, which Eqs. 8-30 and 8-31 limit to 0.0050 h and 0.0075 h and which needs storey " +
+        "displacements from an analysis; stability and second-order effects (8-8-1, Eq. 8-28); torsional effects, " +
+        "which need the accidental eccentricity of Eq. 8-15, the torsional moment of Eq. 8-19 and the amplification " +
+        "of Eq. 8-20. No verdict is stated."
 
 @Composable
 private fun FormulaItem(formula: String) {

@@ -16,7 +16,7 @@ import kotlin.math.*
  *  - فئات التربة A-D ومعاملات طيف النوع (1) S, TB, TC, TD (Table 8-3): المذكرة
  *  - معامل الأهمية γI (فئات I..IV = 1.40/1.20/1.00/0.80): المذكرة
  *  - Fb = Sd(T1) × λ × W/g والدور T1 = Ct H^(3/4) وجدول Ct: المذكرة
- *  - معامل التصحيح λ = 0.85 عند T1 < 2TC وعدد الأدوار > 2 وإلا 1.00 (شرط الأدوار من مصدر ثانوي: 17WCEE 2b-0064 §4.2؛ المذكرة تذكر شرط الدور فقط)
+ *  - معامل التصحيح λ = 0.85 عند T1 ≤ 2TC وعدد الأدوار > 2 وإلا 1.00 (ECP 201 Eq. 8-16 وشرط λ)
  *  - توزيع القوى Fi = Fb × wiHi / ΣwiHi: المذكرة
  *  - حد الإزاحة الكلية المسموح H/500 إلى H/600 (اشتراطات الاستعمالية): المذكرة
  *  - المثال المحلول (أسوان، 8 أدوار، Fb = 960.85 kN): المذكرة — متجه اختبار ذهبي
@@ -85,7 +85,7 @@ class ECPSeismic(
 
     /**
      * حساب القص القاعدي (Base Shear) وفقاً لطيف الاستجابة التصميمي Sd(T)
-     * Fb = Sd(T1) × λ × W/g مع Sd بوحدات g (ECP 201 Eq. 8-13)
+     * Fb = Sd(T1) × λ × W/g مع Sd بوحدات g (ECP 201 Eq. 8-16)
      */
     override fun calculateBaseShear(
         totalWeight: Double,
@@ -123,18 +123,18 @@ class ECPSeismic(
         if (!meetsLimitedDuctilityDetailing) {
             governing += Warn(
                 "خُفِّض معامل التصرف R إلى 85% من القيمة المدخلة (${"%.2f".format(responseModificationFactor)} -> " +
-                    "${"%.2f".format(rDesign)}): لم تُثبت اشتراطات المطاوعة المحدودة بالبند 6-8-2-2 من الكود المصري 203-2025، ويشترط البند 6-8-2-1 للسماح بهذا التخفيض أن يكون المنشأ محللاً ومصمماً ومفصلاً وفق الأبواب الثالث والرابع والسادس والسابع (الأعمدة والكمرات)",
+                    "${"%.2f".format(rDesign)}): لم تُثبت اشتراطات المطاوعة المحدودة، ولا يُسمح بهذا التخفيض إلا إذا كان المنشأ محللاً ومصمماً ومفصلاً وفق اشتراطات المطاوعة للأعمدة والكمرات",
                 "R reduced to 85% of the typed value (${"%.2f".format(responseModificationFactor)} -> " +
-                    "${"%.2f".format(rDesign)}): the limited-ductility detailing of ECP 203-2025 clause 6-8-2-2 is not confirmed; clause 6-8-2-1 allows this reduction only where the structure is analysed, designed and detailed to chapters 3, 4, 6 and 7 for columns and beams"
+                    "${"%.2f".format(rDesign)}): the limited-ductility detailing is not confirmed, and the reduction is allowed only where the structure is analysed, designed and detailed to the ductility provisions for columns and beams"
             )
         }
 
-        // Sd(T1) بوحدات g — Eq. 8-13
+        // Sd(T1) بوحدات g — 8-4-2-5 (Eqs 8-11 to 8-14)
         val sdValue = calculateSd(period, ag, importanceFactor, params, rDesign)
 
-        // معامل التصحيح λ — المذكرة: T1 < 2TC → 0.85، وإلا 1.00
-        val lambda = if (period < 2.0 * params.tc && (storeys ?: 0) > 2) 0.85 else 1.00
-        if (storeys == null && period < 2.0 * params.tc) {
+        // معامل التصحيح λ — T1 ≤ 2TC وأكثر من دورين → 0.85، وإلا 1.00 (مع Eq. 8-16)
+        val lambda = if (period <= 2.0 * params.tc && (storeys ?: 0) > 2) 0.85 else 1.00
+        if (storeys == null && period <= 2.0 * params.tc) {
             governing += Warn(
                 "لم يُدخل عدد الأدوار: λ = 1.00 قيمة احتياطية غير مخفَّضة، وليست إثباتًا لانطباق الشرط (تخفيض 0.85 يشترط T1 < 2TC وأكثر من دورين)",
                 "Number of storeys not supplied: lambda = 1.00 is an unreduced fallback, not a verified applicability finding (0.85 needs T1 < 2TC and more than 2 storeys)"
@@ -143,7 +143,7 @@ class ECPSeismic(
 
         // lambda 1.00 with T1 < 2TC means the 0.85 reduction was NOT applied because the storey count
         // is unknown or <= 2: an unreduced fallback, not a verified applicability finding.
-        val lambdaNote = if (lambda == 1.00 && period < 2.0 * params.tc) " unreduced fallback, storeys unknown or <= 2; applicability not verified" else ""
+        val lambdaNote = if (lambda == 1.00 && period <= 2.0 * params.tc) " unreduced fallback, storeys unknown or <= 2; applicability not verified" else ""
         val baseShear = sdValue * lambda * totalWeight
 
         // ── الإزاحة الكلية المقدرة (نموذج المذبذب المكافئ من الطيف التصميمي) ──
@@ -152,16 +152,16 @@ class ECPSeismic(
         val omega = 2.0 * PI / period
         val deltaRoof = sdValue * g / (omega * omega)                                  // m
         // No drift limit is stated here. No held clause gives a total roof displacement limit (H/500 was never in
-        // the ECP 201 text this app has), and 8-8-3-2 limits the DESIGN RELATIVE STOREY DRIFT d_rv = d_r x nu against
+        // the ECP 201 text this app has), and Eqs 8-30/8-31 limit the DESIGN RELATIVE STOREY DRIFT d = delta x nu against
         // 0.0050h / 0.0075h / 0.01h, which is a different quantity and needs storey-top and storey-bottom
         // displacements from an analysis this page does not run. So the estimate is reported as an estimate, with no
         // limit, no ratio and no verdict.
         notes += Warn(
             "الإزاحة المقدرة للقمة Δ = ${"%.1f".format(deltaRoof * 1000.0)} مم تقدير بنموذج المذبذب المكافئ. وفحص " +
-                "الإزاحة النسبية بين الأدوار (ECP 201 8-8-3-2) يحتاج إزاحات قمة الدور وقاعه من تحليل إنشائي؛ وهو غير " +
+                "الإزاحة النسبية بين الأدوار (ECP 201 معادلتا 8-30 و8-31) يحتاج إزاحات قمة الدور وقاعه من تحليل إنشائي؛ وهو غير " +
                 "مُقيَّم هنا ولا يُطبَّق أي حد للإزاحة.",
             "Roof displacement Δ = ${"%.1f".format(deltaRoof * 1000.0)} mm is an equivalent-SDOF estimate. An interstorey " +
-                "drift check (ECP 201 8-8-3-2) needs storey-top and storey-bottom displacements from a structural " +
+                "drift check (ECP 201 Eqs. 8-30 and 8-31) needs storey-top and storey-bottom displacements from a structural " +
                 "analysis; it is not assessed here and no drift limit is applied."
         )
 
@@ -171,7 +171,7 @@ class ECPSeismic(
             soilFactor = params.s,
             importanceFactor = importanceFactor,
             responseModification = rDesign,
-            calculationFormula = "V = Sd(T1) × λ × W  (λ = ${"%.2f".format(lambda)}${lambdaNote}, T1 = ${"%.3f".format(period)} s, Ct = ${"%.3f".format(ct)})",
+            calculationFormula = "Fb = Sd(T1) × λ × W / g  (λ = ${"%.2f".format(lambda)}${lambdaNote}, T1 = ${"%.3f".format(period)} s, Ct = ${"%.3f".format(ct)})",
             codeReference = CodeReference.ECP.SEISMIC_BASE_SHEAR,
             warnings = notes.map { it.display }, warningsEn = notes.map { it.en },
             governingWarnings = governing.map { it.display }, governingWarningsEn = governing.map { it.en },
