@@ -94,9 +94,15 @@ class ECPFooting : FootingDesign {
         )
         val P_service = loads.serviceKn
         // Service moments scale with the service-to-factored ratio of the load that was entered or formed.
-        val momentScale = loads.serviceKn / loads.factoredKn
-        val Mx_service = momentX * momentScale
-        val My_service = momentY * momentScale
+        // A moment cannot be split into service and factored components here: the engine holds one moment and the
+        // input does not say which load case it came from. Scaling it by the axial's service-to-factored ratio
+        // assumes the moment came from the same case with the same dead-to-live mix, which is an averaged factor
+        // wearing another hat. Refused rather than assumed; a page that needs service moments asks for them.
+        require(momentX == 0.0 && momentY == 0.0) {
+            "Moments are not supported together with an entered service load: the service and factored moment components are not available, and dividing by a load factor is not a grounded conversion."
+        }
+        val Mx_service = momentX
+        val My_service = momentY
 
         // 3. حساب أبعاد القاعدة المنفصلة
         // A_req = P / (SBC - gamma_c * t) per ECP 203 §7-1
