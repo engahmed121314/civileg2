@@ -897,8 +897,8 @@ class ECPAdvancedBeam {
                 calculatedWidth = null,
                 allowableWidth = 0.30,
                 notComputed = CrackWidthNotComputedReason.OUT_OF_SCOPE_FOR_SECTION,
-                codeReference = "ECP 203: Section 4-4 (Crack Width Control)",
-                clause = "ECP 203 Section 4-4"
+                codeReference = "ECP 203 4-3-2 (Crack Width Control)",
+                clause = "ECP 203 4-3-2"
             ),
             developmentLengthCheck = null,
             warnings = warnings,
@@ -1516,8 +1516,8 @@ class ECPAdvancedBeam {
                 calculatedWidth = null,
                 allowableWidth = 0.30,
                 notComputed = CrackWidthNotComputedReason.NO_PROVIDED_STEEL,
-                codeReference = "ECP 203: Section 4-4 (Crack Width Control)",
-                clause = "ECP 203 Section 4-4"
+                codeReference = "ECP 203 4-3-2 (Crack Width Control)",
+                clause = "ECP 203 4-3-2"
             )
         }
         if (d_eff <= 0.0) {
@@ -1525,8 +1525,8 @@ class ECPAdvancedBeam {
                 calculatedWidth = null,
                 allowableWidth = 0.30,
                 notComputed = CrackWidthNotComputedReason.NO_EFFECTIVE_DEPTH,
-                codeReference = "ECP 203: Section 4-4 (Crack Width Control)",
-                clause = "ECP 203 Section 4-4"
+                codeReference = "ECP 203 4-3-2 (Crack Width Control)",
+                clause = "ECP 203 4-3-2"
             )
         }
         if (moment <= 0.0) {
@@ -1534,8 +1534,8 @@ class ECPAdvancedBeam {
                 calculatedWidth = null,
                 allowableWidth = 0.30,
                 notComputed = CrackWidthNotComputedReason.ZERO_SERVICE_MOMENT,
-                codeReference = "ECP 203: Section 4-4 (Crack Width Control)",
-                clause = "ECP 203 Section 4-4"
+                codeReference = "ECP 203 4-3-2 (Crack Width Control)",
+                clause = "ECP 203 4-3-2"
             )
         }
         val fs = (moment * 1e6) / (result.astProvided * 0.85 * d_eff)
@@ -1550,8 +1550,8 @@ class ECPAdvancedBeam {
         return CrackWidthCheckResult(
             calculatedWidth = crackWidth,
             allowableWidth = allowable,
-            clause = "ECP 203 Section 4-4",
-            codeReference = "ECP 203: Section 4-4 (Crack Width Control)"
+            clause = "ECP 203 4-3-2",
+            codeReference = "ECP 203 4-3-2 (Crack Width Control)"
         )
     }
     
