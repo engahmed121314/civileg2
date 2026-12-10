@@ -131,20 +131,21 @@ class ECPStoreyDriftTest {
     // ═══════════════════════════════════════════════════════════════
 
     @Test
-    fun `assessStoreyDrift_fillsDriftsAndLeavesTheVerdictUnearned`() {
+    fun `assessStoreyDrift_fillsDriftsAndKeepsTheChainNote`() {
         val engine = ECPSeismic(ct = 0.075, storeys = 5)
         val raw = engine.calculateBaseShear(
             totalWeight = 5000.0, seismicZone = SeismicZone.ZONE_3, soilType = SoilType.C,
             importanceFactor = 1.0, responseModificationFactor = 5.0, buildingHeight = 15.0
         )
-        val result = engine.assessStoreyDrift(raw, List(5) { 1000.0 }, List(5) { (it + 1) * 3.0 })
+        val result = engine.assessStoreyDrift(
+            raw, List(5) { 1000.0 }, List(5) { (it + 1) * 3.0 },
+            ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY
+        )
 
         assertEquals(5, result.storeyDrifts.size)
         assertTrue("a drift is now reported", result.maxStoryDrift > 0.0)
-        assertEquals("no limit is applied yet", 0.0, result.allowableDrift, 0.0)
-        assertEquals(0.0, result.driftRatio, 0.0)
-        assertFalse("no limit applied means no pass", result.driftIsSafe)
-        assertFalse("and nothing is assessed", result.driftAssessed)
+        assertTrue("and the limit it is checked against", result.allowableDrift > 0.0)
+        assertTrue(result.driftAssessed)
         assertTrue(
             "the note must name the chain and the shape it rests on",
             result.warningsEn.orEmpty().any { it.contains("8-25") && it.contains("8-7-2-3-3") }
@@ -162,7 +163,10 @@ class ECPStoreyDriftTest {
             totalWeight = 3000.0, seismicZone = SeismicZone.ZONE_3, soilType = SoilType.C,
             importanceFactor = 1.0, responseModificationFactor = 5.0, buildingHeight = 12.0
         )
-        val result = engine.assessStoreyDrift(raw, List(3) { 1000.0 }, listOf(4.0, 7.0, 12.0))
+        val result = engine.assessStoreyDrift(
+            raw, List(3) { 1000.0 }, listOf(4.0, 7.0, 12.0),
+            ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY
+        )
         val rows = result.storeyDrifts
         assertEquals(3, rows.size)
         assertEquals(4.0, rows[0].storeyHeightM, 1e-9)
@@ -172,7 +176,12 @@ class ECPStoreyDriftTest {
         val perMetre = rows.map { it.drMm / it.storeyHeightM }
         assertEquals(perMetre[0], perMetre[1], 1e-9)
         assertEquals(perMetre[0], perMetre[2], 1e-9)
-        assertEquals(rows.maxOf { it.drMm }, result.maxStoryDrift, 1e-9)
+        // maxStoryDrift carries drv = dr nu, the quantity 8-30 to 8-32 limit, not the raw drift - and the limit
+        // beside it comes from the same storey, so the two can be compared. On the linear shape every storey has
+        // the same ratio, so which storey is named is a tie; the pair must still come from one storey.
+        val governing = rows.first { it.drvMm == result.maxStoryDrift }
+        assertEquals(governing.limitMm!!, result.allowableDrift, 1e-12)
+        assertTrue(rows.all { it.drvMm == it.drMm * it.nu!! })
     }
 
     @Test
@@ -207,8 +216,8 @@ class ECPStoreyDriftTest {
         assertEquals(600.0, withTheta.rows[0].weightAboveKn, 1e-9)
         assertEquals(300.0, withTheta.rows[2].weightAboveKn, 1e-9)
         // dr is 10/3 mm per storey of 3 m, so theta = Ptot dr / (Vtot h) with h = 3000 mm.
-        assertEquals(600.0 * (10.0 / 3.0) / (600.0 * 3000.0), withTheta.rows[0].theta, 1e-12)
-        assertEquals(300.0 * (10.0 / 3.0) / (300.0 * 3000.0), withTheta.rows[2].theta, 1e-12)
+        assertEquals(600.0 * (10.0 / 3.0) / (600.0 * 3000.0), withTheta.rows[0].theta!!, 1e-12)
+        assertEquals(300.0 * (10.0 / 3.0) / (300.0 * 3000.0), withTheta.rows[2].theta!!, 1e-12)
         // The drifts the chain produced are untouched by the stability pass.
         assertEquals(chain.rows.map { it.drMm }, withTheta.rows.map { it.drMm })
     }
@@ -240,7 +249,7 @@ class ECPStoreyDriftTest {
         // 0.10 to 0.20 band where the code permits the 1/(1-theta) approximation.
         val chain = ECPStoreyDrift.chain(4.0, 4.0, 1000.0, levels(3.0))!!
         val withTheta = ECPStoreyDrift.stability(chain, listOf(10000.0), listOf(100.0))!!
-        assertEquals(0.1333, withTheta.rows[0].theta, 1e-3)
+        assertEquals(0.1333, withTheta.rows[0].theta!!, 1e-3)
         val (ar, en) = ECPStoreyDrift.thetaNote(withTheta)
         assertTrue(ar.contains("1/(1-θ)"))
         assertTrue(en.contains("1/(1-theta) = 1.154"))
@@ -255,7 +264,7 @@ class ECPStoreyDriftTest {
             importanceFactor = 1.0, responseModificationFactor = 5.0, buildingHeight = 15.0
         )
         val result = engine.assessStoreyDrift(raw, List(5) { 1000.0 }, List(5) { (it + 1) * 3.0 })
-        assertTrue("theta is filled on every storey", result.storeyDrifts.all { it.theta > 0.0 })
+        assertTrue("theta is filled on every storey", result.storeyDrifts.all { (it.theta ?: 0.0) > 0.0 })
         assertTrue("Vtot is the distribution's own storey shear",
             result.storeyDrifts.all { it.shearKn > 0.0 })
         // The bottom storey carries the whole weight and the whole base shear.
@@ -264,6 +273,157 @@ class ECPStoreyDriftTest {
         assertTrue(
             "the note must name the equation and the case it falls in",
             result.warningsEn.orEmpty().any { it.contains("Eq. 8-29") && it.contains("theta") }
+        )
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // 5. The three limits of 8-8-3-2 and nu of Table 8-10
+    // ═══════════════════════════════════════════════════════════════
+
+    @Test
+    fun `nu_comesFromTable8_10ByImportanceGroup`() {
+        assertEquals(0.4, ECPStoreyDrift.nu(1.40) ?: 0.0, 1e-9)  // group I
+        assertEquals(0.4, ECPStoreyDrift.nu(1.20) ?: 0.0, 1e-9)  // group II
+        assertEquals(0.5, ECPStoreyDrift.nu(1.00) ?: 0.0, 1e-9)  // group III
+        assertEquals(0.5, ECPStoreyDrift.nu(0.80) ?: 0.0, 1e-9)  // group IV
+        assertNull("a value that is not one of Table 8-9's four has no group to read nu from",
+            ECPStoreyDrift.nu(1.25))
+        assertNull(ECPStoreyDrift.nu(Double.NaN))
+    }
+
+    @Test
+    fun `applyLimit_usesTheCaseEachCategorySelects`() {
+        val chain = ECPStoreyDrift.chain(10.0, 10.0, 100.0, levels(3.0))!!
+        val brittle = ECPStoreyDrift.applyLimit(chain, ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY, 0.5)!!
+        val ductile = ECPStoreyDrift.applyLimit(chain, ECPStoreyDrift.NonStructuralElements.DUCTILE, 0.5)!!
+        val free = ECPStoreyDrift.applyLimit(chain, ECPStoreyDrift.NonStructuralElements.NON_INTERFERING, 0.5)!!
+        assertEquals(0.0050 * 3000.0, brittle.rows[0].limitMm!!, 1e-9)
+        assertEquals(0.0075 * 3000.0, ductile.rows[0].limitMm!!, 1e-9)
+        assertEquals(0.0100 * 3000.0, free.rows[0].limitMm!!, 1e-9)
+        // drv is dr times nu, and the ratio is against the case's own limit.
+        assertEquals(5.0, brittle.rows[0].drvMm!!, 1e-9)
+        assertEquals(5.0 / 15.0, brittle.rows[0].ratio!!, 1e-12)
+        assertEquals(5.0 / 22.5, ductile.rows[0].ratio!!, 1e-12)
+    }
+
+    @Test
+    fun `applyLimit_givesEveryStoreyTheSameRatioOnALinearShape`() {
+        // dr is proportional to the storey height on the linear shape, so dr/h - and with one category the ratio
+        // against the limit - is the same at every storey. That is why the check reduces to one number here.
+        val uneven = ECPStoreyDrift.chain(10.0, 10.0, 100.0, levels(2.0, 6.0))!!
+        val limited = ECPStoreyDrift.applyLimit(uneven, ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY, 0.5)!!
+        assertEquals(limited.rows[0].ratio!!, limited.rows[1].ratio!!, 1e-12)
+        assertEquals(limited.rows[0].ratio!!, ECPStoreyDrift.governingRatio(limited)?.ratio ?: 0.0, 1e-12)
+        assertNull("no nu means no limit", ECPStoreyDrift.applyLimit(uneven, ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY, 0.0))
+    }
+
+    @Test
+    fun `assessStoreyDrift_appliesTheLimitAndEarnsTheVerdict`() {
+        val engine = ECPSeismic(ct = 0.075, storeys = 5)
+        val raw = engine.calculateBaseShear(
+            totalWeight = 5000.0, seismicZone = SeismicZone.ZONE_3, soilType = SoilType.C,
+            importanceFactor = 1.0, responseModificationFactor = 5.0, buildingHeight = 15.0
+        )
+        val result = engine.assessStoreyDrift(
+            raw, List(5) { 1000.0 }, List(5) { (it + 1) * 3.0 },
+            ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY
+        )
+        assertTrue("a drift and a limit are both present now", result.driftAssessed)
+        assertEquals("nu = 0.5 for importance group III", 0.5, result.storeyDrifts[0].nu!!, 1e-9)
+        assertEquals(0.0050 * 3000.0, result.allowableDrift, 1e-9)
+        assertEquals(result.storeyDrifts.maxOf { it.drvMm!! }, result.maxStoryDrift, 1e-9)
+        assertEquals(result.maxStoryDrift / 3000.0, result.driftRatio, 1e-12)
+        assertTrue("this building is inside 0.0050h", result.driftIsSafe)
+        assertTrue(
+            "the note must name all three equations and say the H/500 was never a limit here",
+            result.warningsEn.orEmpty().any {
+                it.contains("8-30") && it.contains("8-31") && it.contains("8-32") && it.contains("H/500")
+            }
+        )
+        assertFalse("a stated category is not reported as an assumption",
+            result.warningsEn.orEmpty().any { it.contains("is not stated") })
+    }
+
+    @Test
+    fun `assessStoreyDrift_statedCategoryUsesItsOwnLimit`() {
+        val engine = ECPSeismic(ct = 0.075, storeys = 5)
+        val raw = engine.calculateBaseShear(
+            totalWeight = 5000.0, seismicZone = SeismicZone.ZONE_3, soilType = SoilType.C,
+            importanceFactor = 1.0, responseModificationFactor = 5.0, buildingHeight = 15.0
+        )
+        val result = engine.assessStoreyDrift(
+            raw, List(5) { 1000.0 }, List(5) { (it + 1) * 3.0 },
+            ECPStoreyDrift.NonStructuralElements.DUCTILE
+        )
+        assertEquals(0.0075 * 3000.0, result.allowableDrift, 1e-9)
+        assertFalse("a stated category is not reported as an assumption",
+            result.warningsEn.orEmpty().any { it.contains("strictest of the three") })
+    }
+
+    @Test
+    fun `assessStoreyDrift_driftOverTheLimit_isNotSafe`() {
+        // A synthetic result whose roof displacement is far past the storey height: the check must be able to fail.
+        val base = com.civileg.app.domain.calculations.base.SeismicBaseShearResult(
+            baseShear = 100.0,
+            zoneFactor = 0.15,
+            soilFactor = 1.5,
+            importanceFactor = 1.0,
+            responseModification = 4.25,
+            calculationFormula = "synthetic",
+            codeReference = "synthetic",
+            fundamentalPeriod = 0.5,
+            roofDisplacement = 1000.0,
+            roofElasticDisplacementMm = 20000.0,
+            designRoofDisplacementMm = 7000.0
+        )
+        val engine = ECPSeismic(ct = 0.075, storeys = 1)
+        val result = engine.assessStoreyDrift(
+            base, listOf(100.0), listOf(3.0),
+            ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY
+        )
+        assertTrue("a drift of 7000 mm over a 3 m storey is outside 0.0050h", result.maxStoryDrift > result.allowableDrift)
+        assertFalse(result.driftIsSafe)
+        assertTrue(result.storeyDrifts[0].ratio!! > 1.0)
+    }
+
+    @Test
+    fun `assessStoreyDrift_unknownImportanceFactor_appliesNoLimitAndSaysWhy`() {
+        val engine = ECPSeismic(ct = 0.075, storeys = 5)
+        val raw = engine.calculateBaseShear(
+            totalWeight = 5000.0, seismicZone = SeismicZone.ZONE_3, soilType = SoilType.C,
+            importanceFactor = 1.1, responseModificationFactor = 5.0, buildingHeight = 15.0
+        )
+        val result = engine.assessStoreyDrift(raw, List(5) { 1000.0 }, List(5) { (it + 1) * 3.0 })
+        assertEquals("no nu, no limit", 0.0, result.allowableDrift, 0.0)
+        assertFalse("and no pass either", result.driftIsSafe)
+        assertFalse(result.driftAssessed)
+        assertTrue(
+            "the reason must name the table the group is read from",
+            result.warningsEn.orEmpty().any { it.contains("Table 8-9's four values") && it.contains("Table 8-10") }
+        )
+    }
+
+    @Test
+    fun `assessStoreyDrift_categoryUnstated_appliesNoLimitAndNamesTheThree`() {
+        val engine = ECPSeismic(ct = 0.075, storeys = 5)
+        val raw = engine.calculateBaseShear(
+            totalWeight = 5000.0, seismicZone = SeismicZone.ZONE_3, soilType = SoilType.C,
+            importanceFactor = 1.0, responseModificationFactor = 5.0, buildingHeight = 15.0
+        )
+        val result = engine.assessStoreyDrift(raw, List(5) { 1000.0 }, List(5) { (it + 1) * 3.0 })
+        assertEquals("no category, no limit", 0.0, result.allowableDrift, 0.0)
+        assertEquals(0.0, result.maxStoryDrift, 0.0)
+        assertFalse("and no verdict on a case nobody chose", result.driftIsSafe)
+        assertFalse(result.driftAssessed)
+        // The rows still carry the drift, but nothing that reads like a computed limit.
+        assertTrue("the drift itself is still there", result.storeyDrifts.all { it.drMm > 0.0 })
+        assertTrue("and no row pretends to have a limit", result.storeyDrifts.all { it.ratio == null && it.limitMm == null })
+        assertTrue(
+            "the note must print all three limits and say the case is the engineer's to state",
+            result.warningsEn.orEmpty().any {
+                it.contains("is not stated") && it.contains("8-30") && it.contains("8-31") &&
+                    it.contains("8-32") && it.contains("Stating the category")
+            }
         )
     }
 }

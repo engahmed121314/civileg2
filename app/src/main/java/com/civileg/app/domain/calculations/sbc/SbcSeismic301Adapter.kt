@@ -20,8 +20,9 @@ object SbcSeismic301Adapter {
         warnings = r.warnings, warningsEn = r.warningsEn,
         governingWarnings = r.governingWarnings, governingWarningsEn = r.governingWarningsEn,
         fundamentalPeriod = r.t,
-        // Drift needs elastic analysis deflections (12.8.6): reported NOT ASSESSED, so no value and no pass flag is invented here.
-        roofDisplacement = 0.0, maxStoryDrift = 0.0, allowableDrift = 0.0, driftRatio = 0.0, driftIsSafe = true
+        // Drift needs elastic analysis deflections (12.8.6): reported NOT ASSESSED, so no value and no pass flag is
+        // invented here - driftIsSafe is false, the same "no verdict" value the data class defaults to.
+        roofDisplacement = 0.0, maxStoryDrift = 0.0, allowableDrift = 0.0, driftRatio = 0.0, driftIsSafe = false
     )
 
     fun floorForces(input: SbcElfInput, r: SbcElfResult): List<SeismicForceDistribution> {

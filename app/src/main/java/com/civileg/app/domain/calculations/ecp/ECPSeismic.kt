@@ -20,7 +20,9 @@ import kotlin.math.*
  *    2026-12-10): الكود نفسه
  *  - معامل التصحيح λ = 0.85 عند T1 ≤ 2TC وعدد الأدوار > 2 وإلا 1.00 (ECP 201 Eq. 8-16 وشرط λ)
  *  - توزيع القوى Fi = Fb × wiHi / ΣwiHi: المذكرة
- *  - حد الإزاحة الكلية المسموح H/500 إلى H/600 (اشتراطات الاستعمالية): المذكرة
+ *  - الإزاحة النسبية بين الأدوار وحدودها: drv = dr·ν ≤ 0.0050h / 0.0075h / 0.01h حسب فئة العناصر غير
+ *    الإنشائية (بند 8-8-3-2، المعادلات 8-30 و8-31 و8-32، وν من الجدول 8-10، قُرئت 2026-12-10): الكود
+ *    نفسه. ولا يوجد في الكود حد كلي H/500؛ كان ذلك من المذكرة ولا تطبقه هذه الصفحة
  *  - المثال المحلول (أسوان، 8 أدوار، Fb = 960.85 kN): المذكرة — متجه اختبار ذهبي
  *
  * ملاحظات النطاق:
@@ -31,7 +33,8 @@ import kotlin.math.*
  *    مقررة للمنشآت حتى ارتفاع 60.0 م، وما فوق ذلك يُذكر في النتيجة ولا تُخترع فترة بديلة.
  *  - الإزاحة المقدرة هي إزاحة القمة من الطيف التصميمي بنموذج المذبذب المكافئ (تقدير إرشادي فقط، وليس تحققاً من الانحراف الطابقي لإطار متعدد الأدوار) (نفس نموذج
  *    الطريقة الاستاتيكية المكافئة): Δ = Sd(T1) × g × (T1/2π)². لا يوجد ضرب إضافي في R لأن
- *    الطيف التصميمي Sd يتضمن الاختزال بـ R أصلاً. الحد هو H/500 (الطرف المحافظ من H/500→H/600).
+ *    الطيف التصميمي Sd يتضمن الاختزال بـ R أصلاً. ومنها تُشتق الإزاحة التصميمية ds = 0.7 R dc (بند 8-7-4،
+ *    معادلة 8-25) بحد أعلى هو الإزاحة من الطيف المرن (بند 8-4-2-2).
  */
 class ECPSeismic(
     /**
@@ -106,7 +109,6 @@ class ECPSeismic(
             SoilType.E to SoilParameters(1.4, 0.15, 0.50, 2.0)
         )
 
-        /** حد الإزاحة الكلية المسموح = H/500 (الطرف المحافظ من H/500→H/600) — المذكرة */
     }
 
     /**
@@ -270,11 +272,17 @@ class ECPSeismic(
      *
      * يفصلها عن [calculateBaseShear] أن الإزاحة النسبية تحتاج مناسيب الأدوار، والقص القاعدي لا يحتاجها. ولذلك
      * تُعاد النتيجة منسوخةً مع الإزاحات مملوءة، بدل أن تُخترع مناسيب من ارتفاع المبنى.
+     *
+     * وتُطبَّق على النتيجة حدود البند 8-8-3-2 (المعادلات 8-30 و8-31 و8-32) على drv = dr·ν، ومعامل حساسية
+     * الإزاحة النسبية θ من البند 8-8-2-2 (معادلة 8-29). وفئة العناصر غير الإنشائية تُمرَّر من الشاشة؛ وإن لم
+     * تُمرَّر فالإزاحة النسبية تُعرض بلا حد وبلا حكم، مع الحدود الثلاثة كأرقام، لأن الحكم على فئة لم يخترها
+     * المهندس حكم على شيء لم يقله.
      */
     fun assessStoreyDrift(
         base: SeismicBaseShearResult,
         floorWeightsKn: List<Double>,
-        levelHeightsM: List<Double>
+        levelHeightsM: List<Double>,
+        nonStructural: ECPStoreyDrift.NonStructuralElements? = null
     ): SeismicBaseShearResult {
         // R في معادلة 8-25 هو قيمة الجدول 8-1 المُدخلة، والنتيجة تحمل R بعد تخفيض 85% عند عدم إثبات المطاوعة
         val tableR = if (meetsLimitedDuctilityDetailing) base.responseModification else base.responseModification / 0.85
@@ -292,13 +300,24 @@ class ECPSeismic(
                 "No drift and no drift verdict is reported here."
             return base.copy(
                 driftIsSafe = false,
-                driftWarnings = listOf(ar),
-                driftWarningsEn = listOf(en),
+                driftWarnings = base.driftWarnings + ar,
+                driftWarningsEn = (base.driftWarningsEn ?: emptyList()) + en,
                 warnings = base.warnings + ar,
                 warningsEn = (base.warningsEn ?: emptyList()) + en
             )
         }
-        val (ar, en) = ECPStoreyDrift.basis(chain, tableR)
+
+        val notesAr = mutableListOf<String>()
+        val notesEn = mutableListOf<String>()
+        val driftAr = mutableListOf<String>()
+        val driftEn = mutableListOf<String>()
+        val governingAr = mutableListOf<String>()
+        val governingEn = mutableListOf<String>()
+
+        val (basisAr, basisEn) = ECPStoreyDrift.basis(chain, tableR)
+        notesAr += basisAr
+        notesEn += basisEn
+
         // Vtot من نفس التوزيع الذي تعرضه الصفحة، ثم معامل θ من معادلة 8-29 (بند 8-8-2-2)
         val shears = distributeSeismicForces(
             baseShear = base.baseShear,
@@ -307,13 +326,6 @@ class ECPSeismic(
             fundamentalPeriod = base.fundamentalPeriod.takeIf { it > 0.0 }
         ).map { it.storyShear }
         val withTheta = ECPStoreyDrift.stability(chain, floorWeightsKn, shears)
-
-        val notesAr = mutableListOf(ar)
-        val notesEn = mutableListOf(en)
-        val driftAr = mutableListOf<String>()
-        val driftEn = mutableListOf<String>()
-        val governingAr = mutableListOf<String>()
-        val governingEn = mutableListOf<String>()
         if (withTheta == null) {
             notesAr += "لم يُحسب معامل حساسية الإزاحة النسبية θ (بند 8-8-2-2): أوزان الأدوار أو قصها الممررة لا تصلح " +
                 "لتكوين Ptot وVtot، فلا θ ولا حكم على التأثيرات الثانوية هنا."
@@ -323,38 +335,94 @@ class ECPSeismic(
             val (thetaAr, thetaEn) = ECPStoreyDrift.thetaNote(withTheta)
             notesAr += thetaAr
             notesEn += thetaEn
-            val governing = ECPStoreyDrift.governingTheta(withTheta)
-            if (governing != null) {
-                when (ECPStoreyDrift.band(governing.theta)) {
+            val thetaRow = ECPStoreyDrift.governingTheta(withTheta)
+            val thetaValue = thetaRow?.theta
+            if (thetaRow != null && thetaValue != null) {
+                when (ECPStoreyDrift.band(thetaValue)) {
                     ECPStoreyDrift.ThetaBand.PDELTA_ANALYSIS, ECPStoreyDrift.ThetaBand.NOT_PERMITTED -> {
                         driftAr += thetaAr
                         driftEn += thetaEn
                     }
                     else -> Unit
                 }
-                if (ECPStoreyDrift.band(governing.theta) == ECPStoreyDrift.ThetaBand.NOT_PERMITTED) {
+                if (ECPStoreyDrift.band(thetaValue) == ECPStoreyDrift.ThetaBand.NOT_PERMITTED) {
                     governingAr += String.format(
                         java.util.Locale.US,
                         "معامل حساسية الإزاحة النسبية θ = %.3f في الدور %d يزيد على 0.30، وهو غير مسموح بالبند " +
                             "8-8-2-2 فقرة 5، فالنظام لا يجتاز شرط الاستقرار الجانبي بهذا الحساب",
-                        governing.theta, governing.storey
+                        thetaValue, thetaRow.storey
                     )
                     governingEn += String.format(
                         java.util.Locale.US,
                         "The P-Delta sensitivity coefficient theta = %.3f at storey %d is above the 0.30 that " +
                             "8-8-2-2 item 5 does not permit, so the system does not pass the lateral-stability " +
                             "condition on this calculation",
-                        governing.theta, governing.storey
+                        thetaValue, thetaRow.storey
                     )
                 }
             }
         }
+
+        // حد البند 8-8-3-2 على drv = dr·ν. ولا حد ولا حكم إن لم تُذكر الفئة أو تعذّر قراءة ν: الحكم على فئة لم
+        // يخترها المهندس حكم على شيء لم يقله، حتى لو كانت أشد الفئات.
+        val nuValue = ECPStoreyDrift.nu(base.importanceFactor)
+        val limited = if (nonStructural != null && nuValue != null)
+            ECPStoreyDrift.applyLimit(withTheta ?: chain, nonStructural, nuValue) else null
+        var driftIsSafe = false
+        var maxDriftMm = 0.0
+        var allowableMm = 0.0
+        var driftRatioValue = 0.0
+        if (nuValue == null) {
+            val ar = String.format(
+                java.util.Locale.US,
+                "لم يُطبَّق حد الإزاحة النسبية (بند 8-8-3-2): معامل الأهمية γI = %.2f ليس أحد قيم الجدول 8-9 " +
+                    "الأربع (1.40 و1.20 و1.00 و0.80)، فلا تُقرأ مجموعة الأهمية ولا معامل التخفيض ν من الجدول 8-10، " +
+                    "ولا يُخترع ν من خارج الجدول. فالإزاحة النسبية معروضة بلا حد وبلا حكم.",
+                base.importanceFactor
+            )
+            val en = String.format(
+                java.util.Locale.US,
+                "No interstorey drift limit is applied (8-8-3-2): the importance factor gamma_I = %.2f is not one of " +
+                    "Table 8-9's four values (1.40, 1.20, 1.00, 0.80), so the importance group and the displacement " +
+                    "reduction factor nu of Table 8-10 cannot be read, and no nu is invented from outside the table. " +
+                    "The drift is reported with no limit and no verdict.",
+                base.importanceFactor
+            )
+            notesAr += ar
+            notesEn += en
+            driftAr += ar
+            driftEn += en
+        } else if (nonStructural == null) {
+            val (unstatedAr, unstatedEn) = ECPStoreyDrift.categoryUnstatedNote(withTheta ?: chain)
+            notesAr += unstatedAr
+            notesEn += unstatedEn
+            driftAr += unstatedAr
+            driftEn += unstatedEn
+        } else if (limited != null) {
+            val (limitAr, limitEn) = ECPStoreyDrift.limitNote(
+                limited, nonStructural, nuValue, base.importanceFactor
+            )
+            notesAr += limitAr
+            notesEn += limitEn
+            val governing = ECPStoreyDrift.governingRatio(limited)
+            if (governing != null) {
+                val drv = governing.drvMm ?: 0.0
+                val limit = governing.limitMm ?: 0.0
+                maxDriftMm = drv
+                allowableMm = limit
+                driftRatioValue = if (governing.storeyHeightM > 0.0) drv / (governing.storeyHeightM * 1000.0) else 0.0
+                // An empty list would make all{} true: a pass over nothing is not a pass.
+                driftIsSafe = limited.rows.isNotEmpty() &&
+                    limited.rows.all { (it.ratio ?: Double.POSITIVE_INFINITY) <= 1.0 }
+            }
+        }
+
         return base.copy(
-            storeyDrifts = withTheta?.rows ?: chain.rows,
-            maxStoryDrift = chain.maxDrMm,
-            allowableDrift = 0.0,
-            driftRatio = 0.0,
-            driftIsSafe = false,
+            storeyDrifts = limited?.rows ?: withTheta?.rows ?: chain.rows,
+            maxStoryDrift = maxDriftMm,
+            allowableDrift = allowableMm,
+            driftRatio = driftRatioValue,
+            driftIsSafe = driftIsSafe,
             warnings = base.warnings + notesAr,
             warningsEn = (base.warningsEn ?: emptyList()) + notesEn,
             driftWarnings = base.driftWarnings + driftAr,
