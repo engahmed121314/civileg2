@@ -897,6 +897,7 @@
     <string name="sw_flexural_design">Flexural Design</string>
     <string name="sw_shear_design">Shear Design</string>
     <string name="sw_boundary_element">Boundary Elements</string>
+    <string name="sw_ties_spacing_s0">Ties spacing s0 (upper bound - tie dia not clause-defined)</string>
     <string name="sw_stability">Stability</string>
     <string name="sw_h_t_ratio">H/t Ratio</string>
     <string name="sw_limit">Limit</string>

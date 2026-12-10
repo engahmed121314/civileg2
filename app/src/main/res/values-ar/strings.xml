@@ -894,6 +894,7 @@
     <string name="sw_flexural_design">تصميم الانحناء</string>
     <string name="sw_shear_design">تصميم القص</string>
     <string name="sw_boundary_element">العناصر الطرفية (Boundary)</string>
+    <string name="sw_ties_spacing_s0">تباعد الكانات s0 (حد أعلى - قطر الكانة غير محدد في الكود)</string>
     <string name="sw_stability">الاستقرار</string>
     <string name="sw_h_t_ratio">نسبة H/t</string>
     <string name="sw_limit">الحد</string>
