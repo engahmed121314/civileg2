@@ -111,8 +111,9 @@ data class SeismicBaseShearResult(
     val driftWarningsEn: List<String>? = emptyList()
 ) {
     /**
-     * True only when the engine produced a drift estimate. [driftIsSafe] defaults to true, so on its own it
-     * cannot tell "drift passed" from "drift was never computed". The screen uses the same signal.
+     * True only when the engine computed a drift and had a limit to compare it with. [driftIsSafe] defaults to
+     * false, the "no verdict" value, so on its own it cannot tell "drift passed" from "drift was never computed".
+     * The screen uses the same signal.
      */
     val driftAssessed: Boolean get() = maxStoryDrift > 0.0 && allowableDrift > 0.0
 }
