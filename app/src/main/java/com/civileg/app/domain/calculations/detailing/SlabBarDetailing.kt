@@ -14,11 +14,11 @@ import kotlin.math.sqrt
  *  3. how much extra steel a field crank adds to the cut length,
  *  4. what the mark weighs.
  *
- * Sources, read from printed pages of the ECP 203-2025 scan supplied with the project:
+ * Sources, read from the ECP 203-2025 print supplied with the project:
  *  - Development length lb: Eq. [4-66] with fbu = 0.30*sqrt(fcu/gamma_c) from Eq. [4-67], minimum
- *    max(40 phi, 300 mm) for deformed bars (clause c), printed page 4-51. Table 4-9 (printed 4-53)
+ *    max(40 phi, 300 mm) for deformed bars (clause c). Table 4-9
  *    tabulates the same lb as a multiple of phi (50 phi at fcu = 30, fy = 400/420, deformed) and
- *    clause h on 4-51 permits taking lb from that table with the eta values; this helper uses the
+ *    clause h permits taking lb from that table with the eta values; this helper uses the
  *    equation value, which is what the rest of the app uses, and states the table value beside it.
  *  - Lap: 4-2-5-4-1. lb when the splices are staggered, the provided area
  *    is at least twice the required and not more than 50% of the bars are spliced at a section;
@@ -316,8 +316,8 @@ object SlabBarDetailing {
 
     /**
      * One line naming the clause and equations the lengths come from, for the note under a schedule.
-     * User-visible strings cite clause and equation numbers only; the printed page numbers this was read
-     * from stay in the class comment above (printed 4-51 for lb, 4-53 for Table 4-9, 4-57/4-58 for the lap).
+     * User-visible strings cite clause and equation numbers only, and so does this file: the printed pages
+     * each number was read from are recorded in the commit that added it, not in the source.
      */
     fun citationNote(ctx: CodeContext): String = when (ctx.code) {
         Code.ECP ->
