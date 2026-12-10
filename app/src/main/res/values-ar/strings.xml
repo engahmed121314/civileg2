@@ -873,6 +873,15 @@
     <string name="sw_wall_type">نوع الحائط</string>
     <string name="sw_wall_shape">شكل الحائط</string>
     <string name="sw_geometry_section">الأبعاد الهندسية</string>
+    <string name="sw_geometry_advanced_desc">اعرض مدخلات الأبعاد الاختيارية</string>
+    <string name="sw_geometry_proof_desc">كيف حُسبت هذه الأرقام</string>
+    <string name="sw_geometry_caveat_no_hu">قاعدة السمك (hu/bw ≤ 10) لم تُقيَّم: hu غير مُدخل</string>
+    <string name="sw_geometry_caveat_no_end_steel">الانحناء لم يُقيَّم: حديد الأطراف غير مُدخل</string>
+    <string name="sw_geometry_caveat_both">الانحناء (حديد الأطراف) والسمك (hu) لم يُقيَّما</string>
+    <string name="sw_geometry_proof_thickness" formatted="false">hu/bw = %1$s / %2$s = %3$s، والحد 10 ‎(ECP 6-8-3-2)‎</string>
+    <string name="sw_geometry_proof_qu" formatted="false">qu = 1.25 × %1$s × 1000 / (%2$s × %3$s) = %4$s N/mm² ‎(Eq 6-65)‎</string>
+    <string name="sw_geometry_proof_no_hu">hu غير مُدخل: قاعدة hu/bw لم تُشغَّل</string>
+    <string name="sw_geometry_proof_no_d">d غير مُدخل: إجهاد القص لم يُحسب</string>
     <string name="sw_length">الطول Lw (مم)</string>
     <string name="sw_thickness">السمك tw (مم)</string>
     <string name="sw_story_height">ارتفاع الدور (م)</string>

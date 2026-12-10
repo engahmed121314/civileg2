@@ -876,6 +876,15 @@
     <string name="sw_wall_type">Wall Type</string>
     <string name="sw_wall_shape">Wall Shape</string>
     <string name="sw_geometry_section">Geometry</string>
+    <string name="sw_geometry_advanced_desc">Show the optional geometry inputs</string>
+    <string name="sw_geometry_proof_desc">How these numbers were computed</string>
+    <string name="sw_geometry_caveat_no_hu">Thickness rule (hu/bw ≤ 10) not assessed: hu not entered</string>
+    <string name="sw_geometry_caveat_no_end_steel">Flexure not assessed: the end steel is not entered</string>
+    <string name="sw_geometry_caveat_both">Flexure (end steel) and thickness (hu) not assessed</string>
+    <string name="sw_geometry_proof_thickness" formatted="false">hu/bw = %1$s / %2$s = %3$s, limit 10 (ECP 6-8-3-2)</string>
+    <string name="sw_geometry_proof_qu" formatted="false">qu = 1.25 × %1$s × 1000 / (%2$s × %3$s) = %4$s N/mm² (Eq 6-65)</string>
+    <string name="sw_geometry_proof_no_hu">hu not entered: the hu/bw rule did not run</string>
+    <string name="sw_geometry_proof_no_d">d not entered: the shear stress did not run</string>
     <string name="sw_length">Wall Length (mm)</string>
     <string name="sw_thickness">Wall Thk (mm)</string>
     <string name="sw_story_height">Story Height (m)</string>

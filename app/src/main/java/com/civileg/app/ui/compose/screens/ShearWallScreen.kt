@@ -24,10 +24,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
@@ -42,6 +44,9 @@ import com.civileg.app.ui.compose.components.DesignResultRow
 import com.civileg.app.ui.compose.components.DesignSectionHeader
 import com.civileg.app.ui.compose.components.DesignStatusBanner
 import com.civileg.app.ui.compose.components.UtilizationGauge
+import com.civileg.app.ui.compose.validation.AdvancedPanel
+import com.civileg.app.ui.compose.validation.InputBlockHeader
+import com.civileg.app.ui.compose.validation.ProofPanel
 import com.civileg.app.ui.components.drawings.ProfessionalShearWallDrawing
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
@@ -67,6 +72,10 @@ fun ShearWallScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    // Two states per block that has them: the arrow's and the mark's. Closed by default, so the
+    // mandatory run is what the engineer reads first.
+    var geometryAdvanced by remember { mutableStateOf(false) }
+    var geometryProof by remember { mutableStateOf(false) }
 
     val pdfCaptureLayer = ComposeDrawingCaptureUtil.rememberDrawingCaptureLayer()
     val scope = rememberCoroutineScope()
@@ -179,7 +188,37 @@ fun ShearWallScreen(
             }
 
             // ── Geometry ────────────────────────────────────────────
-            item { DesignSectionHeader(stringResource(R.string.sw_geometry_section), Icons.Default.SquareFoot) }
+            // One header for the block: the mark opens the substitution behind the numbers this block
+            // drives, the arrow opens the two fields that stop a check rather than start one. The caveat
+            // is present only when the thickness rule did not run, because that is the case where a
+            // reading of the results is wrong rather than incomplete on one row.
+            item {
+                val huValue = uiState.clearHeight.trim().toDoubleOrNull()
+                val thicknessRuleApplies = uiState.wallType != WallType.ORDINARY &&
+                    (uiState.flangeThickness.trim().toDoubleOrNull() ?: 0.0) <= 0.0
+                val thicknessNotRun = thicknessRuleApplies && (huValue == null || huValue <= 0.0)
+                // The end steel is asked of a ductile ECP wall, and without all three values the flexure
+                // is not calculated: that changes what the results mean, so it is a caveat and not a note.
+                val endSteelAsked = uiState.wallType != WallType.ORDINARY && uiState.designCode == "ECP"
+                val endSteelNotRun = endSteelAsked && listOf(
+                    uiState.endBarCount, uiState.endBarDiameter, uiState.endZoneLength
+                ).any { it.isBlank() }
+                InputBlockHeader(
+                    title = stringResource(R.string.sw_geometry_section),
+                    advancedExpanded = geometryAdvanced,
+                    onAdvancedToggle = { geometryAdvanced = !geometryAdvanced },
+                    advancedContentDescription = stringResource(R.string.sw_geometry_advanced_desc),
+                    proofExpanded = geometryProof,
+                    onProofToggle = { geometryProof = !geometryProof },
+                    proofContentDescription = stringResource(R.string.sw_geometry_proof_desc),
+                    caveat = when {
+                        endSteelNotRun && thicknessNotRun -> stringResource(R.string.sw_geometry_caveat_both)
+                        endSteelNotRun -> stringResource(R.string.sw_geometry_caveat_no_end_steel)
+                        thicknessNotRun -> stringResource(R.string.sw_geometry_caveat_no_hu)
+                        else -> null
+                    }
+                )
+            }
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -221,15 +260,11 @@ fun ShearWallScreen(
                 }
             }
 
-            // The two fields that stop a check rather than start one, out of the mandatory run. Blank
-            // means the check behind them is not assessed, which the engine reports as its own row and
-            // reason: hu stops the bw >= hu/10 rule, d stops the shear design.
+            // The two fields that stop a check rather than start one, under the arrow of the block that
+            // owns them. Blank means the check behind them is not assessed, which the engine reports as
+            // its own row and reason: hu stops the hu/bw rule, d stops the shear design.
             item {
-                CollapsibleCard(
-                    title = stringResource(R.string.optional_inputs_title),
-                    subtitle = stringResource(R.string.optional_inputs_hint),
-                    initiallyExpanded = false
-                ) {
+                AdvancedPanel(geometryAdvanced) {
                     // hu has no range to state. The engine accepts anything greater than zero, and the
                     // 10 x bw limit is the thickness check's own limit, printed on that check's row with
                     // the ratio it produced. Refusing hu above it here would stop a user entering the
@@ -262,24 +297,74 @@ fun ShearWallScreen(
                                     else "Effective depth d for qu = Q/(bw d) (Eq 4-24)")
                         }
                     }
+                    // The end steel belongs to the same optional group as hu and d: three values entered
+                    // together or not at all, and without them the flexure of a ductile wall is not
+                    // calculated. It was a block of its own, which made a third group on the page.
+                    if (uiState.wallType != WallType.ORDINARY && uiState.designCode == "ECP") {
+                        DesignInputField(uiState.endBarCount, "End bars per end - optional",
+                            { viewModel.updateEndZone(count = it) }, Modifier.fillMaxWidth(), isError = uiState.endZoneError)
+                        DesignInputField(uiState.endBarDiameter, "End bar dia (mm) - optional",
+                            { viewModel.updateEndZone(diameter = it) }, Modifier.fillMaxWidth(), isError = uiState.endZoneError)
+                        DesignInputField(uiState.endZoneLength, "End zone length (mm) - optional",
+                            { viewModel.updateEndZone(length = it) }, Modifier.fillMaxWidth(),
+                            isError = uiState.endZoneError,
+                            supportingText = if (uiState.endZoneError) "Enter all three, or leave blank"
+                                else "Concentrated end steel (6-8-3-3-3). Without these three the flexure of a ductile wall is not calculated")
+                    }
                 }
             }
 
-            if (uiState.wallType != WallType.ORDINARY && uiState.designCode == "ECP") {
-                item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        DesignInputField(uiState.endBarCount, "End bars per end - optional",
-                            { viewModel.updateEndZone(count = it) }, Modifier.weight(1f), isError = uiState.endZoneError)
-                        DesignInputField(uiState.endBarDiameter, "End bar dia (mm) - optional",
-                            { viewModel.updateEndZone(diameter = it) }, Modifier.weight(1f), isError = uiState.endZoneError)
+            // The proof for this block: the rules its own inputs drive, with the values substituted. It is
+            // the only place on this block where a sentence may appear, and the sentence is the clause the
+            // number is compared against. Numerals read left to right on the Arabic screen.
+            item {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    ProofPanel(geometryProof) {
+                        val bwValue = uiState.wallThickness.trim().toDoubleOrNull()
+                        val huValue = uiState.clearHeight.trim().toDoubleOrNull()
+                        if (bwValue != null && bwValue > 0.0 && huValue != null && huValue > 0.0) {
+                            AppText(
+                                stringResource(
+                                    R.string.sw_geometry_proof_thickness,
+                                    "%.0f".format(huValue),
+                                    "%.0f".format(bwValue),
+                                    "%.1f".format(huValue / bwValue)
+                                ),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        } else {
+                            AppText(
+                                stringResource(R.string.sw_geometry_proof_no_hu),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        // The shear stress is asked of a ductile wall only; the ordinary wall has no d field
+                        // on this page, so the line is absent rather than reporting a field that is not there.
+                        if (uiState.wallType != WallType.ORDINARY) {
+                            val dValue = uiState.shearDepth.trim().toDoubleOrNull()
+                            val qValue = uiState.shearForce.trim().toDoubleOrNull()
+                            if (bwValue != null && bwValue > 0.0 && dValue != null && dValue > 0.0 && qValue != null) {
+                                val qu = 1.25 * qValue * 1000.0 / (bwValue * dValue)
+                                AppText(
+                                    stringResource(
+                                        R.string.sw_geometry_proof_qu,
+                                        "%.0f".format(qValue),
+                                        "%.0f".format(bwValue),
+                                        "%.0f".format(dValue),
+                                        "%.3f".format(qu)
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            } else {
+                                AppText(
+                                    stringResource(R.string.sw_geometry_proof_no_d),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
-                }
-                item {
-                    DesignInputField(uiState.endZoneLength, "End zone length (mm) - optional",
-                        { viewModel.updateEndZone(length = it) }, Modifier.fillMaxWidth(),
-                        isError = uiState.endZoneError,
-                        supportingText = if (uiState.endZoneError) "Enter all three, or leave all blank"
-                            else "Concentrated end steel (6-8-3-3-3). Without these three the flexure of a ductile wall is not calculated")
                 }
             }
 
