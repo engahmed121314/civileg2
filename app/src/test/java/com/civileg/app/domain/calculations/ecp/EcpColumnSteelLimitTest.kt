@@ -11,9 +11,9 @@ import org.junit.Test
  * middle column, 5 per cent for an edge column and 6 per cent for a corner column, and not more than 8 per cent at a
  * lap splice. The four numbers are read off the page, not copied from another engine.
  *
- * The second test is the wiring, and it is the one that can fail: both ECP column engines take the limit from the
- * position they were given, and a caller that gave none gets the strictest of the three rather than a claim of
- * "interior". If either engine went back to the middle-column figure, its corner assertion fails here.
+ * The second test is the wiring: both ECP column engines take the limit from the position they were given, and a
+ * caller that gave none gets the strictest of the three rather than a claim of "interior". If either engine went back
+ * to the middle-column figure, its corner assertion fails here.
  */
 class EcpColumnSteelLimitTest {
 
@@ -42,15 +42,25 @@ class EcpColumnSteelLimitTest {
     /**
      * The load case that makes the limit visible: 300 x 300, fcu 30, fy 400, Pu 2000 kN, M 40 kN.m.
      *
-     * At 4 per cent the section's interaction diagram tops out at 1872 kN of axial capacity (0.35 fcu (Ag - As) +
-     * 0.67 fy As on 3600 mm2), so no trial in the loop reaches the applied 2000 kN and the design is reported at the
-     * 4 per cent cap: 3600 mm2, not a design. At 6 per cent the same loop finds a passing trial at 4500 mm2, which is
-     * a section that carries the load and is a steel the interior limit forbids.
+     * The figures are what the two engines on this tree print for it, measured by running them, not a port:
      *
-     * The assertions are the property, not the arithmetic: the interior design sits exactly at its cap, and the corner
-     * design sits strictly below its own. If either engine went back to the middle-column figure the corner would cap
-     * at 3600 as well and the second pair of assertions fails. Nothing here reads a bar area, so the bar choice cannot
-     * make this pass or fail for its own reasons.
+     *  - interior: 4097.1 mm2. The section cannot be designed within 4 per cent of Ag, so the axial branch carries
+     *    the demand that governs rather than the cap - Eq 4-12-a's 4097 mm2 against the 3600 mm2 the 4.0% limit
+     *    allows - and a warning names both figures and the clause. It is not a design for this load.
+     *  - corner: 4500 mm2, which is 5 per cent of Ag. Steel the interior limit refuses, at a ratio the corner limit
+     *    allows, with no steel-limit warning of its own.
+     *
+     * Each assertion can fail, which is the point of the test:
+     *
+     *  - if either engine went back to the middle-column figure, the corner would carry the same 4097 mm2 demand and
+     *    "designs more steel than the interior limit refuses" fails;
+     *  - if the corner limit collapsed to the interior's, the corner would report the 4.0% warning and "no steel-limit
+     *    warning of its own" fails;
+     *  - if the axial branch clamped the area back to the cap, the 4097 assertion fails.
+     *
+     * Both sections come back unsafe here for a reason that has nothing to do with the limit: no bar diameter from 12
+     * to 25 mm fits the required steel on a 300 x 300 perimeter at 70 mm clear. That is the bar-fit check, and this
+     * test asserts nothing about it either way, so a change to bar fitting cannot make this pass or fail.
      */
     @Test
     fun theCornerSectionIsDesignedWithSteelTheInteriorLimitRefuses() {
@@ -64,10 +74,25 @@ class EcpColumnSteelLimitTest {
         val corner = ECPColumn(ColumnPosition.CORNER)
             .calculateReinforcement(fcu, fy, side, side, 2000.0, 40.0, 0.0, LoadCombination.DEAD_LIVE)
 
-        assertEquals("the interior design stops at the 4 per cent cap", 0.04 * ag, interior.astRequired, 1e-6)
-        assertEquals("and is not a design for this load", false, interior.isSafe)
+        assertEquals(
+            "the interior cannot be designed within its 4 per cent cap, so it carries the Eq 4-12-a demand above it",
+            4097.09, interior.astRequired, 0.01
+        )
+        assertTrue(
+            "and the warning names the clause, the demand and the cap it is over",
+            interior.warnings.any { it.contains("Eq 4-12-a") && it.contains("4.0%") && it.contains("3600") }
+        )
+        assertEquals("so it is not a design for this load", false, interior.isSafe)
 
-        assertTrue("the corner design gets past 4 per cent of Ag", corner.astRequired > 0.04 * ag)
-        assertTrue("and finds a section below its own 6 per cent cap", corner.astRequired < 0.06 * ag - 1e-6)
+        assertTrue(
+            "the corner designs more steel than the interior limit refuses",
+            corner.astRequired > interior.astRequired
+        )
+        assertTrue("above 4 per cent of Ag", corner.astRequired > 0.04 * ag)
+        assertTrue("and below its own 6 per cent cap", corner.astRequired < 0.06 * ag - 1e-6)
+        assertTrue(
+            "with no steel-limit warning of its own",
+            corner.warnings.none { it.contains("steel limit") || it.contains("exceeds the") }
+        )
     }
 }
