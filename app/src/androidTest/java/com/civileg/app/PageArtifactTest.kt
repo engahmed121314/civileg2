@@ -91,7 +91,7 @@ class PageArtifactTest {
         }
 
         k.step("dxf") {
-            if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
+            if (exportControlMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
                 k.failures += "DXF: no .dxf file appeared in the app documents folder"
@@ -146,7 +146,7 @@ class PageArtifactTest {
             )
         }
 
-        k.step("declared continuity report") { pdfStep(k, "08-continuity-report") }
+        k.step("declared continuity report") { pdfStep(k, k.R_("pdf_report"), "08-continuity-report") }
     }
 
     /**
@@ -205,7 +205,7 @@ class PageArtifactTest {
         }
 
         k.step("dxf") {
-            if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
+            if (exportControlMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
                 k.failures += "DXF: no .dxf file appeared in the app documents folder"
@@ -267,7 +267,7 @@ class PageArtifactTest {
         // export also starts from a settled foreground, so no step inherits the previous step's sheet.
         k.step("dxf") { dxfStep(k, hasText("DXF")) }
         k.settleForeground()
-        k.step("pdf") { pdfStep(k) }
+        k.step("pdf") { pdfStep(k, k.R_("pdf_report")) }
 
         k.step("input change") {
             // Re-open the page before probing it. The export steps recover the foreground by going back,
@@ -326,8 +326,8 @@ class PageArtifactTest {
     }
 
     /** The page's exported PDF: taps the shared report button and records whether the file is readable. */
-    private fun pdfStep(k: SampleKit, name: String = "02-report") {
-        val pdf = k.export(name, k.R_("pdf_report"))
+    private fun pdfStep(k: SampleKit, button: SemanticsMatcher, name: String = "02-report") {
+        val pdf = k.export(name, button)
         if (pdf != null) {
             val pages = pdfPageCount(pdf)
             val readable = pdf.length() > 1000 && pages > 0
@@ -348,9 +348,15 @@ class PageArtifactTest {
      * case this is written for: seismic had a button that wrote nothing, and once that button came off the
      * same absence would have been reported as a matcher error inside the tap.
      */
-    private fun dxfButtonMissing(k: SampleKit, name: String, button: SemanticsMatcher): Boolean {
+    private fun exportControlMissing(k: SampleKit, name: String, button: SemanticsMatcher): Boolean {
         rule.waitForIdle()
-        if (rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) return false
+        if (k.exists(button)) return false
+        // The control can be a LazyColumn item below the fold, and an item that is not composed yet
+        // matches nothing at all. Scroll to it before concluding the page does not offer it: without
+        // this a page that does export reads as a page that cannot, which is how the beam DXF step
+        // reported "the page offers no export button" for a card that was on screen at top 3963.
+        runCatching { k.scrollTo(button) }
+        if (k.exists(button)) return false
         k.write(name + ".txt",
             "file=none\nreason=the page offers no export button, and its contract still asks for " + name + "\n"
         )
@@ -360,7 +366,7 @@ class PageArtifactTest {
 
     /** The page's exported DXF: taps its export button and records what the drawing contains. */
     private fun dxfStep(k: SampleKit, button: SemanticsMatcher) {
-        if (dxfButtonMissing(k, "03-drawing", button)) return
+        if (exportControlMissing(k, "03-drawing", button)) return
         val dxf = exportDxf(k, "03-drawing", button)
         if (dxf == null) {
             k.failures += "DXF: no .dxf file appeared in the app documents folder"
@@ -522,6 +528,12 @@ class PageArtifactTest {
         val tagged: List<Pair<String, String>> = emptyList(),
         val labels: List<Pair<String, String>> = emptyList(),
         val labelsSub: List<Pair<String, String>> = emptyList(),
+        /**
+         * The other half of a label the page renders in one language through AdvancedLocale, keyed by the
+         * English label the case states. The page's field labels come from AdvancedLocale's own map rather
+         * than from a string resource, so enToAr has no twin for them and they have to be given here.
+         */
+        val labelsSubAr: Map<String, String> = emptyMap(),
         val rows: List<Triple<String, Int, String>> = emptyList(),
         val pickLabel: String? = null,
         val pickOption: String? = null,
@@ -637,6 +649,15 @@ class PageArtifactTest {
                 "Span (m)" to "8.0", "Width (mm)" to "3000", "Depth (mm)" to "250",
                 "Cover (mm)" to "40", "fcu (MPa)" to "30", "fy (MPa)" to "420"
             ),
+            // AdvancedLocale renders one language, so on an Arabic device these labels are the Arabic half
+            // of its map (AdvancedLocale.kt:12-70), not a resource enToAr could translate. fcu and fy are
+            // Latin in both languages and need no entry.
+            labelsSubAr = mapOf(
+                "Span (m)" to "البحر (m)",
+                "Width (mm)" to "العرض (mm)",
+                "Depth (mm)" to "العمق (mm)",
+                "Cover (mm)" to "الغطاء الخرساني (mm)"
+            ),
             changeLabel = "Span (m)", changeSub = true, changeFrom = "8.0", changeTo = "9.0"
         )
         // The hordi page has no numeric field to change: its inputs are dropdowns. The input change is a
@@ -662,13 +683,17 @@ class PageArtifactTest {
         k.open(s.open)
         for ((id, value) in s.tagged) setTaggedField(id, value)
         for ((label, value) in s.labels) k.setField(label, value)
-        for ((label, value) in s.labelsSub) setFieldSub(k, label, value)
+        for ((label, value) in s.labelsSub) setFieldSub(k, label, value, s.labelsSubAr[label])
         for ((label, index, value) in s.rows) setFieldAt(k, label, index, value)
         k.hideKeyboard()
         // A page whose steel grade is a picker needs one chosen before Design, or the page refuses to design.
         s.grade?.let { BeamGradePicker.select(rule, it) }
 
-        val design = designMatcher(k, s)
+        val controls = controlsFor(page)
+        val pdfControl = matcher(k, controls.pdf)
+        val dxfControl = matcher(k, controls.dxf)
+
+        val design = designMatcher(k, s, controls.designAr)
         val beforeDesign = k.screenTexts()
         if (design != null) {
             k.tap(design)
@@ -684,16 +709,36 @@ class PageArtifactTest {
         k.shot("01-page")
 
         k.step("drawing frame") {
+            if (dxfControl == null) {
+                // The page has no drawing export control, so there is no card to frame. That is a page
+                // fact, and it is a failure here because the drawing is the fifth condition of done.
+                k.failures += "DRAWING: this page has no drawing export control, so no drawing frame " +
+                    "could be taken (page fact: the drawing is a condition of done and this page " +
+                    "cannot produce one)"
+                return@step
+            }
             // The drawing card sits below the form on every one of these pages, and its own export
             // control is the one text on the card rather than on the form above it.
-            k.shotCard("08-drawing", k.RD("drawing_export_dxf_desc"))
+            k.shotCard("08-drawing", dxfControl)
         }
 
-        k.step("pdf") { pdfStep(k, "02-report") }
+        k.step("pdf") {
+            if (pdfControl == null) {
+                k.failures += "PDF: no PDF control is declared for this page, so the case could not ask it to report"
+                return@step
+            }
+            pdfStep(k, pdfControl, "02-report")
+        }
 
         k.step("dxf") {
-            if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
-            val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
+            if (dxfControl == null) {
+                k.write("03-drawing.txt",
+                    "file=none\nreason=this page has no DXF export control at all\n"
+                )
+                return@step
+            }
+            if (exportControlMissing(k, "03-drawing", dxfControl)) return@step
+            val dxf = exportDxf(k, "03-drawing", dxfControl)
             if (dxf == null) {
                 k.failures += "DXF: no .dxf file appeared in the app documents folder"
             } else {
@@ -725,7 +770,7 @@ class PageArtifactTest {
             if (tag != null) {
                 setTaggedField(tag, s.changeTo)
             } else if (label != null) {
-                if (s.changeSub) setFieldSub(k, label, s.changeTo) else k.setField(label, s.changeTo)
+                if (s.changeSub) setFieldSub(k, label, s.changeTo, s.labelsSubAr[label]) else k.setField(label, s.changeTo)
             } else if (pick != null) {
                 k.pick(pick, s.pickOption ?: "")
             }
@@ -749,16 +794,79 @@ class PageArtifactTest {
     }
 
     /** The page's design control, whether it is a string resource or a literal label. */
-    private fun designMatcher(k: SampleKit, s: PageSpec): SemanticsMatcher? {
+    private fun designMatcher(k: SampleKit, s: PageSpec, designAr: String?): SemanticsMatcher? {
         if (s.design != null) return k.R_(s.design)
         val text = s.designText ?: return null
-        return hasText(text, substring = true) and hasClickAction()
+        // A page that renders one language through AdvancedLocale shows only the half that matches the
+        // app language, so the other half has to be asked for explicitly.
+        val either = if (designAr == null) hasText(text, substring = true)
+        else (hasText(text, substring = true) or hasText(designAr, substring = true))
+        return either and hasClickAction()
+    }
+
+    /**
+     * How a page carries an export control, and therefore how the sweep has to ask for it.
+     *
+     * The sweep used to ask every page for the same two strings: the text of pdf_report and the content
+     * description on the shared drawing card. Nine pages carry a different string, a literal, or no
+     * description at all, and a page asked for a string it does not carry reads as a page with no export
+     * button, which is the one failure that looks like a missing feature. The page's own words are the
+     * truth here; no page label is changed to suit the sweep.
+     */
+    private sealed class Control {
+        /** A visible label given by string resource, matched in either locale (SampleKit.R_). */
+        class Text(val key: String) : Control()
+        /** A content description given by string resource, matched in either locale (SampleKit.RD). */
+        class Desc(val key: String) : Control()
+        /** A label the page writes as a literal, matched as written rather than through the resource table. */
+        class Literal(val en: String, val ar: String? = null) : Control()
+        /** The page has no such control: a page fact, reported as one rather than as a matcher miss. */
+        object None : Control()
+    }
+
+    private class ExportControls(
+        val pdf: Control = Control.Text("pdf_report"),
+        val dxf: Control = Control.Desc("drawing_export_dxf_desc"),
+        /** The other half of a design control the page renders in one language (AdvancedLocale). */
+        val designAr: String? = null
+    )
+
+    /** The pages whose export controls are not the sweep's default, and what each of them carries. */
+    private fun controlsFor(id: String): ExportControls = when (id) {
+        "strip", "raft", "strap_footing" ->
+            ExportControls(Control.Text("export_pdf"), Control.Literal("DXF"))
+        "shear_wall" -> ExportControls(Control.Text("sw_export_pdf"), Control.Literal("DXF"))
+        "hordi_slab" -> ExportControls(Control.Text("hordi_btn_export_pdf"), Control.None)
+        "waffle_slab" -> ExportControls(Control.Literal("Export PDF"), Control.None)
+        "post_tensioned" ->
+            // AdvancedLocale renders one language, not both (AdvancedLocale.kt:289-303), so the design
+            // control is matched in either half here and the field labels are given in both halves by
+            // labelsSubAr. That is the harness reading the app's own label table, which is what enToAr
+            // already does for string resources; this page just does not use them.
+            ExportControls(Control.Literal("PDF"), Control.Literal("DXF"), designAr = "احسب")
+        "pile" -> ExportControls(Control.Text("pile_pdf_report"))
+        "steel" -> ExportControls(dxf = Control.None)
+        else -> ExportControls()
+    }
+
+    /** The matcher for a declared control, or null when the page does not offer that control. */
+    private fun matcher(k: SampleKit, control: Control): SemanticsMatcher? = when (control) {
+        is Control.Text -> k.R_(control.key)
+        is Control.Desc -> k.RD(control.key)
+        is Control.Literal -> {
+            val ar = control.ar
+            if (ar == null) hasText(control.en) else (hasText(control.en) or hasText(ar))
+        }
+        Control.None -> null
     }
 
     /** The field whose label merely contains [label], for a label that carries more than the English text. */
-    private fun setFieldSub(k: SampleKit, label: String, value: String) {
-        val m = (hasText(label, substring = true) and hasSetTextAction()) or
-            (hasSetTextAction() and hasAnyDescendant(hasText(label, substring = true)))
+    private fun setFieldSub(k: SampleKit, label: String, value: String, ar: String? = null) {
+        // A page that renders one language through AdvancedLocale shows only one half of its label, so the
+        // other half is asked for explicitly rather than assumed.
+        val text = if (ar == null) hasText(label, substring = true)
+        else (hasText(label, substring = true) or hasText(ar, substring = true))
+        val m = (text and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(text))
         var tries = 0
         while (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty() && tries++ < 40) {
             k.smallUp()
