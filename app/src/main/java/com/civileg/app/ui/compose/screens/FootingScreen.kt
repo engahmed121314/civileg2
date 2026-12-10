@@ -259,11 +259,16 @@ fun FootingScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "fcu", fcu, stringResource(R.string.footing_fcu_label), { fcu = it; touch("fcu") }, Modifier.weight(1f))
+                    // The label follows the selected code: the number typed is that code's own strength, and nothing converts it.
+                    ValidatedNumberField(form, "fcu", fcu, stringResource(if (selectedCode == DesignCode.ECP) R.string.footing_fcu_label else R.string.footing_fc_label), { fcu = it; touch("fcu") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "fy", fy, stringResource(R.string.footing_fy_label), { fy = it; touch("fy") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "coverMm", coverMm, stringResource(R.string.footing_cover_label), { coverMm = it; touch("coverMm") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "exposureClass", exposureClass, stringResource(R.string.footing_exposure_label), { exposureClass = it; touch("exposureClass") }, Modifier.weight(1f))
                 }
+                Text(
+                    stringResource(if (selectedCode == DesignCode.ECP) R.string.footing_strength_basis_ecp else R.string.footing_strength_basis_fc),
+                    fontSize = 11.sp
+                )
                 val cls = exposureClass.trim().toIntOrNull()
                 if (cls != null && cls in 1..3) {
                     val tableMm = FootingCover.tableCoverMm(cls, fcu.toDoubleOrNull() ?: 0.0, barDiameter.toDoubleOrNull() ?: 0.0)

@@ -125,7 +125,7 @@ class SBCFooting : FootingDesign {
         val Vu_x = q_factored * (roundedLength / 1000.0) * max(cantX - d / 1000.0, 0.0)  // kN
         val Vu_y = q_factored * (roundedWidth / 1000.0) * max(cantY - d / 1000.0, 0.0)  // kN
         // One-way shear capacity: Vc = 0.17 × √f'c × b × d (ACI 318-22.5.5.1)
-        val fc_prime = 0.8 * fcu  // SBC 304 follows ACI: f'c = 0.8 x fcu
+        val fc_prime = fcu  // f'c is the strength the user entered: under SBC the field is labelled f'c and passes straight through
         val vc_oneWay = 0.17 * sqrt(fc_prime)  // MPa
         val phi = 0.75
         val Vc_x = phi * vc_oneWay * (roundedLength / 1000.0) * d / 1000.0 * 1000.0  // kN
@@ -208,8 +208,9 @@ class SBCFooting : FootingDesign {
         // محيط الاختراق عند بعد d/2 من وجه العمود
         val b0 = 2.0 * (columnWidth + columnDepth) + 4.0 * effectiveDepth
         // ACI 318-22: vc = min(0.33√f'c, 0.17(1+2/β)√f'c, 0.083(2+αs·d/bo)√f'c)
-        // SBC 304: f'c = 0.8 × fcu (cube to cylinder)
-        val fc_prime = 0.8 * fcu
+        // SBC 304: f'c is the strength the user entered. The field is labelled f'c under SBC and passes straight through;
+        // nothing converts a cube strength to a cylinder strength on this path.
+        val fc_prime = fcu
         val beta = max(columnDepth, columnWidth) / min(columnDepth, columnWidth).coerceAtLeast(1.0)
         // SBC 304 البند 22.6.5.3: αs = 40 للأعمدة الداخلية
         // (30 للطرفية، 20 للزاوية) — القيمة السابقة 4.0 خطأ في قراءة البند.
@@ -276,7 +277,7 @@ class SBCFooting : FootingDesign {
         }
         val alphaS = if (cuts == 1) 30.0 else 40.0
         val vu = (pu - qu * along * across / 1e6).coerceAtLeast(0.001)
-        val fcPrime = 0.8 * fcu
+        val fcPrime = fcu
         val beta = max(cLong, cTrans) / min(cLong, cTrans).coerceAtLeast(1.0)
         val vc = minOf(
             0.33 * sqrt(fcPrime),
@@ -296,7 +297,7 @@ class SBCFooting : FootingDesign {
 
     override fun calculateFootingReinforcement(fcu: Double, fy: Double, footingWidth: Double, footingLength: Double, effectiveDepth: Double, designMoment: Double, direction: FootingDirection): ReinforcementResult {
         InputGuard.positive("fcu", fcu)
-        return flexureAtFc(0.8 * fcu, fy, footingWidth, footingLength, effectiveDepth, designMoment, direction)
+        return flexureAtFc(fcu, fy, footingWidth, footingLength, effectiveDepth, designMoment, direction)
     }
 
     /**
@@ -334,7 +335,7 @@ class SBCFooting : FootingDesign {
         val b = 1000.0  // mm per meter width
         val d = effectiveDepth
         
-        // ACI/SBC: K = Mu / (f'c × b × d²) where f'c = 0.8 × fcu
+        // ACI/SBC: K = Mu / (f'c × b × d²) where f'c is the strength the user entered
         val fc_prime = fcPrime
         // FIX: Use proper ACI Rn-ρ method consistently (no hybrid ECP/ACI mixing)
         // Rn = Mu / (φ × b × d²)   — ACI 318 §22.2
@@ -542,7 +543,7 @@ class SBCFooting : FootingDesign {
         val xRight = lengthM - (a2 + col2Depth / 2000.0 + dM)
         if (xRight > 0.0) vuOneWay = maxOf(vuOneWay, wLin * xRight)
 
-        val fcPrime = 0.8 * fcu
+        val fcPrime = fcu
         val vcOneWay = 0.75 * 0.17 * sqrt(fcPrime) * footingWidth * effectiveDepth / 1000.0  // kN (SBC 304 22.5.5.1)
         val isOneWayShearSafe = vuOneWay <= vcOneWay
         if (!isOneWayShearSafe) {
@@ -674,7 +675,7 @@ class SBCFooting : FootingDesign {
         InputGuard.positive("effectiveDepth", effectiveDepth)
 
         // SBC 304 / ACI 318: φ × vc × bo × d
-        val fc_prime = 0.8 * fcu  // SBC 304 follows ACI: f'c = 0.8 x fcu
+        val fc_prime = fcu  // f'c is the strength the user entered: under SBC the field is labelled f'c and passes straight through
         val vc = 0.33 * sqrt(fc_prime)  // MPa
         val phi = 0.75
         return phi * vc * perimeter * effectiveDepth / 1000.0  // kN

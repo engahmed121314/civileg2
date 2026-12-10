@@ -1424,6 +1424,10 @@
     <string name="footing_fy_label">Steel fy (MPa)</string>
     <string name="footing_cover_label">Cover mm (blank = default)</string>
     <string name="footing_exposure_label">Exposure 1-3 (blank = none)</string>
+    <string name="raft_fcu_label">fcu (MPa)</string>
+    <string name="footing_fc_label">Concrete f\'c (MPa)</string>
+    <string name="footing_strength_basis_ecp">Basis: fcu, cube strength, used as entered. Switching to SBC or ACI reads the same number as f\'c, a cylinder strength.</string>
+    <string name="footing_strength_basis_fc">Basis: f\'c, cylinder strength, used as entered. Switching to ECP reads the same number as fcu, a cube strength.</string>
     <string name="footing_cover_table_hint">Table 4-13 with the largest bar floor: %1$s mm</string>
     <string name="footing_ps_label">Service Load Ps (kN, unfactored)</string>
     <string name="footing_pu1_label">Axial Load Pu1 (kN)</string>
@@ -3374,8 +3378,8 @@
     <string name="slab_status_accepted">ACCEPTED</string>
     <string name="slab_view_detail">Detail</string>
     <string name="slab_verdict_safe">SAFE</string>
-    <string name="slab_fcu_cleared">fcu %1$s was cleared: the selected code uses f\'c (cylinder). No cube to cylinder conversion is applied, enter f\'c.</string>
-    <string name="slab_fc_cleared">f\'c %1$s was cleared: the selected code uses fcu (cube). No cylinder to cube conversion is applied, enter fcu.</string>
+    <string name="slab_fcu_cleared">fcu %1$s was cleared: the selected code uses f\'c (cylinder). No cube to cylinder conversion is applied; the field now takes f\'c.</string>
+    <string name="slab_fc_cleared">f\'c %1$s was cleared: the selected code uses fcu (cube). No cylinder to cube conversion is applied; the field now takes fcu.</string>
     <string name="slab_moment_my">Moment My</string>
     <string name="slab_punching_label">Punching</string>
     <string name="slab_punching_safe">SAFE ✓</string>
