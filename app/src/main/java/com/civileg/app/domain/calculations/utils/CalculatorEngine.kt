@@ -2508,6 +2508,25 @@ class CalculatorEngine @Inject constructor(
             DesignCode.SBC -> "${code.version} §9"
         }
 
+        // Steps 4 to 6 each carry the clause that governs them: the same mapping BeamViewModel prints in the check
+        // table, so the step list and the table cannot cite two different clauses. Steps 1 to 3 (load, moment, shear
+        // demand) keep the chapter reference above until the audit names their clauses; no clause is invented here.
+        val flexureStepRef = when (code) {
+            DesignCode.ECP -> "ECP 203 4-2-1"
+            DesignCode.ACI -> "ACI 318 22.2.2.4.1"
+            DesignCode.SBC -> "SBC 304 22.3"
+        }
+        val shearStepRef = when (code) {
+            DesignCode.ECP -> "ECP 203 4-2-2"
+            DesignCode.ACI -> "ACI 318 22.5"
+            DesignCode.SBC -> "SBC 304 22.5"
+        }
+        val deflectionStepRef = when (code) {
+            DesignCode.ECP -> "ECP 203 4-3"
+            DesignCode.ACI -> "ACI 318 24.2"
+            DesignCode.SBC -> "SBC 304 24.2"
+        }
+
         val steps = listOf(
             CalculationStep(
                 stepNumber = 1, title = "Ultimate Load",
@@ -2541,7 +2560,7 @@ class CalculatorEngine @Inject constructor(
                 formula = "As = Mu / (fy·lever arm)",
                 formulaWithValues = "Top: ${"%.0f".format(topRes.astRequired)} → ${"%.0f".format(topRes.astProvided)} mm²; Bottom: ${"%.0f".format(bottomRes.astRequired)} → ${"%.0f".format(bottomRes.astProvided)} mm²",
                 result = "Top ${topRes.numberOfBars}Ø${topRes.barDiameter.toInt()} · Bottom ${bottomRes.numberOfBars}Ø${bottomRes.barDiameter.toInt()}", unit = "mm²",
-                codeReference = ref,
+                codeReference = flexureStepRef,
                 isPass = flexureSafe,
                 status = if (flexureSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
@@ -2552,16 +2571,16 @@ class CalculatorEngine @Inject constructor(
                     (if (bentCapacityKn > 0.0) ", Vb = ${"%.1f".format(bentCapacityKn)} kN (bent-up bars)" else "") +
                     ", ø${stirrupDia.toInt()}@${"%.0f".format(stirrupSpacing)} mm",
                 result = "V = ${"%.1f".format(totalShearCapacity)} kN vs Vu = ${"%.1f".format(vu)} kN", unit = "kN",
-                codeReference = ref,
+                codeReference = shearStepRef,
                 isPass = shearSafe,
                 status = if (shearSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
             CalculationStep(
                 stepNumber = 6, title = "Deflection",
-                formula = "Δ ≤ L/250",
-                formulaWithValues = "Δ = ${"%.2f".format(defCheck.calculatedDeflection)} mm vs ${"%.2f".format(defCheck.allowableDeflection)} mm",
+                formula = "Deflection ≤ L/250",
+                formulaWithValues = "Deflection = ${"%.2f".format(defCheck.calculatedDeflection)} mm vs ${"%.2f".format(defCheck.allowableDeflection)} mm",
                 result = if (defCheck.isSafe) "OK" else "Exceeds limit", unit = "mm",
-                codeReference = ref,
+                codeReference = deflectionStepRef,
                 isPass = defCheck.isSafe,
                 status = if (defCheck.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             )
