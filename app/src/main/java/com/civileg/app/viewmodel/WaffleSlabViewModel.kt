@@ -194,6 +194,9 @@ class WaffleSlabViewModel @Inject constructor(
                     if (rib.shearDemandKn.isFinite()) resultsMap["Rib Y shear demand Vu, kN"] = "%.1f".format(rib.shearDemandKn)
                     if (rib.shearReinforcement.concreteShearCapacity.isFinite()) resultsMap["Rib Y concrete shear capacity Vc, kN"] = "%.1f".format(rib.shearReinforcement.concreteShearCapacity)
                 }
+                // The solid head is the one part of the slab whose reinforcement no calculation on this page
+                // produces, and a reader who sees no head bars must be told why rather than left to infer it.
+                resultsMap["Solid head reinforcement"] = "not designed: no solid-head flexure calculation runs on this page, so no head bars are drawn or scheduled"
                 if (res.concreteVolume > 0.0) resultsMap["Actual geometry concrete volume, not a complete BOQ"] = "${"%.3f".format(res.concreteVolume)} m3"
                 res.safetyChecks.forEach { resultsMap[it.name] = "${it.calculated} / ${it.limit} ${it.unit}: ${if (it.passed) "PASS" else "FAIL"}" }
                 res.warnings.forEachIndexed { i, text -> resultsMap["Scope ${i + 1}"] = text }
