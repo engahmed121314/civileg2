@@ -476,6 +476,12 @@ fun ShearWallScreen(
                                     else "The distributed vertical bars on the two faces are at the code's minimum ratio, with the app choosing the bar and the spacing; they are not sized from a required area. The checks on this page run on these bars as they stand.",
                                     style = MaterialTheme.typography.bodySmall)
                             }
+                            if (result.verticalBarsSizedFromDemand == true) {
+                                AppText(
+                                    if (arabicUi) "التسليح الرأسي الموزع على الوجهين هو أقل توزيع في المدى المبحوث (أقطار Φ10 إلى Φ20 مم بخطوات تباعد 5 مم من 250 مم حتى 50 مم) يغطي عزم الانحناء المُدخل، بالأولوية للتباعد الأوسع ثم أقل قطر. المدى وترتيبه اختيار التطبيق، والفحوص في هذه الصفحة تُجرى على هذه الأسياخ."
+                                    else "The distributed vertical bars on the two faces are the least layout in the searched range (Φ10 to Φ20 mm, spacing in 5 mm steps from 250 mm down to 50 mm) that covers the entered bending moment, taking the widest spacing and then the smallest bar. The range and the order are the app's choice, and the checks on this page run on these bars.",
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
                             if (result.horizontalBarsSizedFromDemand == true) {
                                 AppText(
                                     if (arabicUi) "التسليح الأفقي مقاس على طلب القص."

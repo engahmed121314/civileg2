@@ -57,6 +57,14 @@ class ECPShearWall : ShearWallDesign {
         private val BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
         // Distributed bars >= 10 mm: ECP 203-2025 6-8-3-3-1 (b) and 6-8-3-3-2 (b)
         private val SMALL_BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0)
+
+        // The diameters the vertical-steel demand search walks. The bottom is the clause minimum (10 mm, the same
+        // two items plus 6-5-2-2-1). The top, 20 mm, is this app's ceiling: no clause read so far sets a maximum
+        // distributed bar diameter, so the note on the page says the range is the app's and names both ends.
+        private val SEARCH_BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0)
+        // Spacing walk: 5 mm steps down from the clause ceiling to a buildability floor. Both are the app's.
+        private const val SEARCH_SPACING_STEP = 5.0
+        private const val SEARCH_SPACING_FLOOR = 50.0
     }
 
     // ══════════════════════════════════════════════════════════════════
@@ -170,6 +178,32 @@ class ECPShearWall : ShearWallDesign {
         codeNotes.add(String.format("Vertical: %dΦ%d @ %d mm c/c (As = %.0f mm², req = %.0f mm²)",
             vertRebar.bars, vertRebar.diameter, vertRebar.spacing,
             vertRebar.providedArea, vertRebar.requiredArea))
+        // The basis for sizing the vertical steel from the moment at all. The clause's own title is printed on the
+        // page; the clause range it sends the reader to is not printed, because that range has not been read with
+        // certainty from the scan and a number this page cannot stand behind is worse than no number.
+        codeNotes.add("Vertical steel basis (6-5-2-1-1 (a)): the wall section is designed as a column section under " +
+            "bending moment accompanied by axial compression, and the distributed vertical bars are sized from the " +
+            "entered moment by the strain-compatibility section design this page applies.")
+        if (vertLayout.sizedFromDemand && !vertLayout.chosenMn.isNaN()) {
+            if (vertLayout.searchCovered) {
+                codeNotes.add(String.format(
+                    "Vertical steel search: the least layout covering Mu = %.1f kN.m, widest spacing and smallest bar " +
+                        "first, over Φ%d to Φ%d mm at %.0f mm spacing steps from %.0f mm down to %.0f mm; " +
+                        "%dΦ%d @ %d mm gives Mn = %.1f kN.m. The searched range and the order are this app's choice " +
+                        "(no clause read here sets a maximum distributed bar diameter), and the flexure row above is " +
+                        "this layout's own capacity rather than a second opinion.",
+                    input.bendingMoment,
+                    SEARCH_BAR_DIAMETERS.first().toInt(), SEARCH_BAR_DIAMETERS.last().toInt(),
+                    SEARCH_SPACING_STEP, vertLayout.searchedToSpacing, SEARCH_SPACING_FLOOR,
+                    vertRebar.bars, vertRebar.diameter, vertRebar.spacing, vertLayout.chosenMn))
+            } else {
+                codeNotes.add(String.format(
+                    "Vertical steel search: no layout in the searched range covers Mu = %.1f kN.m. The largest this " +
+                        "page can place, %dΦ%d @ %d mm, gives Mn = %.1f kN.m; the section or the load has to change, " +
+                        "or the vertical steel has to be given outside this page.",
+                    input.bendingMoment, vertRebar.bars, vertRebar.diameter, vertRebar.spacing, vertLayout.chosenMn))
+            }
+        }
 
         // ── 4. Shear design ────────────────────────────────────────
         // No kN shear capacity is reported. The only sourced wall-shear evaluation is the Eq 6-65 stress
@@ -488,14 +522,27 @@ class ECPShearWall : ShearWallDesign {
      *  required area, or are they the code's minimum ratio with the app choosing the bar? The flag is set inside
      *  the function that makes the choice, so the screen reads a fact instead of inferring one from whether a
      *  check ran. */
-    private data class WallBarLayout(val rebar: RebarResult, val sizedFromDemand: Boolean)
+    private data class WallBarLayout(
+        val rebar: RebarResult,
+        val sizedFromDemand: Boolean,
+        /** true when the search found a layout whose Mn covers Mu; false when it ran out (the largest is placed). */
+        val searchCovered: Boolean = true,
+        /** Mn of the chosen layout, kN.m, when the section solver could run; NaN otherwise. */
+        val chosenMn: Double = Double.NaN,
+        /** The clause spacing ceiling the search walked down from, mm. */
+        val searchedToSpacing: Double = Double.NaN
+    )
 
     /** Distributed bars of the laid-out wall (two curtains, evenly spread between the covers). Ordinary walls only:
      *  the coordinates of the concentrated end steel of ductile walls are not specified by the code (Fig 6-43
      *  gives no placement), so ductile flexure is not assessed. */
-    internal fun layersFor(input: ShearWallInput): List<Pair<Double, Double>> {
+    internal fun layersFor(input: ShearWallInput): List<Pair<Double, Double>> =
+        layersForLayout(input, designVerticalReinforcement(input, 0.0, 0.0, 0.0).rebar)
+
+    /** The layers a given distributed layout produces. Split out so the demand search can evaluate a candidate
+     *  layout without going back through [designVerticalReinforcement], which would search again inside the search. */
+    private fun layersForLayout(input: ShearWallInput, vert: RebarResult): List<Pair<Double, Double>> {
         val Lw = input.wallLength
-        val vert = designVerticalReinforcement(input, 0.0, 0.0, 0.0).rebar
         val perCurtain = vert.bars / 2
         val area = 2.0 * PI * vert.diameter * vert.diameter / 4.0
         val span = Lw - 2 * input.clearCover
@@ -866,14 +913,94 @@ class ECPShearWall : ShearWallDesign {
      * Not a capacity result: flexure is not assessed. Ordinary: Table 6-14 total 0.40 %, bars >= 10 mm,
      * spacing <= 250 mm (6-5-2-2-1). Ductile: 0.25 %, bars >= 10 mm, spacing <= 200 mm (6-8-3-3-1/2).
      */
+    /**
+     * The distributed vertical bars, sized from the entered moment.
+     *
+     * ECP 203-2025 6-5-2-1-1 (أ), whose own title is "التصميم كقطاع عمود معرض لعزوم انحناء مصحوبة بقوى ضغط
+     * محورية", lets a wall section be designed as a column section under bending moment accompanied by axial
+     * compression. That is the basis for choosing the vertical steel from the moment at all, and the section
+     * design this page applies to the entered layout (strain compatibility) is the same design, so the search
+     * below runs the page's own solver on each candidate layout.
+     *
+     * The walk order and the range are this app's choice, not the code's: widest spacing first and smallest bar
+     * first, diameters 10 to 20 mm in 5 mm spacing steps from the clause ceiling down to a 50 mm floor. The page
+     * prints that range so a reader can see what was searched.
+     *
+     * a, d and c are not used: the capacity comes from the section solver, not from a lever arm.
+     */
     private fun designVerticalReinforcement(
         input: ShearWallInput, a: Double, d: Double, c: Double
     ): WallBarLayout {
         val Lw = input.wallLength
         val bw = input.wallThickness
+        val reqMinTotal = minVerticalRatio(input) * bw * Lw                       // mm2
+        val sMax = if (input.wallType == WallType.ORDINARY) 250.0 else 200.0
+        val endLayers = endZoneLayers(input)
+        // The solver needs a section it can model: a flanged wall is not modelled, and a ductile wall without its
+        // end-zone bars has no known layout. Where it cannot run there is no capacity to compare with, so the
+        // minimum layout is placed and the result says the bars were not sized from demand.
+        if (input.flangeThickness > 0.0 || (input.wallType != WallType.ORDINARY && endLayers == null)) {
+            return minimumLayout(input, sMax, sizedFromDemand = false)
+        }
+        val extra = endLayers ?: emptyList()
+        val puN = input.axialLoad * 1000.0
+        var s = sMax
+        while (s >= SEARCH_SPACING_FLOOR - 1e-9) {
+            for (dia in SEARCH_BAR_DIAMETERS) {
+                val candidate = layoutAt(input, dia, s)
+                if (candidate.rebar.providedArea < reqMinTotal - 1e-9) continue
+                val r = solveFlexure(Lw, bw, input.fcu, input.fy, layersForLayout(input, candidate.rebar) + extra, puN)
+                    ?: continue
+                if (r.mn + 1e-9 >= input.bendingMoment) {
+                    return WallBarLayout(
+                        candidate.rebar, sizedFromDemand = true, searchCovered = true,
+                        chosenMn = r.mn, searchedToSpacing = sMax
+                    )
+                }
+            }
+            s -= SEARCH_SPACING_STEP
+        }
+        // Nothing in the range covers the moment. The largest layout the range allows is placed so the flexure row
+        // prints the real shortfall against a capacity this page can actually place, and the page says so.
+        val largest = layoutAt(input, SEARCH_BAR_DIAMETERS.last(), SEARCH_SPACING_FLOOR)
+        val mnLargest = solveFlexure(
+            Lw, bw, input.fcu, input.fy, layersForLayout(input, largest.rebar) + extra, puN
+        )?.mn ?: Double.NaN
+        if (mnLargest.isNaN()) {
+            // The axial load is above the range the solver covers: that is the reason nothing was sized, and the
+            // flexure line already reports it. Placing the minimum layout is the honest answer here.
+            return minimumLayout(input, sMax, sizedFromDemand = false)
+        }
+        return WallBarLayout(
+            largest.rebar, sizedFromDemand = true, searchCovered = false,
+            chosenMn = mnLargest, searchedToSpacing = sMax
+        )
+    }
+
+    /** The distributed layout for one diameter and one spacing: two curtains, bars spread evenly between the covers. */
+    private fun layoutAt(input: ShearWallInput, dia: Double, s: Double): WallBarLayout {
+        val Lw = input.wallLength
+        val bw = input.wallThickness
+        val perCurtain = Math.floor((Lw - 2 * input.clearCover) / s).toInt() + 1
+        val bars = 2 * perCurtain
+        val prov = bars * PI * dia * dia / 4.0
+        val reqMinTotal = minVerticalRatio(input) * bw * Lw
+        return WallBarLayout(
+            RebarResult(
+                bars = bars, diameter = dia.toInt(), spacing = s.toInt(),
+                providedArea = prov, requiredArea = reqMinTotal,
+                ratio = if (reqMinTotal > 0) prov / reqMinTotal else 1.0
+            ),
+            sizedFromDemand = false
+        )
+    }
+
+    /** The minimum-ratio layout: the bars this page places when there is no moment to size against. */
+    private fun minimumLayout(input: ShearWallInput, sMax: Double, sizedFromDemand: Boolean): WallBarLayout {
+        val Lw = input.wallLength
+        val bw = input.wallThickness
         val reqTotal = minVerticalRatio(input) * bw * Lw                       // mm2
         val perCurtainPerM = minVerticalRatio(input) * bw * 1000.0 / 2.0         // mm2/m
-        val sMax = if (input.wallType == WallType.ORDINARY) 250.0 else 200.0
         val (dia, s) = pickCurtain(perCurtainPerM, sMax, 10.0, SMALL_BAR_DIAMETERS)
         val perCurtain = Math.floor((Lw - 2 * input.clearCover) / s).toInt() + 1
         val bars = 2 * perCurtain
@@ -887,7 +1014,7 @@ class ECPShearWall : ShearWallDesign {
                 providedArea = prov, requiredArea = reqTotal,
                 ratio = if (reqTotal > 0) prov / reqTotal else 1.0
             ),
-            sizedFromDemand = false
+            sizedFromDemand = sizedFromDemand
         )
     }
 
