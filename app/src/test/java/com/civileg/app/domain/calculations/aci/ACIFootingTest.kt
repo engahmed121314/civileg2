@@ -205,7 +205,7 @@ class ACIFootingTest {
         assertEquals(1611.7, result.shearCapacity, 0.5)
         assertEquals(5000.0, result.appliedShear, 1e-9)
         assertEquals(3.102, result.utilizationRatio, 1e-3)
-        assertFalse("5000 kN against 1441.6 kN must be unsafe", result.isSafe)
+        assertFalse("5000 kN against 1611.7 kN must be unsafe", result.isSafe)
     }
 
     @Test
@@ -281,8 +281,11 @@ class ACIFootingTest {
      * (d = 515), DEAD_LIVE (factor 1.4): P_serv = 1071.43, netSBC = 185,
      * A = 5.79 m² → B = L = 2450 mm, q = 178.50 kPa, qf = 249.90,
      * Mu = 321.62 kN·m (131.27 kN·m/m) → strength 719.9 < min →
-     * As = 0.0020×1000×600 = 1200 mm²/m; Vu = 469.9 ≤ φVc = 719.4 kN;
-     * punching φVn = 2086.3 kN.
+     * As = 0.0020×1000×600 = 1200 mm²/m; Vu = 469.9 ≤ φVc = 804.3 kN;
+     * punching φVn = 2332.6 kN (both at f'c = 25 MPa, the strength the page asks for
+     * under ACI and uses as entered: b0 = 2(400+400) + 4×515 = 3660 mm, vc1 = 0.33√25
+     * = 1.650 governs against vc2 = 2.550 and vc3 = 3.166, φVn = 0.75 × 1.650 × 3660 ×
+     * 515/1000. On the old 0.8×25 = 20 MPa basis the same section gave 2086.3 kN.)
      */
     @Test
     fun designIsolatedFooting_goldenVector_squareNoMoment() {
@@ -295,7 +298,7 @@ class ACIFootingTest {
         assertEquals(2450.0, result.requiredLength, 1.0)
         assertEquals(178.50, result.soilPressure, 0.01)
         assertEquals(1200.0, result.reinforcement.astRequired, 0.5)
-        assertEquals(2086.3, result.punchingShearCheck.shearCapacity, 1.0)
+        assertEquals(2332.6, result.punchingShearCheck.shearCapacity, 1.0)
         assertTrue(result.punchingShearCheck.isSafe)
         assertTrue(result.isSafe)
     }
@@ -338,13 +341,20 @@ class ACIFootingTest {
         // Hogging exists (overhang cantilever) → top steel at the minimum
         assertNotNull(result.topReinforcement)
         assertEquals(1400.0, result.topReinforcement!!.astRequired, 0.5)
-        // Two transverse strips, strength-governed: ρ = 0.002610 → 1604.9 mm²/m
+        // Two transverse strips, strength-governed. The strip is steel-governed, so the concrete
+        // strength moves it only slightly: at f'c = 30 the same moment needs 1596.2 mm²/m, where the
+        // old 0.8×30 = 24 MPa basis needed 1604.9. Derived from the old value rather than re-taken:
+        // a = 1604.9×400/(0.85×24×1000) = 31.47 mm, Mn = 1604.9×400×(615 − 15.73) = 384.71 kN·m,
+        // Mu = 0.9 Mn; at f'c = 30, a = 0.0156863 As and 384.71e6 = 400 As (615 − 0.0078431 As),
+        // so 3.13725 As² − 246000 As + 384.71e6 = 0 and As = 1596.2 mm²/m (ρ = 0.002596).
         assertEquals(2, result.transverseReinforcement.size)
-        assertEquals(1604.9, result.transverseReinforcement[0].astRequired, 1.0)
-        assertEquals(1604.9, result.transverseReinforcement[1].astRequired, 1.0)
-        // One-way shear: Vu = 518.4 kN ≤ φVc = 1056.4 kN; punching φVn = 3027.5 kN
+        assertEquals(1596.2, result.transverseReinforcement[0].astRequired, 1.0)
+        assertEquals(1596.2, result.transverseReinforcement[1].astRequired, 1.0)
+        // One-way shear: Vu = 518.4 kN ≤ φVc = 1181.1 kN; punching φVn = 3384.8 kN. Both scale by
+        // sqrt(30/24) = 1.1180 from the old basis: b0 = 2(400+400) + 4×615 = 4060 mm, vn = 0.33√30
+        // = 1.8075 MPa, φVn = 0.75 × 1.8075 × 4060 × 615/1000.
         assertTrue(result.punchingShearCheck.isSafe)
-        assertEquals(3027.5, result.punchingShearCheck.shearCapacity, 1.0)
+        assertEquals(3384.8, result.punchingShearCheck.shearCapacity, 1.0)
         assertTrue(result.isSafe)
     }
 
@@ -353,7 +363,8 @@ class ACIFootingTest {
      * must extend past the lightly loaded column. Hand-computed: xR = 1117.2 mm,
      * L = 2·max(xR + s1, S − xR + s2) = 5665.5 mm, B = 2450 mm,
      * w = 511.87 kN/m, M+ = 476.22 kN·m at ξ* = 3.907 m, M− = −549.68 kN·m at
-     * column 1 left face, Vu_max = 627.9 kN ≤ φVc = 998.8 kN.
+     * column 1 left face, Vu_max = 627.9 kN ≤ φVc = 1116.7 kN (f'c = 25 used as entered;
+     * 998.8 kN was the same section on the old 0.8×25 = 20 MPa basis, 1/sqrt(0.8) lower).
      */
     @Test
     fun designCombinedFooting_goldenVector_unequalLoads() {
