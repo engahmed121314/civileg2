@@ -195,7 +195,9 @@ fun strapFootingDrawingSummary(result: CalculatorEngine.StrapFootingResult): Dra
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         steelBasis = StrapFootingSteelBasis.NOTE,
-        steelIsQuantity = true,
+        // A blocked design issues no quantity, and the sheet carries the reason instead of a number that looks measured.
+        steelIsQuantity = !result.issueBlocked,
+        codeNotes = if (result.issueBlocked) listOf(result.issueReasonEn) else emptyList(),
         designCodeLabel = foundationCodeLabel(result.footing1.code)
     )
 

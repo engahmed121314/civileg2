@@ -400,6 +400,9 @@ class CalculatorEngine @Inject constructor(
         /** True when the strap footing may not be drawn as construction-ready, scheduled or priced. A boolean, not a
          *  nullable reason: a missing reason must never read as permission. */
         val issueBlocked: Boolean = false,
+        /** False when no weight is issued for this design. The weight field still carries the computed figure so the
+         *  screen can explain the design, but nothing may print it as an issued quantity while this is false. */
+        val steelIssued: Boolean = true,
         /** Why it is blocked, in the reader's language. Empty when [issueBlocked] is false. */
         val issueReasonEn: String = "",
         val issueReasonAr: String = "",
@@ -3345,10 +3348,9 @@ class CalculatorEngine @Inject constructor(
         val steelStrap = if (strapIssueBlocked) 0.0 else
             strapBarsKg(res.strapBeam.topReinforcement.numberOfBars, res.strapBeam.topReinforcement.barDiameter.toInt().toDouble()) +
             strapBarsKg(res.strapBeam.bottomReinforcement.numberOfBars, res.strapBeam.bottomReinforcement.barDiameter.toInt().toDouble())
-        // Nothing is issued when the design is blocked: the total is zero rather than a partial number that reads as a
-        // price. The pads' own bars are withheld too - a rejected pad is not made issuable by the strap bars being the
-        // ones at fault, and a valid pad is a diagnostic detail, not an issued quantity. The reason travels on the result.
-        val totalSteelW = if (strapIssueBlocked) 0.0 else steel1 + steel2 + steelStrap
+        // Computed, then flagged as not issued rather than zeroed: a numeric 0.0 kg reads as a measured weight, and a
+        // blocked design has no issued weight at all. Every surface that prints a weight reads steelIssued with it.
+        val totalSteelW = steel1 + steel2 + steelStrap
 
         val q1 = res.soilPressure1
         val q2 = res.soilPressure2
@@ -3429,7 +3431,7 @@ class CalculatorEngine @Inject constructor(
                 ),
                 isSafe = footing1Safe, code = code, allowablePressure = soil,
                 soilPressure = q1,
-                concreteVolume = vol1, steelWeight = if (strapIssueBlocked) 0.0 else steel1, cost = 0.0, coverMm = inputs.cover,
+                concreteVolume = vol1, steelWeight = steel1, cost = 0.0, coverMm = inputs.cover,
                 barsX = res.footing1.reinforcement.numberOfBars,
                 barsY = res.footing1.reinforcement.numberOfBars,
                 barDiameter = res.footing1.reinforcement.barDiameter.toInt(),
@@ -3449,7 +3451,7 @@ class CalculatorEngine @Inject constructor(
                 ),
                 isSafe = footing2Safe, code = code, allowablePressure = soil,
                 soilPressure = q2,
-                concreteVolume = vol2, steelWeight = if (strapIssueBlocked) 0.0 else steel2, cost = 0.0, coverMm = inputs.cover,
+                concreteVolume = vol2, steelWeight = steel2, cost = 0.0, coverMm = inputs.cover,
                 barsX = res.footing2.reinforcement.numberOfBars,
                 barsY = res.footing2.reinforcement.numberOfBars,
                 barDiameter = res.footing2.reinforcement.barDiameter.toInt(),
@@ -3474,6 +3476,7 @@ class CalculatorEngine @Inject constructor(
             reactions = res.reactions,
             isSafe = isSafe,
             issueBlocked = strapIssueBlocked,
+            steelIssued = !strapIssueBlocked,
             issueReasonEn = strapIssueReasonEn,
             issueReasonAr = strapIssueReasonAr,
             warnings = res.warnings,

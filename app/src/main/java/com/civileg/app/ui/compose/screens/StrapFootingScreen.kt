@@ -238,6 +238,17 @@ fun StrapFootingScreen(
             }
 
             result?.let { res ->
+                if (res.issueBlocked) {
+                    item {
+                        // Its own state, not a failed check row: the design is not issued, and the sentence says which
+                        // check failed or which input is missing.
+                        AppTextBlock(
+                            if (com.civileg.app.utils.LocaleHelper.isArabic()) res.issueReasonAr else res.issueReasonEn,
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
                 item {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -481,7 +492,10 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
             
             ResultRow(stringResource(R.string.lbl_utilization), "${"%.1f".format(res.utilizationRatio * 100)}%")
             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
-            ResultRow(stringResource(R.string.lbl_steel_weight), "${"%.1f".format(res.steelWeight)} kg")
+            ResultRow(
+                stringResource(R.string.lbl_steel_weight),
+                if (res.steelIssued) "${"%.1f".format(res.steelWeight)} kg" else stringResource(R.string.lbl_not_issued)
+            )
             SteelBasisNote(StrapFootingSteelBasis.NOTE, R.string.strap_steel_basis)
             
             if (!res.isSafe) {
