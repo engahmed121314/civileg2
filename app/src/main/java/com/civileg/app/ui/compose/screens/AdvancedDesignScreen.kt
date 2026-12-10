@@ -1103,7 +1103,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 val secondOrderDelta = r.secondOrderDelta
                 if (secondOrderDelta != null || !r.secondOrderStable) {
                     ResultRow(
-                        "Second-order moment (6.2.6)",
+                        "Second-order moment (1.4 x first-order limit)",
                         when {
                             !r.secondOrderStable -> "\u2066Design stops: Pu is not below 0.75 Pc, so no finite magnification factor exists and no capacity is shown / \u2067يتوقف التصميم: Pu ليس أقل من 0.75 Pc، فلا يوجد معامل تضخيم منته ولا قدرة تُعرض\u2069\u2069"
                             r.secondOrderOk -> "\u2066delta = %.2f, not above the 1.4 limit / \u2067معامل التضخيم %.2f لا يزيد عن حد 1.4\u2069\u2069".format(secondOrderDelta, secondOrderDelta)
@@ -1129,7 +1129,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 ResultRow("Effective length", "%.2f m".format(r.effectiveLength))
                 ResultRow("Slenderness ratio", "%.1f".format(r.slendernessRatio), bold = true)
                 ResultRow("Slender?", if (r.isSlender) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
-                r.secondOrderDelta?.let { ResultRow("Magnification factor delta (6.6.4.5.2)", "%.3f".format(it)) }
+                r.secondOrderDelta?.let { ResultRow("Magnification factor delta", "%.3f".format(it)) }
                 r.designMomentX?.let { ResultRow("Design moment X = delta x M2", "%.1f kN.m".format(it), bold = true) }
                 r.designMomentY?.let { ResultRow("Design moment Y = delta x M2", "%.1f kN.m".format(it), bold = true) }
             }
