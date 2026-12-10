@@ -97,7 +97,6 @@
   "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculationValidator.kt": 6,
   "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt": 40,
   "app/src/main/java/com/civileg/app/domain/calculations/utils/CombinedTopBar.kt": 2,
-  "app/src/main/java/com/civileg/app/domain/calculations/utils/HordiMissingInputClauses.kt": 18,
   "app/src/main/java/com/civileg/app/domain/calculations/utils/HordiVerdict.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/utils/RaftFoundationEngine.kt": 6,
   "app/src/main/java/com/civileg/app/domain/calculations/utils/RcReferenceBasis.kt": 6,
