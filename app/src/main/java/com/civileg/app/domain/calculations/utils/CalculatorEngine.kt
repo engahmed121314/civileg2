@@ -3279,7 +3279,10 @@ class CalculatorEngine @Inject constructor(
         col1Load: Double, col2Load: Double, distance: Double,
         col1W: Double, col1D: Double, col2W: Double, col2D: Double,
         soil: Double, fcu: Double, fy: Double,
-        code: DesignCode, preferredDiameter: Int, strapWidth: Double = 400.0
+        code: DesignCode, preferredDiameter: Int, strapWidth: Double = 400.0,
+        /** Nominal maximum size of coarse aggregate, mm. No default: a missing aggregate makes the strap beam's clear
+         *  spacing an incomplete check, never an assumed value. */
+        maxAggregateMm: Double? = null
     ): StrapFootingResult {
         InputGuard.positive("col1Load", col1Load)
         InputGuard.positive("col2Load", col2Load)
@@ -3296,6 +3299,7 @@ class CalculatorEngine @Inject constructor(
 
         val design = CalculationFactory.getStrapFootingDesign(code)
         val inputs = StrapFootingDesignEngine.Inputs(
+            maxAggregateMm = maxAggregateMm,
             column1Load = col1Load, column2Load = col2Load,
             distanceBetweenColumns = distance,
             column1Width = col1W, column1Depth = col1D,
@@ -3341,7 +3345,10 @@ class CalculatorEngine @Inject constructor(
         val steelStrap = if (strapIssueBlocked) 0.0 else
             strapBarsKg(res.strapBeam.topReinforcement.numberOfBars, res.strapBeam.topReinforcement.barDiameter.toInt().toDouble()) +
             strapBarsKg(res.strapBeam.bottomReinforcement.numberOfBars, res.strapBeam.bottomReinforcement.barDiameter.toInt().toDouble())
-        val totalSteelW = steel1 + steel2 + steelStrap
+        // Nothing is issued when the design is blocked: the total is zero rather than a partial number that reads as a
+        // price. The pads' own bars are withheld too - a rejected pad is not made issuable by the strap bars being the
+        // ones at fault, and a valid pad is a diagnostic detail, not an issued quantity. The reason travels on the result.
+        val totalSteelW = if (strapIssueBlocked) 0.0 else steel1 + steel2 + steelStrap
 
         val q1 = res.soilPressure1
         val q2 = res.soilPressure2
@@ -3422,7 +3429,7 @@ class CalculatorEngine @Inject constructor(
                 ),
                 isSafe = footing1Safe, code = code, allowablePressure = soil,
                 soilPressure = q1,
-                concreteVolume = vol1, steelWeight = steel1, cost = 0.0, coverMm = inputs.cover,
+                concreteVolume = vol1, steelWeight = if (strapIssueBlocked) 0.0 else steel1, cost = 0.0, coverMm = inputs.cover,
                 barsX = res.footing1.reinforcement.numberOfBars,
                 barsY = res.footing1.reinforcement.numberOfBars,
                 barDiameter = res.footing1.reinforcement.barDiameter.toInt(),
@@ -3442,7 +3449,7 @@ class CalculatorEngine @Inject constructor(
                 ),
                 isSafe = footing2Safe, code = code, allowablePressure = soil,
                 soilPressure = q2,
-                concreteVolume = vol2, steelWeight = steel2, cost = 0.0, coverMm = inputs.cover,
+                concreteVolume = vol2, steelWeight = if (strapIssueBlocked) 0.0 else steel2, cost = 0.0, coverMm = inputs.cover,
                 barsX = res.footing2.reinforcement.numberOfBars,
                 barsY = res.footing2.reinforcement.numberOfBars,
                 barDiameter = res.footing2.reinforcement.barDiameter.toInt(),

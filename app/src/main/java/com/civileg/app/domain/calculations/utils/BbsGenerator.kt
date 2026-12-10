@@ -1005,6 +1005,12 @@ object BbsGenerator {
         InputGuard.positive("footing1Length", result.footing1.length)
 
         val entries = mutableListOf<BbsEntry>()
+        // A blocked strap footing issues no rows at all - pads included, because the pad rows are added below. A rejected
+        // pad must not appear in an issued project BBS because the strap beam happened to be the failing element, and a
+        // valid pad on a blocked design is a diagnostic detail, not an issued quantity. The result keeps both pads so the
+        // screen can explain which check failed.
+        if (result.issueBlocked) return entries
+
         // Bar marks must be unique across the whole schedule: pad 1 = 11, 12; pad 2 = 21, 22; strap = 01, 02.
         entries.addAll(generateFootingBbs("$mark-F1", result.footing1).mapIndexed { i, e -> e.copy(barMark = "1${i + 1}") })
         entries.addAll(generateFootingBbs("$mark-F2", result.footing2).mapIndexed { i, e -> e.copy(barMark = "2${i + 1}") })

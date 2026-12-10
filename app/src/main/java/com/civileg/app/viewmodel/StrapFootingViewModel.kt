@@ -66,7 +66,9 @@ class StrapFootingViewModel @Inject constructor(
         col1Load: Double, col2Load: Double, distance: Double,
         col1W: Double, col1D: Double, col2W: Double, col2D: Double,
         soil: Double, fcu: Double, fy: Double,
-        code: DesignCode, preferredDiameter: Int, strapWidth: Double
+        code: DesignCode, preferredDiameter: Int, strapWidth: Double,
+        /** Blank is allowed and stays blank: the clear-spacing check then reports itself as not run. */
+        maxAggregateMm: Double? = null
     ) {
         InputGuard.positive("col1Load", col1Load)
         InputGuard.positive("col2Load", col2Load)
@@ -100,7 +102,7 @@ class StrapFootingViewModel @Inject constructor(
             try {
                 val res = calculatorEngine.calculateStrapFooting(
                     col1Load, col2Load, distance, col1W, col1D, col2W, col2D,
-                    soil, fcu, fy, code, preferredDiameter, strapWidth
+                    soil, fcu, fy, code, preferredDiameter, strapWidth, maxAggregateMm
                 )
                 _result.value = res
                 _error.value = null
