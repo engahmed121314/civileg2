@@ -64,6 +64,40 @@ likely a span or a range as a clause, and a guard that cries on every range gets
 off. The dashed form also requires single digits in every group, because a list of bar
 diameters is written with the same dashes and is not a clause.
 
+THE RECOGNISED STANDARDS ARE DATA
+A standard is one line in STANDARDS: the abbreviation a sheet writes, and the designation that
+follows it. The edition rule then applies to every entry identically - a designation followed by
+a two-digit year is an edition, whatever the code is - so ECP, SBC, ACI, ASCE and AISC are all
+covered by one pattern, and the next standard is a line rather than a change to a regular
+expression. The names a sheet may write instead of the abbreviation ("Egyptian Code", "Saudi
+Building Code" and their Arabic forms) are data for the same reason.
+
+A VERSION IS NOT A CLAUSE, AND THE SHAPE TELLS THEM APART
+A clause number and a version are the same shape: groups joined by dots. They are separated by
+the shape of a version and by nothing else - a `v` prefix, or a group that is zero. A clause
+number is one-based and has no zero group; "1.0.0" and "v1.7.0" do. The rule is about shape
+rather than about the file a version happens to live in, so a version in a new file is covered
+the day it lands and no file has to be excused for being the one that holds it.
+
+A PLACEHOLDER IS A NAME OR A VALUE
+A plain placeholder at the head of a string ("$codeName 25.4.2") stands where the code goes and
+may be the code, so the string is not judged bare; the name itself is not text and is not
+scanned. A placeholder anywhere else is a value ("$MAX_STUD_LINES stud lines"), and a value
+cannot name a code. An expression placeholder (${...}) is always a value, and a clause number
+next to one is judged like any other.
+
+A PATTERN LITERAL SAYS SO ON ITS LINE
+A regular expression is matched against text; it is never printed, so a clause number inside one
+cannot reach a reader. The guard cannot tell a pattern from a note by its shape - both are string
+literals - so the line that carries one says so, on the line, with a reason:
+
+    rule(\"\"\"^Minimum wall thickness 120 mm \(6-5-1-1\)$\"\"\") {  // no-citation: a regex, never printed
+
+The reason is required, and the marker excuses one string and only one: a marker on a line that
+begins two strings excuses neither, because a guard that looks away from a line has to look away
+from everything on it. An exclusion with no reason beside it is how a guard rots - the next
+reader finds a file that was excused and cannot tell whether the excuse was right.
+
 A baselined entry that is not a citation is named in BASELINE_NOTES, so that when the entry
 goes clean the message says what it was instead of inviting someone to "fix" it. The entry
 still counts: this guard explains, it does not carve out. Nothing else is exempt - a string
@@ -89,9 +123,10 @@ BASELINE_REL = "tools/guards/edition_or_clause_baseline.json"
 # Baselined entries that are not citations. Counted like everything else; named so the
 # message that reports them going clean does not read as "one citation removed".
 BASELINE_NOTES = {
-    "app/src/main/java/com/civileg/app/CivilEGApplication.kt":
-        "the app version string \"1.0.0\" - a version number, not a clause; do not \"fix\" it by "
-        "changing the version",
+    "app/src/main/java/com/civileg/app/utils/exporters/ProfessionalEnglishPdfReporter.kt":
+        "seven steel references in the beam report's PDF, held for the beam report lane that owns "
+        "that surface - not a citation to delete here, and the count must fall by seven in the "
+        "commit that takes them",
     "app/src/main/java/com/civileg/app/utils/exporters/SteelWarehouseProPdfExporter.kt":
         "the bracing paragraph names the steel code through an interpolated value, so the clause "
         "numbers beside it read as bare to a static scan while a reader sees the code - the fix is "
@@ -109,10 +144,12 @@ def baseline_note(rel_path):
 # sees there is a value, not the code text, so a clause number that exists only inside the
 # expression is neither credited nor counted.
 def kotlin_strings(text):
-    """(start offset, rendered text) for every string template outside a comment."""
+    """(start offset, rendered text, leading plain placeholder) for every string outside a comment."""
     out = []
     i = 0
     n = len(text)
+    leading_placeholder = False
+    seen_text = False
     while i < n:
         c = text[i]
         if c == "/" and i + 1 < n and text[i + 1] == "/":
@@ -172,9 +209,30 @@ def kotlin_strings(text):
                         i += 1
                     parts.append(" ")
                     continue
+                if text[i] == "$" and i + 1 < n and (text[i + 1].isalpha() or text[i + 1] == "_"):
+                    # A plain placeholder is a name, and the name may be the code: "$codeName
+                    # 25.4.2" reaches a reader as "ACI 318 25.4.2". The name is not text and is
+                    # not scanned; it is remembered, because a name can carry the code a
+                    # clause number needs. An expression placeholder is a value and never a code.
+                    j = i + 1
+                    while j < n and (text[j].isalnum() or text[j] == "_"):
+                        j += 1
+                    i = j
+                    parts.append(" ")
+                    if not seen_text:
+                        # A plain placeholder at the head of a string is standing where the code
+                        # goes: a sheet's code line opens with the code ("$codeName 25.4.2").
+                        # A placeholder in the middle is a value - "$MAX_STUD_LINES stud lines"
+                        # cannot name a code - so it does not excuse the clause beside it.
+                        leading_placeholder = True
+                    continue
+                if not text[i].isspace():
+                    seen_text = True
                 parts.append(text[i])
                 i += 1
-            out.append((start, "".join(parts)))
+            out.append((start, "".join(parts), leading_placeholder))
+            leading_placeholder = False
+            seen_text = False
             continue
         i += 1
     return out
@@ -198,13 +256,35 @@ DIVISION_RE = re.compile(r"(?<=\s[/\u00d7*]\s)(?:19|20)\d{2}(?!\w)")
 YEAR_RE = re.compile(r"(?<!\w)(?:19|20)\d{2}(?!\w)")
 # A code designation carries its edition as a two-digit suffix: SBC 304-CR-18, ACI 318M-14,
 # ACI 318-19. It is the same edition year in a shorter coat, and it goes with the rest.
-CODE_EDITION_RE = re.compile(r"(?<![A-Za-z])(?:ECP|SBC|ACI)\s*\d{2,3}[A-Z]*(?:-[A-Z]+)*-(?:1[0-9]|2[0-9])(?!\d)")
+# The recognised standards, as data. A standard is one line: the abbreviation a sheet writes,
+# and the designation that follows it. The edition rule is then the same rule for every entry,
+# because it is the same rule: a designation followed by a two-digit year is an edition, and an
+# edition goes, whatever the code is. A new standard is a line here, not a change to a pattern.
+STANDARDS = [
+    ("ECP", r"\d{3}"),
+    ("SBC", r"\d{3}"),
+    ("ACI", r"\d{3}[A-Z]?"),
+    ("ASCE", r"\d{1,2}"),
+    ("AISC", r"\d{3}"),
+]
+# Names a sheet may use instead of the abbreviation. Arabic-Indic digits elsewhere in a string
+# are normalised; these names are letters and need no normalising.
+STANDARD_NAMES = [
+    "Egyptian Code",
+    "Saudi Building Code",
+    "\u0627\u0644\u0643\u0648\u062f \u0627\u0644\u0645\u0635\u0631\u064a",
+    "\u0627\u0644\u0643\u0648\u062f \u0627\u0644\u0633\u0639\u0648\u062f\u064a",
+]
+CODE_EDITION_RE = re.compile(
+    r"(?<![A-Za-z])(?:"
+    + "|".join(ab + r"\s*" + des for ab, des in STANDARDS)
+    + r")(?:-[A-Z]+)*-(?:1[0-9]|2[0-9])(?!\d)"
+)
 # The code that owns a clause number. A clause number with none of these in the same string
 # is bare, and bare is what a reader cannot trace.
 CODE_RE = re.compile(
-    r"(?<![A-Za-z])(?:ECP|SBC|ACI)(?![A-Za-z])|Egyptian Code|Saudi Building Code"
-    r"|\u0627\u0644\u0643\u0648\u062f \u0627\u0644\u0645\u0635\u0631\u064a"
-    r"|\u0627\u0644\u0643\u0648\u062f \u0627\u0644\u0633\u0639\u0648\u062f\u064a"
+    r"(?<![A-Za-z])(?:" + "|".join(ab for ab, _ in STANDARDS) + r")(?![A-Za-z])"
+    + "".join("|" + re.escape(name) for name in STANDARD_NAMES)
 )
 CLAUSE_DOTTED_RE = re.compile(r"(?<![\d.])\d{1,2}(?:\.\d{1,2}){2,}(?![\d.])")
 # The dashed form is the ECP shape, single digits in every group: 4-2-5-4-1, 6-7-5-2. A
@@ -213,8 +293,39 @@ CLAUSE_DOTTED_RE = re.compile(r"(?<![\d.])\d{1,2}(?:\.\d{1,2}){2,}(?![\d.])")
 # missed; none exists in the tree today, and the dotted form has no such ambiguity.
 CLAUSE_DASHED_RE = re.compile(r"(?<![\d.-])\d(?:-\d){2,}(?![\d.-])")
 
+# A pattern literal is not a surface. A regular expression is matched against text; it is never
+# printed, so a clause number inside one cannot reach a reader. The guard cannot tell a pattern
+# from a note by its shape - both are string literals - so the line that carries one says so,
+# on the line, with a reason:
+#
+#     rule("""^Minimum wall thickness 120 mm \(6-5-1-1\)$""") {  // no-citation: a regex, not a printed note
+#
+# The reason is required, and the marker excuses one string and only one. An exclusion with no
+# reason beside it is how a guard rots: the next reader finds a file that was excused and cannot
+# tell whether the excuse was right. A marker on a line that begins two strings excuses neither,
+# because a guard that looks away from a line has to look away from everything on it.
+NO_CITATION_RE = re.compile(r"//\s*no-citation\s*:(.*)$")
+
 ARABIC_INDIC = {ord(c): str(i) for i, c in enumerate("\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669")}
 ARABIC_INDIC.update({ord(c): str(i) for i, c in enumerate("\u06f0\u06f1\u06f2\u06f3\u06f4\u06f5\u06f6\u06f7\u06f8\u06f9")})
+
+
+# A version is not a clause. The two are the same shape - groups joined by dots - so they are
+# separated by the shape of a version and nothing else: a `v` prefix, or a group that is zero.
+# A clause number is one-based and has no zero group; a version usually does ("1.0.0",
+# "v1.7.0"), and a build number does too. This is a shape rule, not a file list, so a version
+# in a new file is covered the day it lands, and a file does not have to be excused for being
+# the one that holds the version.
+DOTTED_TOKEN_RE = re.compile(r"(?<![\w.])(?:[vV])?\d+(?:\.\d+)+(?![\w.])")
+
+
+def _mask_versions(text):
+    def repl(match):
+        token = match.group(0)
+        if token[0] in "vV" or any(part == "0" for part in token.split(".")):
+            return " "
+        return token
+    return DOTTED_TOKEN_RE.sub(repl, text)
 
 
 def normalise(text):
@@ -223,20 +334,25 @@ def normalise(text):
     text = COPYRIGHT_RE.sub(" ", text)
     text = ESCAPE_RE.sub(" ", text)
     text = DATE_RE.sub(" ", text)
+    text = _mask_versions(text)
     return DIVISION_RE.sub(" ", text)
 
 
-def violations_in(literal):
+def violations_in(literal, leading_placeholder=False):
     """The kinds of violation a literal carries: 'year', 'bare-clause', or nothing.
 
     A clause number is not a violation when the code that owns it is named in the same string:
-    that is the wording the sheets use and the wording the rule allows.
+    that is the wording the sheets use and the wording the rule allows. A plain placeholder at
+    the head of the string is that same case seen from the source: "$codeName 25.4.2" prints
+    the code, and the source cannot show it, so the string is not judged bare. A placeholder
+    anywhere else is a value, and a value cannot name a code.
     """
     text = normalise(literal)
     kinds = []
     if YEAR_RE.search(text) or CODE_EDITION_RE.search(text):
         kinds.append("year")
-    if (CLAUSE_DOTTED_RE.search(text) or CLAUSE_DASHED_RE.search(text)) and not CODE_RE.search(text):
+    if (CLAUSE_DOTTED_RE.search(text) or CLAUSE_DASHED_RE.search(text)) and not CODE_RE.search(text) \
+            and not leading_placeholder:
         kinds.append("bare-clause")
     return kinds
 
@@ -251,11 +367,29 @@ def is_checked(rel_path):
 
 def check_kotlin(text):
     """(line number, rendered string, kinds) for every violating string template outside a comment."""
+    strings = kotlin_strings(text)
+    starts_on = {}
+    for start, _rendered, _flag in strings:
+        line_no = text.count("\n", 0, start) + 1
+        starts_on[line_no] = starts_on.get(line_no, 0) + 1
+    marked = {}
+    for line_no, line in enumerate(text.split("\n"), start=1):
+        match = NO_CITATION_RE.search(line)
+        if match:
+            marked[line_no] = match.group(1).strip()
+
     found = []
-    for start, rendered in kotlin_strings(text):
-        kinds = violations_in(rendered)
+    for start, rendered, leading_placeholder in strings:
+        line_no = text.count("\n", 0, start) + 1
+        if line_no in marked:
+            if not marked[line_no]:
+                found.append((line_no, rendered, ["exclusion-without-reason"]))
+            elif starts_on.get(line_no, 0) > 1:
+                found.append((line_no, rendered, ["ambiguous-exclusion"]))
+            continue
+        kinds = violations_in(rendered, leading_placeholder)
         if kinds:
-            found.append((text.count("\n", 0, start) + 1, rendered, kinds))
+            found.append((line_no, rendered, kinds))
     return found
 
 
