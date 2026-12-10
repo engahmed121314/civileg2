@@ -119,7 +119,6 @@
   "app/src/main/java/com/civileg/app/utils/QualityControlEngineNew.kt": 1,
   "app/src/main/java/com/civileg/app/utils/QuickToolsEngine.kt": 2,
   "app/src/main/java/com/civileg/app/utils/RebarCalculator.kt": 1,
-  "core/calculations/src/main/kotlin/com/civileg/app/domain/entities/CodeReference.kt": 36,
   "core/calculations/src/main/kotlin/com/civileg/app/domain/entities/ColumnEntities.kt": 4,
   "core/calculations/src/main/kotlin/com/civileg/app/domain/entities/RebarInventory.kt": 5,
   "core/calculations/src/main/kotlin/com/civileg/app/domain/entities/SlabEntities.kt": 1,
