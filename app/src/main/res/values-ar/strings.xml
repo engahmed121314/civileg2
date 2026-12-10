@@ -4006,4 +4006,25 @@
     <string name="boqbu_price_row_label">رقم الصف في الجدول المستورد</string>
     <string name="boqws_price_value">السعر</string>
     <string name="boqws_price_old_date">تاريخ السعر (سنة-شهر-يوم)</string>
+    <string name="hordi_in_dead">الحمل الميت الكلي (kN/m²)</string>
+    <string name="hordi_in_live">الحمل الحي (kN/m²)</string>
+    <string name="hordi_computed_wu">حمل التصميم</string>
+    <string name="hordi_computed_moment">العزوم لكل عصب</string>
+    <string name="hordi_computed_shear">القص لكل عصب</string>
+    <string name="hordi_designed_from">التصميم بناءً على: %1$s</string>
+    <string name="hordi_from_computed">المحسوب</string>
+    <string name="hordi_from_entry">مدخلك</string>
+    <string name="hordi_advanced">خيارات متقدمة</string>
+    <string name="hordi_manual_forces">استخدم عزم وقص من عندي</string>
+    <string name="hordi_override_marked">المدخل M %1$s مقابل المحسوب %2$s kN.m، والمدخل V %3$s مقابل %4$s kN</string>
+    <string name="hordi_unit_kn_m2">kN/m²</string>
+    <string name="hordi_unit_knm">kN.m</string>
+    <string name="hordi_unit_kn">kN</string>
+    <string name="hordi_proof_open">كيف حُسبت هذه الأرقام</string>
+    <string name="hordi_proof_wu">wu = %1$s D + %2$s L = %1$s × %3$s + %2$s × %4$s = %5$s kN/m²</string>
+    <string name="hordi_proof_rib">w = wu × s = %1$s × %2$s = %3$s kN/m</string>
+    <string name="hordi_proof_moment">M = w L² / 8 = %1$s × %2$s² / 8 = %3$s kN.m</string>
+    <string name="hordi_proof_shear">V = w L / 2 = %1$s × %2$s / 2 = %3$s kN</string>
+    <string name="hordi_proof_clause_ecp">ECP 203 3-2-1-1، معادلة [3-1]</string>
+    <string name="hordi_proof_clause_sbc">SBC 304 جدول 5.3.1، معادلة 5.3.1ب</string>
 </resources>
