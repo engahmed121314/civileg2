@@ -33,7 +33,7 @@ clean on everything outside them for weeks; that failure is the reason for this 
 What it cannot see, and what a later lane should not assume is covered:
   - A string assembled at runtime from fragments that carry no number, or a number
     formatted into a placeholder (`"clause %s"` with the number passed in). Only literal
-    text is read.
+    text is read, and an interpolation is read as a value rather than as text.
   - Whether a given string actually reaches a sheet. Interface text is out of scope by
     package, but a log message, a key or a test fixture inside an engine file is checked
     as if it were printed, so the count is an upper bound on what a reader sees.
@@ -92,28 +92,92 @@ BASELINE_NOTES = {
     "app/src/main/java/com/civileg/app/CivilEGApplication.kt":
         "the app version string \"1.0.0\" - a version number, not a clause; do not \"fix\" it by "
         "changing the version",
+    "app/src/main/java/com/civileg/app/utils/exporters/SteelWarehouseProPdfExporter.kt":
+        "the bracing paragraph names the steel code through an interpolated value, so the clause "
+        "numbers beside it read as bare to a static scan while a reader sees the code - the fix is "
+        "to name the code in the literal text, not to delete the entry",
 }
 
 
 def baseline_note(rel_path):
     return BASELINE_NOTES.get(rel_path, "")
 
-# Kotlin string literals: the triple-quoted form first, so its body is not read as a run
-# of single-line literals.
-LITERAL_RE = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"')
-
-# Block comments, for the same reason `//` is skipped: a literal inside one never reaches a
-# reader. The alternation consumes string literals first, so a `/*` or a `//` inside a string is
-# part of that string and cannot open a comment. It consumes `//` comments before block comments,
-# because a `//` comment containing `/*` would otherwise open a phantom block that runs to the next
-# `*/` anywhere later in the file and excuses every literal in between - the failure direction
-# that matters, since a guard that can be made to look away is worse than one that shouts.
-COMMENT_SPAN_RE = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*[\s\S]*?\*/')
-
-
-def block_comment_spans(text):
-    """(start, end) of every /* */ block, including KDoc. String literals and // lines are not."""
-    return [(m.start(), m.end()) for m in COMMENT_SPAN_RE.finditer(text) if m.group(0).startswith("/*")]
+# Kotlin string templates are read whole, not in pieces. A note written as
+# "... clause (6.6.4.5.2)" + " on the first-order moment (${fmt(x)})" is one string to a reader,
+# and a clause number that sits next to an interpolation is not bare because the interpolation
+# happens to end the literal. Interpolated expressions are collapsed to a space: what a reader
+# sees there is a value, not the code text, so a clause number that exists only inside the
+# expression is neither credited nor counted.
+def kotlin_strings(text):
+    """(start offset, rendered text) for every string template outside a comment."""
+    out = []
+    i = 0
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c == "/" and i + 1 < n and text[i + 1] == "/":
+            j = text.find("\n", i)
+            i = n if j == -1 else j
+            continue
+        if c == "/" and i + 1 < n and text[i + 1] == "*":
+            j = text.find("*/", i + 2)
+            i = n if j == -1 else j + 2
+            continue
+        if c == '"':
+            start = i
+            triple = text.startswith('"""', i)
+            i += 3 if triple else 1
+            parts = []
+            while i < n:
+                if triple and text.startswith('"""', i):
+                    i += 3
+                    break
+                if not triple and text[i] == '"':
+                    i += 1
+                    break
+                if not triple and text[i] == "\n":
+                    break
+                if not triple and text[i] == "\\":
+                    parts.append(text[i:i + 2])
+                    i += 2
+                    continue
+                if text.startswith("${", i):
+                    depth = 0
+                    i += 2
+                    while i < n:
+                        ch = text[i]
+                        if ch == "{":
+                            depth += 1
+                        elif ch == "}":
+                            if depth == 0:
+                                i += 1
+                                break
+                            depth -= 1
+                        elif ch == '"':
+                            j = text.find('"""', i + 3) if text.startswith('"""', i) else -1
+                            if j != -1:
+                                i = j + 3
+                            else:
+                                j = i + 1
+                                while j < n:
+                                    if text[j] == "\\":
+                                        j += 2
+                                        continue
+                                    if text[j] == '"':
+                                        j += 1
+                                        break
+                                    j += 1
+                                i = j
+                            continue
+                        i += 1
+                    parts.append(" ")
+                    continue
+                parts.append(text[i])
+                i += 1
+            out.append((start, "".join(parts)))
+            continue
+        i += 1
+    return out
 
 # An escape is source text, not output: "\u2066Fixed" is a bidi mark, and its digits would
 # otherwise read as the year 2066. Masked before any pattern runs.
@@ -186,22 +250,12 @@ def is_checked(rel_path):
 
 
 def check_kotlin(text):
-    """(line number, literal, kinds) for every violating string literal outside a comment."""
-    lines = text.splitlines()
-    spans = block_comment_spans(text)
-    starts = [start for start, _ in spans]
+    """(line number, rendered string, kinds) for every violating string template outside a comment."""
     found = []
-    for match in LITERAL_RE.finditer(text):
-        line_no = text.count("\n", 0, match.start()) + 1
-        line_start = text.rfind("\n", 0, match.start()) + 1
-        if "//" in lines[line_no - 1][: match.start() - line_start]:
-            continue
-        inside = bisect.bisect_right(starts, match.start()) - 1
-        if inside >= 0 and match.start() < spans[inside][1]:
-            continue
-        kinds = violations_in(match.group(0))
+    for start, rendered in kotlin_strings(text):
+        kinds = violations_in(rendered)
         if kinds:
-            found.append((line_no, match.group(0), kinds))
+            found.append((text.count("\n", 0, start) + 1, rendered, kinds))
     return found
 
 
