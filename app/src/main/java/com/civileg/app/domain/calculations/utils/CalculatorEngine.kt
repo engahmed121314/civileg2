@@ -2423,9 +2423,9 @@ class CalculatorEngine @Inject constructor(
             bentUpDiaMm = bentUpScheduled?.barDiaMm ?: 0.0,
             bentUpExtraMm = bentUpExtraMm
         )
-        val bottomBarWeight = steelTakeoff.kg("1") + steelTakeoff.kg("5")
-        val topBarWeight = steelTakeoff.kg("2")
-        val stirrupWeight = steelTakeoff.kg("3") + steelTakeoff.kg("4")
+        val bottomBarWeight = steelTakeoff.kg(BeamSteelTakeoff.Marks.BOTTOM) + steelTakeoff.kg(BeamSteelTakeoff.Marks.BENT_UP)
+        val topBarWeight = steelTakeoff.kg(BeamSteelTakeoff.Marks.TOP)
+        val stirrupWeight = steelTakeoff.kg(BeamSteelTakeoff.Marks.STIRRUP) + steelTakeoff.kg(BeamSteelTakeoff.Marks.INTERNAL_LEGS)
         val totalSteelWeight = steelTakeoff.totalKg
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 

@@ -14,7 +14,10 @@ import kotlin.math.ceil
  * The marks, and they are the drawing's marks: 1 the bottom bars that stay straight, 2 the top bars, 3 the
  * closed stirrup, 4 the internal legs of a stirrup with more than two legs, 5 the bent-up bars. Mark 5 is a
  * mark of its own and not 4 because a beam can carry both at once: a four-leg stirrup schedules its internal
- * legs as mark 4 and a bent-up bar is a different bar, so the two may never share a number.
+ * legs as mark 4 and a bent-up bar is a different bar, so the two may never share a number. [Marks] is the
+ * only place these numbers are spelled: the elevation callout, the bar-shape schedule, the notes and every
+ * line below read them from there, so a number cannot mean one bar on the drawing and another in the
+ * quantities.
  *
  * Before this existed the sheet summed its own rows (drawn cut lengths, the stirrup cut from the drawn
  * geometry, the L/4 support zones) while the BOQ and the results card printed BeamResult.steelWeight, an
@@ -23,6 +26,29 @@ import kotlin.math.ceil
  * same bars: two formulas, not one quantity.
  */
 object BeamSteelTakeoff {
+
+    /**
+     * The bar marks, one sequence for the elevation, the bar-shape schedule and the takeoff.
+     *
+     * A mark is how a reader gets from the drawing to the quantities, so the same bar carries the same number
+     * on every surface. They are numbered by bar, not by position: [BOTTOM] the bottom bars that stay straight,
+     * [TOP] the top bars, [STIRRUP] the outer closed stirrup, [INTERNAL_LEGS] the straight internal legs of a
+     * stirrup with more than two legs, [BENT_UP] the bent-up bars.
+     *
+     * [INTERNAL_LEGS] and [BENT_UP] are two numbers and not one because a beam can carry both at once: a
+     * four-leg stirrup has internal legs and a bent-up bar is a different bar at a different place, so the two
+     * may never share a number. The engine's own weight split already groups them that way (bottom steel is
+     * marks [BOTTOM] and [BENT_UP], stirrup steel is marks [STIRRUP] and [INTERNAL_LEGS]).
+     *
+     * A caller that needs a mark's number reads it here; nothing spells these digits a second time.
+     */
+    object Marks {
+        const val BOTTOM = "1"
+        const val TOP = "2"
+        const val STIRRUP = "3"
+        const val INTERNAL_LEGS = "4"
+        const val BENT_UP = "5"
+    }
 
     /** The cover the beam sheet draws with. The takeoff weighs the drawn bar, so it uses the drawn cover. */
     const val SHEET_COVER_MM = 50.0
@@ -132,12 +158,12 @@ object BeamSteelTakeoff {
         val stirrupCount = nSup + nMid
 
         val lines = ArrayList<Line>()
-        lines += Line("1", bottomDiaMm, split1?.totalCutMm ?: barLen, bottomCount, stock = split1)
+        lines += Line(Marks.BOTTOM, bottomDiaMm, split1?.totalCutMm ?: barLen, bottomCount, stock = split1)
         if (topCount > 0 && topDiaMm > 0.0) {
-            lines += Line("2", topDiaMm, split2?.totalCutMm ?: barLen, topCount, stock = split2)
+            lines += Line(Marks.TOP, topDiaMm, split2?.totalCutMm ?: barLen, topCount, stock = split2)
         }
         lines += Line(
-            "3", stirrupDiaMm,
+            Marks.STIRRUP, stirrupDiaMm,
             Detailing.stirrupCut(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, stirrupDiaMm),
             stirrupCount, sSup
         )
@@ -145,13 +171,13 @@ object BeamSteelTakeoff {
         // height h - 2 cover per stirrup, no hook or bend added (the detailer adds them).
         val internalLegCount = (stirrupLegs - 2).coerceAtLeast(0) * stirrupCount
         if (stirrupLegs > 2 && internalLegCount > 0) {
-            lines += Line("4", stirrupDiaMm, depthMm - 2.0 * coverMm, internalLegCount, sSup)
+            lines += Line(Marks.INTERNAL_LEGS, stirrupDiaMm, depthMm - 2.0 * coverMm, internalLegCount, sSup)
         }
         // The bent-up bars, mark 5: bottom bars that leave the bottom layer, so their cut is the drawn bar length
         // plus the inclines at the ends the drawing cranks. Mark 1 stays the bars that stay straight, as the sheet
         // schedules it, so no bar is counted twice and none is left uncounted.
         if (bentUpCount > 0) {
-            lines += Line("5", bentUpDiaMm, barLen + bentUpExtraMm, bentUpCount)
+            lines += Line(Marks.BENT_UP, bentUpDiaMm, barLen + bentUpExtraMm, bentUpCount)
         }
         return Takeoff(lines)
     }
