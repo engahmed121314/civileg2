@@ -1935,6 +1935,7 @@
     <string name="steel_axial_capacity_label">Axial Capacity (ΦPn)</string>
     <string name="steel_moment_capacity_label">Moment Capacity (ΦMn)</string>
     <string name="steel_shear_capacity_label">Shear Capacity (ΦVn)</string>
+    <string name="steel_shear_basis">Shear capacity is checked on an unstiffened web.</string>
     <string name="steel_utilization_ratio_label">Utilization Ratio</string>
     <string name="steel_axial_pu_kn">Axial Pu (kN)</string>
     <string name="steel_moment_mu_knm">Moment Mu (kN.m)</string>

@@ -2849,6 +2849,14 @@ fun SteelResultCard(res: SteelMemberResult) {
             
             ResultRow(stringResource(R.string.steel_shear_capacity_label), "${String.format("%.1f", res.shearCapacity)} kN")
             if (showFormulas) FormulaText("\u03A6Vn = \u03A6 \u00B7 0.6 \u00B7 Fy \u00B7 Aw")
+            // The basis that number was checked on. The engine takes the unstiffened-web shear-buckling
+            // coefficient for every member, which is the lower capacity, and nothing on the page said so:
+            // an engineer comparing this with his own hand check had no way to see why it came out lower.
+            AppText(
+                stringResource(R.string.steel_shear_basis),
+                fontSize = AppFontSize.Caption,
+                modifier = Modifier.padding(start = 8.dp)
+            )
             
             ResultRow(stringResource(R.string.steel_utilization_ratio_label), "${(res.utilizationRatio * 100).toInt()}%")
             ResultRow(
