@@ -51,7 +51,7 @@ internal object SBCTwoWaySlab {
             val noteAr = "ly/lx = ${f(ly / lx, 2)} > 2: تعمل البلاطة باتجاه واحد على البحر القصير وقد صُممت كشريط باتجاه واحد (الاتجاه الطويل يحمل As,min فقط)"
             // The note joins the pair list on both sides, so the two projections stay index-parallel and the English sheet
             // does not fall back to the Arabic side of the list it was appended to.
-            val oneEn = one.warningsEn.orEmpty().takeIf { it.size == one.warnings.size } ?: one.warnings
+            val oneEn = one.warningsEn.orEmpty().takeIf { it.size == one.warnings.size } ?: List(one.warnings.size) { WARNINGS_EN_UNAVAILABLE }
             return one.copy(
                 slabType = slab,
                 warnings = one.warnings + noteAr,

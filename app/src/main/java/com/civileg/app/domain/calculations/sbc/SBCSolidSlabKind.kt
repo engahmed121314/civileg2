@@ -53,10 +53,10 @@ internal object SBCSolidSlabKind {
         val mainLabelAr = if (twoWay) "الشريط القصير" else "شريط البلاطة"
         val main = SbcSolidSlab.strip(mu, vu, fc, fy, h, lxMm, cover, 10.0, mainLabel, mainLabelAr)
         val secondary = if (twoWay) SbcSolidSlab.strip(0.0, 0.0, fc, fy, h, ly * 1000.0, cover, 10.0, "Long strip (minimum steel)", "الشريط الطويل (حد أدنى للحديد)") else null
-        val mainEn = main.warningsEn.orEmpty().takeIf { it.size == main.warnings.size } ?: main.warnings
+        val mainEn = main.warningsEn.orEmpty().takeIf { it.size == main.warnings.size } ?: List(main.warnings.size) { WARNINGS_EN_UNAVAILABLE }
         main.warnings.forEachIndexed { i, w -> if (!main.isSafe) failures.add(Warn(w, mainEn[i])) else warn(warnings, w, mainEn[i]) }
         secondary?.let { sec ->
-            val secEn = sec.warningsEn.orEmpty().takeIf { it.size == sec.warnings.size } ?: sec.warnings
+            val secEn = sec.warningsEn.orEmpty().takeIf { it.size == sec.warnings.size } ?: List(sec.warnings.size) { WARNINGS_EN_UNAVAILABLE }
             sec.warnings.forEachIndexed { i, w -> warn(warnings, w, secEn[i]) }
         }
         notes.addAll(main.codeNotes)
@@ -114,8 +114,14 @@ internal object SBCSolidSlabKind {
             inventoryAnalysis = null,
             postTensionCalculations = null,
             warnings = main.warnings + warnings.map { it.display },
-            warningsEn = (main.warningsEn.orEmpty().takeIf { it.size == main.warnings.size } ?: main.warnings) + warnings.map { it.en },
+            warningsEn = (main.warningsEn.orEmpty().takeIf { it.size == main.warnings.size } ?: List(main.warnings.size) { WARNINGS_EN_UNAVAILABLE }) + warnings.map { it.en },
             codeNotes = notes
         )
     }
 }
+
+/** Printed in the English projection where a stored warning carries no English text of its own. The English list never
+ *  falls back to the Arabic one: a reader of the English sheet is told the text is absent and why, rather than being
+ *  handed a sentence in a language he may not read and cannot tell apart from a translation. */
+internal const val WARNINGS_EN_UNAVAILABLE =
+    "English text not available for this warning: the design was stored before English warnings were recorded"
