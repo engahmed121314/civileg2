@@ -87,7 +87,10 @@ class CalculateElementBoq @Inject constructor() {
         supportZoneMm: Double = 0.0,      // 0 = the sheet's L/4 fallback
         code: String = "",      // only ECP adds lap splices above the 12 m stock
         fyMpa: Double = 0.0,
-        fcuMpa: Double = 0.0
+        fcuMpa: Double = 0.0,
+        bentUpCount: Int = 0,           // bent-up bars, scheduled as mark 4; they are NOT part of bottomCount
+        bentUpDiaMm: Double = 0.0,      // their bar size
+        bentUpExtraMm: Double = 0.0     // their extra length over a straight bar, mm: the inclines at the ends
     ): List<BoqItem> {
         // ── InputGuard: حراس المدخلات ──
         InputGuard.positive("width", width)
@@ -118,7 +121,8 @@ class CalculateElementBoq @Inject constructor() {
             topDiaMm = topDiaMm, topCount = topCount,
             stirrupDiaMm = stirrupDiaMm, stirrupLegs = stirrupLegs,
             supportSpacingMm = sSup, midSpacingMm = sMid, supportZoneMm = zone,
-            code = code, fyMpa = fyMpa, fcuMpa = fcuMpa
+            code = code, fyMpa = fyMpa, fcuMpa = fcuMpa,
+            bentUpCount = bentUpCount, bentUpDiaMm = bentUpDiaMm, bentUpExtraMm = bentUpExtraMm
         )
         val wasteFactor = 1.10 // Beams typically have higher lap waste (10%)
         val uplift = ((wasteFactor - 1.0) * 100.0).toInt()
@@ -132,12 +136,22 @@ class CalculateElementBoq @Inject constructor() {
                 mainBarsKg / 1000.0 * wasteFactor, prices.steelPerTon)
         }
 
-        val stirrupKg = takeoff.kg("3") + takeoff.kg("4")
+        val stirrupKg = takeoff.kg("3") + takeoff.kg("5")
         items += steelItem("BEAM_STIR_001",
             "Stirrups Ø${stirrupDiaMm.toInt()} @ ${stirrupSpacingMm.toInt()}mm, ${takeoff.line("3")?.count ?: 0} sets" +
                 (if (stirrupLegs > 2) " ($stirrupLegs legs)" else "") +
                 ": takeoff ${oneDp(stirrupKg)} kg + $uplift% lap/waste = ${oneDp(stirrupKg * wasteFactor)} kg",
             stirrupKg / 1000.0 * wasteFactor, prices.steelPerTon)
+
+        // Bent-up bars are mark 4 in the takeoff, so they are their own item. The main-bars item above prices only
+        // the bars that stay in the bottom layer, so without this line the bent bars would be drawn, designed and
+        // free: a design that adds steel the priced sheet does not count.
+        if (bentUpCount > 0) {
+            val bentKg = takeoff.kg("4")
+            items += steelItem("BEAM_BENT_001",
+                "Bent-up bars ${bentUpCount}\u00D8${bentUpDiaMm.toInt()}mm: takeoff ${oneDp(bentKg)} kg + $uplift% lap/waste = ${oneDp(bentKg * wasteFactor)} kg",
+                bentKg / 1000.0 * wasteFactor, prices.steelPerTon)
+        }
 
         // 4. الشدة الخشبية (3 وجوه: جانبين + سفل)
         val formworkArea = (2.0 * depth + width) * spanMm / 1e6

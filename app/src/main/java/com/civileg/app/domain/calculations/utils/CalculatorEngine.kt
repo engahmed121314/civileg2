@@ -212,7 +212,13 @@ class CalculatorEngine @Inject constructor(
         val codeNotes: List<String> = emptyList(),
         val shearCodeReview: @RawValue BeamShearCodeReview.Review? = null,
         val codeAcceptanceComplete: Boolean = false,
-        /** Bent-up bars of a simply supported beam, placed by code rules; stirrups above are NOT reduced for them. */
+        /**
+         * Bent-up bars, placed by code rules against the selected support case's own moment diagram. They are designed
+         * first, for the shear the stirrups leave uncovered, and the stirrups on this same result are then the design for
+         * the balance: reduced when the bars let the same stirrups be spaced wider ([BeamBentUpBars.Result.stirrupsReduced]
+         * says which, with both spacings on it), at the full demand when they do not, and the feature does not apply at
+         * all when the stirrups alone carry the shear.
+         */
         val bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null
     ) : Parcelable
 
@@ -2333,7 +2339,7 @@ class CalculatorEngine @Inject constructor(
         // results card, the schedule total and the BOQ print one number (BeamSteelTakeoff). It weighs what is
         // drawn: the sheet's cover (50 mm) and its support-zone rule, not the design cover, because the cut
         // lengths on the drawing are span - 2 x 50 and the schedule must add up the bars that are drawn.
-        // The bent-up bars leave the bottom layer, so mark 1 schedules only the bars that stay there and mark 5 the ones
+        // The bent-up bars leave the bottom layer, so mark 1 schedules only the bars that stay there and mark 4 the ones
         // that are cranked, the same split the DXF legend prints. The drawn extra of a cranked end is the incline less the
         // straight run it replaces: rise / sin(a) - rise / tan(a), one per end the drawing cranks.
         val bentUpScheduled = bentUp?.takeIf {
@@ -2370,9 +2376,9 @@ class CalculatorEngine @Inject constructor(
             bentUpDiaMm = bentUpScheduled?.barDiaMm ?: 0.0,
             bentUpExtraMm = bentUpExtraMm
         )
-        val bottomBarWeight = steelTakeoff.kg("1") + steelTakeoff.kg("5")
+        val bottomBarWeight = steelTakeoff.kg("1") + steelTakeoff.kg("4")
         val topBarWeight = steelTakeoff.kg("2")
-        val stirrupWeight = steelTakeoff.kg("3") + steelTakeoff.kg("4")
+        val stirrupWeight = steelTakeoff.kg("3") + steelTakeoff.kg("5")
         val totalSteelWeight = steelTakeoff.totalKg
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 

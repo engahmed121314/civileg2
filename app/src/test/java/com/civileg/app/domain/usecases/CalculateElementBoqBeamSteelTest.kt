@@ -47,7 +47,7 @@ class CalculateElementBoqBeamSteelTest {
 
     @Test fun stirrupLineIsTheTakeoffStirrups() {
         val stir = beamItems().first { it.itemId == "BEAM_STIR_001" }
-        assertEquals((takeoff.kg("3") + takeoff.kg("4")) * 1.10 / 1000.0, stir.quantity, 1e-9)
+        assertEquals((takeoff.kg("3") + takeoff.kg("5")) * 1.10 / 1000.0, stir.quantity, 1e-9)
         assertTrue(stir.description.contains("27 sets"))
     }
 }
