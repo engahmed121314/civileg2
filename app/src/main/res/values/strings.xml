@@ -3927,4 +3927,6 @@
     <string name="frame_ch18_no">no</string>
     <string name="frame_ch18_no_system">none</string>
     <string name="frame_ch18_scope_note">Input, never inferred: chapter 18 is checked only when this frame is part of the seismic-force-resisting system and its seismic system is a special reinforced concrete moment frame (C4).</string>
+    <!-- Shear wall: printed wherever the basis field is null, which is every lane that does not state one. -->
+    <string name="shear_wall_basis_not_stated">The design basis is not stated.</string>
 </resources>
