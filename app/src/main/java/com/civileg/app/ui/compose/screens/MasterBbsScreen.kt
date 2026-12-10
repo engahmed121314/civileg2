@@ -26,6 +26,7 @@ import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.domain.calculations.utils.BbsEntry
 import com.civileg.app.domain.calculations.utils.BbsGenerator
+import com.civileg.app.domain.calculations.utils.MasterBbsPlan
 import com.civileg.app.viewmodel.MasterBbsViewModel
 import java.util.Locale
 
@@ -39,9 +40,10 @@ fun MasterBbsScreen(
 ) {
     val allEntries by viewModel.bbsEntries.observeAsState(emptyList())
     val isLoading by viewModel.isLoading.observeAsState(false)
-    val beamsWithoutSchedule by viewModel.beamsWithoutSchedule.observeAsState(0)
+    val beamsWithoutSchedule by viewModel.beamsWithoutSchedule.observeAsState(emptyList())
+    val skipped by viewModel.skipped.observeAsState(emptyList())
+    val emptyState by viewModel.emptyState.observeAsState(MasterBbsPlan.EmptyState.NONE)
     val columnsWithoutLap by viewModel.columnsWithoutLap.observeAsState(0)
-    val designCount by viewModel.designCount.observeAsState(0)
     val errorMessage by viewModel.errorMessage.observeAsState()
 
     // BBS generation failures set errorMessage; without a snackbar they were invisible.
@@ -87,12 +89,33 @@ fun MasterBbsScreen(
                     AppText(stringResource(R.string.mbbs_subtitle), style = MaterialTheme.typography.bodyMedium)
                 }
 
-                if (beamsWithoutSchedule > 0) {
+                if (beamsWithoutSchedule.isNotEmpty()) {
                     item {
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f))) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 AppText(stringResource(R.string.beam_bbs_unavailable_title), fontWeight = FontWeight.Bold)
                                 AppText(stringResource(R.string.beam_bbs_unavailable_body), style = MaterialTheme.typography.bodySmall)
+                                // Named, because "a beam has no schedule" and "which beam" are the two questions the
+                                // reader has, and the old count answered neither.
+                                for (name in beamsWithoutSchedule) {
+                                    AppText(name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (skipped.isNotEmpty()) {
+                    item {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                AppText(stringResource(R.string.mbbs_skipped_title), fontWeight = FontWeight.Bold)
+                                for (s in skipped) {
+                                    AppText(
+                                        "${s.name}: ${stringResource(skipReasonText(s.reason))}",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
                             }
                         }
                     }
@@ -124,10 +147,18 @@ fun MasterBbsScreen(
                         BbsListItem(entry)
                     }
                 } else {
-                    if (designCount == 0 || beamsWithoutSchedule == 0) {
+                    // The condition used to be `designCount == 0 || beamsWithoutSchedule == 0`, which was false for a
+                    // project with one beam in it, so the page printed nothing at all. The decision is now one
+                    // function in MasterBbsPlan, where it is tested.
+                    val message = when (emptyState) {
+                        MasterBbsPlan.EmptyState.NO_DESIGNS -> R.string.mbbs_no_data
+                        MasterBbsPlan.EmptyState.NO_ROWS -> R.string.mbbs_no_schedule_rows
+                        MasterBbsPlan.EmptyState.NONE -> null
+                    }
+                    if (message != null) {
                         item {
                             Box(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
-                                AppText(stringResource(if (designCount == 0) R.string.mbbs_no_data else R.string.mbbs_no_schedule_rows), color = Color.Gray)
+                                AppText(stringResource(message), color = Color.Gray)
                             }
                         }
                     }
@@ -151,4 +182,11 @@ fun BbsListItem(entry: BbsEntry) {
             }
         }
     }
+}
+
+/** The sentence a skipped design is named with, one per reason, so a fault never reads like a scope note. */
+private fun skipReasonText(reason: MasterBbsPlan.SkipReason): Int = when (reason) {
+    MasterBbsPlan.SkipReason.UNREADABLE -> R.string.mbbs_skip_unreadable
+    MasterBbsPlan.SkipReason.NOT_SCHEDULED -> R.string.mbbs_skip_not_scheduled
+    MasterBbsPlan.SkipReason.NO_ROWS -> R.string.mbbs_skip_no_rows
 }
