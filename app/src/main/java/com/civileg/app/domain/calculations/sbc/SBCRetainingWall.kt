@@ -37,7 +37,7 @@ class SBCRetainingWall : RetainingWallDesign {
         private const val LF_LIVE = 1.7        // SBC 304 Table 5.3.1 eq (5.3.1b)
         private const val LF_LATERAL = 1.6     // §9.2 — ضغط الأرض
 
-        // ── SBC 304 الغطاء الخرساني (§4 — أكثر تحفظاً من ACI) ──
+        // ── SBC 304 الغطاء الخرساني (§20.6.1.3.1 — أكثر تحفظاً من ACI) ──
         private const val COVER_EARTH = 75.0       // mm — تلامس التربة
         private const val COVER_INTERIOR = 40.0    // mm — داخلية
         private const val COVER_EXTERIOR = 50.0    // mm — خارجية
@@ -89,7 +89,7 @@ class SBCRetainingWall : RetainingWallDesign {
         val fy = input.fy
         val mu = input.baseFrictionCoeff
 
-        // ── تحويل المقاومة: f'c = 0.8 × fcu — SBC 304 §4.1 ──
+        // ── تحويل المقاومة: f'c = 0.8 × fcu — SBC 304 §4.2 ──
         val fc = 0.8 * fcu
 
         // ══════════════════════════════════════════════════════════════
@@ -222,7 +222,7 @@ class SBCRetainingWall : RetainingWallDesign {
         val distAs = max(rhoMin * b * d * 0.25, 100.0)
         val distBars = RetainingWallDesign.selectBars(distAs)
 
-        // فحص القص — SBC 304 §11
+        // فحص القص — SBC 304 §22.5
         val qu = VuStem * 1000 / (b * d)
         val phiVc = PHI_SHEAR * 0.17 * sqrt(fc) * b * d  // N
         val shearOk = VuStem * 1000 <= phiVc
@@ -299,7 +299,7 @@ class SBCRetainingWall : RetainingWallDesign {
             notes.add("SBC 304 §18: ضع في الاعتبار زيادة ضغط الأرض الزلزالي (0.5\u00D7Ka) في المناطق الزلزالية")
         }
 
-        // SBC 304 §4: اعتبارات البيئة المالحة
+        // SBC 304 §19.3: اعتبارات البيئة المالحة
         notes.add("بيئة مالحة: غطاء ${COVER_EXTERIOR}mm خارجي / ${COVER_COASTAL}mm ساحلي")
 
         return RetainingWallResult(

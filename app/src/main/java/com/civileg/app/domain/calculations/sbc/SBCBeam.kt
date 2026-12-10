@@ -534,7 +534,7 @@ class SBCBeam : BeamDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════════
-    // 4. أطوال التثبيت — SBC 304 §12
+    // 4. أطوال التثبيت — SBC 304 §25.4
     // ══════════════════════════════════════════════════════════════════════
     override fun calculateDevelopmentLength(
         barDiameter: Double,
@@ -543,7 +543,7 @@ class SBCBeam : BeamDesign {
         barLocation: BarLocation,
         coating: CoatingType
     ): Double {
-        // ── InputGuard — SBC 304 §12 ──
+        // ── InputGuard — SBC 304 §25.4 ──
         InputGuard.positive("barDiameter", barDiameter)
         InputGuard.positive("fy", fy)
         InputGuard.positive("fcu", fcu)

@@ -163,7 +163,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         val b = ribWidth
 
         // ══════════════════════════════════════════════════════════════════
-        // 3. Flexural Design — Rn-ρ method per SBC 304 §4.2
+        // 3. Flexural Design — Rn-ρ method per SBC 304 §22.3
         // ══════════════════════════════════════════════════════════════════
         val Mu = designMoment * 1e6  // N.mm per rib
         val Rn = if (d > 0 && b > 0) Mu / (PHI_FLEXURE * b * d * d) else 0.0
@@ -250,7 +250,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         }
 
         // ══════════════════════════════════════════════════════════════════
-        // 5. Shear Design per SBC 304 §4.3
+        // 5. Shear Design per SBC 304 §22.5
         // ══════════════════════════════════════════════════════════════════
         // Vc = 0.17*lambda*sqrt(f'c)*bw*d: clause 22.5.6.1 with Nu = 0 (the no-axial Vc is not given in
         // 22.5.5.1, which gives only the upper limit), sqrt(f'c) <= 8.3 MPa per 22.5.3.1, lambda = 1.0 (normal
