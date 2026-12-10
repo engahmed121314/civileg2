@@ -96,7 +96,7 @@ object ColumnLap {
                     lengthMm = 1.3 * ldMm,
                     branch = Branch.TENSION,
                     spliceClass = "B",
-                    clause = "ECP 203-2025 4-2-5-4-1",
+                    clause = "ECP 203 4-2-5-4-1",
                     note = "$classNote. Tension lap 1.3 lb = 1.3 x ${fmt(ldMm)} = ${fmt(1.3 * ldMm)} mm.$ldNote"
                 )
             }
@@ -107,7 +107,7 @@ object ColumnLap {
                 spliceClass = "",
                 clause = "",
                 note = "The compression lap of an ECP column is not computed.",
-                notAssessedReason = "The ECP 203-2025 compression lap clause is not held in readable form: " +
+                notAssessedReason = "The ECP 203 compression lap clause is not held in readable form: " +
                     "the 2025 print is an image scan with no text layer. A lap is not a development " +
                     "length, so the development-length table cannot supply it, and this app does not " +
                     "take a compression lap from another code."
@@ -121,10 +121,10 @@ object ColumnLap {
                 lengthMm = 0.0,
                 branch = null,
                 spliceClass = "",
-                clause = "SBC 304-CR-18 25.5.1.1",
+                clause = "SBC 304 25.5.1.1",
                 note = "No lap length for a bar larger than Dia 36.",
-                notAssessedReason = "SBC 304-CR-18 25.5.1.1 does not permit lap splices for bars larger " +
-                    "than Dia 36 except as provided in 25.5.5.3, which this design does not use."
+                notAssessedReason = "SBC 304 25.5.1.1 does not permit lap splices for bars larger " +
+                    "SBC 304 than Dia 36 except as provided in 25.5.5.3, which this design does not use."
             )
         }
 
@@ -133,19 +133,19 @@ object ColumnLap {
             // As,provided/As,required reduction of 25.4.10.1 in a lap, so nothing is relaxed.
             val length = maxOf(1.3 * ldMm, MIN_LAP_MM)
             val smfNote = if (specialMomentFrame)
-                " Special moment frame, 18.7.4.3: a tension lap, permitted only within the centre half " +
-                    "of the member length and enclosed by transverse reinforcement per 18.7.5.2 and 18.7.5.3."
+                "SBC 304  Special moment frame, 18.7.4.3: a tension lap, permitted only within the centre half " +
+                    "SBC 304 of the member length and enclosed by transverse reinforcement per 18.7.5.2 and 18.7.5.3."
             else ""
             return Result(
                 assessed = true,
                 lengthMm = length,
                 branch = Branch.TENSION,
                 spliceClass = "B",
-                clause = "SBC 304-CR-18 25.5.2.1 with Table 25.5.2.1" +
-                    (if (specialMomentFrame) " and 18.7.4.3" else ""),
+                clause = "SBC 304 25.5.2.1 with Table 25.5.2.1" +
+                    (if (specialMomentFrame) "SBC 304  and 18.7.4.3" else ""),
                 note = "$classNote. lst = greater of 1.3 x ld and 300 mm = greater of " +
                     "${fmt(1.3 * ldMm)} and 300 = ${fmt(length)} mm. The As,provided/As,required " +
-                    "reduction of 25.4.10.1 is not permitted in a lap splice length (25.5.1.4).$ldNote$smfNote"
+                    "SBC 304 reduction of 25.4.10.1 is not permitted in a lap splice length (25.5.1.4).$ldNote$smfNote"
             )
         }
 
@@ -158,13 +158,13 @@ object ColumnLap {
             length *= 4.0 / 3.0
             steps.append("; fcu below 21 MPa, increased by one third = ${fmt(length)} mm")
         }
-        var factorNote = "no 10.7.5.2.1 reduction taken: the tie effective area of 0.0015 h s is not checked on this page"
+        var factorNote = "SBC 304 no 10.7.5.2.1 reduction taken: the tie effective area of 0.0015 h s is not checked on this page"
         if (!tiedColumn) {
             length *= 0.75
-            factorNote = "0.75 for a spiral column, 10.7.5.2.1(b)"
+            factorNote = "SBC 304 0.75 for a spiral column, 10.7.5.2.1(b)"
         } else if (tieAreaMeetsReduction) {
             length *= 0.83
-            factorNote = "0.83 for a tied column, 10.7.5.2.1(a), the tie effective area being checked"
+            factorNote = "SBC 304 0.83 for a tied column, 10.7.5.2.1(a), the tie effective area being checked"
         }
         length = maxOf(length, MIN_LAP_MM)
         steps.append("; $factorNote; floored at 300 mm = ${fmt(length)} mm")
@@ -173,9 +173,9 @@ object ColumnLap {
             lengthMm = length,
             branch = Branch.COMPRESSION,
             spliceClass = "",
-            clause = "SBC 304-CR-18 25.5.5.1 with 10.7.5.2.1",
+            clause = "SBC 304 25.5.5.1 with 10.7.5.2.1",
             note = "Compression lap: $steps. The As,provided/As,required reduction of 25.4.10.1 is not " +
-                "permitted in a lap splice length (25.5.1.4)."
+                "SBC 304 permitted in a lap splice length (25.5.1.4)."
         )
     }
 
