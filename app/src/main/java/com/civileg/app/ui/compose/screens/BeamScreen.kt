@@ -153,7 +153,16 @@ fun BeamScreen(
     val listState = rememberLazyListState()
     // Lazy-item index of each field, for scrolling an invalid one into view. It follows the order the
     // calculation asks for, so it is rewritten whenever that order changes.
-    val fieldRows = mapOf("width" to 3,"height" to 3,"span" to 4,"deadLoad" to 5,"liveLoad" to 7,"fcu" to 8,"fy" to 8,"barDiameter" to 9,"cover" to 9)
+    // Resolve a failed Design's focus-and-scroll by a stable LazyColumn key, not by an item index.
+    // An index map has to be renumbered whenever an item is inserted, and this one went stale three
+    // times in one map when the material and grade rows were added.
+    val fieldItemKey = mapOf(
+        "width" to "beam_dimensions", "height" to "beam_dimensions",
+        "span" to "beam_span",
+        "deadLoad" to "beam_dead_load", "liveLoad" to "beam_live_load",
+        "fcu" to "beam_materials", "fy" to "beam_grade",
+        "barDiameter" to "beam_rebar", "cover" to "beam_rebar"
+    )
     // The error for a figure that claims to include the beam's own weight and is smaller than it carries
     // the number for the size on screen, so the user can check it against the fields above.
     val ownWeightNow = width.parseUserDouble()?.let { b -> height.parseUserDouble()?.let { h -> beamSelfWeightKnPerM(b, h) } }
@@ -190,18 +199,33 @@ fun BeamScreen(
                 .padding(horizontal = MaterialTheme.dimens.screenHorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item { SectionHeader(stringResource(R.string.beam_section_inputs), R.drawable.ic_beam) }
+            item(key = "beam_header") { SectionHeader(stringResource(R.string.beam_section_inputs), R.drawable.ic_beam) }
 
             // The code decides the cover, the load factors and the limits everything below is checked
             // against, so it is asked first and the rest of the page follows from it.
-            item {
+            item(key = "beam_code") {
                 DesignCodeSelectorRow(
                     selectedCode = selectedCode,
                     onCodeSelected = { selectedCode = it; touch("code") }
                 )
             }
 
-            item {
+            item(key = "beam_grade") {
+                SteelGradeSelectorRow(
+                    grades = ECP2025FlexureLimits.PRINTED_GRADES,
+                    selectedGrade = fyGrade,
+                    onGradeSelected = {
+                        fyGrade = it
+                        fyNotChosen = false
+                        calculatedDiagramInputs = null
+                        viewModel.clearResult()
+                    },
+                    errorText = if (fyNotChosen) stringResource(R.string.beam_fy_choose_grade) else null,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            item(key = "beam_support") {
                 ExposedDropdownMenuBox(
                     expanded = expandedSupport,
                     onExpandedChange = { expandedSupport = !expandedSupport },
@@ -231,7 +255,7 @@ fun BeamScreen(
                 }
             }
 
-            item {
+            item(key = "beam_dimensions") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(
                         form, "width", width, stringResource(R.string.column_width_t_mm),
@@ -246,7 +270,7 @@ fun BeamScreen(
                 }
             }
 
-            item {
+            item(key = "beam_span") {
                 ValidatedNumberField(
                     form, "span", span, stringResource(R.string.beam_effective_length),
                     { span = it; touch("span") }, Modifier.fillMaxWidth(),
@@ -258,7 +282,7 @@ fun BeamScreen(
             // The dead-load field means everything except the beam's own weight. The two lines under it
             // are the app's own arithmetic, printed rather than described: b x h x 25 is the weight the
             // engine adds, and the total is the figure the design actually runs on.
-            item {
+            item(key = "beam_dead_load") {
                 Column {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -297,7 +321,7 @@ fun BeamScreen(
                 }
             }
 
-            item {
+            item(key = "beam_dead_lines") {
                 val b = width.parseUserDouble()
                 val h = height.parseUserDouble()
                 val typedDead = deadLoad.parseUserDouble()
@@ -321,7 +345,7 @@ fun BeamScreen(
                 }
             }
 
-            item {
+            item(key = "beam_live_load") {
                 ValidatedNumberField(
                     form, "liveLoad", liveLoad, stringResource(R.string.beam_live_load),
                     { liveLoad = it; touch("liveLoad") }, Modifier.fillMaxWidth(),
@@ -330,7 +354,7 @@ fun BeamScreen(
                 )
             }
 
-            item {
+            item(key = "beam_materials") {
                 AppText(stringResource(R.string.beam_material_props), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 ValidatedNumberField(
                     form, "fcu", fcu, stringResource(R.string.beam_fcu_mpa),
@@ -339,22 +363,7 @@ fun BeamScreen(
                 )
             }
 
-            item {
-                SteelGradeSelectorRow(
-                    grades = ECP2025FlexureLimits.PRINTED_GRADES,
-                    selectedGrade = fyGrade,
-                    onGradeSelected = {
-                        fyGrade = it
-                        fyNotChosen = false
-                        calculatedDiagramInputs = null
-                        viewModel.clearResult()
-                    },
-                    errorText = if (fyNotChosen) stringResource(R.string.beam_fy_choose_grade) else null,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            item {
+            item(key = "beam_rebar") {
                 AppText(stringResource(R.string.beam_rebar_selection), fontWeight = FontWeight.Bold)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -386,8 +395,8 @@ fun BeamScreen(
                 }
             }
 
-            item { FormErrorSummary(form) }
-            item {
+            item(key = "beam_summary") { FormErrorSummary(form) }
+            item(key = "beam_design") {
                 AppButton(
                     label = stringResource(R.string.beam_design_now),
                     onClick = {
@@ -416,14 +425,14 @@ fun BeamScreen(
                         )
                         form.apply(checked)
                         if (!checked.isValid) {
-                            scope.launch { form.focusFirstInvalid(checked) { id -> fieldRows[id]?.let { listState.scrollItemToCenter(it) } } }
+                            scope.launch { form.focusFirstInvalid(checked) { id -> fieldItemKey[id]?.let { listState.scrollItemToCenter(it) } } }
                             return@AppButton
                         }
                         // No grade chosen: refuse by name instead of designing with a grade nobody entered.
                         val chosenFy = fyGrade
                         if (chosenFy == null) {
                             fyNotChosen = true
-                            scope.launch { listState.scrollItemToCenter(6) }
+                            scope.launch { fieldItemKey["fy"]?.let { listState.scrollItemToCenter(it) } }
                             return@AppButton
                         }
                         val spanValue = checked.value("span")
