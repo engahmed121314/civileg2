@@ -66,10 +66,10 @@ object BeamBarCurtailment {
     /** The clause basis the sheet prints for this row, the same rule the bent-up placement follows. */
     const val REFERENCE =
         "Cut-off where the bars that stay carry the moment; the stopped bars run past it by the greater of d, " +
-            "0.3 d + 10 db, 0.3 d + L/20, 0.7 d, 10 db and L/20 (ECP 203-2025 4-2-5-4 (a), printed page 4-56, applied in " +
-            "full - the figure on page 4-55 labels the same distance differently, so the greater of the two readings is " +
+            "0.3 d + 10 db, 0.3 d + L/20, 0.7 d, 10 db and L/20 (ECP 203-2025 4-2-5-4 (a), applied in " +
+            "full - the figure numbered 25-4 labels the same distance differently, so the greater of the two readings is " +
             "taken, and the positive-moment clause 4-2-5-3 prints no extension of its own, so this is borrowed); at " +
-            "least one third of the bottom bars run into the support (ECP 203-2025 4-2-5-3 (a), printed page 4-56), and " +
+            "least one third of the bottom bars run into the support (ECP 203-2025 4-2-5-3 (a)), and " +
             "never fewer than two is an app rule for the stirrup corners"
 
     /**

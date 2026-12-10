@@ -11,8 +11,8 @@ import org.junit.Test
 /**
  * The extension past the cut-off, pinned to the printed terms rather than to whatever the code produces.
  *
- * ECP 203/2025 4-2-5-4 (a) on printed page 4-56 prints the lap length past a point of zero moment as the larger of
- * (0.3 d + 10 db), (0.3 d + L/20) and d. The figure numbered 25-4 on printed page 4-55 labels the same distance as
+ * ECP 203/2025 4-2-5-4 (a) prints the lap length past a point of zero moment as the larger of
+ * (0.3 d + 10 db), (0.3 d + L/20) and d. The figure numbered 25-4 labels the same distance as
  * (0.7 d or 10 db) or L/20. The print disagrees with itself, so the greater of every term either reading carries is
  * taken: d, 0.3 d + 10 db, 0.3 d + L/20, 0.7 d, 10 db, L/20.
  *
