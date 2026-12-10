@@ -756,7 +756,8 @@ object ElementDxfDrawings {
         fcCylMpa: Double = 0.0,
         topDiaMm: Double = 0.0,
         topSpacingMm: Double = 0.0,
-        sbcMinSteelNote: Boolean = true,
+        /** The code that designed this slab. The note block prints only the citations that code owns. */
+        code: com.civileg.app.domain.entities.DesignCode,
         reviewNotes: List<String> = emptyList(),
         /** Shared slab detailing groups with their code context. When both are set the panel renders the
          * shared helper's scheduled lists (stock splits, laps, cranks); null/null keeps the geometric schedule. */
@@ -870,7 +871,7 @@ object ElementDxfDrawings {
         // The helper's schedule notes (citation, stock, splices, cranks) go on the sheet with the schedule.
         if (slabPlan != null) slabNotes += slabPlan.notes
         // The SBC ratio is not the ECP ratio; for ECP the minimum is checked by the calc (ECP 203-2025 6-2-1-2-3), not restated here.
-        if (sbcMinSteelNote && fyMpa > 0.0) {
+        if (code != com.civileg.app.domain.entities.DesignCode.ECP && fyMpa > 0.0) {
             val reqM = Detailing.minRatio(fyMpa) * 1000.0 * thicknessMm
             val provMain = Math.PI * mainDiaMm * mainDiaMm / 4.0 * 1000.0 / mainSpacingMm
             val provSec = Math.PI * secDiaMm * secDiaMm / 4.0 * 1000.0 / secSpacingMm
