@@ -1232,7 +1232,6 @@
     <!-- Beam Design -->
     <string name="beam_default_name">Beam B1</string>
     <string name="screen_beam_title">Beam Design</string>
-    <string name="beam_section_support">Section &amp; Support</string>
     <string name="beam_support_type">Support Type</string>
     <string name="beam_depth_h_mm">Depth (h) mm</string>
     <string name="beam_effective_length">Effective Length (L)</string>
