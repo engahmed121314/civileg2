@@ -17,9 +17,10 @@ import org.junit.Test
  * the spacing must not move with the grade; the app used to tighten it to six times the bar diameter at 500
  * steel, which is the beam item 6-8-2-3-1 and not this clause.
  *
- * The 24 x tie-diameter term cannot be computed here because the tie diameter is not an input, so the spacing
- * the page returns is an upper bound on s0. That is only honest if the page says which terms it compared and
- * which one governed, which is what the note is for.
+ * The 24 x tie-diameter term needs a tie diameter, which the page asks for and which starts blank. Entered, all four
+ * terms are computed and the value is s0; blank, that term is not applied, the spacing is an upper bound on s0, and
+ * the page says so. Either way the note prints every term it could compute with its own value, names the one that
+ * governed, and names the terms it could not compute instead of leaving them out silently.
  *
  * Hand check, the base wall: 4000 x 300, 12 T16 per end over an 800 mm zone, cover 25, fcu 30, fy 400.
  *   8 x 16 = 128 mm; 24 x tie diameter = not computable; half the smaller of 800 and 300 = 150 mm; 150 mm.
@@ -92,6 +93,58 @@ class ECPTieSpacingTermsTest {
         assertEquals(150.0, terms[2].valueMm!!, 1e-9)
         assertEquals(150.0, terms[3].valueMm!!, 1e-9)
         assertEquals(128.0, engine.tieSpacingS0(base, 16.0), 1e-9)
+    }
+
+    @Test
+    fun `an entered tie diameter computes the fourth term and the value stops being an upper bound`() {
+        // 24 x 10 = 240 mm, above the 128 mm bar term, so the spacing stays 128 and the note must now say s0, not
+        // "upper bound": every term was computed, so the least of them is s0 itself.
+        val withTie = base.copy(tieBarDiameter = 10.0)
+        val r = engine.designWall(withTie)
+        assertEquals(128, r.boundaryElementReinforcement!!.spacing)
+
+        val note = tieNote(withTie)
+        assertTrue("the tie-diameter term is not computed from the entered diameter: $note",
+            note.contains("24 x the tie bar diameter = 240 mm"))
+        assertTrue("the note still says the term is not applied: $note",
+            !note.contains("not applied"))
+        assertTrue("the note does not carry the governing value as s0: $note", note.contains("so s0 = 128 mm"))
+        assertTrue("the note still calls the value an upper bound: $note", !note.contains("upper bound"))
+        // The other three terms are still printed with their own values, not only the governing one.
+        assertTrue("the eight-times term is missing: $note", note.contains("8 x the smallest longitudinal bar = 128 mm"))
+        assertTrue("the section term is missing: $note", note.contains("half the smallest section dimension = 150 mm"))
+        assertTrue("the 150 mm term is missing: $note", note.contains("and 150 mm"))
+    }
+
+    @Test
+    fun `a small tie diameter governs the spacing`() {
+        // 24 x 4 = 96 mm, below the 128 mm bar term: the tie term now sets s0, and the note names it.
+        val withTie = base.copy(tieBarDiameter = 4.0)
+        val r = engine.designWall(withTie)
+        assertEquals(96, r.boundaryElementReinforcement!!.spacing)
+        val note = tieNote(withTie)
+        assertTrue("the tie term is not the one named as governing: $note",
+            note.contains("24 x the tie bar diameter governs"))
+        assertTrue("the note does not carry the governing value: $note", note.contains("so s0 = 96 mm"))
+    }
+
+    @Test
+    fun `the entered tie diameter reaches the term list, and the blank one still does not`() {
+        assertEquals(240.0, engine.tieSpacingTerms(base.copy(tieBarDiameter = 10.0), 16.0)[1].valueMm!!, 1e-9)
+        assertNull("a tie diameter was supplied that the user never entered",
+            engine.tieSpacingTerms(base, 16.0)[1].valueMm)
+        assertEquals(96.0, engine.tieSpacingS0(base.copy(tieBarDiameter = 4.0), 16.0), 1e-9)
+    }
+
+    @Test
+    fun `the note with a computed tie term has an Arabic twin that keeps its numbers`() {
+        val note = tieNote(base.copy(tieBarDiameter = 10.0))
+        val ar = ShearWallNoteArabic.note(note)
+        assertNotEquals("the tie-spacing note would print in English on the Arabic page", note, ar)
+        assertTrue("the Arabic note lost a term value: $ar", ar!!.contains("128") && ar.contains("240") && ar.contains("150"))
+        assertTrue("the Arabic note lost the clause: $ar", ar.contains("6-8-2-3-2"))
+        assertTrue("the Arabic note still says the value is an upper bound: $ar", !ar.contains("حد أعلى"))
+        assertTrue("the Arabic note lost the governing term: $ar", ar.contains("24 مثل قطر كانة العمود"))
     }
 
     @Test
