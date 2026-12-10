@@ -1718,8 +1718,8 @@
     <string name="tank_start_design">Design Tank Now</string>
     <string name="tank_analysis_results">Analysis Results</string>
     <string name="tank_design_unsafe">Unsafe Design</string>
-    <string name="tank_scope_banner_sbc">Scope: SBC 304-CR-18 does not apply to the design and construction of tanks and reservoirs (clause 1.4.8). The checks below are generic member checks, not a tank design.</string>
-    <string name="tank_scope_banner_aci">Scope: ACI clauses are checked only as they appear in SBC 304-CR-18, which does not apply to the design and construction of tanks and reservoirs (clause 1.4.8). Generic member checks only.</string>
+    <string name="tank_scope_banner_sbc">Scope: SBC 304 does not apply to the design and construction of tanks and reservoirs (clause 1.4.8). The checks below are generic member checks, not a tank design.</string>
+    <string name="tank_scope_banner_aci">Scope: ACI clauses are checked only as they appear in SBC 304, which does not apply to the design and construction of tanks and reservoirs (clause 1.4.8). Generic member checks only.</string>
     <string name="tank_design_ideal">Ideal Design</string>
     <string name="tank_wall_thickness">Wall Thickness (mm)</string>
     <string name="tank_base_thickness">Base Thickness (mm)</string>
@@ -2653,18 +2653,18 @@
     <string name="seismic_drift_unverified">Preliminary estimate only. The drift value comes from an equivalent single-degree-of-freedom approximation and the limit is an unverified reference, not a code drift check. No pass or fail is stated.</string>
     <string name="seismic_drift_above_reference">The estimate is above this reference. A full structural analysis is needed.</string>
     <string name="seismic_ecp_ct">Ct (structural system, ECP 201)</string>
-    <string name="seismic_ecp_detailing_met">The frame meets the limited-ductility detailing of clause 6-8-2-2</string>
-    <string name="seismic_ecp_detailing_rule">When that detailing is not confirmed, R is taken as 85% of the value entered here and the spectrum and base shear are computed with it (clause 6-8-2-1), which allows the reduction only where the structure is analysed, designed and detailed to chapters 3, 4, 6 and 7.</string>
+    <string name="seismic_ecp_detailing_met">The frame meets the limited-ductility detailing of ECP clause 6-8-2-2</string>
+    <string name="seismic_ecp_detailing_rule">When that detailing is not confirmed, R is taken as 85% of the value entered here and the spectrum and base shear are computed with it (ECP clause 6-8-2-1), which allows the reduction only where the structure is analysed, designed and detailed to chapters 3, 4, 6 and 7.</string>
     <string name="seismic_sbc_ss">Ss (g)</string>
     <string name="seismic_sbc_s1">S1 (g)</string>
     <string name="seismic_sbc_tl">TL (s)</string>
     <string name="seismic_sbc_site_class">Site class (SBC 301 Ch. 20)</string>
     <string name="seismic_sbc_risk">Risk category (Table 1-3)</string>
     <string name="seismic_sbc_system">Seismic force-resisting system (Table 12-1)</string>
-    <string name="seismic_sbc_inputs_note">Ss, S1 and TL are read from SBC 301-CR-2018 Figures 22-1, 22-2 and 22-4 for the site; Site Class D applies where soil data are not known (11.4.2.2). Equal story weights are assumed.</string>
+    <string name="seismic_sbc_inputs_note">Ss, S1 and TL are read from SBC 301 Figures 22-1, 22-2 and 22-4 for the site; Site Class D applies where soil data are not known (11.4.2.2). Equal story weights are assumed.</string>
     <string name="column_seismic_confinement_title">Seismic Confinement</string>
     <string name="column_seismic_confinement_sub">Enable special detailing for earthquake zones</string>
-    <string name="column_slenderness_title">Slenderness (ECP 203-2025 6-4-5)</string>
+    <string name="column_slenderness_title">Slenderness (ECP 6-4-5)</string>
     <string name="column_slenderness_required">Required: without these two choices the slenderness row is not assessed; the rest of the design still runs</string>
     <string name="column_bracing">Frame bracing</string>
     <string name="column_bracing_braced">Braced</string>
@@ -2697,40 +2697,40 @@
     <string name="column_lean_label">Leans against the frame\'s horizontal direction</string>
     <string name="column_lean_sub">Off: the top moves in the horizontal direction. On: against it. It changes the sign of the shear from the vertical load.</string>
     <string name="column_assumptions_title">Inclined column assumptions</string>
-    <string name="column_assumption_1">The code has no clause for an inclined column. Chapter 6 covers the vertical column (6-4-4, 6-4-5, 6-4-5-1) and never mentions an inclined axis. Everything below this line is a reading, not the code\'s text.</string>
+    <string name="column_assumption_1">The code has no clause for an inclined column. Chapter 6 covers the vertical column (ECP 6-4-4, 6-4-5, 6-4-5-1) and never mentions an inclined axis. Everything below this line is a reading, not the code\'s text.</string>
     <string name="column_assumption_2">The section is designed for the axial force N and the moment M by the vertical-column clauses of chapter 6, applied to the forces on a section perpendicular to the member axis. Assumption: applying the vertical-column clauses to an inclined member.</string>
-    <string name="column_assumption_3">The shear on the section is the horizontal force at the top times cos(theta), plus N times sin(theta) from the vertical load, combined into one force before q_u is formed. Assumption: combining the two components into one force; 4-2-2-1-1 defines the shear force as the largest shear at the section and does not address two components. A shear taken from the frame analysis is already perpendicular to the member axis and no component is added to it.</string>
-    <string name="column_assumption_4">The effective length He is taken along the member axis. Assumption: 6-4-5-1 defines Ho as the clear height between the restraining members of a vertical column and is silent on an inclined axis, so Ho here is the axis length, not the vertical clear height.</string>
+    <string name="column_assumption_3">The shear on the section is the horizontal force at the top times cos(theta), plus N times sin(theta) from the vertical load, combined into one force before q_u is formed. Assumption: combining the two components into one force; ECP 4-2-2-1-1 defines the shear force as the largest shear at the section and does not address two components. A shear taken from the frame analysis is already perpendicular to the member axis and no component is added to it.</string>
+    <string name="column_assumption_4">The effective length He is taken along the member axis. Assumption: ECP 6-4-5-1 defines Ho as the clear height between the restraining members of a vertical column and is silent on an inclined axis, so Ho here is the axis length, not the vertical clear height.</string>
     <string name="column_assumption_5">Slenderness is evaluated in the direction of the lean. He in the second direction is not established by the code or by any source found, so it is not assumed equal to the first.</string>
     <string name="column_assumption_6">Lap splices are not permitted in an inclined column: full-length bars. The project requirement, not a code clause.</string>
     <string name="column_assumption_7">Basis used on this page: the member is checked as a column in axial force and moment interaction. Practice for a steep lean on a short member uses a strut-and-tie model (ACI 318 Chapter 23) instead; this page has no input for a steep lean or a short member, so it always uses the column basis.</string>
     <string name="column_inclination_row">Inclination from vertical</string>
     <string name="column_axis_length_row">Member length along the axis</string>
     <string name="column_shear_on_axis_row">Shear from the vertical load</string>
-    <string name="column_shear_not_designed">NOT DESIGNED: the stirrups shown below do not come from this shear. ECP 203/2025 4-2-2-1 governs shear at the ultimate limit state, with the axial compression factor δc of Eq [4-31].</string>
+    <string name="column_shear_not_designed">NOT DESIGNED: the stirrups shown below do not come from this shear. ECP 4-2-2-1 governs shear at the ultimate limit state, with the axial compression factor δc of Eq [4-31].</string>
     <string name="column_stirrups_not_shear_designed">Stirrups - from the column rules, not from the shear above</string>
     <string name="column_shear_q_u">q_u = Q_u/(b\u00b7d) [4-24]</string>
     <string name="column_shear_q_cu">q_cu, concrete with the axial factor [4-30, 4-31]</string>
     <string name="column_shear_q_su">q_su, taken by reinforcement [4-33]</string>
     <string name="column_shear_ast_s">Required A_st/s [4-34, 4-40]</string>
     <string name="column_shear_verdict">Shear verdict</string>
-    <string name="column_shear_verdict_concrete">Concrete alone carries it; minimum ties of 4-2-2-1-6</string>
+    <string name="column_shear_verdict_concrete">Concrete alone carries it; minimum ties of ECP 4-2-2-1-6</string>
     <string name="column_shear_verdict_reinforcement">Shear reinforcement required</string>
     <string name="column_shear_verdict_inadequate">Section inadequate for this shear [4-27]</string>
-    <string name="column_shear_design_basis">ECP 203/2025 4-2-2-1 as written: q_u [4-24], q_umax [4-27], q_cu [4-30] raised by the axial factor \u03b4c of [4-31], q_su [4-33], A_st/s [4-34], \u03bc_min [4-40]. 4-2-2-1 is written for beams, and the two components of the section shear are combined on the section because the code is silent on an inclined column, not because it says so.</string>
-    <string name="column_detailing_l0">Critical length L0 at each end [6-8-1-3 (و)]</string>
+    <string name="column_shear_design_basis">ECP 4-2-2-1 as written: q_u [4-24], q_umax [4-27], q_cu [4-30] raised by the axial factor \u03b4c of [4-31], q_su [4-33], A_st/s [4-34], \u03bc_min [4-40]. 4-2-2-1 is written for beams, and the two components of the section shear are combined on the section because the code is silent on an inclined column, not because it says so.</string>
+    <string name="column_detailing_l0">Critical length L0 at each end [ECP 6-8-1-3 (و)]</string>
     <string name="column_detailing_l0_basis">L0 governed by</string>
     <string name="column_detailing_basis_ho_six">Ho/6 = %1$s mm</string>
     <string name="column_detailing_basis_section">the larger section side = %1$s mm</string>
     <string name="column_detailing_basis_500">the 500 mm floor</string>
-    <string name="column_detailing_tie_critical">Tie spacing so in the critical region [6-8-2-2-6 (أ)]</string>
+    <string name="column_detailing_tie_critical">Tie spacing so in the critical region [ECP 6-8-2-2-6 (أ)]</string>
     <string name="column_detailing_first_tie">First tie from the beam-column face</string>
     <string name="column_detailing_tie_elsewhere">Tie spacing over the rest of the member</string>
     <string name="column_detailing_splice">Lap splices</string>
     <string name="column_detailing_splice_none">Not permitted in an inclined column: full-length bars. The project requirement, with no clause number.</string>
     <string name="column_lap_splice">Lap splice of the longitudinal bar</string>
     <string name="column_lap_splice_value">%1$s mm (%2$s)</string>
-    <string name="column_detailing_note">L0 and the tie spacings are read from the code page: 6-8-1-3 (و) and 6-8-2-2-6 (أ). Ho is the clear height of the column (6-4-5-1); the code defines it between the restraining members of a vertical column and says nothing about an inclined axis, so Ho is taken along the member axis here, %1$s mm, not the vertical clear height.</string>
+    <string name="column_detailing_note">L0 and the tie spacings are read from the code page: ECP 6-8-1-3 (و) and 6-8-2-2-6 (أ). Ho is the clear height of the column (6-4-5-1); the code defines it between the restraining members of a vertical column and says nothing about an inclined axis, so Ho is taken along the member axis here, %1$s mm, not the vertical clear height.</string>
     <string name="column_not_permitted_tag">Not permitted</string>
     <string name="column_applied_mxmy">Applied Mx / My</string>
     <string name="column_cost_unavailable">Unavailable (no price basis)</string>
@@ -2820,11 +2820,11 @@
     <string name="note_col_concrete_alone">Vu (%1$s kN) ≤ Vc → Concrete alone sufficient</string>
     <string name="note_min_reinf_applied">Minimum reinforcement applied</string>
     <string name="note_reinf_exceeds_max">WARNING: Reinforcement exceeds maximum limit! Consider increasing section size.</string>
-    <string name="note_col_outside_domain">OUTSIDE FORMULA DOMAIN: e=%1$s mm exceeds max(0.05t, 20 mm)=%2$s mm. ECP 203-2025 Eq 4-12-a does not apply; the reinforcement shown is the minimum. Design by the full P-M check.</string>
-    <string name="note_col_axial_ref">ECP 203-2025 4-2-1-3 (ج), Eq 4-12-a (valid for e &lt;= max(0.05t, 20 mm))</string>
-    <string name="note_col_rho_min_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)</string>
-    <string name="note_col_rho_max_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)</string>
-    <string name="note_col_ties_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (g, h): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)</string>
+    <string name="note_col_outside_domain">OUTSIDE FORMULA DOMAIN: e=%1$s mm exceeds max(0.05t, 20 mm)=%2$s mm. ECP Eq 4-12-a does not apply; the reinforcement shown is the minimum. Design by the full P-M check.</string>
+    <string name="note_col_axial_ref">ECP 4-2-1-3 (ج), Eq 4-12-a (valid for e &lt;= max(0.05t, 20 mm))</string>
+    <string name="note_col_rho_min_ref" formatted="false">ECP Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)</string>
+    <string name="note_col_rho_max_ref" formatted="false">ECP Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)</string>
+    <string name="note_col_ties_ref" formatted="false">ECP Sec. 6-4-7 (g, h): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)</string>
     <string name="beam_steel_basis" formatted="false">designed bars x span plus stirrups at one spacing with two hook tails per stirrup, each max(6db, 75 mm) (SBC 304-CR Table 25.3.2), not a take-off from the bar schedule (no beam bar schedule is issued; no anchorage, laps or bends; full-span top steel)</string>
     <string name="column_steel_basis" formatted="false">designed bars x clear height plus ties, no laps or hooks, not a take-off from the bar schedule (the column bar schedule is issued separately and is a different figure)</string>
     <string name="agg_steel_footing" formatted="false">Footing steel from the design engine: bar count from the plan size and the spacing, over the plan dimensions, with no cover deduction and no laps; the footing bar schedule is issued separately and is a different figure.</string>
@@ -2848,7 +2848,7 @@
     <string name="slab_steel_basis" formatted="false">designed bars x panel area at the designed spacing, not the bar schedule total (no cover deduction, laps or trims)</string>
     <string name="slab_steel_basis_none" formatted="false">no steel quantity is issued (the waffle engine computes no steel weight)</string>
     <string name="fs_steel_not_issued" formatted="false">not issued</string>
-    <string name="fs_steel_basis" formatted="false">bar schedule total (ECP 203-2025 Figure 7-4-b lengths; bars over 12 m stock spliced with lap = 1.3 lb; no hooks or edge anchorage)</string>
+    <string name="fs_steel_basis" formatted="false">bar schedule total (ECP Figure 7-4-b lengths; bars over 12 m stock spliced with lap = 1.3 lb; no hooks or edge anchorage)</string>
     <string name="fs_steel_basis_none" formatted="false">no bar schedule for this code or input; no steel quantity is issued (the engine upper bound is not used)</string>
     <string name="bx_steel_rough" formatted="false">Reinforcement steel (rough estimate, not for procurement: no hooks, anchorage, laps or bends; uniform stirrups; full-span top steel)</string>
     <string name="bx_steel" formatted="false">Reinforcement steel</string>
@@ -2913,8 +2913,8 @@
     <string name="chk_st_waist" formatted="false">Waist Thickness</string>
     <string name="chk_st_case_support" formatted="false">Case model support</string>
     <string name="chk_st_flexure" formatted="false">Flexure (K ≤ Rmax/γc, Table 4-1)</string>
-    <string name="chk_st_min_main" formatted="false">Minimum main steel (§6-2-1-3-2)</string>
-    <string name="chk_st_top_steel" formatted="false">Support top steel (Eq. 6-2 / §6-2-1-3-2-9)</string>
+    <string name="chk_st_min_main" formatted="false">Minimum main steel (ECP §6-2-1-3-2)</string>
+    <string name="chk_st_top_steel" formatted="false">Support top steel (ECP Eq. 6-2 / §6-2-1-3-2-9)</string>
     <string name="chk_st_shear_cap" formatted="false">Shear Capacity</string>
     <string name="chk_st_shear_conc" formatted="false">Shear (concrete-only, Eq. 4-29)</string>
     <string name="chk_st_land_flex" formatted="false">Landing flexure (K ≤ Rmax/γc, Table 4-1)</string>
@@ -3007,7 +3007,7 @@
     <string name="stp_fs_defl_est" formatted="false">Deflection (estimate)</string>
     <string name="lbl_steel_indicative">Steel (indicative ratio, not designed bars)</string>
     <string name="slab_bbs_title">Slab Bar Bending Schedule</string>
-    <string name="slab_support_condition">Support system (ECP 203-2025 Table 4-10 and 6-2-1-2-1)</string>
+    <string name="slab_support_condition">Support system (ECP Table 4-10 and 6-2-1-2-1)</string>
     <string name="slab_sup_unspec">Not declared</string>
     <string name="slab_sup_simple">Simply supported</string>
     <string name="slab_sup_one_end">Continuous one end</string>
@@ -3049,17 +3049,17 @@
     <string name="sta_s8_body">Passed %1$d, failed %2$d, %3$s %4$d.</string>
     <string name="st_dwg_main" formatted="false">Main: %1$d bars, dia %2$s, net length %3$d mm</string>
     <string name="st_dwg_dist" formatted="false">Distribution: %1$d bars, dia %2$s, net length %3$d mm</string>
-    <string name="st_dwg_not_bars" formatted="false">End hooks 90 deg, extension 10 dia (main %1$d mm, distribution %2$d mm, ECP 203-2025). Excludes bend arcs, laps, links</string>
+    <string name="st_dwg_not_bars" formatted="false">End hooks 90 deg, extension 10 dia (main %1$d mm, distribution %2$d mm, ECP). Excludes bend arcs, laps, links</string>
     <string name="st_dwg_not_bars_nohook" formatted="false">Hooks, bend arcs, laps and links are not shown (main bar dia %1$d mm, distribution dia %2$d mm)</string>
     <string name="st_dwg_footer" formatted="false">Stair | %1$s | NTS</string>
     <string name="st_dwg_checks" formatted="false">Checks: %1$s</string>
     <string name="col_eq_1" formatted="false">1. Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu applied</string>
-    <string name="col_eq_1n" formatted="false">fy not above 420 N/mm2 (ECP 203-2025 Eq 4-12-a)</string>
+    <string name="col_eq_1n" formatted="false">fy not above 420 N/mm2 (ECP Eq 4-12-a)</string>
     <string name="col_eq_1_na" formatted="false">1. The axial formula does not apply: e is above max(0.05 t, 20 mm)</string>
     <string name="col_eq_2" formatted="false">2. e min = Mu / Pu, not less than max(0.05 t, 20 mm)</string>
-    <string name="col_eq_2n" formatted="false">Minimum eccentricity (ECP 203-2025 Eq 4-11)</string>
-    <string name="col_eq_3" formatted="false">3. Longitudinal steel: min 0.8% of the required area and not below 0.6% of Ag; max 4% middle, 5% edge, 6% corner, 8% only at laps (ECP 203-2025)</string>
-    <string name="col_eq_4" formatted="false">4. Ties: spacing at most the smaller of 15 x smallest bar dia and 200 mm; tie dia at least the larger of 8 mm and 1/4 x largest bar (ECP 203-2025)</string>
+    <string name="col_eq_2n" formatted="false">Minimum eccentricity (ECP Eq 4-11)</string>
+    <string name="col_eq_3" formatted="false">3. Longitudinal steel: min 0.8% of the required area and not below 0.6% of Ag; max 4% middle, 5% edge, 6% corner, 8% only at laps (ECP)</string>
+    <string name="col_eq_4" formatted="false">4. Ties: spacing at most the smaller of 15 x smallest bar dia and 200 mm; tie dia at least the larger of 8 mm and 1/4 x largest bar (ECP)</string>
 
     <!-- Plan2D (slice0) -->
     <string name="plan2d_title">2D Plan</string>
@@ -3340,8 +3340,8 @@
     <string name="ed_tool_erase">Erase</string>
     <string name="ed_status_zoom">Zoom: %1$s× | Grid: %2$s</string>
     <string name="ed_status_counts">Joints: %1$s | Members: %2$s | %3$s</string>
-    <string name="slab_exposure_cover">Exposure class (ECP 203-2025 Table 4-13): cover %1$s mm</string>
-    <string name="slab_deflection_condition_note">Deflection check can be skipped only if (ECP 203-2025 4-3-1-3-1): normal building, uniform non-heavy loads, nothing carried by the slab that deflection can damage (brittle partitions, finishes)</string>
+    <string name="slab_exposure_cover">Exposure class (ECP Table 4-13): cover %1$s mm</string>
+    <string name="slab_deflection_condition_note">Deflection check can be skipped only if (ECP 4-3-1-3-1): normal building, uniform non-heavy loads, nothing carried by the slab that deflection can damage (brittle partitions, finishes)</string>
     <string name="slab_not_confirmed">Not confirmed</string>
     <string name="slab_confirmed">Confirmed</string>
     <string name="slab_material_assessment">Material assessment (bar surface/bond)</string>
@@ -3398,10 +3398,10 @@
     <string name="hordi_val_not_resolved">Not resolved</string>
     <string name="hordi_row_reason">Reason</string>
     <string name="hordi_row_limitations">Limitations</string>
-    <string name="hordi_review_card_title">ECP 203-2025 partial case review</string>
+    <string name="hordi_review_card_title">ECP partial case review</string>
     <string name="slab_fc_cylinder_label">f\'c (cylinder) (MPa)</string>
     <string name="slab_asmin_governs">As,min governs</string>
-    <string name="slab_deflection_condition_note_sbc">The deflection calculation can be skipped for a one-way slab only if (SBC 304-CR-18 7.3.1.1): the slab does not support and is not attached to partitions or other construction likely to be damaged by large deflections. A two-way slab always needs the deflection calculation.</string>
+    <string name="slab_deflection_condition_note_sbc">The deflection calculation can be skipped for a one-way slab only if (SBC 304 7.3.1.1): the slab does not support and is not attached to partitions or other construction likely to be damaged by large deflections. A two-way slab always needs the deflection calculation.</string>
     <string name="slab_price_concrete">Concrete price per m³ (optional)</string>
     <string name="slab_price_steel">Steel price per kg (optional)</string>
     <string name="slab_cost_enter_prices">Enter unit prices</string>
@@ -3435,8 +3435,8 @@
     <string name="fs_view_sec_b">Sec B-B</string>
     <string name="fs_view_bbs">BBS Table</string>
     <string name="fs_panel_plan_subtitle">Flat Slab Panel Plan</string>
-    <string name="chk_fs_punch_conc_318">Punching, concrete only (Table 22.6.5.2): studs required</string>
-    <string name="chk_fs_punch_studs_318">Punching shear with studs (22.6.6, 22.6.8)</string>
+    <string name="chk_fs_punch_conc_318">Punching, concrete only (ACI Table 22.6.5.2): studs required</string>
+    <string name="chk_fs_punch_studs_318">Punching shear with studs (ACI 22.6.6, 22.6.8)</string>
     <string name="chk_fs_punch_outer">Punching outside drop panel</string>
     <string name="chk_fs_min_thk">Min. Thickness</string>
     <string name="chk_fs_cs_top_x">Col-strip top (X)</string>
@@ -3447,7 +3447,7 @@
     <string name="chk_fs_cs_bot_y">Col-strip bottom (Y)</string>
     <string name="chk_fs_ms_top_y">Mid-strip top (Y)</string>
     <string name="chk_fs_ms_bot_y">Mid-strip bottom (Y)</string>
-    <string name="chk_fs_live_defl_318">Live deflection (estimate, Table 24.2.2)</string>
+    <string name="chk_fs_live_defl_318">Live deflection (estimate, ACI Table 24.2.2)</string>
     <string name="chk_fs_punch_conc_ecp">Punching, concrete only (Eq 4-46): studs required</string>
     <string name="chk_fs_punch_studs_ecp">Punching shear with studs (Eq 4-47)</string>
     <string name="chk_fs_defl_est">Deflection (estimate)</string>
@@ -3475,7 +3475,7 @@
     <string name="fs_calculating">Calculating...</string>
     <string name="fs_bbs_not_issued">Bar bending schedule and steel quantity NOT ISSUED: %1$s</string>
     <string name="fs_bbs_incomplete_exclusions">INCOMPLETE schedule, totals exclude: %1$s</string>
-    <string name="fs_aci_from_sbc_note">ACI 318-14 evaluated from SBC 304-CR-18 text</string>
+    <string name="fs_aci_from_sbc_note">ACI 318 evaluated from SBC 304 text</string>
     <string name="fs_warnings_title">Warnings</string>
     <string name="pile_calc_steps_title">Pile Calculation Steps</string>
     <string name="pile_bbs_title">Pile Bar Bending Schedule</string>
@@ -3624,7 +3624,7 @@
     <string name="raft_esoil_optional">Soil modulus Esoil (MPa, optional)</string>
     <string name="raft_stock_required">Stock bar length (mm) - sets the bar lengths, the lap count and the tonnage</string>
     <string name="raft_subgrade_optional">Subgrade modulus K (kN/m3, optional)</string>
-    <string name="raft_rigidity_not_rigid">Not rigid: 6-7-5-2 conditions are not met</string>
+    <string name="raft_rigidity_not_rigid">Not rigid: ECP 6-7-5-2 conditions are not met</string>
     <string name="raft_rigidity_enter_esoil">Enter the soil modulus Esoil to complete the rigidity check</string>
     <string name="raft_rigidity_enter_k">Enter the subgrade modulus K to complete the rigidity check</string>
     <string name="raft_rigidity_enter_esoil_k">Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check</string>
@@ -3657,9 +3657,9 @@
     <string name="strip_wall_hint">Wall on the whole length (leave all three blank for none): line loads in kN per metre</string>
     <string name="strip_esoil">Soil modulus Esoil (MPa, optional)</string>
     <string name="strip_k_subgrade">Subgrade modulus K (kN/m3, optional)</string>
-    <string name="strip_rigidity">Rigid-method check (6-7-5-2)</string>
+    <string name="strip_rigidity">Rigid-method check (ECP 6-7-5-2)</string>
     <string name="strip_rigidity_rigid">Rigid</string>
-    <string name="strip_rigidity_not_rigid">Not rigid: 6-7-5-2 conditions are not met; the strip is flexible and needs an elastic-foundation analysis (6-7-5-3)</string>
+    <string name="strip_rigidity_not_rigid">Not rigid: ECP 6-7-5-2 conditions are not met; the strip is flexible and needs an elastic-foundation analysis (6-7-5-3)</string>
     <string name="strip_rigidity_enter_esoil">Enter the soil modulus Esoil to complete the rigidity check</string>
     <string name="strip_rigidity_enter_k">Enter the subgrade modulus K to complete the rigidity check</string>
     <string name="strip_rigidity_enter_esoil_k">Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check</string>
@@ -3749,7 +3749,7 @@
     <string name="frame_pill_save">Save</string>
     <string name="frame_pill_open">Open</string>
     <string name="frame_pill_templates">Templates</string>
-    <!-- Joints (ECP 203-2025 Table 6-15, Eq 6-57, 6-58) -->
+    <!-- Joints (ECP Table 6-15, Eq 6-57, 6-58) -->
     <string name="frame_joints_title">Joints (ECP Table 6-15, Eq. 6-57, 6-58)</string>
     <string name="frame_joint_node_fmt">Node %1$d</string>
     <string name="frame_joint_floor">Floor joint</string>
@@ -3783,20 +3783,20 @@
     <string name="frame_joint_reason_not_designed">beam steel not available (beam not designed)</string>
     <string name="frame_joint_reason_beam_wider">the beam is wider than the column, and this case is outside what the page computes</string>
     <string name="frame_joint_type_input_note">Joint Type I or II is an input: the code defines it by loading, not by geometry, so the app cannot decide it.</string>
-    <!-- Member type (ECP 203-2025 6-4-1, 6-5-1, 6-3-2) -->
+    <!-- Member type (ECP 6-4-1, 6-5-1, 6-3-2) -->
     <string name="frame_mtype_title">Member type (ECP 6-4-1, 6-5-1, 6-3-2)</string>
     <string name="frame_mtype_member_fmt">Member %1$d</string>
-    <string name="frame_mtype_column_fmt">Column: larger side is %1$.2f times the smaller (not more than 5, 6-4-1 (a))</string>
-    <string name="frame_mtype_wall_fmt">Wall: larger side is %1$.2f times the smaller (more than 5, 6-5-1)</string>
-    <string name="frame_mtype_wall_thick_ok">Wall thickness is not less than 120 mm (6-5-1)</string>
-    <string name="frame_mtype_wall_thick_short">Wall thickness is less than 120 mm (6-5-1)</string>
+    <string name="frame_mtype_column_fmt">Column: larger side is %1$.2f times the smaller (not more than 5, ECP 6-4-1 (a))</string>
+    <string name="frame_mtype_wall_fmt">Wall: larger side is %1$.2f times the smaller (more than 5, ECP 6-5-1)</string>
+    <string name="frame_mtype_wall_thick_ok">Wall thickness is not less than 120 mm (ECP 6-5-1)</string>
+    <string name="frame_mtype_wall_thick_short">Wall thickness is less than 120 mm (ECP 6-5-1)</string>
     <string name="frame_mtype_beam_fmt">Beam: L/d = %1$.2f, more than 4.0 (Eq. 6-28)</string>
     <string name="frame_mtype_deep_fmt">Deep beam: L/d = %1$.2f, not more than 4.0 (Eq. 6-28)</string>
     <string name="frame_mtype_deep_simple_ok">Simplified design allowed (Eq. 6-29a simple span, 6-29b continuous span)</string>
-    <string name="frame_mtype_deep_simple_no">Simplified design not allowed: strut-and-tie or nonlinear analysis is needed (6-3-2-2). The page does not do either.</string>
+    <string name="frame_mtype_deep_simple_no">Simplified design not allowed: strut-and-tie or nonlinear analysis is needed (ECP 6-3-2-2). The page does not do either.</string>
     <string name="frame_mtype_deep_simple_mixed">One end continuous and one simple: the simplified-design limit is not assessed.</string>
-    <string name="frame_mtype_axial_small_fmt">Largest compression %1$.1f kN is not more than 0.04 fcu Ac = %2$.1f kN (Eq. 4-10): treated as flexural, the slenderness limits of Tables 6-7 and 6-8 do not apply (6-4-1 (c)).</string>
-    <string name="frame_mtype_axial_large_fmt">Largest compression %1$.1f kN is more than 0.04 fcu Ac = %2$.1f kN (Eq. 4-10): the slenderness limits of Tables 6-7 and 6-8 apply (6-4-1 (c)).</string>
+    <string name="frame_mtype_axial_small_fmt">Largest compression %1$.1f kN is not more than 0.04 fcu Ac = %2$.1f kN (Eq. 4-10): treated as flexural, the slenderness limits of Tables 6-7 and 6-8 do not apply (ECP 6-4-1 (c)).</string>
+    <string name="frame_mtype_axial_large_fmt">Largest compression %1$.1f kN is more than 0.04 fcu Ac = %2$.1f kN (Eq. 4-10): the slenderness limits of Tables 6-7 and 6-8 apply (ECP 6-4-1 (c)).</string>
     <string name="frame_mtype_axial_none_fmt">No load envelope, so the compression is not compared with 0.04 fcu Ac = %1$.1f kN (Eq. 4-10).</string>
     <string name="frame_mtype_disagrees">The section does not match the type chosen. The page keeps your choice and does not change the design.</string>
     <string name="frame_mtype_not_assessed">The check does not run: %1$s.</string>
@@ -3806,7 +3806,7 @@
     <string name="frame_mtype_reason_geometry">span or section depth is missing</string>
     <string name="frame_mtype_note">Span is the length between the nodes, d is h - cover - 10 mm, and only rectangular sections are classified.</string>
     <string name="frame_mtype_span_d_fmt">Span decided by: L = %1$.0f mm (node to node, not the effective span) and d = %2$.0f mm (h - cover - 10 mm, an assumed bar diameter). A different effective span or d can change the 4.0 limit result.</string>
-    <!-- Column slenderness (ECP 203-2025 6-4-2, 6-4-4, 6-4-5) -->
+    <!-- Column slenderness (ECP 6-4-2, 6-4-4, 6-4-5) -->
     <string name="frame_slender_title">Column slenderness (ECP 6-4-2, 6-4-4, 6-4-5)</string>
     <string name="frame_slender_bracing_label">Braced or unbraced (whole frame)</string>
     <string name="frame_slender_braced">Braced</string>
@@ -3820,9 +3820,9 @@
     <string name="frame_slender_out_slender">Out-of-plane direction: slender, so the added moment of Eq 6-36, 6-37 applies about the minor axis; this page designs the in-plane axis only</string>
     <string name="frame_slender_out_not_permitted">Out-of-plane direction: not permitted, lambda_b is above the maximum of Table 6-8</string>
     <string name="frame_slender_bracing_note">This is an input: the code test (Eq. 6-31a, 6-31b) needs the stiffness of the bracing walls and the number of storeys, which this page does not model. Unbraced gives the larger effective length.</string>
-    <string name="frame_slender_assumptions">Ho is the clear length of the column (6-4-5-1): the length along its axis between the faces of the members that restrain it at each end. The model places nodes on member centrelines, so a beam of depth h deducts h/2 measured perpendicular to the beam and projected along the column axis. The face is taken square to the axis; a horizontal soffit makes it an ellipse and the clear length is slightly shorter. alpha is the column to beam stiffness ratio at each end (Eq. 6-35: column Ec Ic / Ho over beam Ec Ib / Lb, gross sections), kept between 1 and 10, with a pinned support at 10 and a fixed support at 1; that range is our reading of the clause. A beam released at the joint counts as zero and a pinned far end is not halved: these are the app\'s rules, not the code\'s. Tables 6-10a and 6-10b are an alternative the page does not use. Buckling in the frame plane only. The added moment and the relief of Tables 6-9a, 6-9b are not part of this card.</string>
+    <string name="frame_slender_assumptions">Ho is the clear length of the column (ECP 6-4-5-1): the length along its axis between the faces of the members that restrain it at each end. The model places nodes on member centrelines, so a beam of depth h deducts h/2 measured perpendicular to the beam and projected along the column axis. The face is taken square to the axis; a horizontal soffit makes it an ellipse and the clear length is slightly shorter. alpha is the column to beam stiffness ratio at each end (Eq. 6-35: column Ec Ic / Ho over beam Ec Ib / Lb, gross sections), kept between 1 and 10, with a pinned support at 10 and a fixed support at 1; that range is our reading of the clause. A beam released at the joint counts as zero and a pinned far end is not halved: these are the app\'s rules, not the code\'s. Tables 6-10a and 6-10b are an alternative the page does not use. Buckling in the frame plane only. The added moment and the relief of Tables 6-9a, 6-9b are not part of this card.</string>
     <string name="frame_slender_member_fmt">Column %1$d</string>
-    <string name="frame_slender_exempt">Largest compression is not more than 0.04 fcu Ac (6-4-1 (c)): the slenderness limits of Tables 6-7 and 6-8 do not apply.</string>
+    <string name="frame_slender_exempt">Largest compression is not more than 0.04 fcu Ac (ECP 6-4-1 (c)): the slenderness limits of Tables 6-7 and 6-8 do not apply.</string>
     <string name="frame_slender_ho_alpha_fmt">Ho = %1$.0f mm, alpha at I = %2$.2f, alpha at J = %3$.2f</string>
     <string name="frame_slender_he_braced_fmt">He = %1$.0f mm (Eq. 6-33a) or %2$.0f mm (Eq. 6-33b); the smaller is used, not above Ho: %3$.0f mm</string>
     <string name="frame_slender_he_unbraced_fmt">He = %1$.0f mm (Eq. 6-34a) or %2$.0f mm (Eq. 6-34b); the smaller is used, not below Ho: %3$.0f mm</string>
@@ -3920,7 +3920,7 @@
     <string name="frame_ch18_sfrs">Part of the seismic-force-resisting system</string>
     <string name="frame_ch18_not_checked">Chapter 18 is not checked: %1$s</string>
     <string name="frame_ch18_not_formed">Not formed: %1$s</string>
-    <string name="frame_ch18_still_missing">Still not done here: the strong-column/weak-beam ratio (18.7.3.2), joint shear (18.8), confinement and detailing, and the 18.14 consequence of a failed ratio.</string>
+    <string name="frame_ch18_still_missing">Still not done here: the strong-column/weak-beam ratio (ACI 18.7.3.2), joint shear (18.8), confinement and detailing, and the 18.14 consequence of a failed ratio.</string>
     <string name="frame_ch18_scope_label">Chapter 18 scope</string>
     <string name="frame_ch18_scope_readout">Part of the seismic-force-resisting system: %1$s · Seismic system: %2$s</string>
     <string name="frame_ch18_yes">yes</string>
