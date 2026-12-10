@@ -1277,6 +1277,7 @@
     <string name="field_secondary_spacing">the secondary bar spacing</string>
     <string name="field_strap_distance">the distance between the two pads</string>
     <string name="field_footing_length">the footing length</string>
+    <string name="bbs_tank_not_issued">No bar bending schedule is issued for the tank: the app has no verified takeoff for its horizontal wall bars or its top base layer, so no rows and no total are shown. The steel weight in the BOQ is the design estimate, not a schedule total.</string>
     <string name="bbs_stair_withheld">No bar schedule is shown for this saved stair: it was issued without the sheet\'s own cut geometry, so its rows are not available. Design the stair again to issue a schedule.</string>
     <string name="mbbs_skip_unreadable">its saved result could not be read, so it contributes no bars</string>
     <string name="mbbs_skip_not_scheduled">this type is not scheduled on this page</string>

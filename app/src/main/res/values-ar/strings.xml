@@ -1273,6 +1273,7 @@
     <string name="field_secondary_spacing">تباعد الحديد الثانوي</string>
     <string name="field_strap_distance">المسافة بين القاعدتين</string>
     <string name="field_footing_length">طول القاعدة</string>
+    <string name="bbs_tank_not_issued">لا يُصدر جدول تفريد حديد للخزان: لا يوجد في التطبيق حصر متحقق منه لأسياخ الحائط الأفقية ولا لطبقة القاعدة العليا، فلا تُعرض صفوف ولا إجمالي. وزن الحديد في المقايسة تقدير تصميم وليس إجمالي جدول.</string>
     <string name="bbs_stair_withheld">لا يُعرض جدول تفريد لهذه السلم المحفوظة: صدرت بدون هندسة القطع الخاصة باللوحة، فصفوفها غير متاحة. أعد تصميم السلم لإصدار الجدول.</string>
     <string name="mbbs_skip_unreadable">تعذّرت قراءة النتيجة المحفوظة، فلا يضيف أي حديد</string>
     <string name="mbbs_skip_not_scheduled">هذا النوع لا يُدرج في هذا الجدول</string>

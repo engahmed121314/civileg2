@@ -41,7 +41,7 @@ import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType
-import com.civileg.app.ui.compose.components.common.BbsTableCard
+import com.civileg.app.ui.compose.components.common.BbsNotIssuedCard
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
@@ -428,11 +428,10 @@ fun TankScreen(
                 if (res.calculationSteps.isNotEmpty()) {
                     item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.tk_calc_steps)) }
 
-                    // Not issued: generator omits horizontal wall bars and the top base layer (unverified, incomplete).
-                    val bbsEntries = emptyList<com.civileg.app.domain.calculations.utils.BbsEntry>()
-                    if (bbsEntries.isNotEmpty()) {
-                        item { BbsTableCard(bbsEntries, title = stringResource(R.string.tk_bbs_title)) }
-                    }
+                    // No tank schedule is issued, and the page says so instead of carrying an empty list that reads
+                    // like one on its way. A generator that omitted the horizontal wall bars and the top base layer
+                    // would print a total that is short of both, which is worse than no table.
+                    item { BbsNotIssuedCard("T1", stringResource(R.string.bbs_tank_not_issued)) }
 
                     val boqRows = runCatching {
                         BoqEstimator.tankRows(
