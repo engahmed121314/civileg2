@@ -1,11 +1,44 @@
 # Clause log (R4)
 
+## Reading a numeral reference out of the ECP 203-2025 print
+
+This printing sets every numeral reference with its segments in reverse order.
+A reference the print sets as ٢٨-٤ is Eq 4-28. A heading the print sets as
+٥-١-٢-٢-٤ is clause 4-2-2-1-5. A footer the print sets as صفحة رقم: ٧٣-٤ is
+printed page 4-73 of chapter 4. Digits inside a segment keep their order; only
+the order of the segments reverses, so 4-73 sets as ٧٣-٤ and never as ٣٧-٤.
+
+The print's own Latin equation tags are the same numbers un-reversed, and they
+are the check. Printed 4-22 carries the running-text reference (٣٥-٤) in the
+sentence for the alpha = 45 degree case, with the tag Eq.[4-36] a few lines
+above it, so one page shows both forms of the same convention.
+
+What this means for a cite written from this print:
+
+- A clause, table, equation, figure or page number copied off the print without
+  reversing its segments is wrong, and wrong in the plausible way: each segment
+  is a valid number on its own, so the cite looks like a real clause.
+- A reference whose segments are equal, such as (٤-٤) for Table 4-4, reads the
+  same either way and cannot be used to test the rule.
+- The Latin Eq.[4-nn] tags are un-reversed and are quoted as they stand.
+- A page number is read from the footer, where the chapter is the last segment:
+  صفحة رقم: ٧٣-٤ is printed page 4-73.
+
+Verified on this print against the chapter 4 footers, the table captions
+(Table 4-4 on printed 4-19, Table 4-13), the clause headings on printed 4-19,
+4-21 and 4-23, and the in-body cross-references on printed 4-21 and 4-22.
+
+ECP 203-2025 rows and this rule read from the sixth-update print held for this
+build (445 scanned pages, no text layer), accessed **2026-12-09**. That date
+covers the ECP rows only; the ASCE and SBC batches carry their own access dates
+in their sections below.
+
 Every formula or limit used by a new golden vector is recorded here **before**
 the test is written. The official ASCE 7-16 text is paywalled and was not
 opened; the sources below are public reproductions or engineering publications
 that quote the clause/tables. The nature of each source is stated explicitly.
 
-All rows accessed: **2026-11-19**.
+All rows in the ASCE 7-16 batch below accessed: **2026-11-19**.
 
 | ID | Clause / value | Source (accessed 2026-11-19) | Status |
 |---|---|---|---|
@@ -443,6 +476,68 @@ the page). Every row below was read off the page image, not remembered and not q
 | CO-10 | 6-8-2-3-2 (ط): probable moment Mpr at gamma = 1.0 for the design shear of a ductile column | 6-88 | Verified (primary) |
 | CO-11 | No clause found banning lap splices in an inclined column or in its hinge region | n/a | **NOT FOUND**. The rule is the owner's requirement (his video, 2026-12-05). It is printed on the page as his requirement with no clause number, because no number was read |
 | CO-12 | For an inclined member 6-4-5 does not define Ho at all; the page uses Ho = the clear length along the axis, L - (beam depth)/cos(theta), and prints that as an assumption with the number it costs | 6-44 (for the vertical definition) | Assumption, labelled on the page |
-| CO-13 | Chapter 6 (التحليل الإنشائي) has no column shear clause: 6-4 (الأعمدة) covers axial, minimum eccentricity, short columns, slenderness 6-4-5 and biaxial bending 6-4-6, and never shear. Shear at the ultimate limit state is 4-2-4: nominal shear q_u = Q_u/(b·d) Eq [4-24]; concrete q_cu(uncracked) = 0.16√(f_cu/γ_c) Eq [4-29] and q_cu(cracked) = 0.12√(f_cu/γ_c) Eq [4-30]; under axial compression both are multiplied by δ_c = 1 + 0.07 (P_u/A_c) <= 1.5 Eq [4-31], under tension by δ_t = 1 - 0.3 (P_u/A_c) Eq [4-32]; shear reinforcement q_su = q_u - q_cu(cracked) Eq [4-33]. q_umax = 0.70√(f_cu/γ_c) Eq [4-27], Table 4-3; Table 4-4 when M_u may be neglected | 4-17 to 4-21 | Verified (primary), read on the scan. 4-2-4 is written for beams; Eq [4-31] is the clause's own axial-force factor, which is what makes it the clause that would govern a column - applying a beam clause to a column section is a reading, and the page says so |
+| CO-13 | Chapter 6 (التحليل الإنشائي) has no column shear clause: 6-4 (الأعمدة) covers axial, minimum eccentricity, short columns, slenderness 6-4-5 and biaxial bending 6-4-6, and never shear. Shear at the ultimate limit state is 4-2-4: nominal shear q_u = Q_u/(b·d) Eq [4-24]; concrete q_cu(uncracked) = 0.16√(f_cu/γ_c) Eq [4-29] and q_cu(cracked) = 0.12√(f_cu/γ_c) Eq [4-30]; under axial compression both are multiplied by δ_c = 1 + 0.07 (P_u/A_c) <= 1.5 Eq [4-31], under tension by δ_t = 1 - 0.3 (P_u/A_c) Eq [4-32]; shear reinforcement q_su = q_u - q_cu(cracked) Eq [4-33]. q_umax = 0.70√(f_cu/γ_c) Eq [4-27], Table 4-3, the maximum shear-stress limit - a different quantity, under a different equation, from the torsion-neglect threshold logged as CO-13b | 4-17 to 4-21 | Verified (primary), read on the scan. 4-2-4 is written for beams; Eq [4-31] is the clause's own axial-force factor, which is what makes it the clause that would govern a column - applying a beam clause to a column section is a reading, and the page says so |
+| CO-13b | Torsion-neglect threshold, a distinct quantity from CO-13's q_umax and from the same clause: the torsional shear stress below which torsion may be neglected is tabulated in Table 4-4 against f_cu (N/mm²) 20, 25, 30, 35, 40, 50, 60 as q_umax (N/mm²) 0.22, 0.25, 0.27, 0.29, 0.31, 0.34, 0.38, per Eq [4-28]. Caption: جدول (٤-٤) قيم إجهادات القص القصوى الناتجة عن عزوم لي والتي يمكن إهمال تأثيرها طبقاً للمعادلة (٢٨-٤). The row is 0.06√(f_cu/γ_c) tabulated - arithmetic on the printed values, not a printed statement: six of seven cells round exactly, f_cu = 50 prints 0.34 where 0.346 rounds to 0.35. Table 4-4 is not a limit on q_u, on q_cu, or on any design shear stress, and must not be cited as one | Printed 4-19, caption, header row and all seven columns read at magnification | Verified (primary). The table's row label q_umax is the torsional stress symbol, not Eq [4-27]'s q_umax: the two share a symbol and nothing else |
 | CO-14 | The column shear design takes the section in its WEAKER axis (the direction giving the higher q_u): b is the perpendicular side, d the side along the shear less cover, tie and half a bar. The page records the lean as with/against the frame's horizontal direction, not which of width/depth it acts along, so the weaker axis is taken and no orientation is assumed. A circular section is not shear designed at all: 4-2-4 forms q from a rectangular b and d and no circular equivalent is derived here, so the row stays reported and marked not designed | 4-17 (Eq 4-24) | Assumption, labelled on the page. The combination of the shear components on one section is a reading, not a quoted rule: 4-2-4-1-1 names the largest shear force at the section and does not address two components |
 | CO-15 | Detailing of a column's ends, read for the slanted-column case. 6-8-1-3 (و) p.6-80: L0 = the largest of Ho/6, the larger section side, 500 mm, from the beam-column face. 6-8-2-2-6 (أ) p.6-84: so as in CO-08. 6-8-2-2-6 (ب) p.6-84: at least three longitudinal bars on every face. 6-8-2-2-6 (ج) p.6-84: the design shear of a column is computed assuming the maximum bending moments develop in opposite directions at the two ends (Figure 6-39), using the axial load that gives the largest resistance to those moments. 6-8-2-3-1-1 (د) p.6-86, beams of capacity frames: a lap splice is not permitted inside the beam-column joint region, nor in the critical regions | 6-80, 6-84, 6-86 | Verified (primary) on the page images. Read and NOT implemented: (ب) the three-bars-per-face check, and (ج) the design shear from the end moments, which belongs with the shear design row (CO-10) and not with the spacing. (د) is a BEAM clause of the capacity-frame branch and is not the source of the no-lap rule for an inclined column: that rule stays CO-11, the owner's requirement, with no clause number |
+
+## Reading the ECP print
+
+### Entering a dashed clause group
+
+The segments of a dashed group are read from the group's right end to its left.
+The first segment of the clause is the rightmost one. When the print cites a
+group inside running text it wraps it in parentheses whose opening paren sits
+immediately to the LEFT of the last segment, next to the words that introduce
+the reference, and whose closing paren follows the first segment on its right.
+The group is therefore entered at the right end and read leftward.
+
+Reading it left to right returns the segments in reverse order, and the result
+still looks like a clause, which is why it survives review. Two checks settle
+the entry direction without counting anything:
+
+- **The chapter digit identifies the start.** A chapter 6 clause begins with ٦
+  and a chapter 4 clause with ٤. Whichever end of the group carries the chapter
+  digit is the first segment. A group that appears to begin with a small number
+  and end with the chapter digit was read from the wrong end.
+- **The punctuation travels with the group's end.** If the opening paren is to
+  the left of the leftmost glyph, the group is being read backwards.
+
+A group whose segments are all equal, such as (٤-٤), reads the same either way
+and cannot be used to test either check.
+
+### Identifying a digit inside a group
+
+Width does not identify an Arabic-Indic digit. ٢ and ٤ are both narrow, a
+parenthesis is narrow too, and at page scale all three are a few pixels wide.
+Width tells a digit from a dash; it does not tell one digit from another. The
+digit is settled by component analysis against a known instance of the same
+digit on the same page at the same size:
+
+1. Take the whole group in one crop at native scan resolution, with the page
+   footer in frame, so the crop carries its own page label.
+2. Threshold the crop, flood fill at eight connections, and keep the components
+   whose bounding-box height matches the line's digit class. A paren is taller
+   than a digit at the same size, which is how parens, digits and dashes
+   separate without reading any of them.
+3. Sort the components by horizontal position and record each bounding box. The
+   segment structure falls out: the wide components are the digits and the
+   narrow ones between them are the dashes.
+4. Identify a digit by matching its bitmap against an instance of the same digit
+   printed on the same page at the same size, never by its shape in isolation.
+   In this print ٢ has a symmetric top bar with a tapering tail and ٤ has an open
+   top bar with a separate stroke; those descriptions are close enough to be
+   confused at small size, so the match decides and the description only
+   confirms.
+5. Record the reading with the page it came from. A digit read this way is read
+   once; a digit read off a page view is read again by the next lane, and one of
+   those reads will disagree.
+
+### Before calling a sub-item absent
+
+A clause does not end where a page ends. Before recording that a clause has no
+sub-item, find where the clause actually ends: the next heading of the same rank,
+or the running text that follows it. Sub-items hide at page breaks, and a
+line-by-line absence measured on the page where the clause begins is an absence
+claim about the clause, not about the page. State the extent that was searched
+with the absence.
