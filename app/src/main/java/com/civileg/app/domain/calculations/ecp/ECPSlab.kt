@@ -141,7 +141,15 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             if (exposureClass > 2) why += "exposure class $exposureClass"
             if (liveLoad > 5.0) why += "live load > 5 kN/m2"
             if (thicknessMm > 160.0) why += "t > 160 mm"
-            return Exemption(why.isEmpty(), thicknessMm, 160.0, "mm", if (why.isEmpty()) "ECP 203-2025 4-3-2-4 item a.1: fy <= 420, class 1/2, LL <= 5, t <= 160 mm" else "crack-width check required per ECP 203-2025 4-3-2-2, Eq 4-83 to 4-85 (" + why.joinToString(", ") + ") and not implemented")
+            // One note per outcome from the cracking family: the exemption carries its own clause, and a case
+            // outside it is sent to 4-3-2-2 with the conditions that failed, never to a verdict word.
+            val note = if (why.isEmpty()) {
+                com.civileg.app.domain.calculations.base.CrackingNote.exemptEcp(
+                    "ECP 203-2025 4-3-2-4 item a.1: fy <= 420, class 1/2, LL <= 5, t <= 160 mm", "ECPSlab.crackExemption")
+            } else {
+                com.civileg.app.domain.calculations.base.CrackingNote.ecpCalculationRequired(why, "ECPSlab.crackExemption")
+            }
+            return Exemption(note.copy(value = thicknessMm, limit = 160.0, unit = "mm"))
         }
     }
 
