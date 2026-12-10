@@ -97,8 +97,19 @@ data class ShearWallResult(
     // Coupling beam (if applicable)
     val couplingBeamResult: CouplingBeamResult?,
     // Quantities
+    /** One storey: the unit the bar layout repeats in. Not a figure a project total may add. */
     val concreteVolumePerStory: Double,    // m³
+    /** One storey: see [concreteVolumePerStory]. */
     val steelWeightPerStory: Double,       // kg
+    /**
+     * The whole wall over every storey (numberOfStories x wallHeight), which is the member the checks in this
+     * result are made on. This is the pair a project total adds, beside the whole-member figures of the other
+     * pages. Vertical bars are counted over the full height with no laps, and the horizontal layers at the full
+     * height, not as the per-storey count times the number of storeys: the per-storey count carries a layer at
+     * the top of every storey, so multiplying it would count each floor level twice.
+     */
+    val concreteVolumeTotal: Double,       // m³
+    val steelWeightTotal: Double,          // kg
     // Warnings & notes
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList(),
