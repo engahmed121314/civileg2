@@ -36,7 +36,15 @@ class MasterBbsViewModel @Inject constructor(
     private val _beamsWithoutSchedule = MutableLiveData<List<String>>(emptyList())
     val beamsWithoutSchedule: LiveData<List<String>> = _beamsWithoutSchedule
 
-    /** Designs other than beams that did not make it in, each with the reason it did not. */
+    /**
+     * Every design that is not in this schedule, each with the reason it is not, beams included.
+     *
+     * Beams used to be left out of this list because they are already named under the beam banner. That banner is the
+     * sentence about what the beam cut covers, which is a reason for a beam whose schedule has no rows and no reason at
+     * all for a beam whose stored result could not be read: the one thing the reader needs for that record - that it
+     * could not be read, so it contributes no bars - was on no surface. Both questions are answered now: the banner
+     * names the beams, and this list says why each one is missing.
+     */
     private val _skipped = MutableLiveData<List<MasterBbsPlan.Skipped>>(emptyList())
     val skipped: LiveData<List<MasterBbsPlan.Skipped>> = _skipped
 
@@ -109,7 +117,7 @@ class MasterBbsViewModel @Inject constructor(
                 withContext(Dispatchers.Main) {
                     _bbsEntries.value = plan.combined
                     _beamsWithoutSchedule.value = plan.beamsWithoutRows
-                    _skipped.value = plan.otherSkipped
+                    _skipped.value = plan.skipped
                     _emptyState.value = MasterBbsPlan.emptyState(plan)
                     _columnsWithoutLap.value = columnsWithoutLap
                 }
