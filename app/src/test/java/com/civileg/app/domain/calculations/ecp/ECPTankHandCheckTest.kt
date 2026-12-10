@@ -28,15 +28,14 @@ import org.junit.Test
  *     d = 325-35-6 = 284 ; As,flex = 534.7 ; rho_min = 0.19688% -> 639.8 governs ; n = 6 -> 160 -> 706.9
  */
 class ECPTankHandCheckTest {
-    private val r = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND, ECP_TEST_COVER)
-    private fun check(res: com.civileg.app.domain.calculations.base.TankResult, name: String) = res.safetyChecks.first { it.name == name }
-
-    // The ECP tank needs both cover conditions. A water tank is class 3 of Table 4-11 by the print's own item, and a full
-    // tank sits in the near-continuous wetting row of Table 2-21, so this is the case every hand check below was run on.
+    // Declared before the case that reads it: a property referenced by an earlier initializer in the same class is
+    // uninitialized at that point, which is a compile error, not a null.
     private val ECP_TEST_COVER = com.civileg.app.domain.calculations.base.TankCoverInputs(
         com.civileg.app.domain.calculations.base.TankExposureClass.THREE,
         com.civileg.app.domain.calculations.base.TankEnvironment.NEAR_CONTINUOUS_WETTING
     )
+    private val r = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND, ECP_TEST_COVER)
+    private fun check(res: com.civileg.app.domain.calculations.base.TankResult, name: String) = res.safetyChecks.first { it.name == name }
 
     @Test fun thicknessAndCover() {
         assertEquals(300.0, r.wallThickness, 1e-9)
@@ -173,7 +172,8 @@ class ECPTankHandCheckTest {
 
     @Test fun theEngineCarriesNoFloorSupportConfirmation() {
         val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine(io.mockk.mockk(relaxed = true))
-        for (type in listOf(EngTankType.RECTANGULAR_GROUND, EngTankType.UNDERGROUND, ECP_TEST_COVER)) {
+        // The cover is not a tank type: this loop varies the type only, and designTank takes no cover argument.
+        for (type in listOf(EngTankType.RECTANGULAR_GROUND, EngTankType.UNDERGROUND)) {
             val res = eng.designTank(type, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0)
             assertTrue(
                 "no confirmation row may remain for " + type + ": " + res.safetyChecks.map { it.name },
