@@ -522,6 +522,40 @@ private fun DrawScope.drawWaffleSolidHeadDetail(
     // Dimensions
     drawHorizontalDimension(hLeft, hLeft + headSizePx, hTop - 6f,
         "SH = ${safeSolidHead.toInt()} mm", dimColor, cfg.annotationTextSmall, -12f, cfg)
+
+    // ── What is not drawn, and why ────────────────────────────────────────
+    // A detail with no bars and no statement reads as "no steel needed". This states the state and the reason. It
+    // names no clause, because there is no clause behind a calculation that was never written, and it does not
+    // claim the head is safe without steel.
+    //
+    // The lines are wrapped against the text the viewer draws, measured from the head's left edge to the panel's
+    // right edge, and the size steps down until the block fits the band under the head: in the all-views layout this
+    // panel is half the sheet wide and the band is the tight one.
+    val headNote = "Solid-head reinforcement: not designed (the engine computes no head flexural steel)"
+    val noteAvailW = (left + width - pad) - hLeft
+    fun wrapNote(size: Float): List<String> {
+        val paint = android.graphics.Paint().apply { textSize = size; isAntiAlias = true }
+        val out = mutableListOf<String>()
+        var line = ""
+        for (word in headNote.split(' ')) {
+            val candidate = if (line.isEmpty()) word else "$line $word"
+            if (line.isEmpty() || paint.measureText(candidate) <= noteAvailW) line = candidate
+            else { out.add(line); line = word }
+        }
+        if (line.isNotEmpty()) out.add(line)
+        return out
+    }
+    val noteBandTop = hTop + headSizePx + cfg.annotationTextSmall * 0.6f
+    val noteBandH = (top + height - cfg.annotationTextSmall * 0.4f) - noteBandTop
+    var noteSize = cfg.annotationTextSmall * 0.85f
+    var noteLines = wrapNote(noteSize)
+    while (noteLines.size * noteSize * 1.25f > noteBandH && noteSize > cfg.annotationTextSmall * 0.5f) {
+        noteSize *= 0.9f
+        noteLines = wrapNote(noteSize)
+    }
+    noteLines.forEachIndexed { i, l ->
+        drawTextAnnotated(l, hLeft, noteBandTop + noteSize + i * noteSize * 1.25f, textColor, noteSize)
+    }
 }
 
 // ============================================================================
