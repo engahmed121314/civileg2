@@ -235,15 +235,37 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         scrollTo(m)
         val target = (m and hasClickAction()).let { if (exists(it)) it else m }
         rule.onAllNodes(target)[0].assertIsDisplayed()
+        // The keyboard is still up from the field typed before the press, and a click at coordinates the IME
+        // window covers is delivered to the IME, not to the page, without throwing anything. toTop() dismisses
+        // it before every dump and its own comment says why - a swipe with the keyboard up scrolls the keyboard
+        // rather than the page - and the press did not. So a press could be swallowed by the keyboard and the
+        // case would report a page that produced nothing. assertIsDisplayed would pass here: the button is
+        // displayed, the keyboard is on top of it.
+        hideKeyboard()
         val before = screenTexts()
         rule.onAllNodes(target)[0].performClick()
         waitTextChanged(before)
         val after = screenTexts()
+        val added = after - before
+        val errors = errorTexts()
         write("press-" + tag + ".txt", buildString {
             append(header("press-" + tag + ".txt"))
-            appendLine("press=" + tag + " on_screen_before_click=yes before=" + before.size + " after=" + after.size)
-            appendLine("texts_added=" + (after - before).joinToString(" | "))
-            appendLine("field_errors_after_press=" + errorTexts().joinToString(" | ").ifEmpty { "none captured" })
+            appendLine("press=" + tag + " on_screen_before_click=yes keyboard_dismissed_before_click=yes")
+            appendLine("before=" + before.size + " after=" + after.size)
+            appendLine("texts_added=" + added.joinToString(" | "))
+            appendLine("field_errors_after_press=" + errors.joinToString(" | ").ifEmpty { "none captured" })
+            // The verdict is written here rather than left to be reconstructed later: "nothing on the page
+            // changed" and "the page refused" are different findings, and only one of them is about the page.
+            appendLine(
+                when {
+                    added.isEmpty() && errors.isEmpty() ->
+                        "verdict=the press added nothing and no field is marked, so the press did not reach the page"
+                    errors.isNotEmpty() ->
+                        "verdict=the page refused the design and marked the fields named above"
+                    else ->
+                        "verdict=the page changed in response to the press; read the dump for what it now shows"
+                }
+            )
         })
     }
 
