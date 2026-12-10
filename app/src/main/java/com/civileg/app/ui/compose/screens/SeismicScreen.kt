@@ -358,7 +358,7 @@ fun SeismicScreen(
             val ecpDesignR = if (detailingMet) R else 0.85 * R
             val activeDesigner: SeismicDesign = ecpEngine ?: designer
 
-            val baseShearResult = activeDesigner.calculateBaseShear(
+            val baseShearRaw = activeDesigner.calculateBaseShear(
                 totalWeight = w,
                 seismicZone = zone,
                 soilType = soil,
@@ -366,6 +366,10 @@ fun SeismicScreen(
                 responseModificationFactor = R,
                 buildingHeight = totalHeight
             )
+
+            // سلسلة الإزاحات في البند 8-7-4 على الشكل الخطي الذي يسمح به البند 8-7-2-3-3، وهي تحتاج مناسيب الأدوار
+            // التي لا يراها القص القاعدي. مسار SBC لا يمر بها: الإزاحة النسبية عنده تحتاج إزاحات مرنة من تحليل.
+            val baseShearResult = ecpEngine?.assessStoreyDrift(baseShearRaw, floorWeights, floorHeights) ?: baseShearRaw
 
             // Fundamental period from the engine (T1 = Ct x H^0.75 for ECP)
             val T = baseShearResult.fundamentalPeriod.takeIf { it > 0.0 && it.isFinite() } ?: 0.01
@@ -1349,7 +1353,7 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
     // SBC 301 12.8.6 needs the elastic deflections of the structural model.
     // Drift is shown only when the engine produced one; no placeholder label is shown otherwise.
     // SBC 301 12.8.6 drift needs elastic deflections from a structural analysis this page does not build.
-    val hasEngineDrift = res.maxStoryDrift > 0.0
+    val hasEngineDrift = res.driftAssessed
     if (!hasEngineDrift) {
         Card(
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),

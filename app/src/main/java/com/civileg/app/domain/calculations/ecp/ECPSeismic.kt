@@ -151,18 +151,24 @@ class ECPSeismic(
         val g = 9.81
         val omega = 2.0 * PI / period
         val deltaRoof = sdValue * g / (omega * omega)                                  // m
-        // No drift limit is stated here. No held clause gives a total roof displacement limit (H/500 was never in
-        // the ECP 201 text this app has), and Eqs 8-30/8-31 limit the DESIGN RELATIVE STOREY DRIFT d = delta x nu against
-        // 0.0050h / 0.0075h / 0.01h, which is a different quantity and needs storey-top and storey-bottom
-        // displacements from an analysis this page does not run. So the estimate is reported as an estimate, with no
-        // limit, no ratio and no verdict.
+        // الإزاحة من الطيف المرن (بند 8-4-2-2): الحد الأعلى الذي لا يجوز أن تتجاوزه ds في البند 8-7-4
+        val selAtT1 = getResponseSpectrum(period, 0.05, soilType, ag, importanceFactor).spectralAcceleration
+        val deltaElasticRoof = if (sdValue > 0.0) deltaRoof * (selAtT1 / sdValue) else 0.0             // m
+        // ds = 0.7 R dc (معادلة 8-25): R من الجدول 8-1 وهو القيمة المُدخلة نفسها، لا 85% التي حُسب بها القص
+        val dsRoofUncapped = 0.7 * responseModificationFactor * deltaRoof                              // m
+        val dsRoof = minOf(dsRoofUncapped, deltaElasticRoof)                                          // m
         notes += Warn(
-            "الإزاحة المقدرة للقمة Δ = ${"%.1f".format(deltaRoof * 1000.0)} مم تقدير بنموذج المذبذب المكافئ. وفحص " +
-                "الإزاحة النسبية بين الأدوار (ECP 201 معادلتا 8-30 و8-31) يحتاج إزاحات قمة الدور وقاعه من تحليل إنشائي؛ وهو غير " +
-                "مُقيَّم هنا ولا يُطبَّق أي حد للإزاحة.",
-            "Roof displacement Δ = ${"%.1f".format(deltaRoof * 1000.0)} mm is an equivalent-SDOF estimate. An interstorey " +
-                "drift check (ECP 201 Eqs. 8-30 and 8-31) needs storey-top and storey-bottom displacements from a structural " +
-                "analysis; it is not assessed here and no drift limit is applied."
+            "الإزاحة المقدرة للقمة من الطيف التصميمي dc = ${"%.1f".format(deltaRoof * 1000.0)} مم، تقدير بنموذج " +
+                "المذبذب المكافئ وليس تحليلاً إنشائياً. والإزاحة التصميمية ds = 0.7 R dc (بند 8-7-4، معادلة 8-25) " +
+                "بـ R = ${"%.2f".format(responseModificationFactor)} من الجدول 8-1 (القيمة المُدخلة، لا الـ 85% التي " +
+                "حُسب بها القص) = ${"%.1f".format(dsRoofUncapped * 1000.0)} مم، وحدُّها الأعلى الإزاحة من الطيف المرن " +
+                "${"%.1f".format(deltaElasticRoof * 1000.0)} مم (بند 8-4-2-2)، فـ ds = ${"%.1f".format(dsRoof * 1000.0)} مم",
+            "Roof displacement dc = ${"%.1f".format(deltaRoof * 1000.0)} mm from the design spectrum, an " +
+                "equivalent-SDOF estimate and not a structural analysis. The design displacement ds = 0.7 R dc " +
+                "(8-7-4, Eq. 8-25) with R = ${"%.2f".format(responseModificationFactor)} from Table 8-1 (the typed " +
+                "value, not the 85% the base shear was computed with) = ${"%.1f".format(dsRoofUncapped * 1000.0)} mm, " +
+                "and its upper bound is the elastic-spectrum displacement ${"%.1f".format(deltaElasticRoof * 1000.0)} mm " +
+                "(8-4-2-2), so ds = ${"%.1f".format(dsRoof * 1000.0)} mm"
         )
 
         return SeismicBaseShearResult(
@@ -177,15 +183,61 @@ class ECPSeismic(
             governingWarnings = governing.map { it.display }, governingWarningsEn = governing.map { it.en },
             fundamentalPeriod = period,
             roofDisplacement = deltaRoof * 1000.0,
-            // No storey drift is computed on this page, so none is reported and no pass flag is set from the roof
-            // estimate. [driftIsSafe] keeps its "no verdict" default.
+            roofElasticDisplacementMm = deltaElasticRoof * 1000.0,
+            designRoofDisplacementMm = dsRoofUncapped * 1000.0,
+            // The base shear itself computes no storey drift: the drifts need the storey levels, so they come from
+            // assessStoreyDrift. [driftIsSafe] keeps its "no verdict" value (false), never a pass nothing earned.
             maxStoryDrift = 0.0,
             allowableDrift = 0.0,
             driftRatio = 0.0,
-            driftIsSafe = true
+            driftIsSafe = false
         )
     }
 
+    /**
+     * سلسلة الإزاحات في البند 8-7-4 والإزاحة النسبية بين الأدوار، على الشكل الخطي الذي يسمح به البند 8-7-2-3-3.
+     *
+     * يفصلها عن [calculateBaseShear] أن الإزاحة النسبية تحتاج مناسيب الأدوار، والقص القاعدي لا يحتاجها. ولذلك
+     * تُعاد النتيجة منسوخةً مع الإزاحات مملوءة، بدل أن تُخترع مناسيب من ارتفاع المبنى.
+     */
+    fun assessStoreyDrift(
+        base: SeismicBaseShearResult,
+        floorWeightsKn: List<Double>,
+        levelHeightsM: List<Double>
+    ): SeismicBaseShearResult {
+        // R في معادلة 8-25 هو قيمة الجدول 8-1 المُدخلة، والنتيجة تحمل R بعد تخفيض 85% عند عدم إثبات المطاوعة
+        val tableR = if (meetsLimitedDuctilityDetailing) base.responseModification else base.responseModification / 0.85
+        val chain = ECPStoreyDrift.chain(
+            roofDcMm = base.roofDisplacement,
+            roofDsUncappedMm = base.designRoofDisplacementMm,
+            roofElasticMm = base.roofElasticDisplacementMm,
+            levelHeightsM = levelHeightsM
+        )
+        if (chain == null) {
+            val ar = "لم تُحسب الإزاحة النسبية بين الأدوار: مناسيب الأدوار الممررة لا تصلح لهذه السلسلة " +
+                "(لازم مناسيب موجبة متزايدة عددها عدد الأدوار، وإزاحة قمة موجبة). فلا إزاحة نسبية ولا حكم عليها هنا."
+            val en = "The storey drifts were not computed: the storey levels passed in cannot carry the chain " +
+                "(positive ascending levels, one per storey, and a positive roof displacement are required). " +
+                "No drift and no drift verdict is reported here."
+            return base.copy(
+                driftIsSafe = false,
+                driftWarnings = listOf(ar),
+                driftWarningsEn = listOf(en),
+                warnings = base.warnings + ar,
+                warningsEn = (base.warningsEn ?: emptyList()) + en
+            )
+        }
+        val (ar, en) = ECPStoreyDrift.basis(chain, tableR)
+        return base.copy(
+            storeyDrifts = chain.rows,
+            maxStoryDrift = chain.maxDrMm,
+            allowableDrift = 0.0,
+            driftRatio = 0.0,
+            driftIsSafe = false,
+            warnings = base.warnings + ar,
+            warningsEn = (base.warningsEn ?: emptyList()) + en
+        )
+    }
     /** الطيف التصميمي Sd(T) بوحدات g — Eq. 8-13 (المذكرة). */
     private fun calculateSd(t: Double, ag: Double, i: Double, p: SoilParameters, r: Double): Double {
         val common = ag * i * p.s
