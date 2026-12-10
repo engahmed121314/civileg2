@@ -13,6 +13,9 @@ import org.junit.Test
  * the results card, the schedule total and the BOQ cannot come from two different arithmetics.
  * ECP, b = 600, h = 600: a 4-leg stirrup must weigh more than the outer closed stirrup alone, because the
  * takeoff schedules the (legs - 2) internal legs as mark 4.
+ * The takeoff here is built with the span zones the engine filled, because that is the schedule the design
+ * used: without them it is one spacing over the whole span, and the two arithmetics differ by exactly the
+ * length in the middle of the member that carries the minimum web reinforcement instead of the designed one.
  */
 class BeamStirrupLegsWeightTest {
     private val engine = CalculatorEngine(mockk(relaxed = true))
@@ -29,6 +32,9 @@ class BeamStirrupLegsWeightTest {
             topDiaMm = r.reinforcementTop.diameter.toDouble(), topCount = r.reinforcementTop.numBars,
             stirrupDiaMm = r.stirrups.diameter.toDouble(), stirrupLegs = r.stirrups.numLegs,
             supportSpacingMm = r.stirrups.spacing, midSpacingMm = r.stirrups.spacing, supportZoneMm = 0.0,
+            zoneLengths = r.stirrups.zones.map {
+                BeamSteelTakeoff.ZoneLength(it.endLocation - it.startLocation, it.spacing)
+            },
             code = r.code.name, fyMpa = 360.0, fcuMpa = 25.0
         )
         assertEquals(takeoff.kg("3") + takeoff.kg("4"), r.stirrups.weightKg, 1e-6)
