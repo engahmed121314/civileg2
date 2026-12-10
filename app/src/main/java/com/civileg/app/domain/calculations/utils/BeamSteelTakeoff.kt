@@ -75,6 +75,9 @@ object BeamSteelTakeoff {
      * This is the only place a beam's zones are built. The engine puts this list on the result, the elevation draws
      * it and the takeoff counts it, so the three cannot describe three different beams. A boundary that is not
      * positive is no boundary: the face spacing then runs the whole span and the list is one entry.
+     *
+     * It refuses a middle spacing it cannot weigh, including when there is no middle length to put it in, because a
+     * spacing that is silently dropped is a caller that believes it set something it did not.
      */
     fun zones(
         spanMm: Double,
@@ -84,6 +87,12 @@ object BeamSteelTakeoff {
         numLegs: Int,
         stirrupDiaMm: Double
     ): List<StirrupZone> {
+        // A middle spacing that is not positive and finite is refused whatever the zone length is: a zero zone length
+        // is a property of the geometry, not a licence to skip the number, and a caller that passes a middle spacing
+        // has to see that it was not used rather than receive a beam priced at one spacing.
+        if (!midSpacingMm.isFinite() || midSpacingMm < MIN_STIRRUP_SPACING_MM) {
+            throw TakeoffInputException(Reason.STIRRUP_SPACING)
+        }
         val zone = supportZoneMm.coerceIn(0.0, spanMm / 2.0)
         val dia = stirrupDiaMm.toInt()
         if (zone <= 0.0) return listOf(
