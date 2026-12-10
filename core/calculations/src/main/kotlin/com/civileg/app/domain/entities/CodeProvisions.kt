@@ -115,12 +115,35 @@ object CodeProvisions {
      */
     fun beamRhoMin(code: DesignCode, fcu: Double, fy: Double): Double {
         return if (code == DesignCode.ECP) {
-            max(0.225 * sqrt(fcu) / fy, 1.1 / fy)
+            ecpRhoMinEq49(fcu, fy)
         } else {
             val fc = 0.8 * fcu // مكعب → أسطوانة
             max(0.25 * sqrt(fc) / fy, 1.4 / fy)
         }
     }
+
+    /**
+     * The plain-bar grade of clause 2-5-2-1, 240 N/mm2: at or below it the 0.25 per cent floor applies.
+     * The app names it here because a screen that says "0.25% mild" has to agree with the ratio the engine used.
+     */
+    const val MILD_STEEL_MAX_FY = 240.0
+
+    /**
+     * Percentage floors of 4-2-1-2-4-ح item 1: 0.25% for ordinary mild steel; for high-grade ribbed steel 0.15% at
+     * fcu <= 30 and 0.18% at fcu >= 40, linearly between. The steel class is taken from fy, which is the app's
+     * convention: the code distinguishes the steel type, not the grade.
+     */
+    fun ecpFloorRatio(fcu: Double, fy: Double): Double =
+        if (fy <= MILD_STEEL_MAX_FY) 0.0025
+        else 0.0015 + (0.0018 - 0.0015) * ((fcu - 30.0).coerceIn(0.0, 10.0) / 10.0)
+
+    /**
+     * ECP 203-2025 Eq 4-9 with those floors: mu_min = 0.225 sqrt(fcu)/fy, not less than 1.1/fy, and not less than the
+     * percentage floor. This is the one definition in the app. EcpMinSteel in the app module delegates here rather
+     * than keeping a second copy, because core is the only module both sides can see.
+     */
+    fun ecpRhoMinEq49(fcu: Double, fy: Double): Double =
+        max(max(0.225 * sqrt(fcu) / fy, 1.1 / fy), ecpFloorRatio(fcu, fy))
 
     /**
      * إجهاد القص الخرساني للمتر المربع (MPa) — قبل معامل الكود:
