@@ -653,9 +653,11 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
             when (form.slabCode) {
                 DesignCode.ECP -> ECPAdvancedSlab().designSlab(
                     type, fcu, fy, dead, live, null, form.slabCombo,
-                    // Deflection is optional: with the switch off nothing is declared, so the check does not run,
-                    // prints no verdict, and the page is complete without it.
-                    if (form.slDeflectionOn) EcpStripServiceability.Declarations(
+                    // Deflection is optional only where ECP 203-2025 4-3-1-3-1 permits omitting it, which is a
+                    // one-way member. On every other shape the page offers no switch, so nothing is declared here
+                    // and the check runs; the engine then refuses by name because it has no model for that shape.
+                    // With the switch off on a one-way member nothing is declared and the check does not run.
+                    if (form.slDeflectionOn && ecpDeflectionSwitchOffered(form.slabKind)) EcpStripServiceability.Declarations(
                         sustainedLiveFraction = form.slSustainedLive.numOrNull(),
                         compressionSteelMm2 = form.slCompSteel.numOrNull(),
                         compressionSteelDepthMm = form.slCompSteelDepth.numOrNull(),
@@ -1619,7 +1621,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settlementContent(
 internal fun edgeOptionsForRibbedSpan(): List<EdgeCondition> =
     EdgeCondition.entries.filter { it != EdgeCondition.FIXED }
 
-private enum class SlabKind(val title: String, val titleAr: String) {
+internal enum class SlabKind(val title: String, val titleAr: String) {
     SOLID("Solid", "مصمتة"),
     ONE_WAY("One-Way", "أحادية الاتجاه"),
     TWO_WAY("Two-Way", "ثنائية الاتجاه"),
@@ -1679,7 +1681,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             NumField("Live (kN/m²)", form.slLive, Modifier.weight(1f)) { form.slLive = it }
         }
     }
-    if (form.slabCode == DesignCode.ECP) {
+    if (form.slabCode == DesignCode.ECP && ecpDeflectionSwitchOffered(form.slabKind)) {
         item {
             SectionTitle("Serviceability (deflection, optional)", "الخدمة (الترخيم، اختياري)")
             Spacer(Modifier.height(8.dp))
@@ -2277,3 +2279,19 @@ internal fun String.intOrNull(name: String): Int? {
  */
 internal fun dropPanelSizeMm(typedMetres: String): Double =
     typedMetres.num("drop panel size") * 1000.0
+
+/**
+ * Whether the ECP page may offer the optional deflection check for this member shape.
+ *
+ * ECP 203-2025 4-3-1-3-1 lets the deflection calculation be omitted only for rectangular-section beams, one-way
+ * slabs and cantilevers, in ordinary buildings with uniform, not-heavy loads and a live load not over 5 kN/m2,
+ * spans under 6 m, cantilevers not over 2 m, ln/t within Table 4-10, and the detailing conditions of 6-2 and 6-3
+ * met. A two-way slab, a solid two-way slab, a ribbed or waffle slab, a flat plate, a flat slab with drops, a
+ * post-tensioned slab and a precast slab are outside that item, so the page does not offer them the omission:
+ * the check runs, and where the engine has no model for the shape it refuses by name.
+ *
+ * The engine is the second reason. ECPAdvancedSlab computes a deflection only for a simply supported one-way
+ * strip, so every other shape would get a switch that cannot produce anything.
+ */
+internal fun ecpDeflectionSwitchOffered(kind: SlabKind): Boolean =
+    kind == SlabKind.ONE_WAY || kind == SlabKind.CANTILEVER
