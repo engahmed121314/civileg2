@@ -51,10 +51,10 @@ internal object SBCSlabCommon {
                 "wu = ${f(gravity.loadFactorDead, 1)}D + ${f(gravity.loadFactorLive, 1)}L = " +
                     "${f(gravity.loadFactorDead * dead + gravity.loadFactorLive * live, 2)} kN/m2 " +
                     "(SBC 304 Table 5.3.1, Eq 5.3.1b; no Lr or R on this page). " +
-                    "The reduced 1.2D + 1.6L of note 1 to Eq 5.3.1b is allowed only when a special inspection professional " +
+                    "SBC 304: The reduced 1.2D + 1.6L of note 1 to Eq 5.3.1b is allowed only when a special inspection professional " +
                     "is employed and approved by the authority having jurisdiction, and the app records nothing about that " +
                     "condition, so the table's own factors are used / " +
-                    "التركيبة المخفضة 1.2D + 1.6L من ملاحظة 1 على المعادلة 5.3.1ب مسموحة فقط عند وجود مهندس فحص خاص معتمد " +
+                    "SBC 304: التركيبة المخفضة 1.2D + 1.6L من ملاحظة 1 على المعادلة 5.3.1ب مسموحة فقط عند وجود مهندس فحص خاص معتمد " +
                     "من الجهة المختصة، والتطبيق لا يسجل شيئاً عن هذا الشرط، لذلك تُستخدم معاملات الجدول كما هي"
             )
             LoadCombination.DEAD_ONLY -> Loads(gravity.loadFactorDead * dead, dead,
