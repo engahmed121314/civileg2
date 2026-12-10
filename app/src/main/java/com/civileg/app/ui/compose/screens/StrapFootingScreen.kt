@@ -106,7 +106,9 @@ fun StrapFootingScreen(
     var strapWidth by remember { mutableStateOf("400") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     var barDia by remember { mutableStateOf("18") }
-    var cover by remember { mutableStateOf("75") }
+    // Opens empty: the cover is a design input with no code value located for ECP, so the page must not put a
+    // number in the field for the user. A blank field is refused by the calculate button below, not defaulted.
+    var cover by remember { mutableStateOf("") }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
     LaunchedEffect(col1Load, col2Load, distance, col1W, col1D, col2W, col2D, soil, fcu, fy, strapWidth, selectedCode, barDia, cover) { viewModel.clearResult() }
 
@@ -215,7 +217,7 @@ fun StrapFootingScreen(
                             nC1!!, nC2!!, nDist!! * 1000.0,
                             nW1!!, nD1!!, nW2!!, nD2!!,
                             nSoil!!, nFcu!!, nFy!!,
-                            selectedCode, nBar, nStrap!!
+                            selectedCode, nBar, nStrap!!, nCover!!
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -272,7 +274,7 @@ fun StrapFootingScreen(
                                 strapCount = res.strapBottomReinforcement.numBars,
                                 strapTopDia = res.strapTopReinforcement.diameter.toDouble(),
                                 strapTopCount = res.strapTopReinforcement.numBars,
-                                cover = cover.toDoubleOrNull() ?: 75.0,
+                                cover = res.coverMm,
                                 viewMode = selectedViewMode,
                                 resultSummary = strapFootingDrawingSummary(res),
                                 designCode = selectedCode,
@@ -310,7 +312,7 @@ fun StrapFootingScreen(
                                 strapCount = res.strapBottomReinforcement.numBars,
                                 strapTopDia = res.strapTopReinforcement.diameter.toDouble(),
                                 strapTopCount = res.strapTopReinforcement.numBars,
-                                cover = 75.0,
+                                cover = res.coverMm,
                                 viewMode = selectedViewMode,
                                 resultSummary = strapFootingDrawingSummary(res),
                                 designCode = selectedCode,

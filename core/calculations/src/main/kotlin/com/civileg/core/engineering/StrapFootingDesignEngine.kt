@@ -47,8 +47,17 @@ object StrapFootingDesignEngine {
         val strapBeamDepth: Double? = null,
         /** Max usable section stress for sizing the strap beam depth, MPa (code-provided: ECP = kLimit(fy)*fcu of Table 4-1/Eq 4-4; SBC/ACI = phi*Mn/bd^2 of the balanced section). Default 4.0 MPa is an app value. */
         val beamRnMax: Double? = null,
-        /** Clear cover to reinforcement for concrete cast against ground, mm. Design input: SBC 304-CR-18 Table 20.6.1.3.1 gives 75 mm; ECP 203-2025 durability minima are Tables 2-21..2-23 (printed..2-34) by exposure class, no single cast-against-earth value located. */
-        val cover: Double = 75.0,
+        /**
+         * Clear cover to reinforcement for concrete cast against ground, mm. Required: there is no default.
+         *
+         * A default here was a number the app chose, and it won every time a caller forgot to pass one. The strap
+         * page was such a caller: it validated the typed cover and then never passed it, so the design ran on the
+         * default while the page printed the typed number. Where a code value exists it is SBC 304-CR-18 Table
+         * 20.6.1.3.1 (75 mm cast against ground, corrosive class; 50 mm, normal class). For ECP 203-2025 the
+         * durability minima are Tables 2-21..2-23 by exposure class and no single cast-against-earth value was
+         * located, so there the number is a design input and the sheet says so beside it.
+         */
+        val cover: Double,
         /** Minimum flexural steel ratio on the gross area b*h for the two FOOTING slabs (code table value). When null the legacy 0.0015 is used. Not applied to the strap beam. */
         val footingMinSteelRatio: Double? = null,
         /** When true the footing thickness is also at least the smaller column dimension (ECP 203-2025 6-7-1 item 5, printed). Default false: no such rule is sourced for the other codes here. */

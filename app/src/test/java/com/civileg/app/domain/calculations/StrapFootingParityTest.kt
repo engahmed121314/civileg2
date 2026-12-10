@@ -31,6 +31,7 @@ class StrapFootingParityTest {
         column2Width = 300.0, column2Depth = 500.0,
         soilBearingCapacity = 150.0, fcu = 25.0, fy = 360.0,
         strapBeamWidth = 400.0
+        cover = 75.0
     )
 
     // ════════════════════════════════════════════════════════════════════════════
