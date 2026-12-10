@@ -3935,4 +3935,12 @@
     <string name="frame_ch18_no">no</string>
     <string name="frame_ch18_no_system">none</string>
     <string name="frame_ch18_scope_note">Input, never inferred: chapter 18 is checked only when this frame is part of the seismic-force-resisting system and its seismic system is a special reinforced concrete moment frame (C4).</string>
+    <string name="hordi_in_dead">Superimposed dead load (kN/m²)</string>
+    <string name="hordi_in_live">Live load (kN/m²)</string>
+    <string name="hordi_computed_demand">Computed per rib</string>
+    <string name="hordi_computed_unavailable">Computed per rib: not calculated, the dead and live loads are not entered</string>
+    <string name="hordi_use_entered">Use the entered moment and shear</string>
+    <string name="hordi_demand_disagrees">Entered and computed differ</string>
+    <string name="hordi_card_demand_basis">Design demand basis</string>
+    <string name="hordi_row_demand_basis">Bars designed from</string>
 </resources>

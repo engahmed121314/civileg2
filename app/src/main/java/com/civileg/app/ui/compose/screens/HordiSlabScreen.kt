@@ -68,6 +68,9 @@ fun HordiSlabScreen(
     var span by remember { mutableStateOf("4000") }
     var designMoment by remember { mutableStateOf("10") }
     var designShear by remember { mutableStateOf("10") }
+    var deadLoad by remember { mutableStateOf("") }
+    var liveLoad by remember { mutableStateOf("") }
+    var useEnteredForces by rememberSaveable { mutableStateOf(false) }
     var loadCombination by remember { mutableStateOf(LoadCombination.DEAD_LIVE) }
     var loadCombinationExpanded by remember { mutableStateOf(false) }
     var cover by remember { mutableStateOf("") }
@@ -211,6 +214,58 @@ fun HordiSlabScreen(
                             designShear, stringResource(R.string.hordi_in_shear), { viewModel.clearResult(); designShear = it },
                             modifier = Modifier.weight(1f)
                         )
+                    }
+                }
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PremiumInputField(
+                            deadLoad, stringResource(R.string.hordi_in_dead), { viewModel.clearResult(); deadLoad = it },
+                            modifier = Modifier.weight(1f)
+                        )
+                        PremiumInputField(
+                            liveLoad, stringResource(R.string.hordi_in_live), { viewModel.clearResult(); liveLoad = it },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                item {
+                    // The pair the bars are designed from. Computed from the entered loads unless the engineer says
+                    // otherwise; when he does, the page says so, and a disagreement with the computed pair is
+                    // printed rather than resolved quietly.
+                    val computed = hordiComputedDemand(deadLoad, liveLoad, ribSpacing, span, designCode, loadCombination)
+                    val enteredMoment = designMoment.toDoubleOrNull()
+                    val enteredShear = designShear.toDoubleOrNull()
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (computed != null) {
+                            AppText(
+                                stringResource(R.string.hordi_computed_demand) + ": " +
+                                    String.format(java.util.Locale.US, "M = %.2f kN.m, V = %.2f kN", computed.momentKnMPerRib, computed.shearKnPerRib),
+                                fontSize = 12.sp
+                            )
+                            AppText(computed.basisLine(), fontSize = 11.sp)
+                        } else {
+                            AppText(stringResource(R.string.hordi_computed_unavailable), fontSize = 12.sp)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(
+                                checked = useEnteredForces || computed == null,
+                                onCheckedChange = { viewModel.clearResult(); useEnteredForces = it }
+                            )
+                            AppText(stringResource(R.string.hordi_use_entered), fontSize = 12.sp)
+                        }
+                        if (computed != null && !useEnteredForces && enteredMoment != null && enteredShear != null &&
+                            (kotlin.math.abs(enteredMoment - computed.momentKnMPerRib) > 0.05 ||
+                                kotlin.math.abs(enteredShear - computed.shearKnPerRib) > 0.05)) {
+                            AppText(
+                                stringResource(R.string.hordi_demand_disagrees) + ": " +
+                                    String.format(java.util.Locale.US, "entered %.2f / %.2f, computed %.2f / %.2f",
+                                        enteredMoment, enteredShear, computed.momentKnMPerRib, computed.shearKnPerRib),
+                                fontSize = 11.sp
+                            )
+                        }
                     }
                 }
 
@@ -409,6 +464,22 @@ fun HordiSlabScreen(
                         label = stringResource(R.string.hordi_slab_design_button),
                         onClick = {
                             viewModel.clearResult()
+                            val computed = hordiComputedDemand(deadLoad, liveLoad, ribSpacing, span, designCode, loadCombination)
+                            val fromComputed = if (useEnteredForces) null else computed
+                            val demandMoment = fromComputed?.momentKnMPerRib ?: (designMoment.toDoubleOrNull() ?: Double.NaN)
+                            val demandShear = fromComputed?.shearKnPerRib ?: (designShear.toDoubleOrNull() ?: Double.NaN)
+                            val demandBasis = when {
+                                fromComputed != null ->
+                                    "Designed from: the computed moment and shear per rib (" +
+                                        String.format(java.util.Locale.US, "%.2f kN.m, %.2f kN", fromComputed.momentKnMPerRib, fromComputed.shearKnPerRib) +
+                                        "). " + fromComputed.basisLine() +
+                                        ". The dead load is taken as entered, including any self weight: the app adds none " +
+                                        "(افتراض تطبيقي وليس اشتراطاً من الكود)"
+                                useEnteredForces ->
+                                    "Designed from: the moment and shear entered on this page, by the engineer's choice, not from the entered loads"
+                                else ->
+                                    "Designed from: the moment and shear entered on this page; the computed pair is not available because the dead and live loads are not entered for a dead plus live combination"
+                            }
                             viewModel.calculateHordiSlab(
                                 fcu = fcu.toDoubleOrNull() ?: Double.NaN,
                                 fy = fy.toDoubleOrNull() ?: Double.NaN,
@@ -417,8 +488,8 @@ fun HordiSlabScreen(
                                 totalThickness = totalThickness.toDoubleOrNull() ?: Double.NaN,
                                 toppingThickness = toppingThickness.toDoubleOrNull() ?: Double.NaN,
                                 span = span.toDoubleOrNull() ?: Double.NaN,
-                                designMoment = designMoment.toDoubleOrNull() ?: Double.NaN,
-                                designShear = designShear.toDoubleOrNull() ?: Double.NaN,
+                                designMoment = demandMoment,
+                                designShear = demandShear,
                                 loadCombination = loadCombination,
                                 designCode = designCode,
                                 coverMm = cover.toDoubleOrNull() ?: Double.NaN,
@@ -427,10 +498,11 @@ fun HordiSlabScreen(
                                 loadingApplicability = loadingApplicability,
                                 detailCase = detailDraft.toCase(
                                     span.toDoubleOrNull() ?: Double.NaN,
-                                    designMoment.toDoubleOrNull() ?: Double.NaN,
-                                    designShear.toDoubleOrNull() ?: Double.NaN,
+                                    demandMoment,
+                                    demandShear,
                                     cover.toDoubleOrNull() ?: Double.NaN
-                                )
+                                ),
+                                demandBasis = demandBasis
                             )
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -477,6 +549,17 @@ fun HordiSlabScreen(
                                     *viewModel.missingForAcceptance().map { stringResource(R.string.hordi_row_input_needed) to it }.toTypedArray(),
                                     stringResource(R.string.hordi_row_takeoff_basis) to com.civileg.app.domain.calculations.utils.HordiReviewTakeoff.LIMITATION),
                                 icon = Icons.Default.Warning, accentColor = Color(0xFFE53935)
+                            )
+                        }
+                    }
+                    // Which pair the bars were designed from, as the calculation recorded it, not as the form
+                    // happens to read now: the switch may have been moved since the result was formed.
+                    params.demandBasis.takeIf { it.isNotBlank() }?.let { basis ->
+                        item {
+                            ResultDataCard(
+                                stringResource(R.string.hordi_card_demand_basis),
+                                listOf(stringResource(R.string.hordi_row_demand_basis) to basis),
+                                icon = Icons.Default.Info, accentColor = Color(0xFF1565C0)
                             )
                         }
                     }
@@ -653,4 +736,21 @@ fun HordiSlabScreen(
             }
         }
     }
+}
+
+/**
+ * The computed per-rib demand from the fields as typed, or null when they cannot form one. The page and the button
+ * both read it, and the button passes the same pair to the engine and to the detail case, so the page, the
+ * calculation and the report cannot disagree about which pair the bars came from.
+ */
+private fun hordiComputedDemand(
+    deadLoad: String, liveLoad: String, ribSpacing: String, span: String,
+    designCode: String, loadCombination: LoadCombination
+): com.civileg.app.domain.calculations.utils.HordiRibDemand.Result? {
+    val dead = deadLoad.toDoubleOrNull() ?: return null
+    val live = liveLoad.toDoubleOrNull() ?: return null
+    val spacing = ribSpacing.toDoubleOrNull() ?: return null
+    val spanMm = span.toDoubleOrNull() ?: return null
+    val code = runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP)
+    return com.civileg.app.domain.calculations.utils.HordiRibDemand.derive(dead, live, spacing, spanMm, code, loadCombination)
 }
