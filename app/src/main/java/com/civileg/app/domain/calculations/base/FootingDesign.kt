@@ -114,6 +114,10 @@ data class FootingDesignResult(
     val soilPressure: Double,           // kPa
     val maxSoilPressure: Double,        // kPa (مع العزم)
     val reinforcement: ReinforcementResult,
+    /** The minimum steel this result was sized against, mm2/m, when the engine that produced it computes one: the governing
+     *  requirement is max(flexure, this), and the minimum is taken on the strip width the engine chose internally, so a call
+     *  site cannot reproduce it and must not try. Null = this engine exposes no minimum, and no row may invent one. */
+    val minimumSteelMm2: Double? = null,
     val punchingShearCheck: ShearCheckResult,
     /** One-way shear at d/2 from the column face, when the engine computes it (ECP combined today). Null = the engine does not expose it,
      *  and the screen must not invent a row for it. */
