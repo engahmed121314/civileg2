@@ -173,11 +173,17 @@ object StrapFootingDesignEngine {
      * bars are never reduced to fit it. (ceil(width/minSpacing) also lands just UNDER the minimum by construction.)
      */
     private fun chooseBars(
-        asRequired: Double, widthMm: Double, dia: Double,
+        asRequiredMm2: Double, widthMm: Double, dia: Double,
         minSpacing: Double, maxSpacing: Double,
         fails: MutableList<String>? = null, label: String = ""
     ): ReinforcementResult {
-        val total = asRequired * widthMm / 1000.0 // As مطلوب على العرض الكامل
+        // As مطلوب على العرض الكامل: a TOTAL area for the whole width, never an area per metre. The two callers hold
+        // their steel in different units - the footings compute an area per metre of a 1 m strip, the strap beam
+        // computes the area for its whole width - and this function used to multiply by widthMm/1000.0 regardless,
+        // so the strap beam was detailed at widthMm/1000 of the steel its moment needs: 40 per cent at 400 mm,
+        // correct only at 1000 mm, and isSafe was then decided against that fraction. Callers convert to a total at
+        // the call site, where the unit is visible, and this function never scales.
+        val total = asRequiredMm2
         var n = ceil(total / barArea(dia)).toInt()
         n = max(n, ceil(widthMm / maxSpacing).toInt())
         n = max(n, 2)
@@ -195,7 +201,7 @@ object StrapFootingDesignEngine {
                 }
             }
             fails?.add(
-                "$label: ${"%.0f".format(asRequired)} mm²/m over ${"%.0f".format(widthMm)} mm needs ${n}Ø${dia.toInt()} at " +
+                "$label: ${"%.0f".format(asRequiredMm2)} mm² over ${"%.0f".format(widthMm)} mm needs ${n}Ø${dia.toInt()} at " +
                     "${"%.1f".format(spacing)} mm, below the ${"%.0f".format(minSpacing)} mm minimum; $remedy"
             )
         }
@@ -355,14 +361,14 @@ object StrapFootingDesignEngine {
         val steel1 = flexureSteel(mu1, 1000.0, d1, h1, fy, fcu, inputs.flexureAs, flexFails, "Footing 1", inputs.footingMinSteelRatio ?: 0.0015, inputs.footingMinSteelAreaPerM)
         if (steel1.depthTooSmall) depthTooSmall.add("Footing 1")
         val as1 = steel1.area
-        val bar1 = chooseBars(as1, a1 * 1000.0, 16.0, 100.0, 200.0, flexFails, "Footing 1")
+        val bar1 = chooseBars(as1 * a1, a1 * 1000.0, 16.0, 100.0, 200.0, flexFails, "Footing 1")  // as1 is per metre, a1 is in metres
 
         val p2Proj = max((a2 - inputs.column2Depth / 1000.0) / 2.0, 0.05)
         val mu2 = qu2 * p2Proj.pow(2) / 2.0
         val steel2 = flexureSteel(mu2, 1000.0, d2, h2, fy, fcu, inputs.flexureAs, flexFails, "Footing 2", inputs.footingMinSteelRatio ?: 0.0015, inputs.footingMinSteelAreaPerM)
         if (steel2.depthTooSmall) depthTooSmall.add("Footing 2")
         val as2 = steel2.area
-        val bar2 = chooseBars(as2, b2 * 1000.0, 16.0, 100.0, 200.0, flexFails, "Footing 2")
+        val bar2 = chooseBars(as2 * b2, b2 * 1000.0, 16.0, 100.0, 200.0, flexFails, "Footing 2")  // as2 is per metre, b2 is in metres
 
         // The step used to pair a per-metre area with a whole-width bar count and no width, which reads as if 59 D16 covered 6508 mm²/m.
         fun barStep(name: String, asPerM: Double, widthMm: Double, bar: ReinforcementResult, minSpacing: Double): String {
