@@ -171,7 +171,7 @@ object SteelFrameDesign {
         // the engine implements H1-1a/H1-1b, so that is what the note says.
         if (code == DesignCode.SBC) codeNotes.add("SBC 306 - Chapter H (AISC H1 interaction, adopted basis)")
         else if (code == DesignCode.ECP) codeNotes.add("ECP 205 - البند 6 (AISC H1 interaction, adopted basis)")
-        else codeNotes.add("AISC 360-16 - Chapter H")
+        else codeNotes.add("AISC 360 - Chapter H")
 
         return SteelMemberDesignResult(
             memberId = member.id,
