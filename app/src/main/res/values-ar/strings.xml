@@ -1805,6 +1805,9 @@
     <string name="steel_hangar_floors_config">تكوين طوابق الحظيرة:</string>
     <string name="steel_1_floor_standard_hangar">طابق واحد (حظيرة قياسية)</string>
     <string name="steel_2_floors_mezzanine">طابقان (متعدد الطوابق/ميزانين)</string>
+    <string name="steel_mezzanine_height">منسوب الميزانين عن الأرضية (m)</string>
+    <string name="steel_mezzanine_height_hint" formatted="false">يُرسم على اللوحة فقط، والميزانين غير مُصمَّم.</string>
+    <string name="steel_mezzanine_height_invalid" formatted="false">أدخل منسوب ميزانين أكبر من صفر وأقل من ارتفاع العمود.</string>
     <string name="steel_cost_structure_feasibility">هيكل التكلفة والجدوى</string>
     <string name="steel_engineering_calc_trace">تتبع الحسابات الهندسية</string>
     <string name="steel_export_pro_pdf_dialog">تصدير تقرير PDF احترافي</string>

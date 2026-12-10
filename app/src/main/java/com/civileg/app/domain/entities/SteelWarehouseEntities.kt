@@ -27,7 +27,10 @@ data class SteelWarehouseInputs(
     
     // Mezzanine / Multi-story
     val numberOfMezzanines: Int = 0,
-    val mezzanineHeight: Double = 3.5, // m
+    // Mezzanine level, m above the floor. No default: 0.0 means no height was entered, and nothing is drawn for a
+    // mezzanine without one. The page asks for it when two floors are chosen, so the drawing can only show a level
+    // the engineer typed.
+    val mezzanineHeight: Double = 0.0,
     val mezzanineLiveLoad: Double = 3.0, // kN/m2
     
     // Manual Overrides

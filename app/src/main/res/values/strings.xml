@@ -1894,6 +1894,9 @@
     <string name="steel_hangar_floors_config">Hangar Floors Config:</string>
     <string name="steel_1_floor_standard_hangar">1 Floor (Standard Hangar)</string>
     <string name="steel_2_floors_mezzanine">2 Floors (Multi-Story/Mezzanine)</string>
+    <string name="steel_mezzanine_height">Mezzanine level above the floor (m)</string>
+    <string name="steel_mezzanine_height_hint" formatted="false">Drawn on the drawing only; the mezzanine is not designed.</string>
+    <string name="steel_mezzanine_height_invalid" formatted="false">Enter a mezzanine level above zero and below the eave height.</string>
     <string name="steel_cost_structure_feasibility">Cost Structure &amp; Feasibility</string>
     <string name="steel_engineering_calc_trace">ENGINEERING CALCULATION TRACE</string>
     <string name="steel_export_pro_pdf_dialog">Export Professional PDF Report</string>
