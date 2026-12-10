@@ -2691,6 +2691,8 @@
     <string name="column_moment_my">العزم My (kN.m)</string>
     <string name="column_applied_pu">الحمل المحوري المطبق Pu</string>
     <string name="column_axial_capacity">قدرة التحمل المحورية</string>
+    <string name="column_steel_limit_label">حد نسبة التسليح</string>
+    <string name="column_steel_limit_note">التسليح المقدم %1$s من مساحة المقطع، أعلى من الحد %2$s في %3$s. السعة أعلاه محسوبة للحديد المعروض، والمقطع غير محقق في نسبة التسليح: زِد المقطع.</string>
     <string name="column_slenderness">النحافة</string>
     <string name="column_slender_tag">نحيف</string>
     <string name="column_short_tag">قصير</string>
