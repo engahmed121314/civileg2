@@ -133,6 +133,9 @@ fun FootingScreen(
     var colWidth by remember { mutableStateOf("300") }
     var fcu by remember { mutableStateOf("25") }
     var fy by remember { mutableStateOf("360") }
+    // Cover the user wants, mm. Blank = the one per-code default (FootingCover), which is the app's cast-in-ground rule and not a
+    // clause value: ECP gives no cover for a footing beyond Table 4-13 by exposure class, and it does not assign a footing a class.
+    var coverMm by remember { mutableStateOf("") }
     
     // Combined Footing and Boundary Parameters
     var axialLoad2 by remember { mutableStateOf("1000") }
@@ -254,6 +257,7 @@ fun FootingScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "fcu", fcu, stringResource(R.string.footing_fcu_label), { fcu = it; touch("fcu") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "fy", fy, stringResource(R.string.footing_fy_label), { fy = it; touch("fy") }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "coverMm", coverMm, stringResource(R.string.footing_cover_label), { coverMm = it; touch("coverMm") }, Modifier.weight(1f))
                 }
             }
 
@@ -352,7 +356,7 @@ fun FootingScreen(
                 // LazyColumn item index per field (the combined-only row shifts later rows by one).
                 val shift = 1 // the combined-only row or the service-load row always occupies item 5
                 val fieldItemIndex = mapOf(
-                    "colLength" to 2, "colWidth" to 2, "fcu" to 3, "fy" to 3,
+                    "colLength" to 2, "colWidth" to 2, "fcu" to 3, "fy" to 3, "coverMm" to 3,
                     "axialLoad" to 4, "soilCapacity" to 4, "axialServiceLoad" to 5, "axialLoad2" to 5, "colDistance" to 5, "combinedThickness" to 5,
                     "maxLeft" to 5 + shift, "maxRight" to 5 + shift,
                     "excavationDepth" to 7 + shift, "workingSpace" to 7 + shift, "blindingThickness" to 7 + shift,
@@ -369,6 +373,8 @@ fun FootingScreen(
                             if (combined) add("combined") else add("single")
                             if (limitLeftOn) add("left")
                             if (limitRightOn) add("right")
+                            // Cover is optional: blank means the per-code default, so only a typed value is validated.
+                            if (coverMm.isNotBlank()) add("cover")
                             // Optional column fields are validated only when something is typed in them (isolated footing only).
                             if (selectedType == CalculatorEngine.FootingType.ISOLATED) {
                                 if (colBarDia.isNotBlank()) add("colBarDia")
@@ -386,6 +392,7 @@ fun FootingScreen(
                                 FieldSpec("colWidth", colWidth, FieldKind.POSITIVE),
                                 FieldSpec("fcu", fcu, FieldKind.POSITIVE),
                                 FieldSpec("fy", fy, FieldKind.POSITIVE),
+                                FieldSpec("coverMm", coverMm, FieldKind.POSITIVE, group = "cover"),
                                 FieldSpec("axialLoad", axialLoad, FieldKind.POSITIVE),
                                 FieldSpec("soilCapacity", soilCapacity, FieldKind.POSITIVE),
                                 FieldSpec("axialServiceLoad", axialServiceLoad, FieldKind.POSITIVE, group = "single"),
@@ -417,6 +424,7 @@ fun FootingScreen(
                         }
                         viewModel.calculateFooting(
                             type = selectedType,
+                            coverMm = checked.valueOrNull("coverMm"),
                             p = checked.value("axialLoad"),
                             ps = if (combined) null else checked.value("axialServiceLoad"),
                             fcu = checked.value("fcu"),

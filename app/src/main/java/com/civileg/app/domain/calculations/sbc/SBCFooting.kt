@@ -663,7 +663,10 @@ class SBCFooting : FootingDesign {
     }
 
         override fun getMinFootingThickness(): Double = 300.0
-    override fun getMinCover(): Double = 75.0
+    /** Set by the caller when the user entered a cover; null keeps the per-code default. */
+    override var coverMm: Double? = null
+
+    override fun getMinCover(): Double = coverMm ?: FootingCover.defaultMm(DesignCode.SBC)
     override fun getPunchingShearCapacity(fcu: Double, perimeter: Double, effectiveDepth: Double): Double {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fcu", fcu)

@@ -582,7 +582,10 @@ class ACIFooting : FootingDesign {
     }
 
         override fun getMinFootingThickness(): Double = 300.0
-    override fun getMinCover(): Double = 75.0
+    /** Set by the caller when the user entered a cover; null keeps the per-code default. */
+    override var coverMm: Double? = null
+
+    override fun getMinCover(): Double = coverMm ?: FootingCover.defaultMm(DesignCode.ACI)
     override fun getPunchingShearCapacity(fcu: Double, perimeter: Double, effectiveDepth: Double): Double {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("perimeter", perimeter)
