@@ -64,7 +64,8 @@ class ECPStrapFooting : StrapFootingDesign {
         // ── إضافة ملاحظات الكود ──
         val notes = result.codeNotes.toMutableList()
         notes.add("ECP 203 §2.3: γD=${LF_DEAD}, γL=${LF_LIVE}")
-        notes.add("Cover: ECP 203-2025 durability minima are Tables 2-21..2-23 (printed..2-34) by exposure class; no single cast-against-earth value was located, so the cover is a design input")
+        // لا ننسب للكود ما لم نقرأه: لم يُقرأ جدول غطاء لِما يُصب على الأرض في ECP 203 هنا، فالبند مُدخل تصميم.
+        notes.add("Cover: no cast-against-earth cover value was located in ECP 203 for a footing, so the cover is a design input and is not verified against the code")
         notes.add("ECP 203 §7: Strap Footing Design")
         notes.add(CodeReference.ECP.FOOTING_BEARING)
         notes.add(CodeReference.ECP.FOOTING_REINFORCEMENT)

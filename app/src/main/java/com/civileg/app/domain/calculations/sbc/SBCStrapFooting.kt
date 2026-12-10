@@ -1,7 +1,6 @@
 package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.base.FootingCoverRule
-import com.civileg.app.domain.calculations.base.FootingExposure
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.StrapFootingDesign
@@ -29,10 +28,6 @@ class SBCStrapFooting : StrapFootingDesign {
         private const val LF_DEAD = 1.4
         private const val LF_LIVE = 1.7
 
-        // الغطاء الخرساني: من القاعدة المشتركة FootingCoverRule (SBC 304-CR-18 Table 20.6.1.3.1)،
-        // حتى لا تنفصل الملاحظة المطبوعة عن الغطاء الذي يُحسب فعلاً.
-        private val SBC_COVER_CORROSIVE = FootingCoverRule.sbcCover(FootingExposure.CORROSIVE)  // mm — البيئة المالحة (السعودية)
-        private val SBC_COVER_NORMAL = FootingCoverRule.sbcCover(FootingExposure.NORMAL)        // mm — عادي
         private const val SBC_MIN_THICKNESS = 300.0   // mm — أقل سماكة للقاعدة
     }
 
@@ -90,7 +85,8 @@ class SBCStrapFooting : StrapFootingDesign {
         notes.add("SBC 304 §13: Strap Footing Design")
         notes.add(CodeReference.SBC.FOOTING_BEARING)
         notes.add(CodeReference.SBC.FOOTING_REINFORCEMENT)
-        notes.add("Cover: ${SBC_COVER_CORROSIVE}mm (بيئة مالحة) / ${SBC_COVER_NORMAL}mm (عادي) - ${FootingCoverRule.SBC_COVER_TABLE}")
+        // الغطاء من القاعدة المشتركة: نفس الصفوف التي يُحسب منها الغطاء، بلا فئات من عندنا.
+        notes.add("Cover: " + FootingCoverRule.sbcTableSummary())
         notes.add("Min thickness: ${SBC_MIN_THICKNESS}mm")
 
         return result.copy(codeNotes = notes)

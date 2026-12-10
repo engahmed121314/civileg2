@@ -18,7 +18,7 @@ import com.civileg.app.domain.calculations.aci.PhiFlexure
 import com.civileg.app.domain.calculations.aci.SteelWindEngine
 import com.civileg.app.domain.calculations.base.FootingCoverRule
 import com.civileg.app.domain.calculations.base.FootingElement
-import com.civileg.app.domain.calculations.base.FootingExposure
+import com.civileg.app.domain.calculations.base.FootingCoverRow
 import com.civileg.app.domain.calculations.base.RetainingWallInput
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
@@ -3164,10 +3164,18 @@ class CalculatorEngine @Inject constructor(
         // No default: the cover the design runs on is the cover the caller supplied, or the design does not run.
         cover: Double,
         /**
-         * Exposure class of the member. Where the code states a cover for the element (SBC Table 20.6.1.3.1) this
-         * derives it, and the result records which table it came from. Null means the page supplied the cover itself.
+         * Which row of the code's cover table applies to the member (SBC Table 20.6.1.3.1). Where the code states a
+         * cover for the element in that row this derives it and the result records the row; null means the page
+         * supplied the cover itself.
          */
-        exposure: FootingExposure? = null
+        coverRow: FootingCoverRow? = null,
+        /** Bar diameter the page will design with: the table's 50 / 40 split depends on it. */
+        barDiameterMm: Int = 0,
+        /**
+         * True when the site is a corrosive environment. 20.6.1.4.1 then requires the cover to be increased and gives
+         * no number, so the supplied cover is used and checked against the table value as a floor.
+         */
+        corrosiveEnvironment: Boolean = false
     ): StrapFootingResult {
         InputGuard.positive("col1Load", col1Load)
         InputGuard.positive("col2Load", col2Load)
@@ -3181,15 +3189,15 @@ class CalculatorEngine @Inject constructor(
         InputGuard.positive("fy", fy)
         InputGuard.positive("strapWidth", strapWidth)
         InputGuard.positive("cover", cover)
-        val derivedCover = FootingCoverRule.forElement(code, FootingElement.STRAP_PAD, exposure)
-        if (derivedCover != null && kotlin.math.abs(derivedCover.coverMm - cover) > 1e-9) {
-            // A page that shows one number and sends another is a defect, not a preference: refuse rather than
-            // quietly design on one of the two.
+        val derivedCover = FootingCoverRule.forElement(code, FootingElement.STRAP_PAD, coverRow, barDiameterMm)
+        // In a corrosive environment the design sets the number (20.6.1.4.1 gives none), but it may not fall below
+        // the table: a page that shows one number and sends a smaller one is a defect, not a preference.
+        val coverMm = if (derivedCover != null && !corrosiveEnvironment) derivedCover.coverMm else cover
+        if (derivedCover != null && coverMm < derivedCover.coverMm - 1e-9) {
             throw IllegalArgumentException(
-                "cover $cover mm contradicts ${derivedCover.basis}, which gives ${derivedCover.coverMm} mm"
+                "cover $coverMm mm is below ${derivedCover.basis}, which gives ${derivedCover.coverMm} mm"
             )
         }
-        val coverMm = derivedCover?.coverMm ?: cover
         // `preferredDiameter` is deliberately not guarded: this function never reads it.
 
         val design = CalculationFactory.getStrapFootingDesign(code)
@@ -3299,7 +3307,9 @@ class CalculatorEngine @Inject constructor(
 
         return StrapFootingResult(
             code = code,
-            coverBasis = derivedCover?.basis,
+            coverBasis = derivedCover?.let {
+                if (corrosiveEnvironment) it.basis + " | " + FootingCoverRule.CORROSIVE_ENVIRONMENT_NOTE else it.basis
+            },
             footing1 = FootingResult(
                 type = FootingType.ISOLATED, width = res.footing1.width, length = res.footing1.length, thickness = res.footing1.thickness,
                 reinforcementBottom = ReinforcementBar(

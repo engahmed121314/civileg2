@@ -67,7 +67,9 @@ class StrapFootingViewModel @Inject constructor(
         col1W: Double, col1D: Double, col2W: Double, col2D: Double,
         soil: Double, fcu: Double, fy: Double,
         code: DesignCode, preferredDiameter: Int, strapWidth: Double, cover: Double,
-        exposure: com.civileg.app.domain.calculations.base.FootingExposure? = null
+        coverRow: com.civileg.app.domain.calculations.base.FootingCoverRow? = null,
+        barDiameterMm: Int = 0,
+        corrosiveEnvironment: Boolean = false
     ) {
         InputGuard.positive("col1Load", col1Load)
         InputGuard.positive("col2Load", col2Load)
@@ -103,7 +105,8 @@ class StrapFootingViewModel @Inject constructor(
             try {
                 val res = calculatorEngine.calculateStrapFooting(
                     col1Load, col2Load, distance, col1W, col1D, col2W, col2D,
-                    soil, fcu, fy, code, preferredDiameter, strapWidth, cover, exposure
+                    soil, fcu, fy, code, preferredDiameter, strapWidth, cover,
+                    coverRow, barDiameterMm, corrosiveEnvironment
                 )
                 _result.value = res
                 _error.value = null
