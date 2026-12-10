@@ -55,7 +55,7 @@ class StrapFootingStaticsHandCheckTest {
         val r = StrapFootingDesignEngine.design(
             StrapFootingDesignEngine.Inputs(
                 800.0, 1200.0, 5000.0, 400.0, 400.0, 400.0, 400.0, 200.0, 30.0, 400.0,
-                punchingQcup = { fcu, _, _, _, _, _ -> 0.33 * sqrt(fcu) }, beamRnMax = 3.78
+                punchingQcup = { fcu, _, _, _, _, _ -> 0.33 * sqrt(fcu) }, beamRnMax = 3.78,
                 cover = 75.0
             )
         )

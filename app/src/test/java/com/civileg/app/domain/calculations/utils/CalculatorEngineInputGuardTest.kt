@@ -27,7 +27,7 @@ class CalculatorEngineInputGuardTest {
             col1Load = 500.0, col2Load = 300.0, distance = 4000.0,
             col1W = 0.0, col1D = 500.0, col2W = 300.0, col2D = 500.0,
             soil = 150.0, fcu = 25.0, fy = 360.0,
-            code = DesignCode.ECP, preferredDiameter = 16, strapWidth = 400.0
+            code = DesignCode.ECP, preferredDiameter = 16, strapWidth = 400.0,
             cover = 75.0
         )
     }
@@ -38,7 +38,7 @@ class CalculatorEngineInputGuardTest {
             col1Load = 500.0, col2Load = 300.0, distance = 4000.0,
             col1W = 300.0, col1D = 500.0, col2W = 300.0, col2D = 500.0,
             soil = 150.0, fcu = 0.0, fy = 360.0,
-            code = DesignCode.ECP, preferredDiameter = 16, strapWidth = 400.0
+            code = DesignCode.ECP, preferredDiameter = 16, strapWidth = 400.0,
             cover = 75.0
         )
     }
@@ -49,7 +49,7 @@ class CalculatorEngineInputGuardTest {
             col1Load = 500.0, col2Load = 300.0, distance = 4000.0,
             col1W = 300.0, col1D = 500.0, col2W = 300.0, col2D = 500.0,
             soil = 150.0, fcu = 25.0, fy = -360.0,
-            code = DesignCode.ECP, preferredDiameter = 16, strapWidth = 400.0
+            code = DesignCode.ECP, preferredDiameter = 16, strapWidth = 400.0,
             cover = 75.0
         )
     }
@@ -60,7 +60,7 @@ class CalculatorEngineInputGuardTest {
             col1Load = 500.0, col2Load = 300.0, distance = 4000.0,
             col1W = 300.0, col1D = 500.0, col2W = 300.0, col2D = 500.0,
             soil = 150.0, fcu = 25.0, fy = 360.0,
-            code = DesignCode.ECP, preferredDiameter = 16, strapWidth = 0.0
+            code = DesignCode.ECP, preferredDiameter = 16, strapWidth = 0.0,
             cover = 75.0
         )
     }
@@ -83,7 +83,7 @@ class CalculatorEngineInputGuardTest {
             col1Load = 500.0, col2Load = 300.0, distance = 4000.0,
             col1W = 300.0, col1D = 500.0, col2W = 300.0, col2D = 500.0,
             soil = 150.0, fcu = 25.0, fy = 360.0,
-            code = DesignCode.ECP, preferredDiameter = 16, strapWidth = 400.0
+            code = DesignCode.ECP, preferredDiameter = 16, strapWidth = 400.0,
             cover = 75.0
         )
         assertTrue("footing volume must be > 0", res.concreteVolume > 0.0)
