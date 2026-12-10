@@ -47,7 +47,12 @@ class LimitDirectionCensusTest {
         // the provided steel, so both are floors: two rows joined the file and the census follows them.
         "domain/calculations/ecp/ECPShearWall.kt" to 4,
         "domain/calculations/ecp/ECPStaircase.kt" to 6,
-        "domain/calculations/ecp/ECPTank.kt" to 1,
+        // ECPTank marks seven floors at this head, not one. They arrived one and two at a time and the census was
+        // not moved with them: 48a25ed53 added the wall vertical both-faces row, 0f4bb9691 the horizontal both-faces
+        // row, 7422582c9 the two circular hoop rows (steel and bar diameter), 300474fec30 the two cover rows (cover
+        // against the greater of Table 4-13 and Table 2-21, and cover against the largest bar). Every one of the
+        // seven compares provided >= required, so the census follows the source: one -> seven.
+        "domain/calculations/ecp/ECPTank.kt" to 7,
         "domain/calculations/sbc/SBCRetainingWall.kt" to 2,
         "domain/calculations/sbc/SBCStaircase.kt" to 2,
         "domain/calculations/sbc/SBCTank.kt" to 3,

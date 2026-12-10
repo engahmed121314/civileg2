@@ -533,6 +533,10 @@ class CalculatorEngine @Inject constructor(
         val type: TankType, val length: Double, val width: Double, val height: Double,
         val wallThickness: Double, val baseThickness: Double,
         val wallReinforcement: ReinforcementBar, val baseReinforcement: ReinforcementBar = ReinforcementBar(spacing = 200.0, diameter = 12),
+        /** Base steel on the top face when the engine schedules two faces; null on a one-face engine. */
+        val baseTopBar: ReinforcementBar? = null,
+        /** Base steel on the bottom face when the engine schedules two faces; null on a one-face engine. */
+        val baseBottomBar: ReinforcementBar? = null,
         val isSafe: Boolean, val concreteVolume: Double, val steelWeight: Double, val cost: Double, val code: DesignCode,
         val waterPressure: Double = 0.0, val soilPressure: Double = 0.0, val mu: Double = 0.0, val capacity: Double = 0.0,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(),
@@ -552,7 +556,14 @@ class CalculatorEngine @Inject constructor(
         val codeAcceptanceComplete: Boolean = true,
         /** Engine warnings (display) and their English twin for the sheet; index-parallel, English twin empty when not migrated. */
         val warnings: List<String> = emptyList(),
-        val warningsEn: List<String>? = emptyList() // null when the row predates the field (a restored design)
+        val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
+        /**
+         * The clause and table lines the engine applied, printed on the sheet and in the report. Null when the row
+         * predates the field (a restored design), which the sheet says in words rather than filling in a guess.
+         */
+        val codeRefs: List<String>? = emptyList(),
+        /** Cover to the base face cast against ground (mm); 0 = the base takes [coverMm]. */
+        val baseCoverMm: Double = 0.0
     ) : Parcelable {
         val wallThick: Double get() = wallThickness
         val baseThick: Double get() = baseThickness
@@ -3649,7 +3660,12 @@ class CalculatorEngine @Inject constructor(
     }
 
     /** [heightM] is the wall height in METRES (as entered on the screen); the result length/width/height are metres too. */
-    fun designTank(type: TankType, capacity: Double, heightM: Double, fcu: Double, fy: Double, preferredDiameter: Int = 12, code: DesignCode = DesignCode.ECP): TankResult {
+    fun designTank(
+        type: TankType, capacity: Double, heightM: Double, fcu: Double, fy: Double,
+        preferredDiameter: Int = 12, code: DesignCode = DesignCode.ECP,
+        /** The two cover conditions. Null = not supplied: an engine that needs them refuses instead of picking one. */
+        coverInputs: com.civileg.app.domain.calculations.base.TankCoverInputs? = null
+    ): TankResult {
         InputGuard.positive("height", heightM)
         InputGuard.positive("capacity", capacity)
         InputGuard.positive("fcu", fcu)
@@ -3679,7 +3695,7 @@ class CalculatorEngine @Inject constructor(
             else -> com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_GROUND
         }
 
-        val res = tankEngine.calculateTank(sideMm, sideMm, height, waterDepthMm, fcu, fy, baseType)
+        val res = tankEngine.calculateTank(sideMm, sideMm, height, waterDepthMm, fcu, fy, baseType, coverInputs)
 
         val wallBar = ReinforcementBar(
             numBars = res.wallReinforcement.numberOfBars,
@@ -3701,6 +3717,21 @@ class CalculatorEngine @Inject constructor(
             spacing = res.baseReinforcement.spacing.takeIf { it > 0 } ?: 200.0,
             weightKg = res.steelWeight * 0.5
         )
+        // The two base faces travel with the result so the sheet can draw both. A one-face engine leaves them null.
+        val baseTopBar = res.baseTopFace?.let { f ->
+            ReinforcementBar(
+                numBars = f.numberOfBars,
+                diameter = f.barDiameter.toInt().takeIf { d -> d > 0 } ?: preferredDiameter,
+                spacing = f.spacing.takeIf { sp -> sp > 0 } ?: 200.0
+            )
+        }
+        val baseBottomBar = res.baseBottomFace?.let { f ->
+            ReinforcementBar(
+                numBars = f.numberOfBars,
+                diameter = f.barDiameter.toInt().takeIf { d -> d > 0 } ?: preferredDiameter,
+                spacing = f.spacing.takeIf { sp -> sp > 0 } ?: 200.0
+            )
+        }
 
         val checks = res.safetyChecks.map {
             DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed, reason = it.description, direction = it.direction)
@@ -3770,6 +3801,7 @@ class CalculatorEngine @Inject constructor(
             type = type, length = sideM, width = sideM, height = heightM,
             wallThickness = res.wallThickness, baseThickness = res.baseThickness,
             wallReinforcement = wallBar, baseReinforcement = baseBar,
+            baseTopBar = baseTopBar, baseBottomBar = baseBottomBar,
             isSafe = res.isSafe && !res.hasFailedCheck && !steelShortfall, concreteVolume = res.concreteVolume, steelWeight = res.steelWeight,
             cost = res.cost, code = code, waterPressure = res.pressure,
             codeAcceptanceComplete = res.assessmentComplete,
@@ -3782,11 +3814,17 @@ class CalculatorEngine @Inject constructor(
             mu = if (tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank) res.maxMomentWall * 1.4 else res.maxMomentWall,
             calculationSteps = steps,
             utilizationRatio = tankUtilization,
-            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,  // ECP: the one tank cover (Table 2-21 over Table 4-13); otherwise MIN_COVER of ACITank/SBCTank
+            // ECP: the one tank cover (Table 2-21 over Table 4-13). SBC records its own, per face (see baseCoverMm below);
+            // 50 is the fallback for an engine that records none, never a value this mapper chooses for a code.
+            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,
+            // The base face cast against ground can take a different cover from the wall (SBC 304 Table
+            // 20.6.1.3.1: 75 against ground, 50 or 40 exposed): the engine's own value passes through.
+            baseCoverMm = res.baseCoverMm,
             wallVerticalBar = if (isCircularWall) tiesBar else wallBar,
             wallHorizontalBar = if (isCircularWall) wallBar else tiesBar,
             warnings = res.warnings,
-            warningsEn = res.warningsEn
+            warningsEn = res.warningsEn,
+            codeRefs = res.codeRefs
         )
     }
 

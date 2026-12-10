@@ -19,7 +19,6 @@ object Constants {
     const val COVER_BEAM = 25
     const val COVER_COLUMN = 30
     const val COVER_FOOTING = 50
-    const val COVER_WATER_RETAINING = 50  // ECP 203: 50mm minimum for water-retaining structures
     
     // Deflection Limits (span/depth ratios)
     const val BASIC_SPAN_DEPTH_RATIO = 20.0 // For cantilever

@@ -24,10 +24,20 @@ class StaleResultViewModelTest {
     private fun engine() = spyk(CalculatorEngine(mockk(relaxed = true)))
     private val repo = mockk<DesignRepository>(relaxed = true)
 
+    /**
+     * The two cover conditions the ECP tank page requires before it designs anything: Table 4-11 class three, the
+     * class that names a water tank, and Table 2-21 near-continuous wetting. Without them the engine refuses by
+     * design, so a test that needs a result has to supply them.
+     */
+    private val tankCover = com.civileg.app.domain.calculations.base.TankCoverInputs(
+        com.civileg.app.domain.calculations.base.TankExposureClass.THREE,
+        com.civileg.app.domain.calculations.base.TankEnvironment.NEAR_CONTINUOUS_WETTING
+    )
+
     @Test
     fun `tank result is dropped by clearResult`() {
         val vm = TankViewModel(repo, engine())
-        vm.calculateTankPro(CalculatorEngine.TankType.RECTANGULAR_GROUND, 50.0, 3.5, 30.0, 400.0, 12, DesignCode.ECP)
+        vm.calculateTankPro(CalculatorEngine.TankType.RECTANGULAR_GROUND, 50.0, 3.5, 30.0, 400.0, 12, DesignCode.ECP, tankCover)
         assertNotNull("precondition: a result exists", vm.result.value)
         vm.clearResult()
         assertNull(vm.result.value)
@@ -38,10 +48,12 @@ class StaleResultViewModelTest {
     fun `tank failed attempt does not keep the previous result`() {
         val e = engine()
         val vm = TankViewModel(repo, e)
-        vm.calculateTankPro(CalculatorEngine.TankType.RECTANGULAR_GROUND, 50.0, 3.5, 30.0, 400.0, 12, DesignCode.ECP)
+        vm.calculateTankPro(CalculatorEngine.TankType.RECTANGULAR_GROUND, 50.0, 3.5, 30.0, 400.0, 12, DesignCode.ECP, tankCover)
         assertNotNull(vm.result.value)
-        every { e.designTank(any(), any(), any(), any(), any(), any(), any()) } throws IllegalStateException("boom")
-        vm.calculateTankPro(CalculatorEngine.TankType.RECTANGULAR_GROUND, 60.0, 3.5, 30.0, 400.0, 12, DesignCode.ECP)
+        // Eight matchers: designTank takes the two cover conditions as an eighth parameter now, and a seven-matcher
+        // stub would no longer match the call the view model makes, so the spy would run a real design instead of throwing.
+        every { e.designTank(any(), any(), any(), any(), any(), any(), any(), any()) } throws IllegalStateException("boom")
+        vm.calculateTankPro(CalculatorEngine.TankType.RECTANGULAR_GROUND, 60.0, 3.5, 30.0, 400.0, 12, DesignCode.ECP, tankCover)
         assertNull(vm.result.value)
     }
 

@@ -538,6 +538,51 @@ class BbsGeneratorTest {
     }
 
     @Test
+    fun `tank bbs schedules a mark per face per way when the base has two faces`() {
+        val oneFace = TankResult(
+            type = TankType.UNDERGROUND,
+            length = 4.0,
+            width = 3.0,
+            height = 2.5,
+            wallThickness = 0.25,
+            baseThickness = 0.30,
+            wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+            baseReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+            isSafe = true,
+            concreteVolume = 12.0,
+            steelWeight = 600.0,
+            cost = 0.0,
+            code = DesignCode.ECP
+        )
+        // The same tank with both base faces scheduled: bottom 12 at 200, top 12 at 160.
+        val twoFace = oneFace.copy(
+            baseBottomBar = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+            baseTopBar = ReinforcementBar(diameter = 12, spacing = 160.0, numBars = 0)
+        )
+
+        val single = BbsGenerator.generateTankBbs("T1", oneFace)
+        val both = BbsGenerator.generateTankBbs("T1", twoFace)
+
+        // A one-face engine keeps the three marks it always produced.
+        assertEquals(listOf("01", "02", "03"), single.map { it.barMark })
+        // Two faces: one mark per face per way, bottom first.
+        assertEquals(listOf("01", "02", "03", "04", "05"), both.map { it.barMark })
+        // The bottom face keeps today's numbers exactly: same count, same cut length, same weight.
+        assertEquals(single[1].count, both[1].count)
+        assertEquals(single[1].totalLengthPerBar, both[1].totalLengthPerBar, 1e-9)
+        assertEquals(single[1].totalWeightKg, both[1].totalWeightKg, 1e-9)
+        assertEquals(single[2].count, both[2].count)
+        assertEquals(single[2].totalLengthPerBar, both[2].totalLengthPerBar, 1e-9)
+        // The top face is the tighter spacing, so it carries more bars over the same dimension:
+        // across 3000 - 2 x 40 = 2920 mm, 200 mm gives 15 bars and 160 mm gives 19; along 4000 - 80 = 3920 mm, 20 and 25.
+        assertEquals(15, both[1].count)
+        assertEquals(19, both[3].count)
+        assertEquals(20, both[2].count)
+        assertEquals(25, both[4].count)
+        assertTrue(both.drop(3).all { it.totalWeightKg > 0.0 })
+    }
+
+    @Test
     fun `retaining wall bbs schedules stem and base per wall length`() {
         val result = RetainingWallResult(
             height = 4.0,

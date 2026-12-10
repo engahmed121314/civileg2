@@ -671,32 +671,42 @@ object BbsGenerator {
             )
         )
 
-        val baseDia = result.baseReinforcement.diameter
-        val baseSpacing = result.baseReinforcement.spacing
         val baseLengthMm = result.length * 1000.0
         val baseWidthMm = result.width * 1000.0
-        val barsAlongLength = (((baseWidthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
-        val barsAlongWidth = (((baseLengthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
-        val baseLenX = (baseLengthMm - 2 * coverMm) + 2 * 9 * baseDia
-        val baseLenY = (baseWidthMm - 2 * coverMm) + 2 * 9 * baseDia
-        entries.add(
-            BbsEntry(
-                memberMark = mark, barMark = "02",
-                diameter = baseDia, shapeCode = 0, count = barsAlongLength,
-                lengthA = baseLengthMm - 2 * coverMm,
-                totalLengthPerBar = baseLenX,
-                totalWeightKg = barsAlongLength * baseLenX / 1000.0 * (baseDia.toDouble().pow(2) / 162.0)
+        // A base with two scheduled faces is a per-bar take-off of two layers, so it gets one mark per face per way:
+        // 02 and 03 the bottom face, 04 and 05 the top face, from the same two fields the sheet draws. A one-face
+        // engine leaves baseTopBar null and the schedule keeps exactly the three marks it has always produced.
+        val baseFaces = mutableListOf(result.baseBottomBar ?: result.baseReinforcement)
+        result.baseTopBar?.let { baseFaces.add(it) }
+        var nextMark = 2
+        for (faceBar in baseFaces) {
+            val baseDia = faceBar.diameter
+            val baseSpacing = faceBar.spacing
+            InputGuard.positive("baseDiameter", baseDia)
+            InputGuard.positive("baseSpacing", baseSpacing)
+            val barsAlongLength = (((baseWidthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
+            val barsAlongWidth = (((baseLengthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
+            val baseLenX = (baseLengthMm - 2 * coverMm) + 2 * 9 * baseDia
+            val baseLenY = (baseWidthMm - 2 * coverMm) + 2 * 9 * baseDia
+            entries.add(
+                BbsEntry(
+                    memberMark = mark, barMark = "%02d".format(nextMark++),
+                    diameter = baseDia, shapeCode = 0, count = barsAlongLength,
+                    lengthA = baseLengthMm - 2 * coverMm,
+                    totalLengthPerBar = baseLenX,
+                    totalWeightKg = barsAlongLength * baseLenX / 1000.0 * (baseDia.toDouble().pow(2) / 162.0)
+                )
             )
-        )
-        entries.add(
-            BbsEntry(
-                memberMark = mark, barMark = "03",
-                diameter = baseDia, shapeCode = 0, count = barsAlongWidth,
-                lengthA = baseWidthMm - 2 * coverMm,
-                totalLengthPerBar = baseLenY,
-                totalWeightKg = barsAlongWidth * baseLenY / 1000.0 * (baseDia.toDouble().pow(2) / 162.0)
+            entries.add(
+                BbsEntry(
+                    memberMark = mark, barMark = "%02d".format(nextMark++),
+                    diameter = baseDia, shapeCode = 0, count = barsAlongWidth,
+                    lengthA = baseWidthMm - 2 * coverMm,
+                    totalLengthPerBar = baseLenY,
+                    totalWeightKg = barsAlongWidth * baseLenY / 1000.0 * (baseDia.toDouble().pow(2) / 162.0)
+                )
             )
-        )
+        }
         return entries
     }
 
