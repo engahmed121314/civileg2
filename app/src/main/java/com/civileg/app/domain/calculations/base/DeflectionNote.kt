@@ -169,8 +169,9 @@ object DeflectionNote {
         ar = "جدول 7.3.1.1 ينطبق فقط على بلاطة لا تحمل أو تتصل بحوائط أو إنشاءات يضرها الترخيم الكبير (واجهة البلكونة أو التشطيبات من هذا النوع)؛ الصفحة لا تسأل عن ذلك، فقبول الترخيم يبقى غير مؤكد"
     )
 
-    /** The exemption is confirmed and holds. [sentence] is the site's own line, kept verbatim. */
-    fun exempt(code: DesignCode, twoWay: Boolean, sentence: String, site: String, extraClauses: List<String> = emptyList()): ServiceabilityNote =
+    /** The exemption is confirmed and holds. [sentence] is the site's own line, kept verbatim; [ar] is its
+     * Arabic twin when the site carries one, on the same footing as [calculated] and [notImplemented]. */
+    fun exempt(code: DesignCode, twoWay: Boolean, sentence: String, site: String, extraClauses: List<String> = emptyList(), ar: String = ""): ServiceabilityNote =
         ServiceabilityNote(
             text = sentence,
             state = NoteState.EXEMPT,
