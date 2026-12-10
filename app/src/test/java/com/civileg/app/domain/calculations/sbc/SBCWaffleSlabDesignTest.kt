@@ -73,4 +73,25 @@ class SBCWaffleSlabDesignTest {
     fun `zero rib spacing throws`() {
         rib(spacing = 0.0)
     }
+
+    @Test
+    fun `a second head geometry matches the hand calculation through the engine override`() {
+        // Moved here from the duplicate class that lived in the parent package. Head 1200, column 400, total depth 350:
+        // d = 350 - 20 - 1.5 x 16 = 306 mm, bo = 4 x 400 + 4 x 306 = 2824 mm, f'c = 0.8 x 30 = 24, root = 4.8990,
+        // the 0.33 root term governs at 1.6167 N/mm2, phi vc = 0.75 x 1.6167 x 2824 x 306 / 1000 = 1047.8 kN, and the
+        // critical section lies inside the head because 1200 >= 400 + 306 = 706 mm.
+        val p = engine.checkPunchingShear(30.0, 420.0, 1200.0, 400.0, 500.0, 500.0, 350.0)
+        assertEquals("phi vc for a 350 mm deep head must be 1047.8 kN, got ${p.vc}", 1047.8, p.vc, 0.5)
+        assertEquals("500 kN against that capacity must be 0.4772, got ${p.utilizationRatio}", 0.4772, p.utilizationRatio, 1e-3)
+        assertTrue("the check must pass inside the head at 500 kN, got ${p.isSafe}", p.isSafe)
+    }
+
+    @Test
+    fun `deflection has no sourced procedure on this page and never reads as a pass`() {
+        // Also moved from the duplicate class. The engine returns a zero deflection with isSafe = false: no procedure is
+        // sourced for the waffle page, so the row can never read as a pass, and the zero is not a computed number.
+        val d = engine.checkDeflection(6000.0, 350.0, 150.0, 300.0, 30.0, 420.0, 500.0, LoadCombination.DEAD_LIVE)
+        assertFalse("deflection must not read as a pass when no procedure is computed, got ${d.isSafe}", d.isSafe)
+        assertEquals("the immediate deflection must stay 0.0, not a number with nothing behind it, got ${d.immediate}", 0.0, d.immediate, 0.0)
+    }
 }
