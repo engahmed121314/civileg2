@@ -150,7 +150,7 @@ object HordiDeemedToSatisfy {
         val deltaNoteAr = if (tSection) "; T-section: الحد الأساسي ${String.format("%.2f", baseLimit)} x delta ${String.format("%.3f", delta)} (Fig 4-32، b/B = ${String.format("%.3f", webWidthMm / flangeWidthMm)}، وفق البند هـ من جدول 4-10) = الحد المعدّل ${String.format("%.2f", limit)}" else ""
         return DeemedToSatisfy(true, ratio <= limit,
             "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.2f", limit)} (declared normalweight concrete; ECP 203-2025 Table 4-10 ribbed slabs, ${label(cond)}, values divided by Eq. 4-81 factor ${String.format("%.3f", factor)}$deltaNote)",
-            summaryAr = "Ln/t = ${String.format("%.1f", ratio)} مقابل الحد الأقصى ${String.format("%.2f", limit)} (خرسانة عادية الوزن مدخل المستخدم؛ ECP 203-2025 جدول 4-10، البلاطة الهوردي، ${labelAr(cond)}، القيم مقسومة على معامل معادلة 4-81 = ${String.format("%.3f", factor)}$deltaNoteAr)")
+            summaryAr = "Ln/t = ${String.format("%.1f", ratio)} مقابل الحد الأقصى ${String.format("%.2f", limit)} (خرسانة عادية الوزن كما أدخلها المستخدم؛ ECP 203-2025 جدول 4-10، البلاطة الهوردي، ${labelAr(cond)}، القيم مقسومة على معامل معادلة 4-81 = ${String.format("%.3f", factor)}$deltaNoteAr)")
     }
 
     /** ACI 318M-14 §9.3.1.1 + Table 9.3.1.1 (minimum depth of nonprestressed
@@ -177,7 +177,7 @@ object HordiDeemedToSatisfy {
             // The Arabic twin from the same ratio, limit and factor. تقريبي is note_col_pm_limitation's word
             // for an approximate check and اعتماد is beam_result_not_acceptance's word for an acceptance, so
             // the sentence does not coin either.
-            summaryAr = "تقريبي (ليس اعتماداً من الكود: جدول الكمرات مطبَّق على عصب؛ ACI 318M-14 9.8.1 لا يذكر ذلك): l/h = ${String.format("%.1f", ratio)} مقابل الحد الأقصى ${String.format("%.1f", limit)} (خرسانة عادية الوزن مدخل المستخدم؛ ACI 318M-14 جدول 9.3.1.1، ${labelAr(cond)}، معامل 9.3.1.1.1 = ${String.format("%.3f", factor)})")
+            summaryAr = "تقريبي (ليس اعتماداً من الكود: جدول الكمرات مطبَّق على عصب؛ ACI 318M-14 9.8.1 لا يذكر ذلك): l/h = ${String.format("%.1f", ratio)} مقابل الحد الأقصى ${String.format("%.1f", limit)} (خرسانة عادية الوزن كما أدخلها المستخدم؛ ACI 318M-14 جدول 9.3.1.1، ${labelAr(cond)}، معامل 9.3.1.1.1 = ${String.format("%.3f", factor)})")
     }
 
     /** SBC 304-CR-2018 §9.3.1.1 + Table 9.3.1.1 (minimum depth of nonprestressed
