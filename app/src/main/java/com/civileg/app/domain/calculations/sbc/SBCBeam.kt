@@ -526,7 +526,10 @@ class SBCBeam : BeamDesign {
             calculatedDeflection = 0.0,
             allowableDeflection = 0.0,
             ratio = ratio,
+            spanDepthRatio = actualRatio,
+            allowableSpanDepthRatio = allowableRatio,
             isSafe = ratio <= 1.0,
+            message = "Ln/t = ${"%.1f".format(actualRatio)} vs Table 9.3.1.1 limit ${"%.1f".format(allowableRatio)} (basic $basicRatio, 9.3.1.1.1 factor ${"%.3f".format(fyFactor)})",
             recommendation = if (ratio > 1.0)
                 "SBC 304-CR-18 9.3.1.1: h below the Table 9.3.1.1 limit; increase the depth or compute the deflection per 9.3.2"
                 else "SBC 304-CR-18 9.3.1.1: span/depth within the Table 9.3.1.1 limit"

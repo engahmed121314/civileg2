@@ -13,6 +13,12 @@ data class DeflectionCheckResult(
     val calculatedDeflection: Double = 0.0,
     val allowableDeflection: Double = 0.0,
     val ratio: Double = 0.0,
+    /**
+     * The span/depth check that stands in for a computed deflection: the actual Ln/t and the tabulated limit it is
+     * read against. Both 0 when the engine computed a deflection in millimetres instead, which is the other branch.
+     */
+    val spanDepthRatio: Double = 0.0,
+    val allowableSpanDepthRatio: Double = 0.0,
     val isSafe: Boolean = true,
     val message: String = "",
     val recommendation: String = "",

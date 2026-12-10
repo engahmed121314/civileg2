@@ -2490,11 +2490,30 @@ class CalculatorEngine @Inject constructor(
         val totalSteelWeight = steelTakeoff.totalKg
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
+        // The deflection verdict is one of two checks, and only one of them has two numbers to compare. A computed
+        // deflection prints as millimetres against its limit; the span/depth rule that stands in for it prints as the
+        // Ln/t it is. Printing the two millimetre fields on a ratio check put "0.00 mm vs 0.00 mm" beside a pass, which
+        // reads as a comparison that passed when no comparison happened.
+        val deflHasMillimetres = defCheck.calculatedDeflection > 0.0 && defCheck.allowableDeflection > 0.0
+        val deflRatioCheck = !deflHasMillimetres && defCheck.allowableSpanDepthRatio > 0.0
+        val deflectionCheckRow = when {
+            deflHasMillimetres -> DesignSafetyCheck(
+                "Deflection Check", defCheck.calculatedDeflection, defCheck.allowableDeflection, "mm", defCheck.isSafe
+            )
+            deflRatioCheck -> DesignSafetyCheck(
+                "Deflection Check (span/depth)", defCheck.spanDepthRatio, defCheck.allowableSpanDepthRatio, "Ln/t",
+                defCheck.isSafe, reason = defCheck.message.takeIf { it.isNotBlank() }
+            )
+            else -> DesignSafetyCheck(
+                "Deflection Check", 0.0, 0.0, "mm", false, notAssessed = true,
+                reason = "no deflection and no span/depth limit were produced for this member, so the check did not run"
+            )
+        }
         val safetyChecks = listOf(
             DesignSafetyCheck("Flexure - Top", topMoment, topCapacity, "kN·m", topMoment <= topCapacity + 1e-6),
             DesignSafetyCheck("Flexure - Bottom", bottomMoment, bottomCapacity, "kN·m", bottomMoment <= bottomCapacity + 1e-6),
             DesignSafetyCheck("Shear Capacity", vu, totalShearCapacity, "kN", shearSafe),
-            DesignSafetyCheck("Deflection Check", defCheck.calculatedDeflection, defCheck.allowableDeflection, "mm", defCheck.isSafe)
+            deflectionCheckRow
         )
 
         val warnings = (topRes.warnings + bottomRes.warnings + shearRes.warnings + defCheck.warnings +
@@ -2577,12 +2596,28 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 6, title = "Deflection",
-                formula = "Deflection ≤ L/250",
-                formulaWithValues = "Deflection = ${"%.2f".format(defCheck.calculatedDeflection)} mm vs ${"%.2f".format(defCheck.allowableDeflection)} mm",
-                result = if (defCheck.isSafe) "OK" else "Exceeds limit", unit = "mm",
+                // The printed line is the check that ran, never two millimetre fields on a check that has none.
+                formula = if (deflHasMillimetres) "Deflection ≤ L/250" else "Ln/t ≤ the tabulated span/depth limit",
+                formulaWithValues = when {
+                    deflHasMillimetres -> "Deflection = ${"%.2f".format(defCheck.calculatedDeflection)} mm vs ${"%.2f".format(defCheck.allowableDeflection)} mm"
+                    deflRatioCheck -> defCheck.message.ifBlank {
+                        "Ln/t = ${"%.1f".format(defCheck.spanDepthRatio)} vs the tabulated limit ${"%.1f".format(defCheck.allowableSpanDepthRatio)}"
+                    }
+                    else -> "no deflection and no span/depth limit were produced for this member"
+                },
+                result = when {
+                    !deflHasMillimetres && !deflRatioCheck -> "Did not run"
+                    defCheck.isSafe -> if (deflHasMillimetres) "OK" else "Within the span/depth limit"
+                    else -> if (deflHasMillimetres) "Exceeds limit" else "Below the span/depth limit"
+                },
+                unit = if (deflHasMillimetres) "mm" else "",
                 codeReference = deflectionStepRef,
-                isPass = defCheck.isSafe,
-                status = if (defCheck.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                isPass = defCheck.isSafe && (deflHasMillimetres || deflRatioCheck),
+                status = when {
+                    !deflHasMillimetres && !deflRatioCheck -> StepStatus.WARNING
+                    defCheck.isSafe -> StepStatus.CHECK_PASS
+                    else -> StepStatus.CHECK_FAIL
+                }
             )
         )
 

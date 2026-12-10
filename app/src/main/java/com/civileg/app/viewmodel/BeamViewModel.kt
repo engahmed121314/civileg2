@@ -257,6 +257,27 @@ class BeamViewModel @Inject constructor(
         }
     }
 
+    /**
+     * The deflection lines of the results table: millimetres against their limit when the engine computed both, and
+     * the span/depth comparison it actually ran when it did not. A row with zero on both sides and a pass beside it is
+     * a comparison that never happened, so that row is not printed.
+     */
+    private fun deflectionRows(res: CalculatorEngine.BeamResult): Array<Pair<String, String>> {
+        if (res.deflection > 0.0 && res.allowableDeflection > 0.0) return arrayOf(
+            "Deflection" to "${String.format(java.util.Locale.US, "%.2f", res.deflection)} mm",
+            "Allowable Deflection" to "${String.format(java.util.Locale.US, "%.2f", res.allowableDeflection)} mm"
+        )
+        val row = res.safetyChecks.firstOrNull { it.name.startsWith("Deflection") } ?: return emptyArray()
+        if (row.notAssessed) return arrayOf(
+            "Deflection" to "did not run: ${row.reason ?: "no reason is recorded"}"
+        )
+        return arrayOf(
+            "Deflection check" to "Ln/t = ${String.format(java.util.Locale.US, "%.1f", row.value)} against the table limit " +
+                "${String.format(java.util.Locale.US, "%.1f", row.limit)}: ${if (row.isSafe) "within it" else "below it"}; " +
+                "the span/depth rule stands in for a computed deflection"
+        )
+    }
+
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
         if (_result.value?.isSafe != true) {
@@ -370,6 +391,9 @@ class BeamViewModel @Inject constructor(
                     "Live Load" to "${lastLiveLoad} kN/m",
                     "Design Code" to codeName
                 )
+                // Two millimetre rows only when a deflection in millimetres was computed against a limit. The span/depth
+                // rule that stands in for it prints as the comparison it is, so the key/value table never carries a
+                // "0.00 mm" against a "0.00 mm" beside a passing design.
                 val resultsMap = mutableMapOf(
                     "Max Moment Mu" to "${String.format("%.2f", res.mu)} kN.m",
                     "Max Shear Vu" to "${String.format("%.2f", res.vu)} kN",
@@ -380,8 +404,7 @@ class BeamViewModel @Inject constructor(
                     "Bottom Reinforcement" to res.reinforcementBottom.barString,
                     "Top Reinforcement" to res.reinforcementTop.barString,
                     "Stirrups" to res.stirrups.description,
-                    "Deflection" to "${String.format("%.2f", res.deflection)} mm",
-                    "Allowable Deflection" to "${String.format("%.2f", res.allowableDeflection)} mm",
+                    *deflectionRows(res),
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
                     "Steel Weight" to "${String.format("%.1f", res.steelWeight)} kg"
                 )
