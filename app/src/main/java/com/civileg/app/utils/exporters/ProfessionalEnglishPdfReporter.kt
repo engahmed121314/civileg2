@@ -175,7 +175,10 @@ object ProfessionalEnglishPdfReporter {
         val designNotes: List<String> = emptyList(),
         /** The validator's findings on this result (EN only), contradictions first. Its own section, because
          *  these are findings about the result, not about the inputs, and the two must not be read as one list. */
-        val designWarnings: List<String> = emptyList()
+        val designWarnings: List<String> = emptyList(),
+        /** What the drawing section says about the image: which renderer produced it, or which ones produced none.
+         *  Empty leaves the section with its generic sentence, for callers that do not track their renderers. */
+        val drawingNotes: List<String> = emptyList()
     )
 
     // ==================== Font Helpers (English Only) ====================
@@ -1073,15 +1076,24 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    private fun addDrawingSection(document: Document, bitmap: Bitmap?, title: String, diagnostic: Boolean = false, heading: String = "5. Engineering Drawing") {
+    private fun addDrawingSection(document: Document, bitmap: Bitmap?, title: String, diagnostic: Boolean = false, heading: String = "5. Engineering Drawing", notes: List<String> = emptyList()) {
         document.add(sectionTitle(if (diagnostic) "Captured Screen Review" else heading))
         document.add(separator())
 
         if (bitmap == null) {
-            document.add(Paragraph().add(text(
-                "No drawing image was supplied for this report. Export from the element screen to include the generated detail drawing.",
-                createPdfFont(), 9f, SECONDARY
-            )).setTextAlignment(TextAlignment.CENTER))
+            // The caller that knows which renderers ran says so, one fact per line. Without that, the sentence below
+            // is all this construct can say, and it reads as a normal state that tells the engineer to do something
+            // he already did.
+            if (notes.isNotEmpty()) {
+                notes.forEach { n ->
+                    document.add(Paragraph().add(text(n, createPdfFont(), 9f, SECONDARY)))
+                }
+            } else {
+                document.add(Paragraph().add(text(
+                    "No drawing image was supplied for this report. Export from the element screen to include the generated detail drawing.",
+                    createPdfFont(), 9f, SECONDARY
+                )).setTextAlignment(TextAlignment.CENTER))
+            }
             document.add(emptyLine())
             return
         }
@@ -1097,6 +1109,12 @@ object ProfessionalEnglishPdfReporter {
             document.add(img)
             document.add(Paragraph().add(text(title, createPdfFont(), 9f, SECONDARY))
                 .setTextAlignment(TextAlignment.CENTER))
+            // Which renderer produced this image, said under it: a report that drew through the fallback should not
+            // read the same as one that drew through the primary.
+            notes.forEach { n ->
+                document.add(Paragraph().add(text(n, createPdfFont(), 8f, SECONDARY))
+                    .setTextAlignment(TextAlignment.CENTER))
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Drawing render error: ${e.message}")
             document.add(Paragraph().add(text("[Drawing render error: ${e.message}]",
@@ -1327,7 +1345,8 @@ object ProfessionalEnglishPdfReporter {
                 // The drawing section prints its heading even with no image, so it always takes a number.
                 addDrawingSection(
                     document, drawingBitmap, "$title - Engineering Detail",
-                    heading = sections.label("Engineering Drawing")
+                    heading = sections.label("Engineering Drawing"),
+                    notes = config.drawingNotes
                 )
             }
 
@@ -1405,7 +1424,9 @@ object ProfessionalEnglishPdfReporter {
          *  from [calculationSteps] on purpose: a text line has no formula/value split to fill a step row. */
         calculationNotes: List<String> = emptyList(),
         /** The font the app is set in, embedded in the file. Null sets the report in the PDF's own Helvetica. */
-        fonts: ReportFonts? = null
+        fonts: ReportFonts? = null,
+        /** What the drawing section says about the image: which renderer produced it, or which ones produced none. */
+        drawingNotes: List<String> = emptyList()
     ): File? {
         val convertedChecks = safetyChecks.map {
             SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational, reason = it.reason, direction = it.direction)
@@ -1446,7 +1467,7 @@ object ProfessionalEnglishPdfReporter {
             calculationNotes = calculationNotes,
             bbsRows = bbsRows,
             boqRows = boqRows,
-            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes, designWarnings = designWarnings),
+            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes, designWarnings = designWarnings, drawingNotes = drawingNotes),
             fonts = fonts,
             outputPath = outputPath
         )

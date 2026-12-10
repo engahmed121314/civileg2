@@ -293,8 +293,13 @@ class BeamViewModel @Inject constructor(
                 val momentPoints = diagram.map { it.xM to it.momentKnM }
                 val shearPoints = diagram.map { it.xM to it.shearKn }
 
-                // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(forScreen = true)) ?: pendingDrawingBitmap ?: try {
+                // Each renderer into its own value. A ?: chain keeps no record of what it skipped, so when all of
+                // them came back empty the report could only say "no drawing image was supplied" - which reads as a
+                // normal state and tells the engineer to do something he already did. The order and the outputs are
+                // unchanged: the DXF render, then the bitmap captured on the element screen, then the PDF generator.
+                val dxfBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(forScreen = true))
+                val capturedBitmap = pendingDrawingBitmap
+                val pdfBitmap = if (dxfBitmap == null && capturedBitmap == null) try {
                     PdfDrawingGenerator.generateBeamDrawingWithDiagrams(
                         beamWidth = res.width.toDouble(),
                         beamDepth = res.depth.toDouble(),
@@ -315,7 +320,27 @@ class BeamViewModel @Inject constructor(
                     )
                 } catch (e: com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.TakeoffInputException) {
                     throw e // a beam that cannot be weighed says why; it does not fall back to another drawing
-                } catch (e: Exception) { e.printStackTrace(); null }
+                } catch (e: Exception) { e.printStackTrace(); null } else null
+                val drawingBitmap = dxfBitmap ?: capturedBitmap ?: pdfBitmap
+                // One fact per renderer, so the drawing section names what produced nothing instead of printing an
+                // instruction. The vocabulary is the report's own: a renderer that did not produce an image says so.
+                val drawingNotes = when {
+                    dxfBitmap != null -> listOf("This drawing was produced by the DXF renderer.")
+                    capturedBitmap != null -> listOf(
+                        "The DXF renderer produced no drawing image for this beam.",
+                        "This drawing was produced by the image captured on the element screen."
+                    )
+                    pdfBitmap != null -> listOf(
+                        "The DXF renderer produced no drawing image for this beam.",
+                        "No drawing image was captured on the element screen.",
+                        "This drawing was produced by the PDF drawing generator."
+                    )
+                    else -> listOf(
+                        "The DXF renderer produced no drawing image for this beam.",
+                        "No drawing image was captured on the element screen.",
+                        "The PDF drawing generator produced no drawing image either."
+                    )
+                }
                 pendingDrawingBitmap = null  // consume after use
 
                 val codeName = when(res.code) {
@@ -446,6 +471,7 @@ class BeamViewModel @Inject constructor(
                     }.getOrDefault(emptyList()),
                     boqRows = BoqEstimator.beamRows(res, "B1"),
                     drawingBitmap = drawingBitmap,
+                    drawingNotes = drawingNotes,
                     outputPath = file.absolutePath
                 ).pdfFile
 

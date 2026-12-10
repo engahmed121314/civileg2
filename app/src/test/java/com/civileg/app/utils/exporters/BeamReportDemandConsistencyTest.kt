@@ -132,6 +132,9 @@ class BeamReportDemandConsistencyTest {
             calculationSteps = reportSteps(res),
             // The basis lines the sheet must carry, fed the way BeamViewModel feeds them.
             designNotes = res.shearCodeReview?.basisNotes ?: emptyList(),
+            // A caller that tracks its renderers says so on the sheet, one fact per line, instead of the generic
+            // sentence that tells the engineer to do something he already did.
+            drawingNotes = listOf("The DXF renderer produced no drawing image for this beam."),
             assessmentPending = !res.codeAcceptanceComplete,
             fonts = reportFonts()
         )
@@ -172,6 +175,16 @@ class BeamReportDemandConsistencyTest {
                 flatText.contains(flat(note).take(60))
             )
         }
+
+        // An export that could not draw says which renderer produced nothing, not that no image was "supplied".
+        assertTrue(
+            "the drawing section kept its generic sentence over a failed render",
+            flatText.contains("The DXF renderer produced no drawing image for this beam.")
+        )
+        assertTrue(
+            "the drawing section still tells the engineer to export from the element screen",
+            !flatText.contains("Export from the element screen")
+        )
     }
 
     @Test
