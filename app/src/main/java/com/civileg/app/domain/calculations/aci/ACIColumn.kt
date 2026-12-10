@@ -434,7 +434,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         var astRequired = requiredSteelArea.coerceIn(minSteel, maxSteel)
         
         if (requiredSteelArea < minSteel) {
-            warnings.add(if (sbc) "Minimum reinforcement (1%) applied per SBC 304 10.6.1.1" else "Minimum reinforcement (1%) applied per ACI 318-10.6.1")
+            warnings.add(if (sbc) "Minimum reinforcement (1%) applied per SBC 304 10.6.1.1" else "Minimum reinforcement (1%) applied per ACI 318 10.6.1")
         }
         
         // Selection of bar diameters مع بدائل اقتصادية وآمنة
@@ -511,10 +511,10 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
             warnings.add("Section inadequate for the axial-moment combination (strain-compatibility interaction and bar clear spacing) - increase section dimensions")
             numberOfBars = numberOfBars.coerceAtMost(24)
         } else if (Mux > 0.0 || Muy > 0.0) {
-            codeNotes.add(if (sbc) "Axial-moment interaction checked by strain compatibility incl. biaxial contour (SBC 304 Table 21.2.2, 22.4.2.1)" else "Axial-moment interaction checked by strain compatibility incl. biaxial contour (ACI 318M-14 22.2.1.1/22.2.4.1/22.2.4.2, Table 21.2.2)")
+            codeNotes.add(if (sbc) "Axial-moment interaction checked by strain compatibility incl. biaxial contour (SBC 304 Table 21.2.2, 22.4.2.1)" else "Axial-moment interaction checked by strain compatibility incl. biaxial contour (ACI 318 22.2.1.1/22.2.4.1/22.2.4.2, Table 21.2.2)")
         }
         val astProvided = numberOfBars * barArea
-        codeNotes.add((if (sbc) "Bar clear spacing checked vs max(40 mm, 1.5db) per SBC 304 25.2.3" else "Bar clear spacing checked vs max(40mm, 1.5db) per ACI 318M-14 25.2.3") + "; the (4/3)dagg term is not applied because the app has no aggregate-size input")
+        codeNotes.add((if (sbc) "Bar clear spacing checked vs max(40 mm, 1.5db) per SBC 304 25.2.3" else "Bar clear spacing checked vs max(40mm, 1.5db) per ACI 318 25.2.3") + "; the (4/3)dagg term is not applied because the app has no aggregate-size input")
 
         // Ties per ACI 318M-14 §25.7.2.2 (Ø10 for longitudinal bars ≤ Ø32)
         val tiesDiameter = if (barDiameter <= 32.0) 10.0 else 12.0

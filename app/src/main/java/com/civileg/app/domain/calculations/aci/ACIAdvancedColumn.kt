@@ -115,7 +115,7 @@ class ACIAdvancedColumn : ColumnDesign {
 
         if (!short) {
             warnings.add("⚠️ عمود نحيف! يجب مراعاة تأثيرات الدرجة الثانية (P-Delta)")
-            codeNotes.add(String.format("ACI 318-22.4: Slenderness ratio λ=%.1f > %.0f", slendernessRatio, if (isSpiral) NS_LIMIT_SPIRAL else NS_LIMIT))
+            codeNotes.add(String.format("ACI 318 22.4: Slenderness ratio λ=%.1f > %.0f", slendernessRatio, if (isSpiral) NS_LIMIT_SPIRAL else NS_LIMIT))
         }
 
         // ── Step 2: Moment magnification for slender columns ──

@@ -85,7 +85,7 @@ class ACIPileFoundation : PileFoundationDesign {
         codeNotes.add("φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_tied = $PHI_TIED (ACI 318 §21.2.1)")
         codeNotes.add("Load combos: 1.2D+1.6L governing, 1.4D checked (ACI 318 §5.3.1)")
         codeNotes.add("Pile Type: ${input.pileType.displayName}, Soil: ${input.soilType.displayName}")
-        codeNotes.add("Geotechnical rows and their sources (PILE-02): single-pile capacity in clay and sand from the design reference; group efficiency and block failure FHWA GEC-12 (NHI-16-009) section 7.2.2; lateral capacity FHWA GEC-9 (HIF-18-031) section 6.5 (short pile, free head, uniform soil); rock socket FHWA GEC-10 (NHI-18-024) section 10.3.5.3; settlement from the open foundation-engineering text (Eq 6.92 with the Fig 6.66 influence factor, group factor Eq 6.96). Cover = input (SBC 304-CR-18 Table 20.6.1.3.1: 75 mm cast against ground)")
+        codeNotes.add("Geotechnical rows and their sources (PILE-02): single-pile capacity in clay and sand from the design reference; group efficiency and block failure FHWA GEC-12 (NHI-16-009) section 7.2.2; lateral capacity FHWA GEC-9 (HIF-18-031) section 6.5 (short pile, free head, uniform soil); rock socket FHWA GEC-10 (NHI-18-024) section 10.3.5.3; settlement from the open foundation-engineering text (Eq 6.92 with the Fig 6.66 influence factor, group factor Eq 6.96). Cover = input (SBC 304 Table 20.6.1.3.1: 75 mm cast against ground)")
 
         // ── 1. Geotechnical capacity ──────────────────────────────
         val capacity = calculatePileCapacity(input)
@@ -121,7 +121,7 @@ class ACIPileFoundation : PileFoundationDesign {
         )
         val groupResult = checkGroupEfficiency(groupInput)
         codeNotes.add(String.format(
-            "Group efficiency η = %.2f (FHWA GEC-12 7.2.2; cap assumed not in firm contact with the ground), group capacity = %.0f kN (%s)",
+            "ACI 318 Group efficiency η = %.2f (FHWA GEC-12 7.2.2; cap assumed not in firm contact with the ground), group capacity = %.0f kN (%s)",
             groupResult.efficiencyFactor, groupResult.groupCapacity, groupResult.pattern
         ))
 
@@ -204,7 +204,7 @@ class ACIPileFoundation : PileFoundationDesign {
         // PILE-CHK-3: a numeric pile punching failure is stated with the cap warnings, the same way the ECP page states it,
         // so both codes surface it instead of leaving it to one row on the screen.
         if (capResult.pilePunchingRefusal == null && !capResult.pilePunchingOk) warnings.add(
-            "Pile punching %.2f > %.2f MPa (ACI 318M-14 22.6.4.1)".format(capResult.pilePunchingStress, capResult.pilePunchingCapacity))
+            "Pile punching %.2f > %.2f MPa (ACI 318 22.6.4.1)".format(capResult.pilePunchingStress, capResult.pilePunchingCapacity))
 
         // ── 8. Overall safety ─────────────────────────────────────
         // PILE-AXIAL-1: capacity.allowableCapacity is the allowable capacity of ONE pile and input.axialLoad is
@@ -278,7 +278,7 @@ class ACIPileFoundation : PileFoundationDesign {
             concreteUtil <= 1.0 &&
             inputPrompts.isEmpty() && !com.civileg.app.domain.pileSpacingBlocksSafety(input)
         if (capResult.flexureOverReinforced) warnings.add(
-            "Cap flexure: still over-reinforced at the 2500 mm thickness limit; the section cannot be reinforced within the singly-reinforced limit (ACI 318-14 Rn method). No cap steel is issued - increase the cap thickness or the concrete strength."
+            "Cap flexure: still over-reinforced at the 2500 mm thickness limit; the section cannot be reinforced within the singly-reinforced limit (ACI 318 Rn method). No cap steel is issued - increase the cap thickness or the concrete strength."
         )
 
         if (!axialOk) warnings.add(String.format(
@@ -480,7 +480,7 @@ class ACIPileFoundation : PileFoundationDesign {
             beamOk = beamShearStress <= beamShearCapacity
 
             // ── Pile punching: governing pile through the cap, section d/2 from the pile (ACI 22.6.4.1), same stress limits ──
-            pilePunch = PileCapStatics.pilePunching(layout, reactions, dPile, dCap, capWidth, capLength, "ACI 318M-14 22.6.4.1") { perim, sides ->
+            pilePunch = PileCapStatics.pilePunching(layout, reactions, dPile, dCap, capWidth, capLength, "ACI 318 22.6.4.1") { perim, sides ->
                 val beta1 = 1.0  // equivalent square pile
                 val alphaS = when (sides) { 0 -> 40.0; 1 -> 30.0; else -> 20.0 }
                 PHI_SHEAR * minOf(0.33, 0.17 * (1.0 + 2.0 / beta1), 0.083 * (2.0 + alphaS * dCap / perim)) * sqrt(fc)

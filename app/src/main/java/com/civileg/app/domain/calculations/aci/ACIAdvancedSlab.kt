@@ -737,7 +737,7 @@ class ACIAdvancedSlab {
         val safe = atColumn.isSafe && outsideDrop.isSafe
 
         val notes = mutableListOf(
-            String.format("Section at the column, d/2 from its face (22.6.4.1): c = %.0f mm, d = %.0f mm (slab %.0f + drop %.0f), bo = %.0f mm, Vu = %.1f kN, phiVc = %.1f kN, utilization %.2f",
+            String.format("ACI 318 Section at the column, d/2 from its face (22.6.4.1): c = %.0f mm, d = %.0f mm (slab %.0f + drop %.0f), bo = %.0f mm, Vu = %.1f kN, phiVc = %.1f kN, utilization %.2f",
                 colSize, dColumn, slab.thickness, slab.dropPanelThickness, atColumn.criticalPerimeter,
                 atColumn.appliedShear, atColumn.shearCapacity, atColumn.utilizationRatio),
             String.format("Section outside the drop, d/2 from the drop edge: loaded area %.0f x %.0f mm, d = %.0f mm (the slab's own depth, not the drop's), bo = %.0f mm, Vu = %.1f kN, phiVc = %.1f kN, utilization %.2f",
@@ -1036,7 +1036,7 @@ class ACIAdvancedSlab {
         // (totalLoad - 0.1 * prestressForce) and report a verdict, which is not a post-tensioned design: it ignores
         // the tendon entirely (Aps, fpu, 20.3.2.3), the service stresses of 24.5, the losses and the secondary moments.
         // It refuses by name instead. Pe is kN per metre of width, as documented on SlabType.PostTensioned.
-        val reason = "Post-tensioned slab is not implemented in the ACI engine: no tendon data (Aps, fpu), no service stresses (24.5), no losses, no secondary moments. Use the SBC page, which computes it per ACI 318-14 / SBC 304-CR-2018 / البلاطة مسبقة الإجهاد غير مطبقة في محرك ACI: استخدم صفحة SBC"
+        val reason = "Post-tensioned slab is not implemented in the ACI engine: no tendon data (Aps, fpu), no service stresses (24.5), no losses, no secondary moments. Use the SBC page, which computes it per ACI 318 / SBC 304 / البلاطة مسبقة الإجهاد غير مطبقة في محرك ACI: استخدم صفحة SBC"
         return SlabDesignResult(
             requiredReinforcement = 0.0,
             providedReinforcement = 0.0,
@@ -1187,7 +1187,7 @@ class ACIAdvancedSlab {
         is SlabType.Solid -> CodeReference.ACI.SLAB_TWO_WAY
         is SlabType.OneWay -> CodeReference.ACI.SLAB_ONE_WAY
         is SlabType.TwoWay -> CodeReference.ACI.SLAB_TWO_WAY
-        is SlabType.PostTensioned -> "ACI 318-14: 8.6, 20.3.2.3, 24.5 (post-tensioned slab)"
+        is SlabType.PostTensioned -> "ACI 318: 8.6, 20.3.2.3, 24.5 (post-tensioned slab)"
         is SlabType.Precast -> "ACI 318: Chapter 16 (Precast Concrete)"
     }
 }
