@@ -201,7 +201,7 @@ class SBCColumn : ColumnDesign {
         codeNotes.add(CodeReference.SBC.COLUMN_TIES)
         codeNotes.add("SBC 304: Column Shear Design")
         codeNotes.add("f'c = 0.8×fcu = ${String.format("%.0f", fc)} MPa")
-        codeNotes.add("Vc = 0.17√f'c·b·d = ${String.format("%.1f", Vc)} kN")
+        codeNotes.add("SBC 304: Vc = 0.17√f'c·b·d = ${String.format("%.1f", Vc)} kN")
         codeNotes.add("φVc = ${String.format("%.1f", phiVc)} kN  (φ=$phi)")
         if (needsStirrups) {
             codeNotes.add("Vu (${String.format("%.1f", Vu)} kN) > φVc → Stirrups required")

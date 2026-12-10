@@ -7,25 +7,41 @@ import com.civileg.app.R
 internal class NoteRule(val regex: Regex, val resId: Int)
 
 internal val noteRules: List<NoteRule> = listOf(
-    NoteRule(Regex("""^ECP 203 §4-2-3: Actual e=([\d.]+)mm < e_min=([\d.]+)mm → using e_min for design$"""), R.string.note_col_use_emin),
-    NoteRule(Regex("""^Section capacity exceeds demand — minimum reinforcement applied$"""), R.string.note_col_section_exceeds),
-    NoteRule(Regex("""^ECP 203: P-M interaction design with e=([\d.]+)mm, moment factor ([\d.]+)$"""), R.string.note_col_pm_design),
+    // Keyed on the words and the two numbers, never on the clause: the clause inside a note is exactly what the
+    // citation audits keep correcting, and a rule that hardcodes one goes dead the day that happens, silently, with the
+    // page then showing English inside an Arabic screen. The tail "e_min=... → using e_min for design" belongs to this
+    // note alone; the other note that carries an eccentricity, the P-M check line, has no e_min in it and cannot match.
+    NoteRule(Regex("""Actual e=([\d.]+)mm < e_min=([\d.]+)mm → using e_min for design$"""), R.string.note_col_use_emin),
+    // The engine's sentence for this subject is now "Minimum reinforcement governs" (ECPColumn.kt:170); the old
+    // "Section capacity exceeds demand" line is not printed anywhere. Same subject, new words.
+    NoteRule(Regex("""^Minimum reinforcement governs$"""), R.string.note_col_section_exceeds),
     NoteRule(Regex("""^Cover: ([\d.]+)mm minimum$"""), R.string.note_cover_min),
     NoteRule(Regex("""^Strain-compatibility P-M check at e=([\d.]+)mm: within the diagram$"""), R.string.note_col_pm_within),
     NoteRule(Regex("""^Strain-compatibility P-M check at e=([\d.]+)mm: outside the diagram$"""), R.string.note_col_pm_outside),
     NoteRule(Regex("""^Limitation: the moment capacity is a strain-compatibility screening check.*$""", RegexOption.DOT_MATCHES_ALL), R.string.note_col_pm_limitation_placed),
     NoteRule(Regex("""^Limitation: the moment capacity is a simplified strain-compatibility check.*$""", RegexOption.DOT_MATCHES_ALL), R.string.note_col_pm_limitation),
     NoteRule(Regex("""^Short column \(λ=([\d.]+) ≤ ([\d.]+)\) — no moment magnification needed$"""), R.string.note_col_short),
-    NoteRule(Regex("""^Long column \(λ=([\d.]+) > ([\d.]+)\) — moment magnification required per ECP 203 §4-2-3$"""), R.string.note_col_long),
-    NoteRule(Regex("""^ECP 203 §4-2-5: Column Shear Design$"""), R.string.note_col_shear_title),
-    NoteRule(Regex("""^Vc = 0\.24√fcu·b·d / γc = ([\d.]+) kN {1,2}\(design capacity, γc=([\d.]+)\)$"""), R.string.note_col_vc),
-    NoteRule(Regex("""^Vu \(([\d.]+) kN\) > Vc → Stirrups required$"""), R.string.note_col_stirrups_required),
+    // The engine ends this note with its own citation, "per ECP 203-2025 Table 6-7" (ECPColumn.kt:308), and the rule
+    // demanded "§4-2-3". Same failure as the e_min rule above: the citation belongs to the emitter, so the pattern
+    // stops at the words that do not change and lets whatever citation the engine writes pass through.
+    NoteRule(Regex("""^Long column \(λ=([\d.]+) > ([\d.]+)\) — moment magnification required per """), R.string.note_col_long),
+    // ECP prints no shear title. SBC writes "SBC 304: Column Shear Design" (SBCColumn.kt:202) and ACI writes
+    // "ACI 318 §22.5: Column Shear Design" (ACIColumn.kt:667), so the code name is carried through as a capture
+    // instead of being hardcoded to one code.
+    NoteRule(Regex("""^(.+): Column Shear Design$"""), R.string.note_col_shear_title),
+    // ECP prints no Vc line. SBC and ACI print the same expression, so the note itself now says whose it is
+    // ("SBC 304: Vc = ...", "ACI 318: Vc = ...") and the rule carries that name through instead of the resource
+    // inventing one. Two engines, one formula, and a reader who can tell which code they are looking at.
+    NoteRule(Regex("""^(.+): Vc = 0\.17√f'c·b·d = ([\d.]+) kN$"""), R.string.note_col_vc),
+    // SBC 304 and ACI 318 write "> φVc" (SBCColumn.kt:207, ACIColumn.kt:673); the rule asked for "> Vc", so neither
+    // engine's line ever reached its Arabic string. The φ is optional so an ECP line written without it still matches,
+    // and the rest of the sentence stays exact, which is what keeps this from becoming a catch-all.
+    NoteRule(Regex("""^Vu \(([\d.]+) kN\) > (?:φ)?Vc → Stirrups required$"""), R.string.note_col_stirrups_required),
     NoteRule(Regex("""^Asv/s = ([\d.]+) mm²/mm$"""), R.string.note_col_asv_s),
     NoteRule(Regex("""^(\d+)mm ties @ (\d+)mm c/c$"""), R.string.note_col_ties),
-    NoteRule(Regex("""^Vu \(([\d.]+) kN\) ≤ Vc → Concrete alone sufficient$"""), R.string.note_col_concrete_alone),
+    NoteRule(Regex("""^Vu \(([\d.]+) kN\) ≤ (?:φ)?Vc → Concrete alone sufficient$"""), R.string.note_col_concrete_alone),
     NoteRule(Regex("""^Minimum reinforcement applied$"""), R.string.note_min_reinf_applied),
-    NoteRule(Regex("""^WARNING: Reinforcement exceeds maximum limit! Consider increasing section size\.$"""), R.string.note_reinf_exceeds_max),
-    NoteRule(Regex("""^OUTSIDE FORMULA DOMAIN: e=([\d.]+) mm exceeds max\(0\.05t, 20 mm\)=([\d.]+) mm\..*$""", RegexOption.DOT_MATCHES_ALL), R.string.note_col_outside_domain),
+    NoteRule(Regex("""^Provided steel ([\d.]+) mm2 exceeds the ([\d.]+)% limit: increase the section$"""), R.string.note_reinf_exceeds_max),
     NoteRule(Regex("""^ECP 203-2025 4-2-1-3 \(ج\), Eq 4-12-a \(valid for e <= max\(0\.05t, 20 mm\)\)$"""), R.string.note_col_axial_ref),
     NoteRule(Regex("""^ECP 203-2025 Sec\. 6-4-7 \(a\): .*$"""), R.string.note_col_rho_min_ref),
     NoteRule(Regex("""^ECP 203-2025 Sec\. 6-4-7 \(b\): .*$"""), R.string.note_col_rho_max_ref),
