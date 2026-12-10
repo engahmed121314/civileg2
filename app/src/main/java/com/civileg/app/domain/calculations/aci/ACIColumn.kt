@@ -661,7 +661,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         if (needsStirrups) {
             codeNotes.add("Vu (${String.format("%.1f", Vu)} kN) > φVc → Stirrups required")
             codeNotes.add("Asv/s = ${String.format("%.3f", designAsvPerS)} mm²/mm")
-            codeNotes.add(String.format("%.1fmm ties @ %.0fmm c/c", selectedDia, selectedSpacing))
+            codeNotes.add(String.format("%.0fmm ties @ %.0fmm c/c", selectedDia, selectedSpacing))
         } else {
             codeNotes.add("Vu (${String.format("%.1f", Vu)} kN) ≤ φVc → Concrete alone sufficient")
         }
