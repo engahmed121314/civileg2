@@ -76,10 +76,13 @@ object DeflectionNote {
                 "ECP 203-2025 4-3-1-2"
             )
         }
-        DesignCode.SBC -> if (twoWay) {
-            listOf("SBC 304-CR-2018 8.3.2", "SBC 304-CR-2018 24.2.2", "SBC 304-CR-2018 Table 24.2.2")
-        } else {
-            listOf("SBC 304-CR-2018 7.3.2", "SBC 304-CR-2018 24.2", "SBC 304-CR-2018 Table 24.2.2")
+        DesignCode.SBC -> when {
+            // An exempt note cites the clause that permits omitting the calculation, not the calculated-
+            // deflection chain the reader never reaches.
+            exemption && twoWay -> listOf("SBC 304-CR-18 8.3.1.1", "SBC 304-CR-18 Table 8.3.1.1")
+            exemption -> listOf("SBC 304-CR-18 7.3.1.1", "SBC 304-CR-18 Table 7.3.1.1")
+            twoWay -> listOf("SBC 304-CR-2018 8.3.2", "SBC 304-CR-2018 24.2.2", "SBC 304-CR-2018 Table 24.2.2")
+            else -> listOf("SBC 304-CR-2018 7.3.2", "SBC 304-CR-2018 24.2", "SBC 304-CR-2018 Table 24.2.2")
         }
         DesignCode.ACI -> emptyList()
     }
@@ -202,6 +205,43 @@ object DeflectionNote {
         site = site,
         textAr = ar
     )
+
+    /**
+     * A deemed-to-satisfy thickness check whose requirement is the table value multiplied by a factor this
+     * application applies and the code does not require. The sentence states the table value, the factor and
+     * the product, so a reader can see which part came from the code and which part came from the app.
+     */
+    fun thicknessWithFactor(
+        code: DesignCode,
+        twoWay: Boolean,
+        providedMm: Double,
+        tableRequiredMm: Double,
+        factor: Double,
+        factorName: String,
+        basis: String,
+        site: String,
+        extraClauses: List<String> = emptyList()
+    ): ServiceabilityNote {
+        val required = tableRequiredMm * factor
+        val exempt = providedMm >= required - 1e-9
+        val sentence = String.format(
+            Locale.US,
+            "%s gives %.0f mm; this application applies its %s x%.2f, which is not a code requirement, " +
+                "so the comparison is against %.0f mm and the thickness provided is %.0f mm",
+            basis, tableRequiredMm, factorName, factor, required, providedMm
+        )
+        return ServiceabilityNote(
+            text = sentence,
+            state = if (exempt) NoteState.EXEMPT else NoteState.NOT_CALCULATED,
+            clauses = clauses(code, twoWay, exemption = exempt) + extraClauses,
+            value = providedMm,
+            limit = required,
+            unit = "mm",
+            gap = if (exempt) NoteGap.NONE else NoteGap.METHOD_NOT_IMPLEMENTED,
+            passes = exempt,
+            site = site
+        )
+    }
 
     /**
      * A prestressed member. The nonprestressed member clause (7.3.2, 8.3.2) does not govern a prestressed

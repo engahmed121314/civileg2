@@ -375,17 +375,47 @@ class SBCAdvancedSlab {
         // Deflection check — SBC 304 Table 8.3.1.1
         val minThicknessSBC = max(FLAT_PLATE_MIN_THICKNESS, getSBCMinFlatPlateThickness(lx * 1000.0, ly * 1000.0, fy))
         codeNotes.add(String.format(java.util.Locale.US, "Hot-climate deflection multiplier x%.2f applied to the calculated deflection (engineer's choice, not a code clause)", hotClimateDeflectionFactor))
+        // One row, one route. Table 8.3.1.1 deems a flat plate satisfactory on thickness alone; where that
+        // minimum is not met, 8.3.2 requires the calculated deflection against Table 24.2.2. The row used to
+        // print a calculated deflection beside a verdict that came from the thickness test, which told the
+        // reader two different things about the same slab.
+        val flatPlateCalcMm = (5.0 * totalLoad * (lx * 1000.0).pow(4)) /
+                (384.0 * 25000.0 * 1000.0 * (slabThickness / 12.0).pow(3) * 1000.0) * hotClimateDeflectionFactor
+        val flatPlateLimitMm = lx * 1000.0 / 360.0
+        val flatPlateDefl = if (slabThickness >= minThicknessSBC - 1e-9) {
+            DeflectionNote.thickness(
+                code = DesignCode.SBC,
+                twoWay = true,
+                providedMm = slabThickness,
+                requiredMm = minThicknessSBC,
+                basis = "SBC 304-CR-18 Table 8.3.1.1 flat plate minimum thickness",
+                site = "SBCAdvancedSlab.designFlatPlate"
+            )
+        } else {
+            DeflectionNote.calculated(
+                code = DesignCode.SBC,
+                twoWay = true,
+                valueMm = flatPlateCalcMm,
+                limitMm = flatPlateLimitMm,
+                sentence = String.format(java.util.Locale.US,
+                    "SBC 304-CR-18 8.3.2: calculated deflection %.1f mm against the Table 24.2.2 immediate live-load limit l/360 = %.1f mm",
+                    flatPlateCalcMm, flatPlateLimitMm),
+                site = "SBCAdvancedSlab.designFlatPlate"
+            )
+        }
         val deflectionCheck = DeflectionCheckResult(
             immediateDeflection = 0.0,
             longTermDeflection = 0.0,
-            calculatedDeflection = (5.0 * totalLoad * (lx * 1000.0).pow(4)) /
-                    (384.0 * 25000.0 * 1000.0 * (slabThickness / 12.0).pow(3) * 1000.0) * hotClimateDeflectionFactor,
-            allowableDeflection = lx * 1000.0 / 360.0,
-            isSafe = slabThickness >= minThicknessSBC,
-            message = String.format("SBC 304 Table 8.3.1.1: min h = %.0f mm", minThicknessSBC),
-            recommendation = if (slabThickness < minThicknessSBC)
-                String.format("Increase thickness to %.0f mm per SBC 304 Table 8.3.1.1", minThicknessSBC)
-            else "Thickness OK per SBC 304"
+            calculatedDeflection = if (flatPlateDefl.state == NoteState.CALCULATED) flatPlateCalcMm else 0.0,
+            allowableDeflection = flatPlateLimitMm,
+            isSafe = flatPlateDefl.satisfied,
+            message = flatPlateDefl.text,
+            recommendation = if (flatPlateDefl.satisfied)
+                "Thickness meets SBC 304-CR-18 Table 8.3.1.1"
+            else
+                String.format(java.util.Locale.US,
+                    "Increase thickness to at least %.0f mm for Table 8.3.1.1, or design the deflection per 8.3.2",
+                    minThicknessSBC)
         )
 
         // Fire resistance check — SBC 304 Section 8.2
@@ -782,20 +812,33 @@ class SBCAdvancedSlab {
             warnings.add("SBC 304 §8.12: Shear in rib exceeds Vc — shear reinforcement needed")
         }
 
-        // Deflection with hot climate factor — SBC modification
-        val minThicknessSBC = span / coefficients.thicknessDivisor * hotClimateDeflectionFactor  // hot-climate multiplier, engineer's choice
+        // Deflection: the Table 7.3.1.1 row for the declared support, then the application's hot-climate
+        // factor (DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR, an engineer's choice with no clause behind it).
+        val tableThickness = span / coefficients.thicknessDivisor
+        val hordiDefl = DeflectionNote.thicknessWithFactor(
+            code = DesignCode.SBC,
+            twoWay = false,
+            providedMm = totalThickness,
+            tableRequiredMm = tableThickness,
+            factor = hotClimateDeflectionFactor,
+            factorName = "hot-climate deflection multiplier",
+            basis = "SBC 304-CR-18 Table 7.3.1.1 for the declared support condition",
+            site = "SBCAdvancedSlab.designOneWayHordiSlab"
+        )
 
         val deflectionCheck = DeflectionCheckResult(
             immediateDeflection = 0.0,
             longTermDeflection = 0.0,
             calculatedDeflection = 0.0,  // Simplified — span/thickness check used
             allowableDeflection = spanM * 1000.0 / (if (supportType == RibSupport.CANTILEVER) 180.0 else 250.0),
-            isSafe = totalThickness >= minThicknessSBC,
-            message = "SBC min thickness (hot-climate multiplier x%.2f, engineer's choice, not a code clause): %.0f mm"
-                .format(hotClimateDeflectionFactor, minThicknessSBC),
-            recommendation = if (totalThickness < minThicknessSBC)
-                String.format("Increase total thickness to ≥ %.0f mm", minThicknessSBC)
-            else "Hordi slab thickness adequate"
+            isSafe = hordiDefl.satisfied,
+            message = hordiDefl.text,
+            recommendation = if (hordiDefl.satisfied)
+                "Hordi slab thickness adequate"
+            else
+                String.format(java.util.Locale.US,
+                    "Increase total thickness to at least %.0f mm, or design the calculated deflection",
+                    tableThickness * hotClimateDeflectionFactor)
         )
 
         val shearCheckResult = ShearCheckResult(
