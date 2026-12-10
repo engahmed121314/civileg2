@@ -2651,8 +2651,10 @@
     <string name="seismic_allowable_drift">Reference limit (unverified)</string>
     <string name="seismic_drift_passed">Drift requirement passed</string>
     <string name="seismic_drift_exceeded">Drift limit exceeded - check stiffness</string>
-    <string name="seismic_drift_unverified">Preliminary estimate only. The drift value comes from an equivalent single-degree-of-freedom approximation and the limit is an unverified reference, not a code drift check. No pass or fail is stated.</string>
-    <string name="seismic_drift_above_reference">The estimate is above this reference. A full structural analysis is needed.</string>
+    <string name="seismic_drift_check_within">Computed check: the interstorey drift is within the limit of ECP 201 8-8-3-2. This is one check only, not approval of the seismic design.</string>
+    <string name="seismic_drift_check_exceeds">Computed check: the interstorey drift exceeds the limit of ECP 201 8-8-3-2. This is one check only; the other seismic checks are not covered by it.</string>
+    <string name="seismic_drift_check_basis">The drift is drv = dr x nu on the linear displacement shape the code permits (8-7-2-3-3), compared with the limit for the non-structural elements you stated. It is not the result of a structural analysis.</string>
+    <string name="seismic_drift_check_fallback">Clause 8-8-3-2 is a fallback: it applies where the design codes of the materials set no interstorey drift limit. Confirm that this is your case; where a material code sets a limit, that limit governs.</string>
     <string name="seismic_ecp_ct">Ct (structural system, ECP 201)</string>
     <string name="seismic_ecp_non_structural">Non-structural elements (ECP 201, 8-8-3-2)</string>
     <string name="seismic_ecp_non_structural_brittle">Brittle, such as unreinforced masonry infill</string>

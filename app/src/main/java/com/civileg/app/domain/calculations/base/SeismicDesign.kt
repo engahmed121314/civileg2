@@ -124,7 +124,20 @@ data class SeismicBaseShearResult(
      * [maxStoryDrift] with no limit is "never computed". Read [driftIsSafe] only when this is true.
      */
     val driftAssessed: Boolean get() = allowableDrift > 0.0 && maxStoryDrift >= 0.0 && maxStoryDrift.isFinite()
+
+    /**
+     * What the drift card may say. [DriftCheckState.ROOF_ONLY]: no limit was applied, so only the roof estimate is
+     * shown, with no limit, ratio or verdict. [DriftCheckState.WITHIN] and [DriftCheckState.EXCEEDS]: a drift was
+     * computed and compared with the 8-8-3-2 limit for the stated elements; that is one check, never an approval.
+     */
+    val driftCheckState: DriftCheckState get() = when {
+        !driftAssessed -> DriftCheckState.ROOF_ONLY
+        driftIsSafe -> DriftCheckState.WITHIN
+        else -> DriftCheckState.EXCEEDS
+    }
 }
+
+enum class DriftCheckState { ROOF_ONLY, WITHIN, EXCEEDS }
 
 data class SpectrumValue(
     val spectralAcceleration: Double,     // g أو m/s²

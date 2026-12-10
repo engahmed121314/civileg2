@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.base.DriftCheckState
 import com.civileg.app.domain.calculations.base.SeismicZone
 import com.civileg.app.domain.calculations.base.SoilType
 import org.junit.Assert.*
@@ -400,6 +401,41 @@ class ECPStoreyDriftTest {
         assertTrue(r(12.0, 15.0, true).driftAssessed)
         assertTrue(r(30.0, 15.0, false).driftAssessed)
         assertFalse(r(Double.NaN, 15.0, true).driftAssessed)
+    }
+
+    @Test
+    fun `driftCheckState_distinguishesRoofOnlyWithinAndExceeds`() {
+        val engine = ECPSeismic(ct = 0.075, storeys = 5)
+        val raw = engine.calculateBaseShear(
+            totalWeight = 5000.0, seismicZone = SeismicZone.ZONE_3, soilType = SoilType.C,
+            importanceFactor = 1.0, responseModificationFactor = 5.0, buildingHeight = 15.0
+        )
+        val levels5 = List(5) { (it + 1) * 3.0 }
+        assertEquals("the base shear alone is a roof estimate", DriftCheckState.ROOF_ONLY, raw.driftCheckState)
+        assertEquals(
+            "levels given but the category not stated: still no limit, still roof only",
+            DriftCheckState.ROOF_ONLY, engine.assessStoreyDrift(raw, List(5) { 1000.0 }, levels5, null).driftCheckState
+        )
+        assertEquals(
+            "a stated category on a building inside 0.0050h",
+            DriftCheckState.WITHIN,
+            engine.assessStoreyDrift(
+                raw, List(5) { 1000.0 }, levels5, ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY
+            ).driftCheckState
+        )
+        val tall = com.civileg.app.domain.calculations.base.SeismicBaseShearResult(
+            baseShear = 100.0, zoneFactor = 0.15, soilFactor = 1.5, importanceFactor = 1.0,
+            responseModification = 4.25, calculationFormula = "synthetic", codeReference = "synthetic",
+            fundamentalPeriod = 0.5, roofDisplacement = 1000.0, roofElasticDisplacementMm = 20000.0,
+            designRoofDisplacementMm = 7000.0
+        )
+        assertEquals(
+            "a stated category on a drift far past the limit",
+            DriftCheckState.EXCEEDS,
+            ECPSeismic(ct = 0.075, storeys = 1).assessStoreyDrift(
+                tall, listOf(100.0), listOf(3.0), ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY
+            ).driftCheckState
+        )
     }
 
     @Test

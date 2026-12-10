@@ -1426,8 +1426,8 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
     // SBC 301 12.8.6 needs the elastic deflections of the structural model.
     // Drift is shown only when the engine produced one; no placeholder label is shown otherwise.
     // SBC 301 12.8.6 drift needs elastic deflections from a structural analysis this page does not build.
-    val hasEngineDrift = res.driftAssessed
-    if (!hasEngineDrift) {
+    val checkState = res.driftCheckState
+    if (checkState == com.civileg.app.domain.calculations.base.DriftCheckState.ROOF_ONLY) {
         Card(
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.2f))
@@ -1456,9 +1456,7 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
     }
     val drift = res.maxStoryDrift / 1000.0
     val limit = res.allowableDrift / 1000.0
-    val isSafe = res.driftIsSafe
-    val assessed = true  // the card above returns early when the engine gave no drift
-    val aboveReference = res.maxStoryDrift > res.allowableDrift
+    val assessed = true  // the card above returns early unless a limit was applied (driftAssessed)
 
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -1487,14 +1485,18 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
                     )
                     Spacer(Modifier.width(8.dp))
                     Column {
+                        // A computed comparison of drv = dr nu with the 8-8-3-2 limit for the elements the engineer
+                        // stated: within or exceeds, said as that one check and never as approval of the design.
                         AppText(
-                            stringResource(R.string.seismic_drift_unverified),
+                            stringResource(
+                                if (checkState == com.civileg.app.domain.calculations.base.DriftCheckState.WITHIN) R.string.seismic_drift_check_within
+                                else R.string.seismic_drift_check_exceeds
+                            ),
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         )
-                        if (aboveReference) {
-                            AppText(stringResource(R.string.seismic_drift_above_reference), fontSize = 12.sp)
-                        }
+                        AppText(stringResource(R.string.seismic_drift_check_basis), fontSize = 12.sp)
+                        AppText(stringResource(R.string.seismic_drift_check_fallback), fontSize = 12.sp)
                         res.driftWarnings.forEach { w ->
                             AppTextBlock(
                                 "⚠ $w",

@@ -335,7 +335,8 @@ object ECPStoreyDrift {
                 "وعلى الشكل الخطي تكون نسبة dr/h واحدة في كل الأدوار، فهذه النسبة الواحدة هي الفحص. " +
                 "وحد H/500 الذي كانت تعنيه تعليقات قديمة في هذا الملف لم يكن حداً تطبقه الصفحة، ولا يوجد في ECP 201. " +
                 "والبند 8-8-3-2 احتياطي: يُطبَّق حيث لا تضع أكواد تصميم المواد حدوداً للإزاحة النسبية بين الأدوار، فهو " +
-                "الحد الذي تفحصه الصفحة عند غياب حد المواد، لا القاعدة الحاكمة للتصميم.",
+                "الحد الذي تفحصه الصفحة عند غياب حد المواد، لا القاعدة الحاكمة للتصميم. وهو فحص واحد للإزاحة " +
+                "النسبية وليس اعتماداً للتصميم الزلزالي.",
             nu, importanceFactor, elements.displayNameAr, elements.limitRatio,
             row.storey, row.drMm, drv, row.storeyHeightM * 1000.0, limit, ratio,
             if (within) "في حدود البند" else "يتجاوز حد البند"
@@ -349,7 +350,8 @@ object ECPStoreyDrift {
                 "The H/500 that older comments in this file named was never a limit this page " +
                 "applied, and is not in ECP 201. And 8-8-3-2 is a fallback: it applies where the design codes of " +
                 "the materials do not set interstorey drift limits, so it is the limit this page checks in the " +
-                "absence of a material-code limit, not the governing rule of the design.",
+                "absence of a material-code limit, not the governing rule of the design. It is one drift check and " +
+                "not an approval of the seismic design.",
             nu, importanceFactor, elements.displayName, elements.limitRatio,
             row.storey, row.drMm, drv, row.storeyHeightM * 1000.0, limit, ratio,
             if (within) "is within the code's limit" else "exceeds the code's limit"
