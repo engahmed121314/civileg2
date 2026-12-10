@@ -137,4 +137,34 @@ class StrapFootingBarSelectionRegressionTest {
         assertTrue(bar.isSafe)
         assertTrue("no spacing warning on a fitting section: ${r.warnings}", r.warnings.none { it.contains("below the 100 mm minimum") })
     }
+
+    @Test
+    fun theStrapBeamIsSizedForTheWholeSteelItsMomentNeeds() {
+        // The strap beam's steel is computed for its whole width, so the bar selection must be sized for that total.
+        // It used to be multiplied by widthMm/1000 again: 40 per cent at 400 mm wide, 50 at 500, correct only at
+        // 1000. Both sides of that unit boundary are pinned here, so a compensating factor at the call site would
+        // pass the narrow case and fail the wide one.
+        for (width in doubleArrayOf(400.0, 500.0, 1000.0)) {
+            val input = StrapFootingDesignEngine.Inputs(
+                900.0, 1600.0, 4500.0, 400.0, 400.0, 500.0, 500.0, 200.0, 30.0, 420.0, width
+            )
+            for ((codeName, design) in designs()) {
+                val r = design(input)
+                val top = r.strapBeam.topReinforcement
+                assertEquals(
+                    "$codeName at ${width.toInt()} mm wide: the top steel must be sized for the whole required area",
+                    r.strapAsRequired, top.areaRequired, 1e-6
+                )
+                val bottom = r.strapBeam.bottomReinforcement
+                assertTrue(
+                    "$codeName at ${width.toInt()} mm wide: bottom steel ${bottom.areaRequired} is below a fifth of the top requirement",
+                    bottom.areaRequired + 1e-6 >= 0.2 * r.strapAsRequired
+                )
+                assertTrue(
+                    "$codeName at ${width.toInt()} mm wide: bottom provided ${bottom.areaProvided} < required ${bottom.areaRequired}",
+                    bottom.areaProvided + 1e-6 >= bottom.areaRequired
+                )
+            }
+        }
+    }
 }
