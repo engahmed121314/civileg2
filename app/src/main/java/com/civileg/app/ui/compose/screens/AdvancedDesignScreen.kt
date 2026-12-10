@@ -978,6 +978,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
                     ResultRow("Calculated", "%.1f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
                     ResultRow("Allowable", "%.1f mm".format(r.deflectionCheck.allowableDeflection))
                 }
+                // The live-load share carries its own limit (Eq 4-76/4-77), so it gets its own row and its own
+                // verdict instead of being folded into the total above it.
+                if (r.deflectionCheck.liveLoadAllowable > 0.0) {
+                    ResultRow("Live-load share", "%.2f mm / %.2f mm".format(r.deflectionCheck.liveLoadDeflection, r.deflectionCheck.liveLoadAllowable))
+                    ResultRow("Live-load check", yesNo(r.deflectionCheck.liveLoadOk))
+                }
                 if (r.deflectionCheck.message.isNotBlank()) ResultRow("Note", r.deflectionCheck.message)
             }
         }
