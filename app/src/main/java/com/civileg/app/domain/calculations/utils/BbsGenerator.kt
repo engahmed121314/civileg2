@@ -1015,7 +1015,9 @@ object BbsGenerator {
         // beside that figure - that it is this schedule's total - is true.
         val strapLength = distanceMm
         val bottom = result.strapBottomReinforcement
-        if (bottom.numBars > 0) {
+        // Explicit gate, not only the count check below: a strap footing the engine reports as blocked issues no strap
+        // row at all, so a schedule cannot carry a bar mark for a mat that cannot be placed. The pads are unaffected.
+        if (bottom.numBars > 0 && !result.issueBlocked) {
             entries.add(
                 BbsEntry(
                     memberMark = mark, barMark = "01",
@@ -1029,7 +1031,7 @@ object BbsGenerator {
         }
         val top = result.strapTopReinforcement
         val topLength = distanceMm
-        if (top.numBars > 0) {
+        if (top.numBars > 0 && !result.issueBlocked) {
             entries.add(
                 BbsEntry(
                     memberMark = mark, barMark = "02",

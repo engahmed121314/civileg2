@@ -40,6 +40,8 @@ import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.calculations.base.FootingDesignResult
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.core.engineering.StrapFootingDesignEngine
+import com.civileg.core.engineering.StrapFootingIssueState
+import com.civileg.core.engineering.StrapFootingIssued
 import kotlinx.parcelize.Parcelize
 import kotlinx.parcelize.RawValue
 import javax.inject.Inject
@@ -395,6 +397,12 @@ class CalculatorEngine @Inject constructor(
         val strapBottomReinforcement: ReinforcementBar,
         val reactions: Pair<Double, Double>,
         val isSafe: Boolean,
+        /** True when the strap footing may not be drawn as construction-ready, scheduled or priced. A boolean, not a
+         *  nullable reason: a missing reason must never read as permission. */
+        val issueBlocked: Boolean = false,
+        /** Why it is blocked, in the reader's language. Empty when [issueBlocked] is false. */
+        val issueReasonEn: String = "",
+        val issueReasonAr: String = "",
         val concreteVolume: Double,
         val steelWeight: Double,
         val utilizationRatio: Double,
@@ -3316,11 +3324,22 @@ class CalculatorEngine @Inject constructor(
             return n * (lenX + lenY) / 1000.0 * (d * d / 162.0)
         }
         fun strapBarsKg(n: Int, d: Double): Double = n * distance / 1000.0 * (d * d / 162.0)
+
+        // The issue state is decided once, from the engine's own result, and carried on the result. Everything that
+        // draws, schedules or prices a strap bar reads it: an unbuildable mat or an unrun spacing check must not reach
+        // a sheet, a cutting list or a price.
+        val strapIssue = StrapFootingIssued.issueState(res)
+        val strapIssueBlocked = strapIssue is StrapFootingIssueState.Blocked
+        val strapIssueReasonEn = (strapIssue as? StrapFootingIssueState.Blocked)?.reasonEn ?: ""
+        val strapIssueReasonAr = (strapIssue as? StrapFootingIssueState.Blocked)?.reasonAr ?: ""
         val r1 = res.footing1.reinforcement
         val r2 = res.footing2.reinforcement
         val steel1 = padSteelKg(r1.numberOfBars, r1.barDiameter.toInt().toDouble(), res.footing1.length, res.footing1.width)
         val steel2 = padSteelKg(r2.numberOfBars, r2.barDiameter.toInt().toDouble(), res.footing2.length, res.footing2.width)
-        val steelStrap = strapBarsKg(res.strapBeam.topReinforcement.numberOfBars, res.strapBeam.topReinforcement.barDiameter.toInt().toDouble()) +
+        // Withheld, not zeroed-and-forgotten: the bars are excluded from the priced steel and the reason travels on the
+        // result, so the sheet says why the total is short instead of printing a number nobody can build.
+        val steelStrap = if (strapIssueBlocked) 0.0 else
+            strapBarsKg(res.strapBeam.topReinforcement.numberOfBars, res.strapBeam.topReinforcement.barDiameter.toInt().toDouble()) +
             strapBarsKg(res.strapBeam.bottomReinforcement.numberOfBars, res.strapBeam.bottomReinforcement.barDiameter.toInt().toDouble())
         val totalSteelW = steel1 + steel2 + steelStrap
 
@@ -3432,18 +3451,24 @@ class CalculatorEngine @Inject constructor(
             ),
             strapBeamWidth = res.strapBeam.width,
             strapBeamDepth = res.strapBeam.depth,
+            // Zero bars when the mat may not be issued: every consumer below this point - the drawing, the PDF capture,
+            // the DXF sheet, the bar schedule and the project BBS - reads these counts, so the concrete outline survives
+            // and no bar geometry or quantity does. The reason is carried on the result for the sheet to print.
             strapTopReinforcement = ReinforcementBar(
-                numBars = res.strapBeam.topReinforcement.numberOfBars,
-                diameter = res.strapBeam.topReinforcement.barDiameter.toInt(),
-                spacing = res.strapBeam.topReinforcement.spacing
+                numBars = if (strapIssueBlocked) 0 else res.strapBeam.topReinforcement.numberOfBars,
+                diameter = if (strapIssueBlocked) 0 else res.strapBeam.topReinforcement.barDiameter.toInt(),
+                spacing = if (strapIssueBlocked) 0.0 else res.strapBeam.topReinforcement.spacing
             ),
             strapBottomReinforcement = ReinforcementBar(
-                numBars = res.strapBeam.bottomReinforcement.numberOfBars,
-                diameter = res.strapBeam.bottomReinforcement.barDiameter.toInt(),
-                spacing = res.strapBeam.bottomReinforcement.spacing
+                numBars = if (strapIssueBlocked) 0 else res.strapBeam.bottomReinforcement.numberOfBars,
+                diameter = if (strapIssueBlocked) 0 else res.strapBeam.bottomReinforcement.barDiameter.toInt(),
+                spacing = if (strapIssueBlocked) 0.0 else res.strapBeam.bottomReinforcement.spacing
             ),
             reactions = res.reactions,
             isSafe = isSafe,
+            issueBlocked = strapIssueBlocked,
+            issueReasonEn = strapIssueReasonEn,
+            issueReasonAr = strapIssueReasonAr,
             warnings = res.warnings,
             warningsEn = res.warningsEn,
             concreteVolume = totalConcreteVol,

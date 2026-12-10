@@ -118,6 +118,8 @@ class StrapFootingViewModel @Inject constructor(
     /** Standalone DXF sheet for the current strap footing design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val r = _result.value ?: return null
+        // A blocked design does not leave the app as a DXF sheet: a sheet with bars on it looks construction-ready.
+        if (r.issueBlocked) return null
         if (r.coverMm <= 0.0 || r.distanceMm <= 0.0 || r.stirrupDiaMm <= 0.0 || r.stirrupSpacingMm <= 0.0) return null
         fun pad(f: com.civileg.app.domain.calculations.utils.CalculatorEngine.FootingResult) =
             com.civileg.app.utils.ElementDxfDrawings.StrapPad(f.length, f.width, f.thickness, f.barsX, f.barDiameter.toDouble(), f.reinforcementBottom.spacing)
