@@ -25,11 +25,11 @@ class StrapFootingBarSelectionRegressionTest {
 
     private val cases = listOf(
         // the per-code hand case: P1 500, P2 300, c-c 4.0 m, columns 300x500, SBC 150
-        StrapFootingDesignEngine.Inputs(500.0, 300.0, 4000.0, 300.0, 500.0, 300.0, 500.0, 150.0, 25.0, 360.0, 400.0),
+        StrapFootingDesignEngine.Inputs(500.0, 300.0, 4000.0, 300.0, 500.0, 300.0, 500.0, 150.0, 25.0, 360.0, 400.0, cover = 75.0),
         // heavy edge load: footing 1 grows wide, so its whole-width steel cannot fit at 100 mm
-        StrapFootingDesignEngine.Inputs(1200.0, 400.0, 5000.0, 300.0, 500.0, 300.0, 500.0, 150.0, 25.0, 360.0, 400.0),
+        StrapFootingDesignEngine.Inputs(1200.0, 400.0, 5000.0, 300.0, 500.0, 300.0, 500.0, 150.0, 25.0, 360.0, 400.0, cover = 75.0),
         // light load: everything is minimum-steel governed and must stay unaffected
-        StrapFootingDesignEngine.Inputs(300.0, 200.0, 3000.0, 300.0, 400.0, 300.0, 400.0, 200.0, 30.0, 400.0, 400.0)
+        StrapFootingDesignEngine.Inputs(300.0, 200.0, 3000.0, 300.0, 400.0, 300.0, 400.0, 200.0, 30.0, 400.0, 400.0, cover = 75.0)
     )
 
     private fun designs() = listOf(

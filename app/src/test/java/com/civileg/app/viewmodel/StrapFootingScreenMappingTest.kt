@@ -47,6 +47,7 @@ class StrapFootingScreenMappingTest {
                 300.0, 600.0, 350.0, 700.0,
                 150.0, 25.0, 360.0,
                 DesignCode.SBC, 18, 450.0
+                cover = 75.0
             )
         }
     }

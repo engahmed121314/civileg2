@@ -18,7 +18,7 @@ import org.junit.Test
  */
 class SBCStrapFootingHandCheckTest {
     private fun run() = SBCStrapFooting().design(
-        StrapFootingDesignEngine.Inputs(800.0, 1200.0, 5000.0, 400.0, 400.0, 400.0, 400.0, 200.0, 30.0, 420.0)
+        StrapFootingDesignEngine.Inputs(800.0, 1200.0, 5000.0, 400.0, 400.0, 400.0, 400.0, 200.0, 30.0, 420.0, cover = 75.0)
     )
 
     @Test fun reactionsAndPlan() {

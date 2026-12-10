@@ -40,6 +40,7 @@ class EngineeringDetailExpansionTest {
         column2Width = 300.0, column2Depth = 500.0,
         soilBearingCapacity = 150.0, fcu = 25.0, fy = 360.0,
         strapBeamWidth = 400.0
+        cover = 75.0
     )
 
     @Test
@@ -286,6 +287,7 @@ class EngineeringDetailExpansionTest {
             col1Load = 1500.0, col2Load = 2000.0, distance = 5000.0,
             col1W = 300.0, col1D = 600.0, col2W = 300.0, col2D = 700.0,
             soil = 150.0, fcu = 25.0, fy = 360.0, code = DesignCode.ECP, preferredDiameter = 18
+            cover = 75.0
         )
         assertTrue(r.safetyChecks.any { it.name == "Flexure Steel - Footing 1" })
         assertTrue(r.safetyChecks.any { it.name == "Flexure Steel - Footing 2" })
@@ -299,6 +301,7 @@ class EngineeringDetailExpansionTest {
             col1Load = 1500.0, col2Load = 2000.0, distance = 5000.0,
             col1W = 300.0, col1D = 600.0, col2W = 300.0, col2D = 700.0,
             soil = 150.0, fcu = 25.0, fy = 360.0, code = DesignCode.ECP, preferredDiameter = 18
+            cover = 75.0
         )
         val bbs = com.civileg.app.domain.calculations.utils.BbsGenerator.generateStrapFootingBbs("SF", r, 5000.0)
         assertEquals(bbs.sumOf { it.totalWeightKg }, r.steelWeight, 1e-6)
@@ -535,6 +538,7 @@ class EngineeringDetailExpansionTest {
             col1W = 300.0, col1D = 500.0, col2W = 300.0, col2D = 500.0,
             soil = 150.0, fcu = 25.0, fy = 360.0, code = DesignCode.ECP,
             preferredDiameter = 16, strapWidth = 400.0
+            cover = 75.0
         )
         assertTrue("strap steps must be forwarded to the facade result", r.calculationSteps.isNotEmpty())
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })

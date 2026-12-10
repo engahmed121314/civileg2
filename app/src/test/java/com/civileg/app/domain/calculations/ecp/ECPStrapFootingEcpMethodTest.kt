@@ -14,6 +14,7 @@ class ECPStrapFootingEcpMethodTest {
         column1Load = 500.0, column2Load = 300.0, distanceBetweenColumns = 4000.0,
         column1Width = 300.0, column1Depth = 500.0, column2Width = 300.0, column2Depth = 500.0,
         soilBearingCapacity = 150.0, fcu = 25.0, fy = 360.0, strapBeamWidth = 400.0
+        cover = 75.0
     )
 
     @Test
