@@ -49,7 +49,7 @@ class BeamGradeRefusalUiTest {
         reveal(hasText(ar(R.string.home_beam)))
         rule.onNodeWithText(ar(R.string.home_beam)).performClick()
         rule.waitUntil(20000) {
-            runCatching { rule.onAllNodesWithText(ar(R.string.beam_section_support)).fetchSemanticsNodes().isNotEmpty() }
+            runCatching { rule.onAllNodesWithText(ar(R.string.beam_section_inputs)).fetchSemanticsNodes().isNotEmpty() }
                 .getOrDefault(false)
         }
         rule.waitForIdle()
