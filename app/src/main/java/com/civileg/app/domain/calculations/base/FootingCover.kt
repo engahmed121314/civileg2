@@ -87,12 +87,31 @@ object FootingCoverRule {
      * cannot quote a number the derivation does not use.
      */
     fun sbcTableSummary(): String {
-        fun mm(v: Double): String = if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()
-        return "$SBC_COVER_TABLE: cast against and permanently in contact with ground ${mm(CAST_AGAINST_GROUND_MM)}mm; " +
-            "exposed to weather or in contact with ground ${mm(EXPOSED_LARGE_BAR_MM)}mm (Dia 18 through Dia 50) and " +
-            "${mm(EXPOSED_SMALL_BAR_MM)}mm (Dia 16 bar and smaller); not exposed to weather or in contact with ground " +
-            "${mm(NOT_EXPOSED_BEAM_MM)}mm (beams)"
+        return "$SBC_COVER_TABLE: cast against and permanently in contact with ground ${mmText(CAST_AGAINST_GROUND_MM)}mm; " +
+            "exposed to weather or in contact with ground ${mmText(EXPOSED_LARGE_BAR_MM)}mm (Dia 18 through Dia 50) and " +
+            "${mmText(EXPOSED_SMALL_BAR_MM)}mm (Dia 16 bar and smaller); not exposed to weather or in contact with ground " +
+            "${mmText(NOT_EXPOSED_BEAM_MM)}mm (beams)"
     }
+
+    /** Millimetres as the sheets print them: no trailing ".0". */
+    private fun mmText(v: Double): String = if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()
+
+    /**
+     * The cover line an SBC footing result prints. The footing engines read one constant, so the row the table would
+     * give that constant is named as the row the design assumes, never as a row the page asked for: a reader has to be
+     * able to tell which of the two they are looking at.
+     */
+    fun sbcAssumedCoverNote(coverMm: Double): String =
+        "Cover: ${mmText(coverMm)}mm clear, $SBC_COVER_TABLE cast against and permanently in contact with ground " +
+            "(all reinforcement). The design takes that row as its case; the page does not ask which row applies."
+
+    /**
+     * The cover line an ACI footing result prints. The app carries this number and the ACI cover table has not been
+     * read here, so no clause number is printed: a clause number would be the app claiming a source it does not hold.
+     */
+    fun appCarriedCoverNote(coverMm: Double): String =
+        "Cover: ${mmText(coverMm)}mm clear, the value this app carries for a footing cast against ground. It is an " +
+            "app value, not a figure quoted from ACI 318."
 
     /** True when the code states a cover for this element, so the page must ask which row applies. */
     fun requiresRow(code: DesignCode): Boolean = code == DesignCode.SBC
