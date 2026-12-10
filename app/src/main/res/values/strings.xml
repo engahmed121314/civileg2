@@ -1249,8 +1249,8 @@
     <string name="mbbs_skip_unreadable">its saved result could not be read, so it contributes no bars</string>
     <string name="mbbs_skip_not_scheduled">this type is not scheduled on this page</string>
     <string name="mbbs_skip_no_rows">its schedule produced no rows</string>
-    <string name="beam_bbs_unavailable_title">Bar bending schedule not issued</string>
-    <string name="beam_bbs_unavailable_body">Cutting lengths depend on hook, anchorage, lap and bend rules of the selected code edition. Those rules are not verified yet, so no cutting lengths or bar weights are shown, and the drawing and PDF omit the schedule. Bar counts, diameters and stirrup spacing above are unaffected.</string>
+    <string name="beam_bbs_allowances_title">How this schedule is cut</string>
+    <string name="beam_bbs_allowances_body">Cut length is the span less cover at each end; no end hook, no anchorage extension and no curtailment is added, so a bar is scheduled as the drawing draws it. A bar longer than the 12 m stock is split with one lap splice of 1.3 x lb (ECP 203-2025 4-2-5-4-1) under ECP; under ACI 318 and SBC 304 no splice is added and the bar is scheduled in one piece. The 12 m stock length is the project\'s own commercial length, not a code value.</string>
     <string name="column_bbs_lap_not_issued_title">Column bars: no lap splice issued</string>
     <string name="column_bbs_lap_not_issued_body">A lap length is a function of the concrete and steel strengths, and a saved column design does not record the strengths it was designed with. The main bars in this schedule are one story height each, so the steel is short of one lap per bar. The bar count, diameters and ties are unaffected.</string>
     <string name="beam_section_unsafe">Section is Unsafe</string>

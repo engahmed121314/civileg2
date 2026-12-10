@@ -55,10 +55,6 @@ class MasterBbsViewModel @Inject constructor(
     private val _columnsWithoutLap = MutableLiveData(0)
     val columnsWithoutLap: LiveData<Int> = _columnsWithoutLap
 
-    /** Saved designs of any kind in the project. */
-    private val _designCount = MutableLiveData(0)
-    val designCount: LiveData<Int> = _designCount
-
     private val _isLoading = MutableLiveData(false)
     val isLoading: LiveData<Boolean> = _isLoading
 
@@ -82,12 +78,14 @@ class MasterBbsViewModel @Inject constructor(
                 val plan = MasterBbsPlan.plan(designs.map { it.name to it.type.name }) { index ->
                     val design = designs[index]
                     when (design.type) {
-                        DesignType.BEAM -> MasterBbsPlan.Outcome.Rows(
-                            BbsGenerator.generateBeamBbs(
-                                design.name,
-                                gson.fromJson(design.results, CalculatorEngine.BeamResult::class.java)
+                        DesignType.BEAM -> {
+                            val res = gson.fromJson(design.results, CalculatorEngine.BeamResult::class.java)
+                            // The strengths the beam was designed with reach the 12 m stock split and nothing else.
+                            val (fcu, fy) = savedStrengths(design.inputData)
+                            MasterBbsPlan.Outcome.Rows(
+                                BbsGenerator.generateBeamBbs(design.name, res, fcuMpa = fcu, fyMpa = fy)
                             )
-                        )
+                        }
                         DesignType.COLUMN -> {
                             val res = gson.fromJson(design.results, CalculatorEngine.ColumnResult::class.java)
                             // The strengths the column was designed with, so its lap is the app's lap length and
@@ -110,7 +108,6 @@ class MasterBbsViewModel @Inject constructor(
 
                 withContext(Dispatchers.Main) {
                     _bbsEntries.value = plan.combined
-                    _designCount.value = plan.designCount
                     _beamsWithoutSchedule.value = plan.beamsWithoutRows
                     _skipped.value = plan.otherSkipped
                     _emptyState.value = MasterBbsPlan.emptyState(plan)

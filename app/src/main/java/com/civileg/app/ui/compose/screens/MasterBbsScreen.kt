@@ -93,8 +93,8 @@ fun MasterBbsScreen(
                     item {
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f))) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                AppText(stringResource(R.string.beam_bbs_unavailable_title), fontWeight = FontWeight.Bold)
-                                AppText(stringResource(R.string.beam_bbs_unavailable_body), style = MaterialTheme.typography.bodySmall)
+                                AppText(stringResource(R.string.beam_bbs_allowances_title), fontWeight = FontWeight.Bold)
+                                AppText(stringResource(R.string.beam_bbs_allowances_body), style = MaterialTheme.typography.bodySmall)
                                 // Named, because "a beam has no schedule" and "which beam" are the two questions the
                                 // reader has, and the old count answered neither.
                                 for (name in beamsWithoutSchedule) {

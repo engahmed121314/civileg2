@@ -40,6 +40,7 @@ class BbsGeneratorTest {
     private fun validBeamResult(): BeamResult = BeamResult(
         width = 300.0,
         depth = 600.0,
+        span = 5.0,
         mu = 200.0,
         vu = 150.0,
         reinforcementBottom = ReinforcementBar(
@@ -116,10 +117,13 @@ class BbsGeneratorTest {
     // ─── generateBeamBbs ─────────────────────────────────────────────────
 
     @Test
-    fun `generateBeamBbs issues no schedule because cutting lengths have no verified basis`() {
+    fun `generateBeamBbs issues the takeoff lines`() {
         val entries = BbsGenerator.generateBeamBbs("B1", validBeamResult())
-        assertTrue("No beam schedule may be issued without a verified hook/anchorage/lap basis", entries.isEmpty())
-        assertTrue(BbsGenerator.BEAM_BBS_UNAVAILABLE_REASON.contains("no verified code basis"))
+        assertTrue("A designed beam carries a schedule", entries.isNotEmpty())
+        assertEquals(entries.sumOf { it.totalWeightKg },
+            BbsGenerator.beamTakeoff(validBeamResult()).totalKg, 1e-9)
+        // What the schedule does not cover is said in words beside it, with the clause and the stock length named.
+        assertTrue(BbsGenerator.BEAM_BBS_ALLOWANCES.contains("ECP 203-2025 4-2-5-4-1"))
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -140,7 +144,7 @@ class BbsGeneratorTest {
     }
 
     @Test
-    fun `generateBeamBbs still rejects invalid input before returning empty`() {
+    fun `generateBeamBbs rejects invalid input before any row is built`() {
         val bad = validBeamResult().copy(width = 0.0)
         try {
             BbsGenerator.generateBeamBbs("B1", bad)
@@ -291,7 +295,7 @@ class BbsGeneratorTest {
     @Test
     fun `combineProjectBbs should combine multiple element lists`() {
         val beamEntries = BbsGenerator.generateBeamBbs("B1", validBeamResult())
-        assertTrue("Beam BBS is not issued", beamEntries.isEmpty())
+        assertTrue("The beam contributes its own rows", beamEntries.isNotEmpty())
         val colEntries = BbsGenerator.generateColumnBbs("C1", validColumnResult())
         val combined = BbsGenerator.combineProjectBbs(listOf(beamEntries, colEntries))
         assertTrue("Combined list should have the column entries", combined.isNotEmpty())

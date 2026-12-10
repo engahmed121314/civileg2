@@ -259,9 +259,8 @@ class BeamViewModel @Inject constructor(
             return
         }
         val res = _result.value
-        val spanMm = ((if (res != null && res.span > 0) res.span else lastSpan) * 1000.0)
         val bbs = if (res != null) {
-            runCatching { com.civileg.app.domain.calculations.utils.BbsGenerator.generateBeamBbs("B1", res, spanMm) }.getOrDefault(emptyList())
+            runCatching { com.civileg.app.domain.calculations.utils.BbsGenerator.generateBeamBbs("B1", res, lastFcu, lastFy) }.getOrDefault(emptyList())
         } else {
             emptyList()
         }
@@ -355,7 +354,7 @@ class BeamViewModel @Inject constructor(
                     "Utilization" to "${(res.utilizationRatio * 100).toInt()}%",
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
                     "Steel Weight (${com.civileg.app.domain.calculations.base.BeamSteelBasis.NOTE})" to "${String.format("%.1f", res.steelWeight)} kg",
-                    "Bar Bending Schedule" to com.civileg.app.domain.calculations.utils.BbsGenerator.BEAM_BBS_UNAVAILABLE_REASON
+                    "Bar Bending Schedule" to com.civileg.app.domain.calculations.utils.BbsGenerator.BEAM_BBS_ALLOWANCES
                 )
                 res.shearCodeReview?.unresolved?.forEachIndexed { i, u -> resultsMap["Unresolved code item ${i + 1}"] = u }
                 res.bentUp?.let { bu ->
@@ -418,7 +417,7 @@ class BeamViewModel @Inject constructor(
                     assessmentPending = !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
-                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateBeamBbs("B1", res, res.span * 1000.0)
+                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateBeamBbs("B1", res, lastFcu, lastFy)
                     }.getOrDefault(emptyList()),
                     boqRows = BoqEstimator.beamRows(res, "B1"),
                     drawingBitmap = drawingBitmap,
