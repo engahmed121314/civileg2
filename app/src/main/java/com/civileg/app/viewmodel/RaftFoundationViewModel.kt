@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.domain.calculations.fsT
 import com.civileg.app.domain.calculations.utils.RaftFoundationEngine
+import com.civileg.app.domain.calculations.utils.RaftTakeoff
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.entities.ReinforcementResult
@@ -98,7 +99,10 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                         } + " to complete the ECP 203-2025 6-7-5-2 rigidity check (the rigid method applies when either condition is met)."
                         RaftFoundationEngine.RigidStatus.NOT_REQUIRED -> ""
                     }
-            ) + res.notes
+            ) + res.notes,
+            // The sheet draws its joints and prints its STOCK line from the same call the bar schedule prices, so a sheet can
+            // never show a splice the schedule does not cut.
+            cutOf = { len, dia -> RaftTakeoff.barCut(len, dia, inp) }
         )
     }
 
