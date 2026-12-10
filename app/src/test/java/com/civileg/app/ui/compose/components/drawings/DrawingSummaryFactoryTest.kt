@@ -61,6 +61,24 @@ class DrawingSummaryFactoryTest {
     }
 
     @Test
+    fun `slab summary reads verdictComplete, not a phrase in the notes`() {
+        // The exact case the removed scan got wrong: a complete verdict whose notes happen to carry the
+        // phrase the app is deleting. Acceptance follows the flag.
+        val result = CalculatorEngine.SlabResult(
+            isSafe = true,
+            verdictComplete = true,
+            codeNotes = listOf("punching NOT ASSESSED at the outer section")
+        )
+        assertTrue(slabDrawingSummary(result).codeAcceptanceComplete)
+    }
+
+    @Test
+    fun `slab summary is incomplete when the verdict is not complete, with clean notes`() {
+        val result = CalculatorEngine.SlabResult(isSafe = true, verdictComplete = false, codeNotes = emptyList())
+        assertFalse(slabDrawingSummary(result).codeAcceptanceComplete)
+    }
+
+    @Test
     fun `column summary exposes axial load ratio`() {
         val result = CalculatorEngine.ColumnResult(
             isSafe = true,

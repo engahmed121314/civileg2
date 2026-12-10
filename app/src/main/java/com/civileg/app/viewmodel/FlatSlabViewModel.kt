@@ -313,7 +313,7 @@ class FlatSlabViewModel @Inject constructor(
                     // notAssessedReason is set when a check could not be formed, and deflectionAssessed when
                     // the deflection was not computed. The codeNotes scan for "NOT ASSESSED" that used to be
                     // the third term was a phrase standing in for those two flags.
-                    assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed,
+                    assessmentPending = flatSlabAssessmentPending(res),
                     calculationSteps = res.calculationSteps,
                     bbsEntries = bbsEntries,
                     boqRows = boqRowsWithCost(res, input),
@@ -378,3 +378,12 @@ class FlatSlabViewModel @Inject constructor(
         }
     }
 }
+
+/**
+ * An open assessment reads PRELIMINARY, never SAFE. The result's own flags decide: notAssessedReason is
+ * set when a check could not be formed, and deflectionAssessed is false when the deflection was not
+ * computed. Text in codeNotes does not move this - a phrase is not a signal - which is why this is a
+ * function a test can call rather than a condition buried in the export block.
+ */
+internal fun flatSlabAssessmentPending(res: com.civileg.app.domain.FlatSlabResult): Boolean =
+    res.notAssessedReason != null || !res.deflectionAssessed
