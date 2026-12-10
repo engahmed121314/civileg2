@@ -2790,11 +2790,10 @@
     <string name="lbl_strap_width">Strap Beam Width (mm)</string>
     <string name="lbl_main_bar_dia">Main Bar Diameter (mm)</string>
     <string name="lbl_cover_mm">Cover (mm)</string>
-    <string name="lbl_exposure_class">Exposure class</string>
-    <string name="exp_corrosive">Corrosive</string>
-    <string name="exp_normal">Normal</string>
-    <string name="exp_not_set">Not set</string>
-    <string name="exp_required_hint">The cover comes from the code table by exposure class: choose the class first</string>
+    <string name="lbl_exposure_class">Exposure condition</string>
+    <string name="exp_required_hint">Choose the exposure condition the table gives for this member</string>
+    <string name="lbl_corrosive_env">Corrosive environment (exposure class C2 to C5)</string>
+    <string name="cover_not_stated_hint">The table states no cover for this member in this row: enter the number</string>
     <string name="strap_steps_title">Strap Footing Calculation Steps</string>
     <string name="strap_bbs_title">Strap Footing Bar Bending Schedule</string>
     <string name="strap_boq_title">Strap Footing Bill of Quantities</string>

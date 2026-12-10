@@ -10,19 +10,31 @@ enum class FootingElement {
     ISOLATED_PAD,
     /** A combined footing pad, cast against ground. */
     COMBINED_PAD,
-    /** The strap beam tying two pads: a cast-in-place beam, not a member cast against ground. */
+    /** The strap beam tying two pads. It is a beam in the table's own third row, and a member cast against ground in
+     *  the first row when it is cast on the ground, so which row applies is asked rather than assumed. */
     STRAP_BEAM
 }
 
-/** How the member's exposure is stated on the page. */
-enum class FootingExposure { CORROSIVE, NORMAL }
+/**
+ * The exposure rows of SBC 304-CR-18 Table 20.6.1.3.1, in the table's own words.
+ *
+ * The app used to carry a "corrosive / normal" axis of its own here. The table has no such classes: it has these
+ * three conditions, and the corrosive-environment clause (20.6.1.4.1) gives no number at all. So the control on the
+ * page is the table's own row, and a corrosive site is a warning that asks for a number rather than a class that
+ * produces one.
+ */
+enum class FootingCoverRow(val printed: String) {
+    CAST_AGAINST_GROUND("cast against and permanently in contact with ground"),
+    EXPOSED("exposed to weather or in contact with ground"),
+    NOT_EXPOSED("not exposed to weather or in contact with ground")
+}
 
 /**
  * A clear cover and where it came from.
  *
- * [basis] is printed beside the number, so a reader can see which table produced it. [codeTable] is null when no
- * code value was located for this element, which means the number in [coverMm] is a design input the user supplied,
- * never a value the app chose.
+ * [basis] is printed beside the number, so a reader can see which row produced it. [codeTable] is null when no code
+ * value was located for this element, which means [coverMm] is a design input the user supplied, never a value the
+ * app chose.
  */
 data class FootingCover(
     val coverMm: Double,
@@ -33,70 +45,91 @@ data class FootingCover(
 }
 
 /**
- * The one place a footing cover comes from. Every footing page asks this rule rather than carrying its own number:
- * a cover repeated per page is how the strap page ended up with four copies of 75 mm, one of them a literal on the
- * PDF capture path.
+ * The one place a footing cover comes from, read from SBC 304-CR-18 Table 20.6.1.3.1 ("Specified concrete cover for
+ * cast-in-place nonprestressed concrete members"). Every footing page asks this rule rather than carrying its own
+ * number: a cover repeated per page is how the strap page ended up with four copies of 75 mm, one of them a literal
+ * on the PDF capture path.
  *
- * What is here today is what the app has read:
- *  - SBC 304-CR-18 Table 20.6.1.3.1, cast against ground: 75 mm for the corrosive class, 50 mm for the normal class.
- *  - ECP 203 gives durability minima by exposure class in Tables 2-21..2-23, and no cast-against-earth value was
- *    located for a footing, so no ECP derivation is offered. ECP 203's slab crack-control table (4-13) is for walls
- *    and solid slabs and is not applied to a footing pad here.
- *  - ACI: no table for this is carried in the app.
+ * The table's rows, as printed:
+ *  - cast against and permanently in contact with ground: all members, all reinforcement, 75 mm.
+ *  - exposed to weather or in contact with ground: all members, Dia 18 through Dia 50 bars 50 mm, Dia 16 bar and
+ *    smaller 40 mm.
+ *  - not exposed to weather or in contact with ground: slabs, joists and walls 40 mm for Dia 40 and Dia 50 bars and
+ *    20 mm for Dia 36 bar and smaller; beams, columns, pedestals and tension ties 40 mm.
  *
- * Where a code returns null, the page asks for a cover and the sheet prints that the code cover is not verified.
- * Null is not "no cover needed" and it is never filled in with a remembered number.
+ * The cover therefore depends on the bar diameter, which is why the diameter is part of this signature.
+ *
+ * ECP 203's durability minima were not read in this lane, and the app's own note records that no cast-against-earth
+ * value was located for a footing, so ECP and ACI return null: the page asks for a cover. Null is not "no cover
+ * needed" and it is never filled in with a remembered number.
  */
 object FootingCoverRule {
 
-    /** The table this rule reads for cast-against-ground members. */
+    /** The table this rule reads. */
     const val SBC_COVER_TABLE = "SBC 304-CR-18 Table 20.6.1.3.1"
 
-    private const val SBC_CORROSIVE_MM = 75.0
-    private const val SBC_NORMAL_MM = 50.0
+    /**
+     * 20.6.1.4.1 requires the cover to be increased in a corrosive environment and gives no number: "the specified
+     * concrete cover shall be increased as deemed necessary". A value here would be the app's, so the rule carries
+     * the sentence and the page asks for the number.
+     */
+    const val CORROSIVE_ENVIRONMENT_NOTE =
+        "SBC 304-CR-18 20.6.1.4.1: in corrosive environments the cover shall be increased as deemed necessary - " +
+            "the code gives no number, so the design sets it"
 
-    /** True when the code states a cover for this element, so the page must ask for the exposure class. */
-    fun requiresExposure(code: DesignCode, element: FootingElement): Boolean =
-        when (code) {
-            DesignCode.SBC -> sbcAppliesTo(element)
-            DesignCode.ECP, DesignCode.ACI -> false
-        }
-
-    /** The SBC cover for an exposure class, mm. Exposed so a note and a derivation cannot drift apart. */
-    fun sbcCover(exposure: FootingExposure): Double = when (exposure) {
-        FootingExposure.CORROSIVE -> SBC_CORROSIVE_MM
-        FootingExposure.NORMAL -> SBC_NORMAL_MM
-    }
+    private const val CAST_AGAINST_GROUND_MM = 75.0
+    private const val EXPOSED_LARGE_BAR_MM = 50.0   // Dia 18 through Dia 50
+    private const val EXPOSED_SMALL_BAR_MM = 40.0   // Dia 16 bar, MW200 or MD200 wire, and smaller
+    private const val NOT_EXPOSED_BEAM_MM = 40.0    // beams, columns, pedestals, tension ties
 
     /**
-     * The cover the code gives this element at this exposure, or null when the code value was not located.
-     * A null [exposure] gives null: an unstated exposure is not the normal class.
+     * The table's numbers as one sentence for a code note, built from the constants the derivation reads, so a note
+     * cannot quote a number the derivation does not use.
      */
-    fun forElement(code: DesignCode, element: FootingElement, exposure: FootingExposure?): FootingCover? {
-        if (exposure == null) return null
-        return when (code) {
-            DesignCode.SBC -> {
-                if (!sbcAppliesTo(element)) null
-                else FootingCover(
-                    coverMm = sbcCover(exposure),
-                    basis = "$SBC_COVER_TABLE: cast against ground, " +
-                        when (exposure) {
-                            FootingExposure.CORROSIVE -> "corrosive class"
-                            FootingExposure.NORMAL -> "normal class"
-                        },
-                    codeTable = SBC_COVER_TABLE
-                )
+    fun sbcTableSummary(): String {
+        fun mm(v: Double): String = if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()
+        return "$SBC_COVER_TABLE: cast against and permanently in contact with ground ${mm(CAST_AGAINST_GROUND_MM)}mm; " +
+            "exposed to weather or in contact with ground ${mm(EXPOSED_LARGE_BAR_MM)}mm (Dia 18 through Dia 50) and " +
+            "${mm(EXPOSED_SMALL_BAR_MM)}mm (Dia 16 bar and smaller); not exposed to weather or in contact with ground " +
+            "${mm(NOT_EXPOSED_BEAM_MM)}mm (beams)"
+    }
+
+    /** True when the code states a cover for this element, so the page must ask which row applies. */
+    fun requiresRow(code: DesignCode): Boolean = code == DesignCode.SBC
+
+    /**
+     * The cover the table gives this element in this row, or null when the table states none for that combination.
+     * A null row gives null: an unstated condition is not the cast-against-ground row.
+     */
+    fun forElement(
+        code: DesignCode,
+        element: FootingElement,
+        row: FootingCoverRow?,
+        barDiameterMm: Int
+    ): FootingCover? {
+        if (code != DesignCode.SBC || row == null) return null
+        val basis = "$SBC_COVER_TABLE: ${row.printed}"
+        return when (row) {
+            FootingCoverRow.CAST_AGAINST_GROUND ->
+                FootingCover(CAST_AGAINST_GROUND_MM, "$basis, all reinforcement", SBC_COVER_TABLE)
+
+            FootingCoverRow.EXPOSED -> when {
+                barDiameterMm in 18..50 ->
+                    FootingCover(EXPOSED_LARGE_BAR_MM, "$basis, Dia 18 through Dia 50 bars", SBC_COVER_TABLE)
+                barDiameterMm in 1..16 ->
+                    FootingCover(EXPOSED_SMALL_BAR_MM, "$basis, Dia 16 bar and smaller", SBC_COVER_TABLE)
+                // 17 mm and anything above 50 is not a size the row states, and a size the row does not state gets
+                // no number from this rule.
+                else -> null
             }
-            DesignCode.ECP, DesignCode.ACI -> null
-        }
-    }
 
-    /**
-     * SBC 304-CR-18 Table 20.6.1.3.1 states the cast-against-ground cover for a foundation member. The strap beam is
-     * a cast-in-place beam rather than a member cast against ground, so this table is not read for it here.
-     */
-    private fun sbcAppliesTo(element: FootingElement): Boolean = when (element) {
-        FootingElement.STRAP_PAD, FootingElement.ISOLATED_PAD, FootingElement.COMBINED_PAD -> true
-        FootingElement.STRAP_BEAM -> false
+            FootingCoverRow.NOT_EXPOSED -> when (element) {
+                FootingElement.STRAP_BEAM ->
+                    FootingCover(NOT_EXPOSED_BEAM_MM, "$basis, beams", SBC_COVER_TABLE)
+                // The row names slabs, joists, walls, beams, columns, pedestals and tension ties. A footing pad is
+                // none of those, so the table states no value for it here and the page asks for one.
+                else -> null
+            }
+        }
     }
 }

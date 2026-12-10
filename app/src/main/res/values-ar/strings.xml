@@ -2791,11 +2791,10 @@
     <string name="lbl_strap_width">عرض كمرة الشد (مم)</string>
     <string name="lbl_main_bar_dia">قطر السيخ الرئيسي (مم)</string>
     <string name="lbl_cover_mm">الغطاء الخرساني (مم)</string>
-    <string name="lbl_exposure_class">فئة التعرض</string>
-    <string name="exp_corrosive">مالحة</string>
-    <string name="exp_normal">عادية</string>
-    <string name="exp_not_set">غير محددة</string>
-    <string name="exp_required_hint">الغطاء يأتي من جدول الكود حسب فئة التعرض، فاختر الفئة أولاً</string>
+    <string name="lbl_exposure_class">حالة التعرض</string>
+    <string name="exp_required_hint">اختر حالة التعرض التي يذكرها الجدول لهذا العنصر</string>
+    <string name="lbl_corrosive_env">بيئة عدوانية (فئة التعرض C2 إلى C5)</string>
+    <string name="cover_not_stated_hint">الجدول لا يذكر غطاءً لهذا العنصر في هذا الصف: أدخل الرقم</string>
     <string name="strap_steps_title">خطوات حساب القاعدة الشداد</string>
     <string name="strap_bbs_title">جدول ثني حديد القاعدة الشداد</string>
     <string name="strap_boq_title">حصر كميات القاعدة الشداد</string>
