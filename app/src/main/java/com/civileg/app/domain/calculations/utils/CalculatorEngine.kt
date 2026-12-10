@@ -2627,7 +2627,12 @@ class CalculatorEngine @Inject constructor(
                     fcu = fcu,
                     fy = fy,
                     liveLoad = liveLoad,
-                    deadLoad = deadLoadUsed,
+                    // The waffle engine adds the panel's own weight itself (25 x (topping + rib)). deadLoadUsed
+                    // already carries it, on both switch positions: the total on, the typed figure plus t x 25 off.
+                    // Passing deadLoadUsed here counted the panel's own weight twice, so the panel was designed
+                    // for its own weight twice over. The engine gets the superimposed part and nothing else, which
+                    // makes the load it designs on the same number the page prints as the total.
+                    deadLoad = deadLoadUsed - ownWeightKnM2,
                     designCode = domainCode,
                     supportCase = WaffleSlabDesign.SupportCase.ON_COLUMNS
                 )
