@@ -12,12 +12,12 @@ import org.junit.Test
 /**
  * C-69 regression: SBC steel fixes — AISC 360-16 adopted basis (SBC 306 text not
  * available; SBC 306 adopts AISC 360).
- *  - F3-1 noncompact flange interpolation, printed p.16.1-49
- *  - F3-2 slender flange (0.9E·kc·Sx/λ²), printed pp.16.1-49/16.1-50
- *  - F2-6 full Lr with rts per F2-7, printed p.16.1-48
- *  - F2-2 inelastic LTB, printed p.16.1-47
- *  - J3-6a/6c bearing = min(2.4·d·t·Fu, 1.2·Lc·t·Fu), printed p.16.1-136
- *  - D2-1/D2-2 tension: rupture on Ae = An·U with REAL holes, printed p.16.1-28
+ *  - F3-1 noncompact flange interpolation
+ *  - F3-2 slender flange (0.9E·kc·Sx/λ²)
+ *  - F2-6 full Lr with rts per F2-7
+ *  - F2-2 inelastic LTB
+ *  - J3-6a/6c bearing = min(2.4·d·t·Fu, 1.2·Lc·t·Fu)
+ *  - D2-1/D2-2 tension: rupture on Ae = An·U with REAL holes
  * All values hand-computed (no compiler in the fix environment).
  */
 class SBCSteelFixesTest {
