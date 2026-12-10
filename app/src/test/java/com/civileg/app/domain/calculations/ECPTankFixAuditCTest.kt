@@ -41,7 +41,7 @@ class ECPTankFixAuditCTest {
     @Test
     fun rectangularWall_minSteel_isFlexuralMinimumOrFiveBars() {
         // Bending wall: rho_min(t=300) = 0.0015+0.0015*(100/400) = 0.001875 -> 562.5 mm2/m; 5 bars 12 mm = 565.5 mm2/m governs.
-        // (The circular wall takes clause 4-3-2-7 item 1 per face, tested below.)
+        // (The circular wall takes clause 4-3-2-7 item هـ-1 per face, tested below.)
         val r = engine.calculateTank(6000.0, 4000.0, 3000.0, 2500.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND, ECP_TEST_COVER)
         assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 565.4)
     }

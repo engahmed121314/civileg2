@@ -30,8 +30,8 @@ class ECPTank : TankDesign {
         private const val GAMMA_W = 9.81      // وزن وحدة الحجم للماء kN/m³
         private const val CONCRETE_DENSITY = 25.0 // كثافة الخرسانة kN/m³
         /**
-         * ECP 203-2025 clause 4-3-2-7 item 2: the bottom face of a slab fixed on the ground takes 0.15% of b.t for every
-         * thickness; its top face takes item 1. One rule for both base shapes.
+         * ECP 203-2025 clause 4-3-2-7 item هـ-2: the bottom face of a slab fixed on the ground takes 0.15% of b.t for
+         * every thickness; its top face takes item هـ-1. One rule for both base shapes.
          */
         internal const val BASE_BOTTOM_RHO_MIN = 0.0015
         private const val MIN_WALL_THICKNESS = 250.0 // the tank design notes: tw not less than 250 mm (rectangular)
@@ -243,16 +243,24 @@ class ECPTank : TankDesign {
 
         // The clause lines the sheet and the report print: only rules this run applied, plus the one model that is the
         // app's own. Each is a clause or table number, never a page.
+        // The minimum-steel clause introduces its list with the letter هـ and the rules are هـ-1 (walls and suspended
+        // slabs) and هـ-2 (slabs on ground), so a bare "item 1" or "item 2" drops a level and identifies nothing:
+        // another list in the same chapter carries its own item 2 (T/L beams, flange width). The comments here carry the
+        // letter as printed; the printed strings render it H, because a sheet is English-only (ADR-009) and H is that
+        // letter's Latin form.
         val codeRefs = mutableListOf(
             "COVER ${coverSel.mm.toInt()} mm: ECP 203-2025 ${coverSel.governingTable.uppercase()} (TABLE 4-13 BY EXPOSURE CLASS OF THE TENSION SURFACE, TABLE 2-21 BY ENVIRONMENTAL CONDITION). THE PRINT REQUIRES BOTH TABLES; TAKING THE GREATER IS THE APP'S RULE.",
             "LIQUID LOAD FACTOR 1.40: ECP 203-2025 EQ 3-3.",
-            "WALL MINIMUM STEEL: ECP 203-2025 CLAUSE 4-3-2-7, DESIGN OF SECTIONS OF MEMBERS OF THE THIRD AND FOURTH CLASS, ITEM 1 (THE PER-FACE BAND), TABLE 6-14 BENDING ROW (THE TENSION-FACE VALUE AND THE 0.40% TOTAL ON BOTH FACES); THE GREATER OF THE THREE GOVERNS.",
+            "WALL MINIMUM STEEL: ECP 203-2025 CLAUSE 4-3-2-7, DESIGN OF SECTIONS OF MEMBERS OF THE THIRD AND FOURTH CLASS, ITEM H-1 (THE PER-FACE BAND), TABLE 6-14 BENDING ROW (THE TENSION-FACE VALUE AND THE 0.40% TOTAL ON BOTH FACES); THE GREATER OF THE THREE GOVERNS.",
             "CRACK CONTROL: ECP 203-2025 TABLES 4-14 / 4-15 (SERVICE STEEL STRESS), NOT A CRACK-WIDTH CALCULATION.",
             "SHEAR: ECP 203-2025 EQ 4-29.",
-            "BASE MINIMUM STEEL: ECP 203-2025 CLAUSE 4-3-2-7, DESIGN OF SECTIONS OF MEMBERS OF THE THIRD AND FOURTH CLASS, ITEM 1 (TOP FACE) AND ITEM 2 (BOTTOM FACE, 0.15%).",
+            "BASE MINIMUM STEEL: ECP 203-2025 CLAUSE 4-3-2-7, DESIGN OF SECTIONS OF MEMBERS OF THE THIRD AND FOURTH CLASS, ITEM H-1 (TOP FACE) AND ITEM H-2 (BOTTOM FACE, 0.15%).",
             "BASE FACE MINIMA: THE PROJECT NOTES' 5Ø12/m FLOOR AND THE PRINTED 0.15% CROSS AT 377 mm. BELOW IT THE "
                 + "FLOOR DECIDES THE BOTTOM FACE AND THE PRINT'S OWN VALUE IS THE SMALLER ONE; ABOVE IT THE PRINT DECIDES. "
                 + "THE FLOOR IS A FOOTING RULE (CLAUSE 6-7-1 ITEM 2), NOT A TANK RULE.",
+            "ITEM LETTERS IN THIS BLOCK ARE THE CODE'S OWN LETTERED ITEMS, WRITTEN H HERE: H-1 IS THE FIRST ITEM OF THE "
+                + "LIST A CLAUSE INTRODUCES AND H-2 THE SECOND. THIS SHEET IS ENGLISH-ONLY, SO THE LETTER PRINTS IN ITS "
+                + "LATIN FORM.",
             "BASE REINFORCEMENT: ${baseDesignResult.description.uppercase()}."
         )
         if (isCircular) {
@@ -336,7 +344,7 @@ class ECPTank : TankDesign {
         // Horizontal steel, ECP 203-2025 clause 6-5-2-2: the TOTAL of the two faces is not less than 0.25 % of the gross
         // section at fy >= 350 (0.30 % at fy 240); the bar diameter is not less than 0.25 x the vertical bar diameter and
         // not less than 8 mm (5 mm for welded mesh); the spacing is not more than 15 x the vertical bar diameter or 200 mm,
-        // whichever is smaller. The 4-3-2-7 band still applies to each face on its own.
+        // whichever is smaller. The 4-3-2-7 item هـ-1 band still applies to each face on its own.
         val rhoHorizontalTotal = horizontalTotalMin(fy)
         val asHorizontalFace = max(
             max(rhoMinSection3(wallThickness) * b * wallThickness, rhoHorizontalTotal * b * wallThickness / 2.0),
@@ -389,7 +397,7 @@ class ECPTank : TankDesign {
         safetyChecks.add(TankSafetyCheck(
             "Wall Reinforcement Ratio", rho * 100.0, rhoFaceMin * 100.0, "%",
             rho >= rhoFaceMin - 1e-9,
-            "ECP 203-2025: each face not less than max(clause 4-3-2-7 (design of sections of members of the third and fourth class) band 0.15% (t<200) to 0.30% (t≥600), Table 6-14 tension-face value, half of the Table 6-14 0.40% two-face total)",
+            "ECP 203-2025: each face not less than max(clause 4-3-2-7 (design of sections of members of the third and fourth class) item H-1 band 0.15% (t<200) to 0.30% (t≥600), Table 6-14 tension-face value, half of the Table 6-14 0.40% two-face total)",
             direction = CheckDirection.MINIMUM
         ))
         // Table 6-14 puts a floor on the sum of the two faces, not on one face. The wall carries the same bars on both
@@ -405,7 +413,7 @@ class ECPTank : TankDesign {
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
         codeNotes.add("Wall: cantilever, M = γw·h³/6, Mu = 1.4·M (the tank design notes; factor ECP 203-2025 Eq 3-3)")
         codeNotes.add("As = Mu/(βcr·fy/γs·z), βcr = ${"%.2f".format(des.beta)} (ECP 203-2025 Table 4-14/4-15); cover ${cover.toInt()} mm (Table 2-21 over Table 4-13)")
-        codeNotes.add("Vertical, each face: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm = ${"%.3f".format(rho * 100)}%; minimum for the face ${"%.3f".format(rhoFaceMin * 100)}% (ECP 203-2025 clause 4-3-2-7 (design of sections of members of the third and fourth class), Table 6-14 tension face, half the 0.40% two-face total)")
+        codeNotes.add("Vertical, each face: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm = ${"%.3f".format(rho * 100)}%; minimum for the face ${"%.3f".format(rhoFaceMin * 100)}% (ECP 203-2025 clause 4-3-2-7 (design of sections of members of the third and fourth class) item H-1, Table 6-14 tension face, half the 0.40% two-face total)")
         codeNotes.add("Vertical, both faces: ${"%.3f".format(rhoBothFaces * 100)}% of b·t, not less than 0.40% (ECP 203-2025 Table 6-14 bending row footnote)")
         codeNotes.add("Horizontal, each face: ${hBarsPerMeter}Ø${hBarDia.toInt()} @ ${hSpacing.toInt()}mm = ${"%.3f".format(asHorizontalProvided / (b * wallThickness) * 100)}%; both faces ${"%.3f".format(rhoHorizontalBothFaces * 100)}% of b·t (ECP 203-2025 clause 6-5-2-2: total not less than ${"%.2f".format(rhoHorizontalTotal * 100)}%, bar diameter not less than ${hDiaMin.toInt()} mm, spacing not more than ${hSpacingCap.toInt()} mm)")
 
@@ -597,12 +605,12 @@ class ECPTank : TankDesign {
         val asFlexural = Mu_Nmm / (fs * leverArm)
         // Two faces, each scheduled at its own printed minimum - the same shape as the rectangular base. The cantilever
         // moment puts its tension in the top face, so the top face carries the moment steel and the item 1 ramp; the
-        // bottom face carries item 2's 0.15 % of b.t at every thickness. The minimum on each face does not depend on
+        // bottom face carries item هـ-2's 0.15 % of b.t at every thickness. The minimum on each face does not depend on
         // the moment, so the face without moment steel is scheduled rather than disclosed as a stated value.
         val rhoTop = rhoMinSection3(baseThickness)
         val asTopRequired = max(asFlexural, max(rhoTop * b * baseThickness, 5.0 * PI * 12.0 * 12.0 / 4.0))
         if (asFlexural < asTopRequired) {
-            codeNotes.add("تم تطبيق التسليح الأدنى للسطح العلوي للقاعدة ρmin = ${"%.3f".format(rhoTop * 100)}% (ECP 203-2025 البند 4-3-2-7 تصميم قطاعات منشآت القسمين الثالث والرابع)")
+            codeNotes.add("تم تطبيق التسليح الأدنى للسطح العلوي للقاعدة ρmin = ${"%.3f".format(rhoTop * 100)}% (ECP 203-2025 البند 4-3-2-7 تصميم قطاعات منشآت القسمين الثالث والرابع هـ-1)")
         }
         val bottom = designWaterFlexure(0.0, fcu, fy, baseThickness, coverSel.mm, BASE_BOTTOM_RHO_MIN)
         val bottomBars = ceil(1000.0 / bottom.spacing).toInt()
@@ -629,19 +637,19 @@ class ECPTank : TankDesign {
         codeNotes.add(
             "Base minimum steel, top face: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm each way = " +
                 "${"%.1f".format(asProvided)} mm²/m, required ${"%.1f".format(asTopRequired)} mm²/m (the cantilever " +
-                "moment and the printed top-face minimum, ${"%.3f".format(rhoTop * 100)}% of b.t at ${baseThickness.toInt()} mm)"
+                "moment and the printed top-face minimum, item H-1, ${"%.3f".format(rhoTop * 100)}% of b.t at ${baseThickness.toInt()} mm)"
         )
         codeNotes.add(
             "Base minimum steel, bottom face: ${bottomBars}Ø${bottom.dia.toInt()} @ ${bottom.spacing.toInt()}mm each way = " +
                 "${"%.1f".format(bottom.asProvided)} mm²/m, required ${"%.1f".format(bottom.asRequired)} mm²/m " +
-                "(0.15% of b.t at every thickness)"
+                "(item H-2, 0.15% of b.t at every thickness)"
         )
         codeNotes.add(
             "The 5 bars of 12 mm per metre floor on each base face is the project's tank design notes' rule, not an ECP " +
                 "rule: no clause of ECP 203-2025 sets a 5Ø12/m minimum for a tank base slab. It decides the minimum on a " +
                 "thin base and does nothing on a thick one, where the printed percentage governs."
         )
-        codeNotes.add("السطح السفلي للقاعدة الدائرية: التسليح الأدنى ${bottomBars}Ø${bottom.dia.toInt()} @ ${bottom.spacing.toInt()} مم/م في كل اتجاه = ${"%.0f".format(bottom.asProvided)} مم²/م (0.15% من b·t، ECP 203-2025 البند 4-3-2-7 تصميم قطاعات منشآت القسمين الثالث والرابع فقرة 2)")
+        codeNotes.add("السطح السفلي للقاعدة الدائرية: التسليح الأدنى ${bottomBars}Ø${bottom.dia.toInt()} @ ${bottom.spacing.toInt()} مم/م في كل اتجاه = ${"%.0f".format(bottom.asProvided)} مم²/م (0.15% من b·t، ECP 203-2025 البند 4-3-2-7 تصميم قطاعات منشآت القسمين الثالث والرابع هـ-2)")
 
         val combined = "${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm top face, " +
             "${bottomBars}Ø${bottom.dia.toInt()} @ ${bottom.spacing.toInt()}mm bottom face (each way)"
@@ -752,7 +760,7 @@ class ECPTank : TankDesign {
         val governingTable: String
     )
 
-    /** ECP 203-2025 clause 4-3-2-7 item 1: 0.15% (t < 200) .. 0.30% (t >= 600), linear between, per face, per direction. */
+    /** ECP 203-2025 clause 4-3-2-7 item هـ-1: 0.15% (t < 200) .. 0.30% (t >= 600), linear between, per face, per direction. */
     internal fun rhoMinSection3(t: Double): Double = when {
         t < 200.0 -> 0.0015
         t >= 600.0 -> 0.0030
@@ -781,7 +789,7 @@ class ECPTank : TankDesign {
     internal fun horizontalTotalMin(fy: Double): Double = if (fy < 350.0) 0.0030 else 0.0025
 
     /**
-     * The minimum for the vertical bars of one wall face: the 4-3-2-7 band, the Table 6-14 tension-face value, and half of
+     * The minimum for the vertical bars of one wall face: the 4-3-2-7 item هـ-1 band, the Table 6-14 tension-face value, and half of
      * the Table 6-14 two-face total, because the wall carries one set on each face.
      */
     internal fun rhoMinWallVerticalFace(t: Double, fy: Double, fcu: Double): Double =
@@ -883,13 +891,13 @@ class ECPTank : TankDesign {
         codeNotes.add(
             "Base minimum steel, top face: ${topBars}Ø${top.dia.toInt()} @ ${top.spacing.toInt()}mm each way = " +
                 "${"%.1f".format(top.asProvided)} mm²/m, required ${"%.1f".format(top.asRequired)} mm²/m " +
-                "(${if (supportGoverns) "the support moment and " else ""}the printed top-face minimum, " +
+                "(${if (supportGoverns) "the support moment and " else ""}the printed top-face minimum, item H-1, " +
                 "${"%.3f".format(rhoTop * 100)}% of b.t at ${baseThickness.toInt()} mm)"
         )
         codeNotes.add(
             "Base minimum steel, bottom face: ${bottomBars}Ø${bottom.dia.toInt()} @ ${bottom.spacing.toInt()}mm each way = " +
                 "${"%.1f".format(bottom.asProvided)} mm²/m, required ${"%.1f".format(bottom.asRequired)} mm²/m " +
-                "(${if (!supportGoverns) "the span moment and " else ""}0.15% of b.t at every thickness)"
+                "(${if (!supportGoverns) "the span moment and " else ""}item H-2, 0.15% of b.t at every thickness)"
         )
         codeNotes.add(
             "The 5 bars of 12 mm per metre floor on each base face is the project's tank design notes' rule, not an ECP " +
