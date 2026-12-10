@@ -318,6 +318,11 @@ class ECPShearWall : ShearWallDesign {
         val crossTieClause = if (ordinaryWall) "6-5-2-2-2" else "6-8-3-3-2 (ج)"
         val hoopDiaFloor = if (ordinaryWall) 6 else 8
         val rhoVProv = vertRebar.providedArea / (input.wallThickness * input.wallLength)
+        // The 1 % branch below is UNREACHED, not dead: no legal input reaches it while the distributed
+        // vertical steel is the minimum ratio laid out as whole bars, because a member that is a wall under
+        // 6-5-1-1 cannot get above 1 % that way. Unreached code is kept, with a row and a test that arrives
+        // with the wiring; dead code is deleted. The row that sizes the steel from the moment makes this
+        // branch reachable, and it carries the obligation to bring its test with it.
         val rhoTrigger = rhoVProv > 0.01 + 1e-9
         // The compression condition is the ordinary wall's own; a ductile wall is held to the 1 % test alone.
         val compressionKnown = !ordinaryWall || (flex != null && !c.isNaN())
