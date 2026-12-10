@@ -3,6 +3,9 @@ package com.civileg.app.ui.compose.screens
 import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.ui.responsive.dimens
 
+import com.civileg.app.domain.calculations.base.FootingCoverRule
+import com.civileg.app.domain.calculations.base.FootingElement
+import com.civileg.app.domain.calculations.base.FootingExposure
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.compose.foundation.Canvas
@@ -109,8 +112,15 @@ fun StrapFootingScreen(
     // Opens empty: the cover is a design input with no code value located for ECP, so the page must not put a
     // number in the field for the user. A blank field is refused by the calculate button below, not defaulted.
     var cover by remember { mutableStateOf("") }
+    // Exposure class of the pad. Where the code states a cover for it (SBC Table 20.6.1.3.1) the cover is derived
+    // from this and the field below shows the derived number instead of asking for one.
+    var exposure by remember { mutableStateOf<FootingExposure?>(null) }
+    val strapElement = FootingElement.STRAP_PAD
+    val exposureRequired = FootingCoverRule.requiresExposure(selectedCode, strapElement)
+    val derivedCover = FootingCoverRule.forElement(selectedCode, strapElement, exposure)
+    fun coverText(mm: Double): String = if (mm % 1.0 == 0.0) mm.toInt().toString() else mm.toString()
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
-    LaunchedEffect(col1Load, col2Load, distance, col1W, col1D, col2W, col2D, soil, fcu, fy, strapWidth, selectedCode, barDia, cover) { viewModel.clearResult() }
+    LaunchedEffect(col1Load, col2Load, distance, col1W, col1D, col2W, col2D, soil, fcu, fy, strapWidth, selectedCode, barDia, cover, exposure) { viewModel.clearResult() }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -187,7 +197,54 @@ fun StrapFootingScreen(
             }
 
             item {
-                StrapInputField(cover, stringResource(R.string.lbl_cover_mm), { cover = it }, Modifier.fillMaxWidth())
+                StrapInputField(
+                    value = when {
+                        derivedCover != null -> coverText(derivedCover.coverMm)
+                        exposureRequired -> ""
+                        else -> cover
+                    },
+                    label = stringResource(R.string.lbl_cover_mm),
+                    onValueChange = { cover = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    // A derived cover is not an input: the field shows the number the table gave and takes no edits.
+                    enabled = derivedCover == null && !exposureRequired
+                )
+                derivedCover?.let {
+                    // The table is named beside the number, on the page and on the sheet, so the number is never
+                    // read as a choice the user made.
+                    AppText(it.basis, style = MaterialTheme.typography.labelSmall, fontSize = 11.sp)
+                }
+            }
+
+            // The exposure class is shown only where it decides something: a control that changes no number is
+            // worse than no control, because it reads as if it had been used.
+            if (exposureRequired) {
+                item {
+                    Column {
+                        AppText(
+                            stringResource(R.string.lbl_exposure_class),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            listOf(
+                                FootingExposure.CORROSIVE to stringResource(R.string.exp_corrosive),
+                                FootingExposure.NORMAL to stringResource(R.string.exp_normal)
+                            ).forEach { (option, label) ->
+                                FilterChip(
+                                    selected = exposure == option,
+                                    onClick = { exposure = if (exposure == option) null else option },
+                                    label = { AppText(label) }
+                                )
+                            }
+                        }
+                        if (exposure == null) {
+                            AppText(
+                                stringResource(R.string.exp_required_hint),
+                                style = MaterialTheme.typography.labelSmall, fontSize = 11.sp
+                            )
+                        }
+                    }
+                }
             }
 
             item {
@@ -207,7 +264,14 @@ fun StrapFootingScreen(
                         val nC1 = num(col1Load); val nC2 = num(col2Load); val nDist = num(distance)
                         val nW1 = num(col1W); val nD1 = num(col1D); val nW2 = num(col2W); val nD2 = num(col2D)
                         val nSoil = num(soil); val nFcu = num(fcu); val nFy = num(fy)
-                        val nStrap = num(strapWidth); val nCover = num(cover)
+                        val nStrap = num(strapWidth)
+                        // Where the code states the cover, the exposure class is the input and a typed cover is not:
+                        // an unset class refuses rather than falling back to a number.
+                        if (exposureRequired && exposure == null) {
+                            viewModel.reportInputError("Choose the exposure class: the cover comes from ${FootingCoverRule.SBC_COVER_TABLE} by exposure / اختر فئة التعرض: الغطاء يأتي من جدول ${FootingCoverRule.SBC_COVER_TABLE} حسب فئة التعرض")
+                            return@AppButton
+                        }
+                        val nCover = derivedCover?.coverMm ?: num(cover)
                         val nBar = barDia.trim().toIntOrNull()?.takeIf { it > 0 }
                         if (listOf(nC1, nC2, nDist, nW1, nD1, nW2, nD2, nSoil, nFcu, nFy, nStrap, nCover).any { it == null } || nBar == null) {
                             viewModel.reportInputError("Check the inputs: every field must be a number greater than zero / تأكد من إدخال أرقام أكبر من الصفر في كل الحقول")
@@ -217,7 +281,7 @@ fun StrapFootingScreen(
                             nC1!!, nC2!!, nDist!! * 1000.0,
                             nW1!!, nD1!!, nW2!!, nD2!!,
                             nSoil!!, nFcu!!, nFy!!,
-                            selectedCode, nBar, nStrap!!, nCover!!
+                            selectedCode, nBar, nStrap!!, nCover!!, exposure
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -555,7 +619,10 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
 }
 
 @Composable
-fun StrapInputField(value: String, label: String, onValueChange: (String) -> Unit, modifier: Modifier) {
+fun StrapInputField(
+    value: String, label: String, onValueChange: (String) -> Unit, modifier: Modifier,
+    enabled: Boolean = true
+) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -563,7 +630,8 @@ fun StrapInputField(value: String, label: String, onValueChange: (String) -> Uni
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
-        singleLine = true
+        singleLine = true,
+        enabled = enabled
     )
 }
 
