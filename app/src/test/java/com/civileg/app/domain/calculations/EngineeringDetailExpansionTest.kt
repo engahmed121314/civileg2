@@ -497,7 +497,8 @@ class EngineeringDetailExpansionTest {
             fcu = 25.0, fy = 360.0, columnWidth = 300.0, columnDepth = 600.0, axialLoad = 1200.0, momentX = 0.0, momentY = 0.0,
             soilBearingCapacity = 150.0, footingDepth = 600.0,
             loadCombination = com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE,
-            constraints = com.civileg.app.domain.calculations.base.BoundaryConstraints()
+            constraints = com.civileg.app.domain.calculations.base.BoundaryConstraints(),
+            serviceAxialLoad = 1200.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
         )
         val d = Regex("d=([0-9]+) mm").find(res.codeNotes.first { it.contains("d=") && it.startsWith("B=") })!!.groupValues[1].toDouble()
         val dia = res.reinforcement.barDiameter
