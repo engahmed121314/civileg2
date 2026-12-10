@@ -273,6 +273,6 @@ object SolidSlabDeemedToSatisfy {
             "clear span/t = ${"%.2f".format(java.util.Locale.US, ratio)} vs limit ${"%.2f".format(java.util.Locale.US, limit)} " +
                 "(ECP 203-2025 Table 4-10 solid slabs, ${label(cond)}, ${"%.0f".format(java.util.Locale.US, base)} divided by Eq 4-81 factor ${"%.4f".format(java.util.Locale.US, factor)})",
             summaryAr = "البحر الصافي/السمك = ${"%.2f".format(java.util.Locale.US, ratio)} مقابل الحد الأقصى ${"%.2f".format(java.util.Locale.US, limit)} " +
-                "(ECP 203-2025 جدول 4-10 بلاطة مصمتة، ${HordiDeemedToSatisfy.labelAr(cond)}، ${"%.0f".format(java.util.Locale.US, base)} مقسومة على معامل معادلة 4-81 = ${"%.4f".format(java.util.Locale.US, factor)})")
+                "(ECP 203-2025 جدول 4-10 بلاطة مصمتة، ${HordiDeemedToSatisfy.labelAr(cond)}، القيم مقسومة على معامل معادلة 4-81 = ${"%.4f".format(java.util.Locale.US, factor)})")
     }
 }

@@ -117,7 +117,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
                 val sentence = "Table 4-10 simply supported solid slab: L/t = ${"%.1f".format(ratio)} vs ${"%.1f".format(limit)} (25 / (0.40 + fy/700), Eq 4-81)"
                 // The Arabic twin from the same two numbers and the same basis text: "بسيط الارتكاز" is the
                 // support-condition wording the resources already use for this slab, and "مقابل" is theirs too.
-                val sentenceAr = "جدول 4-10 بلاطة مصمتة بسيط الارتكاز: L/t = ${"%.1f".format(ratio)} مقابل ${"%.1f".format(limit)} (25 / (0.40 + fy/700)، معادلة 4-81)"
+                val sentenceAr = "جدول 4-10 بلاطة مصمتة بسيطة الارتكاز: L/t = ${"%.1f".format(ratio)} مقابل ${"%.1f".format(limit)} (25 / (0.40 + fy/700)، معادلة 4-81)"
                 val note = if (ratio <= limit) com.civileg.app.domain.calculations.base.DeflectionNote.exempt(DesignCode.ECP, false, sentence, sentenceAr, site)
                 else com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.ECP, false, sentence + "; the table ratio is not met, so the calculated deflection is required and is not implemented here", site, ar = sentenceAr)
                 Exemption(note.copy(value = ratio, limit = limit, unit = "L/t"))
