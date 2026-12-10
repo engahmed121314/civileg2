@@ -8,6 +8,7 @@ import com.civileg.app.domain.entities.ConnectionType
 import com.civileg.app.domain.entities.ElectrodeType
 import com.civileg.app.domain.entities.WeldType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class SteelConnectionDrawingTest {
@@ -68,6 +69,21 @@ class SteelConnectionDrawingTest {
         assertEquals(16.0, p.boltDia, 1e-9)
         assertEquals(8, p.boltCount)
         assertEquals(50.0, p.boltGauge, 1e-9)
+    }
+
+    @Test
+    fun plateThickness_isTheOneTheDesignRanOn() {
+        // The member connection sizes the plate as max(web, flange, 8 mm) - 15 mm on a heavy section -
+        // and stores it on the result. The drawing drew 12.0 mm regardless until this was read here.
+        val p = SteelConnectionDrawing.from(result(ConnectionType.Welded(WeldType.FILLET, 8.0, 200.0, ElectrodeType.E70XX)).copy(endPlateThickness = 15.0))
+        assertEquals(15.0, p.endPlateThickness, 1e-9)
+    }
+
+    @Test
+    fun plateThickness_fallsBackOnlyWhenNoDesignRan() {
+        val p = SteelConnectionDrawing.from(null)
+        assertEquals(12.0, p.endPlateThickness, 1e-9)
+        assertFalse(p.hasStiffener)
     }
 
     @Test

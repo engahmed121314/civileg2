@@ -81,16 +81,6 @@ class SteelViewModel @Inject constructor(
 
     val sectionLibrary: Map<String, List<SteelSectionType>> = calculatorEngine.getSteelSectionLibrary()
 
-    // Configurable connection design defaults (mm). Override via constructor or
-    // update from actual connection design results before PDF export.
-    var defaultBoltDia: Double = 20.0
-    var defaultBoltCount: Int = 4
-    var defaultBoltGauge: Double = 90.0
-    var defaultBoltPitch: Double = 75.0
-    var defaultEndPlateThickness: Double = 12.0
-    var defaultWeldSize: Double = 6.0
-    var defaultHasStiffener: Boolean = false
-
     private val _searchResults = MutableLiveData<List<SteelSectionType>>()
     val searchResults: LiveData<List<SteelSectionType>> = _searchResults
 
@@ -289,13 +279,11 @@ class SteelViewModel @Inject constructor(
                 val file = java.io.File(directory, fileName)
 
                 // Connection parameters must match the on-screen drawing: read the actual
-                // bolt diameter/count and weld size from the connection design, deriving
-                // gauge/pitch from the bolt diameter (AISC 360 J3.3), falling back to defaults.
+                // bolt diameter/count, weld size and end plate from the connection design, deriving
+                // gauge/pitch from the bolt diameter (AISC 360 J3.3). One source for all of them:
+                // the same call the on-screen drawing makes, so the report cannot disagree with it.
                 val connParams = com.civileg.app.utils.SteelConnectionDrawing.from(
-                    connectionDesign = res.connectionDesign,
-                    defaultBoltDia = defaultBoltDia,
-                    defaultBoltCount = defaultBoltCount,
-                    defaultWeldSize = defaultWeldSize
+                    connectionDesign = res.connectionDesign
                 )
 
                 // Prefer the captured on-screen drawing (ProfessionalSteelDrawing) so the PDF
@@ -324,8 +312,8 @@ class SteelViewModel @Inject constructor(
                         boltCount = connParams.boltCount,
                         boltGauge = connParams.boltGauge,
                         boltPitch = connParams.boltPitch,
-                        endPlateThickness = defaultEndPlateThickness,
-                        hasStiffener = defaultHasStiffener,
+                        endPlateThickness = connParams.endPlateThickness,
+                        hasStiffener = connParams.hasStiffener,
                         weldSize = connParams.weldSize,
                         isColumn = stored.memberType == com.civileg.app.domain.entities.SteelMemberType.COLUMN
                     )
