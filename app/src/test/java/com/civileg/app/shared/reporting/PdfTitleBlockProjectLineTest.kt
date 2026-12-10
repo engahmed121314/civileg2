@@ -4,6 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.io.File
 
 /**
@@ -12,6 +15,8 @@ import java.io.File
  * It used to print "Project: CivilEG" on every sheet, which is worse than an empty field: the client reading the
  * drawing cannot tell that the project name was never filled in.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class PdfTitleBlockProjectLineTest {
 
     @Test
