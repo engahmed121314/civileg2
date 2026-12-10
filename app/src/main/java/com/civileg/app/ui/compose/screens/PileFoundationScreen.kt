@@ -789,10 +789,16 @@ fun PileFoundationScreen(
                         ResultRow(stringResource(R.string.pile_shaft_res), "${"%.1f".format(capacity.shaftResistance)} kN")
                         ResultRow(stringResource(R.string.pile_end_bearing), "${"%.1f".format(capacity.endBearingResistance)} kN")
                         ResultRow(stringResource(R.string.pile_fos), "${"%.1f".format(capacity.fs)}")
-                        ResultRow(stringResource(R.string.pile_load_per_pile), "${"%.1f".format(res.axialLoad / res.numberOfPiles)} kN")
+                        // The card used to print axialLoad / numberOfPiles, the average, which is the smallest pile in
+                        // the group, while the sheet checked the elastic governing pile the engines store as
+                        // governingPileLoadKn. The governing value stands in its place; the average is only used when
+                        // the result carries no distribution. Naming the pile beside the number is a follow-up: the
+                        // engine's label is an English string, and a localised one needs a key in both strings files.
+                        val perPileLoad = pileCardLoadPerPile(res.governingPileLoadKn, res.axialLoad, res.numberOfPiles)
+                        ResultRow(stringResource(R.string.pile_load_per_pile), "${"%.1f".format(perPileLoad)} kN")
                         if (res.negativeSkinFriction > 0.01) {
                             ResultRow(stringResource(R.string.pile_dragload), "${"%.1f".format(res.negativeSkinFriction)} kN")
-                            ResultRow(stringResource(R.string.pile_design_axial), "${"%.1f".format(res.axialLoad / res.numberOfPiles + res.negativeSkinFriction)} kN")
+                            ResultRow(stringResource(R.string.pile_design_axial), "${"%.1f".format(perPileLoad + res.negativeSkinFriction)} kN")
                         }
                     }
                 }
