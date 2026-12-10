@@ -538,6 +538,38 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         }
     }
 
+    /**
+     * Waits for a press to land on one of the page's terminal states, and names the ones that never came.
+     *
+     * waitTextChanged never throws, by design, so a press that changes nothing at all is silent: the case then
+     * fails later on the strings it expected the result to carry, and the reader has to redo the arithmetic to
+     * find out that the page never drew a card. This is the shotCard note one level up: the harness held the
+     * fact that the press produced nothing and recorded it as nothing. Together they make a page that does
+     * nothing the hardest failure in this suite to see.
+     *
+     * [before] is the text on screen before the press. A state that was already there belongs to the previous
+     * case, so an outcome only counts once the page has moved past [before]. The failure names the states that
+     * were waited for, so the next reader knows which one to look for in the dump.
+     */
+    fun waitForOutcome(before: Set<String>, what: String, vararg outcomes: SemanticsMatcher) {
+        val deadline = System.currentTimeMillis() + 20000
+        var moved = false
+        while (System.currentTimeMillis() < deadline) {
+            rule.waitForIdle()
+            if (!moved) moved = screenTexts() != before
+            if (moved && outcomes.any { m ->
+                    runCatching { rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
+                }
+            ) return
+            android.os.SystemClock.sleep(120)
+        }
+        failures += "OUTCOME $what: " + (if (!moved)
+            "the press changed nothing on the page and none of the expected states arrived"
+        else
+            "the page changed but none of the expected states arrived") +
+            ". Waited for: " + outcomes.joinToString(" | ") { it.description }
+    }
+
     private val aliases = listOf(
         "Not computed: this case cannot be verified here" to "لم يُحسب: لا يمكن التحقق من هذه الحالة هنا",
         "Not computed" to "لم يُحسب",
