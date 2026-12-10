@@ -53,6 +53,7 @@ class PageArtifactTest {
                 "stairs" -> stairs(k)
                 "footing" -> footing(k)
                 "seismic" -> seismic(k)
+                "frame" -> frame(k)
                 else -> pageCase(k, page, specFor(page))
             }
         }
@@ -323,6 +324,96 @@ class PageArtifactTest {
                 }
             }
         }
+    }
+
+    /**
+     * The frames canvas (route "frame_analysis", Screen.kt; page id "frame", the name the contract and the
+     * matrix already use for it).
+     *
+     * The screen this case exists for is the canvas before a model exists: the design-code chips and the two
+     * template cards are the only things on it, and that is what a first-time user meets. It is opened at zero
+     * nodes on purpose - a case that loaded a template first would photograph a drawing and never show the start
+     * panel at all.
+     *
+     * The code selector and the panel sit on the page's "View & results" editor mode. The page opens in "Draw
+     * model", which draws the modeler and shows neither, so the mode chip is the first tap. The page has no tagged
+     * form field, so the input change is the template card: at zero nodes the card is the only input there is, and
+     * what it changes is an empty canvas into a model.
+     *
+     * Both of this page's exporters (FrameAnalysisPdfExporter, FrameDxfExporter) write to
+     * getExternalFilesDir(null), one folder above the Documents folder the other pages' exporters use, which is why
+     * the PDF and DXF searches name that folder as well.
+     */
+    private fun frame(k: SampleKit) {
+        k.open("home_frame")
+        k.hideKeyboard()
+        k.tap(k.R_("frame_modeler_view_tab"))
+        // The frame is taken before the walk: dump() scrolls the page from top to bottom, and this capture is the
+        // screen as it opens, with nothing moved - the chips on one row and both cards under the hint.
+        k.shot("01-page")
+        k.dump("01-page")
+
+        k.step("start panel") {
+            // Presence, not layout: both card titles are in the tree. Whether the cards are on the glass with the
+            // hint above them is what 01-page.png answers, and no assertion over the semantics tree can answer it.
+            for (name in listOf("frame_start_portal", "frame_start_two_story")) {
+                if (!k.exists(k.R_(name))) k.failures += "START PANEL: " + name + " is not on the canvas"
+            }
+        }
+
+        k.step("input change") {
+            val beforeDump = k.dump("04-before-input-change")
+            val beforeLines = beforeDump.lines().filter { it.isNotBlank() }.toSet()
+            val before = k.screenTexts()
+            k.tap(k.R_("frame_start_use"))
+            val responded = runCatching { k.waitTextChanged(before, 60000) }.isSuccess
+            val after = k.dump("05-after-input-change")
+            val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
+            k.write("06-input-change.txt",
+                "field=the start panel's single-storey portal card, Create\n" +
+                    "from=no model: the canvas holds the start panel\n" +
+                    "to=the single-storey portal that card creates\n" +
+                    "lines_before=" + beforeLines.size + "\nlines_changed=" + changed.size +
+                    "\nresponded=" + responded + "\n\n" + changed.joinToString("\n")
+            )
+            k.shot("07-input-change")
+            if (!responded || changed.isEmpty()) {
+                k.failures += "INPUT CHANGE: the single-storey portal card left every visible line of the page unchanged"
+            }
+        }
+
+        k.step("dxf") {
+            k.settleForeground()
+            // The modeler is where this page exports its drawing, and it is the editor mode the page opens in.
+            k.tap(k.R_("frame_modeler_tab"))
+            bringIntoView(k.RD("frame_export_dxf"))
+            dxfStep(k, k.RD("frame_export_dxf"))
+        }
+
+        k.step("pdf") {
+            k.settleForeground()
+            k.tap(k.R_("frame_modeler_view_tab"))
+            // The page exports its report only once it has results, so the solve comes first and the wait is for
+            // the chip the solve brings, not for a fixed sleep.
+            k.tap(k.R_("frame_solve"))
+            k.waitVisible(k.R_("frame_export_pdf"), 120000)
+            bringIntoView(k.R_("frame_export_pdf"))
+            pdfStep(k, "02-report", label = "frame_export_pdf")
+        }
+    }
+
+    /**
+     * Brings a control that is composed but outside the viewport into view.
+     *
+     * The frames page's action bar is a horizontal scroll row, so Export PDF is composed and past the right edge:
+     * a click on it lands outside the window and the export never starts. scrollTo only reaches for a scrollable
+     * node when the matcher finds nothing at all, so a node that exists off-screen is left where it is; this asks
+     * every scrollable on the page to scroll to it, and the one that carries it is the one that moves.
+     */
+    private fun bringIntoView(m: SemanticsMatcher) {
+        val n = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(0)
+        for (i in 0 until n) runCatching { rule.onAllNodes(hasScrollAction())[i].performScrollToNode(m) }
+        rule.waitForIdle()
     }
 
     /** The page's exported PDF: taps the shared report button and records whether the file is readable. */
@@ -849,7 +940,9 @@ class PageArtifactTest {
     /** Every .dxf the app has written, by absolute path, in the folders its exporters use. */
     private fun dxfFiles(): Map<String, File> {
         val documents = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
-        return listOf(documents, File(documents, "DXF"), context.cacheDir)
+        // The frames page's exporter writes to getExternalFilesDir(null), one folder above Documents, so that
+        // folder is searched as well: without it the DXF is written and reported as a page that wrote none.
+        return listOf(documents, File(documents, "DXF"), context.getExternalFilesDir(null) ?: context.cacheDir, context.cacheDir)
             .flatMap { d -> d.listFiles().orEmpty().filter { it.extension.equals("dxf", true) } }
             .associateBy { it.absolutePath }
     }
