@@ -494,9 +494,12 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
             ResultRow(
                 stringResource(R.string.lbl_steel_weight),
-                if (res.steelIssued) "${"%.1f".format(res.steelWeight)} kg" else stringResource(R.string.lbl_not_issued)
+                res.issuedSteelWeightKg?.let { "${"%.1f".format(it)} kg" } ?: stringResource(R.string.lbl_not_issued)
             )
-            SteelBasisNote(StrapFootingSteelBasis.NOTE, R.string.strap_steel_basis)
+            // The basis sentence says what the weight counts; with no issued weight there is nothing for it to describe.
+            if (res.issuedSteelWeightKg != null) {
+                SteelBasisNote(StrapFootingSteelBasis.NOTE, R.string.strap_steel_basis)
+            }
             
             if (!res.isSafe) {
                 AppText(stringResource(R.string.strap_design_unsafe), color = Color.Red, fontWeight = FontWeight.Bold)

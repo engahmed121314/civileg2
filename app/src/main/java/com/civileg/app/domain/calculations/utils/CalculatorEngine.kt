@@ -400,14 +400,17 @@ class CalculatorEngine @Inject constructor(
         /** True when the strap footing may not be drawn as construction-ready, scheduled or priced. A boolean, not a
          *  nullable reason: a missing reason must never read as permission. */
         val issueBlocked: Boolean = false,
-        /** False when no weight is issued for this design. The weight field still carries the computed figure so the
-         *  screen can explain the design, but nothing may print it as an issued quantity while this is false. */
-        val steelIssued: Boolean = true,
+        /** The weight this design would issue if every mat could be built, kept so the screen can explain the design.
+         *  It is never a quantity: a schedule, a price or a report reads [issuedSteelWeightKg]. It is named for what it
+         *  is so no caller picks it up by accident. */
+        val steelWeightPreviewKg: Double = 0.0,
+        /** The issued steel quantity, or null when this design issues none. Null rather than 0.0: a numeric zero reads
+         *  as a measured weight, and a blocked design has no measured weight to report. */
+        val issuedSteelWeightKg: Double? = null,
         /** Why it is blocked, in the reader's language. Empty when [issueBlocked] is false. */
         val issueReasonEn: String = "",
         val issueReasonAr: String = "",
         val concreteVolume: Double,
-        val steelWeight: Double,
         val utilizationRatio: Double,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(),
         /** The engine's own notes for this design: a substituted reaction, a thickness search that ran out, a flexure
@@ -3343,14 +3346,14 @@ class CalculatorEngine @Inject constructor(
         val r2 = res.footing2.reinforcement
         val steel1 = padSteelKg(r1.numberOfBars, r1.barDiameter.toInt().toDouble(), res.footing1.length, res.footing1.width)
         val steel2 = padSteelKg(r2.numberOfBars, r2.barDiameter.toInt().toDouble(), res.footing2.length, res.footing2.width)
-        // Withheld, not zeroed-and-forgotten: the bars are excluded from the priced steel and the reason travels on the
-        // result, so the sheet says why the total is short instead of printing a number nobody can build.
-        val steelStrap = if (strapIssueBlocked) 0.0 else
+        // The bars the design computed, whether or not the design may be built: this is the preview the screen explains.
+        val steelStrap =
             strapBarsKg(res.strapBeam.topReinforcement.numberOfBars, res.strapBeam.topReinforcement.barDiameter.toInt().toDouble()) +
             strapBarsKg(res.strapBeam.bottomReinforcement.numberOfBars, res.strapBeam.bottomReinforcement.barDiameter.toInt().toDouble())
-        // Computed, then flagged as not issued rather than zeroed: a numeric 0.0 kg reads as a measured weight, and a
-        // blocked design has no issued weight at all. Every surface that prints a weight reads steelIssued with it.
-        val totalSteelW = steel1 + steel2 + steelStrap
+        val totalSteelPreview = steel1 + steel2 + steelStrap
+        // The issued figure is a null, not a zero: a numeric 0.0 kg reads as a measured weight, and a blocked design has
+        // no measured weight at all. Every surface that prints a weight reads this field, never the preview.
+        val issuedSteelKg: Double? = if (strapIssueBlocked) null else totalSteelPreview
 
         val q1 = res.soilPressure1
         val q2 = res.soilPressure2
@@ -3476,13 +3479,13 @@ class CalculatorEngine @Inject constructor(
             reactions = res.reactions,
             isSafe = isSafe,
             issueBlocked = strapIssueBlocked,
-            steelIssued = !strapIssueBlocked,
+            steelWeightPreviewKg = totalSteelPreview,
+            issuedSteelWeightKg = issuedSteelKg,
             issueReasonEn = strapIssueReasonEn,
             issueReasonAr = strapIssueReasonAr,
             warnings = res.warnings,
             warningsEn = res.warningsEn,
             concreteVolume = totalConcreteVol,
-            steelWeight = totalSteelW,
             utilizationRatio = utilization,
             safetyChecks = safetyChecks,
             // The cover the design ran on, read from the inputs the engine received. The sheet draws bars and cut lengths from this record, so a

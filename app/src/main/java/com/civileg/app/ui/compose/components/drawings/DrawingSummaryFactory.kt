@@ -192,11 +192,13 @@ fun strapFootingDrawingSummary(result: CalculatorEngine.StrapFootingResult): Dra
         isSafe = result.isSafe,
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
-        steelWeight = result.steelWeight,
+        // The summary carries a figure the sheet only prints when it is a quantity; the preview is here so the sheet has
+        // something coherent to draw from, never so a blocked design can print it.
+        steelWeight = result.issuedSteelWeightKg ?: result.steelWeightPreviewKg,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         steelBasis = StrapFootingSteelBasis.NOTE,
         // A blocked design issues no quantity, and the sheet carries the reason instead of a number that looks measured.
-        steelIsQuantity = !result.issueBlocked,
+        steelIsQuantity = result.issuedSteelWeightKg != null,
         codeNotes = if (result.issueBlocked) listOf(result.issueReasonEn) else emptyList(),
         designCodeLabel = foundationCodeLabel(result.footing1.code)
     )

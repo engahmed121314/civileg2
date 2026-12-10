@@ -181,7 +181,11 @@ class StrapFootingViewModel @Inject constructor(
                     "Strap Width" to String.format("%.0f", res.strapBeamWidth) + " mm",
                     "Strap Depth" to String.format("%.0f", res.strapBeamDepth) + " mm",
                     "Concrete Volume" to String.format("%.3f", res.concreteVolume) + " m³",
-                    "Steel Weight" to String.format("%.1f", res.steelWeight) + " kg - " + com.civileg.app.domain.calculations.base.StrapFootingSteelBasis.NOTE,
+                    // The report prints a quantity only when one was issued; otherwise it prints the reason in the same
+                    // row, so the reader is not left to notice an absence.
+                    "Steel Weight" to (res.issuedSteelWeightKg?.let {
+                        String.format("%.1f", it) + " kg - " + com.civileg.app.domain.calculations.base.StrapFootingSteelBasis.NOTE
+                    } ?: ("not issued - " + res.issueReasonEn)),
                     "Utilization" to String.format("%.0f", res.utilizationRatio * 100) + "%",
                     "Is Safe" to if (res.isSafe) "YES" else "NO"
                 )

@@ -775,7 +775,8 @@ class BbsGeneratorTest {
             reactions = Pair(500.0, 600.0),
             isSafe = true,
             concreteVolume = 3.0,
-            steelWeight = 250.0,
+            steelWeightPreviewKg = 250.0,
+            issuedSteelWeightKg = 250.0,
             utilizationRatio = 0.7
         )
 
