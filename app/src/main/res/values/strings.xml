@@ -3389,7 +3389,7 @@
     <string name="hordi_row_bars_per_rib">Bars per rib (review)</string>
     <string name="hordi_row_rib_pitch">Rib pitch (not bar spacing)</string>
     <string name="hordi_row_shear_capacity">Shear capacity</string>
-    <string name="hordi_row_min_thickness">Min thickness</string>
+    <string name="hordi_row_min_thickness">Min thickness (table × app factor)</string>
     <string name="hordi_row_utilization">Utilization</string>
     <string name="hordi_row_serviceability">Serviceability (deflection)</string>
     <string name="hordi_val_assessed">assessed</string>
