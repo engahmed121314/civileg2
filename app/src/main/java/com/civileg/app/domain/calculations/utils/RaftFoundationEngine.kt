@@ -205,13 +205,21 @@ object RaftFoundationEngine {
         // 6-7-5-2 is not a caveat on the method, it is what chooses the method: while it cannot run, the strip design is not
         // produced at all. Geometry, contact pressure, punching, the rigidity check and the lifting verdict are.
         val rigidity = rigidityCheck(input)
-        val stripRefusal: String? = if (input.code == DesignCode.ECP && rigidity.status == RigidStatus.NOT_ASSESSED)
-            "Strip design withheld: ECP 203 6-7-5-2 decides whether the rigid method applies, and it cannot run until " +
-                when {
-                    rigidity.krX == null && rigidity.needsK && rigidity.beta == null -> "Esoil and K are entered."
-                    rigidity.krX == null -> "Esoil is entered."
-                    else -> "K is entered."
-                } + " Moments, steel, the bar schedule and the quantities are not issued from a method the code has not selected yet."
+        // The refusal is not ECP's alone. The rigidity check is what selects the method the strip design is produced by, and it
+        // is run for every code that reaches this engine; while it cannot run, no code has selected a method, so no strip design
+        // and no quantity is issued. It used to be gated on ECP, so an ACI or SBC raft printed moments, steel, a bar schedule and
+        // a BOQ under a note saying the condition was unconfirmed.
+        val missingForRigidity: String = when {
+            rigidity.krX == null && rigidity.needsK && rigidity.beta == null -> "the soil modulus Esoil and the subgrade reaction K"
+            rigidity.krX == null -> "the soil modulus Esoil"
+            else -> "the subgrade reaction K"
+        }
+        val stripRefusal: String? = if (rigidity.status == RigidStatus.NOT_ASSESSED)
+            "Strip design withheld: ECP 203 6-7-5-2 decides whether the rigid method applies, and it cannot run until these " +
+                "inputs are entered: $missingForRigidity. The analysis below (contact pressure, punching, the rigidity check) " +
+                "stands as a stated intermediate; moments, steel, the bar schedule and the quantities are not issued from a " +
+                "method no code has selected yet. Those inputs settle Kr and beta in Eq 6-60a and Eq 6-60b, and that is what " +
+                "releases the strip design, the schedule and the quantities."
         else null
         if (stripRefusal != null) notes += stripRefusal
         if (input.stockLengthMm == null) notes +=
