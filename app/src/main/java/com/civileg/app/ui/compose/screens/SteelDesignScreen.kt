@@ -314,7 +314,13 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                         SteelInputField(liveLoad, stringResource(R.string.steel_ll_knm2), { liveLoad = it }, Modifier.weight(1f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(windSpeed, stringResource(R.string.steel_wind_kmh), { windSpeed = it }, Modifier.weight(1f))
+                        SteelInputField(
+                            windSpeed,
+                            stringResource(R.string.steel_wind_mps),
+                            { windSpeed = it },
+                            Modifier.weight(1f),
+                            supporting = stringResource(R.string.steel_wind_recorded_only)
+                        )
                         SteelInputField(roofSlope, stringResource(R.string.steel_roof_slope_deg), { roofSlope = it }, Modifier.weight(1f))
                     }
                     AppText("Members: an entered section is NOT a checked design. Column: axial and shear only. Purlin: no check. Brace: issued only if its checks pass.", fontSize = AppFontSize.Caption)
@@ -391,7 +397,7 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                             code = selectedCode,
                             deadLoad = deadLoad.toDoubleOrNull() ?: return@AppButton,
                             liveLoad = liveLoad.toDoubleOrNull() ?: return@AppButton,
-                            windSpeedKmh = windSpeed.toDoubleOrNull(), // entered only; wind is not designed
+                            windSpeedMps = windSpeed.toDoubleOrNull(), // recorded only; no wind design uses it
                             overrideColumnSection = warehouseSection(columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten(), 0),
                             overridePurlinSection = warehouseSection(purlinPick, com.civileg.app.utils.SteelTables.upnSections, 1),
                             overrideBraceSection = warehouseSection(bracePick, com.civileg.app.utils.SteelTables.angleSections, 2),
@@ -521,7 +527,7 @@ private fun lastWarehouseInputs(
         code = code,
         deadLoad = dl.toDoubleOrNull() ?: 0.25,
         liveLoad = ll.toDoubleOrNull() ?: 0.60,
-        windSpeedKmh = ws.toDoubleOrNull(),
+        windSpeedMps = ws.toDoubleOrNull(),
         numberOfStories = stories,
         mezzanineHeight = mez.toDoubleOrNull() ?: 0.0
     )

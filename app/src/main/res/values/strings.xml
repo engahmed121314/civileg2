@@ -1946,7 +1946,8 @@
     <string name="steel_length_m_label">Length (m)</string>
     <string name="steel_dl_knm2">D.L (kN/m²)</string>
     <string name="steel_ll_knm2">L.L (kN/m²)</string>
-    <string name="steel_wind_kmh">Wind (km/h)</string>
+    <string name="steel_wind_mps">Wind (m/s)</string>
+    <string name="steel_wind_recorded_only" formatted="false">Recorded only: no design on this page uses the wind speed.</string>
     <string name="steel_max_deflection">Max Deflection</string>
     <string name="steel_status_safe">Check passes</string>
     <string name="steel_status_unsafe">Check fails ✗</string>

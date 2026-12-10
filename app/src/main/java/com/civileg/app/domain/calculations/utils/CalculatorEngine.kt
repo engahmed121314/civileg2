@@ -1181,7 +1181,7 @@ class CalculatorEngine @Inject constructor(
         }
 
         val notDesigned = buildList {
-            add("Wind: NOT DESIGNED (SBC 301-CR-2018 Ch.26-28 not implemented; the entered wind speed is not used)")
+            add("Wind: NOT DESIGNED (SBC 301-CR-2018 Ch.26-28 not implemented; the entered wind speed is recorded only and is not used)")
             if (inputs.snowLoad > 0.0) {
                 if (inputs.code == DesignCode.SBC) add("Snow input not used: SBC 301-CR-2018 Ch.7 states snow loads are not applicable to KSA")
                 else add("Snow: NOT DESIGNED (the entered snow load is not used for ${inputs.code.displayName})")

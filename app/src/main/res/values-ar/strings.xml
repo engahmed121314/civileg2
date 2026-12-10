@@ -1848,7 +1848,8 @@
     <string name="steel_length_m_label">الطول (م)</string>
     <string name="steel_dl_knm2">حمل ميت D.L</string>
     <string name="steel_ll_knm2">حمل حي L.L</string>
-    <string name="steel_wind_kmh">الرياح (km/h)</string>
+    <string name="steel_wind_mps">الرياح (m/s)</string>
+    <string name="steel_wind_recorded_only" formatted="false">مسجّل فقط - لا يستخدم أي تصميم في هذه الصفحة سرعة الرياح.</string>
     <string name="steel_max_deflection">أقصى انحراف</string>
     <string name="steel_status_safe">اجتاز الفحص</string>
     <string name="steel_status_unsafe">لم يجتز الفحص ✗</string>
