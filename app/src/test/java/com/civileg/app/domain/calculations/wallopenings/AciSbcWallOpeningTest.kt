@@ -73,12 +73,10 @@ class AciSbcWallOpeningTest {
         // fy=400 < 420 -> Table 11.6.1: rho_l 0.0015, rho_t 0.0025; t=200 single layer
         assertEquals(260.0, l.verticalMeshSpacingMm, 0.5)   // floor5(78.54e3/300)
         assertEquals(100.0, l.horizontalMeshSpacingMm, 0.5) // floor5(50.27e3/500)
-        // Trim bars are a detailing note, not a check: no clause is cited and no area is required.
-        assertEquals(2, r.openingReinforcement.numberOfBars)
-        assertEquals(16.0, r.openingReinforcement.barDiameterMm, 0.0)
-        assertEquals(0.0, r.openingReinforcement.areaRequiredMm2, 0.0)
-        assertTrue(r.calculationSteps.none { it.startsWith("Opening trim") })
-        assertTrue(r.codeNotes.any { it.startsWith("Opening trim") && it.contains("detailing note") })
+        // This lane reports no steel around the opening: nothing is claimed for it and no note tells the
+        // reader whether a clause checked it.
+        assertEquals(0, r.openingReinforcement.numberOfBars)
+        assertTrue((r.calculationSteps + r.codeNotes).none { it.startsWith("Opening trim") })
         assertTrue(r.sillReinforcement.numberOfBars == 0)  // no sill formula in ACI: row omitted
         assertTrue(l.utilization in 0.98..1.0)
     }
@@ -163,36 +161,30 @@ class AciSbcWallOpeningTest {
         assertEquals(WallOpeningDesign.Status.FAIL, r.status)
     }
 
-    // 8. Two-layer walls (t > 250, 11.7.2.3) get 2 Dia16 trim bars as a detailing note; mesh splits per face.
+    // 8. Two-layer walls (t > 250, 11.7.2.3) split the mesh per face.
     @Test
-    fun thickWall_twoLayers_twoTrimBars() {
+    fun thickWall_twoLayers_meshSplitsPerFace() {
         val r = ACIWallOpening().design(
             inputs(wallThicknessMm = 300.0, openingWidthMm = 1500.0, openingHeightMm = 1000.0,
                 openingFromBaseMm = 1000.0, wallLengthMm = 5000.0, loadAboveOpeningKNm = 60.0)
         )
-        assertEquals(2, r.openingReinforcement.numberOfBars)
         // asVFace = 0.0025*300*1000/2 = 375 mm2/m -> floor5(78.54e3/375) = 205
         assertEquals(205.0, r.lintel!!.verticalMeshSpacingMm, 0.5)
     }
 
-    // 9. A single-layer wall (t <= 250) draws the same two trim bars as a thick one, and the bars are a
-    //    detailing note rather than a requirement: no clause in the print requires reinforcement around an
-    //    opening in a wall, so there is no check row, no required area and no clause number for them.
+    // 9. A single-layer wall (t <= 250) splits the mesh over one face, and this lane reports no steel
+    //    around the opening at all: no row, no required area, no clause number, and no note that tells the
+    //    reader a clause was or was not checked.
     @Test
-    fun thinWall_singleLayer_stillGetsTwoTrimBars() {
+    fun thinWall_singleLayer_reportsNoTrimSteel() {
         val r = ACIWallOpening().design(
             inputs(wallThicknessMm = 200.0, openingWidthMm = 1500.0, openingHeightMm = 1000.0,
                 openingFromBaseMm = 1000.0, wallLengthMm = 5000.0, loadAboveOpeningKNm = 60.0)
         )
-        assertEquals(2, r.openingReinforcement.numberOfBars)
-        assertEquals(16.0, r.openingReinforcement.barDiameterMm, 1e-9)
-        assertEquals("no clause requires a bar here, so no required area is claimed",
-            0.0, r.openingReinforcement.areaRequiredMm2, 1e-9)
+        assertEquals(0, r.openingReinforcement.numberOfBars)
         assertTrue("no trim row among the calculation steps",
             r.calculationSteps.none { it.startsWith("Opening trim") })
-        assertTrue("the note says what the bars are",
-            r.codeNotes.any { it.startsWith("Opening trim") && it.contains("detailing note") })
-        assertTrue("no clause number beside the bars",
-            (r.calculationSteps + r.codeNotes).none { it.contains("11.7.5.1") })
+        assertTrue("no trim note at all",
+            r.codeNotes.none { it.startsWith("Opening trim") })
     }
 }
