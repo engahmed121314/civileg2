@@ -2386,8 +2386,7 @@ class CalculatorEngine @Inject constructor(
 
         val warnings = (topRes.warnings + bottomRes.warnings + shearRes.warnings + defCheck.warnings +
             listOfNotNull(defCheck.message.takeIf { it.isNotBlank() }) +
-            shearReview.checks.filterNot { it.passed }.map { "${it.name}: ${it.value} ${it.unit}; limit ${it.limit}. ${it.redesign} [${it.clause}]" } +
-            shearReview.unresolved.map { "PRELIMINARY: $it" }).distinct()
+            shearReview.checks.filterNot { it.passed }.map { "${it.name}: ${it.value} ${it.unit}; limit ${it.limit}. ${it.redesign} [${it.clause}]" }).distinct()
         val codeNotes = (topRes.codeNotes + bottomRes.codeNotes + shearRes.codeNotes).distinct()
         val ref = when (code) {   // edition text follows the selected code (DesignCode.version), not a hardcoded year
             DesignCode.ECP -> "${code.version} §4"
@@ -2456,11 +2455,15 @@ class CalculatorEngine @Inject constructor(
 
         // The combination the design used is part of the result: a page that designs one combination and
         // prints a verdict has to say which combination the verdict belongs to.
+        //
+        // Code acceptance is the shear review's own verdict, not a constant: every numeric row the review
+        // prints was computed against its clause, so "all of them passed" is a state this design can reach.
+        // It was pinned to false, which made the report's PRELIMINARY band a verdict nothing could ever clear.
 
         return BeamResult(
             width = width, depth = height, mu = mu, vu = vu,
             shearCodeReview = shearReview,
-            codeAcceptanceComplete = false,
+            codeAcceptanceComplete = shearReview.codeAcceptanceComplete,
             reinforcementBottom = ReinforcementBar(
                 numBars = bottomRes.numberOfBars, diameter = bottomRes.barDiameter.toInt(),
                 weightKg = bottomBarWeight

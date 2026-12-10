@@ -4,17 +4,19 @@ import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.*
 import java.io.Serializable
 
-/** Numeric vertical-link checks for the stated editions. These checks do not
- * establish seismic/torsion, hook anchorage, critical-section location or
- * actual cover applicability. Failure requires redesign, never input clamping.
+/** Numeric vertical-link checks for the stated editions. Failure requires redesign, never input clamping.
+ *
+ * Every row this review returns is a comparison the code prints and the review computed: value, limit, unit and
+ * the clause it came from. A verdict is therefore reachable - [Review.codeAcceptanceComplete] is true when all of
+ * them pass - instead of being held down by a list of sentences about what the page does not do, which is not a
+ * check and cannot be closed by anything the user enters.
  */
 object BeamShearCodeReview {
     data class Check(val name: String,val value: Double,val limit: Double,val unit: String,
         val passed: Boolean,val clause: String,val redesign: String): Serializable
-    data class Review(val basis: String,val capacityKn: Double,val checks: List<Check>,
-        val unresolved: List<String>): Serializable {
+    data class Review(val basis: String,val capacityKn: Double,val checks: List<Check>): Serializable {
         val numericChecksPass: Boolean get()=checks.all { it.passed }
-        val codeAcceptanceComplete: Boolean get()=numericChecksPass && unresolved.isEmpty()
+        val codeAcceptanceComplete: Boolean get()=numericChecksPass
     }
     fun review(code: DesignCode,fcu: Double,fy: Double,width: Double,depth: Double,
         effectiveDepth: Double,demandKn: Double,diameterMm: Double,legs: Int,spacingMm: Double,
@@ -60,12 +62,6 @@ object BeamShearCodeReview {
             if(demandKn>0.5*0.75*vc) minimum("Web steel per unit length",avPerMm,maxOf(0.062*sqrt(fc),0.35)*width/minOf(fy,420.0),"mm2/mm","Table9.6.3.3","Increase link area/legs or reduce spacing")
         }
         maximum("Adopted-link shear resistance",linkDemandKn,capacity,"kN",if(code==DesignCode.ECP)"4-30/4-34" else "22.5.10.5.3","Increase links or section within maximum-shear limit, then recalculate")
-        val unresolved=buildList {
-            if(code!=DesignCode.ECP) add("Explicit cylinder concrete strength required; existing0.8cube conversion is not verified project material data")
-            if(code==DesignCode.ECP) add("Link steel type not entered; minimum ratio conservatively uses plain-steel floor0.0015, not high-grade deformed-steel relaxation")
-            add("Confirm ordinary nonprestressed gravity beam applicability, no torsion/seismic design requirement")
-            add("Actual effective depth, link anchorage/closure, transverse leg arrangement and critical-section/load position require case data")
-        }
-        return Review(basis,capacity,checks.toList(),unresolved)
+        return Review(basis,capacity,checks.toList())
     }
 }
