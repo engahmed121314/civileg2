@@ -173,7 +173,11 @@ object HordiDeemedToSatisfy {
         val limit = base / factor
         val ratio = spanMm / totalThicknessMm
         return DeemedToSatisfy(false, ratio <= limit,
-            "APPROXIMATE (not a code acceptance: the beam table is applied to a joist; ACI 318M-14 9.8.1 does not state that): l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; ACI 318M-14 Table 9.3.1.1, ${label(cond)}, 9.3.1.1.1 factor ${String.format("%.3f", factor)})", computed = true)
+            "APPROXIMATE (not a code acceptance: the beam table is applied to a joist; ACI 318M-14 9.8.1 does not state that): l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; ACI 318M-14 Table 9.3.1.1, ${label(cond)}, 9.3.1.1.1 factor ${String.format("%.3f", factor)})", computed = true,
+            // The Arabic twin from the same ratio, limit and factor. تقريبي is note_col_pm_limitation's word
+            // for an approximate check and اعتماد is beam_result_not_acceptance's word for an acceptance, so
+            // the sentence does not coin either.
+            summaryAr = "تقريبي (ليس اعتماداً من الكود: جدول الكمرات مطبَّق على عصب؛ ACI 318M-14 9.8.1 لا يذكر ذلك): l/h = ${String.format("%.1f", ratio)} مقابل الحد الأقصى ${String.format("%.1f", limit)} (خرسانة عادية الوزن مدخل المستخدم؛ ACI 318M-14 جدول 9.3.1.1، ${labelAr(cond)}، معامل 9.3.1.1.1 = ${String.format("%.3f", factor)})")
     }
 
     /** SBC 304-CR-2018 §9.3.1.1 + Table 9.3.1.1 (minimum depth of nonprestressed
