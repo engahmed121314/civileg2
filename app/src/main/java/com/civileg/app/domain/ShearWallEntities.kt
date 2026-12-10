@@ -79,6 +79,20 @@ data class CouplingBeamResult(
 // COMPLETE SHEAR WALL RESULT
 // ══════════════════════════════════════════════════════════════
 
+/**
+ * The page's basis as values: the code the design follows, the wall type it was designed as, the two partial
+ * factors and the two steel grades. Held as a field so the sheet prints them from the result rather than parsing a
+ * prose list, and so a basis can be checked, translated and compared across pages.
+ */
+data class ShearWallBasis(
+    val code: String,
+    val wallType: WallType,
+    val gammaC: Double,
+    val gammaS: Double,
+    val fy: Double,
+    val fyv: Double
+)
+
 data class ShearWallResult(
     val isSafe: Boolean,
     val utilizationRatio: Double,
@@ -143,7 +157,9 @@ data class ShearWallResult(
     val verdict: ShearWallVerdict =
         if (safetyChecks.any { !it.isSafe }) ShearWallVerdict.FAIL
         else if (!isSafe || !sourceVerified || unassessed.isNotEmpty()) ShearWallVerdict.INCOMPLETE
-        else ShearWallVerdict.PASS
+        else ShearWallVerdict.PASS,
+    /** The basis the page was designed on, as values; null when the engine that produced this result does not state it. */
+    val basis: ShearWallBasis? = null
 )
 
 data class ShearWallSafetyCheck(
