@@ -666,8 +666,21 @@ class BbsGeneratorTest {
     }
 
     @Test
-    fun `pile bbs covers group bars ties and cap mesh`() {
-        val result = com.civileg.app.domain.PileDesignResult(
+    fun `pile bbs refuses a missing tie spacing instead of returning an empty schedule`() {
+        // The page used to swallow this and show no table at all. The generator refuses, and the refusal names the
+        // field, which is what the screen now prints.
+        val base = validPileResult()
+        val noTies = base.copy(pileReinforcement = base.pileReinforcement.copy(tiesSpacing = 0))
+        try {
+            BbsGenerator.generatePileBbs("PG1", noTies)
+            fail("expected the pile takeoff to refuse a missing tie spacing")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("tiesSpacing"))
+        }
+    }
+
+    private fun validPileResult(): com.civileg.app.domain.PileDesignResult {
+        return com.civileg.app.domain.PileDesignResult(
             pileType = "BORED",
             soilType = "SAND",
             pileDiameterMm = 600.0,
@@ -710,6 +723,11 @@ class BbsGeneratorTest {
             isSafe = true,
             utilizationRatio = 0.8
         )
+    }
+
+    @Test
+    fun `pile bbs covers group bars ties and cap mesh`() {
+        val result = validPileResult()
 
         val entries = BbsGenerator.generatePileBbs("PG1", result)
 

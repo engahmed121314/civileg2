@@ -32,6 +32,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.*
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
+import com.civileg.app.ui.compose.components.common.BbsNotIssuedCard
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.domain.calculations.base.PileSteelBasis
@@ -682,11 +683,14 @@ fun PileFoundationScreen(
                 if (res.calculationSteps.isNotEmpty()) {
                     item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.pile_calc_steps_title)) }
 
-                    val bbsEntries = runCatching {
-                        BbsGenerator.generatePileBbs("PG1", res)
-                    }.getOrDefault(emptyList())
+                    // A refused takeoff is a sentence on the page, not a table that quietly does not appear: the
+                    // generator's own reason names the field that stopped it.
+                    val pileBbs = remember(res) { runCatching { BbsGenerator.generatePileBbs("PG1", res) } }
+                    val bbsEntries = pileBbs.getOrNull().orEmpty()
                     if (bbsEntries.isNotEmpty()) {
                         item { BbsTableCard(bbsEntries, title = stringResource(R.string.pile_bbs_title)) }
+                    } else if (pileBbs.exceptionOrNull() != null) {
+                        item { BbsNotIssuedCard("PG1", pileBbs.exceptionOrNull()) }
                     }
 
                     val boqRows = runCatching {
