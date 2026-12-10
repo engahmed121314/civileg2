@@ -66,7 +66,10 @@ class StrapFootingViewModel @Inject constructor(
         col1Load: Double, col2Load: Double, distance: Double,
         col1W: Double, col1D: Double, col2W: Double, col2D: Double,
         soil: Double, fcu: Double, fy: Double,
-        code: DesignCode, preferredDiameter: Int, strapWidth: Double
+        code: DesignCode, preferredDiameter: Int, strapWidth: Double, cover: Double,
+        coverRow: com.civileg.app.domain.calculations.base.FootingCoverRow? = null,
+        barDiameterMm: Int = 0,
+        corrosiveEnvironment: Boolean = false
     ) {
         InputGuard.positive("col1Load", col1Load)
         InputGuard.positive("col2Load", col2Load)
@@ -79,6 +82,7 @@ class StrapFootingViewModel @Inject constructor(
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("strapWidth", strapWidth)
+        InputGuard.positive("cover", cover)
 
         lastFcu = fcu
         lastFy = fy
@@ -93,14 +97,16 @@ class StrapFootingViewModel @Inject constructor(
             "Allowable Soil Pressure" to "$soil kN/m2",
             "fcu" to "$fcu MPa",
             "fy" to "$fy MPa",
-            "Preferred Bar Diameter" to "$preferredDiameter mm"
+            "Preferred Bar Diameter" to "$preferredDiameter mm",
+            "Clear Cover" to "$cover mm"
         )
         viewModelScope.launch {
             _isLoading.value = true
             try {
                 val res = calculatorEngine.calculateStrapFooting(
                     col1Load, col2Load, distance, col1W, col1D, col2W, col2D,
-                    soil, fcu, fy, code, preferredDiameter, strapWidth
+                    soil, fcu, fy, code, preferredDiameter, strapWidth, cover,
+                    coverRow, barDiameterMm, corrosiveEnvironment
                 )
                 _result.value = res
                 _error.value = null
@@ -126,6 +132,7 @@ class StrapFootingViewModel @Inject constructor(
             col1WidthMm = r.col1WidthMm, col1DepthMm = r.col1DepthMm, col2WidthMm = r.col2WidthMm, col2DepthMm = r.col2DepthMm,
             pad1 = pad(r.footing1), pad2 = pad(r.footing2),
             strapWidthMm = r.strapBeamWidth, strapDepthMm = r.strapBeamDepth, coverMm = r.coverMm,
+            coverBasis = r.coverBasis,
             topBars = r.strapTopReinforcement.numBars, topDiaMm = r.strapTopReinforcement.diameter.toDouble(),
             bottomBars = r.strapBottomReinforcement.numBars, bottomDiaMm = r.strapBottomReinforcement.diameter.toDouble(),
             stirrupDiaMm = r.stirrupDiaMm, stirrupSpacingMm = r.stirrupSpacingMm,

@@ -16,6 +16,9 @@ import com.civileg.app.domain.calculations.BeamDesignEngine
 import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
 import com.civileg.app.domain.calculations.aci.PhiFlexure
 import com.civileg.app.domain.calculations.aci.SteelWindEngine
+import com.civileg.app.domain.calculations.base.FootingCoverRule
+import com.civileg.app.domain.calculations.base.FootingElement
+import com.civileg.app.domain.calculations.base.FootingCoverRow
 import com.civileg.app.domain.calculations.base.RetainingWallInput
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
@@ -387,6 +390,8 @@ class CalculatorEngine @Inject constructor(
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         /** Echoed from the engine so the drawing shows what was computed; 0 = not recorded (no sheet drawn). */
         val coverMm: Double = 0.0,
+        /** Which table the cover came from, printed beside it on the sheet. Null when the cover is a design input. */
+        val coverBasis: String? = null,
         val stirrupDiaMm: Double = 0.0,
         val stirrupSpacingMm: Double = 0.0,
         val col1WidthMm: Double = 0.0, val col1DepthMm: Double = 0.0,
@@ -3155,7 +3160,22 @@ class CalculatorEngine @Inject constructor(
         col1Load: Double, col2Load: Double, distance: Double,
         col1W: Double, col1D: Double, col2W: Double, col2D: Double,
         soil: Double, fcu: Double, fy: Double,
-        code: DesignCode, preferredDiameter: Int, strapWidth: Double = 400.0
+        code: DesignCode, preferredDiameter: Int, strapWidth: Double = 400.0,
+        // No default: the cover the design runs on is the cover the caller supplied, or the design does not run.
+        cover: Double,
+        /**
+         * Which row of the code's cover table applies to the member (SBC Table 20.6.1.3.1). Where the code states a
+         * cover for the element in that row this derives it and the result records the row; null means the page
+         * supplied the cover itself.
+         */
+        coverRow: FootingCoverRow? = null,
+        /** Bar diameter the page will design with: the table's 50 / 40 split depends on it. */
+        barDiameterMm: Int = 0,
+        /**
+         * True when the site is a corrosive environment. 20.6.1.4.1 then requires the cover to be increased and gives
+         * no number, so the supplied cover is used and checked against the table value as a floor.
+         */
+        corrosiveEnvironment: Boolean = false
     ): StrapFootingResult {
         InputGuard.positive("col1Load", col1Load)
         InputGuard.positive("col2Load", col2Load)
@@ -3168,6 +3188,16 @@ class CalculatorEngine @Inject constructor(
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("strapWidth", strapWidth)
+        InputGuard.positive("cover", cover)
+        val derivedCover = FootingCoverRule.forElement(code, FootingElement.STRAP_PAD, coverRow, barDiameterMm)
+        // In a corrosive environment the design sets the number (20.6.1.4.1 gives none), but it may not fall below
+        // the table: a page that shows one number and sends a smaller one is a defect, not a preference.
+        val coverMm = if (derivedCover != null && !corrosiveEnvironment) derivedCover.coverMm else cover
+        if (derivedCover != null && coverMm < derivedCover.coverMm - 1e-9) {
+            throw IllegalArgumentException(
+                "cover $coverMm mm is below ${derivedCover.basis}, which gives ${derivedCover.coverMm} mm"
+            )
+        }
         // `preferredDiameter` is deliberately not guarded: this function never reads it.
 
         val design = CalculationFactory.getStrapFootingDesign(code)
@@ -3177,7 +3207,7 @@ class CalculatorEngine @Inject constructor(
             column1Width = col1W, column1Depth = col1D,
             column2Width = col2W, column2Depth = col2D,
             soilBearingCapacity = soil, fcu = fcu, fy = fy,
-            strapBeamWidth = strapWidth
+            strapBeamWidth = strapWidth, cover = coverMm
         )
         // Route through the selected code engine so code notes/load factors apply (§P1-1).
         val res = design.design(inputs)
@@ -3277,6 +3307,9 @@ class CalculatorEngine @Inject constructor(
 
         return StrapFootingResult(
             code = code,
+            coverBasis = derivedCover?.let {
+                if (corrosiveEnvironment) it.basis + " | " + FootingCoverRule.CORROSIVE_ENVIRONMENT_NOTE else it.basis
+            },
             footing1 = FootingResult(
                 type = FootingType.ISOLATED, width = res.footing1.width, length = res.footing1.length, thickness = res.footing1.thickness,
                 reinforcementBottom = ReinforcementBar(

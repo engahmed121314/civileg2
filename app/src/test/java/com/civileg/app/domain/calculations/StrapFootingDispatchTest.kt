@@ -27,7 +27,8 @@ class StrapFootingDispatchTest {
         soil: Double = 400.0, fcu: Double = 25.0, fy: Double = 420.0,
         dia: Int = 16, strapWidth: Double = 400.0
     ) = engine.calculateStrapFooting(
-        p1, p2, distance, c1w, c1d, c2w, c2d, soil, fcu, fy, code, dia, strapWidth
+        p1, p2, distance, c1w, c1d, c2w, c2d, soil, fcu, fy, code, dia, strapWidth,
+        cover = 75.0
     )
 
     @Test
@@ -74,7 +75,8 @@ class StrapFootingDispatchTest {
         val r = engine.calculateStrapFooting(
             200.0, 800.0, 800.0,
             350.0, 450.0, 850.0, 950.0,
-            400.0, 25.0, 420.0, DesignCode.SBC, 16, 400.0
+            400.0, 25.0, 420.0, DesignCode.SBC, 16, 400.0,
+            cover = 75.0
         )
         assertEquals(350.0, r.col1WidthMm, 0.0)
         assertEquals(450.0, r.col1DepthMm, 0.0)

@@ -55,7 +55,8 @@ class StrapFootingStaticsHandCheckTest {
         val r = StrapFootingDesignEngine.design(
             StrapFootingDesignEngine.Inputs(
                 800.0, 1200.0, 5000.0, 400.0, 400.0, 400.0, 400.0, 200.0, 30.0, 400.0,
-                punchingQcup = { fcu, _, _, _, _, _ -> 0.33 * sqrt(fcu) }, beamRnMax = 3.78
+                punchingQcup = { fcu, _, _, _, _, _ -> 0.33 * sqrt(fcu) }, beamRnMax = 3.78,
+                cover = 75.0
             )
         )
         assertEquals(800.0, r.strapBeam.depth, 0.01)
@@ -65,7 +66,7 @@ class StrapFootingStaticsHandCheckTest {
     @Test fun legacyPunchingCapacityUnits() {
         // No hook: Vc = 0.33*sqrt(fcu)*perimeter[mm]*d/1000 kN. fcu=30,d=350,col 400: perimeter=3000 mm -> 0.33*5.4772*3000*350/1000 = 1897.9 kN
         val r = StrapFootingDesignEngine.design(
-            StrapFootingDesignEngine.Inputs(800.0, 1200.0, 5000.0, 400.0, 400.0, 400.0, 400.0, 200.0, 30.0, 400.0)
+            StrapFootingDesignEngine.Inputs(800.0, 1200.0, 5000.0, 400.0, 400.0, 400.0, 400.0, 200.0, 30.0, 400.0, cover = 75.0)
         )
         assertEquals(425.0, r.footing2.thickness, 0.01)
         assertEquals(1897.86, r.punchingCapacity2, 0.05)

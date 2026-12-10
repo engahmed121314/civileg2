@@ -24,7 +24,6 @@
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPTank.kt": 14,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPTorsion.kt": 9,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/EcpColumnRules.kt": 2,
-  "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCBeam.kt": 6,
   "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCFooting.kt": 3,
   "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCRetainingWall.kt": 4,
   "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCShearWall.kt": 1,
