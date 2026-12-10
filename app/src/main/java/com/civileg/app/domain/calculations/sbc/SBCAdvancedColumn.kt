@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.calculations.column.SecondOrderLimit
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.PunchingPerimeter
@@ -38,7 +39,6 @@ class SBCAdvancedColumn : ColumnDesign {
         private const val EPSILON_CU = 0.003
         private const val NS_LIMIT = 22.0              // حد النحافة - non-sway, tied
         private const val NS_LIMIT_SPIRAL = 28.0       // حد النحافة - non-sway, spiral
-        private const val SECOND_ORDER_LIMIT = 1.4     // SBC 304-CR-18 6.2.6: Mu with second-order effects <= 1.4 Mu
         private const val ES = 200000.0                // معامل مرونة الحديد (MPa)
 
         // أقطار الحديد المتاحة في السوق السعودي
@@ -203,9 +203,11 @@ class SBCAdvancedColumn : ColumnDesign {
             }
             magnifiedMomentX = axisX.designMoment
             magnifiedMomentY = axisY.designMoment
-            secondOrderDelta = max(axisX.delta, axisY.delta)
-            // SBC 304-CR-18 6.2.6: Mu with second-order effects shall not exceed 1.4 Mu from first-order effects.
-            secondOrderOk = secondOrderDelta <= SECOND_ORDER_LIMIT + 1e-9
+            val governingDelta = max(axisX.delta, axisY.delta)
+            secondOrderDelta = governingDelta
+            // SBC 304-CR-18 6.2.6: Mu with second-order effects shall not exceed 1.4 Mu from first-order effects. The
+            // limit itself lives in SecondOrderLimit so this page and the other two cannot drift apart.
+            secondOrderOk = SecondOrderLimit.within(governingDelta)
             codeNotes.add(String.format(
                 "SBC 304-CR-18 6.6.4.5: delta = %.3f about X and %.3f about Y (6.6.4.5.2 with Cm = 1.0 of " +
                     "6.6.4.5.3b, beta_dns = 1.0 in 6.6.4.4.4b); M2 is not taken below Pu(15 + 0.03h) (6.6.4.5.4), so " +

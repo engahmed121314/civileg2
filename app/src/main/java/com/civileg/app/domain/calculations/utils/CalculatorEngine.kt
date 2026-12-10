@@ -10,6 +10,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.fsT
 import com.civileg.app.domain.calculations.SlendernessClassifier
 import com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
+import com.civileg.app.domain.calculations.column.SecondOrderLimit
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import com.civileg.app.domain.calculations.BeamDesignEngine
 import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
@@ -1675,7 +1676,7 @@ class CalculatorEngine @Inject constructor(
         val secondOrderStable = momentMagnifier.isFinite()
         // The 1.4 limit (ACI 318 / SBC 304 6.2.6) applies only when slenderness effects cannot be neglected under 6.2.5.
         // Bracing and M1/M2 are not inputs here, so applicability is unverified: warn, do not decide the verdict.
-        val withinSecondOrderLimit = domainCode == DesignCode.ECP || finiteDelta <= 1.4 + 1e-9
+        val withinSecondOrderLimit = SecondOrderLimit.within(finiteDelta, domainCode)
         // ECP Table 6-8: the ceiling above which the code has no method for the column (NotPermitted). The number comes
         // from the classifier's standalone check, which takes it from EcpColumnRules.slendernessLimits, so it is the same
         // pair the classification used and it follows the bracing condition and the shape. 6-4-5-ب relaxes Table 6-8 to
