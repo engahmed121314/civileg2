@@ -3641,6 +3641,7 @@
     <string name="raft_safe">التصميم آمن</string>
     <string name="raft_unsafe">التصميم غير آمن، راجع الفحوصات</string>
     <string name="raft_service_pressure">ضغط التربة (الأركان، خدمة)</string>
+    <string name="raft_service_pressure_note">من الأحمال الرأسية للأعمدة فقط: لا يدخل فيه عزم عمود ولا انحراف مُطبَّق سوى انحراف محصلة الأحمال.</string>
     <string name="raft_allow_net">المسموح بعد وزن اللبشة</string>
     <string name="raft_soil_bearing">تحمل التربة</string>
     <string name="raft_contact">التلامس مع التربة (q min >= 0)</string>

@@ -220,6 +220,7 @@ fun RaftFoundationScreen(
                                     else MaterialTheme.colorScheme.error
                             )
                             RaftRow(stringResource(R.string.raft_service_pressure), res.serviceCornerPressuresKpa.joinToString(" / ") { "%.1f".format(it) } + " kPa")
+                            AppText(stringResource(R.string.raft_service_pressure_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                             RaftRow(stringResource(R.string.raft_allow_net), "%.1f kPa".format(res.allowableNetKpa))
                             RaftRow(stringResource(R.string.raft_soil_bearing), okText(failLabel, res.bearingOk))
                             RaftRow(stringResource(R.string.raft_contact), okText(failLabel, res.contactOk))

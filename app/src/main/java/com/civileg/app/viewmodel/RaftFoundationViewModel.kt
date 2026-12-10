@@ -133,7 +133,7 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                 // A verdict is rendered only when one exists: SAFE, or NOT SAFE on a known numeric failure. Checks passing
                 // with the rigid method not shown to apply (blank soil values or 6-7-5-2 unmet) is carried by the notes instead.
                 val results = linkedMapOf(
-                    "Service pressure corners" to res.serviceCornerPressuresKpa.joinToString(" / ") { "%.1f".format(it) } + " kPa",
+                    "Service pressure corners" to res.serviceCornerPressuresKpa.joinToString(" / ") { "%.1f".format(it) } + " kPa (from the vertical loads only: no column moment or applied eccentricity enters it)",
                     "Allowable net of self-weight" to "%.1f kPa".format(res.allowableNetKpa),
                     "Concrete Volume" to "%.2f m3".format(res.concreteVolumeM3),
                     // With no strip design or no stock length there is no schedule, and a tonnage is priced off the schedule.

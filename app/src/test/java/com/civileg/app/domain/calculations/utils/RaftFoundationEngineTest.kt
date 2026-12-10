@@ -62,6 +62,27 @@ class RaftFoundationEngineTest {
         assertEquals(600.0, s.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mTopKnM, 0.5)
     }
 
+    @Test fun theCornersSeparateWhenTheResultantLeavesTheCentre() {
+        // Hand check, same raft, service loads 600 at x = 1000 and 1200 at x = 5000: R = 1800, xbar = 3666.7 mm,
+        // ex = 0.66667 m, Iy = 3000 x 6000^3 / 12 = 54 m4, R/A = 100 kPa, R ex / Iy = 22.222 kPa/m.
+        // q(0) = 100 - 3 x 22.222 = 33.33, q(6000) = 100 + 3 x 22.222 = 166.67; both columns sit at y = L/2, so ey = 0.
+        val r = RaftFoundationEngine.design(input(DesignCode.ECP, listOf(
+            Column(1000.0, 1500.0, 400.0, 400.0, 600.0, 600.0),
+            Column(5000.0, 1500.0, 400.0, 400.0, 1200.0, 1200.0)
+        )))
+        val q = r.serviceCornerPressuresKpa
+        assertEquals(100.0 / 3.0, q[0], 1e-6)
+        assertEquals(500.0 / 3.0, q[1], 1e-6)
+        assertEquals(500.0 / 3.0, q[2], 1e-6)
+        assertEquals(100.0 / 3.0, q[3], 1e-6)
+    }
+
+    @Test fun theNotesSayThePressureHoldsNoColumnMoment() {
+        // The model has no moment input at all; the page has to say so rather than leave an engineer to assume otherwise.
+        val r = RaftFoundationEngine.design(input(DesignCode.ECP))
+        assertTrue("notes must name what the pressure excludes: ${r.notes}", r.notes.any { it.contains("no column base moment") })
+    }
+
     @Test fun servicePressureAndPunchingMatchTheHandValues() {
         val r = RaftFoundationEngine.design(input(DesignCode.ECP))
         r.serviceCornerPressuresKpa.forEach { assertEquals(1600.0 / 18.0, it, 1e-6) }
