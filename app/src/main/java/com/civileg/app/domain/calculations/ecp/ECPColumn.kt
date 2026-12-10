@@ -287,7 +287,9 @@ class ECPColumn : ColumnDesign {
         InputGuard.positive("depth", depth)
 
         // ECP 203-2025 6-4-4 (p.6-42): lambda_t = He/t (rectangular, smaller side), lambda_D = He/D (circular), each compared
-        // with its own Table 6-7 entry. No conversion between definitions (lambda_i is for general sections only).
+        // with its own Table 6-7 entry. No conversion between definitions: lambda_i = He/i is for general sections
+        // only, its Table 6-7 limits are 50 braced and 35 unbraced, and it enters the steel minimum through Eq 6-48,
+        // (0.25 + 0.015 lambda_i) per cent of the required area - EcpColumnRules.shortLimitLambdaI and minSteelArea.
         val t = if (isCircular) width else min(width, depth)
         val slendernessRatio = effectiveLength / t
         InputGuard.finite("slendernessRatio", slendernessRatio)
