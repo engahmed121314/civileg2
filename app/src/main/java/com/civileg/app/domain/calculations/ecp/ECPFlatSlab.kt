@@ -35,7 +35,7 @@ import com.civileg.app.domain.entities.CheckDirection
  *  - Min. steel: 6-2-1-2-3 item 1: 0.6/fy and 0.25 % (mild) or 0.15-0.18 % (high grade) of Ac,
  *    through EcpMinSteel.ratioSlab
  *  - Max. bar spacing 200 mm: 6-2-1-3-4-a (p.6-9)
- *  - Flexure: K-method with Kmax from Table 4-1 (via ECPBeam.kMax), z <= 0.95 d (4-2-1-2-4-أ)
+ *  - Flexure: K-method with Kmax from Table 4-1 (via ECPBeam.kMax), z <= 0.95 d (4-2-1-2-أ)
  *  - Deflection: section 4-3-1 (printed pp.4-60..4-66): always computed as a labelled estimate (effective inertia Eq 4-70,
  *    Mcr Eq 4-71, long-term Eq 4-73, limit L/250 Eq 4-74 with L the long span for flat slabs, p.4-64; live L/360 Eq 4-76),
  *    see estimateDeflection. Table 6-3 is a separate minimum thickness: 6-2-5-2-أ (p.6-18) requires the slab to meet

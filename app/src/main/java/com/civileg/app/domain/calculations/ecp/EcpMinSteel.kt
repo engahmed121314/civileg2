@@ -19,7 +19,7 @@ object EcpMinSteel {
     const val MILD_STEEL_MAX_FY = 240.0
 
     /**
-     * Percentage floors, ECP 203-2025 4-2-1-2-4-ح item 1: 0.25% for ordinary mild
+     * Percentage floors, ECP 203-2025 4-2-1-2-ح item 1: 0.25% for ordinary mild
      * steel; for high-grade ribbed steel 0.15% at fcu <= 30 N/mm2 and 0.18% at fcu >= 40, linearly
      * between. The steel class is taken from fy (<= 240 MPa = the plain-bar grade of clause 2-5-2-1),
      * which is the app's existing convention; the code distinguishes the steel type, not fy.

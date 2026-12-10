@@ -13,7 +13,7 @@ import kotlin.math.*
  * compression steel is added to increase the moment capacity.
  *
  * Key equations:
- * - K_bal uses strain compatibility per ECP 203-2025 §4-2-1-2-4-أ
+ * - K_bal uses strain compatibility per ECP 203-2025 §4-2-1-2-أ
  * - R = Mu / (fcu/γc × b × d²)
  * - If R > R_bal -> need compression steel
  * - As' = (Mu - Mu_bal) / (fy/γs × (d - d'))
@@ -27,7 +27,7 @@ import kotlin.math.*
  * - d = effective depth
  * - d' = depth to compression steel
  *
- * Reference: ECP 203-2025 4-2-1-2-4-د (compression steel, Eqs 4-6 and 4-7)
+ * Reference: ECP 203-2025 4-2-1-2-د (compression steel, Eqs 4-6 and 4-7)
  */
 data class DoublyReinforcedBeamResult(
     val mu: Double,                        // Applied ultimate moment (kN.m)
@@ -265,7 +265,7 @@ class ECPDoublyReinforcedBeam {
         }
 
         // ========== DOUBLY REINFORCED DESIGN ==========
-        warnings.add("K > K_bal: Compression steel required per ECP 203-2025 4-2-1-2-4-د")
+        warnings.add("K > K_bal: Compression steel required per ECP 203-2025 4-2-1-2-د")
 
         // Check d - d' for effective compression steel action
         val leverArmExcess = d - dPrime
