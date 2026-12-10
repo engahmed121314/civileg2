@@ -2,7 +2,7 @@ name: Page Device Artifacts
 
 # VERIFICATION BRANCH ONLY (verify/dxf-emit-flagged-sheets). Not for master.
 # On this branch the registered workflow is cut down to one job: it runs the single unit-test class that
-# writes the four flagged-sheet DXFs and uploads them. The page matrix, emulator jobs and nightly schedule
+# writes the four flagged-sheet DXFs and prints them (gzip, base64) with sha256 in the job log. No artifact upload. The page matrix, emulator jobs and nightly schedule
 # are removed here, so a dispatch on this ref runs nothing else. The master copy is untouched.
 
 on:
@@ -43,10 +43,14 @@ jobs:
             [ -s "$f" ] || { echo "::error::missing or empty $f"; ls -la; exit 1; }
           done
           ls -la
-      - name: Upload the DXFs
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: dxf-emit-flagged-sheets-${{ github.sha }}
-          path: app/build/dxf-emit/*.dxf
-          if-no-files-found: error
+      - name: Print checksums and the files (gzip, base64) in the log, no artifact upload
+        run: |
+          set -eu
+          cd app/build/dxf-emit
+          sha256sum *.dxf
+          wc -c *.dxf
+          for f in *.dxf; do
+            echo "-----BEGIN-DXF-GZ-B64 $f-----"
+            gzip -9 -c "$f" | base64 -w 76
+            echo "-----END-DXF-GZ-B64 $f-----"
+          done
