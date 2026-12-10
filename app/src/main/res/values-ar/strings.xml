@@ -2975,6 +2975,10 @@
     <string name="tk_boq_title" formatted="false">حصر كميات الخزان</string>
     <string name="bx_indicative" formatted="false">نسبة تقديرية وليست أسياخًا مصممة</string>
     <string name="chk_st_geo_prefix" formatted="false">حد هندسي:</string>
+    <!-- ذيل اسم الفحص بعد " - ": أي قاعدة، وأي وجه من المقطع. -->
+    <string name="chk_suffix_footing">القاعدة</string>
+    <string name="chk_suffix_top">علوي</string>
+    <string name="chk_suffix_bottom">سفلي</string>
     <string name="beam_eq_1" formatted="false">1. العزم ‎Mu = (w_ult × L²)‎ ÷ المعامل (التحليل الإنشائي)</string>
     <string name="beam_eq_2" formatted="false">2. العمق الفعال ‎d = h‎ - الغطاء الخرساني</string>
     <string name="beam_eq_3" formatted="false">‏3. ‎R = Mu / (fcu/γc × b × d²)‎</string>
