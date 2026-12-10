@@ -83,7 +83,7 @@ class RetainingWallTankSheetTest {
             distBars = ElementDxfDrawings.BarsPerM(12.0, 4),
             view = v, ka = 0.333, paKnPerM = 168.0, soilDensityKnM3 = 18.0, frictionAngleDeg = 30.0,
             maxBearingKpa = 180.0, minBearingKpa = 20.0,
-            codeRefs = listOf("COVER 75 mm CAST AGAINST GROUND: ACI 318-14 TABLE 20.6.1.3.1.")
+            codeRefs = listOf("COVER 75 mm CAST AGAINST GROUND: ACI 318 TABLE 20.6.1.3.1.")
         )
     )
 
@@ -93,7 +93,7 @@ class RetainingWallTankSheetTest {
             baseThicknessMm = 400.0, baseBars = ElementDxfDrawings.BarsPerM(16.0, 7),
             wallHDiaMm = 12.0, wallHSpacingMm = 200.0,
             view = v, waterDepthMm = 3200.0, basePressureKpa = 31.4,
-            codeRefs = listOf("COVER: ECP 203-2025 TABLE 4-13 (SECTION 3, WATER-RETAINING).")
+            codeRefs = listOf("COVER: ECP 203 TABLE 4-13 (SECTION 3, WATER-RETAINING).")
         )
     )
 

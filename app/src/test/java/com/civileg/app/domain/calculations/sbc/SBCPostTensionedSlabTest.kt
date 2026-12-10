@@ -129,10 +129,15 @@ class SBCPostTensionedSlabTest {
         assertFalse(r.flexureResult.isSafe)
     }
 
+    /**
+     * The sheet prints the code without an edition, so the reference names "ACI 318" and nothing later.
+     * The basis this engine implements is ACI 318-14, stated here as provenance and nowhere a reader sees
+     * it: a printed edition year is what the sweep removed, not what this test is allowed to put back.
+     */
     @Test
-    fun codeReference_isAci318_14Based_not318_24() {
+    fun codeReferenceNamesTheAciBasisAndNoLaterEdition() {
         val r = design(slab())
-        assertTrue(r.slabType.codeReference.contains("318-14"))
+        assertTrue(r.slabType.codeReference.contains("ACI 318"))
         assertFalse(r.slabType.codeReference.contains("318-24"))
     }
 }
