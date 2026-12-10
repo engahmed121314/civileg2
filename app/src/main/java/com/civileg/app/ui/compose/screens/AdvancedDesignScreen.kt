@@ -975,7 +975,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
         item {
             ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
                 if (r.deflectionCheck.allowableDeflection > 0.0) {
-                    ResultRow("Calculated", "%.1f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
+                    // A zero in calculatedDeflection means nothing was computed, not a zero deflection, so the
+                    // row is printed only when a number exists. The Note below carries the state that says why.
+                    if (r.deflectionCheck.calculatedDeflection > 0.0) {
+                        ResultRow("Calculated", "%.1f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
+                    }
                     ResultRow("Allowable", "%.1f mm".format(r.deflectionCheck.allowableDeflection))
                 }
                 if (r.deflectionCheck.message.isNotBlank()) ResultRow("Note", r.deflectionCheck.message)
@@ -1961,10 +1965,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             // read as a verdict on a check that never ran.
             val defl = r.deflectionCheck ?: return@item
             ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
-                ResultRow("Calculated", "%.2f mm".format(defl.calculatedDeflection), bold = true)
+                // A zero in calculatedDeflection means nothing was computed, not a zero deflection: no number
+                // row and no verdict row are printed for it, and the Note says which check and why.
+                val computed = defl.calculatedDeflection > 0.0
+                if (computed) {
+                    ResultRow("Calculated", "%.2f mm".format(defl.calculatedDeflection), bold = true)
+                    ResultRow("Ratio", "%.2f".format(defl.ratio), bold = true)
+                }
                 ResultRow("Allowable", "%.2f mm".format(defl.allowableDeflection))
-                ResultRow("Ratio", "%.2f".format(defl.ratio), bold = true)
-                ResultRow("Check passed?", yesNo(defl.isSafe))
+                if (computed) ResultRow("Check passed?", yesNo(defl.isSafe))
                 if (defl.message.isNotBlank()) ResultRow("Note", defl.message)
             }
         }
