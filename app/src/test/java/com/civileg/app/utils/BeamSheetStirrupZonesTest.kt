@@ -73,6 +73,14 @@ class BeamSheetStirrupZonesTest {
         ).forEach { assertTrue(it, s.contains(it)) }
     }
 
+    /** Each boundary carries its own length at the tick, so it cannot be read as the tail of a mark callout. */
+    @Test
+    fun eachBoundaryIsLabelledWithItsOwnLengthAtTheTick() {
+        val s = DxfExporter().renderToString(sheet(lengths(), BeamSheetPart.ELEVATION))
+        assertEquals(1, s.split("\n").count { it == "1745.1" })
+        assertEquals(1, s.split("\n").count { it == "3254.9" })
+    }
+
     /** The schedule row for one mark cannot print one spacing when its stirrups use two. */
     @Test
     fun theScheduleRowPrintsEverySpacingItsStirrupsUse() {

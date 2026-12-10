@@ -192,6 +192,9 @@ object ElementDxfDrawings {
             for (b in stirrupZoneBounds) {
                 ex.addLine2D(b, elevY - 150.0, b, elevY - 40.0, "TEXT")
                 ex.addLine2D(b, elevY + depthMm, b, elevY + depthMm + 90.0, "TEXT")
+                // Its own length at the tick, so the boundary is read as a boundary and never as the tail of a
+                // mark callout that happens to pass near it.
+                ex.addText(b + 30.0, elevY + depthMm + 40.0, fmt(b), tagH * 0.8, "TEXT")
             }
             for (i in stirrupZones.indices) {
                 val tag = zoneTag(i)
@@ -433,7 +436,17 @@ object ElementDxfDrawings {
         val termNotes = ArrayList<String>()
         if (stirrupLegs > 4) termNotes += "Stirrups: four branches where the web width is 400 mm or more, or where the width exceeds the depth, with the spacing between branches not more than 250 mm (ECP 203 4-2-2-1-6(b)). $stirrupLegs branches here: the extra branches are the app holding the 250 mm bound, not a number the clause prints. Where the overall depth is not supplied, the width-against-depth trigger is evaluated on the effective depth, which is smaller, so it can ask for four branches where the clause would not; the result card says which depth was used. Where hoops are not required, stirrups with seismic hooks at both ends are spaced at not more than d/2 throughout the beam (SBC 304 18.6.4.6)."
         termNotes += "Bar termination: all ${bottomCount} bottom bars run the full length into the supports, more than the one third (simple support) or one fourth (other support) of the positive bars that must enter the support at least 150 mm, SBC 304-CR-2018 9.7.3.8.1-2: OK"
-        termNotes += "Anchorage at the support face: required development length NOT COMPUTED on this sheet (the design code is not known here and the concrete input is cube strength fcu" + (if (fcuMpa > 0.0) " = ${fmt(fcuMpa)} MPa" else "") + "); the support must provide the code development length"
+        // The sheet knows the design code (it is a parameter and it drives the lap line below), so the old sentence
+        // that said the code was not known here was false on every sheet that then cited the ECP lap clause two
+        // lines later. What is true: the anchorage available past the face is not checked here, and on the ECP path
+        // the development length the lap is built from is computed, so it is printed rather than left implied.
+        // No clause on this line: the lap line below carries the clause that was verified on the scan, attached to
+        // the lap, and lb's own clause is not verified anywhere in the app yet, so the sheet does not print it.
+        termNotes += if (ecpLaps) {
+            "Anchorage at the support face: the bars are drawn to the face and the anchorage available past it is NOT CHECKED on this sheet; the support must provide the development length lb = ${fmt(Detailing.ldEcp(bottomDiaMm, fyMpa, fcuMpa, false))} mm that the lap below is built from"
+        } else {
+            "Anchorage at the support face: the anchorage available past it is NOT CHECKED on this sheet and the code development length is not computed here; the support must provide it"
+        }
         if (ecpLaps) {
             val lap1 = Detailing.lapEcp(bottomDiaMm, fyMpa, fcuMpa, false)
             termNotes += "Bar schedule (ECP 203-2025 4-2-5-4-1): lap = 1.3 x lb, bottom dia ${fmt(bottomDiaMm)} = ${fmt(lap1)} mm" +

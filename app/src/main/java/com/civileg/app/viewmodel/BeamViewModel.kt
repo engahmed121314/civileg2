@@ -248,7 +248,14 @@ class BeamViewModel @Inject constructor(
                 *(if (res.bentUp?.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED) arrayOf(
                     "Mark 4 bent-up bars: positions from code rules (flexural cut-off, spacing not above d, 45-degree rule); no hook or bend allowance; not in the cut lengths or weights; stirrups not reduced for them"
                 ) else emptyArray<String>()),
-                "Support zone length from the calc when given, else L/4 (derived)",
+                // The design's own words for why the web steel changes along the span, when it computed the
+                // lengths: a sheet that draws three lengths and says nothing about them asks the reader to trust it.
+                *(if (res.stirrups.zonesNote.isNotBlank()) arrayOf(res.stirrups.zonesNote) else emptyArray()),
+                // The L/4 line describes the rule the drawing used before the design computed the lengths; under a
+                // drawing that steps the design's own boundaries it would describe the wrong drawing.
+                *(if (res.stirrups.zones.size > 1) arrayOf(
+                    "Stirrup lengths along the span from the design: the elevation steps each length at its own spacing and the mark 3 line prints one spacing per length with its count"
+                ) else arrayOf("Support zone length from the calc when given, else L/4 (derived)")),
                 "Cut lengths are PRELIMINARY: bend allowances to be confirmed by the fabricator. Steel cost NOT ISSUED"
             ) + res.warnings   // the engine's warnings change how a reader uses this sheet; the code notes stay in the report
         )
