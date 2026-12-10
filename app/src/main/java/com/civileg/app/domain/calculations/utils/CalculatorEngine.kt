@@ -16,6 +16,9 @@ import com.civileg.app.domain.calculations.BeamDesignEngine
 import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
 import com.civileg.app.domain.calculations.aci.PhiFlexure
 import com.civileg.app.domain.calculations.aci.SteelWindEngine
+import com.civileg.app.domain.calculations.base.FootingCoverRule
+import com.civileg.app.domain.calculations.base.FootingElement
+import com.civileg.app.domain.calculations.base.FootingExposure
 import com.civileg.app.domain.calculations.base.RetainingWallInput
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
@@ -407,6 +410,8 @@ class CalculatorEngine @Inject constructor(
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         /** Echoed from the engine so the drawing shows what was computed; 0 = not recorded (no sheet drawn). */
         val coverMm: Double = 0.0,
+        /** Which table the cover came from, printed beside it on the sheet. Null when the cover is a design input. */
+        val coverBasis: String? = null,
         val stirrupDiaMm: Double = 0.0,
         val stirrupSpacingMm: Double = 0.0,
         val col1WidthMm: Double = 0.0, val col1DepthMm: Double = 0.0,
@@ -3273,7 +3278,12 @@ class CalculatorEngine @Inject constructor(
         soil: Double, fcu: Double, fy: Double,
         code: DesignCode, preferredDiameter: Int, strapWidth: Double = 400.0,
         // No default: the cover the design runs on is the cover the caller supplied, or the design does not run.
-        cover: Double
+        cover: Double,
+        /**
+         * Exposure class of the member. Where the code states a cover for the element (SBC Table 20.6.1.3.1) this
+         * derives it, and the result records which table it came from. Null means the page supplied the cover itself.
+         */
+        exposure: FootingExposure? = null
     ): StrapFootingResult {
         InputGuard.positive("col1Load", col1Load)
         InputGuard.positive("col2Load", col2Load)
@@ -3287,6 +3297,15 @@ class CalculatorEngine @Inject constructor(
         InputGuard.positive("fy", fy)
         InputGuard.positive("strapWidth", strapWidth)
         InputGuard.positive("cover", cover)
+        val derivedCover = FootingCoverRule.forElement(code, FootingElement.STRAP_PAD, exposure)
+        if (derivedCover != null && kotlin.math.abs(derivedCover.coverMm - cover) > 1e-9) {
+            // A page that shows one number and sends another is a defect, not a preference: refuse rather than
+            // quietly design on one of the two.
+            throw IllegalArgumentException(
+                "cover $cover mm contradicts ${derivedCover.basis}, which gives ${derivedCover.coverMm} mm"
+            )
+        }
+        val coverMm = derivedCover?.coverMm ?: cover
         // `preferredDiameter` is deliberately not guarded: this function never reads it.
 
         val design = CalculationFactory.getStrapFootingDesign(code)
@@ -3296,7 +3315,7 @@ class CalculatorEngine @Inject constructor(
             column1Width = col1W, column1Depth = col1D,
             column2Width = col2W, column2Depth = col2D,
             soilBearingCapacity = soil, fcu = fcu, fy = fy,
-            strapBeamWidth = strapWidth, cover = cover
+            strapBeamWidth = strapWidth, cover = coverMm
         )
         // Route through the selected code engine so code notes/load factors apply (§P1-1).
         val res = design.design(inputs)
@@ -3396,6 +3415,7 @@ class CalculatorEngine @Inject constructor(
 
         return StrapFootingResult(
             code = code,
+            coverBasis = derivedCover?.basis,
             footing1 = FootingResult(
                 type = FootingType.ISOLATED, width = res.footing1.width, length = res.footing1.length, thickness = res.footing1.thickness,
                 reinforcementBottom = ReinforcementBar(

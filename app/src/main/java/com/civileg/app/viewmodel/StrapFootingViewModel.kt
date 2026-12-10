@@ -66,7 +66,8 @@ class StrapFootingViewModel @Inject constructor(
         col1Load: Double, col2Load: Double, distance: Double,
         col1W: Double, col1D: Double, col2W: Double, col2D: Double,
         soil: Double, fcu: Double, fy: Double,
-        code: DesignCode, preferredDiameter: Int, strapWidth: Double, cover: Double
+        code: DesignCode, preferredDiameter: Int, strapWidth: Double, cover: Double,
+        exposure: com.civileg.app.domain.calculations.base.FootingExposure? = null
     ) {
         InputGuard.positive("col1Load", col1Load)
         InputGuard.positive("col2Load", col2Load)
@@ -102,7 +103,7 @@ class StrapFootingViewModel @Inject constructor(
             try {
                 val res = calculatorEngine.calculateStrapFooting(
                     col1Load, col2Load, distance, col1W, col1D, col2W, col2D,
-                    soil, fcu, fy, code, preferredDiameter, strapWidth, cover
+                    soil, fcu, fy, code, preferredDiameter, strapWidth, cover, exposure
                 )
                 _result.value = res
                 _error.value = null
@@ -128,6 +129,7 @@ class StrapFootingViewModel @Inject constructor(
             col1WidthMm = r.col1WidthMm, col1DepthMm = r.col1DepthMm, col2WidthMm = r.col2WidthMm, col2DepthMm = r.col2DepthMm,
             pad1 = pad(r.footing1), pad2 = pad(r.footing2),
             strapWidthMm = r.strapBeamWidth, strapDepthMm = r.strapBeamDepth, coverMm = r.coverMm,
+            coverBasis = r.coverBasis,
             topBars = r.strapTopReinforcement.numBars, topDiaMm = r.strapTopReinforcement.diameter.toDouble(),
             bottomBars = r.strapBottomReinforcement.numBars, bottomDiaMm = r.strapBottomReinforcement.diameter.toDouble(),
             stirrupDiaMm = r.stirrupDiaMm, stirrupSpacingMm = r.stirrupSpacingMm,

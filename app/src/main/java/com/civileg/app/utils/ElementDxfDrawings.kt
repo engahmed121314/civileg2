@@ -2572,7 +2572,11 @@ object ElementDxfDrawings {
         /** Cube strength fcu in MPa (ECP pages). */
         fcuMpa: Double = 0.0,
         /** Selected design code; "ECP" + [fyMpa] > 0 + [fcuMpa] > 0 engages the ECP stock-split laps. Any other value keeps the sheet unchanged. */
-        code: String = "SBC"
+        code: String = "SBC",
+        /** Which table the cover came from, printed beside it. Null when the cover is a design input: the sheet then
+         *  says the code cover is not verified, rather than printing a number that reads like a code value. Last
+         *  parameter so the existing positional call sites keep binding where they were. */
+        coverBasis: String? = null
     ): DxfDrawable = DxfDrawable { ex ->
         val c = coverMm
         val x1 = col1DepthMm / 2.0
@@ -2693,7 +2697,8 @@ object ElementDxfDrawings {
             "STRAP FOOTING",
             "",
             listOf(
-                "COVER ${fmt(c)} mm AS USED IN THE CALC (CODE COVER NOT VERIFIED).",
+                if (coverBasis != null) "COVER ${fmt(c)} mm - $coverBasis."
+                else "COVER ${fmt(c)} mm AS USED IN THE CALC (CODE COVER NOT VERIFIED).",
                 "PAD BARS: ${pad1.bars} EACH WAY IN PAD 1, ${pad2.bars} EACH WAY IN PAD 2, STRAIGHT BETWEEN COVERS.",
                 "STRAP BARS RUN THE COLUMN SPACING, NO ANCHORAGE DRAWN: DETAILER. PRELIMINARY."
             ),

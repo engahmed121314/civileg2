@@ -1,5 +1,8 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.calculations.base.FootingCoverRule
+import com.civileg.app.domain.calculations.base.FootingExposure
+
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.StrapFootingDesign
 import com.civileg.app.domain.entities.CodeReference
@@ -16,7 +19,7 @@ import kotlin.math.sqrt
  * - تحقق InputGuard لكل المدخلات قبل الحساب (ADR-010)
  * - مرجع SBC 304 البند 13 (القواعد)
  * - معاملات تحميل سعودية: 1.4D + 1.7L (SBC 304 جدول 5.3.1، المعادلة 5.3.1ب؛ 1.2D + 1.6L ملاحظة [1] بشرط مهندس فحص خاص معتمد وغير مطروحة)
- * - غطاء خرساني حسب حالة التعرض: 75 مم للصب على التربة، و50 مم للسطح المعرض للجو (أسياخ 18 إلى 50 مم)
+ * - غطاء خرساني أكبر في البيئات المالحة (75 مم)
  */
 class SBCStrapFooting : StrapFootingDesign {
 
@@ -26,9 +29,10 @@ class SBCStrapFooting : StrapFootingDesign {
         private const val LF_DEAD = 1.4
         private const val LF_LIVE = 1.7
 
-        // SBC 304-CR-18 20.6.1.3.1: cover comes from the exposure condition of the face, not from the exposure class of 19.3.
-        private const val SBC_COVER_CAST_AGAINST_GROUND = 75.0         // mm — cast against and permanently in contact with ground
-        private const val SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 = 50.0 // mm — exposed to weather or in contact with ground, Dia 18 to Dia 50
+        // الغطاء الخرساني: من القاعدة المشتركة FootingCoverRule (SBC 304-CR-18 Table 20.6.1.3.1)،
+        // حتى لا تنفصل الملاحظة المطبوعة عن الغطاء الذي يُحسب فعلاً.
+        private val SBC_COVER_CORROSIVE = FootingCoverRule.sbcCover(FootingExposure.CORROSIVE)  // mm — البيئة المالحة (السعودية)
+        private val SBC_COVER_NORMAL = FootingCoverRule.sbcCover(FootingExposure.NORMAL)        // mm — عادي
         private const val SBC_MIN_THICKNESS = 300.0   // mm — أقل سماكة للقاعدة
     }
 
@@ -86,7 +90,7 @@ class SBCStrapFooting : StrapFootingDesign {
         notes.add("SBC 304 §13: Strap Footing Design")
         notes.add(CodeReference.SBC.FOOTING_BEARING)
         notes.add(CodeReference.SBC.FOOTING_REINFORCEMENT)
-        notes.add("Cover, SBC 304 20.6.1.3.1: ${SBC_COVER_CAST_AGAINST_GROUND}mm cast against ground; ${SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50}mm exposed to weather, Dia 18 to Dia 50")
+        notes.add("Cover: ${SBC_COVER_CORROSIVE}mm (بيئة مالحة) / ${SBC_COVER_NORMAL}mm (عادي) - ${FootingCoverRule.SBC_COVER_TABLE}")
         notes.add("Min thickness: ${SBC_MIN_THICKNESS}mm")
 
         return result.copy(codeNotes = notes)
