@@ -2,7 +2,6 @@ package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.calculations.beam.BeamBarCurtailment
 import com.civileg.app.utils.ElementDxfDrawings.Detailing
-import kotlin.math.ceil
 
 /**
  * One takeoff for a beam's steel: the single place a steel weight is computed for the beam sheet, its
@@ -176,9 +175,23 @@ object BeamSteelTakeoff {
         // fallback was a length nobody computed, priced into a weight, and it made 0.0 a sentinel for "default" on a
         // money surface, where the engine's own one-zone case legitimately produces a boundary of zero.
         val zone = supportZoneMm.coerceIn(0.0, spanMm / 2.0)
-        val nSup = 2 * ceil(zone / sSup).toInt()
-        val nMid = ceil((spanMm - 2.0 * zone) / sMid).toInt()
-        val stirrupCount = nSup + nMid
+        // The count is the number of stirrups the sheet DRAWS, walked the way the elevation walks it: the first one at
+        // the cover, which is the position the drawing uses while the app has no support width, then a step of the
+        // support spacing while the run is inside a zone and of the mid spacing outside it, to the last position still
+        // within the cover at the far end.
+        //
+        // The former closed form, 2 x ceil(zone / sSup) + ceil((span - 2 zone) / sMid), counted from the support axis
+        // while the elevation counted from the cover, and it charged the stirrup that sits on the zone boundary to both
+        // the end run and the middle run. On a 5000 mm span with a 1250 zone at 100 and 200 it priced 39 stirrups where
+        // the elevation drew 37, so the schedule priced two bars the drawing never showed. One walk, one number: this is
+        // the same loop the elevation uses, so the two cannot drift again.
+        val firstStirrupMm = maxOf(coverMm, FIRST_STIRRUP_FROM_FACE_MM)
+        var stirrupCount = 0
+        var xMm = firstStirrupMm
+        while (xMm <= spanMm - coverMm) {
+            stirrupCount++
+            xMm += if (zone > 0.0 && (xMm < zone || xMm > spanMm - zone)) sSup else sMid
+        }
 
         val lines = ArrayList<Line>()
         // The bottom layer as the engine scheduled it: the bars that run through, and, when the engine curtailed some,

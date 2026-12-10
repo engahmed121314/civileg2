@@ -9,7 +9,18 @@ import org.junit.Test
 
 /**
  * A beam with a real support zone and a tighter support spacing: span 5000, zone 1250, support 100,
- * mid 200, 250x600, 5Ø16 / 2Ø12 / Ø10, 2 legs. 2 x ceil(1250/100) + ceil(2500/200) = 26 + 13 = 39 stirrups.
+ * mid 200, 250x600, 5Ø16 / 2Ø12 / Ø10, 2 legs.
+ *
+ * The count is the walk the elevation draws, not a closed form: the first stirrup at the 50 mm cover, then a step of
+ * 100 mm inside each zone and 200 mm outside it, to the last position within the cover at the far end. Positions 50,
+ * 150 ... 1150 (12), then 1250, 1450 ... 3850 at 200 (14), then 3950, 4050 ... 4950 at 100 (11) = 37. The middle run
+ * reaches 3850 because the step is chosen on the position before it, so the run changes spacing one step past the zone
+ * boundary - the same in the elevation, which is why the two agree.
+ *
+ * The former expectation was 39, from 2 x ceil(1250/100) + ceil(2500/200): that counted from the support axis while
+ * the elevation counted from the cover, and charged the boundary stirrup twice. 37 is the number the sheet draws, and
+ * the schedule has to price what is drawn.
+ *
  * The schedule, the result card and the quantities page must all carry that one count and one total.
  * A test on the sample beam proves nothing here: its two spacings are equal, which is exactly the case
  * where the branches collapse.
@@ -23,8 +34,10 @@ class BeamStirrupZoneTakeoffTest {
         supportSpacingMm = 100.0, midSpacingMm = 200.0, supportZoneMm = 1250.0
     )
 
+    // The method keeps the name the row was born with. The number in it is the closed form's, which is the one this
+    // test used to assert; the assertion below is the count the elevation draws, and the header says why they differ.
     @Test fun theZoneAndTheTighterSupportSpacingCount39() {
-        assertEquals(39, takeoff.line("3")!!.count)
+        assertEquals(37, takeoff.line("3")!!.count)
     }
 
     @Test fun theQuantitiesPageCarriesTheSameCountAndTheSameTotal() {
@@ -39,7 +52,7 @@ class BeamStirrupZoneTakeoffTest {
         val steel = items.filter { it.category == BoqCategory.REINFORCEMENT }
         val tons = steel.fold(0.0) { acc, item -> acc + item.quantity }
         assertEquals(takeoff.totalKg * 1.10 / 1000.0, tons, 1e-9)
-        assertTrue(steel.first { it.itemId == "BEAM_STIR_001" }.description.contains("39 sets"))
+        assertTrue(steel.first { it.itemId == "BEAM_STIR_001" }.description.contains("37 sets"))
         // The line names both runs, so a reader can reconcile it with the card: the tighter spacing over the zone and
         // the wider one over the middle, not one number for two spacings.
         val line = steel.first { it.itemId == "BEAM_STIR_001" }.description
