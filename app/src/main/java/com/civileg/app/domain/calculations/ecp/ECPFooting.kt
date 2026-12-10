@@ -31,10 +31,11 @@ class ECPFooting : FootingDesign {
         // معاملات التحميل حسب ECP 203-2025 معادلة 3-3 (صفحة 3-3): 1.4.D + 1.6.L
         private const val GAMMA_G = 1.4   // الحمل الميت
         private const val GAMMA_Q = 1.6   // الحمل الحي
-        // حد ادنى نسبة التسليح في القواعد ECP 203-2025 البند 4-2-1-2-4-ح معادلة 4-9
-        // μmin = max(0.225√fcu/fy, 1.1/fy, floor) — floors: 0.25% mild (fy≤280), 0.15% fcu≤30 / 0.18% fcu≥40 high-grade (linear between)
-        fun minFootingSteelRatio(fcu: Double, fy: Double): Double =
-            maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, ECPBeam.muMinFloor(fcu, fy))
+        // Eq 4-9's ratio, one term of the rule: 0.225√fcu/fy, not less than 1.1/fy, on b x d.
+        // The clause's percentage floors are measured on Ac = b x t and are applied there, in EcpMinSteel.governingSteel
+        // and in the 6-7-1 item 2 minimum, never folded in here: folded in, the floor was computed on one area and
+        // applied on another. The steel class switches at EcpMinSteel.MILD_STEEL_MAX_FY (240), not 280.
+        fun minFootingSteelRatio(fcu: Double, fy: Double): Double = EcpMinSteel.ratioEq49(fcu, fy)
 
         /**
          * The layout drawn for both directions: the direction whose governing requirement is larger. The short
@@ -401,13 +402,17 @@ class ECPFooting : FootingDesign {
         // 3. As = Mu / (fy/gamma_s * z)
         val asRequired = Mu / (fy / GAMMA_S * z)
 
-        // 4. الحد الأدنى للتسليح (ECP 203-2025 البند 4-2-1-2-4-ح معادلة 4-9) via minFootingSteelRatio
-        // (floors 0.25% mild steel, 0.15%-0.18% high grade).
+        // 4. الحد الأدنى للتسليح (ECP 203-2025 البند 4-2-1-2-4-ح معادلة 4-9) — the rule stated once, in
+        // [EcpMinSteel.governingSteel]: 1.30 times the computed steel, capped by the Eq 4-9 area on b x d, and never
+        // below the percentage floor on Ac = b x t. Ac needs the thickness, so where the caller passes none the Eq 4-9
+        // area stands alone and the 6-7-1 item 2 minimum below still applies.
+        val governed = if (sectionThickness != null)
+            EcpMinSteel.governingSteel(fcu, fy, b, sectionThickness, d, asRequired)
+        else max(asRequired, EcpMinSteel.beamArea(fcu, fy, b, d))
         // Footing-specific minimum, ECP 203-2025 6-7-1 item 2: section-area ratio on b*t (0.25% mild, 0.15%-0.18% high grade) and at
-        // least 5 phi 12 per metre (565.5 mm2/m). b*t needs the thickness, so it applies when the caller passes it (designIsolatedFooting does).
-        val eqMin = minFootingSteelRatio(fcu, fy) * b * d
-        val asMin = max(eqMin, if (sectionThickness != null) ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionThickness)
-                              else ECP2025FootingRules.MIN_BARS_AS_PER_M)
+        // least 5 phi 12 per metre (565.5 mm2/m).
+        val asMin = max(governed, if (sectionThickness != null) ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionThickness)
+                                   else ECP2025FootingRules.MIN_BARS_AS_PER_M)
 
         val asFinal = max(asRequired, asMin)
 
