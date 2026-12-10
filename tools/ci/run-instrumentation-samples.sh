@@ -63,6 +63,9 @@ TOOLBOX_UNPACK_EXIT=$?
 if [ "$TEST_EXIT" -ne 0 ]; then exit "$TEST_EXIT"; fi
 if [ "$DRAWING_PULL_EXIT" -ne 0 ] || [ "$DRAWING_UNPACK_EXIT" -ne 0 ]; then exit 1; fi
 if [ "$TOOLBOX_PULL_EXIT" -ne 0 ] || [ "$TOOLBOX_UNPACK_EXIT" -ne 0 ]; then exit 1; fi
+# An artifact that says sha=unknown cannot be tied to the tree it came from, and it looks exactly like
+# one written before the runner passed pageArtifactSha. Reject it here rather than record it quietly.
+python3 tools/ci/check-sample-sha.py app/build/drawing-samples || exit 1
 # The full sample set only exists on a full run; a single shard writes its own folder and is judged on its index.
 if [ -z "${SWEEP_SHARD:-}" ]; then
   for tool in calculator converter level ruler; do
