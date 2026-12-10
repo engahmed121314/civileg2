@@ -569,8 +569,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         for (p in parts) if (lastDump.contains(p)) failures += "EXPECT $case: text unexpectedly present: $p"
     }
 
-    private fun pdfNames() = exportDirs.flatMap { it.listFiles().orEmpty() }.map { it.name }.toSet()
-    private fun newFile(existing: Set<String>, ext: String) = exportDirs.flatMap { it.listFiles().orEmpty() }
+    private fun pdfNames() = exportDirs.flatMap { it.listFiles().orEmpty().asIterable() }.map { it.name }.toSet()
+    private fun newFile(existing: Set<String>, ext: String) = exportDirs.flatMap { it.listFiles().orEmpty().asIterable() }
         .filter { it.extension == ext && it.name !in existing && it.length() > 100 }
         .sortedByDescending { it.lastModified() }.firstOrNull()
 
