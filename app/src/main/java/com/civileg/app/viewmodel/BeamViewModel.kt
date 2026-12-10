@@ -244,9 +244,12 @@ class BeamViewModel @Inject constructor(
                     "Stirrup spacing is NOMINAL MINIMUM DETAILING: the shear demand does not exceed the concrete capacity the code allows without stirrups, so no stirrup was sized for shear and the spacing is the code maximum, not a designed spacing"
                 ) else emptyArray<String>()),
                 "Cut lengths are drawn bar lengths: the fabricator adds the bend allowances and hook extensions"
-            ) + res.warnings.filterNot { it.startsWith("\u062a\u0631\u0643\u064a\u0628 \u0627\u0644\u0623\u062d\u0645\u0627\u0644") } +   // the engine's warnings change how a reader uses this sheet; the code notes stay in the report
-                // One language per sheet: the engine's Arabic load-combination warning is replaced by its English note.
-                res.codeNotes.filter { it.startsWith("Design load combination applied") }
+            ) + res.warnings.filterNot {
+                // One language per sheet: the engine's Arabic load-combination warning is dropped. The combination it
+                // names already prints on this sheet in English, so the sheet loses no note with it; the engine's
+                // English twin of that warning repeats the same words, which is why it is not added back here.
+                it.startsWith("\u062a\u0631\u0643\u064a\u0628 \u0627\u0644\u0623\u062d\u0645\u0627\u0644")
+            }
         )
         // The beam BBS is not issued (no verified cutting-length basis); the sheet prints the schedule it has.
         return com.civileg.app.utils.DxfDrawable { exporter ->
