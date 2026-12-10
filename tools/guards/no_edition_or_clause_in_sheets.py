@@ -241,6 +241,11 @@ def kotlin_strings(text):
 # otherwise read as the year 2066. Masked before any pattern runs.
 ESCAPE_RE = re.compile(r"\\u[0-9a-fA-F]{4}")
 # A date is not an edition year.
+# KNOWN AND ACCEPTED: blanking date-shaped strings also blanks a bare clause written as three
+# groups of one or two digits each - "12.12.12" reads as a date and passes clean. The hole is
+# kept deliberately. That shape is far more often a real date on a sheet than a clause, and a
+# guard whose failures block merges must not trade a rare miss for frequent false failures on
+# documents full of dates. Do not tighten this without that trade in mind.
 DATE_RE = re.compile(r"\d{1,4}[/.]\d{1,2}[/.]\d{2,4}|\d{4}-\d{1,2}-\d{1,2}")
 # A copyright notice carries a year that is not an edition: "Copyright \u00a9 2024-2025".
 # The notice may be the character or the Android escape for it, and the escape is masked later,
