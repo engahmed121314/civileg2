@@ -13,19 +13,19 @@ sealed class ColumnType(val displayName: String, val codeReference: String) : Pa
     data class Rectangular(
         val width: Double,      // mm
         val depth: Double       // mm
-    ) : ColumnType("Rectangular Column", "ECP 203-4.2 / ACI 318-10.3")
+    ) : ColumnType("Rectangular Column", "ECP 203 4.2 / ACI 318 10.3")
     
     @Parcelize
     data class Circular(
         val diameter: Double    // mm
-    ) : ColumnType("Circular Column", "ECP 203-4.2 / ACI 318-10.7")
+    ) : ColumnType("Circular Column", "ECP 203 4.2 / ACI 318 10.7")
     
     @Parcelize
     data class LShaped(
         val legWidth: Double,   // mm
         val legDepth: Double,   // mm
         val thickness: Double   // mm
-    ) : ColumnType("L-Shaped Column", "ACI 318-10.3 / Special Section")
+    ) : ColumnType("L-Shaped Column", "ACI 318 10.3 / Special Section")
     
     @Parcelize
     data class TShaped(
@@ -33,7 +33,7 @@ sealed class ColumnType(val displayName: String, val codeReference: String) : Pa
         val flangeThickness: Double,
         val webWidth: Double,
         val webDepth: Double
-    ) : ColumnType("T-Shaped Column", "ACI 318-10.3 / Special Section")
+    ) : ColumnType("T-Shaped Column", "ACI 318 10.3 / Special Section")
     
     @Parcelize
     data class Composite(

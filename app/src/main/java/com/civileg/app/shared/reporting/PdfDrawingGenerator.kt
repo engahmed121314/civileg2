@@ -3593,7 +3593,7 @@ object PdfDrawingGenerator {
         hMeshDia: Double = 0.0,
         hMeshSpacing: Double = 0.0,
         spanToDepth: Double = 0.0,
-        codeLabel: String = "ECP 203-2025",
+        codeLabel: String = "ECP 203",
         /** Strength label for the schedule: "fcu" on ECP (cube, no prime), "f'c" on ACI/SBC (cylinder). */
         fcLabel: String = "fcu"
     ): Bitmap {

@@ -108,7 +108,7 @@ object ColumnLap {
                 clause = "",
                 note = "The compression lap of an ECP column is not computed.",
                 notAssessedReason = "The ECP 203 compression lap clause is not held in readable form: " +
-                    "the 2025 print is an image scan with no text layer. A lap is not a development " +
+                    "the held print is an image scan with no text layer. A lap is not a development " +
                     "length, so the development-length table cannot supply it, and this app does not " +
                     "take a compression lap from another code."
             )
