@@ -263,7 +263,8 @@ class ECPSeismic(
             allowableDrift = 0.0,
             driftRatio = 0.0,
             driftIsSafe = false,
-            spectrumType = spectrumType
+            spectrumType = spectrumType,
+            controlPeriodTcS = params.tc
         )
     }
 
@@ -325,6 +326,7 @@ class ECPSeismic(
             floorHeights = levelHeightsM,
             fundamentalPeriod = base.fundamentalPeriod.takeIf { it > 0.0 }
         ).map { it.storyShear }
+        val scopeReasons = ECPStoreyDrift.scopeReasons(levelHeightsM.last(), base.fundamentalPeriod, base.controlPeriodTcS)
         val withTheta = ECPStoreyDrift.stability(chain, floorWeightsKn, shears)
         if (withTheta == null) {
             notesAr += "لم يُحسب معامل حساسية الإزاحة النسبية θ (بند 8-8-2-2): أوزان الأدوار أو قصها الممررة لا تصلح " +
@@ -332,7 +334,7 @@ class ECPSeismic(
             notesEn += "The P-Delta sensitivity coefficient theta (8-8-2-2) was not computed: the storey weights or " +
                 "shears passed in cannot form Ptot and Vtot, so there is no theta and no second-order verdict here."
         } else {
-            val (thetaAr, thetaEn) = ECPStoreyDrift.thetaNote(withTheta)
+            val (thetaAr, thetaEn) = ECPStoreyDrift.thetaNote(withTheta, inScope = scopeReasons.isEmpty())
             notesAr += thetaAr
             notesEn += thetaEn
             val thetaRow = ECPStoreyDrift.governingTheta(withTheta)
@@ -366,7 +368,7 @@ class ECPSeismic(
         // حد البند 8-8-3-2 على drv = dr·ν. ولا حد ولا حكم إن لم تُذكر الفئة أو تعذّر قراءة ν: الحكم على فئة لم
         // يخترها المهندس حكم على شيء لم يقله، حتى لو كانت أشد الفئات.
         val nuValue = ECPStoreyDrift.nu(base.importanceFactor)
-        val limited = if (nonStructural != null && nuValue != null)
+        val limited = if (nonStructural != null && nuValue != null && scopeReasons.isEmpty())
             ECPStoreyDrift.applyLimit(withTheta ?: chain, nonStructural, nuValue) else null
         var driftIsSafe = false
         var maxDriftMm = 0.0
@@ -392,6 +394,12 @@ class ECPSeismic(
             notesEn += en
             driftAr += ar
             driftEn += en
+        } else if (scopeReasons.isNotEmpty()) {
+            val (scopeAr, scopeEn) = ECPStoreyDrift.scopeNote(scopeReasons)
+            notesAr += scopeAr
+            notesEn += scopeEn
+            driftAr += scopeAr
+            driftEn += scopeEn
         } else if (nonStructural == null) {
             val (unstatedAr, unstatedEn) = ECPStoreyDrift.categoryUnstatedNote(withTheta ?: chain)
             notesAr += unstatedAr
@@ -487,12 +495,12 @@ class ECPSeismic(
         val usingDefaults = peakGroundAcceleration <= 0
         val desc = if (usingDefaults) {
             String.format(
-                "ECP 201-2012 elastic spectrum Se, Table 8-4 eta=%.2f (%s) [default ag=0.15, I=%.1f, %s]",
+                "ECP 201 elastic spectrum Se, Table 8-4 eta=%.2f (%s) [default ag=0.15, I=%.1f, %s]",
                 eta, structuralSystem.displayName, i, soilType.displayName
             )
         } else {
             String.format(
-                "ECP 201-2012 elastic spectrum Se, Table 8-4 eta=%.2f (%s) [ag=%.3f, I=%.1f, %s]",
+                "ECP 201 elastic spectrum Se, Table 8-4 eta=%.2f (%s) [ag=%.3f, I=%.1f, %s]",
                 eta, structuralSystem.displayName, ag, i, soilType.displayName
             )
         }

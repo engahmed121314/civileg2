@@ -1,5 +1,6 @@
 package com.civileg.app.viewmodel
 
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.base.SeismicBaseShearResult
 import com.civileg.app.domain.entities.GenericSafetyCheck
 
@@ -50,6 +51,22 @@ internal object SeismicExportStatus {
     /** Archived flag is never a pass. It is not a failure either: read [statusLabel]. */
     @Suppress("UNUSED_PARAMETER")
     fun archivedIsSafe(r: SeismicBaseShearResult): Boolean = false
+
+    /** The code name a seismic sheet and report subtitle print: the name only, never an edition year. */
+    fun codeName(code: DesignCode): String = when (code) {
+        DesignCode.ECP -> "ECP 201"
+        DesignCode.ACI -> "ASCE 7 / IBC"
+        DesignCode.SBC -> "SBC 301"
+    }
+
+    /**
+     * The value the saved design's storyDrift column receives. Every code but ECP stores the result's own
+     * maxStoryDrift, as before. ECP stores 0.0, which is what its lane always wrote: its engine returned no
+     * drift before the interstorey comparison existed, and that comparison has no stored fields of its own yet,
+     * so the column must not start carrying its millimetre value.
+     */
+    fun archivedStoryDrift(r: SeismicBaseShearResult, code: DesignCode): Double =
+        if (code == DesignCode.ECP) 0.0 else r.maxStoryDrift
 
     @Suppress("UNUSED_PARAMETER")
     fun checks(r: SeismicBaseShearResult): List<GenericSafetyCheck> = emptyList()

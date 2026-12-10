@@ -240,6 +240,20 @@ class SeismicDxfSheetTest {
     }
 
     @Test
+    fun `a stated category outside the method's scope puts no drift verdict on the sheet`() {
+        val ns = com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY
+        val tall = SeismicSheetFixtures.ecp(storeys = 25, storeyHeightM = 3.0, weightKn = 25000.0, nonStructural = ns)
+        val notes = tall.warningsEn.joinToString(" ")
+        assertTrue(notes.contains("outside its stated scope"))
+        assertFalse("no within-the-limit sentence beside the 60 m warning", notes.contains("is within the code's limit"))
+        assertFalse(notes.contains("exceeds the code's limit"))
+        assertFalse(notes.contains("need not be considered"))
+        val five = SeismicSheetFixtures.ecp(storeys = 5, storeyHeightM = 3.0, weightKn = 5000.0, nonStructural = ns)
+        assertTrue("inside the scope the comparison is labelled conditional",
+            five.warningsEn.joinToString(" ").contains("Conditional interstorey drift comparison"))
+    }
+
+    @Test
     fun `a building of varying storeys says so and lists the level heights`() {
         val varied = SeismicSheetFixtures.ecpVariedHeights(listOf(3.0, 4.0, 3.0), 3000.0)
         val texts = DxfLayoutLint.parse(render(varied)).texts.map { it.text }

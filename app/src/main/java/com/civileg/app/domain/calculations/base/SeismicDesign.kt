@@ -100,6 +100,8 @@ data class SeismicBaseShearResult(
      * it were not computed on.
      */
     val spectrumType: SeismicSpectrumType? = null,
+    /** Tc of the spectrum the base shear used, s: the scope test of 8-7-3-2-1 item b needs it. Null where not known. */
+    val controlPeriodTcS: Double? = null,
     /**
      * English twin of [warnings], index-parallel: the app's warning text is Arabic, and by the time a warning is a
      * String the English original is gone, so an export cannot force it at the boundary. Empty when the page has no

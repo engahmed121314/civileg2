@@ -200,31 +200,35 @@ object ECPStoreyDrift {
      * remedies - amplifying the forces by 1/(1-theta), or a P-Delta analysis - are design actions this page
      * does not perform.
      */
-    fun thetaNote(chain: Chain): Pair<String, String> {
+    fun thetaNote(chain: Chain, inScope: Boolean = true): Pair<String, String> {
         val row = governingTheta(chain) ?: return "" to ""
         val theta = row.theta ?: return "" to ""
         val b = band(theta)
         val arCase = when (b) {
             ThetaBand.NEGLIGIBLE ->
-                "وهو لا يوجب أخذ التأثيرات الثانوية (P-Δ) في الاعتبار (فقرة 2)"
+                if (inScope) "فإذا تحققت شروط البند 8-7-3-2-1 (وهذه الصفحة لا تؤكدها) فهو لا يوجب أخذ التأثيرات الثانوية (P-Δ) في الاعتبار (فقرة 2)"
+                else "وهو يقع في نطاق الفقرة 2، لكن الطريقة خارج نطاقها المقرر (انظر ملاحظة النطاق)، فهذا ليس حكماً بإمكان إهمال التأثيرات الثانوية"
             ThetaBand.AMPLIFY ->
-                "ويمكن أخذ التأثيرات الثانوية تقريبياً بضرب قوى الزلزال في المعامل 1/(1-θ) = %.3f (فقرة 3)، وهذه " +
+                if (inScope) "وإذا تحققت شروط البند 8-7-3-2-1 (وهذه الصفحة لا تؤكدها) فيمكن أخذ التأثيرات الثانوية تقريبياً بضرب قوى الزلزال في المعامل 1/(1-θ) = %.3f (فقرة 3)، وهذه " +
                     "الصفحة لا تضرب القوى ولا تعدّل القص القاعدي بهذا المعامل"
+                else "وهي تقع في نطاق الفقرة 3، لكن الطريقة خارج نطاقها المقرر (انظر ملاحظة النطاق)، فلا يُعرض معامل تكبير، والصفحة لا تضرب القوى"
             ThetaBand.PDELTA_ANALYSIS ->
-                "ويجب أن يتم التحليل بطريقة P-Δ (فقرة 4)، وهذه الصفحة لا تجري تحليل P-Δ"
+                "وبافتراض شروط البند 8-7-3-2-1 (وهذه الصفحة لا تؤكدها) يجب أن يتم التحليل بطريقة P-Δ (فقرة 4)، وهذه الصفحة لا تجري تحليل P-Δ"
             ThetaBand.NOT_PERMITTED ->
-                "وهو يزيد على 0.30 الذي لا يسمح به الكود (فقرة 5)"
+                "وإن تحققت شروط البند 8-7-3-2-1 (وهذه الصفحة لا تؤكدها) فهو يزيد على 0.30 الذي لا يسمح به الكود (فقرة 5)"
         }
         val enCase = when (b) {
             ThetaBand.NEGLIGIBLE ->
-                "so the second-order (P-Delta) effects need not be considered (item 2)"
+                if (inScope) "so, if the conditions of 8-7-3-2-1 hold (this page does not confirm regularity), the second-order (P-Delta) effects need not be considered (item 2)"
+                else "which falls in the band of item 2, but the method is outside its stated scope (see the scope note), so this is not a finding that second-order effects may be neglected"
             ThetaBand.AMPLIFY ->
-                "so they may be taken approximately by multiplying the seismic forces by 1/(1-theta) = %.3f (item 3); " +
+                if (inScope) "so, if the conditions of 8-7-3-2-1 hold (this page does not confirm regularity), they may be taken approximately by multiplying the seismic forces by 1/(1-theta) = %.3f (item 3); " +
                     "this page does not amplify the forces or change the base shear by that factor"
+                else "which falls in the band of item 3, but the method is outside its stated scope (see the scope note), so no factor is offered; this page does not amplify the forces"
             ThetaBand.PDELTA_ANALYSIS ->
-                "so the analysis must be carried out with a P-Delta method (item 4); this page does not run a P-Delta analysis"
+                "so, taking the conditions of 8-7-3-2-1 as given (this page does not confirm them), the analysis must be carried out with a P-Delta method (item 4); this page does not run a P-Delta analysis"
             ThetaBand.NOT_PERMITTED ->
-                "which is above the 0.30 the code does not permit (item 5)"
+                "which, if the conditions of 8-7-3-2-1 hold (this page does not confirm them), is above the 0.30 the code does not permit (item 5)"
         }
         val factor = if (theta < 1.0) 1.0 / (1.0 - theta) else Double.POSITIVE_INFINITY
         val ar = String.format(
@@ -329,9 +333,11 @@ object ECPStoreyDrift {
         val within = ratio <= 1.0
         val ar = String.format(
             Locale.US,
-            "فحص الإزاحة النسبية بين الأدوار (بند 8-8-3-2، معادلات 8-30 و8-31 و8-32): drv = dr·ν، وν = %.2f من " +
+            "مقارنة مشروطة للإزاحة النسبية بين الأدوار (بند 8-8-3-2، معادلات 8-30 و8-31 و8-32). لا تصح إلا إذا حققت المنشأة " +
+                "شروط الانتظام والزمن الدوري في البند 8-7-3-2-1 ولم تضع أكواد تصميم المواد حداً للإزاحة النسبية، والصفحة لا " +
+                "تؤكد أياً منهما، وهي تحسب زمناً دورياً واحداً فهي فحص أولي في اتجاه واحد ولا تقول شيئاً عن الاتجاه الآخر. drv = dr·ν، وν = %.2f من " +
                 "الجدول 8-10 لمجموعة الأهمية التي يقابلها γI = %.2f، والحد المطبق هو حد %s = %.4f·h. وفي الدور %d: " +
-                "dr = %.1f مم، drv = %.1f مم، h = %.0f مم، الحد = %.1f مم، والنسبة drv/الحد = %.2f، أي أن drv %s. " +
+                "dr = %.1f مم، drv = %.1f مم، h = %.0f مم، الحد = %.1f مم، والنسبة drv/الحد = %.2f، أي أنه إن تحققت تلك الشروط فإن drv %s. " +
                 "وعلى الشكل الخطي تكون نسبة dr/h واحدة في كل الأدوار، فهذه النسبة الواحدة هي الفحص. " +
                 "وحد H/500 الذي كانت تعنيه تعليقات قديمة في هذا الملف لم يكن حداً تطبقه الصفحة، ولا يوجد في ECP 201. " +
                 "والبند 8-8-3-2 احتياطي: يُطبَّق حيث لا تضع أكواد تصميم المواد حدوداً للإزاحة النسبية بين الأدوار، فهو " +
@@ -343,15 +349,16 @@ object ECPStoreyDrift {
         )
         val en = String.format(
             Locale.US,
-            "Interstorey drift check (8-8-3-2, Eqs 8-30, 8-31 and 8-32): drv = dr nu, with nu = %.2f from Table 8-10 for " +
+            "Conditional interstorey drift comparison (8-8-3-2, Eqs 8-30, 8-31 and 8-32). It holds only if the structure meets " +
+                "the regularity and period conditions of 8-7-3-2-1 and the design codes of the materials set no interstorey " +
+                "drift limit, and this page confirms neither. It computes one period, so it is a single-direction screening comparison and says nothing for the other direction. drv = dr nu, with nu = %.2f from Table 8-10 for " +
                 "the importance group that gamma_I = %.2f stands for, and the limit applied is the one for %s = " +
                 "%.4f h. At storey %d: dr = %.1f mm, drv = %.1f mm, h = %.0f mm, limit = %.1f mm, drv/limit = " +
-                "%.2f, so drv %s. On the linear shape dr/h is the same at every storey, so this one ratio is the check. " +
+                "%.2f, so, if those conditions hold, drv %s. On the linear shape dr/h is the same at every storey, so this one ratio is the check. " +
                 "The H/500 that older comments in this file named was never a limit this page " +
                 "applied, and is not in ECP 201. And 8-8-3-2 is a fallback: it applies where the design codes of " +
-                "the materials do not set interstorey drift limits, so it is the limit this page checks in the " +
-                "absence of a material-code limit, not the governing rule of the design. It is one drift check and " +
-                "not an approval of the seismic design.",
+                "the materials do not set interstorey drift limits, so it is not the governing rule of the design. " +
+                "This is one comparison and not an approval of the seismic design.",
             nu, importanceFactor, elements.displayName, elements.limitRatio,
             row.storey, row.drMm, drv, row.storeyHeightM * 1000.0, limit, ratio,
             if (within) "is within the code's limit" else "exceeds the code's limit"
@@ -390,6 +397,50 @@ object ECPStoreyDrift {
                 "not set interstorey drift limits, so it is not presented as the governing rule.",
             row.storey, hMm, brittle, ductile, free
         )
+        return ar to en
+    }
+
+    /**
+     * Conditions the print states for the method this page uses, that this page can read: (1) Annex 8-B method B-1
+     * is stated for structures up to 60.0 m; (2) 8-7-3-2-1 item b requires T1 not above 4.0 Tc or 2.0 s. The print
+     * joins the two with "or", so item b is met when T1 is within either limit, in each direction. This page has one
+     * period, so it can show only that the one period fails both; it says nothing for another direction, and a period
+     * within either limit is not a finding that the condition is met. Regularity (8-7-3-2-1 item a, by 8-6-3-2 and 8-6-3-3) is a third condition the page
+     * does not ask for, so it is never reported as met: it is carried by the label of every comparison instead.
+     */
+    fun scopeReasons(heightM: Double, t1S: Double, tcS: Double?): List<Pair<String, String>> {
+        val out = mutableListOf<Pair<String, String>>()
+        if (heightM > 60.0) out += String.format(
+            Locale.US,
+            "ارتفاع المنشأ H = %.1f م يزيد على 60.0 م التي تُقرَّر لها طريقة الملحق 8-ب B-1، فالزمن الدوري T1 مأخوذ من طريقة خارج نطاقها.",
+            heightM
+        ) to String.format(
+            Locale.US,
+            "the height H = %.1f m is above the 60.0 m that Annex 8-B method B-1 is stated for, so T1 comes from a method outside its range.",
+            heightM
+        )
+        val hi = if (tcS != null && tcS > 0.0) maxOf(2.0, 4.0 * tcS) else 2.0
+        if (t1S > hi) out += String.format(
+            Locale.US,
+            "الزمن الدوري T1 = %.3f ث يزيد على كلٍّ من 4.0Tc و2.0 ث في البند 8-7-3-2-1 (ب)، وهو شرط بديل (أو) ولم يتحقق أي طرفيه (الحد الأكبر %.3f ث). وهذه الصفحة تحسب زمناً دورياً واحداً، والشرط يسري في كل اتجاه.",
+            t1S, hi
+        ) to String.format(
+            Locale.US,
+            "T1 = %.3f s is above both 4.0 Tc and 2.0 s in 8-7-3-2-1 item b, an either/or condition of which neither branch is met (the larger limit is %.3f s). This page computes one period; the condition applies in each direction.",
+            t1S, hi
+        )
+        return out
+    }
+
+    /** The note that replaces a verdict when [scopeReasons] is not empty: the drift is shown with no limit and no verdict. */
+    fun scopeNote(reasons: List<Pair<String, String>>): Pair<String, String> {
+        val ar = "الإزاحة النسبية معروضة بلا حد وبلا حكم لأن الطريقة خارج نطاقها المقرر: " +
+            reasons.joinToString(" ") { it.first } +
+            " ولذلك لا تُقارن الإزاحة بحد البند 8-8-3-2 ولا يُعطى حكم على θ يجيز إهمال التأثيرات الثانوية."
+        val en = "The drift is reported with no limit and no verdict because the method is outside its stated scope: " +
+            reasons.joinToString(" ") { it.second.replaceFirstChar { c -> c.uppercase() } } +
+            " The drift is therefore not compared with the 8-8-3-2 limit, and no theta band is read as a finding that " +
+            "second-order effects may be neglected."
         return ar to en
     }
 }

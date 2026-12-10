@@ -407,7 +407,7 @@ fun SeismicScreen(
                         ),
                         period = period,
                         dampingRatio = 0.05,
-                        description = "ECP 201-2012 design spectrum Sd(T)"
+                        description = "ECP 201 design spectrum Sd(T)"
                     )
                 } else {
                     designer.getResponseSpectrum(
@@ -1384,7 +1384,7 @@ fun SeismicScreen(
                         result?.let { res ->
                             val engineResult = CalculatorEngine.SeismicResult(
                                 baseShear = res.baseShearResult.baseShear,
-                                storyDrift = res.baseShearResult.maxStoryDrift,
+                                storyDrift = com.civileg.app.viewmodel.SeismicExportStatus.archivedStoryDrift(res.baseShearResult, res.code),
                                 timePeriod = res.fundamentalPeriod,
                                 spectralAcceleration = res.spectralAccel,
                                 isSafe = com.civileg.app.viewmodel.SeismicExportStatus.archivedIsSafe(res.baseShearResult),
@@ -1450,6 +1450,16 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
                         "No drift limit and no drift verdict is shown here.",
                     style = MaterialTheme.typography.bodySmall
                 )
+                // Why no limit was applied (category not stated, method outside its stated scope, importance factor not
+                // in Table 8-9): the engine's own sentence, so the card never reads as silent about it.
+                res.driftWarnings.forEach { w ->
+                    AppTextBlock(
+                        "\u26A0 $w",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
             }
         }
         return

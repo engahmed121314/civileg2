@@ -65,7 +65,7 @@ object SeismicSheetFixtures {
         )
         return SeismicSheetData(
             code = DesignCode.ECP,
-            codeLabel = "ECP 201-2012",
+            codeLabel = "ECP 201",
             // Taken from the result the engine returned, not from the argument: the sheet cannot name a spectrum
             // type the numbers were not computed on.
             spectrumLabel = result.spectrumType?.let { "SPECTRUM ${it.displayName.uppercase(Locale.US)}" } ?: "",

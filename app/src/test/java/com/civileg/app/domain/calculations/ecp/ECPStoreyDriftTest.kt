@@ -439,6 +439,55 @@ class ECPStoreyDriftTest {
     }
 
     @Test
+    fun `scopeReasons_readsTheHeightAndPeriodConditionsThePrintStates`() {
+        assertTrue("inside both", ECPStoreyDrift.scopeReasons(15.0, 0.9, 0.25).isEmpty())
+        assertEquals("above 60 m", 1, ECPStoreyDrift.scopeReasons(75.0, 0.5, 0.5).size)
+        assertEquals("T1 above 4 Tc but within 2.0 s: item b is met by either branch", 0, ECPStoreyDrift.scopeReasons(15.0, 1.5, 0.25).size)
+        assertEquals("T1 above both", 1, ECPStoreyDrift.scopeReasons(15.0, 2.5, 0.25).size)
+        assertEquals("T1 above 2.0 s but within 4 Tc", 0, ECPStoreyDrift.scopeReasons(15.0, 2.5, 1.0).size)
+        assertEquals("both", 2, ECPStoreyDrift.scopeReasons(75.0, 4.5, 1.0).size)
+        assertEquals("Tc unknown: only the 2.0 s reading", 1, ECPStoreyDrift.scopeReasons(15.0, 2.5, null).size)
+    }
+
+    @Test
+    fun `scopeReasons_readsTheEitherOrAsPrintedAndSpeaksForOneDirection`() {
+        assertTrue("between the two limits item b is not failed", ECPStoreyDrift.scopeReasons(15.0, 1.5, 0.25).isEmpty())
+        val above = ECPStoreyDrift.scopeReasons(15.0, 2.5, 0.25).single().second
+        assertTrue(above.contains("neither branch is met"))
+        assertTrue("one period only", above.contains("This page computes one period"))
+        assertFalse("no smaller-limit rule is stated", above.contains("smaller"))
+    }
+
+    @Test
+    fun `thetaNote_insideTheScope_isConditionalOnTheUnconfirmedConditions`() {
+        val chain = ECPStoreyDrift.chain(4.0, 4.0, 1000.0, levels(3.0))!!
+        for ((weight, shear) in listOf(500.0 to 100.0, 10000.0 to 100.0, 20000.0 to 100.0, 40000.0 to 100.0)) {
+            val t = ECPStoreyDrift.stability(chain, listOf(weight), listOf(shear))!!
+            val en = ECPStoreyDrift.thetaNote(t, inScope = true).second
+            assertTrue("theta ${t.rows[0].theta}: no unconditional conclusion", en.contains("if the conditions of 8-7-3-2-1 hold") ||
+                en.contains("as given (this page does not confirm them)"))
+        }
+    }
+
+    @Test
+    fun `assessStoreyDrift_insideTheScope_labelsTheComparisonAsConditional`() {
+        val engine = ECPSeismic(ct = 0.075, storeys = 5)
+        val raw = engine.calculateBaseShear(
+            totalWeight = 5000.0, seismicZone = SeismicZone.ZONE_3, soilType = SoilType.C,
+            importanceFactor = 1.0, responseModificationFactor = 5.0, buildingHeight = 15.0
+        )
+        val result = engine.assessStoreyDrift(
+            raw, List(5) { 1000.0 }, List(5) { (it + 1) * 3.0 },
+            ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY
+        )
+        assertEquals(DriftCheckState.WITHIN, result.driftCheckState)
+        val all = result.warningsEn.orEmpty().joinToString(" ")
+        assertTrue(all.contains("Conditional interstorey drift comparison"))
+        assertTrue(all.contains("8-7-3-2-1"))
+        assertTrue(all.contains("this page confirms neither"))
+    }
+
+    @Test
     fun `assessStoreyDrift_unknownImportanceFactor_appliesNoLimitAndSaysWhy`() {
         val engine = ECPSeismic(ct = 0.075, storeys = 5)
         val raw = engine.calculateBaseShear(
