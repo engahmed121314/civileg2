@@ -9,6 +9,7 @@ import com.civileg.app.domain.SafetyCheckItem
 import com.civileg.app.domain.calculations.base.FlatSlabDesign
 import com.civileg.app.domain.calculations.base.FlatSlabDesign.PunchingShearResult
 import com.civileg.app.domain.calculations.base.FlatSlabDesign.ReinforcementDesign
+import com.civileg.app.domain.entities.CodeProvisions
 import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.PI
 import kotlin.math.abs
@@ -38,8 +39,6 @@ internal class FlatSlab318Core(
     private val designCode: DesignCode,
     private val codeRef: String,
     private val unitWeight: Double,
-    private val gammaDead: Double,
-    private val gammaLive: Double,
     private val loadNote: String
 ) {
     companion object {
@@ -67,7 +66,17 @@ internal class FlatSlab318Core(
 
     /** SBC / ACI take the cylinder strength f'c directly: the input field carries f'c (no cube conversion). */
     fun fcPrime(fcu: Double) = fcu
-    fun factoredLoad(dead: Double, live: Double) = gammaDead * dead + gammaLive * live
+    /**
+     * The governing factored gravity load for this code, and the combination that produced it.
+     *
+     * From CodeProvisions, so the factors and the combination are the code's own: ACI 318 Table 5.3.1 prints
+     * (5.3.1a) U = 1.4D and (5.3.1b) U = 1.2D + 1.6L and the greater governs, while SBC 304-CR-2018 Table 5.3.1
+     * Eq 5.3.1b (1.4D + 1.7L) is already above 1.4D. This core held its own 1.4/1.7 pair under the ACI label.
+     */
+    fun gravity(dead: Double, live: Double): CodeProvisions.GravityLoad =
+        CodeProvisions.governingGravity(designCode, dead, live)
+
+    fun factoredLoad(dead: Double, live: Double) = gravity(dead, live).factored
 
     // ══════════════════════════════════════════════════════════════
     // Section geometry for two-way shear (22.6.4, 8.4.4.2.3)
@@ -468,9 +477,16 @@ internal class FlatSlab318Core(
 
         // ── loads ─────────────────────────────────────────────
         val dead = unitWeight * h / 1000.0 + input.floorFinish
-        val wu = factoredLoad(dead, input.liveLoad)
-        codeNotes.add(String.format("DL = %.2f x %.3f + %.2f = %.2f kN/m2; wu = %.1f x %.2f + %.1f x %.2f = %.2f kN/m2",
-            unitWeight, h / 1000.0, input.floorFinish, dead, gammaDead, dead, gammaLive, input.liveLoad, wu))
+        val gravity = gravity(dead, input.liveLoad)
+        val wu = gravity.factored
+        // The note names the governing combination and the rule it came from, and where the dead-only combination
+        // governs it says why the live term is zero: 8.10.7.2 sends that same term into the column moment, and a
+        // printed zero with no reason beside it reads as a load the app forgot.
+        val noLive = if (gravity.case == CodeProvisions.GravityCase.DEAD_ONLY)
+            " (1.4D carries no live load, so the 8.10.7.2 qLu is zero)" else ""
+        codeNotes.add(String.format("DL = %.2f x %.3f + %.2f = %.2f kN/m2; wu = %.2f + %.2f = %.2f kN/m2: %s of %s%s",
+            unitWeight, h / 1000.0, input.floorFinish, dead, gravity.deadPart, gravity.livePart, wu,
+            gravity.expression, CodeProvisions.gravityExpression(designCode), noLive))
 
         // ── spans, DDM limits (8.10.2) ───────────────────────────
         val lxM = input.lx / 1000.0; val lyM = input.ly / 1000.0
@@ -531,7 +547,9 @@ internal class FlatSlab318Core(
         val dPunch = dPunchSlab + (if (dropOk) input.dropThickness else 0.0)
         val share = tributaryShare(input.panelType)
         val q = wu * lxM * lyM * share
-        val qLu = gammaLive * input.liveLoad
+        // The live term of the governing combination: zero where the dead-only combination governs, because that
+        // combination carries no live load. 8.10.7.2 sends this factored live load into the column moment.
+        val qLu = gravity.livePart
         // Slab moment resisted by the column: interior-type support Eq 8.10.7.2 with equal adjacent spans = 0.035 qLu l2 ln^2;
         // exterior span at an edge or corner column >= 0.3 Mo (8.10.7.3).
         val intMx = 0.07 * 0.5 * qLu * lyM * (lnX / 1000.0).pow(2)

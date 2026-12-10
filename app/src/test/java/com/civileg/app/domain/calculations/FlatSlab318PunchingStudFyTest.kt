@@ -24,8 +24,6 @@ class FlatSlab318PunchingStudFyTest {
         designCode = DesignCode.SBC,
         codeRef = "test",
         unitWeight = 25.0,
-        gammaDead = 1.4,
-        gammaLive = 1.7,
         loadNote = "test"
     )
 
