@@ -43,8 +43,18 @@ class StrapFootingSheetCoverTest {
                 val barsB = com.civileg.app.domain.calculations.utils.BbsGenerator.generateFootingBbs(pad, b)
                 assertEquals("$c $pad bar count", barsA.size, barsB.size)
                 for (i in barsA.indices) {
-                    assertEquals("$c $pad bar ${i + 1} before", a.length - 2 * 75.0, barsA[i].lengthA, 1e-9)
-                    assertEquals("$c $pad bar ${i + 1} after", a.length - 2 * 60.0, barsB[i].lengthA, 1e-9)
+                    // Two directions, two dimensions: entry 01 runs along the plan length and 02 along the width, so
+                    // each is cut cover to cover across its own dimension. Asserting the length formula for both was
+                    // this test's own error - on the 1.5 x 3.0 m pad it expected 1350 mm for a bar that is 2850 mm,
+                    // which is the width direction measured correctly. What must be identical in both directions is
+                    // the growth: twice the cover difference, 2 x (75 - 60) = 30 mm.
+                    val dim = if (i == 0) a.length else a.width
+                    assertEquals("$c $pad bar ${i + 1} before", dim - 2 * 75.0, barsA[i].lengthA, 1e-9)
+                    assertEquals("$c $pad bar ${i + 1} after", dim - 2 * 60.0, barsB[i].lengthA, 1e-9)
+                    assertEquals(
+                        "$c $pad bar ${i + 1} must grow by twice the cover difference",
+                        2 * (75.0 - 60.0), barsB[i].lengthA - barsA[i].lengthA, 1e-9
+                    )
                 }
             }
         }
