@@ -141,7 +141,7 @@ object EcpColumnRules {
     fun tieMinDia(largestBarDia: Double): Double = max(8.0, largestBarDia / 4.0)
 
     /**
-     * Table 6-12-ج (printed 6-54): alpha_c by Pu,applied/Pu: <=0.40: 1.20, 0.6: 1.25, 0.8: 1.30, 1.0: 1.40.
+     * Table 6-12-ج: alpha_c by Pu,applied/Pu: <=0.40: 1.20, 0.6: 1.25, 0.8: 1.30, 1.0: 1.40.
      *
      * Read as printed: the row at the largest tabulated ratio not above the demand governs, and no interpolation is
      * applied. The table carries no interpolation wording, and a straight line drawn between two of its rows is a

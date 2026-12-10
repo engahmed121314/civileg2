@@ -512,13 +512,13 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
             numberOfBars = numberOfBars.coerceAtMost(24)
         } else if (Mux > 0.0 || Muy > 0.0) {
             // The bars are chosen by a strain-compatibility contour, and that is what this note says. It does not claim
-            // a clause: the previous note cited Table 21.2.2, which is the strength-reduction-factor table (printed
-            // 168-169), and 22.4.2.1, which is the maximum axial compressive strength (printed 173). Neither is a
-            // biaxial method, and neither code body contains one.
+            // a clause: the previous note cited Table 21.2.2, which is the strength-reduction-factor table, and
+            // 22.4.2.1, which is the maximum axial compressive strength. Neither is a biaxial method, and neither
+            // code body contains one.
             codeNotes.add(
                 if (sbc)
-                    "Axial-moment interaction checked by strain compatibility. The biaxial contour used to choose these bars is not a method in SBC 304-CR-2018: 10.5.1.1 (printed 78) requires interaction between load effects to be considered and 10.5.2.1 sends Pn and Mn to 22.4 (printed 173), which has no provision for two axes. No biaxial verdict is reported from this section." +
-                        " / تم فحص التفاعل بين القوة المحورية والعزم بالتوافق مع الانفعال. الكنتور ثنائي الاتجاه المستخدم لاختيار هذا التسليح ليس طريقة في الكود السعودي 304-2018: البند 10.5.1.1 (صفحة 78) يشترط اعتبار التفاعل بين تأثيرات الأحمال، والبند 10.5.2.1 يحيل Pn و Mn إلى 22.4 (صفحة 173) الذي لا يتضمن حكماً لمحورين. لا يُصدر هذا القسم حكماً للعزم ثنائي الاتجاه."
+                    "Axial-moment interaction checked by strain compatibility. The biaxial contour used to choose these bars is not a method in SBC 304-CR-2018: 10.5.1.1 requires interaction between load effects to be considered and 10.5.2.1 sends Pn and Mn to 22.4, which has no provision for two axes. No biaxial verdict is reported from this section." +
+                        " / تم فحص التفاعل بين القوة المحورية والعزم بالتوافق مع الانفعال. الكنتور ثنائي الاتجاه المستخدم لاختيار هذا التسليح ليس طريقة في الكود السعودي 304-2018: البند 10.5.1.1 يشترط اعتبار التفاعل بين تأثيرات الأحمال، والبند 10.5.2.1 يحيل Pn و Mn إلى 22.4 الذي لا يتضمن حكماً لمحورين. لا يُصدر هذا القسم حكماً للعزم ثنائي الاتجاه."
                 else
                     "Axial-moment interaction checked by strain compatibility. The biaxial contour used to choose these bars is not a method in the ACI 318 body: it requires interaction between load effects to be considered and leaves the method to the commentary, which this app does not hold. No biaxial verdict is reported from this section." +
                         " / تم فحص التفاعل بين القوة المحورية والعزم بالتوافق مع الانفعال. الكنتور ثنائي الاتجاه المستخدم لاختيار هذا التسليح ليس طريقة في متن ACI 318: المتن يشترط اعتبار التفاعل بين تأثيرات الأحمال ويترك الطريقة للشرح الذي لا يتوفر لدينا. لا يُصدر هذا القسم حكماً للعزم ثنائي الاتجاه."

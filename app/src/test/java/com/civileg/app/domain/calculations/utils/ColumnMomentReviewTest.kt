@@ -4,7 +4,7 @@ import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.*
 import org.junit.Test
 class ColumnMomentReviewTest {
- // Hand calc, ECP 203-2025 6-4-6-2 item 5, Eq [6-47] printed 6-54, with Table 6-12-ج read as printed.
+ // Hand calc, ECP 203-2025 6-4-6-2 item 5, Eq [6-47], with Table 6-12-ج read as printed.
  // Pu,applied/Pu = 1000/2000 = 0.50 lies between the 0.40 row (1.20) and the 0.60 row (1.25). The table carries no
  // interpolation, so the largest tabulated ratio not above the demand governs: alpha_c = 1.20, not 1.225.
  // 0.5^1.20 = 0.435275, so u = 0.870551 <= 1 and the column passes.
