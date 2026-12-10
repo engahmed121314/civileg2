@@ -58,9 +58,13 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
         axialLoadRatio = if (result.axialCapacity > 0.0) result.appliedAxial / result.axialCapacity else 0.0
     )
 
-/** One rule for the footing verdict: a failing listed check (not "not assessed") always counts as failed, whatever the engine's overall isSafe says. */
+/** A check that was not performed is neither a pass nor a failure: it leaves the assessment incomplete, and the reasons travel in assessmentIncomplete. */
+fun footingAssessmentIncomplete(result: CalculatorEngine.FootingResult): Boolean =
+    !result.assessmentIncomplete.isNullOrEmpty() && result.safetyChecks.none { !it.isSafe && !it.notAssessed }
+
+/** One rule for the footing verdict: a failing listed check (not "not assessed") always counts as failed, whatever the engine's overall isSafe says. An isSafe = false that the declined checks explain is an incomplete assessment, not a failure. */
 fun footingListedChecksFailed(result: CalculatorEngine.FootingResult): Boolean =
-    !result.isSafe || result.safetyChecks.any { !it.isSafe && !it.notAssessed }
+    result.safetyChecks.any { !it.isSafe && !it.notAssessed } || (!result.isSafe && !footingAssessmentIncomplete(result))
 
 fun footingDrawingSummary(result: CalculatorEngine.FootingResult): DrawingResultSummary =
     DrawingResultSummary(
