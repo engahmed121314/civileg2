@@ -395,12 +395,35 @@ class ECPShearWallTest {
         // The pair a single "bars are designed" boolean could not express, and the case that catches anyone who
         // collapses the two flags later: the horizontal bars are sized from the Eq 6-65 demand while the distributed
         // vertical bars are still the code's minimum, which no function on this page sizes from a required area.
-        val input = defaultInput(wallType = WallType.SPECIAL, numberOfStories = 1, shearForce = 800.0)
+        //
+        // Pu = 1000 kN is below 0.05 fcu Ac = 0.05 x 30 x 1.2e6 = 1800 kN, so 6-8-3-5 item (ج) neglects the concrete
+        // term and the demand carries the whole stress: qu = 1.25 x 800e3 / (300 x 3600) = 0.9259 N/mm2,
+        // mu_req = 0.9259 / (250/1.15 = 217.39) = 0.004259, over the 0.0025 minimum, so the required area is
+        // 0.004259 x 300 x 1000 = 1277.8 mm2/m against the 750 floor. This test used to run at Pu 5000 kN, where
+        // the concrete term counts and the wall came to the 750 minimum - the flag was right and the premise was
+        // stale, which the test below now states as its own case.
+        val input = defaultInput(wallType = WallType.SPECIAL, numberOfStories = 1, shearForce = 800.0, axialLoad = 1000.0)
             .copy(shearDepth = 3600.0)
         val result = wall.designWall(input)
         assertEquals("the shear demand set the horizontal required area", true, result.horizontalBarsSizedFromDemand)
-        assertTrue("the demand put the required area above the 750 mm2/m minimum",
-            result.horizontalReinforcement.requiredArea > 750.0)
+        assertEquals("the demand put the required area above the 750 mm2/m minimum",
+            1277.8, result.horizontalReinforcement.requiredArea, 0.1)
         assertEquals("the vertical distributed bars are still the minimum", false, result.verticalBarsSizedFromDemand)
+    }
+
+    @Test
+    fun `bars_ductileWallAboveTheNeglectThreshold_keepsTheMinimumHorizontalSteel`() {
+        // The mirror case, and the one 6-8-3-5 item (ج) puts on the page: at Pu = 5000 kN, above 0.05 fcu Ac =
+        // 1800 kN, the concrete term is not neglected. qu = 0.9259 N/mm2, qc = 0.5353 N/mm2, so
+        // mu_req = (0.9259 - 0.5353) / 217.39 = 0.001797, under the 0.0025 minimum, and the horizontal steel is the
+        // 750 mm2/m floor. The flag says the minimum sized it, which is true; a wall this well axially loaded does
+        // not need shear steel beyond the code floor at this demand.
+        val input = defaultInput(wallType = WallType.SPECIAL, numberOfStories = 1, shearForce = 800.0)
+            .copy(shearDepth = 3600.0)
+        val result = wall.designWall(input)
+        assertEquals("the concrete term counted, so the demand did not size the bars", false, result.horizontalBarsSizedFromDemand)
+        assertEquals("the horizontal steel is the 750 mm2/m minimum",
+            750.0, result.horizontalReinforcement.requiredArea, 1e-6)
+        assertEquals("the vertical distributed bars are the minimum too", false, result.verticalBarsSizedFromDemand)
     }
 }
