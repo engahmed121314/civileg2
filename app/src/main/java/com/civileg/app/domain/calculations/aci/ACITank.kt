@@ -136,6 +136,16 @@ class ACITank : TankDesign {
         // isSafe = no SUPPORTED check failed; rows outside the sourced scope carry notAssessed and are not failures
         val isSafe = safetyChecks.none { !it.isSafe && !it.notAssessed }
 
+        // What this run applied. No ACI 350 reference is verified, so the list says that and then names the ACI 318-14
+        // member rules the numbers come from.
+        val codeRefs = listOf(
+            "NO ACI 350 REFERENCE VERIFIED: THE TANK-SPECIFIC PROVISIONS (ENVIRONMENTAL MINIMUM STEEL, CRACK WIDTH, fs LIMIT) ARE NOT APPLIED.",
+            "FLUID LOAD FACTOR 1.40: ACI 318-14 5.3.7(a).",
+            "WALL MINIMUM STEEL: ACI 318-14 TABLE 11.6.1 (LONGITUDINAL ON GROSS AREA).",
+            "FLEXURAL MINIMUM: ACI 318-14 9.6.1.2.",
+            "CRACK CONTROL BY BAR SPACING: ACI 318-14 TABLE 24.3.2."
+        )
+
         return TankResult(
             wallThickness = wallThickness,
             baseThickness = baseThickness,
@@ -168,7 +178,8 @@ class ACITank : TankDesign {
                 "Perform leak test before backfill (underground tanks)"
             ),
             safetyChecks = safetyChecks,
-            warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en }
+            warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
+            codeRefs = codeRefs
         )
     }
 
