@@ -17,6 +17,12 @@ class ECPAdvancedBeam {
         private const val GAMMA_C = 1.5
         private const val GAMMA_S = 1.15
         private const val COVER = 50.0  // mm - غطاء خرساني + كانة
+        /** ECP 203 6-3-2-1 (أ), Eq [6-28]: a beam is deep at L/d not over 4.0 (d the effective depth). */
+        private const val DEEP_BEAM_LD_LIMIT = 4.0
+        /** ECP 203 6-3-2-2 item أ, Eq [6-29a]: the hypothetical design method for a simply supported beam, L/d not over 1.25. */
+        private const val DEEP_BEAM_METHOD_LD_LIMIT_SIMPLE = 1.25
+        /** The print's deep-beam web-steel item ك (printed 4-42): vertical and horizontal bars at a spacing not over 200 mm. */
+        private const val DEEP_BEAM_WEB_SPACING_CAP = 200.0
 
         /**
          * The basis sentence the sheet carries, written once because four design paths print it.
@@ -102,7 +108,7 @@ class ECPAdvancedBeam {
         InputGuard.notNull("beamType", beamType)
         InputGuard.notNull("loadCombination", loadCombination)
 
-        // ECP 203 6-2-6-1-1, Eq [6-28]: a beam whose effective span to effective depth is at or below 4.0 is a deep
+        // ECP 203 6-3-2-1, item أ, Eq [6-28]: a beam whose effective span to effective depth is at or below 4.0 is a deep
         // beam, and this engine designs ordinary beams only. It refuses rather than design one as ordinary, because
         // the sheet it would print would look complete for a member the code sends to a strut-and-tie method.
         // d is the same depth - 50 mm the flexure and shear below use.
@@ -699,12 +705,14 @@ class ECPAdvancedBeam {
     }
 
     // ═══════════════════════════════════════════════════════════════════
-    //  3. تصميم كمرة عميقة - Deep Beam Design per ECP 203-2025 Section 6-2-6 (printed pp.6-40, 6-41)
+    //  3. تصميم كمرة عميقة - Deep Beam Design per ECP 203 6-3-2
     // ═══════════════════════════════════════════════════════════════════
 
     /**
-     * تصميم كمرة عميقة حسب الكود المصري ECP 203-2025 البند 6-2-6
-     * معيار الكمرة العميقة: L/d < 4 (البحر الصافي / العمق الكلي)
+     * تصميم كمرة عميقة حسب الكود المصري ECP 203 البند 6-3-2.
+     * 6-3-2-1 (أ) المعادلة [6-28]: الكمرة عميقة إذا كانت L/d لا تزيد على 4.0، حيث d هو العمق الفعال.
+     * 6-3-2-2 (أ) المعادلتان [6-29a] و[6-29b]: طريقة التصميم الفرضية متاحة إذا كانت L/d لا تزيد على 1.25 للكمرة
+     * البسيطة الارتكاز وعلى 2.5 للمستمرة. هذه الدالة تصمم الكمرة البسيطة الارتكاز فقط.
      * 
      * @param span m - البحر
      * @param width mm - عرض الكمرة
@@ -756,13 +764,20 @@ class ECPAdvancedBeam {
                     "(d = ${"%.1f".format(d)} mm), so no shear capacity can be formed. Enter a larger depth."
             )
         }
-        val spanToDepthRatio = span * 1000.0 / depth
+        // L/d is the span over the effective depth d, the same quantity BeamDeepClassification refuses on (depth - COVER).
+        val spanToDepthRatio = span * 1000.0 / (depth - COVER)
 
-        codeNotes.add("ECP 203-2025 6-2-6 (printed pp.6-40, 6-41): Deep Beam Design")
-        codeNotes.add("L/d = ${"%.2f".format(spanToDepthRatio)} ${if (spanToDepthRatio < 4.0) "→ Deep Beam (L/d < 4)" else "→ NOT a Deep Beam (L/d ≥ 4)"}")
+        codeNotes.add("ECP 203 6-3-2: Deep Beam Design")
+        codeNotes.add("L/d = ${"%.2f".format(spanToDepthRatio)} ${if (spanToDepthRatio <= DEEP_BEAM_LD_LIMIT) "→ Deep Beam (6-3-2-1, Eq 6-28: L/d ≤ 4.0)" else "→ NOT a Deep Beam (6-3-2-1, Eq 6-28: L/d > 4.0)"}")
 
-        if (spanToDepthRatio >= 4.0) {
-            warnings.add("تحذير: L/d = ${"%.2f".format(spanToDepthRatio)} ≥ 4 - هذا ليس كمرة عميقة! استخدم تصميم الكمرات العادية")
+        if (spanToDepthRatio > DEEP_BEAM_LD_LIMIT) {
+            warnings.add("تحذير: L/d = ${"%.2f".format(spanToDepthRatio)} أكبر من 4.0 - هذا ليس كمرة عميقة حسب البند 6-3-2-1! استخدم تصميم الكمرات العادية")
+        } else if (spanToDepthRatio > DEEP_BEAM_METHOD_LD_LIMIT_SIMPLE) {
+            warnings.add(
+                "تحذير: L/d = ${"%.2f".format(spanToDepthRatio)} أكبر من 1.25 - الكمرة عميقة حسب البند 6-3-2-1 لكن طريقة التصميم " +
+                    "الفرضية في 6-3-2-2 غير متاحة للكمرة البسيطة الارتكاز عند هذه النسبة، وتصمم بطريقة الضاغط والشداد. " +
+                    "الأرقام أدناه ليست تصميماً بتلك الطريقة"
+            )
         }
 
         // ── تصميم الانحناء بطريقة Strut-and-Tie المبسطة ──
@@ -774,34 +789,35 @@ class ECPAdvancedBeam {
         val leverArm = d * 0.5
         var astFlexure = Mu / (fsDesign * leverArm)
 
-        // حد أدنى للتسليح الطولي (ECP 203-2025 6-2-6-4-أ: نسبة التسليح الرئيسي لا تقل عما ورد في 4-2-1-2-4-ح)
-        val Ag = width * d
-        val minLongSteel = 0.0025 * Ag
-        astFlexure = max(astFlexure, minLongSteel)
+        // The deep-beam clauses print no minimum for the main longitudinal steel, so none is applied here: the steel is
+        // what the lever-arm check asks for. The 0.0025 Ag floor that stood here had no clause behind it.
+        require(astFlexure > 0.0) {
+            "The loads give no moment, so there is no longitudinal steel to design. Enter a dead or live load above zero."
+        }
 
         codeNotes.add("Strut-and-Tie Model: lever arm z = 0.5d = ${"%.0f".format(leverArm)} mm")
-        codeNotes.add("As_flexure = ${"%.0f".format(astFlexure)} mm² (min = ${"%.0f".format(minLongSteel)} mm²)")
+        codeNotes.add("As_flexure = ${"%.0f".format(astFlexure)} mm²")
 
         // ── التسليح الأفقي الأدنى (كلا الوجهين) ──
-        // As_h ≥ 0.0025 × bw × s, وتباعد أقصى = d/2
-        val maxSpacingH = d / 2.0
+        // As_h ≥ 0.0025 × bw × s. The print caps the spacing at 200 mm (item ك, printed 4-42); d/2 is the app's own tighter bound.
+        val maxSpacingH = min(d / 2.0, DEEP_BEAM_WEB_SPACING_CAP)
         val as_h_per_meter = 0.0025 * width * 1000  // mm²/m (لكل وجه)
         val stirrupDia_h = if (as_h_per_meter < 100) 8.0 else if (as_h_per_meter < 200) 10.0 else 12.0
         val stirrupArea_h = PI * stirrupDia_h * stirrupDia_h / 4
         val spacing_h = (stirrupArea_h * 1000 / as_h_per_meter).coerceIn(50.0, maxSpacingH)
 
-        codeNotes.add("Horizontal reinforcement (each face): ρ_h = 0.0025, s_max = d/2 = ${"%.0f".format(maxSpacingH)} mm")
+        codeNotes.add("Horizontal reinforcement (each face): ρ_h = 0.0025, s_max = ${"%.0f".format(maxSpacingH)} mm")
         codeNotes.add("Horizontal: Ø${stirrupDia_h.toInt()} @ ${"%.0f".format(spacing_h)} mm (As_h = ${"%.0f".format(as_h_per_meter)} mm²/m per face)")
 
         // ── التسليح الرأسي الأدنى (كلا الوجهين) ──
-        // As_v ≥ 0.0015 × bw × sv, وتباعد أقصى = d/3
-        val maxSpacingV = d / 3.0
+        // As_v ≥ 0.0015 × bw × sv. The print caps the spacing at 200 mm (item ك, printed 4-42); d/3 is the app's own tighter bound.
+        val maxSpacingV = min(d / 3.0, DEEP_BEAM_WEB_SPACING_CAP)
         val as_v_per_meter = 0.0015 * width * 1000  // mm²/m (لكل وجه)
         val stirrupDia_v = if (as_v_per_meter < 80) 8.0 else 10.0
         val stirrupArea_v = PI * stirrupDia_v * stirrupDia_v / 4
         val spacing_v = (stirrupArea_v * 1000 / as_v_per_meter).coerceIn(50.0, maxSpacingV)
 
-        codeNotes.add("Vertical reinforcement (each face): ρ_v = 0.0015, s_max = d/3 = ${"%.0f".format(maxSpacingV)} mm")
+        codeNotes.add("Vertical reinforcement (each face): ρ_v = 0.0015, s_max = ${"%.0f".format(maxSpacingV)} mm")
         codeNotes.add("Vertical: Ø${stirrupDia_v.toInt()} @ ${"%.0f".format(spacing_v)} mm (As_v = ${"%.0f".format(as_v_per_meter)} mm²/m per face)")
 
         // ── قدرة القص المعززة للكمرات العميقة ──
@@ -848,7 +864,7 @@ class ECPAdvancedBeam {
             stirrupSpacing = spacing_v,
             isSafe = isShearSafe,
             utilizationRatio = Vu / maxVn,
-            codeNotes = listOf("Deep beam shear per ECP 203-2025 6-2-6 (printed pp.6-40, 6-41)")
+            codeNotes = listOf("Deep beam shear per ECP 203 6-3-2")
         )
 
         // ── الانحراف غير حرج للكمرات العميقة ──
@@ -859,8 +875,8 @@ class ECPAdvancedBeam {
             allowableDeflection = span * 1000.0 / 250.0,
             ratio = 0.0,
             isSafe = true,
-            message = "الانحراف غير حرج للكمرة العميقة (L/d < 4)",
-            recommendation = "Deflection is not critical for deep beams per ECP 203-2025 6-2-6"
+            message = "الانحراف لم يُحسب لهذه الكمرة العميقة",
+            recommendation = "Deflection is not computed for this deep beam"
         )
 
         val flexureResult = ReinforcementResult(
@@ -873,19 +889,18 @@ class ECPAdvancedBeam {
             isSafe = layoutOk,
             utilizationRatio = astFlexure / astProvided,
             codeNotes = listOf(
-                "Deep beam flexure per ECP 203 Section 4-2-8",
+                "Deep beam flexure per ECP 203 4-2-2-7 and 6-3-2",
                 "Horizontal: Ø${stirrupDia_h.toInt()} @ ${spacing_h.toInt()} mm (both faces)",
                 "Vertical: Ø${stirrupDia_v.toInt()} @ ${spacing_v.toInt()} mm (both faces)"
             )
         )
 
-        codeNotes.add("Deep beam design per ECP 203 §4-2-1-4 (l/d ≤ 4 for continuous, ≤ 5 for simple)")
         codeNotes.add("As_flexure = ${numBars}Ø${selectedDia.toInt()} (${"%.0f".format(astProvided)} mm²)")
 
         val beamType = BeamType.SimplySupported(span)
         return AdvancedBeamResult(
             beamType = beamType,
-            sectionType = BeamSectionType.DEEP_BEAM, // ECP 203 §4-2-1-4
+            sectionType = BeamSectionType.DEEP_BEAM, // ECP 203 6-3-2
             flexureResult = flexureResult,
             shearResult = shearResult,
             deflectionCheck = deflectionResult,
