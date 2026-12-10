@@ -190,6 +190,19 @@ with tempfile.TemporaryDirectory() as tmp:
     string_slash = run(root)
     case("a literal inside a string that contains // is still caught", string_slash.returncode == 1, string_slash.stdout)
 
+    # A string template is read whole: a clause number that sits next to an interpolation is not
+    # bare because the interpolation happens to end the literal. The nested quotes below are what
+    # used to split one printed string into three, and the third piece looked bare.
+    target.write_text(CLEAN.replace("object PlantedSheet {",
+        "object PlantedSheet {\n    fun fmt(x: Double) = x\n    val also = \"SBC 304 22.5: Vc = ${String.format(\"%.1f\", fmt(1.0))} kN, limit 22.5.5.1\"\n}"), encoding="utf-8")
+    template_ok = run(root)
+    case("a template that names the code before an interpolation passes", template_ok.returncode == 0, template_ok.stdout + template_ok.stderr)
+
+    target.write_text(CLEAN.replace("object PlantedSheet {",
+        "object PlantedSheet {\n    fun fmt(x: Double) = x\n    val also = \"Vc = ${fmt(1.0)} kN at the 22.5.5.1 limit\"\n}"), encoding="utf-8")
+    template_bare = run(root)
+    case("a bare clause next to an interpolation is still caught", template_bare.returncode == 1, template_bare.stdout)
+
     target.write_text(CLEAN, encoding="utf-8")
     clean = run(root)
     case("a clean tree passes", clean.returncode == 0, clean.stdout + clean.stderr)
