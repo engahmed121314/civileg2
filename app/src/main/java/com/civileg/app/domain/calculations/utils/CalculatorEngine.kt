@@ -465,6 +465,12 @@ class CalculatorEngine @Inject constructor(
         /** Deflection/serviceability qualification; FALSE = not assessed
          * (explicit absence, not a pass), even with a declared bond class. */
         val serviceabilityAssessed: Boolean = false,
+        /** The dead load per m2 the design ran on, after the advanced option; 0 on a result saved before this line. */
+        val deadLoadUsedKnM2: Double = 0.0,
+        /** The slab's own weight the app derives, t x 25; 0 on a result saved before this line. */
+        val slabSelfWeightKnM2: Double = 0.0,
+        /** True when the typed figure already contained the slab's own weight: the contract every saved slab was made under. */
+        val deadIncludesSelfWeight: Boolean = true,
         /** Clear cover used by the engine for d; 0 = not recorded (legacy). The drawing must use this value. */
         val coverMm: Double = 0.0,
         /** Exposure class (ECP 203-2025 Table 4-13) the cover was taken for; 0 = not applicable/not recorded. */
@@ -2631,7 +2637,11 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
+    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED,
+        // The typed figure is the total on this page: the engine adds nothing. False means the engineer's figure
+        // leaves the slab out, and the weight it leaves out is added here rather than by him.
+        deadIncludesSelfWeight: Boolean = true
+    ): SlabResult {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
         InputGuard.positive("fcu", fcu)
@@ -2653,13 +2663,16 @@ class CalculatorEngine @Inject constructor(
 
         return try {
             val domainCode = code
+            // One number for the whole page: what the design runs on, and what the page prints.
+            val ownWeightKnM2 = slabSelfWeightKnM2(ts)
+            val deadLoadUsed = if (deadIncludesSelfWeight) deadLoad else deadLoad + ownWeightKnM2
             
             if (type == SlabType.HOLLOW_BLOCK) {
                 val hordiDesign = CalculationFactory.getHordiSlabDesign(domainCode)
                 // P4-4 (§9.38): معاملات التحميل من CodeProvisions حسب الكود المختار
                 // (كانت 1.4D+1.6L ثابتة لكل الأكواد — ECP فقط)
                 val hordiProv = CodeProvisions.forCode(domainCode)
-                val wu = (hordiProv.loadFactorDead * deadLoad + hordiProv.loadFactorLive * liveLoad)
+                val wu = (hordiProv.loadFactorDead * deadLoadUsed + hordiProv.loadFactorLive * liveLoad)
                 val s = ribSpacing / 1000.0
                 val wuRib = wu * s
                 val span = max(lx, ly)
@@ -2698,6 +2711,8 @@ class CalculatorEngine @Inject constructor(
                 return SlabResult(
                     unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel,
                     type = type, thickness = ts, isSafe = res.isSafe, code = code,
+                    deadLoadUsedKnM2 = deadLoadUsed, slabSelfWeightKnM2 = ownWeightKnM2,
+                    deadIncludesSelfWeight = deadIncludesSelfWeight,
                     reinforcementMain = ReinforcementBar(spacing = res.barSpacing, diameter = res.barDiameter.toInt()),
                     momentX = muRib, utilizationRatio = res.utilizationRatio,
                     concreteVolume = concreteVol, steelWeight = steelW, cost = costVal,
@@ -2739,7 +2754,7 @@ class CalculatorEngine @Inject constructor(
                     fcu = fcu,
                     fy = fy,
                     liveLoad = liveLoad,
-                    deadLoad = deadLoad,
+                    deadLoad = deadLoadUsed,
                     designCode = domainCode,
                     supportCase = WaffleSlabDesign.SupportCase.ON_COLUMNS
                 )
@@ -2757,6 +2772,8 @@ class CalculatorEngine @Inject constructor(
                     thickness = ts,
                     isSafe = waffleResult.isSafe,
                     code = code,
+                    deadLoadUsedKnM2 = deadLoadUsed, slabSelfWeightKnM2 = ownWeightKnM2,
+                    deadIncludesSelfWeight = deadIncludesSelfWeight,
                     reinforcementMain = ReinforcementBar(
                         spacing = barSpacing,
                         diameter = barDiameter,
@@ -2795,7 +2812,7 @@ class CalculatorEngine @Inject constructor(
             val longSpan = longM * 1000.0
             // kN/m² — D+L factored per code — P4-4: driven by CodeProvisions (§9.38)
             val prov = CodeProvisions.forCode(domainCode)
-            val wu = prov.loadFactorDead * deadLoad + prov.loadFactorLive * liveLoad    // من CodeProvisions — ECP 203-2025 3-2-1-1 / ACI,SBC §5.3.1
+            val wu = prov.loadFactorDead * deadLoadUsed + prov.loadFactorLive * liveLoad    // من CodeProvisions — ECP 203-2025 3-2-1-1 / ACI,SBC §5.3.1
             val isTwoWay = longM <= 2.0 * shortM
 
             val mainRes: SlabDesignResult
@@ -2985,6 +3002,8 @@ class CalculatorEngine @Inject constructor(
             return SlabResult(
                 type = type,
                 thickness = ts,
+                deadLoadUsedKnM2 = deadLoadUsed, slabSelfWeightKnM2 = ownWeightKnM2,
+                deadIncludesSelfWeight = deadIncludesSelfWeight,
                 // Strength (engine) + the code's own minimum-thickness/deflection limit, so a
                 // too-thin slab can never be reported as SAFE with all three codes.
                 isSafe = mainRes.isSafe && secondarySafe && flexureSafe && shearSafe && thicknessSafe && topMeshSafe,

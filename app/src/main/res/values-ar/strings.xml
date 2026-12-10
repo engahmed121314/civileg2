@@ -1575,6 +1575,10 @@
     <string name="slab_dl_label">الحمل الميت شاملًا وزن البلاطة (kN/m²)</string>
     <string name="slab_own_weight">وزن البلاطة الذاتي، t × 25</string>
     <string name="slab_dead_beyond_slab">الزائد في حملك الميت عن وزن البلاطة</string>
+    <string name="slab_dead_load_excl">الحمل الميت بدون وزن البلاطة (kN/m²)</string>
+    <string name="slab_advanced">متقدم</string>
+    <string name="slab_dead_includes_self">هذه القيمة تشمل وزن البلاطة الذاتي بالفعل</string>
+    <string name="slab_dead_used">الحمل الميت الذي يستخدمه التصميم</string>
     <string name="slab_unit_kn_m2">kN/m²</string>
     <string name="slab_ll_label">الحمل الحي (kN/m²)</string>
     <string name="slab_thickness_mm">سمك البلاطة (مم)</string>

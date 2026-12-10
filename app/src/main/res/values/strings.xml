@@ -1573,6 +1573,10 @@
     <string name="slab_dl_label">Dead load, including the slab\'s own weight (kN/m²)</string>
     <string name="slab_own_weight">Slab\'s own weight, t × 25</string>
     <string name="slab_dead_beyond_slab">Dead load in your figure beyond the slab</string>
+    <string name="slab_dead_load_excl">Dead load, without the slab\'s own weight (kN/m²)</string>
+    <string name="slab_advanced">Advanced</string>
+    <string name="slab_dead_includes_self">This figure already includes the slab\'s own weight</string>
+    <string name="slab_dead_used">Dead load the design uses</string>
     <string name="slab_unit_kn_m2">kN/m²</string>
     <string name="slab_ll_label">Live Load (kN/m²)</string>
     <string name="slab_thickness_mm">Slab Thickness (mm)</string>
