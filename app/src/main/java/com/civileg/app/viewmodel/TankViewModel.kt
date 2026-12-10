@@ -60,7 +60,8 @@ class TankViewModel @Inject constructor(
         fcu: Double,
         fy: Double,
         preferredDiameter: Int,
-        code: DesignCode
+        code: DesignCode,
+        coverInputs: com.civileg.app.domain.calculations.base.TankCoverInputs? = null
     ) {
         InputGuard.positive("capacity", capacity)
         InputGuard.positive("height", height)
@@ -72,7 +73,7 @@ class TankViewModel @Inject constructor(
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
-                val res = calculatorEngine.designTank(type, capacity, height, fcu, fy, preferredDiameter, code)
+                val res = calculatorEngine.designTank(type, capacity, height, fcu, fy, preferredDiameter, code, coverInputs)
                 
                 // Validate Tank Design
                 val report = CalculationValidator.validateTank(res)
@@ -100,8 +101,8 @@ class TankViewModel @Inject constructor(
     }
 
     // Legacy method
-    fun calculateTank(type: CalculatorEngine.TankType, capacity: Double, height: Double, fcu: Double, fy: Double, code: com.civileg.app.domain.entities.DesignCode = com.civileg.app.ui.defaultDesignCode()) {
-        calculateTankPro(type, capacity, height, fcu, fy, 12, code)
+    fun calculateTank(type: CalculatorEngine.TankType, capacity: Double, height: Double, fcu: Double, fy: Double, code: com.civileg.app.domain.entities.DesignCode = com.civileg.app.ui.defaultDesignCode(), coverInputs: com.civileg.app.domain.calculations.base.TankCoverInputs? = null) {
+        calculateTankPro(type, capacity, height, fcu, fy, 12, code, coverInputs)
     }
 
     fun saveTank(projectId: Long, name: String, result: CalculatorEngine.TankResult) {
