@@ -86,8 +86,8 @@ class SBCPileFoundation : PileFoundationDesign {
         codeNotes.add(CodeReference.SBC.PILE_CAPACITY)
         codeNotes.add("Pile foundation design: geotechnical rows are estimates (no SBC 304 geotechnical clause supplied)")
         codeNotes.add("Pile Type: ${input.pileType.displayName}, Soil: ${input.soilType.displayName}")
-        codeNotes.add("Geotechnical rows and their sources (PILE-02): single-pile capacity in clay and sand from the design reference; group efficiency and block failure FHWA GEC-12 (NHI-16-009) section 7.2.2; lateral capacity FHWA GEC-9 (HIF-18-031) section 6.5 (short pile, free head, uniform soil); rock socket FHWA GEC-10 (NHI-18-024) section 10.3.5.3; settlement from the open foundation-engineering text (Eq 6.92 with the Fig 6.66 influence factor, group factor Eq 6.96). Cover = input (SBC 304-CR-18 Table 20.6.1.3.1: 75 mm cast against ground)")
-        codeNotes.add("φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_comp = $PHI_COMPRESSION (SBC 304 Table 21.2.1); fc' = fcu as entered; service loads factored with $LF_LL = upper bound of U = 1.4D + 1.7L (SBC 304-CR-18 Table 5.3.1b, printed; no D/L split input, special-inspection 1.2D + 1.6L not applied)")
+        codeNotes.add("Geotechnical rows and their sources (PILE-02): single-pile capacity in clay and sand from the design reference; group efficiency and block failure FHWA GEC-12 (NHI-16-009) section 7.2.2; lateral capacity FHWA GEC-9 (HIF-18-031) section 6.5 (short pile, free head, uniform soil); rock socket FHWA GEC-10 (NHI-18-024) section 10.3.5.3; settlement from the open foundation-engineering text (Eq 6.92 with the Fig 6.66 influence factor, group factor Eq 6.96). Cover = input (SBC 304 Table 20.6.1.3.1: 75 mm cast against ground)")
+        codeNotes.add("φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_comp = $PHI_COMPRESSION (SBC 304 Table 21.2.1); fc' = fcu as entered; service loads factored with $LF_LL = upper bound of U = 1.4D + 1.7L (SBC 304 Table 5.3.1b, printed; no D/L split input, special-inspection 1.2D + 1.6L not applied)")
 
         // ── 1. Geotechnical capacity ──────────────────────────────
         val capacity = calculatePileCapacity(input)
@@ -123,7 +123,7 @@ class SBCPileFoundation : PileFoundationDesign {
         )
         val groupResult = checkGroupEfficiency(groupInput)
         codeNotes.add(String.format(
-            "Group efficiency η = %.2f (FHWA GEC-12 7.2.2; cap assumed not in firm contact with the ground), group capacity = %.0f kN (%s)",
+            "Group efficiency η = %.2f (FHWA GEC-12 group-efficiency method; cap assumed not in firm contact with the ground), group capacity = %.0f kN (%s)",
             groupResult.efficiencyFactor, groupResult.groupCapacity, groupResult.pattern
         ))
 
@@ -272,7 +272,7 @@ class SBCPileFoundation : PileFoundationDesign {
             concreteUtil <= 1.0 &&
             inputPrompts.isEmpty() && !com.civileg.app.domain.pileSpacingBlocksSafety(input)
         if (capResult.flexureOverReinforced) warnings.add(
-            "Cap flexure: still over-reinforced at the 2500 mm thickness limit; the section cannot be reinforced within the singly-reinforced limit (SBC 304 / ACI 318-14 Rn method). No cap steel is issued - increase the cap thickness or the concrete strength."
+            "Cap flexure: still over-reinforced at the 2500 mm thickness limit; the section cannot be reinforced within the singly-reinforced limit (SBC 304 / ACI 318 Rn method). No cap steel is issued - increase the cap thickness or the concrete strength."
         )
         // PILE-CHK-3: a numeric pile punching failure is stated with the cap warnings, the way the ECP and ACI pages state it,
         // so the failure is on the page and not only in one row on the screen. A refused pile punching is not a numeric
