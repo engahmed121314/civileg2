@@ -33,7 +33,8 @@ class SBCFootingBiaxialCornerPressureTest {
         val e = assertThrows(IllegalArgumentException::class.java) {
             footing.designIsolatedFooting(
                 25.0, 400.0, 400.0, 400.0, 1500.0, 150.0, 150.0, 200.0, 500.0,
-                LoadCombination.DEAD_LIVE, BoundaryConstraints(), 1500.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC)
+                LoadCombination.DEAD_LIVE, BoundaryConstraints(), 1500.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC),
+                maxAggregateMm = 20.0
             )
         }
         assertTrue("${e.message}", e.message!!.contains("Moments are not supported"))

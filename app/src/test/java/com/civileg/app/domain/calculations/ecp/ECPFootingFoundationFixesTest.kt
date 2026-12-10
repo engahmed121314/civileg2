@@ -15,7 +15,8 @@ class ECPFootingFoundationFixesTest {
         footing.designIsolatedFooting(
             25.0, 360.0, 400.0, 400.0, axial, mx, my, sbc, depth,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(),
-            axial / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
+            axial / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP),
+            maxAggregateMm = 20.0
         )
 
     // A moment is refused, not scaled. The engine holds one moment and the input does not say which load case it came
@@ -67,7 +68,8 @@ class ECPFootingFoundationFixesTest {
     fun oneWayShearIsTakenAtHalfDepthFromColumnFace() {
         val r = footing.designIsolatedFooting(
             25.0, 360.0, 300.0, 300.0, 1500.0, 0.0, 0.0, 209.375, 375.0,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints(), 1000.0
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(), 1000.0,
+            maxAggregateMm = 20.0
         )
         assertEquals(375.0, r.requiredThickness, 1e-9)
         assertEquals(2150.0, r.requiredWidth, 1e-9)
@@ -85,7 +87,8 @@ class ECPFootingFoundationFixesTest {
     fun thicknessIsRaisedToTheSmallerColumnSide() {
         val r = footing.designIsolatedFooting(
             25.0, 360.0, 400.0, 400.0, 1500.0, 0.0, 0.0, 209.375, 375.0,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints(), 1000.0
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(), 1000.0,
+            maxAggregateMm = 20.0
         )
         assertEquals(400.0, r.requiredThickness, 1e-9)
         assertTrue(r.warnings.any { it.contains("Thickness raised from 375 to 400") })

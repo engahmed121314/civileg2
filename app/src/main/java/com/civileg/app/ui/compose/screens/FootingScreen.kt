@@ -127,6 +127,9 @@ fun FootingScreen(
     
     var axialLoad by remember { mutableStateOf("1200") }
     var axialServiceLoad by remember { mutableStateOf("") } // required project input, no assumed value
+    // Required project input with no assumed value: the nominal maximum aggregate of the mix being placed. ECP 203 7-3-3-1
+    // takes the bar spacing from it, so without it the spacing rule has not run and a footing is not issued.
+    var maxAggregate by remember { mutableStateOf("") }
     var soilCapacity by remember { mutableStateOf("150") }
     var colLength by remember { mutableStateOf("600") }
     var colWidth by remember { mutableStateOf("300") }
@@ -265,9 +268,14 @@ fun FootingScreen(
 
             if (selectedType != CalculatorEngine.FootingType.COMBINED) {
                 item {
-                    // Unfactored column load for plan size and bearing. Pu above is used for strength checks; neither is derived from the other.
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ValidatedNumberField(form, "axialServiceLoad", axialServiceLoad, stringResource(R.string.footing_ps_label), { axialServiceLoad = it; touch("axialServiceLoad") }, Modifier.weight(1f))
+                    Column {
+                        // Unfactored column load for plan size and bearing. Pu above is used for strength checks; neither is derived from the other.
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ValidatedNumberField(form, "axialServiceLoad", axialServiceLoad, stringResource(R.string.footing_ps_label), { axialServiceLoad = it; touch("axialServiceLoad") }, Modifier.weight(1f))
+                            ValidatedNumberField(form, "maxAggregate", maxAggregate, stringResource(R.string.footing_max_aggregate_label), { maxAggregate = it; touch("maxAggregate") }, Modifier.weight(1f))
+                        }
+                        // Says which field the spacing rule needs and what entering it releases.
+                        AppText(stringResource(R.string.footing_max_aggregate_note), role = AppTextRole.Body)
                     }
                 }
             }
@@ -388,6 +396,7 @@ fun FootingScreen(
                                 FieldSpec("axialLoad", axialLoad, FieldKind.POSITIVE),
                                 FieldSpec("soilCapacity", soilCapacity, FieldKind.POSITIVE),
                                 FieldSpec("axialServiceLoad", axialServiceLoad, FieldKind.POSITIVE, group = "single"),
+                                FieldSpec("maxAggregate", maxAggregate, FieldKind.POSITIVE, group = "single"),
                                 // Engine runs the combined design only when p2 > 0 and distance > 0.
                                 FieldSpec("axialLoad2", axialLoad2, FieldKind.POSITIVE, group = "combined"),
                                 FieldSpec("colDistance", colDistance, FieldKind.POSITIVE, group = "combined"),
@@ -418,6 +427,9 @@ fun FootingScreen(
                             type = selectedType,
                             p = checked.value("axialLoad"),
                             ps = if (combined) null else checked.value("axialServiceLoad"),
+                            // The aggregate field sits on the single-column card: ECP 203 7-3-3-1 is applied by the isolated
+                            // footing engine, and the combined card carries its own field.
+                            maxAggregateMm = checked.valueOrNull("maxAggregate"),
                             fcu = checked.value("fcu"),
                             fy = checked.value("fy"),
                             soil = checked.value("soilCapacity"),

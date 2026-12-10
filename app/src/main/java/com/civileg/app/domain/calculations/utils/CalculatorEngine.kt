@@ -2915,7 +2915,9 @@ class CalculatorEngine @Inject constructor(
         /** Explicit unfactored (service) column load, kN. Required for the single-column plan/bearing design; never derived from [p]. */
         ps: Double? = null,
         /** Requested depth of the COMBINED footing, mm, from the screen's thickness field. The engine may raise it to its code minimum. */
-        combinedThickness: Double = 600.0
+        combinedThickness: Double = 600.0,
+        /** Nominal maximum aggregate, mm. ECP 203 7-3-3-1 sets the bar spacing from it, so the ECP engine refuses a design without it. */
+        maxAggregateMm: Double? = null
     ): FootingResult {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -3058,7 +3060,8 @@ class CalculatorEngine @Inject constructor(
             axialLoad = p, momentX = 0.0, momentY = 0.0,
             soilBearingCapacity = soil, footingDepth = initialDepth,
             loadCombination = LoadCombination.DEAD_LIVE,
-            serviceAxialLoad = ps
+            serviceAxialLoad = ps,
+            maxAggregateMm = maxAggregateMm
         )
 
         val widthM = res.requiredWidth / 1000.0

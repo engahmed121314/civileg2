@@ -31,7 +31,10 @@ class ACIFooting : FootingDesign {
         footingDepth: Double,
         loadCombination: LoadCombination,
         constraints: BoundaryConstraints,
-        serviceAxialLoad: Double?
+        serviceAxialLoad: Double?,
+        /** Nominal maximum aggregate, mm: ECP 203 7-3-3-1 sets the ECP bar spacing from it. This engine's spacing rule does
+         *  not read it, so it is accepted and not used. */
+        maxAggregateMm: Double?
     ): FootingDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -248,7 +251,8 @@ class ACIFooting : FootingDesign {
         footingLength: Double,
         effectiveDepth: Double,
         designMoment: Double,
-        direction: FootingDirection
+        direction: FootingDirection,
+        maxAggregateMm: Double?
     ): ReinforcementResult {
         // Interface path carries no gross depth; h = d preserves legacy behavior.
         // Internal design flows call flexurePerMeter with the real footing depth.

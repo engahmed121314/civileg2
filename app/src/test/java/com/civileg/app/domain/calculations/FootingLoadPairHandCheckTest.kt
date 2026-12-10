@@ -56,12 +56,14 @@ class FootingLoadPairHandCheckTest {
         val engine = ECPFooting()
         val fromPair = engine.designIsolatedFooting(
             fcu, fy, col, col, pair.factoredKn, 0.0, 0.0, sbc, depth,
-            LoadCombination.DEAD_LIVE, constraints, pair.serviceKn
+            LoadCombination.DEAD_LIVE, constraints, pair.serviceKn,
+            maxAggregateMm = 20.0
         )
         // The resolver adds no arithmetic of its own: the pair it forms designs the same footing as the pair typed.
         val typed = engine.designIsolatedFooting(
             fcu, fy, col, col, 1440.0, 0.0, 0.0, sbc, depth,
-            LoadCombination.DEAD_LIVE, constraints, 1000.0
+            LoadCombination.DEAD_LIVE, constraints, 1000.0,
+            maxAggregateMm = 20.0
         )
         assertEquals(typed.requiredWidth, fromPair.requiredWidth, 1e-9)
         assertEquals(typed.requiredLength, fromPair.requiredLength, 1e-9)
@@ -72,7 +74,8 @@ class FootingLoadPairHandCheckTest {
         // The division the engines used to do: 1440/1.5 = 960 kN in service, and a footing that is too small.
         val divided = engine.designIsolatedFooting(
             fcu, fy, col, col, 1440.0, 0.0, 0.0, sbc, depth,
-            LoadCombination.DEAD_LIVE, constraints, 1440.0 / 1.5
+            LoadCombination.DEAD_LIVE, constraints, 1440.0 / 1.5,
+            maxAggregateMm = 20.0
         )
         assertEquals(2200.0, divided.requiredWidth, 1e-9)
         assertTrue(
@@ -90,14 +93,16 @@ class FootingLoadPairHandCheckTest {
         val engine = SBCFooting()
         val fromPair = engine.designIsolatedFooting(
             fcu, fy, col, col, pair.factoredKn, 0.0, 0.0, sbc, depth,
-            LoadCombination.DEAD_LIVE, constraints, pair.serviceKn
+            LoadCombination.DEAD_LIVE, constraints, pair.serviceKn,
+            maxAggregateMm = 20.0
         )
         assertEquals(2450.0, fromPair.requiredWidth, 1e-9)
         assertEquals(2450.0, fromPair.requiredLength, 1e-9)
 
         val divided = engine.designIsolatedFooting(
             fcu, fy, col, col, 1460.0, 0.0, 0.0, sbc, depth,
-            LoadCombination.DEAD_LIVE, constraints, 1460.0 / 1.55
+            LoadCombination.DEAD_LIVE, constraints, 1460.0 / 1.55,
+            maxAggregateMm = 20.0
         )
         assertEquals(2400.0, divided.requiredWidth, 1e-9)
         assertTrue(
@@ -115,14 +120,16 @@ class FootingLoadPairHandCheckTest {
         val engine = ACIFooting()
         val fromPair = engine.designIsolatedFooting(
             fcu, fy, col, col, pair.factoredKn, 0.0, 0.0, sbc, depth,
-            LoadCombination.DEAD_LIVE, constraints, pair.serviceKn
+            LoadCombination.DEAD_LIVE, constraints, pair.serviceKn,
+            maxAggregateMm = 20.0
         )
         assertEquals(2350.0, fromPair.requiredWidth, 1e-9)
         assertEquals(2350.0, fromPair.requiredLength, 1e-9)
 
         val divided = engine.designIsolatedFooting(
             fcu, fy, col, col, 1280.0, 0.0, 0.0, sbc, depth,
-            LoadCombination.DEAD_LIVE, constraints, 1280.0 / 1.4
+            LoadCombination.DEAD_LIVE, constraints, 1280.0 / 1.4,
+            maxAggregateMm = 20.0
         )
         assertEquals(2250.0, divided.requiredWidth, 1e-9)
         assertTrue(

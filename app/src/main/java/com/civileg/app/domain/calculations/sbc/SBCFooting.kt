@@ -25,7 +25,10 @@ class SBCFooting : FootingDesign {
         axialLoad: Double, momentX: Double, momentY: Double,
         soilBearingCapacity: Double, footingDepth: Double, loadCombination: LoadCombination,
         constraints: BoundaryConstraints,
-        serviceAxialLoad: Double?
+        serviceAxialLoad: Double?,
+        /** Nominal maximum aggregate, mm: ECP 203 7-3-3-1 sets the ECP bar spacing from it. This engine's spacing rule does
+         *  not read it, so it is accepted and not used. */
+        maxAggregateMm: Double?
     ): FootingDesignResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fcu", fcu)
@@ -294,7 +297,7 @@ class SBCFooting : FootingDesign {
         )
     }
 
-    override fun calculateFootingReinforcement(fcu: Double, fy: Double, footingWidth: Double, footingLength: Double, effectiveDepth: Double, designMoment: Double, direction: FootingDirection): ReinforcementResult {
+    override fun calculateFootingReinforcement(fcu: Double, fy: Double, footingWidth: Double, footingLength: Double, effectiveDepth: Double, designMoment: Double, direction: FootingDirection, maxAggregateMm: Double?): ReinforcementResult {
         InputGuard.positive("fcu", fcu)
         return flexureAtFc(0.8 * fcu, fy, footingWidth, footingLength, effectiveDepth, designMoment, direction)
     }

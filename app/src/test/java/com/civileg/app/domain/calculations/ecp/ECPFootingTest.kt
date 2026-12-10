@@ -37,7 +37,8 @@ class ECPFootingTest {
     ) = footing.designIsolatedFooting(
         fcu, fy, colW, colD, axial, mx, my, sbc, depth,
         LoadCombination.DEAD_LIVE, BoundaryConstraints(),
-        axial / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
+        axial / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP),
+        maxAggregateMm = 20.0
     )
 
     // ═══════════════════════════════════════════════════════════════
