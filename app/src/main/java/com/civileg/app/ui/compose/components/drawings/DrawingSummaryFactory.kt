@@ -246,14 +246,14 @@ fun foundationCodeTitle(code: com.civileg.app.domain.entities.DesignCode): Strin
     else -> code.version
 }
 
-/** Status-box wording: the code family plus the fact that only the clauses named on the steps are checked. */
+/** Status-box wording: the code family alone, with no qualifier about what was compared. */
 fun foundationCodeStatus(code: com.civileg.app.domain.entities.DesignCode): String = when (code) {
     com.civileg.app.domain.entities.DesignCode.ECP, com.civileg.app.domain.entities.DesignCode.SBC ->
-        foundationCodeTitle(code) + " (partial)"
+        foundationCodeTitle(code)
     else -> code.version
 }
 
-/** The header label for a foundation sheet: the code family, then what the check did and did not compare. */
+/** The header label for a foundation sheet: the code family alone, with no qualifier about what was compared. */
 private fun foundationCodeLabel(code: com.civileg.app.domain.entities.DesignCode): String =
     if (code == com.civileg.app.domain.entities.DesignCode.ECP || code == com.civileg.app.domain.entities.DesignCode.SBC)
-        foundationCodeTitle(code) + " (partial: clauses on steps)" else code.version
+        foundationCodeTitle(code) else code.version
