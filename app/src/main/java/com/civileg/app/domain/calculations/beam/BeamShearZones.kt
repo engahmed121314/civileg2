@@ -1,7 +1,6 @@
 package com.civileg.app.domain.calculations.beam
 
 import com.civileg.app.domain.entities.DesignCode
-import com.civileg.app.domain.entities.StirrupZone
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -38,6 +37,21 @@ object BeamShearZones {
     private const val MAX_SPACING_MM = 200.0
     private const val MIN_SPACING_MM = 50.0
 
+    /**
+     * Which situation the computed zones are in. The unit test pins this, and the engine turns it into the words the
+     * page prints, so the sentence on the page and the arithmetic it describes are decided in one place.
+     */
+    enum class Situation {
+        /** No zones: the code's region rule has not been read here, or the case was entered by hand. */
+        NONE,
+        /** One spacing over the whole span, because the concrete alone carries every section. */
+        MINIMUM_THROUGHOUT,
+        /** A length inside the span at the minimum, the lengths outside it at the designed spacing. */
+        MINIMUM_MIDDLE,
+        /** One spacing over the whole span, because the demand stays above the concrete-only level everywhere. */
+        ONE_SPACING
+    }
+
     data class Input(
         val code: DesignCode,
         val fcu: Double,
@@ -55,13 +69,31 @@ object BeamShearZones {
         val adoptedSpacingMm: Double
     )
 
+    /**
+     * One length of the span at one spacing. A plain value with no Android type in it, so the arithmetic can be
+     * tested on its own; the engine maps these onto StirrupZone for the result.
+     */
+    data class Zone(
+        val name: String,
+        val startMm: Double,
+        val endMm: Double,
+        val spacingMm: Double,
+        val numLegs: Int,
+        val diameterMm: Int,
+        /** True where the concrete alone carries this length, so the spacing is the minimum web reinforcement. */
+        val isMinimum: Boolean,
+        val description: String
+    )
+
     data class Result(
         /** Ascending along the span from the face the design shear was taken at, in mm from that face. */
-        val zones: List<StirrupZone>,
+        val zones: List<Zone>,
         /** kN: the shear at which the concrete alone is enough, Eq [4-29]. */
         val concreteOnlyKn: Double,
         /** mm from that face where the demand magnitude falls to [concreteOnlyKn], ascending. */
-        val boundariesMm: List<Double>
+        val boundariesMm: List<Double>,
+        /** Which of the situations the note on the page reports. */
+        val situation: Situation = Situation.NONE
     )
 
     fun alongSpan(input: Input): Result {
@@ -115,18 +147,25 @@ object BeamShearZones {
 
         val zones = merged.mapIndexed { index, length ->
             val isMinimum = abs(length.third - minimumSpacingMm) < 1e-9
-            StirrupZone(
+            Zone(
                 name = if (merged.size == 1) "Full span" else "Zone ${index + 1}",
-                startLocation = length.first,
-                endLocation = length.second,
-                spacing = length.third,
+                startMm = length.first,
+                endMm = length.second,
+                spacingMm = length.third,
                 numLegs = input.legs,
-                diameter = input.stirrupDiaMm.toInt(),
+                diameterMm = input.stirrupDiaMm.toInt(),
+                isMinimum = isMinimum,
                 description = "${input.legs}-leg ${input.stirrupDiaMm.toInt()} mm @ ${length.third} mm" +
                     (if (isMinimum) " (minimum web reinforcement: the concrete alone carries this length)" else "")
             )
         }
 
-        return Result(zones, concreteOnlyKn, cuts.filter { it > 1e-6 && it < spanMm - 1e-6 })
+        val boundaries = cuts.filter { it > 1e-6 && it < spanMm - 1e-6 }
+        val situation = when {
+            boundaries.isEmpty() ->
+                if (input.vuKn <= concreteOnlyKn) Situation.MINIMUM_THROUGHOUT else Situation.ONE_SPACING
+            else -> Situation.MINIMUM_MIDDLE
+        }
+        return Result(zones, concreteOnlyKn, boundaries, situation)
     }
 }
