@@ -296,7 +296,12 @@ class ECPBeam : BeamDesign {
         
         // حساب التباعد
         var stirrupSpacing = if (requiredStirrups > 0) stirrupArea * 1000 / requiredStirrups else getMaxShearSpacing()
-        stirrupSpacing = stirrupSpacing.coerceIn(50.0, getMaxShearSpacing())
+        // لا حد سفلي هنا: البند ٤-٢-٢-١-٦(و) يضع حداً أعلى للتباعد بين الكانات (200 مم على طول محور الكمرة) ولا
+        // يضع حداً سفلياً، وكان في هذا السطر coerceIn(50.0, ...) برقم لا مصدر له في البند ولا في أي بند آخر مقروء.
+        // والحد السفلي ليس محايداً: حيث يطلب القص تباعداً أقل من 50 مم كان الحد يرفعه إلى 50، فيُسلَّم القطاع تسليحاً
+        // أقل من المطلوب ويُطبع التباعد كأنه تصميم. حُذف ليكون التباعد هو ما يطلبه القص، وإن خرج أقل من حد التنفيذ
+        // فذلك ما يجب أن يُرى ويُعالج بقطر أو عدد فروع أكبر، لا أن يُخفى برفع التباعد.
+        stirrupSpacing = stirrupSpacing.coerceAtMost(getMaxShearSpacing())
         
         // الحد الأقصى لإجهاد القص: q_umax = 0.70√(fcu/γc) وبحد أقصى 4.4 ن/مم² — معادلة (٤-٢٧) وجدول (٤-٣)، ص ٤-١٨
         val maxShearStress = minOf(0.7 * sqrt(fcu / GAMMA_C), 4.4)  // MPa (includes γc)

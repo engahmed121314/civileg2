@@ -44,7 +44,6 @@ object BeamShearZones {
      * is the case where the two coincide.
      */
     private const val MAX_SPACING_MM = 200.0
-    private const val MIN_SPACING_MM = 50.0
 
     /**
      * Which situation the computed zones are in. The unit test pins this, and the engine turns it into the words the
@@ -129,8 +128,12 @@ object BeamShearZones {
         val muMin = maxOf(0.4 / input.fy, if (input.fy <= 280.0) 0.0015 else 0.0010)
         val fiveEightPerMetre = 5.0 * PI * 8.0 * 8.0 / 4.0
         val minSteelPerMetre = maxOf(muMin * input.bMm * 1000.0, fiveEightPerMetre)
-        val minimumSpacingMm = (stirrupArea * 1000.0 / minSteelPerMetre).coerceIn(MIN_SPACING_MM, MAX_SPACING_MM)
-        val designSpacingMm = input.adoptedSpacingMm.coerceIn(MIN_SPACING_MM, MAX_SPACING_MM)
+        // No lower bound on either: the clause puts a ceiling on the spacing and no floor, and the 50 mm floor that
+        // used to be here had no source. It was not neutral either - where the demand asks for a spacing below it, the
+        // floor raised the spacing, which delivers less steel than the demand requires while printing a spacing that
+        // reads as designed.
+        val minimumSpacingMm = (stirrupArea * 1000.0 / minSteelPerMetre).coerceAtMost(MAX_SPACING_MM)
+        val designSpacingMm = input.adoptedSpacingMm.coerceAtMost(MAX_SPACING_MM)
 
         // Where the demand magnitude reaches the concrete-only level. Two roots when the diagram crosses zero
         // inside the span; a root outside the span is not a boundary.
