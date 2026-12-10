@@ -151,6 +151,13 @@ class SteelWarehouseHonestStateTest {
         assertEquals(a.totalWeight, b.totalWeight, 0.0)
     }
 
+    @Test fun twoFloorsListsTheMezzanineAsDrawnAndNotDesigned() {
+        val one = engine.designSteelWarehouse(base())
+        val two = engine.designSteelWarehouse(base().copy(numberOfStories = 2, mezzanineHeight = 3.5))
+        assertTrue(one.notDesigned.none { it.startsWith("Mezzanine:") })
+        assertTrue(two.notDesigned.any { it.startsWith("Mezzanine:") && it.contains("not designed") })
+    }
+
     @Test fun failingCheckGivesFailVerdictEvenWithNotDesignedItems() {
         val r = engine.designSteelWarehouse(base().copy(span = 40.0, liveLoad = 20.0))
         assertFalse(r.safetyStatus)

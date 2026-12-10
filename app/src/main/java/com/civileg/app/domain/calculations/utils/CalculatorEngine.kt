@@ -1186,6 +1186,7 @@ class CalculatorEngine @Inject constructor(
                 if (inputs.code == DesignCode.SBC) add("Snow input not used: SBC 301-CR-2018 Ch.7 states snow loads are not applicable to KSA")
                 else add("Snow: NOT DESIGNED (the entered snow load is not used for ${inputs.code.displayName})")
             }
+            if (inputs.numberOfStories >= 2) add("Mezzanine: drawn on the drawing and not designed; no mezzanine floor, beam or column is sized and no mezzanine load is carried")
             add("Cost: NOT ISSUED (no verified unit rates)")
             if (colSection == null) add("Column: NOT DESIGNED (no section entered)")
             else add("Column: entered section, axial and shear checks only; bending and frame action are not analysed")
