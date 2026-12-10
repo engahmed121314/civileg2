@@ -2656,6 +2656,10 @@
     <string name="seismic_drift_unverified">تقدير أولي فقط. قيمة الإزاحة ناتجة عن تقريب نظام أحادي درجة الحرية المكافئ، والحد المذكور مرجع غير موثّق وليس فحص إزاحة وفق الكود. لا يُذكر نجاح أو فشل.</string>
     <string name="seismic_drift_above_reference">التقدير أعلى من هذا الحد المرجعي. يلزم تحليل إنشائي كامل.</string>
     <string name="seismic_ecp_ct">Ct (النظام الإنشائي، ECP 201)</string>
+    <string name="seismic_ecp_non_structural">العناصر غير الإنشائية (ECP 201، بند 8-8-3-2)</string>
+    <string name="seismic_ecp_non_structural_brittle">هشة، مثل الحوائط غير المسلحة</string>
+    <string name="seismic_ecp_non_structural_ductile">مطيلة</string>
+    <string name="seismic_ecp_non_structural_free">مثبتة بحيث لا تتعارض مع حركة المبنى</string>
     <string name="seismic_ecp_detailing_met">الإطار يستوفي اشتراطات المطاولة المحدودة بالبند 6-8-2-2</string>
     <string name="seismic_ecp_detailing_rule">عند عدم تأكيد هذه الاشتراطات يُؤخذ معامل تعديل الاستجابة R بنسبة 85% من القيمة المدخلة، ويُحسب به الطيف والقص القاعدي (البند 6-8-2-1)، ويشترط هذا البند أن يكون المنشأ محللاً ومصمماً ومفصلاً وفق الأبواب الثالث والرابع والسادس والسابع.</string>
     <string name="seismic_sbc_ss">Ss (g)</string>
