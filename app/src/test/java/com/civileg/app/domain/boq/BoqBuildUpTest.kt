@@ -58,6 +58,52 @@ class BoqBuildUpTest {
     }
 
     @Test
+    fun onePriceRowReachesBothPagesWithTheSameFourValues() {
+        val table = PriceTable(
+            name = "t",
+            basis = "نوفمبر 2026",
+            currencies = mapOf(Country.EGYPT to "EGP"),
+            rows = listOf(PriceRow(Country.EGYPT, 483, "توريد رمال", BoqUnit.M3, 240.55, "2026-11-01"))
+        )
+        val theMap = map(line("1.1", 1, "b002"))
+        val item = BoqCatalogue.byId.getValue("b002")
+
+        // The estimate tab prices the catalogue item straight from the row.
+        val estimate = BoqPricing.resolve(item, Country.EGYPT, table, null, PriceChoice.DirectRow(483))
+        // The build-up sheet takes the same row for its own line.
+        val entries = BoqBuildUp.fromPriceTable(theMap, table, egypt, mapOf("1.1" to 483))
+        val builtUp = BoqBuildUp.build(egypt, theMap, entries).rows.single()
+
+        assertNull(builtUp.gap)
+        assertEquals(estimate.stamp, builtUp.rate)
+        assertEquals(240.55, builtUp.rate!!.value, 1e-9)
+        assertEquals("EGP", builtUp.rate!!.currency)
+        assertEquals(Country.EGYPT, builtUp.rate!!.region)
+        assertEquals("2026-11-01", builtUp.rate!!.date)
+    }
+
+    @Test
+    fun aPriceRowFromAnotherRegionRefusesOnItsLineAndIsNotDropped() {
+        val table = PriceTable(
+            name = "t",
+            basis = "نوفمبر 2026",
+            currencies = mapOf(Country.SAUDI to "SAR"),
+            rows = listOf(PriceRow(Country.SAUDI, 483, "توريد رمال", BoqUnit.M3, 12500.0, "2026-11-01"))
+        )
+        val theMap = map(line("1.1", 1, "b002"))
+        val entries = BoqBuildUp.fromPriceTable(theMap, table, egypt, mapOf("1.1" to 483))
+        val built = BoqBuildUp.build(egypt, theMap, entries)
+
+        // The line is still there, with the gap named: nothing was filtered out of the sheet.
+        assertEquals(1, built.rows.size)
+        val row = built.rows.single()
+        assertEquals(BuildUpGapKind.WRONG_REGION, row.gap!!.kind)
+        assertNull(row.amount)
+        assertEquals(0, built.totals.pricedCount)
+        assertEquals(1, built.totals.unpricedCount)
+    }
+
+    @Test
     fun aRateCarriesValueCurrencyRegionAndDateTogether() {
         val built = BoqBuildUp.build(
             egypt,

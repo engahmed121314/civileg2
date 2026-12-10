@@ -231,6 +231,19 @@ data class BuildUpTotals(
     val currency: String? get() = subtotals.singleOrNull()?.currency
 }
 
+/**
+ * One row as the totals see it: priced with its currency and amount, or carrying the gap that keeps
+ * it out. Both pages build their totals from these, so the estimate tab and the build-up sheet add
+ * money up the same way, and refuse a combined total for the same reason.
+ */
+data class TotalsInput(
+    val id: String,
+    val currency: String?,
+    val amount: Double?,
+    val gap: BuildUpGapKind?,
+    val pricedNotMeasured: Boolean = false
+)
+
 data class SheetBuildUp(
     val sheet: WorkbookSheet,
     val rows: List<BuildUpRow>,
@@ -305,27 +318,73 @@ object BoqBuildUp {
         return BuildUpRow(sheetId, line, quantity, rate, gap, warnings, amount)
     }
 
-    fun totals(rows: List<BuildUpRow>): BuildUpTotals {
-        val priced = rows.filter { it.priced }
+    fun totals(rows: List<BuildUpRow>): BuildUpTotals = totalsOf(
+        rows.map { row ->
+            TotalsInput(
+                id = row.line.lineId,
+                currency = if (row.priced) row.rate?.currency else null,
+                amount = row.amount,
+                gap = row.gap?.kind,
+                pricedNotMeasured = row.pricedNotMeasured
+            )
+        }
+    )
+
+    /**
+     * The one place money is added up, for both pages. Rows are grouped by the currency they were
+     * priced in; a combined total is printed only when there is one currency to print it in.
+     */
+    fun totalsOf(inputs: List<TotalsInput>): BuildUpTotals {
+        val priced = inputs.filter { it.currency != null && it.amount != null }
         val subtotals = priced
-            .groupBy { it.rate!!.currency }
+            .groupBy { it.currency!! }
             .map { (currency, group) ->
                 CurrencySubtotal(currency, group.sumOf { it.amount!! }, group.size)
             }
             .sortedBy { it.currency }
-        val gaps = rows.mapNotNull { row -> row.gap?.let { it.kind to row.line.lineId } }
+        val gaps = inputs.mapNotNull { input -> input.gap?.let { it to input.id } }
             .groupBy({ it.first }, { it.second })
-            .map { (kind, lineIds) -> NamedGap(kind, lineIds.size, lineIds) }
+            .map { (kind, ids) -> NamedGap(kind, ids.size, ids) }
             .sortedBy { it.kind.ordinal }
         return BuildUpTotals(
             subtotals = subtotals,
             combined = subtotals.singleOrNull()?.amount,
             block = if (subtotals.size > 1) TotalBlock.MIXED_CURRENCY else null,
             pricedCount = priced.size,
-            pricedNotMeasuredCount = rows.count { it.pricedNotMeasured },
-            unpricedCount = rows.count { it.gap != null },
+            pricedNotMeasuredCount = inputs.count { it.pricedNotMeasured },
+            unpricedCount = inputs.count { it.gap != null },
             gaps = gaps
         )
+    }
+
+    /**
+     * The bridge from the imported price table to the build-up sheet: [choices] names the price row
+     * each line takes its rate from. The row keeps its own region, currency, date and unit, so a row
+     * priced in another region, or in another unit, is refused on its line by name - it is never
+     * dropped from the sheet and never re-stamped with this project's region. The quantity is left to
+     * the caller: this says only where the rate comes from.
+     */
+    fun fromPriceTable(
+        map: WorkbookMap,
+        table: PriceTable,
+        region: ProjectRegion,
+        choices: Map<String, Int>
+    ): Map<String, BuildUpEntry> {
+        val entries = mutableMapOf<String, BuildUpEntry>()
+        for (sheet in map.sheets) {
+            for (line in sheet.lines) {
+                val no = choices[line.lineId] ?: continue
+                // A row number that is not in this project's country block may still exist in
+                // another one; it is carried so the line can say which region it was priced in.
+                val row = table.row(region.country, no) ?: table.rows.firstOrNull { it.no == no }
+                entries[line.lineId] = BuildUpEntry(
+                    lineId = line.lineId,
+                    rate = row?.let { BoqPricing.stampOf(table, it) },
+                    rateUnit = row?.unit
+                )
+            }
+        }
+        return entries
     }
 
     /**

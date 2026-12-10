@@ -15,11 +15,11 @@ class BoqImportTest {
       "basis": "نوفمبر 2026",
       "currencies": { "مصر": "EGP", "السعودية": "SAR", "الإمارات": "AED" },
       "rows": [
-        { "country": "مصر", "no": 483, "section": "حفر وردم", "kind": "مصنعية",
+        { "country": "مصر", "no": 483, "date": "2026-11-01", "section": "حفر وردم", "kind": "مصنعية",
           "description": "توريد رمال نظيفة", "unit": "م3", "price": 240.55 },
-        { "country": "مصر", "no": 477, "section": "حفر وردم", "kind": "مصنعية",
+        { "country": "مصر", "no": 477, "date": "2026-11-01", "section": "حفر وردم", "kind": "مصنعية",
           "description": "ردم وإحلال على طبقات 25 سم", "unit": "م3", "price": 79.48 },
-        { "country": "السعودية", "no": 103, "section": "حفر وردم", "kind": "مصنعية",
+        { "country": "السعودية", "no": 103, "date": "2026-11-01", "section": "حفر وردم", "kind": "مصنعية",
           "description": "توريد رمال نظيفة", "unit": "م3", "price": 30.23 }
       ]
     }
@@ -31,9 +31,9 @@ class BoqImportTest {
       "basis": "نوفمبر 2026",
       "items": [
         { "item": "b002", "country": "مصر", "kind": "COMPOSITE", "note": "توريد رمال + ردم",
-          "components": [ { "no": 483, "unit": "م3" }, { "no": 477, "unit": "م3" } ] },
+          "components": [ { "no": 483, "date": "2026-11-01", "unit": "م3" }, { "no": 477, "date": "2026-11-01", "unit": "م3" } ] },
         { "item": "b001", "country": "مصر", "kind": "DIRECT",
-          "components": [ { "no": 473, "unit": "م3" } ] },
+          "components": [ { "no": 473, "date": "2026-11-01", "unit": "م3" } ] },
         { "item": "b004", "country": "الإمارات", "kind": "NONE" }
       ]
     }
@@ -63,9 +63,10 @@ class BoqImportTest {
     fun aRowWithADashIsRefusedWithItsPositionAndNeverBecomesAZero() {
         val json = """
         { "kind": "price-table", "name": "t", "basis": "نوفمبر 2026",
+          "currencies": { "مصر": "EGP", "السعودية": "SAR", "الإمارات": "AED" },
           "rows": [
-            { "country": "مصر", "no": 1, "description": "حديد", "unit": "طن", "price": 39507 },
-            { "country": "الإمارات", "no": 10, "description": "الرمل", "unit": "م3", "price": "-" }
+            { "country": "مصر", "no": 1, "date": "2026-11-01", "description": "حديد", "unit": "طن", "price": 39507 },
+            { "country": "الإمارات", "no": 10, "date": "2026-11-01", "description": "الرمل", "unit": "م3", "price": "-" }
           ] }
         """.trimIndent()
         val out = priceSuccess(json)
@@ -82,7 +83,8 @@ class BoqImportTest {
     fun aTextPriceIsRefusedToo() {
         val json = """
         { "kind": "price-table", "name": "t", "basis": "نوفمبر 2026",
-          "rows": [ { "country": "السعودية", "no": 328, "description": "اكسوارات", "unit": "عدد",
+          "currencies": { "مصر": "EGP", "السعودية": "SAR", "الإمارات": "AED" },
+          "rows": [ { "country": "السعودية", "no": 328, "date": "2026-11-01", "description": "اكسوارات", "unit": "عدد",
                       "price": "من 25:30 % من إجمالي السعر" } ] }
         """.trimIndent()
         val result = BoqImport.parsePriceTable(json, "t")
@@ -92,10 +94,28 @@ class BoqImportTest {
     }
 
     @Test
+    fun aRowInACountryTheFileGivesNoCurrencyIsRefusedByItsReason() {
+        val json = """
+        { "kind": "price-table", "name": "t", "basis": "نوفمبر 2026",
+          "currencies": { "مصر": "EGP" },
+          "rows": [
+            { "country": "مصر", "no": 1, "date": "2026-11-01", "description": "حديد", "unit": "طن", "price": 39507 },
+            { "country": "السعودية", "no": 2, "date": "2026-11-01", "description": "رمل", "unit": "م3", "price": 60 }
+          ] }
+        """.trimIndent()
+        val out = priceSuccess(json)
+        // The row that has a currency is kept; the row that has none is refused with the reason.
+        assertEquals(1, out.table.rows.size)
+        assertEquals(Country.EGYPT, out.table.rows.single().country)
+        assertTrue(out.report.rejected.single().reason.contains("no currency"))
+    }
+
+    @Test
     fun anUnknownCountryIsRefused() {
         val json = """
         { "kind": "price-table", "name": "t", "basis": "نوفمبر 2026",
-          "rows": [ { "country": "الكويت", "no": 1, "description": "x", "unit": "م3", "price": 10 } ] }
+          "currencies": { "مصر": "EGP", "السعودية": "SAR", "الإمارات": "AED" },
+          "rows": [ { "country": "الكويت", "no": 1, "date": "2026-11-01", "description": "x", "unit": "م3", "price": 10 } ] }
         """.trimIndent()
         val result = BoqImport.parsePriceTable(json, "t") as PriceImportResult.Failure
         assertTrue(result.report.rejected.single().reason.contains("الكويت"))
@@ -105,9 +125,10 @@ class BoqImportTest {
     fun aRepeatedRowNumberInOneCountryIsRefused() {
         val json = """
         { "kind": "price-table", "name": "t", "basis": "نوفمبر 2026",
+          "currencies": { "مصر": "EGP", "السعودية": "SAR", "الإمارات": "AED" },
           "rows": [
-            { "country": "مصر", "no": 5, "description": "a", "unit": "م3", "price": 10 },
-            { "country": "مصر", "no": 5, "description": "b", "unit": "م3", "price": 20 }
+            { "country": "مصر", "no": 5, "date": "2026-11-01", "description": "a", "unit": "م3", "price": 10 },
+            { "country": "مصر", "no": 5, "date": "2026-11-01", "description": "b", "unit": "م3", "price": 20 }
           ] }
         """.trimIndent()
         val out = priceSuccess(json)
@@ -119,9 +140,10 @@ class BoqImportTest {
     fun theSameRowNumberInTwoCountriesIsFine() {
         val json = """
         { "kind": "price-table", "name": "t", "basis": "نوفمبر 2026",
+          "currencies": { "مصر": "EGP", "السعودية": "SAR", "الإمارات": "AED" },
           "rows": [
-            { "country": "مصر", "no": 5, "description": "a", "unit": "م3", "price": 10 },
-            { "country": "السعودية", "no": 5, "description": "b", "unit": "م3", "price": 20 }
+            { "country": "مصر", "no": 5, "date": "2026-11-01", "description": "a", "unit": "م3", "price": 10 },
+            { "country": "السعودية", "no": 5, "date": "2026-11-01", "description": "b", "unit": "م3", "price": 20 }
           ] }
         """.trimIndent()
         val out = priceSuccess(json)
@@ -133,7 +155,8 @@ class BoqImportTest {
     fun aUnitTheAppDoesNotKnowIsKeptAsWrittenWithAWarning() {
         val json = """
         { "kind": "price-table", "name": "t", "basis": "نوفمبر 2026",
-          "rows": [ { "country": "مصر", "no": 7, "description": "لف طوبة", "unit": "لف طوبة", "price": 900 } ] }
+          "currencies": { "مصر": "EGP", "السعودية": "SAR", "الإمارات": "AED" },
+          "rows": [ { "country": "مصر", "no": 7, "date": "2026-11-01", "description": "لف طوبة", "unit": "لف طوبة", "price": 900 } ] }
         """.trimIndent()
         val out = priceSuccess(json)
         assertEquals(1, out.table.rows.size)
@@ -167,7 +190,8 @@ class BoqImportTest {
     fun aFileWhereNothingCouldBeReadIsAFailureNotAnEmptyTable() {
         val json = """
         { "kind": "price-table", "name": "t", "basis": "نوفمبر 2026",
-          "rows": [ { "country": "مصر", "no": 1, "description": "", "unit": "م3", "price": 0 } ] }
+          "currencies": { "مصر": "EGP", "السعودية": "SAR", "الإمارات": "AED" },
+          "rows": [ { "country": "مصر", "no": 1, "date": "2026-11-01", "description": "", "unit": "م3", "price": 0 } ] }
         """.trimIndent()
         val result = BoqImport.parsePriceTable(json, "t")
         assertTrue(result is PriceImportResult.Failure)
@@ -195,7 +219,7 @@ class BoqImportTest {
         { "kind": "boq-recipe", "basis": "نوفمبر 2026",
           "items": [ { "item": "b999", "country": "مصر", "kind": "NONE" },
                      { "item": "b001", "country": "مصر", "kind": "DIRECT",
-                       "components": [ { "no": 473, "unit": "م3" } ] } ] }
+                       "components": [ { "no": 473, "date": "2026-11-01", "unit": "م3" } ] } ] }
         """.trimIndent()
         val out = recipeSuccess(json)
         assertEquals(1, out.set.recipes.size)
@@ -208,7 +232,7 @@ class BoqImportTest {
         val json = """
         { "kind": "boq-recipe", "basis": "نوفمبر 2026",
           "items": [ { "item": "b001", "country": "مصر", "kind": "DIRECT",
-                       "components": [ { "no": 1, "unit": "م3" }, { "no": 2, "unit": "م3" } ] } ] }
+                       "components": [ { "no": 1, "date": "2026-11-01", "unit": "م3" }, { "no": 2, "date": "2026-11-01", "unit": "م3" } ] } ] }
         """.trimIndent()
         val result = BoqImport.parseRecipes(json)
         assertTrue(result is RecipeImportResult.Failure)
@@ -228,7 +252,7 @@ class BoqImportTest {
         val json = """
         { "kind": "boq-recipe", "basis": "نوفمبر 2026",
           "items": [ { "item": "b002", "country": "مصر", "kind": "NONE",
-                       "components": [ { "no": 483, "unit": "م3" } ] } ] }
+                       "components": [ { "no": 483, "date": "2026-11-01", "unit": "م3" } ] } ] }
         """.trimIndent()
         assertTrue(BoqImport.parseRecipes(json) is RecipeImportResult.Failure)
     }
@@ -238,7 +262,7 @@ class BoqImportTest {
         val json = """
         { "kind": "boq-recipe", "basis": "نوفمبر 2026",
           "items": [ { "item": "b005", "country": "مصر", "kind": "COMPOSITE",
-                       "components": [ { "no": 71, "unit": "م3", "parameter": "WALL_THICKNESS" } ] } ] }
+                       "components": [ { "no": 71, "date": "2026-11-01", "unit": "م3", "parameter": "WALL_THICKNESS" } ] } ] }
         """.trimIndent()
         val result = BoqImport.parseRecipes(json) as RecipeImportResult.Failure
         assertTrue(result.report.rejected.single().reason.contains("WALL_THICKNESS"))
@@ -249,7 +273,7 @@ class BoqImportTest {
         val json = """
         { "kind": "boq-recipe", "basis": "نوفمبر 2026",
           "items": [ { "item": "b005", "country": "مصر", "kind": "COMPOSITE",
-                       "components": [ { "no": 71, "unit": "م3", "parameter": "THICKNESS_CM" } ] } ] }
+                       "components": [ { "no": 71, "date": "2026-11-01", "unit": "م3", "parameter": "THICKNESS_CM" } ] } ] }
         """.trimIndent()
         val out = recipeSuccess(json)
         val component = out.set.recipes.single().components.single()
@@ -314,9 +338,10 @@ class BoqImportTest {
     fun aRowWithNoDescriptionIsKeptAndWarnedAboutRatherThanDropped() {
         val json = """
         { "kind": "price-table", "name": "t", "basis": "نوفمبر 2026",
+          "currencies": { "مصر": "EGP", "السعودية": "SAR", "الإمارات": "AED" },
           "rows": [
-            { "country": "مصر", "no": 5, "description": "", "unit": "طن", "price": 40852 },
-            { "country": "مصر", "no": 6, "description": "حديد", "unit": "طن", "price": 39507 }
+            { "country": "مصر", "no": 5, "date": "2026-11-01", "description": "", "unit": "طن", "price": 40852 },
+            { "country": "مصر", "no": 6, "date": "2026-11-01", "description": "حديد", "unit": "طن", "price": 39507 }
           ] }
         """.trimIndent()
         val out = priceSuccess(json)

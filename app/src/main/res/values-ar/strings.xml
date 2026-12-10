@@ -3964,4 +3964,9 @@
     <string name="boqbu_unpriced_count">%1$d صف بدون سعر</string>
     <string name="boqbu_priced_not_measured_count">%1$d صف مسعّر بدون كمية</string>
     <string name="boqbu_gaps">الفجوات</string>
+    <string name="boqbu_price_row">من جدول الأسعار</string>
+    <string name="boqbu_price_row_title">صف السعر</string>
+    <string name="boqbu_price_row_label">رقم الصف في الجدول المستورد</string>
+    <string name="boqws_price_value">السعر</string>
+    <string name="boqws_price_old_date">تاريخ السعر (سنة-شهر-يوم)</string>
 </resources>

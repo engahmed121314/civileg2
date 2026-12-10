@@ -73,6 +73,42 @@ which line the rate belongs to.
 The file may carry every line or only the lines the user selected: a line with no row keeps whatever it
 already had.
 
+## The price table both pages read
+
+The estimate tab imports a price file: one row per price, each with its own date. A row is accepted
+only when it carries all four values, so the file has to state a currency for every country it prices;
+a row whose country has no stated currency is refused with its reason rather than carried into the page
+as a number in no currency.
+
+| column | required | what it is |
+| --- | --- | --- |
+| `country` | yes | the country block the row belongs to |
+| `no` | yes | the row's number inside its country block |
+| `description` | no | what the price is for; a row with none is kept and shown by its number |
+| `unit` | yes | the unit the price is per |
+| `price` | yes | the value |
+| `date` | yes | the day the price was valid, `yyyy-MM-dd` |
+| `currencies` | yes | one three-letter code per country the file prices |
+
+The build-up sheet takes its rates from the same file: a line names the row it takes its rate from, and
+the row brings its currency, region, date and unit with it. A row priced in another region, or in
+another unit than the line's, refuses on the line with its gap. It is never dropped from the sheet and
+never re-stamped with the project's region.
+
+A composite rate is a sum of rows. When those rows are dated differently the sum has no single date, so
+the estimate tab refuses it with `NO_RATE` and names both dates in the note, rather than stamping it
+with a date picked out of the set.
+
+The old BOQ rate a user types carries all four values too: the value and the day it was priced are
+typed, the region is the project's, and the currency is the project's. A stored old rate that has none
+of them is not a rate and reads back as no rate at all.
+
+## One total for both pages
+
+Both tabs add money up in one place and print it in one bar: a subtotal per currency, a combined total
+only when there is one currency to print it in, and the rows that are missing named by their gap. A row
+priced but not yet measured is counted beside the total and never added as a zero.
+
 ## The workbook structure
 
 The structure is the workbook's own: its sheets, their order, and the lines each sheet carries. A line
@@ -94,6 +130,12 @@ from a real .xlsx, compared row by row (line order, quantity, unit, the rate wit
 the subtotal, and the gaps by name), and the whole catalogue carried in workbook order with each item's
 own unit, with a missing-rate case, a wrong-region case and the item whose unit contradicts its
 description.
+
+The four values are proved to travel together across both pages: one price row resolved through the
+estimate tab and through the build-up sheet's bridge produces the same stamp (value, currency, region,
+date). An old rate stamped in another region refuses, a composite built from rows dated differently
+refuses and names both dates, a price row whose country states no currency is refused at import, and
+two currencies give two subtotals with no combined total.
 
 What is **not** proved here: a comparison against the original workbook file itself. The workbook is
 the user's own file, it is not in this repository, and nothing of it is bundled. The reference used for

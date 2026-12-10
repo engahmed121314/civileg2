@@ -13,6 +13,7 @@ import com.civileg.app.domain.boq.Country
 import com.civileg.app.domain.boq.ImportReport
 import com.civileg.app.domain.boq.ManualRateResult
 import com.civileg.app.domain.boq.MapSource
+import com.civileg.app.domain.boq.PriceTable
 import com.civileg.app.domain.boq.ProjectCurrencies
 import com.civileg.app.domain.boq.ProjectRegion
 import com.civileg.app.domain.boq.RateProblem
@@ -101,6 +102,30 @@ class BoqBuildUpViewModel @Inject constructor(
                 rebuild()
             }
             is ManualRateResult.Refused -> _state.value = _state.value.copy(rateProblem = applied.problem)
+        }
+    }
+
+    /**
+     * Takes one line's rate from the price table the estimate tab imported, instead of a number typed
+     * by hand. The row keeps its own region, currency, date and unit, so a row priced in another
+     * region, or in another unit than the line's, is refused on the line by name: it is not dropped
+     * from the sheet and it is not re-stamped with this project's region.
+     */
+    fun usePriceRow(lineId: String, no: Int) {
+        viewModelScope.launch {
+            val table = repository.priceTable()
+            if (table == null) {
+                _state.value = _state.value.copy(error = "no price table imported")
+                return@launch
+            }
+            val taken = BoqBuildUp.fromPriceTable(map, table, _state.value.region, mapOf(lineId to no))[lineId]
+            if (taken == null) {
+                _state.value = _state.value.copy(error = "line $lineId is not in this structure")
+                return@launch
+            }
+            entries[lineId] = taken.copy(quantity = entries[lineId]?.quantity)
+            _state.value = _state.value.copy(rateProblem = null, error = null)
+            rebuild()
         }
     }
 

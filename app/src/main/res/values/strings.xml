@@ -3957,4 +3957,9 @@
     <string name="boqbu_unpriced_count">%1$d row(s) with no rate</string>
     <string name="boqbu_priced_not_measured_count">%1$d priced row(s) with no quantity</string>
     <string name="boqbu_gaps">Gaps</string>
+    <string name="boqbu_price_row">From the price table</string>
+    <string name="boqbu_price_row_title">Price row</string>
+    <string name="boqbu_price_row_label">Row number in the imported table</string>
+    <string name="boqws_price_value">The rate</string>
+    <string name="boqws_price_old_date">The day it was priced (yyyy-mm-dd)</string>
 </resources>

@@ -36,7 +36,7 @@ data class BoqRow(
 data class BoqWorkspaceResult(
     val country: Country,
     val rows: List<BoqRow>,
-    val totals: BoqTotals,
+    val totals: BuildUpTotals,
     /** Priced rows with no quantity yet. Not an error: the user has not measured them. */
     val pricedNotMeasured: Int,
     /** Rows with no rate at all, whatever their quantity. */
@@ -68,14 +68,20 @@ object BoqWorkspace {
             BoqRow(item, input, resolution)
         }
 
-        val measuredPriced = rows.filter { it.measured && it.resolution.priced }
-        // The subtotal is the sum of the rows that are both measured and priced. Every other row
-        // is counted as outstanding, so an estimate is complete only when all 77 are measured and
-        // priced, and no unmeasured row is ever added to the total as a zero.
-        val totals = BoqTotals(
-            pricedSubtotal = measuredPriced.sumOf { (it.resolution.unitRate ?: 0.0) * it.input.quantity!! },
-            pricedCount = measuredPriced.size,
-            unpricedCount = rows.size - measuredPriced.size
+        // The subtotal is the sum of the rows that are both measured and priced, per currency. Every
+        // other row is counted as outstanding, so an estimate is complete only when all 77 are
+        // measured and priced, and no unmeasured row is ever added to the total as a zero.
+        val totals = BoqBuildUp.totalsOf(
+            rows.map { row ->
+                val stamp = row.resolution.stamp
+                TotalsInput(
+                    id = row.item.id,
+                    currency = if (row.measured) stamp?.currency else null,
+                    amount = row.amount,
+                    gap = if (stamp == null) gapKind(row.resolution.waiting) else null,
+                    pricedNotMeasured = stamp != null && !row.measured
+                )
+            }
         )
 
         return BoqWorkspaceResult(
@@ -88,6 +94,19 @@ object BoqWorkspace {
             tableBasis = table?.basis,
             recipeApplies = applies
         )
+    }
+
+    /**
+     * The gap a catalogue row carries, named in the same vocabulary the build-up sheet prints, so a
+     * reader meets one set of gap names on both pages.
+     */
+    private fun gapKind(waiting: PriceWaiting?): BuildUpGapKind = when (waiting) {
+        is PriceWaiting.SourceUnitConflict -> BuildUpGapKind.SOURCE_UNIT_CONFLICT
+        is PriceWaiting.UnitMismatch -> BuildUpGapKind.UNIT_MISMATCH
+        is PriceWaiting.UnitNotConvertible -> BuildUpGapKind.UNIT_MISMATCH
+        is PriceWaiting.ParameterNotApplicable -> BuildUpGapKind.UNIT_MISMATCH
+        is PriceWaiting.RateRegionDiffers -> BuildUpGapKind.WRONG_REGION
+        else -> BuildUpGapKind.NO_RATE
     }
 
     /** Puts the numbers the user supplied onto the components that asked for them. */

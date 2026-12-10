@@ -51,7 +51,6 @@ import com.civileg.app.R
 import com.civileg.app.domain.boq.BuildUpGap
 import com.civileg.app.domain.boq.BuildUpResult
 import com.civileg.app.domain.boq.BuildUpRow
-import com.civileg.app.domain.boq.BuildUpTotals
 import com.civileg.app.domain.boq.BuildUpWarning
 import com.civileg.app.domain.boq.Country
 import com.civileg.app.domain.boq.SheetBuildUp
@@ -105,6 +104,7 @@ fun BoqBuildUpContent(
     }
 
     var rateLineId by remember { mutableStateOf<String?>(null) }
+    var priceRowLineId by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         LazyColumn(modifier = Modifier.weight(1f)) {
@@ -143,13 +143,14 @@ fun BoqBuildUpContent(
                             arabic = arabic,
                             onQuantity = { viewModel.setQuantity(row.line.lineId, it) },
                             onRate = { rateLineId = row.line.lineId },
+                            onPriceRow = { priceRowLineId = row.line.lineId },
                             onClearRate = { viewModel.clearRate(row.line.lineId) }
                         )
                     }
                 }
             }
         }
-        TotalsCard(state.result?.totals, state.region.currency, arabic)
+        BoqTotalsBar(totals = state.result?.totals, arabic = arabic)
     }
 
     rateLineId?.let { lineId ->
@@ -175,6 +176,47 @@ fun BoqBuildUpContent(
             )
         }
     }
+
+    priceRowLineId?.let { lineId ->
+        PriceRowDialog(
+            title = stringResource(R.string.boqbu_price_row_title),
+            onDismiss = { priceRowLineId = null },
+            onConfirm = { no ->
+                viewModel.usePriceRow(lineId, no)
+                priceRowLineId = null
+            }
+        )
+    }
+}
+
+/**
+ * The price row a line takes its rate from, by the row's own number in the imported table. The row
+ * brings its currency, region and date with it; nothing is copied from this project's region.
+ */
+@Composable
+private fun PriceRowDialog(title: String, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { AppText(title, role = AppTextRole.Title) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { AppText(stringResource(R.string.boqbu_price_row_label), role = AppTextRole.Caption) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { text.trim().toIntOrNull()?.takeIf { it > 0 }?.let(onConfirm) },
+                enabled = (text.trim().toIntOrNull() ?: 0) > 0
+            ) { AppText(stringResource(R.string.boqbu_rate_save), role = AppTextRole.Body) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { AppText(stringResource(R.string.boqbu_cancel), role = AppTextRole.Body) } }
+    )
 }
 
 @Composable
@@ -315,6 +357,7 @@ private fun BuildUpRowCard(
     arabic: Boolean,
     onQuantity: (String) -> Unit,
     onRate: () -> Unit,
+    onPriceRow: () -> Unit,
     onClearRate: () -> Unit
 ) {
     var quantityText by remember(row.line.lineId, row.quantity) {
@@ -346,6 +389,11 @@ private fun BuildUpRowCard(
             )
             TextButton(onClick = onRate) {
                 AppText(rateLabel(row, arabic), role = AppTextRole.Body)
+            }
+            // The same rate can come from the price table the estimate tab imported, by its row
+            // number. The row keeps its own region, currency, date and unit when it does.
+            TextButton(onClick = onPriceRow) {
+                AppText(stringResource(R.string.boqbu_price_row), role = AppTextRole.Caption)
             }
             if (row.rate != null) {
                 TextButton(onClick = onClearRate) {
@@ -383,56 +431,7 @@ private fun BuildUpRowCard(
     }
 }
 
-@Composable
-private fun TotalsCard(totals: BuildUpTotals?, currency: String, arabic: Boolean) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-    ) {
-        if (totals == null) {
-            AppText(stringResource(R.string.boqbu_empty), role = AppTextRole.Caption)
-            return@Column
-        }
-        totals.subtotals.forEach { subtotal ->
-            AppText(
-                stringResource(R.string.boqbu_subtotal) + " " + subtotal.currency + ": " + money(subtotal.amount),
-                role = AppTextRole.Result,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        val combined = totals.combined
-        if (combined != null) {
-            AppText(
-                stringResource(R.string.boqbu_total) + ": " + money(combined) + " " + currency,
-                role = AppTextRole.Result,
-                fontWeight = FontWeight.Bold
-            )
-        } else {
-            AppText(
-                totals.block?.let { if (arabic) it.labelAr else it.labelEn }
-                    ?: stringResource(R.string.boqbu_total_none),
-                role = AppTextRole.Body,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
-        AppText(
-            stringResource(R.string.boqbu_unpriced_count, totals.unpricedCount) + " · " +
-                stringResource(R.string.boqbu_priced_not_measured_count, totals.pricedNotMeasuredCount),
-            role = AppTextRole.Caption
-        )
-        if (totals.gaps.isNotEmpty()) {
-            AppText(
-                stringResource(R.string.boqbu_gaps) + ": " +
-                    totals.gaps.joinToString(", ") { gap ->
-                        (if (arabic) gap.kind.labelAr else gap.kind.labelEn) + " (" + gap.count + ")"
-                    },
-                role = AppTextRole.Caption
-            )
-        }
-    }
-}
+
 
 @Composable
 private fun RateDialog(
