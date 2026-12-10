@@ -1683,11 +1683,15 @@ object ElementDxfDrawings {
         ex.addViewTitle(0.0, secY + thicknessMm + stub + th * 1.5, "SECTION ALONG THE STRIP", th * 1.1, "TEXT")
         ex.rect(0.0, secY, lengthMm, thicknessMm, "FOOTINGS")
         columns.forEach { (cx, cw, _) -> ex.rect(cx - cw / 2.0, secY + thicknessMm, cw, stub, "COLUMNS") }
-        if (wallThicknessMm != null) ex.addText(th, secY + thicknessMm + th * 0.4, "WALL ${fmt(wallThicknessMm)} MM ALONG THE WHOLE LENGTH", th * 0.8, "TEXT")
+        // The wall note sits inside the section at mid-depth. Above the section it shared its band with the column
+        // stubs, which run up through that band, and the label band under the section belongs to the plan.
+        if (wallThicknessMm != null) ex.addText(th, secY + thicknessMm * 0.5 - th * 0.4, "WALL ${fmt(wallThicknessMm)} MM ALONG THE WHOLE LENGTH", th * 0.8, "TEXT")
         ex.hLine(coverMm, yb, lengthMm - coverMm, "REBAR")
         ex.hLine(coverMm, yt, lengthMm - coverMm, "REBAR")
         barMark(ex, coverMm + th * 1.2, yb + th * 1.1, "1", th)
-        barMark(ex, coverMm + th * 1.2, yt - th * 0.2, "2", th)
+        // The top mark hangs below the top bar line, as the bottom mark stands above the bottom one: on the line the
+        // mark box straddles it, and a bar line through a mark is not a readable callout.
+        barMark(ex, coverMm + th * 1.2, yt - th * 1.1, "2", th)
         run {
             val gap = if (transverseBar.count > 1) (lengthMm - 2 * coverMm) / (transverseBar.count - 1) else 0.0
             var i = 0
@@ -1715,7 +1719,8 @@ object ElementDxfDrawings {
                 ex.rebar(coverMm + i * gap, y, bar.diaMm)
                 i += thinStep(bar.count)
             }
-            barMark(ex, coverMm + th * 1.2, y + th * 0.9, if (layer == 0) "1" else "2", th)
+            // Bottom mark above its bar, top mark below it, so neither box reaches the bar line or the concrete face.
+            barMark(ex, coverMm + th * 1.2, y + (if (layer == 0) th * 0.9 else -th * 1.1), if (layer == 0) "1" else "2", th)
         }
         ex.addDimensionH(0.0, widthMm, transY - th * 3.0, fmt(widthMm), offset = th * 2.0)
         ex.addDimensionV(transY, transY + thicknessMm, widthMm + th * 3.0, fmt(thicknessMm), offset = th * 2.0)
@@ -1726,7 +1731,9 @@ object ElementDxfDrawings {
         columns.forEachIndexed { i, c ->
             val (cx, cw, cd) = c
             ex.rect(cx - cw / 2.0, widthMm / 2.0 - cd / 2.0, cw, cd, "COLUMNS")
-            ex.addText(cx - th * 0.6, widthMm / 2.0 + cd / 2.0 + th * 0.4, "C${i + 1}", th * 0.9, "TEXT")
+            // Column marks go above the plan outline, in the label band: inside the plan every position is crossed by
+            // a bar of the mesh, so a mark drawn there is a mark over a bar.
+            ex.addText(cx - th * 0.6, widthMm + th * 1.0, "C${i + 1}", th * 0.9, "TEXT")
         }
         run {
             val gap = if (bottomBar.count > 1) (widthMm - 2 * coverMm) / (bottomBar.count - 1) else 0.0
@@ -1743,9 +1750,10 @@ object ElementDxfDrawings {
             }
         }
         barMark(ex, coverMm + th * 1.2, coverMm + th * 1.1, "1", th)
-        ex.addText(coverMm + th * 2.8, coverMm + th * 0.3, "BOTTOM BARS ${barCallout(bottomBar)}", th * 0.8, "TEXT")
-        barMark(ex, lengthMm - coverMm - th * 1.2, widthMm - coverMm - th * 0.4, "3", th)
-        ex.addText(coverMm + th * 2.8, widthMm - coverMm - th * 1.2, "TRANSVERSE BARS ${barCallout(transverseBar)}", th * 0.8, "TEXT")
+        ex.addText(coverMm + th * 2.8, widthMm + th * 2.0, "BOTTOM BARS ${barCallout(bottomBar)}", th * 0.8, "TEXT")
+        barMark(ex, lengthMm - coverMm - th * 1.2, widthMm + th * 1.0, "3", th)
+        // 6.2th clears the column-position chain at widthMm + 3th, whose number is 1.5th tall and sits above its line.
+        ex.addText(coverMm + th * 2.8, widthMm + th * 6.2, "TRANSVERSE BARS ${barCallout(transverseBar)}", th * 0.8, "TEXT")
         if (columns.isNotEmpty()) {
             val pts = listOf(0.0) + columns.sortedBy { it.first }.map { it.first } + listOf(lengthMm)
             for (i in 0 until pts.size - 1)
