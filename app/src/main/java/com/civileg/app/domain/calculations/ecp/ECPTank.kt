@@ -661,9 +661,9 @@ class ECPTank : TankDesign {
     }
 
     /**
-     * ECP 203-2025 Table 2-21, minimum cover by environmental condition. The table prints a bracketed value for normal
-     * concrete and a second for prestressed concrete; a reinforced tank takes the bracketed one: 20, 25, 35, 35, 40 mm
-     * in the print's row order.
+     * ECP 203-2025 Table 2-21, minimum cover by environmental condition. The table's note says the bracketed value is
+     * the prestressed-concrete one, so a reinforced tank takes the unbracketed value: 20, 25, 35, 35, 40 mm in the
+     * print's row order. The brackets sit on the last three rows and read 35 (45), 35 (45) and 40 (50).
      */
     internal fun table221Cover(env: TankEnvironment): Double = when (env) {
         TankEnvironment.SEVERE_DRY -> 20.0
