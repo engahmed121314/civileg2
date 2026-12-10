@@ -488,6 +488,24 @@ fun StairScreen(
                     return@let
                 }
                 val designUsable = com.civileg.app.utils.StairResultGate.isDesignUsable(res)
+                // One schedule, one number: the rows the sheet prints, summed once here, are what the summary
+                // row and the BOQ both bill, so the two cannot disagree about the total. A refused case has no
+                // rows and no number.
+                val stairSchedule: Result<List<com.civileg.app.domain.calculations.utils.BbsEntry>> = if (designUsable) runCatching {
+                    BbsGenerator.generateStairBbs(
+                        mark = "ST1",
+                        result = res,
+                        stairWidthMm = res.stairWidthMm,
+                        stepBarDiaMm = stepDia.toDoubleOrNull() ?: 0.0,
+                        stepBarSpacingMm = stepSp.toDoubleOrNull() ?: 0.0,
+                        cageDiaMm = cageDia.toDoubleOrNull() ?: 0.0,
+                        cageSpacingMm = cageSp.toDoubleOrNull() ?: 0.0,
+                        cageHeightMm = cageH.toDoubleOrNull() ?: 0.0,
+                        cageLengthMm = cageL.toDoubleOrNull() ?: 0.0
+                    )
+                } else Result.success(emptyList())
+                val stairScheduleRows = stairSchedule.getOrNull().orEmpty()
+                val stairScheduledKg = stairScheduleRows.sumOf { it.totalWeightKg }
                 item { SectionHeader(stringResource(R.string.stair_results), R.drawable.ic_calculator) }
                 item {
                     val stairNotes = ValidationNotes.of(validationReport)
@@ -620,8 +638,13 @@ fun StairScreen(
                             ResultRow(stringResource(R.string.stair_distribution_reinforcement), res.distributionReinforcement.barString)
                             ResultRow("Mu", "${"%.1f".format(res.mu)} kN.m")
                             ResultRow(stringResource(R.string.st_conc_vol), "${"%.3f".format(res.concreteVolume)} m³")
-                            ResultRow(stringResource(R.string.st_net_steel), "${"%.1f".format(res.steelWeight)} kg")
-                            SteelBasisNote(StairSteelBasis.NOTE, R.string.stair_steel_basis)
+                            // The row bills what the schedule below prints. Only a withheld schedule falls back
+                            // to the net flight figure, and then the row says so in its own label.
+                            ResultRow(
+                                stringResource(if (stairScheduledKg > 0.0) R.string.st_sched_steel else R.string.st_net_steel),
+                                "${"%.1f".format(if (stairScheduledKg > 0.0) stairScheduledKg else res.steelWeight)} kg"
+                            )
+                            if (stairScheduledKg > 0.0) SteelBasisNote(StairSteelBasis.NOTE, R.string.stair_steel_basis)
                             if (res.cost > 0.0) ResultRow(stringResource(R.string.st_partial_cost), "${"%.2f".format(res.cost)}")
                             }
                         }
@@ -635,19 +658,7 @@ fun StairScreen(
                         else CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.st_calc_steps))
                     }
 
-                    val bbsEntries = runCatching {
-                        BbsGenerator.generateStairBbs(
-                            mark = "ST1",
-                            result = res,
-                            stairWidthMm = res.stairWidthMm,
-                            stepBarDiaMm = stepDia.toDoubleOrNull() ?: 0.0,
-                            stepBarSpacingMm = stepSp.toDoubleOrNull() ?: 0.0,
-                            cageDiaMm = cageDia.toDoubleOrNull() ?: 0.0,
-                            cageSpacingMm = cageSp.toDoubleOrNull() ?: 0.0,
-                            cageHeightMm = cageH.toDoubleOrNull() ?: 0.0,
-                            cageLengthMm = cageL.toDoubleOrNull() ?: 0.0
-                        )
-                    }.getOrDefault(emptyList())
+                    val bbsEntries = stairScheduleRows
                     if (bbsEntries.isNotEmpty() && res.analysisStatus != com.civileg.app.domain.calculations.base.StairAnalysisStatus.UNSUPPORTED_CASE) {
                         item { BbsTableCard(bbsEntries, title = stringResource(R.string.st_bbs_title)) }
                     }

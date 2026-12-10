@@ -229,13 +229,13 @@ interface StaircaseDesign {
 }
 
 /**
- * The stair steel quantity the BOQ bills: the net flight bars only, main along the slope and distribution across the
- * width, counted over the net length. It is a take-off from the designed bars, and it is not the bar review schedule
- * total: the schedule counts cut lengths, so it carries the hooks, bends and anchorage this line leaves out. Both
- * numbers are real and they are not the same quantity, which is why the note says which one it is.
+ * The stair steel quantity the BOQ bills: the bar review schedule's total for the stair, cut lengths at the shapes
+ * the schedule lists. The schedule carries the designed support top steel and the landing steel, so the quantity does
+ * too. What stays outside it is named rather than explained: lap splices, stock-length splices, and anchorage beyond
+ * the lengths the scheduled shapes carry.
  */
 object StairSteelBasis {
     /** The sentence the page, the BOQ row and the report print beside the number, so the basis travels with it. */
-    val NOTE: String = "net flight bars over the net flight length: no hooks, bends, laps, top or landing steel. " +
-        "The bar review schedule in this report counts cut lengths and is larger for that reason"
+    val NOTE: String = "the bar schedule's total for this stair, cut lengths at the shapes the schedule lists. " +
+        "Excluded: lap splices, stock-length splices, and anchorage beyond the lengths those shapes carry"
 }
