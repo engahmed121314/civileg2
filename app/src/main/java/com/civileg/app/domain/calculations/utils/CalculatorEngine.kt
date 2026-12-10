@@ -3372,6 +3372,29 @@ class CalculatorEngine @Inject constructor(
             isSafe = !depthTooSmall("Strap beam") && res.strapAsRequired <= res.strapAsProvided,
             notAssessed = depthTooSmall("Strap beam"), reason = if (depthTooSmall("Strap beam")) depthReason else null)
         val strapShearCheck = DesignSafetyCheck("Strap Beam Shear", res.strapShear, res.strapShearCapacity, "kN", res.strapShear <= res.strapShearCapacity)
+        // Whether a row can be BUILT is its own check, not a note beside the flexure row: "2827 provided against 2768
+        // required" is correct arithmetic and says nothing about whether nine bars fit across a 400 mm beam. Without
+        // these rows the aggregate below read safe over a beam the engine had already refused, and the report printed
+        // "SAFE - Design Complies with Code" over a top mat that cannot be placed. The limit is the clear spacing the
+        // code requires with the aggregate it assumed; the value is the clear gap the chosen bars actually leave.
+        val strapTopPlacementCheck = DesignSafetyCheck(
+            "Strap Beam Top Bar Placement",
+            res.strapBeam.topReinforcement.clearSpacingMm,
+            res.strapBeam.topReinforcement.minClearSpacingMm,
+            "mm",
+            isSafe = res.strapBeam.topReinforcement.placeable,
+            reason = res.strapBeam.topReinforcement.placementProblem,
+            direction = CheckDirection.MINIMUM
+        )
+        val strapBottomPlacementCheck = DesignSafetyCheck(
+            "Strap Beam Bottom Bar Placement",
+            res.strapBeam.bottomReinforcement.clearSpacingMm,
+            res.strapBeam.bottomReinforcement.minClearSpacingMm,
+            "mm",
+            isSafe = res.strapBeam.bottomReinforcement.placeable,
+            reason = res.strapBeam.bottomReinforcement.placementProblem,
+            direction = CheckDirection.MINIMUM
+        )
         // Footing flexure steel is judged by the engine (reinforcement.isSafe); it was missing from this verdict.
         val flexure1 = DesignSafetyCheck("Flexure Steel - Footing 1", res.footing1.reinforcement.areaProvided, res.footing1.reinforcement.areaRequired, "mm²",
             isSafe = !depthTooSmall("Footing 1") && res.footing1.reinforcement.isSafe,
@@ -3386,7 +3409,7 @@ class CalculatorEngine @Inject constructor(
         // and punching alone while its own flexure row failed, and a row the engine could not assess reads false here.
         val footing1Checks = listOf(bearing1, punching1, flexure1)
         val footing2Checks = listOf(bearing2, punching2, flexure2)
-        val strapChecks = listOf(strapFlexureCheck, strapShearCheck)
+        val strapChecks = listOf(strapFlexureCheck, strapShearCheck, strapTopPlacementCheck, strapBottomPlacementCheck)
         val footing1Safe = footing1Checks.all { it.isSafe }
         val footing2Safe = footing2Checks.all { it.isSafe }
         val strapSafe = strapChecks.all { it.isSafe }
