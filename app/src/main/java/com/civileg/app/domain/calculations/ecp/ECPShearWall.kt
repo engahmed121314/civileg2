@@ -130,6 +130,12 @@ class ECPShearWall : ShearWallDesign {
             safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= Mn (strain compatibility)", input.bendingMoment, Mn, "kN.m", flexOk))
             codeNotes.add(String.format("Neutral axis c = %.1f mm at Pu = %.0f kN, a = 0.8c = %.1f mm, Mn = %.1f kN.m (Mu = %.1f kN.m)",
                 c, input.axialLoad, a, Mn, input.bendingMoment))
+        } else {
+            // The engine could not form the capacity. The row stays, carrying the engine's own reason: without it the
+            // card reads as a wall with no flexure check at all.
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Flexure Mu <= Mn (strain compatibility)", 0.0, 0.0, "kN.m", false,
+                notAssessed = true, reason = flexReason))
         }
 
         // ── 3. Vertical reinforcement selection ────────────────────
@@ -178,7 +184,12 @@ class ECPShearWall : ShearWallDesign {
         // ── 7. Slenderness check ───────────────────────────────────
         val (slenderOk, slendernessRatio) = checkSlenderness(input)
         val unassessed = mutableListOf<String>()
-        if (flex == null) unassessed.add("Flexure capacity: " + flexReason)
+        // The same sentence the flexure row carries, word for word: the page prints one statement per fact, and
+        // this entry exists to keep the verdict short of safe, not to be a second copy on the screen.
+        // flexureFor returns its reason only when it could not form the capacity (the second element is null on the
+        // formed path), so the list takes it only when it exists: a blank string where a clause belongs is the same
+        // defect as a placeholder, one step quieter. The row keeps its nullable reason and prints nothing without one.
+        if (flex == null && flexReason != null) unassessed.add(flexReason)
         // A Pu above the force at a = Lw leaves the block model with no equilibrium depth. That is not the section being
         // wholly in compression: it is a case this model does not carry, so the check fails with the comparison it can
         // make, instead of a stress state being read into it. The row is the model's own bound, named as a bound.
@@ -188,6 +199,12 @@ class ECPShearWall : ShearWallDesign {
         if (!pMaxKn.isNaN()) {
             safetyChecks.add(ShearWallSafetyCheck(
                 "Axial load within what the block model carries in compression (ECP 4-2-1-1)", input.axialLoad, pMaxKn, "kN", false))
+        }
+        if (input.wallType == WallType.COUPLED) {
+            unassessed.add("Coupling beam (ECP 6-8-3-7): the beam shear demand is not computed for this page")
+        }
+        if (input.wallType == WallType.COUPLED) {
+            unassessed.add("Coupling beam (ECP 6-8-3-7): the beam shear demand is not computed for this page")
         }
         // An ordinary wall has no shear row on this page: 6-5-2 sets its minimum steel only, so there is
         // no shear strength clause to check, and a row or a note about a clause that does not exist is not

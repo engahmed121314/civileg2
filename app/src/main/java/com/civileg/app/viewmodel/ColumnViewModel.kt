@@ -18,6 +18,8 @@ import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import com.civileg.app.utils.SettingsManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.io.File
 import android.graphics.Bitmap
@@ -361,15 +363,17 @@ class ColumnViewModel @Inject constructor(
             try {
                 val engineCode = mapDesignCode(state.designCode)
                 // The engine's own automatic design gives As required for the applied loads; the bar fit is checked against it.
-                val auto = calculatorEngine.designColumn(
-                    width = w, depth = d, pu = adjustedPu, mx = mxVal, my = myVal, fcu = fcuVal, fy = fyVal,
-                    code = engineCode, isCircular = state.isCircular, connectedSlab = state.connectedSlab,
-                    hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = dia,
-                    autoOptimize = true, manualNumBars = null,
-                    autoIncludeSelfWeight = !state.deadIncludesSelfWeight, isSeismic = state.isSeismic,
-                    bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
-                    inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal
-                )
+                val auto = withContext(Dispatchers.Default) {
+                    calculatorEngine.designColumn(
+                        width = w, depth = d, pu = adjustedPu, mx = mxVal, my = myVal, fcu = fcuVal, fy = fyVal,
+                        code = engineCode, isCircular = state.isCircular, connectedSlab = state.connectedSlab,
+                        hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = dia,
+                        autoOptimize = true, manualNumBars = null,
+                        autoIncludeSelfWeight = !state.deadIncludesSelfWeight, isSeismic = state.isSeismic,
+                        bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
+                        inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal
+                    )
+                }
                 val fitIn = com.civileg.app.domain.calculations.column.ColumnBarFit.Input(
                     code = if (engineCode == DesignCode.ECP) com.civileg.app.domain.calculations.column.ColumnBarFit.Code.ECP
                            else com.civileg.app.domain.calculations.column.ColumnBarFit.Code.SBC_ACI,
@@ -423,15 +427,17 @@ class ColumnViewModel @Inject constructor(
                         }
                     }
                 }
-                val res = if (useAuto) auto else calculatorEngine.designColumn(
-                    width = w, depth = d, pu = adjustedPu, mx = mxVal, my = myVal, fcu = fcuVal, fy = fyVal,
-                    code = engineCode, isCircular = state.isCircular, connectedSlab = state.connectedSlab,
-                    hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = useDia,
-                    autoOptimize = false, manualNumBars = useBars,
-                    autoIncludeSelfWeight = !state.deadIncludesSelfWeight, isSeismic = state.isSeismic,
-                    bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
-                    inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal
-                )
+                val res = if (useAuto) auto else withContext(Dispatchers.Default) {
+                    calculatorEngine.designColumn(
+                        width = w, depth = d, pu = adjustedPu, mx = mxVal, my = myVal, fcu = fcuVal, fy = fyVal,
+                        code = engineCode, isCircular = state.isCircular, connectedSlab = state.connectedSlab,
+                        hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = useDia,
+                        autoOptimize = false, manualNumBars = useBars,
+                        autoIncludeSelfWeight = !state.deadIncludesSelfWeight, isSeismic = state.isSeismic,
+                        bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
+                        inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal
+                    )
+                }
                 
                 // Validate consistency & Dead Load (Axial logic)
                 val report = CalculationValidator.validateColumn(res)

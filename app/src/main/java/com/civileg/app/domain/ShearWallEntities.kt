@@ -126,5 +126,12 @@ data class ShearWallSafetyCheck(
     val unit: String,
     val isSafe: Boolean,
     /** Which way the row passes against [limit]: MINIMUM when the limit is a floor (a minimum thickness, a provided area). */
-    val direction: CheckDirection = CheckDirection.CAPACITY
+    val direction: CheckDirection = CheckDirection.CAPACITY,
+    /**
+     * True when the engine could not form this check. The row then carries [reason] - the sentence the engine itself
+     * put on the wall's unassessed list - and no verdict: a check that did not run is neither a pass nor a failure,
+     * and the card prints no numbers for it.
+     */
+    val notAssessed: Boolean = false,
+    val reason: String? = null
 )

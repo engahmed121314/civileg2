@@ -56,3 +56,15 @@ jobs:
 
       - name: Run leading-operator guard (no Kotlin line may begin with an operator)
         run: python tools/guards/leading_operator_continuations.py
+
+      - name: Run check-row guard (a page renders a safety-check row, it does not build or format one)
+        run: python tools/guards/no_check_numbers_in_screens.py
+
+      - name: Run the check-row guard's own test
+        run: python tools/guards/test_no_check_numbers_in_screens_case.py
+
+      - name: Run verdict-placement guard (a verdict string is never behind a disclosure)
+        run: python tools/guards/no_verdict_behind_disclosure.py
+
+      - name: Run the verdict-placement guard's own test
+        run: python tools/guards/test_no_verdict_behind_disclosure_case.py

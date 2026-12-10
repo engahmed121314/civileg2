@@ -14,6 +14,8 @@ import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.CalculationValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import android.graphics.Bitmap
 import com.civileg.app.domain.entities.GenericSafetyCheck
@@ -126,18 +128,20 @@ class SlabViewModel @Inject constructor(
                     supportCondition
                 )
 
-                val res = calculatorEngine.designSlab(
-                    lx = lx, ly = ly, deadLoad = deadLoad, liveLoad = liveLoad,
-                    fcu = fcu, fy = fy, ts = ts, preferredDiameter = preferredDiameter,
-                    code = code, type = type, prestressForce = prestressForce,
-                    dropPanelThickness = dropPanelThickness, columnSize = columnSize,
-                    openingWidth = openingWidth, openingLength = openingLength,
-                    ribWidth = ribWidth, ribSpacing = ribSpacing, exposureClass = exposureClass,
-                    deflectionConditionsConfirmed = deflectionConditionsConfirmed,
-                    unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel,
-                    supportCondition = supportCondition,
-                    deadIncludesSelfWeight = deadIncludesSelfWeight
-                )
+                val res = withContext(Dispatchers.Default) {
+                    calculatorEngine.designSlab(
+                        lx = lx, ly = ly, deadLoad = deadLoad, liveLoad = liveLoad,
+                        fcu = fcu, fy = fy, ts = ts, preferredDiameter = preferredDiameter,
+                        code = code, type = type, prestressForce = prestressForce,
+                        dropPanelThickness = dropPanelThickness, columnSize = columnSize,
+                        openingWidth = openingWidth, openingLength = openingLength,
+                        ribWidth = ribWidth, ribSpacing = ribSpacing, exposureClass = exposureClass,
+                        deflectionConditionsConfirmed = deflectionConditionsConfirmed,
+                        unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel,
+                        supportCondition = supportCondition,
+                        deadIncludesSelfWeight = deadIncludesSelfWeight
+                    )
+                }
                 
                 // Validate consistency & Dead Load logic
                 val report = CalculationValidator.validateSlab(res)

@@ -4,6 +4,7 @@ package com.civileg.app.ui.compose.screens
 import com.civileg.app.domain.validation.parseUserDouble
 import com.civileg.app.domain.validation.parseUserInt
 import androidx.compose.foundation.background
+import com.civileg.app.ui.compose.components.common.DesignProgressRow
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
@@ -124,32 +125,10 @@ fun RebarToolScreen(
     }
 
     if (isLoading) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Card(
-                modifier = Modifier.padding(16.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(48.dp),
-                        strokeWidth = 4.dp,
-                        color = Color(0xFF1565C0)
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    AppText(
-                        "\u2066Calculating... / \u2067جاري الحساب...\u2069\u2069",
-                        fontSize = 14.sp,
-                        color = Color.Gray
-                    )
-                }
-            }
-        }
+        DesignProgressRow(
+            label = "\u2066Calculating... / \u2067جاري الحساب...\u2069\u2069",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
     }
 }
 

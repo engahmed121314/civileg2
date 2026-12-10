@@ -2,6 +2,7 @@ package com.civileg.app.ui.compose.components
 
 import androidx.compose.ui.focus.onFocusChanged
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.ui.compose.components.common.ExclamationMark
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -50,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -274,6 +276,12 @@ fun DesignSectionHeader(
 
 /**
  * A labeled result row showing key-value pair.
+ *
+ * [note] is a caveat about the number on this row, and it rides on the row as the exclamation mark
+ * beside it rather than inside the label. A label that carries its own caveat, "Ties spacing s0
+ * (upper bound - tie dia not clause-defined)", spends the row's width on a sentence the reader only
+ * needs once, and the number stops being scannable next to it. The mark is the shared one, closed by
+ * default, and its state is kept per row.
  */
 @Composable
 fun DesignResultRow(
@@ -281,17 +289,35 @@ fun DesignResultRow(
     value: String,
     labelColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    note: String? = null
 ) {
+    var open by rememberSaveable(label, value) { mutableStateOf(false) }
     com.civileg.app.ui.components.ContentDirection(label) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = 2.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        AppText(label, fontSize = 13.sp, color = labelColor)
-        AppText(value, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = valueColor)
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            AppText(label, fontSize = 13.sp, color = labelColor, modifier = Modifier.weight(1f))
+            AppText(value, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = valueColor)
+            if (note != null) {
+                ExclamationMark(open = open, onClick = { open = !open })
+            }
+        }
+        if (note != null) {
+            AnimatedVisibility(visible = open) {
+                AppText(
+                    note,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)
+                )
+            }
+        }
     }
 }
 }
@@ -554,33 +580,57 @@ object DesignSystem {
 // ============================================================================
 
 /**
- * Professional check row showing safety verification with icon.
+ * Professional check row showing safety verification with a mark: pass, fail, informational, or a check that did not
+ * run. The row is a [CheckCardRow], so a check the engine could not form has no numbers to print here either; it
+ * prints its reason and never a verdict.
  */
 @Composable
-fun SafetyCheckRow(
-    label: String,
-    isSafe: Boolean,
-    detail: String = "",
-    modifier: Modifier = Modifier
-) {
+fun SafetyCheckRow(row: CheckCardRow, modifier: Modifier = Modifier) {
+    val accent = when (row) {
+        is CheckCardRow.Ran -> when {
+            row.informational -> Color(0xFF546E7A)
+            row.isSafe -> Color(0xFF2E7D32)
+            else -> Color(0xFFE53935)
+        }
+        is CheckCardRow.RanVerdict -> if (row.isSafe) Color(0xFF2E7D32) else Color(0xFFE53935)
+        is CheckCardRow.DidNotRun -> Color(0xFFF57C00)
+    }
+    val mark = when (row) {
+        is CheckCardRow.Ran -> when {
+            row.informational -> "i"
+            row.isSafe -> "\u2713"
+            else -> "\u2717"
+        }
+        is CheckCardRow.RanVerdict -> if (row.isSafe) "\u2713" else "\u2717"
+        is CheckCardRow.DidNotRun -> "\u2013"
+    }
+    val didNotRunLabel = stringResource(R.string.check_did_not_run)
+    val label = localizedCheckName(row.name)
+    val detail = when (row) {
+        // A reason the app has no Arabic for prints no sentence at all, exactly as the card does it.
+        is CheckCardRow.DidNotRun -> localizedCheckReason(row.reason).let {
+            if (it.isBlank()) didNotRunLabel.trimEnd() else "$didNotRunLabel $it"
+        }
+        else -> row.numbersText()
+    }
     com.civileg.app.ui.components.ContentDirection(label) {
     Row(
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 3.dp)
     ) {
-        Icon(
-            if (isSafe) Icons.Default.Verified else Icons.Default.Dangerous,
-            contentDescription = null,
-            tint = if (isSafe) Color(0xFF2E7D32) else Color(0xFFE53935),
-            modifier = Modifier.size(18.dp)
-        )
+        AppText(mark, color = accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         Spacer(modifier = Modifier.width(8.dp))
-        AppText(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        if (detail.isNotEmpty()) {
-            AppText(detail, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                color = if (isSafe) Color(0xFF2E7D32) else Color(0xFFE53935))
+        Column(modifier = Modifier.weight(1f)) {
+            AppText(label, fontSize = 13.sp)
+            if (detail.isNotBlank()) {
+                AppText(
+                    detail, fontSize = 12.sp,
+                    fontWeight = if (row is CheckCardRow.DidNotRun) FontWeight.Normal else FontWeight.Bold,
+                    color = if (row is CheckCardRow.DidNotRun) accent else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

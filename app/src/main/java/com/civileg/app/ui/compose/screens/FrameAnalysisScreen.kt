@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
+import com.civileg.app.ui.compose.components.common.DesignProgressRow
 import com.civileg.app.ui.compose.components.WrappingChipRow
 import kotlin.math.sqrt
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -414,14 +415,10 @@ fun FrameAnalysisScreen(
         )
     }
     if (isLoading) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.3f)),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator(color = Color.White)
-        }
+        DesignProgressRow(
+            label = stringResource(R.string.loading),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
     }
   }
 }

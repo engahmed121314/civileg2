@@ -41,7 +41,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -78,6 +82,7 @@ fun BoqWorkspaceContent(
     viewModel: BoqWorkspaceViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val state by viewModel.state.collectAsState()
     val arabic = Locale.getDefault().language == "ar"
     // Read here: a launcher callback is not composable, so a string cannot be resolved inside it.
@@ -87,22 +92,32 @@ fun BoqWorkspaceContent(
         viewModel.start(if (projectId > 0) projectId else null)
     }
 
+    // The picked file is read on Dispatchers.IO: a price table is a whole spreadsheet, and the read
+    // used to happen inside the launcher callback, which runs on the main thread.
     val pricePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let {
-            val name = fileName(context, it)
-            val text = readText(context, it)
-            if (text.isNullOrBlank()) {
-                Toast.makeText(context, noTableText, Toast.LENGTH_LONG).show()
-            } else {
-                viewModel.importPriceTable(name, text)
+            scope.launch(Dispatchers.IO) {
+                val name = fileName(context, it)
+                val text = readText(context, it)
+                withContext(Dispatchers.Main) {
+                    if (text.isNullOrBlank()) {
+                        Toast.makeText(context, noTableText, Toast.LENGTH_LONG).show()
+                    } else {
+                        viewModel.importPriceTable(name, text)
+                    }
+                }
             }
         }
     }
     val itemsPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let {
-            val name = fileName(context, it)
-            val text = readText(context, it)
-            if (!text.isNullOrBlank()) viewModel.importRecipes(name, text)
+            scope.launch(Dispatchers.IO) {
+                val name = fileName(context, it)
+                val text = readText(context, it)
+                withContext(Dispatchers.Main) {
+                    if (!text.isNullOrBlank()) viewModel.importRecipes(name, text)
+                }
+            }
         }
     }
 
@@ -168,11 +183,19 @@ fun BoqWorkspaceContent(
             state = state,
             arabic = arabic,
             onExport = {
-                val csv = viewModel.exportCsv(arabic)
-                if (csv == null) {
-                    Toast.makeText(context, noTableText, Toast.LENGTH_SHORT).show()
-                } else {
-                    shareCsv(context, csv, state.estimateName)
+                val estimateName = state.estimateName
+                // The estimate is built and written on Dispatchers.IO; only the share sheet comes back
+                // to the main thread. Same split as FrameAnalysisScreen's CSV export.
+                scope.launch(Dispatchers.IO) {
+                    val csv = viewModel.exportCsv(arabic)
+                    if (csv == null) {
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(context, noTableText, Toast.LENGTH_SHORT).show()
+                        }
+                    } else {
+                        val file = writeCsv(context, csv, estimateName)
+                        withContext(Dispatchers.Main) { shareFile(context, file, estimateName) }
+                    }
                 }
             }
         )
@@ -581,11 +604,16 @@ private fun fileName(context: Context, uri: Uri): String = runCatching {
     }
 }.getOrNull() ?: uri.lastPathSegment.orEmpty()
 
-/** Writes the estimate beside the app and hands it to whatever the user shares with. */
-private fun shareCsv(context: Context, csv: String, estimateName: String) {
+/** Writes the estimate beside the app. Blocking: call it from Dispatchers.IO. */
+private fun writeCsv(context: Context, csv: String, estimateName: String): File {
     val safeName = estimateName.ifBlank { "boq" }.replace(Regex("[^\\p{L}\\p{N}]+"), "_")
     val file = File(context.cacheDir, "$safeName.csv")
     file.writeText(csv)
+    return file
+}
+
+/** Hands the written file to whatever the user shares with. Main thread only. */
+private fun shareFile(context: Context, file: File, estimateName: String) {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/csv"

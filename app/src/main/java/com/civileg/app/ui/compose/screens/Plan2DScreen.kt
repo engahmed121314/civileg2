@@ -27,6 +27,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.civileg.app.R
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.plan2d.*
@@ -57,6 +60,7 @@ fun Plan2DScreen(
     val kind by viewModel.selectedKind.collectAsState()
     val selectedId by viewModel.selectedTypeId.collectAsState()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var exportError by remember { mutableStateOf<String?>(null) }
     val dxfFailed = stringResource(R.string.plan2d_dxf_failed)
     val dxfFailedFmt = stringResource(R.string.plan2d_dxf_failed_detail)
@@ -137,16 +141,26 @@ fun Plan2DScreen(
                 enabled = table?.elements?.isNotEmpty() == true,
                 onClick = {
                     exportError = null
-                    try {
-                        val drawing = viewModel.dxfBuilder()
-                        val bbs = table?.bbs.orEmpty()
-                        val file = drawing?.let {
-                            DxfExporter.forExport(context).exportDxf(it, File(context.cacheDir, "Plan_2D.dxf").absolutePath, bbs)
+                    val bbs = table?.bbs.orEmpty()
+                    // The drawing and the file write run off the main thread; only handing the finished file
+                    // to the share sheet comes back to it. Same split as FrameAnalysisScreen's CSV export.
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            val drawing = viewModel.dxfBuilder()
+                            val file = drawing?.let {
+                                DxfExporter.forExport(context).exportDxf(it, File(context.cacheDir, "Plan_2D.dxf").absolutePath, bbs)
+                            }
+                            withContext(Dispatchers.Main) {
+                                if (file != null) ExportUtils.openFile(context, file, "application/dxf")
+                                else exportError = dxfFailed
+                            }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            withContext(Dispatchers.Main) {
+                                exportError = String.format(dxfFailedFmt, e.message?.take(100) ?: unknownText)
+                            }
                         }
-                        if (file != null) ExportUtils.openFile(context, file, "application/dxf")
-                        else exportError = dxfFailed
-                    } catch (e: Throwable) {
-                        exportError = String.format(dxfFailedFmt, e.message?.take(100) ?: unknownText)
                     }
                 }
             ) { Text(stringResource(R.string.export_autocad_dxf)) }

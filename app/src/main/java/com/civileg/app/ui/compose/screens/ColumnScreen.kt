@@ -7,6 +7,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.compose.components.localizedEngineNote
+import com.civileg.app.ui.compose.components.CheckCardRow
+import com.civileg.app.ui.compose.components.cardRow
+import com.civileg.app.ui.compose.components.localizedCheckReason
+import com.civileg.app.ui.compose.components.numbersText
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.ui.compose.validation.FormErrorSummary
 import com.civileg.app.ui.compose.validation.ValidatedNumberField
@@ -36,6 +40,9 @@ import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
 import com.civileg.app.viewmodel.ProjectViewModel
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.animation.AnimatedVisibility
+import com.civileg.app.ui.compose.components.common.ExclamationMark
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.civileg.app.db.Project
@@ -526,7 +533,10 @@ fun ColumnScreen(
                     if (!columnNotes.isEmpty) ValidationWarningsCard(columnNotes)
                 }
 
-                item { ColumnResultCard(result) }
+                // Equations are shown only where each line is page-cited from its code edition (ECP 203-2025 scan).
+                // SBC/ACI lines are left out until their pages are cited. They sit on the rows whose numbers they
+                // produce, behind that row's mark, instead of in a card at the foot of the page.
+                item { ColumnResultCard(result, equationsCitable = uiState.designCode == DesignCode.ECP) }
 
                 item {
                     AppText(
@@ -668,14 +678,6 @@ fun ColumnScreen(
                             contentOverride = onColorFor(MaterialTheme.colorScheme.secondary)
                         )
                     }
-                    }
-                }
-
-                // Equations are shown only where each line is page-cited from its code edition (ECP 203-2025 scan). SBC/ACI lines are left out until their pages are cited.
-                if (uiState.designCode == DesignCode.ECP) {
-                    item {
-                        AppText(stringResource(R.string.column_equations_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        EngineeringFormulasCard(axialInDomain = result.axialAssessed)
                     }
                 }
 
@@ -885,7 +887,7 @@ fun ColumnScreen(
 }
 
 @Composable
-private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
+private fun ColumnResultCard(result: CalculatorEngine.ColumnResult, equationsCitable: Boolean = false) {
     Card(
         colors = CardDefaults.cardColors(
             containerColor = if (result.confirmedSafe)
@@ -897,6 +899,62 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
+            // The equations the page used to list at the foot, each on the row whose number it produces. A reader
+            // checking the axial capacity wants Eq 4-12-a at that row, not four lines further down the sheet; the
+            // same for the steel limits at the ratio and the tie limits at the ties. Every line is kept, in its
+            // order and its numbering, so the four form the same set they formed in the card.
+            val axialNote: @Composable () -> Unit = {
+                // Eq 4-12-a is valid only for e <= max(0.05 t, 20 mm); outside it the formula is not listed or cited.
+                if (result.axialAssessed) {
+                    FormulaLtr("1.", "Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc \u2265 Pu applied")
+                    AppText(stringResource(R.string.col_eq_1n), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    AppText(stringResource(R.string.col_eq_1_na), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                FormulaLtr("2.", "e = max(Mu / Pu, 0.05 t, 20 mm)")
+                AppText(stringResource(R.string.col_eq_2n), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            // The two rows the page used to answer with a clause sentence. The sentence is gone and the
+            // substitution is here: the areas the engine computed, the gross area it used, and the percentages
+            // read back off those two numbers so the line cannot drift from them. No clause is cited for either
+            // row, because the printed clause asks for a quantity the app does not compute (0.8% of the required
+            // area with a 0.6% Ag floor, against the app's 0.8% of Ag), and a wrong citation is worse than none.
+            val steelNote: @Composable () -> Unit = {
+                val grossArea = result.width * result.depth
+                val minPct = if (grossArea > 0.0) 100.0 * result.minReinforcementArea / grossArea else 0.0
+                val maxPct = if (grossArea > 0.0) 100.0 * result.maxReinforcementArea / grossArea else 0.0
+                AppText(
+                    stringResource(
+                        R.string.col_steel_rule,
+                        String.format("%.0f", result.reinforcementArea),
+                        String.format("%.1f", minPct),
+                        String.format("%.0f", grossArea),
+                        String.format("%.0f", result.minReinforcementArea),
+                        String.format("%.1f", maxPct),
+                        String.format("%.0f", result.maxReinforcementArea)
+                    ),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = AppFontSize.Small,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            val tieNote: @Composable () -> Unit = {
+                // Both limits are the design's own numbers, carried on the result: the spacing limit the engine
+                // applied and the diameter floor the app keeps (stricter than the code's 8 mm, which is why this
+                // row says "app rule" and cites no clause).
+                AppText(
+                    stringResource(
+                        R.string.col_tie_rule,
+                        String.format("%.0f", result.tieMaxSpacingMm),
+                        String.format("%.0f", result.stirrups.spacing),
+                        String.format("%.0f", result.tieDiameterFloorMm),
+                        String.format("%.0f", result.stirrups.diameter.toDouble())
+                    ),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = AppFontSize.Small,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     if (result.confirmedSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
@@ -917,7 +975,11 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
             
             ResultDataRow(stringResource(R.string.column_applied_pu), "${String.format("%.1f", result.appliedAxial)} kN")
-            ResultDataRow(stringResource(R.string.column_axial_capacity), result.axialCapacityLabel)
+            ResultDataRow(
+                stringResource(R.string.column_axial_capacity),
+                result.axialCapacityLabel,
+                note = if (equationsCitable) axialNote else null
+            )
             if (!result.slendernessAssessed) {
                 // Not assessed is a state of its own: printing a lambda and a "short" tag from a result that was never
                 // checked is the failure this row exists to prevent. The sentence is built from string resources, so it
@@ -1074,13 +1136,26 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
             
             if (result.stirrups.zones.isNotEmpty()) {
                  AppText(stirrupCaption, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
-                 result.stirrups.zones.forEach { zone ->
-                     ResultDataRow("${zone.name} (${String.format(java.util.Locale.US, "%.1f", (zone.endLocation - zone.startLocation)/1000.0)}m)", zone.description)
+                 result.stirrups.zones.forEachIndexed { index, zone ->
+                     // The tie limits belong on the first ties row, where a reader starts checking spacings.
+                     ResultDataRow(
+                         "${zone.name} (${String.format(java.util.Locale.US, "%.1f", (zone.endLocation - zone.startLocation)/1000.0)}m)",
+                         zone.description,
+                         note = if (equationsCitable && index == 0) tieNote else null
+                     )
                  }
             } else {
-                ResultDataRow(stirrupRowLabel, result.stirrups.description)
+                ResultDataRow(
+                    stirrupRowLabel,
+                    result.stirrups.description,
+                    note = if (equationsCitable) tieNote else null
+                )
             }
-            ResultDataRow(stringResource(R.string.column_reinforcement_ratio), String.format("%.2f %%", result.reinforcementRatio))
+            ResultDataRow(
+                stringResource(R.string.column_reinforcement_ratio),
+                String.format("%.2f %%", result.reinforcementRatio),
+                note = if (equationsCitable) steelNote else null
+            )
             
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f))
             
@@ -1093,8 +1168,8 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f))
             
             AppText(stringResource(R.string.safety_checks), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            result.safetyChecks.forEach { check ->
-                ResultCheckRow(check)
+            result.safetyChecks.map { it.cardRow() }.forEach { row ->
+                ResultCheckRow(row)
             }
 
             if (result.warnings.isNotEmpty()) {
@@ -1117,7 +1192,12 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
 }
 
 @Composable
-private fun ResultCheckRow(check: CalculatorEngine.DesignSafetyCheck) {
+private fun ResultCheckRow(row: CheckCardRow) {
+    val accent = when (row) {
+        is CheckCardRow.DidNotRun -> Color(0xFFEF6C00)
+        is CheckCardRow.RanVerdict -> if (row.isSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+        is CheckCardRow.Ran -> if (row.isSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1125,50 +1205,39 @@ private fun ResultCheckRow(check: CalculatorEngine.DesignSafetyCheck) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         AppText(
-            if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check),
-            color = if (check.isSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            when (row) {
+                is CheckCardRow.DidNotRun -> stringResource(R.string.check_did_not_run)
+                is CheckCardRow.RanVerdict -> if (row.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check)
+                is CheckCardRow.Ran -> if (row.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check)
+            },
+            color = accent,
             fontWeight = FontWeight.Bold,
             fontSize = AppFontSize.Body
         )
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
             AppText(
-                when (check.name) {
+                when (row.name) {
                     "Axial Capacity" -> stringResource(R.string.column_axial_capacity)
                     "Biaxial Moment" -> stringResource(R.string.column_check_biaxial)
                     "Reinforcement Ratio" -> stringResource(R.string.column_check_reinf_ratio)
                     "Slenderness" -> stringResource(R.string.column_slenderness)
-                    else -> check.name
+                    else -> row.name
                 },
                 fontSize = AppFontSize.Body, fontWeight = FontWeight.Medium
             )
-            AppText(
-                "\u2066${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}\u2069",
-                fontSize = AppFontSize.Caption,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun EngineeringFormulasCard(axialInDomain: Boolean) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            // Eq 4-12-a is valid only for e <= max(0.05 t, 20 mm); outside it the formula is not listed or cited.
-            if (axialInDomain) {
-                FormulaLtr("1.", "Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc \u2265 Pu applied")
-                AppText(stringResource(R.string.col_eq_1n), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                AppText(stringResource(R.string.col_eq_1_na), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // A row that did not run prints the engine's reason and no numbers: it has none to print.
+            val detail = when (row) {
+                is CheckCardRow.DidNotRun -> localizedCheckReason(row.reason)
+                else -> row.numbersText()
             }
-            FormulaLtr("2.", "e = max(Mu / Pu, 0.05 t, 20 mm)")
-            AppText(stringResource(R.string.col_eq_2n), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FormulaItem(stringResource(R.string.col_eq_3))
-            FormulaItem(stringResource(R.string.col_eq_4))
+            if (detail.isNotBlank()) {
+                AppText(
+                    detail,
+                    fontSize = AppFontSize.Caption,
+                    color = if (row is CheckCardRow.DidNotRun) accent else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
@@ -1193,11 +1262,26 @@ private fun AssumptionLine(number: Int, textRes: Int) {
 }
 
 @Composable
-private fun ResultDataRow(label: String, value: String) {
+private fun ResultDataRow(label: String, value: String, note: (@Composable () -> Unit)? = null) {
+    var open by rememberSaveable(label, value) { mutableStateOf(false) }
     com.civileg.app.ui.components.ContentDirection(label) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        AppText(label, style = MaterialTheme.typography.bodyMedium)
-        AppText(value, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            AppText(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            AppText(value, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
+            if (note != null) {
+                ExclamationMark(open = open, onClick = { open = !open })
+            }
+        }
+        if (note != null) {
+            AnimatedVisibility(visible = open) {
+                Column(modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp)) { note() }
+            }
+        }
     }
 }
 }

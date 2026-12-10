@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.layout.fillMaxSize
+import com.civileg.app.ui.compose.components.common.DesignProgressRow
 import com.civileg.app.ui.compose.components.SafetyChecksCard
 import com.civileg.app.ui.compose.components.cardRow
 import com.civileg.app.ui.responsive.dimens
@@ -538,7 +539,7 @@ fun FootingScreen(
                             ResultRow(stringResource(R.string.column_steel_weight), "${"%.2f".format(res.steelWeight)} kg")
                             SteelBasisNote(FootingSteelBasis.NOTE, R.string.footing_steel_basis)
                             ResultRow(stringResource(R.string.footing_allowable_pressure), "${"%.1f".format(res.allowablePressure)} kN/m²")
-                            ResultRow(stringResource(R.string.column_estimated_cost), "Unavailable (no price basis)")
+                            ResultRow(stringResource(R.string.column_estimated_cost), stringResource(R.string.column_cost_unavailable))
                             if (selectedType == CalculatorEngine.FootingType.COMBINED) {
                                 Spacer(Modifier.height(8.dp))
                                 AppText(
@@ -828,28 +829,10 @@ fun FootingScreen(
         }
         // Loading overlay (single instance — the duplicate below was removed)
         if (isLoading) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Card(
-                    modifier = Modifier.padding(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(48.dp),
-                            strokeWidth = 4.dp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        AppText(stringResource(R.string.loading), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
+            DesignProgressRow(
+                label = stringResource(R.string.loading),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
         }
         }
     }

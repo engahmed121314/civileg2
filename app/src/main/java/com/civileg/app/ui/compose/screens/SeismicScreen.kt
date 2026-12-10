@@ -19,6 +19,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -72,6 +73,8 @@ import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.compose.components.common.CalcInfoRow
+import com.civileg.app.ui.compose.components.common.NoteHeader
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
@@ -760,10 +763,15 @@ fun SeismicScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    AppText(
-                                        stringResource(R.string.seismic_base_shear_v),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    // The engine prints this number's own substituted formula under it. The
+                                    // reference form of the same equation belongs on the same heading, behind
+                                    // the mark, instead of in a card at the foot of the page.
+                                    NoteHeader(
+                                        title = stringResource(R.string.seismic_base_shear_v),
+                                        note = stringResource(R.string.seismic_formula_v),
+                                        titleStyle = MaterialTheme.typography.labelMedium,
+                                        titleColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        titleWeight = null
                                     )
                                     AppText(
                                         "${"%.2f".format(res.baseShearResult.baseShear)} kN",
@@ -840,7 +848,11 @@ fun SeismicScreen(
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            ResultRow(stringResource(R.string.seismic_fundamental_period), "${"%.3f".format(res.fundamentalPeriod)} sec")
+                            ResultRow(
+                                stringResource(R.string.seismic_fundamental_period),
+                                "${"%.3f".format(res.fundamentalPeriod)} sec",
+                                note = stringResource(R.string.seismic_formula_period)
+                            )
                             ResultRow(stringResource(R.string.seismic_spectral_accel), "${"%.4f".format(res.spectralAccel)} g")
                             val elf = res.sbcElf
                             if (elf == null) {
@@ -908,7 +920,13 @@ fun SeismicScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
                         Icon(Icons.Default.Business, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        AppText(stringResource(R.string.seismic_force_distribution), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        // Two formulas build this table: the force per floor and the moment it accumulates.
+                        // They live on the heading that names the table, not in the reference card below it.
+                        NoteHeader(
+                            title = stringResource(R.string.seismic_force_distribution),
+                            note = "Fi = (Wi × hi) / Σ(Wj × hj) × V\n" + stringResource(R.string.seismic_formula_mot),
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
 
@@ -1176,26 +1194,19 @@ fun SeismicScreen(
                     }
                 }
 
-                // ── Formula Reference ────────────────────────────────────────
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            AppText(stringResource(R.string.seismic_reference_equations), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(4.dp))
-                            // The card states the method this lane applied, one equation per row and no clause on the
-                            // row - the same register as the ECP rows below it. The SBC rows come from SbcFormulaRows;
-                            // the clauses the SBC engine cites are in that file and on the result card's reference line,
-                            // next to the number they produced. A row from the wrong lane is worse than a missing row.
-                            if (selectedCode == SeismicCodeOption.SBC_301) {
+                // The ECP equations are no longer here: each one moved to the heading of the number it
+                // produces. What is left is the SBC lane's own list, which has no row on this sheet to sit
+                // on because the SBC engine cites its clauses on the result line instead.
+                if (selectedCode == SeismicCodeOption.SBC_301) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                AppText(stringResource(R.string.seismic_reference_equations), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(4.dp))
                                 SbcFormulaRows.rows().forEach { FormulaItem(it) }
-                            } else {
-                                FormulaItem(stringResource(R.string.seismic_formula_period))
-                                FormulaItem("Fi = (Wi × hi) / Σ(Wj × hj) × Fb  (Eq. 8-18)")
-                                FormulaItem(stringResource(R.string.seismic_formula_v))
-                                FormulaItem(stringResource(R.string.seismic_formula_mot))
                             }
                         }
                     }
@@ -1443,69 +1454,82 @@ private fun SeismicSpectrumCanvas(
     modifier: Modifier = Modifier
 ) {
     Card(modifier = modifier, shape = RoundedCornerShape(12.dp)) {
-        Canvas(modifier = Modifier.fillMaxSize().background(Color.White).padding(20.dp)) {
-            if (spectrumValues.isEmpty()) return@Canvas
+        Spacer(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.White)
+                .padding(20.dp)
+                .drawWithCache {
+                    val w = size.width
+                    val h = size.height
+                    val pad = 50f
 
-            val w = size.width
-            val h = size.height
-            val pad = 50f
+                    // CRITICAL FIX (2026-07-27): Use maxOfOrNull instead of maxOf to prevent
+                    // NoSuchElementException if spectrumValues is empty (defensive against
+                    // any upstream calculation that might produce an empty list).
+                    val maxT = spectrumValues.maxOfOrNull { it.period }?.takeIf { it > 0 } ?: 3.0
+                    val maxSa = spectrumValues.maxOfOrNull { it.spectralAcceleration }?.takeIf { it > 0 } ?: 1.0
 
-            // CRITICAL FIX (2026-07-27): Use maxOfOrNull instead of maxOf to prevent
-            // NoSuchElementException if spectrumValues is empty (defensive against
-            // any upstream calculation that might produce an empty list).
-            val maxT = spectrumValues.maxOfOrNull { it.period }?.takeIf { it > 0 } ?: 3.0
-            val maxSa = spectrumValues.maxOfOrNull { it.spectralAcceleration }?.takeIf { it > 0 } ?: 1.0
+                    fun toX(t: Double) = pad + (t / maxT * (w - 2 * pad)).toFloat()
+                    fun toY(sa: Double) = h - pad - (sa / maxSa * (h - 2 * pad)).toFloat()
 
-            fun toX(t: Double) = pad + (t / maxT * (w - 2 * pad)).toFloat()
-            fun toY(sa: Double) = h - pad - (sa / maxSa * (h - 2 * pad)).toFloat()
+                    // The curve is geometry, not animation. It used to be built inside the draw
+                    // lambda, so the path was allocated again on every frame; it is built here, once
+                    // per data or size change, and the draw pass strokes what it was given.
+                    val spectrumPath = if (spectrumValues.isEmpty()) null else Path().apply {
+                        spectrumValues.forEachIndexed { idx, sv ->
+                            val x = toX(sv.period)
+                            val y = toY(sv.spectralAcceleration)
+                            if (idx == 0) moveTo(x, y) else lineTo(x, y)
+                        }
+                    }
 
-            // Grid
-            val gridColor = Color.Gray.copy(alpha = 0.15f)
-            for (i in 1..4) {
-                val x = toX(maxT * i / 4.0)
-                drawLine(gridColor, Offset(x, pad), Offset(x, h - pad), 1f)
-                val y = toY(maxSa * i / 4.0)
-                drawLine(gridColor, Offset(pad, y), Offset(w - pad, y), 1f)
-            }
+                    // Design period marker
+                    val designX = toX(designPeriod)
+                    val nearestSa = spectrumValues.minByOrNull { kotlin.math.abs(it.period - designPeriod) }?.spectralAcceleration ?: 0.0
+                    val designY = toY(nearestSa)
+                    val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
+                    val labelPaint = android.graphics.Paint().apply {
+                        textSize = 22f
+                        color = android.graphics.Color.GRAY
+                        textAlign = android.graphics.Paint.Align.CENTER
+                    }
 
-            // Axes
-            drawLine(Color.Gray, Offset(pad, h - pad), Offset(w - pad, h - pad), 2f)
-            drawLine(Color.Gray, Offset(pad, h - pad), Offset(pad, pad), 2f)
+                    onDrawBehind {
+                        if (spectrumPath == null) return@onDrawBehind
 
-            // Spectrum curve
-            val path = Path()
-            spectrumValues.forEachIndexed { idx, sv ->
-                val x = toX(sv.period)
-                val y = toY(sv.spectralAcceleration)
-                if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            }
-            drawPath(path, Color(0xFF1565C0), style = Stroke(width = 3f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        // Grid
+                        val gridColor = Color.Gray.copy(alpha = 0.15f)
+                        for (i in 1..4) {
+                            val x = toX(maxT * i / 4.0)
+                            drawLine(gridColor, Offset(x, pad), Offset(x, h - pad), 1f)
+                            val y = toY(maxSa * i / 4.0)
+                            drawLine(gridColor, Offset(pad, y), Offset(w - pad, y), 1f)
+                        }
 
-            // Design period marker
-            val designX = toX(designPeriod)
-            val nearestSa = spectrumValues.minByOrNull { kotlin.math.abs(it.period - designPeriod) }?.spectralAcceleration ?: 0.0
-            val designY = toY(nearestSa)
+                        // Axes
+                        drawLine(Color.Gray, Offset(pad, h - pad), Offset(w - pad, h - pad), 2f)
+                        drawLine(Color.Gray, Offset(pad, h - pad), Offset(pad, pad), 2f)
 
-            val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
-            drawLine(Color.Red, Offset(designX, h - pad), Offset(designX, designY), 2f, pathEffect = dash)
-            drawLine(Color.Red, Offset(pad, designY), Offset(designX, designY), 2f, pathEffect = dash)
-            drawCircle(Color.Red, 6f, Offset(designX, designY))
-            drawCircle(Color.White, 3f, Offset(designX, designY))
+                        // Spectrum curve
+                        drawPath(spectrumPath, Color(0xFF1565C0), style = Stroke(width = 3f, cap = StrokeCap.Round, join = StrokeJoin.Round))
 
-            // Labels
-            drawContext.canvas.nativeCanvas.apply {
-                val paint = android.graphics.Paint().apply {
-                    textSize = 22f
-                    color = android.graphics.Color.GRAY
-                    textAlign = android.graphics.Paint.Align.CENTER
+                        drawLine(Color.Red, Offset(designX, h - pad), Offset(designX, designY), 2f, pathEffect = dash)
+                        drawLine(Color.Red, Offset(pad, designY), Offset(designX, designY), 2f, pathEffect = dash)
+                        drawCircle(Color.Red, 6f, Offset(designX, designY))
+                        drawCircle(Color.White, 3f, Offset(designX, designY))
+
+                        // Labels
+                        drawContext.canvas.nativeCanvas.apply {
+                            drawText("T (sec)", w / 2, h - 5f, labelPaint)
+                            save()
+                            rotate(-90f, 12f, h / 2)
+                            drawText("Sa (g)", 12f, h / 2, labelPaint)
+                            restore()
+                        }
+                    }
                 }
-                drawText("T (sec)", w / 2, h - 5f, paint)
-                save()
-                rotate(-90f, 12f, h / 2)
-                drawText("Sa (g)", 12f, h / 2, paint)
-                restore()
-            }
-        }
+        )
     }
 }
 
@@ -1549,21 +1573,27 @@ private fun SeismicInputField(
 }
 
 @Composable
-private fun ResultRow(label: String, value: String) {
+private fun ResultRow(label: String, value: String, note: String? = null) {
     com.civileg.app.ui.components.ContentDirection(label) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        AppText(label, style = MaterialTheme.typography.bodyLarge)
-        AppText(
-            value,
-            fontWeight = FontWeight.ExtraBold,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.primary
-        )
+        // An if/else rather than an early return: a return out of a composable lambda is a compiler
+        // rule, not a style preference, and this page has no business testing it.
+        if (!note.isNullOrBlank()) {
+            CalcInfoRow(label = label, value = value, note = note, bold = true)
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                AppText(label, style = MaterialTheme.typography.bodyLarge)
+                AppText(
+                    value,
+                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
     }
-}
 }
 
 /**

@@ -32,11 +32,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.civileg.app.R
 import com.civileg.app.utils.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
 fun SiteLayoutScreen() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var plotWidth by remember { mutableStateOf("20") }
     var plotLength by remember { mutableStateOf("30") }
@@ -108,19 +112,33 @@ fun SiteLayoutScreen() {
             AppButton(
                 label = stringResource(R.string.export_autocad_dxf),
                 onClick = {
-                    try {
-                        siteError = null
-                        val dxfExporter = DxfExporter.forExport(context)
-                        val file = dxfExporter.exportSiteLayout(
-                            columns,
-                            plotWidth.parseUserDouble() ?: 20.0,
-                            plotLength.parseUserDouble() ?: 30.0,
-                            soilCapacity.parseUserDouble() ?: 200.0,
-                            File(context.cacheDir, "Site_Layout.dxf").absolutePath
-                        )
-                        ExportUtils.openFile(context, file, "application/dxf")
-                    } catch (e: Throwable) {
-                        siteError = "خطأ في التصدير: ${e.message?.take(100) ?: "Unknown"}"
+                    siteError = null
+                    val columnSnapshot = columns.toList()
+                    val widthText = plotWidth
+                    val lengthText = plotLength
+                    val soilText = soilCapacity
+                    // The DXF build and the write run off the main thread; the share comes back to it.
+                    // Same split as FrameAnalysisScreen's CSV export.
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            val dxfExporter = DxfExporter.forExport(context)
+                            val file = dxfExporter.exportSiteLayout(
+                                columnSnapshot,
+                                widthText.parseUserDouble() ?: 20.0,
+                                lengthText.parseUserDouble() ?: 30.0,
+                                soilText.parseUserDouble() ?: 200.0,
+                                File(context.cacheDir, "Site_Layout.dxf").absolutePath
+                            )
+                            withContext(Dispatchers.Main) {
+                                ExportUtils.openFile(context, file, "application/dxf")
+                            }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            withContext(Dispatchers.Main) {
+                                siteError = "خطأ في التصدير: ${e.message?.take(100) ?: "Unknown"}"
+                            }
+                        }
                     }
                 },
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),

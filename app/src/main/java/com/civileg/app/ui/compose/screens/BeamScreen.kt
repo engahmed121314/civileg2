@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
-import com.civileg.app.domain.calculations.base.BeamSteelBasis
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits
 import com.civileg.app.domain.calculations.utils.defaultBeamCoverMm
@@ -48,11 +47,12 @@ import com.civileg.app.domain.validation.CrossRule
 import com.civileg.app.domain.calculations.beam.BeamNoteArabic
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.BeamViewModel
+import com.civileg.app.ui.compose.components.common.DesignProgressRow
 import com.civileg.app.ui.compose.components.WrappingChipRow
 import com.civileg.app.ui.compose.components.SteelGradeSelectorRow
 import com.civileg.app.ui.compose.components.common.BbsTableCard
-import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.ui.compose.components.common.BoqTableCard
+import com.civileg.app.ui.compose.components.common.CalcInfoRow
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.drawings.beamDrawingSummary
 import com.civileg.app.ui.compose.components.drawings.ProfessionalBeamDrawing
@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
+import com.civileg.app.ui.compose.components.CollapsibleCard
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
@@ -335,6 +336,9 @@ fun BeamScreen(
                 ValidatedNumberField(
                     form, "fcu", fcu, stringResource(R.string.beam_fcu_mpa),
                     { fcu = it; touch("fcu") }, Modifier.fillMaxWidth(),
+                    // The range the engine already refuses outside (BeamDesignEngine's InputGuard, 15 to 80 MPa)
+                    // belongs where the number is typed, not only in the refusal after submit.
+                    hint = stringResource(R.string.beam_fcu_range),
                     onCompleted = { form.checkOnComplete("fcu", fcu, FieldKind.POSITIVE) }
                 )
             }
@@ -396,23 +400,11 @@ fun BeamScreen(
                         val specs = mutableListOf(
                             FieldSpec("width",width,FieldKind.POSITIVE),FieldSpec("height",height,FieldKind.POSITIVE),
                             FieldSpec("span",span,FieldKind.POSITIVE),FieldSpec("deadLoad",deadLoad,FieldKind.NON_NEGATIVE),
-                            FieldSpec("liveLoad",liveLoad,FieldKind.NON_NEGATIVE),FieldSpec("fcu",fcu,FieldKind.POSITIVE),
+                            FieldSpec("liveLoad",liveLoad,FieldKind.NON_NEGATIVE),
+                            // The same 15 to 80 MPa the hint states: the form refuses outside it, and the engine
+                            // refuses again, so the range is not only a caption.
+                            FieldSpec("fcu",fcu,FieldKind.POSITIVE,min=15.0,max=80.0),
                             FieldSpec("barDiameter",barDiameter,FieldKind.POSITIVE_INT)
-                        )
-                        // The cover is optional: blank means the code's own value, so it is checked only when typed.
-                        val coverGiven = coverMm.isNotBlank()
-                        if (coverGiven) specs += FieldSpec("cover", coverMm, FieldKind.POSITIVE)
-                        // A figure that already includes the beam's own weight cannot be smaller than it.
-                        // The rule exists only while the switch is on, which is what the extra field does.
-                        if (deadIncludesSelfWeight) specs += FieldSpec("deadIncludesSelfWeight", "1", FieldKind.FINITE)
-                        val checked = FormValidator.validate(
-                            specs,
-                            emptySet(),
-                            listOf(
-                                CrossRule("deadLoad", setOf("deadLoad", "width", "height", "deadIncludesSelfWeight"), "dead_below_self") { v ->
-                                    v.getValue("deadLoad") >= beamSelfWeightKnPerM(v.getValue("width"), v.getValue("height"))
-                                }
-                            )
                         )
                         form.apply(checked)
                         if (!checked.isValid) {
@@ -470,7 +462,7 @@ fun BeamScreen(
                     BoqEstimator.beamRows(res, "B1")
                 }.getOrDefault(emptyList())
                 if (res.codeAcceptanceComplete && boqRows.isNotEmpty()) {
-                    item { BoqTableCard(boqRows, title = "Beam Bill of Quantities") }
+                    item { BoqTableCard(boqRows, title = stringResource(R.string.beam_boq_title)) }
                 }
                 
                 item {
@@ -503,7 +495,7 @@ fun BeamScreen(
                                         Spacer(Modifier.width(8.dp))
                                         AppText(
                                             if (!res.isSafe) stringResource(R.string.beam_section_unsafe)
-                                            else if (!res.codeAcceptanceComplete) "نتيجة أولية: مراجعة اشتراطات الكود غير مكتملة"
+                                            else if (!res.codeAcceptanceComplete) stringResource(R.string.beam_notes_preliminary)
                                             else if (res.utilizationRatio > 0.9) stringResource(R.string.section_high_utilization)
                                             else if (res.utilizationRatio > 0.4) stringResource(R.string.beam_section_ideal)
                                             else stringResource(R.string.beam_section_large),
@@ -579,8 +571,16 @@ fun BeamScreen(
                 }
 
                 item {
-                    AppText(stringResource(R.string.column_equations_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    BeamFormulasCard()
+                    // The five formulas are the why of the numbers above them. Closed by default: nobody on
+                    // site needs the derivation to read the result, and the reader who does wants it one tap
+                    // away rather than deleted.
+                    CollapsibleCard(
+                        title = stringResource(R.string.column_equations_title),
+                        icon = Icons.Default.Functions,
+                        initiallyExpanded = false
+                    ) {
+                        BeamFormulasCard()
+                    }
                 }
 
                 item {
@@ -759,28 +759,10 @@ fun BeamScreen(
         }
         // Loading overlay
         if (isLoading) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Card(
-                    modifier = Modifier.padding(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(48.dp),
-                            strokeWidth = 4.dp,
-                            color = Color(0xFF1565C0)
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        AppText(stringResource(R.string.calculating), fontSize = AppFontSize.Body, color = Color.Gray)
-                    }
-                }
-            }
+            DesignProgressRow(
+                label = stringResource(R.string.calculating),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
         }
         }
     }
@@ -873,8 +855,11 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             ResultRow(stringResource(R.string.beam_deflection), "${"%.2f".format(result.deflection)} mm")
             ResultRow(stringResource(R.string.beam_allowable_deflection), "${"%.2f".format(result.allowableDeflection)} mm")
             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(result.concreteVolume)} m³")
-            ResultRow(stringResource(R.string.beam_steel_weight), "${"%.1f".format(result.steelWeight)} kg")
-            SteelBasisNote(BeamSteelBasis.NOTE, R.string.beam_steel_basis)
+            ResultRow(
+                stringResource(R.string.beam_steel_weight),
+                "${"%.1f".format(result.steelWeight)} kg",
+                note = stringResource(R.string.beam_steel_basis)
+            )
             
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
             result.safetyChecks.forEach { check ->
@@ -892,7 +877,6 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
                         color = if(check.passed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
                     if (!check.passed) AppText(BeamNoteArabic.redesign(check.redesign), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
                 }
-                if (!result.codeAcceptanceComplete) AppText(stringResource(R.string.beam_result_not_acceptance), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
             }
 
             BeamNotesCard(
@@ -920,6 +904,18 @@ private fun BeamNotesCard(warnings: List<String>, notes: List<String>, prelimina
     if (warningsAr.isEmpty() && notesAr.isEmpty() && !preliminary) return
     var expanded by remember { mutableStateOf(false) }
     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
+    // The verdict above is a design result, not an approval to build, and a reader who never opens this
+    // card would take it for one. So this sentence is on the sheet, above the arrow, while the notes it
+    // points at stay behind it. It came out of the closed card by the test: would a reader who never opens
+    // the mark read the result wrong? Yes, so it cannot be hidden.
+    if (preliminary) {
+        AppTextBlock(
+            stringResource(R.string.beam_result_not_acceptance),
+            modifier = Modifier.padding(top = 4.dp),
+            fontSize = AppFontSize.Small,
+            color = MaterialTheme.colorScheme.error
+        )
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1009,10 +1005,20 @@ private fun BentUpRows(bent: com.civileg.app.domain.calculations.beam.BeamBentUp
     AppText(stringResource(R.string.beam_bent_title), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
     when (bent.status) {
         com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED -> {
-            ResultRow(stringResource(R.string.beam_bent_title), stringResource(R.string.beam_bent_bars_format, bent.bentBars.size, bent.barDiaMm.toInt(), bent.angleDeg.toInt()))
-            bent.bentBars.forEach { bar ->
-                AppText(stringResource(R.string.beam_bent_crossing_format, "%.0f".format(Locale.US, bar.midDepthMm)), fontSize = AppFontSize.Small)
-            }
+            // The crossings, the cap, the basis and the stirrup rule are four sentences about one number.
+            // They move behind its mark instead of sitting under it on every screen.
+            val bentDetail = (bent.bentBars.map { bar ->
+                stringResource(R.string.beam_bent_crossing_format, "%.0f".format(Locale.US, bar.midDepthMm))
+            } + listOfNotNull(
+                if (bent.capGoverned) stringResource(R.string.beam_bent_cap_note) else null,
+                BeamNoteArabic.bentBasis(bent).takeIf { it.isNotBlank() },
+                stringResource(R.string.beam_bent_stirrups_note)
+            )).joinToString("\n")
+            ResultRow(
+                stringResource(R.string.beam_bent_title),
+                stringResource(R.string.beam_bent_bars_format, bent.bentBars.size, bent.barDiaMm.toInt(), bent.angleDeg.toInt()),
+                note = bentDetail
+            )
             // The bars sit at one end of a propped cantilever and at both ends of the other cases, so the label follows the result.
             ResultRow(
                 stringResource(
@@ -1021,10 +1027,7 @@ private fun BentUpRows(bent: com.civileg.app.domain.calculations.beam.BeamBentUp
                 ),
                 stringResource(R.string.beam_bent_shear_format, bent.shearKn)
             )
-            if (bent.capGoverned) AppText(stringResource(R.string.beam_bent_cap_note), fontSize = AppFontSize.Tiny)
             ResultRow(stringResource(R.string.beam_bent_anchorage_label), stringResource(R.string.beam_bent_anchorage_format, Math.ceil(bent.anchorageBeyondAxisMm).toInt()))
-            AppText(BeamNoteArabic.bentBasis(bent), fontSize = AppFontSize.Tiny)
-            AppText(stringResource(R.string.beam_bent_stirrups_note), fontSize = AppFontSize.Tiny)
         }
         com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.NONE_POSSIBLE ->
             // The engine's own cause (bar count, bars the moment needs, section depth) says what to change; the
@@ -1036,14 +1039,23 @@ private fun BentUpRows(bent: com.civileg.app.domain.calculations.beam.BeamBentUp
     }
 }
 
+/**
+ * One result line. The number stays on the sheet; the sentence that explains it goes behind the row's
+ * own exclamation mark, so the reader who wants the why is one tap from it and the reader standing on
+ * site is not made to read it.
+ */
 @Composable
-private fun ResultRow(label: String, value: String) {
+private fun ResultRow(label: String, value: String, note: String? = null) {
     com.civileg.app.ui.components.ContentDirection(label) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        AppText(label, fontSize = AppFontSize.Body)
-        AppText(value, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body)
+        if (note.isNullOrBlank()) {
+            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                AppText(label, fontSize = AppFontSize.Body)
+                AppText(value, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body)
+            }
+        } else {
+            CalcInfoRow(label = label, value = value, note = note, bold = true)
+        }
     }
-}
 }
 
 @Composable

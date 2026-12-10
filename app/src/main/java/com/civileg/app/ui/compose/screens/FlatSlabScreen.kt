@@ -35,6 +35,7 @@ import com.civileg.app.domain.calculations.utils.slabSelfWeightKnM2
 import com.civileg.app.ui.compose.validation.ComputedLine
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.domain.*
+import com.civileg.app.ui.compose.components.common.DesignProgressRow
 import com.civileg.app.ui.compose.components.*
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
@@ -56,7 +57,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
-import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
@@ -645,19 +645,14 @@ item {
                     // report cannot disagree about what was checked. The notice above prints the same sentence until
                     // its removal is rendered and reviewed.
                     item {
-                        SafetyCheckListRows(
-                            res.safetyChecks.map {
-                                SafetyCheckRow(localizedCheckName(it.name), String.format("%.1f / %.1f %s", it.calculated, it.limit, it.unit), it.passed, it.informational)
-                            } + listOfNotNull(
-                                res.notAssessedReason?.let {
-                                    SafetyCheckRow(
-                                        name = stringResource(R.string.check_not_assessed),
-                                        detail = it,
-                                        isSafe = false,
-                                        notAssessed = true
-                                    )
-                                }
-                            )
+                        SafetyChecksCard(
+                            title = stringResource(R.string.safety_checks),
+                            // Every check the engine produced, in its order. A check the engine could not form is
+                            // marked on its own row, which prints the reason and no numbers, so a check that was left
+                            // out can never read as a pass. The result-level sentence still stands above the card as
+                            // the notice; it is not repeated here as a row, because each of its parts is already on
+                            // the row it belongs to.
+                            rows = res.safetyChecks.map { it.cardRow() }
                         )
                     }
 
@@ -818,28 +813,10 @@ item {
             }
         // Loading overlay
         if (isLoading) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Card(
-                    modifier = Modifier.padding(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(48.dp),
-                            strokeWidth = 4.dp,
-                            color = Color(0xFF1565C0)
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        AppText(stringResource(R.string.fs_calculating), fontSize = AppFontSize.Body, color = Color.Gray)
-                    }
-                }
-            }
+            DesignProgressRow(
+                label = stringResource(R.string.fs_calculating),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
         }
         }
     }

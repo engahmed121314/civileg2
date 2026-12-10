@@ -14,6 +14,8 @@ import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.calculations.utils.CalculationValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import android.graphics.Bitmap
 import com.civileg.app.domain.entities.GenericSafetyCheck
@@ -130,20 +132,22 @@ class BeamViewModel @Inject constructor(
                 lastFy = fy
                 lastSupportType = supportType
 
-                val res = calculatorEngine.designBeam(
-                    width = width,
-                    height = height,
-                    span = span,
-                    fcu = fcu,
-                    fy = fy,
-                    deadLoad = deadLoad,
-                    liveLoad = liveLoad,
-                    preferredDiameter = preferredDiameter,
-                    code = code,
-                    supportType = supportType,
-                    autoIncludeSelfWeight = !deadIncludesSelfWeight,
-                    coverMm = coverMm
-                )
+                val res = withContext(Dispatchers.Default) {
+                    calculatorEngine.designBeam(
+                        width = width,
+                        height = height,
+                        span = span,
+                        fcu = fcu,
+                        fy = fy,
+                        deadLoad = deadLoad,
+                        liveLoad = liveLoad,
+                        preferredDiameter = preferredDiameter,
+                        code = code,
+                        supportType = supportType,
+                        autoIncludeSelfWeight = !deadIncludesSelfWeight,
+                        coverMm = coverMm
+                    )
+                }
                 
                 // Validate results for consistency & dead load logic
                 val report = CalculationValidator.validateBeam(res)

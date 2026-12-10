@@ -15,6 +15,8 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter
 import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import android.graphics.Bitmap
 import com.civileg.app.domain.entities.GenericSafetyCheck
@@ -104,23 +106,25 @@ class StairViewModel @Inject constructor(
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
-                val res = calculatorEngine.designStaircase(
-                    type = type,
-                    span = span,
-                    riser = riser,
-                    tread = tread,
-                    deadLoad = deadLoad,
-                    liveLoad = liveLoad,
-                    fcu = fcu,
-                    fy = fy,
-                    preferredDiameter = preferredDiameter,
-                    code = code,
-                    stairWidthMm = stairWidthMm,
-                    supportCondition = supportCondition, landingLengthMm = landingLengthMm,
-                    landingWidthMm = landingWidthMm, landingThicknessMm = landingThicknessMm,
-                    manualMainDia = manualMainDia, manualMainSpacing = manualMainSpacing,
-                    manualTopDia = manualTopDia, manualTopSpacing = manualTopSpacing
-                )
+                val res = withContext(Dispatchers.Default) {
+                    calculatorEngine.designStaircase(
+                        type = type,
+                        span = span,
+                        riser = riser,
+                        tread = tread,
+                        deadLoad = deadLoad,
+                        liveLoad = liveLoad,
+                        fcu = fcu,
+                        fy = fy,
+                        preferredDiameter = preferredDiameter,
+                        code = code,
+                        stairWidthMm = stairWidthMm,
+                        supportCondition = supportCondition, landingLengthMm = landingLengthMm,
+                        landingWidthMm = landingWidthMm, landingThicknessMm = landingThicknessMm,
+                        manualMainDia = manualMainDia, manualMainSpacing = manualMainSpacing,
+                        manualTopDia = manualTopDia, manualTopSpacing = manualTopSpacing
+                    )
+                }
                 
                 // Validate result for engineering consistency
                 val report = CalculationValidator.validateStair(res)

@@ -7,6 +7,12 @@ import com.civileg.app.domain.calculations.base.ShearWallDesign
 import com.civileg.app.domain.calculations.sbc.SBCShearWall
 import kotlin.math.*
 
+/** Why the flexure row did not run: the section gave no positive phi Mn, so there is no Mu / phi Mn to report. */
+internal const val NO_MN_RATIO = "phi Mn came out not positive for the entered section, so no Mu / phi Mn ratio exists"
+
+/** Why the axial row did not run: the section gave no positive phi Pn, so there is no Pu / phi Pn to report. */
+internal const val NO_PN_RATIO = "phi Pn came out not positive for the entered section, so no Pu / phi Pn ratio exists"
+
 /**
  * ACI 318 Shear Wall Design Implementation
  *
@@ -120,20 +126,25 @@ class ACIShearWall : ShearWallDesign {
         val phiMn = PHI_FLEXURE * Mn
         val phiPn = PHI_AXIAL * Pn
         val flexOk = input.bendingMoment <= phiMn && input.axialLoad <= phiPn
-        val flexUtilRatio = max(
-            if (phiMn > 0) input.bendingMoment / phiMn else 2.0,
-            if (phiPn > 0) input.axialLoad / phiPn else 0.0
-        )
-        safetyChecks.add(ShearWallSafetyCheck(
-            "Flexure (Mu/φMn)",
-            if (phiMn > 0) input.bendingMoment / phiMn else 2.0,
-            1.0, "ratio", flexOk
-        ))
-        safetyChecks.add(ShearWallSafetyCheck(
-            "Axial (Pu/φPn)",
-            if (phiPn > 0) input.axialLoad / phiPn else 2.0,
-            1.0, "ratio", input.axialLoad <= phiPn
-        ))
+        // A capacity that came out not positive leaves no ratio. The row used to print 2.0 as if it had measured
+        // one, and a fabricated failure is the one number a reader has no reason to doubt; the row now says it did
+        // not run and why. The sentence is arithmetic, not a code claim.
+        if (phiMn > 0) {
+            safetyChecks.add(ShearWallSafetyCheck("Flexure (Mu/φMn)", input.bendingMoment / phiMn, 1.0, "ratio", flexOk))
+        } else {
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Flexure (Mu/φMn)", 0.0, 1.0, "ratio", false,
+                notAssessed = true, reason = NO_MN_RATIO
+            ))
+        }
+        if (phiPn > 0) {
+            safetyChecks.add(ShearWallSafetyCheck("Axial (Pu/φPn)", input.axialLoad / phiPn, 1.0, "ratio", input.axialLoad <= phiPn))
+        } else {
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Axial (Pu/φPn)", 0.0, 1.0, "ratio", false,
+                notAssessed = true, reason = NO_PN_RATIO
+            ))
+        }
         codeNotes.add(String.format("φMn = %.1f kN.m (Mu = %.1f kN.m)", phiMn, input.bendingMoment))
         codeNotes.add(String.format("φPn = %.1f kN (Pu = %.1f kN)", phiPn, input.axialLoad))
 
