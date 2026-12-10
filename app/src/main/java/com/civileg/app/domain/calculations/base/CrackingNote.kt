@@ -77,6 +77,30 @@ object CrackingNote {
         )
     }
 
+    /**
+     * A cover floor that governs crack control: the code's table value or the largest-bar floor, whichever
+     * binds. Not a spacing or a width, so it is its own member rather than a sentence written at the site.
+     */
+    fun cover(
+        code: DesignCode,
+        providedMm: Double,
+        requiredMm: Double,
+        subject: String,
+        clause: String,
+        site: String
+    ): ServiceabilityNote = ServiceabilityNote(
+        text = "$subject ${mm(providedMm)} mm is below the crack-control minimum ${mm(requiredMm)} mm " +
+            "($clause, the table value or the largest-bar floor, whichever binds)",
+        state = NoteState.CALCULATED,
+        clauses = if (clause.isEmpty()) emptyList() else listOf(clause),
+        value = providedMm,
+        limit = requiredMm,
+        unit = "mm",
+        gap = NoteGap.NONE,
+        passes = providedMm >= requiredMm - 1e-9,
+        site = site
+    )
+
     /** A crack width was computed and compared with an allowable. */
     fun width(
         code: DesignCode,
