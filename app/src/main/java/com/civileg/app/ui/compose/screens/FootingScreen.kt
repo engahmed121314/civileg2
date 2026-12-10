@@ -33,6 +33,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.civileg.app.domain.calculations.base.FootingCover
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.R
@@ -136,6 +137,9 @@ fun FootingScreen(
     // Cover the user wants, mm. Blank = the one per-code default (FootingCover), which is the app's cast-in-ground rule and not a
     // clause value: ECP gives no cover for a footing beyond Table 4-13 by exposure class, and it does not assign a footing a class.
     var coverMm by remember { mutableStateOf("") }
+    // Exposure class for the Table 4-13 lookup, 1 to 3. Blank = the app's cast-in-ground default and no lookup. The code does not
+    // assign a footing a class, so this is the user's judgment; the table value it produces is shown under the field.
+    var exposureClass by remember { mutableStateOf("") }
     
     // Combined Footing and Boundary Parameters
     var axialLoad2 by remember { mutableStateOf("1000") }
@@ -258,6 +262,15 @@ fun FootingScreen(
                     ValidatedNumberField(form, "fcu", fcu, stringResource(R.string.footing_fcu_label), { fcu = it; touch("fcu") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "fy", fy, stringResource(R.string.footing_fy_label), { fy = it; touch("fy") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "coverMm", coverMm, stringResource(R.string.footing_cover_label), { coverMm = it; touch("coverMm") }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "exposureClass", exposureClass, stringResource(R.string.footing_exposure_label), { exposureClass = it; touch("exposureClass") }, Modifier.weight(1f))
+                }
+                val cls = exposureClass.trim().toIntOrNull()
+                if (cls != null && cls in 1..3) {
+                    val tableMm = FootingCover.tableCoverMm(cls, fcu.toDoubleOrNull() ?: 0.0, barDiameter.toDoubleOrNull() ?: 0.0)
+                    Text(
+                        stringResource(R.string.footing_cover_table_hint, tableMm.let { if (it == it.toInt().toDouble()) it.toInt().toString() else it.toString() }),
+                        fontSize = 11.sp
+                    )
                 }
             }
 
@@ -356,7 +369,7 @@ fun FootingScreen(
                 // LazyColumn item index per field (the combined-only row shifts later rows by one).
                 val shift = 1 // the combined-only row or the service-load row always occupies item 5
                 val fieldItemIndex = mapOf(
-                    "colLength" to 2, "colWidth" to 2, "fcu" to 3, "fy" to 3, "coverMm" to 3,
+                    "colLength" to 2, "colWidth" to 2, "fcu" to 3, "fy" to 3, "coverMm" to 3, "exposureClass" to 3,
                     "axialLoad" to 4, "soilCapacity" to 4, "axialServiceLoad" to 5, "axialLoad2" to 5, "colDistance" to 5, "combinedThickness" to 5,
                     "maxLeft" to 5 + shift, "maxRight" to 5 + shift,
                     "excavationDepth" to 7 + shift, "workingSpace" to 7 + shift, "blindingThickness" to 7 + shift,
@@ -375,6 +388,7 @@ fun FootingScreen(
                             if (limitRightOn) add("right")
                             // Cover is optional: blank means the per-code default, so only a typed value is validated.
                             if (coverMm.isNotBlank()) add("cover")
+                            if (exposureClass.isNotBlank()) add("exp")
                             // Optional column fields are validated only when something is typed in them (isolated footing only).
                             if (selectedType == CalculatorEngine.FootingType.ISOLATED) {
                                 if (colBarDia.isNotBlank()) add("colBarDia")
@@ -393,6 +407,7 @@ fun FootingScreen(
                                 FieldSpec("fcu", fcu, FieldKind.POSITIVE),
                                 FieldSpec("fy", fy, FieldKind.POSITIVE),
                                 FieldSpec("coverMm", coverMm, FieldKind.POSITIVE, group = "cover"),
+                                FieldSpec("exposureClass", exposureClass, FieldKind.POSITIVE_INT, group = "exp"),
                                 FieldSpec("axialLoad", axialLoad, FieldKind.POSITIVE),
                                 FieldSpec("soilCapacity", soilCapacity, FieldKind.POSITIVE),
                                 FieldSpec("axialServiceLoad", axialServiceLoad, FieldKind.POSITIVE, group = "single"),
@@ -424,7 +439,11 @@ fun FootingScreen(
                         }
                         viewModel.calculateFooting(
                             type = selectedType,
-                            coverMm = checked.valueOrNull("coverMm"),
+                            // A typed cover wins. Otherwise an exposure class fills it from Table 4-13, floored at the largest bar
+                            // diameter as the table's footnote requires. Neither = the app's cast-in-ground default.
+                            coverMm = checked.valueOrNull("coverMm") ?: checked.valueOrNull("exposureClass")?.toInt()?.let { cls ->
+                                FootingCover.tableCoverMm(cls, checked.value("fcu"), checked.value("barDiameter"))
+                            },
                             p = checked.value("axialLoad"),
                             ps = if (combined) null else checked.value("axialServiceLoad"),
                             fcu = checked.value("fcu"),

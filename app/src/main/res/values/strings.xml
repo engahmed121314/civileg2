@@ -1423,6 +1423,8 @@
     <string name="footing_fcu_label">Concrete fcu (MPa)</string>
     <string name="footing_fy_label">Steel fy (MPa)</string>
     <string name="footing_cover_label">Cover mm (blank = default)</string>
+    <string name="footing_exposure_label">Exposure 1-3 (blank = none)</string>
+    <string name="footing_cover_table_hint">Table 4-13 with the largest bar floor: %1$s mm</string>
     <string name="footing_ps_label">Service Load Ps (kN, unfactored)</string>
     <string name="footing_pu1_label">Axial Load Pu1 (kN)</string>
     <string name="footing_soil_label">Soil Capacity (kN/m²)</string>

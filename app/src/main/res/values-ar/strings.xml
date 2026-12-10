@@ -1418,6 +1418,8 @@
     <string name="footing_fcu_label">مقاومة الخرسانة fcu (MPa)</string>
     <string name="footing_fy_label">مقاومة الحديد fy (MPa)</string>
     <string name="footing_cover_label">الغطاء الخرساني (مم) - فارغ = القيمة الافتراضية</string>
+    <string name="footing_exposure_label">درجة التعرض 1-3 (فارغ = بدون)</string>
+    <string name="footing_cover_table_hint">جدول 4-13 مع حد أكبر سيخ: %1$s مم</string>
     <string name="footing_ps_label">حمل الخدمة Ps (kN، غير مضروب)</string>
     <string name="footing_pu1_label">حمل محوري Pu1 (kN)</string>
     <string name="footing_soil_label">قدرة التربة (kN/m²)</string>
