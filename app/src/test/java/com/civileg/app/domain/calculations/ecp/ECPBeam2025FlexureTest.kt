@@ -6,7 +6,7 @@ import org.junit.Test
 
 /**
  * ECP 203-2025 flexure limits, values read on the page images of the supplied edition:
- * Table 4-1 (c_max/d, Rmax, mu_max by fy), Eq 4-4/4-5, 4-1-2-1 item 9 (a = 0.8 c), Eq 4-9 and floors.
+ * Table 4-1 (c_max/d, Rmax, mu_max by fy), Eq 4-4/4-5, 4-2-1-1 item 9 (a = 0.8 c), Eq 4-9 and floors.
  * The printed Table 4-1 columns are the design source; the stress-block rebuild is checked against them only.
  */
 class ECPBeam2025FlexureTest {

@@ -19,7 +19,7 @@ class ECPBeam : BeamDesign {
         fun kMax(fy: Double): Double = ECP2025FlexureLimits.kMax(fy)
         /** mu_max of Table 4-1 / Eq 4-5, read from the printed mu_max column. */
         fun muMax(fcu: Double, fy: Double): Double = ECP2025FlexureLimits.muMax(fcu, fy)
-        // ECP 203-2025 4-1-2-1 item 9: equivalent rectangular block a = 0.8 c
+        // ECP 203-2025 4-2-1-1 item 9: equivalent rectangular block a = 0.8 c
         private const val BLOCK_DEPTH_FACTOR = 0.8
         /** Minimum steel ratio, ECP 203-2025 Eq 4-9 with the clause's percentage floors; the rule itself lives in [EcpMinSteel]. */
         fun muMinEq49(fcu: Double, fy: Double): Double = EcpMinSteel.ratioEq49(fcu, fy)
@@ -189,7 +189,7 @@ class ECPBeam : BeamDesign {
         
         // حساب عمق المحور المحايد: c = 2*(d - z) / β1
         // ECP 203-2025 4-2-1-2-4-أ: neutral axis depth from the compression face
-        val beta1 = BLOCK_DEPTH_FACTOR   // a = 0.8 c, ECP 203-2025 4-1-2-1 item 9 (p.4-4)
+        val beta1 = BLOCK_DEPTH_FACTOR   // a = 0.8 c, ECP 203-2025 4-2-1-1 item 9
         val neutralAxisDepth = if (beta1 > 0) 2.0 * (effectiveDepth - leverArm) / beta1 else 0.0
         
         return ReinforcementResult(
