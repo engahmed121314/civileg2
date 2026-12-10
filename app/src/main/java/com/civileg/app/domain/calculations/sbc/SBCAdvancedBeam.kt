@@ -624,7 +624,7 @@ class SBCAdvancedBeam {
     /**
      * تصميم الكمرات العميقة حسب SBC 304 البند 18.10
      *
-     * تعريف الكمرة العميقة: L/d < 4 (SBC 304 §18.10.1)
+     * تعريف الكمرة العميقة: L/d < 4 (SBC 304 §9.9.1.1)
      *
      * متطلبات التصميم:
      * - استخدام نموذج العارضة والشد (Strut-and-Tie Model)
@@ -676,7 +676,7 @@ class SBCAdvancedBeam {
         val fcPrime = 0.8 * fcu
         val effectiveDepth = depth - SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 - 10.0 - 12.0 - dShiftMm   // dShiftMm: steel centroid shift when the bars need >1 row
 
-        // === فحص معايير الكمرة العميقة - SBC 304 §18.10.1 ===
+        // === فحص معايير الكمرة العميقة - SBC 304 §9.9.1.1 ===
         val deepBeamCheck = checkDeepBeamCriteria(span, depth, effectiveDepth)
         codeNotes.addAll(deepBeamCheck.second)
 
@@ -693,7 +693,7 @@ class SBCAdvancedBeam {
         val Vu = totalLoad * span / 2.0  // kN - القوة القصية القصوى عند الدعامة (wL/2 لبسيطة الدعم)
 
         // === تصميم نموذج العارضة والشد (Strut-and-Tie Model) ===
-        // SBC 304 §18.10.2: تصرف القوى عبر العوارض المائلة
+        // SBC 304 §9.9.1.3: تصرف القوى عبر العوارض المائلة
 
         // زاوية ميلان العارضة: θ = atan(2d/Ln)
         // θ لا تقل عن 25° ولا تزيد عن 65° حسب SBC 304
