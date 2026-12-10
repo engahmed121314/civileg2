@@ -3521,6 +3521,7 @@
     <string name="slab_dwg_spacing">التباعد</string>
     <string name="slab_dwg_length_mm">الطول (مم)</string>
     <string name="slab_dwg_as_req">As المطلوب</string>
+    <string name="slab_dwg_as_req_not_given">غير معطى</string>
     <string name="slab_dwg_as_prov">As الموفر</string>
     <string name="slab_dwg_weight_kg">الوزن (كجم)</string>
     <string name="slab_dwg_main_bottom_x">رئيسي سفلي (X)</string>

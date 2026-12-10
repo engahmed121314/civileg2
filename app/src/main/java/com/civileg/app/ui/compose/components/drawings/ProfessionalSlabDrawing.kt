@@ -97,6 +97,7 @@ fun ProfessionalSlabDrawing(
     val L_spacing = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_spacing)
     val L_length_mm = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_length_mm)
     val L_as_req = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_as_req)
+    val L_as_req_not_given = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_as_req_not_given)
     val L_as_prov = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_as_prov)
     val L_weight_kg = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_weight_kg)
     val L_main_bottom_x = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_main_bottom_x)
@@ -571,7 +572,9 @@ fun ProfessionalSlabDrawing(
             // As,req comes from the calc engine only (no local re-derivation, no invented constants)
             val mainAsReq = mainAsReqFromEngine ?: Double.NaN
             val distAsReq = distAsReqFromEngine ?: Double.NaN
-            fun reqText(v: Double) = if (v.isNaN()) "—" else String.format("%.0f", v)
+            // A requirement the engine did not supply is said in words, not drawn as a dash: a dash in an
+            // empty cell reads as "no steel needed", which is the opposite of "nobody told us".
+            fun reqText(v: Double) = if (v.isNaN()) L_as_req_not_given else String.format("%.0f", v)
 
             // As provided
             val safeMainSpacing = if (mainRebarSpacing > 0) mainRebarSpacing else 200.0
@@ -687,11 +690,15 @@ fun ProfessionalSlabDrawing(
                         cIdx == 0 -> mainBarColor  // Mark column
                         cIdx == 6 -> {  // As Prov — color based on ≥ As Req
                             val provided = rowAsProvided[idx]
-                            // An unknown As,req still reads as zero here, which is today's rule and not this
-                            // patch's business: it is why a row with no As,req supplied colours safe, and that is
-                            // its own decision to make rather than one to change inside a parsing fix.
-                            val required = rowAsRequired[idx].let { if (it.isNaN()) 0.0 else it }
-                            if (provided >= required) safeColor else unsafeColor
+                            val required = rowAsRequired[idx]
+                            // No demand to compare against is not a pass. The cell keeps the ordinary table
+                            // colour instead of the safe green, and the As Req cell beside it says "not given",
+                            // so the row cannot be read as a satisfied requirement it never had.
+                            when {
+                                required.isNaN() -> tableCellText
+                                provided >= required -> safeColor
+                                else -> unsafeColor
+                            }
                         }
                         else -> tableCellText
                     }
