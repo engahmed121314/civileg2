@@ -414,6 +414,7 @@ class ACIPileFoundation : PileFoundationDesign {
         val notes = mutableListOf<String>()
         layout.note?.let { notes.add(it) }
         notes.add("Loads are service loads factored by $lf, the upper bound of 1.2D + 1.6L (no dead/live split is input)")
+        notes.add(FootingCoverRule.appCarriedCapCoverNote(input.cover))
         if (PileCapStatics.hasUplift(reactions)) notes.add("A pile reaction is negative (uplift); it is left out of the section moments and shears")
         notes.add("Deep-beam (strut-and-tie) behaviour of a stocky cap is not checked; the beam-shear and flexure checks here assume a slender cap")
         notes.add("Column punching assumes an interior column; pile punching uses the equivalent square of each pile and the cap outline")

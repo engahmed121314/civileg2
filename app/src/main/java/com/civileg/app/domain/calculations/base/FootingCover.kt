@@ -133,6 +133,22 @@ object FootingCoverRule {
             "input on the page; the cap cover is a separate input the cap design reads, not this number. It is an app " +
             "value, not a figure quoted from ACI 318."
 
+    /**
+     * The cover line an SBC pile-cap result prints. The cap reads its own cover input, so the cap's result is where that
+     * number has to appear: a cover named only on the pile's sheet is a cover named for the wrong element.
+     */
+    fun sbcCapCoverNote(capCoverMm: Double): String =
+        "Cover: the cap design ran on ${mmText(capCoverMm)}mm clear for the cap's bars, taken from the cover input on " +
+            "the page; the pile's own bars have a separate cover input and this number is not it. $SBC_COVER_TABLE " +
+            "gives ${mmText(CAST_AGAINST_GROUND_MM)}mm cast against and permanently in contact with ground, which is " +
+            "the row the page assumes; the design does not substitute that value for the entered one."
+
+    /** The same line on an ACI cap page: the number is the app's, and no clause is cited for it. */
+    fun appCarriedCapCoverNote(capCoverMm: Double): String =
+        "Cover: the cap design ran on ${mmText(capCoverMm)}mm clear for the cap's bars, taken from the cover input on " +
+            "the page; the pile's own bars have a separate cover input and this number is not it. It is an app value, " +
+            "not a figure quoted from ACI 318."
+
     /** True when the code states a cover for this element, so the page must ask which row applies. */
     fun requiresRow(code: DesignCode): Boolean = code == DesignCode.SBC
 
