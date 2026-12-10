@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.base
 
+import com.civileg.app.domain.calculations.utils.waffleEnvelopeSelfWeightKnM2
 import com.civileg.app.domain.SafetyCheckItem
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabInput
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult
@@ -64,7 +65,7 @@ object WaffleBeamDesign {
         notes.add("Support case: slab carried on beams (the design reference case 1); designed as a two-way hollow-block slab without blocks. Beam design is not part of this page.")
 
         // ── Loads ──
-        val sw = 25.0 * (input.toppingThickness + input.ribHeight) / 1000.0
+        val sw = waffleEnvelopeSelfWeightKnM2(input.toppingThickness, input.ribHeight)
         // The pair comes from CodeProvisions, not from a local copy. This engine is the ECP waffle slab's: its only
         // caller is ECPWaffleSlabDesign, and SBCWaffleSlabDesign is an unassessed stub that forms no load at all. ECP
         // is 1.4D + 1.6L (ECP 203 3-2-1-1, Eq [3-1]).
