@@ -624,10 +624,25 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                 val (shown, _, where) = displayState(button)
                 pressLog += "press $name attempt $attempt: displayed=$shown $where"
                 if (!reached || !shown) {
-                    pressLog += "press $name attempt $attempt: NOT PRESSED - the button never became displayed"
-                    failures += "EXPORT $name: the export button exists but never became displayed after scrolling " +
-                        "($where), so no press was made and nothing can be said about what the page would write"
-                    runCatching { dump("EXPORT-not-displayed-$name") }
+                    // Two different faults, two different sentences. Nothing matching the label means the harness
+                    // and the page disagree about what the control is called, and the page may be exporting
+                    // perfectly. A node that matches and will not come into view means the harness cannot reach a
+                    // control that is there. The old sentence said the button "exists but never became displayed
+                    // (not composed)", which asserts existence and its opposite in one line: on the raft page it
+                    // sent a reader looking for a missing export on a page that has one.
+                    val composed = runCatching { rule.onAllNodes(button).fetchSemanticsNodes().size }.getOrDefault(0)
+                    if (composed == 0) {
+                        pressLog += "press $name attempt $attempt: NOT PRESSED - no node matches the label"
+                        failures += "EXPORT $name: no node on the page matches this control's label or description, " +
+                            "so there was nothing to press. The page may still export: check the control's own " +
+                            "label and content description before reading this as a missing export"
+                    } else {
+                        pressLog += "press $name attempt $attempt: NOT PRESSED - composed but never displayed"
+                        failures += "EXPORT $name: the control is composed ($composed node(s)) but never became " +
+                            "displayed after scrolling ($where), so no press was made and nothing can be said " +
+                            "about what the page would write"
+                    }
+                    runCatching { dump("EXPORT-not-pressed-$name") }
                     return null
                 }
                 tapClickable(button)
