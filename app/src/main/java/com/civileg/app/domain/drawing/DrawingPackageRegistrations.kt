@@ -13,7 +13,6 @@ object DrawingPackageRegistrations {
         DrawingPackageRegistry.register(PackageEntry("ColumnScreen", "column", listOf("COLUMN"), PackageStatus.PACKAGE))
         DrawingPackageRegistry.register(PackageEntry("SlabScreen", "slab", listOf("SLAB"), PackageStatus.PACKAGE))
         DrawingPackageRegistry.register(PackageEntry("FootingScreen", "footing", listOf("FOOTING"), PackageStatus.PACKAGE))
-        DrawingPackageRegistry.register(PackageEntry("CombinedFootingScreen", "combinedFooting", listOf("COMBINED"), PackageStatus.PACKAGE))
         DrawingPackageRegistry.register(PackageEntry("StrapFootingScreen", "strapFooting", listOf("STRAP"), PackageStatus.PACKAGE))
         DrawingPackageRegistry.register(PackageEntry("PileCapScreen", "pileCap", listOf("PILE"), PackageStatus.PACKAGE))
         DrawingPackageRegistry.register(PackageEntry("RetainingWallScreen", "retainingWall", listOf("WALL"), PackageStatus.PACKAGE))

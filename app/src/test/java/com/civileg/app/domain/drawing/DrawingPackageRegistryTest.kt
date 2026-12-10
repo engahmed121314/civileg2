@@ -25,7 +25,7 @@ class DrawingPackageRegistryTest {
     fun `test all registered elements are PACKAGE after registerAll`() {
         DrawingPackageRegistrations.registerAll()
         assertTrue("All PACKAGE elements should pass", DrawingPackageRegistry.allPackage())
-        assertEquals(16, DrawingPackageRegistry.packageElements().size)
+        assertEquals(15, DrawingPackageRegistry.packageElements().size)
         assertEquals(3, DrawingPackageRegistry.todoElements().size)
         assertEquals(0, DrawingPackageRegistry.legacyElements().size)
     }
