@@ -165,4 +165,48 @@ class SteelBasePlateDesignTest {
     fun designConcentricBasePlate_throwsForZeroDc() {
         designer.designConcentricBasePlate(defaultConcentricInput(dc = 0.0), DesignCode.ACI)
     }
+
+    // ── What the notes say, and what they no longer say ──────────────────────────
+
+    @Test
+    fun `the notes name the code that was designed, with no unverified clause hedge`() {
+        val expected = mapOf(
+            DesignCode.ECP to "ECP 205: Column Base Plates",
+            DesignCode.ACI to "AISC 360: Chapter J",
+            DesignCode.SBC to "SBC 306: Chapter J"
+        )
+        for ((code, reference) in expected) {
+            val notes = designer.designConcentricBasePlate(defaultConcentricInput(), code).codeNotes.joinToString(" | ")
+            assertTrue("$code: $notes", notes.contains(reference))
+            assertFalse("$code: $notes", notes.contains("clause not verified"))
+            assertFalse("$code: $notes", Regex("(19|20)\\d{2}").containsMatchIn(notes))
+        }
+        // The ECP line used to name ECP 205-2007 and AISC 360-16 on every code.
+        val sbc = designer.designConcentricBasePlate(defaultConcentricInput(), DesignCode.SBC).codeNotes.joinToString(" | ")
+        assertFalse(sbc, sbc.contains("ECP 205"))
+        assertFalse(sbc, sbc.contains("360-16"))
+        // And the bearing note no longer borrows another country's clause number.
+        assertFalse(sbc, sbc.contains("AISC"))
+        assertTrue(sbc, sbc.contains("SBC 306"))
+    }
+
+    @Test
+    fun `the pocket notes name the code and carry no handbook attribution`() {
+        val notes = designer.designPocketBasePlate(defaultPocketInput(), DesignCode.ECP).codeNotes.joinToString(" | ")
+        assertTrue(notes, notes.contains("التصميم حسب ECP 205 - قاعدة جيب"))
+        assertFalse(notes, notes.contains("PCI"))
+    }
+
+    @Test
+    fun `the notes keep the code value and the thickness change and drop the working`() {
+        val notes = designer.designConcentricBasePlate(defaultConcentricInput(), DesignCode.ECP).codeNotes.joinToString(" | ")
+        // Kept: a value substituted into a code formula, and the app rounding to a stock thickness.
+        assertTrue(notes, notes.contains("√(A2/A1) المستخدم"))
+        assertTrue(notes, notes.contains("سماكة اللوح المحسوبة"))
+        // Deleted: eccentricity, required area, plate dimensions, cantilever lengths.
+        assertFalse(notes, notes.contains("A_req"))
+        assertFalse(notes, notes.contains("الكابولي"))
+        assertFalse(notes, notes.contains("أبعاد اللوح"))
+        assertFalse(notes, notes.contains("الانحراف المركزي"))
+    }
 }

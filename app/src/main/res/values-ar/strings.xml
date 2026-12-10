@@ -1043,6 +1043,9 @@
     <string name="steel_fcu_mpa">fcu للخرسانة (MPa)</string>
     <string name="steel_fy_mpa">fy للحديد (MPa)</string>
     <string name="steel_anchor_bolt_grade">رتبة الجوايط</string>
+    <string name="steel_anchor_fabrication">تصنيع الجوايط</string>
+    <string name="steel_fab_round_bar">مصنعة من أسياخ صلب مستديرة</string>
+    <string name="steel_fab_not_round_bar">ليست من أسياخ مستديرة</string>
     <string name="steel_design_baseplate">تصميم القاعدة</string>
     <string name="steel_design_safe">القاعدة آمنة ✓</string>
     <string name="steel_design_unsafe_full">القاعدة غير آمنة ✗</string>

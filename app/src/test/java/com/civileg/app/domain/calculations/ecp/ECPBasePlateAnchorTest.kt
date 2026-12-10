@@ -24,6 +24,9 @@ class ECPBasePlateAnchorTest {
 
     private val designer = SteelBasePlateDesign()
 
+    private val ROUND_BAR = SteelBasePlateDesign.Companion.AnchorFabrication.ROUND_STEEL_BAR
+    private val NOT_ROUND = SteelBasePlateDesign.Companion.AnchorFabrication.NOT_ROUND_STEEL_BAR
+
     @Test
     fun `anchor tension uses Fnt 0_75 Fu`() {
         // M20, Fu = 800: φRn = 0.75 × 0.75×800 × 314.159 / 1000 = 141.37 kN
@@ -41,6 +44,44 @@ class ECPBasePlateAnchorTest {
         // 141.37 × 0.85 = 120.16 kN, 84.82 × 0.85 = 72.10 kN
         assertEquals(120.16, designer.calculateBoltTensionCapacity(20.0, 800.0, DesignCode.ECP), 0.05)
         assertEquals(72.10, designer.calculateBoltShearCapacity(20.0, 800.0, DesignCode.ECP), 0.05)
+        // The other basis, beside it: same ECP code, fabrication entered as not a round bar, no reduction.
+        assertEquals(141.37, designer.calculateBoltTensionCapacity(20.0, 800.0, DesignCode.ECP, NOT_ROUND), 0.05)
+        assertEquals(84.82, designer.calculateBoltShearCapacity(20.0, 800.0, DesignCode.ECP, NOT_ROUND), 0.05)
+    }
+
+    @Test
+    fun `the fabrication entered on the design moves the capacity and the result says which basis it used`() {
+        val round = designer.designConcentricBasePlate(concentricInput(4), DesignCode.ECP)
+        val other = designer.designConcentricBasePlate(
+            concentricInput(4).copy(anchorFabrication = NOT_ROUND), DesignCode.ECP
+        )
+
+        // One input changed, same code: the pair is the proof that the control reaches the number.
+        assertEquals(0.85, round.anchorBolts.tensionCapacity / other.anchorBolts.tensionCapacity, 1e-9)
+        assertEquals(0.85, round.anchorBolts.shearCapacity / other.anchorBolts.shearCapacity, 1e-9)
+        assertEquals(0.85, round.anchorBolts.strengthFactor, 1e-9)
+        assertEquals(1.0, other.anchorBolts.strengthFactor, 1e-9)
+
+        // And the basis travels with it.
+        assertEquals(ROUND_BAR, round.anchorBolts.fabrication)
+        assertEquals(NOT_ROUND, other.anchorBolts.fabrication)
+        assertTrue(round.anchorBolts.notes.any { it.contains("8.10.6") && it.contains("15%") })
+        assertTrue(other.anchorBolts.notes.any { it.contains("8.10.6") && it.contains("1.00") })
+    }
+
+    @Test
+    fun `the bolt result carries the basis it printed the capacities on`() {
+        val ecp = designer.designConcentricBasePlate(concentricInput(4), DesignCode.ECP)
+        assertEquals(0.85, ecp.anchorBolts.strengthFactor, 1e-9)
+        assertTrue(ecp.anchorBolts.notes.any { it.contains("8.10.6") && it.contains("0.85") })
+
+        val aisc = designer.designConcentricBasePlate(concentricInput(4), DesignCode.ACI)
+        assertEquals(1.0, aisc.anchorBolts.strengthFactor, 1e-9)
+        assertTrue(aisc.anchorBolts.notes.isEmpty())
+
+        // The basis travels with the number: the two designs differ by exactly the recorded factor, on both capacities.
+        assertEquals(ecp.anchorBolts.strengthFactor, ecp.anchorBolts.tensionCapacity / aisc.anchorBolts.tensionCapacity, 1e-9)
+        assertEquals(ecp.anchorBolts.strengthFactor, ecp.anchorBolts.shearCapacity / aisc.anchorBolts.shearCapacity, 1e-9)
     }
 
     // ── The anchor bolt count is an input, never a design result ───────────────

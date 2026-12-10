@@ -1046,6 +1046,9 @@
     <string name="steel_fcu_mpa">Concrete fcu (MPa)</string>
     <string name="steel_fy_mpa">Steel fy (MPa)</string>
     <string name="steel_anchor_bolt_grade">Anchor Grade</string>
+    <string name="steel_anchor_fabrication">Anchor Fabrication</string>
+    <string name="steel_fab_round_bar">Fabricated from round steel bar</string>
+    <string name="steel_fab_not_round_bar">Not from round steel bar</string>
     <string name="steel_design_baseplate">Design Baseplate</string>
     <string name="steel_design_safe">BASEPLATE IS SAFE ✓</string>
     <string name="steel_design_unsafe_full">BASEPLATE IS UNSAFE ✗</string>

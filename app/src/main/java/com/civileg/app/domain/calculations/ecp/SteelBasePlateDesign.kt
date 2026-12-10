@@ -1,7 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
-import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.*
 
@@ -76,6 +75,24 @@ class SteelBasePlateDesign {
             fun getGradeName(): String = designation
         }
 
+        /**
+         * كيف صُنع برغي الارتكاز. ECP 205 LRFD 8.10.6 يخفض مقاومة الشد والقص بنسبة 15% لبراغي
+         * الارتكاز وأسياخ الربط الملولبة المصنعة من أسياخ صلب مستديرة فقط؛ والبند نفسه (والبنود
+         * 8.5.2 و 8.5.4) لا يفرض هذا التخفيض على غيره.
+         *
+         * الافتراضي هو السيخ المستدير، أي الأساس المخفض: كل برغي ارتكاز على master يُصمم اليوم
+         * مخفضًا، فالافتراضي على غيره كان سيرفع السعات على تصاميم محفوظة ويمكن أن يقلب حكمًا
+         * مطبوعًا من NOT SAFE إلى SAFE دون أن يغير أحد شيئًا. المهندس الذي يعرف أن برغيه من
+         * رتبة أخرى يختار القيمة الثانية ويحصل على سعة الكود كاملة.
+         */
+        enum class AnchorFabrication {
+            /** مصنع من أسياخ صلب مستديرة: يُطبق تخفيض 8.10.6 (عامل 0.85). */
+            ROUND_STEEL_BAR,
+
+            /** ليس من أسياخ صلب مستديرة: لا يُطبق تخفيض 8.10.6 (عامل 1.00). */
+            NOT_ROUND_STEEL_BAR
+        }
+
         // ===================== أقطار البراغي القياسية (Standard Bolt Diameters) =====================
         val STANDARD_BOLT_DIAMETERS = listOf(
             12.0, 16.0, 20.0, 22.0, 24.0, 27.0, 30.0, 33.0, 36.0, 42.0, 48.0
@@ -108,7 +125,14 @@ class SteelBasePlateDesign {
         val embedmentLength: Double,     // طول التثبيت (mm)
         val boltArea: Double,            // مساحة البرغي (mm²)
         val isSafe: Boolean,             // هل التصميم آمن؟
-        val leverArm: Double = 0.0       // C-73: ذراع العزم المفترض (mm) — تقدير 0.4×min(B,L)
+        val leverArm: Double = 0.0,      // C-73: ذراع العزم المفترض (mm) — تقدير 0.4×min(B,L)
+        // ECP 205 LRFD 8.10.6: العامل الذي ضُربت به سعة الشد والقص فعلاً (0.85 أو 1.0).
+        // يُحمل على النتيجة حتى يقول الشيت على أي أساس طُبعت السعة، ولا يُعاد اشتقاقه هناك.
+        val strengthFactor: Double = 1.0,
+        // التصنيع الذي دخل به التصميم، كما أُدخل
+        val fabrication: AnchorFabrication = AnchorFabrication.ROUND_STEEL_BAR,
+        // أساس السعة كما كتبه المحرك (ECP 205 LRFD 8.10.6). يُحمل حتى يصل إلى قارئ.
+        val notes: List<String> = emptyList()
     )
 
     /**
@@ -218,7 +242,8 @@ class SteelBasePlateDesign {
         val boltGrade: BoltGrade = BoltGrade.GRADE_4_6, // درجة البراغي
         val boltDiameter: Double,          // قطر البرغي (mm) — مُدخل مطلوب، لا قيمة افتراضية
         val holeDiameter: Double,          // قطر خرم البرغي (mm) — مُدخل مطلوب، لا قيمة افتراضية
-        val isHookedBolt: Boolean = true   // هل البرغي معقوف؟
+        val isHookedBolt: Boolean = true,  // هل البرغي معقوف؟
+        val anchorFabrication: AnchorFabrication = AnchorFabrication.ROUND_STEEL_BAR // 8.10.6: كيف صُنع البرغي
     )
 
     /**
@@ -241,7 +266,8 @@ class SteelBasePlateDesign {
         val boltGrade: BoltGrade = BoltGrade.GRADE_4_6, // درجة البراغي
         val boltDiameter: Double,          // قطر البرغي (mm) — مُدخل مطلوب، لا قيمة افتراضية
         val holeDiameter: Double,          // قطر خرم البرغي (mm) — مُدخل مطلوب، لا قيمة افتراضية
-        val isHookedBolt: Boolean = true   // هل البرغي معقوف؟
+        val isHookedBolt: Boolean = true,  // هل البرغي معقوف؟
+        val anchorFabrication: AnchorFabrication = AnchorFabrication.ROUND_STEEL_BAR // 8.10.6: كيف صُنع البرغي
     )
 
     /**
@@ -261,7 +287,8 @@ class SteelBasePlateDesign {
         val boltGrade: BoltGrade = BoltGrade.GRADE_4_6, // درجة البراغي
         val boltDiameter: Double,          // قطر البرغي (mm) — مُدخل مطلوب، لا قيمة افتراضية
         val holeDiameter: Double,          // قطر خرم البرغي (mm) — مُدخل مطلوب، لا قيمة افتراضية
-        val concreteCover: Double = 50.0   // غطاء الخرسانة (mm)
+        val concreteCover: Double = 50.0,  // غطاء الخرسانة (mm)
+        val anchorFabrication: AnchorFabrication = AnchorFabrication.ROUND_STEEL_BAR // 8.10.6: كيف صُنع البرغي
     )
 
     // ============================================================================
@@ -413,10 +440,10 @@ class SteelBasePlateDesign {
             return refusedConcentric(input, refusalHoleSmallerThanBolt(input.holeDiameter, input.boltDiameter))
         }
 
-        codeNotes.add(CodeReference.ECP.STEEL_BASE_PLATE)
-        codeNotes.add("التصميم حسب AISC 360-16 الفصل 14 و ECP 205")
+        codeNotes.add(basePlateReference(code))
+        codeNotes.add(basePlateBasis(code))
         codeNotes.add("طريقة التصميم: LRFD (Load and Resistance Factor Design)")
-        addBearingBasisNotes(codeNotes, code)
+        addBearingBasisNotes(codeNotes, code, input.anchorFabrication)
         codeNotes.add(String.format(
             "√(A2/A1) المستخدم = %.3f (A2/A1 = %.2f)",
             concentrationFactor(input.a2OverA1), input.a2OverA1.coerceIn(1.0, MAX_A2_OVER_A1)
@@ -431,11 +458,6 @@ class SteelBasePlateDesign {
             0.0
         }
 
-        codeNotes.add(String.format(
-            "الانحراف المركزي e = √(Mux² + Muy²)/Pu = %.1f mm",
-            e_mm
-        ))
-
         // ==================== 1.2 حساب المساحة المطلوبة للوح القاعدة ====================
         // A_req = Pu / (φ * f'c)  - المعادلة (2)
         // مع مراعاة معامل التركيز للخرسانة A2/A1
@@ -448,11 +470,6 @@ class SteelBasePlateDesign {
         // φPp = φ*0.85*f'c*A1*√(A2/A1) ≤ φ*1.7*f'c*A1
         val concentration = concentrationFactor(input.a2OverA1)
         val A_req = Pu_N / (phi_fc * concentration) // mm²
-
-        codeNotes.add(String.format(
-            "المساحة المطلوبة A_req = Pu/(φ·f'c·√(A2/A1)) = %.0f mm²",
-            A_req
-        ))
 
         // ==================== 1.3 حساب أبعاد اللوح (B و L) ====================
         // الحد الأدنى: B ≥ bf + 2c , L ≥ dc + 2c  - AISC 360-16 §14.1
@@ -479,11 +496,6 @@ class SteelBasePlateDesign {
         L = max(L, input.dc + 2 * c)
 
         A_provided = B * L
-
-        codeNotes.add(String.format(
-            "أبعاد اللوح: B = %.0f mm, L = %.0f mm, المساحة = %.0f mm²",
-            B, L, A_provided
-        ))
 
         // ==================== 1.4 حدّ الانحراف المركزي (Limit of the full-contact formula) ========
         // f = P/(BL)(1 + 6e/B) is the full-contact distribution and it holds while e <= B/6. Above
@@ -534,11 +546,6 @@ class SteelBasePlateDesign {
         val lambda_mn = sqrt(m.pow(2) + n.pow(2))
         val lambda = maxOf(lambda_m, lambda_n, lambda_mn)
 
-        codeNotes.add(String.format(
-            "أطوال الكابولي: m = %.1f mm, n = %.1f mm, λ = %.1f mm",
-            m, n, lambda
-        ))
-
         // حساب سماكة اللوح المطلوبة - AISC 360-16 Eq. 14.6 + DG1 Eq 3.3.7
         // tp = sqrt(2*Pu_n / (φ*Fy*B*L)) * lambda  حيث lambda = max(m,n,λn)
         // الصيغة الصحيحة: tp = sqrt(2*Pu * lambda² / (φ*Fy*B*L))
@@ -581,6 +588,7 @@ class SteelBasePlateDesign {
             holeDiameter = input.holeDiameter,
             numBolts = numBolts,
             isHookedBolt = input.isHookedBolt,
+            fabrication = input.anchorFabrication,
             code = code
         )
 
@@ -659,10 +667,10 @@ class SteelBasePlateDesign {
             return refusedEccentric(input, refusalHoleSmallerThanBolt(input.holeDiameter, input.boltDiameter))
         }
 
-        codeNotes.add(CodeReference.ECP.STEEL_BASE_PLATE)
-        codeNotes.add("التصميم حسب AISC 360-16 الفصل 14 و ECP 205 - قاعدة غير مركزية")
+        codeNotes.add(basePlateReference(code))
+        codeNotes.add(basePlateBasis(code) + " - قاعدة غير مركزية")
         codeNotes.add("طريقة التصميم: LRFD")
-        addBearingBasisNotes(codeNotes, code)
+        addBearingBasisNotes(codeNotes, code, input.anchorFabrication)
         codeNotes.add(String.format(
             "√(A2/A1) المستخدم = %.3f (A2/A1 = %.2f)",
             concentrationFactor(input.a2OverA1), input.a2OverA1.coerceIn(1.0, MAX_A2_OVER_A1)
@@ -679,8 +687,6 @@ class SteelBasePlateDesign {
         // eccentricity (8 above 200 mm, 6 above 100 mm, otherwise 4), which put a number on the
         // drawing that nobody chose and nothing designed.
         val e_total = if (input.Pu > 0.01) Mu_Nmm / Pu_N else 0.0
-        codeNotes.add(String.format("الانحراف المركزي الكلي e = %.1f mm", e_total))
-
         // ==================== 2.3 حساب الأبعاد الأولية ====================
         // أبعاد أكبر للتعامل مع العزوم
         val c = input.overhangC.coerceIn(MIN_OVERHANG_C, MAX_OVERHANG_C)
@@ -701,11 +707,6 @@ class SteelBasePlateDesign {
         // التأكد من الحد الأدنى
         B = max(B, input.bf + 2 * MIN_OVERHANG_C)
         L = max(L, input.dc + 2 * MIN_OVERHANG_C)
-
-        codeNotes.add(String.format(
-            "أبعاد اللوح المبدئية: B = %.0f mm, L = %.0f mm",
-            B, L
-        ))
 
         // ==================== 2.4 حساب ضغط التحمل مع العزوم ====================
         // تحديد اتجاه العزم الرئيسي (نستخدم المحور الأطول)
@@ -743,11 +744,6 @@ class SteelBasePlateDesign {
 
         val tensionSide = minBearingPressure < 0
 
-        codeNotes.add(String.format(
-            "ضغط التحمل: أقصى = %.2f MPa، أدنى = %.2f MPa%s",
-            maxBearingPressure, minBearingPressure,
-            if (tensionSide) " (يوجد شد - يحتاج براغي)" else " (ضغط كامل)"
-        ))
 
         // ==================== 2.5 حساب الطول الفعال للتحمل ====================
         // إذا كان يوجد شد (tension side)، نحسب الطول الفعال للضغط
@@ -773,10 +769,6 @@ class SteelBasePlateDesign {
             val scaleFactor = sqrt(maxBearingPressure / concreteCapacity)
             B = ceil(B * scaleFactor / 5.0) * 5.0
             L = ceil(L * scaleFactor / 5.0) * 5.0
-            codeNotes.add(String.format(
-                "تم زيادة الأبعاد إلى: B = %.0f mm, L = %.0f mm",
-                B, L
-            ))
         }
 
         // ==================== 2.7 حساب سماكة اللوح ====================
@@ -818,6 +810,7 @@ class SteelBasePlateDesign {
             holeDiameter = input.holeDiameter,
             numBolts = numBolts,
             isHookedBolt = true,
+            fabrication = input.anchorFabrication,
             code = code
         )
 
@@ -895,19 +888,14 @@ class SteelBasePlateDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        codeNotes.add("التصميم حسب ECP 205 و PCI Design Handbook - قاعدة جيب")
+        codeNotes.add(pocketBasis(code))
         codeNotes.add("يُستخدم في وصلات الأعمدة المسبقة الصب")
-        addAnchorBasisNotes(codeNotes, code)
+        addAnchorBasisNotes(codeNotes, code, input.anchorFabrication)
 
         // ==================== 3.1 حساب أبعاد اللوح ====================
         val c = DEFAULT_OVERHANG_C
         val B = input.bf + 2 * c
         val L = input.dc + 2 * c
-
-        codeNotes.add(String.format(
-            "أبعاد اللوح: B = %.0f mm, L = %.0f mm",
-            B, L
-        ))
 
         // ==================== 3.2 حساب سماكة اللوح ====================
         val Pu_N = input.Pu * 1000.0
@@ -943,14 +931,6 @@ class SteelBasePlateDesign {
             isSafe = pocketDepth >= 1.5 * input.boltDiameter
         )
 
-        codeNotes.add(String.format(
-            "أبعاد الجيب: عمق = %.0f mm, عرض = %.0f mm, طول = %.0f mm",
-            pocketDepth, pocketWidth, pocketLength
-        ))
-        codeNotes.add(String.format(
-            "عمق الجيب = 1.5×db + 50 = 1.5×%.0f + 50 = %.0f mm",
-            input.boltDiameter, pocketDepth
-        ))
 
         // ==================== 3.4 تصميم البراغي ====================
         val anchorBolts = designAnchorBolts(
@@ -967,6 +947,7 @@ class SteelBasePlateDesign {
             holeDiameter = input.holeDiameter,
             numBolts = numBolts,
             isHookedBolt = true,
+            fabrication = input.anchorFabrication,
             code = code
         )
 
@@ -1036,7 +1017,8 @@ class SteelBasePlateDesign {
         holeDiameter: Double,
         numBolts: Int,
         isHookedBolt: Boolean,
-        code: DesignCode
+        code: DesignCode,
+        fabrication: AnchorFabrication
     ): AnchorBoltResult {
         // ==================== 4.1 حساب مساحة البرغي ====================
         // Ab = π × db² / 4  (مساحة الاسمية)
@@ -1049,13 +1031,14 @@ class SteelBasePlateDesign {
         // consistent with AISC Design Guide 1 for anchor rods). Was φ × Fu × Ab —
         // overstated tension capacity by 33%.
         // ECP 205 LRFD 8.10.6: 15% decrease for anchor bolts and threaded tie rods of round bars.
-        val tensionCapacity = calculateBoltTensionCapacity(boltDiameter, boltGrade.fu, code)
+        val strengthFactor = anchorStrengthFactor(code, fabrication)
+        val tensionCapacity = boltTensionCapacity(boltDiameter, boltGrade.fu, strengthFactor)
 
         // ==================== 4.3 حساب سعة القص ====================
         // C-73: φRn = φ × Fnv × Ab, Fnv = 0.45×Fu (Table J3.2 Group A ratio 372/830,
         // threads not excluded), adopted basis. Was 0.4×Fu (unsourced).
         // ECP 205 LRFD 8.10.6: 15% decrease, same as tension.
-        val shearCapacity = calculateBoltShearCapacity(boltDiameter, boltGrade.fu, code)
+        val shearCapacity = boltShearCapacity(boltDiameter, boltGrade.fu, strengthFactor)
 
         // ==================== 4.4 حساب القوى المؤثرة على كل برغي ====================
         // الشد في البراغي ناتج عن العزوم
@@ -1127,7 +1110,10 @@ class SteelBasePlateDesign {
             embedmentLength = embedmentLength,
             boltArea = Ab,
             isSafe = isSafe,
-            leverArm = arm
+            leverArm = arm,
+            strengthFactor = strengthFactor,
+            fabrication = fabrication,
+            notes = anchorBasisNotes(code, fabrication)
         )
     }
 
@@ -1219,14 +1205,21 @@ class SteelBasePlateDesign {
      * @param fu إجهاد الشد الأقصى (MPa)
      * @return سعة الشد (kN)
      */
-    fun calculateBoltTensionCapacity(diameter: Double, fu: Double, code: DesignCode = DesignCode.ACI): Double {
+    fun calculateBoltTensionCapacity(
+        diameter: Double,
+        fu: Double,
+        code: DesignCode = DesignCode.ACI,
+        fabrication: AnchorFabrication = AnchorFabrication.ROUND_STEEL_BAR
+    ): Double = boltTensionCapacity(diameter, fu, anchorStrengthFactor(code, fabrication))
+
+    private fun boltTensionCapacity(diameter: Double, fu: Double, strengthFactor: Double): Double {
         // ── InputGuard (ADR-010) — ECP 205 ──
         InputGuard.positive("diameter", diameter)
         InputGuard.positive("fu", fu)
         val Ab = calculateBoltArea(diameter)
         // C-73: Fnt = 0.75×Fu (Table J3.2 ratio / AISC DG1 anchor rods, adopted basis)
         // ECP 205 LRFD 8.10.6: 15% decrease for anchor bolts / threaded tie rods of round bars
-        return PHI_TENSION_BOLT * 0.75 * fu * Ab / 1000.0 * anchorStrengthFactor(code) // kN
+        return PHI_TENSION_BOLT * 0.75 * fu * Ab / 1000.0 * strengthFactor // kN
     }
 
     /**
@@ -1239,14 +1232,21 @@ class SteelBasePlateDesign {
      * @param fu إجهاد الشد الأقصى (MPa)
      * @return سعة القص (kN)
      */
-    fun calculateBoltShearCapacity(diameter: Double, fu: Double, code: DesignCode = DesignCode.ACI): Double {
+    fun calculateBoltShearCapacity(
+        diameter: Double,
+        fu: Double,
+        code: DesignCode = DesignCode.ACI,
+        fabrication: AnchorFabrication = AnchorFabrication.ROUND_STEEL_BAR
+    ): Double = boltShearCapacity(diameter, fu, anchorStrengthFactor(code, fabrication))
+
+    private fun boltShearCapacity(diameter: Double, fu: Double, strengthFactor: Double): Double {
         // ── InputGuard (ADR-010) — ECP 205 ──
         InputGuard.positive("diameter", diameter)
         InputGuard.positive("fu", fu)
         val Ab = calculateBoltArea(diameter)
         // C-73: Fnv = 0.45×Fu (Table J3.2 Group A ratio, adopted basis)
         // ECP 205 LRFD 8.10.6: 15% decrease, same as tension
-        return PHI_TENSION_BOLT * 0.45 * fu * Ab / 1000.0 * anchorStrengthFactor(code) // kN
+        return PHI_TENSION_BOLT * 0.45 * fu * Ab / 1000.0 * strengthFactor // kN
     }
 
     // ============================================================================
@@ -1272,33 +1272,71 @@ class SteelBasePlateDesign {
     /**
      * ECP 205 LRFD 8.10.6: تخفيض 15% لبراغي الارتكاز وأسياخ الربط الملولبة من أسياخ مستديرة
      */
-    private fun anchorStrengthFactor(code: DesignCode): Double =
-        if (code == DesignCode.ECP) ECP_ROUND_BAR_STRENGTH_FACTOR else 1.0
+    private fun anchorStrengthFactor(code: DesignCode, fabrication: AnchorFabrication): Double =
+        if (code == DesignCode.ECP && fabrication == AnchorFabrication.ROUND_STEEL_BAR) {
+            ECP_ROUND_BAR_STRENGTH_FACTOR
+        } else 1.0
+
+    /**
+     * اسم الكود الذي اختاره المهندس وموضوعه. لا سنة إصدار ولا بند لم يُقرأ من نسخة مطبوعة:
+     * كان هنا ثابت ECP 205-2007 مع عبارة "clause not verified"، وكان يُطبع كما هو على تصميم
+     * ACI أو SBC، فيسمي كودًا لم يختره المهندس ويشكك في نفسه في نفس السطر.
+     */
+    private fun basePlateReference(code: DesignCode): String = when (code) {
+        DesignCode.ECP -> "ECP 205: Column Base Plates"
+        DesignCode.ACI -> "AISC 360: Chapter J (Column Base Plates)"
+        DesignCode.SBC -> "SBC 306: Chapter J (Column Base Plates)"
+    }
+
+    /** سطر طريقة التصميم، بالكود الذي اختاره المهندس. */
+    private fun basePlateBasis(code: DesignCode): String = when (code) {
+        DesignCode.ECP -> "التصميم حسب ECP 205"
+        DesignCode.ACI -> "التصميم حسب AISC 360"
+        DesignCode.SBC -> "التصميم حسب SBC 306"
+    }
+
+    /**
+     * أساس قاعدة الجيب، بالكود الذي اختاره المهندس. لا يُنسب إلى PCI Design Handbook ولا لغيره:
+     * لا يوجد ما يُثبت النسبة، وقاعدة عمق الجيب نفسها بلا مصدر في هذا الملف، وقد رُفع ذلك كبند منفصل.
+     */
+    private fun pocketBasis(code: DesignCode): String = basePlateBasis(code) + " - قاعدة جيب"
 
     /**
      * يسمي أساس التحمل على الخرسانة والبند الذي جاء منه على الكارت
      */
-    private fun addBearingBasisNotes(notes: MutableList<String>, code: DesignCode) {
+    private fun addBearingBasisNotes(notes: MutableList<String>, code: DesignCode, fabrication: AnchorFabrication) {
         when (code) {
             DesignCode.ECP -> notes.add(
                 "التحمل على الخرسانة: ECP 205 LRFD 8.11 — φ = 0.60، Pp = 0.85 f'c A1 √(A2/A1) ≤ 0.85 f'c (2A1)"
             )
-            DesignCode.ACI, DesignCode.SBC -> notes.add(
+            DesignCode.ACI -> notes.add(
                 "التحمل على الخرسانة: AISC 360 J8 — φ = 0.65، Pp = 0.85 f'c A1 √(A2/A1) ≤ 0.85 f'c (2A1)"
             )
+            // SBC 306 مبني على AISC 360، لكن رقم بند الفصل J فيه لم يُقرأ هنا، فلا يُطبع رقم بند
+            // حتى يُقرأ من نسخة مطبوعة. ضم SBC إلى فرع ACI هو ما جعل اللوح يطبع بند ECP على تصميم SBC.
+            DesignCode.SBC -> notes.add(
+                "التحمل على الخرسانة: SBC 306 — φ = 0.65، Pp = 0.85 f'c A1 √(A2/A1) ≤ 0.85 f'c (2A1)"
+            )
         }
-        addAnchorBasisNotes(notes, code)
+        addAnchorBasisNotes(notes, code, fabrication)
     }
 
     /**
      * يسمي أساس مقاومة براغي الارتكاز على الكارت
      */
-    private fun addAnchorBasisNotes(notes: MutableList<String>, code: DesignCode) {
-        if (code == DesignCode.ECP) {
-            notes.add(
+    private fun anchorBasisNotes(code: DesignCode, fabrication: AnchorFabrication): List<String> =
+        when {
+            code != DesignCode.ECP -> emptyList()
+            fabrication == AnchorFabrication.ROUND_STEEL_BAR -> listOf(
                 "براغي الارتكاز: ECP 205 LRFD 8.10.6 — مقاومة الشد والقص للأجزاء الملولبة من أسياخ مستديرة تُخفض 15% (عامل 0.85)"
             )
+            else -> listOf(
+                "براغي الارتكاز: ECP 205 LRFD 8.10.6 لا يُطبق — الأجزاء ليست مصنعة من أسياخ مستديرة، فلا تخفيض 15% (عامل 1.00)"
+            )
         }
+
+    private fun addAnchorBasisNotes(notes: MutableList<String>, code: DesignCode, fabrication: AnchorFabrication) {
+        notes.addAll(anchorBasisNotes(code, fabrication))
     }
 
     /**
