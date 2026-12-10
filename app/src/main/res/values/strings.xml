@@ -1178,6 +1178,7 @@
     <string name="frame_unit_kn_m">kN.m</string>
     <string name="frame_unit_kn">kN</string>
     <string name="frame_result_base_solve">base solve</string>
+    <string name="frame_result_tension_side">bending moment drawn on the tension side</string>
     <string name="frame_result_no_scale">no computed range for this view</string>
     <string name="frame_result_not_drawn">Not drawn: members %1$s have no %2$s points in this solve.</string>
     <string name="frame_result_span_format">%1$s x %2$s m</string>

@@ -1168,6 +1168,7 @@
     <string name="frame_moment_load_format">M=%.1f ك.ن.م</string>
     <string name="frame_scale_bar_format">%d م</string>
     <string name="frame_result_base_solve">الحل الأساسي</string>
+    <string name="frame_result_tension_side">عزم الانحناء مرسوم على جانب الشد</string>
     <string name="frame_result_no_scale">لا يوجد مدى محسوب لهذا العرض</string>
     <string name="frame_result_not_drawn">غير مرسومة: الأعضاء %1$s ليس لها نقاط %2$s في هذا الحل.</string>
     <string name="frame_result_span_format">%1$s × %2$s م</string>
