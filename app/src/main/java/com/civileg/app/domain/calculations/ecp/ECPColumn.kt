@@ -88,6 +88,13 @@ class ECPColumn : ColumnDesign {
         InputGuard.nonNegative("axialLoad", axialLoad)
 
         val Ag = width * depth
+        // ECP 203-2025 Eq 4-12-a forms Ac from the CONCRETE AREA of the section. A circular section's area is pi D^2 / 4,
+        // not D x D, so both uses of that equation in this method take their area from here: the capacity it gives, and
+        // the steel it demands. The 6-4-7 minimum and maximum keep Ag above, which is the basis the code gives them and
+        // a separate question from this one.
+        val axialAreaMm2 = if (circular) PI * width * width / 4.0 else Ag
+        // The depth that makes width x depth that area, for calculateAxialCapacity, which is written for a rectangle.
+        val axialDepthMm = if (circular) width * PI / 4.0 else depth
         // Pu: الحمل المحوري التصميمي (N) - نستخدمه مباشرة بدون قسمة
         val Pu = axialLoad * 1000.0  // N
         val Mu = sqrt(momentX.pow(2) + momentY.pow(2)) * 1e6 // N.mm
@@ -152,7 +159,7 @@ class ECPColumn : ColumnDesign {
         if (axialOnly) {
             val fyEff = minOf(fy, 420.0)
             val perMm2 = 0.67 * fyEff - 0.35 * fcu
-            val axialSteel = if (perMm2 > 0) max(0.0, (Pu - 0.35 * fcu * Ag) / perMm2) else Double.POSITIVE_INFINITY
+            val axialSteel = if (perMm2 > 0) max(0.0, (Pu - 0.35 * fcu * axialAreaMm2) / perMm2) else Double.POSITIVE_INFINITY
             if (axialSteel > requiredSteelArea + 1e-9) {
                 requiredSteelArea = if (axialSteel.isFinite()) axialSteel else maxSteel
                 axialSteelBinding = true
@@ -221,7 +228,7 @@ class ECPColumn : ColumnDesign {
         // Final check with the bars actually provided
         val (pmSafe, momentUtilization) = pmCheck(astProvided)
         // Axial limit: Eq 4-12-a is the upper bound of the axial load for any eccentricity
-        val capacity = calculateAxialCapacity(fcu, fy, width, depth, astProvided, loadCombination)
+        val capacity = calculateAxialCapacity(fcu, fy, width, axialDepthMm, astProvided, loadCombination)
         val axialUtilization = if (capacity > 0) axialLoad / capacity else 2.0
         InputGuard.finite("axialUtilization", axialUtilization)
         if (astProvided > maxSteel + 1e-9) warnEn(warn, "Provided steel ${"%.0f".format(astProvided)} mm2 exceeds the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% limit: increase the section")
