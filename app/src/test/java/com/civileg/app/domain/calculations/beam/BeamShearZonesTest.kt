@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The spacing along the span, pinned on the three cases it was worked by hand for.
+ * The spacing along the span, pinned on the five cases it was worked by hand for.
  *
  * Every number here was computed on paper first and then compared with what the code prints: the concrete-only
  * level from Eq [4-29], the two sections where the demand falls to it, the minimum spacing from Eq [4-40] capped by
@@ -96,6 +96,65 @@ class BeamShearZonesTest {
         assertEquals(result.boundariesMm[1], result.zones[2].startMm, 1e-9)
         assertEquals(5000.0, result.zones[2].endMm, 1e-9)
 
+        assertEquals(BeamShearZones.Situation.MINIMUM_MIDDLE, result.situation)
+    }
+
+    /**
+     * The 300 x 500 beam a generated sheet printed: fcu 30 MPa, fy 420 MPa, 6.0 m span, wu 42.25 kN/m, vu 126.8 kN at
+     * the face, 2D10 stirrups. Its minimum web reinforcement is 300 mm2/m, which 2D10 satisfies at 523.6 mm, and the
+     * clause's ceiling cuts that to 200 mm.
+     */
+    private fun sweepInput(adopted: Double) =
+        BeamShearZones.Input(
+            code = DesignCode.ECP, fcu = 30.0, fy = 420.0, bMm = 300.0, dMm = 441.2, spanM = 6.0,
+            wuKnPerM = 42.25, vuKn = 126.8, stirrupDiaMm = 10.0, legs = 2, adoptedSpacingMm = adopted
+        )
+
+    /**
+     * The demand crosses the concrete-only level twice, so the two sentences on the sheet described two regions, but
+     * the minimum web reinforcement and the designed spacing are the same 200 mm, so the schedule draws one. One
+     * spacing over the span, and the note must say that rather than either of the two things it used to say.
+     */
+    @Test
+    fun `one zone at the designed spacing when the design equals the minimum`() {
+        val result = BeamShearZones.alongSpan(sweepInput(adopted = 200.0))
+
+        // Eq [4-29]: 0.16 sqrt(30/1.5) x 300 x 441.2 = 94.71 kN, and the roots of 126.8 - 42.25x are 759.6 and
+        // 5242.8 mm, both inside the span.
+        assertEquals(94.709, result.concreteOnlyKn, 0.01)
+        assertEquals(2, result.boundariesMm.size)
+        assertEquals(759.6, result.boundariesMm[0], 1.0)
+        assertEquals(5242.8, result.boundariesMm[1], 1.0)
+
+        assertEquals(1, result.zones.size)
+        val zone = result.zones[0]
+        assertEquals(0.0, zone.startMm, 1e-9)
+        assertEquals(6000.0, zone.endMm, 1e-9)
+        assertEquals(200.0, zone.spacingMm, 1e-9)
+        // The ends carry the demand on their own, so the concrete alone does not carry this zone even though its
+        // spacing is the number the minimum also comes to.
+        assertFalse(zone.isMinimum)
+        assertEquals(BeamShearZones.Situation.DESIGNED_EQUALS_MINIMUM, result.situation)
+    }
+
+    /**
+     * The same beam with 150 mm adopted: the two spacings are now different numbers, so the schedule draws three
+     * zones, the middle one at the minimum web reinforcement and the two ends at the designed spacing.
+     */
+    @Test
+    fun `three zones when the designed spacing is below the minimum`() {
+        val result = BeamShearZones.alongSpan(sweepInput(adopted = 150.0))
+
+        assertEquals(3, result.zones.size)
+        assertEquals(150.0, result.zones[0].spacingMm, 1e-9)
+        assertFalse(result.zones[0].isMinimum)
+        assertEquals(200.0, result.zones[1].spacingMm, 1e-9)
+        assertTrue(result.zones[1].isMinimum)
+        assertEquals(150.0, result.zones[2].spacingMm, 1e-9)
+        assertFalse(result.zones[2].isMinimum)
+        assertEquals(result.boundariesMm[0], result.zones[1].startMm, 1e-9)
+        assertEquals(result.boundariesMm[1], result.zones[1].endMm, 1e-9)
+        assertEquals(6000.0, result.zones[2].endMm, 1e-9)
         assertEquals(BeamShearZones.Situation.MINIMUM_MIDDLE, result.situation)
     }
 }
