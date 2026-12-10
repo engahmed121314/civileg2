@@ -42,8 +42,8 @@ internal object SBCOneWaySlab {
 
         val (mPos, mNeg, vFace, denom, condText) = when (slab.endCondition) {
             EdgeCondition.SIMPLY_SUPPORTED -> Analysis(wu * l * l / 8.0, 0.0, wu * l / 2.0, 20.0, "simply supported: M+ = wu l^2/8")
-            EdgeCondition.FIXED -> Analysis(wu * l * l / 24.0, wu * l * l / 12.0, wu * l / 2.0, 28.0, "both ends fixed: M- = wu l^2/12, M+ = wu l^2/24 (Table 7.3.1.1 both ends continuous)")
-            else -> Analysis(wu * l * l / 14.0, wu * l * l / 10.0, 1.15 * wu * l / 2.0, 24.0, "continuous span, envelope of Table 6.5.2: M+ = wu ln^2/14, M- = wu ln^2/10, Vu = 1.15 wu ln/2 (one end continuous, l/24)")
+            EdgeCondition.FIXED -> Analysis(wu * l * l / 24.0, wu * l * l / 12.0, wu * l / 2.0, 28.0, "SBC 304 both ends fixed: M- = wu l^2/12, M+ = wu l^2/24 (Table 7.3.1.1 both ends continuous)")
+            else -> Analysis(wu * l * l / 14.0, wu * l * l / 10.0, 1.15 * wu * l / 2.0, 24.0, "SBC 304 continuous span, envelope of Table 6.5.2: M+ = wu ln^2/14, M- = wu ln^2/10, Vu = 1.15 wu ln/2 (one end continuous, l/24)")
         }
 
         val maxSpacing = min(SbcSolidSlab.maxSpacingOneWay(h), SbcSolidSlab.crackSpacingLimit(fy, cover))
@@ -60,8 +60,8 @@ internal object SBCOneWaySlab {
         val vu = max(vFace - wu * dShear / 1000.0, 0.0)
         val shearFail = vu > phiVc + 1e-9
         if (shearFail) warn(failures,
-            "القص: Vu ${f(vu)} kN/m على مسافة d من وجه الركيزة يتجاوز phi Vc ${f(phiVc)} kN/m (22.5.6.1، جدول 21.2.1): زِد السمك",
-            "Shear: Vu ${f(vu)} kN/m at d from the support face exceeds phi Vc ${f(phiVc)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
+            "SBC 304 القص: Vu ${f(vu)} kN/m على مسافة d من وجه الركيزة يتجاوز phi Vc ${f(phiVc)} kN/m (22.5.6.1، جدول 21.2.1): زِد السمك",
+            "SBC 304 Shear: Vu ${f(vu)} kN/m at d from the support face exceeds phi Vc ${f(phiVc)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
 
         val asSec = SbcSolidSlab.asMin(fy, h)
         val sec = SBCSlabCommon.distribution(asSec, min(4.0 * h, 300.0))
@@ -69,25 +69,25 @@ internal object SBCOneWaySlab {
         val hMin = SBCSlabCommon.hMin(spanMm, denom, fy)
         val serviceOk = h >= hMin
         if (!serviceOk) warn(warnings,
-            "الترخيم: h ${f(h, 0)} مم أقل من جدول 7.3.1.1 l/${f(denom, 0)} × (0.4 + fy/700) = ${f(hMin, 0)} مم، فحساب الترخيم 24.2 مطلوب وغير منفَّذ هنا",
-            "Deflection: h ${f(h, 0)} mm is below Table 7.3.1.1 l/${f(denom, 0)} x (0.4 + fy/700) = ${f(hMin, 0)} mm, so the 24.2 deflection calculation is required and is not implemented here")
+            "SBC 304 الترخيم: h ${f(h, 0)} مم أقل من جدول 7.3.1.1 l/${f(denom, 0)} × (0.4 + fy/700) = ${f(hMin, 0)} مم، فحساب الترخيم 24.2 مطلوب وغير منفَّذ هنا",
+            "SBC 304 Deflection: h ${f(h, 0)} mm is below Table 7.3.1.1 l/${f(denom, 0)} x (0.4 + fy/700) = ${f(hMin, 0)} mm, so the 24.2 deflection calculation is required and is not implemented here")
         warn(warnings,
-            "جدول 7.3.1.1 ينطبق فقط على بلاطة لا تحمل أو تتصل بحوائط أو إنشاءات يضرها الترخيم الكبير؛ الصفحة لا تسأل عن ذلك، فقبول الترخيم يبقى غير مؤكد",
-            "Table 7.3.1.1 applies only to a slab that does not support or attach to partitions or other construction likely to be damaged by large deflections; this page does not ask, so the deflection acceptance stays unconfirmed")
+            "SBC 304 جدول 7.3.1.1 ينطبق فقط على بلاطة لا تحمل أو تتصل بحوائط أو إنشاءات يضرها الترخيم الكبير؛ الصفحة لا تسأل عن ذلك، فقبول الترخيم يبقى غير مؤكد",
+            "SBC 304 Table 7.3.1.1 applies only to a slab that does not support or attach to partitions or other construction likely to be damaged by large deflections; this page does not ask, so the deflection acceptance stays unconfirmed")
         SBCSlabCommon.selfWeightWarning(dead, h)?.let { warnings.add(it) }
 
         val topLen = neg?.let { spanMm / 3.0 + SBCSlabCommon.developmentLength(fc, fy, it.bar, cover, it.spacing, true, h) } ?: 0.0
         val notes = buildList {
-            add("SBC 304-CR-2018 one-way slab strip, 1 m wide, all values from the entered inputs (no default geometry)")
+            add("SBC 304 one-way slab strip, 1 m wide, all values from the entered inputs (no default geometry)")
             add(ld.text)
             add("Analysis, $condText")
             add("Mu+ = ${f(mPos, 2)} kN.m/m" + (if (neg != null) ", Mu- = ${f(mNeg, 2)} kN.m/m" else "") + ", Vu at the face = ${f(vFace, 1)} kN/m, at d = ${f(vu, 1)} kN/m")
-            add("Positive strip: Ø${f(pos.bar, 0)}@${f(pos.spacing, 0)} mm, d = ${f(pos.d, 1)} mm, phi = ${f(pos.phi, 3)}, net tensile strain ${f(pos.epsT, 4)}; As,min ${f(SbcSolidSlab.asMin(fy, h), 0)} mm2/m (Table 7.6.1.1)")
+            add("SBC 304 Positive strip: Ø${f(pos.bar, 0)}@${f(pos.spacing, 0)} mm, d = ${f(pos.d, 1)} mm, phi = ${f(pos.phi, 3)}, net tensile strain ${f(pos.epsT, 4)}; As,min ${f(SbcSolidSlab.asMin(fy, h), 0)} mm2/m (Table 7.6.1.1)")
             if (neg != null) add("Support strip (top): Ø${f(neg.bar, 0)}@${f(neg.spacing, 0)} mm, As,req ${f(neg.asReq, 0)} mm2/m, extends l/3 into the span plus ld, an app rule that exceeds SBC 304 7.7.3.8.4 (one-third of the support bars embedded beyond the point of inflection at least the greatest of d, 12db and ln/16), bar length ${f(topLen, 0)} mm")
-            add("Bar spacing at most min(3h, 450) (7.7.2.3) and the Table 24.3.2 crack-control limit with fs = 2/3 fy: ${f(maxSpacing, 0)} mm")
-            add("Secondary steel As,min ${f(asSec, 0)} mm2/m, Ø${f(sec.first, 0)}@${f(sec.second, 0)} mm, spacing at most min(4h, 300) (24.4.3.2, 24.4.3.3)")
+            add("SBC 304 Bar spacing at most min(3h, 450) (7.7.2.3) and the Table 24.3.2 crack-control limit with fs = 2/3 fy: ${f(maxSpacing, 0)} mm")
+            add("SBC 304 Secondary steel As,min ${f(asSec, 0)} mm2/m, Ø${f(sec.first, 0)}@${f(sec.second, 0)} mm, spacing at most min(4h, 300) (24.4.3.2, 24.4.3.3)")
             add("Cover ${f(cover, 0)} mm. f'c = ${f(fc, 1)} MPa is the cylinder strength as entered; hot-climate multipliers are not applied (no SBC clause located)")
-            add("Deflection: Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm (l/${f(denom, 0)} x (0.4 + fy/700)), provided ${f(h, 0)} mm")
+            add("SBC 304 Deflection: Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm (l/${f(denom, 0)} x (0.4 + fy/700)), provided ${f(h, 0)} mm")
         }
 
         val flexure = SBCSlabCommon.flexureResult(pos, phiVc, vu, hMin, serviceOk, false, failures, warnings, notes, sec, asSec)
@@ -95,7 +95,7 @@ internal object SBCOneWaySlab {
             slabType = slab,
             flexureResult = flexure,
             shearCheck = SBCSlabCommon.shearResult(vu, phiVc, dShear, shearFail),
-            deflectionCheck = SBCSlabCommon.deflectionResult(serviceOk, h, hMin, "h ${f(h, 0)} mm vs ${f(hMin, 0)} mm (Table 7.3.1.1 l/${f(denom, 0)} x (0.4 + fy/700))"),
+            deflectionCheck = SBCSlabCommon.deflectionResult(serviceOk, h, hMin, "SBC 304 h ${f(h, 0)} mm vs ${f(hMin, 0)} mm (Table 7.3.1.1 l/${f(denom, 0)} x (0.4 + fy/700))"),
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(
                 topBars = if (neg != null) SBCSlabCommon.bars(neg.bar, neg.spacing, BarDirection.SHORT, topLen, widthMm) else BarLayout(0.0, 0.0, BarDirection.SHORT, 0.0, 0),

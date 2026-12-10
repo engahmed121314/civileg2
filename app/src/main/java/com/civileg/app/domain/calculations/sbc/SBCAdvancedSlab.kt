@@ -131,23 +131,23 @@ class SBCAdvancedSlab {
 
         /** The row as the sheet prints it: table, condition, member, bars, millimetres. */
         val noteEn: String
-            get() = "Concrete cover ${coverMm.toInt()} mm — SBC 304-CR-18 Table 20.6.1.3.1: " +
+            get() = "Concrete cover ${coverMm.toInt()} mm — SBC 304 Table 20.6.1.3.1: " +
                 "$conditionEn; $memberEn; $reinforcementEn"
 
         val noteAr: String
-            get() = "الغطاء الخرساني ${coverMm.toInt()} مم — SBC 304-CR-18 جدول 20.6.1.3.1: " +
+            get() = "الغطاء الخرساني ${coverMm.toInt()} مم — SBC 304 جدول 20.6.1.3.1: " +
                 "$conditionAr؛ $memberAr؛ $reinforcementEn"
     }
 
     /** The refusal a caller gets for naming no row, or for asking the engine to invent a corrosive cover. */
     private fun noCoverRow(): Nothing = throw IllegalArgumentException(
-        "SBC 304-CR-18 Table 20.6.1.3.1 gives the cover by exposure condition and bar size, " +
+        "SBC 304 Table 20.6.1.3.1 gives the cover by exposure condition and bar size, " +
             "so this design needs the printed row: pass the row that matches the member. The engine has no default. " +
-            "For a corrosive environment 20.6.1.4.1 gives no number - it says the cover shall be " +
+            "SBC 304 For a corrosive environment 20.6.1.4.1 gives no number - it says the cover shall be " +
             "increased as deemed necessary and defers to the exposure categories in 19.3 - so that cover is an " +
             "engineering judgement to be entered, not a row this engine can pick. / " +
-            "حدد صف التعرض من جدول 20.6.1.3.1: الغطاء يعتمد على حالة التعرض وقطر السيخ، ولا يختار المحرك صفاً بدلاً منك. " +
-            "البيئة التآكلية (20.6.1.4.1) بلا رقم في الجدول وتترك الزيادة للتقدير الهندسي وفق البند 19.3."
+            "SBC 304 حدد صف التعرض من جدول 20.6.1.3.1: الغطاء يعتمد على حالة التعرض وقطر السيخ، ولا يختار المحرك صفاً بدلاً منك. " +
+            "SBC 304 البيئة التآكلية (20.6.1.4.1) بلا رقم في الجدول وتترك الزيادة للتقدير الهندسي وفق البند 19.3."
     )
 
     /**
@@ -908,27 +908,27 @@ class SBCAdvancedSlab {
 
         val warnings = designResult.warnings.toMutableList()
         val codeNotes = designResult.codeNotes.toMutableList()
-        codeNotes.add("SBC 304-CR-2018 Chapter 18: seismic provisions applied (18.12 diaphragm, 18.14 member outside the SFRS)")
+        codeNotes.add("SBC 304 Chapter 18: seismic provisions applied (18.12 diaphragm, 18.14 member outside the SFRS)")
         codeNotes.add(String.format("Seismic Zone: %s", seismicZone))
 
         // SBC 304-CR-2018 Chapter 18 gates on the seismic design category, not on a zone factor. The
         // A-D label is the user's input and is recorded as such; no factor is derived from it or printed,
         // because a factor on a sheet that scales nothing reads as load-bearing to whoever checks it.
         if (seismicZone.uppercase() !in setOf("A", "B", "C", "D")) {
-            warnings.add(String.format("Unknown seismic zone '%s' — SBC 304-CR-2018 Chapter 18 does not define one, so no zone-dependent value is applied", seismicZone))
+            warnings.add(String.format("Unknown seismic zone '%s' — SBC 304 Chapter 18 does not define one, so no zone-dependent value is applied", seismicZone))
         }
 
         // SBC 304-CR-2018 18.12.7.1: the diaphragm minimum reinforcement ratio follows 24.4, on the
         // GROSS area (Table 24.4.3.2). The beam As,min term of 9.6.1.2 is not a slab-diaphragm rule and
         // is not applied here.
         val seismicMinRatio = diaphragmMinRatio(fy)
-        codeNotes.add("SBC 304-CR-2018 18.12.7.1 with 24.4 (Table 24.4.3.2): diaphragm min rho = %.4f on the gross area (zone '%s' recorded, no factor applied)"
+        codeNotes.add("SBC 304 18.12.7.1 with 24.4 (Table 24.4.3.2): diaphragm min rho = %.4f on the gross area (zone '%s' recorded, no factor applied)"
             .format(seismicMinRatio, seismicZone))
 
         val b = 1000.0
         val asSeismicMin = seismicMinRatio * b * slabThickness
         val diaphragmSpacing = diaphragmMaxSpacing(slabThickness)
-        codeNotes.add("SBC 304-CR-2018 18.12.7.1(b) with 24.4.3.3: spacing limit = min(450, 4h, 300) = %.0f mm for h = %.0f mm (18.12.7.1(b) alone would allow 450 mm)"
+        codeNotes.add("SBC 304 18.12.7.1(b) with 24.4.3.3: spacing limit = min(450, 4h, 300) = %.0f mm for h = %.0f mm (18.12.7.1(b) alone would allow 450 mm)"
             .format(diaphragmSpacing, slabThickness))
 
         if (designResult.providedReinforcement < asSeismicMin) {
@@ -942,7 +942,7 @@ class SBCAdvancedSlab {
                 diaphragmSpacing, designResult.barSpacing).coerceAtLeast(100.0)
             val newAs = 1000.0 * newBarArea / newSpacing
 
-            warnings.add("SBC 304-CR-2018 18.12.7.1 / 24.4: reinforcement increased to the diaphragm minimum: %.0f → %.0f mm²/m"
+            warnings.add("SBC 304 18.12.7.1 / 24.4: reinforcement increased to the diaphragm minimum: %.0f → %.0f mm²/m"
                 .format(designResult.providedReinforcement, newAs))
             codeNotes.add("Seismic upgrade: Φ%.0f mm @ %.0f mm"
                 .format(newBar.second, newSpacing))
@@ -959,7 +959,7 @@ class SBCAdvancedSlab {
         // SBC 304-CR-2018 18.12.7.1(b) with 24.4.3.3: 450 mm each way, and the lesser of 4h and 300 mm
         // for the shrinkage and temperature bars, which the same bars are.
         if (designResult.barSpacing > diaphragmSpacing) {
-            warnings.add("SBC 304-CR-2018 18.12.7.1(b) with 24.4.3.3: spacing reduced from %.0f to %.0f mm (limit min(450, 4h, 300) for h = %.0f mm)"
+            warnings.add("SBC 304 18.12.7.1(b) with 24.4.3.3: spacing reduced from %.0f to %.0f mm (limit min(450, 4h, 300) for h = %.0f mm)"
                 .format(designResult.barSpacing, diaphragmSpacing, slabThickness))
             return designResult.copy(
                 barSpacing = diaphragmSpacing,
@@ -974,7 +974,7 @@ class SBCAdvancedSlab {
         // span/4 - has no SBC 304-CR-2018 clause behind it. 18.12.8.1 sends diaphragm flexure to Chapter 12
         // and development is Chapter 25; no seismic clause sets a span/4 extension for a slab. It is
         // removed rather than left citing a number the code does not contain.
-        codeNotes.add("SBC 304-CR-2018 18.12.8.1: diaphragm flexure is designed per Chapter 12; bar development is Chapter 25. No seismic clause sets a span/4 bottom-bar extension, so none is applied.")
+        codeNotes.add("SBC 304 18.12.8.1: diaphragm flexure is designed per Chapter 12; bar development is Chapter 25. No seismic clause sets a span/4 bottom-bar extension, so none is applied.")
 
         return designResult.copy(warnings = warnings, codeNotes = codeNotes)
     }
@@ -999,13 +999,13 @@ class SBCAdvancedSlab {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        codeNotes.add("SBC 304-CR-2018 18.12.7.1 with 24.4 (Table 24.4.3.2): diaphragm minimum on the gross area")
+        codeNotes.add("SBC 304 18.12.7.1 with 24.4 (Table 24.4.3.2): diaphragm minimum on the gross area")
 
         // SBC 304-CR-2018 Chapter 18 gates on the seismic design category, not on a zone factor. The
         // A-D label is the user's input and is recorded as such; no factor is derived from it or printed,
         // because a factor on a sheet that scales nothing reads as load-bearing to whoever checks it.
         if (seismicZone.uppercase() !in setOf("A", "B", "C", "D")) {
-            warnings.add(String.format("Unknown seismic zone '%s' — SBC 304-CR-2018 Chapter 18 does not define one, so no zone-dependent value is applied", seismicZone))
+            warnings.add(String.format("Unknown seismic zone '%s' — SBC 304 Chapter 18 does not define one, so no zone-dependent value is applied", seismicZone))
         }
 
         val b = 1000.0
@@ -1020,11 +1020,11 @@ class SBCAdvancedSlab {
 
         codeNotes.add("Zone %s recorded: As_min = %.0f mm²/m on the gross area"
             .format(seismicZone, asRequired))
-        codeNotes.add("SBC 304-CR-2018 18.12.7.1(b) with 24.4.3.3: spacing limit = min(450, 4h, 300) = %.0f mm for h = %.0f mm (18.12.7.1(b) alone would allow 450 mm)"
+        codeNotes.add("SBC 304 18.12.7.1(b) with 24.4.3.3: spacing limit = min(450, 4h, 300) = %.0f mm for h = %.0f mm (18.12.7.1(b) alone would allow 450 mm)"
             .format(diaphragmSpacing, slabThickness))
         // SBC 304-CR-2018 18.12.6.1: a slab serving as a diaphragm to transmit earthquake forces is
         // at least 50 mm thick.
-        codeNotes.add("SBC 304-CR-2018 18.12.6.1: minimum thickness of a slab serving as a diaphragm = 50 mm")
+        codeNotes.add("SBC 304 18.12.6.1: minimum thickness of a slab serving as a diaphragm = 50 mm")
 
         return SlabDesignResult(
             requiredReinforcement = asRequired,
