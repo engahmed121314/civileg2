@@ -171,6 +171,9 @@ private class AdvancedFormState {
     var colBottom by mutableStateOf(EndCondition.FIXED)
     var colSlab by mutableStateOf(ConnectedSlabType.SOLID)
     var colPosition by mutableStateOf(ColumnPosition.INTERIOR)
+    // Table 6-7 classifies and Table 6-8 caps on a braced and on an unbraced column, so the building state is an input.
+    // Blank is not a default: a design does not run until the engineer picks one (see calculateColumn).
+    var colBraced by mutableStateOf<Boolean?>(null)
     var colEdgeOffset by mutableStateOf("")
     var colHasCap by mutableStateOf(true)
     var colWidth by mutableStateOf("300")
@@ -341,7 +344,7 @@ private fun AdvancedFormState.beamSignature() = inputSignature(
 )
 
 private fun AdvancedFormState.columnSignature() = inputSignature(
-    colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colPosition, colEdgeOffset,
+    colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colPosition, colEdgeOffset, colBraced,
     colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength
 )
 
@@ -532,10 +535,16 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 if (form.colPosition == ColumnPosition.INTERIOR) null
                 else form.colEdgeOffset.num("distance from the column face to the free edge")
             )
+            // Table 6-7 and Table 6-8 give a braced and an unbraced column, and the two differ on both the short-column
+            // limit and the ceiling, so the ECP engine takes the building state as an argument and will not assume one.
+            // A blank choice is an input error in the same way a blank dimension is.
+            val braced = form.colBraced ?: throw IllegalArgumentException(
+                "Building state: choose braced or unbraced before designing. / حالة المبنى: اختر مقيد أو غير مقيد قبل التصميم."
+            )
             when (form.colCode) {
                 DesignCode.ECP -> ECPAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
-                    form.colSlab, form.colHasCap, null, form.colCombo, placement
+                    form.colSlab, form.colHasCap, null, form.colCombo, placement, braced
                 )
                 DesignCode.SBC -> SBCAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
@@ -1045,6 +1054,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         }
     }
     item {
+        AppText(
+            AdvancedLocale.loc("\u2066Building state: braced or unbraced / \u2067حالة المبنى: مقيد أو غير مقيد\u2069\u2069"),
+            style = MaterialTheme.typography.bodySmall
+        )
+        BracingChips(selected = form.colBraced, onSelected = { form.colBraced = it })
+        Spacer(Modifier.height(4.dp))
         AppText(AdvancedLocale.loc("\u2066Top end / \u2067طرف أعلى\u2069\u2069"), style = MaterialTheme.typography.bodySmall)
         CodeChips(
             options = EndCondition.entries.toList(),
@@ -2021,6 +2036,31 @@ private fun SectionTitle(english: String, arabic: String) {
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
+/**
+ * Braced / unbraced, the building state of Table 6-7 and Table 6-8. Unlike [CodeChips] the selection can be blank, and
+ * blank is the state the screen opens in: neither chip is selected, and the design refuses to run until one is picked,
+ * because choosing a building state for the engineer would be a clause selection the app made on their behalf.
+ */
+@Composable
+private fun BracingChips(selected: Boolean?, onSelected: (Boolean) -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        listOf(
+            true to AdvancedLocale.loc("\u2066Braced / \u2067مقيد\u2069\u2069"),
+            false to AdvancedLocale.loc("\u2066Unbraced / \u2067غير مقيد\u2069\u2069")
+        ).forEach { (value, label) ->
+            FilterChip(
+                selected = selected == value,
+                onClick = { onSelected(value) },
+                label = { AppText(label) }
+            )
+        }
+    }
+}
+
 private fun <T> CodeChips(
     options: List<T>,
     selected: T,

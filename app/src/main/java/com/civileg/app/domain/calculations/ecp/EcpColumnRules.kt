@@ -78,6 +78,9 @@ object EcpColumnRules {
     /** Table 6-8, upper limit for slender columns, circular lambda_D: 25 braced, 18 unbraced. */
     fun maxLambdaD(braced: Boolean): Double = if (braced) 25.0 else 18.0
 
+    /** Table 6-8, upper limit for slender columns, general section on lambda_i: 100 braced, 70 unbraced. */
+    fun maxLambdaI(braced: Boolean): Double = if (braced) 100.0 else 70.0
+
     /**
      * ECP 203-2025 6-4-5-ب (printed page 6-43): a column under axial load and primary moments whose e/t does not
      * exceed 0.05 may go past the slenderness of Tables 6-7 and 6-8 up to the lambda of Table 6-9, provided
@@ -124,14 +127,20 @@ object EcpColumnRules {
     /**
      * Table 6-7 (short-column limit) and Table 6-8 (upper limit for a slender column) for ONE section, selected in one
      * place: a rectangular section is compared on lambda_t = He/t with t the smaller side, a circular one on lambda_D =
-     * He/D (6-4-4). No caller picks a limit by hand, so a wrong shape or bracing selection is one line
-     * here instead of a number copied into a screen or an engine. The numbers are the four functions above, unchanged.
+     * He/D, and any other section on lambda_i = He/i (6-4-4). No caller picks a limit by hand, so a wrong shape or
+     * bracing selection is one line here instead of a number copied into a screen or an engine. The numbers are the
+     * functions above, unchanged. Both tables print a general-section column, so the general branch carries a ceiling
+     * as well as a threshold: without it a general-section column was classified against 50 or 35 and never checked
+     * against the 100 or 70 of Table 6-8.
      */
     data class SlendernessLimits(val shortLimit: Double, val maxLimit: Double)
 
-    fun slendernessLimits(braced: Boolean, circular: Boolean = false): SlendernessLimits =
-        if (circular) SlendernessLimits(shortLimitLambdaD(braced), maxLambdaD(braced))
-        else SlendernessLimits(shortLimitLambdaT(braced), maxLambdaT(braced))
+    fun slendernessLimits(braced: Boolean, circular: Boolean = false, generalSection: Boolean = false): SlendernessLimits =
+        when {
+            generalSection -> SlendernessLimits(shortLimitLambdaI(braced), maxLambdaI(braced))
+            circular -> SlendernessLimits(shortLimitLambdaD(braced), maxLambdaD(braced))
+            else -> SlendernessLimits(shortLimitLambdaT(braced), maxLambdaT(braced))
+        }
 
     /** Table 6-7: short-column limit on lambda_i (general sections only): 50 braced, 35 unbraced. */
     fun shortLimitLambdaI(braced: Boolean): Double = if (braced) 50.0 else 35.0
