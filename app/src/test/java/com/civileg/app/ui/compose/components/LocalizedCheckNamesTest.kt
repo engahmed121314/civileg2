@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.components
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -64,6 +65,13 @@ class LocalizedCheckNamesTest {
     fun aNameTheMapDoesNotKnowIsShownUnchanged() {
         assertNull(checkNameTokens("A check no engine emits"))
         assertNull(checkNameTokens("A check no engine emits - Footing 1"))
+    }
+
+    @Test
+    fun theSoilBearingLabelIsNotTheBearingLabel() {
+        // The map sent both engine names to the string whose value is "Bearing", so an English sheet read
+        // "Bearing - Footing 1" for a check the engine calls "Soil Bearing".
+        assertNotEquals(checkNameTokens("Bearing"), checkNameTokens("Soil Bearing"))
     }
 
     @Test

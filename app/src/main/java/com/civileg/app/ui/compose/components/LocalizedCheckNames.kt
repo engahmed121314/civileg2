@@ -18,7 +18,7 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "OT FS" to R.string.check_ot_fs,
     "Sliding FS" to R.string.check_sliding_fs,
     "Bearing" to R.string.check_bearing,
-    "Soil Bearing" to R.string.check_bearing,
+    "Soil Bearing" to R.string.check_soil_bearing,
     "Stem Flexure" to R.string.check_stem_flexure,
     "Shear" to R.string.check_shear,
     "One-Way Shear" to R.string.check_one_way_shear,
