@@ -222,7 +222,7 @@ class StripFootingEngineTest {
         assertEquals(420.0, sbc.longitudinal.mTopKnM, 1e-6)
     }
 
-    // ECP 203-2025 6-7-1-5: strip thickness not under 300 mm and not under the smaller column dimension.
+    // ECP 203-2025 6-7-1 item 5: strip thickness not under 300 mm and not under the smaller column dimension.
     // Columns 400 x 400: the floor is max(engine minimum, 300, 400) >= 400 mm, so h = 350 must fail.
     @Test fun ecpMinimumThicknessIs300AndTheSmallerColumnDimension() {
         val thin = StripFootingEngine.design(ecpCol.copy(thicknessMm = 350.0))

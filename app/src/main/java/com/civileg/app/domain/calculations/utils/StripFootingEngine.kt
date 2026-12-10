@@ -304,14 +304,14 @@ object StripFootingEngine {
         when (input.code) {
             DesignCode.ECP -> {
                 notes += "Moments are taken at the face of the column or reinforced-concrete wall (ECP 203-2025 6-7-2-2, Fig 6-31-a); one-way shear is taken at d/2 from the face (6-7-2-3-2, Fig 6-33-a)."
-                notes += "Minimum thickness (ECP 203-2025 6-7-1-5): not less than 300 mm and not less than the smaller column dimension."
+                notes += "Minimum thickness (ECP 203-2025 6-7-1 item 5): not less than 300 mm and not less than the smaller column dimension."
             }
             DesignCode.SBC -> notes += "SBC 304-CR-2018: a one-way shallow foundation (13.3.2.1); moments at the column or wall face (9.4.2.1); one-way shear at d from the face (9.4.3.2); one-way shear capacity Vc = 0.17 lambda sqrt(f'c) bw d (22.5.5.1); reinforcement distributed uniformly across the whole width (13.3.2.2)."
             else -> notes += "ACI 318, its provisions read from the SBC 304-CR-2018 text: moments at the column or wall face (9.4.2.1); one-way shear at d from the face (9.4.3.2); one-way shear capacity Vc = 0.17 lambda sqrt(f'c) bw d (22.5.5.1)."
         }
         val rigidity = rigidityCheck(input)
         if (rigidity.note.isNotBlank()) notes += rigidity.note
-        // ECP 203-2025 6-7-1-5: strip thickness not under 300 mm and not under the smaller column dimension.
+        // ECP 203-2025 6-7-1 item 5: strip thickness not under 300 mm and not under the smaller column dimension.
         val minT = if (input.code == DesignCode.ECP)
             maxOf(engine.getMinFootingThickness(), 300.0, input.columns.minOfOrNull { minOf(it.widthMm, it.depthMm) } ?: 0.0)
         else engine.getMinFootingThickness()
