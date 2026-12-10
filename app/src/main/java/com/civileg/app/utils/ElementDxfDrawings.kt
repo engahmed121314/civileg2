@@ -875,10 +875,20 @@ object ElementDxfDrawings {
             val reqM = Detailing.minRatio(fyMpa) * 1000.0 * thicknessMm
             val provMain = Math.PI * mainDiaMm * mainDiaMm / 4.0 * 1000.0 / mainSpacingMm
             val provSec = Math.PI * secDiaMm * secDiaMm / 4.0 * 1000.0 / secSpacingMm
-            slabNotes += "Minimum steel (SBC 304-CR-2018 Table 7.6.1.1 for one-way, Table 8.6.1.1 for two-way, same ratios): required ${fmt(reqM)} mm2/m; main provided ${fmt(provMain)}: " + (if (provMain >= reqM) "OK" else "BELOW MINIMUM") + "; secondary provided ${fmt(provSec)}: " + if (provSec >= reqM) "OK" else "BELOW MINIMUM"
+            val tableBasis = if (code == com.civileg.app.domain.entities.DesignCode.ACI) ", the tables this ACI result is evaluated from" else ""
+            slabNotes += "Minimum steel (SBC 304 Table 7.6.1.1 for one-way, Table 8.6.1.1 for two-way$tableBasis): required ${fmt(reqM)} mm2/m; main provided ${fmt(provMain)}: " + (if (provMain >= reqM) "OK" else "BELOW MINIMUM") + "; secondary provided ${fmt(provSec)}: " + if (provSec >= reqM) "OK" else "BELOW MINIMUM"
         }
-        if (hasTop) slabNotes += "Top mesh marks 3 and 4 (${fmt(topDiaMm)} mm at ${fmt(topSpacingMm)} mm each way, slab thicker than 160 mm, ECP 203-2025 6-2-1-2-3 item 9) are shown in the section and the schedule, not in the plan"
-        slabNotes += "Bar termination: all bars run full length to the supports, which exceeds the one third / one fourth of the positive bars that must enter the support (7.7.3.8.1-2); no cut-offs are drawn, so the extension rule of 7.7.3.3 (greater of d and 12 db) does not arise"
+        if (hasTop) slabNotes += "Top mesh marks 3 and 4 (${fmt(topDiaMm)} mm at ${fmt(topSpacingMm)} mm each way, slab thicker than 160 mm, ECP 203 6-2-1-2-3 item 9) are shown in the section and the schedule, not in the plan"
+        // A bare clause number names no code, so a reader cannot check it and cannot even question it. Each code
+        // prints its own numbering; a code with no such rule prints nothing rather than another code's clause.
+        val termination = when (code) {
+            com.civileg.app.domain.entities.DesignCode.SBC ->
+                "(SBC 304 7.7.3.8.1-2); no cut-offs are drawn, so the extension rule of SBC 304 7.7.3.3 (greater of d and 12 db) does not arise"
+            com.civileg.app.domain.entities.DesignCode.ACI ->
+                "(SBC 304 7.7.3.8.1-2, the clause this ACI result is evaluated from); no cut-offs are drawn, so the extension rule of SBC 304 7.7.3.3 (greater of d and 12 db) does not arise"
+            else -> null
+        }
+        if (termination != null) slabNotes += "Bar termination: all bars run full length to the supports, which exceeds the one third / one fourth of the positive bars that must enter the support $termination"
         ex.notes(title, panelLeft + panelW, H, "${fmt(lxMm)} x ${fmt(lyMm)} x ${fmt(thicknessMm)}", "", reviewNotes + slabNotes)
     }
 
