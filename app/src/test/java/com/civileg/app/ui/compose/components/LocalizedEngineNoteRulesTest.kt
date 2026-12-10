@@ -38,4 +38,36 @@ class LocalizedEngineNoteRulesTest {
             offenders.isEmpty(),
         )
     }
+
+    @Test
+    fun `every ties reference reaches its own Arabic string`() {
+        assertRuleMatches(R.string.note_col_ties_ref, CodeReference.ECP.COLUMN_TIES)
+        assertRuleMatches(R.string.note_col_ties_ref_sbc, CodeReference.SBC.COLUMN_TIES)
+        assertRuleMatches(R.string.note_col_ties_ref_aci, CodeReference.ACI.COLUMN_TIES)
+    }
+
+    @Test
+    fun `no ties rule claims another code's note`() {
+        // localizedEngineNote takes the first rule whose pattern is found, so a loose pattern would translate
+        // one code's note with another code's string. Every rule is checked against the two notes it is not for.
+        val rules = listOf(
+            R.string.note_col_ties_ref to CodeReference.ECP.COLUMN_TIES,
+            R.string.note_col_ties_ref_sbc to CodeReference.SBC.COLUMN_TIES,
+            R.string.note_col_ties_ref_aci to CodeReference.ACI.COLUMN_TIES,
+        )
+        val notes = listOf(
+            "ECP" to CodeReference.ECP.COLUMN_TIES,
+            "SBC" to CodeReference.SBC.COLUMN_TIES,
+            "ACI" to CodeReference.ACI.COLUMN_TIES,
+        )
+        rules.forEach { (resId, own) ->
+            val rule = noteRules.first { it.resId == resId }
+            notes.filter { it.second != own }.forEach { (label, note) ->
+                assertTrue(
+                    "the rule for $resId matches the $label note \"$note\"",
+                    rule.regex.find(note) == null,
+                )
+            }
+        }
+    }
 }

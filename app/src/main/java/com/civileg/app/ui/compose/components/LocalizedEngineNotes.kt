@@ -30,6 +30,8 @@ internal val noteRules: List<NoteRule> = listOf(
     NoteRule(Regex("""^ECP 203 Sec\. 6-4-7 \(a\): .*$"""), R.string.note_col_rho_min_ref),
     NoteRule(Regex("""^ECP 203 Sec\. 6-4-7 \(b\): .*$"""), R.string.note_col_rho_max_ref),
     NoteRule(Regex("""^ECP 203 Sec\. 6-4-7 \(g, h\): .*$"""), R.string.note_col_ties_ref),
+    NoteRule(Regex("""^SBC 304: Section 25\.7\.2\.1 and 25\.7\.2\.2 \(tie spacing and size\)$"""), R.string.note_col_ties_ref_sbc),
+    NoteRule(Regex("""^ACI 318: Section 25\.7\.2\.1 and 25\.7\.2\.2 \(tie spacing and size\)$"""), R.string.note_col_ties_ref_aci),
 )
 
 /**
