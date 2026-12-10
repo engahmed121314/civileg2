@@ -133,7 +133,22 @@ class ECPAdvancedBeam {
         }
         
         // التحقق من عرض الشروخ (Crack Width)
-        val crackWidth = checkCrackWidth(flexureResult, fcu, maxMoment)
+        // The lever arm and the bar spacing come from the section this function just designed: the depth the
+        // flexure design used, and the bars it asked for laid across the width, in the form the T and L paths
+        // already use for their first row. Without them the check fell back to 50 x the bar diameter - 800 mm for
+        // D16 and 1000 mm for D20 whatever the section - and to a 75 mm spacing no section chose, so the width it
+        // printed was low, which is the direction that hides a failure.
+        val crackBarLayout = BeamRowFit.layout(
+            BeamBarLayout.Code.ECP, width, flexureResult.barDiameter.toInt(),
+            flexureResult.numberOfBars, COVER
+        )
+        val crackBarSpacingMm =
+            if (crackBarLayout.ok && crackBarLayout.rows[0] > 1) (width - 2.0 * COVER) / (crackBarLayout.rows[0] - 1) else 0.0
+        val crackWidth = checkCrackWidth(
+            flexureResult, fcu, maxMoment,
+            effectiveDepth = depth - COVER - BeamRowFit.shiftMm(crackBarLayout),
+            barSpacingMm = crackBarSpacingMm
+        )
         
         // التحقق من طول التماسك (Development Length)
         val devLength = checkDevelopmentLength(flexureResult, fcu, fy)
@@ -1469,7 +1484,13 @@ class ECPAdvancedBeam {
         )
     }
     
-    private fun checkCrackWidth(result: ReinforcementResult, fcu: Double, moment: Double, effectiveDepth: Double = 0.0): CrackWidthCheckResult {
+    private fun checkCrackWidth(
+        result: ReinforcementResult,
+        fcu: Double,
+        moment: Double,
+        effectiveDepth: Double = 0.0,
+        barSpacingMm: Double = result.spacing
+    ): CrackWidthCheckResult {
         // عرض الشروخ حسب ECP 203 البند 4-4 (مشابه لـ BS 8110 / EC2)
         // wk = 3.3 × εm × acr
         val d_eff = if (effectiveDepth > 0) effectiveDepth else (result.barDiameter * 50)
@@ -1506,7 +1527,11 @@ class ECPAdvancedBeam {
         val Es = 200000.0
         val epsilon_m = fs / Es
 
-        val acr = 40.0 + if (result.spacing > 0) result.spacing / 2.0 else 75.0
+        // acr is cover to the bar surface plus half the clear spacing, so the spacing has to be the section's.
+        // The 75 mm fallback stays for a caller that supplies neither, and it is no longer what the rectangular
+        // beam path uses.
+        val spacing = if (barSpacingMm > 0) barSpacingMm else result.spacing
+        val acr = 40.0 + if (spacing > 0) spacing / 2.0 else 75.0
         val crackWidth = 3.3 * epsilon_m * acr
 
         val allowable = 0.30
