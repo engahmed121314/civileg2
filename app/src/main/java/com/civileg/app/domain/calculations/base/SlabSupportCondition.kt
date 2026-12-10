@@ -48,6 +48,9 @@ private const val CALCULATION_REQUIRED = "detailed deflection calculation requir
 /** A rejection that sends the reader to the calculated deflection, with the reason in front of it. */
 private fun calculationRequired(reason: String): String = "$reason — $CALCULATION_REQUIRED"
 
+/** The Arabic twin of [calculationRequired]: the reason, then that a deflection calculation is required. */
+private fun calculationRequiredAr(reason: String): String = "$reason — حساب الترخيم مطلوب"
+
 /**
  * Code-grounded deemed-to-satisfy deflection limits for one-way ribbed (hordi) slabs.
  *
@@ -68,6 +71,15 @@ private fun calculationRequired(reason: String): String = "$reason — $CALCULAT
  * explicit ordinary-loading/no-sensitive-elements declaration.
  */
 object HordiDeemedToSatisfy {
+
+    /** The support condition in the words the slab screen prints (slab_sup_*), for the Arabic summary. */
+    fun labelAr(cond: SlabSupportCondition): String = when (cond) {
+        SlabSupportCondition.UNSPECIFIED -> "غير محدد"
+        SlabSupportCondition.SIMPLY_SUPPORTED -> "بسيط الارتكاز"
+        SlabSupportCondition.ONE_END_CONTINUOUS -> "مستمرة من ناحية واحدة"
+        SlabSupportCondition.BOTH_ENDS_CONTINUOUS -> "مستمرة من ناحيتين"
+        SlabSupportCondition.CANTILEVER -> "كابولي"
+    }
 
     fun label(cond: SlabSupportCondition): String = when (cond) {
         SlabSupportCondition.UNSPECIFIED -> "unspecified"
@@ -107,12 +119,14 @@ object HordiDeemedToSatisfy {
         val spanCapMm = if (cond == SlabSupportCondition.CANTILEVER) 2000.0 else 6000.0
         if (spanMm > spanCapMm) {
             return DeemedToSatisfy(false, true,
-                calculationRequired("span ${(spanMm / 1000).toInt()} m exceeds Table 4-10 applicability (${(spanCapMm / 1000).toInt()} m)"))
+                calculationRequired("span ${(spanMm / 1000).toInt()} m exceeds Table 4-10 applicability (${(spanCapMm / 1000).toInt()} m)"),
+                summaryAr = calculationRequiredAr("البحر ${(spanMm / 1000).toInt()} م يتجاوز حدود تطبيق جدول 4-10 (${(spanCapMm / 1000).toInt()} م)"))
         }
         if (fy > 500.0) {
             // ECP 203-2025 note (b): above fy 500 the table does not apply, deflection must be computed.
             return DeemedToSatisfy(false, true,
-                calculationRequired("fy ${fy.toInt()} N/mm² exceeds 500: Table 4-10 does not apply (ECP 203-2025, note ب)"))
+                calculationRequired("fy ${fy.toInt()} N/mm² exceeds 500: Table 4-10 does not apply (ECP 203-2025, note ب)"),
+                summaryAr = calculationRequiredAr("fy ${fy.toInt()} N/mm² يتجاوز 500: جدول 4-10 لا ينطبق (ECP 203-2025، البند ب)"))
         }
         val base = when (cond) {
             SlabSupportCondition.SIMPLY_SUPPORTED -> 20.0
@@ -129,8 +143,14 @@ object HordiDeemedToSatisfy {
         val limit = baseLimit * delta
         val ratio = spanMm / totalThicknessMm
         val deltaNote = if (tSection) "; T-section: base limit ${String.format("%.2f", baseLimit)} x delta ${String.format("%.3f", delta)} (Fig 4-32, b/B = ${String.format("%.3f", webWidthMm / flangeWidthMm)}, per Table 4-10 note هـ) = adjusted limit ${String.format("%.2f", limit)}" else ""
+        // The Arabic twin from the same numbers. Terms: البلاطة الهوردي (AdvancedLocale "تباعد الأعصاب",
+        // SBCHordiSlabDesign), مدخل المستخدم (st_beam_stir_dia) for who supplied the condition, خرسانة عادية
+        // الوزن (promoted here from the comments at SBCAdvancedColumn.kt:1329 and ACISlab.kt:231), الحد الأقصى
+        // (wo_shear_stress), and T-section kept Latin because no Arabic term for it exists in the app.
+        val deltaNoteAr = if (tSection) "; T-section: الحد الأساسي ${String.format("%.2f", baseLimit)} x delta ${String.format("%.3f", delta)} (Fig 4-32، b/B = ${String.format("%.3f", webWidthMm / flangeWidthMm)}، وفق البند هـ من جدول 4-10) = الحد المعدّل ${String.format("%.2f", limit)}" else ""
         return DeemedToSatisfy(true, ratio <= limit,
-            "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.2f", limit)} (declared normalweight concrete; ECP 203-2025 Table 4-10 ribbed slabs, ${label(cond)}, values divided by Eq. 4-81 factor ${String.format("%.3f", factor)}$deltaNote)")
+            "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.2f", limit)} (declared normalweight concrete; ECP 203-2025 Table 4-10 ribbed slabs, ${label(cond)}, values divided by Eq. 4-81 factor ${String.format("%.3f", factor)}$deltaNote)",
+            summaryAr = "Ln/t = ${String.format("%.1f", ratio)} مقابل الحد الأقصى ${String.format("%.2f", limit)} (خرسانة عادية الوزن مدخل المستخدم؛ ECP 203-2025 جدول 4-10، البلاطة الهوردي، ${labelAr(cond)}، القيم مقسومة على معامل معادلة 4-81 = ${String.format("%.3f", factor)}$deltaNoteAr)")
     }
 
     /** ACI 318M-14 §9.3.1.1 + Table 9.3.1.1 (minimum depth of nonprestressed
