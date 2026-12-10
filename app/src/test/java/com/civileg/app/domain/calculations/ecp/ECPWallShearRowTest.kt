@@ -21,32 +21,34 @@ class ECPWallShearRowTest {
 
     @Test
     fun minimumSteelCasePasses() {
-        // Pu = 5000 kN is above 0.05 fcu Ac = 0.05 x 30 x 1.2e6 = 1800 kN, so the concrete term is neglected
-        // (6-8-3-5 c) and mu_req carries the whole shear stress.
-        // qu = 1.25 x 800e3 / (300 x 3200) = 1.041667. mu_req = 1.041667/217.3913 = 0.0047917 > 0.0025 min.
-        // required 1437.5 mm2/m -> 718.75 per curtain -> 14 mm @ 200 (769.7).
-        // mu_st = 2 x 153.938e3/200 / 300000 = 0.0051313; qumax = 0.0051313 x 217.3913 = 1.11551
+        // Pu = 5000 kN is above 0.05 fcu Ac = 0.05 x 30 x 1.2e6 = 1800 kN, so 6-8-3-5 item (ج) does not neglect
+        // the concrete term and qc = 0.9 x 0.133 x 4.472136 = 0.535300 stands.
+        // qu = 1.25 x 800e3 / (300 x 3200) = 1.041667. mu_req = (1.041667 - 0.535300)/217.3913 = 0.0023293,
+        // under the 0.0025 minimum, so the layout is the minimum 10 mm @ 200: mu_st = 785.398/300000 = 0.0026180.
+        // qumax = 0.535300 + 0.569128 = 1.10444
         val r = engine.designWall(base)
         assertEquals(1.041667, row(r).value, 1e-5)
-        assertEquals(1.11551, row(r).limit, 2e-3)
+        assertEquals(1.10444, row(r).limit, 2e-3)
         assertTrue(row(r).isSafe)
         assertTrue(r.unassessed.none { it.startsWith("Wall shear") })
-        assertEquals(14, r.horizontalReinforcement.diameter)
+        assertEquals(10, r.horizontalReinforcement.diameter)
         assertEquals(200, r.horizontalReinforcement.spacing)
+        // The page says which side of the threshold it is on, with both values.
+        assertTrue(r.codeNotes.any { it.startsWith("Pu = 5000 kN is at or above 0.05 fcu Ac = 1800 kN") })
     }
 
     @Test
     fun steelIsSizedForShear() {
-        // Q = 1500: qu = 1.25 x 1500e3 / 960000 = 1.953125; no concrete term, so mu_req = 1.953125/217.3913
-        // = 0.0089844 -> 2695.3 mm2/m, 1347.7 per curtain. 16 mm at 200 gives only 1005.3, so the spacing
-        // tightens: floor(201.062e3/1347.7/5) x 5 = 145 mm, which gives 1386.6 per curtain.
-        // mu_st = 2 x 201.062e3/145 / 300000 = 0.0092442; qumax = 0.0092442 x 217.3913 = 2.00953 >= qu
+        // Q = 1500: qu = 1.25 x 1500e3 / 960000 = 1.953125; the concrete term stands at 0.535300 (Pu is above the
+        // threshold), so mu_req = (1.953125 - 0.535300)/217.3913 = 0.0065213 -> 1956.4 mm2/m, 978.2 per curtain.
+        // 16 mm at 200 gives 1005.3, which covers it: mu_st = 2 x 201.062e3/200 / 300000 = 0.0067021.
+        // qumax = 0.535300 + 1.456947 = 1.99229 >= qu
         val r = engine.designWall(base.copy(shearForce = 1500.0))
         assertEquals(1.953125, row(r).value, 1e-5)
-        assertEquals(2.00953, row(r).limit, 3e-3)
+        assertEquals(1.99229, row(r).limit, 3e-3)
         assertTrue(row(r).isSafe)
         assertEquals(16, r.horizontalReinforcement.diameter)
-        assertEquals(145, r.horizontalReinforcement.spacing)
+        assertEquals(200, r.horizontalReinforcement.spacing)
     }
 
     @Test
@@ -60,16 +62,17 @@ class ECPWallShearRowTest {
     }
 
     @Test
-    fun lowAxialLoadCreditsTheConcreteTerm() {
-        // Pu = 1000 kN is below 0.05 fcu Ac = 1800 kN, so the concrete term stands: qc = 0.9 x 0.133 x
-        // 4.472136 = 0.535300. mu_req = (1.041667 - 0.535300)/217.3913 = 0.0023293, under the 0.0025
-        // minimum, so the layout is the minimum 10 mm @ 200: mu_st = 785.398/300000 = 0.0026180.
-        // qumax = 0.535300 + 0.569128 = 1.10443
+    fun lowAxialLoadNeglectsTheConcreteTerm() {
+        // Pu = 1000 kN is below 0.05 fcu Ac = 1800 kN, so 6-8-3-5 item (ج) neglects the concrete term and the
+        // design shear is carried by the reinforcement alone: mu_req = 1.041667/217.3913 = 0.0047917 > 0.0025.
+        // required 1437.5 mm2/m -> 718.75 per curtain -> 14 mm @ 200 (769.7).
+        // mu_st = 2 x 153.938e3/200 / 300000 = 0.0051313; qumax = 0.0051313 x 217.3913 = 1.11549
         val r = engine.designWall(base.copy(axialLoad = 1000.0))
-        assertEquals(1.10443, row(r).limit, 2e-3)
-        assertEquals(10, r.horizontalReinforcement.diameter)
+        assertEquals(1.11549, row(r).limit, 2e-3)
+        assertEquals(14, r.horizontalReinforcement.diameter)
         assertEquals(200, r.horizontalReinforcement.spacing)
         assertTrue(row(r).isSafe)
+        assertTrue(r.codeNotes.any { it.startsWith("Pu = 1000 kN is below 0.05 fcu Ac = 1800 kN") })
     }
 
     @Test
