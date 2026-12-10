@@ -2836,7 +2836,10 @@ class CalculatorEngine @Inject constructor(
                     stepNumber = 3, title = if (sbcAci) "Deflection exemption (Table 7.3.1.1)" else "Minimum Thickness",
                     formula = if (sbcAci) "h ≥ l/20·(0.4 + fy/700) exempts the deflection calculation (7.3.1.1, 7.3.1.1.1)" else "ts ≥ hmin (code deflection limit)",
                     formulaWithValues = "ts = ${"%.0f".format(ts)} mm vs hmin = ${"%.0f".format(declaredMinT)} mm",
-                    result = if (sbcAci) (if (defl.exempt) "exempt" else "not exempt: the calculated deflection limits of 7.3.2 apply") else if (thicknessSafe) "OK" else "Thickness insufficient", unit = "mm",
+                    // The step prints the state the note reached; it does not decide the word itself. A step
+                    // that writes its own "exempt"/"not exempt" is a page stating a state the value does not
+                    // carry, which is the defect this family exists to remove, one level down the trail.
+                    result = if (sbcAci) (defl.note.stateWord + if (defl.note.state == com.civileg.app.domain.calculations.base.NoteState.EXEMPT) "" else ": the calculated deflection limits of 7.3.2 apply") else if (thicknessSafe) "OK" else "Thickness insufficient", unit = "mm",
                     codeReference = ref, isPass = thicknessSafe,
                     status = if (sbcAci && !defl.exempt) StepStatus.WARNING else if (thicknessSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
                 ),

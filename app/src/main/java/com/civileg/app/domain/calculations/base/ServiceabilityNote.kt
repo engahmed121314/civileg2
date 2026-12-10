@@ -45,6 +45,16 @@ data class ServiceabilityNote(
         NoteState.NOT_CALCULATED -> false
     }
 
+    /**
+     * The one word a page prints for this state. It lives on the value so a step, a row and a note cannot
+     * describe the same state with three different words, and so a page never decides the word itself.
+     */
+    val stateWord: String get() = when (state) {
+        NoteState.EXEMPT -> "exempt"
+        NoteState.CALCULATED -> "calculated"
+        NoteState.NOT_CALCULATED -> "check required"
+    }
+
     /** The clause a reader can check. Empty when no number is established for this code. */
     val clause: String get() = clauses.joinToString(", ")
 
