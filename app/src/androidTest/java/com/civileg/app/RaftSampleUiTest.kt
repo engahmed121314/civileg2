@@ -88,7 +88,7 @@ class RaftSampleUiTest {
             // the prompt above; the export is asserted in 3b, from a design the page completed.
         }
         k.step("3b-ecp-export") {
-            // The export case runs on a page a user would export from: Esoil and K, so 6-7-5-2 can decide the method,
+            // The export case runs on a page a user would export from: Esoil and K, so 6-7-3-2 can decide the method,
             // and the stock length the bars are cut from. "withheld" is the page's own word for a design it has not
             // issued, so both withhold notes have to be gone before the export button has anything behind it.
             k.setField("Soil modulus Esoil (MPa, optional)", "5")
