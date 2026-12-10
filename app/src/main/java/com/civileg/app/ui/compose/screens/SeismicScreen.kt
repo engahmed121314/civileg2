@@ -1211,11 +1211,12 @@ fun SeismicScreen(
                         // model as it computes, which is the wire that was missing when the control could only
                         // ever write nothing.
                         AppButton(
-                            label = "DXF",
+                            label = stringResource(R.string.export_dxf),
                             onClick = { viewModel.exportToDxf(context) },
                             modifier = Modifier.weight(1f),
                             style = AppButtonStyle.Outline,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            contentDescription = stringResource(R.string.drawing_export_dxf_desc)
                         )
 
                         AppButton(
