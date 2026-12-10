@@ -1538,7 +1538,9 @@ object ElementDxfDrawings {
             ex.hLine(coverMm, yb, widthMm - coverMm, "REBAR")
             ex.hLine(coverMm, yt, widthMm - coverMm, "REBAR")
             barMark(ex, coverMm + th * 1.2, yb + th * 1.1, markOf[xb.tag + "B"].toString(), th)
-            barMark(ex, coverMm + th * 1.2, yt - th * 0.2, markOf[xb.tag + "T"].toString(), th)
+            // The top mark hangs below the top bar line, as the bottom mark stands above the bottom one: on the line
+            // the mark box straddles it, and a bar line through a numeral is not a readable callout.
+            barMark(ex, coverMm + th * 1.2, yt - th * 1.1, markOf[xb.tag + "T"].toString(), th)
             yBands.forEach { cb ->
                 val gap = if (cb.bottom.count > 1) (cb.widthMm - 2 * coverMm) / (cb.bottom.count - 1) else 0.0
                 var i = 0
@@ -1562,7 +1564,7 @@ object ElementDxfDrawings {
             ex.hLine(coverMm, bb, lengthMm - coverMm, "REBAR")
             ex.hLine(coverMm, tt, lengthMm - coverMm, "REBAR")
             barMark(ex, coverMm + th * 1.2, bb + th * 1.1, markOf[yb.tag + "B"].toString(), th)
-            barMark(ex, coverMm + th * 1.2, tt - th * 0.2, markOf[yb.tag + "T"].toString(), th)
+            barMark(ex, coverMm + th * 1.2, tt - th * 1.1, markOf[yb.tag + "T"].toString(), th)
             xBands.forEach { cb ->
                 val gap = if (cb.bottom.count > 1) (cb.widthMm - 2 * coverMm) / (cb.bottom.count - 1) else 0.0
                 var i = 0
@@ -1581,7 +1583,9 @@ object ElementDxfDrawings {
         yBands.forEach { b -> if (b.startMm > 0.0) ex.vLine(b.startMm, 0.0, lengthMm, "AXES") }
         columns.forEachIndexed { i, c ->
             ex.rect(c.first - c.third.first / 2.0, c.second - c.third.second / 2.0, c.third.first, c.third.second, "COLUMNS")
-            ex.addText(c.first + c.third.first / 2.0 + th * 0.3, c.second - th * 0.4, "C${i + 1}", th * 0.9, "TEXT")
+            // Column marks go above the plan outline: the plan is a mesh of bars at their true spacing, so a mark
+            // drawn beside its column inside the plan sits on a bottom bar line.
+            ex.addText(c.first + c.third.first / 2.0 + th * 0.3, lengthMm + th * 1.0, "C${i + 1}", th * 0.9, "TEXT")
         }
         xBands.forEach { b ->
             val gap = if (b.bottom.count > 1) (b.widthMm - 2 * coverMm) / (b.bottom.count - 1) else 0.0
