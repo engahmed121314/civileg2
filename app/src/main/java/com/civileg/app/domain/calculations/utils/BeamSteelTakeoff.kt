@@ -114,12 +114,13 @@ object BeamSteelTakeoff {
         if (!midResolved.isFinite() || midResolved <= 0.0) throw TakeoffInputException(Reason.STIRRUP_SPACING)
 
         val barLen = spanMm - 2.0 * coverMm
-        // ECP only: bars longer than the 12 m stock are split with 1.3 x lb laps (ECP 203-2025 4-2-5-4-1 clause ج),
-        // the same rule the sheet's shapes use. Top bars take eta = 1.3 when the beam is deeper than 300 mm.
-        val ecpLaps = code == "ECP" && fyMpa > 0.0 && fcuMpa > 0.0
+        // Every code goes through the same entry as the sheet's shapes: ECP and SBC split to the 12 m stock with
+        // their own lap rules and their own bar-size limits, ACI states the bar instead of inventing a splice.
+        // ECP's rule is 1.3 x lb (ECP 203-2025 4-2-5-4-1 clause ج), the same rule the sheet's shapes use.
+        // Top bars take eta = 1.3 when the beam is deeper than 300 mm (SBC 304-CR-2018 25.4.2.4 top-bar factor).
         val topEta = depthMm > 300.0
-        val split1 = if (ecpLaps) Detailing.stockSplit(barLen, bottomDiaMm, fyMpa, fcuMpa, 0.0, false) else null
-        val split2 = if (ecpLaps && topCount > 0 && topDiaMm > 0.0) Detailing.stockSplit(barLen, topDiaMm, fyMpa, fcuMpa, 0.0, topEta) else null
+        val split1 = Detailing.stockWire(code, "1", barLen, bottomDiaMm, fyMpa, fcuMpa, 0.0, false).first
+        val split2 = if (topCount > 0 && topDiaMm > 0.0) Detailing.stockWire(code, "2", barLen, topDiaMm, fyMpa, fcuMpa, 0.0, topEta).first else null
 
         val sSup = supportSpacingMm
         val sMid = midResolved
