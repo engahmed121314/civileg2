@@ -248,7 +248,7 @@ class ACIJoistSlab : HordiSlabDesign {
                 DesignCode.ACI, false, serv.summary + "; the beam table applied to a joist is not a code acceptance and its ratio is not met, so the calculated deflection limits of ACI 318M-14 9.3.2 have to be satisfied", servSite,
                 extraClauses = listOf("ACI 318M-14 9.3.2"))
             else -> com.civileg.app.domain.calculations.base.DeflectionNote.exempt(
-                DesignCode.ACI, false, serv.summary, servSite, extraClauses = listOf("ACI 318M-14 9.3.1.1"))
+                DesignCode.ACI, false, serv.summary, serv.summaryAr, servSite, extraClauses = listOf("ACI 318M-14 9.3.1.1"))
         }
         if (!serv.evaluated) {
             servWarnings.add("Deflection check needs the support condition and loading: " + servNote.text)

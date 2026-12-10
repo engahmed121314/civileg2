@@ -66,7 +66,7 @@ data class ServiceabilityNote(
      * A calculated value reads as a result; the other two read as a status.
      */
     /** The Arabic twin of [line], rendered from the same state. */
-    fun lineAr(labelAr: String = "الترخيم"): String = when (state) {
+    fun lineAr(labelAr: String = "الترخيم"): String = if (textAr.isBlank()) line() else when (state) {
         NoteState.EXEMPT -> "$labelAr: الفحص معفى. ${textAr.trim()}"
         NoteState.CALCULATED -> "$labelAr: ${textAr.trim()}"
         NoteState.NOT_CALCULATED -> "$labelAr: الفحص مطلوب. ${textAr.trim()}"

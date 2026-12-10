@@ -29,7 +29,9 @@ enum class DeflectionLoadingApplicability {
 /** Result of a deemed-to-satisfy span/depth deflection check.
  * assessed=false means no check was performed (table inapplicable or inputs
  * undeclared); safe is meaningless unless assessed is true. */
-data class DeemedToSatisfy(val assessed: Boolean, val safe: Boolean, val summary: String, val computed: Boolean = assessed) {
+data class DeemedToSatisfy(val assessed: Boolean, val safe: Boolean, val summary: String, val computed: Boolean = assessed,
+    /** The same summary in Arabic, when the producer builds one. Empty until it does. */
+    val summaryAr: String = "") {
     /** A ratio was actually evaluated (code-grounded or approximate). Approximate results keep their honest pass/fail but are never "assessed". */
     val evaluated: Boolean get() = assessed || computed
 }

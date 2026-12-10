@@ -256,7 +256,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
                 DesignCode.ECP, false, "enter the support condition and the loading applicability to run the deemed-to-satisfy check: ${serv.summary}", servSite)
             !serv.safe -> com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(
                 DesignCode.ECP, false, "${serv.summary}; the Table 4-10 ratio is not met, so a detailed deflection calculation is required and this page does not perform it", servSite)
-            else -> com.civileg.app.domain.calculations.base.DeflectionNote.exempt(DesignCode.ECP, false, serv.summary, servSite)
+            else -> com.civileg.app.domain.calculations.base.DeflectionNote.exempt(DesignCode.ECP, false, serv.summary, serv.summaryAr, servSite)
         }
         if (!serv.assessed) {
             // Unknown exemption conditions can never be SAFE: INCOMPLETE until declared/computed.
