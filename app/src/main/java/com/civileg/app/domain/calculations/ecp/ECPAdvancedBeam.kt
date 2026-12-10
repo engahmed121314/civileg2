@@ -17,6 +17,18 @@ class ECPAdvancedBeam {
         private const val GAMMA_C = 1.5
         private const val GAMMA_S = 1.15
         private const val COVER = 50.0  // mm - غطاء خرساني + كانة
+
+        /**
+         * The basis sentence the sheet carries, written once because four design paths print it.
+         *
+         * Crack width and deflection are read on the loads the section carries in service; the design moments and the
+         * reinforcement are the factored ones. Without the sentence a reader cannot tell which moment a width came
+         * from, and this engine used to feed the factored moment to both checks.
+         */
+        private const val SERVICEABILITY_BASIS =
+            "Serviceability: crack width and deflection are checked on the service load (dead + live, unfactored); " +
+                "the design moments and the reinforcement are the factored ones."
+
         private const val MIN_SLAB_ON_SHEAR = 80.0  // mm - ECP 203-2025 clause 6-3-1-8
         private const val E_S = 200000.0  // MPa - معامل مرونة الحديد
     }
@@ -106,6 +118,13 @@ class ECPAdvancedBeam {
         // حساب القوى القصوى بناءً على نوع الكمرة
         val maxMoment = beamType.getMaxMoment(totalLoad)
         val maxShear = beamType.getMaxShear(totalLoad)
+
+        // The serviceability checks below are not designed against the factored load: crack width and deflection are
+        // read on the loads the section carries in service. The factored load designs the section; these two check it,
+        // and this engine used to hand them the factored load, so a beam that is fine in service could fail here and a
+        // crack width was printed on a load the section never sees.
+        val serviceLoad = deadLoad + liveLoad
+        val serviceMoment = beamType.getMaxMoment(serviceLoad)
         
         // تصميم الانحناء (Flexure Design)
         val flexureResult = baseBeam.calculateFlexureReinforcement(
@@ -125,7 +144,7 @@ class ECPAdvancedBeam {
             is BeamType.Continuous -> beamType.spans.maxOrNull() ?: 1.0
             else -> 5.0
         }
-        val deflectionCheck = checkDeflection(span, depth, fcu, totalLoad, width, flexureResult)
+        val deflectionCheck = checkDeflection(span, depth, fcu, serviceLoad, width, flexureResult)
         
         // تحليل المخزون (Inventory Analysis)
         val inventoryAnalysis = inventory?.let { inv ->
@@ -133,7 +152,7 @@ class ECPAdvancedBeam {
         }
         
         // التحقق من عرض الشروخ (Crack Width)
-        val crackWidth = checkCrackWidth(flexureResult, fcu, maxMoment)
+        val crackWidth = checkCrackWidth(flexureResult, fcu, serviceMoment, depth - COVER)
         
         // التحقق من طول التماسك (Development Length)
         val devLength = checkDevelopmentLength(flexureResult, fcu, fy)
@@ -141,6 +160,7 @@ class ECPAdvancedBeam {
         codeNotes.add(CodeReference.ECP.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ECP.BEAM_SHEAR)
         codeNotes.add("Beam Type: ${beamType.displayName}")
+        codeNotes.add(SERVICEABILITY_BASIS)
         
         return AdvancedBeamResult(
             beamType = beamType,
@@ -281,6 +301,10 @@ class ECPAdvancedBeam {
         val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
         val maxMoment = beamType.getMaxMoment(totalLoad)
         val maxShear = beamType.getMaxShear(totalLoad)
+
+        // Service load and service moment for the two serviceability checks; the factored pair above designs.
+        val serviceLoad = deadLoad + liveLoad
+        val serviceMoment = beamType.getMaxMoment(serviceLoad)
 
         val totalDepth = flangeThickness + webDepth
         val d = totalDepth - COVER - dShiftMm  // العمق الفعال (dShiftMm: steel centroid shift when the bars need >1 row)
@@ -424,7 +448,7 @@ class ECPAdvancedBeam {
             // bars sit in the web, in rows: spacing of the first row across the web width (was b_eff, the flange width)
             spacing = if (pick.layout.rows[0] > 1) (webWidth - 2 * COVER) / (pick.layout.rows[0] - 1) else 0.0
         )
-        val deflectionCheck = checkDeflection(span, totalDepth, fcu, totalLoad, webWidth, dummyFlexResult)
+        val deflectionCheck = checkDeflection(span, totalDepth, fcu, serviceLoad, webWidth, dummyFlexResult)
 
         // ── تحليل المخزون ──
         val inventoryAnalysis = inventory?.let { inv ->
@@ -432,13 +456,14 @@ class ECPAdvancedBeam {
         }
 
         // ── التحقق من الشروخ ──
-        val crackWidth = checkCrackWidth(dummyFlexResult, fcu, maxMoment, d)
+        val crackWidth = checkCrackWidth(dummyFlexResult, fcu, serviceMoment, d)
         val devLength = checkDevelopmentLength(dummyFlexResult, fcu, fy)
 
         codeNotes.add(CodeReference.ECP.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ECP.BEAM_SHEAR)
         codeNotes.add("As_total = ${"%.0f".format(finalAst)} mm² → ${numBars}Ø${selectedDia.toInt()} (${"%.0f".format(astProvided)} mm²)")
         codeNotes.add("T-Section: b_eff=${beff.toInt()}, bw=${webWidth.toInt()}, hf=${flangeThickness.toInt()}, h=${totalDepth.toInt()} mm")
+        codeNotes.add(SERVICEABILITY_BASIS)
 
         return AdvancedBeamResult(
             beamType = beamType,
@@ -515,6 +540,10 @@ class ECPAdvancedBeam {
         val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
         val maxMoment = beamType.getMaxMoment(totalLoad)
         val maxShear = beamType.getMaxShear(totalLoad)
+
+        // Service load and service moment for the two serviceability checks; the factored pair above designs.
+        val serviceLoad = deadLoad + liveLoad
+        val serviceMoment = beamType.getMaxMoment(serviceLoad)
 
         val totalDepth = flangeThickness + webDepth
         val d = totalDepth - COVER - dShiftMm   // dShiftMm: steel centroid shift when the bars need >1 row
@@ -639,18 +668,19 @@ class ECPAdvancedBeam {
             // bars sit in the web, in rows: spacing of the first row across the web width (was b_eff, the flange width)
             spacing = if (pick.layout.rows[0] > 1) (webWidth - 2 * COVER) / (pick.layout.rows[0] - 1) else 0.0
         )
-        val deflectionCheck = checkDeflection(span, totalDepth, fcu, totalLoad, webWidth, dummyFlexResult)
+        val deflectionCheck = checkDeflection(span, totalDepth, fcu, serviceLoad, webWidth, dummyFlexResult)
 
         val inventoryAnalysis = inventory?.let { inv ->
             analyzeBeamInventory(dummyFlexResult, span, inv)
         }
-        val crackWidth = checkCrackWidth(dummyFlexResult, fcu, maxMoment, d)
+        val crackWidth = checkCrackWidth(dummyFlexResult, fcu, serviceMoment, d)
         val devLength = checkDevelopmentLength(dummyFlexResult, fcu, fy)
 
         codeNotes.add(CodeReference.ECP.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ECP.BEAM_SHEAR)
         codeNotes.add("As_total = ${"%.0f".format(finalAst)} mm² → ${numBars}Ø${selectedDia.toInt()} (${"%.0f".format(astProvided)} mm²)")
         codeNotes.add("L-Section: b_eff=${beff.toInt()}, bw=${webWidth.toInt()}, hf=${flangeThickness.toInt()}, h=${totalDepth.toInt()} mm")
+        codeNotes.add(SERVICEABILITY_BASIS)
 
         return AdvancedBeamResult(
             beamType = beamType,
@@ -921,6 +951,7 @@ class ECPAdvancedBeam {
 
         val results = mutableListOf<AdvancedBeamResult>()
         val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
+        val serviceLoad = deadLoad + liveLoad
         val d = depth - COVER
 
         code_notes@ for (i in spans.indices) {
@@ -1003,6 +1034,10 @@ class ECPAdvancedBeam {
                 )
 
                 val redistributedMoment = absMoment * (1.0 - maxRedistribution)
+                // The service moment carries the same redistribution: the factor belongs to the section the design
+                // produced, not to the load level, so the service check reads the distribution the sheet shows.
+                val serviceMoment =
+                    if (totalLoad > 0.0) redistributedMoment * (serviceLoad / totalLoad) else 0.0
                 // Rmax of Table 4-2 caps the moment the redistributed section is designed for (Eq [4-4]).
                 val momentCap42 = rMax42 * fcu * width * d * d / GAMMA_C / 1e6
 
@@ -1025,13 +1060,13 @@ class ECPAdvancedBeam {
 
                 // الانحراف
                 val deflectionCheck = checkDeflection(
-                    spanLength, depth, fcu, totalLoad, width, flexureResult
+                    spanLength, depth, fcu, serviceLoad, width, flexureResult
                 )
 
                 val inventoryAnalysis = inventory?.let { inv ->
                     analyzeBeamInventory(flexureResult, spanLength, inv)
                 }
-                val crackWidth = checkCrackWidth(flexureResult, fcu, redistributedMoment, d)
+                val crackWidth = checkCrackWidth(flexureResult, fcu, serviceMoment, d)
                 val devLength = checkDevelopmentLength(flexureResult, fcu, fy)
 
                 val codeNotes = mutableListOf<String>()
@@ -1065,6 +1100,7 @@ class ECPAdvancedBeam {
                 }
 
                 codeNotes.add(cutoffInfo)
+                codeNotes.add(SERVICEABILITY_BASIS)
 
                 if (redistributedMoment > momentCap42) {
                     sectionWarnings.add(
