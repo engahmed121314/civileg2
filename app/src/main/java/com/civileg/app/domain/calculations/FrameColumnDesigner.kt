@@ -67,7 +67,7 @@ object FrameColumnDesigner {
         if (b <= 0.0 || h <= 0.0 || lenMm <= 0.0) return null
         val ecp = code == DesignCode.ECP
         val codeLabel = when (code) {
-            DesignCode.ECP -> "ECP 203-2025"
+            DesignCode.ECP -> "ECP 203"
             DesignCode.ACI -> "ACI 318"
             DesignCode.SBC -> "SBC 304"
         }
@@ -89,7 +89,7 @@ object FrameColumnDesigner {
                         SlendernessReason.EndRatioUndefined ->
                             "member ${member.id}: no beam meets one of its ends, so the end-stiffness ratio of Eq 6-35 cannot be formed"
                         SlendernessReason.Wall ->
-                            "member ${member.id}: section ${b.toInt()} x ${h.toInt()} mm classifies as a wall (6-5-1), not a column"
+                            "member ${member.id}: section ${b.toInt()} x ${h.toInt()} mm classifies as a wall (ECP 6-5-1), not a column"
                         SlendernessReason.NoGeometry -> "member ${member.id}: zero length"
                         else -> "member ${member.id}: slenderness could not be formed for this member"
                     }
@@ -142,8 +142,14 @@ object FrameColumnDesigner {
                 append("He = member axis length ")
                 append(fmt(heMm))
                 append(" mm, k = 1.0 (nonsway, ")
-                append(codeLabel)
-                append(" 6.6.4.4.3); lambda = He/(t/root12) with t = ")
+                append(
+                    when (code) {
+                        DesignCode.ECP -> "ECP 203 6.6.4.4.3"
+                        DesignCode.ACI -> "ACI 318 6.6.4.4.3"
+                        DesignCode.SBC -> "SBC 304 6.6.4.4.3"
+                    }
+                )
+                append("); lambda = He/(t/root12) with t = ")
                 append(fmt(tInPlane))
                 append(" mm; ")
                 if (sbcLimit != null) {
@@ -161,7 +167,7 @@ object FrameColumnDesigner {
                 } else {
                     append("limit ")
                     append(fmt(limit))
-                    append(" = 34 + 12(M1/M2) at M1/M2 = -1 (6.2.5)")
+                    append(" = 34 + 12(M1/M2) at M1/M2 = -1")
                 }
                 if (inclined) append("; the member is inclined, so He is its axis length")
             }
@@ -387,7 +393,7 @@ object FrameColumnDesigner {
         notes += "Steel is the largest area any concurrent pair requires: ${combinations[steelAt]} at end ${ends[steelAt]}"
         if (madds[worst] > 0.0) {
             notes += if (ecp) "Madd = ${fmt(madds[worst])} kN.m added for slenderness (Eq 6-36, 6-37)"
-            else "Second-order moment: delta = ${fmt(designMoments[worst] / max(moments[worst], 1e-9))} on the first-order moment (6.6.4.5.2)"
+            else "Second-order moment: delta = ${fmt(designMoments[worst] / max(moments[worst], 1e-9))} on the first-order moment (ACI 318 6.6.4.5.2)"
         }
         notes += "Steel limits ${fmt(steelMin)} to ${fmt(steelMax)} mm2 " +
             "(${fmt(engine.getMinReinforcementRatio() * 100)}% to ${fmt(engine.getMaxReinforcementRatio() * 100)}% of Ag)"
@@ -499,7 +505,7 @@ object FrameColumnDesigner {
         val capacityKn = vcKn + stirrupKn
         val utilization = if (capacityKn > 0.0) vuKn / capacityKn else 2.0
         val notes = mutableListOf(
-            "ECP 203-2025 4-2-2-1 applied to a column section: the code has no column shear " +
+            "ECP 203 4-2-2-1 applied to a column section: the code has no column shear " +
                 "clause, so the beam clause is applied with the column's axial factor, and that is a reading",
             "d = h - cover - tie - bar/2 = ${fmt(d)} mm",
             "q_u = Qu/(b.d) = ${fmt(r.qU)} MPa (Eq 4-24); q_cu(cracked) = 0.12 sqrt(fcu/1.5) = ${fmt(r.qCuCracked)} MPa (Eq 4-30)",
@@ -510,9 +516,9 @@ object FrameColumnDesigner {
         } else if (needsStirrups) {
             notes += "q_su = q_u - q_cu = ${fmt(r.qSu)} MPa (Eq 4-33); A_st/s = q_su.b/(fy/1.15) = " +
                 "${fmt(r.requiredSteelPerSpacingMm2PerMm)} mm2/mm (Eq 4-34)"
-            notes += "minimum A_st/s = 0.4/fy x b = ${fmt(r.minimumSteelPerSpacingMm2PerMm)} mm2/mm (Eq 4-40, 4-2-2-1-6)"
+            notes += "minimum A_st/s = 0.4/fy x b = ${fmt(r.minimumSteelPerSpacingMm2PerMm)} mm2/mm (ECP Eq 4-40, 4-2-2-1-6)"
         } else {
-            notes += "q_u is not above q_cu, so the concrete carries the shear; only the minimum ties of 4-2-2-1-6 apply"
+            notes += "q_u is not above q_cu, so the concrete carries the shear; only the minimum ties of ECP 4-2-2-1-6 apply"
         }
         return ColumnShearDesignResult(
             Vu = vuKn, Vc = vcKn, phiVc = vcKn,

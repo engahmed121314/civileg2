@@ -46,7 +46,7 @@ object BeamShearCore {
                 formulaText = "qcu = 0.16 sqrt(fcu/gc) = 0.16 x sqrt(%.2f) = %.3f MPa (Eq 4-29); with stirrups the concrete share is 0.12 sqrt(fcu/gc) = %.3f MPa (Eq 4-30)"
                     .format(fcu / GAMMA_C_ECP, qcu, 0.12 * root),
                 stirrupFormula = "Av/s = (qu - qcu,cracked) x b / (fy/gs), qcu,cracked = 0.12 sqrt(fcu/gc) (Eq 4-33, 4-34)",
-                reference = "ECP 203-2025 4-2-2-1 (Eq 4-27, 4-29, 4-30, 4-33, 4-34)"
+                reference = "ECP 203 4-2-2-1 (Eq 4-27, 4-29, 4-30, 4-33, 4-34)"
             )
         } else {
             val fc = fcu * 0.8
@@ -54,9 +54,9 @@ object BeamShearCore {
             Limits(
                 noStirrupLimit = PHI_SHEAR_ACI * vc, concreteStress = vc,
                 quMax = PHI_SHEAR_ACI * (0.17 + 0.66) * sqrt(fc), fyd = fy, phi = PHI_SHEAR_ACI,
-                formulaText = "Vc = 0.17 sqrt(f'c) = 0.17 x sqrt(%.1f) = %.3f MPa (22.5.5.1); phi Vc = %.3f MPa".format(fc, vc, PHI_SHEAR_ACI * vc),
+                formulaText = (if (code == DesignCode.SBC) "Vc = 0.17 sqrt(f'c) = 0.17 x sqrt(%.1f) = %.3f MPa (SBC 304 22.5.5.1); phi Vc = %.3f MPa" else "Vc = 0.17 sqrt(f'c) = 0.17 x sqrt(%.1f) = %.3f MPa (ACI 318 22.5.5.1); phi Vc = %.3f MPa").format(fc, vc, PHI_SHEAR_ACI * vc),
                 stirrupFormula = "Av/s = (Vu - phi Vc) / (phi fy d)",
-                reference = (if (code == DesignCode.SBC) "SBC 304-CR-2018 22.5" else "ACI 318-14 22.5") + " (Vc 22.5.5.1, Vs,max 22.5.1.2)"
+                reference = if (code == DesignCode.SBC) "SBC 304 22.5 (Vc 22.5.5.1, Vs,max 22.5.1.2)" else "ACI 318 22.5 (Vc 22.5.5.1, Vs,max 22.5.1.2)"
             )
         }
 
