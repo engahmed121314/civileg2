@@ -81,9 +81,9 @@ object QualityControlEngine {
         val checks = listOf(
             GenericSafetyCheck("Slump within code range", slumpMm, slumpRange.endInclusive, "mm",
                 slumpMm in slumpRange, selectedBasis),
-            GenericSafetyCheck("28-day strength ≥ f'cu", strength28DaysMpa, fcu, "MPa",
+            GenericSafetyCheck("28-day strength ≥ fcu", strength28DaysMpa, fcu, "MPa",
                 strength28DaysMpa >= fcu, selectedBasis, direction = CheckDirection.MINIMUM),
-            GenericSafetyCheck("Individual strength ≥ f'cu − 3.5 MPa", strength28DaysMpa, lowerAccept, "MPa",
+            GenericSafetyCheck("Individual strength ≥ fcu − 3.5 MPa", strength28DaysMpa, lowerAccept, "MPa",
                 strength28DaysMpa >= lowerAccept, selectedBasis, direction = CheckDirection.MINIMUM),
             GenericSafetyCheck("7/28-day strength ratio ≥ 65%", ratio * 100.0, 65.0, "%",
                 ratio >= 0.65, "Project-defined early-strength screening criterion; verify specification", direction = CheckDirection.MINIMUM),
@@ -97,7 +97,7 @@ object QualityControlEngine {
         val utilization = if (fcu > 0) strength28DaysMpa / fcu else 0.0
         val details = listOf(
             "Element" to elementId.ifBlank { "-" },
-            "Design f'cu" to "%.1f MPa".format(fcu),
+            "Design fcu" to "%.1f MPa".format(fcu),
             "Concrete volume" to "%.3f m³".format(volumeM3),
             "Slump" to "%.0f mm".format(slumpMm),
             "Air content" to "%.1f %%".format(airContent),
@@ -174,7 +174,7 @@ object QualityControlEngine {
             "Number of bars" to n.toString(),
             "Provided area A_s" to "%.0f mm²".format(asTotal),
             "fy" to "%.0f MPa".format(fyMpa),
-            "f'cu" to "%.1f MPa".format(fcuMpa),
+            "fcu" to "%.1f MPa".format(fcuMpa),
             "Element type" to elementType,
             "ρ provided" to "%.3f %%".format(rho * 100.0),
             "ρ_min" to "%.3f %%".format(rhoMin * 100.0),

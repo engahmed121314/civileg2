@@ -634,7 +634,7 @@ class ColumnViewModel @Inject constructor(
                     "Moment Mux = ${snap.gammaD} MD + ${snap.gammaL} ML" to "${String.format("%.1f", snap.mx)} kN.m",
                     "Moment Muy = ${snap.gammaD} MD + ${snap.gammaL} ML" to "${String.format("%.1f", snap.my)} kN.m",
                     "Seismic Confinement" to if (snap.isSeismic) "Yes" else "No",
-                    "f'cu" to "${fcuVal} MPa",
+                    "fcu" to "${fcuVal} MPa",
                     "fy" to "${fyVal} MPa",
                     "Connected Slab" to snap.connectedSlab,
                     "Has Capital" to if (snap.hasCap) "Yes" else "No",

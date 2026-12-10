@@ -204,7 +204,7 @@ class CombinedFootingViewModel @Inject constructor(
                     "Distance Between Columns" to "${state.distanceBetweenColumns} mm",
                     "Soil Bearing Capacity" to "${state.soilBearingCapacity} kN/m²",
                     "Footing Thickness" to "${state.footingThickness} mm",
-                    "f'cu" to "${state.fcu} MPa",
+                    "fcu" to "${state.fcu} MPa",
                     "fy" to "${state.fy} MPa",
                     "Cover" to "${state.cover} mm",
                     "Excavation Depth" to "$excavationDepthM m",

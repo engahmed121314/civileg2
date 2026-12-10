@@ -156,7 +156,7 @@ object BeamDesignEngine {
             stepNum, "Material Properties & Effective Stresses",
             codeReference = "Behavior of Beams Under Bending",
             formula = when(code) {
-                DesignCode.ECP -> "fc = f'cu/γc = $fcu/$GAMMA_C_ECP, fs = fy/γs = $fy/$GAMMA_S_ECP, Ec = 4400√f'cu"
+                DesignCode.ECP -> "fc = fcu/γc = $fcu/$GAMMA_C_ECP, fs = fy/γs = $fy/$GAMMA_S_ECP, Ec = 4400√fcu"
                 else -> "f'c = 0.8×f'cu = ${String.format("%.1f", fcu*0.8)}, φ = 0.9, Ec = 4700√f'c"
             },
             formulaWithValues = when(code) {
@@ -482,7 +482,7 @@ object BeamDesignEngine {
                 steps.add(CalculationStep(
                     steps.size + 1, "Flexure Design - K-Method (First Principles)",
                     codeReference = "ECP 203 §4-2-1-1",
-                    formula = "K = Mu / (f'cu/γc × b × d²)",
+                    formula = "K = Mu / (fcu/γc × b × d²)",
                     formulaWithValues = "K = ${String.format("%.2f", mu)}×10⁶ / (${String.format("%.2f", fcu/GAMMA_C_ECP)} × $b × ${String.format("%.0f", d)}²) = ${String.format("%.4f", K)}",
                     result = "K = ${String.format("%.4f", K)} ${if (K <= Kbal) "< Kbal = ${String.format("%.4f", Kbal)} → Singly Reinforced" else "> Kbal = ${String.format("%.4f", Kbal)} → Doubly Reinforced"}",
                     unit = "-"
@@ -538,7 +538,7 @@ object BeamDesignEngine {
                     steps.add(CalculationStep(
                         steps.size + 1, "Doubly Reinforced Design (Compression Steel)",
                         codeReference = "ECP 203 §4-2-1-1(d)",
-                        formula = "Mu_bal = Kbal × (f'cu/γc) × b × d²\nAs1 = Mu_bal / (fs × z)\nAs2 = (Mu - Mu_bal) / (fs × (d-d'))\nAs = As1 + As2",
+                        formula = "Mu_bal = Kbal × (fcu/γc) × b × d²\nAs1 = Mu_bal / (fs × z)\nAs2 = (Mu - Mu_bal) / (fs × (d-d'))\nAs = As1 + As2",
                         formulaWithValues = "Mu_bal = ${String.format("%.4f", Kbal)} × ${String.format("%.2f", fcu/GAMMA_C_ECP)} × $b × ${String.format("%.0f", d)}² / 10⁶ = ${String.format("%.2f", Mu_bal)} kN.m\nAs1 = ${String.format("%.2f", Mu_bal)}×10⁶ / (${String.format("%.1f", fs)} × ${String.format("%.1f", leverArm)}) = ${String.format("%.1f", as1)} mm²\nAs2 = ${String.format("%.2f", excessMu)}×10⁶ / (${String.format("%.1f", fs)} × ${String.format("%.0f", d - dPrime)}) = ${String.format("%.1f", as2)} mm²\nAs = ${String.format("%.1f", as1)} + ${String.format("%.1f", as2)} = ${String.format("%.1f", asRequired)} mm²",
                         result = "As req = ${String.format("%.1f", asRequired)} mm², As' = ${String.format("%.1f", asComp)} mm² → $compBars",
                         unit = "mm²"
@@ -632,7 +632,7 @@ object BeamDesignEngine {
         // Empirical method check - minimum steel from empirical rules
         if (asProvided < asMinVal) {
             warnings.add("Provided As (${String.format("%.0f", asProvided)} mm²) < As min (${String.format("%.0f", asMinVal)} mm²) - using min")
-            codeNotes.add("Empirical method - As min = max(0.26√f'cu/fy, 0.0013)×b×d")
+            codeNotes.add("Empirical method - As min = max(0.26√fcu/fy, 0.0013)×b×d")
         }
         if (rhoActual > 0.04) {
             warnings.add("ρ = ${String.format("%.3f", rhoActual)} > 4% - section too small")

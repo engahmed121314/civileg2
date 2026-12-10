@@ -190,7 +190,7 @@ object BeamDesignEnginePart2 {
         if (Tu <= TuTh) {
             steps.add(CalculationStep(
                 1, "Torsion Check",
-                formula = "Tu,th = 0.083√(f'cu/γc)×b²×d / 10⁶",
+                formula = "Tu,th = 0.083√(fcu/γc)×b²×d / 10⁶",
                 formulaWithValues = "Tu,th = ${String.format("%.3f", TuTh)} kN.m ≥ Tu = ${String.format("%.3f", Tu)} kN.m → Torsion neglected",
                 result = "No torsion design needed",
                 unit = "kN.m",

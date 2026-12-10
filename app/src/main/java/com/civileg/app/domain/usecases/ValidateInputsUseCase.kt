@@ -19,7 +19,7 @@ class ValidateInputsUseCase @Inject constructor() {
         if (span <= 0) errors.add("Span must be positive")
         if (width <= 0) errors.add("Width must be positive")
         if (depth <= 0) errors.add("Depth must be positive")
-        if (fcu <= 0) errors.add("f'cu must be positive")
+        if (fcu <= 0) errors.add("fcu must be positive")
         if (fy <= 0) errors.add("fy must be positive")
         return errors
     }
@@ -31,7 +31,7 @@ class ValidateInputsUseCase @Inject constructor() {
         if (load <= 0) errors.add("Axial load must be positive")
         if (width <= 0) errors.add("Width must be positive")
         if (depth <= 0) errors.add("Depth must be positive")
-        if (fcu <= 0) errors.add("f'cu must be positive")
+        if (fcu <= 0) errors.add("fcu must be positive")
         if (fy <= 0) errors.add("fy must be positive")
         return errors
     }
@@ -42,7 +42,7 @@ class ValidateInputsUseCase @Inject constructor() {
         val errors = mutableListOf<String>()
         if (spanX <= 0) errors.add("Span X must be positive")
         if (spanY <= 0) errors.add("Span Y must be positive")
-        if (fcu <= 0) errors.add("f'cu must be positive")
+        if (fcu <= 0) errors.add("fcu must be positive")
         if (fy <= 0) errors.add("fy must be positive")
         return errors
     }
@@ -52,7 +52,7 @@ class ValidateInputsUseCase @Inject constructor() {
     ): List<String> {
         val errors = mutableListOf<String>()
         if (load <= 0) errors.add("Load must be positive")
-        if (fcu <= 0) errors.add("f'cu must be positive")
+        if (fcu <= 0) errors.add("fcu must be positive")
         if (fy <= 0) errors.add("fy must be positive")
         if (allowablePressure <= 0) errors.add("Allowable soil pressure must be positive")
         return errors
@@ -65,7 +65,7 @@ class ValidateInputsUseCase @Inject constructor() {
         if (length <= 0) errors.add("Length must be positive")
         if (width <= 0) errors.add("Width must be positive")
         if (height <= 0) errors.add("Height must be positive")
-        if (fcu <= 0) errors.add("f'cu must be positive")
+        if (fcu <= 0) errors.add("fcu must be positive")
         if (fy <= 0) errors.add("fy must be positive")
         return errors
     }
