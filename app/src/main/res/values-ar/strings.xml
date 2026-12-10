@@ -893,6 +893,8 @@
     <string name="sw_axial_load">حمل محوري Pu (kN)</string>
     <string name="sw_shear_force">قوة القص Vu (kN)</string>
     <string name="sw_bending_moment">عزم الانحناء Mu (kN.m)</string>
+    <string name="sw_material_caveat_fy">fy = %1$s ميجا باسكال ليس درجة في الجدول 6-14 (240 أو ≥ 350): الحد الأدنى لحديد التسليح الرأسي غير مُتحقَّق منه</string>
+    <string name="sw_material_caveat_fyv">fyv = %1$s ميجا باسكال ليس درجة في 6-5-2-2-2 (240 أو ≥ 350): الحد الأدنى لحديد التسليح الأفقي غير مُتحقَّق منه</string>
     <string name="sw_materials_section">خصائص المواد</string>
     <string name="sw_fcu">fcu (ميجاباسكال)</string>
     <string name="sw_fc_cyl">f\'c (أسطوانة) (ميجاباسكال)</string>

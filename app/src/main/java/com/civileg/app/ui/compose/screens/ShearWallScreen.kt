@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -403,6 +404,36 @@ fun ShearWallScreen(
                         { viewModel.updateMaterials(fyv = it) }, Modifier.weight(1f))
                     DesignInputField(uiState.clearCover, stringResource(R.string.sw_cover),
                         { viewModel.updateMaterials(clearCover = it) }, Modifier.weight(1f))
+                }
+            }
+
+            // A grade the table does not hold leaves the steel minimum unverified, which changes what the layout
+            // row means rather than merely leaving it incomplete. It is one line here, under the fields it comes
+            // from, and not a note in the tray: the engine writes the same fact into its notes, and this is the
+            // copy that is visible without opening anything.
+            item {
+                val fyValue = uiState.fy.trim().toDoubleOrNull()
+                val fyvValue = uiState.fyv.trim().toDoubleOrNull()
+                val ordinary = uiState.wallType == WallType.ORDINARY
+                val fyRefused = ordinary && fyValue != null && fyValue != 240.0 && fyValue < 350.0
+                val fyvRefused = ordinary && fyvValue != null && fyvValue != 240.0 && fyvValue < 350.0
+                if (fyRefused) {
+                    AppText(
+                        stringResource(R.string.sw_material_caveat_fy, "%.0f".format(fyValue)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (fyvRefused) {
+                    AppText(
+                        stringResource(R.string.sw_material_caveat_fyv, "%.0f".format(fyvValue)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
 
