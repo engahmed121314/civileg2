@@ -259,12 +259,16 @@ class ECPShearWall : ShearWallDesign {
                 // tell which of the clause's four terms set it, or that the tie-diameter term was never applied.
                 val terms = tieSpacingTerms(input, it.diameter.toDouble())
                 val governing = terms.filter { t -> t.valueMm != null }.minByOrNull { t -> t.valueMm!! }!!
+                // Every term that can be computed is printed with its own value: a reader checking the work needs the
+                // four numbers, and the term that governed is the conclusion drawn from them, not the evidence.
+                val tieTerm = terms[1].valueMm?.let { v -> String.format("24 x the tie bar diameter = %.0f mm", v) }
+                    ?: "24 x the tie bar diameter (not applied: no tie diameter is entered on this page)"
                 codeNotes.add(String.format(
                     "  Tie spacing s0 (6-8-2-3-2): the least of 8 x the smallest longitudinal bar = %.0f mm, " +
-                        "24 x the tie bar diameter (not applied: no tie diameter is entered on this page), " +
-                        "half the smallest section dimension = %.0f mm, and 150 mm. Of those, %s governs, so " +
-                        "%.0f mm is an upper bound on s0.",
-                    terms[0].valueMm, terms[2].valueMm, governing.name, governing.valueMm))
+                        "%s, half the smallest section dimension = %.0f mm, and 150 mm. Of those, %s governs, so %s.",
+                    terms[0].valueMm, tieTerm, terms[2].valueMm, governing.name,
+                    if (terms[1].valueMm != null) String.format("s0 = %.0f mm", governing.valueMm)
+                    else String.format("%.0f mm is an upper bound on s0", governing.valueMm)))
             }
         }
 
@@ -862,14 +866,15 @@ class ECPShearWall : ShearWallDesign {
         val smallerDim = if (input.endZoneLength > 0) min(input.endZoneLength, bw) else bw
         return listOf(
             TieSpacingTerm("8 x the smallest longitudinal bar", 8.0 * smallestBarDia),
-            TieSpacingTerm("24 x the tie bar diameter", null),
+            // The user's own tie diameter, when he entered one. Nothing is supplied for a diameter he did not enter.
+            TieSpacingTerm("24 x the tie bar diameter", input.tieBarDiameter?.let { 24.0 * it }),
             TieSpacingTerm("half the smallest section dimension", smallerDim / 2.0),
             TieSpacingTerm("150 mm", 150.0)
         )
     }
 
-    /** s0 as far as the entered inputs allow: the least of the terms that can be computed. The term that cannot be
-     *  computed can only reduce s0, so this is an upper bound on it. */
+    /** s0 as far as the entered inputs allow: the least of the terms that can be computed. With every term computed
+     *  this is s0 itself; a term that cannot be computed can only reduce s0, so the value is then an upper bound. */
     internal fun tieSpacingS0(input: ShearWallInput, smallestBarDia: Double): Double =
         tieSpacingTerms(input, smallestBarDia).mapNotNull { t -> t.valueMm }.minOrNull()!!
 

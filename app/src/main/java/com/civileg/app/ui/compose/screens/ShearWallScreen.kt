@@ -286,6 +286,13 @@ fun ShearWallScreen(
                         supportingText = if (uiState.endZoneError) "Enter all three, or leave all blank"
                             else "Concentrated end steel (6-8-3-3-3). Without these three the flexure of a ductile wall is not calculated")
                 }
+                item {
+                    DesignInputField(uiState.tieBarDiameter, "Tie bar diameter (mm) - optional",
+                        { viewModel.updateTieBarDiameter(it) }, Modifier.fillMaxWidth(),
+                        isError = uiState.tieBarDiameterError,
+                        supportingText = if (uiState.tieBarDiameterError) "Tie bar diameter must be > 0 mm, or leave blank"
+                            else "Ties around the end bars (6-8-3-3-3 item د refers them to 6-8-2-3-2). Entered, the 24 x tie diameter term of s0 is computed; blank, s0 is an upper bound")
+                }
             }
 
             // ── Loads ───────────────────────────────────────────────
