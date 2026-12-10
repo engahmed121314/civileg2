@@ -385,6 +385,13 @@ class CalculatorEngine @Inject constructor(
         val topBarHookLength: Double = 0.0,
         val topLengthSource: String = "",
         val topBarDiameter: Int = 16,
+        /**
+         * Length per bar the design used for each bottom group, mm: the number the design's steelWeight was computed from. The
+         * schedule prices these lengths instead of assuming a cover-and-bend-up shape of its own. 0 = not recorded (a result built
+         * before this field existed); the schedule then falls back to its own cover-and-bend-up length.
+         */
+        val bottomBarLengthXMm: Double = 0.0,
+        val bottomBarLengthYMm: Double = 0.0,
         val reinforcementTopY: Int = 0,
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         /** Minimum cover (mm) the engine used for the effective depth; drawings must show the same value. */
@@ -3173,6 +3180,9 @@ class CalculatorEngine @Inject constructor(
                 topBarHookLength = topHookMm,
                 topLengthSource = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.source(topDiaMm, combinedRes.requiredThickness, coverTopMm) else "",
                 topBarDiameter = topMat?.barDiameter?.toInt()?.takeIf { it > 0 } ?: 16,
+                // The combined design's steel is straight, cover to cover (totalLengthX/Y above); the schedule prices the same length.
+                bottomBarLengthXMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverPlaced),
+                bottomBarLengthYMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widthM * 1000.0, coverPlaced),
                 coverMm = coverPlaced,
                 assessmentIncomplete = combinedRes.assessmentIncomplete
             )
@@ -3296,6 +3306,8 @@ class CalculatorEngine @Inject constructor(
             isSafe = res.isSafe, code = res.code,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
             barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
+            // The isolated design's steel is numBars x the full plan dimension, so the schedule prices that length.
+            bottomBarLengthXMm = lengthM * 1000.0, bottomBarLengthYMm = widthM * 1000.0,
             utilizationRatio = res.soilPressure / soil,
             safetyChecks = safetyChecks,
             column1Size = Pair(colB, colT),
@@ -3471,6 +3483,9 @@ class CalculatorEngine @Inject constructor(
                 isSafe = footing1Safe, code = code, allowablePressure = soil,
                 soilPressure = q1,
                 concreteVolume = vol1, steelWeight = steel1, cost = 0.0, coverMm = inputs.cover,
+                // padSteelKg above prices (plan dimension - 2 cover) + 2 bend-ups; the schedule prices the same length.
+                bottomBarLengthXMm = (res.footing1.length - 2 * inputs.cover) + 2 * (res.footing1.thickness - inputs.cover).coerceAtLeast(0.0),
+                bottomBarLengthYMm = (res.footing1.width - 2 * inputs.cover) + 2 * (res.footing1.thickness - inputs.cover).coerceAtLeast(0.0),
                 barsX = res.footing1.reinforcement.numberOfBars,
                 barsY = res.footing1.reinforcement.numberOfBars,
                 barDiameter = res.footing1.reinforcement.barDiameter.toInt(),
@@ -3491,6 +3506,9 @@ class CalculatorEngine @Inject constructor(
                 isSafe = footing2Safe, code = code, allowablePressure = soil,
                 soilPressure = q2,
                 concreteVolume = vol2, steelWeight = steel2, cost = 0.0, coverMm = inputs.cover,
+                // padSteelKg above prices (plan dimension - 2 cover) + 2 bend-ups; the schedule prices the same length.
+                bottomBarLengthXMm = (res.footing2.length - 2 * inputs.cover) + 2 * (res.footing2.thickness - inputs.cover).coerceAtLeast(0.0),
+                bottomBarLengthYMm = (res.footing2.width - 2 * inputs.cover) + 2 * (res.footing2.thickness - inputs.cover).coerceAtLeast(0.0),
                 barsX = res.footing2.reinforcement.numberOfBars,
                 barsY = res.footing2.reinforcement.numberOfBars,
                 barDiameter = res.footing2.reinforcement.barDiameter.toInt(),

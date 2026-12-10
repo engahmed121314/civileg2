@@ -237,35 +237,56 @@ object BbsGenerator {
         val entries = mutableListOf<BbsEntry>()
         val lx = result.length
         val ly = result.width
-
-        // Bottom bars, both directions: cover to cover, straight. The cover is the one the design ran on
-        // (FootingResult.coverMm), so the schedule agrees with the design and the sheet; 75 mm only when a result
-        // carries none.
-        //
-        // The bend-up this schedule used to add - 2 x (t - cover) on every bar - is removed until a clause is behind it.
-        // It was an unsourced allowance that made the schedule 35 per cent heavier than the quantity table on a
-        // 2000 x 2000 x 500 footing. The bent-up-bar row brings it back from a sourced rule; an under-stated schedule
-        // is honest, an invented allowance is not.
+        val t = result.thickness
+        // The cover the design ran on (FootingResult.coverMm), so the schedule agrees with the design and the sheet. 75 mm only when a
+        // result carries none.
         val coverMm = if (result.coverMm > 0.0) result.coverMm else 75.0
-        val lenX = (lx - 2 * coverMm).coerceAtLeast(0.0)
-        val lenY = (ly - 2 * coverMm).coerceAtLeast(0.0)
-        InputGuard.require(lenX > 0.0 && lenY > 0.0, "Footing bar length must be positive (plan dimension > 2 x cover)")
+        // The length the design priced, when the record carries it. Only a result built before that field existed falls back to this
+        // function's own cover-and-bend-up length, which is the strap pad's basis and not every path's.
+        val recordedX = result.bottomBarLengthXMm > 0.0
+        val recordedY = result.bottomBarLengthYMm > 0.0
+        val lenX = if (recordedX) result.bottomBarLengthXMm else (lx - 2 * coverMm)
+        val lenY = if (recordedY) result.bottomBarLengthYMm else (ly - 2 * coverMm)
+        InputGuard.require(lenX > 0 && lenY > 0, "Footing bar length must be positive")
+
+        // Every bar group the design's steelWeight is computed from gets a row. It used to emit the two bottom rows only, so the top
+        // mat between the columns of a combined footing was priced at zero, and the transverse row carried the bottom diameter rather
+        // than the transverse one.
         entries.add(BbsEntry(
             memberMark = mark, barMark = "01",
             diameter = result.barDiameter,
             shapeCode = 0, count = result.barsX,
             lengthA = lenX,
+            lengthB = 0.0,
             totalLengthPerBar = lenX,
             totalWeightKg = result.barsX * lenX / 1000.0 * (result.barDiameter.toDouble().pow(2)/162.0)
         ))
+
+        val transDia = if (result.transverseBarDiameter > 0) result.transverseBarDiameter else result.barDiameter
         entries.add(BbsEntry(
             memberMark = mark, barMark = "02",
-            diameter = result.barDiameter,
+            diameter = transDia,
             shapeCode = 0, count = result.barsY,
             lengthA = lenY,
+            lengthB = 0.0,
             totalLengthPerBar = lenY,
-            totalWeightKg = result.barsY * lenY / 1000.0 * (result.barDiameter.toDouble().pow(2)/162.0)
+            totalWeightKg = result.barsY * lenY / 1000.0 * (transDia.toDouble().pow(2)/162.0)
         ))
+
+        // Top mat between the columns: present only when the design carries it (reinforcementTopX 0 = no hogging, no top mat).
+        if (result.reinforcementTopX > 0 && result.topBarLength > 0.0) {
+            val topDia = if (result.topBarDiameter > 0) result.topBarDiameter else result.barDiameter
+            val hookMm = result.topBarHookLength.coerceAtLeast(0.0)
+            val lenTop = result.topBarLength + hookMm
+            entries.add(BbsEntry(
+                memberMark = mark, barMark = "03",
+                diameter = topDia,
+                shapeCode = if (hookMm > 0.0) 21 else 0, count = result.reinforcementTopX,
+                lengthA = result.topBarLength, lengthB = hookMm,
+                totalLengthPerBar = lenTop,
+                totalWeightKg = result.reinforcementTopX * lenTop / 1000.0 * (topDia.toDouble().pow(2)/162.0)
+            ))
+        }
         return entries
     }
 

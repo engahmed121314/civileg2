@@ -199,6 +199,7 @@ class BbsGeneratorTest {
     @Test
     fun `generateFootingBbs should produce entries for valid input`() {
         val entries = BbsGenerator.generateFootingBbs("F1", validFootingResult())
+        // This result carries no top mat (reinforcementTopX 0), so two rows: X and Y. A result that carries one gets a third row.
         assertEquals("Should produce exactly 2 entries (X + Y bars)", 2, entries.size)
         assertEquals("First entry memberMark should be F1", "F1", entries[0].memberMark)
         assertEquals("X bar mark should be 01", "01", entries[0].barMark)
@@ -875,6 +876,33 @@ class BbsGeneratorFootingCoverTest {
         org.junit.Assert.assertEquals(2300.0, e[0].totalLengthPerBar, 1e-9)
         // Y: 2000 - 100 = 1900
         org.junit.Assert.assertEquals(1900.0, e[1].lengthA, 1e-9)
+    }
+
+    @org.junit.Test fun schedulePricesTheLengthTheDesignRecorded() {
+        // A record that carries the length the design priced is priced at that length, straight, whatever the schedule's own
+        // fallback shape would have been.
+        val r = footing(75.0).copy(bottomBarLengthXMm = 4150.0, bottomBarLengthYMm = 1750.0)
+        val e = BbsGenerator.generateFootingBbs("CF1", r)
+        org.junit.Assert.assertEquals(0, e[0].shapeCode)
+        org.junit.Assert.assertEquals(4150.0, e[0].totalLengthPerBar, 1e-9)
+        org.junit.Assert.assertEquals(1750.0, e[1].totalLengthPerBar, 1e-9)
+    }
+
+    @org.junit.Test fun aCombinedFootingScheduleEmitsTheTopMatAndTheTransverseDiameter() {
+        // A combined footing result carries a top mat (hogging between the columns) and its own transverse diameter. The schedule
+        // emitted the two bottom rows only, at the bottom diameter, so the top mat was priced at zero and the transverse bars at the
+        // wrong size.
+        val r = footing(75.0).copy(
+            isCombined = true, transverseBarDiameter = 16, reinforcementTopX = 19,
+            topBarLength = 4150.0, topBarHookLength = 168.0, topBarDiameter = 14
+        )
+        val e = BbsGenerator.generateFootingBbs("CF1", r)
+        org.junit.Assert.assertEquals(3, e.size)
+        org.junit.Assert.assertEquals(16, e[1].diameter)
+        org.junit.Assert.assertEquals("03", e[2].barMark)
+        org.junit.Assert.assertEquals(19, e[2].count)
+        org.junit.Assert.assertEquals(14, e[2].diameter)
+        org.junit.Assert.assertEquals(4150.0 + 168.0, e[2].totalLengthPerBar, 1e-9)
     }
 
     @org.junit.Test fun aStrapPadScheduleAgreesWithTheStrapDesignCover() {
