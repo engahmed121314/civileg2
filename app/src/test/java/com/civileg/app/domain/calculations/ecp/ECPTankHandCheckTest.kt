@@ -182,12 +182,14 @@ class ECPTankHandCheckTest {
         }
     }
 
-    /** Circular 6 m x 4 m, hW 3.5, fcu 35, fy 400: t = 350, vertical and hoop both 10 mm bars, hoop 10 mm @ 100. */
+    /** Circular 6 m x 4 m, hW 3.5, fcu 35, fy 400: t = 350, vertical and hoop both 10 mm bars; the hoop spacing is the
+     *  15 x the vertical bar cap at 150 mm, which is what holds the steel at this size, not the area. */
     @Test fun circularHoopCarriesClause6522() {
         val c = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED, ECP_TEST_COVER)
         val hoop = c.safetyChecks.first { it.name == "Wall Hoop Steel, Two Layers" }
         assertEquals(0.25, hoop.limit, 1e-9)                 // fy 400 is the fy >= 350 column of clause 6-5-2-2
-        assertEquals(0.4488, hoop.value, 1e-3)               // 2 x 785.4 / (1000 x 350)
+        assertEquals(0.2992, hoop.value, 1e-3)               // 2 x 523.6 / (1000 x 350): the 0.25 % section floor is 875,
+                                                             // half of it 437.5 per face selects 10 @ 160, capped to 150
         assertTrue(hoop.isSafe)
         val dia = c.safetyChecks.first { it.name == "Wall Hoop Bar Diameter" }
         assertEquals(8.0, dia.limit, 1e-9)                   // 0.25 x the 10 mm vertical bar sits below the 8 mm floor
@@ -195,7 +197,7 @@ class ECPTankHandCheckTest {
         assertTrue(dia.isSafe)
         val sp = c.safetyChecks.first { it.name == "Wall Hoop Spacing" }
         assertEquals(150.0, sp.limit, 1e-9)                  // 15 x the 10 mm vertical bar, below the 200 mm ceiling
-        assertEquals(100.0, sp.value, 1e-9)
+        assertEquals(150.0, sp.value, 1e-9)                  // the cap, not the selected 160
         assertTrue(sp.isSafe)
     }
 

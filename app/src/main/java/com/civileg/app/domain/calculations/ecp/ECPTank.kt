@@ -455,13 +455,15 @@ class ECPTank : TankDesign {
         }
         var asVerticalRequired = Mu_Nmm / (fs * leverArm)
 
-        // Clause 4-3-2-7 item 1 (walls of Sections 3 and 4): rhoMinSection3(t) of b.t on each face, each direction.
-        // The old 0.4% tension-member rule is gone from the wall. Hoop total = both faces; vertical = the one modelled layer.
         // Vertical bars are the bending direction (base fixity): Table 6-14 bending row applies, per face, and the sum of
-        // the two faces is not less than 0.40 %. Hoop bars are the horizontal direction and keep the 4-3-2-7 basis.
+        // the two faces is not less than 0.40 %.
+        // Hoop bars are the horizontal direction, and clause 6-5-2-2 states that minimum for the concrete section: 0.25 %
+        // at fy >= 350 and 0.30 % at fy 240, one figure for the section and not per face, so the floor is on the total of
+        // the two faces. The old floor was the 4-3-2-7 per-face band counted on both faces, twice the printed percentage
+        // at every thickness, and the note above cited the vertical clause for a horizontal minimum.
         val rhoVertFace = rhoMinWallVerticalFace(wallThickness, fy, fcu)
         val asVertMinFace = rhoVertFace * b * wallThickness
-        asHoopRequired = max(asHoopRequired, 2.0 * rhoMinSection3(wallThickness) * b * wallThickness)
+        asHoopRequired = max(asHoopRequired, horizontalTotalMin(fy) * b * wallThickness)
         asVerticalRequired = max(asVerticalRequired, asVertMinFace)
 
         // اختيار الأسياخ العمودية
@@ -510,7 +512,7 @@ class ECPTank : TankDesign {
         val isCrackSafe = steelStress <= fsAllowable
 
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
-        codeNotes.add("ECP 203-2025: hoop tension, loads per §3-2-1-1 Eq 3-3 note (printed 3-3); min steel clause 4-3-2-7 item 1; crack per Table 4-15 (printed 4-74)")
+        codeNotes.add("ECP 203-2025: hoop tension, loads per §3-2-1-1 Eq 3-3 note (printed 3-3); horizontal minimum clause 6-5-2-2 (the printed section total, split between the faces as an app decision); vertical minimum clause 4-3-2-7; crack per Table 4-15 (printed 4-74)")
         codeNotes.add("Max Hoop Tension T = γw×H×R = ${String.format("%.1f", maxHoopTension)} kN/m")
         codeNotes.add("Hoop, two layers (inside and outside face), each: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm = ${"%.3f".format(asHoopLayer / (b * wallThickness) * 100)}%; both layers ${"%.3f".format(rhoHoopTotal * 100)}% of b·t (ECP 203-2025 clause 6-5-2-2: total not less than ${"%.2f".format(horizontalTotalMin(fy) * 100)}%, diameter not less than ${hoopDiaMin.toInt()} mm, spacing not more than ${hoopSpacingCap.toInt()} mm)")
         codeNotes.add("The required hoop area is split equally between the two faces. This is an app decision: no clause read states how hoop tension steel is distributed between the two faces.")
