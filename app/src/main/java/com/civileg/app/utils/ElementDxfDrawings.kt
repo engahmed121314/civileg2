@@ -2948,7 +2948,9 @@ object ElementDxfDrawings {
         const val STOCK_MM = 12000.0 // 12 m commercial stock bar length, the project owner's rule (Dec 3); not a code value
         /**
          * Minimum inside bend diameter for a main bar: D in ECP 203-2025 clause 4-2-5-1 and the footnote to its
-         * Table 4-7 - 4 db for plain steel 240, 6 db for 6 < db <= 25 and 8 db above 25. The office's workbook
+         * Table 4-7 - 4 db for plain steel 240, 6 db for 6 < db < 25, and 8 db from 25 db up. The 8 db band
+         * starts AT 25, not above it: the printed footnote puts a 25 mm bar in the 8 db row, so a 25 mm bar
+         * bent at 6 db is under the print. The office's workbook
          * states the same row from the other end, a centreline radius of 3.5 db below 25 mm and 4.5 db above, so a
          * centreline diameter of 7 db and 9 db; take the bar's own diameter out of the centreline and the two
          * notations are the same bar, 6 db and 8 db of former. Only where the print states it was ever in doubt.
@@ -2965,7 +2967,7 @@ object ElementDxfDrawings {
          */
         fun mainBendDia(db: Double, fyMpa: Double? = null) = db * when {
             fyMpa != null && fyMpa <= 250.0 -> 4.0
-            db <= 25.0 -> 6.0
+            db < 25.0 -> 6.0
             db <= 36.0 -> 8.0
             else -> 10.0
         }
