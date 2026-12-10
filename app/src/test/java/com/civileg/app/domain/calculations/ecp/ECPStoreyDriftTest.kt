@@ -387,6 +387,22 @@ class ECPStoreyDriftTest {
     }
 
     @Test
+    fun `driftAssessed_followsTheAppliedLimit_notTheSizeOfTheDrift`() {
+        fun r(drift: Double, limit: Double, ok: Boolean) =
+            com.civileg.app.domain.calculations.base.SeismicBaseShearResult(
+                baseShear = 100.0, zoneFactor = 0.15, soilFactor = 1.5, importanceFactor = 1.0,
+                responseModification = 4.25, calculationFormula = "synthetic", codeReference = "synthetic",
+                maxStoryDrift = drift, allowableDrift = limit, driftIsSafe = ok
+            )
+        assertTrue("a computed drift of exactly zero against a positive limit is a real pass", r(0.0, 15.0, true).driftAssessed)
+        assertFalse("no limit applied: never computed, whatever the drift", r(0.0, 0.0, false).driftAssessed)
+        assertFalse("a drift with no limit to compare is no verdict", r(12.0, 0.0, false).driftAssessed)
+        assertTrue(r(12.0, 15.0, true).driftAssessed)
+        assertTrue(r(30.0, 15.0, false).driftAssessed)
+        assertFalse(r(Double.NaN, 15.0, true).driftAssessed)
+    }
+
+    @Test
     fun `assessStoreyDrift_unknownImportanceFactor_appliesNoLimitAndSaysWhy`() {
         val engine = ECPSeismic(ct = 0.075, storeys = 5)
         val raw = engine.calculateBaseShear(

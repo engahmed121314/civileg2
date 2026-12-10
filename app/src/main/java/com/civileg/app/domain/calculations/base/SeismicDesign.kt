@@ -119,9 +119,11 @@ data class SeismicBaseShearResult(
     /**
      * True only when the engine computed a drift and had a limit to compare it with. [driftIsSafe] defaults to
      * false, the "no verdict" value, so on its own it cannot tell "drift passed" from "drift was never computed".
-     * The screen uses the same signal.
+     * The screen uses the same signal. What marks an assessment is the limit that was applied, not the size of
+     * the drift: a computed drift of exactly zero against a positive limit is a real pass, and 0.0 in
+     * [maxStoryDrift] with no limit is "never computed". Read [driftIsSafe] only when this is true.
      */
-    val driftAssessed: Boolean get() = maxStoryDrift > 0.0 && allowableDrift > 0.0
+    val driftAssessed: Boolean get() = allowableDrift > 0.0 && maxStoryDrift >= 0.0 && maxStoryDrift.isFinite()
 }
 
 data class SpectrumValue(

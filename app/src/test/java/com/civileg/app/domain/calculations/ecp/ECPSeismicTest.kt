@@ -494,6 +494,7 @@ class ECPSeismicTest {
         assertEquals(0.0, result.allowableDrift, 0.0)
         assertEquals(0.0, result.driftRatio, 0.0)
         assertFalse("no drift is assessed on this page", result.driftAssessed)
+        assertFalse("and the roof estimate carries no pass flag", result.driftIsSafe)
         assertTrue(
             "the note must name the chain the displacement now follows and its upper bound",
             result.warnings.any { it.contains("8-25") && it.contains("8-4-2-2") }
