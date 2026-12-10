@@ -87,4 +87,54 @@ object EcpSlabDistribution {
         val value = pick(lower) + t * (pick(upper) - pick(lower))
         return Coefficient.Value(value, lower, upper)
     }
+
+    // ── The load a secondary beam collects, with no coefficient needed ────────────────────────────────────────────
+    //
+    // Every function below returns a CHARACTERISTIC value. The reference pages print these expressions with the load
+    // factor already inside them (1.40 on the beam's own weight, 1.60 on the slab load); this app applies its factors
+    // per combination instead, so baking a factor in here would apply it twice. The page's factored form is these
+    // functions' results times the combination's factor, once.
+
+    /**
+     * A concrete beam's own weight per metre: gamma_b b t, from millimetres to kN/m. The reference prints this term as
+     * gamma_b t 1.40 with the load factor included; the factor is not included here, see above.
+     */
+    fun beamSelfWeightKNm(
+        beamWidthMm: Double,
+        beamDepthMm: Double,
+        gammaConcreteKNm3: Double = 25.0
+    ): Double {
+        if (beamWidthMm <= 0.0 || beamDepthMm <= 0.0) return 0.0
+        return gammaConcreteKNm3 * (beamWidthMm / 1000.0) * (beamDepthMm / 1000.0)
+    }
+
+    /**
+     * What one secondary beam carries per metre of itself: its own weight plus the slab share the distribution gives it.
+     * The two are added at the same stage because both are characteristic and both are multiplied by the same
+     * combination factor afterwards.
+     */
+    fun secondaryBeamLoadKNm(ownWeightKNm: Double, slabShareKNm: Double): Double = ownWeightKNm + slabShareKNm
+
+    /**
+     * The one-way share on an edge secondary beam: wu ls / 2 per metre.
+     *
+     * This agrees with clause 6-3-1-3 item أ rather than being taken from the reference page alone: the 45 degree
+     * bisectors from the four corners put half the panel width on each of the two long edges.
+     */
+    fun oneWayEdgeShareKNm(wuKNm2: Double, shortSpanM: Double): Double = wuKNm2 * shortSpanM / 2.0
+
+    /** The one-way share on an interior secondary beam: the full panel width wu ls, half arriving from each side. */
+    fun oneWayInteriorShareKNm(wuKNm2: Double, shortSpanM: Double): Double = wuKNm2 * shortSpanM
+
+    /** What one secondary beam delivers to the frame it frames into: R = w x spacing. */
+    fun reactionKN(wKNm: Double, spacingM: Double): Double = wKNm * spacingM
+
+    /**
+     * The frame member's own distributed load from the slab it carries directly: (area / span) wu, with [areaM2] the
+     * slab area tributary to that member and [spanM] its span.
+     */
+    fun slabOnFrameKNm(areaM2: Double, spanM: Double, wuKNm2: Double): Double {
+        if (spanM <= 0.0 || !spanM.isFinite()) return 0.0
+        return areaM2 / spanM * wuKNm2
+    }
 }

@@ -145,4 +145,50 @@ class EcpSlabDistributionTest {
         assertNull(EcpSlabDistribution.argument(Double.NaN, 1.0))
         assertNotNull(EcpSlabDistribution.argument(6.0, 1.5))
     }
+
+    // ── The load a secondary beam collects ─────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun `the one-way share is half the panel on an edge beam and the whole panel on an interior one`() {
+        assertEquals(20.0, EcpSlabDistribution.oneWayEdgeShareKNm(10.0, 4.0), 1e-12)
+        assertEquals(40.0, EcpSlabDistribution.oneWayInteriorShareKNm(10.0, 4.0), 1e-12)
+        assertEquals(
+            EcpSlabDistribution.oneWayInteriorShareKNm(10.0, 4.0),
+            2.0 * EcpSlabDistribution.oneWayEdgeShareKNm(10.0, 4.0),
+            1e-12
+        )
+    }
+
+    @Test
+    fun `a beam's own weight comes out in kN per metre`() {
+        // 300 x 500 mm at 25 kN/m3: 25 x 0.300 x 0.500 = 3.75 kN/m
+        assertEquals(3.75, EcpSlabDistribution.beamSelfWeightKNm(300.0, 500.0), 1e-12)
+        assertEquals(0.0, EcpSlabDistribution.beamSelfWeightKNm(0.0, 500.0), 0.0)
+    }
+
+    @Test
+    fun `the beam load is its own weight plus the slab share`() {
+        assertEquals(23.75, EcpSlabDistribution.secondaryBeamLoadKNm(3.75, 20.0), 1e-12)
+    }
+
+    @Test
+    fun `a reaction is the beam load times the spacing`() {
+        assertEquals(95.0, EcpSlabDistribution.reactionKN(23.75, 4.0), 1e-12)
+    }
+
+    @Test
+    fun `the slab the frame carries directly is area over span times the load`() {
+        assertEquals(15.0, EcpSlabDistribution.slabOnFrameKNm(12.0, 8.0, 10.0), 1e-12)
+        assertEquals(0.0, EcpSlabDistribution.slabOnFrameKNm(12.0, 0.0, 10.0), 0.0)
+    }
+
+    /**
+     * The factors are applied once, by the combination. If any of these ever returns the page's factored value
+     * (3.75 x 1.40 = 5.25 for the beam above), the load is being factored twice.
+     */
+    @Test
+    fun `these are characteristic values and carry no load factor`() {
+        assertEquals(3.75, EcpSlabDistribution.beamSelfWeightKNm(300.0, 500.0), 1e-12)
+        assertTrue(EcpSlabDistribution.beamSelfWeightKNm(300.0, 500.0) < 5.25)
+    }
 }
