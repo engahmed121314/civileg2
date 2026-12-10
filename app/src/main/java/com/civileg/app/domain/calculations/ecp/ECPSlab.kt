@@ -115,16 +115,20 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
                 val limit = 25.0 / (0.40 + fy / 700.0)
                 val ratio = shortSpanMm / thicknessMm
                 val sentence = "Table 4-10 simply supported solid slab: L/t = ${"%.1f".format(ratio)} vs ${"%.1f".format(limit)} (25 / (0.40 + fy/700), Eq 4-81)"
-                val note = if (ratio <= limit) com.civileg.app.domain.calculations.base.DeflectionNote.exempt(DesignCode.ECP, false, sentence, site)
-                else com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.ECP, false, sentence + "; the table ratio is not met, so the calculated deflection is required and is not implemented here", site)
+                // The Arabic twin from the same two numbers and the same basis text: "بسيط الارتكاز" is the
+                // support-condition wording the resources already use for this slab, and "مقابل" is theirs too.
+                val sentenceAr = "جدول 4-10 بلاطة مصمتة بسيط الارتكاز: L/t = ${"%.1f".format(ratio)} مقابل ${"%.1f".format(limit)} (25 / (0.40 + fy/700)، معادلة 4-81)"
+                val note = if (ratio <= limit) com.civileg.app.domain.calculations.base.DeflectionNote.exempt(DesignCode.ECP, false, sentence, site, ar = sentenceAr)
+                else com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.ECP, false, sentence + "; the table ratio is not met, so the calculated deflection is required and is not implemented here", site, ar = sentenceAr)
                 Exemption(note.copy(value = ratio, limit = limit, unit = "L/t"))
             } else {
                 val a = shortSpanMm
                 val b = longSpanMm
                 val tReq = max(100.0, a * (0.85 + fy / 1600.0) / (15.0 + 25.0 / (b / a)))
                 val sentence = "Eq 4-82, simply supported: t = ${"%.0f".format(thicknessMm)} mm vs max(100, ${"%.1f".format(tReq)}) mm"
-                val note = if (thicknessMm >= tReq) com.civileg.app.domain.calculations.base.DeflectionNote.exempt(DesignCode.ECP, true, sentence, site)
-                else com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.ECP, true, sentence + "; the required thickness is not reached, so the calculated deflection is required and is not implemented here", site)
+                val sentenceAr = "معادلة 4-82، بسيط الارتكاز: t = ${"%.0f".format(thicknessMm)} مم مقابل أقصى(100، ${"%.1f".format(tReq)}) مم"
+                val note = if (thicknessMm >= tReq) com.civileg.app.domain.calculations.base.DeflectionNote.exempt(DesignCode.ECP, true, sentence, site, ar = sentenceAr)
+                else com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.ECP, true, sentence + "; the required thickness is not reached, so the calculated deflection is required and is not implemented here", site, ar = sentenceAr)
                 Exemption(note.copy(value = thicknessMm, limit = tReq, unit = "mm"))
             }
         }
