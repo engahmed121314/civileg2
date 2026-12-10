@@ -35,7 +35,15 @@ class ColumnSampleUiTest {
         // screen itself to move so the dump cannot read a pre-design state (same pattern as FlatSlab).
         val before = k.screenTexts()
         k.tapClickable(k.L("Design Column Now"))
-        k.waitTextChanged(before)
+        // The press has to land on one of this page's three terminal states: the result card, the error card that
+        // carries a stopped design, or a field refusal. Which one did not arrive is the failure, so a press that
+        // produces nothing reads as that, instead of as three strings the result would have carried.
+        k.waitForOutcome(
+            before, case,
+            k.R_("column_applied_pu"),
+            hasTestTag("column_calc_errors"),
+            k.L("Required: enter a value")
+        )
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
         k.shotCard("$case-results", k.R_("column_applied_pu"))
         k.shotCard("$case-boq", k.R_("column_boq_title"))
