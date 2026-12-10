@@ -79,6 +79,31 @@ class ECPShearWall : ShearWallDesign {
         InputGuard.notNull("wallType", input.wallType)
         input.shearDepth?.let { InputGuard.positive("shearDepth", it) }
 
+        // ── The member has to be a wall before it is designed as one ──
+        // ECP 203 6-5-1-1 item 1: a wall is a vertical plate member whose section's longer
+        // dimension exceeds five times the smaller one, and whose thickness is at least 120 mm. A member
+        // outside that is not a wall under the clause this page implements, so it is refused here, before
+        // any design runs: no result, no sheet, no numbers. The thickness half stays a check on the page
+        // ("Minimum wall thickness 120 mm (6-5-1-1)"), which is the same clause.
+        // The condition is on the section, so it is the longer dimension against five times the smaller.
+        // The SBC and ACI engines carry the narrower form, Lw against 5 bw, which agrees for a normal wall
+        // and disagrees with the print for a section wider than it is long; the print's form is the one
+        // applied here.
+        val longerDim = max(input.wallLength, input.wallThickness)
+        val smallerDim = min(input.wallLength, input.wallThickness)
+        require(longerDim > 5.0 * smallerDim) {
+            String.format(
+                "Not a wall under 6-5-1-1: the longer dimension of the section must exceed five times the " +
+                    "smaller, and the thickness must be at least 120 mm. Lw = %.0f mm against bw = %.0f mm: " +
+                    "the longer dimension is %.0f mm and would have to exceed %.0f mm. Design it on the column page.",
+                input.wallLength, input.wallThickness, longerDim, 5.0 * smallerDim) +
+                String.format(
+                    " / ليس حائطاً طبقاً للبند 6-5-1-1: يجب أن يزيد البعد الأطول للمقطع على خمسة أضعاف " +
+                        "البعد الأصغر، وألا يقل السمك عن 120 مم. Lw = %.0f مم وbw = %.0f مم: البعد الأطول " +
+                        "%.0f مم وكان يجب أن يزيد على %.0f مم. يُصمم هذا العنصر في صفحة الأعمدة.",
+                    input.wallLength, input.wallThickness, longerDim, 5.0 * smallerDim)
+        }
+
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         val safetyChecks = mutableListOf<ShearWallSafetyCheck>()
@@ -119,7 +144,10 @@ class ECPShearWall : ShearWallDesign {
                 flangeW, flangeT, effectiveBw))
         }
 
-        // (Removed: "Lw < 5 bw" and "bw < 150 mm" warnings had no ECP 203-2025 source.)
+        // (Removed earlier: a "bw < 150 mm" warning had no ECP 203 source. A "Lw < 5 bw" warning was removed
+        // here too, as unsourced, and that was wrong: 6-5-1-1 item 1 defines a wall by exactly that ratio, with
+        // the 120 mm thickness. It is not a warning now - designWall refuses the member before any
+        // design runs.)
 
         // ── 1-2. Flexure: strain compatibility, ECP 203-2025 4-2-1-1 ─────────
         // Rectangular stress block 0.67 fcu/gamma_c over a = 0.8 c, ecu = 0.003, Es = 200 kN/mm2, steel fy/gamma_s.
@@ -196,7 +224,7 @@ class ECPShearWall : ShearWallDesign {
                 "Axial load within what the block model carries in compression (ECP 4-2-1-1)", input.axialLoad, pMaxKn, "kN", false))
         }
         // An ordinary wall has no shear STRENGTH clause to check: 6-5-2 sets its minimum steel only. What 6-5
-        // does give is 6-5-3-6 المقاومة للقص (FILE 255, printed 6-64), a waiver with two conditions. Both are
+        // does give is 6-5-3-6 المقاومة للقص, a waiver with two conditions. Both are
         // printed: (أ) is computed, (ب) needs a service shear stress this page does not hold and is printed with
         // its status rather than skipped, because a reader who sees only (أ) would conclude the exemption is gone.
         // (ب) is not in the unassessed list: it could only make the design easier, so it informs without holding

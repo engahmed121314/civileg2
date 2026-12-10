@@ -15,6 +15,11 @@ import org.junit.Test
  * one (the same 1 % test OR all stresses compressive, hoops 6 mm or 0.25 x the vertical bar). The tests below
  * pin that the page prints which condition this wall met, with its own two numbers, and prints the hoop size
  * of the clause it cited. A wall whose compression condition did not run says so and gets no verdict row.
+ *
+ * The 1 % branch is not tested here, because no member that is a wall under 6-5-1-1 can reach it while the
+ * vertical steel is the minimum ratio laid out as whole bars: the provided ratio lands between 0.41 % and
+ * 0.57 % on every wall this page can be given. The branch becomes reachable when the vertical steel is sized
+ * from the moment, and it needs a test then.
  */
 class ECPCrossTieNoteTest {
 
@@ -28,36 +33,7 @@ class ECPCrossTieNoteTest {
         notes.firstOrNull { it.startsWith(prefix) }
 
     @Test
-    fun `a ductile wall over one per cent prints the percentage and the ductile hoop size`() {
-        // Lw 125 x bw 120: the minimum-ratio layout still places one bar per curtain, so the provided ratio is
-        // 1.05 % of the section. Ugly geometry, and the only way this engine reaches the trigger.
-        val notes = notes(ShearWallInput(numberOfStories = 5, wallType = WallType.SPECIAL, wallLength = 125.0,
-            wallThickness = 120.0, shearDepth = 100.0))
-        val tie = noteStartingWith(notes, "Cross ties (6-8-3-3-2 (ج)):")
-        assertTrue("the trigger is not reported: $notes", tie != null)
-        assertTrue("the comparison is not this wall's: $tie",
-            tie!!.contains("the distributed vertical steel is 1.05 % of the section, above the 1.00 %"))
-        val sizing = noteStartingWith(notes, "Closed hoops not less than")
-        assertTrue("the hoop size is not printed: $notes", sizing != null)
-        assertTrue("a ductile wall is held to 8 mm: $sizing", sizing!!.contains("not less than 8 mm or 0.25 x"))
-        assertTrue("the point density is missing: $sizing", sizing.contains("four points per square metre"))
-    }
-
-    @Test
-    fun `an ordinary wall over one per cent is held to the 6 mm hoop of its own clause`() {
-        val notes = notes(ShearWallInput(numberOfStories = 5, wallLength = 100.0, wallThickness = 160.0))
-        val tie = noteStartingWith(notes, "Cross ties (6-5-2-2-2):")
-        assertTrue("the trigger is not reported: $notes", tie != null)
-        assertTrue("the comparison is not this wall's: $tie",
-            tie!!.contains("the distributed vertical steel is 1.41 % of the section, above the 1.00 %"))
-        val sizing = noteStartingWith(notes, "Closed hoops not less than")
-        assertTrue("the hoop size is not printed: $notes", sizing != null)
-        assertTrue("an ordinary wall is held to 6 mm, not the ductile 8 mm: $sizing",
-            sizing!!.contains("not less than 6 mm or 0.25 x"))
-    }
-
-    @Test
-    fun `an ordinary wall wholly in compression prints c against Lw and not a percentage test`() {
+    fun `an ordinary wall wholly in compression prints c against Lw and the 6 mm hoop of its clause`() {
         // 5000 kN on 2000 x 200 puts the neutral axis at 2127 mm, past the 2000 mm wall: the compression
         // condition is met while the steel ratio is 0.45 %, well under the 1 % test.
         val notes = notes(ShearWallInput(numberOfStories = 5, wallLength = 2000.0, wallThickness = 200.0))
@@ -67,13 +43,19 @@ class ECPCrossTieNoteTest {
             tie!!.contains("c = 2127 mm against Lw = 2000 mm, so the whole section is in compression"))
         assertFalse("a percentage test is quoted for a condition it did not decide: $tie",
             tie.contains("1.00 %"))
+        val sizing = noteStartingWith(notes, "Closed hoops not less than")
+        assertTrue("the hoop size is not printed: $notes", sizing != null)
+        assertTrue("an ordinary wall is held to 6 mm, not the ductile 8 mm: $sizing",
+            sizing!!.contains("not less than 6 mm or 0.25 x"))
+        assertTrue("the point density is missing: $sizing", sizing.contains("four points per square metre"))
     }
 
     @Test
     fun `a wall whose flexure did not run says the condition could not be determined`() {
-        // 5000 kN on 600 x 200 is above what the block model carries, so flexure returns no depth and the
-        // compression condition cannot be answered either way.
-        val input = ShearWallInput(numberOfStories = 5, wallLength = 600.0, wallThickness = 200.0)
+        // 12000 kN on 2000 x 300 is above what the block model carries, so flexure returns no depth and the
+        // compression condition cannot be answered either way. The section is a wall (2000 > 5 x 300).
+        val input = ShearWallInput(numberOfStories = 5, wallLength = 2000.0, wallThickness = 300.0,
+            axialLoad = 12000.0)
         val notes = notes(input)
         val tie = noteStartingWith(notes, "Cross ties (6-5-2-2-2):")
         assertTrue("the condition is not reported: $notes", tie != null)
