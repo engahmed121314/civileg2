@@ -71,7 +71,7 @@ object SbcCh18MemberLimits {
             return Result(
                 assessed = false,
                 reason = "no member is checked to chapter 18: this frame is not designated as part of the " +
-                    "seismic-force-resisting system, and 18.7.1.1 and 18.8.1.1 apply " +
+                    "SBC 304 seismic-force-resisting system, and 18.7.1.1 and 18.8.1.1 apply " +
                     "only to such frames"
             )
         }
@@ -124,19 +124,19 @@ object SbcCh18MemberLimits {
         val short = minOf(s.width, s.depth)
         val long = maxOf(s.width, s.depth)
         val name = name(m)
-        rows += Row(m.id, name, "18.7.2.1(a)", "shortest side", short, 300.0, true, "mm", short >= 300.0 - 1e-9)
+        rows += Row(m.id, name, "SBC 304 18.7.2.1(a)", "shortest side", short, 300.0, true, "mm", short >= 300.0 - 1e-9)
         val ratio = if (long > 0.0) short / long else 0.0
-        rows += Row(m.id, name, "18.7.2.1(b)", "shortest side / perpendicular side", ratio, 0.4, true, "", ratio >= 0.4 - 1e-9)
+        rows += Row(m.id, name, "SBC 304 18.7.2.1(b)", "shortest side / perpendicular side", ratio, 0.4, true, "", ratio >= 0.4 - 1e-9)
 
         val provided = designs.firstOrNull { it.memberId == m.id }?.column?.asProvidedMm2 ?: 0.0
         val ag = s.width * s.depth
         if (provided > 0.0 && ag > 0.0) {
             val rho = provided / ag
-            rows += Row(m.id, name, "18.7.4.1", "longitudinal steel / Ag", rho, 0.01, true, "", rho >= 0.01 - 1e-12)
-            rows += Row(m.id, name, "18.7.4.1", "longitudinal steel / Ag", rho, 0.06, false, "", rho <= 0.06 + 1e-12)
+            rows += Row(m.id, name, "SBC 304 18.7.4.1", "longitudinal steel / Ag", rho, 0.01, true, "", rho >= 0.01 - 1e-12)
+            rows += Row(m.id, name, "SBC 304 18.7.4.1", "longitudinal steel / Ag", rho, 0.06, false, "", rho <= 0.06 + 1e-12)
         } else {
             notFormed += NotFormed(
-                m.id, name, "18.7.4.1: longitudinal steel 0.01 to 0.06 Ag",
+                m.id, name, "SBC 304 18.7.4.1: longitudinal steel 0.01 to 0.06 Ag",
                 "this column carries no designed steel on the page, so the ratio cannot be formed"
             )
         }
@@ -156,7 +156,7 @@ object SbcCh18MemberLimits {
 
         // 18.6.2.1(b): bw at least the lesser of 0.3h and 250 mm.
         val widthLimit = minOf(0.3 * h, 250.0)
-        rows += Row(m.id, name, "18.6.2.1(b)", "width bw", bw, widthLimit, true, "mm", bw >= widthLimit - 1e-9)
+        rows += Row(m.id, name, "SBC 304 18.6.2.1(b)", "width bw", bw, widthLimit, true, "mm", bw >= widthLimit - 1e-9)
 
         // 18.6.2.1(a): clear span at least 4d. The clear span is the axis length less half the depth of the concrete
         // column framing in at each end - the same face rule the column clear height uses. When no column frames in at
@@ -166,10 +166,10 @@ object SbcCh18MemberLimits {
         val d = s.effectiveDepth
         if (colI != null && colJ != null && d > 0.0) {
             val clearSpan = m.getLength(nodes) * 1000.0 - colI.concreteSection!!.depth / 2.0 - colJ.concreteSection!!.depth / 2.0
-            rows += Row(m.id, name, "18.6.2.1(a)", "clear span ln", clearSpan, 4.0 * d, true, "mm", clearSpan >= 4.0 * d - 1e-9)
+            rows += Row(m.id, name, "SBC 304 18.6.2.1(a)", "clear span ln", clearSpan, 4.0 * d, true, "mm", clearSpan >= 4.0 * d - 1e-9)
         } else {
             notFormed += NotFormed(
-                m.id, name, "18.6.2.1(a): clear span ln at least 4d",
+                m.id, name, "SBC 304 18.6.2.1(a): clear span ln at least 4d",
                 "no concrete column frames into at least one end of this beam, so the clear span is not formed"
             )
         }
@@ -191,7 +191,7 @@ object SbcCh18MemberLimits {
                 if (projection > worst) { worst = projection; worstLimit = limit }
             }
             val shown = maxOf(worst, 0.0)
-            rows += Row(m.id, name, "18.6.2.1(c)", "width projecting beyond the column, per side",
+            rows += Row(m.id, name, "SBC 304 18.6.2.1(c)", "width projecting beyond the column, per side",
                 shown, worstLimit, false, "mm", shown <= worstLimit + 1e-9)
         }
     }
