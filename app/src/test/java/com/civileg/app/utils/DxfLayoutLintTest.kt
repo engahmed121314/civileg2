@@ -7,7 +7,7 @@ import org.junit.Test
 /**
  * Runs [DxfLayoutLint] over every sheet in [DxfLintCases]. A failing run prints, per sheet, the two
  * overlapping texts, the text that leaves the border or sits in the title block, or the line that
- * crosses a text, each with layer and coordinates.
+ * crosses a text, or runs through one, each with layer and coordinates.
  */
 class DxfLayoutLintTest {
 
@@ -120,6 +120,24 @@ class DxfLayoutLintTest {
         assertEquals(1, issues.size)
         assertEquals(DxfLayoutLint.Kind.LINE_CROSSES_TEXT, issues[0].kind)
         assertTrue(issues[0].message.contains("MARK 2 NOTE") && issues[0].message.contains("line 0.0,100.0 -> 1000.0,100.0"))
+    }
+
+    @Test
+    fun aPlainLineThroughALabelIsReportedAndOneThatStopsAtItsEdgeIsNot() {
+        // The wind sheet shipped with its level lines struck through its level labels while this lint reported the
+        // sheet clean: text against text, and dimension and leader geometry against text, were all it looked at.
+        val label = text(0.0, 0.0, "LEVEL +3.00", 100.0)
+        val through = line(-100.0, 50.0, 800.0, 50.0, "LEVELS")
+        val hit = DxfLayoutLint.lint(dxf(label, through))
+        assertEquals(1, hit.size)
+        assertEquals(DxfLayoutLint.Kind.LINE_THROUGH_TEXT, hit[0].kind)
+        assertTrue(hit[0].message.contains("LEVEL +3.00"))
+
+        // A line that stops at the label's edge is a leader attached to it, not a crossing: the chord it travels
+        // inside the box is near zero, which is the same rule that keeps dimension and leader ticks out of check 3.
+        assertEquals(0, DxfLayoutLint.lint(dxf(label, line(-100.0, 50.0, 82.0, 50.0, "LEVELS"))).size)
+        // And a line that misses the label entirely.
+        assertEquals(0, DxfLayoutLint.lint(dxf(label, line(-100.0, 500.0, 800.0, 500.0, "LEVELS"))).size)
     }
 
     @Test

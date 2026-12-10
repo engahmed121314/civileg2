@@ -12,7 +12,9 @@ import kotlin.math.min
  *  1. OVERLAP: two text entities whose boxes overlap.
  *  2. OUTSIDE / TITLE_BLOCK: text outside the sheet border, text of a content layer inside the
  *     title block, title-block text that leaves its block or crosses a title-block line.
- *  3. LINE_CROSSES_TEXT: a dimension line, extension line or callout leader that runs through a
+ *  3. LINE_THROUGH_TEXT: any other drawn line on a content layer that runs through a text on a
+ *     content layer.
+ *  4. LINE_CROSSES_TEXT: a dimension line, extension line or callout leader that runs through a
  *     text it does not belong to.
  *
  * Text size is estimated with the app's own glyph metric: width = characters x 0.62 x height,
@@ -62,7 +64,7 @@ object DxfLayoutLint {
 
     class Parsed(val texts: List<TextItem>, val lines: List<Seg>, val circles: List<Circle>, val polys: List<Poly>)
 
-    enum class Kind { OVERLAP, OUTSIDE_SHEET, TITLE_BLOCK, LINE_CROSSES_TEXT }
+    enum class Kind { OVERLAP, OUTSIDE_SHEET, TITLE_BLOCK, LINE_CROSSES_TEXT, LINE_THROUGH_TEXT }
 
     data class Issue(val kind: Kind, val message: String) {
         override fun toString(): String = "${kind.name}: $message"
@@ -260,7 +262,26 @@ object DxfLayoutLint {
             }
         }
 
-        // 3. Dimension lines, extension lines and callout leaders through text.
+        // 3. Every other drawn line through a label. Checks 1 and 3 between them see text against text, and
+        // dimension and leader geometry against text - a plain line on a content layer is invisible to all of them,
+        // which is how a level line ran through a level label on a sheet this lint reported clean. The chord rule is
+        // check 3's, unchanged, so "crosses" means one thing in this file: a line that stops at a label's edge has a
+        // chord near zero and is an attachment, not a crossing.
+        for (s in p.lines) {
+            if (isDimensionLayer(s.layer) || !isContentLayer(s.layer)) continue
+            if (leaderCircle(s, p.circles) != null) continue
+            for (t in texts) {
+                if (!isContentLayer(t.layer)) continue
+                val tb = t.box.shrunk(0.12, Double.POSITIVE_INFINITY)
+                val chord = segmentChordInBox(s, tb)
+                val crossed = if (abs(s.x2 - s.x1) >= abs(s.y2 - s.y1)) tb.x1 - tb.x0 else tb.y1 - tb.y0
+                if (chord >= maxOf(8.0, 0.2 * crossed)) {
+                    issues += Issue(Kind.LINE_THROUGH_TEXT, "${s.describe()} runs through ${t.describe()}")
+                }
+            }
+        }
+
+        // 4. Dimension lines, extension lines and callout leaders through text.
         for (s in p.lines) {
             val dim = isDimensionLayer(s.layer)
             val leader = !dim && leaderCircle(s, p.circles) != null
