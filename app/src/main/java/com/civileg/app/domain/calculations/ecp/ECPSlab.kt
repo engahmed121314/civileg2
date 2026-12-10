@@ -171,7 +171,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             effectiveDepth * (0.5 + sqrt(0.25 - K / 0.893))
         } else {
             effectiveDepth * 0.7  // over-reinforced: flagged unsafe below
-        })  // z <= 0.95 d, ECP 203-2025 4-1-2-2-a
+        })  // z <= 0.95 d, ECP 203-2025 4-2-1-2-a
         
         // As = Mu / (fy/γs × z) حسب ECP 203
         var astRequired = if (fs > 0 && leverArm > 0) Mu / (fs * leverArm) else 0.0 // mm²/m
