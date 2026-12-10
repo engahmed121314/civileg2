@@ -198,6 +198,19 @@ class BbsGeneratorTest {
             BbsGenerator.columnBbsWithheld(false).single().contains("fcu"))
     }
 
+    @Test
+    fun `strap footing bbs refuses a missing distance instead of returning an empty schedule`() {
+        // The screen used to swallow this into an empty list. The guard runs before the result is read, so a mock
+        // result is enough to prove the refusal and that it names the field.
+        val result = io.mockk.mockk<CalculatorEngine.StrapFootingResult>()
+        try {
+            BbsGenerator.generateStrapFootingBbs("SF1", result, 0.0)
+            fail("expected the strap takeoff to refuse a missing distance")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("distance"))
+        }
+    }
+
     // ─── generateFootingBbs ──────────────────────────────────────────────
 
     @Test

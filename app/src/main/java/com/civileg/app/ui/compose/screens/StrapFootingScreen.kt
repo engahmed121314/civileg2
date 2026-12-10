@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
+import com.civileg.app.ui.compose.components.common.BbsNotIssuedCard
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
@@ -327,13 +328,19 @@ fun StrapFootingScreen(
                 if (res.calculationSteps.isNotEmpty()) {
                     item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.strap_steps_title)) }
 
-                    val bbsEntries = runCatching {
-                        BbsGenerator.generateStrapFootingBbs(
-                            "SF1", res, (distance.toDoubleOrNull() ?: 5.0) * 1000.0
-                        )
-                    }.getOrDefault(emptyList())
+                    // A refused takeoff is a sentence on the page, not a table that quietly does not appear.
+                    val strapBbs = remember(res) {
+                        runCatching {
+                            BbsGenerator.generateStrapFootingBbs(
+                                "SF1", res, (distance.toDoubleOrNull() ?: 5.0) * 1000.0
+                            )
+                        }
+                    }
+                    val bbsEntries = strapBbs.getOrNull().orEmpty()
                     if (bbsEntries.isNotEmpty()) {
                         item { BbsTableCard(bbsEntries, title = stringResource(R.string.strap_bbs_title)) }
+                    } else if (strapBbs.exceptionOrNull() != null) {
+                        item { BbsNotIssuedCard("SF1", strapBbs.exceptionOrNull()) }
                     }
 
                     val boqRows = runCatching {

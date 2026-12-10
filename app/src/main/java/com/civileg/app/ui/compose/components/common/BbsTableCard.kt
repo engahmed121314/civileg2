@@ -226,5 +226,7 @@ private fun inputFieldLabel(field: String): String = when (field) {
     "capDiameter" -> stringResource(R.string.field_cap_diameter)
     "capWidth" -> stringResource(R.string.field_cap_width)
     "capLength" -> stringResource(R.string.field_cap_length)
+    "distance" -> stringResource(R.string.field_strap_distance)
+    "footing1Length" -> stringResource(R.string.field_footing_length)
     else -> field
 }
