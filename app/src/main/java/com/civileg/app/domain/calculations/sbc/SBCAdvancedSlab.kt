@@ -65,7 +65,9 @@ class SBCAdvancedSlab {
         fun diaphragmMaxSpacing(slabThickness: Double): Double =
             minOf(SEISMIC_MAX_BAR_SPACING, 4.0 * slabThickness, 300.0)
 
-        // SBC 304 Flat plate minimum thickness (mm) — Table 8.3.1.1
+        // The application's flat-plate floor (mm). NOT Table 8.3.1.1: the table gives l/30 to l/36 divisors with
+        // an absolute minimum of 125 mm without drop panels and 100 mm with them (8.3.1.1 (a), (b)). 200 mm is
+        // this application's own, stricter than either, and every note that uses it says so.
         private const val FLAT_PLATE_MIN_THICKNESS = 200.0
         private const val RIB_MIN_WIDTH = 100.0                   // mm, SBC 304-8.12
         private const val RIB_MAX_SPACING = 900.0                 // mm center-to-center
@@ -373,7 +375,14 @@ class SBCAdvancedSlab {
         )
 
         // Deflection check — SBC 304 Table 8.3.1.1
-        val minThicknessSBC = max(FLAT_PLATE_MIN_THICKNESS, getSBCMinFlatPlateThickness(lx * 1000.0, ly * 1000.0, fy))
+        // 8.3.1.1 is two limits in one sentence: the Table 8.3.1.1 value, and an absolute minimum of 125 mm
+        // for a slab without drop panels or 100 mm with them (printed 8.3.1.1 (a) and (b)). A slab can clear
+        // its table value and still fail the floor, so both bind. This application also floors a flat plate
+        // at FLAT_PLATE_MIN_THICKNESS = 200 mm, which the table does not require and this note therefore
+        // names as the application's floor rather than as a code value.
+        val sbcTableMinMm = getSBCMinFlatPlateThickness(lx * 1000.0, ly * 1000.0, fy)
+        val sbcCodeFloorMm = 125.0          // 8.3.1.1(a), slab without drop panels
+        val minThicknessSBC = max(FLAT_PLATE_MIN_THICKNESS, max(sbcTableMinMm, sbcCodeFloorMm))
         codeNotes.add(String.format(java.util.Locale.US, "Hot-climate deflection multiplier x%.2f applied to the calculated deflection (engineer's choice, not a code clause)", hotClimateDeflectionFactor))
         // One row, one route. Table 8.3.1.1 deems a flat plate satisfactory on thickness alone; where that
         // minimum is not met, 8.3.2 requires the calculated deflection against Table 24.2.2. The row used to
@@ -387,9 +396,13 @@ class SBCAdvancedSlab {
                 code = DesignCode.SBC,
                 twoWay = true,
                 providedMm = slabThickness,
-                requiredMm = minThicknessSBC,
+                requiredMm = sbcTableMinMm,
                 basis = "SBC 304-CR-18 Table 8.3.1.1 flat plate minimum thickness",
-                site = "SBCAdvancedSlab.designFlatPlate"
+                site = "SBCAdvancedSlab.designFlatPlate",
+                floors = listOf(
+                    "SBC 304-CR-18 8.3.1.1(a) absolute minimum without drop panels" to sbcCodeFloorMm,
+                    "the application's flat-plate floor, which is not a code requirement" to FLAT_PLATE_MIN_THICKNESS
+                )
             )
         } else {
             DeflectionNote.calculated(
@@ -581,15 +594,20 @@ class SBCAdvancedSlab {
         )
 
         // Deflection
-        val minThicknessSBC = max(FLAT_PLATE_MIN_THICKNESS,
-            getSBCMinFlatPlateThickness(lx * 1000.0, ly * 1000.0, fy))
+        val sbcTableMinMm = getSBCMinFlatPlateThickness(lx * 1000.0, ly * 1000.0, fy)
+        val sbcCodeFloorMm = 100.0          // 8.3.1.1(b), slab with drop panels
+        val minThicknessSBC = max(FLAT_PLATE_MIN_THICKNESS, max(sbcTableMinMm, sbcCodeFloorMm))
         val dropPanelDefl = DeflectionNote.thickness(
             code = DesignCode.SBC,
-            twoWay = false,
+            twoWay = true,
             providedMm = slabThickness,
-            requiredMm = minThicknessSBC,
-            basis = "SBC 304 Table 8.3.1.1 flat plate minimum thickness",
-            site = "SBCAdvancedSlab.dropPanel"
+            requiredMm = sbcTableMinMm,
+            basis = "SBC 304-CR-18 Table 8.3.1.1 flat plate minimum thickness",
+            site = "SBCAdvancedSlab.dropPanel",
+            floors = listOf(
+                "SBC 304-CR-18 8.3.1.1(b) absolute minimum with drop panels" to sbcCodeFloorMm,
+                "the application's flat-plate floor, which is not a code requirement" to FLAT_PLATE_MIN_THICKNESS
+            )
         )
         val deflectionCheck = DeflectionCheckResult(
             calculatedDeflection = 0.0,

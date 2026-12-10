@@ -104,28 +104,43 @@ object DeflectionNote {
         requiredMm: Double,
         basis: String,
         site: String,
-        extraClauses: List<String> = emptyList()
+        extraClauses: List<String> = emptyList(),
+        /**
+         * Further minima that bind beside [requiredMm]: the code's own absolute floor, or a floor this
+         * application applies. The largest governs, and the sentence names which one it was, so a value
+         * the code did not ask for is never printed as though the code asked for it.
+         */
+        floors: List<Pair<String, Double>> = emptyList()
     ): ServiceabilityNote {
-        val exempt = providedMm >= requiredMm - 1e-9
+        val floorMax = floors.maxByOrNull { it.second }
+        val floorGoverns = floorMax != null && floorMax.second > requiredMm + 1e-9
+        val required = if (floorGoverns) floorMax!!.second else requiredMm
+        val exempt = providedMm >= required - 1e-9
         val owner = memberClause(code, twoWay)
         // An exempt note cites the exemption it used; a required note cites the calculation it sends the
         // reader to, not the exemption that did not hold.
         val chain = clauses(code, twoWay, exemption = exempt) + extraClauses
+        val requirement = if (floorGoverns) {
+            "$basis ${mm(requiredMm)} mm and ${floorMax!!.first} ${mm(floorMax.second)} mm, of which the larger governs"
+        } else basis
         val text = if (exempt) {
-            "$basis: h = ${mm(providedMm)} mm >= ${mm(requiredMm)} mm, so the deflection calculation is exempt" +
+            "$requirement: h = ${mm(providedMm)} mm >= ${mm(required)} mm, so the deflection calculation is exempt" +
                 (if (owner.isNotEmpty()) " ($owner)" else "")
         } else {
-            "$basis: h = ${mm(providedMm)} mm < ${mm(requiredMm)} mm, so the calculated deflection" +
+            "$requirement: h = ${mm(providedMm)} mm < ${mm(required)} mm, so the calculated deflection" +
                 (if (owner.isNotEmpty()) " of $owner," else "") +
                 (if (calculationClause(code, twoWay).isNotEmpty()) " per ${calculationClause(code, twoWay)}," else "") +
                 " is required and is not implemented here"
         }
         // The Arabic twin is generated from the same numbers, so a page cannot print an Arabic sentence
         // that says something the English does not.
+        val requirementAr = if (floorGoverns) {
+            "$basis ${mm(requiredMm)} مم و${floorMax!!.first} ${mm(floorMax.second)} مم، والأكبر هو الحاكم"
+        } else basis
         val textAr = if (exempt) {
-            "h ${mm(providedMm)} مم ≥ ${mm(requiredMm)} مم، فحساب الترخيم معفى" + (if (owner.isNotEmpty()) " ($owner)" else "")
+            "$requirementAr: h ${mm(providedMm)} مم ≥ ${mm(required)} مم، فحساب الترخيم معفى" + (if (owner.isNotEmpty()) " ($owner)" else "")
         } else {
-            "h ${mm(providedMm)} مم أقل من ${mm(requiredMm)} مم، فحساب الترخيم" +
+            "$requirementAr: h ${mm(providedMm)} مم أقل من ${mm(required)} مم، فحساب الترخيم" +
                 (if (calculationClause(code, twoWay).isNotEmpty()) " ${calculationClause(code, twoWay)}" else "") +
                 " مطلوب وغير منفَّذ هنا"
         }
@@ -134,7 +149,7 @@ object DeflectionNote {
             state = if (exempt) NoteState.EXEMPT else NoteState.NOT_CALCULATED,
             clauses = chain,
             value = providedMm,
-            limit = requiredMm,
+            limit = required,
             unit = "mm",
             gap = if (exempt) NoteGap.NONE else NoteGap.METHOD_NOT_IMPLEMENTED,
             passes = exempt,
