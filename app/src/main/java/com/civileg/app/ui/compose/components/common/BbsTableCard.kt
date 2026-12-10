@@ -235,5 +235,10 @@ private fun inputFieldLabel(field: String): String = when (field) {
     "mainSpacing" -> stringResource(R.string.field_main_spacing)
     "secondaryDiameter" -> stringResource(R.string.field_secondary_diameter)
     "secondarySpacing" -> stringResource(R.string.field_secondary_spacing)
+    "wallLength" -> stringResource(R.string.field_wall_length)
+    "wallHeight" -> stringResource(R.string.field_wall_height)
+    "stemThickness" -> stringResource(R.string.field_stem_thickness)
+    "baseWidth" -> stringResource(R.string.field_base_width)
+    "stemDiameter" -> stringResource(R.string.field_stem_diameter)
     else -> field
 }

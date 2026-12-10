@@ -1259,6 +1259,11 @@
     <string name="field_cap_diameter">قطر سيخ القاعدة</string>
     <string name="field_cap_width">عرض القاعدة</string>
     <string name="field_cap_length">طول القاعدة</string>
+    <string name="field_wall_length">طول الحائط</string>
+    <string name="field_wall_height">ارتفاع الحائط</string>
+    <string name="field_stem_thickness">سُمك القائمة</string>
+    <string name="field_base_width">عرض القاعدة</string>
+    <string name="field_stem_diameter">قطر حديد القائمة</string>
     <string name="field_panel_length">طول البلاطة</string>
     <string name="field_panel_width">عرض البلاطة</string>
     <string name="field_cover">الغطاء الخرساني</string>

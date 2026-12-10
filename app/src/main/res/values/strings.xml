@@ -1263,6 +1263,11 @@
     <string name="field_cap_diameter">the cap bar diameter</string>
     <string name="field_cap_width">the cap width</string>
     <string name="field_cap_length">the cap length</string>
+    <string name="field_wall_length">the wall length</string>
+    <string name="field_wall_height">the wall height</string>
+    <string name="field_stem_thickness">the stem thickness</string>
+    <string name="field_base_width">the base width</string>
+    <string name="field_stem_diameter">the stem bar diameter</string>
     <string name="field_panel_length">the panel length</string>
     <string name="field_panel_width">the panel width</string>
     <string name="field_cover">the cover</string>

@@ -199,6 +199,17 @@ class BbsGeneratorTest {
     }
 
     @Test
+    fun `retaining wall bbs refuses a missing wall length instead of returning an empty schedule`() {
+        val result = io.mockk.mockk<CalculatorEngine.RetainingWallResult>()
+        try {
+            BbsGenerator.generateRetainingWallBbs("RW1", result, 0.0)
+            fail("expected the retaining wall takeoff to refuse a missing wall length")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("wallLength"))
+        }
+    }
+
+    @Test
     fun `flat slab bbs refuses a missing panel length and returns no rows for a code it does not cover`() {
         val result = io.mockk.mockk<CalculatorEngine.FlatSlabResult>()
         try {
