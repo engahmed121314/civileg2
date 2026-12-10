@@ -375,6 +375,11 @@ class ColumnViewModel @Inject constructor(
         val slendernessBracing = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.bracingOf(state.bracing)
         val slendernessAlphas = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.alphas(state.endCondition)
         viewModelScope.launch {
+            // The full-screen "Calculating..." card at ColumnScreen is gated on this flag, and nothing ever set
+            // it: a slow design showed the engineer nothing at all while the card sat there dead. It is raised
+            // here and lowered in the finally below, so every exit path clears it - the two early returns, the
+            // failure branch and the success.
+            _uiState.update { it.copy(isLoading = true) }
             try {
                 val engineCode = mapDesignCode(state.designCode)
                 // The engine's own automatic design gives As required for the applied loads; the bar fit is checked against it.
@@ -498,6 +503,8 @@ class ColumnViewModel @Inject constructor(
             } catch (e: Exception) {
                 _uiState.update { it.copy(result = null, snapshot = null, validationReport = null, errors = listOf(e.message ?: "Error")) }
                 _errorMessage.value = "Column calculation error / خطأ في حساب العمود: ${e.message}"
+            } finally {
+                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
