@@ -282,11 +282,23 @@ class ECPShearWall : ShearWallDesign {
                 safetyChecks.add(ShearWallSafetyCheck("Wall shear qu <= qumax (Eq 6-65)", ws.qu, ws.qumax, "N/mm2", ok))
                 codeNotes.add(String.format(
                     "Wall shear (ECP 203 Eq 6-65), critical zone: qu = 1.25 Q/(bw d) = %.3f N/mm2; " +
-                    "concrete term 0.9 ac sqrt(fcu/gc) = %.3f (ac = %.3f, hw/Lw = %.2f%s); mu_st = %.4f; qumax = %.3f N/mm2. " +
+                    "concrete term 0.9 ac sqrt(fcu/gc) = %.3f (ac = %.3f, hw/Lw = %.2f); mu_st = %.4f; qumax = %.3f N/mm2. " +
                     "Vu entered is taken as the shear from earthquake loads.",
-                    ws.qu, ws.qc, ws.alphaC, ws.hwOverLw,
-                    if (ws.qc == 0.0) ", Pu >= 0.05 fcu Ac: concrete term neglected, 6-8-3-5 c" else "",
-                    ws.muProv, ws.qumax))
+                    ws.qu, ws.qc, ws.alphaC, ws.hwOverLw, ws.muProv, ws.qumax))
+                // Which side of the 6-8-3-5 threshold the entered axial load is on, with both values, so a reader
+                // can see why the concrete term is in the total or not. The clause neglects it BELOW 0.05 fcu Ac.
+                val thresholdKn = 0.05 * input.fcu * input.wallThickness * input.wallLength / 1000.0
+                if (ws.qc == 0.0) {
+                    codeNotes.add(String.format(
+                        "Pu = %.0f kN is below 0.05 fcu Ac = %.0f kN, so 6-8-3-5 neglects the concrete term in the " +
+                            "critical regions and the design shear is carried by the reinforcement alone.",
+                        input.axialLoad, thresholdKn))
+                } else {
+                    codeNotes.add(String.format(
+                        "Pu = %.0f kN is at or above 0.05 fcu Ac = %.0f kN, so 6-8-3-5 does not neglect the concrete " +
+                            "term in the critical regions.",
+                        input.axialLoad, thresholdKn))
+                }
             }
         }
         // Three statements of absence stood here and are deleted rather than kept as open items: the coupling
