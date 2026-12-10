@@ -2,6 +2,8 @@ package com.civileg.app.ui.compose.screens
 
 
 import com.civileg.app.domain.validation.parseUserDouble
+import com.civileg.app.domain.calculations.utils.waffleEnvelopeSelfWeightKnM2
+import com.civileg.app.ui.compose.validation.ComputedLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -237,6 +239,25 @@ fun WaffleSlabScreen(
                     ) {
                         PremiumInputField(liveLoad, stringResource(R.string.wfs_live), { liveLoad = it }, modifier = Modifier.weight(1f))
                         PremiumInputField(deadLoad, stringResource(R.string.wfs_dead), { deadLoad = it }, modifier = Modifier.weight(1f))
+                    }
+                }
+                item {
+                    val typedDead = deadLoad.parseUserDouble()
+                    val topping = toppingThickness.parseUserDouble()
+                    val rib = ribHeight.parseUserDouble()
+                    val own = if (topping != null && rib != null && topping > 0.0 && rib > 0.0)
+                        waffleEnvelopeSelfWeightKnM2(topping, rib) else null
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        ComputedLine(
+                            stringResource(R.string.wfs_own_weight),
+                            own?.let { "%.2f".format(it) } ?: "—",
+                            stringResource(R.string.wfs_unit_kn_m2)
+                        )
+                        ComputedLine(
+                            stringResource(R.string.wfs_total_dead),
+                            if (own != null && typedDead != null) "%.2f".format(typedDead + own) else "—",
+                            stringResource(R.string.wfs_unit_kn_m2)
+                        )
                     }
                 }
                 item {

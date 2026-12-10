@@ -49,4 +49,7 @@
     <string name="wfc_sbc_depth">Overall rib depth &lt;= 3.5 bw (8.8.1.3)</string>
     <string name="wfc_sbc_clear">Clear rib spacing &lt;= 750 mm (8.8.1.4)</string>
     <string name="wfc_sbc_topping">Topping over removable forms &gt;= max(clear/12, 50 mm) (8.8.3.1)</string>
+    <string name="wfs_own_weight">Slab own weight the app adds</string>
+    <string name="wfs_total_dead">Total dead load</string>
+    <string name="wfs_unit_kn_m2">kN/m²</string>
 </resources>

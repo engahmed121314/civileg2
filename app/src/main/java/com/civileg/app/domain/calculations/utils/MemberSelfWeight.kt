@@ -82,3 +82,11 @@ fun stairSlopeCosTheta(spanM: Double, totalRiseM: Double): Double {
  * total that has to contain it, so both read this one function.
  */
 fun slabSelfWeightKnM2(thicknessMm: Double): Double = thicknessMm / 1000.0 * 25.0
+
+/**
+ * The self weight a waffle panel carries per m2 of plan, kN/m2, as the waffle design takes it: the full solid
+ * depth, topping plus rib, with no credit for the voids. It is an envelope, and it is deliberately on the safe
+ * side. The page prints this number and the engine designs from it, so the two cannot differ.
+ */
+fun waffleEnvelopeSelfWeightKnM2(toppingThicknessMm: Double, ribHeightMm: Double): Double =
+    slabSelfWeightKnM2(toppingThicknessMm + ribHeightMm)
