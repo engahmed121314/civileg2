@@ -14,6 +14,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 import java.util.Locale
 
 /**
@@ -32,6 +33,7 @@ import java.util.Locale
  * pinned to a hand calculation is a different test.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class BeamReportDemandConsistencyTest {
 
     @get:Rule
