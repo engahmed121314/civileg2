@@ -67,18 +67,18 @@ object ECP2020JoistCaseReview {
                 add("Negative-moment section and top-bar design are not implemented")
             if (d.linkDiameterMm != 0.0) add("Designed web reinforcement and its anchorage are not implemented")
             if (d.linkDiameterMm == 0.0 && !ECP2020JoistRules.concreteOnlyGeometryEligible(totalDepthMm, toppingMm, webWidthMm))
-                add("Rib geometry is outside the concrete-only beam exception in 4-2-2-1-6(d)(2); web reinforcement design is required")
+                add("ECP 203 Rib geometry is outside the concrete-only beam exception in 4-2-2-1-6(d)(2); web reinforcement design is required")
             if (!ECP2020JoistRules.individualBarsFit(webWidthMm, d.coverToLinkOutsideMm, d.linkDiameterMm,
                     d.mainBarDiameterMm, d.barsPerRib, d.aggregateSizeMm))
-                add("Individual main bars fail minimum clear spacing or one-layer fit per ECP 203-2025 7-3-1")
+                add("Individual main bars fail minimum clear spacing or one-layer fit per ECP 203 7-3-1")
             if (d.coverToLinkOutsideMm < ECP2020JoistRules.minimumCrackControlRibCoverMm(fcuMpa,
                     requireNotNull(case.serviceability).exposure, maxOf(d.mainBarDiameterMm.toDouble(), d.linkDiameterMm)))
-                add("Rib cover is below ECP 203-2025 Table4-13 crack-control general-elements branch or largest-bar floor")
+                add("Rib cover is below ECP 203 Table4-13 crack-control general-elements branch or largest-bar floor")
             if (requireNotNull(case.effectiveFlangeWidthMm) > ribPitchMm)
                 add("Effective flange width exceeds tributary rib pitch; full code-width validation remains pending")
             if ((left.material == JoistDetailCase.SupportMaterial.MASONRY && left.widthMm < 200) ||
                 (right.material == JoistDetailCase.SupportMaterial.MASONRY && right.widthMm < 200))
-                add("Masonry bearing width is below 200 mm per 6-2-2-4")
+                add("ECP 203 Masonry bearing width is below 200 mm per 6-2-2-4")
             if (left.availableAnchorageMm > left.widthMm || right.availableAnchorageMm > right.widthMm)
                 add("Available anchorage exceeds support width; support and anchorage geometry must be reconciled")
             if (left.material != JoistDetailCase.SupportMaterial.CONCRETE ||

@@ -79,7 +79,7 @@ class ECPSeismic(
     private fun soilParams(soilType: SoilType): SoilParameters =
         SOIL_PARAMS[soilType]
             ?: throw IllegalArgumentException(
-                "ECP 201 defines subsoil classes A to D only (Type 1 spectrum, ECP 201-2012); " +
+                "ECP 201 defines subsoil classes A to D only (Type 1 spectrum, ECP 201); " +
                     "class E has no ECP parameters / الكود المصري يعرف فئات التربة A إلى D فقط"
             )
 
@@ -236,9 +236,9 @@ class ECPSeismic(
 
         val usingDefaults = peakGroundAcceleration <= 0
         val desc = if (usingDefaults) {
-            String.format("ECP 201-2012 elastic spectrum [default ag=0.15, I=%.1f, %s]", i, soilType.displayName)
+            String.format("ECP 201 elastic spectrum [default ag=0.15, I=%.1f, %s]", i, soilType.displayName)
         } else {
-            String.format("ECP 201-2012 elastic spectrum [ag=%.3f, I=%.1f, %s]", ag, i, soilType.displayName)
+            String.format("ECP 201 elastic spectrum [ag=%.3f, I=%.1f, %s]", ag, i, soilType.displayName)
         }
 
         return SpectrumValue(
