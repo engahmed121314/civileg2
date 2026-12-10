@@ -42,7 +42,7 @@ class SBCJoistSlab : HordiSlabDesign {
         // SBC 304 §9.8.1.4: clear spacing between ribs <= 750 mm
         private const val MAX_CLEAR_SPACING = 750.0
 
-        // Cover to reinforcement (mm) — SBC 304-4.4.1
+        // Cover to reinforcement (mm) — SBC 304 20.6.1.3.1
         private const val MIN_COVER = 20.0
 
         // Assumed half-bar-diameter for effective depth (mm)
@@ -102,7 +102,7 @@ class SBCJoistSlab : HordiSlabDesign {
         // beff = min(ribSpacing, span/4 + ribWidth)  (overhang <= ln/8 each side + sw/2)
         val beff = min(ribSpacing, span * 1000.0 / 4.0 + ribWidth)
 
-        // ── SBC 304-8.4 geometry checks ──
+        // ── SBC 304 9.8 geometry checks ──
         val minTopping = max((ribSpacing - ribWidth) / 12.0, MIN_TOPPING_ABSOLUTE)
         // 9.8.1.3 limits the OVERALL depth of the rib, the full depth h, not the stem below the topping.
         val isGeometrySafe = ribWidth >= MIN_RIB_WIDTH &&
@@ -125,7 +125,7 @@ class SBCJoistSlab : HordiSlabDesign {
             warnings.add("SBC 304 §9.8.2.1.1: Topping thickness ${String.format("%.0f", toppingThickness)} mm < minimum ${String.format("%.0f", minTopping)} mm")
         }
 
-        // ── Flexure Design (SBC 304-4.2) with T-section logic ──
+        // ── Flexure Design (SBC 304 22.3) with T-section logic ──
         val bw = ribWidth    // rib (web) width
         val Mu = designMoment * 1e6  // convert kN·m → N·mm
 

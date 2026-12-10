@@ -26,7 +26,7 @@ class SBCStrapFooting : StrapFootingDesign {
         private const val LF_DEAD = 1.4
         private const val LF_LIVE = 1.7
 
-        // SBC 304 §4: الغطاء الخرساني
+        // SBC 304 §20.6.1.3.1: الغطاء الخرساني
         private const val SBC_COVER_CORROSIVE = 75.0  // mm — البيئة المالحة (السعودية)
         private const val SBC_COVER_NORMAL = 50.0     // mm — عادي
         private const val SBC_MIN_THICKNESS = 300.0   // mm — أقل سماكة للقاعدة
