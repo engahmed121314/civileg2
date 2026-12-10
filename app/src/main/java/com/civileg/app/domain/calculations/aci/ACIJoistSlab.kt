@@ -237,12 +237,25 @@ class ACIJoistSlab : HordiSlabDesign {
         val serv = HordiDeemedToSatisfy.aci(span, h, fy, supportCondition, loadingApplicability)
         val servNotes = mutableListOf<String>()
         val servWarnings = mutableListOf<String>()
+        // The deflection family's note. ACI 318M-14 9.3.2 is the clause this engine already cited from the
+        // supplied translation; it is passed through as the site's own citation, not chosen here.
+        val servSite = "ACIJoistSlab.design"
+        val servNote = when {
+            !serv.evaluated -> com.civileg.app.domain.calculations.base.DeflectionNote.missingInput(
+                DesignCode.ACI, false, "the deflection check needs the support condition and loading: " + serv.summary, servSite,
+                extraClauses = listOf("ACI 318M-14 9.3.1.1"))
+            !serv.safe -> com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(
+                DesignCode.ACI, false, serv.summary + "; the beam table applied to a joist is not a code acceptance and its ratio is not met, so the calculated deflection limits of ACI 318M-14 9.3.2 have to be satisfied", servSite,
+                extraClauses = listOf("ACI 318M-14 9.3.2"))
+            else -> com.civileg.app.domain.calculations.base.DeflectionNote.exempt(
+                DesignCode.ACI, false, serv.summary, servSite, extraClauses = listOf("ACI 318M-14 9.3.1.1"))
+        }
         if (!serv.evaluated) {
-            servWarnings.add("Deflection check needs the support condition and loading: " + serv.summary)
+            servWarnings.add("Deflection check needs the support condition and loading: " + servNote.text)
         } else if (!serv.safe) {
-            servWarnings.add("Deflection deemed-to-satisfy FAILED: " + serv.summary + " — increase depth or satisfy ACI 318M-14 9.3.2 calculated deflection limits")
+            servWarnings.add("Deflection deemed-to-satisfy FAILED: " + servNote.text)
         } else {
-            servNotes.add("Deflection deemed-to-satisfy PASS: " + serv.summary)
+            servNotes.add("Deflection deemed-to-satisfy PASS: " + servNote.text)
         }
 
         val isSafe = isGeometrySafe && coverOk && toppingOk && bondOk && asProvided >= astRequired && isFlexureSafe && isShearSafe && serv.assessed && serv.safe

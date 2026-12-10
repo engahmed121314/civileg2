@@ -68,12 +68,18 @@ internal object SBCOneWaySlab {
 
         val hMin = SBCSlabCommon.hMin(spanMm, denom, fy)
         val serviceOk = h >= hMin
+        val deflNote = com.civileg.app.domain.calculations.base.DeflectionNote.thickness(
+            DesignCode.SBC, false, h, hMin, "Table 7.3.1.1 l/${f(denom, 0)} x (0.4 + fy/700)", "SBCOneWaySlab.design")
         if (!serviceOk) warn(warnings,
             "الترخيم: h ${f(h, 0)} مم أقل من جدول 7.3.1.1 l/${f(denom, 0)} × (0.4 + fy/700) = ${f(hMin, 0)} مم، فحساب الترخيم 24.2 مطلوب وغير منفَّذ هنا",
-            "Deflection: h ${f(h, 0)} mm is below Table 7.3.1.1 l/${f(denom, 0)} x (0.4 + fy/700) = ${f(hMin, 0)} mm, so the 24.2 deflection calculation is required and is not implemented here")
+            deflNote.text)
+        val applicability = com.civileg.app.domain.calculations.base.DeflectionNote.missingInput(
+            DesignCode.SBC, false,
+            "Table 7.3.1.1 applies only to a slab that does not support or attach to partitions or other construction likely to be damaged by large deflections (a balcony facade or finishes are such construction); this page does not ask, so the exemption stays unconfirmed",
+            "SBCOneWaySlab.design")
         warn(warnings,
             "جدول 7.3.1.1 ينطبق فقط على بلاطة لا تحمل أو تتصل بحوائط أو إنشاءات يضرها الترخيم الكبير؛ الصفحة لا تسأل عن ذلك، فقبول الترخيم يبقى غير مؤكد",
-            "Table 7.3.1.1 applies only to a slab that does not support or attach to partitions or other construction likely to be damaged by large deflections; this page does not ask, so the deflection acceptance stays unconfirmed")
+            applicability.text)
         SBCSlabCommon.selfWeightWarning(dead, h)?.let { warnings.add(it) }
 
         val topLen = neg?.let { spanMm / 3.0 + SBCSlabCommon.developmentLength(fc, fy, it.bar, cover, it.spacing, true, h) } ?: 0.0
@@ -95,7 +101,7 @@ internal object SBCOneWaySlab {
             slabType = slab,
             flexureResult = flexure,
             shearCheck = SBCSlabCommon.shearResult(vu, phiVc, dShear, shearFail),
-            deflectionCheck = SBCSlabCommon.deflectionResult(serviceOk, h, hMin, "h ${f(h, 0)} mm vs ${f(hMin, 0)} mm (Table 7.3.1.1 l/${f(denom, 0)} x (0.4 + fy/700))"),
+            deflectionCheck = SBCSlabCommon.deflectionResult(deflNote, h, hMin),
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(
                 topBars = if (neg != null) SBCSlabCommon.bars(neg.bar, neg.spacing, BarDirection.SHORT, topLen, widthMm) else BarLayout(0.0, 0.0, BarDirection.SHORT, 0.0, 0),

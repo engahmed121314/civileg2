@@ -68,9 +68,13 @@ internal object SBCSolidSlabKind {
             "Shear: Vu ${f(vu)} kN/m exceeds phi Vc ${f(main.shearCapacity)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
 
         val hMin = SbcSolidSlab.hMinOneWaySimple(lxMm, fy)
+        val deflNote = com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(
+            DesignCode.SBC, false,
+            "the Table 7.3.1.1 minimum thickness ${f(hMin, 0)} mm is reported for the ${f(h, 0)} mm provided, not a deflection: the calculated deflection of 7.3.2 per 24.2 is required and is not implemented here",
+            "SBCSolidSlabKind.design")
         warn(warnings,
             "الترخيم: 24.2 غير منفَّذ؛ يُذكر الحد الأدنى للسمك من جدول 7.3.1.1 (${f(hMin, 0)} مم) وليس ترخيمًا",
-            "Deflection: 24.2 is not implemented; the Table 7.3.1.1 minimum thickness ${f(hMin, 0)} mm is reported, not a deflection")
+            deflNote.text)
         SBCSlabCommon.selfWeightWarning(dead, h)?.let { warnings.add(it) }
 
         val d = if (main.barDiameter > 0.0) h - cover - main.barDiameter / 2.0 else h - cover - 5.0
@@ -99,7 +103,7 @@ internal object SBCSolidSlabKind {
             ),
             deflectionCheck = DeflectionCheckResult(
                 isSafe = true,
-                message = "NOT ASSESSED, deflection calculation (24.2) required; Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm, provided ${f(h, 0)} mm",
+                message = deflNote.line(),
                 recommendation = "Calculate the deflection per 24.2 or increase the thickness to ${f(hMin, 0)} mm"
             ),
             punchingShearCheck = null,

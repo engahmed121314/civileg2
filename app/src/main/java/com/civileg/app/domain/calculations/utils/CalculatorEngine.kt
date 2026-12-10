@@ -2783,8 +2783,10 @@ class CalculatorEngine @Inject constructor(
                 // The name names the check. Whether the exemption was met is carried by isSafe/notAssessed
                 // and printed in the status column, never folded into the name. The reason is the exemption
                 // test's own sentence: it names the clause (4-3-1-3-1, 4-3-2-6, Table 4-10) or the input the test was missing.
-                if (defl != null) add(DesignSafetyCheck("Deflection", defl.value, defl.limit, defl.unit, defl.exempt, notAssessed = !defl.exempt, reason = if (defl.exempt) "" else defl.text))
-                if (crack != null) add(DesignSafetyCheck("Cracking", crack.value, crack.limit, crack.unit, crack.exempt, notAssessed = !crack.exempt, reason = if (crack.exempt) "" else crack.text))
+                // The row reads the note's own state, not the words in it: exempt and calculated-with-a-number are
+                // assessed, a check the clause requires and this page did not settle is not.
+                if (defl != null) add(DesignSafetyCheck("Deflection", defl.value, defl.limit, defl.unit, defl.exempt, notAssessed = !defl.note.assessed, reason = if (defl.note.assessed) "" else defl.text))
+                if (crack != null) add(DesignSafetyCheck("Cracking", crack.value, crack.limit, crack.unit, crack.exempt, notAssessed = !crack.note.assessed, reason = if (crack.note.assessed) "" else crack.text))
             }
             val serviceNotes = buildList {
                 add(
@@ -2793,10 +2795,9 @@ class CalculatorEngine @Inject constructor(
                     else "Support condition (declared): ${com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.label(supportCondition)}. It drives the Table 4-10 deflection waiver (clear span/t 25/28/31, Eq 4-81, printed 4-60), the 6-2-1-2-1 minimum thickness (L/30, L/35, L/40, printed 6-4) and the crank ends. The ANALYSIS is still the simply-supported one-way strip: M+ = wl²/8 (Eq 6-4a) and NO support negative moment is designed (Eq 6-4b/6-4c are not implemented), so no support top steel follows from this selection"
                 )
                 // Two whole sentences: what happened to the check, then the engine's own line with its
-                // clause and numbers. The verdict word is gone and the clause is not duplicated here.
-                if (defl != null) add("Deflection: " + (if (defl.exempt) "check exempt. " else "check required. ") +
-                    defl.text.trim().replaceFirstChar { it.uppercase() }.trimEnd('.') + ".")
-                if (crack != null) add("Cracking: " + crack.text)
+                // clause and numbers. Both come from the note, so the state and the words cannot disagree.
+                if (defl != null) add(defl.note.line())
+                if (crack != null) add(crack.note.line("Cracking"))
                 if (sbcAci) {
                     add("Code basis: SBC 304-CR-2018 clause numbers as printed" + (if (domainCode == DesignCode.ACI) ". ACI 318-14 evaluated from the SBC 304-CR-18 text, which adopts ACI 318-14 clause for clause" else ""))
                     add("Materials: f'c is the cylinder strength entered on the page, phi per Table 21.2.2 from the net tensile strain, strain limit 0.004 (7.3.3.1), shear phi = 0.75 (Table 21.2.1 b), Vc = 0.17 sqrt(f'c) b d (22.5.6.1 with Nu = 0; the printed 22.5.5.1 in this SBC copy shows only the Vu limit)")

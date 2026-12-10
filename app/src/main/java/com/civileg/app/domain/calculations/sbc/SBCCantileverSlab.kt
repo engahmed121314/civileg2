@@ -63,12 +63,18 @@ internal object SBCCantileverSlab {
 
         val hMin = SBCSlabCommon.hMin(lMm, 10.0, fy)
         val serviceOk = h >= hMin
+        val deflNote = com.civileg.app.domain.calculations.base.DeflectionNote.thickness(
+            DesignCode.SBC, false, h, hMin, "Table 7.3.1.1 cantilever l/10 x (0.4 + fy/700)", "SBCCantileverSlab.design")
         if (!serviceOk) warn(warnings,
             "الترخيم: h ${f(h, 0)} مم أقل من جدول 7.3.1.1 l/10 × (0.4 + fy/700) = ${f(hMin, 0)} مم، فحساب الترخيم 24.2 مطلوب وغير منفَّذ هنا",
-            "Deflection: h ${f(h, 0)} mm is below Table 7.3.1.1 l/10 x (0.4 + fy/700) = ${f(hMin, 0)} mm, so the 24.2 deflection calculation is required and is not implemented here")
+            deflNote.text)
+        val applicability = com.civileg.app.domain.calculations.base.DeflectionNote.missingInput(
+            DesignCode.SBC, false,
+            "Table 7.3.1.1 applies only to a slab that does not support or attach to partitions or other construction likely to be damaged by large deflections (a balcony facade or finishes are such construction); this page does not ask, so the exemption stays unconfirmed",
+            "SBCCantileverSlab.design")
         warn(warnings,
             "جدول 7.3.1.1 ينطبق فقط على بلاطة لا تحمل أو تتصل بإنشاءات يضرها الترخيم الكبير (واجهة البلكونة أو التشطيبات من هذا النوع)؛ الصفحة لا تسأل عن ذلك، فقبول الترخيم يبقى غير مؤكد",
-            "Table 7.3.1.1 applies only to a slab that does not support or attach to construction likely to be damaged by large deflections (a balcony facade or finishes are such construction); this page does not ask, so the deflection acceptance stays unconfirmed")
+            applicability.text)
         warn(warnings,
             "البحر الخلفي: البلاطة خلف الركيزة يجب أن تُصمَّم للعزم السالب Mu- = ${f(mu, 2)} kN.m/m ولرد فعل الركيزة؛ هذا الفحص ليس جزءًا من هذا الشريط",
             "Back span: the slab behind the support must be designed for the negative moment Mu- = ${f(mu, 2)} kN.m/m and the support reaction; that check is not part of this strip")
@@ -114,7 +120,7 @@ internal object SBCCantileverSlab {
             slabType = carrier,
             flexureResult = flexure,
             shearCheck = SBCSlabCommon.shearResult(vu, phiVc, top.d, shearFail),
-            deflectionCheck = SBCSlabCommon.deflectionResult(serviceOk, h, hMin, "h ${f(h, 0)} mm vs ${f(hMin, 0)} mm (Table 7.3.1.1 cantilever l/10 x (0.4 + fy/700))"),
+            deflectionCheck = SBCSlabCommon.deflectionResult(deflNote, h, hMin),
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(
                 topBars = SBCSlabCommon.bars(top.bar, top.spacing, BarDirection.SHORT, topLen, widthMm),

@@ -72,10 +72,14 @@ internal object SBCPrecastSlab {
             "Shear: Vu ${f(vu)} kN/m at d from the bearing face exceeds phi Vc ${f(phiVc)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
 
         val hMin = SbcSolidSlab.hMinOneWaySimple(lMm, fy)
-        val deflection = SBCSlabCommon.deflectionResult(false, h, hMin, "Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm for l = ${f(span, 2)} m, provided ${f(h, 0)} mm")
+        val deflNote = com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(
+            DesignCode.SBC, false,
+            "Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm for l = ${f(span, 2)} m, provided ${f(h, 0)} mm, so the calculated deflection of 7.3.2 per 24.2 is required and is not implemented here",
+            "SBCPrecastSlab.design")
+        val deflection = SBCSlabCommon.deflectionResult(deflNote, h, hMin)
         warn(warnings,
             "الترخيم: 24.2 غير منفَّذ؛ يُذكر الحد الأدنى للسمك من جدول 7.3.1.1 وليس ترخيمًا",
-            "Deflection: 24.2 is not implemented; the Table 7.3.1.1 minimum thickness is reported, not a deflection")
+            deflNote.text)
         warn(warnings,
             "الرفع والمناولة: الإجهادات عند فك الشدات والنصب (16.2.3 مع معاملات PCI) غير محسوبة؛ بلاطة سابقة الصب قد يحكمها هذا",
             "Lifting and handling: the stresses at stripping and erection (16.2.3, with the PCI Design Handbook dynamic factors) are NOT ASSESSED; a precast plank can be governed by them")
