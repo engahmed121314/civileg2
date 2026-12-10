@@ -2355,6 +2355,15 @@ class CalculatorEngine @Inject constructor(
         else com.civileg.app.domain.calculations.beam.BeamShearZones.Result(emptyList(), 0.0, emptyList())
         val zonesNote = when (spanZonesResult.situation) {
             BeamShearZones.Situation.NONE -> ""
+            BeamShearZones.Situation.DESIGNED_EQUALS_MINIMUM ->
+                ("The demand reaches the concrete-only level (q_cu(uncracked) = %.3f MPa, %.1f kN) at %s mm from " +
+                    "the face the design shear was taken at, and the minimum web reinforcement, once the ceiling " +
+                    "applies, is the spacing the design adopted, so one spacing covers the span.")
+                    .format(
+                        spanZonesResult.concreteOnlyKn / (width * effectiveDepth / 1000.0),
+                        spanZonesResult.concreteOnlyKn,
+                        spanZonesResult.boundariesMm.joinToString(" and ") { "%.0f".format(it) }
+                    )
             BeamShearZones.Situation.MINIMUM_MIDDLE ->
                 ("The demand falls to the concrete-only level (q_cu(uncracked) = %.3f MPa, %.1f kN) at %s mm from " +
                     "the face the design shear was taken at; the length between those sections carries the minimum " +
