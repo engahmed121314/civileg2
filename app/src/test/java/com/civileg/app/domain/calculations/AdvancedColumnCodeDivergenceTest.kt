@@ -42,7 +42,10 @@ class AdvancedColumnCodeDivergenceTest {
         val ecpRes = ecpEngine.designAdvancedColumn(
             columnType, fcu, fy, pu, mx, my, length, endConditions,
             ConnectedSlabType.SOLID, false, null, LoadCombination.DEAD_LIVE,
-            ColumnPlacement(ColumnPosition.INTERIOR)
+            ColumnPlacement(ColumnPosition.INTERIOR),
+            // The assertions below compare axial capacity and required steel across the three codes, and neither reads
+            // the building state; true keeps the ECP side on the basis it answered on before the parameter existed.
+            true
         )
         val aciRes = aciEngine.designAdvancedColumn(
             columnType, fcu, fy, pu, mx, my, length, endConditions,

@@ -99,7 +99,10 @@ class AciSecondOrderLimitTest {
             connectedSlab = ConnectedSlabType.SOLID,
             hasCap = false,
             inventory = null,
-            loadCombination = LoadCombination.DEAD_LIVE
+            loadCombination = LoadCombination.DEAD_LIVE,
+            // The assertion is that an ECP advanced column reports no second-order ratio at all, which is true of the
+            // method and not of the building state; true is named so nothing here depends on a default.
+            braced = true
         )
 
         // 6-4-5 gives the additional moment as its own quantity: there is no 1.4 cap, and the exemption must not turn

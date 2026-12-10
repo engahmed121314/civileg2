@@ -38,6 +38,9 @@ class ECPAdvancedColumnTest {
             hasCap = false,
             inventory = null,
             loadCombination = LoadCombination.DEAD_LIVE,
+            // The golden vectors and the InputGuard case were produced while the engine answered as a braced
+            // column; naming true keeps them the same test they were, and the guard throws before the state is read.
+            braced = true,
         )
 
         assertNotNull(result)
@@ -63,6 +66,9 @@ class ECPAdvancedColumnTest {
             hasCap = false,
             inventory = null,
             loadCombination = LoadCombination.DEAD_LIVE,
+            // The golden vectors and the InputGuard case were produced while the engine answered as a braced
+            // column; naming true keeps them the same test they were, and the guard throws before the state is read.
+            braced = true,
         )
     }
 
@@ -83,6 +89,9 @@ class ECPAdvancedColumnTest {
             hasCap = true,
             inventory = null,
             loadCombination = LoadCombination.DEAD_LIVE,
+            // The golden vectors and the InputGuard case were produced while the engine answered as a braced
+            // column; naming true keeps them the same test they were, and the guard throws before the state is read.
+            braced = true,
         )
 
         assertNotNull(result)

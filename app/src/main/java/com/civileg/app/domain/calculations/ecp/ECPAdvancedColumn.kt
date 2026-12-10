@@ -131,7 +131,12 @@ class ECPAdvancedColumn : ColumnDesign {
         val aboveCeiling = slendernessRatio > limits.maxLimit
         if (isSlender) {
             warnings.add("⚠️ Slender column! Second-order effects (P-Delta) must be considered")
-            codeNotes.add("ECP 203-2025 6-4-4 / Table 6-7: slenderness ratio λ=$slendernessRatio > $limit for an $stateEn column")
+            codeNotes.add(
+                String.format(
+                    "ECP 203-2025 6-4-4 / Table 6-7: slenderness ratio λ = %.1f > %.0f, %s column",
+                    slendernessRatio, limit, stateEn
+                )
+            )
         }
         if (aboveCeiling) {
             // Table 6-8 is a ceiling on the method, not a failure of the member: above it the slender-column method of
