@@ -34,11 +34,18 @@ class BeamShearUnitContractTest {
         // review says which questions it is waiting on.
         assertFalse("an undeclared case keeps the verdict open", good.codeAcceptanceComplete)
         assertTrue("an undeclared case names the caveats it is waiting on", good.unresolved.isNotEmpty())
+        // Counted, not just "some": an ECP case has exactly three caveats (link steel, gravity applicability, detailing),
+        // and the cylinder-strength caveat is not one of them. If a fourth existed, or one of these were satisfied by
+        // the fixture rather than by a declaration, this number would not be 3 and the reachability case below would be
+        // passing for a reason other than the one it claims.
+        assertEquals("an ECP case waits on exactly its three caveats", 3, good.unresolved.size)
         val answered=BeamShearCodeReview.review(DesignCode.ECP,25.0,400.0,250.0,600.0,542.0,100.0,10.0,2,200.0,
             declared=BeamShearCodeReview.CaseDeclarations(
                 linkSteelIsHighGradeDeformed=true,
                 gravityNoTorsionNoSeismic=true,
                 detailingFromCaseData=true))
+        // Same numbers, same code, only the three declarations differ, so the acceptance below is reachable because the
+        // questions were answered and for no other reason.
         assertTrue("a case that answered every caveat accepts the code", answered.codeAcceptanceComplete)
         assertTrue("an answered case has no caveat left to print", answered.unresolved.isEmpty())
         val bad=BeamShearCodeReview.review(DesignCode.ECP,25.0,400.0,450.0,600.0,542.0,5000.0,6.0,2,250.0)
