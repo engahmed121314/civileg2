@@ -71,7 +71,7 @@ PATTERNS = [
     # A bare Arabic page mark: ص 96, ص.169, صفحة 4. The lookbehind keeps a ص
     # inside a word (نص, خاص) from reading as a citation, and the digits may be
     # Arabic-Indic or Latin because the repo writes both.
-    re.compile(r"(?<![\u0621-\u064A\u064B-\u0652])ص(?:فحة|فحات|\.)?\s*[\u0660-\u06690-9]{1,4}"),
+    re.compile(r"(?<![\u0621-\u064A\u064B-\u0652])ص(?:فحة|فحات|\.)?[\s\u200e\u200f]*[\u0660-\u06690-9]{1,4}"),
     re.compile(r"PDF\s+p(?:age|p)?\.?\s*\d"),
     # ── Dec 8: the families above were blind to ───────────────────────────
     # The Arabic word for "printed". The number has to follow the word (with
