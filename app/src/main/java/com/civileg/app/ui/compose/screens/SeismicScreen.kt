@@ -63,6 +63,7 @@ import com.civileg.app.utils.PdfExportHelper
 import com.civileg.app.viewmodel.ProjectViewModel
 import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.ecp.ECPSeismic
+import com.civileg.app.domain.calculations.ecp.ECPStoreyDrift
 import com.civileg.app.viewmodel.SeismicViewModel
 import com.civileg.app.ui.compose.components.drawings.ProfessionalSeismicDrawing
 import com.civileg.app.ui.compose.components.drawings.FloorForce
@@ -219,6 +220,10 @@ fun SeismicScreen(
     // every zone of the Republic, Type (2) for the coastal strip within 40 km of the Mediterranean. It is never
     // inferred from a zone or a city, and Type (1) is the default so an untouched page behaves as it always did.
     var selectedSpectrum by remember { mutableStateOf(SeismicSpectrumType.TYPE_1) }
+    // Non-structural elements, which choose which of ECP 201 8-8-3-2's three drift limits applies. No
+    // preselection: until the engineer states the case, the engine applies no limit and gives no verdict, and says so
+    // on the result with the three limits as numbers.
+    var selectedNonStructural by remember { mutableStateOf<ECPStoreyDrift.NonStructuralElements?>(null) }
     // ECP 203-2025 clause 6-8-2-2 detailing: when it is not confirmed, clause 6-8-2-1 computes the
     // seismic loads with 85% of the R value. Unconfirmed by default.
     var detailingMet by remember { mutableStateOf(false) }
@@ -385,7 +390,9 @@ fun SeismicScreen(
 
             // سلسلة الإزاحات في البند 8-7-4 على الشكل الخطي الذي يسمح به البند 8-7-2-3-3، وهي تحتاج مناسيب الأدوار
             // التي لا يراها القص القاعدي. مسار SBC لا يمر بها: الإزاحة النسبية عنده تحتاج إزاحات مرنة من تحليل.
-            val baseShearResult = ecpEngine?.assessStoreyDrift(baseShearRaw, floorWeights, floorHeights) ?: baseShearRaw
+            val baseShearResult = ecpEngine?.assessStoreyDrift(
+                baseShearRaw, floorWeights, floorHeights, selectedNonStructural
+            ) ?: baseShearRaw
 
             // Fundamental period from the engine (T1 = Ct x H^0.75 for ECP)
             val T = baseShearResult.fundamentalPeriod.takeIf { it > 0.0 && it.isFinite() } ?: 0.01
@@ -655,6 +662,17 @@ fun SeismicScreen(
                         ?: stringResource(R.string.seismic_not_selected),
                     ECP_CT_OPTIONS.map { it.second }
                 ) { selectedCt = ECP_CT_OPTIONS[it].first; result = null }
+            }
+
+            if (selectedCode == SeismicCodeOption.ECP_201) item {
+                val cases = ECPStoreyDrift.NonStructuralElements.entries
+                val caseLabels = cases.map { stringResource(nonStructuralLabel(it)) }
+                SbcSeismicDropdown(
+                    stringResource(R.string.seismic_ecp_non_structural),
+                    selectedNonStructural?.let { case -> caseLabels[cases.indexOf(case)] }
+                        ?: stringResource(R.string.seismic_not_selected),
+                    caseLabels
+                ) { selectedNonStructural = cases[it]; result = null }
             }
 
             if (selectedCode == SeismicCodeOption.ECP_201) item {
@@ -1653,6 +1671,13 @@ private fun FormulaItem(formula: String) {
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+/** The print's own words for each of the three cases of 8-8-3-2. */
+private fun nonStructuralLabel(case: ECPStoreyDrift.NonStructuralElements): Int = when (case) {
+    ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY -> R.string.seismic_ecp_non_structural_brittle
+    ECPStoreyDrift.NonStructuralElements.DUCTILE -> R.string.seismic_ecp_non_structural_ductile
+    ECPStoreyDrift.NonStructuralElements.NON_INTERFERING -> R.string.seismic_ecp_non_structural_free
+}
+
 private fun SbcSeismicDropdown(label: String, value: String, options: List<String>, onSelect: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
