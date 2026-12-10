@@ -37,7 +37,8 @@ import org.junit.Test
 class PileDragloadSteelPinTest {
     private fun input() = PileInput(
         axialLoad = 16000.0, momentLoad = 800.0, lateralLoad = 0.0, cu = 50.0, spacing = 3.0,
-        embedmentDepth = 10.0, settlingLayerDepth = 5.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0, numberOfPiles = 4
+        embedmentDepth = 10.0, settlingLayerDepth = 5.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0, numberOfPiles = 4,
+        maxAggregateMm = 20.0
     )
 
     @Test fun sbcSteelCarriesTheDragload() {

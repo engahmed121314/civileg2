@@ -15,7 +15,9 @@ import org.junit.Test
 class ACIPileCapGridSizingHandCheckTest {
     private val r = ACIPileFoundation().designPileCap(
         PileCapInput(axialLoad = 6000.0, momentX = 0.0, numberOfPiles = 9, pileDiameter = 600.0,
-            pileSpacing = 1800.0, columnWidth = 500.0, columnLength = 500.0, cover = 75.0, fcu = 30.0, fy = 400.0)
+            pileSpacing = 1800.0, columnWidth = 500.0, columnLength = 500.0, cover = 75.0, fcu = 30.0, fy = 400.0,
+            maxAggregateMm = 20.0
+        )
     )
 
     @Test fun capCoversThreeByThreeGrid() {

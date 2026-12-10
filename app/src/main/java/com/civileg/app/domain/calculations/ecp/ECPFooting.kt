@@ -65,8 +65,23 @@ class ECPFooting : FootingDesign {
         footingDepth: Double,
         loadCombination: LoadCombination,
         constraints: BoundaryConstraints,
-        serviceAxialLoad: Double?
+        serviceAxialLoad: Double?,
+        /**
+         * Nominal maximum aggregate of the concrete being placed, mm. Required: ECP 203 7-3-3-1 sets the clear distance
+         * between adjacent bars at the greater of the largest bar diameter, the equivalent bundle diameter and 1.5 x this
+         * value, so without it the bar spacing cannot be checked at all. The ECP engine refuses a design without it rather
+         * than assume a mix. The ACI and SBC spacing rules do not use it.
+         */
+        maxAggregateMm: Double?
     ): FootingDesignResult {
+        // ECP 203 7-3-3-1 needs the mix: the clear distance between adjacent bars in the mat is set from the nominal maximum
+        // aggregate, so a footing is refused rather than issued on a spacing rule that never ran.
+        val maxAggregate = requireNotNull(maxAggregateMm) {
+            "Nominal maximum aggregate: enter the larger aggregate of the concrete being placed, in mm. ECP 203 7-3-3-1 " +
+                "sets the clear distance between adjacent bars from it, so the bar spacing cannot be checked without it, " +
+                "and a footing is not issued on a spacing rule that never ran."
+        }
+        require(maxAggregate > 0.0) { "Nominal maximum aggregate must be greater than zero." }
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("columnWidth", columnWidth)
@@ -208,15 +223,15 @@ class ECPFooting : FootingDesign {
         val cover = getMinCover()
         var phiX = 12.0
         var phiY = 12.0
-        var reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
-        var reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX - phiY / 2.0).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
+        var reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth, maxAggregate)
+        var reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX - phiY / 2.0).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth, maxAggregate)
         var stable = false
         for (iter in 0 until 5) {
             if (reinfX.barDiameter == phiX && reinfY.barDiameter == phiY) { stable = true; break }
             phiX = reinfX.barDiameter
             phiY = reinfY.barDiameter
-            reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
-            reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX - phiY / 2.0).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
+            reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth, maxAggregate)
+            reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX - phiY / 2.0).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth, maxAggregate)
         }
         if (!stable) warnings.add("Bar diameter did not settle with the effective depth; flexure result is not consistent with the layout")
         val dX = footingDepth - cover - phiX / 2.0
@@ -259,7 +274,10 @@ class ECPFooting : FootingDesign {
         val distBarArea = PI * distBar * distBar / 4.0
         val distBarsPerMeter = if (distAs > 0) ceil(distAs / distBarArea).toInt() else 0
         val distSpacing = if (distBarsPerMeter > 0) {
-            floor(1000.0 / distBarsPerMeter).coerceIn(100.0, 250.0)
+            // The same clause for the distribution bars: 7-3-3-1 sets their clear distance from the mix too, with their own
+            // diameter. The clause floor outranks the 250 mm layout ceiling when the mix is coarse, so the ceiling moves.
+            val distMin = ECP2025FootingRules.minCentresBarToBarMm(distBar, distBar, maxAggregate)
+            floor(1000.0 / distBarsPerMeter).coerceIn(distMin, max(250.0, distMin))
         } else {
             200.0
         }
@@ -365,8 +383,9 @@ class ECPFooting : FootingDesign {
     // ===================== حساب التسليح =====================
     override fun calculateFootingReinforcement(
         fcu: Double, fy: Double, footingWidth: Double, footingLength: Double,
-        effectiveDepth: Double, designMoment: Double, direction: FootingDirection
-    ): ReinforcementResult = calculateFootingReinforcement(fcu, fy, footingWidth, footingLength, effectiveDepth, designMoment, direction, null)
+        effectiveDepth: Double, designMoment: Double, direction: FootingDirection,
+        maxAggregateMm: Double?
+    ): ReinforcementResult = calculateFootingReinforcement(fcu, fy, footingWidth, footingLength, effectiveDepth, designMoment, direction, null, maxAggregateMm)
 
     /** As the interface version, plus the footing thickness t (mm) when known so the ECP 203-2025 6-7-1 item 2 section-area minimum on b*t is enforced. */
     fun calculateFootingReinforcement(
@@ -377,7 +396,10 @@ class ECPFooting : FootingDesign {
         effectiveDepth: Double,
         designMoment: Double,  // kN.m/m
         direction: FootingDirection,
-        sectionThickness: Double?
+        sectionThickness: Double?,
+        /** Nominal maximum aggregate, mm, for the ECP 203 7-3-3-1 bar spacing floor. No default: a caller without the mix
+         *  cannot check a spacing, and the function refuses rather than fall back to a layout value. */
+        maxAggregateMm: Double?
     ): ReinforcementResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -422,12 +444,19 @@ class ECPFooting : FootingDesign {
         val asFinal = max(asRequired, asMin)
 
         // 5. اختيار القضبان
-        // Engine layout floor, 100 mm on centres. This is the engine's own layout value and not the code's rule:
-        // ECP 203-2025 §7-3-2-7-1 asks a CLEAR distance between adjacent bars, the greater of the largest
-        // bar diameter, the equivalent bundle diameter and 1.5 x the nominal maximum aggregate, so the code floor on
-        // centres is that plus the bar diameter and it moves with the mix. Nothing on this path computes it yet: the
-        // aggregate is not an input, so the clause is not applied here and the floor below is only a layout value.
-        val minSpacing = 100.0
+        // ECP 203 7-3-3-1: the clear distance between adjacent bars is the greater of the largest bar diameter, the
+        // equivalent bundle diameter and 1.5 x the nominal maximum aggregate, so the floor on centres is that plus the bar
+        // diameter and it moves with the mix. A footing mat is single bars in a layer, so the bundle term is the bar
+        // diameter itself. The flat 100 mm layout floor this replaces was the engine's own value, not the clause's: it was
+        // stricter than the print for a fine mix and below it for a coarse one.
+        val mixAggregate = requireNotNull(maxAggregateMm) {
+            "Nominal maximum aggregate: enter the larger aggregate of the concrete being placed, in mm. ECP 203 7-3-3-1 " +
+                "sets the clear distance between adjacent bars from it, so the bar spacing cannot be checked without it, " +
+                "and a footing is not issued on a spacing rule that never ran."
+        }
+        require(mixAggregate > 0.0) { "Nominal maximum aggregate must be greater than zero." }
+        fun minCentres(diaMm: Double): Double =
+            ECP2025FootingRules.minCentresBarToBarMm(diaMm, diaMm, mixAggregate)
         // A bar size whose spacing would fall below the minimum cannot be clamped up to it: that delivers less steel
         // than required (1131 provided vs 1143 required in the default case). Step the diameter up instead.
         var barDiameter = selectBarDiameter(asFinal)
@@ -435,15 +464,21 @@ class ECPFooting : FootingDesign {
             if (cand < barDiameter) continue
             barDiameter = cand
             val a1 = PI * cand * cand / 4.0
-            if (floor(1000.0 / ceil(asFinal / a1).toInt()) >= minSpacing) break
+            if (floor(1000.0 / ceil(asFinal / a1).toInt()) >= minCentres(cand)) break
         }
         val barArea = PI * barDiameter * barDiameter / 4.0
         val nominalBars = ceil(asFinal / barArea).toInt()
         val nominalSpacing = floor(1000.0 / nominalBars)
 
-        // 6. المسافة بين القضبان — slab max spacing per ECP 203-2025 §7-3-2-7, which defers
+        // 6. المسافة بين القضبان — slab max spacing per ECP 203 7-3-3-2, which defers
         // slabs to §6-2-1-2-4 (2018 cite §7-1-3-3 superseded)
         val maxSpacing = min(250.0, min(3.0 * d, 750.0))
+        val minSpacing = minCentres(barDiameter)
+        require(minSpacing <= maxSpacing) {
+            "Nominal maximum aggregate ${mixAggregate.toInt()} mm asks ${minSpacing.toInt()} mm on centres with a " +
+                "${barDiameter.toInt()} mm bar, more than the ${maxSpacing.toInt()} mm maximum spacing this depth " +
+                "allows: one layer of bars cannot satisfy both. A thicker footing or a finer mix is needed."
+        }
         val finalSpacing = nominalSpacing.coerceIn(minSpacing, maxSpacing)
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
         val asProvided = actualBars * barArea
@@ -501,8 +536,18 @@ class ECPFooting : FootingDesign {
         columnWidth: Double,
         columnDepth: Double,
         col2Width: Double,   // col2 width passed from ViewModel
-        col2Depth: Double    // col2 depth passed from ViewModel
+        col2Depth: Double,   // col2 depth passed from ViewModel
+        /** Nominal maximum aggregate, mm: ECP 203 7-3-3-1 sets the bar spacing from it. This engine refuses a design
+         *  without it rather than check a spacing against a mix nobody entered. */
+        maxAggregateMm: Double?
     ): FootingDesignResult {
+        val mixAggregate = requireNotNull(maxAggregateMm) {
+            "Nominal maximum aggregate: enter the larger aggregate of the concrete being placed, in mm. ECP 203 7-3-3-1 " +
+                "sets the clear distance between adjacent bars from it, so the bar spacing cannot be checked without it, " +
+                "and this design is not issued on a spacing rule that never ran."
+        }
+        require(mixAggregate > 0.0) { "Nominal maximum aggregate must be greater than zero." }
+
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("axialLoad1", axialLoad1)
@@ -527,7 +572,8 @@ class ECPFooting : FootingDesign {
             footingThickness = footingDepth,
             fcu = fcu,
             fy = fy,
-            serviceLoadFactor = factor
+            serviceLoadFactor = factor,
+            maxAggregateMm = mixAggregate
         )
 
         // The engine exposes bar selections as display strings ("31Φ22" / "None"); parse them back
@@ -643,8 +689,18 @@ class ECPFooting : FootingDesign {
         totalArea: Double,
         moments: Pair<Double, Double>,
         soilBearingCapacity: Double,
-        raftThickness: Double
+        raftThickness: Double,
+        /** Nominal maximum aggregate, mm: ECP 203 7-3-3-1 sets the bar spacing from it. This engine refuses a design
+         *  without it rather than check a spacing against a mix nobody entered. */
+        maxAggregateMm: Double?
     ): FootingDesignResult {
+        val mixAggregate = requireNotNull(maxAggregateMm) {
+            "Nominal maximum aggregate: enter the larger aggregate of the concrete being placed, in mm. ECP 203 7-3-3-1 " +
+                "sets the clear distance between adjacent bars from it, so the bar spacing cannot be checked without it, " +
+                "and this design is not issued on a spacing rule that never ran."
+        }
+        require(mixAggregate > 0.0) { "Nominal maximum aggregate must be greater than zero." }
+
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("totalLoads", totalLoads)
@@ -691,18 +747,18 @@ class ECPFooting : FootingDesign {
 
         // 4. تصميم التسليح السفلي
         val reinfBotX = calculateFootingReinforcement(
-            fcu, fy, 1000.0, L_strip, d, Mu_pos, FootingDirection.SHORT
+            fcu, fy, 1000.0, L_strip, d, Mu_pos, FootingDirection.SHORT, null, mixAggregate
         )
         val reinfBotY = calculateFootingReinforcement(
-            fcu, fy, L_strip, 1000.0, d, Mu_pos, FootingDirection.LONG
+            fcu, fy, L_strip, 1000.0, d, Mu_pos, FootingDirection.LONG, null, mixAggregate
         )
 
         // 5. تصميم التسليح العلوي
         val reinfTopX = calculateFootingReinforcement(
-            fcu, fy, 1000.0, L_strip, d, Mu_neg, FootingDirection.SHORT
+            fcu, fy, 1000.0, L_strip, d, Mu_neg, FootingDirection.SHORT, null, mixAggregate
         )
         val reinfTopY = calculateFootingReinforcement(
-            fcu, fy, L_strip, 1000.0, d, Mu_neg, FootingDirection.LONG
+            fcu, fy, L_strip, 1000.0, d, Mu_neg, FootingDirection.LONG, null, mixAggregate
         )
 
         // 6. فحص القص

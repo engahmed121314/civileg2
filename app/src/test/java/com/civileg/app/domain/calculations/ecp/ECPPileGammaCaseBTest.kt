@@ -29,7 +29,9 @@ import org.junit.Test
  */
 class ECPPileGammaCaseBTest {
     private val engine = ECPPileFoundation()
-    private val input = PileInput(pileDiameter = 500.0, fcu = 30.0, fy = 400.0, fyp = 400.0)
+    private val input = PileInput(pileDiameter = 500.0, fcu = 30.0, fy = 400.0, fyp = 400.0,
+        maxAggregateMm = 20.0
+    )
 
     @Test fun lowEccentricityRaisesTheMaterialFactors() {
         val r = engine.designPileReinforcement(input, 2000.0, 300.0)

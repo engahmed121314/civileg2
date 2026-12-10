@@ -21,15 +21,27 @@ class PileLoadCaseFosHandCheckTest {
 
     @Test fun capacityFollowsTheLoadCase() {
         for (e in engines) {
-            assertEquals(207.345, e.calculatePileCapacity(PileInput()).allowableCapacity, 1e-2)
-            assertEquals(248.814, e.calculatePileCapacity(PileInput(loadCase = PileLoadCase.WIND)).allowableCapacity, 1e-2)
-            assertEquals(311.018, e.calculatePileCapacity(PileInput(loadCase = PileLoadCase.SEISMIC)).allowableCapacity, 1e-2)
+            assertEquals(207.345, e.calculatePileCapacity(PileInput(
+                maxAggregateMm = 20.0
+            )).allowableCapacity, 1e-2)
+            assertEquals(248.814, e.calculatePileCapacity(PileInput(loadCase = PileLoadCase.WIND,
+                maxAggregateMm = 20.0
+            )).allowableCapacity, 1e-2)
+            assertEquals(311.018, e.calculatePileCapacity(PileInput(loadCase = PileLoadCase.SEISMIC,
+                maxAggregateMm = 20.0
+            )).allowableCapacity, 1e-2)
         }
     }
 
     @Test fun normalCaseKeepsTheUsersFactor() {
-        assertEquals(3.5, PileInput(safetyFactor = 3.5).effectiveSafetyFactor, 1e-12)
-        assertEquals(2.5, PileInput(safetyFactor = 3.5, loadCase = PileLoadCase.WIND).effectiveSafetyFactor, 1e-12)
-        assertEquals(2.0, PileInput(loadCase = PileLoadCase.SEISMIC).effectiveSafetyFactor, 1e-12)
+        assertEquals(3.5, PileInput(safetyFactor = 3.5,
+            maxAggregateMm = 20.0
+        ).effectiveSafetyFactor, 1e-12)
+        assertEquals(2.5, PileInput(safetyFactor = 3.5, loadCase = PileLoadCase.WIND,
+            maxAggregateMm = 20.0
+        ).effectiveSafetyFactor, 1e-12)
+        assertEquals(2.0, PileInput(loadCase = PileLoadCase.SEISMIC,
+            maxAggregateMm = 20.0
+        ).effectiveSafetyFactor, 1e-12)
     }
 }

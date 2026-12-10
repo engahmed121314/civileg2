@@ -26,7 +26,9 @@ import org.junit.Test
 class ECPPileCapFactoredHandCheckTest {
     private val r = ECPPileFoundation().designPileCap(
         PileCapInput(axialLoad = 2000.0, momentX = 50.0, numberOfPiles = 4, pileDiameter = 600.0,
-            pileSpacing = 1800.0, columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0)
+            pileSpacing = 1800.0, columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0,
+            maxAggregateMm = 20.0
+        )
     )
 
     @Test fun punchingFactored() {
@@ -49,7 +51,9 @@ class ECPPileCapFactoredHandCheckTest {
         // demand still below concrete+min, so the result is the 0.5% app minimum (no located ECP
         // clause): 0.005*pi*600^2/4 = 1413.72 mm2
         val r = ECPPileFoundation().designPileReinforcement(
-            com.civileg.app.domain.PileInput(axialLoad = 2000.0, pileDiameter = 600.0, momentLoad = 50.0, fcu = 30.0, fy = 400.0, fyp = 400.0),
+            com.civileg.app.domain.PileInput(axialLoad = 2000.0, pileDiameter = 600.0, momentLoad = 50.0, fcu = 30.0, fy = 400.0, fyp = 400.0,
+                maxAggregateMm = 20.0
+            ),
             2000.0, 50.0
         )
         assertEquals(1413.72, r.requiredLongitudinalArea, 0.1)

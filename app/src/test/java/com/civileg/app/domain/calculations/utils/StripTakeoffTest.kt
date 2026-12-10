@@ -9,7 +9,8 @@ class StripTakeoffTest {
     private val input = StripFootingEngine.Input(
         6000.0, 1000.0, 700.0,
         listOf(StripFootingEngine.Column(1000.0, 400.0, 400.0, 840.0, 600.0), StripFootingEngine.Column(5000.0, 400.0, 400.0, 840.0, 600.0)),
-        null, 250.0, 30.0, 400.0, DesignCode.ACI, 50.0
+        null, 250.0, 30.0, 400.0, DesignCode.ACI, 50.0,
+        maxAggregateMm = 20.0
     )
     private val res = StripFootingEngine.design(input)
 

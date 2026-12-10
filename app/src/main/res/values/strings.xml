@@ -1421,6 +1421,9 @@
     <string name="footing_fcu_label">Concrete fcu (MPa)</string>
     <string name="footing_fy_label">Steel fy (MPa)</string>
     <string name="footing_ps_label">Service Load Ps (kN, unfactored)</string>
+    <string name="footing_max_aggregate_label">Max aggregate (mm)</string>
+    <string name="pile_cap_max_aggregate_required">The pile cap cannot be sized without the nominal maximum aggregate of the mix. ECP 203 7-3-3-1 takes the cap bar spacing from it, so no cap design is issued until it is entered.</string>
+    <string name="footing_max_aggregate_note">The bar spacing follows ECP 203 7-3-3-1, which takes the greater of the bar diameter, the bundle diameter and 1.5 x this value. Entering it releases the bar spacing and the reinforcement layout.</string>
     <string name="footing_pu1_label">Axial Load Pu1 (kN)</string>
     <string name="footing_soil_label">Soil Capacity (kN/m²)</string>
     <string name="footing_pu2_label">Axial Load Pu2 (kN)</string>
@@ -3624,7 +3627,7 @@
     <string name="raft_esoil_optional">Soil modulus Esoil (MPa, optional)</string>
     <string name="raft_stock_required">Stock bar length (mm) - sets the bar lengths, the lap count and the tonnage</string>
     <string name="raft_subgrade_optional">Subgrade modulus K (kN/m3, optional)</string>
-    <string name="raft_rigidity_not_rigid">Not rigid: 6-7-5-2 conditions are not met</string>
+    <string name="raft_rigidity_not_rigid">Not rigid: 6-7-3-2 conditions are not met</string>
     <string name="raft_rigidity_enter_esoil">Enter the soil modulus Esoil to complete the rigidity check</string>
     <string name="raft_rigidity_enter_k">Enter the subgrade modulus K to complete the rigidity check</string>
     <string name="raft_rigidity_enter_esoil_k">Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check</string>
@@ -3657,9 +3660,9 @@
     <string name="strip_wall_hint">Wall on the whole length (leave all three blank for none): line loads in kN per metre</string>
     <string name="strip_esoil">Soil modulus Esoil (MPa, optional)</string>
     <string name="strip_k_subgrade">Subgrade modulus K (kN/m3, optional)</string>
-    <string name="strip_rigidity">Rigid-method check (6-7-5-2)</string>
+    <string name="strip_rigidity">Rigid-method check (6-7-3-2)</string>
     <string name="strip_rigidity_rigid">Rigid</string>
-    <string name="strip_rigidity_not_rigid">Not rigid: 6-7-5-2 conditions are not met; the strip is flexible and needs an elastic-foundation analysis (6-7-5-3)</string>
+    <string name="strip_rigidity_not_rigid">Not rigid: 6-7-3-2 conditions are not met; the strip is flexible and needs an elastic-foundation analysis (6-7-3-3)</string>
     <string name="strip_rigidity_enter_esoil">Enter the soil modulus Esoil to complete the rigidity check</string>
     <string name="strip_rigidity_enter_k">Enter the subgrade modulus K to complete the rigidity check</string>
     <string name="strip_rigidity_enter_esoil_k">Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check</string>

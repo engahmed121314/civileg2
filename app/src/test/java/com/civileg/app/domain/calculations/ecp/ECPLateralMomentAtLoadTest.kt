@@ -51,7 +51,9 @@ class ECPLateralMomentAtLoadTest {
     }
 
     @Test fun theEngineUsesTheAppliedLoadMomentOnTheDefaultPile() {
-        val r = ECPPileFoundation().designPile(PileInput())
+        val r = ECPPileFoundation().designPile(PileInput(
+            maxAggregateMm = 20.0
+        ))
         // 36.157 kN.m is below the concrete term, so the shaft sits on the 0.5% minimum.
         assertEquals(1413.72, r.pileReinforcement.requiredLongitudinalArea, 0.5)
         assertTrue(r.codeNotes.any { it.contains("36.2 kN.m per pile") })

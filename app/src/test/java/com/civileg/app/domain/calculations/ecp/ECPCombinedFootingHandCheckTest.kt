@@ -20,7 +20,8 @@ import org.junit.Test
  */
 class ECPCombinedFootingHandCheckTest {
     private val r = ECPCombinedFooting().design(
-        1500.0, 1800.0, 400.0, 500.0, 400.0, 500.0, 4000.0, 200.0, 500.0, 25.0, 360.0
+        1500.0, 1800.0, 400.0, 500.0, 400.0, 500.0, 4000.0, 200.0, 500.0, 25.0, 360.0,
+        maxAggregateMm = 20.0
     )
 
     @Test fun geometryAndPressure() {
@@ -63,7 +64,8 @@ class ECPCombinedFootingHandCheckTest {
         assertEquals(3460.0, r.punchingCol2Perimeter, 1e-6)
         val full = com.civileg.app.domain.calculations.ecp.ECPFooting().designCombinedFooting(
             25.0, 360.0, 1500.0, 1800.0, 4000.0, 200.0, 500.0,
-            com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0
+            com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0,
+            maxAggregateMm = 20.0
         )
         // Facade path: the interface load is factored (ultimate), so 1500/1800 reaches the engine unchanged and the facade result must be the
         // engine result above. d depends only on the thickness, so bo is 3460 mm.
@@ -83,7 +85,7 @@ class ECPCombinedFootingHandCheckTest {
     }
 
     @Test fun rigidFootingConditionIsGatedNotHidden() {
-        // ECP 203-2025 6-7-5-2: linear pressure needs Kr >= 0.5 or spacing < 1.75/beta, both need the soil modulus (not an input).
+        // ECP 203-2025 6-7-3-2: linear pressure needs Kr >= 0.5 or spacing < 1.75/beta, both need the soil modulus (not an input).
         assertEquals(listOf(ECPCombinedFooting.RIGIDITY_NOT_ASSESSED), r.assessmentIncomplete)
         // The gate never turns a computed failure into pending: the one-way shear failure above still gives isSafe = false.
         assertFalse(r.isSafe)

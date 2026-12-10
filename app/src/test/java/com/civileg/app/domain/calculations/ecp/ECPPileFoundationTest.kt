@@ -56,7 +56,8 @@ class ECPPileFoundationTest {
         cu = cu,
         phi = phi,
         gammaSoil = gammaSoil,
-        safetyFactor = safetyFactor
+        safetyFactor = safetyFactor,
+        maxAggregateMm = 20.0
     )
 
     // ═══════════════════════════════════════════════════════════════
@@ -178,7 +179,8 @@ class ECPPileFoundationTest {
         val capInput = PileCapInput(
             axialLoad = 2000.0, numberOfPiles = 4,
             pileDiameter = 600.0, pileSpacing = 1800.0,
-            fcu = 30.0, fy = 400.0
+            fcu = 30.0, fy = 400.0,
+            maxAggregateMm = 20.0
         )
         val result = pile.designPileCap(capInput)
         assertTrue("Cap width > 0", result.capWidth > 0)
@@ -190,7 +192,8 @@ class ECPPileFoundationTest {
         val capInput = PileCapInput(
             axialLoad = 2000.0, numberOfPiles = 4,
             pileDiameter = 600.0, pileSpacing = 1800.0,
-            fcu = 30.0, fy = 400.0
+            fcu = 30.0, fy = 400.0,
+            maxAggregateMm = 20.0
         )
         val result = pile.designPileCap(capInput)
         assertTrue("Flexural reinforcement area > 0", result.flexuralReinforcement.area > 0)
@@ -388,7 +391,8 @@ class ECPPileCapStaticsTest {
         val r = pile.designPileCap(
             com.civileg.app.domain.PileCapInput(
                 axialLoad = 2000.0, numberOfPiles = 4, pileDiameter = 600.0, pileSpacing = 1800.0,
-                columnWidth = 400.0, columnLength = 400.0, fcu = 30.0, fy = 400.0
+                columnWidth = 400.0, columnLength = 400.0, fcu = 30.0, fy = 400.0,
+                maxAggregateMm = 20.0
             )
         )
         val d = r.capThickness - 75.0 - 10.0
@@ -402,7 +406,8 @@ class ECPPileCapStaticsTest {
         val r = pile.designPileCap(
             com.civileg.app.domain.PileCapInput(
                 axialLoad = 2000.0, numberOfPiles = 4, pileDiameter = 600.0, pileSpacing = 1800.0,
-                columnWidth = 400.0, columnLength = 400.0, fcu = 30.0, fy = 400.0
+                columnWidth = 400.0, columnLength = 400.0, fcu = 30.0, fy = 400.0,
+                maxAggregateMm = 20.0
             )
         )
         val d = r.capThickness - 75.0 - 10.0

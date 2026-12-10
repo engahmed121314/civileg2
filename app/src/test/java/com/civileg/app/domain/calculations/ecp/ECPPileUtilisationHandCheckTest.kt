@@ -31,7 +31,9 @@ class ECPPileUtilisationHandCheckTest {
 
     @Test
     fun defaultPageInputsUtilisationIsTheGoverningPerPileRatio() {
-        val r = engine.designPile(PileInput(settlingLayerDepth = 13.5))
+        val r = engine.designPile(PileInput(settlingLayerDepth = 13.5,
+            maxAggregateMm = 20.0
+        ))
         assertEquals(207.345, r.groupResult.groupCapacity / 4, 1e-2)
         assertEquals(445.321, r.negativeSkinFriction, 1e-2)
         assertEquals(4.62615, r.utilizationRatio, 1e-4)

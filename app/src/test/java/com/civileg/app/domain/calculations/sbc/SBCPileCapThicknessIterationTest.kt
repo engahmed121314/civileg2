@@ -32,11 +32,13 @@ class SBCPileCapThicknessIterationTest {
 
     private val big = PileCapInput(
         axialLoad = 6000.0, numberOfPiles = 9, pileDiameter = 600.0, pileSpacing = 1800.0,
-        columnWidth = 500.0, columnLength = 500.0, cover = 75.0, fcu = 30.0, fy = 400.0
+        columnWidth = 500.0, columnLength = 500.0, cover = 75.0, fcu = 30.0, fy = 400.0,
+        maxAggregateMm = 20.0
     )
     private val small = PileCapInput(
         axialLoad = 6000.0 / 10.0, numberOfPiles = 4, pileDiameter = 500.0, pileSpacing = 1500.0,
-        columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0
+        columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0,
+        maxAggregateMm = 20.0
     )
 
     @Test fun sbcIteratesToPassingThickness() {
@@ -73,7 +75,9 @@ class SBCPileCapThicknessIterationTest {
         // Rn = 1120e6/(0.9*2760*580^2) = 1.3403, As = 5512.9 mm2.
         val r = ACIPileFoundation().designPileCap(
             PileCapInput(axialLoad = 2000.0, momentX = 50.0, numberOfPiles = 4, pileDiameter = 600.0,
-                pileSpacing = 1800.0, columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0)
+                pileSpacing = 1800.0, columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0,
+                maxAggregateMm = 20.0
+            )
         )
         assertEquals(700.0, r.capThickness, 0.01)
         assertEquals(0.648337, r.beamShearStress, 0.0005)  // Vu = 822.2*2*0.6583 = 1082.6 kN over 2760*605

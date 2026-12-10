@@ -29,12 +29,14 @@ import org.junit.Test
 class StripFootingEngineTest {
     private val wallInput = StripFootingEngine.Input(
         5000.0, 1500.0, 500.0, emptyList(), StripFootingEngine.Wall(300.0, 210.0, 150.0),
-        150.0, 30.0, 400.0, DesignCode.ACI, 50.0
+        150.0, 30.0, 400.0, DesignCode.ACI, 50.0,
+        maxAggregateMm = 20.0
     )
     private fun col(x: Double, pu: Double = 840.0, ps: Double = 600.0) = StripFootingEngine.Column(x, 400.0, 400.0, pu, ps)
     private val colInput = StripFootingEngine.Input(
         6000.0, 1000.0, 700.0, listOf(col(1000.0), col(5000.0)), null,
-        250.0, 30.0, 400.0, DesignCode.ACI, 50.0
+        250.0, 30.0, 400.0, DesignCode.ACI, 50.0,
+        maxAggregateMm = 20.0
     )
 
     @Test fun wallPressureAndWidth() {
@@ -95,7 +97,7 @@ class StripFootingEngineTest {
         assertEquals(0.75 * 0.17 * Math.sqrt(30.0) * 640.0, a.longitudinal.oneWayCapacityKn, 1e-6)
     }
 
-    // ECP 203-2025 6-7-5-2, column case (L 6000, B 1000, h 700, fcu 30, two columns 4000 apart):
+    // ECP 203-2025 6-7-3-2, column case (L 6000, B 1000, h 700, fcu 30, two columns 4000 apart):
     //   Ec = 4400 sqrt(30) = 24100 MPa; I = 1000 x 700^3 / 12 = 2.8583e10 mm4; I_B = I / L = 4.7639e6 mm3.
     //   Esoil 20 MPa: Kr = 24100 x 4.7639e6 / (20 x 1000^3) = 5.74 >= 0.5.
     //   K = 20000 kN/m3: beta = (2e7 x 1 / (4 x 2.41e10 x 2.8583e-2))^(1/4) = 0.2919 1/m, 1.75/beta = 5995 mm > 4000: rigid.
@@ -133,7 +135,7 @@ class StripFootingEngineTest {
         val r = StripFootingEngine.design(ecpCol.copy(esoilMpa = 2000.0, subgradeKnM3 = 200000.0))
         assertEquals(StripFootingEngine.RigidStatus.NOT_RIGID, r.rigidity.status)
         assertFalse(r.isSafe); assertTrue(r.checksOk); assertTrue(r.verdictIncomplete)
-        assertTrue(r.notes.any { it.contains("NEITHER 6-7-5-2 condition is met") })
+        assertTrue(r.notes.any { it.contains("NEITHER 6-7-3-2 condition is met") })
     }
 
     @Test fun ecpBlankSoilValuesPromptForInputAndAreNeverSafe() {
@@ -168,8 +170,8 @@ class StripFootingEngineTest {
         val r = StripFootingEngine.design(colInput)
         assertEquals(StripFootingEngine.RigidStatus.NOT_REQUIRED, r.rigidity.status)
         assertEquals(r.checksOk, r.isSafe)
-        // No rigidity criterion exists in the ACI/SBC text: nothing about 6-7-5-2 is written for them.
-        assertTrue(r.notes.none { it.contains("6-7-5-2") })
+        // No rigidity criterion exists in the ACI/SBC text: nothing about 6-7-3-2 is written for them.
+        assertTrue(r.notes.none { it.contains("6-7-3-2") })
     }
 
     @Test fun narrowStripCutsThePunchingSectionAtBothLongEdges() {
@@ -213,14 +215,14 @@ class StripFootingEngineTest {
 
     @Test fun everyCodeRunsAndKeepsItsSourcedNote() {
         val ecp = StripFootingEngine.design(colInput.copy(code = DesignCode.ECP))
-        assertTrue(ecp.notes.any { it.startsWith("Rigidity (ECP 203-2025 6-7-5-2)") })
+        assertTrue(ecp.notes.any { it.startsWith("Rigidity (ECP 203-2025 6-7-3-2)") })
         assertEquals(89.6, ecp.longitudinal.mBottomKnM, 1e-6)
         val sbc = StripFootingEngine.design(colInput.copy(code = DesignCode.SBC))
         assertTrue(sbc.notes.any { it.startsWith("SBC 304-CR-2018: a one-way shallow foundation (13.3.2.1)") })
         assertEquals(420.0, sbc.longitudinal.mTopKnM, 1e-6)
     }
 
-    // ECP 203-2025 6-7-1-5: strip thickness not under 300 mm and not under the smaller column dimension.
+    // ECP 203-2025 6-7-1 item 5: strip thickness not under 300 mm and not under the smaller column dimension.
     // Columns 400 x 400: the floor is max(engine minimum, 300, 400) >= 400 mm, so h = 350 must fail.
     @Test fun ecpMinimumThicknessIs300AndTheSmallerColumnDimension() {
         val thin = StripFootingEngine.design(ecpCol.copy(thicknessMm = 350.0))

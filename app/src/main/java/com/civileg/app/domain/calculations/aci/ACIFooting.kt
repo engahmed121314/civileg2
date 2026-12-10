@@ -31,7 +31,10 @@ class ACIFooting : FootingDesign {
         footingDepth: Double,
         loadCombination: LoadCombination,
         constraints: BoundaryConstraints,
-        serviceAxialLoad: Double?
+        serviceAxialLoad: Double?,
+        /** Nominal maximum aggregate, mm: ECP 203 7-3-3-1 sets the ECP bar spacing from it. This engine's spacing rule does
+         *  not read it, so it is accepted and not used. */
+        maxAggregateMm: Double?
     ): FootingDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -248,7 +251,8 @@ class ACIFooting : FootingDesign {
         footingLength: Double,
         effectiveDepth: Double,
         designMoment: Double,
-        direction: FootingDirection
+        direction: FootingDirection,
+        maxAggregateMm: Double?
     ): ReinforcementResult {
         // Interface path carries no gross depth; h = d preserves legacy behavior.
         // Internal design flows call flexurePerMeter with the real footing depth.
@@ -371,7 +375,9 @@ class ACIFooting : FootingDesign {
         columnWidth: Double,
         columnDepth: Double,
         col2Width: Double,   // col2 width passed from ViewModel
-        col2Depth: Double    // col2 depth passed from ViewModel
+        col2Depth: Double,   // col2 depth passed from ViewModel
+        /** Nominal maximum aggregate, mm: ECP 203 7-3-3-1 sets the ECP bar spacing from it. Not read by this engine. */
+        maxAggregateMm: Double?
     ): FootingDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -533,7 +539,9 @@ class ACIFooting : FootingDesign {
         totalArea: Double,
         moments: Pair<Double, Double>,
         soilBearingCapacity: Double,
-        raftThickness: Double
+        raftThickness: Double,
+        /** Nominal maximum aggregate, mm: ECP 203 7-3-3-1 sets the ECP bar spacing from it. Not read by this engine. */
+        maxAggregateMm: Double?
     ): FootingDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)

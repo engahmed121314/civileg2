@@ -15,7 +15,8 @@ import org.junit.Test
  *   a = max(equivalent bundle diameter, 1.5 * aggregate, aggregate + 15)
  *
  * A footing mat is single bars in a layer, so b is the bar-to-bar floor. Its value on centres is b + the bar diameter,
- * and that is the number the engines' 100 mm layout floor has to be compared against.
+ * and that is the floor the isolated footing engine holds its spacing against now that the card asks for the aggregate
+ * (ECPFootingBarSpacingTest covers the engine side). Before that the engine compared against a flat 100 mm layout floor.
  */
 class FootingBarSpacingClauseTest {
 
@@ -60,19 +61,19 @@ class FootingBarSpacingClauseTest {
     }
 
     @Test
-    fun `inside the usual range the clause asks less than the engine's 100 mm floor, so no design moves`() {
-        // 16 mm bars in a 20 mm aggregate: the clause asks 46 mm on centres, the engine places at 100 or more.
+    fun `inside the usual range the clause asks less than the old flat 100 mm floor`() {
+        // 16 mm bars in a 20 mm aggregate: the clause asks 46 mm on centres, the flat floor asked 100.
         val clauseCentres = ECP2025FootingRules.minCentresBarToBarMm(16.0, 0.0, 20.0)
-        assertTrue("clause floor $clauseCentres must stay below the engine floor", clauseCentres < 100.0)
+        assertTrue("clause floor $clauseCentres must stay below the old flat floor", clauseCentres < 100.0)
     }
 
     @Test
-    fun `with a large aggregate the clause asks more than the engine's floor and the layout must widen`() {
-        // 16 mm bars in a 60 mm aggregate: 1.5 * 60 = 90 clear, 106 on centres, past the engine's 100 mm.
+    fun `with a large aggregate the clause asks more than the old flat floor and the layout must widen`() {
+        // 16 mm bars in a 60 mm aggregate: 1.5 * 60 = 90 clear, 106 on centres, past the old 100 mm floor.
         val clauseCentres = ECP2025FootingRules.minCentresBarToBarMm(16.0, 0.0, 60.0)
         assertEquals(106.0, clauseCentres, 1e-9)
-        assertTrue("clause floor $clauseCentres must exceed the engine floor", clauseCentres > 100.0)
-        // The aggregate at which the engine floor is exactly met with 16 mm bars: (100 - 16) / 1.5.
+        assertTrue("clause floor $clauseCentres must exceed the old flat floor", clauseCentres > 100.0)
+        // The aggregate at which the old flat floor is exactly met with 16 mm bars: (100 - 16) / 1.5.
         val windowAggregate = (100.0 - 16.0) / 1.5
         assertEquals(56.0, windowAggregate, 1e-9)
         assertEquals(100.0, ECP2025FootingRules.minCentresBarToBarMm(16.0, 0.0, windowAggregate), 1e-9)

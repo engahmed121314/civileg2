@@ -36,7 +36,9 @@ class PileSettlingLayerStatesTest {
     @Test
     fun enteredDepthIsUsedAndPrintedWithItsBasis() {
         for (e in engines) {
-            val r = e.designPile(PileInput(settlingLayerDepth = 8.0))
+            val r = e.designPile(PileInput(settlingLayerDepth = 8.0,
+                maxAggregateMm = 20.0
+            ))
             assertEquals(263.894, r.negativeSkinFriction, 0.01)
             assertTrue(r.warnings.any { it.contains("8.00 m from the pile head") })
         }
@@ -45,7 +47,9 @@ class PileSettlingLayerStatesTest {
     @Test
     fun enteredDepthIsLimitedToTheShaftAboveTheTipAndSaysSo() {
         for (e in engines) {
-            val r = e.designPile(PileInput(settlingLayerDepth = 20.0))
+            val r = e.designPile(PileInput(settlingLayerDepth = 20.0,
+                maxAggregateMm = 20.0
+            ))
             assertEquals(445.321, r.negativeSkinFriction, 0.01)
             assertTrue(r.warnings.any { it.contains("limited to the shaft above the tip") })
         }
@@ -54,7 +58,9 @@ class PileSettlingLayerStatesTest {
     @Test
     fun noDepthComputesNoDragloadAndSaysWhy() {
         for (e in engines) {
-            val r = e.designPile(PileInput())
+            val r = e.designPile(PileInput(
+                maxAggregateMm = 20.0
+            ))
             assertEquals(0.0, r.negativeSkinFriction, 1e-9)
             assertTrue(r.warnings.any { it.contains("settling-layer depth") })
             assertTrue(r.codeNotes.none { it.contains("Negative skin friction") })
@@ -67,7 +73,9 @@ class PileSettlingLayerStatesTest {
         // 0 is not a missing answer: it says there is no compressible layer above the shaft. No prompt, and
         // the zero is printed as a decision so a sheet cannot be read as having forgotten the dragload.
         for (e in engines) {
-            val r = e.designPile(PileInput(settlingLayerDepth = 0.0))
+            val r = e.designPile(PileInput(settlingLayerDepth = 0.0,
+                maxAggregateMm = 20.0
+            ))
             assertEquals(0.0, r.negativeSkinFriction, 1e-9)
             assertTrue(r.warnings.any { it.contains("no compressible layer above the shaft") })
             assertTrue(r.warnings.none { it.contains("Enter the settling-layer depth") })
@@ -83,7 +91,8 @@ class PileSettlingLayerStatesTest {
             val r = e.designPile(
                 PileInput(
                     axialLoad = 600.0, spacing = 3.5, pileDiameter = 1200.0, embedmentDepth = 15.0,
-                    settlingLayerDepth = 0.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0
+                    settlingLayerDepth = 0.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0,
+                    maxAggregateMm = 20.0
                 )
             )
             assertEquals(0.0, r.negativeSkinFriction, 1e-9)
@@ -93,7 +102,9 @@ class PileSettlingLayerStatesTest {
 
     @Test
     fun sandUsesTotalStressAboveTheWaterTableAndSaysWhereTheWaterTableIs() {
-        val input = PileInput(soilType = SoilType.SAND, settlingLayerDepth = 13.5, waterTableDepth = 20.0)
+        val input = PileInput(soilType = SoilType.SAND, settlingLayerDepth = 13.5, waterTableDepth = 20.0,
+            maxAggregateMm = 20.0
+        )
         for (e in engines) {
             val r = e.designPile(input)
             assertEquals(649.278, r.negativeSkinFriction, 0.01)

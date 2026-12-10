@@ -64,6 +64,9 @@ fun StripFoundationScreen(
     var wallPu by remember { mutableStateOf("") }
     var wallPs by remember { mutableStateOf("") }
     var esoil by remember { mutableStateOf("") } // blank = not entered (the ECP rigidity check waits for this input)
+    // Required project input with no assumed value: the nominal maximum aggregate of the mix being placed. ECP 203 7-3-3-1
+    // takes the bar spacing from it, so without it the spacing rule has not run and the strip is not issued.
+    var maxAggregate by remember { mutableStateOf("") }
     var kSub by remember { mutableStateOf("") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     val columns = remember {
@@ -76,7 +79,7 @@ fun StripFoundationScreen(
     fun currentForm() = StripFormParser.Form(
         stripL, stripB, thickness, soil, fcu, fy, cover, selectedCode, wallT, wallPu, wallPs,
         columns.map { StripFormParser.ColumnText(it.x, it.w, it.d, it.pu, it.ps) },
-        esoil, kSub
+        esoil, kSub, maxAggregate = maxAggregate
     )
     // An edited input makes the shown result stale: drop it so it cannot be read or exported as the new case.
     val signature = StripFormParser.signature(currentForm())
@@ -119,6 +122,7 @@ fun StripFoundationScreen(
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StrapInputField(esoil, stringResource(R.string.strip_esoil), { esoil = it }, Modifier.weight(1f))
+                    StrapInputField(maxAggregate, stringResource(R.string.footing_max_aggregate_label), { maxAggregate = it }, Modifier.weight(1f))
                     StrapInputField(kSub, stringResource(R.string.strip_k_subgrade), { kSub = it }, Modifier.weight(1f))
                 }
             }
@@ -183,7 +187,7 @@ fun StripFoundationScreen(
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             // Verdict: SAFE or NOT SAFE only. Checks pass but the rigid method is not shown to apply:
-                            // blank soil values get a plain input prompt (user-input state), a failed 6-7-5-2 gets its own line.
+                            // blank soil values get a plain input prompt (user-input state), a failed 6-7-3-2 gets its own line.
                             val rigidityPrompt = stringResource(
                                 when {
                                     res.rigidity.kr == null && res.rigidity.needsK && res.rigidity.beta == null -> R.string.strip_rigidity_enter_esoil_k

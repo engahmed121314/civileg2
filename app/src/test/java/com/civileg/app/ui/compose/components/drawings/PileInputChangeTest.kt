@@ -14,8 +14,12 @@ class PileInputChangeTest {
 
     @Test
     fun largerAxialLoadChangesTheCapResultAndTheSheet() {
-        val a = runs(PileInput(axialLoad = 2000.0))
-        val b = runs(PileInput(axialLoad = 4000.0))
+        val a = runs(PileInput(axialLoad = 2000.0,
+            maxAggregateMm = 20.0
+        ))
+        val b = runs(PileInput(axialLoad = 4000.0,
+            maxAggregateMm = 20.0
+        ))
         for (k in a.indices) {
             val x = a[k].capResult
             val y = b[k].capResult
@@ -27,8 +31,12 @@ class PileInputChangeTest {
 
     @Test
     fun momentChangesTheTwoDirectionsDifferently() {
-        val a = ECPPileFoundation().designPile(PileInput(axialLoad = 2000.0, momentLoad = 0.0)).capResult
-        val b = ECPPileFoundation().designPile(PileInput(axialLoad = 2000.0, momentLoad = 400.0)).capResult
+        val a = ECPPileFoundation().designPile(PileInput(axialLoad = 2000.0, momentLoad = 0.0,
+            maxAggregateMm = 20.0
+        )).capResult
+        val b = ECPPileFoundation().designPile(PileInput(axialLoad = 2000.0, momentLoad = 400.0,
+            maxAggregateMm = 20.0
+        )).capResult
         fun total(r: com.civileg.app.domain.calculations.base.PileCapResult) =
             (r.reinforcementAlongX?.requiredArea ?: 0.0) + (r.reinforcementAlongY?.requiredArea ?: 0.0)
         assertNotEquals(total(a), total(b), 1e-9)

@@ -55,7 +55,8 @@ class ACIFootingTest {
         val result = footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(),
-            AXIAL / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI)
+            AXIAL / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI),
+            maxAggregateMm = 20.0
         )
         assertNotNull(result)
         assertTrue("Width must be positive", result.requiredWidth > 0)
@@ -68,7 +69,8 @@ class ACIFootingTest {
         val result = footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(),
-            AXIAL / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI)
+            AXIAL / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI),
+            maxAggregateMm = 20.0
         )
         assertTrue("Soil pressure must be positive", result.soilPressure > 0)
     }
@@ -78,7 +80,8 @@ class ACIFootingTest {
         val result = footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(),
-            AXIAL / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI)
+            AXIAL / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI),
+            maxAggregateMm = 20.0
         )
         assertTrue("Footing width must exceed column width",
             result.requiredWidth > COL_W)
@@ -91,12 +94,14 @@ class ACIFootingTest {
         val resultLow = footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, 500.0, 0.0, 0.0, SBC, FOOTING_D,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(),
-            500.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI)
+            500.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI),
+            maxAggregateMm = 20.0
         )
         val resultHigh = footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, 2000.0, 0.0, 0.0, SBC, FOOTING_D,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(),
-            2000.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI)
+            2000.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI),
+            maxAggregateMm = 20.0
         )
         val areaLow = resultLow.requiredWidth * resultLow.requiredLength
         val areaHigh = resultHigh.requiredWidth * resultHigh.requiredLength
@@ -108,7 +113,8 @@ class ACIFootingTest {
         val result = footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(),
-            AXIAL / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI)
+            AXIAL / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI),
+            maxAggregateMm = 20.0
         )
         assertTrue("Required reinforcement must be positive",
             result.reinforcement.astRequired > 0)
@@ -124,7 +130,8 @@ class ACIFootingTest {
     fun designIsolatedFooting_negativeFcu_throwsException() {
         footing.designIsolatedFooting(
             -25.0, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(),
+            maxAggregateMm = 20.0
         )
     }
 
@@ -132,7 +139,8 @@ class ACIFootingTest {
     fun designIsolatedFooting_zeroFy_throwsException() {
         footing.designIsolatedFooting(
             FCU, 0.0, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(),
+            maxAggregateMm = 20.0
         )
     }
 
@@ -140,7 +148,8 @@ class ACIFootingTest {
     fun designIsolatedFooting_zeroColumnWidth_throwsException() {
         footing.designIsolatedFooting(
             FCU, FY, 0.0, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(),
+            maxAggregateMm = 20.0
         )
     }
 
@@ -148,7 +157,8 @@ class ACIFootingTest {
     fun designIsolatedFooting_zeroSBC_throwsException() {
         footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, 0.0, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(),
+            maxAggregateMm = 20.0
         )
     }
 
@@ -156,7 +166,8 @@ class ACIFootingTest {
     fun designIsolatedFooting_zeroFootingDepth_throwsException() {
         footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, 0.0,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(),
+            maxAggregateMm = 20.0
         )
     }
 
@@ -287,7 +298,8 @@ class ACIFootingTest {
         val result = footing.designIsolatedFooting(
             25.0, 400.0, 400.0, 400.0, 1500.0, 0.0, 0.0, 200.0, 600.0,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(),
-            1500.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI)
+            1500.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI),
+            maxAggregateMm = 20.0
         )
         assertEquals(2450.0, result.requiredWidth, 1.0)
         assertEquals(2450.0, result.requiredLength, 1.0)
@@ -306,7 +318,8 @@ class ACIFootingTest {
     fun designCombinedFooting_validInputs_producesResult() {
         val result = footing.designCombinedFooting(
             FCU, FY, 600.0, 400.0, 4000.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, COL_W, COL_D
+            LoadCombination.DEAD_LIVE, COL_W, COL_D,
+            maxAggregateMm = 20.0
         )
         assertNotNull(result)
         assertTrue("Width must be positive", result.requiredWidth > 0)
@@ -324,7 +337,8 @@ class ACIFootingTest {
     fun designCombinedFooting_goldenVector_symmetric() {
         val result = footing.designCombinedFooting(
             30.0, 400.0, 1400.0, 1400.0, 3000.0, 200.0, 700.0,
-            LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0
+            LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0,
+            maxAggregateMm = 20.0
         )
         assertEquals(3700.0, result.requiredLength, 1.0)
         assertEquals(2750.0, result.requiredWidth, 1.0)
@@ -357,7 +371,8 @@ class ACIFootingTest {
     fun designCombinedFooting_goldenVector_unequalLoads() {
         val result = footing.designCombinedFooting(
             25.0, 400.0, 2000.0, 900.0, 3600.0, 150.0, 800.0,
-            LoadCombination.DEAD_LIVE, 500.0, 500.0, 400.0, 400.0
+            LoadCombination.DEAD_LIVE, 500.0, 500.0, 400.0, 400.0,
+            maxAggregateMm = 20.0
         )
         assertEquals(5665.5, result.requiredLength, 0.5)
         assertEquals(2450.0, result.requiredWidth, 1.0)
@@ -374,7 +389,8 @@ class ACIFootingTest {
     fun designCombinedFooting_zeroDistance_throwsException() {
         footing.designCombinedFooting(
             FCU, FY, 600.0, 400.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, COL_W, COL_D
+            LoadCombination.DEAD_LIVE, COL_W, COL_D,
+            maxAggregateMm = 20.0
         )
     }
 
@@ -382,7 +398,8 @@ class ACIFootingTest {
     fun designCombinedFooting_zeroSBC_throwsException() {
         footing.designCombinedFooting(
             FCU, FY, 600.0, 400.0, 4000.0, 0.0, FOOTING_D,
-            LoadCombination.DEAD_LIVE, COL_W, COL_D
+            LoadCombination.DEAD_LIVE, COL_W, COL_D,
+            maxAggregateMm = 20.0
         )
     }
 

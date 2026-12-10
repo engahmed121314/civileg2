@@ -39,7 +39,9 @@ class SBCPileAxialUtilisationHandCheckTest {
 
     @Test
     fun utilisationIsTheGoverningPerPileRatioNotAClamp() {
-        val r = engine.designPile(PileInput(settlingLayerDepth = 5.0))
+        val r = engine.designPile(PileInput(settlingLayerDepth = 5.0,
+            maxAggregateMm = 20.0
+        ))
         assertEquals(207.345, r.capacityResult.allowableCapacity, 0.01)
         assertEquals(1.0, r.groupResult.efficiencyFactor, 1e-9)
         assertEquals(164.934, r.negativeSkinFriction, 0.01)

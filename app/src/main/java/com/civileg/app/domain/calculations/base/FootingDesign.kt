@@ -32,7 +32,14 @@ interface FootingDesign {
          * [com.civileg.app.domain.entities.FootingLoadInput]). The caller passes the entered dead and live loads through the
          * resolver and hands both numbers here.
          */
-        serviceAxialLoad: Double? = null
+        serviceAxialLoad: Double? = null,
+        /**
+         * Nominal maximum aggregate of the concrete being placed, mm. Required: ECP 203 7-3-3-1 sets the clear distance
+         * between adjacent bars at the greater of the largest bar diameter, the equivalent bundle diameter and 1.5 x this
+         * value, so without it the bar spacing cannot be checked at all. The ECP engine refuses a design without it rather
+         * than assume a mix. The ACI and SBC spacing rules do not use it.
+         */
+        maxAggregateMm: Double? = null
     ): FootingDesignResult
 
     /**
@@ -57,7 +64,10 @@ interface FootingDesign {
         footingLength: Double,
         effectiveDepth: Double,
         designMoment: Double,  // kN.m/m
-        direction: FootingDirection
+        direction: FootingDirection,
+        /** Nominal maximum aggregate, mm: ECP 203 7-3-3-1 sets the bar spacing from it. The ECP engine refuses a design
+         *  without it; the SBC and ACI rules do not read it. */
+        maxAggregateMm: Double? = null
     ): ReinforcementResult
 
     /**
@@ -75,7 +85,10 @@ interface FootingDesign {
         columnWidth: Double = 400.0,   // mm (col1)
         columnDepth: Double = 400.0,   // mm (col1)
         col2Width: Double = 400.0,     // mm (col2) — FIX: support different col2 size
-        col2Depth: Double = 400.0      // mm (col2) — FIX: support different col2 size
+        col2Depth: Double = 400.0,     // mm (col2) — FIX: support different col2 size
+        /** Nominal maximum aggregate, mm: ECP 203 7-3-3-1 sets the bar spacing from it. This engine refuses a design
+         *  without it rather than check a spacing against a mix nobody entered. */
+        maxAggregateMm: Double? = null
     ): FootingDesignResult
 
     /**
@@ -88,7 +101,10 @@ interface FootingDesign {
         totalArea: Double,
         moments: Pair<Double, Double>,
         soilBearingCapacity: Double,
-        raftThickness: Double
+        raftThickness: Double,
+        /** Nominal maximum aggregate, mm: ECP 203 7-3-3-1 sets the bar spacing from it. This engine refuses a design
+         *  without it rather than check a spacing against a mix nobody entered. */
+        maxAggregateMm: Double? = null
     ): FootingDesignResult
 
 

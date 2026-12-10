@@ -56,3 +56,9 @@ jobs:
 
       - name: Run leading-operator guard (no Kotlin line may begin with an operator)
         run: python tools/guards/leading_operator_continuations.py
+
+      - name: Run the 6-7-5 guard (the seismic group is never cited for a rigidity gate)
+        run: python tools/guards/no_seismic_group_citations.py
+
+      - name: Run the 6-7-5 guard's own test
+        run: python tools/guards/test_no_seismic_group_citations_case.py

@@ -16,16 +16,17 @@ class RaftTakeoffTest {
             RaftFoundationEngine.Column(5000.0, 1500.0, 400.0, 400.0, 1200.0, 800.0)
         ),
         150.0, 25.0, 360.0, DesignCode.ECP, 50.0,
-        // 6-7-5-2 selects the method before there is a strip design to take off, so the soil modulus is entered:
+        // 6-7-3-2 selects the method before there is a strip design to take off, so the soil modulus is entered:
         // 5 MPa gives Kr 1.467 / 0.733, RIGID by condition (a) (RaftFoundationEngineTest records the hand check).
         esoilMpa = 5.0,
-        stockLengthMm = stock
+        stockLengthMm = stock,
+        maxAggregateMm = 20.0
     )
 
     @Test fun aBarThatFitsTheStockIsOnePieceAndTheScheduleMatchesTheEngineSteel() {
         val i = input(12000.0)
         val res = RaftFoundationEngine.design(i)
-        // The design is produced, not withheld: this test is about the cut, not about 6-7-5-2.
+        // The design is produced, not withheld: this test is about the cut, not about 6-7-3-2.
         assertNull(res.stripRefusal)
         val bbs = RaftTakeoff.bbs(i, res)
         assertEquals(res.strips.size * 2, bbs.size)

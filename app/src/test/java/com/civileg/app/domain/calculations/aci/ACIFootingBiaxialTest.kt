@@ -30,7 +30,8 @@ class ACIFootingBiaxialTest {
         val e = assertThrows(IllegalArgumentException::class.java) {
             footing.designIsolatedFooting(
                 25.0, 400.0, 400.0, 400.0, 1400.0, 140.0, 140.0, 250.0, 500.0,
-                LoadCombination.DEAD_LIVE, BoundaryConstraints(), 1400.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI)
+                LoadCombination.DEAD_LIVE, BoundaryConstraints(), 1400.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI),
+                maxAggregateMm = 20.0
             )
         }
         assertTrue("${e.message}", e.message!!.contains("Moments are not supported"))

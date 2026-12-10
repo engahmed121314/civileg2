@@ -6,6 +6,7 @@ import com.civileg.app.domain.entities.SteelMemberResult
 import com.civileg.app.domain.entities.SteelWarehouseAnalysisResult
 import com.civileg.app.domain.repository.DesignRepository
 import com.google.gson.Gson
+import com.google.gson.JsonSyntaxException
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -63,7 +64,19 @@ class DesignRepositoryImpl(
 
     private fun extractFields(result: Any): ResultFields {
         val json = gson.toJson(result)
-        return gson.fromJson(json, ResultFields::class.java)
+        // A result type that carries an object - FootingResult.reinforcementBottom is a ReinforcementBar - cannot be
+        // read into this flat class of strings and doubles, and Gson throws BEGIN_OBJECT deep inside the parse. Left
+        // bare that reaches the caller as an anonymous failure, and the save dies with the app. Naming the type and the
+        // field here is what turns it into a defect a reader can act on instead of one the next lane rediscovers.
+        return try {
+            gson.fromJson(json, ResultFields::class.java)
+        } catch (e: JsonSyntaxException) {
+            throw IllegalArgumentException(
+                "ResultFields cannot take ${result.javaClass.simpleName}: ${e.message}. " +
+                    "A field of this result is an object, and the row is filled from typed fields, not from the JSON.",
+                e
+            )
+        }
     }
 
     // ── Inventory ────────────────────────────────────────────────────────

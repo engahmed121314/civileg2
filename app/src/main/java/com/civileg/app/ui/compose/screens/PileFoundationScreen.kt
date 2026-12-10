@@ -125,6 +125,9 @@ fun PileFoundationScreen(
     var safetyFactor by remember { mutableStateOf("3") }
     var selectedLoadCase by remember { mutableStateOf(com.civileg.app.domain.PileLoadCase.NORMAL) }
     var scourDepth by remember { mutableStateOf("0") }
+    // Required project input with no assumed value: the nominal maximum aggregate of the mix being placed. ECP 203 7-3-3-1
+    // takes the pile cap bar spacing from it, so without it the spacing rule has not run and the cap is not issued.
+    var maxAggregate by remember { mutableStateOf("") }
 
     // Site quantities (cap excavation / blinding)
     var excavationDepth by remember { mutableStateOf("1.5") }
@@ -526,6 +529,14 @@ fun PileFoundationScreen(
                             }
                             Spacer(Modifier.height(8.dp))
                             PileInputField(capCover, stringResource(R.string.pile_conc_cover), { capCover = it }, Modifier.fillMaxWidth())
+                            Spacer(Modifier.height(8.dp))
+                            PileInputField(maxAggregate, stringResource(R.string.footing_max_aggregate_label), { maxAggregate = it }, Modifier.fillMaxWidth())
+                            // Says which field the spacing rule needs and what entering it releases.
+                            AppText(stringResource(R.string.footing_max_aggregate_note), role = AppTextRole.Body)
+                            // The cap block answers a missing mix in its own words: the engine message is the backstop, not the page's answer.
+                            if (maxAggregate.toDoubleOrNull()?.let { it > 0 } != true) {
+                                AppText(stringResource(R.string.pile_cap_max_aggregate_required), role = AppTextRole.Body)
+                            }
                         }
                     }
                 }
@@ -615,7 +626,8 @@ fun PileFoundationScreen(
 
             // ─── DESIGN BUTTON ────────────────────────────────────
             item {
-                val inputValid = axialLoad.toDoubleOrNull()?.let { it > 0 } == true
+                val inputValid = maxAggregate.toDoubleOrNull()?.let { it > 0 } == true
+                        && axialLoad.toDoubleOrNull()?.let { it > 0 } == true
                         && pileDiameter.toDoubleOrNull()?.let { it > 0 } == true
                         && pileLength.toDoubleOrNull()?.let { it > 0 } == true
                         && fcu.toDoubleOrNull()?.let { it > 0 } == true
@@ -660,7 +672,8 @@ fun PileFoundationScreen(
                             code = selectedCode,
                             soilModulusEsMpa = soilModulusEs.toDoubleOrNull() ?: 0.0,
                             allowableSettlementMm = allowableSettlement.toDoubleOrNull() ?: 0.0,
-                            settlingLayerDepth = settlingLayerDepth.toDoubleOrNull()
+                            settlingLayerDepth = settlingLayerDepth.toDoubleOrNull(),
+                            maxAggregateMm = maxAggregate.toDoubleOrNull()
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),

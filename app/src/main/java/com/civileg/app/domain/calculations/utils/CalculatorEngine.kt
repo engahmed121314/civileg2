@@ -2915,7 +2915,9 @@ class CalculatorEngine @Inject constructor(
         /** Explicit unfactored (service) column load, kN. Required for the single-column plan/bearing design; never derived from [p]. */
         ps: Double? = null,
         /** Requested depth of the COMBINED footing, mm, from the screen's thickness field. The engine may raise it to its code minimum. */
-        combinedThickness: Double = 600.0
+        combinedThickness: Double = 600.0,
+        /** Nominal maximum aggregate, mm. ECP 203 7-3-3-1 sets the bar spacing from it, so the ECP engine refuses a design without it. */
+        maxAggregateMm: Double? = null
     ): FootingResult {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -2959,7 +2961,8 @@ class CalculatorEngine @Inject constructor(
                 footingDepth = initialDepth,
                 loadCombination = LoadCombination.DEAD_LIVE,
                 columnWidth = colB, columnDepth = colT,
-                col2Width = colB, col2Depth = colT
+                col2Width = colB, col2Depth = colT,
+                maxAggregateMm = maxAggregateMm
             )
             val widthM = combinedRes.requiredWidth / 1000.0
             val lengthM = combinedRes.requiredLength / 1000.0
@@ -3058,7 +3061,8 @@ class CalculatorEngine @Inject constructor(
             axialLoad = p, momentX = 0.0, momentY = 0.0,
             soilBearingCapacity = soil, footingDepth = initialDepth,
             loadCombination = LoadCombination.DEAD_LIVE,
-            serviceAxialLoad = ps
+            serviceAxialLoad = ps,
+            maxAggregateMm = maxAggregateMm
         )
 
         val widthM = res.requiredWidth / 1000.0
@@ -4310,7 +4314,9 @@ class CalculatorEngine @Inject constructor(
         columnWidth: Double = 400.0,
         columnDepth: Double = 400.0,
         col2Width: Double = 400.0,
-        col2Depth: Double = 400.0
+        col2Depth: Double = 400.0,
+        /** Nominal maximum aggregate, mm. ECP 203 7-3-3-1 sets the bar spacing from it, so the ECP engine refuses without it. */
+        maxAggregateMm: Double? = null
     ): FootingDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -4329,7 +4335,8 @@ class CalculatorEngine @Inject constructor(
             footingDepth = footingDepth,
             loadCombination = LoadCombination.DEAD_LIVE,
             columnWidth = columnWidth, columnDepth = columnDepth,
-            col2Width = col2Width, col2Depth = col2Depth
+            col2Width = col2Width, col2Depth = col2Depth,
+            maxAggregateMm = maxAggregateMm
         )
     }
 

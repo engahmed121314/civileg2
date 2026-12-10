@@ -23,7 +23,8 @@ class PileCapPerDirectionTest {
     private val input = PileCapInput(
         axialLoad = 3000.0, numberOfPiles = 6, pileDiameter = 600.0, pileSpacing = 1800.0,
         columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0,
-        pileGroupPattern = "3x2"
+        pileGroupPattern = "3x2",
+        maxAggregateMm = 20.0
     )
 
     @Test fun aciSizesAndDesignsBothDirections() {
@@ -97,7 +98,9 @@ class PileCapPerDirectionTest {
     @Test fun pilePunchingIsReportedForEveryCode() {
         // 4 piles D600 @1800, no moment, ACI: R = 3200/4 = 800 kN, d = 605: 0.6307 vs 0.75 x 0.33 x sqrt(30) = 1.3556 MPa
         val four = PileCapInput(axialLoad = 2000.0, numberOfPiles = 4, pileDiameter = 600.0, pileSpacing = 1800.0,
-            columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0)
+            columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0,
+            maxAggregateMm = 20.0
+        )
         val aci = ACIPileFoundation().designPileCap(four)
         assertEquals(700.0, aci.capThickness, 0.01)
         assertEquals(0.6307, aci.pilePunchingStress, 0.0005)

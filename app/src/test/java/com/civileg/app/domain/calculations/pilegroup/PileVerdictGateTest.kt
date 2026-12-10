@@ -19,7 +19,9 @@ import org.junit.Test
  *   (computed = false), never labelled.
  *
  * Harness-verified: PileInput(axialLoad = 600, spacing = 3.5, pileDiameter = 1200, embedmentDepth = 15,
- * settling depth 5, Es = 20 MPa, allowable 25 mm) is SAFE on all three engines (engine runs: util 0.300 on
+ * settling depth 5, Es = 20 MPa, allowable 25 mm,
+     maxAggregateMm = 20.0
+ ) is SAFE on all three engines (engine runs: util 0.300 on
  * all three); the same input without Es is NOT SAFE with both prompts in the warnings; spacing 2.5D blocks
  * SAFE with the minimum-spacing warning.
  *
@@ -43,7 +45,9 @@ class PileVerdictGateTest {
         // SAFE on the ECP engine, so it cannot pin a passing verdict. D = 1200 mm, embedment 15 m:
         // engine runs ECP util 0.300, SBC/ACI util 0.463, all SAFE.
         for (e in engines) {
-            val r = e.designPile(PileInput(axialLoad = 600.0, spacing = 3.5, pileDiameter = 1200.0, embedmentDepth = 15.0, settlingLayerDepth = 5.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
+            val r = e.designPile(PileInput(axialLoad = 600.0, spacing = 3.5, pileDiameter = 1200.0, embedmentDepth = 15.0, settlingLayerDepth = 5.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0,
+                maxAggregateMm = 20.0
+            ))
             assertTrue(r.warnings.none { it.contains("soil modulus") || it.contains("allowable settlement") })
             assertTrue(r.isSafe)
         }
@@ -57,12 +61,16 @@ class PileVerdictGateTest {
         // (6-7-2-4-1, 6-7-2-4-3) and 6-7-2-4-2 spreads the tie steel over 1.5D where centres exceed 3D; neither
         // clause makes 3D a threshold, so the note names the 3D rule as the app's own.
         for (e in engines) {
-            val r = e.designPile(PileInput(axialLoad = 600.0, spacing = 3.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
+            val r = e.designPile(PileInput(axialLoad = 600.0, spacing = 3.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0,
+                maxAggregateMm = 20.0
+            ))
             assertFalse(r.isSafe)
             assertTrue(r.warnings.contains(com.civileg.app.domain.PILE_CAP_APP_RULE_NOTE))
         }
         // The ECP clause itself belongs to the ECP page: SBC and ACI print the app rule alone.
-        val ecp = ECPPileFoundation().designPile(PileInput(axialLoad = 600.0, spacing = 3.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
+        val ecp = ECPPileFoundation().designPile(PileInput(axialLoad = 600.0, spacing = 3.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0,
+            maxAggregateMm = 20.0
+        ))
         assertTrue(ecp.warnings.contains(com.civileg.app.domain.PILE_CAP_STRUT_TIE_NOTE))
     }
 
@@ -71,7 +79,9 @@ class PileVerdictGateTest {
         // PILE-C2 (pile-02 form): the ECP clause belongs to the ECP page. An ACI or SBC pile page prints
         // only the code-neutral app-rule note, so no warning on it may name ECP.
         for (e in listOf(ACIPileFoundation(), SBCPileFoundation())) {
-            val r = e.designPile(PileInput(axialLoad = 600.0, spacing = 3.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
+            val r = e.designPile(PileInput(axialLoad = 600.0, spacing = 3.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0,
+                maxAggregateMm = 20.0
+            ))
             assertTrue(r.warnings.contains(com.civileg.app.domain.PILE_CAP_APP_RULE_NOTE))
             assertFalse(r.warnings.any { it.contains("ECP") })
         }
@@ -80,7 +90,9 @@ class PileVerdictGateTest {
     @Test
     fun missingSettlementInputsBlockSafeWithPlainPrompts() {
         for (e in engines) {
-            val r = e.designPile(PileInput(axialLoad = 600.0))
+            val r = e.designPile(PileInput(axialLoad = 600.0,
+                maxAggregateMm = 20.0
+            ))
             assertFalse(r.isSafe)
             assertFalse(r.settlementResult.computed)
             assertTrue(r.warnings.any { it.contains("soil modulus Es") })
@@ -100,7 +112,9 @@ class PileVerdictGateTest {
         // PILE-SET-1: the third branch of the reason function, reached on its own: Es entered, allowable settlement
         // not. The line must name the allowable settlement, not Es.
         for (e in engines) {
-            val r = e.designPile(PileInput(axialLoad = 600.0, spacing = 3.5, pileDiameter = 1200.0, embedmentDepth = 15.0, soilModulusEsMpa = 20.0))
+            val r = e.designPile(PileInput(axialLoad = 600.0, spacing = 3.5, pileDiameter = 1200.0, embedmentDepth = 15.0, soilModulusEsMpa = 20.0,
+                maxAggregateMm = 20.0
+            ))
             assertFalse(r.settlementResult.computed)
             val line = r.warnings.single { it.startsWith("Settlement: not run") }
             assertTrue(line, line.contains("allowable settlement"))
@@ -136,7 +150,9 @@ class PileVerdictGateTest {
     @Test
     fun spacingBelowTheMinimumBlocksSafe() {
         for (e in engines) {
-            val r = e.designPile(PileInput(axialLoad = 600.0, spacing = 2.5, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
+            val r = e.designPile(PileInput(axialLoad = 600.0, spacing = 2.5, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0,
+                maxAggregateMm = 20.0
+            ))
             assertFalse(r.isSafe)
             assertTrue(r.warnings.any { it.contains("below the minimum 3.0 d") })
         }
@@ -145,7 +161,9 @@ class PileVerdictGateTest {
     @Test
     fun rockHasNoSettlementOrLateralRows() {
         for (e in engines) {
-            val r = e.designPile(PileInput(soilType = SoilType.ROCK, cu = 2000.0, axialLoad = 600.0))
+            val r = e.designPile(PileInput(soilType = SoilType.ROCK, cu = 2000.0, axialLoad = 600.0,
+                maxAggregateMm = 20.0
+            ))
             // No sourced rock-socket settlement or lateral method: rows not computed, no prompts either.
             assertFalse(r.settlementResult.computed)
             assertFalse(r.warnings.any { it.contains("soil modulus Es") })
@@ -157,7 +175,9 @@ class PileVerdictGateTest {
     fun settlementThatDidNotRunIsNamedAndCannotReadSafe() {
         // PILE-SET-1: rock has no settlement row and no input prompt, so the page used to read SAFE in silence.
         for (e in engines) {
-            val r = e.designPile(PileInput(soilType = SoilType.ROCK, cu = 2000.0, axialLoad = 600.0, spacing = 3.5, pileDiameter = 1200.0, embedmentDepth = 15.0))
+            val r = e.designPile(PileInput(soilType = SoilType.ROCK, cu = 2000.0, axialLoad = 600.0, spacing = 3.5, pileDiameter = 1200.0, embedmentDepth = 15.0,
+                maxAggregateMm = 20.0
+            ))
             assertFalse(r.settlementResult.computed)
             assertFalse(r.isSafe)
             assertTrue(r.warnings.count { it.startsWith("Settlement: not run") } == 1)

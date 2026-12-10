@@ -61,7 +61,8 @@ class ACIPileFoundationTest {
         val input = PileInput(
             pileType = PileType.DRIVEN, pileDiameter = 450.0, pileLength = 12.0,
             soilType = SoilType.CLAY, cu = 20.0, waterTableDepth = 12.0,
-            safetyFactor = 2.5, axialLoad = 100.0
+            safetyFactor = 2.5, axialLoad = 100.0,
+            maxAggregateMm = 20.0
         )
         val r = engine.calculatePileCapacity(input)
         assertClose(329.113, r.shaftResistance, "Qs")
@@ -79,7 +80,8 @@ class ACIPileFoundationTest {
                 PileInput(
                     pileType = PileType.DRIVEN, pileDiameter = 450.0, pileLength = 12.0,
                     soilType = SoilType.CLAY, cu = cu, waterTableDepth = 12.0,
-                    safetyFactor = 2.5, axialLoad = 0.0
+                    safetyFactor = 2.5, axialLoad = 0.0,
+                    maxAggregateMm = 20.0
                 )
             )
             return r.shaftResistance / (PI * 0.45 * 12.0)
@@ -101,7 +103,8 @@ class ACIPileFoundationTest {
             PileInput(
                 pileType = PileType.BORED, pileDiameter = 450.0, pileLength = 12.0,
                 soilType = SoilType.CLAY, cu = cu, waterTableDepth = 12.0,
-                safetyFactor = 2.5, axialLoad = 0.0
+                safetyFactor = 2.5, axialLoad = 0.0,
+                maxAggregateMm = 20.0
             )
         ).shaftResistance
         assertClose(118.752, qs(20.0), "Qs bored cu 20")
@@ -119,7 +122,8 @@ class ACIPileFoundationTest {
         val input = PileInput(
             pileType = PileType.DRIVEN, pileDiameter = 400.0, pileLength = 10.0,
             soilType = SoilType.SAND, phi = 32.0, gammaSoil = 18.0,
-            waterTableDepth = 10.0, safetyFactor = 3.0, axialLoad = 0.0
+            waterTableDepth = 10.0, safetyFactor = 3.0, axialLoad = 0.0,
+            maxAggregateMm = 20.0
         )
         val r = engine.calculatePileCapacity(input)
         assertClose(503.542, r.shaftResistance, "Qs sand")
@@ -134,7 +138,8 @@ class ACIPileFoundationTest {
         val base = PileInput(
             pileType = PileType.DRIVEN, pileDiameter = 400.0, pileLength = 10.0,
             soilType = SoilType.SAND, phi = 32.0, gammaSoil = 18.0,
-            waterTableDepth = 10.0, safetyFactor = 3.0, axialLoad = 0.0
+            waterTableDepth = 10.0, safetyFactor = 3.0, axialLoad = 0.0,
+            maxAggregateMm = 20.0
         )
         val dry = engine.calculatePileCapacity(base)
         val wet = engine.calculatePileCapacity(base.copy(waterTableDepth = 5.0))
@@ -158,7 +163,8 @@ class ACIPileFoundationTest {
         val input = PileInput(
             pileType = PileType.BORED, pileDiameter = 600.0, pileLength = 8.0,
             soilType = SoilType.ROCK, cu = 2000.0, embedmentDepth = 1.5,
-            waterTableDepth = 8.0, safetyFactor = 3.0, axialLoad = 0.0
+            waterTableDepth = 8.0, safetyFactor = 3.0, axialLoad = 0.0,
+            maxAggregateMm = 20.0
         )
         val r = engine.calculatePileCapacity(input)
         assertClose(1272.81, r.shaftResistance, "Qs rock")
@@ -193,7 +199,8 @@ class ACIPileFoundationTest {
             PileCapInput(
                 axialLoad = 2000.0, numberOfPiles = 4, pileDiameter = 600.0,
                 pileSpacing = 1800.0, columnWidth = 400.0, columnLength = 400.0,
-                fcu = 30.0, fy = 400.0, cover = 75.0
+                fcu = 30.0, fy = 400.0, cover = 75.0,
+                maxAggregateMm = 20.0
             )
         )
         assertClose(2760.0, r.capWidth, "capWidth")
@@ -229,7 +236,8 @@ class ACIPileFoundationTest {
                 PileCapInput(
                     axialLoad = load, numberOfPiles = 4, pileDiameter = 600.0,
                     pileSpacing = 1800.0, columnWidth = 400.0, columnLength = 400.0,
-                    fcu = 30.0, fy = 400.0, cover = 75.0
+                    fcu = 30.0, fy = 400.0, cover = 75.0,
+                    maxAggregateMm = 20.0
                 )
             )
             assertTrue(
@@ -274,11 +282,15 @@ class ACIPileFoundationTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun `negative diameter is rejected loudly`() {
-        engine.calculatePileCapacity(PileInput(pileDiameter = -1.0))
+        engine.calculatePileCapacity(PileInput(pileDiameter = -1.0,
+            maxAggregateMm = 20.0
+        ))
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun `zero pile length is rejected loudly`() {
-        engine.calculatePileCapacity(PileInput(pileLength = 0.0))
+        engine.calculatePileCapacity(PileInput(pileLength = 0.0,
+            maxAggregateMm = 20.0
+        ))
     }
 }

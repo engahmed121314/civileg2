@@ -26,7 +26,9 @@ class ECPPileSandCapacityHandCheckTest {
     private val engine = ECPPileFoundation()
 
     private fun cap(t: PileType, phi: Double) =
-        engine.calculatePileCapacity(PileInput(pileType = t, soilType = SoilType.SAND, phi = phi))
+        engine.calculatePileCapacity(PileInput(pileType = t, soilType = SoilType.SAND, phi = phi,
+            maxAggregateMm = 20.0
+        ))
 
     @Test fun boredPhi30() {
         val r = cap(PileType.BORED, 30.0)

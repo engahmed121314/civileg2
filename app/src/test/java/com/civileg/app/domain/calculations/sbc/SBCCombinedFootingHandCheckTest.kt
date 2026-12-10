@@ -21,7 +21,9 @@ import org.junit.Test
  */
 class SBCCombinedFootingHandCheckTest {
     private val r = SBCFooting().designCombinedFooting(30.0, 400.0, 1500.0, 1000.0, 3000.0,
-        200.0, 600.0, LoadCombination.DEAD_ONLY, 400.0, 400.0, 400.0, 400.0)
+        200.0, 600.0, LoadCombination.DEAD_ONLY, 400.0, 400.0, 400.0, 400.0,
+        maxAggregateMm = 20.0
+    )
 
     @Test fun geometryAndPressure() {
         assertEquals(4300.0, r.requiredLength, 0.1)

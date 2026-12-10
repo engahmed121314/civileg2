@@ -28,7 +28,9 @@ import org.junit.Test
  */
 class ECPSteelChannelTest {
     private fun input(d: Double, m: Double = 0.0) = PileInput(axialLoad = 600.0, pileDiameter = d, spacing = 3.5,
-        embedmentDepth = 15.0, settlingLayerDepth = 0.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0, momentLoad = m)
+        embedmentDepth = 15.0, settlingLayerDepth = 0.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0, momentLoad = m,
+        maxAggregateMm = 20.0
+    )
 
     @Test fun overMaximumShaftIsNotSafeAndReportsTheDemand() {
         val r = ECPPileFoundation().designPile(input(600.0, m = 6000.0))
@@ -48,7 +50,9 @@ class ECPSteelChannelTest {
 
     @Test fun capFlexureOverLimitIssuesNoSteel() {
         val c = ECPPileFoundation().designPileCap(PileCapInput(axialLoad = 100000.0, numberOfPiles = 4, pileDiameter = 600.0,
-            pileSpacing = 3000.0, columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 25.0, fy = 400.0))
+            pileSpacing = 3000.0, columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 25.0, fy = 400.0,
+            maxAggregateMm = 20.0
+        ))
         assertTrue(c.flexureOverReinforced)
         assertEquals(0, c.flexuralReinforcement.bars)
         assertEquals(0.0, c.flexuralReinforcement.requiredArea, 0.0)

@@ -35,7 +35,8 @@ class ECPCombinedRoutingHandCheckTest {
         fcu = 25.0, fy = 360.0, axialLoad1 = 3600.0, axialLoad2 = 2400.0,
         distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0, footingDepth = 800.0,
         loadCombination = LoadCombination.DEAD_LIVE,
-        columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0
+        columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0,
+        maxAggregateMm = 20.0
     )
 
     @Test fun handCaseAGeometryAndPressure() {
@@ -66,7 +67,8 @@ class ECPCombinedRoutingHandCheckTest {
             p1 = 2400.0 * 1.5, p2 = 1600.0 * 1.5,
             col1Width = 400.0, col1Depth = 400.0, col2Width = 400.0, col2Depth = 400.0,
             distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0,
-            footingThickness = 800.0, fcu = 25.0, fy = 360.0, serviceLoadFactor = 1.5
+            footingThickness = 800.0, fcu = 25.0, fy = 360.0, serviceLoadFactor = 1.5,
+            maxAggregateMm = 20.0
         )
         assertEquals(direct.footingLength * 1000, r.requiredLength, 0.01)
         assertEquals(direct.footingWidth * 1000, r.requiredWidth, 0.01)
@@ -83,7 +85,8 @@ class ECPCombinedRoutingHandCheckTest {
             fcu = 25.0, fy = 360.0, axialLoad1 = 3360.0, axialLoad2 = 2240.0,
             distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0, footingDepth = 800.0,
             loadCombination = LoadCombination.DEAD_ONLY,
-            columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0
+            columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0,
+            maxAggregateMm = 20.0
         )
         assertEquals(7850.0, rd.requiredLength, 0.1)
         assertEquals(3150.0, rd.requiredWidth, 0.1)
@@ -98,7 +101,8 @@ class ECPCombinedRoutingHandCheckTest {
             fcu = 25.0, fy = 360.0, axialLoad1 = 2250.0, axialLoad2 = 2250.0,  // 1500/1500 service x 1.5
             distanceBetweenColumns = 4000.0, soilBearingCapacity = 200.0, footingDepth = 600.0,
             loadCombination = LoadCombination.DEAD_LIVE,
-            columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0
+            columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0,
+            maxAggregateMm = 20.0
         )
         assertEquals(6700.0, rb.requiredLength, 0.1)
         assertEquals(2700.0, rb.requiredWidth, 0.1)

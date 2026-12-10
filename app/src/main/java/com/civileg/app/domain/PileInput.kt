@@ -30,6 +30,9 @@ data class PileInput(
     //   0.0   = no compressible layer above the shaft, a decision the page prints in words;
     //   > 0   = the depth the dragload acts over.
     // The page never assumes this depth, and an empty field is not a depth of zero.
+    // Nominal maximum aggregate of the concrete in the cap, mm. Required by the ECP cap bar spacing:
+    // ECP 203 7-3-3-1 sets the clear distance from it, so the cap refuses a design without it.
+    val maxAggregateMm: Double? = null,
     val settlingLayerDepth: Double? = null,  // m
     val safetyFactor: Double = 3.0,
     val pileGroupPattern: String = "2x2",
@@ -131,7 +134,10 @@ data class PileCapInput(
     val cover: Double = 75.0,          // mm
     val pileGroupPattern: String = "2x2",
     val eccentricityX: Double = 0.0,   // m
-    val eccentricityY: Double = 0.0    // m
+    val eccentricityY: Double = 0.0,   // m
+    /** Nominal maximum aggregate, mm. ECP 203 7-3-3-1 sets the pile cap bar spacing from it; null = not entered, and the
+     *  cap is then refused rather than checked against an assumed mix. */
+    val maxAggregateMm: Double? = null
 )
 
 /**
