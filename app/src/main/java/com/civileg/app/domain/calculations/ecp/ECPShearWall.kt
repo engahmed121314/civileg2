@@ -195,9 +195,23 @@ class ECPShearWall : ShearWallDesign {
             safetyChecks.add(ShearWallSafetyCheck(
                 "Axial load within what the block model carries in compression (ECP 4-2-1-1)", input.axialLoad, pMaxKn, "kN", false))
         }
-        // An ordinary wall has no shear row on this page: 6-5-2 sets its minimum steel only, so there is
-        // no shear strength clause to check, and a row or a note about a clause that does not exist is not
-        // written. Ductile walls are checked by Eq 6-65 below.
+        // An ordinary wall has no shear STRENGTH clause to check: 6-5-2 sets its minimum steel only. What 6-5
+        // does give is 6-5-3-6 المقاومة للقص (FILE 255, printed 6-64), a waiver with two conditions. Both are
+        // printed: (أ) is computed, (ب) needs a service shear stress this page does not hold and is printed with
+        // its status rather than skipped, because a reader who sees only (أ) would conclude the exemption is gone.
+        // (ب) is not in the unassessed list: it could only make the design easier, so it informs without holding
+        // the verdict.
+        if (input.wallType == WallType.ORDINARY) {
+            val quarterAxial = 0.25 * input.axialLoad
+            val exemptA = input.shearForce <= quarterAxial + 1e-9
+            safetyChecks.add(ShearWallSafetyCheck(
+                "6-5-3-6 (أ) Vu <= 0.25 Nu: the shear check may be dispensed with",
+                input.shearForce, quarterAxial, "kN", exemptA, direction = CheckDirection.CAPACITY))
+            codeNotes.add("6-5-3-6 (ب) mean service shear stress <= 0.40 N/mm2: not evaluated - this page holds the factored shear force only, and no service load case is entered here")
+            if (!exemptA) {
+                codeNotes.add("Not exempt under 6-5-3-6 (أ), and this page does not design ordinary wall shear: 6-5 gives no shear strength equation for an ordinary wall, so the wall's shear capacity is not established here and the next step is the engineer's.")
+            }
+        }
         if (input.wallType != WallType.ORDINARY) {
             if (ws == null) {
                 unassessed.add("Wall shear capacity (ECP Eq 6-65): effective depth d not entered (the code gives no wall d for qu = Q/(bw d), Eq 4-24)")
