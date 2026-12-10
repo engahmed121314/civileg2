@@ -32,7 +32,9 @@ class PileStepSheetSettlementLineTest {
 
     @Test
     fun defaultInputPrintsNoSettlementStep() {
-        val result = engine.designPileFoundation(PileInput(), DesignCode.ECP)
+        val result = engine.designPileFoundation(PileInput(
+            maxAggregateMm = 20.0
+        ), DesignCode.ECP)
         assertFalse("the engine must not compute settlement without Es and an allowable", result.settlementResult.computed)
         val steps = result.calculationSteps
         assertTrue("no settlement row may be printed: ${steps.map { it.title }}", steps.none { it.title == "Settlement" })
@@ -50,7 +52,9 @@ class PileStepSheetSettlementLineTest {
     fun aComputedSettlementKeepsItsVerdictAndItsPlace() {
         // Es 20 MPa and allowable 25 mm entered: the row is computed and keeps a real pass/fail.
         val result = engine.designPileFoundation(
-            PileInput(soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0), DesignCode.ECP
+            PileInput(soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0,
+                maxAggregateMm = 20.0
+            ), DesignCode.ECP
         )
         assertTrue(result.settlementResult.computed)
         val steps = result.calculationSteps
@@ -69,7 +73,9 @@ class PileStepSheetSettlementLineTest {
 
     @Test
     fun rockSocketPrintsNoSettlementStep() {
-        val result = engine.designPileFoundation(PileInput(soilType = SoilType.ROCK, cu = 500.0), DesignCode.ECP)
+        val result = engine.designPileFoundation(PileInput(soilType = SoilType.ROCK, cu = 500.0,
+            maxAggregateMm = 20.0
+        ), DesignCode.ECP)
         assertFalse(result.settlementResult.computed)
         val steps = result.calculationSteps
         assertTrue("no settlement row for a rock socket: ${steps.map { it.title }}", steps.none { it.title == "Settlement" })

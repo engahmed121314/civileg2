@@ -105,7 +105,8 @@ class PileGroupCapacityHandCheckTest {
             cu = input.cu,
             phi = input.phi,
             gammaSoil = input.gammaSoil,
-            safetyFactor = input.safetyFactor
+            safetyFactor = input.safetyFactor,
+            maxAggregateMm = 20.0
         )
 
         val sbcGroup = sbc.checkGroupEfficiency(input)

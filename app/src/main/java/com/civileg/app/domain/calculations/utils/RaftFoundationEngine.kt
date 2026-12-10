@@ -57,6 +57,9 @@ object RaftFoundationEngine {
         val esoilMpa: Double? = null,
         /** Subgrade modulus K, kN/m3. Needed for the 6-7-5-2 spacing condition (b). Null = not entered. */
         val subgradeKnM3: Double? = null,
+        /** Nominal maximum aggregate, mm. ECP 203 7-3-3-1 sets the bar spacing from it; null = not entered, and the ECP
+         *  design is then refused rather than checked against an assumed mix. */
+        val maxAggregateMm: Double? = null,
         /** Stock length the bars are cut from, mm. The schedule is cut into laps at the code lap length, so the tonnage
          *  depends on it. Null = not entered: the bar schedule and the quantities are withheld, never cut to a length
          *  nobody gave. */
@@ -132,6 +135,16 @@ object RaftFoundationEngine {
     }
 
     fun design(input: Input): Result {
+        // ECP 203 7-3-3-1 sets the bar spacing of the raft from the nominal maximum aggregate. No mix, no design: a spacing
+        // checked against a mix nobody entered is a number that looks checked and is not.
+        if (input.code == DesignCode.ECP) {
+            val mix = requireNotNull(input.maxAggregateMm) {
+                "Nominal maximum aggregate: enter the larger aggregate of the concrete being placed, in mm. ECP 203 7-3-3-1 " +
+                    "sets the clear distance between adjacent bars from it, so the bar spacing cannot be checked without it, " +
+                    "and this raft is not issued on a spacing rule that never ran."
+            }
+            require(mix > 0.0) { "Nominal maximum aggregate must be greater than zero." }
+        }
         val b = input.raftWidthMm
         val l = input.raftLengthMm
         val h = input.thicknessMm
@@ -283,8 +296,8 @@ object RaftFoundationEngine {
                     else -> 0.75 * 0.17 * sqrt(fcPrime) * bw * d / 1000.0
                 }
                 val dir = if (axis == Axis.X) FootingDirection.SHORT else FootingDirection.LONG
-                val bottom = FootingFlexureAtFc.reinforcement(engine, input.fcu, input.fy, d, mBot / bwM, dir)
-                val top = FootingFlexureAtFc.reinforcement(engine, input.fcu, input.fy, d, mTop / bwM, dir)
+                val bottom = FootingFlexureAtFc.reinforcement(engine, input.fcu, input.fy, d, mBot / bwM, dir, input.maxAggregateMm)
+                val top = FootingFlexureAtFc.reinforcement(engine, input.fcu, input.fy, d, mTop / bwM, dir, input.maxAggregateMm)
                 strips += StripResult(axis, k + 1, s0, bw, alpha, mBot, mTop, vMax, capKn, vMax <= capKn, bottom, top, d)
                 val barLenM = (total - 2.0 * cover) / 1000.0
                 steelKg += (barCount(bottom, bw) * barAreaM2(bottom) + barCount(top, bw) * barAreaM2(top)) * barLenM * 7850.0

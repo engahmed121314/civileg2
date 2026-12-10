@@ -39,6 +39,8 @@ data class CombinedFootingUiState(
     // Materials
     val fcu: String = "25",                // MPa
     val fy: String = "360",                // MPa
+    /** Nominal maximum aggregate, mm. Required: ECP 203 7-3-3-1 sets the bar spacing from it, so a blank refuses the design. */
+    val maxAggregate: String = "",
     val cover: String = "75",              // mm
     // Code
     val designCode: String = "ECP",
@@ -116,6 +118,7 @@ class CombinedFootingViewModel @Inject constructor(
         val tFtg = state.footingThickness.toDoubleOrNull() ?: 500.0
         val fcu = state.fcu.toDoubleOrNull() ?: 25.0
         val fy = state.fy.toDoubleOrNull() ?: 360.0
+        val maxAggregateMm = state.maxAggregate.toDoubleOrNull()
 
         InputGuard.positive("p1", p1)
         InputGuard.positive("p2", p2)
@@ -146,7 +149,8 @@ class CombinedFootingViewModel @Inject constructor(
                             soilBearingCapacity = qAll,
                             footingThickness = tFtg,
                             fcu = fcu,
-                            fy = fy
+                            fy = fy,
+                            maxAggregateMm = maxAggregateMm
                         )
                         _uiState.update {
                             it.copy(result = result, footingDesignResult = null, isLoading = false, errors = emptyList())
@@ -168,7 +172,8 @@ class CombinedFootingViewModel @Inject constructor(
                             columnWidth = c1w,
                             columnDepth = c1d,
                             col2Width = c2w,   // FIX: pass column 2 dimensions
-                            col2Depth = c2d    // FIX: pass column 2 dimensions
+                            col2Depth = c2d,   // FIX: pass column 2 dimensions
+                            maxAggregateMm = maxAggregateMm
                         )
                         _uiState.update {
                             it.copy(footingDesignResult = result, result = null, isLoading = false, errors = emptyList())

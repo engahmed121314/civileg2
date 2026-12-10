@@ -23,7 +23,9 @@ class ECPPileDragloadHandCheckTest {
 
     @Test
     fun clayDragloadUsesAdhesionNotEffectiveStress() {
-        val input = PileInput(settlingLayerDepth = 13.5)
+        val input = PileInput(settlingLayerDepth = 13.5,
+            maxAggregateMm = 20.0
+        )
         val dragload = engine.calculateNegativeSkinFriction(input)
         assertEquals(445.321, dragload, 1e-2)
         val positive = engine.calculatePileCapacity(input).shaftResistance
@@ -34,7 +36,9 @@ class ECPPileDragloadHandCheckTest {
     /** PILE-ALPHA-1: the design reference, Fs = alpha * c_soil but not more than 100 kN/m2. BORED, cu 400: 0.35*400 = 140 -> 100. */
     @Test
     fun unitFrictionIsCappedAt100kPa() {
-        val input = PileInput(cu = 400.0, settlingLayerDepth = 13.5)
+        val input = PileInput(cu = 400.0, settlingLayerDepth = 13.5,
+            maxAggregateMm = 20.0
+        )
         // dragload = 100 * 1.8849556 * 13.5 = 2544.690 kN; positive shaft = 100 * 1.8849556 * 15 = 2827.433 kN
         assertEquals(2544.690, engine.calculateNegativeSkinFriction(input), 1e-2)
         assertEquals(2827.433, engine.calculatePileCapacity(input).shaftResistance, 1e-2)
@@ -48,7 +52,9 @@ class ECPPileDragloadHandCheckTest {
      */
     @Test
     fun sandDragloadUsesPointThreeKSigma() {
-        val input = PileInput(soilType = com.civileg.app.domain.SoilType.SAND, settlingLayerDepth = 13.5)
+        val input = PileInput(soilType = com.civileg.app.domain.SoilType.SAND, settlingLayerDepth = 13.5,
+            maxAggregateMm = 20.0
+        )
         assertEquals(557.537, engine.calculateNegativeSkinFriction(input), 0.01)
     }
 }

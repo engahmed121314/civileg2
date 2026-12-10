@@ -15,7 +15,9 @@ object StripFormParser {
         val wallThickness: String, val wallPu: String, val wallPs: String,
         val columns: List<ColumnText>,
         /** Soil modulus Esoil (MPa) and subgrade modulus K (kN/m3), both optional: blank = not entered (the ECP rigidity check then waits for its input). */
-        val esoil: String = "", val kSubgrade: String = ""
+        val esoil: String = "", val kSubgrade: String = "",
+        /** Nominal maximum aggregate, mm. Required: ECP 203 7-3-3-1 sets the bar spacing from it. */
+        val maxAggregate: String = ""
     )
 
     enum class Problem { FIELDS, COLUMNS, WALL, NO_LOAD }
@@ -33,8 +35,9 @@ object StripFormParser {
         val cover = if (f.cover.isBlank()) null else positive(f.cover)
         val esoil = if (f.esoil.isBlank()) null else positive(f.esoil)
         val kSub = if (f.kSubgrade.isBlank()) null else positive(f.kSubgrade)
+        val maxAggregate = positive(f.maxAggregate)
         if (len == null || b == null || t == null || soil == null || fcu == null || fy == null || (f.cover.isNotBlank() && cover == null) ||
-            (f.esoil.isNotBlank() && esoil == null) || (f.kSubgrade.isNotBlank() && kSub == null)) {
+            (f.esoil.isNotBlank() && esoil == null) || (f.kSubgrade.isNotBlank() && kSub == null) || maxAggregate == null) {
             return Parsed.Rejected(Problem.FIELDS)
         }
         val wallBlank = f.wallThickness.isBlank() && f.wallPu.isBlank() && f.wallPs.isBlank()
@@ -50,11 +53,17 @@ object StripFormParser {
             StripFootingEngine.Column(x, w, d, pu, ps)
         }
         if (cols.isEmpty() && wall == null) return Parsed.Rejected(Problem.NO_LOAD)
-        return Parsed.Ok(StripFootingEngine.Input(len, b, t, cols, wall, soil, fcu, fy, f.code, cover, esoil, kSub))
+        return Parsed.Ok(
+            StripFootingEngine.Input(
+                lengthMm = len, widthMm = b, thicknessMm = t, columns = cols, wall = wall, soilAllowableKpa = soil,
+                fcu = fcu, fy = fy, code = f.code, coverMm = cover, esoilMpa = esoil, subgradeKnM3 = kSub,
+                maxAggregateMm = maxAggregate
+            )
+        )
     }
 
     /** Every value the shown result depends on. The screen drops the result when this changes, so an edited input never leaves a stale design. */
     fun signature(f: Form): List<String> =
-        listOf(f.length, f.width, f.thickness, f.soil, f.fcu, f.fy, f.cover, f.code.name, f.wallThickness, f.wallPu, f.wallPs, f.esoil, f.kSubgrade) +
+        listOf(f.length, f.width, f.thickness, f.soil, f.fcu, f.fy, f.cover, f.code.name, f.wallThickness, f.wallPu, f.wallPs, f.esoil, f.kSubgrade, f.maxAggregate) +
             f.columns.flatMap { listOf(it.x, it.w, it.d, it.pu, it.ps) } + f.columns.size.toString()
 }

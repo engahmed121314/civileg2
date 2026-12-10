@@ -41,7 +41,9 @@ class PileStepSheetLateralLineTest {
 
     @Test
     fun theStepSheetPrintsPerPileDemandAgainstPerPileAllowable() {
-        val result = engine.designPileFoundation(PileInput(), DesignCode.ECP)
+        val result = engine.designPileFoundation(PileInput(
+            maxAggregateMm = 20.0
+        ), DesignCode.ECP)
         val steps = result.calculationSteps
         val step = steps.first { it.title == "Lateral Capacity (per pile)" }
         val line = step.formulaWithValues
@@ -57,7 +59,9 @@ class PileStepSheetLateralLineTest {
 
     @Test
     fun theTitleSaysTheRowIsPerPile() {
-        val result = engine.designPileFoundation(PileInput(), DesignCode.ECP)
+        val result = engine.designPileFoundation(PileInput(
+            maxAggregateMm = 20.0
+        ), DesignCode.ECP)
         val step = result.calculationSteps.first { it.title == "Lateral Capacity (per pile)" }
         assertTrue(step.title.contains("per pile"))
     }
@@ -75,7 +79,9 @@ class PileStepSheetLateralLineTest {
      */
     @Test
     fun headMomentAloneExceedingTheLengthPrintsNoLateralStep() {
-        val result = engine.designPileFoundation(PileInput(momentLoad = 80000.0), DesignCode.ECP)
+        val result = engine.designPileFoundation(PileInput(momentLoad = 80000.0,
+            maxAggregateMm = 20.0
+        ), DesignCode.ECP)
         assertEquals("no lateral capacity exists for this head moment", 0.0, result.lateralCapacity, 0.0)
         val steps = result.calculationSteps
         assertTrue("no lateral row may be printed: ${steps.map { it.title }}",
@@ -96,7 +102,9 @@ class PileStepSheetLateralLineTest {
      */
     @Test
     fun rockSocketPrintsNoLateralStep() {
-        val input = PileInput(soilType = SoilType.ROCK, cu = 500.0, lateralLoad = 100.0)
+        val input = PileInput(soilType = SoilType.ROCK, cu = 500.0, lateralLoad = 100.0,
+            maxAggregateMm = 20.0
+        )
         val result = engine.designPileFoundation(input, DesignCode.ECP)
         assertEquals("the engine must compute no lateral capacity for rock", 0.0, result.lateralCapacity, 0.0)
         val steps = result.calculationSteps

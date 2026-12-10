@@ -32,7 +32,8 @@ import org.junit.Test
 class PilePunchingRefusalTest {
     private val tight = PileCapInput(
         axialLoad = 1000.0, numberOfPiles = 1, pileDiameter = 1000.0, pileSpacing = 4500.0,
-        columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0
+        columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0,
+        maxAggregateMm = 20.0
     )
 
     /** The same geometry loaded so the ACI punching check keeps failing until the section reaches that cap. */
@@ -41,7 +42,8 @@ class PilePunchingRefusalTest {
     /** 4 piles D600 @1800, the fixture the per-direction test already hand-checks, where the section fits. */
     private val fitting = PileCapInput(
         axialLoad = 2000.0, numberOfPiles = 4, pileDiameter = 600.0, pileSpacing = 1800.0,
-        columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0
+        columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0,
+        maxAggregateMm = 20.0
     )
 
     private fun assertRefused(r: com.civileg.app.domain.calculations.base.PileCapResult) {

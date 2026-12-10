@@ -25,7 +25,8 @@ import org.junit.Test
 class PileGoverningPileTest {
     private fun input(p: Double, m: Double, cu: Double = 50.0) = PileInput(
         axialLoad = p, momentLoad = m, lateralLoad = 0.0, cu = cu, spacing = 5.0, embedmentDepth = 15.0, settlingLayerDepth = 0.0,
-        soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0
+        soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0,
+        maxAggregateMm = 20.0
     )
 
     @Test fun edgePileLoadIsAveragePlusMomentIncrement() {

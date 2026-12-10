@@ -24,7 +24,8 @@ class ECPCapSteelRulesTest {
     private fun cap(fy: Double = 400.0) = engine.designPileCap(
         PileCapInput(
             axialLoad = 500.0, numberOfPiles = 4, pileDiameter = 600.0, pileSpacing = 1800.0,
-            columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = fy
+            columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = fy,
+            maxAggregateMm = 20.0
         )
     )
 
@@ -54,7 +55,8 @@ class ECPCapSteelRulesTest {
         val r = engine.designPileCap(
             PileCapInput(
                 axialLoad = 6000.0, numberOfPiles = 9, pileDiameter = 600.0, pileSpacing = 1800.0,
-                columnWidth = 600.0, columnLength = 600.0, cover = 75.0, fcu = 30.0, fy = 400.0
+                columnWidth = 600.0, columnLength = 600.0, cover = 75.0, fcu = 30.0, fy = 400.0,
+                maxAggregateMm = 20.0
             )
         )
         assertEquals(7875.0, r.topReinforcementAlongX!!.requiredArea, 1e-6)

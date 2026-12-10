@@ -26,7 +26,8 @@ class ECPLinkSteelCapTest {
     private fun cap(fy: Double) = ECPPileFoundation().designPileCap(
         PileCapInput(
             axialLoad = 160000.0, numberOfPiles = 4, pileDiameter = 600.0, pileSpacing = 3000.0,
-            columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = fy
+            columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = fy,
+            maxAggregateMm = 20.0
         )
     )
 

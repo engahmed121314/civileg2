@@ -28,7 +28,8 @@ class PileCapDesignTest {
     private fun golden() = PileCapInput(
         axialLoad = 1750.0, numberOfPiles = 4, pileDiameter = 800.0,
         pileSpacing = 2400.0, columnWidth = 500.0, columnLength = 500.0,
-        fcu = 25.0, fy = 420.0, cover = 75.0
+        fcu = 25.0, fy = 420.0, cover = 75.0,
+        maxAggregateMm = 20.0
     )
 
     @Test

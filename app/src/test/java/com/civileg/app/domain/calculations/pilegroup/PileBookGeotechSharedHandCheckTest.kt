@@ -32,7 +32,9 @@ class PileBookGeotechSharedHandCheckTest {
 
     @Test fun clayBoredDefault() {
         for (e in engines) {
-            val r = e.calculatePileCapacity(PileInput())
+            val r = e.calculatePileCapacity(PileInput(
+                maxAggregateMm = 20.0
+            ))
             assertEquals(494.801, r.shaftResistance, 1e-2)
             assertEquals(127.234, r.endBearingResistance, 1e-2)
             assertEquals(207.345, r.allowableCapacity, 1e-2)
@@ -41,7 +43,9 @@ class PileBookGeotechSharedHandCheckTest {
 
     @Test fun sandBoredPhi30() {
         for (e in engines) {
-            val r = e.calculatePileCapacity(PileInput(soilType = SoilType.SAND, phi = 30.0))
+            val r = e.calculatePileCapacity(PileInput(soilType = SoilType.SAND, phi = 30.0,
+                maxAggregateMm = 20.0
+            ))
             assertEquals(905.688, r.shaftResistance, 1e-2)
             assertEquals(1020.675, r.endBearingResistance, 1e-2)
             assertEquals(642.121, r.allowableCapacity, 1e-2)
@@ -50,7 +54,9 @@ class PileBookGeotechSharedHandCheckTest {
 
     @Test fun sandDrivenPhi30() {
         for (e in engines) {
-            val r = e.calculatePileCapacity(PileInput(pileType = PileType.DRIVEN, soilType = SoilType.SAND, phi = 30.0))
+            val r = e.calculatePileCapacity(PileInput(pileType = PileType.DRIVEN, soilType = SoilType.SAND, phi = 30.0,
+                maxAggregateMm = 20.0
+            ))
             assertEquals(1646.370, r.allowableCapacity, 1e-2)
         }
     }

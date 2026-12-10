@@ -28,6 +28,7 @@ import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.utils.ExportUtils
 import com.civileg.app.viewmodel.RaftFoundationViewModel
+import com.civileg.app.ui.components.AppTextRole
 
 /** One column row of the raft form; every field is a string so a blank stays blank (never replaced by a default). */
 private class RaftColumnRow(x: String, y: String, w: String, d: String, pu: String, ps: String) {
@@ -63,6 +64,9 @@ fun RaftFoundationScreen(
     var cover by remember { mutableStateOf("") } // blank = the selected code's minimum cover
     var esoil by remember { mutableStateOf("") } // blank = not entered; feeds only the ECP 6-7-5-2 rigidity check
     var subgrade by remember { mutableStateOf("") }
+    // Required project input with no assumed value: the nominal maximum aggregate of the mix being placed. ECP 203 7-3-3-1
+    // takes the bar spacing from it, so without it the spacing rule has not run and the raft is not issued.
+    var maxAggregate by remember { mutableStateOf("") }
     // The stock length the bars are cut from. Blank = not entered: the bar schedule, the lap count and the tonnage are withheld.
     var stock by remember { mutableStateOf("") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
@@ -79,7 +83,8 @@ fun RaftFoundationScreen(
     fun currentForm() = RaftFormParser.Form(
         raftB, raftL, thickness, soil, fcu, fy, cover, esoil, subgrade, selectedCode,
         columns.map { RaftFormParser.ColumnText(it.x, it.y, it.w, it.d, it.pu, it.ps) },
-        stock = stock
+        stock = stock,
+        maxAggregate = maxAggregate
     )
     // An edited input makes the shown result stale: drop it so it cannot be read or exported as the new case.
     val signature = RaftFormParser.signature(currentForm())
@@ -123,6 +128,13 @@ fun RaftFoundationScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StrapInputField(esoil, stringResource(R.string.raft_esoil_optional), { esoil = it }, Modifier.weight(1f))
                     StrapInputField(subgrade, stringResource(R.string.raft_subgrade_optional), { subgrade = it }, Modifier.weight(1f))
+                }
+            }
+            item {
+                Column {
+                    StrapInputField(maxAggregate, stringResource(R.string.footing_max_aggregate_label), { maxAggregate = it }, Modifier.fillMaxWidth())
+                    // Says which field the spacing rule needs and what entering it releases.
+                    AppText(stringResource(R.string.footing_max_aggregate_note), role = AppTextRole.Body)
                 }
             }
             item {

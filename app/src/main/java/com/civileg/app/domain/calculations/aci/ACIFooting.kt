@@ -375,7 +375,9 @@ class ACIFooting : FootingDesign {
         columnWidth: Double,
         columnDepth: Double,
         col2Width: Double,   // col2 width passed from ViewModel
-        col2Depth: Double    // col2 depth passed from ViewModel
+        col2Depth: Double,   // col2 depth passed from ViewModel
+        /** Nominal maximum aggregate, mm: ECP 203 7-3-3-1 sets the ECP bar spacing from it. Not read by this engine. */
+        maxAggregateMm: Double?
     ): FootingDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -537,7 +539,9 @@ class ACIFooting : FootingDesign {
         totalArea: Double,
         moments: Pair<Double, Double>,
         soilBearingCapacity: Double,
-        raftThickness: Double
+        raftThickness: Double,
+        /** Nominal maximum aggregate, mm: ECP 203 7-3-3-1 sets the ECP bar spacing from it. Not read by this engine. */
+        maxAggregateMm: Double?
     ): FootingDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)

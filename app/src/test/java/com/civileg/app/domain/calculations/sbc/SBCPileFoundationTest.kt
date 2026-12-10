@@ -42,7 +42,8 @@ class SBCPileFoundationTest {
             fcu = 30.0, fy = 400.0,
             soilType = SoilType.CLAY, cu = 50.0,
             phi = 30.0, gammaSoil = 18.0,
-            waterTableDepth = 5.0, safetyFactor = 3.0
+            waterTableDepth = 5.0, safetyFactor = 3.0,
+            maxAggregateMm = 20.0
         )
     }
 
@@ -85,7 +86,9 @@ class SBCPileFoundationTest {
 
     @Test
     fun `capacity - clay pile produces valid result`() {
-        val input = PileInput(soilType = SoilType.CLAY, cu = 50.0, pileType = PileType.BORED)
+        val input = PileInput(soilType = SoilType.CLAY, cu = 50.0, pileType = PileType.BORED,
+            maxAggregateMm = 20.0
+        )
         val result = engine.calculatePileCapacity(input)
         assertTrue("Ultimate capacity should be positive", result.ultimateCapacity > 0)
         assertTrue("Allowable capacity should be positive", result.allowableCapacity > 0)
@@ -95,7 +98,9 @@ class SBCPileFoundationTest {
 
     @Test
     fun `capacity - sand pile produces valid result`() {
-        val input = PileInput(soilType = SoilType.SAND, phi = 30.0, pileType = PileType.BORED)
+        val input = PileInput(soilType = SoilType.SAND, phi = 30.0, pileType = PileType.BORED,
+            maxAggregateMm = 20.0
+        )
         val result = engine.calculatePileCapacity(input)
         assertTrue("Ultimate capacity should be positive", result.ultimateCapacity > 0)
         assertTrue("Allowable capacity should be positive", result.allowableCapacity > 0)
@@ -103,15 +108,21 @@ class SBCPileFoundationTest {
 
     @Test
     fun `capacity - rock pile produces valid result`() {
-        val input = PileInput(soilType = SoilType.ROCK, cu = 500.0, pileType = PileType.BORED)
+        val input = PileInput(soilType = SoilType.ROCK, cu = 500.0, pileType = PileType.BORED,
+            maxAggregateMm = 20.0
+        )
         val result = engine.calculatePileCapacity(input)
         assertTrue("Ultimate capacity should be positive", result.ultimateCapacity > 0)
     }
 
     @Test
     fun `capacity - longer pile has higher capacity`() {
-        val shortPile = PileInput(pileLength = 10.0, soilType = SoilType.CLAY, cu = 50.0)
-        val longPile = PileInput(pileLength = 20.0, soilType = SoilType.CLAY, cu = 50.0)
+        val shortPile = PileInput(pileLength = 10.0, soilType = SoilType.CLAY, cu = 50.0,
+            maxAggregateMm = 20.0
+        )
+        val longPile = PileInput(pileLength = 20.0, soilType = SoilType.CLAY, cu = 50.0,
+            maxAggregateMm = 20.0
+        )
         val capShort = engine.calculatePileCapacity(shortPile)
         val capLong = engine.calculatePileCapacity(longPile)
         assertTrue("Longer pile should have higher capacity",
@@ -120,8 +131,12 @@ class SBCPileFoundationTest {
 
     @Test
     fun `capacity - larger diameter has higher capacity`() {
-        val smallPile = PileInput(pileDiameter = 400.0, soilType = SoilType.CLAY, cu = 50.0)
-        val largePile = PileInput(pileDiameter = 800.0, soilType = SoilType.CLAY, cu = 50.0)
+        val smallPile = PileInput(pileDiameter = 400.0, soilType = SoilType.CLAY, cu = 50.0,
+            maxAggregateMm = 20.0
+        )
+        val largePile = PileInput(pileDiameter = 800.0, soilType = SoilType.CLAY, cu = 50.0,
+            maxAggregateMm = 20.0
+        )
         val capSmall = engine.calculatePileCapacity(smallPile)
         val capLarge = engine.calculatePileCapacity(largePile)
         assertTrue("Larger diameter should have higher capacity",
@@ -143,7 +158,8 @@ class SBCPileFoundationTest {
         val input = PileCapInput(
             axialLoad = 4000.0, numberOfPiles = 4,
             pileDiameter = 600.0, pileSpacing = 1800.0,
-            columnWidth = 400.0, fcu = 30.0, fy = 400.0
+            columnWidth = 400.0, fcu = 30.0, fy = 400.0,
+            maxAggregateMm = 20.0
         )
         val result = engine.designPileCap(input)
         assertTrue("Cap width should be positive", result.capWidth > 0)
@@ -223,14 +239,18 @@ class SBCPileFoundationTest {
 
     @Test
     fun `driven pile produces valid result`() {
-        val input = PileInput(pileType = PileType.DRIVEN, soilType = SoilType.SAND, phi = 30.0)
+        val input = PileInput(pileType = PileType.DRIVEN, soilType = SoilType.SAND, phi = 30.0,
+            maxAggregateMm = 20.0
+        )
         val result = engine.calculatePileCapacity(input)
         assertTrue("Should have positive capacity", result.ultimateCapacity > 0)
     }
 
     @Test
     fun `CFA pile produces valid result`() {
-        val input = PileInput(pileType = PileType.CFA, soilType = SoilType.CLAY, cu = 50.0)
+        val input = PileInput(pileType = PileType.CFA, soilType = SoilType.CLAY, cu = 50.0,
+            maxAggregateMm = 20.0
+        )
         val result = engine.calculatePileCapacity(input)
         assertTrue("Should have positive capacity", result.ultimateCapacity > 0)
     }
@@ -238,7 +258,9 @@ class SBCPileFoundationTest {
     @Test
     fun `micropile produces valid result`() {
         val input = PileInput(pileType = PileType.MICROPILE, pileDiameter = 200.0,
-            soilType = SoilType.ROCK, cu = 500.0)
+            soilType = SoilType.ROCK, cu = 500.0,
+            maxAggregateMm = 20.0
+        )
         val result = engine.calculatePileCapacity(input)
         assertTrue("Should have positive capacity", result.ultimateCapacity > 0)
     }
@@ -249,7 +271,9 @@ class SBCPileFoundationTest {
 
     @Test
     fun `short pile still produces result`() {
-        val input = PileInput(pileLength = 5.0, soilType = SoilType.CLAY, cu = 50.0)
+        val input = PileInput(pileLength = 5.0, soilType = SoilType.CLAY, cu = 50.0,
+            maxAggregateMm = 20.0
+        )
         val result = engine.calculatePileCapacity(input)
         assertTrue("Should have positive capacity", result.ultimateCapacity > 0)
     }
@@ -257,10 +281,12 @@ class SBCPileFoundationTest {
     @Test
     fun `high axial load increases utilization`() {
         val resultLow = engine.designPile(PileInput(
-            axialLoad = 500.0, soilType = SoilType.CLAY, cu = 50.0
+            axialLoad = 500.0, soilType = SoilType.CLAY, cu = 50.0,
+            maxAggregateMm = 20.0
         ))
         val resultHigh = engine.designPile(PileInput(
-            axialLoad = 5000.0, soilType = SoilType.CLAY, cu = 50.0
+            axialLoad = 5000.0, soilType = SoilType.CLAY, cu = 50.0,
+            maxAggregateMm = 20.0
         ))
         // Utilization may not be strictly monotonically increasing due to step changes
         // in bar selection; verify both are reasonable and high load has significant utilization

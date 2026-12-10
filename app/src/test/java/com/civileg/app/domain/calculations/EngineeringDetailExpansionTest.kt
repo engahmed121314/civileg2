@@ -631,7 +631,9 @@ class EngineeringDetailExpansionTest {
     fun `pile result exposes calculation steps`() {
         // PILE-STEP-OMIT-1: the default page has no settlement row (Es and the allowable settlement are
         // blank) and does have a lateral row (100 kN on clay), so the sheet is five steps in this order.
-        val r = engine.designPileFoundation(PileInput(), DesignCode.ECP)
+        val r = engine.designPileFoundation(PileInput(
+            maxAggregateMm = 20.0
+        ), DesignCode.ECP)
         assertEquals("five traceable steps expected on the default input", 5, r.calculationSteps.size)
         assertEquals(
             listOf(

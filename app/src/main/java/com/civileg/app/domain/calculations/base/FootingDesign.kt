@@ -85,7 +85,10 @@ interface FootingDesign {
         columnWidth: Double = 400.0,   // mm (col1)
         columnDepth: Double = 400.0,   // mm (col1)
         col2Width: Double = 400.0,     // mm (col2) — FIX: support different col2 size
-        col2Depth: Double = 400.0      // mm (col2) — FIX: support different col2 size
+        col2Depth: Double = 400.0,     // mm (col2) — FIX: support different col2 size
+        /** Nominal maximum aggregate, mm: ECP 203 7-3-3-1 sets the bar spacing from it. This engine refuses a design
+         *  without it rather than check a spacing against a mix nobody entered. */
+        maxAggregateMm: Double? = null
     ): FootingDesignResult
 
     /**
@@ -98,7 +101,10 @@ interface FootingDesign {
         totalArea: Double,
         moments: Pair<Double, Double>,
         soilBearingCapacity: Double,
-        raftThickness: Double
+        raftThickness: Double,
+        /** Nominal maximum aggregate, mm: ECP 203 7-3-3-1 sets the bar spacing from it. This engine refuses a design
+         *  without it rather than check a spacing against a mix nobody entered. */
+        maxAggregateMm: Double? = null
     ): FootingDesignResult
 
 

@@ -54,7 +54,10 @@ object StripFootingEngine {
         /** Soil modulus of elasticity, MPa. Needed for the ECP 203-2025 6-7-5-2 rigidity check. Null = not entered. */
         val esoilMpa: Double? = null,
         /** Modulus of subgrade reaction K, kN/m3. Needed for the column-spacing limit of 6-7-5-2 (b). Null = not entered. */
-        val subgradeKnM3: Double? = null
+        val subgradeKnM3: Double? = null,
+        /** Nominal maximum aggregate, mm. ECP 203 7-3-3-1 sets the bar spacing from it; null = not entered, and the ECP
+         *  design is then refused rather than checked against an assumed mix. */
+        val maxAggregateMm: Double? = null
     )
 
     /** ECP 203-2025 6-7-5-2 rigid-foundation test. [status] decides whether the linear-pressure (rigid) method may be used. */
@@ -113,6 +116,16 @@ object StripFootingEngine {
     }
 
     fun design(input: Input): Result {
+        // ECP 203 7-3-3-1 sets the bar spacing of the strip from the nominal maximum aggregate. No mix, no design: a spacing
+        // checked against a mix nobody entered is a number that looks checked and is not.
+        if (input.code == DesignCode.ECP) {
+            val mix = requireNotNull(input.maxAggregateMm) {
+                "Nominal maximum aggregate: enter the larger aggregate of the concrete being placed, in mm. ECP 203 7-3-3-1 " +
+                    "sets the clear distance between adjacent bars from it, so the bar spacing cannot be checked without it, " +
+                    "and this strip is not issued on a spacing rule that never ran."
+            }
+            require(mix > 0.0) { "Nominal maximum aggregate must be greater than zero." }
+        }
         val len = input.lengthMm
         val b = input.widthMm
         val h = input.thicknessMm
@@ -263,8 +276,8 @@ object StripFootingEngine {
             DesignCode.ECP -> ECP2025ConcreteShear.oneWayQcu(input.fcu) * b * dLong / 1000.0
             else -> 0.75 * 0.17 * sqrt(fcPrime) * b * dLong / 1000.0
         }
-        val bottom = FootingFlexureAtFc.reinforcement(engine, input.fcu, input.fy, dLong, mBot / bM, FootingDirection.LONG)
-        val top = FootingFlexureAtFc.reinforcement(engine, input.fcu, input.fy, dLong, mTop / bM, FootingDirection.LONG)
+        val bottom = FootingFlexureAtFc.reinforcement(engine, input.fcu, input.fy, dLong, mBot / bM, FootingDirection.LONG, input.maxAggregateMm)
+        val top = FootingFlexureAtFc.reinforcement(engine, input.fcu, input.fy, dLong, mTop / bM, FootingDirection.LONG, input.maxAggregateMm)
         val longitudinal = Longitudinal(alpha, mBot, mTop, vMax, capLong, vMax <= capLong, bottom, top, dLong)
 
         // 3. Transverse cantilever, per metre of strip, loaded by the largest factored pressure
@@ -277,7 +290,7 @@ object StripFootingEngine {
             DesignCode.ECP -> ECP2025ConcreteShear.oneWayQcu(input.fcu) * 1000.0 * dTrans / 1000.0
             else -> 0.75 * 0.17 * sqrt(fcPrime) * 1000.0 * dTrans / 1000.0
         }
-        val transBars = FootingFlexureAtFc.reinforcement(engine, input.fcu, input.fy, dTrans, mT, FootingDirection.SHORT)
+        val transBars = FootingFlexureAtFc.reinforcement(engine, input.fcu, input.fy, dTrans, mT, FootingDirection.SHORT, input.maxAggregateMm)
         val transverse = Transverse(cant, qT, mT, vT, capT, vT <= capT, transBars, dTrans)
 
         // Quantities

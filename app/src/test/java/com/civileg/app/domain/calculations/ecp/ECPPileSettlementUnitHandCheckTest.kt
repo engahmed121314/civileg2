@@ -27,7 +27,9 @@ class ECPPileSettlementUnitHandCheckTest {
 
     @Test
     fun settlementFollowsTheEnteredSoilModulus() {
-        val r = engine.calculateSettlement(PileInput(soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
+        val r = engine.calculateSettlement(PileInput(soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0,
+            maxAggregateMm = 20.0
+        ))
         assertTrue(r.computed)
         assertEquals(3.6034, r.immediateSettlement, 1e-3)
         assertEquals(0.0, r.consolidationSettlement, 1e-9)
@@ -38,7 +40,9 @@ class ECPPileSettlementUnitHandCheckTest {
 
     @Test
     fun missingModulusIsNotComputed() {
-        val r = engine.calculateSettlement(PileInput())
+        val r = engine.calculateSettlement(PileInput(
+            maxAggregateMm = 20.0
+        ))
         assertFalse(r.computed)
         assertEquals(0.0, r.totalSettlement, 1e-9)
         assertFalse(r.isOk)

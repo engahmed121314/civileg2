@@ -12,10 +12,13 @@ import com.civileg.app.domain.calculations.sbc.SBCFooting
  */
 object FootingFlexureAtFc {
     fun reinforcement(
-        engine: FootingDesign, strength: Double, fy: Double, d: Double, moment: Double, direction: FootingDirection
+        engine: FootingDesign, strength: Double, fy: Double, d: Double, moment: Double, direction: FootingDirection,
+        /** Nominal maximum aggregate, mm. ECP needs it: 7-3-3-1 sets the bar spacing from it, and the ECP engine refuses a
+         *  spacing check without it. The SBC and ACI rules do not read it. */
+        maxAggregateMm: Double?
     ): ReinforcementResult = when (engine) {
         is SBCFooting -> engine.calculateFootingReinforcementFc(strength, fy, 1000.0, 1000.0, d, moment, direction)
         is ACIFooting -> engine.flexurePerMeterFc(strength, fy, d, d, moment, direction)
-        else -> engine.calculateFootingReinforcement(strength, fy, 1000.0, 1000.0, d, moment, direction)
+        else -> engine.calculateFootingReinforcement(strength, fy, 1000.0, 1000.0, d, moment, direction, maxAggregateMm)
     }
 }

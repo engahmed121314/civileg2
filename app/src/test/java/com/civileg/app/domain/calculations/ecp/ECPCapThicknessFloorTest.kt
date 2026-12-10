@@ -23,7 +23,8 @@ class ECPCapThicknessFloorTest {
         val cap = engine.designPileCap(
             PileCapInput(
                 axialLoad = 700.0, numberOfPiles = 4, pileDiameter = 400.0, pileSpacing = 1200.0,
-                columnWidth = 500.0, columnLength = 500.0, cover = 75.0, fcu = 30.0, fy = 400.0
+                columnWidth = 500.0, columnLength = 500.0, cover = 75.0, fcu = 30.0, fy = 400.0,
+                maxAggregateMm = 20.0
             )
         )
         assertEquals(500.0, cap.capThickness, 1e-9)

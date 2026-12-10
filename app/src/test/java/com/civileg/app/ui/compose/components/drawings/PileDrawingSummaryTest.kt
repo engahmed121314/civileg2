@@ -31,7 +31,9 @@ import org.junit.Test
  *   plain prompt rides in the warnings the sheet prints (PILE-02).
  */
 class PileDrawingSummaryTest {
-    private val result = ECPPileFoundation().designPile(PileInput(settlingLayerDepth = 13.5))
+    private val result = ECPPileFoundation().designPile(PileInput(settlingLayerDepth = 13.5,
+        maxAggregateMm = 20.0
+    ))
 
     @Test
     fun sheetCarriesTheCapQuantities() {
@@ -58,12 +60,16 @@ class PileDrawingSummaryTest {
         assertTrue(s.safetyChecks.none { it.name.startsWith("Cap") })
         // The settlement row appears once Es and the allowable settlement are entered.
         val withEs = pileDrawingSummary(
-            ECPPileFoundation().designPile(PileInput(settlingLayerDepth = 13.5, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
+            ECPPileFoundation().designPile(PileInput(settlingLayerDepth = 13.5, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0,
+                maxAggregateMm = 20.0
+            ))
         )
         assertTrue(withEs.safetyChecks.any { it.name == "Settlement" })
         // Above 3D the beam model applies and the cap shear rows come back (PILE-C2).
         val wide = pileDrawingSummary(
-            ECPPileFoundation().designPile(PileInput(spacing = 3.5, settlingLayerDepth = 13.5, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
+            ECPPileFoundation().designPile(PileInput(spacing = 3.5, settlingLayerDepth = 13.5, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0,
+                maxAggregateMm = 20.0
+            ))
         )
         assertTrue(wide.safetyChecks.count { it.name.startsWith("Cap") } >= 2)
     }

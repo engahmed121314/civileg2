@@ -25,7 +25,9 @@ import org.junit.Test
 class SBCPileCapMomentHandCheckTest {
     private val r = SBCPileFoundation().designPileCap(
         PileCapInput(axialLoad = 2000.0, momentX = 50.0, numberOfPiles = 4, pileDiameter = 600.0,
-            pileSpacing = 1800.0, columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0)
+            pileSpacing = 1800.0, columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0,
+            maxAggregateMm = 20.0
+        )
     )
 
     @Test fun beamShearUsesMaxPileReaction() {

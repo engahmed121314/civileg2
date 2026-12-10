@@ -1422,6 +1422,7 @@
     <string name="footing_fy_label">Steel fy (MPa)</string>
     <string name="footing_ps_label">Service Load Ps (kN, unfactored)</string>
     <string name="footing_max_aggregate_label">Max aggregate (mm)</string>
+    <string name="pile_cap_max_aggregate_required">The pile cap cannot be sized without the nominal maximum aggregate of the mix. ECP 203 7-3-3-1 takes the cap bar spacing from it, so no cap design is issued until it is entered.</string>
     <string name="footing_max_aggregate_note">The bar spacing follows ECP 203 7-3-3-1, which takes the greater of the bar diameter, the bundle diameter and 1.5 x this value. Entering it releases the bar spacing and the reinforcement layout.</string>
     <string name="footing_pu1_label">Axial Load Pu1 (kN)</string>
     <string name="footing_soil_label">Soil Capacity (kN/m²)</string>

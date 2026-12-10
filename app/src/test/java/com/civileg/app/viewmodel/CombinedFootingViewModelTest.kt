@@ -70,7 +70,8 @@ class CombinedFootingViewModelTest {
             footingDepth = defaultThickness,
             loadCombination = LoadCombination.DEAD_LIVE,
             columnWidth = defaultCol1W, columnDepth = defaultCol1D,
-            col2Width = defaultCol2W, col2Depth = defaultCol2D
+            col2Width = defaultCol2W, col2Depth = defaultCol2D,
+            maxAggregateMm = 20.0
         )
         assertNotNull("ACI combined footing result should not be null", result)
     }
@@ -223,7 +224,8 @@ class CombinedFootingViewModelTest {
             footingDepth = defaultThickness,
             loadCombination = LoadCombination.DEAD_LIVE,
             columnWidth = defaultCol1W, columnDepth = defaultCol1D,
-            col2Width = defaultCol2W, col2Depth = defaultCol2D
+            col2Width = defaultCol2W, col2Depth = defaultCol2D,
+            maxAggregateMm = 20.0
         )
         assertNotNull("SBC combined footing result should not be null", result)
         assertTrue("Footing width should be positive", result.requiredWidth > 0)

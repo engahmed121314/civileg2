@@ -131,8 +131,19 @@ class ECPCombinedFooting {
         footingThickness: Double = 500.0,
         fcu: Double = 25.0,
         fy: Double = 360.0,
-        serviceLoadFactor: Double = (GAMMA_G + GAMMA_Q) / 2.0
+        serviceLoadFactor: Double = (GAMMA_G + GAMMA_Q) / 2.0,
+        /** Nominal maximum aggregate, mm: ECP 203 7-3-3-1 sets the bar spacing from it, so a design without it is refused. */
+        maxAggregateMm: Double? = null
     ): CombinedFootingResult {
+        // No design without the mix: the bar spacing of the cap is checked against ECP 203 7-3-3-1, which is written on the
+        // nominal maximum aggregate, and a spacing checked against a mix nobody entered looks checked and is not.
+        val mixAggregate = requireNotNull(maxAggregateMm) {
+            "Nominal maximum aggregate: enter the larger aggregate of the concrete being placed, in mm. ECP 203 7-3-3-1 " +
+                "sets the clear distance between adjacent bars from it, so the bar spacing cannot be checked without it, " +
+                "and this design is not issued on a spacing rule that never ran."
+        }
+        require(mixAggregate > 0.0) { "Nominal maximum aggregate must be greater than zero." }
+
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -392,11 +403,11 @@ class ECPCombinedFooting {
 
         // ==================== 12. Select Reinforcement ====================
         // Longitudinal bottom steel - bars distributed across footing width
-        val longBottomBarResult = selectFootingBars(longBottomAsMm2, (width * 1000.0).toInt())  // longitudinal bars spread across the footing WIDTH
+        val longBottomBarResult = selectFootingBars(longBottomAsMm2, (width * 1000.0).toInt(), mixAggregate)  // longitudinal bars spread across the footing WIDTH
         // Typed on the val, not inferred: the else branch is a BarSelection too, so the compiler sees one type here and
         // cannot fall back to Any on a mixed if/else.
         val longTopBarResult: BarSelection = if (longTopAsMm2 > 0) {
-            selectFootingBars(longTopAsMm2, (width * 1000.0).toInt())
+            selectFootingBars(longTopAsMm2, (width * 1000.0).toInt(), mixAggregate)
         } else {
             BarSelection(0, "None", 0, 0.0)
         }
@@ -405,7 +416,7 @@ class ECPCombinedFooting {
         // Place concentrated under each column (within transverse effective width)
         // transBottomAsMm2 is PER METER (b = 1000); total along the footing = perMeter * length.
         val transSpreadingWidthMm = (length * 1000.0).toInt()
-        val transBottomBarResult = selectFootingBars(transBottomAsMm2 * length, transSpreadingWidthMm, minSpacing = 100.0, maxSpacing = 200.0)
+        val transBottomBarResult = selectFootingBars(transBottomAsMm2 * length, transSpreadingWidthMm, mixAggregate, maxSpacing = 200.0)
 
         // ==================== 13. Quantities ====================
         val concreteVolume = length * width * tMeters  // m^3
@@ -661,24 +672,28 @@ class ECPCombinedFooting {
      *
      * @param requiredArea Required total steel area (mm^2)
      * @param spreadingWidth Width over which bars are distributed (mm)
-     * @param minSpacing Minimum bar spacing (mm)
+     * @param maxAggregateMm Nominal maximum aggregate (mm): ECP 203 7-3-3-1 sets the minimum centre spacing from it
      * @param maxSpacing Maximum bar spacing (mm)
      * @return the count, the designation string, the diameter, and the centre-to-centre spacing that count implies
      */
     private fun selectFootingBars(
         requiredArea: Double,
         spreadingWidth: Int,
-        minSpacing: Double = 100.0,
+        /** Nominal maximum aggregate, mm. The floor on centres is ECP 203 7-3-3-1's clear distance plus the bar diameter. */
+        maxAggregateMm: Double,
         maxSpacing: Double = 200.0
     ): BarSelection {
         if (requiredArea <= 0) return BarSelection(0, "None", 0, 0.0)
+        // The clause floor for a bar diameter, on centres: max(bar, bundle, 1.5 x aggregate) + bar. A cap mat is single bars
+        // in a layer, so the bundle term is the bar diameter itself. This replaces the flat 100 mm layout floor.
+        fun floorFor(diaMm: Double): Double = ECP2025FootingRules.minCentresBarToBarMm(diaMm, diaMm, maxAggregateMm)
 
         // Choose bar diameter based on required area
         val availableBars = listOf(12, 14, 16, 18, 20, 22, 25)
         val barDia = availableBars.firstOrNull { dia ->
             val barArea = PI * (dia.toDouble() / 2.0).pow(2)
             val spacing = spreadingWidth / ceil(requiredArea / barArea).toInt()
-            spacing >= minSpacing && spacing <= maxSpacing
+            spacing >= floorFor(dia.toDouble()) && spacing <= maxSpacing
         } ?: 16
 
         val barArea = PI * (barDia.toDouble() / 2.0).pow(2)
@@ -689,8 +704,8 @@ class ECPCombinedFooting {
         if (trialSpacing > maxSpacing) {
             numBars = ceil((spreadingWidth - 2 * MIN_COVER) / maxSpacing + 1).toInt()
         }
-        if (trialSpacing < minSpacing && numBars > 1) {
-            numBars = floor((spreadingWidth - 2 * MIN_COVER) / minSpacing + 1).toInt().coerceAtLeast(2)
+        if (trialSpacing < floorFor(barDia.toDouble()) && numBars > 1) {
+            numBars = floor((spreadingWidth - 2 * MIN_COVER) / floorFor(barDia.toDouble()) + 1).toInt().coerceAtLeast(2)
         }
 
         // The spacing the final count implies, at the cover the engine assumes: n bars over the clear width leave

@@ -81,7 +81,9 @@ class PileFoundationViewModel @Inject constructor(
         loadCase: com.civileg.app.domain.PileLoadCase = com.civileg.app.domain.PileLoadCase.NORMAL,
         soilModulusEsMpa: Double = 0.0,
         allowableSettlementMm: Double = 0.0,
-        settlingLayerDepth: Double? = null
+        settlingLayerDepth: Double? = null,
+        /** Nominal maximum aggregate, mm: ECP 203 7-3-3-1 sets the pile cap bar spacing from it. */
+        maxAggregateMm: Double? = null
     ) {
         viewModelScope.launch {
             _isLoading.value = true
@@ -133,6 +135,7 @@ class PileFoundationViewModel @Inject constructor(
                     loadCase = loadCase,
                     soilModulusEsMpa = soilModulusEsMpa,
                     allowableSettlementMm = allowableSettlementMm,
+                    maxAggregateMm = maxAggregateMm,
                     settlingLayerDepth = settlingLayerDepth
                 )
 

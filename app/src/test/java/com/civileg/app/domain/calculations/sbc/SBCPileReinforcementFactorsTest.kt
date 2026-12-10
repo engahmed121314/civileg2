@@ -19,7 +19,9 @@ class SBCPileReinforcementFactorsTest {
 
     @Test
     fun pileReinforcementUsesPoWithCylinderStrengthAndFy() {
-        val input = PileInput(pileDiameter = 600.0, fcu = 25.0, fy = 400.0)
+        val input = PileInput(pileDiameter = 600.0, fcu = 25.0, fy = 400.0,
+            maxAggregateMm = 20.0
+        )
         val res = SBCPileFoundation().designPileReinforcement(input, 1000.0, 0.0)
         assertEquals(2827.4, res.requiredLongitudinalArea, 2827.4 * 0.01)
         assertEquals(19, res.longitudinalBars)

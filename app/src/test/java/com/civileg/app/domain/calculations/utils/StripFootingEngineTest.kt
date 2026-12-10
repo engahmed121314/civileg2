@@ -29,12 +29,14 @@ import org.junit.Test
 class StripFootingEngineTest {
     private val wallInput = StripFootingEngine.Input(
         5000.0, 1500.0, 500.0, emptyList(), StripFootingEngine.Wall(300.0, 210.0, 150.0),
-        150.0, 30.0, 400.0, DesignCode.ACI, 50.0
+        150.0, 30.0, 400.0, DesignCode.ACI, 50.0,
+        maxAggregateMm = 20.0
     )
     private fun col(x: Double, pu: Double = 840.0, ps: Double = 600.0) = StripFootingEngine.Column(x, 400.0, 400.0, pu, ps)
     private val colInput = StripFootingEngine.Input(
         6000.0, 1000.0, 700.0, listOf(col(1000.0), col(5000.0)), null,
-        250.0, 30.0, 400.0, DesignCode.ACI, 50.0
+        250.0, 30.0, 400.0, DesignCode.ACI, 50.0,
+        maxAggregateMm = 20.0
     )
 
     @Test fun wallPressureAndWidth() {

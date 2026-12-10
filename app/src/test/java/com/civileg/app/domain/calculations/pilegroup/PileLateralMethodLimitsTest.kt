@@ -46,7 +46,9 @@ class PileLateralMethodLimitsTest {
     @Test
     fun everyEnginePrintsTheLineWhenTheLateralRowIsComputed() {
         for (e in engines) {
-            val r = e.designPile(PileInput(axialLoad = 600.0))
+            val r = e.designPile(PileInput(axialLoad = 600.0,
+                maxAggregateMm = 20.0
+            ))
             assertTrue(r.lateralCapacity > 0.0)
             assertTrue(r.warnings.contains(PILE_LATERAL_GEC9_METHOD_LIMITS))
         }
@@ -55,8 +57,12 @@ class PileLateralMethodLimitsTest {
     @Test
     fun theLineIsPrintedForSandAsWellAsClay() {
         for (e in engines) {
-            val clay = e.designPile(PileInput(axialLoad = 600.0, soilType = SoilType.CLAY, cu = 50.0))
-            val sand = e.designPile(PileInput(axialLoad = 600.0, soilType = SoilType.SAND, phi = 30.0))
+            val clay = e.designPile(PileInput(axialLoad = 600.0, soilType = SoilType.CLAY, cu = 50.0,
+                maxAggregateMm = 20.0
+            ))
+            val sand = e.designPile(PileInput(axialLoad = 600.0, soilType = SoilType.SAND, phi = 30.0,
+                maxAggregateMm = 20.0
+            ))
             assertTrue(clay.warnings.contains(PILE_LATERAL_GEC9_METHOD_LIMITS))
             assertTrue(sand.warnings.contains(PILE_LATERAL_GEC9_METHOD_LIMITS))
         }
@@ -65,7 +71,9 @@ class PileLateralMethodLimitsTest {
     @Test
     fun rockSocketHasNoLateralRowAndNoLine() {
         for (e in engines) {
-            val r = e.designPile(PileInput(axialLoad = 600.0, soilType = SoilType.ROCK, cu = 500.0))
+            val r = e.designPile(PileInput(axialLoad = 600.0, soilType = SoilType.ROCK, cu = 500.0,
+                maxAggregateMm = 20.0
+            ))
             assertEquals(0.0, r.lateralCapacity, 0.0)
             assertFalse(r.warnings.contains(PILE_LATERAL_GEC9_METHOD_LIMITS))
         }

@@ -19,7 +19,8 @@ class RaftTakeoffTest {
         // 6-7-5-2 selects the method before there is a strip design to take off, so the soil modulus is entered:
         // 5 MPa gives Kr 1.467 / 0.733, RIGID by condition (a) (RaftFoundationEngineTest records the hand check).
         esoilMpa = 5.0,
-        stockLengthMm = stock
+        stockLengthMm = stock,
+        maxAggregateMm = 20.0
     )
 
     @Test fun aBarThatFitsTheStockIsOnePieceAndTheScheduleMatchesTheEngineSteel() {

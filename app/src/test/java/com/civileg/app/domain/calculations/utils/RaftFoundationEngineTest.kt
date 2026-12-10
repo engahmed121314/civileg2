@@ -36,7 +36,8 @@ class RaftFoundationEngineTest {
 
     private fun input(code: DesignCode, columns: List<Column> = cols()) = Input(
         raftWidthMm = 6000.0, raftLengthMm = 3000.0, thicknessMm = 600.0, columns = columns,
-        soilAllowableKpa = 150.0, fcu = 25.0, fy = 360.0, code = code, coverMm = 50.0
+        soilAllowableKpa = 150.0, fcu = 25.0, fy = 360.0, code = code, coverMm = 50.0,
+        maxAggregateMm = 20.0
     )
 
     @Test fun ecpStripMomentsAreAtTheColumnCentreAndTopAtMidSpan() {

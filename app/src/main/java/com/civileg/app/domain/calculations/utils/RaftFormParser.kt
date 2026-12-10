@@ -16,7 +16,9 @@ object RaftFormParser {
         val columns: List<ColumnText>,
         /** Stock length the bars are cut from, mm. Blank = not entered: the bar schedule, the lap count and the tonnage are
          *  withheld rather than cut to a length nobody gave. */
-        val stock: String = ""
+        val stock: String = "",
+        /** Nominal maximum aggregate, mm. Required: ECP 203 7-3-3-1 sets the bar spacing from it. */
+        val maxAggregate: String = ""
     )
 
     enum class Problem { FIELDS, COLUMNS }
@@ -35,9 +37,10 @@ object RaftFormParser {
         val esoil = if (f.esoil.isBlank()) null else positive(f.esoil)
         val subgrade = if (f.subgrade.isBlank()) null else positive(f.subgrade)
         val stock = if (f.stock.isBlank()) null else positive(f.stock)
+        val maxAggregate = positive(f.maxAggregate)
         if (b == null || l == null || t == null || soil == null || fcu == null || fy == null || (f.cover.isNotBlank() && cover == null)
             || (f.esoil.isNotBlank() && esoil == null) || (f.subgrade.isNotBlank() && subgrade == null)
-            || (f.stock.isNotBlank() && stock == null)) {
+            || (f.stock.isNotBlank() && stock == null) || maxAggregate == null) {
             return Parsed.Rejected(Problem.FIELDS)
         }
         if (f.columns.isEmpty()) return Parsed.Rejected(Problem.COLUMNS)
@@ -48,11 +51,17 @@ object RaftFormParser {
             if (x == null || y == null || w == null || d == null || pu == null || ps == null) return Parsed.Rejected(Problem.COLUMNS)
             RaftFoundationEngine.Column(x, y, w, d, pu, ps)
         }
-        return Parsed.Ok(RaftFoundationEngine.Input(b, l, t, cols, soil, fcu, fy, f.code, cover, esoil, subgrade, stock))
+        return Parsed.Ok(
+            RaftFoundationEngine.Input(
+                raftWidthMm = b, raftLengthMm = l, thicknessMm = t, columns = cols, soilAllowableKpa = soil,
+                fcu = fcu, fy = fy, code = f.code, coverMm = cover, esoilMpa = esoil, subgradeKnM3 = subgrade,
+                maxAggregateMm = maxAggregate, stockLengthMm = stock
+            )
+        )
     }
 
     /** Every value the shown result depends on. The screen drops the result when this changes, so an edited input never leaves a stale design. */
     fun signature(f: Form): List<String> =
-        listOf(f.raftB, f.raftL, f.thickness, f.soil, f.fcu, f.fy, f.cover, f.esoil, f.subgrade, f.stock, f.code.name) +
+        listOf(f.raftB, f.raftL, f.thickness, f.soil, f.fcu, f.fy, f.cover, f.esoil, f.subgrade, f.stock, f.maxAggregate, f.code.name) +
             f.columns.flatMap { listOf(it.x, it.y, it.w, it.d, it.pu, it.ps) } + f.columns.size.toString()
 }

@@ -536,8 +536,18 @@ class ECPFooting : FootingDesign {
         columnWidth: Double,
         columnDepth: Double,
         col2Width: Double,   // col2 width passed from ViewModel
-        col2Depth: Double    // col2 depth passed from ViewModel
+        col2Depth: Double,   // col2 depth passed from ViewModel
+        /** Nominal maximum aggregate, mm: ECP 203 7-3-3-1 sets the bar spacing from it. This engine refuses a design
+         *  without it rather than check a spacing against a mix nobody entered. */
+        maxAggregateMm: Double?
     ): FootingDesignResult {
+        val mixAggregate = requireNotNull(maxAggregateMm) {
+            "Nominal maximum aggregate: enter the larger aggregate of the concrete being placed, in mm. ECP 203 7-3-3-1 " +
+                "sets the clear distance between adjacent bars from it, so the bar spacing cannot be checked without it, " +
+                "and this design is not issued on a spacing rule that never ran."
+        }
+        require(mixAggregate > 0.0) { "Nominal maximum aggregate must be greater than zero." }
+
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("axialLoad1", axialLoad1)
@@ -562,7 +572,8 @@ class ECPFooting : FootingDesign {
             footingThickness = footingDepth,
             fcu = fcu,
             fy = fy,
-            serviceLoadFactor = factor
+            serviceLoadFactor = factor,
+            maxAggregateMm = mixAggregate
         )
 
         // The engine exposes bar selections as display strings ("31Φ22" / "None"); parse them back
@@ -678,8 +689,18 @@ class ECPFooting : FootingDesign {
         totalArea: Double,
         moments: Pair<Double, Double>,
         soilBearingCapacity: Double,
-        raftThickness: Double
+        raftThickness: Double,
+        /** Nominal maximum aggregate, mm: ECP 203 7-3-3-1 sets the bar spacing from it. This engine refuses a design
+         *  without it rather than check a spacing against a mix nobody entered. */
+        maxAggregateMm: Double?
     ): FootingDesignResult {
+        val mixAggregate = requireNotNull(maxAggregateMm) {
+            "Nominal maximum aggregate: enter the larger aggregate of the concrete being placed, in mm. ECP 203 7-3-3-1 " +
+                "sets the clear distance between adjacent bars from it, so the bar spacing cannot be checked without it, " +
+                "and this design is not issued on a spacing rule that never ran."
+        }
+        require(mixAggregate > 0.0) { "Nominal maximum aggregate must be greater than zero." }
+
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("totalLoads", totalLoads)
@@ -726,18 +747,18 @@ class ECPFooting : FootingDesign {
 
         // 4. تصميم التسليح السفلي
         val reinfBotX = calculateFootingReinforcement(
-            fcu, fy, 1000.0, L_strip, d, Mu_pos, FootingDirection.SHORT
+            fcu, fy, 1000.0, L_strip, d, Mu_pos, FootingDirection.SHORT, null, mixAggregate
         )
         val reinfBotY = calculateFootingReinforcement(
-            fcu, fy, L_strip, 1000.0, d, Mu_pos, FootingDirection.LONG
+            fcu, fy, L_strip, 1000.0, d, Mu_pos, FootingDirection.LONG, null, mixAggregate
         )
 
         // 5. تصميم التسليح العلوي
         val reinfTopX = calculateFootingReinforcement(
-            fcu, fy, 1000.0, L_strip, d, Mu_neg, FootingDirection.SHORT
+            fcu, fy, 1000.0, L_strip, d, Mu_neg, FootingDirection.SHORT, null, mixAggregate
         )
         val reinfTopY = calculateFootingReinforcement(
-            fcu, fy, L_strip, 1000.0, d, Mu_neg, FootingDirection.LONG
+            fcu, fy, L_strip, 1000.0, d, Mu_neg, FootingDirection.LONG, null, mixAggregate
         )
 
         // 6. فحص القص
