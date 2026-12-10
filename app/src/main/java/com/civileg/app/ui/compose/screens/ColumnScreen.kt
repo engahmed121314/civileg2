@@ -316,8 +316,8 @@ fun ColumnScreen(
 
             item {
                 // ECP slenderness inputs. No default on purpose: a default bracing condition or end restraint would be a
-                // design decision taken for the engineer. Blank means the slenderness row reads not assessed and says so;
-                // every other check on the page still runs.
+                // design decision taken for the engineer. Blank means the column is not designed: the slenderness row says
+                // which input is missing, and no verdict is reported until both are entered.
                 if (uiState.designCode == DesignCode.ECP) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),

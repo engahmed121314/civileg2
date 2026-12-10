@@ -2665,7 +2665,7 @@
     <string name="column_seismic_confinement_title">Seismic Confinement</string>
     <string name="column_seismic_confinement_sub">Enable special detailing for earthquake zones</string>
     <string name="column_slenderness_title">Slenderness (ECP 203-2025 6-4-5)</string>
-    <string name="column_slenderness_required">Required: without these two choices the slenderness row is not assessed; the rest of the design still runs</string>
+    <string name="column_slenderness_required">Required: without these two choices the column is not designed. ECP 203-2025 6-4-5 needs both to form the effective length He, and He decides whether a second-order moment exists.</string>
     <string name="column_bracing">Frame bracing</string>
     <string name="column_bracing_braced">Braced</string>
     <string name="column_bracing_unbraced">Unbraced</string>

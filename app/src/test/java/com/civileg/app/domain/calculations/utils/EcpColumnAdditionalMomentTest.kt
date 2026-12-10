@@ -1,11 +1,14 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.*
 import org.junit.Test
 
 /**
- * ECP 203-2025 6-4-5 additional-moment method on the live column path (braced assumed, He = clear height).
+ * ECP 203-2025 6-4-5 additional-moment method on the live column path. The case is BRACED with alpha1 = alpha2 = 10
+ * (pinned at both ends), which is the clamp of Eq 6-35 and the default the engine used when bracing was not an input,
+ * so He = Ho = the clear height and every hand number below is unchanged by entering it.
  *
  * Hand case: 300 x 400, fcu 30, Lu 7000, Pu 800 kN (self-weight off), Mx 50 kN.m (bending about the 400 side, t = 400).
  *   lambda_t = 7000 / 400 = 17.5 > 15 (Table 6-7) ; lambda_b = 7000 / 300 = 23.3 <= 30 (Table 6-8)
@@ -26,7 +29,8 @@ class EcpColumnAdditionalMomentTest {
     private fun run(pu: Double, mx: Double, my: Double, lu: Double) = engine().designColumn(
         300.0, 400.0, pu, mx, my, 30.0, 400.0, DesignCode.ECP,
         clearHeight = lu, autoOptimize = false, manualNumBars = 8, preferredDiameter = 16,
-        autoIncludeSelfWeight = false
+        autoIncludeSelfWeight = false,
+        bracing = ColumnBracing.Braced, alpha1 = 10.0, alpha2 = 10.0
     )
 
     @Test fun handCaseAddsMaddToM2() {

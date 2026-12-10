@@ -40,9 +40,9 @@ data class ColumnUiState(
     val myL: String = "0",
     val isSeismic: Boolean = false,
     /**
-     * ECP slenderness inputs. Both are REQUIRED for the slenderness row to be assessed: there is no default, because a
-     * default bracing condition or end restraint is a design decision taken for the engineer. Blank means the page has
-     * not been told, so the row reads not assessed and names what is missing; every other check still runs.
+     * ECP slenderness inputs. Both are REQUIRED: there is no default, because a default bracing condition or end
+     * restraint is a design decision taken for the engineer. Blank means the page has not been told, so the column is
+     * not designed: the rows name the missing input and no verdict is reported.
      */
     val bracing: String = "",
     val endCondition: String = "",
@@ -671,17 +671,20 @@ class ColumnViewModel @Inject constructor(
                     "Axial Capacity" to out.axialCapacityText,
                     "Reinforcement" to res.reinforcement.barString,
                     "Stirrups" to if (res.shearOnAxisKn > 0.0) "${res.stirrups.description} (from the column rules, not from the shear above)" else res.stirrups.description,
-                    // The number is always printed: it is computed for every ECP column. When the bracing condition or the
-                    // end condition was not entered the row says so in plain words, because a blank or a "not assessed"
-                    // leaves the reader unable to see what the column was checked against.
-                    "Slenderness Ratio" to String.format("%.1f", res.slenderness) +
-                        if (res.slendernessAssessed) "" else " (checked as braced: bracing condition and end condition not entered)",
+                    // A refused slenderness prints no lambda: a zero here reads as a computed value, and "(checked as
+                    // braced)" claims a basis the engine does not use. The row names the missing input instead, the same
+                    // way the slenderness row on the page does.
+                    "Slenderness Ratio" to if (res.slendernessAssessed) String.format("%.1f", res.slenderness)
+                        else "not computed: " + slendernessMissingWords(res),
                     "Slenderness Class" to when {
                         res.slendernessClass != null -> res.slendernessClass.name
                         else -> "not recorded (saved before the band existed)"
                     },
-                    "Is Slender" to (if (res.isSlender) "Yes" else "No") +
-                        if (res.slendernessAssessed) "" else " (checked as braced)",
+                    "Is Slender" to when {
+                        !res.slendernessAssessed -> "not determined: the slenderness was not checked"
+                        res.isSlender -> "Yes"
+                        else -> "No"
+                    },
                     "Inclination from vertical" to if (res.inclinationDeg > 0.0) "${String.format("%.2f", res.inclinationDeg)} deg" else "0 (vertical column)",
                     "Member length along the axis" to if (res.inclinationDeg > 0.0) "${String.format("%.1f", res.axisLengthMm)} mm" else "not applicable (vertical)",
                     "Shear on the section from the vertical load" to shearDesignRow,
@@ -814,4 +817,23 @@ class ColumnViewModel @Inject constructor(
         _uiState.value = if (fresh.loadCombination in offered) fresh
         else fresh.copy(loadCombination = offered.first())
     }
+}
+
+/**
+ * The slenderness inputs the engine was not given, in the words the engineer reads, for the results rows that would
+ * otherwise print a number from a result that was not checked. English because every other label in that map is English;
+ * the slenderness row on the screen localizes the same sentence from string resources.
+ */
+private fun slendernessMissingWords(res: CalculatorEngine.ColumnResult): String {
+    val inputs = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
+    return inputs.describe(
+        keys = inputs.decode(res.slendernessNotAssessedInputs),
+        label = {
+            if (it == inputs.KEY_BRACING) "the bracing condition (braced / unbraced)"
+            else "the end condition (fixed / pinned at each end)"
+        },
+        joiner = " and ",
+        prefix = "",
+        suffix = " not entered, so the effective length He was not formed (ECP 203-2025 6-4-5)"
+    )
 }
