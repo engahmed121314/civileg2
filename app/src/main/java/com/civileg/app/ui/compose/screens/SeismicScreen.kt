@@ -1681,8 +1681,6 @@ private fun FormulaItem(formula: String) {
         color = MaterialTheme.colorScheme.secondary
     )
 }
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
 /** The print's own words for each of the three cases of 8-8-3-2. */
 private fun nonStructuralLabel(case: ECPStoreyDrift.NonStructuralElements): Int = when (case) {
     ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY -> R.string.seismic_ecp_non_structural_brittle
@@ -1690,6 +1688,8 @@ private fun nonStructuralLabel(case: ECPStoreyDrift.NonStructuralElements): Int 
     ECPStoreyDrift.NonStructuralElements.NON_INTERFERING -> R.string.seismic_ecp_non_structural_free
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 private fun SbcSeismicDropdown(label: String, value: String, options: List<String>, onSelect: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
