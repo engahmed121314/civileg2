@@ -42,6 +42,14 @@ MUST_CATCH = {
     "Arabic-Indic edition year": '"ECP \u0662\u0660\u0662\u0665"',
     "year behind a Kotlin escape": '"\\u2066Shear \\u2067ECP 203-2025\\u2069"',
     "clause in a resource string, no code": "Minimum steel is 25.5.1.1",
+    # The hyphen trap. A clause written with the code's own designation hyphen - "ACI 318-22.4"
+    # for clause 22.4 of ACI 318 - has the shape of an edition suffix, and the dotted part alone
+    # is two groups, which the clause shapes do not reach. It is caught by shape, not by the
+    # four-digit year rule, and it has to stay caught: the repair is to write the clause with a
+    # space, and a guard that let it through would leave a reader with "ACI 318-22.4" on a sheet.
+    "clause wearing the code designation's hyphen": '"ACI 318-22.4 25.2.3"',
+    "clause wearing the hyphen, ECP spelling": '"SBC 304-22.4 at the joint"',
+    "edition suffix on a string whose clause is otherwise allowed": '"SBC 304-CR-18 7.7.3.8.1-2"',
 }
 
 KINDS = {
@@ -49,6 +57,7 @@ KINDS = {
     "a two-digit code edition is a year": ('"SBC 304-CR-18 25.5.5.1"', ["year"]),
     "a bare clause is a bare clause": ('"Minimum steel is 7.7.3.3"', ["bare-clause"]),
     "a code with its clause is nothing": ('"ECP 6-2-1-1-1(a)"', []),
+    "the hyphen form is a year, not a bare clause": ('"ACI 318-22.4 25.2.3"', ["year"]),
 }
 
 MUST_NOT = {
@@ -70,6 +79,9 @@ MUST_NOT = {
     "escape that only looks like a year": '"\\u2066Fixed\\u2069"',
     "Arabic bidi marks alone": '"\\u2066\\u2067\\u2069"',
     "equation tag in prose": '"Eq. 4-66 with beta 0.45"',
+    # The pass side of the same shape: the code, a space, then the clause. Nothing here is an
+    # edition, and the clause is the code's own number.
+    "code, space, dotted clause": '"ACI 318 22.4.4.2"',
 }
 
 bad = []
@@ -202,6 +214,15 @@ with tempfile.TemporaryDirectory() as tmp:
         "object PlantedSheet {\n    fun fmt(x: Double) = x\n    val also = \"Vc = ${fmt(1.0)} kN at the 22.5.5.1 limit\"\n}"), encoding="utf-8")
     template_bare = run(root)
     case("a bare clause next to an interpolation is still caught", template_bare.returncode == 1, template_bare.stdout)
+
+    # The hyphen trap through the whole guard, not only through the pattern: a clause written
+    # with the code designation's hyphen must fail the run, and the message must say which half
+    # of the rule it broke, because the two halves have different repairs.
+    target.write_text(CLEAN.replace("object PlantedSheet {",
+        "object PlantedSheet {\n    val also = \"ACI 318-22.4 25.2.3\"\n}"), encoding="utf-8")
+    hyphen = run(root)
+    case("a clause wearing the code designation's hyphen fails the run", hyphen.returncode == 1, hyphen.stdout)
+    case("the hyphen form is reported as a year", "[year]" in hyphen.stdout, hyphen.stdout)
 
     target.write_text(CLEAN, encoding="utf-8")
     clean = run(root)
