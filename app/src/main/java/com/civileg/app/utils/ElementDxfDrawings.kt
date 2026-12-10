@@ -1,5 +1,6 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.calculations.beam.BeamBarCurtailment
 import com.civileg.app.domain.calculations.column.ColumnBarPlacement
 import com.civileg.app.domain.calculations.utils.BeamSteelTakeoff
 import com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.Marks
@@ -106,7 +107,9 @@ object ElementDxfDrawings {
         /** The design code the page selected ("ECP", "SBC" or "ACI"). Only ECP engages the cube-fcu lap path here; anything else keeps the unchanged no-lap output. */
         code: String = "SBC",
         /** Bent-up bars placed by code rules (mark 5); null or a non-designed result draws none. */
-        bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null
+        bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null,
+        /** Bottom-bar curtailment from the engine: the bars that stop short of the supports, and where. */
+        curtailment: BeamBarCurtailment.Result? = null
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && depthMm > 0 && spanMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
         val bent = bentUp?.takeIf { it.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED && it.bentBars.isNotEmpty() }
@@ -132,6 +135,14 @@ object ElementDxfDrawings {
         val inset = coverMm + stirrupDiaMm
         val yb = elevY + inset + bottomDiaMm / 2.0
         ex.addLine2D(coverMm, yb, spanMm - coverMm, yb, "0_REBAR_BOTTOM")
+        if (curtailment != null && curtailment.isCurtailed) {
+            // Mark 6: the bottom bars that stop short of the supports, drawn from cut-off to cut-off at the depth of the
+            // bottom layer they belong to. The elevation shows the bar that is scheduled, not a full-length bar the
+            // schedule does not price.
+            val c0 = curtailment.cutFromSupportAxisMm
+            ex.addLine2D(c0, yb, spanMm - c0, yb, "0_REBAR_BOTTOM")
+            callout(ex, Marks.BOTTOM_CURTAILED, c0 + r * 1.5, yb - r * 4.6, c0, yb, r)
+        }
         if (topCount > 0 && topDiaMm > 0.0) {
             val yt = elevY + depthMm - inset - topDiaMm / 2.0
             ex.addLine2D(coverMm, yt, spanMm - coverMm, yt, "0_REBAR_TOP")
@@ -318,7 +329,7 @@ object ElementDxfDrawings {
             topDiaMm = topDiaMm, topCount = topCount,
             stirrupDiaMm = stirrupDiaMm, stirrupLegs = stirrupLegs,
             supportSpacingMm = supportSpacingMm, midSpacingMm = midSpacingMm, supportZoneMm = supportZoneMm,
-            code = code, fyMpa = fyMpa, fcuMpa = fcuMpa
+            code = code, fyMpa = fyMpa, fcuMpa = fcuMpa, curtailment = curtailment
         )
         // The stirrup count is the takeoff's, not a second copy of the rule (BeamSteelTakeoff owns it).
         val stirrupSets = takeoff.line(Marks.STIRRUP)?.count ?: 0
@@ -332,6 +343,15 @@ object ElementDxfDrawings {
             shapes += BarShape(Marks.BOTTOM, listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, (l.count - bentN).coerceAtLeast(0),
                 cutMm = l.cutMm, stock = l.stock, weightKg = l.kg - bentKg,
                 basis = if (bentN > 0) listOf("$bentN OF THESE BARS LEFT THE BOTTOM LAYER: SCHEDULED AS MARK ${Marks.BENT_UP}") else emptyList())
+        }
+        // Mark 6: the bottom bars that stop short, as the straight bar they are, at the length the takeoff prices. The
+        // row is on the schedule so the rows add up to the total printed beside them.
+        if (curtailment != null && curtailment.isCurtailed) {
+            shapes += BarShape(
+                Marks.BOTTOM_CURTAILED, listOf(0.0 to 0.0, curtailment.curtailedBarLengthMm to 0.0), bottomDiaMm, 0.0,
+                curtailment.barsCurtailed, cutMm = curtailment.curtailedBarLengthMm,
+                basis = listOf("STOPS ${fmt(curtailment.cutFromSupportAxisMm)} mm FROM EACH SUPPORT AXIS; ONE THIRD OF THE BOTTOM BARS RUNS THROUGH")
+            )
         }
         // Mark 5: the bent-up bars, drawn as the side profile the elevation draws and measured along it.
         // The number under the row is the drawn developed length from the support axis geometry, not a
@@ -376,7 +396,7 @@ object ElementDxfDrawings {
         if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
         val termNotes = ArrayList<String>()
         if (stirrupLegs > 4) termNotes += "Stirrups: four branches where the web width is 400 mm or more, or where the width exceeds the depth, with the spacing between branches not more than 250 mm (ECP 203 4-2-2-1-6(b)). $stirrupLegs branches here: the extra branches are the app holding the 250 mm bound, not a number the clause prints. Where the overall depth is not supplied, the width-against-depth trigger is evaluated on the effective depth, which is smaller, so it can ask for four branches where the clause would not; the result card says which depth was used. Where hoops are not required, stirrups with seismic hooks at both ends are spaced at not more than d/2 throughout the beam (SBC 304 18.6.4.6)."
-        termNotes += "Bar termination: all ${bottomCount} bottom bars run the full length into the supports, more than the one third (simple support) or one fourth (other support) of the positive bars that must enter the support at least 150 mm, SBC 304-CR-2018 9.7.3.8.1-2: OK"
+        termNotes += "Bar termination: " + (if (curtailment != null && curtailment.isCurtailed) "${curtailment.barsKeptFullLength} of the $bottomCount bottom bars run the full length into the supports" else "all $bottomCount bottom bars run the full length into the supports") + ", more than the one third (simple support) or one fourth (other support) of the positive bars that must enter the support at least 150 mm, SBC 304-CR-2018 9.7.3.8.1-2: OK"
         termNotes += "Anchorage at the support face: required development length NOT COMPUTED on this sheet (the design code is not known here and the concrete input is cube strength fcu" + (if (fcuMpa > 0.0) " = ${fmt(fcuMpa)} MPa" else "") + "); the support must provide the code development length"
         if (ecpLaps) {
             val lap1 = Detailing.lapEcp(bottomDiaMm, fyMpa, fcuMpa, false)
@@ -388,6 +408,14 @@ object ElementDxfDrawings {
             termNotes += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED)"
         }
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
+        if (curtailment != null && curtailment.isCurtailed) {
+            termNotes += "Bottom bars: ${curtailment.barsKeptFullLength} run the full length into both supports, at least one third of the layer and never fewer than two (SBC 304-CR-2018 9.7.3.8.1-2); mark ${Marks.BOTTOM_CURTAILED} is the ${curtailment.barsCurtailed} that stop ${fmt(curtailment.cutFromSupportAxisMm)} mm from each support axis, at the point where the bars that stay carry the moment plus the larger of d and 0.3 d + 10 db = ${fmt(curtailment.extensionMm)} mm (ECP 203-2025 4-2-5-3)"
+        } else if (curtailment != null && curtailment.reason.isNotEmpty()) {
+            termNotes += "Bottom bars: every bar runs the full length. ${curtailment.reason}"
+        }
+        // The rule this page cannot apply, said out loud: a continuous beam's bottom bars stop 0.15 L each side of an
+        // interior support, and this sheet designs one span, so it has no interior support to stop at.
+        termNotes += "Interior-support curtailment at 0.15 L each side of an interior support is neither drawn nor scheduled: this page designs one span and has no interior support"
         if (stirrupLegs > 2) termNotes += "Mark ${Marks.STIRRUP} is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark ${Marks.INTERNAL_LEGS} is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x $stirrupSets stirrups); no hooks or bends are included in mark ${Marks.INTERNAL_LEGS}, the detailer adds them"
         val frameW = when (part) {
             BeamSheetPart.ALL -> panelLeft + panelW

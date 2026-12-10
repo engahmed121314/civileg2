@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.calculations.beam.BeamBarCurtailment
 import com.civileg.app.utils.ElementDxfDrawings.Detailing
 import kotlin.math.ceil
 
@@ -48,6 +49,12 @@ object BeamSteelTakeoff {
         const val STIRRUP = "3"
         const val INTERNAL_LEGS = "4"
         const val BENT_UP = "5"
+
+        /**
+         * The bottom bars that stop short of both supports. The same bar as [BOTTOM] with its own cut length, so the
+         * schedule shows the shorter bar the beam actually carries instead of pricing a full-length bar twice.
+         */
+        const val BOTTOM_CURTAILED = "6"
     }
 
     /** The cover the beam sheet draws with. The takeoff weighs the drawn bar, so it uses the drawn cover. */
@@ -120,7 +127,12 @@ object BeamSteelTakeoff {
         bentUpCount: Int = 0,
         bentUpDiaMm: Double = 0.0,
         /** Extra cut length of one bent bar over a straight bar of the same span, mm: the inclines at its ends. */
-        bentUpExtraMm: Double = 0.0
+        bentUpExtraMm: Double = 0.0,
+        /**
+         * Bottom-bar curtailment from the engine. The bars that stop short are scheduled as [Marks.BOTTOM_CURTAILED]
+         * with their own length, and [bottomCount] stays the whole bottom layer, so the two rows always add up to it.
+         */
+        curtailment: BeamBarCurtailment.Result? = null
     ): Takeoff {
         // A takeoff weighs what is drawn, so it refuses an input it cannot weigh instead of inventing one.
         // The zone fallback below is the one default kept here: L/4 is derived from the geometry and printed on
@@ -158,7 +170,16 @@ object BeamSteelTakeoff {
         val stirrupCount = nSup + nMid
 
         val lines = ArrayList<Line>()
-        lines += Line(Marks.BOTTOM, bottomDiaMm, split1?.totalCutMm ?: barLen, bottomCount, stock = split1)
+        // The bottom layer as the engine scheduled it: the bars that run through, and, when the engine curtailed some,
+        // the shorter ones as their own mark. The two counts add up to [bottomCount] whatever the curtailment says, so a
+        // disagreement can never count a bar twice or lose one.
+        val curtailed = curtailment?.takeIf { it.isCurtailed }
+        val curtailedBars = curtailed?.barsCurtailed?.coerceIn(0, bottomCount) ?: 0
+        val keptBars = bottomCount - curtailedBars
+        lines += Line(Marks.BOTTOM, bottomDiaMm, split1?.totalCutMm ?: barLen, keptBars, stock = split1)
+        if (curtailed != null && curtailedBars > 0) {
+            lines += Line(Marks.BOTTOM_CURTAILED, bottomDiaMm, curtailed.curtailedBarLengthMm, curtailedBars)
+        }
         if (topCount > 0 && topDiaMm > 0.0) {
             lines += Line(Marks.TOP, topDiaMm, split2?.totalCutMm ?: barLen, topCount, stock = split2)
         }
