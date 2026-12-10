@@ -35,16 +35,12 @@ class ColumnSampleUiTest {
         // screen itself to move so the dump cannot read a pre-design state (same pattern as FlatSlab).
         val before = k.screenTexts()
         k.tapClickable(k.L("Design Column Now"))
-        // The press has to land on one of this page's three terminal states: the result card, the error card that
-        // carries a stopped design, or a field refusal. Which one did not arrive is the failure, so a press that
-        // produces nothing reads as that, instead of as three strings the result would have carried.
-        k.waitForOutcome(
-            before, case,
-            k.R_("column_applied_pu"),
-            hasTestTag("column_calc_errors"),
-            k.L("Required: enter a value")
-        )
+        k.waitTextChanged(before)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
+        // The card first, then what the card says. Every case that comes through here ends in the result card, and a
+        // card that was never drawn has to read as that one fact rather than as the strings it would have carried.
+        // The dump is what is checked: a matcher can only see a composed node, and this card sits below the fold.
+        k.expectCard(case, k.E("column_applied_pu"))
         k.shotCard("$case-results", k.R_("column_applied_pu"))
         k.shotCard("$case-boq", k.R_("column_boq_title"))
     }
