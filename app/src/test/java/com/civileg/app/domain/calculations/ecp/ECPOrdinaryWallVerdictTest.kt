@@ -37,6 +37,31 @@ class ECPOrdinaryWallVerdictTest {
         assertFalse(r.safetyChecks.any { it.name.startsWith("Slenderness") })
     }
 
+    // 6-5-3-6: Vu above a quarter of the design axial, so the not-exempt branch is taken and not merely
+    // reachable. 2000 kN > 0.25 x 5000 kN = 1250 kN.
+    @Test
+    fun ordinaryWallNotExemptUnder6_5_3_6NamesBothConditionsAndTheCode() {
+        val r = engine.designWall(ordinary().copy(shearForce = 2000.0))
+        val rowA = r.safetyChecks.firstOrNull { it.name.contains("6-5-3-6 (أ)") }
+        assertTrue("the (أ) row is on the page", rowA != null)
+        assertFalse("(أ) does not hold for this wall", rowA!!.isSafe)
+        assertEquals(2000.0, rowA.value, 1e-9)
+        assertEquals(1250.0, rowA.limit, 1e-9)
+        val noteB = r.codeNotes.firstOrNull { it.contains("6-5-3-6 (ب)") }
+        assertTrue("(ب) prints on a wall that is not exempt under (أ)", noteB != null)
+        assertTrue("(ب) carries its limit and units", noteB!!.contains("0.40 N/mm2"))
+        assertTrue("(ب) says it was not evaluated", noteB.contains("not evaluated"))
+        assertTrue("the sheet says which condition failed",
+            r.codeNotes.any { it.contains("Not exempt under 6-5-3-6 (أ)") })
+        assertTrue("the sheet says the capacity is not established here",
+            r.codeNotes.any { it.contains("no shear strength equation for an ordinary wall") })
+        val bare = (r.codeNotes + r.warnings).filter { it.contains("not exempt", ignoreCase = true) }
+            .filterNot { it.contains("under 6-5-3-6 (أ)") }
+        assertTrue("no line says not exempt without naming the condition: " + bare, bare.isEmpty())
+        assertTrue("(ب) is not an unassessed entry: " + r.unassessed, r.unassessed.isEmpty())
+        assertFalse(r.verdict == ShearWallVerdict.INCOMPLETE)
+    }
+
     @Test
     fun aFailingRowStillFailsTheWall() {
         val r = engine.designWall(ordinary().copy(wallThickness = 100.0))
