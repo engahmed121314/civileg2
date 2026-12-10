@@ -259,6 +259,21 @@ object DeflectionNote {
     }
 
     /**
+     * A deflection estimated by applying another member's table to a member the table does not cover. The
+     * number exists and no clause accepts it, so the note carries no clause and stays open: nothing here
+     * establishes a deemed-to-satisfy table for a joist, and printing a clause number would invent one.
+     */
+    fun approximationNotAcceptance(subject: String, site: String): ServiceabilityNote = ServiceabilityNote(
+        text = "the deflection was approximated by applying the beam table to $subject, which is not a code " +
+            "acceptance: neither SBC 304-CR 2018 nor ACI 318M-14 states a deemed-to-satisfy deflection table " +
+            "for it. Verify the deflection separately",
+        state = NoteState.NOT_CALCULATED,
+        clauses = emptyList(),
+        gap = NoteGap.METHOD_NOT_IMPLEMENTED,
+        site = site
+    )
+
+    /**
      * A prestressed member. The nonprestressed member clause (7.3.2, 8.3.2) does not govern a prestressed
      * slab, and no print of the prestressed clause is held here, so this builder does not borrow the
      * nonprestressed chain: it carries the one clause the page names and records the method gap.

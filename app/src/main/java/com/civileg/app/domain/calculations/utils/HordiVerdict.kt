@@ -55,9 +55,8 @@ object HordiVerdict {
             } else if (res.serviceabilityCodeAcceptance == false) {
                 // The ratio was computed, so telling the engineer to declare an input he already declared
                 // would send him to change something that is correct. What is open is the acceptance.
-                add("The deflection was approximated by applying the beam table to a joist, which is not a " +
-                    "code acceptance: neither SBC 304-CR 2018 nor ACI 318M-14 states a deemed-to-satisfy " +
-                    "deflection table for joists. Verify the deflection separately.")
+                add(com.civileg.app.domain.calculations.base.DeflectionNote
+                    .approximationNotAcceptance("a joist", "HordiVerdict").text)
             }
         }
         val kind = when {
