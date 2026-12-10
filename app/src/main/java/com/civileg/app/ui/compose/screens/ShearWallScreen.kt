@@ -458,10 +458,11 @@ fun ShearWallScreen(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
+                            // The labels read "Total ...", so the figure is the whole wall over every storey.
                             DesignResultRow(stringResource(R.string.concrete_vol),
-                                "${"%.3f".format(result.concreteVolumePerStory)} m³")
+                                "${"%.3f".format(result.concreteVolumeTotal)} m³")
                             DesignResultRow(stringResource(R.string.steel_weight),
-                                "${"%.1f".format(result.steelWeightPerStory)} kg")
+                                "${"%.1f".format(result.steelWeightTotal)} kg")
                             if (result.unassessed.isNotEmpty()) {
                                 Text("Indicative bar layout, not designed bars",
                                     style = MaterialTheme.typography.bodySmall)
