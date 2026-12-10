@@ -53,5 +53,9 @@ class ACIWaffleSlabDesign : WaffleSlabDesign {
     }
 
     override fun checkDeflection(span: Double, totalDepth: Double, ribWidth: Double, ribHeight: Double, fcu: Double, fy: Double, providedAs: Double, loadCombination: LoadCombination): FlatSlabDesign.DeflectionResult =
-        FlatSlabDesign.DeflectionResult(immediate = 0.0, longTerm = 0.0, allowable = 0.0, isSafe = false, ratio = 0.0)
+        FlatSlabDesign.DeflectionResult(
+            immediate = 0.0, longTerm = 0.0, allowable = 0.0, isSafe = false, ratio = 0.0,
+            note = "the stand-alone waffle slab deflection check did not run; this result carries no verdict",
+            notAssessed = true
+        )
 }

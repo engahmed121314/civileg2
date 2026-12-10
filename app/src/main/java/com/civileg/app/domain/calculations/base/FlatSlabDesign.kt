@@ -134,6 +134,12 @@ interface FlatSlabDesign {
     /**
      * Deflection check.
      */
+    /**
+     * A stand-alone deflection check. Nothing in the app calls this: the flat-slab page's deflection row is
+     * built inside FlatSlab318Core.design (the "Live deflection (estimate, Table 24.2.2)" row and the notes
+     * beside it), so an implementation here feeds no page today. A caller that does arrive must read
+     * [DeflectionResult.note] and [DeflectionResult.notAssessed] before treating the numbers as a verdict.
+     */
     fun checkDeflection(
         span: Double,            // mm (clear span)
         slabThickness: Double,   // mm

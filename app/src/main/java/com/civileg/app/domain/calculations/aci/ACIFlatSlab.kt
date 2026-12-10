@@ -75,7 +75,13 @@ class ACIFlatSlab : FlatSlabDesign {
     /** Not implemented as a stand-alone check: design() carries the 24.2 estimate. Returns isSafe=false with zeros so no false pass is shown. */
     override fun checkDeflection(
         span: Double, slabThickness: Double, fcu: Double, fy: Double, serviceMoment: Double, effectiveDepth: Double, providedAs: Double
-    ): DeflectionResult = DeflectionResult(immediate = 0.0, longTerm = 0.0, allowable = 0.0, isSafe = false, ratio = 0.0)
+    ): DeflectionResult = DeflectionResult(
+        immediate = 0.0, longTerm = 0.0, allowable = 0.0, isSafe = false, ratio = 0.0,
+        // No ACI clause number is cited: no ACI print is held here, and a plausible number would be worse
+        // than none.
+        note = "the stand-alone deflection check did not run; the flat-slab design carries the deflection estimate",
+        notAssessed = true
+    )
 
     /** Table 8.3.1.1, exterior panel without edge beams (conservative column), floors 125 / 100 mm (8.3.1.1). */
     override fun getMinimumThickness(clearSpan: Double, transverseSpan: Double, hasDropPanel: Boolean, fcu: Double, fy: Double): Double =
