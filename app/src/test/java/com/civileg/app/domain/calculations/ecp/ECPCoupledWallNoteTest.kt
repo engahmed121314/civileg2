@@ -12,7 +12,9 @@ class ECPCoupledWallNoteTest {
     @Test
     fun thePageSaysTheCouplingBeamIsNotDesignedHere() {
         val r = engine.designWall(ShearWallInput(wallType = WallType.COUPLED, numberOfStories = 10))
-        assertTrue(r.codeNotes.any { it.startsWith("Coupling beam: not designed on this page") })
+        val note = r.codeNotes.first { it.startsWith("Coupling beam: not designed on this page") }
+        assertTrue(note, note.contains("6-8-3-7") && note.contains("none of which this page checks"))
+        assertTrue("the note has an Arabic twin", com.civileg.app.domain.calculations.shearwall.ShearWallNoteArabic.note(note) != null)
     }
 
     @Test

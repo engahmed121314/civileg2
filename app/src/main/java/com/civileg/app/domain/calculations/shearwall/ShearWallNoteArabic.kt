@@ -150,8 +150,10 @@ object ShearWallNoteArabic {
             "سمك الحائط bw ≥ hu/10 (ECP 203 بند 6-8-3-2): ارتفاع الدور الصافي hu غير مُدخل"
         },
         rule("""^Flexure capacity: (.+)$""") { "سعة الانحناء: " + flexureReason(it.groupValues[1]) },
-        rule("""^Coupling beam: not designed on this page \(the wall itself is designed; the beam between the walls is not part of this page's output\)\.$""") {
-            "كمرة الربط: لا تُصمم في هذه الصفحة (الحائط نفسه مصمم؛ والكمرة بين الحائطين ليست من مخرجات هذه الصفحة)."
+        rule("""^Coupling beam: not designed on this page \(the wall itself is designed; the beam between the walls is not part of this page's output\)\. """ +
+            """ECP 203-2025 6-8-3-7 prints rules for it, none of which this page checks: the span to depth limit, the diagonal reinforcement route and its bar requirements\.$""") {
+            "كمرة الربط: لا تُصمم في هذه الصفحة (الحائط نفسه مصمم؛ والكمرة بين الحائطين ليست من مخرجات هذه الصفحة). " +
+                "يورد البند 6-8-3-7 من الكود المصري 203-2025 اشتراطات لها لا تفحص هذه الصفحة أياً منها: حد نسبة البحر إلى العمق، وطريقة التسليح القطري ومتطلبات أسياخه."
         },
         rule("""^End-zone vertical steel \(As,req <= As,prov\)$""") {
             "تسليح منطقة الطرف الرأسي (As,req ≤ As,prov)"

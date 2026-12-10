@@ -127,7 +127,8 @@ class ECPShearWall : ShearWallDesign {
         // A coupled wall is designed here as a wall. The beam that couples it is not designed on this page, and saying so
         // is the difference between a page that did less and a page that pretends it did not.
         if (input.wallType == WallType.COUPLED) {
-            codeNotes.add("Coupling beam: not designed on this page (the wall itself is designed; the beam between the walls is not part of this page's output).")
+            codeNotes.add("Coupling beam: not designed on this page (the wall itself is designed; the beam between the walls is not part of this page's output). " +
+                "ECP 203-2025 6-8-3-7 prints rules for it, none of which this page checks: the span to depth limit, the diagonal reinforcement route and its bar requirements.")
         }
 
         // ── Effective section properties ───────────────────────────
@@ -876,17 +877,22 @@ class ECPShearWall : ShearWallDesign {
     // 5. COUPLING BEAM DESIGN
     // ══════════════════════════════════════════════════════════════════
 
-    // Coupling beams: ECP 203-2025 6-8-3-7 is the clause, and it is not 6-8-7 - the chapter numbers 6-8-3-1
-    // to 6-8-3-7 and then opens 6-9 precast, so 6-8-4 to 6-8-7 do not exist. The rule itself does exist and
-    // is not implemented here: 6-8-3-7 routes the design on the ratio of clear span to total depth with 4 and
-    // 2 as the bounds and either route permitted between them, requires not fewer than four bars in each
-    // diagonal group with each group tied per 6-8-2-3-3 and anchored inside the wall for the tension
-    // development length, gives the diagonal steel of the diagonal route by Eq 6-66 with its
-    // 0.7 sqrt(fcu/gc) ceiling, and counts the diagonal bars in the flexural resistance. So the function
-    // returns null and the coupled-wall case is reported in the unassessed list because nothing of that rule
-    // is computed, not because the code has nothing to say. The former body (0.15 diagonal trigger, 30%
-    // shear redistribution, transverse spacing rule) was unsourced and is deleted rather than kept behind a
-    // null.
+    // Coupling beams: ECP 203-2025 6-8-3-7 is the clause (not 6-8-7: the numbering runs 6-8-3-1 to 6-8-3-7 and then
+    // opens 6-9 precast). It prints six items and none of them is implemented here.
+    //  (أ) a beam whose clear span to total depth is 4 or more meets the requirements of 6-8-2-3-1.
+    //  (ب) a beam at 2 or less is reinforced with two intersecting groups of diagonal bars about mid-span, as Fig 6-44.
+    //  (ج) between 2 and 4 either route is permitted.
+    //  (د) the diagonal route needs at least four bars in each group, each group tied as 6-8-2-2-3 says, the bars
+    //      extended into the wall by the development length, and the shear stress limited by Eq 6-66:
+    //      qu = (2 Asd / (b d)) (fy / gamma_s) sin(alpha) <= 0.7 sqrt(fcu / gamma_c), Asd the area of one group of
+    //      diagonal bars and alpha their angle to the beam axis.
+    //  (ه) the ultimate flexural resistance of the beam counts the diagonal bars.
+    //  (و) the longitudinal and transverse steel meet the minimum steel requirements of the two chapter 4 clauses
+    //      the item names.
+    // Items (أ) and (ب) are on the first page of the clause, and the figure, (ج) to (و) and Eq 6-66 on the next.
+    // So the function returns null, and the wall page says on the sheet that the beam is not designed and that the
+    // clause prints rules this page does not check. The former body (0.15 diagonal trigger, 30% shear redistribution,
+    // transverse spacing rule) was unsourced and is deleted rather than kept behind a null.
     override fun designCouplingBeam(input: ShearWallInput): CouplingBeamResult? = null
 
     // ══════════════════════════════════════════════════════════════════
