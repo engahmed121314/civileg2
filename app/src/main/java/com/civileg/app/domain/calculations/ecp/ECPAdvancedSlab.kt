@@ -278,7 +278,7 @@ class ECPAdvancedSlab {
         // Nothing here computes the tendon's service stresses (ECP 203 / ACI 24.5), the ultimate flexure with Aps and fpu
         // (ACI 20.3.2.3), the prestress losses or the shear with the prestress contribution. So it refuses by name and the
         // verdict stays incomplete. Pe is kN per metre of width, as documented on SlabType.PostTensioned.
-        val reason = "Post-tensioned slab is not implemented in the ECP engine: no service-stress check, no ultimate flexure with the tendon, no prestress losses and no shear check. Use the SBC page, which computes it per ACI 318-14 / SBC 304-CR-2018 / البلاطة مسبقة الإجهاد غير مطبقة في محرك ECP: استخدم صفحة SBC"
+        val reason = "Post-tensioned slab is not implemented in the ECP engine: no service-stress check, no ultimate flexure with the tendon, no prestress losses and no shear check. Use the SBC page, which computes it per ACI 318 / SBC 304 / البلاطة مسبقة الإجهاد غير مطبقة في محرك ECP: استخدم صفحة SBC"
         return SlabDesignResult(
             requiredReinforcement = 0.0,
             providedReinforcement = 0.0,
@@ -381,7 +381,7 @@ class ECPAdvancedSlab {
         if (slab.dropPanelSize <= 0.0) {
             return DropEdgeCheck(
                 result = null,
-                refusal = "Punching at the drop edge: the drop panel's plan size was not entered, so the second critical section (ECP 203-2025 4-2-2-3) cannot be located / الثقب عند حد لوحة السقوط: لم تُدخَل أبعاد لوحة السقوط، فلا يمكن تحديد المقطع الحرج الثاني (ECP 203-2025 4-2-2-3)",
+                refusal = "Punching at the drop edge: the drop panel's plan size was not entered, so the second critical section (ECP 203 4-2-2-3) cannot be located / الثقب عند حد لوحة السقوط: لم تُدخَل أبعاد لوحة السقوط، فلا يمكن تحديد المقطع الحرج الثاني (ECP 203 4-2-2-3)",
                 notes = emptyList()
             )
         }
@@ -407,7 +407,7 @@ class ECPAdvancedSlab {
         val notes = mutableListOf<String>()
         notes.add(String.format(
             java.util.Locale.US,
-            "Punching at the drop edge (second critical section, ECP 203-2025 4-2-2-3): d = %.0f mm (the slab's own depth, not the drop's), bo = %.0f mm, Vu = %.1f kN, Vc = %.1f kN, U = %.2f -> %s / الثقب عند حد لوحة السقوط (المقطع الحرج الثاني، ECP 203-2025 4-2-2-3): d = %.0f mm (سماكة البلاطة وحدها)، bo = %.0f mm، Vu = %.1f kN، Vc = %.1f kN، U = %.2f",
+            "Punching at the drop edge (second critical section, ECP 203 4-2-2-3): d = %.0f mm (the slab's own depth, not the drop's), bo = %.0f mm, Vu = %.1f kN, Vc = %.1f kN, U = %.2f -> %s / الثقب عند حد لوحة السقوط (المقطع الحرج الثاني، ECP 203 4-2-2-3): d = %.0f mm (سماكة البلاطة وحدها)، bo = %.0f mm، Vu = %.1f kN، Vc = %.1f kN، U = %.2f",
             dOut, bo, vu, vc, util, if (isSafe) "OK" else "FAIL",
             dOut, bo, vu, vc, util
         ))
@@ -420,7 +420,7 @@ class ECPAdvancedSlab {
         if (slab.dropPanelSize < minExtent) {
             notes.add(String.format(
                 java.util.Locale.US,
-                "The drop panel does not meet ECP 203-2025 6-2-5-2-d: its extent %.0f mm is less than L/3 = %.0f mm, so it is not a drop panel under the code; the section above is checked as entered / لوحة السقوط لا تحقق 6-2-5-2-d: الامتداد %.0f mm أقل من L/3 = %.0f mm، فليست لوحة سقوط حسب الكود؛ والمقطع أعلاه محسوب كما هو مُدخل",
+                "The drop panel does not meet ECP 203 6-2-5-2-d: its extent %.0f mm is less than L/3 = %.0f mm, so it is not a drop panel under the code; the section above is checked as entered / لوحة السقوط لا تحقق 6-2-5-2-d: الامتداد %.0f mm أقل من L/3 = %.0f mm، فليست لوحة سقوط حسب الكود؛ والمقطع أعلاه محسوب كما هو مُدخل",
                 slab.dropPanelSize, minExtent, slab.dropPanelSize, minExtent
             ))
         }
@@ -432,10 +432,10 @@ class ECPAdvancedSlab {
                 isSafe = isSafe,
                 criticalPerimeter = bo,
                 shearHeadsRequired = false,
-                codeReference = "ECP 203-2025 4-2-2-3 (section outside the drop panel)",
+                codeReference = "ECP 203 4-2-2-3 (section outside the drop panel)",
                 warnings = if (isSafe) emptyList() else listOf(String.format(
                     java.util.Locale.US,
-                    "Punching shear FAILED at the drop edge (second critical section, ECP 203-2025 4-2-2-3): %.1f kN > %.1f kN. Enlarge the drop panel or thicken the slab; studs are not provided outside the drop / فشل القص الثاقب عند حد لوحة السقوط (المقطع الحرج الثاني، ECP 203-2025 4-2-2-3): كبّر لوحة السقوط أو زِد سماكة البلاطة؛ لا تُوفَّر مسامير قص خارج لوحة السقوط",
+                    "Punching shear FAILED at the drop edge (second critical section, ECP 203 4-2-2-3): %.1f kN > %.1f kN. Enlarge the drop panel or thicken the slab; studs are not provided outside the drop / فشل القص الثاقب عند حد لوحة السقوط (المقطع الحرج الثاني، ECP 203 4-2-2-3): كبّر لوحة السقوط أو زِد سماكة البلاطة؛ لا تُوفَّر مسامير قص خارج لوحة السقوط",
                     vu, vc, vu, vc
                 ))
             ),
@@ -801,7 +801,7 @@ class ECPAdvancedSlab {
                 allowableDeflection = r.totalLimitMm,
                 ratio = if (r.totalLimitMm > 0.0) r.totalMm / r.totalLimitMm else 0.0,
                 isSafe = r.passes,
-                message = "ECP 203-2025 Eqs 4-70 to 4-80 on a 1 m strip: " + parts.joinToString("; ") +
+                message = "ECP 203 Eqs 4-70 to 4-80 on a 1 m strip: " + parts.joinToString("; ") +
                     "; alpha = ${fmt(r.alpha, 3)}, As = ${fmt(flexure.providedReinforcement, 0)} mm2/m, d = ${fmt(effectiveDepth, 0)} mm",
                 recommendation = if (r.passes) "" else "Increase the thickness or the designed steel, or change the declared duration or attached elements"
             )
@@ -824,8 +824,8 @@ class ECPAdvancedSlab {
         val Pj = slab.prestressForce  // kN, entered on the page
 
         val notComputed = "ECP 5-4-3 losses are not computed on this page. 5-4-3-2-3-b needs the duct type for k " +
-            "and 5-4-3-2-3-c the tendon profile for the cumulative angle, 5-4-3-2-1 the anchorage slip, " +
-            "5-4-3-2-2 the modulus at transfer, 5-4-3-3-3 the relaxation class, 5-4-3-3-1 and 5-4-3-3-2 the " +
+            "ECP 203 and 5-4-3-2-3-c the tendon profile for the cumulative angle, 5-4-3-2-1 the anchorage slip, " +
+            "ECP 203 5-4-3-2-2 the modulus at transfer, 5-4-3-3-3 the relaxation class, 5-4-3-3-1 and 5-4-3-3-2 the " +
             "transfer age, and the tendon length is not entered either."
 
         // At transfer the force is the jacking force the page enters, so this stress needs no loss figure.
@@ -849,14 +849,14 @@ class ECPAdvancedSlab {
 // Deflection notes. The check is optional, so a member it did not run for carries one of these in the notes list
 // instead of a number: what the calculation needs, in the words the form uses, and no verdict either way.
 private const val DEFLECTION_NEEDS_INPUTS_EN =
-    "Deflection was not computed: the ECP 203-2025 strip calculation needs "
+    "Deflection was not computed: the ECP 203 strip calculation needs "
 private const val DEFLECTION_NEEDS_INPUTS_AR =
-    "لم يُحسب الترخيم: حساب الشريط وفق ECP 203-2025 يحتاج بيانات الخدمة الناقصة المذكورة أعلاه."
+    "لم يُحسب الترخيم: حساب الشريط وفق ECP 203 يحتاج بيانات الخدمة الناقصة المذكورة أعلاه."
 private const val DEFLECTION_NO_MODEL_EN =
     "Deflection is not computed for "
 private const val DEFLECTION_NO_MODEL_AR =
-    "الترخيم غير محسوب لهذا العنصر في هذه الصفحة: البند 3-4-1-1 يعطي الطريقة (تحليل مرن بعزم قصور فعال Ie من " +
-        "المعادلة 4-70) والبند 3-4-1-2 يعطي الحدود مع أخذ L هو البحر القصير، لكن الكود لا يعطي معاملاً جاهزاً لهذا " +
+    "ECP 203 الترخيم غير محسوب لهذا العنصر في هذه الصفحة: البند 3-4-1-1 يعطي الطريقة (تحليل مرن بعزم قصور فعال Ie من " +
+        "ECP 203 المعادلة 4-70) والبند 3-4-1-2 يعطي الحدود مع أخذ L هو البحر القصير، لكن الكود لا يعطي معاملاً جاهزاً لهذا " +
         "العنصر، وهذه الصفحة لا تنفذ تحليل بلاطة أو إطار."
 private const val DEFLECTION_NO_SECTION_EN =
     "Deflection was not computed: the flexure design produced no tension steel to run the cracked-section calculation on."
