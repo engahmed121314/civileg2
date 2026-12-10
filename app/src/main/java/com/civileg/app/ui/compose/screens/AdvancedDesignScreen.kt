@@ -2034,14 +2034,13 @@ private fun SectionTitle(english: String, arabic: String) {
     )
 }
 
-@Composable
-@OptIn(ExperimentalLayoutApi::class)
 /**
  * Braced / unbraced, the building state of Table 6-7 and Table 6-8. Unlike [CodeChips] the selection can be blank, and
  * blank is the state the screen opens in: neither chip is selected, and the design refuses to run until one is picked,
  * because choosing a building state for the engineer would be a clause selection the app made on their behalf.
  */
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun BracingChips(selected: Boolean?, onSelected: (Boolean) -> Unit) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2061,6 +2060,8 @@ private fun BracingChips(selected: Boolean?, onSelected: (Boolean) -> Unit) {
     }
 }
 
+@Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun <T> CodeChips(
     options: List<T>,
     selected: T,
