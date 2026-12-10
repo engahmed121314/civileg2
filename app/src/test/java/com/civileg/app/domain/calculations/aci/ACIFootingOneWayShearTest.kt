@@ -24,7 +24,7 @@ class ACIFootingOneWayShearTest {
     fun oneWayShearUsesSectionAtDFromColumnFace() {
         val r = footing.designIsolatedFooting(
             25.0, 400.0, 400.0, 400.0, 1747.2, 0.0, 0.0, 500.0, 500.0,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints(), null
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(), 1747.2 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI)
         )
         assertTrue(
             "pre-fix d/2 section demanded 428.6 kN > Vc 378.6 kN; at d the demand is 202.0 kN: " + r.warnings,

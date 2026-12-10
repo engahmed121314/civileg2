@@ -26,7 +26,12 @@ interface FootingDesign {
         footingDepth: Double,     // mm
         loadCombination: LoadCombination,
         constraints: BoundaryConstraints = BoundaryConstraints(),
-        /** Explicit unfactored (service) column load in kN. When null the legacy conversion axialLoad / combination factor is used. */
+        /**
+         * Unfactored (service) column load in kN. It is not derived from [axialLoad] by dividing by a load factor: the
+         * averaged factor assumes dead equals live, and a footing sized on it is off by a few per cent either way (see
+         * [com.civileg.app.domain.entities.FootingLoadInput]). The caller passes the entered dead and live loads through the
+         * resolver and hands both numbers here.
+         */
         serviceAxialLoad: Double? = null
     ): FootingDesignResult
 

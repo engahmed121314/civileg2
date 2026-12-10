@@ -54,7 +54,8 @@ class ACIFootingTest {
     fun designIsolatedFooting_validInputs_producesResult() {
         val result = footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(),
+            AXIAL / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI)
         )
         assertNotNull(result)
         assertTrue("Width must be positive", result.requiredWidth > 0)
@@ -66,7 +67,8 @@ class ACIFootingTest {
     fun designIsolatedFooting_validInputs_soilPressurePositive() {
         val result = footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(),
+            AXIAL / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI)
         )
         assertTrue("Soil pressure must be positive", result.soilPressure > 0)
     }
@@ -75,7 +77,8 @@ class ACIFootingTest {
     fun designIsolatedFooting_validInputs_footingLargerThanColumn() {
         val result = footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(),
+            AXIAL / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI)
         )
         assertTrue("Footing width must exceed column width",
             result.requiredWidth > COL_W)
@@ -87,11 +90,13 @@ class ACIFootingTest {
     fun designIsolatedFooting_higherLoad_largerFooting() {
         val resultLow = footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, 500.0, 0.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(),
+            500.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI)
         )
         val resultHigh = footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, 2000.0, 0.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(),
+            2000.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI)
         )
         val areaLow = resultLow.requiredWidth * resultLow.requiredLength
         val areaHigh = resultHigh.requiredWidth * resultHigh.requiredLength
@@ -102,7 +107,8 @@ class ACIFootingTest {
     fun designIsolatedFooting_reinforcementProvided() {
         val result = footing.designIsolatedFooting(
             FCU, FY, COL_W, COL_D, AXIAL, 0.0, 0.0, SBC, FOOTING_D,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(),
+            AXIAL / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI)
         )
         assertTrue("Required reinforcement must be positive",
             result.reinforcement.astRequired > 0)
@@ -280,7 +286,8 @@ class ACIFootingTest {
     fun designIsolatedFooting_goldenVector_squareNoMoment() {
         val result = footing.designIsolatedFooting(
             25.0, 400.0, 400.0, 400.0, 1500.0, 0.0, 0.0, 200.0, 600.0,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints()
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(),
+            1500.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ACI)
         )
         assertEquals(2450.0, result.requiredWidth, 1.0)
         assertEquals(2450.0, result.requiredLength, 1.0)

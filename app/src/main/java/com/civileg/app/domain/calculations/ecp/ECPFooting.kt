@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.FootingLoadInput
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.ReinforcementResult
 import com.civileg.app.domain.entities.ShearCheckResult
@@ -70,7 +71,6 @@ class ECPFooting : FootingDesign {
         InputGuard.positive("fy", fy)
         InputGuard.positive("columnWidth", columnWidth)
         InputGuard.positive("columnDepth", columnDepth)
-        InputGuard.positive("axialLoad", axialLoad)
         InputGuard.positive("soilBearingCapacity", soilBearingCapacity)
         InputGuard.positive("footingDepth", footingDepth)
 
@@ -85,14 +85,24 @@ class ECPFooting : FootingDesign {
             warnings.add("Thickness raised from ${requestedDepth.toInt()} to ${footingDepth.toInt()} mm: ECP 203-2025 6-7-1 item 5 requires at least 300 mm and not less than the smaller column dimension (${min(columnWidth, columnDepth).toInt()} mm)")
         }
 
-        // 2. تحويل الأحمال للخدمة (لحساب أبعاد القاعدة)
-        val factor = loadCombination.getFactorForCode(DesignCode.ECP)
-        require(serviceAxialLoad == null || (momentX == 0.0 && momentY == 0.0)) {
-            "Moments are not supported together with an entered service load: the service and factored moment components are not available, and dividing by a load factor is not a grounded conversion."
+        // Loads. The factored and service pair comes from the entered dead and live loads, or from a typed
+        // pair; neither is divided by a load factor, because an averaged factor assumes dead equals live.
+        val loads = FootingLoadInput.resolve(
+            code = DesignCode.ECP,
+            factoredKn = axialLoad,
+            serviceKn = serviceAxialLoad
+        )
+        val P_service = loads.serviceKn
+        // Service moments scale with the service-to-factored ratio of the load that was entered or formed.
+        // A moment cannot be split into service and factored components here: the engine holds one moment and the
+        // input does not say which load case it came from. Scaling it by the axial's service-to-factored ratio
+        // assumes the moment came from the same case with the same dead-to-live mix, which is an averaged factor
+        // wearing another hat. Refused rather than assumed; a page that needs service moments asks for them.
+        require(momentX == 0.0 && momentY == 0.0) {
+            "Moments are not supported: the engine holds one moment and the input does not say which load case it came from, so its service component is not available, and dividing it by a load factor is not a grounded conversion."
         }
-        val P_service = serviceAxialLoad ?: (axialLoad / factor)
-        val Mx_service = momentX / factor
-        val My_service = momentY / factor
+        val Mx_service = momentX
+        val My_service = momentY
 
         // 3. حساب أبعاد القاعدة المنفصلة
         // A_req = P / (SBC - gamma_c * t) per ECP 203 §7-1
@@ -165,9 +175,9 @@ class ECPFooting : FootingDesign {
         val q_max = q_avg * (1 + bendX + bendY)
         val q_min = q_avg * (1 - bendX - bendY)
 
-        // Factored soil pressure for flexure and one-way shear design (ultimate level)
-        // With an explicit service load the factored pressure comes from the factored load, not from a ratio.
-        val q_factored = if (serviceAxialLoad != null && A_actual > 0) axialLoad / A_actual else q_avg * factor
+        // Factored soil pressure for flexure and one-way shear design (ultimate level): the factored load over the
+        // actual area, never the service pressure scaled by a ratio.
+        val q_factored = loads.factoredKn / A_actual
 
         // ECP 203 §7-1: Bearing check — q_max ≤ SBC, q_min ≥ 0 (no uplift)
         if (q_max > soilBearingCapacity) {
@@ -239,7 +249,7 @@ class ECPFooting : FootingDesign {
         // Net punching force = factored column load minus the factored soil reaction inside the critical perimeter
         // (c1+d)(c2+d) at d/2 from the face. Statics, replaces the flat 0.9 factor that had no source.
         val punchArea_m2 = (columnWidth + dSafe) / 1000.0 * (columnDepth + dSafe) / 1000.0
-        val netPunchForce = (axialLoad - q_factored * punchArea_m2).coerceAtLeast(0.001)
+        val netPunchForce = (loads.factoredKn - q_factored * punchArea_m2).coerceAtLeast(0.001)
         val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, dSafe, netPunchForce, loadCombination)
 
         // 13. التسليح التوزيعي (distribution steel) - 20% من التسليح الرئيسي
@@ -412,8 +422,11 @@ class ECPFooting : FootingDesign {
         val asFinal = max(asRequired, asMin)
 
         // 5. اختيار القضبان
-        // Engine layout floor 100mm; satisfies the code min clear spacing max(bar dia, 1.5 x max aggregate)
-        // per ECP 203-2025 §7-3-2-7-1 (printed 7-6).
+        // Engine layout floor, 100 mm on centres. This is the engine's own layout value and not the code's rule:
+        // ECP 203-2025 §7-3-2-7-1 asks a CLEAR distance between adjacent bars, the greater of the largest
+        // bar diameter, the equivalent bundle diameter and 1.5 x the nominal maximum aggregate, so the code floor on
+        // centres is that plus the bar diameter and it moves with the mix. Nothing on this path computes it yet: the
+        // aggregate is not an input, so the clause is not applied here and the floor below is only a layout value.
         val minSpacing = 100.0
         // A bar size whose spacing would fall below the minimum cannot be clamped up to it: that delivers less steel
         // than required (1131 provided vs 1143 required in the default case). Step the diameter up instead.
@@ -428,7 +441,7 @@ class ECPFooting : FootingDesign {
         val nominalBars = ceil(asFinal / barArea).toInt()
         val nominalSpacing = floor(1000.0 / nominalBars)
 
-        // 6. المسافة بين القضبان — slab max spacing per ECP 203-2025 §7-3-2-7 (printed 7-7), which defers
+        // 6. المسافة بين القضبان — slab max spacing per ECP 203-2025 §7-3-2-7, which defers
         // slabs to §6-2-1-2-4 (2018 cite §7-1-3-3 superseded)
         val maxSpacing = min(250.0, min(3.0 * d, 750.0))
         val finalSpacing = nominalSpacing.coerceIn(minSpacing, maxSpacing)

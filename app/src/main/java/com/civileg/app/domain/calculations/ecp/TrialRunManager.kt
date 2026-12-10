@@ -2,6 +2,8 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.LoadCombination
+import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.FootingLoadInput
 import com.civileg.app.domain.calculations.utils.ComprehensiveCostManager
 import com.civileg.app.utils.TimelineManager
 import com.civileg.app.utils.RatioManager
@@ -29,12 +31,20 @@ object TrialRunManager {
 
         // 2. تجربة تصميم القواعد
         val footingEngine = ECPFooting()
+        // The demo run enters a dead and a live load; the factored and service pair comes from the code's expression,
+        // not from dividing one number by an averaged factor.
+        val demoLoads = FootingLoadInput.resolve(
+            code = DesignCode.ECP,
+            deadKn = 800.0,
+            liveKn = 200.0
+        )
         val footing = footingEngine.designIsolatedFooting(
             fcu = 25.0, fy = 360.0, columnWidth = 300.0, columnDepth = 600.0,
-            axialLoad = 1200.0, momentX = 0.0, momentY = 0.0,
+            axialLoad = demoLoads.factoredKn, momentX = 0.0, momentY = 0.0,
             soilBearingCapacity = 200.0, footingDepth = 600.0,
             loadCombination = LoadCombination.DEAD_LIVE,
-            constraints = BoundaryConstraints(maxLeft = null, maxRight = null, maxTop = null, maxBottom = null)
+            constraints = BoundaryConstraints(maxLeft = null, maxRight = null, maxTop = null, maxBottom = null),
+            serviceAxialLoad = demoLoads.serviceKn
         )
         report.append("2. تصميم القواعد: العرض المطلوب = ${footing.requiredWidth} mm\n")
         report.append("   حالة القص الثاقب: ${if(footing.punchingShearCheck.isSafe) "آمن ✅" else "خطر ❌"}\n")
