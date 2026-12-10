@@ -24,6 +24,9 @@ class ACIWaffleSlabDesign : WaffleSlabDesign {
         val supports = SlabSupportConditions(EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED)
         val slab = SlabType.Waffle(input.ribHeight + input.toppingThickness, input.ribWidth, input.ribHeight, input.ribSpacing, input.lx / 1000.0, input.ly / 1000.0, supports)
         val r = SBCWaffleReview.evaluate(slab, input.fcu, input.fy, true)
+        // ownWeightKnM2 and totalDeadLoadKnM2 are null here as a decision, not by omission: this path reads no load
+        // and analyses no panel, so there is no design for a total dead load to belong to. Filling them with the
+        // entered load plus the envelope weight would print a total on a page that does not build on it.
         return WaffleSlabDesign.WaffleSlabResult(
             isSafe = false, utilizationRatio = 0.0, assessed = false, utilizationIsFailureMarker = true,
             safetyChecks = r.geometryChecks.map { SafetyCheckItem(it.name + " (" + it.source + ")", it.actual, it.limit, it.unit, it.passed) },
