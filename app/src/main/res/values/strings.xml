@@ -3958,4 +3958,25 @@
     <string name="frame_ch18_no">no</string>
     <string name="frame_ch18_no_system">none</string>
     <string name="frame_ch18_scope_note">Input, never inferred: chapter 18 is checked only when this frame is part of the seismic-force-resisting system and its seismic system is a special reinforced concrete moment frame (C4).</string>
+    <string name="hordi_in_dead">Dead load, total (kN/m²)</string>
+    <string name="hordi_in_live">Live load (kN/m²)</string>
+    <string name="hordi_computed_wu">Design load</string>
+    <string name="hordi_computed_moment">Moment per rib</string>
+    <string name="hordi_computed_shear">Shear per rib</string>
+    <string name="hordi_designed_from">Designed from: %1$s</string>
+    <string name="hordi_from_computed">computed</string>
+    <string name="hordi_from_entry">your entry</string>
+    <string name="hordi_advanced">Advanced</string>
+    <string name="hordi_manual_forces">Use my own moment and shear</string>
+    <string name="hordi_override_marked">Typed M %1$s vs computed %2$s kN.m, typed V %3$s vs computed %4$s kN</string>
+    <string name="hordi_unit_kn_m2">kN/m²</string>
+    <string name="hordi_unit_knm">kN.m</string>
+    <string name="hordi_unit_kn">kN</string>
+    <string name="hordi_proof_open">How these numbers were computed</string>
+    <string name="hordi_proof_wu">wu = %1$s D + %2$s L = %1$s × %3$s + %2$s × %4$s = %5$s kN/m²</string>
+    <string name="hordi_proof_rib">w = wu × s = %1$s × %2$s = %3$s kN/m</string>
+    <string name="hordi_proof_moment">M = w L² / 8 = %1$s × %2$s² / 8 = %3$s kN.m</string>
+    <string name="hordi_proof_shear">V = w L / 2 = %1$s × %2$s / 2 = %3$s kN</string>
+    <string name="hordi_proof_clause_ecp">ECP 203 3-2-1-1, Eq [3-1]</string>
+    <string name="hordi_proof_clause_sbc">SBC 304 Table 5.3.1, Eq 5.3.1b</string>
 </resources>
