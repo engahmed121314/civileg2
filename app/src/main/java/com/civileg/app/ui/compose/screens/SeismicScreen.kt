@@ -84,12 +84,15 @@ private enum class SeismicCodeOption(val displayName: String, val designCode: De
 }
 
 private fun getSoilTypesForCode(code: SeismicCodeOption): List<SoilType> = when (code) {
-    // ECP 201 defines subsoil classes A to D only (Type 1 spectrum; ECP 201-2012)
-    SeismicCodeOption.ECP_201 -> listOf(SoilType.A, SoilType.B, SoilType.C, SoilType.D)
+    // ECP 201 Table 8-3 lists subsoil classes A to E for both spectrum types (read 2026-12-10)
+    SeismicCodeOption.ECP_201 -> listOf(SoilType.A, SoilType.B, SoilType.C, SoilType.D, SoilType.E)
     else -> SoilType.entries
 }
 
-/** ECP 201 subsoil descriptions (Table 8-3; ECP 201-2012): A Rock, B Dense, C Medium, D Loose. */
+/**
+ * ECP 201 subsoil class names: A Rock, B Dense, C Medium, D Loose, E Soft. Table 8-3 itself carries the letters and
+ * the four parameters only, so the words are this page's plain-English names for the classes, not a quoted table.
+ */
 private fun soilLabelForCode(code: SeismicCodeOption, soil: SoilType): String =
     if (code == SeismicCodeOption.ECP_201) {
         val desc = when (soil) {
@@ -97,7 +100,7 @@ private fun soilLabelForCode(code: SeismicCodeOption, soil: SoilType): String =
             SoilType.B -> "Dense Soil"
             SoilType.C -> "Medium Soil"
             SoilType.D -> "Loose Soil"
-            SoilType.E -> "Soft Soil (not in ECP 201)"
+            SoilType.E -> "Soft Soil"
         }
         "Class ${soil.name} - $desc"
     } else "${soil.displayName} - ${soil.description}"
@@ -116,11 +119,15 @@ private fun zoneLabelForCode(code: SeismicCodeOption, zone: SeismicZone): String
     if (code == SeismicCodeOption.ECP_201) "${zone.displayName}  (ag = ${ecpZoneAg(zone)}g)"
     else zone.displayName
 
-/** Ct of T1 = Ct x H^0.75 by structural system (ECP 201; ECP 201-2012). */
+/**
+ * Ct of T1 = Ct x H^0.75, the three values ECP 201 Annex 8-B Eq. B-1 gives, in the code's own words: steel
+ * moment-resisting frames, reinforced concrete moment-resisting frames, and all other structures. A selector,
+ * not a typed field: the code tabulates these three and offers no others.
+ */
 private val ECP_CT_OPTIONS = listOf(
-    0.075 to "0.075 - RC moment frames",
-    0.050 to "0.050 - Shear walls / other systems",
-    0.085 to "0.085 - Steel moment frames"
+    0.075 to "0.075 - Reinforced concrete moment-resisting frames",
+    0.050 to "0.050 - All other structures",
+    0.085 to "0.085 - Steel moment-resisting frames"
 )
 
 // ─── Local result holder (bridges domain → UI) ─────────────────────────────
@@ -145,10 +152,12 @@ private fun SeismicUiResult.toSheetData(
     codeLabel: String,
     zoneLabel: String,
     buildingHeightM: Double,
-    totalWeightKn: Double
+    totalWeightKn: Double,
+    spectrumLabel: String = ""
 ): SeismicSheetData = SeismicSheetData(
     code = code,
     codeLabel = codeLabel,
+    spectrumLabel = spectrumLabel,
     zoneLabel = zoneLabel,
     codeReference = baseShearResult.codeReference,
     calculationFormula = baseShearResult.calculationFormula,
@@ -206,6 +215,10 @@ fun SeismicScreen(
     var reductionFactor by remember { mutableStateOf("") }
     // Ct of T1 = Ct x H^0.75 (ECP 201; ECP 201-2012) - ECP only
     var selectedCt by remember { mutableStateOf<Double?>(null) }
+    // ECP 201 spectrum type (the Table 8-3 column; 8-4-2-1). The engineer states it for the site: Type (1) for
+    // every zone of the Republic, Type (2) for the coastal strip within 40 km of the Mediterranean. It is never
+    // inferred from a zone or a city, and Type (1) is the default so an untouched page behaves as it always did.
+    var selectedSpectrum by remember { mutableStateOf(SeismicSpectrumType.TYPE_1) }
     // ECP 203-2025 clause 6-8-2-2 detailing: when it is not confirmed, clause 6-8-2-1 computes the
     // seismic loads with 85% of the R value. Unconfirmed by default.
     var detailingMet by remember { mutableStateOf(false) }
@@ -249,11 +262,11 @@ fun SeismicScreen(
 
     val totalHeight = (numFloors.toIntOrNull() ?: 0) * (avgFloorHeight.toDoubleOrNull() ?: 0.0)
 
-    // A code switch can leave a zone or a soil class the new code does not offer. Clear it and let the
-    // engineer choose again instead of substituting a nearby value on their behalf.
+    // A code switch can leave a zone the new code does not offer. Clear it and let the engineer choose
+    // again instead of substituting a nearby value on their behalf. Soil class stays put: the ECP list is A to E
+    // (Table 8-3) and the other two lanes offer the same five, so no class this page offers is invalidated.
     fun selectCode(code: SeismicCodeOption) {
         selectedCode = code
-        if (code == SeismicCodeOption.ECP_201 && selectedSoil == SoilType.E) selectedSoil = null
         if (code != SeismicCodeOption.ECP_201 && selectedZone == SeismicZone.ZONE_5B) selectedZone = null
         viewModel.updateDesignCode(code.designCode.name)
     }
@@ -351,7 +364,10 @@ fun SeismicScreen(
             // spectrum Sd(T) the base shear comes from (ECP 201 Eq. 8-13), so the plot,
             // the result table and the drawing can never disagree.
             val ecpEngine = if (selectedCode == SeismicCodeOption.ECP_201)
-                ECPSeismic(ct = ct, storeys = nFloors, meetsLimitedDuctilityDetailing = detailingMet)
+                ECPSeismic(
+                    ct = ct, storeys = nFloors, meetsLimitedDuctilityDetailing = detailingMet,
+                    spectrumType = selectedSpectrum
+                )
             else null
             // The plotted curve uses the same R as the base shear: 85% of the entered value unless the
             // clause 6-8-2-2 detailing is confirmed (ECP 203-2025 clause 6-8-2-1).
@@ -425,7 +441,10 @@ fun SeismicScreen(
                     codeLabel = selectedCode.displayName,
                     zoneLabel = zoneLabelForCode(selectedCode, zone),
                     buildingHeightM = totalHeight,
-                    totalWeightKn = w
+                    totalWeightKn = w,
+                    // Read off the result, not off the selector: the sheet names the spectrum the numbers came from.
+                    spectrumLabel = ecpResult.baseShearResult.spectrumType
+                        ?.let { "SPECTRUM ${it.displayName.uppercase(java.util.Locale.US)}" } ?: ""
                 )
             )
         } catch (e: Exception) {
@@ -539,6 +558,37 @@ fun SeismicScreen(
 
             // ═══ Section 2: Site Parameters ═══════════════════════════════════
             item { SectionHeader(stringResource(R.string.seismic_site_data), R.drawable.ic_calculator) }
+
+            // The spectrum type sits with the site parameters because it is a statement about the site. The two
+            // columns of Table 8-3 carry different S, TB, TC and TD for the same soil, so this choice moves the base
+            // shear; the result row below prints the type it was actually computed on.
+            if (selectedCode == SeismicCodeOption.ECP_201) item {
+                Column {
+                    AppText(
+                        "Spectrum type (ECP 201 Table 8-3; 8-4-2-1)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                    ) {
+                        SeismicSpectrumType.entries.forEach { type ->
+                            FilterChip(
+                                selected = type == selectedSpectrum,
+                                onClick = { selectedSpectrum = type },
+                                label = { AppText(type.displayName, style = MaterialTheme.typography.labelSmall) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                    AppText(
+                        selectedSpectrum.appliesTo,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
 
             if (selectedCode != SeismicCodeOption.SBC_301) item {
                 ExposedDropdownMenuBox(
@@ -860,6 +910,11 @@ fun SeismicScreen(
                             }
                             ResultRow(stringResource(R.string.seismic_importance_factor_val), "${"%.2f".format(res.baseShearResult.importanceFactor)}")
                             ResultRow(stringResource(R.string.seismic_response_mod_val), "${"%.1f".format(res.baseShearResult.responseModification)}")
+                            // The spectrum type the numbers were computed on, carried by the result itself, so the
+                            // page cannot name a type the base shear was not computed on.
+                            res.baseShearResult.spectrumType?.let { type ->
+                                ResultRow("Spectrum type", "${type.displayName} - ${type.appliesTo}")
+                            }
                             AppText(
                                 stringResource(R.string.seismic_reference, res.baseShearResult.codeReference),
                                 style = MaterialTheme.typography.labelSmall,
@@ -1075,7 +1130,7 @@ fun SeismicScreen(
                                     labelReduction to (res.sbcElf?.let { "${it.r}" } ?: if (detailingMet) {
                                         "%.2f".format(res.baseShearResult.responseModification)
                                     } else {
-                                        "%.2f (85%% of the typed %s: the limited-ductility detailing is not confirmed, and the reduction is allowed only where the structure is analysed, designed and detailed to the ductility provisions for columns and beams)".format(
+                                        "%.2f (85%% of the typed %s: the limited-ductility detailing is not confirmed; the reduction is permitted only where the structure is analysed, designed and detailed to those provisions, and this page cannot confirm that detailing)".format(
                                             res.baseShearResult.responseModification, reductionFactor
                                         )
                                     }),
