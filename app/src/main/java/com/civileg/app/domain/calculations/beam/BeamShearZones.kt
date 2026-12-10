@@ -33,7 +33,16 @@ object BeamShearZones {
     /** The engine's gamma_c on the concrete terms. */
     private const val GAMMA_C = 1.5
 
-    /** Clause 4-2-2-1-6(w): vertical stirrups, longitudinal spacing along the member axis. */
+    /**
+     * The ceiling on the longitudinal spacing of vertical stirrups: clause 4-2-2-1-6(w) puts it at 200 mm along the
+     * member axis, and the beam engine carries the same number in ECPBeam.getMaxShearSpacing().
+     *
+     * It is a constant and not a function of the effective depth, which matters before reading a zone table: on an
+     * ordinary beam the minimum web reinforcement and the designed spacing can both land on this same number, and
+     * then the spacing alone cannot say which of the two a length carries. The lengths below carry whether the
+     * concrete alone carries them rather than inferring it from the spacing, and [Situation.DESIGNED_EQUALS_MINIMUM]
+     * is the case where the two coincide.
+     */
     private const val MAX_SPACING_MM = 200.0
     private const val MIN_SPACING_MM = 50.0
 
@@ -48,6 +57,13 @@ object BeamShearZones {
         MINIMUM_THROUGHOUT,
         /** A length inside the span at the minimum, the lengths outside it at the designed spacing. */
         MINIMUM_MIDDLE,
+        /**
+         * One spacing over the whole span because the designed spacing and the minimum web reinforcement are the same
+         * number: the demand does cross the concrete-only level, but both spacings land on the ceiling above, so the
+         * schedule cannot draw two regions. Distinct from [MINIMUM_THROUGHOUT], which says the concrete alone carries
+         * every section, and from [ONE_SPACING], which says the demand never falls to that level.
+         */
+        DESIGNED_EQUALS_MINIMUM,
         /** One spacing over the whole span, because the demand stays above the concrete-only level everywhere. */
         ONE_SPACING
     }
@@ -127,36 +143,40 @@ object BeamShearZones {
         cuts.sort()
 
         // One spacing per length between the cuts: the designed one where the demand is above the concrete-only
-        // level, the minimum where it is not.
+        // level, the minimum where it is not. Whether the concrete alone carries the length is decided here, from the
+        // demand, and carried with the length: it is not the same question as whether the two spacings coincide.
+        data class Length(val fromMm: Double, val toMm: Double, val spacingMm: Double, val concreteAlone: Boolean)
         val lengths = cuts.zipWithNext().map { (from, to) ->
             val demand = abs(input.vuKn - wuPerMm * 0.5 * (from + to))
-            Triple(from, to, if (demand > concreteOnlyKn) designSpacingMm else minimumSpacingMm)
+            val concreteAlone = demand <= concreteOnlyKn
+            Length(from, to, if (concreteAlone) minimumSpacingMm else designSpacingMm, concreteAlone)
         }
 
         // Lengths that end up with the same spacing are one zone: a beam whose designed spacing is the minimum has
-        // one zone, and so does a beam the concrete alone carries.
-        val merged = mutableListOf<Triple<Double, Double, Double>>()
+        // one zone, and so does a beam the concrete alone carries. A merged zone says the concrete alone carries it
+        // only where every length inside it did, so a merge can lose the flag and never gain it.
+        val merged = mutableListOf<Length>()
         lengths.forEach { length ->
             val last = merged.lastOrNull()
-            if (last != null && abs(last.third - length.third) < 1e-9) {
-                merged[merged.size - 1] = Triple(last.first, length.second, last.third)
+            if (last != null && abs(last.spacingMm - length.spacingMm) < 1e-9) {
+                merged[merged.size - 1] =
+                    Length(last.fromMm, length.toMm, last.spacingMm, last.concreteAlone && length.concreteAlone)
             } else {
                 merged.add(length)
             }
         }
 
         val zones = merged.mapIndexed { index, length ->
-            val isMinimum = abs(length.third - minimumSpacingMm) < 1e-9
             Zone(
                 name = if (merged.size == 1) "Full span" else "Zone ${index + 1}",
-                startMm = length.first,
-                endMm = length.second,
-                spacingMm = length.third,
+                startMm = length.fromMm,
+                endMm = length.toMm,
+                spacingMm = length.spacingMm,
                 numLegs = input.legs,
                 diameterMm = input.stirrupDiaMm.toInt(),
-                isMinimum = isMinimum,
-                description = "${input.legs}-leg ${input.stirrupDiaMm.toInt()} mm @ ${length.third} mm" +
-                    (if (isMinimum) " (minimum web reinforcement: the concrete alone carries this length)" else "")
+                isMinimum = length.concreteAlone,
+                description = "${input.legs}-leg ${input.stirrupDiaMm.toInt()} mm @ ${length.spacingMm} mm" +
+                    (if (length.concreteAlone) " (minimum web reinforcement: the concrete alone carries this length)" else "")
             )
         }
 
@@ -164,6 +184,9 @@ object BeamShearZones {
         val situation = when {
             boundaries.isEmpty() ->
                 if (input.vuKn <= concreteOnlyKn) Situation.MINIMUM_THROUGHOUT else Situation.ONE_SPACING
+            // The demand does cross, but the two spacings are one number, so the schedule has one zone and no note may
+            // describe two regions it does not draw.
+            merged.size == 1 -> Situation.DESIGNED_EQUALS_MINIMUM
             else -> Situation.MINIMUM_MIDDLE
         }
         return Result(zones, concreteOnlyKn, boundaries, situation)
