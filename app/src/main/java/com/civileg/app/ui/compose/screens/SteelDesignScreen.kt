@@ -235,8 +235,11 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
     var eaveHeight by rememberSaveable { mutableStateOf("6.0") }
     var totalLength by rememberSaveable { mutableStateOf("60.0") }
     var roofSlope by rememberSaveable { mutableStateOf("10") }
-    var deadLoad by rememberSaveable { mutableStateOf("0.25") }
-    var liveLoad by rememberSaveable { mutableStateOf("0.60") }
+    // One default each, read from the entity: this screen used to open at 0.25/0.60 while SteelWarehouseInputs
+    // defaulted to 0.2/0.5, so the same "default hangar" was two different structures.
+    var deadLoad by rememberSaveable { mutableStateOf(SteelWarehouseInputs.DEFAULT_DEAD_LOAD_KN_M2.toString()) }
+    var claddingWeight by rememberSaveable { mutableStateOf(SteelWarehouseInputs.DEFAULT_CLADDING_WEIGHT_KN_M2.toString()) }
+    var liveLoad by rememberSaveable { mutableStateOf(SteelWarehouseInputs.DEFAULT_LIVE_LOAD_KN_M2.toString()) }
     var windSpeed by rememberSaveable { mutableStateOf("") } // no default: entered only, not used by any calculation
     var columnPick by rememberSaveable { mutableStateOf("") }
     var purlinPick by rememberSaveable { mutableStateOf("") }
@@ -304,10 +307,14 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                         SteelInputField(liveLoad, stringResource(R.string.steel_ll_knm2), { liveLoad = it }, Modifier.weight(1f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SteelInputField(claddingWeight, "Cladding (kN/m²)", { claddingWeight = it }, Modifier.weight(1f))
                         SteelInputField(windSpeed, stringResource(R.string.steel_wind_kmh), { windSpeed = it }, Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SteelInputField(roofSlope, stringResource(R.string.steel_roof_slope_deg), { roofSlope = it }, Modifier.weight(1f))
                     }
                     AppText("Members: an entered section is NOT a checked design. Column: axial and shear only. Purlin: no check. Brace: issued only if its checks pass.", fontSize = AppFontSize.Caption)
+                    AppText("The frame is designed on D.L + cladding + the rafter's own weight, so the D.L field is the roof dead load without the cladding. Wind and snow are not designed, and the result says so.", fontSize = AppFontSize.Caption)
                     WarehouseSectionPicker("Column section (none = not designed)", columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten().map { it.name }) { columnPick = it }
                     WarehouseSectionPicker("Purlin section (none = not designed)", purlinPick, com.civileg.app.utils.SteelTables.upnSections.map { it.name }) { purlinPick = it }
                     WarehouseSectionPicker("Brace section (none = bracing not issued)", bracePick, com.civileg.app.utils.SteelTables.angleSections.map { it.name }) { bracePick = it }
@@ -333,7 +340,7 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
         }
 
         item {
-            val warehouseInputsValid = listOf(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, liveLoad)
+            val warehouseInputsValid = listOf(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, claddingWeight, liveLoad)
                 .all { it.trim().toDoubleOrNull() != null } &&
                 (windSpeed.isBlank() || windSpeed.trim().toDoubleOrNull() != null) &&
                 (soilBearing.isBlank() || (soilBearing.trim().toDoubleOrNull() ?: 0.0) > 0.0) &&
@@ -365,6 +372,7 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                             slope = tan(Math.toRadians(sl)),
                             code = selectedCode,
                             deadLoad = deadLoad.toDoubleOrNull() ?: return@AppButton,
+                            claddingWeight = claddingWeight.toDoubleOrNull() ?: return@AppButton,
                             liveLoad = liveLoad.toDoubleOrNull() ?: return@AppButton,
                             windSpeedKmh = windSpeed.toDoubleOrNull(), // entered only; wind is not designed
                             overrideColumnSection = warehouseSection(columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten(), 0),
@@ -467,15 +475,15 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                 )
             }
 
-            item { StructuralAnalysisVisualizer(lastWarehouseInputs(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, liveLoad, windSpeed, numberOfStories, selectedCode), res) }
-            item { SteelWarehouseVisualizer(lastWarehouseInputs(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, liveLoad, windSpeed, numberOfStories, selectedCode), res, pdfCaptureLayer, screenWidthPx, screenHeightPx) }
+            item { StructuralAnalysisVisualizer(lastWarehouseInputs(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, claddingWeight, liveLoad, windSpeed, numberOfStories, selectedCode), res) }
+            item { SteelWarehouseVisualizer(lastWarehouseInputs(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, claddingWeight, liveLoad, windSpeed, numberOfStories, selectedCode), res, pdfCaptureLayer, screenWidthPx, screenHeightPx) }
         }
     }
 }
 
 private fun lastWarehouseInputs(
     span: String, spacing: String, height: String, length: String, slope: String,
-    dl: String, ll: String, ws: String, stories: Int = 1,
+    dl: String, clad: String, ll: String, ws: String, stories: Int = 1,
     code: DesignCode = DesignCode.ECP
 ): SteelWarehouseInputs {
     val s = span.toDoubleOrNull() ?: 20.0
@@ -493,8 +501,9 @@ private fun lastWarehouseInputs(
         baySpacing = sp,
         slope = tan(Math.toRadians(sl)),
         code = code,
-        deadLoad = dl.toDoubleOrNull() ?: 0.25,
-        liveLoad = ll.toDoubleOrNull() ?: 0.60,
+        deadLoad = dl.toDoubleOrNull() ?: SteelWarehouseInputs.DEFAULT_DEAD_LOAD_KN_M2,
+        claddingWeight = clad.toDoubleOrNull() ?: SteelWarehouseInputs.DEFAULT_CLADDING_WEIGHT_KN_M2,
+        liveLoad = ll.toDoubleOrNull() ?: SteelWarehouseInputs.DEFAULT_LIVE_LOAD_KN_M2,
         windSpeedKmh = ws.toDoubleOrNull(),
         numberOfStories = stories
     )
@@ -3015,7 +3024,10 @@ fun SteelFrameVisualizer(
 
                 val inputs = inputs ?: SteelWarehouseInputs(
                     span = 20.0, length = 60.0, eaveHeight = 6.0, ridgeHeight = 9.0,
-                    baySpacing = 6.0, slope = 0.17, deadLoad = 0.25, liveLoad = 0.60
+                    baySpacing = 6.0, slope = 0.17,
+                    deadLoad = SteelWarehouseInputs.DEFAULT_DEAD_LOAD_KN_M2,
+                    claddingWeight = SteelWarehouseInputs.DEFAULT_CLADDING_WEIGHT_KN_M2,
+                    liveLoad = SteelWarehouseInputs.DEFAULT_LIVE_LOAD_KN_M2
                 )
                 val spanPx = ((inputs.span * 8.0).toFloat()).coerceIn(100f, w - 100f)
                 val heightPx = ((inputs.eaveHeight * 25.0).toFloat()).coerceIn(80f, h - 100f)

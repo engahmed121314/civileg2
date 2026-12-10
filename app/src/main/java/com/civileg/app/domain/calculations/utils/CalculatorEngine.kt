@@ -1081,6 +1081,7 @@ class CalculatorEngine @Inject constructor(
         InputGuard.nonNegative("ridgeHeight", inputs.ridgeHeight)
         InputGuard.nonNegative("slope", inputs.slope)
         InputGuard.nonNegative("deadLoad", inputs.deadLoad)
+        InputGuard.nonNegative("claddingWeight", inputs.claddingWeight)
         InputGuard.nonNegative("liveLoad", inputs.liveLoad)
         InputGuard.nonNegative("purlinSpacing", inputs.purlinSpacing)
 
@@ -1089,6 +1090,20 @@ class CalculatorEngine @Inject constructor(
         val ridge = inputs.ridgeHeight.takeIf { it > eave } ?: (eave + span * inputs.slope)
         val bay = inputs.baySpacing
         val length = inputs.length
+        val rafterLen = sqrt((span / 2.0).pow(2) + (ridge - eave).pow(2))
+        val numBays = max(1, (length / bay).roundToInt())
+        val numFrames = numBays + 1
+
+        // Roof dead load carried by the frame, kN/m2 of roof plan: the entered dead load, plus the cladding layer
+        // the entity declares, plus the rafter's own weight. The rafter weight is the takeoff's own number
+        // (rafWeightTons = 2 x rafterLen x A x 7850 kg/m3 for one frame, x numFrames), divided by the roof area it
+        // covers, so it follows the section instead of being a constant and cannot drift from the weight printed.
+        // It depends on the section, so the default-selection predicate below carries each candidate's own weight
+        // and the design checks carry the chosen section's. Purlin self-weight, wind and snow are still excluded
+        // (see notDesigned).
+        val cladding = inputs.claddingWeight
+        fun rafterSelfWeightKnM2(sec: SteelSectionType): Double =
+            2.0 * rafterLen * sec.area * 7850.0 / 1e9 * numFrames * 9.80665 / (span * length)
 
         // The portal frame's gravity pair, from CodeProvisions: SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L
         // (the reduced 1.2D + 1.6L of footnote [1] needs a special inspection professional the app cannot record),
@@ -1103,12 +1118,15 @@ class CalculatorEngine @Inject constructor(
         val rafSection = inputs.overrideRafterSection ?: run {
             fun ipe(sp: com.civileg.app.utils.SteelTables.SectionProperties) = SteelSectionType.ISection(
                 h = sp.depth, bf = sp.width, tf = sp.tf, tw = sp.tw, grade = SteelGrade.ST37, customName = sp.name)
-            val wuSel = (gravity.loadFactorDead * inputs.deadLoad + gravity.loadFactorLive * inputs.liveLoad) * inputs.baySpacing
-            val mSel = wuSel * inputs.span.pow(2) / 8.0
-            val vSel = wuSel * inputs.span / 2.0
             val allowSel = inputs.span * 1000.0 / 250.0
             val all = com.civileg.app.utils.SteelTables.ipeSections.map { ipe(it) }
             all.firstOrNull { sec ->
+                // Each candidate is checked under its own self-weight, so the default pick is not chosen on a
+                // lighter load than the one it is then verified against.
+                val wuSel = (gravity.loadFactorDead * (inputs.deadLoad + cladding + rafterSelfWeightKnM2(sec)) +
+                    gravity.loadFactorLive * inputs.liveLoad) * inputs.baySpacing
+                val mSel = wuSel * inputs.span.pow(2) / 8.0
+                val vSel = wuSel * inputs.span / 2.0
                 val defl = 5.0 * (inputs.liveLoad * inputs.baySpacing) * inputs.span.pow(4) * 1e12 / (384.0 * 200000.0 * sec.ix)
                 val (_, flex, shear) = steelMemberUtilizations(
                     sec, sec.grade, 0.0, mSel, vSel, inputs.span * 1000.0, inputs.baySpacing * 1000.0, inputs.code)
@@ -1118,16 +1136,15 @@ class CalculatorEngine @Inject constructor(
         // No default purlin: none entered means purlins are not designed.
         val purlinSection: SteelSectionType? = inputs.overridePurlinSection
 
-        val wu = (gravity.loadFactorDead * inputs.deadLoad + gravity.loadFactorLive * inputs.liveLoad) * bay
-        val rafterLen = sqrt((span / 2.0).pow(2) + (ridge - eave).pow(2))
+        val rafterSelf = rafterSelfWeightKnM2(rafSection)
+        val deadOnFrame = inputs.deadLoad + cladding + rafterSelf
+        val wu = (gravity.loadFactorDead * deadOnFrame + gravity.loadFactorLive * inputs.liveLoad) * bay
         val maxMoment = wu * span.pow(2) / 8.0
         val maxShear = wu * span / 2.0
         val maxAxial = wu * span / 2.0
         val maxDeflection = 5.0 * (inputs.liveLoad * bay) * span.pow(4) * 1e12 / (384.0 * 200000.0 * rafSection.ix)
         val allowableDef = span * 1000.0 / 250.0
 
-        val numBays = max(1, (length / bay).roundToInt())
-        val numFrames = numBays + 1
         val purlinSpacing = inputs.purlinSpacing.takeIf { it > 0 } ?: 1.5
         val purlinsPerRafter = ceil(rafterLen / purlinSpacing).toInt() * 2
         val totalPurlinLen = purlinsPerRafter * length
@@ -1186,12 +1203,16 @@ class CalculatorEngine @Inject constructor(
         val footing = if (soilQ == null || soilQ <= 0.0) {
             FootingPlanPreliminary(issued = false, reason = "NOT ISSUED: allowable soil bearing (kN/m2) is required")
         } else {
-            val pService = (inputs.deadLoad + inputs.liveLoad) * bay * span / 2.0 + (totalWeightTons * 9.80665 / numFrames) / 2.0
+            // Service load per column: the same dead layers the frame is designed on (dead + cladding) and the live
+            // load over the tributary roof, plus this column's share of the steel from the takeoff. The rafter weight
+            // is already inside totalWeightTons, so rafterSelf is not added a second time here.
+            val pService = (inputs.deadLoad + cladding + inputs.liveLoad) * bay * span / 2.0 + (totalWeightTons * 9.80665 / numFrames) / 2.0
             val area = pService / soilQ
             FootingPlanPreliminary(true, null, pService, soilQ, area, ceil(sqrt(area) * 1000.0 / 50.0) * 50.0)
         }
 
         val notDesigned = buildList {
+            add("Dead load on the frame is D.L %.3f kN/m2 = entered %.3f + cladding %.3f + rafter self-weight %.3f; purlin self-weight, wind and snow are NOT in it".format(deadOnFrame, inputs.deadLoad, cladding, rafterSelf))
             add("Wind: NOT DESIGNED (SBC 301-CR-2018 Ch.26-28 not implemented; the entered wind speed is not used)")
             if (inputs.snowLoad > 0.0) {
                 if (inputs.code == DesignCode.SBC) add("Snow input not used: SBC 301-CR-2018 Ch.7 states snow loads are not applicable to KSA")
@@ -1257,7 +1278,7 @@ class CalculatorEngine @Inject constructor(
         return SteelWarehouseProResult(
             codeName = inputs.code.displayName,
             tributaryAreaM2 = inputs.span * inputs.length,
-            serviceLoadKnM2 = inputs.deadLoad + inputs.liveLoad,
+            serviceLoadKnM2 = inputs.deadLoad + inputs.claddingWeight + inputs.liveLoad,
             frameReactionKn = basicRes.mainFrame.maxAxial,
             baseShearKn = basicRes.mainFrame.maxShear,
             maxMomentKnM = basicRes.mainFrame.maxMoment,
