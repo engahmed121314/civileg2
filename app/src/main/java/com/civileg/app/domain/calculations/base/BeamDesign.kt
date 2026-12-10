@@ -79,6 +79,6 @@ object BeamSteelBasis {
      * hook comes from: two tails per stirrup, each max(6db, 75 mm), SBC 304 Table 25.3.2 - the table the stirrup cut
      * in Detailing.stirrupCut reads its extension from.
      */
-    val NOTE: String = "designed bars x span plus stirrups at one spacing, two hook tails per stirrup each " +
-        "max(6db, 75 mm) (SBC 304 Table 25.3.2); full-span top steel"
+    val NOTE: String = "Steel weight is the designed bars x span plus the stirrups at one spacing, two hook " +
+        "tails per stirrup each max(6db, 75 mm) (SBC 304 Table 25.3.2); top steel runs the full span"
 }
