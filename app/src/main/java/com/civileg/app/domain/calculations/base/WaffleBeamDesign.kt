@@ -147,8 +147,12 @@ object WaffleBeamDesign {
             val tMin = aSpan / 35.0
             thicknessOk = tTotal >= tMin
             checks.add(SafetyCheckItem("Thickness a/35 (deflection control)", tTotal, tMin, "mm", passed = thicknessOk, direction = CheckDirection.MINIMUM))
-            notes.add("Thickness (deflection control): t = ${"%.0f".format(tTotal)} mm ${if (thicknessOk) ">=" else "<"} a/35 = ${"%.0f".format(tMin)} mm (ECP 203-2025 Eq 6-6a, simply supported; the design reference)")
-            if (!thicknessOk) warnings.add("Thickness ${"%.0f".format(tTotal)} mm < a/35 = ${"%.0f".format(tMin)} mm (ECP 203-2025 Eq 6-6a)")
+            // The rule the simply-supported waffle condition selects, printed from the support-condition family.
+            val thicknessNote = SupportConditionNote.minimumThickness(
+                DesignCode.ECP, SlabSupportCondition.SIMPLY_SUPPORTED, tTotal, tMin,
+                "Thickness a/35", "ECP 203-2025 Eq 6-6a", "WaffleBeamDesign")
+            notes.add(thicknessNote.text)
+            if (!thicknessOk) warnings.add(thicknessNote.text)
         }
 
         // ── Rib geometry, ECP 203-2025 6-2-3 printed / ──

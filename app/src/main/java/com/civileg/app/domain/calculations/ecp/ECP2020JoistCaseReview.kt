@@ -62,7 +62,7 @@ object ECP2020JoistCaseReview {
             if (!load.uniformlyDistributed) add("Non-uniform loading requires a separate analysis and serviceability strategy")
             if (d.seismicDetailingRequired) add("Seismic detailing is not implemented in this strategy")
             if (left.restraint != JoistDetailCase.Restraint.SIMPLE || right.restraint != JoistDetailCase.Restraint.SIMPLE)
-                add("Only a simply supported positive-moment section review is implemented")
+                add(com.civileg.app.domain.calculations.base.SupportConditionNote.Analysis.SIMPLY_SUPPORTED_STRIP.sentence + ", so only a positive-moment section review is implemented")
             if (left.ultimateNegativeMomentKnM != 0.0 || right.ultimateNegativeMomentKnM != 0.0)
                 add("Negative-moment section and top-bar design are not implemented")
             if (d.linkDiameterMm != 0.0) add("Designed web reinforcement and its anchorage are not implemented")

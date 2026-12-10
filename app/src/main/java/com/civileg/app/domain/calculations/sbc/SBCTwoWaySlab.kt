@@ -87,7 +87,8 @@ internal object SBCTwoWaySlab {
             shortPos = SBCSlabCommon.designStrip("Short strip (positive)", "الشريط القصير (موجب)", mx, fc, fy, h, cover, maxS)
             longPos = SBCSlabCommon.designStrip("Long strip (minimum steel)", "الشريط الطويل (حد أدنى)", 0.0, fc, fy, h, cover + shortPos.bar, maxS)
             strips.add(shortPos); strips.add(longPos)
-            notes.add("Simply supported panel, 8.2.1: short strip Mx = wu lx^2/8 = ${f(mx, 2)} kN.m/m carries the full load; long direction As,min = ${f(SbcSolidSlab.asMin(fy, h), 0)} mm2/m (Table 8.6.1.1), as on the solid slab page")
+            notes.add("Simply supported panel, 8.2.1: " + com.civileg.app.domain.calculations.base.SupportConditionNote.Analysis.SIMPLY_SUPPORTED_TWO_WAY_STRIP.sentence +
+                "; Mx = wu lx^2/8 = ${f(mx, 2)} kN.m/m, long direction As,min = ${f(SbcSolidSlab.asMin(fy, h), 0)} mm2/m (Table 8.6.1.1), as on the solid slab page")
         } else {
             val mo1 = wu * ly * lx * lx / 8.0
             val mo2 = wu * lx * ly * ly / 8.0
