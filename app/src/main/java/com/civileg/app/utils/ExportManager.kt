@@ -43,6 +43,25 @@ class ExportManager(private val context: Context) {
 
     companion object {
         private const val TAG = "ExportManager"
+
+        /**
+         * The font the app is set in, read once: IBM Plex, the same face the screens use, so the report and the
+         * screen cannot disagree about how a figure looks. Null when the resource cannot be read, and the report
+         * falls back to the PDF's own Helvetica.
+         */
+        @Volatile private var cachedReportFonts: ProfessionalEnglishPdfReporter.ReportFonts? = null
+    }
+
+    private fun reportFonts(): ProfessionalEnglishPdfReporter.ReportFonts? {
+        cachedReportFonts?.let { return it }
+        return try {
+            val regular = context.resources.openRawResource(R.font.ibm_plex_sans_arabic_regular).use { it.readBytes() }
+            val bold = context.resources.openRawResource(R.font.ibm_plex_sans_arabic_bold).use { it.readBytes() }
+            ProfessionalEnglishPdfReporter.ReportFonts(regular, bold).also { cachedReportFonts = it }
+        } catch (e: Exception) {
+            Log.e(TAG, "IBM Plex could not be read for the report: ${e.message}")
+            null
+        }
     }
 
     // ───────────────────────────────────────────────────────────────────────────
@@ -202,6 +221,7 @@ class ExportManager(private val context: Context) {
                 assessmentPending = assessmentPending,
                 defaultCalculationSteps = defaultCalculationSteps,
                 calculationNotes = calculationNotes,
+                fonts = reportFonts(),
                 bbsRows = bbsEntries.map { entry ->
                     ProfessionalEnglishPdfReporter.BbsRow(
                         memberMark = entry.memberMark,
