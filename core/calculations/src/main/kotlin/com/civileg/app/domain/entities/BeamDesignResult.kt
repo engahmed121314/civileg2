@@ -206,9 +206,16 @@ enum class StepStatus : Parcelable {
     CALCULATION,    // Normal calculation step
     CHECK_PASS,     // Safety check passed
     CHECK_FAIL,     // Safety check failed
-    WARNING,        // Warning
+    WARNING,        // Warning about a number that was computed
     INFO,           // Informational note
-    SECTION_HEADER  // Section divider
+    SECTION_HEADER, // Section divider
+
+    /**
+     * A required check the engine could not make. The step prints the sentence saying which check and why, and it is
+     * listed like any other step: a row the report prints must not be missing from the screen. WARNING used to stand
+     * in for this, which made "computed, with a caveat" and "not computed" the same state.
+     */
+    NOT_RUN
 }
 
 /**
