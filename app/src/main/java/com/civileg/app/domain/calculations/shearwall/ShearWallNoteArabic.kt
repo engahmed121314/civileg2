@@ -37,9 +37,9 @@ object ShearWallNoteArabic {
             val bars = "${it.groupValues[2]}Φ${it.groupValues[3]}$spaced"
             "$which: $bars (As = ${it.groupValues[6]} مم²، المطلوب = ${it.groupValues[8]} مم²)"
         },
-        rule("""^Flexure \(SBC 304-CR-18 22\.2/22\.4, 21\.2\.2\): c = (\S+) mm, a = beta1 c = (\S+) mm, phi = (\S+), phi Mn = (\S+) kN\.m \(Mu = (\S+)\), phi Pn,max = 0\.65 x 0\.80 Po = (\S+) kN\.( Entered strength used as f'c\.)?$""") {
+        rule("""^Flexure \(SBC 304(?:-CR-18)? 22\.2/22\.4, 21\.2\.2\): c = (\S+) mm, a = beta1 c = (\S+) mm, phi = (\S+), phi Mn = (\S+) kN\.m \(Mu = (\S+)\), phi Pn,max = 0\.65 x 0\.80 Po = (\S+) kN\.( Entered strength used as f'c\.)?$""") {
             val strength = if (it.groupValues[7].isNotEmpty()) " والمقاومة المُدخلة مستخدمة كـ f'c." else ""
-            "الانحناء (SBC 304-CR-18 22.2/22.4، 21.2.2): c = ${it.groupValues[1]} مم، a = beta1 c = ${it.groupValues[2]} مم، " +
+            "الانحناء (SBC 304 بند 22.2/22.4، 21.2.2): c = ${it.groupValues[1]} مم، a = beta1 c = ${it.groupValues[2]} مم، " +
                 "phi = ${it.groupValues[3]}، phi Mn = ${it.groupValues[4]} ك.ن.م (Mu = ${it.groupValues[5]})، " +
                 "phi Pn,max = 0.65 × 0.80 Po = ${it.groupValues[6]} ك.ن.$strength"
         },
@@ -149,8 +149,11 @@ object ShearWallNoteArabic {
         rule("""^Neutral axis c = (\S+) mm, a = β1×c = (\S+) mm$""") {
             "محور التعادل c = ${it.groupValues[1]} مم، a = β1 × c = ${it.groupValues[2]} مم"
         },
-        rule("""^ACI 318-14 evaluated from SBC 304-CR-18 text(: .*)?$""") {
-            "ACI 318-14 مُقيَّم من نص SBC 304-CR-18"
+        rule("""^ACI 318(?:-14)? evaluated from SBC 304(?:-CR-18)? text: the strength entered is used as f'c \(no cube conversion in the text\)$""") {
+            "ACI 318 مُقيَّم من نص SBC 304: المقاومة المُدخلة مستخدمة كـ f'c (بدون تحويل من المكعب في النص)"
+        },
+        rule("""^ACI 318(?:-14)? evaluated from SBC 304(?:-CR-18)? text$""") {
+            "ACI 318 مُقيَّم من نص SBC 304"
         },
         rule("""^Special boundary element required by 18\.10\.6\.3 via SBC 304: extreme fibre stress (\S+) MPa > 0\.2 f'c = (\S+) MPa$""") {
             "عنصر حدي خاص مطلوب بالبند 18.10.6.3 من خلال SBC 304: إجهاد الليف الأقصى ${it.groupValues[1]} ميجاباسكال > 0.2 f'c = ${it.groupValues[2]} ميجاباسكال"
@@ -192,7 +195,7 @@ object ShearWallNoteArabic {
             val which = if (it.groupValues[1] == "Vertical") "رأسي" else "أفقي"
             "النسبة ρ ($which) = ${it.groupValues[2]} < الحد الأدنى ${it.groupValues[3]}"
         },
-        rule("""^Wall shear, (SBC 304-CR-18 11\.5\.4|SBC 304-CR-18 18\.10\.4|ACI 318-14 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\(0\.75\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\.( .*)?$""") {
+        rule("""^Wall shear, (SBC 304(?:-CR-18)? 11\.5\.4|SBC 304(?:-CR-18)? 18\.10\.4|ACI 318(?:-14)? via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\(0\.75\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\.( .*)?$""") {
             val groupCap = if (it.groupValues[7].isNotEmpty()) {
                 " ويُؤخذ الحائط كأحد مقاطع رأسية تشترك في قوة أفقية واحدة، فيحكم حد المجموعة 0.66 Acv (18.10.4.4)؛ " +
                     "ولا يُطبق حد المقطع الواحد 0.83 Acw من البند نفسه."
@@ -241,10 +244,10 @@ object ShearWallNoteArabic {
         rule("""^Thickness \(hu/bw <= 10\)$""") { "السمك (hu/bw ≤ 10)" },
         rule("""^Flexure \(Mu/φMn\)$""") { "الانحناء (Mu/φMn)" },
         rule("""^Axial \(Pu/φPn\)$""") { "المحوري (Pu/φPn)" },
-        rule("""^Flexure Mu <= phi Mn \((ACI 318-14 via SBC 304|SBC) 22\.4\)$""") {
+        rule("""^Flexure Mu <= phi Mn \((ACI 318(?:-14)? via SBC 304|SBC) 22\.4\)$""") {
             "الانحناء: Mu ≤ phi Mn (${it.groupValues[1]} بند 22.4)"
         },
-        rule("""^Axial Pu <= phi Pn,max \((ACI 318-14 via SBC 304|SBC) 22\.4\.2\.1\)$""") {
+        rule("""^Axial Pu <= phi Pn,max \((ACI 318(?:-14)? via SBC 304|SBC) 22\.4\.2\.1\)$""") {
             "المحوري: Pu ≤ phi Pn,max (${it.groupValues[1]} بند 22.4.2.1)"
         }
     )
