@@ -716,20 +716,6 @@ class ECPCombinedFooting {
     }
 
     /**
-     * Calculate punching shear capacity of concrete per ECP 203.
-     * qp = 0.316 * sqrt(fcu / gamma_c): ECP 203-2025 Eq 4-46-c upper bound only (PDF), WITHOUT ls,
-     * Eq 4-46-a and the 1.70 cap. Not used by the design path; use ECP2025ConcreteShear.punchingQcup.
-     *
-     * @param fcu Concrete strength (MPa)
-     * @return Punching shear stress capacity (MPa)
-     */
-    fun calculatePunchingShearCapacity(fcu: Double): Double {
-        // ── InputGuard (ADR-010) — ECP 203 ──
-        InputGuard.positive("fcu", fcu)
-        return 0.316 * sqrt(fcu / GAMMA_C)
-    }
-
-    /**
      * Calculate development (anchorage) length per ECP 203.
      * La = 0.5 * fy * dia / fbd
      * fbd = 0.6 * sqrt(fcu) for deformed bars

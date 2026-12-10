@@ -138,6 +138,32 @@ class ECPFootingTest {
         assertTrue("Punching capacity > 0", capacity > 0)
     }
 
+    @Test
+    fun `getPunchingShearCapacity carries lambda_s at two metres effective depth`() {
+        // ECP 203-2025 Eq 4-46-c: qcup = 0.316 lambda_s sqrt(fcu/gc), lambda_s = (1000/d)^0.25 capped at 1.
+        // fcu = 30, gc = 1.5, d = 2000 -> lambda_s = 0.840896, qcup = 1.18838 N/mm2, bo = 9600.
+        val fcu = 30.0
+        val d = 2000.0
+        val bo = 9600.0
+        val lambdaS = Math.pow(1000.0 / d, 0.25)
+        val expected = 0.316 * lambdaS * Math.sqrt(fcu / 1.5) * bo * d / 1000.0
+        val actual = footing.getPunchingShearCapacity(fcu, bo, d)
+        assertEquals("Eq 4-46-c with lambda_s at d=$d must give $expected kN, got $actual", expected, actual, 1e-6)
+        val withoutLambdaS = 0.316 * Math.sqrt(fcu / 1.5) * bo * d / 1000.0
+        assertTrue("lambda_s must bring $withoutLambdaS kN down to $expected kN, got $actual", actual < withoutLambdaS)
+    }
+
+    @Test
+    fun `getPunchingShearCapacity applies the 1_70 cap at high fcu`() {
+        // fcu = 60 -> 0.316 sqrt(40) = 1.99857 > 1.70, so the cap governs at 1.70 N/mm2.
+        val fcu = 60.0
+        val d = 500.0
+        val bo = 3600.0
+        val expected = 1.70 * bo * d / 1000.0
+        val actual = footing.getPunchingShearCapacity(fcu, bo, d)
+        assertEquals("the 1.70 N/mm2 cap must give $expected kN, got $actual", expected, actual, 1e-6)
+    }
+
     // ═══════════════════════════════════════════════════════════════
     // 3. Footing reinforcement
     // ═══════════════════════════════════════════════════════════════

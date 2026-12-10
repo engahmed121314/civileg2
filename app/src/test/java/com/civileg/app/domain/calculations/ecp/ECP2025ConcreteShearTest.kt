@@ -48,6 +48,17 @@ class ECP2025ConcreteShearTest {
         assertEquals(1.70, ECP2025ConcreteShear.punchingQcup(60.0, 500.0, 3600.0, 400.0, 400.0), 1e-9)
     }
 
+    @Test fun ceilingIsTheCExpressionWithLambdaSAndCap() {
+        // Where (c) governs, the ceiling-only value must equal the full helper: d=500 col 400x400.
+        assertEquals("Eq 4-46-c alone must equal punchingQcup where (c) governs",
+            ECP2025ConcreteShear.punchingQcup(30.0, 500.0, 3600.0, 400.0, 400.0),
+            ECP2025ConcreteShear.punchingQcupCeiling(30.0, 500.0), 1e-12)
+        // d=2000 keeps the same equality and carries lambda_s: 1.41322*0.840896=1.18838.
+        assertEquals("Eq 4-46-c alone at d=2000 must be 1.18838 N/mm2",
+            1.18838, ECP2025ConcreteShear.punchingQcupCeiling(30.0, 2000.0), 1e-4)
+        assertEquals("no depth, no capacity", 0.0, ECP2025ConcreteShear.punchingQcupCeiling(30.0, 0.0), 0.0)
+    }
+
     @Test fun sideOrderDoesNotMatter() {
         assertEquals(
             ECP2025ConcreteShear.punchingQcup(30.0, 300.0, 4000.0, 300.0, 600.0),

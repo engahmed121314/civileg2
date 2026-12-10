@@ -26,6 +26,15 @@ object ECP2025ConcreteShear {
 
     fun lambdaS(d: Double): Double = min(1.0, (1000.0 / d).pow(0.25))
 
+    /**
+     * Eq 4-46-c alone, with lambda_s and the 1.70 N/mm2 cap: the capacity per unit area for a caller that holds
+     * only b0 and d, and not the loaded-area sides that Eq 4-46-a and Eq 4-46-b need.
+     */
+    fun punchingQcupCeiling(fcu: Double, d: Double, gammaC: Double = GAMMA_C): Double {
+        if (!(d > 0 && fcu > 0)) return 0.0
+        return min(1.70, 0.316 * lambdaS(d) * sqrt(fcu / gammaC))
+    }
+
     /** Punching concrete stress capacity qcup (N/mm2); d and b0 in mm, a >= b are the loaded-area sides. */
     fun punchingQcup(
         fcu: Double, d: Double, b0: Double, sideA: Double, sideB: Double,
@@ -39,7 +48,7 @@ object ECP2025ConcreteShear {
         val ls = lambdaS(d)
         val qa = 0.8 * ls * (position.ecpAlpha * d / b0 + 0.2) * root
         val qb = 0.316 * ls * (0.5 + a / b) * root
-        val qc = 0.316 * ls * root
-        return minOf(qa, qb, qc, 1.70)
+        val qc = punchingQcupCeiling(fcu, d, gammaC)
+        return minOf(qa, qb, qc)
     }
 }

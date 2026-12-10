@@ -748,8 +748,10 @@ class ECPFooting : FootingDesign {
         InputGuard.positive("perimeter", perimeter)
         InputGuard.positive("effectiveDepth", effectiveDepth)
 
-        // qp = 0.316 * sqrt(fcu/γc) * bo * d (kN)
-        val qp = 0.316 * sqrt(fcu / GAMMA_C)
+        // ECP 203-2025 Eq 4-46-c with lambda_s and the 1.70 N/mm2 cap, times bo d (kN). This signature carries
+        // only bo and d, so Eq 4-46-a and Eq 4-46-b cannot be evaluated here: the design path calls
+        // checkPunchingShear, which uses punchingQcup and applies all three expressions and the cap.
+        val qp = ECP2025ConcreteShear.punchingQcupCeiling(fcu, effectiveDepth, GAMMA_C)
         return qp * perimeter * effectiveDepth / 1000.0
     }
 
