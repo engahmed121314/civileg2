@@ -2756,7 +2756,7 @@
     <string name="check_code_scope">Code scope</string>
     <string name="chk_tank_cantilever_scope">Cantilever Wall Scope (h &lt;= 3.0 m)</string>
     <string name="chk_tank_crack_grade">Crack-Control Table Grade (fy 240/350/420)</string>
-    <string name="chk_tank_floor_model">Floor Model (floor on wall supports)</string>
+    <string name="chk_tank_floor_model">Base Model (floor on wall supports)</string>
     <string name="chk_tank_floor_support">Floor Support Confirmation</string>
     <string name="chk_tank_circular">Circular Tank Method</string>
     <string name="chk_tank_uplift_info">Uplift Safety Factor (informational)</string>

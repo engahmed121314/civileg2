@@ -322,22 +322,25 @@ class EngineeringDetailExpansionTest {
     }
 
     @Test
-    fun `ECP tank base one-way shear is a real check with the exact hand capacity`() {
-        // C-61: the "NOT ASSESSED (surrogate)" punching note was replaced by a real
-        // one-way shear check at d from the wall face: qsu = 0.16*sqrt(fcu/gamma_c)
-        // (ECP 203-2025 Eq 4-29, printed 4-19), Vc = qsu x 1000 x d / 1000 kN/m.
-        val r = com.civileg.app.domain.calculations.ecp.ECPTank().calculateTank(
-            length = 4000.0, width = 4000.0, height = 3500.0, waterDepth = 3200.0, fcu = 30.0, fy = 400.0,
-            type = com.civileg.app.domain.calculations.base.TankType.CIRCULAR_GROUND
-        )
-        // Circular base only: the rectangular base is the floor-on-wall-supports strip model (no one-way shear row, the
-        // punching/one-way models for floors have no sourced load path), so the d-from-face check lives in the circular base.
+    fun `ECP circular base is the same floor model as the rectangular base`() {
+        // One base model for both plan shapes: the floor slab carried on the wall lines (rectangular) or on the wall
+        // ring (circular). The circular cantilever from the wall face (p*l^2/2 with l = the radius) had no printed
+        // source and is deleted, and the one-way shear row that checked it went with it: the floor model has no
+        // sourced base shear path on either shape, which is why the rectangular base never had that row.
+        fun tank(t: com.civileg.app.domain.calculations.base.TankType) =
+            com.civileg.app.domain.calculations.ecp.ECPTank().calculateTank(
+                length = 5000.0, width = 5000.0, height = 3000.0, waterDepth = 2700.0, fcu = 30.0, fy = 400.0, type = t
+            )
+        val circ = tank(com.civileg.app.domain.calculations.base.TankType.CIRCULAR_GROUND)
+        val rect = tank(com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_GROUND)
+        // Same plan and water depth: the wall base moment governs on both shapes, and it is the moment the sheet prints.
+        assertEquals(32.18, circ.maxMomentBase, 0.01)
+        assertEquals(rect.maxMomentBase, circ.maxMomentBase, 1e-9)
+        assertTrue("no base one-way shear row on the floor model",
+            circ.safetyChecks.none { it.name.contains("Base One-Way Shear") })
+        assertTrue(circ.safetyChecks.any { it.name == "Base Model (floor on wall supports)" && it.notAssessed })
         assertTrue("no NOT ASSESSED surrogate remains",
-            r.baseReinforcement.codeNotes.none { it.contains("NOT ASSESSED") })
-        val check = r.safetyChecks.first { it.name.contains("Base One-Way Shear") }
-        val d = r.baseThickness - 43.0  // engine: 35 cover (Table 2-21, concrete in contact with water) + 8 (assumed bar)
-        val expectedVc = 0.16 * Math.sqrt(30.0 / 1.5) * 1000.0 * d / 1000.0
-        assertEquals(expectedVc, check.limit, 0.01)
+            circ.baseReinforcement.codeNotes.none { it.contains("NOT ASSESSED") })
     }
 
     @Test

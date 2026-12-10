@@ -1,7 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.Warn
-import com.civileg.app.domain.calculations.warnEn
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.TankDesign
@@ -154,7 +153,14 @@ class ECPTank : TankDesign {
         } else {
             safetyChecks.add(TankSafetyCheck(
                 "Circular Tank Method", 0.0, 1.0, "-", false,
-                "NOT ASSESSED: circular wall/base model (hoop M = γh³/15, H/12 thickness) has no printed source; factor 1.40 (Eq 3-3) and min steel (printed 6-61) are applied",
+                "NOT ASSESSED: circular wall model (hoop M = γh³/15, H/12 thickness) has no printed source; factor 1.40 (Eq 3-3) and the minimum steel are applied",
+                notAssessed = true
+            ))
+            // The base is the same floor slab on its wall ring as the rectangular base, so the row says what that
+            // model does and does not cover: a base that is suspended or carried on piles is not in it.
+            safetyChecks.add(TankSafetyCheck(
+                "Base Model (floor on wall supports)", 1.0, 1.0, "-", false,
+                "The base is designed as a floor slab carried on the wall ring, the model the tank design notes print; a suspended or piled circular base is not covered, and a base bearing on soil has no sourced model in the references held, so the app does not judge the base",
                 notAssessed = true
             ))
         }
@@ -165,10 +171,9 @@ class ECPTank : TankDesign {
         }
 
         // 5. تصميم القاعدة
-        val baseDesignResult = designBase(
-            L, B, H, hW, fcu, fy, baseThickness, wallThickness,
-            isCircular, isUnderground, warnList, codeNotes, safetyChecks
-        )
+        // One base model for both plan shapes: the floor slab carried on the wall lines (rectangular) or on the
+        // wall ring (circular). The circular cantilever from the wall face had no printed source and is deleted.
+        val baseDesignResult = designRectBase(L, B, hW, fcu, fy, baseThickness, wallThickness, warnList, codeNotes)
 
         // 6. حساب الكميات
         val wallThicknessM = wallThickness / 1000.0
@@ -224,12 +229,13 @@ class ECPTank : TankDesign {
             isSafe = isSafe,
             pressure = maxPressure,
             maxMomentWall = if (isCircular) GAMMA_W * hW * hW * hW / 15.0 else GAMMA_W * hW * hW * hW / 6.0,
-            maxMomentBase = if (!isCircular) {
+            // The base moment the sheet prints is the moment the base is designed for, on both plan shapes.
+            maxMomentBase = run {
                 val ls = min(L, B); val rr = max(L, B) / ls
                 val al = if (rr >= 2.0) 1.0 else rr.pow(4) / (1.0 + rr.pow(4))
                 val sup = GAMMA_W * hW * hW * hW / 6.0
                 max(sup, al * (baseThickness / 1000.0 * CONCRETE_DENSITY + GAMMA_W * hW) * ls * ls / 8.0 - sup)
-            } else { val baseSelfWeight = baseThickness / 1000.0 * CONCRETE_DENSITY; val waterPressureOnBase = GAMMA_W * hW; val totalPressure = waterPressureOnBase + baseSelfWeight; val projection = if (isCircular) min(L, B) / 2.0 else min(L, B) / 2.0 - wallThickness / 2000.0; totalPressure * projection * projection / 2.0 },
+            },
             maxShearWall = GAMMA_W * hW * hW / 2.0,
             factorOfSafetyUplift = upliftFS,
             structuralSystem = when(type) {
@@ -429,101 +435,6 @@ class ECPTank : TankDesign {
         )
     }
 
-    /**
-     * تصميم قاعدة الخزان
-     * للقواعد المستطيلة: تصميم كبلاطة باتجاه واحد (ناتئ من الوجه الداخلي للجدار)
-     * للقواعد الدائرية: تصميم كبلاطة دائرية
-     */
-    private fun designBase(
-        L: Double, B: Double, H: Double, hW: Double,
-        fcu: Double, fy: Double, baseThickness: Double, wallThickness: Double,
-        isCircular: Boolean, isUnderground: Boolean,
-        warnList: MutableList<Warn>, codeNotes: MutableList<String>,
-        safetyChecks: MutableList<TankSafetyCheck>
-    ): ReinforcementResult {
-        val b = 1000.0
-        if (!isCircular) return designRectBase(L, B, hW, fcu, fy, baseThickness, wallThickness, warnList, codeNotes)
-        val d = baseThickness - tankCover(fcu) - 8.0
-
-        // حمولة القاعدة: وزن الماء + الوزن الذاتي، كناتئ من وجه الجدار (نموذج محافظ؛ قاعدة الخزان الأرضي على التربة
-        // لا تتعرض فعليًا لعزم بهذا الحجم). ملاحظة: حمولة التربة والمياه الجوفية للخزانات تحت الأرض غير مضافة (isUnderground
-        // لا يغيّر حمولة القاعدة في هذا النموذج).
-        val baseSelfWeight = baseThickness / 1000.0 * CONCRETE_DENSITY
-        val waterPressureOnBase = GAMMA_W * hW
-        val totalPressure = waterPressureOnBase + baseSelfWeight
-
-        // العزم التصميمي: ناتئ من الوجه الداخلي للجدار
-        //projection length (from wall face to center of base)
-        val projection = if (isCircular) {
-            min(L, B) / 2.0
-        } else {
-            min(L, B) / 2.0 - wallThickness / 2000.0
-        }
-        val maxMomentBase = totalPressure * projection * projection / 2.0
-
-        // تصميم الانحناء بطريقة K حسب ECP 203 البند 4-2-2-1
-        val fs = fy / GAMMA_S
-        val Mu_Nmm = maxMomentBase * GAMMA_Q_WATER * 1e6 // ECP 203-2025 Eq 3-3 note (printed 3-3): 1.40 for tanks
-
-        // K-method حسب ECP 203 البند 4-2-2-1
-        val K = Mu_Nmm / (fcu * b * d * d)
-        val leverArm = if (0.25 - K / 0.893 > 0) {
-            d * (0.5 + sqrt(0.25 - K / 0.893))
-        } else {
-            d * 0.7
-        }
-
-        var asRequired = Mu_Nmm / (fs * leverArm)
-        // Clause 4-3-2-7 item 1: the tension face of the cantilever base (the top face) takes rho_min of b.t per face,
-        // never less than the tank notes' 5 bars of 12 mm per metre.
-        val rhoTop = rhoMinSection3(baseThickness)
-        val asMin = max(rhoTop * b * baseThickness, 5.0 * PI * 12.0 * 12.0 / 4.0)
-        if (asRequired < asMin) {
-            asRequired = asMin
-            codeNotes.add("تم تطبيق التسليح الأدنى للسطح العلوي للقاعدة ρmin = ${"%.3f".format(rhoTop * 100)}% (ECP 203-2025 البند 4-3-2-7)")
-        }
-        val asBottomMin = max(BASE_BOTTOM_RHO_MIN * b * baseThickness, 5.0 * PI * 12.0 * 12.0 / 4.0)
-        codeNotes.add("Circular base bottom face: minimum ${"%.0f".format(asBottomMin)} mm²/m each way (0.15% of b·t, ECP 203-2025 clause 4-3-2-7 item 2). The circular base is modelled with one layer, so this bottom layer is a stated value and is not in the bar schedule.")
-        codeNotes.add("السطح السفلي للقاعدة الدائرية: التسليح الأدنى ${"%.0f".format(asBottomMin)} مم²/م في كل اتجاه (0.15% من b·t، ECP 203-2025 البند 4-3-2-7 فقرة 2). القاعدة الدائرية مصممة بطبقة واحدة، لذلك هذه الطبقة السفلية قيمة مذكورة وليست في جدول التسليح")
-
-        // اختيار التسليح
-        val (barDiameter, spacing) = selectBarsSafeECP(asRequired)
-        val barArea = PI * barDiameter * barDiameter / 4
-        val barsPerMeter = ceil(1000.0 / spacing).toInt()
-        val asProvided = (1000.0 / spacing) * barArea
-
-        // فحص القص في اتجاه واحد للقاعدة عند مسافة d من وجه الحائط —
-        // نفس معادلة قص البلاطات بالكود (Eq 4-29, printed 4-19): qsu = 0.16*sqrt(fcu/gamma_c)
-        val shearArm = (projection - d / 1000.0).coerceAtLeast(0.0)
-        val baseVu = totalPressure * shearArm  // kN/m
-        val qsu = 0.16 * sqrt(fcu / GAMMA_C)   // MPa
-        val baseVc = qsu * 1000.0 * d / 1000.0 // kN/m (b = 1000 mm)
-        val baseShearSafe = baseVu <= baseVc
-        safetyChecks.add(TankSafetyCheck(
-            "Base One-Way Shear", baseVu, baseVc, "kN/m",
-            baseShearSafe, "ECP 203-2025 Eq 4-29 (printed 4-19): qsu = 0.16*sqrt(fcu/gamma_c) at d from wall face"
-        ))
-        if (!baseShearSafe) warnEn(warnList, "ECP 203: Base one-way shear FAILED — increase base thickness")
-
-        codeNotes.add("Base: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm (each way)")
-
-        return ReinforcementResult(
-            astRequired = asRequired,
-            astProvided = asProvided,
-            barDiameter = barDiameter,
-            numberOfBars = barsPerMeter,
-            tiesDiameter = barDiameter, // same both ways
-            tiesSpacing = spacing,
-            isSafe = asProvided >= asRequired - 1e-6 && baseShearSafe,
-            utilizationRatio = asRequired / asProvided,
-            spacing = spacing,
-            warnings = warnList.map { it.display },
-            codeNotes = codeNotes,
-            description = "${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm (each way)"
-        )
-    }
-
-
     /** ECP 203-2025 Table 4-13: min cover, Section 3 walls/slabs: 30 mm (fcu <= 25), 25 mm (fcu > 25). */
     internal fun coverSection3(fcu: Double): Double = if (fcu <= 25.0) 30.0 else 25.0
 
@@ -599,11 +510,11 @@ class ECPTank : TankDesign {
 
 
     /**
-     * Rectangular ELEVATED tank floor (the tank design notes, printed and Example 1): wf = tf*gamma_c + gamma_w*h,
-     * strip load alpha*wf over the short span Ls (alpha = r^4/(1+r^4), r = L/Ls, one-way alpha = 1 for r >= 2; both ends taken as simple, m = 1).
+     * The tank base, both plan shapes (the tank design notes, printed and Example 1): wf = tf*gamma_c + gamma_w*h,
+     * strip load alpha*wf over the short span Ls (alpha = r^4/(1+r^4), r = L/Ls, one-way alpha = 1 for r >= 2; both ends taken as simple, m = 1). A circular base passes L = B = the diameter, so Ls is the diameter and r = 1.
      * Support moment = wall base moment (gamma_w h^3/6); span moment = alpha*wf*Ls^2/8 - support moment. Mu = 1.4 M (ECP 203-2025 Eq 3-3),
      * governing of the two moments designed (one bar set used both ways), betaCr route, cover Table 4-13, rho_min.
-     * Floors on soil have no sourced model: the "Base Model Applicability" check fails and the steel below is indicative only.
+     * A base bearing on soil has no sourced model in the references held: the "Base Model (floor on wall supports)" row is not assessed, so the app does not judge the base on either shape.
      */
     private fun designRectBase(
         L: Double, B: Double, hW: Double, fcu: Double, fy: Double, baseThickness: Double, wallThickness: Double,
