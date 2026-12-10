@@ -210,6 +210,12 @@ class BeamViewModel @Inject constructor(
             supportSpacingMm = supportSpacing,
             midSpacingMm = res.stirrups.spacing,
             supportZoneMm = res.stirrups.condensationZoneLength,
+            // The lengths the elevation draws, so the schedule rows on the same sheet count the same stirrups.
+            zoneLengths = res.stirrups.zones.map {
+                com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.ZoneLength(
+                    it.endLocation - it.startLocation, it.spacing
+                )
+            },
             fyMpa = lastFy,
             fcuMpa = lastFcu,
             part = part,

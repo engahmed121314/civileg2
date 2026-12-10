@@ -94,6 +94,8 @@ object ElementDxfDrawings {
         midSpacingMm: Double,
         reviewNotes: List<String> = emptyList(),
         supportZoneMm: Double = 0.0,
+        /** The stirrup lengths along the span from the design: the schedule rows count what the elevation draws. */
+        zoneLengths: List<BeamSteelTakeoff.ZoneLength> = emptyList(),
         fyMpa: Double = 0.0,
         fcuMpa: Double = 0.0,
         part: BeamSheetPart = BeamSheetPart.ALL,
@@ -307,6 +309,7 @@ object ElementDxfDrawings {
             topDiaMm = topDiaMm, topCount = topCount,
             stirrupDiaMm = stirrupDiaMm, stirrupLegs = stirrupLegs,
             supportSpacingMm = supportSpacingMm, midSpacingMm = midSpacingMm, supportZoneMm = supportZoneMm,
+            zoneLengths = zoneLengths,
             code = code, fyMpa = fyMpa, fcuMpa = fcuMpa
         )
         // The stirrup count is the takeoff's, not a second copy of the rule (BeamSteelTakeoff owns it).

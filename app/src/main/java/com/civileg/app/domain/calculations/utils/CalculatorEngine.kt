@@ -2414,6 +2414,10 @@ class CalculatorEngine @Inject constructor(
             supportSpacingMm = supportSpacingMm,
             midSpacingMm = stirrupSpacing,
             supportZoneMm = supportZoneMm,
+            // The same zones the drawing reads, so the schedule's count and the drawn lengths cannot drift apart.
+            zoneLengths = spanZonesResult.zones.map {
+                BeamSteelTakeoff.ZoneLength(it.endMm - it.startMm, it.spacingMm)
+            },
             code = code.name,
             fyMpa = fy,
             fcuMpa = fcu,

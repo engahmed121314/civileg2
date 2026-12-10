@@ -65,6 +65,12 @@ object BeamSteelTakeoff {
     }
 
     /**
+     * One length of the member at one spacing, as the drawing draws it. The takeoff counts what is drawn, so when
+     * the design computes the stirrup lengths along the span it hands them here and the count follows the drawing.
+     */
+    data class ZoneLength(val lengthMm: Double, val spacingMm: Double)
+
+    /**
      * The takeoff of the beam the sheet draws. The support-zone rule and the cover are the sheet's own, so
      * the schedule, its total, the results card and the BOQ are one arithmetic: the zone is L/4 when the
      * design gives none, exactly as the sheet has always drawn it.
@@ -84,6 +90,12 @@ object BeamSteelTakeoff {
         /** null = one spacing over the whole span; 0 is not a spacing and is refused. */
         midSpacingMm: Double? = null,
         supportZoneMm: Double = 0.0,
+        /**
+         * The stirrup lengths along the member when the design computed them, in order along the span. Empty means the
+         * member is scheduled with the one spacing and the support-zone rule above, which is what a caller that does
+         * not know the design still gets.
+         */
+        zoneLengths: List<ZoneLength> = emptyList(),
         code: String = "",
         fyMpa: Double = 0.0,
         fcuMpa: Double = 0.0,
@@ -112,6 +124,8 @@ object BeamSteelTakeoff {
         if (!supportSpacingMm.isFinite() || supportSpacingMm <= 0.0) throw TakeoffInputException(Reason.STIRRUP_SPACING)
         val midResolved = midSpacingMm ?: supportSpacingMm
         if (!midResolved.isFinite() || midResolved <= 0.0) throw TakeoffInputException(Reason.STIRRUP_SPACING)
+        if (zoneLengths.any { !it.lengthMm.isFinite() || it.lengthMm <= 0.0 }) throw TakeoffInputException(Reason.GEOMETRY)
+        if (zoneLengths.any { !it.spacingMm.isFinite() || it.spacingMm <= 0.0 }) throw TakeoffInputException(Reason.STIRRUP_SPACING)
 
         val barLen = spanMm - 2.0 * coverMm
         // ECP only: bars longer than the 12 m stock are split with 1.3 x lb laps (ECP 203-2025 4-2-5-4-1 clause ج),
@@ -126,7 +140,15 @@ object BeamSteelTakeoff {
         val zone = if (supportZoneMm > 0.0) supportZoneMm.coerceAtMost(spanMm / 2.0) else spanMm / 4.0
         val nSup = 2 * ceil(zone / sSup).toInt()
         val nMid = ceil((spanMm - 2.0 * zone) / sMid).toInt()
-        val stirrupCount = nSup + nMid
+        // The count is the drawing's own. When the stirrups change along the span, each length is divided by its own
+        // spacing and rounded up - how many stirrups that length is drawn with - and the lengths are summed; the
+        // drawing steps from the start of each length while the step is inside it, which is that same count. With no
+        // zones the support-zone rule stands as it was.
+        val stirrupCount = if (zoneLengths.isNotEmpty()) {
+            zoneLengths.sumOf { ceil(it.lengthMm / it.spacingMm).toInt() }
+        } else {
+            nSup + nMid
+        }
 
         val lines = ArrayList<Line>()
         lines += Line("1", bottomDiaMm, split1?.totalCutMm ?: barLen, bottomCount, stock = split1)
