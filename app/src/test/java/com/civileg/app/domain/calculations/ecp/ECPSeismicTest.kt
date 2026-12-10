@@ -236,19 +236,46 @@ class ECPSeismicTest {
 
     @Test
     fun `getSoilFactors_returnsAllTypes`() {
-        // ECP 201 Type (1) spectrum: subsoil classes A to D only (ECP 201-2012)
+        // ECP 201 Table 8-3, Type (1) spectrum: subsoil classes A to E (printed page 123; read 2026-12-10)
         val factors = seismic.getSoilFactors()
-        assertEquals(4, factors.size)
+        assertEquals(5, factors.size)
         assertEquals(1.00, factors[SoilType.A]!!, 1e-9)
         assertEquals(1.35, factors[SoilType.B]!!, 1e-9)
         assertEquals(1.50, factors[SoilType.C]!!, 1e-9)
         assertEquals(1.80, factors[SoilType.D]!!, 1e-9)
+        assertEquals(1.60, factors[SoilType.E]!!, 1e-9)
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun `calculateBaseShear_rejectsSoilClassE`() {
-        // Class E has no ECP 201 parameters; inventing them is worse than rejecting.
-        seismic.calculateBaseShear(10000.0, SeismicZone.ZONE_3, SoilType.E, 1.0, 5.0, 30.0)
+    @Test
+    fun `everySoilClass_thePageOffersHasAnEcp201TableRow`() {
+        // The page offers all five classes on the ECP lane, so the engine must hold a Table 8-3 row for each one:
+        // a class with no row would come back as a refusal built on a table this code does not have.
+        assertEquals(SoilType.entries.toSet(), seismic.getSoilFactors().keys)
+    }
+
+    @Test
+    fun `classE_computesFromTheTableRowInsteadOfRefusing`() {
+        // Class E (soft soil), Table 8-3 Type (1): S = 1.60, TB = 0.05, TC = 0.25, TD = 1.20.
+        // Hand calculation, 5 storeys x 3.0 m (H = 15.0 m), W = 5000 kN, Zone 3 (ag = 0.15 g), I = 1.0,
+        // R typed 5.00 with the limited-ductility detailing unconfirmed (6-8-2-1 -> R = 4.25), Ct = 0.075:
+        //   T1 = 0.075 x 15^0.75                        = 0.5716 s
+        //   Sd(T1) = 0.15 x 1.0 x 1.60 x (2.5/4.25) x (0.25/0.5716) = 0.06174 g   (TC < T1 <= TD)
+        //   lambda = 1.00 because T1 > 2 TC = 0.50 s
+        //   V = 0.06174 x 1.00 x 5000                  = 308.70 kN
+        val engine = ECPSeismic(ct = 0.075, storeys = 5, meetsLimitedDuctilityDetailing = false)
+        val result = engine.calculateBaseShear(
+            totalWeight = 5000.0,
+            seismicZone = SeismicZone.ZONE_3,
+            soilType = SoilType.E,
+            importanceFactor = 1.0,
+            responseModificationFactor = 5.0,
+            buildingHeight = 15.0
+        )
+        assertEquals(1.60, result.soilFactor, 1e-9)
+        assertEquals(4.25, result.responseModification, 1e-9)
+        assertEquals(0.5716, result.fundamentalPeriod, 1e-3)
+        assertEquals(0.06174, engine.designSpectrumSd(0.571649, SeismicZone.ZONE_3, SoilType.E, 1.0, 4.25), 1e-5)
+        assertEquals(308.70, result.baseShear, 0.5)
     }
 
     // ═══════════════════════════════════════════════════════════════

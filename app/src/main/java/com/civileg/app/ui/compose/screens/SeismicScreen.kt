@@ -84,12 +84,15 @@ private enum class SeismicCodeOption(val displayName: String, val designCode: De
 }
 
 private fun getSoilTypesForCode(code: SeismicCodeOption): List<SoilType> = when (code) {
-    // ECP 201 defines subsoil classes A to D only (Type 1 spectrum; ECP 201-2012)
-    SeismicCodeOption.ECP_201 -> listOf(SoilType.A, SoilType.B, SoilType.C, SoilType.D)
+    // ECP 201 Table 8-3 lists subsoil classes A to E for both spectrum types (printed page 123; read 2026-12-10)
+    SeismicCodeOption.ECP_201 -> listOf(SoilType.A, SoilType.B, SoilType.C, SoilType.D, SoilType.E)
     else -> SoilType.entries
 }
 
-/** ECP 201 subsoil descriptions (Table 8-3; ECP 201-2012): A Rock, B Dense, C Medium, D Loose. */
+/**
+ * ECP 201 subsoil class names: A Rock, B Dense, C Medium, D Loose, E Soft. Table 8-3 itself carries the letters and
+ * the four parameters only, so the words are this page's plain-English names for the classes, not a quoted table.
+ */
 private fun soilLabelForCode(code: SeismicCodeOption, soil: SoilType): String =
     if (code == SeismicCodeOption.ECP_201) {
         val desc = when (soil) {
@@ -97,7 +100,7 @@ private fun soilLabelForCode(code: SeismicCodeOption, soil: SoilType): String =
             SoilType.B -> "Dense Soil"
             SoilType.C -> "Medium Soil"
             SoilType.D -> "Loose Soil"
-            SoilType.E -> "Soft Soil (not in ECP 201)"
+            SoilType.E -> "Soft Soil"
         }
         "Class ${soil.name} - $desc"
     } else "${soil.displayName} - ${soil.description}"
@@ -249,11 +252,11 @@ fun SeismicScreen(
 
     val totalHeight = (numFloors.toIntOrNull() ?: 0) * (avgFloorHeight.toDoubleOrNull() ?: 0.0)
 
-    // A code switch can leave a zone or a soil class the new code does not offer. Clear it and let the
-    // engineer choose again instead of substituting a nearby value on their behalf.
+    // A code switch can leave a zone the new code does not offer. Clear it and let the engineer choose
+    // again instead of substituting a nearby value on their behalf. Soil class stays put: the ECP list is A to E
+    // (Table 8-3) and the other two lanes offer the same five, so no class this page offers is invalidated.
     fun selectCode(code: SeismicCodeOption) {
         selectedCode = code
-        if (code == SeismicCodeOption.ECP_201 && selectedSoil == SoilType.E) selectedSoil = null
         if (code != SeismicCodeOption.ECP_201 && selectedZone == SeismicZone.ZONE_5B) selectedZone = null
         viewModel.updateDesignCode(code.designCode.name)
     }

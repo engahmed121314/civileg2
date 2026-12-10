@@ -10,10 +10,10 @@ import kotlin.math.*
 /**
  * التصميم الزلزالي حسب الكود المصري للأحمال ECP 201-2012 — طريقة الحمل الاستاتيكي المكافئ.
  *
- * المصدر: مذكرات المحاضرة التي تعرض جداول ومعادلات
- * ECP 201-2012 (الكود نفسه غير متوفر بصيغة PDF؛ الجداول في المذكرة منقولة عن الكود بأرقامها):
+ * المصدر: مسح الكود نفسه (ECP 201-2012) للجدول 8-3، ومذكرات المحاضرة لبقية الجداول والمعادلات:
  *  - المناطق الزلزالية وعجلة الأرض ag (Table 8-1): المذكرة
- *  - فئات التربة A-D ومعاملات طيف النوع (1) S, TB, TC, TD (Table 8-3): المذكرة
+ *  - فئات التربة A-E ومعاملات طيف النوع (1) S, TB, TC, TD (Table 8-3، الصفحة المطبوعة 123 من مسح
+ *    الكود، قُرئت 2026-12-10): الكود نفسه
  *  - معامل الأهمية γI (فئات I..IV = 1.40/1.20/1.00/0.80): المذكرة
  *  - Fb = Sd(T1) × λ × W/g والدور T1 = Ct H^(3/4) وجدول Ct: المذكرة
  *  - معامل التصحيح λ = 0.85 عند T1 ≤ 2TC وعدد الأدوار > 2 وإلا 1.00 (ECP 201 Eq. 8-16 وشرط λ)
@@ -22,7 +22,8 @@ import kotlin.math.*
  *  - المثال المحلول (أسوان، 8 أدوار، Fb = 960.85 kN): المذكرة — متجه اختبار ذهبي
  *
  * ملاحظات النطاق:
- *  - فئات التربة في ECP 201 هي A..D فقط؛ لا توجد فئة E (رفض الإدخال بدل اختراع معاملات).
+ *  - فئات التربة في ECP 201 هي A إلى E: الجدول 8-3 يسرد الفئة E بمعاملاتها (S = 1.60، TB = 0.05،
+ *    TC = 0.25، TD = 1.20 في طيف النوع 1). النوع (1) لكل مناطق الجمهورية والنوع (2) للساحل (بند 8-4-2-1).
  *  - Ct يُمرَّر من الشاشة حسب النظام الإنشائي (0.075 إطارات خرسانية، 0.050 حوائط قص وأنظمة أخرى،
  *    0.085 إطارات فولاذية) — المذكرة.
  *  - الإزاحة المقدرة هي إزاحة القمة من الطيف التصميمي بنموذج المذبذب المكافئ (تقدير إرشادي فقط، وليس تحققاً من الانحراف الطابقي لإطار متعدد الأدوار) (نفس نموذج
@@ -49,7 +50,7 @@ class ECPSeismic(
 ) : SeismicDesign {
 
     /**
-     * معاملات التربة حسب ECP 201 — طيف النوع (1)، فئات A..D فقط
+     * معاملات التربة حسب ECP 201 — طيف النوع (1)، فئات A إلى E (الجدول 8-3، صفحة مطبوعة 123)
      * s: Soil Factor, tb: بداية مرحلة الثبات، tc: نهاية مرحلة الثبات، td: بداية مرحلة الإزاحة
      */
     private data class SoilParameters(val s: Double, val tb: Double, val tc: Double, val td: Double)
@@ -65,23 +66,26 @@ class ECPSeismic(
             SeismicZone.ZONE_5B to 0.30
         )
 
-        // معاملات التربة — طيف النوع (1) Table 8-3 (المذكرة)
+        // معاملات التربة — طيف النوع (1) Table 8-3، الصفحة المطبوعة 123 من مسح الكود (قُرئت 2026-12-10).
+        // كل صفوف A إلى D مطابقة لما كان في المذكرة، والفئة E (التربة اللينة) مأخوذة من الصف نفسه على الصفحة.
         private val SOIL_PARAMS = mapOf(
             SoilType.A to SoilParameters(1.0, 0.05, 0.25, 1.2),
             SoilType.B to SoilParameters(1.35, 0.05, 0.25, 1.2),
             SoilType.C to SoilParameters(1.5, 0.10, 0.25, 1.2),
-            SoilType.D to SoilParameters(1.8, 0.10, 0.30, 1.2)
+            SoilType.D to SoilParameters(1.8, 0.10, 0.30, 1.2),
+            SoilType.E to SoilParameters(1.6, 0.05, 0.25, 1.2)
         )
 
         /** حد الإزاحة الكلية المسموح = H/500 (الطرف المحافظ من H/500→H/600) — المذكرة */
     }
 
+    /**
+     * Parameters of a subsoil class from Table 8-3. Every class the enum carries has a row on that table, so a
+     * missing key is a programming error in this file, not a statement about the code: it throws an
+     * [IllegalStateException] and names the class, instead of telling the engineer the code has no such class.
+     */
     private fun soilParams(soilType: SoilType): SoilParameters =
-        SOIL_PARAMS[soilType]
-            ?: throw IllegalArgumentException(
-                "ECP 201 defines subsoil classes A to D only (Type 1 spectrum, ECP 201-2012); " +
-                    "class E has no ECP parameters / الكود المصري يعرف فئات التربة A إلى D فقط"
-            )
+        SOIL_PARAMS[soilType] ?: error("no ECP 201 Table 8-3 row is held for subsoil class $soilType")
 
     /**
      * حساب القص القاعدي (Base Shear) وفقاً لطيف الاستجابة التصميمي Sd(T)
