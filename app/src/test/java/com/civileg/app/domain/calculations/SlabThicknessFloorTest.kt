@@ -23,7 +23,7 @@ class SlabThicknessFloorTest {
 
     private fun page(dynamicOrMovingLoad: Boolean, ts: Double, liveLoad: Double = 3.0): CalculatorEngine.SlabResult =
         engine.designSlab(
-            lx = 2000.0, ly = 6000.0, deadLoad = 2.0, liveLoad = liveLoad,
+            lx = 2.0, ly = 6.0, deadLoad = 2.0, liveLoad = liveLoad,
             fcu = 30.0, fy = 400.0, ts = ts, preferredDiameter = 12,
             code = DesignCode.ECP,
             supportCondition = SlabSupportCondition.SIMPLY_SUPPORTED,
@@ -57,6 +57,12 @@ class SlabThicknessFloorTest {
     @Test
     fun `the page requires 80 mm, passes it, and says which floor it applied`() {
         val r = page(dynamicOrMovingLoad = false, ts = 80.0)
+        // The three terms separately: the span-derived minimum, the floor, and which of the two governed.
+        // 2.0 m / 30 = 66.67 mm, and the floor is above it, so the floor is what the page reports.
+        val spanTerm = 2000.0 / 30.0
+        assertEquals("the span-derived minimum for a 2.0 m simply supported slab, got $spanTerm", 66.6667, spanTerm, 1e-3)
+        assertEquals("the floor must govern, not the span term: limit ${minThicknessRow(r).limit} against span term $spanTerm",
+            80.0, minThicknessRow(r).limit, 1e-9)
         assertEquals("the static page must require 80 mm, got ${r.minThickness}", 80.0, r.minThickness, 1e-9)
         assertTrue("80 mm must satisfy the static floor, got ${minThicknessRow(r).value} against ${minThicknessRow(r).limit}",
             minThicknessRow(r).isSafe)
@@ -67,6 +73,7 @@ class SlabThicknessFloorTest {
     @Test
     fun `the page requires 120 mm when the load is declared dynamic, and 80 mm does not pass`() {
         val r = page(dynamicOrMovingLoad = true, ts = 80.0)
+        assertEquals("the dynamic floor must govern, not the span term: limit ${minThicknessRow(r).limit}", 120.0, minThicknessRow(r).limit, 1e-9)
         assertEquals("the dynamic page must require 120 mm, got ${r.minThickness}", 120.0, r.minThickness, 1e-9)
         assertFalse("80 mm must not pass the 120 mm floor, got ${minThicknessRow(r).value} against ${minThicknessRow(r).limit}",
             minThicknessRow(r).isSafe)
@@ -80,7 +87,7 @@ class SlabThicknessFloorTest {
     fun `a heavy live load does not select the dynamic floor by itself`() {
         // Nothing infers the declaration from a load value: 20 kN/m2 of live load with the declaration off keeps the 80 mm floor.
         val r = page(dynamicOrMovingLoad = false, ts = 80.0, liveLoad = 20.0)
-        assertEquals("a heavy static load must still floor at 80 mm, got ${r.minThickness}", 80.0, r.minThickness, 1e-9)
+        assertEquals("a heavy static load must still floor at 80 mm, got ${r.minThickness} against limit ${minThicknessRow(r).limit}", 80.0, r.minThickness, 1e-9)
         assertTrue("the static floor must still be met at 80 mm, got ${minThicknessRow(r).value}", minThicknessRow(r).isSafe)
     }
 }

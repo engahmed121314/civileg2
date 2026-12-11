@@ -26,14 +26,14 @@ class SlabSupportBasisTest {
 
     /** 2000 x 6000: the long span is more than twice the short one, so the engine designs a one-way strip. */
     private fun oneWay(declared: SlabSupportCondition = SlabSupportCondition.UNSPECIFIED) = engine.designSlab(
-        lx = 2000.0, ly = 6000.0, deadLoad = 2.0, liveLoad = 3.0,
+        lx = 2.0, ly = 6.0, deadLoad = 2.0, liveLoad = 3.0,
         fcu = 30.0, fy = 400.0, ts = 120.0, preferredDiameter = 12,
         code = DesignCode.ECP, supportCondition = declared
     )
 
-    /** 4000 x 5000: the long span is inside twice the short one, so the engine designs a two-way panel. */
+    /** 4.0 x 5.0 m: the long span is inside twice the short one, so the engine designs a two-way panel. */
     private fun twoWay(declared: SlabSupportCondition = SlabSupportCondition.UNSPECIFIED) = engine.designSlab(
-        lx = 4000.0, ly = 5000.0, deadLoad = 2.0, liveLoad = 3.0,
+        lx = 4.0, ly = 5.0, deadLoad = 2.0, liveLoad = 3.0,
         fcu = 30.0, fy = 400.0, ts = 140.0, preferredDiameter = 12,
         code = DesignCode.ECP, supportCondition = declared
     )
@@ -116,7 +116,7 @@ class SlabSupportBasisTest {
     @Test
     fun `the SBC and ACI note comes from their own text and from the recorded shape`() {
         fun page(code: DesignCode, declared: SlabSupportCondition = SlabSupportCondition.UNSPECIFIED) = engine.designSlab(
-            lx = 2000.0, ly = 6000.0, deadLoad = 2.0, liveLoad = 3.0,
+            lx = 2.0, ly = 6.0, deadLoad = 2.0, liveLoad = 3.0,
             fcu = 30.0, fy = 400.0, ts = 120.0, preferredDiameter = 12,
             code = code, supportCondition = declared
         )

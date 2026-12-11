@@ -2794,6 +2794,9 @@ class CalculatorEngine @Inject constructor(
             val sbcAci = domainCode != DesignCode.ECP
             val fcCyl = fcu  // SBC: the input IS the cylinder strength f'c (the page labels it so); no cube conversion
             val slabEngine = if (domainCode == DesignCode.ECP) ECPSlab(slabCover, preferredDiameter.toDouble()) else CalculationFactory.getSlabDesign(domainCode)
+            // lx and ly arrive in METRES - the page's span fields are metres - and every engine below this line takes
+            // millimetres. The conversion is here and nowhere else: a caller that passes millimetres gets a span a
+            // thousand times too long, which reads as a huge minimum thickness rather than as an error.
             val shortM = min(lx, ly)
             val longM = max(lx, ly)
             val shortSpan = shortM * 1000.0
