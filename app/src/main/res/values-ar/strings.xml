@@ -2741,6 +2741,12 @@
     <string name="column_detailing_splice_none">غير مسموح بها في العمود المائل: الأسياخ كاملة الطول. اشتراط المشروع، وليس بندًا من الكود.</string>
     <string name="column_lap_splice">طول وصلة التراكب للسيخ الطولي</string>
     <string name="column_lap_splice_value">%1$s مم (%2$s)</string>
+    <string name="column_development_length">طول التماسك للسيخ الطولي</string>
+    <string name="column_confinement_lo">طول الحصر lo عند كل نهاية [SBC 304-CR-18 18.7.5.1]</string>
+    <string name="column_confinement_s0">تباعد الكانات داخل طول الحصر [18.7.5.3]</string>
+    <string name="column_confinement_tie_count">عدد الكانات في كل طول حصر</string>
+    <string name="column_confinement_s_beyond">تباعد الكانات خارجه [18.7.5.5]</string>
+    <string name="column_confinement_cross_ties">عدد الكانات المتقاطعة داخل طول الحصر</string>
     <string name="column_detailing_note">قيم L0 وتباعد الكانات مقروءة من صفحة الكود: 6-8-1-3 (و) و 6-8-2-2-6 (أ). Ho هو الارتفاع الخالص للعمود (6-4-5-1)، والكود يعرّفه بين العناصر المقيدة لعمود رأسي ولا ينص على محور مائل، لذلك يؤخذ Ho هنا على محور العنصر، %1$s مم، وليس الارتفاع الرأسي الخالص.</string>
     <string name="column_not_permitted_tag">غير مسموح</string>
     <string name="column_applied_mxmy">العزمان المطبقان Mx / My</string>

@@ -41,7 +41,15 @@ object ColumnLap {
         val clause: String,
         /** What the number means, including every assumption that moved it. Always filled. */
         val note: String,
-        val notAssessedReason: String = ""
+        val notAssessedReason: String = "",
+        /**
+         * The development length [lengthMm] was formed from, mm, stamped by [design] from its own input. 0.0 when no lap
+         * is reported. The length was always an input here and was dropped at the return, so the page printed the lap and
+         * never the number it came from.
+         */
+        val ldMm: Double = 0.0,
+        /** Where [ldMm] came from, in the caller's words. Empty when the caller gave none. */
+        val ldBasis: String = ""
     ) : Parcelable
 
     /** SBC 304-CR-18 25.5.1.1: lap splices shall not be permitted for bars larger than Dia 36. */
@@ -68,7 +76,34 @@ object ColumnLap {
      *        by the ECP compression branch above fy 420, where 4-2-5-4-1 item ذ takes the greater of the
      *        tension lap and (0.13 fy - 24) db; 0.0 everywhere else.
      */
+    /** The lap, with [Result.ldMm] and [Result.ldBasis] stamped from this call's own input. */
     fun design(
+        code: DesignCode,
+        branch: Branch,
+        barDiameterMm: Double,
+        fyMpa: Double,
+        fcuMpa: Double,
+        ldMm: Double,
+        tiedColumn: Boolean = true,
+        tieAreaMeetsReduction: Boolean = false,
+        specialMomentFrame: Boolean = false,
+        ldBasis: String = "",
+        tensionLdMm: Double = 0.0
+    ): Result = designUnstamped(
+        code = code,
+        branch = branch,
+        barDiameterMm = barDiameterMm,
+        fyMpa = fyMpa,
+        fcuMpa = fcuMpa,
+        ldMm = ldMm,
+        tiedColumn = tiedColumn,
+        tieAreaMeetsReduction = tieAreaMeetsReduction,
+        specialMomentFrame = specialMomentFrame,
+        ldBasis = ldBasis,
+        tensionLdMm = tensionLdMm
+    ).copy(ldMm = ldMm, ldBasis = ldBasis)
+
+    private fun designUnstamped(
         code: DesignCode,
         branch: Branch,
         barDiameterMm: Double,

@@ -266,11 +266,13 @@ fun advancedColumnDrawingSummary(
 ): DrawingResultSummary {
     val notes = mutableListOf<String>()
     result.confinement?.let { c ->
+        // The cross-tie count is printed only where the path that formed the detail counted one: a null means the
+        // count was never made, and printing it as 0 would read as "none required".
         notes += ("Confinement (SBC 304-CR-18 18.7.5.1, 18.7.5.3, 18.7.5.5): lo = %.0f mm at each end, hoop spacing " +
-            "%.0f mm inside it (%d ties), %.0f mm beyond it, %d cross ties.").format(
+            "%.0f mm inside it (%d ties), %.0f mm beyond it").format(
             java.util.Locale.US, c.hingeZoneLengthMm, c.hoopSpacingInHingeZoneMm, c.hingeTieCount,
-            c.hoopSpacingBeyondHingeZoneMm, c.crossTiesRequired
-        )
+            c.hoopSpacingBeyondHingeZoneMm
+        ) + (c.crossTiesRequired?.let { ", $it cross ties." } ?: ".")
         notes += "Development length of the longitudinal bar: %.0f mm.".format(java.util.Locale.US, c.developmentLengthMm)
     }
     result.longitudinalRatioCheck?.let { r ->

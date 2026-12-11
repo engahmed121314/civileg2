@@ -104,7 +104,12 @@ data class ColumnConfinementDetail(
     val hoopSpacingInHingeZoneMm: Double,
     val hingeTieCount: Int,
     val hoopSpacingBeyondHingeZoneMm: Double,
-    val crossTiesRequired: Int,
+    /**
+     * Cross ties the confined length needs, or null where the path that formed the detail counts none. The live column
+     * page has no cross-tie count of its own, and a zero here would print as "no cross ties required", which is a claim
+     * that path never made.
+     */
+    val crossTiesRequired: Int?,
     val developmentLengthMm: Double
 ) : Parcelable
 

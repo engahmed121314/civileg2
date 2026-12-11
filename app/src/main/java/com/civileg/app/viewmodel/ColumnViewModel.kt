@@ -769,6 +769,23 @@ class ColumnViewModel @Inject constructor(
                     else lap.notAssessedReason
                     resultsMap["Lap splice basis"] = lap.note
                 }
+                // The development length the lap was formed from, and the confined-length detailing the design already
+                // formed. The same numbers the page prints, on the sheet, from the same fields.
+                res.columnLap?.takeIf { it.ldMm > 0.0 }?.let { lap ->
+                    resultsMap["Development length of the longitudinal bar"] =
+                        "${String.format("%.1f", lap.ldMm)} mm" +
+                            (if (lap.ldBasis.isNotBlank()) " from ${lap.ldBasis}" else "")
+                }
+                res.confinement?.let { c ->
+                    resultsMap["Confined length lo at each end [SBC 304-CR-18 18.7.5.1]"] =
+                        "${String.format("%.1f", c.hingeZoneLengthMm)} mm"
+                    resultsMap["Hoop spacing in the confined length [18.7.5.3]"] =
+                        "${String.format("%.1f", c.hoopSpacingInHingeZoneMm)} mm"
+                    resultsMap["Hoops in each confined length"] = "${c.hingeTieCount}"
+                    resultsMap["Hoop spacing beyond it [18.7.5.5]"] =
+                        "${String.format("%.1f", c.hoopSpacingBeyondHingeZoneMm)} mm"
+                    c.crossTiesRequired?.let { n -> resultsMap["Cross ties required"] = "$n" }
+                }
                 res.momentBasisNote?.let { resultsMap["Moment capacity basis"] = it }
                 // The same seven lines on the sheet. The PDF is English-only (ADR-005/009), so they are read from the
                 // English resources whatever language the page is in: one text in one place, and no Arabic in an English
