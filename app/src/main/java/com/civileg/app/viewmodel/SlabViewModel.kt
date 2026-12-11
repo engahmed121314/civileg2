@@ -224,7 +224,12 @@ class SlabViewModel @Inject constructor(
                 topSpacingMm = (res.topMeshBar as CalculatorEngine.ReinforcementBar?)?.spacing ?: 0.0,
                 code = res.code,
                 reviewNotes = (if (res.code == DesignCode.ACI) listOf("ACI 318-14 evaluated from SBC 304-CR-18 text") else emptyList()) + listOf(
-                    "Bottom mesh of a simply supported slab only, as calculated; support top steel, continuity, curtailment and bent-up bars are not designed or drawn",
+                    // The basis comes from the result, never from a literal: the sentence that used to sit here asserted
+                    // a simply supported slab on every sheet, including one whose declared condition was different.
+                    com.civileg.app.domain.calculations.base.SlabSupportBasis.sheetLine(res.analysisSupport, res.declaredSupportCondition),
+                    // What the sheet does not do is a separate fact from what the numbers were computed on, so it stays
+                    // its own sentence and survives the substitution above.
+                    "Bottom mesh only, as calculated; support top steel, continuity, curtailment and bent-up bars are not designed or drawn",
                     coverNote,
                     if (res.code == DesignCode.ECP) "Bars straight, clear length less cover; a bar longer than the 12 m stock length (an app assumption, not a code requirement) splits with ECP lap splices (ECP 203 4-2-5-4-1), drawn in the BAR SHAPES panel"
                     else "Bars straight, clear length less cover; laps only above the 12 m stock length (an app assumption, not a code requirement), SBC 304 Table 25.5.2.1",
