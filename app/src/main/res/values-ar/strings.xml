@@ -3020,6 +3020,10 @@
     <string name="slab_support_condition">نظام الارتكاز (ECP 203-2025 جدول 4-10 والبند 6-2-1-2-1)</string>
     <string name="slab_sup_unspec">غير محدد</string>
     <string name="slab_sup_simple">بسيط الارتكاز</string>
+    <string name="slab_load_nature">طبيعة الأحمال (ECP 203 البند 6-2-1-2-1 فقرة 3)</string>
+    <string name="slab_load_static">أحمال إستاتيكية</string>
+    <string name="slab_load_dynamic">أحمال ديناميكية أو متحركة</string>
+    <string name="slab_load_nature_hint">يُحدّد السمك الأدنى للبلاطة بحد أدنى 80 مم للبلاطة المصبوبة في موضعها والمعرضة لأحمال إستاتيكية، و 120 مم للبلاطة المعرضة لأحمال ديناميكية أو متحركة. لا يُستنتج ذلك من قيمة الحمل: لا تختره إلا إذا كانت البلاطة معرضة فعلاً لمثل هذه الأحمال.</string>
     <string name="slab_sup_one_end">مستمرة من ناحية واحدة</string>
     <string name="slab_sup_both_ends">مستمرة من ناحيتين</string>
     <string name="slab_sup_hint">يحدد الاستغناء عن حساب الترخيم (البحر الخالص/السمك 25/28/31، المعادلة 4-81) والسمك الأدنى (L/30، L/35، L/40). التحليل يبقى بلاطة بسيطة الارتكاز: لا يُصمم عزم سالب عند الركائز. «غير محدد» يعني عدم تطبيق الاستغناء.</string>

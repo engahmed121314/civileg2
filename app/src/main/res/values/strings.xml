@@ -3019,6 +3019,10 @@
     <string name="slab_support_condition">Support system (ECP 203-2025 Table 4-10 and 6-2-1-2-1)</string>
     <string name="slab_sup_unspec">Not declared</string>
     <string name="slab_sup_simple">Simply supported</string>
+    <string name="slab_load_nature">Load nature (ECP 203 6-2-1-2-1 item 3)</string>
+    <string name="slab_load_static">Static loads</string>
+    <string name="slab_load_dynamic">Dynamic or moving loads</string>
+    <string name="slab_load_nature_hint">The minimum slab thickness is floored at 80 mm for a slab cast in place under static loads and at 120 mm for a slab under dynamic or moving loads. Nothing infers this from the load value: select it only when the slab really carries such a load.</string>
     <string name="slab_sup_one_end">Continuous one end</string>
     <string name="slab_sup_both_ends">Continuous both ends</string>
     <string name="slab_sup_hint">Drives the deflection waiver (clear span/t 25/28/31, Eq 4-81) and the minimum thickness (L/30, L/35, L/40). The analysis stays the simply-supported strip: no support negative moment is designed. Not declared = the waiver is off.</string>

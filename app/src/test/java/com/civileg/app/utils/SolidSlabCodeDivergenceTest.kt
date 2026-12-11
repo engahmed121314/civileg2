@@ -59,8 +59,16 @@ class SolidSlabCodeDivergenceTest {
             "SBC needs more main steel than ACI: ${requiredSteel(sbc)} vs ${requiredSteel(aci)}",
             requiredSteel(sbc) > requiredSteel(aci)
         )
-        assertEquals("ACI 318-14 evaluated from SBC 304-CR-18 text", aci.suggestions.first())
-        assertTrue(sbc.suggestions.none { it.startsWith("ACI 318-14 evaluated") })
+        // The label is carried once, inside the code-basis sentence that explains it. A standalone second copy used to
+        // print the same sentence twice on the report, which read as two separate bases for one design.
+        val explained = aci.suggestions.filter { it.contains("evaluated from the SBC 304-CR-18 text") }
+        assertEquals("the ACI basis must be explained exactly once in the notes, got: $explained", 1, explained.size)
+        assertTrue("the one copy must be the code-basis line that explains it, got: ${explained.first()}",
+            explained.first().startsWith("Code basis:"))
+        assertEquals("the standalone duplicate must be gone, got: ${aci.suggestions.filter { it.contains("ACI 318-14 evaluated from SBC 304-CR-18 text") }}",
+            0, aci.suggestions.count { it.contains("ACI 318-14 evaluated from SBC 304-CR-18 text") })
+        assertTrue("SBC must carry no ACI label at all, got: ${sbc.suggestions.filter { it.contains("evaluated from") }}",
+            sbc.suggestions.none { it.contains("evaluated from SBC") })
     }
 
     @Test

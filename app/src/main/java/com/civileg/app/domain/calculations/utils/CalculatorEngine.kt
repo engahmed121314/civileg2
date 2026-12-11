@@ -477,7 +477,20 @@ class CalculatorEngine @Inject constructor(
         /** The user answer used for the ECP deflection-exemption conditions (4-3-1-3-1); false = not confirmed. Kept so a saved result shows what it was computed with. */
         val deflectionConditionsConfirmed: Boolean = false,
         /** Structured assessed-failure flag from the hordi engine (see SlabDesignResult.assessedFailure). NULL = not reported. */
-        val assessedFailure: Boolean? = null
+        val assessedFailure: Boolean? = null,
+        /**
+         * The support condition the numbers were actually computed on. Null when the branch recorded none: a failure,
+         * another member type, or a design saved before this field existed (results are stored as JSON, so an older
+         * record deserialises null here). Null means "not recorded" and must never be rendered as a condition.
+         */
+        val analysisSupport: com.civileg.app.domain.calculations.base.SlabAnalysisSupport? = null,
+        /**
+         * The support condition the engineer declared when this result was computed, so a sheet can say whether the
+         * basis was his or the app's. Null when nothing was declared, and null on an older record; that is only
+         * ambiguous together with a null [analysisSupport], where the sheet already says "not recorded". Both fields
+         * are written by the same code, so a non-null basis always carries the declaration as it then stood.
+         */
+        val declaredSupportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition? = null
     ) : Parcelable {
         /** Engineering acceptance: numeric aggregate AND every qualification
          * dimension. Derived, never persisted — it cannot drift from its
@@ -2633,7 +2646,7 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
+    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED, dynamicOrMovingLoad: Boolean = false): SlabResult {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
         InputGuard.positive("fcu", fcu)
@@ -2791,6 +2804,9 @@ class CalculatorEngine @Inject constructor(
             val sbcAci = domainCode != DesignCode.ECP
             val fcCyl = fcu  // SBC: the input IS the cylinder strength f'c (the page labels it so); no cube conversion
             val slabEngine = if (domainCode == DesignCode.ECP) ECPSlab(slabCover, preferredDiameter.toDouble()) else CalculationFactory.getSlabDesign(domainCode)
+            // lx and ly arrive in METRES - the page's span fields are metres - and every engine below this line takes
+            // millimetres. The conversion is here and nowhere else: a caller that passes millimetres gets a span a
+            // thousand times too long, which reads as a huge minimum thickness rather than as an error.
             val shortM = min(lx, ly)
             val longM = max(lx, ly)
             val shortSpan = shortM * 1000.0
@@ -2896,8 +2912,18 @@ class CalculatorEngine @Inject constructor(
             // ECP 203-2025 6-2-1-2-1: a DECLARED support condition carries its own span/thickness ratio
             // (L/30 simply supported, L/35 continuous one end, L/40 continuous both ends, printed 6-4).
             // Undeclared keeps the engine's simply-supported value; nothing is presumed.
-            val declaredMinT = if (isEcp && !isTwoWay && supportCondition != com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
-                ECPSlab.minSlabThickness(shortSpan, supportCondition) else mainRes.minThickness
+            // 6-2-1-2-1 item 3 floors the same minimum at 80 mm for static loads and 120 mm for dynamic or moving loads.
+            // The floor is a floor, so it holds whether or not a support condition was declared; the ratio needs the
+            // declaration, and without one the engine's simply-supported value stands.
+            val declaredMinT = if (isEcp && !isTwoWay) {
+                val ratioThickness =
+                    if (supportCondition != com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
+                        ECPSlab.minSlabThickness(shortSpan, supportCondition, dynamicOrMovingLoad)
+                    else mainRes.minThickness
+                if (dynamicOrMovingLoad)
+                    maxOf(ratioThickness, com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.MIN_THICKNESS_FLOOR_DYNAMIC_MM)
+                else ratioThickness
+            } else mainRes.minThickness
             val thicknessSafe = sbcAci || ts >= declaredMinT
             // Serviceability: a check that is required but not implemented is NOT ASSESSED (incomplete), never a pass; a known numeric failure still outranks it.
             val defl = if (isEcp) ECPSlab.deflectionExemption(!isTwoWay, shortSpan, longSpan, ts, fy, liveLoad, deflectionConditionsConfirmed, supportCondition)
@@ -2912,11 +2938,26 @@ class CalculatorEngine @Inject constructor(
                 if (defl != null) add(DesignSafetyCheck("Deflection", defl.value, defl.limit, defl.unit, defl.exempt, notAssessed = !defl.exempt, reason = if (defl.exempt) "" else defl.text))
                 if (crack != null) add(DesignSafetyCheck("Cracking", crack.value, crack.limit, crack.unit, crack.exempt, notAssessed = !crack.exempt, reason = if (crack.exempt) "" else crack.text))
             }
+            // One local decides both the recorded basis and the note that explains it, so the two cannot disagree.
+            val analysisShape = if (isTwoWay)
+                com.civileg.app.domain.calculations.base.SlabAnalysisSupport.TWO_WAY_PANEL_FOUR_EDGES_SIMPLY_SUPPORTED
+            else com.civileg.app.domain.calculations.base.SlabAnalysisSupport.ONE_WAY_STRIP_SIMPLY_SUPPORTED
             val serviceNotes = buildList {
-                add(
+                // Gated to ECP on purpose. Both branches of this sentence name ECP 203-2025 Eq 6-4a, the Table 4-10
+                // waiver and the 6-2-1-2-1 thickness, and neither SBC 304 nor ACI 318 has those. Translating it for
+                // them would be a fabricated citation, which reads as authority and is worse than silence; the silence
+                // it leaves on the SBC and ACI sheets is a known debt (todo-01M9FMCDWKDKABWF1AZ9VNC8BE).
+                if (isEcp) add(
                     if (supportCondition == com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
                         "Support condition: not declared. The analysis is the simply-supported one-way strip (M+ = wl²/8, ECP 203-2025 Eq 6-4a); the Table 4-10 deflection waiver is off and the 6-2-1-2-1 minimum thickness keeps its simply-supported value. No support top steel is designed"
                     else "Support condition (declared): ${com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.label(supportCondition)}. It drives the Table 4-10 deflection waiver (clear span/t 25/28/31, Eq 4-81, printed 4-60), the 6-2-1-2-1 minimum thickness (L/30, L/35, L/40, printed 6-4) and the crank ends. The ANALYSIS is still the simply-supported one-way strip: M+ = wl²/8 (Eq 6-4a) and NO support negative moment is designed (Eq 6-4b/6-4c are not implemented), so no support top steel follows from this selection"
+                )
+                // Which floor the minimum came from, in the words of the clause that sets it. A reader who sees 80 on a
+                // slab that carries a moving load has to be able to see that the 120 mm bullet exists and was not selected.
+                if (isEcp && !isTwoWay) add(
+                    if (dynamicOrMovingLoad)
+                        "Thickness floor: 120 mm, ECP 203 6-2-1-2-1 item 3, because the slab is declared under dynamic or moving loads. The floor holds whatever the span/thickness ratio gives"
+                    else "Thickness floor: 80 mm, ECP 203 6-2-1-2-1 item 3, for a slab cast in place under static loads. The same item floors at 120 mm for a slab under dynamic or moving loads; that declaration is not set here, so the 80 mm floor is the one applied"
                 )
                 // Two whole sentences: what happened to the check, then the engine's own line with its
                 // clause and numbers. The verdict word is gone and the clause is not duplicated here.
@@ -2924,6 +2965,15 @@ class CalculatorEngine @Inject constructor(
                     defl.text.trim().replaceFirstChar { it.uppercase() }.trimEnd('.') + ".")
                 if (crack != null) add("Cracking: " + crack.text)
                 if (sbcAci) {
+                    // The SBC 304 texts carry no support-condition clause of their own. The condition enters through
+                    // 7.3.1.1, which keys the minimum solid-slab thickness to it through Table 7.3.1.1 and applies only
+                    // to slabs not supporting construction likely to be damaged by large deflections; past that, the
+                    // calculated limits of 7.3.2 govern. This page uses no continuous row, and a declared condition
+                    // changes neither the analysis nor the numbers, so the note says that instead of borrowing the
+                    // ECP sentence's structure.
+                    add("Support condition: " + (if (domainCode == DesignCode.ACI) "ACI 318" else "SBC 304") +
+                        " has no support-condition clause of its own. 7.3.1.1 enters it only through Table 7.3.1.1, which keys the minimum solid-slab thickness to the four cases (l/20 simply supported, l/24 one end continuous, l/28 both ends continuous, l/10 cantilever, times 0.4 + fy/700 for fy other than 420 by 7.3.1.1.1), and that table applies only to slabs not supporting construction likely to be damaged by large deflections; past that, the calculated limits of 7.3.2 govern. The analysis here is the " +
+                        analysisShape.labelEn + ", so no continuous row is used and a declared condition changes neither the analysis nor the numbers")
                     add("Code basis: SBC 304-CR-2018 clause numbers as printed" + (if (domainCode == DesignCode.ACI) ". ACI 318-14 evaluated from the SBC 304-CR-18 text, which adopts ACI 318-14 clause for clause" else ""))
                     add("Materials: f'c is the cylinder strength entered on the page, phi per Table 21.2.2 from the net tensile strain, strain limit 0.004 (7.3.3.1), shear phi = 0.75 (Table 21.2.1 b), Vc = 0.17 sqrt(f'c) b d (22.5.6.1 with Nu = 0; the printed 22.5.5.1 in this SBC copy shows only the Vu limit)")
                     add("Cover ${"%.0f".format(slabCover)} mm: Table 20.6.1.3.1 slab not exposed to weather or ground; exposure to weather (40 or 50 mm) is not asked on this page. d = h - cover - db/2 with db = $preferredDiameter mm")
@@ -2987,6 +3037,12 @@ class CalculatorEngine @Inject constructor(
             return SlabResult(
                 type = type,
                 thickness = ts,
+                // Set here, at the call site that makes the assumption, never defaulted: this is the shape the numbers
+                // were computed on. The one-way path is the simply supported strip for every code; the two-way path
+                // builds all four edges simply supported at :2802-2804 whichever code it is.
+                analysisSupport = analysisShape,
+                declaredSupportCondition = if (supportCondition == com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
+                    null else supportCondition,
                 // Strength (engine) + the code's own minimum-thickness/deflection limit, so a
                 // too-thin slab can never be reported as SAFE with all three codes.
                 isSafe = mainRes.isSafe && secondarySafe && flexureSafe && shearSafe && thicknessSafe && topMeshSafe,
@@ -3011,7 +3067,9 @@ class CalculatorEngine @Inject constructor(
                     DesignSafetyCheck("Shear", vu, mainRes.shearCapacity, "kN/m", shearSafe),
                 ) + (if (sbcAci) emptyList() else listOf(DesignSafetyCheck("Min Thickness", ts, declaredMinT, "mm", thicknessSafe, direction = CheckDirection.MINIMUM))) +
                 (if (sbcAci && !isTwoWay) listOf(DesignSafetyCheck("Bar spacing (SBC 7.7.2.3, Table 24.3.2)", mainSpacing, maxSpacing, "mm", mainSpacing <= maxSpacing + 1e-9)) else emptyList()) + (if (topMeshReq > 0.0) listOf(DesignSafetyCheck("Top mesh (t > 160 mm)", topMeshProv, topMeshReq, "mm²/m", topMeshSafe, direction = CheckDirection.MINIMUM)) else emptyList()) + serviceChecks,
-                suggestions = (if (domainCode == DesignCode.ACI) listOf("ACI 318-14 evaluated from SBC 304-CR-18 text") else emptyList()) + mainRes.codeNotes + serviceNotes,
+                // No second copy of the ACI basis label here: the code-basis note in serviceNotes already carries it with
+                // the explanation, and printing the same sentence twice read as two separate bases for one design.
+                suggestions = mainRes.codeNotes + serviceNotes,
                 // The engine's findings about the result it produced go in the warnings list, not in the suggestions:
                 // the page and the sheet both read this field, and a failed check filed under "suggestions" is how a
                 // slab that failed shear reached the DXF sheet with no warning on it at all.
