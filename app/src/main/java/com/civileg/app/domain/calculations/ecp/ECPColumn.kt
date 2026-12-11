@@ -9,7 +9,6 @@ import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.ColumnShearDesignResult
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.ReinforcementResult
-import com.civileg.app.domain.entities.SlendernessCheckResult
 import kotlin.math.*
 
 class ECPColumn : ColumnDesign {
@@ -297,53 +296,6 @@ class ECPColumn : ColumnDesign {
         // The former cite here (ECP 203 4-2-6, with 16 db / 48 dt / least dimension / 300 mm) has no counterpart in the
         // 2025 text; those four limits are not applied.
         return EcpColumnRules.tieMaxSpacing(barDiameter).coerceAtMost(getMaxSpacing())
-    }
-
-    /**
-     * Slenderness ratio check per ECP 203-2025 6-4: λ = K × L / r with r = sqrt(I/Ag) ≈ 0.30 t for a
-     * rectangular section (Eq 6-32a).
-     * The slenderness limit λi is 50 for braced and 35 for unbraced members (Table 6-7);
-     * above it the member is slender and moment magnification applies.
-     *
-     * @param effectiveLength effective column length K×L (mm), where K = effective length factor
-     * @param width column width b (mm)
-     * @param depth column depth h (mm)
-     * @param isBraced whether column is braced against sidesway
-     * @return SlendernessCheckResult with ratio and classification
-     */
-    fun checkSlenderness(
-        effectiveLength: Double,
-        width: Double,
-        depth: Double,
-        isBraced: Boolean = true,
-        isCircular: Boolean = false
-    ): SlendernessCheckResult {
-        InputGuard.positive("effectiveLength", effectiveLength)
-        InputGuard.positive("width", width)
-        InputGuard.positive("depth", depth)
-
-        // ECP 203-2025 6-4-4 (p.6-42): lambda_t = He/t (rectangular, smaller side), lambda_D = He/D (circular), each compared
-        // with its own Table 6-7 entry. No conversion between definitions (lambda_i is for general sections only).
-        val t = if (isCircular) width else min(width, depth)
-        val slendernessRatio = effectiveLength / t
-        InputGuard.finite("slendernessRatio", slendernessRatio)
-
-        // ECP 203-2025 6-4, threshold slenderness
-        // Table 6-7 (p.6-43): lambda_t or lambda_b 15 braced / 10 unbraced; lambda_D 12 / 8
-        val threshold = if (isCircular) EcpColumnRules.shortLimitLambdaD(isBraced) else EcpColumnRules.shortLimitLambdaT(isBraced)
-        val isShort = slendernessRatio <= threshold
-
-        return SlendernessCheckResult(
-            slendernessRatio = slendernessRatio,
-            threshold = threshold,
-            isShortColumn = isShort,
-            isBraced = isBraced,
-            recommendation = if (isShort) {
-                "Short column (λ=${"%.1f".format(slendernessRatio)} ≤ ${"%.0f".format(threshold)}) — no moment magnification needed"
-            } else {
-                "Long column (λ=${"%.1f".format(slendernessRatio)} > ${"%.0f".format(threshold)}) — moment magnification required per ECP 203-2025 Table 6-7"
-            }
-        )
     }
 
     /**

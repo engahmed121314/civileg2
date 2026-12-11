@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.SlendernessClassifier
+import com.civileg.app.domain.entities.SlendernessClass
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -13,24 +15,36 @@ import org.junit.Test
  *   circular formula gave i = 0.25 x 500 = 125, lambda_i = 48.8 <= 50 (short).
  */
 class EcpSlendernessDefinitionTest {
-    private val col = ECPColumn()
+
+    // The definitions below used to be asserted against ECPColumn.checkSlenderness, which had no production caller. They
+    // are asserted against SlendernessClassifier, which is the function the columns page's engine actually calls, so the
+    // coverage moved to the live path before the old producer was deleted.
 
     @Test fun circularColumnJustAboveTable67LimitIsSlender() {
-        val r = col.checkSlenderness(6100.0, 500.0, 500.0, isBraced = true, isCircular = true)
-        assertEquals(12.2, r.slendernessRatio, 1e-9)
-        assertEquals(12.0, r.threshold, 1e-9)
-        assertFalse(r.isShortColumn)
+        val r = SlendernessClassifier.classifyStandaloneBothDirections(
+            hoMm = 6100.0, heInPlaneMm = 6100.0, tMm = 500.0,
+            heOutOfPlaneMm = 6100.0, bMm = 500.0, braced = true, circular = true
+        )
+        assertEquals(12.2, r.lambda, 1e-9)
+        assertEquals(12.0, r.shortLimit, 1e-9)
+        assertEquals(SlendernessClass.Slender, r.slendernessClass)
     }
 
     @Test fun rectangularUsesSmallerSideAgainst15() {
         // 300 x 400, He 4500: 4500 / 300 = 15.0 -> at the limit, short. The old code divided by 0.30 x depth(400) = 120 -> 37.5.
-        val a = col.checkSlenderness(4500.0, 300.0, 400.0, isBraced = true)
-        assertEquals(15.0, a.slendernessRatio, 1e-9)
-        assertTrue(a.isShortColumn)
+        val a = SlendernessClassifier.classifyStandaloneBothDirections(
+            hoMm = 4500.0, heInPlaneMm = 4500.0, tMm = 300.0,
+            heOutOfPlaneMm = 4500.0, bMm = 400.0, braced = true
+        )
+        assertEquals(15.0, a.lambda, 1e-9)
+        assertEquals(SlendernessClass.Short, a.slendernessClass)
         // He 4800: 16.0 > 15 -> slender (the old code gave 40.0 < 50 and called it short).
-        val b = col.checkSlenderness(4800.0, 300.0, 400.0, isBraced = true)
-        assertEquals(16.0, b.slendernessRatio, 1e-9)
-        assertFalse(b.isShortColumn)
+        val b = SlendernessClassifier.classifyStandaloneBothDirections(
+            hoMm = 4800.0, heInPlaneMm = 4800.0, tMm = 300.0,
+            heOutOfPlaneMm = 4800.0, bMm = 400.0, braced = true
+        )
+        assertEquals(16.0, b.lambda, 1e-9)
+        assertEquals(SlendernessClass.Slender, b.slendernessClass)
     }
 
     @Test fun table67UnbracedLimits() {
