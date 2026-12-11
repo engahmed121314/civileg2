@@ -82,6 +82,9 @@ class ECPPileFoundation : PileFoundationDesign {
         val warnings = mutableListOf<String>()
         warnings.addAll(com.civileg.app.domain.pileSpacingWarnings(input))  // PILE-SPACING-1: the design reference
         val codeNotes = mutableListOf<String>()
+        // A grade Table 4-1 does not print steps to the next higher row; the step is the conservative one and it
+        // used to be silent, so the page says which row governs.
+        ECP2025FlexureLimits.unprintedGradeNote(input.fy)?.let { codeNotes.add(it) }
 
         // Validate minimum diameter
         val minDia = when (input.pileType) {

@@ -163,6 +163,9 @@ class ECPAdvancedSlab {
     ): SlabDesignResult {
         val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
+        // A grade Table 4-1 does not print steps to the next higher row; the step is the
+        // conservative one and it used to be silent, so the page says which row governs.
+        ECP2025FlexureLimits.unprintedGradeNote(fy)?.let { codeNotes.add(it) }
         val ribSpacing = slab.ribSpacing / 1000.0  // m
         val loadPerRib = totalLoad * ribSpacing     // kN/m (الحمولة التصميمية لكل كمرتة)
         
@@ -221,6 +224,9 @@ class ECPAdvancedSlab {
     ): SlabDesignResult {
         val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
+        // A grade Table 4-1 does not print steps to the next higher row; the step is the
+        // conservative one and it used to be silent, so the page says which row governs.
+        ECP2025FlexureLimits.unprintedGradeNote(fy)?.let { codeNotes.add(it) }
         val ribSpacing = slab.ribSpacing / 1000.0
         val loadPerRib = totalLoad * ribSpacing
         // عزم البلاطة ذات الاتجاهين (معامل 10 للبلاطات المستمرة)
@@ -568,6 +574,9 @@ class ECPAdvancedSlab {
     private fun designPrecastSlab(slab: SlabType.Precast, fcu: Double, fy: Double, totalLoad: Double): SlabDesignResult {
         val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
+        // A grade Table 4-1 does not print steps to the next higher row; the step is the
+        // conservative one and it used to be silent, so the page says which row governs.
+        ECP2025FlexureLimits.unprintedGradeNote(fy)?.let { codeNotes.add(it) }
 
         // تصميم البلاطة المسبقة الصب - ECP 203 البند 8 (العناصر المسبقة الصب)
         // السمك الكلي = سمك البلاطة + سمك التوبينج

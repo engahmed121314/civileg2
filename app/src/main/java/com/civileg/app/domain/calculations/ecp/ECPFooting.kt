@@ -76,6 +76,9 @@ class ECPFooting : FootingDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        // A grade Table 4-1 does not print steps to the next higher row; the step is the
+        // conservative one and it used to be silent, so the page says which row governs.
+        ECP2025FlexureLimits.unprintedGradeNote(fy)?.let { codeNotes.add(it) }
         // ECP 203-2025 6-7-1 item 5: thickness >= 300 mm and not less than the smaller column dimension. Sized, not just warned:
         // the thickness is raised to the minimum (50 mm step) and the report states it.
         val requestedDepth = footingDepth
@@ -387,6 +390,9 @@ class ECPFooting : FootingDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        // A grade Table 4-1 does not print steps to the next higher row; the step is the
+        // conservative one and it used to be silent, so the page says which row governs.
+        ECP2025FlexureLimits.unprintedGradeNote(fy)?.let { codeNotes.add(it) }
         val Mu = designMoment * 1e6  // N.mm/m
         val b = 1000.0  // mm per meter width
         val d = effectiveDepth
