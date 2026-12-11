@@ -42,10 +42,10 @@ class ECPColumn : ColumnDesign {
         // ECP 203-2025 Eq 4-12-a, tied columns with e <= max(0.05t, 20 mm) (Eq 4-11, same page):
         // Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu(applied).
         // Pure-axial capacity only; it does not cover columns with larger eccentricity.
-        // The fy <= 420 N/mm2 cap applied below is the code's, not the app's: the symbol list printed with
-        // Eq 4-12 states that the yield stress of the longitudinal steel shall not exceed 420 N/mm2, and the same
-        // cap for fyp.
-        val fyEff = minOf(fy, 420.0)
+        // The yield stress a column is designed at comes from one definition, EcpColumnRules.columnFy: the cap of
+        // 4-2-1-5 item 4 sits inside the definitions of fy and fyp in the symbol list of 4-2-1-3, so it belongs to fy
+        // itself and every capacity of this column reads it from the same place.
+        val fyEff = EcpColumnRules.columnFy(fy)
         val designCapacity = 0.35 * fcu * (Ag - Ast) + 0.67 * fyEff * Ast
         InputGuard.finite("axialCapacity", designCapacity / 1000.0)
         
@@ -157,7 +157,7 @@ class ECPColumn : ColumnDesign {
         var axialSteelBinding = false
         var axialSteelDemand = 0.0
         if (axialOnly) {
-            val fyEff = minOf(fy, 420.0)
+            val fyEff = EcpColumnRules.columnFy(fy)
             val perMm2 = 0.67 * fyEff - 0.35 * fcu
             val axialSteel = if (perMm2 > 0) max(0.0, (Pu - 0.35 * fcu * axialAreaMm2) / perMm2) else Double.POSITIVE_INFINITY
             if (axialSteel > requiredSteelArea + 1e-9) {
@@ -424,7 +424,7 @@ class ECPColumn : ColumnDesign {
 
         val d = depth - dPrime
         val AsHalf = Ast / 2.0  // Assume symmetric: half in each face
-        val fs = fy / gammaS
+        val fs = EcpColumnRules.columnFy(fy) / gammaS
         val fc = 0.67 * fcu / gammaC
         val points = mutableListOf<Pair<Double, Double>>()
 

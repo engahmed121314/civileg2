@@ -35,6 +35,26 @@ object EcpColumnRules {
             "$limit ن/مم2، والقيمة المدخلة $entered ن/مم2. لا يتم إصدار تصميم: أدخل رتبة بحد أقصى $limit ن/مم2."
     }
 
+    /**
+     * The yield stress a column's steel is designed at, and the only place it is defined. ECP 203-2025 4-2-1-5 item 4
+     * caps it at 420 N/mm2, and the symbol list of 4-2-1-3 puts the same cap inside the definitions of fy and fyp, so
+     * it belongs to fy itself and not to one equation of the column. Every capacity the column forms reads its fy from
+     * here, so the capacities cannot disagree about the same steel.
+     *
+     * It refuses rather than clamps. A capacity formed at a capped 500 grade reports a section for a bar the engineer
+     * did not enter, and a silent clamp would leave a caller that skipped the page's entry check designing with a
+     * number nobody told them had changed. The page refuses at the door with [columnFyAboveLimit] before a design is
+     * formed; this function is the same rule, so a path that reaches a capacity without passing that door refuses the
+     * same way instead of quietly designing at a lower grade.
+     *
+     * The same 420 ceiling appears in 4-2-2-1-6 item ه for web reinforcement. That is a different family with its own
+     * definition: shear and development length do not read this function.
+     */
+    fun columnFy(fyMpa: Double): Double {
+        require(fyMpa <= COLUMN_FY_LIMIT_MPA + 1e-9) { columnFyAboveLimit(fyMpa) }
+        return fyMpa
+    }
+
     /** Eq 4-11 / 6-4-3: e_min = max(0.05 x dimension in bending direction, 20 mm). */
     /** Material factors of ECP 203-2025 3-2-1-2 for one bending check. */
     data class MaterialFactors(val gammaC: Double, val gammaS: Double, val eMm: Double, val tMm: Double, val eOverT: Double, val brace: Double) {
