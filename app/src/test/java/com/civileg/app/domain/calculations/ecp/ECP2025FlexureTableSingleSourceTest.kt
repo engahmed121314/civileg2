@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -43,5 +44,21 @@ class ECP2025FlexureTableSingleSourceTest {
     @Test
     fun `the capacity coefficient is Rmax over gamma_c`() {
         assertEquals(0.186 / 1.5, ECP2025Flexure.kLimit(420.0), 1e-12)
+    }
+
+    @Test
+    fun `an unprinted grade says which row governs, and a printed one says nothing`() {
+        // 360 is not printed: the note names both the grade given and the row that governs.
+        val note = ECP2025FlexureLimits.unprintedGradeNote(360.0)
+        assertTrue("an unprinted grade must carry a note", note != null)
+        assertTrue("the note must name the grade given: $note", note!!.contains("360"))
+        assertTrue("the note must name the row that governs: $note", note.contains("400"))
+        // A printed grade carries nothing: there is no substitution to disclose.
+        for (grade in printedRMax.map { it.first }) {
+            assertEquals("no note for the printed grade $grade", null, ECP2025FlexureLimits.unprintedGradeNote(grade))
+        }
+        // Above the last row the 700 row governs, and the note says so.
+        val high = ECP2025FlexureLimits.unprintedGradeNote(750.0)
+        assertTrue("a grade above the table must carry a note: $high", high != null && high.contains("700"))
     }
 }

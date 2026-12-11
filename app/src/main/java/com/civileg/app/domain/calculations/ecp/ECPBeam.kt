@@ -54,6 +54,9 @@ class ECPBeam : BeamDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        // A grade Table 4-1 does not print steps to the next higher row; the step is the
+        // conservative one and it used to be silent, so the page says which row governs.
+        ECP2025FlexureLimits.unprintedGradeNote(fy)?.let { codeNotes.add(it) }
         
         // تحويل العزم إلى نيوتن.مم (العزم التصميمي المطلق - بدون قسمة على factor)
         val Mu = designMoment * 1e6
@@ -242,6 +245,9 @@ class ECPBeam : BeamDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        // A grade Table 4-1 does not print steps to the next higher row; the step is the
+        // conservative one and it used to be silent, so the page says which row governs.
+        ECP2025FlexureLimits.unprintedGradeNote(fy)?.let { codeNotes.add(it) }
         
         val Vu = abs(designShear) * 1000  // N (القوة القصية التصميمية — always positive)
         

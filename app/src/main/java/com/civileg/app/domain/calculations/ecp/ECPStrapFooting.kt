@@ -77,6 +77,9 @@ class ECPStrapFooting : StrapFootingDesign {
         notes.add("Cover: ECP 203 durability minima are Tables 2-21..2-23 by exposure class; no single cast-against-earth value was located, so the cover is a design input")
         notes.add("ECP 203 §7: Strap Footing Design")
         notes.add(CodeReference.ECP.FOOTING_BEARING)
+        // A grade Table 4-1 does not print steps to the next higher row; the step is the conservative one and it used
+        // to be silent, so the page says which row governs.
+        ECP2025FlexureLimits.unprintedGradeNote(inputs.fy)?.let { notes.add(it) }
         notes.add(CodeReference.ECP.FOOTING_REINFORCEMENT)
 
         return result.copy(codeNotes = notes)

@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
+import kotlin.math.abs
+
 /**
  * Single-reinforcement flexural limits per ECP 203-2025, read on the page images of the supplied edition.
  * Table 4-1 is printed with three columns by steel yield stress fy: c_max/d, Rmax and mu_max (as a fraction of fcu).
@@ -40,6 +42,24 @@ object ECP2025FlexureLimits {
 
     /** The tabulated grade that governs [fy]: the next higher row, or 700 above the last row. */
     fun rowGrade(fy: Double): Double = rowFor(fy).fy
+
+    /**
+     * The sentence a page carries when the grade it was handed is not one Table 4-1 prints, or null when it is.
+     *
+     * The table steps to the next higher printed grade, whose Rmax and mu_max are the lower ones, so the step is the
+     * conservative row and it stays. What was wrong is that it was silent: a man reading fy = 360 on his sheet was
+     * getting the 400 row's limits with nothing on the page saying so. This sentence says so, and it moves no number.
+     */
+    fun unprintedGradeNote(fy: Double): String? {
+        val row = rowFor(fy)
+        if (abs(fy - row.fy) <= 1e-9) return null
+        return "Steel grade fy = ${grade(fy)} N/mm\u00b2 is not a grade Table 4-1 prints; the ${grade(row.fy)} row " +
+            "governs, the next higher printed grade, whose Rmax and mu_max are the lower ones"
+    }
+
+    /** A grade as a person writes it: 360, not 360.0. */
+    private fun grade(fy: Double): String =
+        if (abs(fy - Math.round(fy)) < 1e-9) Math.round(fy).toString() else fy.toString()
 
     /** Printed c_max/d of Table 4-1. */
     fun cMaxOverD(fy: Double): Double = rowFor(fy).cMaxOverD

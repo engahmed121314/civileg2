@@ -111,6 +111,9 @@ class ECPAdvancedBeam {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        // A grade Table 4-1 does not print steps to the next higher row; the step is the
+        // conservative one and it used to be silent, so the page says which row governs.
+        ECP2025FlexureLimits.unprintedGradeNote(fy)?.let { codeNotes.add(it) }
         
         // الحمل الكلي الموزع (Ultimate Load)
         val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
@@ -308,6 +311,9 @@ class ECPAdvancedBeam {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        // A grade Table 4-1 does not print steps to the next higher row; the step is the
+        // conservative one and it used to be silent, so the page says which row governs.
+        ECP2025FlexureLimits.unprintedGradeNote(fy)?.let { codeNotes.add(it) }
 
         val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
         val maxMoment = beamType.getMaxMoment(totalLoad)
@@ -550,6 +556,9 @@ class ECPAdvancedBeam {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        // A grade Table 4-1 does not print steps to the next higher row; the step is the
+        // conservative one and it used to be silent, so the page says which row governs.
+        ECP2025FlexureLimits.unprintedGradeNote(fy)?.let { codeNotes.add(it) }
 
         val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
         val maxMoment = beamType.getMaxMoment(totalLoad)
@@ -761,6 +770,9 @@ class ECPAdvancedBeam {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        // A grade Table 4-1 does not print steps to the next higher row; the step is the
+        // conservative one and it used to be silent, so the page says which row governs.
+        ECP2025FlexureLimits.unprintedGradeNote(fy)?.let { codeNotes.add(it) }
 
         val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
         val maxMoment = totalLoad * span * span / 8  // kN.m (بسيطة الدعم)
@@ -1087,6 +1099,9 @@ class ECPAdvancedBeam {
                 val devLength = checkDevelopmentLength(flexureResult, fcu, fy)
 
                 val codeNotes = mutableListOf<String>()
+                // A grade Table 4-1 does not print steps to the next higher row; the step is the
+                // conservative one and it used to be silent, so the page says which row governs.
+                ECP2025FlexureLimits.unprintedGradeNote(fy)?.let { codeNotes.add(it) }
                 val sectionWarnings = mutableListOf<String>()
 
                 codeNotes.add("ECP 203: Section 4-2 (Continuous Beam)")
