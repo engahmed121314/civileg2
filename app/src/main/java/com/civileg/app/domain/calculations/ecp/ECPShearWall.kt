@@ -203,7 +203,7 @@ class ECPShearWall : ShearWallDesign {
                     "concrete term 0.9 ac sqrt(fcu/gc) = %.3f (ac = %.3f, hw/Lw = %.2f%s); mu_st = %.4f; qumax = %.3f N/mm2. " +
                     "Vu entered is taken as the shear from earthquake loads.",
                     ws.qu, ws.qc, ws.alphaC, ws.hwOverLw,
-                    if (ws.qc == 0.0) ", Pu >= 0.05 fcu Ac: concrete term neglected, 6-8-3-5 c" else "",
+                    if (ws.qc == 0.0) ", Pu >= 0.05 fcu Ac: concrete term neglected, 6-8-3-5 (ج)" else "",
                     ws.muProv, ws.qumax))
             }
         }

@@ -127,7 +127,7 @@ class ShearWallNoteArabicCoverageTest {
     }
 
     @Test
-    fun `no shown line carries the words not verified`() {
+    fun `the citation lines are shown worded, except the one that names the wrong section`() {
         val shown = ShearWallNoteArabic.notes(
             listOf(
                 "ECP 203: Section 8-3 (Shear Walls) (clause not verified)",
@@ -135,8 +135,12 @@ class ShearWallNoteArabicCoverageTest {
                 "SBC 304: 11.5.4 in-plane shear of walls"
             )
         )
-        assertEquals(1, shown.size)
+        assertEquals(2, shown.size)
         assertTrue(shown.none { it.contains("not verified") || it.contains("لم يُتحقق") })
+        // The ECP line is dropped: section 8-3 is not the wall section of this print, and the page's own header
+        // and shear note carry the basis it would have stood for.
+        assertTrue(shown.none { it.contains("8-3") })
+        assertTrue(shown.any { it.contains("11.5") })
     }
 
     @Test
@@ -147,6 +151,40 @@ class ShearWallNoteArabicCoverageTest {
         val min = ShearWallNoteArabic.note("Minimum wall thickness 120 mm (6-5-1-1)")
         assertNotNull(min)
         assertTrue(min!!, min.contains("120") && min.contains("6-5-1-1"))
+    }
+
+    /**
+     * Eq 6-65 sits in item (أ) of the shear clause, which is 6-8-3-5, and the neglect rule sits in item (ج) of
+     * the same clause. The clause has four digit groups, not five: the scan lays the groups out right to left,
+     * so a visual ٥-٣-٨-٦ is 6-8-3-5. This pins both the item and the group count, because a five-group reading
+     * invents a clause that is not printed.
+     */
+    @Test
+    fun `the wall shear note cites the clause and the item the print carries`() {
+        val note = ShearWallNoteArabic.note(
+            "Wall shear (ECP 203 Eq 6-65), critical zone: qu = 1.25 Q/(bw d) = 1.200 N/mm2; " +
+                "concrete term 0.9 ac sqrt(fcu/gc) = 0.900 (ac = 0.180, hw/Lw = 1.50, " +
+                "Pu >= 0.05 fcu Ac: concrete term neglected, 6-8-3-5 (ج)); " +
+                "mu_st = 0.0040; qumax = 3.500 N/mm2. Vu entered is taken as the shear from earthquake loads."
+        )
+        assertNotNull(note)
+        assertTrue(note!!, note.contains("6-8-3-5 (ج)"))
+        assertTrue(note, !note.contains("6-8-3-5 (أ)"))
+        assertTrue(note, !note.contains("6-8-3-6"))
+    }
+
+    /**
+     * The page's wall clauses are the printed ones: the thickness rule 6-8-3-2, the hoop ties 6-8-3-3-2 item ج
+     * and the shear rules 6-8-3-5. Each is four digit groups. A five-group form would be a clause the print
+     * does not carry, so the source is held to the printed numbers.
+     */
+    @Test
+    fun `the wall page cites the wall clauses the print carries`() {
+        val src = File(root, "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPShearWall.kt").readText()
+        for (cited in listOf("6-8-3-2", "6-8-3-3-2 ج", "6-8-3-5 (ج)")) {
+            assertTrue("the page no longer cites $cited", src.contains(cited))
+        }
+        assertTrue("the page cites 6-8-3-6, which the print does not carry", !src.contains("6-8-3-6"))
     }
 
     @Test

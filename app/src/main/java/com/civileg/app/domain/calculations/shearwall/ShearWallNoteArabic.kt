@@ -15,9 +15,14 @@ package com.civileg.app.domain.calculations.shearwall
  */
 object ShearWallNoteArabic {
 
-    /** Lines that are not shown: citation-only headers and the old "clause not verified" placeholders. */
+    /**
+     * Lines that are not shown. The ECP citation constant is one: it names section 8-3, which is not the wall
+     * section of this print, and it carries a disclaimer on a line the user reads as the basis of the result.
+     * The page is not left silent by dropping it: its own header names clause 6-8 and its shear note names
+     * Eq 6-65 and 6-8-3-5 c.
+     */
     private val HIDDEN = listOf(
-        Regex("""^(ECP 203|ACI 318|SBC 304|ECP 205).*\(clause not verified\)$"""),
+        Regex("""^ECP 203: Section 8-3 \(Shear Walls\) \(clause not verified\)$"""),
         Regex("""^Code:.*$""")
     )
 
@@ -64,9 +69,9 @@ object ShearWallNoteArabic {
         rule("""^\s*BE( rebar)?: (\d+)Φ(\d+) @ (\d+) mm$""") {
             "تسليح العنصر الحدي: ${it.groupValues[2]}Φ${it.groupValues[3]} @ ${it.groupValues[4]} مم"
         },
-        rule("""^Wall shear \(ECP 203 Eq 6-65\), critical zone: qu = 1\.25 Q/\(bw d\) = (\S+) N/mm2; concrete term 0\.9 ac sqrt\(fcu/gc\) = (\S+) \(ac = (\S+), hw/Lw = (\S+)(.*?)\); mu_st = (\S+); qumax = (\S+) N/mm2\. Vu entered is taken as the shear from earthquake loads\.(, Pu >= 0\.05 fcu Ac: concrete term neglected, 6-8-3-5 c)?$""") {
+        rule("""^Wall shear \(ECP 203 Eq 6-65\), critical zone: qu = 1\.25 Q/\(bw d\) = (\S+) N/mm2; concrete term 0\.9 ac sqrt\(fcu/gc\) = (\S+) \(ac = (\S+), hw/Lw = (\S+)(.*?)\); mu_st = (\S+); qumax = (\S+) N/mm2\. Vu entered is taken as the shear from earthquake loads\.(, Pu >= 0\.05 fcu Ac: concrete term neglected, 6-8-3-5 \(ج\))?$""") {
             val neglected = if (it.groupValues[5].contains("neglected") || it.groupValues[8].isNotEmpty()) {
-                "، Pu ≥ 0.05 fcu Ac: أُهمل حد الخرسانة طبقاً للبند 6-8-3-5 ج"
+                "، Pu ≥ 0.05 fcu Ac: أُهمل حد الخرسانة طبقاً للبند 6-8-3-5 (ج)"
             } else ""
             "قص الحائط (ECP 203 معادلة 6-65)، المنطقة الحرجة: qu = 1.25 Q/(bw d) = ${it.groupValues[1]} نيوتن/مم²؛ " +
                 "حد الخرسانة 0.9 ac √(fcu/gc) = ${it.groupValues[2]} (ac = ${it.groupValues[3]}، hw/Lw = ${it.groupValues[4]}$neglected)؛ " +
@@ -177,6 +182,9 @@ object ShearWallNoteArabic {
         rule("""^SBC 304 §6-7: Shear Wall Design$""") { "SBC 304 بند 6-7: تصميم حوائط القص" },
         rule("""^SBC 304: 11\.5\.4 in-plane shear of walls$""") {
             "SBC 304: بند 11.5.4 — القص في مستوى الحوائط"
+        },
+        rule("""^ACI 318: Section 11\.5 \(Wall Shear\) \(clause not verified\)$""") {
+            "ACI 318: بند 11.5 (قص الحوائط)"
         },
         rule("""^SBC 304 Table 21\.2\.1: φ_flex = (\S+), φ_shear = (\S+), φ_tied = (\S+) - SBC 304 has no γc/γs material factors$""") {
             "SBC 304 جدول 21.2.1: φ_flex = ${it.groupValues[1]}، φ_shear = ${it.groupValues[2]}، φ_tied = ${it.groupValues[3]} — " +
