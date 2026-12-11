@@ -168,7 +168,7 @@ internal fun parseDxfSheet(dxf: String): List<DxfSheetEntity> {
                         .let { u -> Regex("\\\\U\\+([0-9A-Fa-f]{4})").replace(u) { m -> m.groupValues[1].toInt(16).toChar().toString() } }
                     val p0 = px(num(10), num(20))
                     out.add(DxfSheetEntity('T', doubleArrayOf(p0.first), doubleArrayOf(p0.second), text = clean,
-                        height = num(40) * kotlin.math.abs(sx), rotation = (num(50) + Math.toDegrees(rot)).toFloat(), layer = layer))
+                        height = num(40) * kotlin.math.abs(sx), rotation = num(50) + Math.toDegrees(rot), layer = layer))
                 }
             }
             "INSERT", "DIMENSION" -> {
