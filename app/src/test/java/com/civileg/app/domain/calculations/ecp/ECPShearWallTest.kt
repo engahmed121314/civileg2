@@ -311,4 +311,45 @@ class ECPShearWallTest {
         val result = wall.designWall(defaultInput())
         assertTrue("Compression depth >= 0", result.compressionDepth >= 0)
     }
+
+    // ═══════════════════════════════════════════════════════════════
+    // 10. Were the bars sized, or are they the code's minimum?
+    // ═══════════════════════════════════════════════════════════════
+
+    // The page states this beside the quantities, so it has to be a fact the engine sets where the bars are chosen,
+    // not a reading of whether some check ran. The two directions differ, which is why one flag cannot carry both.
+
+    @Test
+    fun `bars_ordinaryWall_areTheCodeMinimumInBothDirections`() {
+        val result = wall.designWall(defaultInput(wallType = WallType.ORDINARY))
+        // Not null: the engine states both, so the page can print them instead of guessing.
+        assertEquals("vertical bars are the minimum layout", false, result.verticalBarsSizedFromDemand)
+        assertEquals("horizontal bars are the minimum layout", false, result.horizontalBarsSizedFromDemand)
+        // 6-5-2-2-2: fyv = 250 takes the 0.30 % column, 0.003 x 300 x 1000 = 900 mm2/m on both faces.
+        assertEquals(900.0, result.horizontalReinforcement.requiredArea, 1e-6)
+    }
+
+    @Test
+    fun `bars_ductileWallAtTheMinimum_areStillTheMinimum`() {
+        val input = defaultInput(wallType = WallType.SPECIAL, numberOfStories = 1, shearForce = 400.0)
+            .copy(shearDepth = 3600.0)
+        val result = wall.designWall(input)
+        assertEquals("a demand below the minimum does not size the bars", false, result.horizontalBarsSizedFromDemand)
+        // Ductile walls: 0.25 % of 300 x 1000 = 750 mm2/m on both faces (6-8-3-3-1/2).
+        assertEquals(750.0, result.horizontalReinforcement.requiredArea, 1e-6)
+    }
+
+    @Test
+    fun `bars_ductileWallSizedByShear_keepsTheVerticalFlagFalse`() {
+        // The pair a single "bars are designed" boolean could not express, and the case that catches anyone who
+        // collapses the two flags later: the horizontal bars are sized from the Eq 6-65 demand while the distributed
+        // vertical bars are still the code's minimum, which no function on this page sizes from a required area.
+        val input = defaultInput(wallType = WallType.SPECIAL, numberOfStories = 1, shearForce = 800.0)
+            .copy(shearDepth = 3600.0)
+        val result = wall.designWall(input)
+        assertEquals("the shear demand set the horizontal required area", true, result.horizontalBarsSizedFromDemand)
+        assertTrue("the demand put the required area above the 750 mm2/m minimum",
+            result.horizontalReinforcement.requiredArea > 750.0)
+        assertEquals("the vertical distributed bars are still the minimum", false, result.verticalBarsSizedFromDemand)
+    }
 }
