@@ -1,5 +1,7 @@
 package com.civileg.app.viewmodel
 
+import kotlinx.coroutines.Dispatchers
+
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -41,7 +43,7 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
         code: DesignCode
     ) {
         lastCode = code
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             try {
                 val design = CalculationFactory.getSoilStructureDesign(code)
