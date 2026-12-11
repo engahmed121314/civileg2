@@ -64,6 +64,21 @@ object ShearWallNoteArabic {
         rule("""^\s*BE( rebar)?: (\d+)Φ(\d+) @ (\d+) mm$""") {
             "تسليح العنصر الحدي: ${it.groupValues[2]}Φ${it.groupValues[3]} @ ${it.groupValues[4]} مم"
         },
+        // Two shapes of the same note: the tie diameter entered, so all four terms are computed and the value is s0;
+        // and the diameter blank, so that term is not applied and the value is an upper bound on s0. The bar-diameter
+        // term is named as the branch applied it, because this page keeps the app's 6x branch above 420 steel.
+        rule("""^\s*Tie spacing s0 \(6-8-2-3-2\): the least of ((?:8|6) x the smallest longitudinal bar(?: \(the app's grade branch, not the print's\))?) = (\S+) mm, 24 x the tie bar diameter \(not applied: no tie diameter is entered on this page\), half the smallest section dimension = (\S+) mm, and 150 mm\. Of those, (.+?) governs, so (\S+) mm is an upper bound on s0\.$""") {
+            "تباعد الكانات s0 (6-8-2-3-2): الأقل من ${tieTerm(it.groupValues[1])} = ${it.groupValues[2]} مم، " +
+                "و24 مثل قطر كانة العمود (غير مطبَّق: قطر الكانة غير مُدخل في هذه الصفحة)، " +
+                "ونصف أصغر بعد لقطاع العمود = ${it.groupValues[3]} مم، و150 مم. " +
+                "الحاكم منها ${tieTerm(it.groupValues[4])}، لذا فإن ${it.groupValues[5]} مم حد أعلى لـ s0."
+        },
+        rule("""^\s*Tie spacing s0 \(6-8-2-3-2\): the least of ((?:8|6) x the smallest longitudinal bar(?: \(the app's grade branch, not the print's\))?) = (\S+) mm, 24 x the tie bar diameter = (\S+) mm, half the smallest section dimension = (\S+) mm, and 150 mm\. Of those, (.+?) governs, so s0 = (\S+) mm\.$""") {
+            "تباعد الكانات s0 (6-8-2-3-2): الأقل من ${tieTerm(it.groupValues[1])} = ${it.groupValues[2]} مم، " +
+                "و24 مثل قطر كانة العمود = ${it.groupValues[3]} مم، " +
+                "ونصف أصغر بعد لقطاع العمود = ${it.groupValues[4]} مم، و150 مم. " +
+                "الحاكم منها ${tieTerm(it.groupValues[5])}، لذا فإن s0 = ${it.groupValues[6]} مم."
+        },
         rule("""^Wall shear \(ECP 203 Eq 6-65\), critical zone: qu = 1\.25 Q/\(bw d\) = (\S+) N/mm2; concrete term 0\.9 ac sqrt\(fcu/gc\) = (\S+) \(ac = (\S+), hw/Lw = (\S+)(.*?)\); mu_st = (\S+); qumax = (\S+) N/mm2\. Vu entered is taken as the shear from earthquake loads\.(, Pu >= 0\.05 fcu Ac: concrete term neglected, 6-8-3-5 c)?$""") {
             val neglected = if (it.groupValues[5].contains("neglected") || it.groupValues[8].isNotEmpty()) {
                 "، Pu ≥ 0.05 fcu Ac: أُهمل حد الخرسانة طبقاً للبند 6-8-3-5 ج"
@@ -278,6 +293,17 @@ object ShearWallNoteArabic {
         "Special Shear Wall" -> "حائط قص خاص"
         "Coupled Shear Wall" -> "حائط قص مزدوج"
         else -> display.trim()
+    }
+
+    /** The s0 terms the tie-spacing note names, in the clause's own words. */
+    private fun tieTerm(english: String): String = when (english.trim()) {
+        "8 x the smallest longitudinal bar" -> "8 أمثال قطر أصغر سيخ طولي"
+        "6 x the smallest longitudinal bar (the app's grade branch, not the print's)" ->
+            "6 أمثال قطر أصغر سيخ طولي (فرع التطبيق حسب درجة الصلب، وليس نص البند)"
+        "24 x the tie bar diameter" -> "24 مثل قطر كانة العمود"
+        "half the smallest section dimension" -> "نصف أصغر بعد لقطاع العمود"
+        "150 mm" -> "150 مم"
+        else -> english.trim()
     }
 
     private fun boundaryElement(display: String): String = when (display.trim()) {

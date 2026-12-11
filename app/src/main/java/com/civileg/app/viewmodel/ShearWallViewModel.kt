@@ -62,6 +62,10 @@ data class ShearWallUiState(
     /** ECP ductile walls: bars per end, their diameter and the zone length they are spread over. Blank = not entered, so the flexure does not run. */
     val endBarCount: String = "",
     val endBarDiameter: String = "",
+    /** Tie bar diameter in mm for the 24 x tie-diameter term of s0 (6-8-2-3-2 item (ي)). Blank = not entered, so
+     *  that term is printed as not applied and the spacing the page reports is an upper bound on s0. */
+    val tieBarDiameter: String = "",
+    val tieBarDiameterError: Boolean = false,
     val endZoneLength: String = "",
     val endZoneError: Boolean = false,
     // Results
@@ -106,6 +110,7 @@ internal fun shearWallPdfInputs(state: ShearWallUiState): Map<String, String> {
             if (state.isDuctileWall) {
                 m["End-zone bars per end"] = if (state.endBarCount.isBlank() || state.endBarDiameter.isBlank()) "not entered" else "${state.endBarCount} T${state.endBarDiameter}"
                 m["End-zone length"] = if (state.endZoneLength.isBlank()) "not entered" else "${state.endZoneLength} mm"
+                m["Tie bar diameter"] = if (state.tieBarDiameter.isBlank()) "not entered" else "${state.tieBarDiameter} mm"
             }
         }
     }
@@ -147,7 +152,7 @@ private fun ShearWallUiState.inputKey(): List<Any?> = listOf(
     lateralSystemWall, coupledByBeams, wallShape, designCode, wallLength, wallThickness, storyHeight, numberOfStories,
     axialLoad, shearForce, bendingMoment, fcu, fy, fyv, clearCover, flangeWidth, flangeThickness,
     couplingBeamLength, couplingBeamHeight, couplingBeamClearSpan, clearHeight, shearDepth,
-    endBarCount, endBarDiameter, endZoneLength)
+    endBarCount, endBarDiameter, endZoneLength, tieBarDiameter)
 
 /** True when a result is shown and any input (or the code) was edited since it was calculated. */
 fun ShearWallUiState.inputsChanged(): Boolean = calcSnapshot?.let { it.inputKey() != inputKey() } ?: false
@@ -270,6 +275,10 @@ class ShearWallViewModel @Inject constructor(
         }
     }
 
+    fun updateTieBarDiameter(value: String) {
+        _uiState.update { it.copy(tieBarDiameter = value, tieBarDiameterError = false) }
+    }
+
     fun updateClearHeight(value: String) {
         _uiState.update { it.copy(clearHeight = value, clearHeightError = false) }
     }
@@ -361,6 +370,16 @@ class ShearWallViewModel @Inject constructor(
             }
         }
 
+        // The tie diameter is optional and it is the user's own number: entered, the 24 x term of s0 is computed from
+        // it; blank, that term is not applied and the page says the spacing is an upper bound. A value that is not a
+        // positive number is an error, never a number the page supplies.
+        val tieT = state.tieBarDiameter.trim()
+        val tieDia: Double? = if (tieT.isEmpty()) null else tieT.toDoubleOrNull()
+        if (tieT.isNotEmpty() && (tieDia == null || tieDia <= 0.0)) {
+            _uiState.update { it.copy(tieBarDiameterError = true, errors = listOf("Tie bar diameter must be greater than 0 mm, or left blank")) }
+            return
+        }
+
         InputGuard.positive("wallLength", wallLen)
         InputGuard.positive("wallThickness", wallThk)
         InputGuard.positive("storyHeight", storyH)
@@ -399,7 +418,8 @@ class ShearWallViewModel @Inject constructor(
                     shearDepth = shearD,
                     endZoneLength = endLen,
                     endBarCount = endCount,
-                    endBarDiameter = endDia
+                    endBarDiameter = endDia,
+                    tieBarDiameter = tieDia
                 )
 
                 val domainCode = when (state.designCode) {

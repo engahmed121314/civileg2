@@ -63,7 +63,16 @@ class ShearWallNoteArabicCoverageTest {
         "Flexure and axial: " to
             "Flexure and axial: special wall: placement of the concentrated end steel is not specified",
         "Cross ties not required (" to "Cross ties not required (6-5-2-2-2)",
-        "Wall shear Vu <= phi Vn (" to "Wall shear Vu <= phi Vn (ACI 318-14 via SBC 304 18.10.4)"
+        "Wall shear Vu <= phi Vn (" to "Wall shear Vu <= phi Vn (ACI 318-14 via SBC 304 18.10.4)",
+        // The tie-spacing note is built from a value chosen at run time (the tie term is computed or not, depending on
+        // whether the user entered a diameter), so the sample has to be a real note of the shape the scan reads: the
+        // blank-diameter shape. The entered-diameter shape and the app's grade-branch shape are worded by the same
+        // rule family and are pinned by ECPTieBarDiameterTermTest, which builds each note from the engine.
+        "  Tie spacing s0 (6-8-2-3-2): " to
+            "  Tie spacing s0 (6-8-2-3-2): the least of 8 x the smallest longitudinal bar = 128 mm, " +
+            "24 x the tie bar diameter (not applied: no tie diameter is entered on this page), " +
+            "half the smallest section dimension = 150 mm, and 150 mm. Of those, " +
+            "8 x the smallest longitudinal bar governs, so 128 mm is an upper bound on s0."
     )
 
     private val root: File = generateSequence(File(System.getProperty("user.dir"))) { it.parentFile }
