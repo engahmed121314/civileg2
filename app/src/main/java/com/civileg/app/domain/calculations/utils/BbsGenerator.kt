@@ -679,7 +679,28 @@ object BbsGenerator {
             )
         )
 
-        val baseDia = result.baseReinforcement.diameter
+        // Mark 03: the horizontal wall mat, both faces. Its bar and spacing are the design's own, read off the same result
+        // as the vertical row: CalculatorEngine.TankResult.wallHorizontalBar (declared CalculatorEngine.kt:580) is the
+        // engine's horizontal set, built from the wall result's other direction. A bar runs the perimeter and laps onto
+        // itself, so its cut length is the perimeter plus one 40d lap.
+        val hDia = result.wallHorizontalBar.diameter.toDouble()
+        val hSpacing = result.wallHorizontalBar.spacing
+        if (hDia > 0.0 && hSpacing > 0.0) {
+            val perFace = ((result.height * 1000.0 / hSpacing).toInt() + 1).coerceAtLeast(1)
+            val hCount = perFace * 2
+            val hCut = wallPerimeterMm + 40.0 * hDia
+            entries.add(
+                BbsEntry(
+                    memberMark = mark, barMark = "03",
+                    diameter = hDia.toInt(), shapeCode = 0, count = hCount,
+                    lengthA = wallPerimeterMm, lengthB = 40.0 * hDia,
+                    totalLengthPerBar = hCut,
+                    totalWeightKg = hCount * hCut / 1000.0 * (hDia * hDia / 162.0)
+                )
+            )
+        }
+
+val baseDia = result.baseReinforcement.diameter
         val baseSpacing = result.baseReinforcement.spacing
         val baseLengthMm = result.length * 1000.0
         val baseWidthMm = result.width * 1000.0

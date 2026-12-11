@@ -886,4 +886,21 @@ class BbsGeneratorFootingCoverTest {
         val e = BbsGenerator.generateFootingBbs("F1", r.footing1)
         org.junit.Assert.assertEquals(r.footing1.length - 2 * r.coverMm, e[0].lengthA, 1e-9)
     }
+
+    @Test
+    fun tankScheduleCarriesTheHorizontalWallMatFromTheDesign() {
+        // The schedule reads the design result and nothing else: the horizontal mat's bar and spacing are the ones the
+        // wall design sized, carried in tiesDiameter/tiesSpacing by all three tank engines.
+        val res = com.civileg.app.domain.calculations.ecp.ECPTank().calculateTank(
+            5000.0, 5000.0, 3000.0, 2700.0, 30.0, 400.0,
+            com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_GROUND
+        )
+        val rows = generateTankBbs("T1", res)
+        val horiz = rows.firstOrNull { it.barMark == "03" }
+        assertNotNull("the horizontal wall mat must be in the schedule", horiz)
+        assertEquals(res.wallReinforcement.tiesDiameter.toInt(), horiz!!.diameter)
+        val perFace = ((3000.0 / res.wallReinforcement.tiesSpacing).toInt() + 1)
+        assertEquals(perFace * 2, horiz.count)
+        assertTrue("every row must carry a weight", rows.all { it.totalWeightKg > 0.0 })
+    }
 }
