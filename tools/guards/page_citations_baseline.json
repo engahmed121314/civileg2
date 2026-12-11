@@ -48,7 +48,6 @@
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPAdvancedColumnPunchingTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPBeamCapacityTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPBeamDeflectionFyTest.kt": 1,
-  "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPBeamShearTest.kt": 9,
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPColumnDetailingTest.kt": 2,
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPCombinedFootingHandCheckTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPCombinedRoutingHandCheckTest.kt": 2,
