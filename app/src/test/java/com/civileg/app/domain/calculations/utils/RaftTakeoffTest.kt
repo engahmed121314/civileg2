@@ -62,7 +62,10 @@ class RaftTakeoffTest {
         assertEquals(listOf(2000.0, 2000.0, 1900.0), c.segmentsMm)
         assertEquals(listOf(2000.0, 4000.0), c.stationsMm)
         assertEquals(3, c.pieces)
-        assertEquals(RaftTakeoff.lapMm(i, 16.0)!!, c.lapMm, 1e-9)
+        // The lap at each joint, hand-computed from the clause the takeoff uses rather than read back from it:
+        // ld = 0.75 x (fy/1.15) / (4 x 0.30 x sqrt(fcu/1.5)) x db with fy 360, fcu 25, db 16 = 766.8 mm, above the
+        // 40 db = 640 mm minimum, and the lap is 1.3 ld = 996.8 mm (ECP 203-2025 4-2-5-4-1, eq. 4-57/4-58).
+        assertEquals(996.8, c.lapMm, 0.05)
         assertEquals(5900.0 + 2 * c.lapMm, c.cutLengthMm, 1e-9)
         // The bar the schedule prices is the bar the sheet draws: same piece count, same cut length, no second opinion.
         val x1 = RaftTakeoff.bbs(i, res).first { it.barMark == "X1-B" }
