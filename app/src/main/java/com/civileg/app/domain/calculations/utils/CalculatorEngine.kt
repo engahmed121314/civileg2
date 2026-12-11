@@ -924,6 +924,7 @@ class CalculatorEngine @Inject constructor(
     ): SteelMemberResult {
         val engine = AISCSteelDesignEngine()
         val warnings = mutableListOf<String>()
+        val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
         val mRef = max(Mu, 1.0)
@@ -945,6 +946,8 @@ class CalculatorEngine @Inject constructor(
 
         warnings.addAll(flex.warnings)
         warnings.addAll(comp.warnings)
+        warningsEn.addAll(flex.warningsEn)
+        warningsEn.addAll(comp.warningsEn)
         codeNotes.addAll(flex.codeNotes)
         codeNotes.addAll(comp.codeNotes)
         codeNotes.add("AISC 360-16 — utilization = ${"%.3f".format(utilization)}")
@@ -976,6 +979,7 @@ class CalculatorEngine @Inject constructor(
             weight = section.weight,
             cost = 0.0,
             warnings = warnings,
+            warningsEn = warningsEn,
             codeNotes = codeNotes
         )
     }
