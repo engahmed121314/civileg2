@@ -1276,6 +1276,12 @@ class CalculatorEngine @Inject constructor(
     ): ColumnResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
+        // ECP 203-2025 4-2-1-5 item ٤ caps the longitudinal grade of a column at 420 N/mm2. Refused here, at the one door
+        // every column design comes through, rather than capped further down: the caps inside ECPColumn stay as
+        // arithmetic guards, but no caller can reach them with a grade the code does not permit.
+        if (code == DesignCode.ECP && fy > EcpColumnRules.COLUMN_FY_LIMIT_MPA) {
+            throw IllegalArgumentException(EcpColumnRules.columnFyRefusal(fy))
+        }
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
         InputGuard.nonNegative("pu", pu)

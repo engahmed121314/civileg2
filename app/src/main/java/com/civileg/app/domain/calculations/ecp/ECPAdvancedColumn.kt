@@ -76,6 +76,11 @@ class ECPAdvancedColumn : ColumnDesign {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
+        // ECP 203-2025 4-2-1-5 item ٤, the same limit and the same sentence the column page throws: this door designs ECP
+        // columns too, and a page that refuses a grade while another permits it teaches the engineer to trust the refusal.
+        if (fy > EcpColumnRules.COLUMN_FY_LIMIT_MPA) {
+            throw IllegalArgumentException(EcpColumnRules.columnFyRefusal(fy))
+        }
         InputGuard.positive("unsupportedLength", unsupportedLength)
         InputGuard.nonNegative("axialLoad", axialLoad)
         InputGuard.notNull("columnType", columnType)

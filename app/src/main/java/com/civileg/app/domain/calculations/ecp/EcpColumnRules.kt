@@ -134,6 +134,27 @@ object EcpColumnRules {
         return max(base, 0.0060 * actualArea)
     }
 
+    /**
+     * ECP 203-2025 4-2-1-5 item ٤: the yield stress of the longitudinal reinforcement of a column under axial force with
+     * biaxial moments shall not exceed 420 N/mm2. One constant, read by every door a column design starts at, so the
+     * page, the advanced column and the frame modeler refuse the same grade at the same limit.
+     */
+    const val COLUMN_FY_LIMIT_MPA: Double = 420.0
+
+    /**
+     * The refusal both doors throw, in the page's two languages, naming the clause, the item, the limit and the value
+     * that was entered. Refusing rather than capping: a capped 500 grade hands back a design for a material the engineer
+     * did not choose.
+     */
+    fun columnFyRefusal(enteredFy: Double): String {
+        val limit = String.format(java.util.Locale.US, "%.0f", COLUMN_FY_LIMIT_MPA)
+        val value = String.format(java.util.Locale.US, "%.0f", enteredFy)
+        return "لا يجوز أن يزيد إجهاد الخضوع لصلب التسليح الطولي في العمود عن $limit ن/مم٢ " +
+            "(ECP 203-2025 4-2-1-5 البند ٤): القيمة المُدخلة fy = $value ن/مم٢. " +
+            "The yield stress of a column's longitudinal reinforcement shall not exceed $limit N/mm2 " +
+            "(ECP 203-2025 4-2-1-5 item ٤): entered fy = $value N/mm2."
+    }
+
     /** Ties: spacing <= min(15 x smallest long. bar dia, 200 mm). */
     fun tieMaxSpacing(smallestBarDia: Double): Double = min(15.0 * smallestBarDia, 200.0)
 
