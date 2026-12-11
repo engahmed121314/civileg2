@@ -67,7 +67,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * Every Arabic text that carries the same English text, because one English label can be translated several
      * ways: "Concrete fcu (MPa)" is the English of nine resources and has three distinct Arabic renderings
      * ("fcu للخرسانة (MPa)" on the strap page, "مقاومة الخرسانة fcu (MPa)" on the beam, column and rebar pages,
-     * and "fcu (ميجاباسكال)" on the pile page). A map that keeps one value keeps whichever resource the iteration
+     * and "fcu (MPa)" on the pile page). A map that keeps one value keeps whichever resource the iteration
      * reached last, so a matcher built from it looked for a translation the page under test does not show and
      * timed out on a field that was on screen the whole time. Every variant is kept here and all of them match.
      */
