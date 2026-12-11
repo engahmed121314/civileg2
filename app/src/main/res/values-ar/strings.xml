@@ -2654,9 +2654,15 @@
     <string name="seismic_allowable_drift">الحد المرجعي (غير موثّق)</string>
     <string name="seismic_drift_passed">تحقق شرط الإزاحة</string>
     <string name="seismic_drift_exceeded">تجاوزت الإزاحة الحد المسموح - راجع الجساءة</string>
-    <string name="seismic_drift_unverified">تقدير أولي فقط. قيمة الإزاحة ناتجة عن تقريب نظام أحادي درجة الحرية المكافئ، والحد المذكور مرجع غير موثّق وليس فحص إزاحة وفق الكود. لا يُذكر نجاح أو فشل.</string>
-    <string name="seismic_drift_above_reference">التقدير أعلى من هذا الحد المرجعي. يلزم تحليل إنشائي كامل.</string>
+    <string name="seismic_drift_check_within">مقارنة مشروطة: إذا تحققت الشروط أدناه فإن الإزاحة النسبية بين الأدوار في حدود البند 8-8-3-2 من ECP 201. هذه مقارنة واحدة وليست اعتماداً للتصميم الزلزالي.</string>
+    <string name="seismic_drift_check_exceeds">مقارنة مشروطة: إذا تحققت الشروط أدناه فإن الإزاحة النسبية بين الأدوار تتجاوز حد البند 8-8-3-2 من ECP 201. هذه مقارنة واحدة ولا تغطي بقية الفحوص الزلزالية.</string>
+    <string name="seismic_drift_check_basis">الإزاحة هي drv = dr × ν على الشكل الخطي للإزاحة الذي يسمح به الكود (8-7-2-3-3)، وتُقارن بحد العناصر غير الإنشائية التي ذكرتها. وهي ليست نتيجة تحليل إنشائي.</string>
+    <string name="seismic_drift_check_fallback">لا تصح المقارنة إلا إذا كان المنشأ منتظماً في المسقطين الأفقي والرأسي وكان T1 في حدود البند 8-7-3-2-1 (والصفحة لا تؤكد أياً منهما)، ولم تضع أكواد تصميم المواد حداً للإزاحة النسبية (البند 8-8-3-2 احتياطي). تأكد من الثلاثة؛ وحيث يضع كود المادة حداً فهو الحاكم.</string>
     <string name="seismic_ecp_ct">Ct (النظام الإنشائي، ECP 201)</string>
+    <string name="seismic_ecp_non_structural">العناصر غير الإنشائية (ECP 201، بند 8-8-3-2)</string>
+    <string name="seismic_ecp_non_structural_brittle">هشة، مثل الحوائط غير المسلحة</string>
+    <string name="seismic_ecp_non_structural_ductile">مطيلة</string>
+    <string name="seismic_ecp_non_structural_free">مثبتة بحيث لا تتعارض مع حركة المبنى</string>
     <string name="seismic_ecp_detailing_met">الإطار يستوفي اشتراطات المطاولة المحدودة بالبند 6-8-2-2</string>
     <string name="seismic_ecp_detailing_rule">عند عدم تأكيد هذه الاشتراطات يُؤخذ معامل تعديل الاستجابة R بنسبة 85% من القيمة المدخلة، ويُحسب به الطيف والقص القاعدي (البند 6-8-2-1)، ويشترط هذا البند أن يكون المنشأ محللاً ومصمماً ومفصلاً وفق الأبواب الثالث والرابع والسادس والسابع.</string>
     <string name="seismic_sbc_ss">Ss (g)</string>
