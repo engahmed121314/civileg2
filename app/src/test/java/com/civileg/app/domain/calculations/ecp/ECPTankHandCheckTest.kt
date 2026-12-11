@@ -368,4 +368,12 @@ class ECPTankHandCheckTest {
         )
         assertFalse("the ramp's value must not reach the bottom face: $note", note.contains("0.300%"))
     }
+
+    @Test fun soilBaseReportsTheMomentItWasDesignedFor() {
+        // A 10 x 10 x 3 m tank on soil with its 625 mm base. The reported moment used to be the suspended floor's
+        // max(support, span), which on a square plan is the span term: 231.0 kN.m/m here, against the 32.18 the slab
+        // was designed for, because a base bearing on soil has no span between the wall lines.
+        val deep = ECPTank().calculateTank(10000.0, 10000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
+        assertEquals(32.18, deep.maxMomentBase, 0.05)
+    }
 }

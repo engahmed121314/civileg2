@@ -333,7 +333,12 @@ class ECPTank : TankDesign {
                 val ls = min(L, B); val rr = max(L, B) / ls
                 val al = if (rr >= 2.0) 1.0 else rr.pow(4) / (1.0 + rr.pow(4))
                 val sup = GAMMA_W * hW * hW * hW / 6.0
-                max(sup, al * (baseThickness / 1000.0 * CONCRETE_DENSITY + GAMMA_W * hW) * ls * ls / 8.0 - sup)
+                val wf = baseThickness / 1000.0 * CONCRETE_DENSITY + GAMMA_W * hW
+                // The moment the design used, not a second expression for it: a base bearing on soil has no span
+                // between the wall lines, so the span term is zero there and the wall's base moment governs
+                // (designRectBase). Reported as the suspended floor's max(support, span) it printed a moment the
+                // slab was never designed for on a square plan, where the span term is the larger of the two.
+                if (onSoil) sup else max(sup, al * wf * ls * ls / 8.0 - sup)
             } else GAMMA_W * hW * hW * hW / 15.0,
             maxShearWall = GAMMA_W * hW * hW / 2.0,
             factorOfSafetyUplift = upliftFS,
