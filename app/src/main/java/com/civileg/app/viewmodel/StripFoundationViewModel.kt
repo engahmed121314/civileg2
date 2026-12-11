@@ -125,7 +125,7 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                     "Design Code" to codeName,
                     "Strip (L x B x h)" to "${inp.lengthMm.toInt()} x ${inp.widthMm.toInt()} x ${inp.thicknessMm.toInt()} mm",
                     "Allowable Soil Pressure" to "${inp.soilAllowableKpa} kPa",
-                    "fcu / fy" to "${inp.fcu} / ${inp.fy} MPa"
+                    (if (inp.code == DesignCode.ECP) "f'cu / fy" else "f'c / fy") to "${inp.fcu} / ${inp.fy} MPa"
                 ) + (inp.esoilMpa?.let { mapOf("Soil modulus Esoil" to "$it MPa") } ?: emptyMap()) +
                     (inp.subgradeKnM3?.let { mapOf("Subgrade modulus K" to "$it kN/m3") } ?: emptyMap()) + (inp.wall?.let { mapOf("Wall" to "${it.thicknessMm.toInt()} mm, Pu=${it.puKnPerM} kN/m, Ps=${it.psKnPerM} kN/m") } ?: emptyMap()) +
                     inp.columns.mapIndexed { i, c ->

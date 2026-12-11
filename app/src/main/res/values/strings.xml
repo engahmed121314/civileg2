@@ -3661,6 +3661,8 @@
     <string name="strip_section">Strip and soil</string>
     <string name="strip_width">Width B (mm, across)</string>
     <string name="strip_length">Length L (mm, along)</string>
+    <string name="strip_fc_cylinder">f\'c (cylinder) (MPa)</string>
+    <string name="strip_fcu">f\'cu (MPa)</string>
     <string name="strip_columns_hint">Columns on the strip axis: x from the left end. Pu factored, Ps service load (kN)</string>
     <string name="strip_wall_hint">Wall on the whole length (leave all three blank for none): line loads in kN per metre</string>
     <string name="strip_esoil">Soil modulus Esoil (MPa, optional)</string>
