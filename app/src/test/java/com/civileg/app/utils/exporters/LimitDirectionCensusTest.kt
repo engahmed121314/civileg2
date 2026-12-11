@@ -54,7 +54,9 @@ class LimitDirectionCensusTest {
         // The strap beam's two bar-placement rows joined this file with the report fix that made a refused row
         // fail the verdict. Both are floors - the value is the clear gap the chosen bars leave, the limit the
         // minimum the code requires - and no existing row in this file changed direction.
-        "domain/calculations/utils/CalculatorEngine.kt" to 13,
+        // The isolated footing's thickness row joins them: the placed thickness against the 6-7-1 item 5 minimum,
+        // a floor like the rest, which is why the count moved from 13 to 14 and nothing else in this file did.
+        "domain/calculations/utils/CalculatorEngine.kt" to 14,
         "utils/QualityControlEngine.kt" to 14,
         "utils/QualityControlEngineNew.kt" to 53,
         "viewmodel/RaftFoundationViewModel.kt" to 2,
