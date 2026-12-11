@@ -283,7 +283,7 @@ class SBCRetainingWall : RetainingWallDesign {
             "SBC 304 جدول 5.3.1 (ص 32): \u03B3D=${LF_DEAD}, \u03B3L=${LF_LIVE}, \u03B3Lat=${LF_LATERAL}",
             "f'c = 0.8\u00D7fcu = ${"%.0f".format(fc)} MPa",
             "Ka = ${"%.3f".format(Ka)} (Rankine)",
-            "Cover = ${COVER_EARTH}mm (تلامس التربة — SBC §4)",
+            "Cover = ${COVER_EARTH}mm (تلامس التربة — SBC §20.6.1.3)",
             "Min \u03C1 = ${MIN_STEEL_RATIO} (مناخ حار — متانة)",
             "FS_OT ≥ ${otLimit}, FS_Slide ≥ ${slideLimit} (${soilLabel}; geotechnical practice values, not code values)"
         )
