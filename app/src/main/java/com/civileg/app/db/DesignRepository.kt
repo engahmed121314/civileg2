@@ -67,7 +67,7 @@ class DesignRepository @Inject constructor(
             // was not assessed or the footing acceptance is still pending, COMPLETE otherwise. `isSafe` below is unchanged so nothing reads as failed by shortcut.
             val failing = !result.isSafe || result.safetyChecks.any { !it.isSafe && !it.notAssessed }
             val reasons = result.assessmentIncomplete.orEmpty().toMutableList()
-            if (!failing && !result.isCombined) reasons.add("Footing acceptance pending: punching demand model, constants and layer order are unverified (FootingViewModel gate)")
+            if (!failing && !result.isCombined) reasons.add("Footing acceptance pending: the punching demand model, its constants and the layer order are unverified")
             put("assessment", if (failing) "FAIL" else if (reasons.isNotEmpty()) "INCOMPLETE" else "COMPLETE")
             put("assessmentReasons", org.json.JSONArray(reasons))
         }.toString()
