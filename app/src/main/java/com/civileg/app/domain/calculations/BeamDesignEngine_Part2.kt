@@ -390,7 +390,7 @@ object BeamDesignEnginePart2 {
     )
 
     fun checkCrackWidth(
-        b: Double, d: Double, span: Double, mu: Double,
+        b: Double, d: Double, span: Double, serviceMoment: Double,
         fcu: Double, fy: Double, code: DesignCode,
         asProvided: Double, nADepth: Double,
         es: Double, ec: Double
@@ -408,7 +408,10 @@ object BeamDesignEnginePart2 {
         if (asProvided <= 0) return CrackWidthResult(0.0, allowable, 0.0, 0.0, CalculationStep(0, "", "", "", "", ""))
 
         // ECP 203: wk = 3.3 × εm × acr
-        val fsService = mu * 1e6 / (asProvided * d) * 0.6 // approximate service steel stress
+        // Crack width is a serviceability check, so the moment here is the service (unfactored) moment the caller
+        // computed from the loads the user entered. It used to be the factored design moment times 0.6, which is a
+        // proportion of a factored moment and not a service moment at all.
+        val fsService = serviceMoment * 1e6 / (asProvided * d) // service steel stress
         val surfaceStrain = fsService / es
         val alphaE = es / ec
         val xRatio = if (d > 0) nADepth / d else 0.3
