@@ -25,8 +25,4 @@ object Constants {
     const val BASIC_SPAN_DEPTH_RATIO = 20.0 // For cantilever
     const val CONTINUOUS_SPAN_MODIFIER = 1.3
     
-    // Maximum crack widths (mm)
-    const val CRACK_WIDTH_NORMAL = 0.3
-    const val CRACK_WIDTH_AGGRESSIVE = 0.2
-    const val CRACK_WIDTH_WATER_RETAINING = 0.2  // ECP 203: 0.2mm max for water-retaining structures
 }

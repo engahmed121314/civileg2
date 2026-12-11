@@ -45,6 +45,8 @@ import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
+import com.civileg.app.ui.compose.components.CollapsibleCard
+import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalTankDrawing
 import com.civileg.app.ui.compose.components.drawings.tankDrawingSummary
@@ -105,6 +107,18 @@ fun TankScreen(
     var selectedType by remember { mutableStateOf<CalculatorEngine.TankType>(CalculatorEngine.TankType.RECTANGULAR_GROUND) }
     var capacity by remember { mutableStateOf("50.0") }
     var height by remember { mutableStateOf("3.5") }
+    // The depth from the top of the wall down to the water surface. It decides the pressure, so the user states it;
+    // 300 mm is the app's own starting value, not a code value, and it is on screen to be changed.
+    var freeboard by remember { mutableStateOf("300") }
+    // Site values. Both start blank: they are facts about the ground, not design choices, so the app has no business
+    // putting a number in them. A blank one stops the design and says what it decides.
+    var allowableBearing by remember { mutableStateOf("") }
+    var groundwaterLevel by remember { mutableStateOf("") }
+    // The base thickness. Blank is the normal state: no printed rule gives a tank base thickness, so the app's own
+    // proportion is the app's number and an entered one is the engineer's. The sheet says which, either way.
+    var baseThickness by remember { mutableStateOf("") }
+    val isUndergroundSelected = selectedType == CalculatorEngine.TankType.UNDERGROUND ||
+        selectedType == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND
     var fcu by remember { mutableStateOf("30") }
     var fy by remember { mutableStateOf("400") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
@@ -113,11 +127,15 @@ fun TankScreen(
     var excavationDepth by remember { mutableStateOf("2.0") }
     var blindingThickness by remember { mutableStateOf("0.1") }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
-    LaunchedEffect(selectedType, capacity, height, fcu, fy, selectedCode, excavationDepth, blindingThickness) { viewModel.clearResult() }
+    LaunchedEffect(selectedType, capacity, height, freeboard, allowableBearing, groundwaterLevel, baseThickness, fcu, fy, selectedCode, excavationDepth, blindingThickness) { viewModel.clearResult() }
 
     // Input validation states
     var capacityError by remember { mutableStateOf("") }
     var heightError by remember { mutableStateOf("") }
+    var freeboardError by remember { mutableStateOf("") }
+    var bearingError by remember { mutableStateOf("") }
+    var groundwaterError by remember { mutableStateOf("") }
+    var baseThicknessError by remember { mutableStateOf("") }
     var fcuError by remember { mutableStateOf("") }
     var fyError by remember { mutableStateOf("") }
 
@@ -131,11 +149,17 @@ fun TankScreen(
     val tankErrMaxFcu = stringResource(R.string.tank_err_max_fcu)
     val tankErrMinFy = stringResource(R.string.tank_err_min_fy)
     val tankErrMaxFy = stringResource(R.string.tank_err_max_fy)
+    val tankErrFreeboard = stringResource(R.string.tank_err_freeboard)
+    val tankErrBearing = stringResource(R.string.tank_err_allowable_bearing)
+    val tankErrGroundwater = stringResource(R.string.tank_err_groundwater)
 
     val validateInputs: () -> Boolean = {
         var valid = true
         val cap = capacity.toDoubleOrNull()
         val h = height.toDoubleOrNull()
+        val fb = freeboard.toDoubleOrNull()
+        val qa = allowableBearing.toDoubleOrNull()
+        val gw = groundwaterLevel.toDoubleOrNull()
         val f = fcu.toDoubleOrNull()
         val y = fy.toDoubleOrNull()
         capacityError = when {
@@ -152,6 +176,35 @@ fun TankScreen(
             else -> ""
         }
         if (heightError.isNotEmpty()) valid = false
+        freeboardError = when {
+            fb == null -> tankErrInvalid
+            fb < 0.0 -> tankErrFreeboard
+            h != null && fb >= h * 1000.0 -> tankErrFreeboard
+            else -> ""
+        }
+        if (freeboardError.isNotEmpty()) valid = false
+        bearingError = when {
+            qa == null -> tankErrBearing
+            qa <= 0.0 -> tankErrBearing
+            else -> ""
+        }
+        if (bearingError.isNotEmpty()) valid = false
+        groundwaterError = when {
+            !isUndergroundSelected -> ""
+            gw == null -> tankErrGroundwater
+            gw < 0.0 -> tankErrGroundwater
+            else -> ""
+        }
+        if (groundwaterError.isNotEmpty()) valid = false
+        // Blank is not an error: it means the app's proportion, and the sheet says the app chose it. A typed zero or a
+        // number that is not one is refused, because a base of no thickness is not a design.
+        baseThicknessError = when {
+            baseThickness.isBlank() -> ""
+            baseThickness.toDoubleOrNull() == null -> tankErrInvalid
+            (baseThickness.toDoubleOrNull() ?: 0.0) <= 0.0 -> tankErrGtZero
+            else -> ""
+        }
+        if (baseThicknessError.isNotEmpty()) valid = false
         fcuError = when {
             f == null -> tankErrInvalid
             f < 20.0 -> tankErrMinFcu
@@ -261,6 +314,45 @@ fun TankScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TankInputField(freeboard, stringResource(R.string.tank_freeboard_mm), { freeboard = it }, Modifier.weight(1f), freeboardError)
+                    Spacer(Modifier.weight(1f))
+                }
+                // The value in that field is the app's own choice, so the page says so instead of leaving a bare number
+                // beside the code-driven inputs: ECP 203 has no freeboard rule for a tank.
+                AppText(
+                    stringResource(R.string.tank_freeboard_app_value),
+                    fontSize = AppFontSize.Small,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TankInputField(baseThickness, stringResource(R.string.tank_base_thickness_input_mm), { baseThickness = it }, Modifier.weight(1f), baseThicknessError)
+                    Spacer(Modifier.weight(1f))
+                }
+                // The suggestion is the app's own proportion, named, not prefilled: the number that reaches the checks
+                // is the one the engineer entered, and a page that puts its own number in the field hides that choice.
+                AppText(
+                    stringResource(R.string.tank_base_thickness_app_value),
+                    fontSize = AppFontSize.Small,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TankInputField(allowableBearing, stringResource(R.string.tank_allowable_bearing_kpa), { allowableBearing = it }, Modifier.weight(1f), bearingError)
+                    if (isUndergroundSelected) {
+                        TankInputField(groundwaterLevel, stringResource(R.string.tank_groundwater_level_m), { groundwaterLevel = it }, Modifier.weight(1f), groundwaterError)
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TankInputField(fcu, stringResource(R.string.tank_fcu_mpa), { fcu = it }, Modifier.weight(1f), fcuError)
                     TankInputField(fy, stringResource(R.string.tank_fy_mpa), { fy = it }, Modifier.weight(1f), fyError)
                 }
@@ -292,6 +384,16 @@ fun TankScreen(
                             type = selectedType,
                             capacity = capacity.toDoubleOrNull() ?: 50.0,
                             height = height.toDoubleOrNull() ?: 3.0,
+                            // No fallback: a blank freeboard is refused by validateInputs, because it is the depth that
+                            // decides the pressure and a silent 300 mm here is the defect this field exists to remove.
+                            freeboardMm = freeboard.toDoubleOrNull() ?: return@AppButton,
+                            // No fallback for a site value either: validateInputs refuses a blank one, and a default
+                            // here would put a bearing capacity on the design that nobody measured.
+                            allowableBearingKpa = allowableBearing.toDoubleOrNull() ?: return@AppButton,
+                            groundwaterLevelM = if (isUndergroundSelected) (groundwaterLevel.toDoubleOrNull() ?: return@AppButton) else null,
+                            // Blank means the app's proportion, and validateInputs has already refused a non-number or a
+                            // zero, so nothing reaches the engine that the engineer did not either enter or leave blank.
+                            baseThicknessMm = baseThickness.toDoubleOrNull()?.takeIf { it > 0.0 },
                             fcu = fcu.toDoubleOrNull() ?: 30.0,
                             fy = fy.toDoubleOrNull() ?: 400.0,
                             preferredDiameter = 12,
@@ -413,6 +515,12 @@ fun TankScreen(
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
+                            // The depth the tank was actually designed for: height minus the freeboard the user entered.
+                            ResultRow(
+                                stringResource(R.string.tank_water_depth_mm),
+                                if (res.waterDepthMm > 0.0) "${"%.0f".format(res.waterDepthMm)} mm"
+                                else stringResource(R.string.tank_water_depth_unrecorded)
+                            )
                             ResultRow(stringResource(R.string.tank_wall_thickness), "${res.wallThickness.toInt()} mm")
                             ResultRow(stringResource(R.string.tank_base_thickness), "${res.baseThickness.toInt()} mm")
                             ResultRow(stringResource(R.string.tank_max_water_pressure), "${"%.1f".format(res.waterPressure)} kN/m²")
@@ -429,7 +537,14 @@ fun TankScreen(
                     item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.tk_calc_steps)) }
 
                     // Not issued: generator omits horizontal wall bars and the top base layer (unverified, incomplete).
-                    val bbsEntries = emptyList<com.civileg.app.domain.calculations.utils.BbsEntry>()
+                    // The same take-off the report carries: this result, rectangular only. A circular tank has no
+                    // take-off yet and the engine says so in the notes, so nothing here is silently empty.
+                    // Computed here, not in a remember: this block sits in the lazy list's scope, where a composable
+                    // call is not allowed, and the take-off is a pure function of the result.
+                    val bbsEntries = if (res.type.name.contains("CIRCULAR")) emptyList()
+                    else runCatching {
+                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateTankBbs("T1", res)
+                    }.getOrDefault(emptyList())
                     if (bbsEntries.isNotEmpty()) {
                         item { BbsTableCard(bbsEntries, title = stringResource(R.string.tk_bbs_title)) }
                     }
@@ -461,6 +576,44 @@ fun TankScreen(
                             // states its reason; dropping it made the page read as a tank design with nothing left out.
                             rows = res.safetyChecks.map { it.cardRow() }
                         )
+                    }
+                }
+
+                // The engine's own words, behind the arrow: the warnings it raised, in the Arabic the page shows and the
+                // DXF prints in English, and the clause lines TankSheet.codeNotes feeds to the DXF and to the report's
+                // design notes. Neither list reached the page before: the result and the checks stay on the face, and a
+                // statement nobody can read on the page is not on the page. Same lists as the exports, so the page
+                // cannot state something the sheet does not.
+                item {
+                    val engineWarnings = remember(res) { res.warnings }
+                    val designNotes = remember(res) { com.civileg.app.utils.TankSheet.codeNotes(res) }
+                    val engineRecommendations = remember(res) { res.recommendations.orEmpty() }
+                    CollapsibleCard(
+                        title = stringResource(R.string.tk_notes_title),
+                        icon = Icons.Default.Description,
+                        subtitle = stringResource(R.string.tk_notes_subtitle),
+                        badge = (engineWarnings.size + designNotes.size + engineRecommendations.size).toString()
+                    ) {
+                        engineWarnings.forEach { warning ->
+                            AppTextBlock("\u2022 $warning", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
+                        }
+                        designNotes.forEach { note ->
+                            AppTextBlock("\u2022 $note", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        // The engine's advice for this tank, including the reading behind the cover. Page only: the Arabic
+                        // is the original and it has no English twin, and the sheet and the report are English-only, so
+                        // this group prints in neither until someone writes the twin. Labelled as advice, not a requirement.
+                        if (engineRecommendations.isNotEmpty()) {
+                            AppText(
+                                stringResource(R.string.tk_notes_recs_label),
+                                fontSize = AppFontSize.Small,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                            engineRecommendations.forEach { recommendation ->
+                                AppTextBlock("\u2022 $recommendation", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
                 }
 
@@ -540,7 +693,7 @@ fun TankScreen(
                                 height = res.height,
                                 wallThickness = res.wallThickness,
                                 baseThickness = res.baseThickness,
-                                waterLevel = res.height - 0.3, // metres: the engine's water depth = height - 300 mm freeboard
+                                waterLevel = res.waterDepthMm / 1000.0, // metres: the depth the design was run for
                                 verticalRebarDia = res.wallVerticalBar.diameter.toDouble(),
                                 verticalRebarSpacing = res.wallVerticalBar.spacing.toDouble(),
                                 horizontalRebarDia = res.wallHorizontalBar.diameter.toDouble(),
@@ -573,7 +726,7 @@ fun TankScreen(
                         height = res.height,
                         wallThickness = res.wallThickness,
                         baseThickness = res.baseThickness,
-                        waterLevel = res.height - 0.3, // metres: the engine's water depth = height - 300 mm freeboard
+                        waterLevel = res.waterDepthMm / 1000.0, // metres: the depth the design was run for
                         verticalRebarDia = res.wallVerticalBar.diameter.toDouble(),
                         verticalRebarSpacing = res.wallVerticalBar.spacing.toDouble(),
                         horizontalRebarDia = res.wallHorizontalBar.diameter.toDouble(),

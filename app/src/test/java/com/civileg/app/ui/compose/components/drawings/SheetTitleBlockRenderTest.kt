@@ -63,9 +63,11 @@ class SheetTitleBlockRenderTest {
             }
         }
         capture("tank-title-block")
-        assertTrue(
-            sheetBlockLines(summary, "Tank Detail", "ECP 203").none { it.first.startsWith("STEEL:") }
-        )
+        // The block must exist before a row can be absent from it: an empty block satisfies a none{} and records no
+        // steel row at all, which is the failure this assertion is meant to catch.
+        val tankBlock = sheetBlockLines(summary, "Tank Detail", "ECP 203")
+        assertTrue("the title block must render its lines: $tankBlock", tankBlock.isNotEmpty())
+        assertTrue("no steel row: $tankBlock", tankBlock.none { it.first.startsWith("STEEL:") })
     }
 
     @Test

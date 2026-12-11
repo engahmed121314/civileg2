@@ -583,7 +583,28 @@ class CalculatorEngine @Inject constructor(
         val codeAcceptanceComplete: Boolean = true,
         /** Engine warnings (display) and their English twin for the sheet; index-parallel, English twin empty when not migrated. */
         val warnings: List<String> = emptyList(),
-        val warningsEn: List<String>? = emptyList() // null when the row predates the field (a restored design)
+        val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
+        /**
+         * The clause and table lines the engine applied, printed on the sheet and in the report. Null when the row
+         * predates the field (a restored design), which the sheet says in words rather than filling in a guess.
+         */
+        val codeRefs: List<String>? = emptyList(),
+        /**
+         * The engine's own advice for this tank: SBR or a water-stop at the joints, curing, the leak test, clean
+         * backfill, and the reading behind the cover. Page only - the Arabic is the original, it has no English twin,
+         * and the sheet and the report are English-only, so nothing here prints until someone writes the twin. Its own
+         * field, not [suggestions]: the validator reads that list for its uplift check and the stair page renders it.
+         */
+        val recommendations: List<String>? = emptyList(),
+        /**
+         * The water depth the design was run for (mm): the height minus the freeboard the user entered. 0 means the
+         * design was saved before the field existed; the sheet then draws no water level rather than inventing one.
+         */
+        val waterDepthMm: Double = 0.0,
+        /** The allowable soil bearing the user entered (kN/m2); null for an elevated tank, which has no soil contact. */
+        val allowableBearingKpa: Double? = null,
+        /** The groundwater level the user entered, m below the top of the tank; null unless the tank is underground. */
+        val groundwaterLevelM: Double? = null
     ) : Parcelable {
         val wallThick: Double get() = wallThickness
         val baseThick: Double get() = baseThickness
@@ -3818,22 +3839,69 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    /** [heightM] is the wall height in METRES (as entered on the screen); the result length/width/height are metres too. */
-    fun designTank(type: TankType, capacity: Double, heightM: Double, fcu: Double, fy: Double, preferredDiameter: Int = 12, code: DesignCode = DesignCode.ECP): TankResult {
+    /**
+     * [heightM] is the wall height in METRES (as entered on the screen); the result length/width/height are metres too.
+     *
+     * [freeboardMm] is the depth from the top of the wall down to the water surface, in mm, and it is the user's number:
+     * the water depth it leaves (height - freeboard) sets the hydrostatic pressure and, through it, the wall steel and
+     * the base. The engine used to subtract a 300 mm freeboard of its own here and clamp the result to 100 mm, so a
+     * number nobody entered decided the pressure on every tank run. The 300 mm the page starts the field with is the
+     * app's own default, not a code value, and it is printed as an input the user can see and change.
+     */
+    fun designTank(
+        type: TankType,
+        capacity: Double,
+        heightM: Double,
+        freeboardMm: Double,
+        fcu: Double,
+        fy: Double,
+        preferredDiameter: Int = 12,
+        code: DesignCode = DesignCode.ECP,
+        allowableBearingKpa: Double? = null,
+        groundwaterLevelM: Double? = null,
+        // The base thickness the engineer entered, mm. Null keeps the engine's own proportion, and the engine's notes say
+        // which of the two reached the checks. No printed rule gives a tank base thickness, so a derived value is the
+        // app's and an entered one is the engineer's, and a sheet may not show a thickness without saying which it is.
+        baseThicknessMm: Double? = null
+    ): TankResult {
         InputGuard.positive("height", heightM)
         InputGuard.positive("capacity", capacity)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
+        require(freeboardMm >= 0.0) {
+            "Freeboard cannot be negative ($freeboardMm mm): it is the depth from the top of the tank down to the water " +
+                "surface, and the water depth it leaves decides the pressure."
+        }
+        require(baseThicknessMm == null || baseThicknessMm > 0.0) {
+            "Base thickness must be greater than zero when it is entered ($baseThicknessMm mm). Leave it blank to use " +
+                "the app's own proportion."
+        }
         val height = heightM * 1000.0 // mm for the base engine
 
         val domainCode = code
         val tankEngine = CalculationFactory.getTankDesign(domainCode)
 
-        require(height > 300.0) { "Tank height must exceed the 300 mm freeboard assumed by this design." }
         val hM = height / 1000.0
-        // Size the plan area for the requested capacity at the depth the design actually uses
-        // (water depth = height - 300 mm freeboard). Sizing on the full height delivered less than requested.
-        val waterDepthMm = max(100.0, height - 300.0)
+        // Size the plan area for the requested capacity at the depth the design actually uses (height - freeboard).
+        // Sizing on the full height delivered less than requested; a freeboard that leaves no depth stops the design
+        // rather than clamping to a depth nobody entered.
+        val waterDepthMm = height - freeboardMm
+        val isElevated = type == TankType.RECTANGULAR_ELEVATED || type == TankType.CIRCULAR_ELEVATED
+        val isUnderground = type == TankType.UNDERGROUND || type == TankType.CIRCULAR_UNDERGROUND
+        // Site values, required where they decide something: the base of a ground or underground tank bears on soil, and
+        // an underground tank is buoyed by the water table. Neither has a code value, so a blank one stops the design.
+        if (!isElevated) requireNotNull(allowableBearingKpa) {
+            "Allowable soil bearing (kN/m2) is required: the base bears on soil and it decides whether the base can " +
+                "carry the tank. It is a site value, not a code value."
+        }
+        if (isUnderground) requireNotNull(groundwaterLevelM) {
+            "Groundwater level (m below the top of the tank) is required for an underground tank: it decides the " +
+                "uplift on the base. It is a site value, not a code value."
+        }
+        require(waterDepthMm > 0.0) {
+            "Freeboard ${freeboardMm.toInt()} mm leaves no water depth in a ${height.toInt()} mm tank. The water depth " +
+                "decides the pressure, the wall steel and the base, so the design stops rather than assuming one."
+        }
         val planAreaM2 = capacity / (waterDepthMm / 1000.0)
         val isCircularType = type == TankType.CIRCULAR_GROUND || type == TankType.CIRCULAR_ELEVATED ||
             type == TankType.CIRCULAR_UNDERGROUND
@@ -3849,7 +3917,14 @@ class CalculatorEngine @Inject constructor(
             else -> com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_GROUND
         }
 
-        val res = tankEngine.calculateTank(sideMm, sideMm, height, waterDepthMm, fcu, fy, baseType)
+        val res = tankEngine.calculateTank(
+            sideMm, sideMm, height, waterDepthMm, fcu, fy, baseType,
+            com.civileg.app.domain.calculations.base.TankSiteInputs(
+                allowableBearingKpa = allowableBearingKpa.takeUnless { isElevated },
+                groundwaterLevelM = groundwaterLevelM.takeUnless { !isUnderground },
+                baseThicknessMm = baseThicknessMm
+            )
+        )
 
         val wallBar = ReinforcementBar(
             numBars = res.wallReinforcement.numberOfBars,
@@ -3898,7 +3973,7 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 2, title = "Water Pressure",
                 formula = "p = γw·hw",
-                formulaWithValues = "p = 9.81 × ${"%.2f".format((height - 300.0) / 1000.0)} = ${"%.1f".format(res.pressure)} kN/m²",
+                formulaWithValues = "p = 9.81 × ${"%.2f".format(waterDepthMm / 1000.0)} = ${"%.1f".format(res.pressure)} kN/m²",
                 result = "${"%.1f".format(res.pressure)} kN/m²", unit = "kN/m²",
                 codeReference = ref
             ),
@@ -3943,7 +4018,9 @@ class CalculatorEngine @Inject constructor(
             isSafe = res.isSafe && !res.hasFailedCheck && !steelShortfall, concreteVolume = res.concreteVolume, steelWeight = res.steelWeight,
             cost = res.cost, code = code, waterPressure = res.pressure,
             codeAcceptanceComplete = res.assessmentComplete,
-            capacity = planAreaM2 * waterDepthMm / 1000.0, safetyChecks = checks, fcu = fcu, fy = fy,
+            capacity = planAreaM2 * waterDepthMm / 1000.0, waterDepthMm = waterDepthMm, safetyChecks = checks, fcu = fcu, fy = fy,
+            allowableBearingKpa = allowableBearingKpa.takeUnless { isElevated },
+            groundwaterLevelM = groundwaterLevelM.takeUnless { !isUnderground },
             // Factored wall design moment for the PDF "Design Moment" row. ECP engines store the
             // working moment (gamma_w*h^3/6, the tank design notes), so the 1.4 fluid factor (ECP 203-2025
             // Eq 3-3, printed) is applied here; SBC/ACI engines already store it factored
@@ -3952,11 +4029,17 @@ class CalculatorEngine @Inject constructor(
             mu = if (tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank) res.maxMomentWall * 1.4 else res.maxMomentWall,
             calculationSteps = steps,
             utilizationRatio = tankUtilization,
-            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,  // ECP: the one tank cover (Table 2-21 over Table 4-13); otherwise MIN_COVER of ACITank/SBCTank
+            // The cover the engine designed with, or 0 when it recorded none. This line used to substitute 50 mm for a
+            // missing cover, which put a number on the sheet that the result did not carry. Each engine records its own
+            // now (ECP the one cover of Table 2-21 over Table 4-13, ACI and SBC their water-face cover), and a record
+            // saved before that carries 0, which the sheet answers by refusing the section rather than inventing one.
+            coverMm = res.coverMm,
             wallVerticalBar = if (isCircularWall) tiesBar else wallBar,
             wallHorizontalBar = if (isCircularWall) wallBar else tiesBar,
             warnings = res.warnings,
-            warningsEn = res.warningsEn
+            warningsEn = res.warningsEn,
+            codeRefs = res.codeRefs,
+            recommendations = res.recommendations
         )
     }
 

@@ -886,4 +886,25 @@ class BbsGeneratorFootingCoverTest {
         val e = BbsGenerator.generateFootingBbs("F1", r.footing1)
         org.junit.Assert.assertEquals(r.footing1.length - 2 * r.coverMm, e[0].lengthA, 1e-9)
     }
+
+    @Test
+    fun tankScheduleCarriesTheHorizontalWallMatFromTheDesign() {
+        // The schedule reads the design result and nothing else. It takes CalculatorEngine.TankResult (BbsGenerator.kt:640),
+        // so this goes through the same designTank entry point the page uses, and the horizontal mat is read off
+        // CalculatorEngine.TankResult.wallHorizontalBar (declared CalculatorEngine.kt:580), the engine's horizontal set.
+        val res = CalculatorEngine(io.mockk.mockk(relaxed = true)).designTank(
+            type = CalculatorEngine.TankType.RECTANGULAR_GROUND,
+            capacity = 50.0, heightM = 3.0, freeboardMm = 300.0,
+            fcu = 30.0, fy = 400.0, preferredDiameter = 12,
+            code = com.civileg.app.domain.entities.DesignCode.ECP,
+            allowableBearingKpa = 150.0
+        )
+        val rows = BbsGenerator.generateTankBbs("T1", res)
+        val horiz = rows.firstOrNull { it.barMark == "03" }
+        assertNotNull("the horizontal wall mat must be in the schedule", horiz)
+        assertEquals(res.wallHorizontalBar.diameter, horiz!!.diameter)
+        val perFace = ((res.height * 1000.0 / res.wallHorizontalBar.spacing).toInt() + 1)
+        assertEquals(perFace * 2, horiz.count)
+        assertTrue("every row must carry a weight", rows.all { it.totalWeightKg > 0.0 })
+    }
 }

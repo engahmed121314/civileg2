@@ -27,7 +27,7 @@ class StaleResultViewModelTest {
     @Test
     fun `tank result is dropped by clearResult`() {
         val vm = TankViewModel(repo, engine())
-        vm.calculateTankPro(CalculatorEngine.TankType.RECTANGULAR_GROUND, 50.0, 3.5, 30.0, 400.0, 12, DesignCode.ECP)
+        vm.calculateTankPro(CalculatorEngine.TankType.RECTANGULAR_GROUND, 50.0, 3.5, 300.0, 150.0, null, 30.0, 400.0, 12, DesignCode.ECP)
         assertNotNull("precondition: a result exists", vm.result.value)
         vm.clearResult()
         assertNull(vm.result.value)
@@ -38,10 +38,10 @@ class StaleResultViewModelTest {
     fun `tank failed attempt does not keep the previous result`() {
         val e = engine()
         val vm = TankViewModel(repo, e)
-        vm.calculateTankPro(CalculatorEngine.TankType.RECTANGULAR_GROUND, 50.0, 3.5, 30.0, 400.0, 12, DesignCode.ECP)
+        vm.calculateTankPro(CalculatorEngine.TankType.RECTANGULAR_GROUND, 50.0, 3.5, 300.0, 150.0, null, 30.0, 400.0, 12, DesignCode.ECP)
         assertNotNull(vm.result.value)
-        every { e.designTank(any(), any(), any(), any(), any(), any(), any()) } throws IllegalStateException("boom")
-        vm.calculateTankPro(CalculatorEngine.TankType.RECTANGULAR_GROUND, 60.0, 3.5, 30.0, 400.0, 12, DesignCode.ECP)
+        every { e.designTank(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } throws IllegalStateException("boom")
+        vm.calculateTankPro(CalculatorEngine.TankType.RECTANGULAR_GROUND, 60.0, 3.5, 300.0, 150.0, null, 30.0, 400.0, 12, DesignCode.ECP)
         assertNull(vm.result.value)
     }
 

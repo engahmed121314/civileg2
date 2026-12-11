@@ -58,22 +58,48 @@ class TankViewModel @Inject constructor(
         type: CalculatorEngine.TankType,
         capacity: Double,
         height: Double,
+        freeboardMm: Double,
+        allowableBearingKpa: Double?,
+        groundwaterLevelM: Double?,
         fcu: Double,
         fy: Double,
         preferredDiameter: Int,
-        code: DesignCode
+        code: DesignCode,
+        // Last, so every existing call keeps its meaning. Null = the engine's own proportion; a value is the engineer's
+        // and the engine's notes say so. A blank field is null, never a default.
+        baseThicknessMm: Double? = null
     ) {
         InputGuard.positive("capacity", capacity)
         InputGuard.positive("height", height)
+        require(freeboardMm >= 0.0) { "Freeboard cannot be negative: the water depth it leaves decides the pressure." }
+        // Site values, refused rather than defaulted: the base bears on soil and an underground tank is buoyed by the
+        // water table. Neither has a code value, so a blank one must stop the design and say what it decides.
+        require(allowableBearingKpa != null && allowableBearingKpa > 0.0) {
+            "Allowable soil bearing (kN/m2) is required: the base bears on soil and it decides whether the base can carry the tank."
+        }
+        val underground = type == CalculatorEngine.TankType.UNDERGROUND ||
+            type == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND
+        require(!underground || (groundwaterLevelM != null && groundwaterLevelM >= 0.0)) {
+            "Groundwater level (m below the top of the tank) is required for an underground tank: it decides the uplift on the base."
+        }
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("preferredDiameter", preferredDiameter)
+        require(baseThicknessMm == null || baseThicknessMm > 0.0) {
+            "Base thickness must be greater than zero when it is entered ($baseThicknessMm mm). Leave it blank to use " +
+                "the app's own proportion."
+        }
 
         viewModelScope.launch {
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
-                val res = calculatorEngine.designTank(type, capacity, height, fcu, fy, preferredDiameter, code)
+                val res = calculatorEngine.designTank(
+                    type, capacity, height, freeboardMm, fcu, fy, preferredDiameter, code,
+                    allowableBearingKpa = allowableBearingKpa,
+                    groundwaterLevelM = if (underground) groundwaterLevelM else null,
+                    baseThicknessMm = baseThicknessMm
+                )
                 
                 // Validate Tank Design
                 val report = CalculationValidator.validateTank(res)
@@ -100,9 +126,21 @@ class TankViewModel @Inject constructor(
         pendingDrawingBitmap = null
     }
 
-    // Legacy method
+    /**
+     * Legacy entry point with no freeboard and no site values: it passes the app's own 300 mm freeboard default, the
+     * number the page starts its field with. A ground tank still needs an allowable bearing, so this entry throws the
+     * engine's refusal for one; a caller that knows the tank's site values must use [calculateTankPro].
+     */
     fun calculateTank(type: CalculatorEngine.TankType, capacity: Double, height: Double, fcu: Double, fy: Double, code: com.civileg.app.domain.entities.DesignCode = com.civileg.app.ui.defaultDesignCode()) {
-        calculateTankPro(type, capacity, height, fcu, fy, 12, code)
+        calculateTankPro(type, capacity, height, DEFAULT_FREEBOARD_MM, null, null, fcu, fy, 12, code)
+    }
+
+    companion object {
+        /** The freeboard the page starts with, in mm. The app's own default: no code value is cited for it. */
+        const val DEFAULT_FREEBOARD_MM = 300.0
+
+        /** Printed where a saved design predates a field, instead of filling in a number it never recorded. */
+        const val NOT_RECORDED_EN = "Not recorded (saved before this field)"
     }
 
     fun saveTank(projectId: Long, name: String, result: CalculatorEngine.TankResult) {
@@ -115,29 +153,13 @@ class TankViewModel @Inject constructor(
         }
     }
 
-    /** Standalone DXF sheet for the current tank design (null when no result). */
-    /** Code lines printed in the sheet notes. Each names the clause or table the engine used, or says it is not a located clause. */
-    private fun tankCodeRefs(res: com.civileg.app.domain.calculations.utils.CalculatorEngine.TankResult): List<String> {
-        val rectangular = res.type.name.contains("RECTANGULAR")
-        return when (res.code) {
-            com.civileg.app.domain.entities.DesignCode.ECP -> listOfNotNull(
-                "COVER: ECP 203-2025 TABLE 4-13 (SECTION 3, WATER-RETAINING).",
-                "LIQUID LOAD FACTOR 1.4: ECP 203-2025 EQ 3-3.".takeIf { rectangular },
-                "MIN STEEL PER FACE AND DIRECTION: APP VALUE, ECP 203-2025 TABLE 6-14 HAS NO THICKNESS RULE.".takeIf { rectangular },
-                "MIN STEEL: APP VALUE, ECP 203-2025 CLAUSE NOT LOCATED.".takeIf { !rectangular },
-                "CRACK CONTROL BETA-CR: ECP 203-2025 TABLES 4-14 / 4-15.".takeIf { rectangular },
-                "CRACK WIDTH CHECK NOT COMPUTED (NO LOCATED CLAUSE).".takeIf { !rectangular }
-            )
-            com.civileg.app.domain.entities.DesignCode.SBC -> listOf(
-                "FLUID LOAD FACTOR 1.4: SBC 304-CR-18 5.3.7(a).",
-                "MIN STEEL: APP VALUE, NO SBC TANK RULE LOCATED."
-            )
-            else -> listOf(
-                "FLUID LOAD FACTOR 1.4: ACI 318-14 5.3.7(a).",
-                "MIN FLEXURAL STEEL: ACI 318-14 9.6.1.2.",
-                "MIN STEEL: APP VALUE, NO ACI 350 TANK RULE LOCATED."
-            )
-        }
+    /**
+     * Standalone DXF sheet for the current tank design (null when no result, or when the saved row predates the
+     * recorded cover). The sheet's clause lines come off the result (TankSheet.codeNotes), not from a list kept here.
+     */
+    fun buildDxfDrawing(view: com.civileg.app.utils.ElementDxfDrawings.SheetView = com.civileg.app.utils.ElementDxfDrawings.SheetView.ALL): com.civileg.app.utils.DxfDrawable? {
+        val res = _result.value ?: return null
+        return com.civileg.app.utils.TankSheet.drawing(res, view, title = tankSheetTitle(res.type))
     }
 
     /**
@@ -159,31 +181,6 @@ class TankViewModel @Inject constructor(
             com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.CIRCULAR_UNDERGROUND ->
                 "CIRCULAR UNDERGROUND WATER TANK"
         }
-
-    fun buildDxfDrawing(view: com.civileg.app.utils.ElementDxfDrawings.SheetView = com.civileg.app.utils.ElementDxfDrawings.SheetView.ALL): com.civileg.app.utils.DxfDrawable? {
-        val res = _result.value ?: return null
-        if (res.coverMm <= 0.0) return null  // cover not recorded: no sheet, the screen keeps its fallback
-        val base = res.baseReinforcement
-        val baseCount = if (base.spacing > 0.0) Math.round(1000.0 / base.spacing).toInt() else base.numBars
-        return com.civileg.app.utils.ElementDxfDrawings.tankSection(
-            title = tankSheetTitle(res.type),
-            widthMm = res.width * 1000.0,
-            heightMm = res.height * 1000.0,
-            wallThicknessMm = res.wallThickness,
-            coverMm = res.coverMm,
-            barDiaMm = res.wallVerticalBar.diameter.toDouble(),
-            barSpacingMm = res.wallVerticalBar.spacing,
-            baseThicknessMm = res.baseThickness,
-            baseBars = if (baseCount > 0) com.civileg.app.utils.ElementDxfDrawings.BarsPerM(base.diameter.toDouble(), baseCount) else null,
-            wallHDiaMm = res.wallHorizontalBar.diameter.toDouble().takeIf { it > 0.0 },
-            wallHSpacingMm = res.wallHorizontalBar.spacing.takeIf { it > 0.0 },
-            view = view,
-            waterDepthMm = (res.height - 0.3) * 1000.0,   // the engine's water depth = height - 300 mm freeboard
-            basePressureKpa = res.waterPressure,
-            codeRefs = tankCodeRefs(res),
-            warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
-        )
-    }
 
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: Context, onComplete: (File?) -> Unit = {}) {
@@ -209,7 +206,9 @@ class TankViewModel @Inject constructor(
                 val file = File(directory, fileName)
 
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(
+                    com.civileg.app.utils.TankSheet.drawing(res)
+                ) ?: pendingDrawingBitmap ?: try {
                     PdfDrawingGenerator.generateTankDrawing(
                         tankType = res.type.displayNameEn,
                         length = res.length,
@@ -221,8 +220,10 @@ class TankViewModel @Inject constructor(
                         verticalRebarSpacing = res.wallVerticalBar.spacing.toDouble(),
                         horizontalRebarDia = res.wallHorizontalBar.diameter.toDouble(),
                         horizontalRebarSpacing = res.wallHorizontalBar.spacing.toDouble(),
-                        waterLevel = res.height * 0.85,
-                        foundationDepth = if (res.type == CalculatorEngine.TankType.UNDERGROUND || res.type == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND) res.height * 0.3 else 0.0
+                        // The depth the design was run for, not a fraction of the height: this fallback used to draw a
+                        // water level at 0.85H, a number nothing in the design used.
+                        waterLevel = res.waterDepthMm / 1000.0,
+                        foundationDepth = 0.0
                     )
                 } catch (e: Exception) { null }
                 pendingDrawingBitmap = null  // consume after use
@@ -236,11 +237,29 @@ class TankViewModel @Inject constructor(
                 // Arabic device it put Arabic into the EN-only PDF, whose font drops the glyphs
                 // and prints just the hyphen. Always use displayNameEn here.
                 val tankTypeEn = res.type.displayNameEn
-                val inputsMap = mapOf(
+
+                // The take-off, computed once: the steel figure the page prints and the BOQ steel row both read
+                // this list, so neither can state a weight the bars do not add up to. A circular tank has no
+                // take-off yet and the engine says so in the notes; there the estimate is the only figure and it
+                // is labelled as one.
+                val tankBbs = if (res.type.name.contains("CIRCULAR")) emptyList()
+                else runCatching {
+                    com.civileg.app.domain.calculations.utils.BbsGenerator.generateTankBbs("T1", res)
+                }.getOrDefault(emptyList())
+                val scheduleKg = tankBbs.sumOf { it.totalWeightKg }
+                val steelKg = if (tankBbs.isNotEmpty()) scheduleKg else res.steelWeight
+                val steelLine = if (tankBbs.isNotEmpty())
+                    String.format("%.1f", steelKg) + " kg - take-off from the bar schedule rows"
+                else
+                    String.format("%.1f", steelKg) + " kg - " + com.civileg.app.domain.calculations.base.TankSteelBasis.NOTE
+                val steelKey = if (tankBbs.isNotEmpty()) "Steel (take-off from the bar schedule)" else "Steel (indicative ratio, not designed bars)"
+                val inputsMap = mutableMapOf(
                     "Tank Type" to tankTypeEn,
                     "Length" to "${String.format("%.2f", res.length)} m",
                     "Width" to "${String.format("%.2f", res.width)} m",
                     "Height" to "${String.format("%.2f", res.height)} m",
+                    "Allowable Bearing (site value)" to (res.allowableBearingKpa?.let { "${String.format("%.0f", it)} kN/m2" } ?: NOT_RECORDED_EN),
+                    "Freeboard" to if (res.waterDepthMm > 0.0) "${String.format("%.0f", res.height * 1000.0 - res.waterDepthMm)} mm" else NOT_RECORDED_EN,
                     "Wall Thickness" to "${String.format("%.0f", res.wallThickness)} mm",
                     "Base Thickness" to "${String.format("%.0f", res.baseThickness)} mm",
                     "Design Code" to codeName,
@@ -249,8 +268,14 @@ class TankViewModel @Inject constructor(
                     "Excavation Depth" to "$excavationDepthM m",
                     "Blinding Thickness" to "$blindingThicknessM m"
                 )
+                // Only an underground tank has a water table to report: on a ground tank the row would say nothing true.
+                if (res.type == CalculatorEngine.TankType.UNDERGROUND || res.type == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND) {
+                    inputsMap["Groundwater Level (site value)"] =
+                        res.groundwaterLevelM?.let { "${String.format("%.2f", it)} m below top" } ?: NOT_RECORDED_EN
+                }
                 val resultsMap = mutableMapOf(
                     "Capacity" to "${String.format("%.2f", res.capacity)} m³",
+                    "Water Depth (design)" to if (res.waterDepthMm > 0.0) "${String.format("%.0f", res.waterDepthMm)} mm" else NOT_RECORDED_EN,
                     "Water Pressure" to "${String.format("%.2f", res.waterPressure)} kN/m²",
                     "Design Moment" to "${String.format("%.1f", res.mu)} kN.m/m",
                     "Wall Reinforcement" to res.wallReinforcement.barString,
@@ -259,7 +284,7 @@ class TankViewModel @Inject constructor(
                     "Status" to res.safetyCheck,
                     "Utilization" to String.format("%.2f", res.utilizationRatio),
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
-                    "Steel (indicative ratio, not designed bars)" to "${String.format("%.1f", res.steelWeight)} kg - ${com.civileg.app.domain.calculations.base.TankSteelBasis.NOTE}"
+                    steelKey to steelLine
                 )
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(
@@ -277,6 +302,8 @@ class TankViewModel @Inject constructor(
                     titleAr = "تقرير تصميم خزان - $tankTypeEn",
                     // The report's findings, in English, in the section the screen's card mirrors.
                     inputWarnings = _validationReport.value?.warningsEn.orEmpty(),
+                    // The same clause lines the DXF notes carry: one list, so the report and the sheet cannot disagree.
+                    designNotes = com.civileg.app.utils.TankSheet.codeNotes(res),
                     titleEn = "Tank Design Report — $tankTypeEn",
                     subtitle = "Code: $codeName  •  ${String.format("%.2f", res.length)}×${String.format("%.2f", res.width)}×${String.format("%.2f", res.height)}m",
                     designType = "Tank ($tankTypeEn)",
@@ -287,11 +314,12 @@ class TankViewModel @Inject constructor(
                     // NOT ASSESSED prints as PRELIMINARY - NOT FULLY CHECKED; a real failed check still prints UNSAFE
                     assessmentPending = res.isSafe && !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,
-                    // Tank bar schedule not issued: the generator schedules only vertical wall bars and one base mat
-                    // (no horizontal wall bars, no top base layer), so it is not a designed-bar schedule.
-                    bbsEntries = emptyList(),
+                    // The schedule is a take-off from this result and nothing else. A circular tank has no take-off yet
+                    // (the hoop and radial layouts are not modelled); the engine puts that refusal in the notes, so the
+                    // page and the report say why instead of showing a card with no bars.
+                    bbsEntries = tankBbs,
                     boqRows = BoqEstimator.tankRows(
-                        res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
+                        res.concreteVolume, steelKg, res.length, res.width, res.height,
                         "T1", excavationDepthM, blindingThicknessM,
                         isCircular = res.type.name.contains("CIRCULAR"),
                         waterproofingAreaM2 = if (res.type.name.contains("UNDERGROUND")) {

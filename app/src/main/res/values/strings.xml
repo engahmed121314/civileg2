@@ -1717,6 +1717,17 @@
     <string name="tank_shape_circular">Circular</string>
     <string name="tank_capacity_m3">Capacity (m³)</string>
     <string name="tank_height_m">Height (m)</string>
+    <string name="tank_base_thickness_input_mm">Base thickness (mm)</string>
+    <string name="tank_base_thickness_app_value">Leave it blank to use the app\'s own proportion (B/10, or min(L, B)/16 on a rectangular ECP tank) and the sheet will say the app chose it. Enter a thickness and the sheet says you chose it. No printed rule gives a tank base thickness.</string>
+    <string name="tank_freeboard_mm">Freeboard (mm)</string>
+    <string name="tank_freeboard_app_value">App value: the print gives no freeboard rule for a tank, so this depth is the app\'s own. The water depth it leaves is what the design uses.</string>
+    <string name="tank_allowable_bearing_kpa">Allowable soil bearing (kN/m2)</string>
+    <string name="tank_groundwater_level_m">Groundwater level below top (m)</string>
+    <string name="tank_err_allowable_bearing">Enter the allowable soil bearing: the base bears on soil and it decides whether the base can carry the tank. It is a site value, not a code value.</string>
+    <string name="tank_err_groundwater">Enter the groundwater level: it decides the uplift on an underground base. It is a site value, not a code value.</string>
+    <string name="tank_water_depth_mm">Water depth the design uses (mm)</string>
+    <string name="tank_water_depth_unrecorded">Not recorded (design saved before this row)</string>
+    <string name="tank_err_freeboard">Freeboard must be zero or more and less than the height: it is what leaves the water depth that decides the pressure.</string>
     <string name="tank_start_design">Design Tank Now</string>
     <string name="tank_analysis_results">Analysis Results</string>
     <string name="tank_design_unsafe">Unsafe Design</string>
@@ -2943,6 +2954,9 @@
     <string name="tk_calc_steps" formatted="false">Tank calculation steps</string>
     <string name="tk_bbs_title" formatted="false">Tank bar bending schedule</string>
     <string name="tk_boq_title" formatted="false">Tank bill of quantities</string>
+    <string name="tk_notes_title" formatted="false">Tank design notes</string>
+    <string name="tk_notes_recs_label" formatted="false">The app\'s recommendations: advice, not code requirements</string>
+    <string name="tk_notes_subtitle" formatted="false">The engine\'s own words; the clause lines are in the sheet\'s language</string>
     <string name="bx_indicative" formatted="false">indicative ratio, not designed bars</string>
     <string name="chk_st_geo_prefix" formatted="false">Geometry limit:</string>
     <string name="beam_eq_1" formatted="false">1. Mu = (w_ult * L²) / Factor (Structural Analysis)</string>

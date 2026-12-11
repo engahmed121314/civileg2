@@ -118,6 +118,7 @@ class EngineeringDetailExpansionTest {
         assertEquals("the strip filter must match all eight flexure rows: ${r.safetyChecks.map { it.name }}", 8, flexureRows.size)
         assertEquals("rows by prefix, column strip", 4, flexureRows.count { it.name.contains("Col-strip") })
         assertEquals("rows by prefix, middle strip", 4, flexureRows.count { it.name.contains("Mid-strip") })
+        // Guarded, not vacuous: the strip filter is asserted to match all eight rows three lines above.
         val flexureOk = flexureRows.all { it.passed }
         assertTrue("if any flexure check fails, overall must be unsafe", flexureOk || !r.isSafe)
     }
@@ -160,7 +161,12 @@ class EngineeringDetailExpansionTest {
         assertEquals("ACI: six traceable steps", 6, aci.calculationSteps.size)
         assertEquals("ECP: six traceable steps (with deflection step)", 6, ecp.calculationSteps.size)
         listOf(ecp, aci).forEach { r ->
-            assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
+            // all{} over an empty list is true: the steps must exist before their references can be checked, or a facade
+        // that forwarded nothing passes this line.
+        assertTrue(
+            "steps must carry code references: ${r.calculationSteps.map { it.codeReference }}",
+            r.calculationSteps.isNotEmpty() && r.calculationSteps.all { it.codeReference.isNotBlank() }
+        )
             assertTrue("punching step must exist", r.calculationSteps.any { it.title == "Punching Shear" })
         }
     }
@@ -205,7 +211,12 @@ class EngineeringDetailExpansionTest {
         )
         assertEquals("six traceable design steps expected", 6, r.calculationSteps.size)
         assertTrue("code notes must be surfaced", r.codeNotes.isNotEmpty())
-        assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
+        // all{} over an empty list is true: the steps must exist before their references can be checked, or a facade
+        // that forwarded nothing passes this line.
+        assertTrue(
+            "steps must carry code references: ${r.calculationSteps.map { it.codeReference }}",
+            r.calculationSteps.isNotEmpty() && r.calculationSteps.all { it.codeReference.isNotBlank() }
+        )
         assertEquals("step numbering must be sequential", (1..6).toList(), r.calculationSteps.map { it.stepNumber })
     }
 
@@ -217,7 +228,12 @@ class EngineeringDetailExpansionTest {
         )
         assertEquals("five traceable design steps expected", 5, r.calculationSteps.size)
         assertTrue("code notes must be surfaced", r.codeNotes.isNotEmpty())
-        assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
+        // all{} over an empty list is true: the steps must exist before their references can be checked, or a facade
+        // that forwarded nothing passes this line.
+        assertTrue(
+            "steps must carry code references: ${r.calculationSteps.map { it.codeReference }}",
+            r.calculationSteps.isNotEmpty() && r.calculationSteps.all { it.codeReference.isNotBlank() }
+        )
         assertTrue("eccentricity step must exist", r.calculationSteps.any { it.title == "Eccentricity" })
     }
 
@@ -228,7 +244,12 @@ class EngineeringDetailExpansionTest {
             ts = 160.0, preferredDiameter = 12, code = DesignCode.ECP
         )
         assertEquals("six traceable design steps expected", 6, r.calculationSteps.size)
-        assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
+        // all{} over an empty list is true: the steps must exist before their references can be checked, or a facade
+        // that forwarded nothing passes this line.
+        assertTrue(
+            "steps must carry code references: ${r.calculationSteps.map { it.codeReference }}",
+            r.calculationSteps.isNotEmpty() && r.calculationSteps.all { it.codeReference.isNotBlank() }
+        )
         assertTrue("flexural steel step must exist", r.calculationSteps.any { it.title == "Main Flexural Steel" })
     }
 
@@ -246,16 +267,19 @@ class EngineeringDetailExpansionTest {
         val r = engine.designColumn(width = 200.0, depth = 200.0, pu = 3000.0, fcu = 25.0, fy = 360.0, code = DesignCode.ECP, clearHeight = 6000.0)
         val nums = listOf(r.pu, r.mx, r.my, r.axialCapacity, r.mxCapacity, r.myCapacity, r.slenderness, r.utilizationRatio, r.steelWeight, r.cost)
         assertTrue(nums.all { it.isFinite() })
-        assertTrue(r.safetyChecks.all { it.value.isFinite() && it.limit.isFinite() })
+        assertTrue(
+            "every check row must carry finite numbers: ${r.safetyChecks.map { it.name to (it.value to it.limit) }}",
+            r.safetyChecks.isNotEmpty() && r.safetyChecks.all { it.value.isFinite() && it.limit.isFinite() }
+        )
         assertTrue(r.calculationSteps.none { it.formulaWithValues.contains("Infinity") || it.result.contains("Infinity") })
     }
 
     @Test
     fun `tank delivers the requested capacity at the design water depth`() {
-        val rect = engine.designTank(CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 25.0, fy = 360.0)
+        val rect = engine.designTank(CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, freeboardMm = 300.0, allowableBearingKpa = 150.0, fcu = 25.0, fy = 360.0)
         assertEquals(50.0, rect.capacity, 0.01)
         assertEquals(50.0, rect.length * rect.width * 2.7, 0.01)
-        val circ = engine.designTank(CalculatorEngine.TankType.CIRCULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 25.0, fy = 360.0)
+        val circ = engine.designTank(CalculatorEngine.TankType.CIRCULAR_GROUND, capacity = 50.0, heightM = 3.0, freeboardMm = 300.0, allowableBearingKpa = 150.0, fcu = 25.0, fy = 360.0)
         val d = circ.length
         assertEquals(50.0, Math.PI * d * d / 4.0 * 2.7, 0.01)
         assertEquals(50.0, circ.capacity, 0.01)
@@ -264,14 +288,15 @@ class EngineeringDetailExpansionTest {
 
     @Test
     fun `tank quantities agree with the same engine result in metres`() {
-        val rect = engine.designTank(CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 25.0, fy = 360.0)
+        val rect = engine.designTank(CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, freeboardMm = 300.0, allowableBearingKpa = 150.0, fcu = 25.0, fy = 360.0)
         val rows = com.civileg.app.domain.calculations.utils.BoqEstimator.tankRows(rect, "T")
         assertEquals(2 * (rect.length + rect.width) * rect.height, rows[2].quantity, 1e-6)
         assertEquals(rect.length * rect.width, rows[3].quantity, 1e-6)
         assertTrue("plan side is metres, not millimetres", rect.length in 1.0..30.0)
         val bbs = com.civileg.app.domain.calculations.utils.BbsGenerator.generateTankBbs("T", rect)
+        // Guarded by the isNotEmpty on this line, which is part of the assertion.
         assertTrue(bbs.isNotEmpty() && bbs.all { it.totalWeightKg.isFinite() && it.totalWeightKg > 0.0 })
-        val circ = engine.designTank(CalculatorEngine.TankType.CIRCULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 25.0, fy = 360.0)
+        val circ = engine.designTank(CalculatorEngine.TankType.CIRCULAR_GROUND, capacity = 50.0, heightM = 3.0, freeboardMm = 300.0, allowableBearingKpa = 150.0, fcu = 25.0, fy = 360.0)
         val crows = com.civileg.app.domain.calculations.utils.BoqEstimator.tankRows(circ, "T")
         assertEquals(Math.PI * circ.length * circ.height, crows[2].quantity, 1e-6)
         assertEquals(Math.PI * circ.length * circ.length / 4.0, crows[3].quantity, 1e-6)
@@ -322,28 +347,34 @@ class EngineeringDetailExpansionTest {
     }
 
     @Test
-    fun `ECP tank base one-way shear is a real check with the exact hand capacity`() {
-        // C-61: the "NOT ASSESSED (surrogate)" punching note was replaced by a real
-        // one-way shear check at d from the wall face: qsu = 0.16*sqrt(fcu/gamma_c)
-        // (ECP 203-2025 Eq 4-29, printed 4-19), Vc = qsu x 1000 x d / 1000 kN/m.
+    fun `ECP circular tank base takes the wall perimeter moment and the printed minima`() {
+        // The circular base used to be a cantilever from the wall face to the centre under water plus self weight, a
+        // model the print does not give: it put the base moment at 121.83 kN.m/m on this case. A base bearing on soil
+        // is carried by the soil, so the moment that designs the slab is the wall's base moment at the perimeter,
+        // gamma_w h^3/15, the same moment the circular wall is designed for. The one-way shear row went with the
+        // cantilever: its load was the cantilever's arm, and a base shear row needs a sourced load path before it
+        // returns.
         val r = com.civileg.app.domain.calculations.ecp.ECPTank().calculateTank(
-            length = 4000.0, width = 4000.0, height = 3500.0, waterDepth = 3200.0, fcu = 30.0, fy = 400.0,
+            length = 5000.0, width = 5000.0, height = 3500.0, waterDepth = 2700.0, fcu = 30.0, fy = 400.0,
             type = com.civileg.app.domain.calculations.base.TankType.CIRCULAR_GROUND
         )
-        // Circular base only: the rectangular base is the floor-on-wall-supports strip model (no one-way shear row, the
-        // punching/one-way models for floors have no sourced load path), so the d-from-face check lives in the circular base.
-        assertTrue("no NOT ASSESSED surrogate remains",
-            r.baseReinforcement.codeNotes.none { it.contains("NOT ASSESSED") })
-        val check = r.safetyChecks.first { it.name.contains("Base One-Way Shear") }
-        val d = r.baseThickness - 43.0  // engine: 35 cover (Table 2-21, concrete in contact with water) + 8 (assumed bar)
-        val expectedVc = 0.16 * Math.sqrt(30.0 / 1.5) * 1000.0 * d / 1000.0
-        assertEquals(expectedVc, check.limit, 0.01)
+        val hW = 2.70
+        assertEquals(9.81 * hW * hW * hW / 15.0, r.maxMomentBase, 0.01)
+        assertTrue(
+            "the engine must emit its check rows, or the absence below proves nothing: ${r.safetyChecks.map { it.name }}",
+            r.safetyChecks.isNotEmpty()
+        )
+        assertTrue("the cantilever shear row must be gone", r.safetyChecks.none { it.name.contains("Base One-Way Shear") })
+        // At the page's own base thickness the 4-3-2-7 top-face minimum governs, and it is above the 6-4-7-4 minimum of
+        // 0.3 fctr/fy = 0.2465% at fcu 30 and fy 400. Both are in the engine; the greater is what the bars come from.
+        val rho = 0.0015 + 0.0015 * (r.baseThickness - 200.0) / 400.0
+        assertEquals(rho * 1000.0 * r.baseThickness, r.baseReinforcement.astRequired, 1.0)
     }
 
     @Test
     fun `tank height not above freeboard is rejected`() {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
-            engine.designTank(CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 0.3, fcu = 25.0, fy = 360.0)
+            engine.designTank(CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 0.3, freeboardMm = 300.0, allowableBearingKpa = 150.0, fcu = 25.0, fy = 360.0)
         }
     }
 
@@ -524,7 +555,12 @@ class EngineeringDetailExpansionTest {
             soil = 150.0, colB = 300.0, colT = 500.0, code = DesignCode.ECP
         )
         assertEquals("five traceable design steps expected", 5, r.calculationSteps.size)
-        assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
+        // all{} over an empty list is true: the steps must exist before their references can be checked, or a facade
+        // that forwarded nothing passes this line.
+        assertTrue(
+            "steps must carry code references: ${r.calculationSteps.map { it.codeReference }}",
+            r.calculationSteps.isNotEmpty() && r.calculationSteps.all { it.codeReference.isNotBlank() }
+        )
         assertTrue("punching check step must exist", r.calculationSteps.any { it.title == "Punching Shear" })
     }
 
@@ -536,8 +572,14 @@ class EngineeringDetailExpansionTest {
             soil = 150.0, fcu = 25.0, fy = 360.0, code = DesignCode.ECP,
             preferredDiameter = 16, strapWidth = 400.0
         )
+        // Guarded by the isNotEmpty on this line: the reference check below cannot pass on an empty list.
         assertTrue("strap steps must be forwarded to the facade result", r.calculationSteps.isNotEmpty())
-        assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
+        // all{} over an empty list is true: the steps must exist before their references can be checked, or a facade
+        // that forwarded nothing passes this line.
+        assertTrue(
+            "steps must carry code references: ${r.calculationSteps.map { it.codeReference }}",
+            r.calculationSteps.isNotEmpty() && r.calculationSteps.all { it.codeReference.isNotBlank() }
+        )
     }
 
     @Test
@@ -548,7 +590,12 @@ class EngineeringDetailExpansionTest {
             preferredDiameter = 12, code = DesignCode.ECP
         )
         assertEquals("five traceable steps expected", 5, r.calculationSteps.size)
-        assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
+        // all{} over an empty list is true: the steps must exist before their references can be checked, or a facade
+        // that forwarded nothing passes this line.
+        assertTrue(
+            "steps must carry code references: ${r.calculationSteps.map { it.codeReference }}",
+            r.calculationSteps.isNotEmpty() && r.calculationSteps.all { it.codeReference.isNotBlank() }
+        )
     }
 
     @Test
@@ -558,7 +605,12 @@ class EngineeringDetailExpansionTest {
             fcu = 25.0, fy = 360.0, preferredDiameter = 16, code = DesignCode.ECP
         )
         assertEquals("ten traceable steps expected (step 7 is the ECP stem anchorage check, step 8 the heel top steel, step 9 the toe bottom steel, step 10 the stem shear)", 10, r.calculationSteps.size)
-        assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
+        // all{} over an empty list is true: the steps must exist before their references can be checked, or a facade
+        // that forwarded nothing passes this line.
+        assertTrue(
+            "steps must carry code references: ${r.calculationSteps.map { it.codeReference }}",
+            r.calculationSteps.isNotEmpty() && r.calculationSteps.all { it.codeReference.isNotBlank() }
+        )
         assertTrue("stability checks must be present", r.calculationSteps.any { it.title == "Overturning Stability" })
         assertEquals("step 7 is now the computed ECP anchorage check (this wall's 542 mm hooked embedment is short of the 640 mm floor)",
             com.civileg.app.domain.entities.StepStatus.CHECK_FAIL, r.calculationSteps.first { it.stepNumber == 7 }.status)
@@ -568,11 +620,16 @@ class EngineeringDetailExpansionTest {
     fun `tank result exposes calculation steps`() {
         val r = engine.designTank(
             type = CalculatorEngine.TankType.RECTANGULAR_GROUND,
-            capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 420.0,
+            capacity = 100.0, heightM = 3.0, freeboardMm = 300.0, allowableBearingKpa = 150.0, fcu = 30.0, fy = 420.0,
             preferredDiameter = 12, code = DesignCode.ECP
         )
         assertEquals("six design steps; the base punching row is removed (no source), the note stays in codeNotes", 6, r.calculationSteps.size)
-        assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
+        // all{} over an empty list is true: the steps must exist before their references can be checked, or a facade
+        // that forwarded nothing passes this line.
+        assertTrue(
+            "steps must carry code references: ${r.calculationSteps.map { it.codeReference }}",
+            r.calculationSteps.isNotEmpty() && r.calculationSteps.all { it.codeReference.isNotBlank() }
+        )
 
         // The verdict step MAY read NOT ASSESSED, but only with the reason attached. For this ground tank the
         // floor rests on soil and only the wall-supported floor slab is sourced (the tank design notes),
@@ -585,6 +642,7 @@ class EngineeringDetailExpansionTest {
         }
 
         // Every value step (all but the verdict line) must carry real computed values, never a placeholder.
+        // Guarded below by an exact count of five value steps, so the all{} cannot pass on an empty list.
         val valueSteps = r.calculationSteps.filterNot { it.title == "Safety Checks" }
         assertEquals("five value steps stay assessed with real numbers", 5, valueSteps.size)
         assertTrue("value steps must show computed numbers: $valueSteps",
@@ -602,7 +660,7 @@ class EngineeringDetailExpansionTest {
         for (code in listOf(DesignCode.SBC, DesignCode.ACI)) {
             val r = engine.designTank(
                 type = CalculatorEngine.TankType.RECTANGULAR_GROUND,
-                capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 420.0,
+                capacity = 100.0, heightM = 3.0, freeboardMm = 300.0, allowableBearingKpa = 150.0, fcu = 30.0, fy = 420.0,
                 preferredDiameter = 12, code = code
             )
             val verdict = r.calculationSteps.last()
@@ -630,7 +688,12 @@ class EngineeringDetailExpansionTest {
             ),
             r.calculationSteps.map { it.title }
         )
-        assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
+        // all{} over an empty list is true: the steps must exist before their references can be checked, or a facade
+        // that forwarded nothing passes this line.
+        assertTrue(
+            "steps must carry code references: ${r.calculationSteps.map { it.codeReference }}",
+            r.calculationSteps.isNotEmpty() && r.calculationSteps.all { it.codeReference.isNotBlank() }
+        )
         assertTrue("capacity step must exist", r.calculationSteps.any { it.title == "Single Pile Capacity" })
     }
 }

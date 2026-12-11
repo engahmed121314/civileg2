@@ -21,7 +21,6 @@ class ECPRetainingWall : RetainingWallDesign {
         private const val SLIDE_FS_GRANULAR = 1.5
         private const val OT_FS_COHESIVE = 2.0
         private const val SLIDE_FS_COHESIVE = 2.0
-        private const val CRACK_WIDTH_LIMIT = 0.3
     }
 
     override fun designRetainingWall(input: RetainingWallInput): RetainingWallResult {
