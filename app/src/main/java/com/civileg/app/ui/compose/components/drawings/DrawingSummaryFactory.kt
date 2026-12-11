@@ -33,7 +33,7 @@ fun beamDrawingSummary(result: CalculatorEngine.BeamResult): DrawingResultSummar
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
-        codeNotes = result.codeNotes + result.warnings,
+        codeNotes = result.codeNotes + result.warnings + StirrupSpacingFloor.SHEET_NOTE,
         steelBasis = BeamSteelBasis.NOTE,
         steelIsQuantity = true,
         designCodeLabel = result.shearCodeReview?.basis ?: "Unverified edition"

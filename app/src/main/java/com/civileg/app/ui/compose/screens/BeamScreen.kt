@@ -715,6 +715,9 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             } else {
                 ResultRow(stringResource(R.string.stirrups), result.stirrups.description)
             }
+            // The spacing row carries its own qualifier on every beam: the floor is the app's, not the code's, and a
+            // spacing printed without that said reads as a provision.
+            SteelBasisNote(StirrupSpacingFloor.NOTE, R.string.beam_stirrup_spacing_basis)
             ResultRow(stringResource(R.string.beam_max_moment), "${"%.1f".format(result.appliedMoment)} kN.m")
             ResultRow(stringResource(R.string.beam_max_shear), "${"%.1f".format(result.appliedShear)} kN")
             ResultRow(stringResource(R.string.beam_moment_capacity), "${"%.1f".format(result.momentCapacity)} kN.m")

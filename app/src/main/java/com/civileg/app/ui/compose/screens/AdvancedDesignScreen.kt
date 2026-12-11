@@ -4,11 +4,13 @@ import com.civileg.app.ui.responsive.dimens
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
+import com.civileg.app.domain.calculations.base.StirrupSpacingFloor
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
+import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.ui.defaultDesignCode
 
@@ -969,6 +971,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
         item {
             ResultCard("\u2066Shear / \u2067القص\u2069\u2069") {
                 ResultRow("Stirrups", "Ø${r.shearResult.stirrupDiameter.toInt()} @ ${r.shearResult.stirrupSpacing.toInt()} mm", bold = true)
+                SteelBasisNote(StirrupSpacingFloor.NOTE, R.string.beam_stirrup_spacing_basis)
                 ResultRow("Utilization", "%.2f".format(r.shearResult.utilizationRatio))
             }
         }
