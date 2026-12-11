@@ -3390,7 +3390,12 @@ object ElementDxfDrawings {
         // Text base: the sheet width, not the element height. A tall detail (a footing with its starter detail is
         // 8 m high) used to inflate every label to 120 mm, which grew the notes block to metres of sheet and
         // shrank the whole drawing on a phone page.
-        val th = (widthMm / 75.0).coerceIn(15.0, 150.0)
+        // The three caps below (text, margin, title block) were absolute millimetres chosen for a footing sheet. On a
+        // sheet that is metres wide - a footing plan 14 m across, a raft, a large plan - they held the notes at a
+        // footing's size while the drawing's own labels were several times larger, so the notes read as a footnote
+        // pinned to the corner and the title block shrank to a stamp. Each now grows with the sheet past the size the
+        // old cap was written for; below that size nothing changes.
+        val th = (widthMm / 75.0).coerceIn(15.0, maxOf(150.0, widthMm / 100.0))
         flushDimensionText(th * 0.85)
         // Three regions, one sheet: the drawing (everything already drawn), the notes band under it, and the
         // title block at the bottom. Each owns its own space, so nothing is laid over anything else.
@@ -3398,8 +3403,8 @@ object ElementDxfDrawings {
         // Notes column: it ends at the title block's real left edge (addSheetFrame puts the block at
         // widthMm + pad - blockWidth) and wraps at a glyph factor 10% wider than the 0.62 the rest of the sheet
         // assumes, so a note carrying an ECP or ACI clause number cannot print into the block or past the border.
-        val pad = (maxOf(widthMm, heightMm) * 0.08).coerceIn(40.0, 260.0)
-        val blockWidth = (widthMm * 0.55).coerceIn(150.0, 2100.0)
+        val pad = (maxOf(widthMm, heightMm) * 0.08).coerceIn(40.0, maxOf(260.0, widthMm * 0.03))
+        val blockWidth = (widthMm * 0.55).coerceIn(150.0, maxOf(2100.0, widthMm * 0.30))
         val blockH = blockWidth * 0.28
         val blockLeft = widthMm + pad - blockWidth
         // The notes sit in their own band above the title block, so they may use the full sheet width; only the
