@@ -1167,6 +1167,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 ResultRow("As provided", "%.0f mm²".format(r.reinforcementResult.astProvided))
                 ResultRow("Bars", if (r.reinforcementResult.numberOfBars > 0) "${r.reinforcementResult.numberOfBars}Ø${r.reinforcementResult.barDiameter.toInt()}" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
                 ResultRow("Utilization", "%.2f".format(r.reinforcementResult.utilizationRatio))
+                r.longitudinalSteelCheck?.let { c ->
+                    ResultRow("Longitudinal steel", "%.2f %% of Ag".format(c.ratioPercent), bold = true)
+                    ResultRow("Maximum", "%.0f %% of Ag".format(c.limitPercent))
+                    ResultRow("Check passed?", yesNo(c.isSafe))
+                    ResultRow("Basis", c.clause)
+                }
             }
         }
         r.punchingCheck?.let { p ->
