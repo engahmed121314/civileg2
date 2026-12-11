@@ -757,11 +757,18 @@ class PageArtifactTest {
          */
         val dxfTag: String? = null,
         /**
-         * What the drawing frame is captured around. Null anchors it on the DXF control, which sits on the
-         * drawing card of the interactive pages. A page whose drawing is a card in the result list names a text
-         * that sits on that card instead.
+         * What the drawing frame is captured around, by string resource NAME. Null anchors it on the DXF
+         * control, which sits on the drawing card of the interactive pages.
+         *
+         * A resource name and never a literal: a literal English title stops matching the moment the label
+         * changes or the app is in Arabic, and then the frame silently captures nothing while the case still
+         * reports green. R_ resolves the name in both locales and throws on a name this build does not have,
+         * so a wrong anchor is a red case rather than an empty picture.
+         *
+         * A page whose drawing card carries no resource-backed text cannot anchor here yet; leave it null and
+         * name the reason in the page's own entry rather than passing a literal.
          */
-        val drawingAnchor: String? = null
+        val drawingAnchorRes: String? = null
     )
 
     /** The page ids of this batch, each with the recipe its case runs. */
@@ -877,7 +884,11 @@ class PageArtifactTest {
                 "Strap Beam Width (mm)" to "400", "Main Bar Diameter (mm)" to "18", "Cover (mm)" to "75"
             ),
             changeLabel = "Concrete fcu (MPa)", changeFrom = "28", changeTo = "30",
-            dxfText = "DXF", drawingAnchor = "Plan"
+            dxfText = "DXF"
+            // No drawing anchor: this card's only text is the four view chips, and they are hardcoded English
+            // literals in StrapFootingScreen.kt ("All", "Plan", "Section", "Detail"), so there is no resource
+            // to anchor on. The frame anchors on the DXF control until this page carries the sheet and a titled
+            // card, which is its own commit; a literal anchor here would stop matching in Arabic and frame nothing.
         )
         "shear_wall" -> PageSpec(
             open = "home_shear_wall", design = "sw_design_button",
@@ -907,7 +918,8 @@ class PageArtifactTest {
         // Left for the first run's dumps: the steel page is seventeen fields with labels split between
         // stringResource and a literal parameter, and the pile page keeps its selectors in read-only
         // dropdowns and its numbers in PileInputField. A read against a real 01-page dump beats a guess.
-        "pile" -> PageSpec(open = "home_pile", design = "pile_design_button")
+        "pile" -> PageSpec(open = "home_pile", design = "pile_design_button",
+            drawingAnchorRes = "pile_detail_drawing")
         "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse")
         // The two rows that closed on the ViewModel's own flag: their reports assert no verdict, and the question that
         // remained was whether the rendered screen still paints a green one somewhere else. The capture is the check.
@@ -957,7 +969,7 @@ class PageArtifactTest {
         val dxfButton = s.dxfTag?.let { hasTestTag(it) }
             ?: s.dxfText?.let { hasText(it) and hasClickAction() }
             ?: k.RD("drawing_export_dxf_desc")
-        val drawingAnchor = s.drawingAnchor?.let { k.L(it) } ?: dxfButton
+        val drawingAnchor = s.drawingAnchorRes?.let { k.R_(it) } ?: dxfButton
 
         k.step("drawing frame") {
             k.shotCard("08-drawing", drawingAnchor)
