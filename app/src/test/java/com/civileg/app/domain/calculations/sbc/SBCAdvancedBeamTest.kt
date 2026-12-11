@@ -92,18 +92,18 @@ class SBCAdvancedBeamTest {
      */
     @Test
     fun deepBeamDistributedMinimaAreBothNineNineThreeOne() {
-        val result = engine.designBeam(
-            beamType = BeamType.SimplySupported(1.5),
-            sectionType = BeamSectionType.RECTANGULAR,
+        // designDeepBeam, not designBeam: designBeam is the ordinary-beam entry and refuses a span-to-depth at or
+        // below 4.0 with BeamDeepClassification.refusal, so calling it here tested the refusal rather than the
+        // minimums. The first version of this test did exactly that and failed on the real build.
+        val result = engine.designDeepBeam(
+            span = 1.5,
+            width = 300.0,
+            depth = 900.0,
             fcu = 30.0,
             fy = 420.0,
             deadLoad = 10.0,
             liveLoad = 5.0,
-            width = 300.0,
-            depth = 900.0,
-            inventory = null,
-            loadCombination = LoadCombination.DEAD_LIVE,
-            isCorrosiveEnvironment = false
+            loadCombination = LoadCombination.DEAD_LIVE
         )
         val notes = result.flexureResult.codeNotes.joinToString("\n")
         assertTrue(
