@@ -144,11 +144,11 @@ fun MasterBbsScreen(
                         BbsListItem(entry)
                     }
                 } else {
-                    if (designCount == 0 && beamsWithoutSchedule == 0) {
-                        item {
-                            Box(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
-                                AppText(stringResource(if (designCount == 0) R.string.mbbs_no_data else R.string.mbbs_no_schedule_rows), color = Color.Gray)
-                            }
+                    // Always one true sentence: an empty table with nothing above it reads as a screen that failed to
+                    // load, and "nothing here" must not look like "nothing loaded".
+                    item {
+                        Box(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
+                            AppText(stringResource(if (designCount == 0) R.string.mbbs_no_data else R.string.mbbs_no_bars), color = Color.Gray)
                         }
                     }
                 }
