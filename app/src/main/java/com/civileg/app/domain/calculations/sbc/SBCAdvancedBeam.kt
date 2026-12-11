@@ -628,8 +628,8 @@ class SBCAdvancedBeam {
      *
      * متطلبات التصميم:
      * - استخدام نموذج العارضة والشد (Strut-and-Tie Model)
-     * - نسبة تسليح أدنى أفقي: 0.001 × bw × s (SBC 304 §18.10.3)
-     * - نسبة تسليح أدنى رأسي: 0.0025 × bw × sv (SBC 304 §18.10.4)
+     * - نسبة تسليح أدنى أفقي: 0.0025 × bw × s2 (SBC 304-CR-18 9.9.3.1(b))
+     * - نسبة تسليح أدنى رأسي: 0.0025 × bw × s (SBC 304-CR-18 9.9.3.1(a))
      * - التسليح الأفقي والرأسي موزع على عمقين من كلتا الجهتين
      *
      * @param span البحر الصافي (m)
@@ -712,18 +712,18 @@ class SBCAdvancedBeam {
         val astRequired = tieForce / fy  // mm²
 
         // === التسليح الأدنى للكمرات العميقة ===
-        // SBC 304 §18.10.3: تسليح أفقي أدنى
-        // ρ_h = 0.001 × bw × s (لكل وجه)
-        val minHorizReinfPerFace = 0.001 * width * 1000.0  // mm²/m لكل وجه
+        // SBC 304-CR-18 9.9.3.1(b): تسليح أفقي أدنى
+        // ρ_h = 0.0025 × bw × s2 (لكل وجه)
+        val minHorizReinfPerFace = 0.0025 * width * 1000.0  // mm²/m لكل وجه
         val totalHorizMin = minHorizReinfPerFace * 2  // الوجهين
 
-        // SBC 304 §18.10.4: تسليح رأسي أدنى
-        // ρ_v = 0.0025 × bw × sv (لكل وجه)
+        // SBC 304-CR-18 9.9.3.1(a): تسليح رأسي أدنى
+        // ρ_v = 0.0025 × bw × s (لكل وجه)
         val minVertReinfPerFace = 0.0025 * width * 1000.0  // mm²/m لكل وجه
         val totalVertMin = minVertReinfPerFace * 2  // الوجهين
 
-        codeNotes.add("SBC 304 §18.10.3: Min horizontal reinf = ${"%.0f".format(minHorizReinfPerFace)} mm²/m per face")
-        codeNotes.add("SBC 304 §18.10.4: Min vertical reinf = ${"%.0f".format(minVertReinfPerFace)} mm²/m per face")
+        codeNotes.add("SBC 304 9.9.3.1(b): Min horizontal reinf = ${"%.0f".format(minHorizReinfPerFace)} mm²/m per face")
+        codeNotes.add("SBC 304 9.9.3.1(a): Min vertical reinf = ${"%.0f".format(minVertReinfPerFace)} mm²/m per face")
 
         // اختيار سيخ الشد الرئيسي
         // Bars by the beam width in rows (BeamBarLayout, SBC 304-CR 2018 25.2.1 and 25.2.2); no count cap
@@ -1748,9 +1748,9 @@ class SBCAdvancedBeam {
 
         // معلومات إضافية
         if (isDeepBeam) {
-            notes.add("SBC 304 §9.9.1.3: Strut-and-tie model required")
-            notes.add("SBC 304 §18.10.3: Min horizontal reinforcement = 0.001 × bw × s (per face)")
-            notes.add("SBC 304 §18.10.4: Min vertical reinforcement = 0.0025 × bw × sv (per face)")
+            notes.add("SBC 304 §18.10: Strut-and-tie model required")
+            notes.add("SBC 304 9.9.3.1(b): Min horizontal reinforcement = 0.0025 × bw × s2 (per face)")
+            notes.add("SBC 304 9.9.3.1(a): Min vertical reinforcement = 0.0025 × bw × s (per face)")
 
             // فحص إضافي: h/Ln
             val hlRatio = totalDepth / Ln
