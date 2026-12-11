@@ -51,6 +51,55 @@ class RaftTakeoffTest {
         assertTrue("no piece is longer than the stock", bbs.all { it.lengthA <= 2000.0 })
     }
 
+    @Test fun theCutTheSheetDrawsIsTheCutTheSchedulePrices() {
+        val i = input(2000.0)
+        val res = RaftFoundationEngine.design(i)
+        assertNull(res.stripRefusal)
+        val barLen = 6000.0 - 2 * 50.0
+        val c = RaftTakeoff.cut(i, barLen, 16.0)!!
+        // 5900 mm over a 2000 mm stock: pieces of 2000, 2000 and the 1900 remainder, with a joint at the end of each
+        // full piece. These two lists are the numbers the sheet draws its breaks at.
+        assertEquals(listOf(2000.0, 2000.0, 1900.0), c.segmentsMm)
+        assertEquals(listOf(2000.0, 4000.0), c.stationsMm)
+        assertEquals(3, c.pieces)
+        assertEquals(RaftTakeoff.lapMm(i, 16.0)!!, c.lapMm, 1e-9)
+        assertEquals(5900.0 + 2 * c.lapMm, c.cutLengthMm, 1e-9)
+        // The bar the schedule prices is the bar the sheet draws: same piece count, same cut length, no second opinion.
+        val x1 = RaftTakeoff.bbs(i, res).first { it.barMark == "X1-B" }
+        assertEquals(c.cutLengthMm, x1.totalLengthPerBar, 1e-9)
+        assertEquals(c.stockMm, x1.lengthA, 1e-9)
+        val x1band = res.strips.first { it.axis == RaftFoundationEngine.Axis.X && it.index == 1 }
+        assertEquals(RaftFoundationEngine.barCount(x1band.bottom, x1band.bandWidthMm) * c.pieces, x1.count)
+    }
+
+    @Test fun theStockLineStatesTheCutItComesFrom() {
+        val i = input(2000.0)
+        val c = RaftTakeoff.cut(i, 6000.0 - 2 * 50.0, 16.0)!!
+        // The sentence the sheet prints, pinned to the numbers the cut computes: stock, pieces, laps, lap length, members.
+        assertEquals(
+            "STOCK 2000 mm: 2000 + 2000 + 1900 mm, 2 LAP x 996.8 mm (X1, Y1 BOTTOM D16)",
+            RaftTakeoff.stockNote(c, "X1, Y1 BOTTOM D16")
+        )
+        // The lap is the bar's own: the same pieces over the same stock, a different lap for a different diameter.
+        val c12 = RaftTakeoff.cut(i, 6000.0 - 2 * 50.0, 12.0)!!
+        assertEquals(
+            "STOCK 2000 mm: 2000 + 2000 + 1900 mm, 2 LAP x 747.6 mm (Y2 BOTTOM D12)",
+            RaftTakeoff.stockNote(c12, "Y2 BOTTOM D12")
+        )
+    }
+
+    @Test fun aBarThatFitsTheStockOrHasNoneHasNoJointToDraw() {
+        // One piece: nothing to break, and the lap is zero rather than a lap the sheet would draw at no joint.
+        val fits = RaftTakeoff.cut(input(12000.0), 5900.0, 16.0)!!
+        assertEquals(1, fits.pieces)
+        assertEquals(listOf(5900.0), fits.segmentsMm)
+        assertTrue(fits.stationsMm.isEmpty())
+        assertEquals(0.0, fits.lapMm, 1e-9)
+        assertEquals(5900.0, fits.cutLengthMm, 1e-9)
+        // No stock length entered: no cut at all, so the sheet draws the bar whole and the schedule withholds it.
+        assertNull(RaftTakeoff.cut(input(null), 5900.0, 16.0))
+    }
+
     @Test fun noStockLengthMeansNoScheduleAndNoSteelInTheBoq() {
         val i = input(null)
         val res = RaftFoundationEngine.design(i)

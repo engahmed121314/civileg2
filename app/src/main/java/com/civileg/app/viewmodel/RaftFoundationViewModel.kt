@@ -69,6 +69,19 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         val inp = solved ?: return null
+        // How every bar is cut to the stock the user entered, from the same function the schedule rows come from: the plan
+        // draws its breaks at these stations and the detailing table prices its cut length and piece count, so the drawing
+        // and the schedule are one answer. Keyed "<band tag>|B" and "<band tag>|T" - the lap is the bar's own, and two
+        // diameters over the same stock do not cut to the same length.
+        val cuts = LinkedHashMap<String, com.civileg.app.domain.calculations.utils.RaftTakeoff.Cut>()
+        res.strips.forEach { s ->
+            val tag = (if (s.axis == RaftFoundationEngine.Axis.X) "X" else "Y") + s.index
+            val total = if (s.axis == RaftFoundationEngine.Axis.X) inp.raftWidthMm else inp.raftLengthMm
+            listOf("B" to s.bottom, "T" to s.top).forEach { (layer, bar) ->
+                val c = com.civileg.app.domain.calculations.utils.RaftTakeoff.cut(inp, total - 2.0 * res.coverMm, bar.barDiameter)
+                if (c != null && c.pieces > 1) cuts["$tag|$layer"] = c
+            }
+        }
         return ElementDxfDrawings.raftSheet(
             title = "RAFT FOUNDATION (${inp.code.name})",
             widthMm = inp.raftWidthMm, lengthMm = inp.raftLengthMm, thicknessMm = inp.thicknessMm, coverMm = res.coverMm,
@@ -98,7 +111,8 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                         } + " to complete the ECP 203-2025 6-7-3-2 rigidity check (the rigid method applies when either condition is met)."
                         RaftFoundationEngine.RigidStatus.NOT_REQUIRED -> ""
                     }
-            ) + res.notes
+            ) + res.notes,
+            cuts = cuts
         )
     }
 

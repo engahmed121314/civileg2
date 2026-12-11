@@ -21,25 +21,82 @@ object RaftTakeoff {
         return RcDevelopmentLength.ecpTensionLap(ld, null, null)
     }
 
+    /**
+     * One bar of a raft strip, cut to the stock the user entered.
+     *
+     * The schedule rows and the sheet both come from this one call: [segmentsMm] is what the pieces are cut to,
+     * [stationsMm] is where the joints sit measured from the bar's start, and [lapMm] is the lap drawn at each of them.
+     * Two numbers for one bar - a schedule that splits it and a sheet that draws it whole - is the defect this exists
+     * to prevent.
+     */
+    data class Cut(
+        val lengthMm: Double,
+        val stockMm: Double,
+        val lapMm: Double,
+        /** Piece lengths, each at most [stockMm]; the last one is the remainder. */
+        val segmentsMm: List<Double>,
+        /** Joint centres, mm from the bar's start, one per lap. */
+        val stationsMm: List<Double>
+    ) {
+        val pieces: Int get() = segmentsMm.size
+        val cutLengthMm: Double get() = lengthMm + (pieces - 1) * lapMm
+    }
+
+    /**
+     * Cuts a bar of [lengthMm] to the stock length the user entered, with a tension lap at every joint.
+     *
+     * Null when there is no stock length (a length nobody gave is not assumed), when the app holds no lap rule for the
+     * selected code, or when a lap would not fit in a piece. A bar that fits the stock comes back as one piece with no
+     * station and no lap, so a caller never has to special-case it.
+     */
+    fun cut(input: RaftFoundationEngine.Input, lengthMm: Double, diaMm: Double): Cut? {
+        val stock = input.stockLengthMm ?: return null
+        if (stock <= 0.0 || lengthMm <= 0.0) return null
+        if (lengthMm <= stock) return Cut(lengthMm, stock, 0.0, listOf(lengthMm), emptyList())
+        val lap = lapMm(input, diaMm) ?: return null
+        if (lap >= stock) return null
+        // The same rule the beam and slab sheets cut to (Detailing.stockSplit): every piece is a full stock length and the
+        // last one is the remainder, so the joints sit at the end of each full piece.
+        val pieces = ceil(lengthMm / stock).toInt().coerceAtLeast(1)
+        val segments = ArrayList<Double>()
+        var remaining = lengthMm
+        while (remaining > stock) { segments += stock; remaining -= stock }
+        segments += remaining
+        return Cut(lengthMm, stock, lap, segments, (1 until pieces).map { it * stock })
+    }
+
+    /**
+     * The line the sheet states for one cut: the stock it cuts to, the pieces it cuts the bar into, and the lap at each
+     * joint, for the mark [label] names. Written here, beside the numbers it prints, so the sentence and the cut cannot
+     * drift apart. ASCII and Locale.US only: the line goes into the DXF, and a phone set to Arabic must not write
+     * Arabic-Indic digits into a drawing the office opens in CAD.
+     */
+    fun stockNote(c: Cut, label: String): String {
+        val us = java.util.Locale.US
+        return "STOCK " + "%.0f".format(us, c.stockMm) + " mm: " +
+            c.segmentsMm.joinToString(" + ") { "%.0f".format(us, it) } + " mm, " + (c.pieces - 1) + " LAP x " +
+            "%.1f".format(us, c.lapMm) + " mm (" + label + ")"
+    }
+
     fun bbs(input: RaftFoundationEngine.Input, res: RaftFoundationEngine.Result): List<BbsEntry> {
-        val stock = input.stockLengthMm ?: return emptyList()
         val rows = ArrayList<BbsEntry>()
-        res.strips.forEach { s ->
+        for (s in res.strips) {
             val total = if (s.axis == RaftFoundationEngine.Axis.X) input.raftWidthMm else input.raftLengthMm
             val len = total - 2.0 * res.coverMm
             val mark = "${s.axis.name}${s.index}"
-            listOf("B" to s.bottom, "T" to s.top).forEach { (layer, r) ->
+            val layers = listOf("B" to s.bottom, "T" to s.top)
+            for (layer in layers) {
+                val r = layer.second
                 val n = RaftFoundationEngine.barCount(r, s.bandWidthMm)
-                if (n > 0) {
-                    val lap = lapMm(input, r.barDiameter) ?: return emptyList()
-                    val pieces = ceil(len / stock).toInt().coerceAtLeast(1)
-                    val cutLength = len + (pieces - 1) * lap
-                    rows += BbsEntry(
-                        memberMark = "RAFT", barMark = "$mark-$layer", diameter = r.barDiameter.toInt(), shapeCode = 0,
-                        count = n * pieces, lengthA = if (pieces == 1) len else stock,
-                        totalLengthPerBar = cutLength, totalWeightKg = n * barKg(r.barDiameter, cutLength)
-                    )
-                }
+                if (n <= 0) continue
+                // No cut for this bar means no schedule at all: a row priced without its pieces and laps would be steel
+                // the schedule cannot back, and a row left out would be a schedule that looks complete.
+                val c = cut(input, len, r.barDiameter) ?: return emptyList()
+                rows += BbsEntry(
+                    memberMark = "RAFT", barMark = "$mark-${layer.first}", diameter = r.barDiameter.toInt(), shapeCode = 0,
+                    count = n * c.pieces, lengthA = if (c.pieces == 1) len else c.stockMm,
+                    totalLengthPerBar = c.cutLengthMm, totalWeightKg = n * barKg(r.barDiameter, c.cutLengthMm)
+                )
             }
         }
         return rows

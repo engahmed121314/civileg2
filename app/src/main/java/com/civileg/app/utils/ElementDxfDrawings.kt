@@ -1511,7 +1511,14 @@ object ElementDxfDrawings {
         coverMm: Double,
         columns: List<Triple<Double, Double, Pair<Double, Double>>>, // x, y, (width along x, depth along y)
         bands: List<RaftBand>,
-        notes: List<String>
+        notes: List<String>,
+        /**
+         * How each bar is cut to the stock the user entered, keyed "<band tag>|B" or "<band tag>|T", from
+         * [com.civileg.app.domain.calculations.utils.RaftTakeoff.cut] - the same call the schedule rows come from. Empty
+         * or a band missing from it draws that band's bar whole, which is what a design with no stock length has. Last
+         * in the list so every existing positional call keeps meaning what it meant.
+         */
+        cuts: Map<String, com.civileg.app.domain.calculations.utils.RaftTakeoff.Cut> = emptyMap()
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0)
         val th = (maxOf(widthMm, lengthMm) / 95.0).coerceIn(30.0, 150.0)
@@ -1530,6 +1537,33 @@ object ElementDxfDrawings {
         val sheetW = panelLeft + panelW
         ex.sheetFrame(sheetW, sheetH)
 
+        // A bar drawn as the schedule cuts it. The pieces end where the takeoff's joints are, and each joint carries the
+        // lap drawn beside the bar, so a reader counting bars on the sheet gets the count the schedule prices. A bar with
+        // no cut - no stock length, or one that fits - is one line, which is what this sheet drew before splices existed.
+        fun splicedBar(horizontal: Boolean, fixed: Double, start: Double, end: Double, cut: com.civileg.app.domain.calculations.utils.RaftTakeoff.Cut?) {
+            val stations = cut?.stationsMm.orEmpty()
+            if (cut == null || stations.isEmpty()) {
+                if (horizontal) ex.hLine(start, fixed, end, "REBAR") else ex.vLine(fixed, start, end, "REBAR")
+                return
+            }
+            val lap = cut.lapMm
+            var from = start
+            stations.forEachIndexed { k, st ->
+                val at = start + st
+                if (horizontal) ex.hLine(from, fixed, at, "REBAR") else ex.vLine(fixed, from, at, "REBAR")
+                // The lap is the next piece running back over the joint, drawn as its own line beside the bar rather than
+                // as a tick on one continuous line: at a lap there are two bars, not one.
+                val lapFrom = (at - lap).coerceAtLeast(start)
+                if (horizontal) ex.hLine(lapFrom, fixed + 40.0, at, "REBAR") else ex.vLine(fixed + 40.0, lapFrom, at, "REBAR")
+                if (k == 0) {
+                    if (horizontal) ex.addText(at + th * 0.4, fixed + 40.0 + th * 0.6, "LAP " + fmt(lap), th * 0.7, "TEXT")
+                    else ex.addText(fixed + 40.0 + th * 0.6, at + th * 0.4, "LAP " + fmt(lap), th * 0.7, "TEXT")
+                }
+                from = at
+            }
+            if (horizontal) ex.hLine(from, fixed, end, "REBAR") else ex.vLine(fixed, from, end, "REBAR")
+        }
+
         // SECTION along the first X band: its bars run with the section; the Y bands' bottom bars cross it as dots (inner layer).
         xBands.firstOrNull()?.let { xb ->
             ex.addViewTitle(0.0, secXY + thicknessMm + stub + th * 1.5, "SECTION ${xb.tag} (ALONG X)", th * 1.1, "TEXT")
@@ -1539,8 +1573,8 @@ object ElementDxfDrawings {
             }
             val yb = secXY + coverMm
             val yt = secXY + thicknessMm - coverMm
-            ex.hLine(coverMm, yb, widthMm - coverMm, "REBAR")
-            ex.hLine(coverMm, yt, widthMm - coverMm, "REBAR")
+            splicedBar(true, yb, coverMm, widthMm - coverMm, cuts[xb.tag + "|B"])
+            splicedBar(true, yt, coverMm, widthMm - coverMm, cuts[xb.tag + "|T"])
             barMark(ex, coverMm + th * 1.2, yb + th * 1.1, markOf[xb.tag + "B"].toString(), th)
             barMark(ex, coverMm + th * 1.2, yt - th * 0.2, markOf[xb.tag + "T"].toString(), th)
             yBands.forEach { cb ->
@@ -1563,8 +1597,8 @@ object ElementDxfDrawings {
             }
             val bb = secYY + coverMm
             val tt = secYY + thicknessMm - coverMm
-            ex.hLine(coverMm, bb, lengthMm - coverMm, "REBAR")
-            ex.hLine(coverMm, tt, lengthMm - coverMm, "REBAR")
+            splicedBar(true, bb, coverMm, lengthMm - coverMm, cuts[yb.tag + "|B"])
+            splicedBar(true, tt, coverMm, lengthMm - coverMm, cuts[yb.tag + "|T"])
             barMark(ex, coverMm + th * 1.2, bb + th * 1.1, markOf[yb.tag + "B"].toString(), th)
             barMark(ex, coverMm + th * 1.2, tt - th * 0.2, markOf[yb.tag + "T"].toString(), th)
             xBands.forEach { cb ->
@@ -1591,7 +1625,7 @@ object ElementDxfDrawings {
             val gap = if (b.bottom.count > 1) (b.widthMm - 2 * coverMm) / (b.bottom.count - 1) else 0.0
             var i = 0
             while (i < b.bottom.count) {
-                ex.hLine(coverMm, b.startMm + coverMm + i * gap, widthMm - coverMm, "REBAR")
+                splicedBar(true, b.startMm + coverMm + i * gap, coverMm, widthMm - coverMm, cuts[b.tag + "|B"])
                 i += thinStep(b.bottom.count)
             }
             barMark(ex, coverMm + th * 1.2, b.startMm + coverMm + th * 1.1, markOf[b.tag + "B"].toString(), th)
@@ -1601,7 +1635,7 @@ object ElementDxfDrawings {
             val gap = if (b.bottom.count > 1) (b.widthMm - 2 * coverMm) / (b.bottom.count - 1) else 0.0
             var i = 0
             while (i < b.bottom.count) {
-                ex.vLine(b.startMm + coverMm + i * gap, coverMm, lengthMm - coverMm, "REBAR")
+                splicedBar(false, b.startMm + coverMm + i * gap, coverMm, lengthMm - coverMm, cuts[b.tag + "|B"])
                 i += thinStep(b.bottom.count)
             }
             barMark(ex, b.startMm + b.widthMm - coverMm - th * 1.2, lengthMm - coverMm - th * 0.4, markOf[b.tag + "B"].toString(), th)
@@ -1622,14 +1656,25 @@ object ElementDxfDrawings {
         // REINFORCEMENT DETAILING: straight bars cover to cover, cut lengths as scheduled.
         val xLen = widthMm - 2 * coverMm
         val yLen = lengthMm - 2 * coverMm
+        // The schedule table under the shapes prices what the takeoff cuts, not the drawn bar: with a cut it prints the cut
+        // length, the pieces that bar becomes, and the stock line the split comes from. Without one it prints the bar, as before.
+        fun raftShape(mark: String, bar: SheetBar, lenMm: Double, cut: com.civileg.app.domain.calculations.utils.RaftTakeoff.Cut?, layer: String) =
+            BarShape(
+                mark = mark, path = listOf(0.0 to 0.0, lenMm to 0.0), diameterMm = bar.diaMm, spacingMm = bar.spacingMm,
+                count = if (cut != null) bar.count * cut.pieces else bar.count,
+                cutMm = cut?.cutLengthMm ?: 0.0,
+                basis = listOfNotNull(cut?.let {
+                    com.civileg.app.domain.calculations.utils.RaftTakeoff.stockNote(it, "MARK " + mark + " " + layer + " D" + bar.diaMm.toInt())
+                })
+            )
         val shapes = ArrayList<BarShape>()
         xBands.forEach { b ->
-            shapes += BarShape(mark = markOf[b.tag + "B"].toString(), path = listOf(0.0 to 0.0, xLen to 0.0), diameterMm = b.bottom.diaMm, spacingMm = b.bottom.spacingMm, count = b.bottom.count)
-            shapes += BarShape(mark = markOf[b.tag + "T"].toString(), path = listOf(0.0 to 0.0, xLen to 0.0), diameterMm = b.top.diaMm, spacingMm = b.top.spacingMm, count = b.top.count)
+            shapes += raftShape(markOf[b.tag + "B"].toString(), b.bottom, xLen, cuts[b.tag + "|B"], "BOTTOM")
+            shapes += raftShape(markOf[b.tag + "T"].toString(), b.top, xLen, cuts[b.tag + "|T"], "TOP")
         }
         yBands.forEach { b ->
-            shapes += BarShape(mark = markOf[b.tag + "B"].toString(), path = listOf(0.0 to 0.0, yLen to 0.0), diameterMm = b.bottom.diaMm, spacingMm = b.bottom.spacingMm, count = b.bottom.count)
-            shapes += BarShape(mark = markOf[b.tag + "T"].toString(), path = listOf(0.0 to 0.0, yLen to 0.0), diameterMm = b.top.diaMm, spacingMm = b.top.spacingMm, count = b.top.count)
+            shapes += raftShape(markOf[b.tag + "B"].toString(), b.bottom, yLen, cuts[b.tag + "|B"], "BOTTOM")
+            shapes += raftShape(markOf[b.tag + "T"].toString(), b.top, yLen, cuts[b.tag + "|T"], "TOP")
         }
         barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes.filter { it.count > 0 && it.diameterMm > 0.0 }, "REINFORCEMENT DETAILING")
         // The plan outline dimension hangs below y = 0 with its arrow ticks; the notes start below that band.
