@@ -4017,4 +4017,23 @@
     <string name="boqws_price_value">السعر</string>
     <string name="boqws_price_old_date">تاريخ السعر (سنة-شهر-يوم)</string>
     <string name="beam_crack_width_not_run">عرض الشقوق: لم يُحسب. الصفحة لا تسأل عن فئة التعرض، وحد الجدول 4-12 يتحدد بفئة التعرض (0.30، 0.20، 0.15، 0.10 مم)، فلا يوجد حد تُقارن به الشقوق هنا.</string>
+    <string name="soil_ss_title">تفاعل المنشأ مع التربة</string>
+    <string name="soil_ss_data_section">بيانات الأساس والتربة</string>
+    <string name="soil_ss_basis_note">ضغط التربة وفحص عدم الشد يُحسبان بالاتزان الستاتيكي مقابل الضغط المسموح الذي تدخله أنت. الكود المختار لا يغيّر هذه النتائج. أبعاد العمود والتماسك ومنسوب المياه الجوفية للرسم فقط.</string>
+    <string name="soil_ss_length">طول الأساس (mm)</string>
+    <string name="soil_ss_width">عرض الأساس (mm)</string>
+    <string name="soil_ss_thickness">سماكة الأساس (mm)</string>
+    <string name="soil_ss_column_load">حمل العمود (kN)</string>
+    <string name="soil_ss_soil_capacity">سعة التربة المسموحة (kPa)</string>
+    <string name="soil_ss_horizontal_force">القوة الأفقية H (kN) - اختياري، لفحص الانزلاق</string>
+    <string name="soil_ss_column_width">عرض العمود للرسم فقط (mm)</string>
+    <string name="soil_ss_column_depth">عمق العمود للرسم فقط (mm)</string>
+    <string name="soil_ss_embedment">عمق الدفن (mm)</string>
+    <string name="soil_ss_groundwater">عمق المياه الجوفية تحت سطح الأرض (m) - اختياري، للرسم فقط</string>
+    <string name="soil_ss_error_numbers">أدخل أرقامًا صحيحة في كل الحقول (العزم والقوة الأفقية والتماسك والمياه الجوفية اختيارية).</string>
+    <string name="soil_ss_drawing_title">الرسم الهندسي لتفاعل المنشأ مع التربة</string>
+    <string name="soil_ss_overall_result">النتيجة النهائية</string>
+    <string name="soil_ss_max_soil_pressure">أقصى ضغط تربة</string>
+    <string name="soil_ss_min_soil_pressure">أقل ضغط تربة</string>
+    <string name="soil_ss_pressure_ratio">نسبة الضغط المسموح / الأقصى</string>
 </resources>
