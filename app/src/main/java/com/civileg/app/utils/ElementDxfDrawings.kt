@@ -1401,7 +1401,7 @@ object ElementDxfDrawings {
                     ex.rect(fx, bottomY + blMm * k, fw, thicknessMm * k, "FOOTINGS")
                     ex.addLine2D(fx, groundY, fx, bottomY + blMm * k + thicknessMm * k, "COLUMNS")
                     ex.addLine2D(fx + fw, groundY, fx + fw, bottomY + blMm * k + thicknessMm * k, "COLUMNS")
-                    if (wsMm > 0.0) ex.addDimensionH(px, fx, bottomY - 180.0, fmt(wsMm), offset = 80.0)
+                    if (wsMm > 0.0) ex.addDimensionH(px, fx, groundY + 260.0, fmt(wsMm), offset = 80.0)
                     if (exMm > 0.0) ex.addDimensionV(groundY, bottomY + blMm * k + thicknessMm * k, fx + fw + 150.0, fmt(exMm), offset = 80.0)
                     if (blMm > 0.0) ex.addText(fx + fw + 120.0, bottomY + blMm * k * 0.5, "PC ${fmt(blMm)}", r * 0.55, "TEXT")
                 }
