@@ -54,7 +54,6 @@
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPTorsionTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/EcpMinSteelTest.kt": 2,
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/EcpSlendernessDefinitionTest.kt": 1,
-  "app/src/test/java/com/civileg/app/domain/calculations/posttensioned/PostTensionedTest.kt": 4,
   "app/src/test/java/com/civileg/app/domain/calculations/utils/ColumnAxialDomainTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/wallopenings/WallOpeningTest.kt": 2,
   "app/src/test/java/com/civileg/app/domain/entities/FrameComboEcpTest.kt": 1,
