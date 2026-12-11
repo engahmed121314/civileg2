@@ -443,13 +443,31 @@ jobs:
           ECP_TEXT_DIR: ${{ vars.ECP_TEXT_DIR }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
+          set -uo pipefail
           echo "ECP_TEXT_DIR=${ECP_TEXT_DIR:-<unset>}"
           echo "checking references added since ${BASE_SHA:-<unknown>}"
           if [ -z "${BASE_SHA:-}" ] || [ "${BASE_SHA}" = "0000000000000000000000000000000000000000" ]; then
             echo "::error::no base commit to diff against; refusing to report a green that checked nothing"
             exit 2
           fi
+          set +e
           python3 tools/guards/eqref_citations.py --since "$BASE_SHA"
+          rc=$?
+          set -e
+          # Exit 2 is the guard saying it did not look: the print is absent, empty or unreadable.
+          # That red is a coverage statement, not a regression, and the person reading the checks
+          # should not spend an hour hunting a citation that was never examined.
+          if [ "$rc" = "2" ]; then
+            {
+              echo "### Clause Number Guard: this red is a coverage statement, not a regression"
+              echo ""
+              echo "The guard did not examine a single citation. It exits 2 when the ECP print's extracted text is unavailable, and the print is not in this repository - it cannot be, because the repo is public and the book is not ours to commit."
+              echo ""
+              echo "Do not hunt a bad citation here, and do not delete this job to make the checks look green: a green that means \"not checked\" is the defect this job exists to make visible. Supply the extracted text through the repository variable ECP_TEXT_DIR to turn this into a real check."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Clause Number Guard did not run: ECP_TEXT_DIR is not available, so no citation was examined. This red is a coverage statement, not a regression - see the step summary."
+          fi
+          exit "$rc"
 
   # ─── Job: the library module's unit tests (NOT a CI Gate input) ───────
   # :core:calculations holds the engine's own test methods, and the Unit Tests
