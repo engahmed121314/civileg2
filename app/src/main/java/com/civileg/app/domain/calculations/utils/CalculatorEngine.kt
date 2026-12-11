@@ -387,6 +387,12 @@ class CalculatorEngine @Inject constructor(
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         /** Minimum cover (mm) the engine used for the effective depth; drawings must show the same value. */
         val coverMm: Double = 70.0,
+        /** Cube strength the design was run at, MPa. 0 = not recorded, and the sheet then prints no anchorage note rather than a
+         *  sentence built from a missing strength. Carried on the result so a sheet reads the design's own strength instead of
+         *  whatever the screen holds now. */
+        val fcuMpa: Double = 0.0,
+        /** Steel yield the design was run at, MPa. 0 = not recorded, as [fcuMpa]. */
+        val fyMpa: Double = 0.0,
         /** Entered unfactored column load (kN) the bearing check used. Null on a record saved before this input existed: the basis is unknown, not reinterpreted. */
         val serviceLoadKn: Double? = null,
         /** Checks the engine could not compute (unsupported geometry). Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
@@ -3163,6 +3169,7 @@ class CalculatorEngine @Inject constructor(
                 topLengthSource = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.source(topDiaMm, combinedRes.requiredThickness, coverTopMm) else "",
                 topBarDiameter = topMat?.barDiameter?.toInt()?.takeIf { it > 0 } ?: 16,
                 coverMm = coverPlaced,
+                fcuMpa = fcu, fyMpa = fy,
                 assessmentIncomplete = combinedRes.assessmentIncomplete
             )
         }
@@ -3290,6 +3297,7 @@ class CalculatorEngine @Inject constructor(
             column1Size = Pair(colB, colT),
             calculationSteps = steps,
             coverMm = footingEngine.getMinCover(),
+            fcuMpa = fcu, fyMpa = fy,
             serviceLoadKn = ps
         )
     }

@@ -182,8 +182,10 @@ class FootingViewModel @Inject constructor(
                 barSpacingMm = res.reinforcementBottom.spacing,
                 columnWidthMm = res.column1Size.first,
                 columnDepthMm = res.column1Size.second,
-                fyMpa = solved?.fy ?: 0.0,
-                fcuMpa = solved?.fcu ?: 0.0,
+                // The design's own materials, carried on the result; the screen's values are the fallback for a result saved
+                // before the result carried them.
+                fyMpa = res.fyMpa.takeIf { it > 0.0 } ?: (solved?.fy ?: 0.0),
+                fcuMpa = res.fcuMpa.takeIf { it > 0.0 } ?: (solved?.fcu ?: 0.0),
                 code = res.code.name,
                 column = solved?.column,
                 soilPressureKpa = res.soilPressure,
@@ -216,7 +218,10 @@ class FootingViewModel @Inject constructor(
                 topCount = res.reinforcementTopX,
                 topDiaMm = res.topBarDiameter.toDouble(),
                 columnDepthMm = res.column1Size.second,
-                soilPressureKpa = res.soilPressure
+                soilPressureKpa = res.soilPressure,
+                fyMpa = res.fyMpa.takeIf { it > 0.0 } ?: (solved?.fy ?: 0.0),
+                fcuMpa = res.fcuMpa.takeIf { it > 0.0 } ?: (solved?.fcu ?: 0.0),
+                code = res.code.name
             )
         }
         return com.civileg.app.utils.ElementDxfDrawings.footingSection(

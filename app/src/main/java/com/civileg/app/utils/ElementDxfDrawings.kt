@@ -1248,17 +1248,13 @@ object ElementDxfDrawings {
             anchorNotes += "Bottom mesh minimum steel (ECP 203-2025 Eq 4-9): provided ${fmt(perM)} mm2/m against ${fmt(reqM)} mm2/m: " + if (perM >= reqM) "OK" else "BELOW MINIMUM"
             anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum 25 mm (ECP practice, the design reference): " + if (clear >= 25.0) "OK" else "DOES NOT FIT"
             if (haveMat && colW > 0.0) {
-                // ECP 203-2025 Table 4-9: development length in bar diameters, tension.
-                // Next lower fcu row is used for intermediate fcu (conservative); the 0.75 hook credit of
-                // the table footnote is not taken.
-                val ldFactor = when {
-                    fyMpa <= 280.0 -> if (fcuMpa <= 20.0) 38.0 else if (fcuMpa <= 25.0) 36.0 else 35.0
-                    fyMpa >= 500.0 -> if (fcuMpa <= 25.0) 67.0 else if (fcuMpa <= 30.0) 65.0 else if (fcuMpa <= 35.0) 57.0 else if (fcuMpa <= 40.0) 53.0 else 50.0
-                    else -> if (fcuMpa <= 20.0) 60.0 else if (fcuMpa <= 25.0) 55.0 else if (fcuMpa <= 30.0) 50.0 else if (fcuMpa <= 35.0) 45.0 else if (fcuMpa <= 40.0) 42.0 else 40.0
-                }
-                val ldv = ldFactor * barDiaMm
-                anchorNotes += "Anchorage of mark 1 from the column face: required ld ${fmt(ldv)} mm = ${ldFactor.toInt()} db (ECP 203-2025 Table 4-9, deformed bars, no hook credit), available ${fmt(avail1)} mm: " + if (avail1 >= ldv) "OK" else "NOT SATISFIED"
-                anchorNotes += "Anchorage of mark 2 from the column face: required ld ${fmt(ldv)} mm = ${ldFactor.toInt()} db (ECP 203-2025 Table 4-9, deformed bars, no hook credit), available ${fmt(avail2)} mm: " + if (avail2 >= ldv) "OK" else "NOT SATISFIED"
+                anchorNotes += FootingDevelopmentNote.notes(
+                    code, fyMpa, fcuMpa,
+                    listOf(
+                        FootingDevelopmentNote.Bar("1", barDiaMm, avail1),
+                        FootingDevelopmentNote.Bar("2", barDiaMm, avail2)
+                    )
+                )
             }
         } else {
             val reqM = Detailing.minRatio(if (fyMpa > 0.0) fyMpa else 420.0) * 1000.0 * thicknessMm
@@ -1266,8 +1262,13 @@ object ElementDxfDrawings {
             val minClear = com.civileg.app.domain.calculations.beam.BeamBarLayout.clearSpacing(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, barDiaMm.toInt())
             anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum max(25, db, 4/3 agg) = ${fmt(minClear)} mm (SBC 304-CR-2018 25.2.1 mm aggregate assumed): " + if (clear >= minClear) "OK" else "DOES NOT FIT"
             if (haveMat && colW > 0.0) {
-                // The strength input is cube strength fcu and no fcu-to-f'c conversion is cited, so ld is not computed and no OK / NOT SATISFIED is printed.
-                anchorNotes += "Anchorage of marks 1 and 2 from the column face: required ld NOT COMPUTED (concrete input is cube strength fcu = ${fmt(fcuMpa)} MPa, SBC Table 25.4.2.2 needs f'c); available ${fmt(avail1)} mm and ${fmt(avail2)} mm"
+                anchorNotes += FootingDevelopmentNote.notes(
+                    code, fyMpa, fcuMpa,
+                    listOf(
+                        FootingDevelopmentNote.Bar("1", barDiaMm, avail1),
+                        FootingDevelopmentNote.Bar("2", barDiaMm, avail2)
+                    )
+                )
             }
         }
         if (dowelsOk) {
@@ -1276,13 +1277,9 @@ object ElementDxfDrawings {
             if (lapMm != null) anchorNotes += "Dowel lap above the footing: ls = ${fmt(lapMm)} mm (SBC 304-CR-2018 25.5.5.1(a), compression lap, fy up to 420 MPa)"
             if (haveMat) {
                 if (code == "ECP") {
-                    val f = when {
-                        fyMpa <= 280.0 -> if (fcuMpa <= 20.0) 38.0 else if (fcuMpa <= 25.0) 36.0 else 35.0
-                        fyMpa >= 500.0 -> if (fcuMpa <= 25.0) 67.0 else if (fcuMpa <= 30.0) 65.0 else if (fcuMpa <= 35.0) 57.0 else if (fcuMpa <= 40.0) 53.0 else 50.0
-                        else -> if (fcuMpa <= 20.0) 60.0 else if (fcuMpa <= 25.0) 55.0 else if (fcuMpa <= 30.0) 50.0 else if (fcuMpa <= 35.0) 45.0 else if (fcuMpa <= 40.0) 42.0 else 40.0
-                    }
-                    val reqEmb = f * dbC
-                    val src = "${f.toInt()} db (ECP 203-2025 Table 4-9, tension value used, conservative for a compression dowel)"
+                    val reqEmb = com.civileg.app.domain.calculations.beam.RcDevelopmentLength
+                        .ecpTension(fcuMpa, fyMpa, dbC).length
+                    val src = "ECP 203-2025 Eq. 4-66, tension value used, conservative for a compression dowel"
                     anchorNotes += "Dowel embedment in the footing e = ${fmt(embedMm)} mm against required ${fmt(reqEmb)} mm = $src: " + if (embedMm >= reqEmb) "OK" else "NOT SATISFIED"
                 } else {
                     // SBC ldc needs f'c; the input is cube strength fcu and no conversion is cited, so it is not computed.
@@ -1377,7 +1374,13 @@ object ElementDxfDrawings {
         /** Column size across the footing width; > 0 (with widthMm and the counts) adds the plan view above the elevation. */
         columnDepthMm: Double = 0.0,
         /** Uniform soil pressure (kPa) under the elevation, as on screen; 0 = not drawn. */
-        soilPressureKpa: Double = 0.0
+        soilPressureKpa: Double = 0.0,
+        /** Steel yield the design was run at, MPa; with [fcuMpa] the sheet states the anchorage. 0 = not recorded: no note. */
+        fyMpa: Double = 0.0,
+        /** Cube strength the design was run at, MPa. */
+        fcuMpa: Double = 0.0,
+        /** The design code as the sheet names it: "ECP", "SBC" or "ACI". */
+        code: String = "SBC"
     ): DxfDrawable = DxfDrawable { ex ->
         // Top bars: cover to cover + one 90 deg hook (CombinedTopBar: the design reference, ECP 203-2025 Table 4-7).
         val topStraight = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthMm, coverMm)
@@ -1479,6 +1482,19 @@ object ElementDxfDrawings {
                 markNotes += "CUT LENGTH INCLUDES THE BEND DEDUCTION; THE BEND ARC IS DRAWN AT THE BEND DIAMETER"
             }
         }
+        // Anchorage: the length each mat has from a column face to the bar end. Mark 1 runs across the width, so its length
+        // is the overhang past the column in that direction; mark 2 runs along the length, so the nearer of the two ends
+        // governs and the note names the nearer end rather than pretending one end speaks for both.
+        val anchorageBars = ArrayList<FootingDevelopmentNote.Bar>()
+        if (widthMm > 0.0 && columnDepthMm > 0.0) {
+            anchorageBars += FootingDevelopmentNote.Bar("1", barDiaMm, (widthMm - columnDepthMm) / 2.0 - coverMm)
+        }
+        if (columnPositionsMm.isNotEmpty()) {
+            val leftEnd = columnPositionsMm.min() - columnWidthMm / 2.0
+            val rightEnd = lengthMm - columnPositionsMm.max() - columnWidthMm / 2.0
+            anchorageBars += FootingDevelopmentNote.Bar("2 (nearer end)", transDiaMm, minOf(leftEnd, rightEnd) - coverMm)
+        }
+        markNotes += FootingDevelopmentNote.notes(code, fyMpa, fcuMpa, anchorageBars)
         ex.notes(
             title,
             if (hasCounts) sectionX + widthMm else lengthMm,
