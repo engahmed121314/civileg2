@@ -441,7 +441,14 @@ object ElementDxfDrawings {
             BeamSheetPart.SECTION -> secBottom + depthMm * f + 300.0
         }
         val partNotes = if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) reviewNotes + termNotes else reviewNotes
-        ex.notes(title, frameW, frameH, "SPAN ${fmt(spanMm)} mm  b x h = ${fmt(widthMm)} x ${fmt(depthMm)}", "", partNotes)
+        // The notes are set at the sheet's own label size: at the width-derived size they were the largest text on
+        // the drawing, so the disclaimers read as the subject and the beam as the footnote.
+        ex.notes(
+            title, frameW, frameH,
+            "SPAN ${fmt(spanMm)} mm  b x h = ${fmt(widthMm)} x ${fmt(depthMm)}", "",
+            partNotes,
+            noteTextHeightMm = maxOf(r * 0.7, spanMm / 110.0)
+        )
     }
 
     /**
@@ -3426,7 +3433,14 @@ object ElementDxfDrawings {
         line2: String,
         summaryLines: List<String> = emptyList(),
         topGap: Double = 0.0,
-        titleBelowNotes: Boolean = false
+        titleBelowNotes: Boolean = false,
+        /**
+         * Text height for the notes band, when the sheet has a label size of its own that the notes must not exceed.
+         * Null keeps the width-derived size every other sheet has always used. The beam sheet passes its own label
+         * height, because a note drawn twice the size of the dimensions it surrounds reads as the subject of the
+         * drawing rather than a footnote to it.
+         */
+        noteTextHeightMm: Double? = null
     ) {
         // Text base: the sheet width, not the element height. A tall detail (a footing with its starter detail is
         // 8 m high) used to inflate every label to 120 mm, which grew the notes block to metres of sheet and
@@ -3436,7 +3450,7 @@ object ElementDxfDrawings {
         // footing's size while the drawing's own labels were several times larger, so the notes read as a footnote
         // pinned to the corner and the title block shrank to a stamp. Each now grows with the sheet past the size the
         // old cap was written for; below that size nothing changes.
-        val th = (widthMm / 75.0).coerceIn(15.0, maxOf(150.0, widthMm / 100.0))
+        val th = noteTextHeightMm ?: (widthMm / 75.0).coerceIn(15.0, maxOf(150.0, widthMm / 100.0))
         flushDimensionText(th * 0.85)
         // Three regions, one sheet: the drawing (everything already drawn), the notes band under it, and the
         // title block at the bottom. Each owns its own space, so nothing is laid over anything else.

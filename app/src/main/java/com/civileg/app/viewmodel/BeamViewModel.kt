@@ -249,7 +249,13 @@ class BeamViewModel @Inject constructor(
                     "Stirrup spacing is NOMINAL MINIMUM DETAILING: the shear demand does not exceed the concrete capacity the code allows without stirrups, so no stirrup was sized for shear and the spacing is the code maximum, not a designed spacing"
                 ) else emptyArray<String>()),
                 "Cut lengths are PRELIMINARY: bend allowances to be confirmed by the fabricator. Steel cost NOT ISSUED"
-            ) + res.warnings   // the engine's warnings change how a reader uses this sheet; the code notes stay in the report
+            ) + res.warnings.filterNot { w ->
+                // Three shear-review sentences reached this list twice: once above as "UNRESOLVED: <sentence>" and again
+                // inside res.warnings as "PRELIMINARY: <sentence>". One sentence, one line: the UNRESOLVED label is the
+                // specific one, because it says the check did not run, so the PRELIMINARY copy is the one that goes.
+                val bare = w.removePrefix("PRELIMINARY: ")
+                bare != w && bare in (res.shearCodeReview?.unresolved ?: emptyList())
+            }   // the engine's warnings change how a reader uses this sheet; the code notes stay in the report
         )
         // The beam BBS is not issued (no verified cutting-length basis); say so inside the DXF itself.
         return com.civileg.app.utils.DxfDrawable { exporter ->
