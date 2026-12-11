@@ -78,7 +78,6 @@ class PageArtifactTest {
         k.shot("01-page")
 
         k.step("pdf") {
-            if (!exportControl(k, "02-report", "pdf", k.R_("pdf_report"))) return@step
             val pdf = k.export("02-report", k.R_("pdf_report"))
             if (pdf != null) {
                 val pages = pdfPageCount(pdf)
@@ -92,7 +91,7 @@ class PageArtifactTest {
         }
 
         k.step("dxf") {
-            if (!exportControl(k, "03-drawing", "dxf", k.RD("drawing_export_dxf_desc"))) return@step
+            if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
                 k.failures += "DXF: no .dxf file appeared in the app documents folder"
@@ -193,7 +192,6 @@ class PageArtifactTest {
         }
 
         k.step("pdf") {
-            if (!exportControl(k, "02-report", "pdf", k.R_("pdf_report"))) return@step
             val pdf = k.export("02-report", k.R_("pdf_report"))
             if (pdf != null) {
                 val pages = pdfPageCount(pdf)
@@ -207,7 +205,7 @@ class PageArtifactTest {
         }
 
         k.step("dxf") {
-            if (!exportControl(k, "03-drawing", "dxf", k.RD("drawing_export_dxf_desc"))) return@step
+            if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
                 k.failures += "DXF: no .dxf file appeared in the app documents folder"
@@ -347,39 +345,27 @@ class PageArtifactTest {
     }
 
     /**
-     * The export control, reached before it is used.
+     * True when the page offers no export control at all, in which case the failure is recorded here.
      *
      * A page with no export button is a different failure from an export that ran and wrote nothing, and
      * tapping a matcher that matches nothing surfaces as a matcher error, which reads as a broken test
      * rather than as a page that cannot produce the drawing its contract asks for. Run 48076371437 is the
-     * case that wording is written for: seismic had a button that wrote nothing, and once that button came
-     * off the same absence would have been reported as a matcher error inside the tap.
-     *
-     * Reaching it first is the other half. The PDF export leaves the page somewhere the drawing card is no
-     * longer composed, and this check used to run where the page stood, once, without scrolling. Run
-     * 48579864192 recorded the beam page as offering no export button after its drawing frame had already
-     * been captured from that same button: the control was there, the composition was not.
-     *
-     * The scroll does not weaken the check. A control still absent after the scroll fails the step, and the
-     * failure names the page and the step, so a page that really has no export and a page that moved out of
-     * composition can never be recorded as the same red again.
+     * case this is written for: seismic had a button that wrote nothing, and once that button came off the
+     * same absence would have been reported as a matcher error inside the tap.
      */
-    private fun exportControl(k: SampleKit, name: String, step: String, control: SemanticsMatcher): Boolean {
-        val reached = runCatching { k.scrollTo(control) }.isSuccess
+    private fun dxfButtonMissing(k: SampleKit, name: String, button: SemanticsMatcher): Boolean {
         rule.waitForIdle()
-        if (rule.onAllNodes(control).fetchSemanticsNodes().isNotEmpty()) return true
+        if (rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) return false
         k.write(name + ".txt",
-            "file=none\npage=" + page + "\nstep=" + step + "\nreached_by_scroll=" + reached +
-                "\nreason=the export control is not in the tree after scrolling to it\n"
+            "file=none\nreason=the page offers no export button, and its contract still asks for " + name + "\n"
         )
-        k.failures += "EXPORT " + step + " on page " + page +
-            ": the export control is not in the tree after scrolling to it, and its contract still asks for " + name
-        return false
+        k.failures += "DXF: the page offers no export button, and its contract still asks for " + name
+        return true
     }
 
     /** The page's exported DXF: taps its export button and records what the drawing contains. */
     private fun dxfStep(k: SampleKit, button: SemanticsMatcher) {
-        if (!exportControl(k, "03-drawing", "dxf", button)) return
+        if (dxfButtonMissing(k, "03-drawing", button)) return
         val dxf = exportDxf(k, "03-drawing", button)
         if (dxf == null) {
             k.failures += "DXF: no .dxf file appeared in the app documents folder"
