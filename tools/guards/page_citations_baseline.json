@@ -50,7 +50,6 @@
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPPileCapThicknessIterationTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPRetainingWallStemShearTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPRetainingWallToeFactoredTest.kt": 2,
-  "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPSlabSecondaryAndNegativeTest.kt": 4,
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPSteelLocalBucklingTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPTorsionTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/EcpMinSteelTest.kt": 2,
