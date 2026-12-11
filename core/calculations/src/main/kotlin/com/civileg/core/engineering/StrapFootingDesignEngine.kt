@@ -129,9 +129,12 @@ object StrapFootingDesignEngine {
      * Area of flexural steel for a strip of width b (mm) at effective depth d (mm), and whether the section is too
      * shallow for the moment.
      *
-     * depthTooSmall is the K > K_bal case: the section cannot carry the moment at any steel area, so the 4% ceiling is
-     * not a design - it is the most steel the section could physically hold. The caller reports the row as not
-     * assessed with that reason instead of printing a steel comparison against a number nothing sized.
+     * depthTooSmall is the K > K_bal case: the section cannot carry the moment at any steel area, so no steel area is
+     * the answer - the depth is. This used to return 4 per cent of b x d, the most steel the section could physically
+     * hold, which is a cap and not a design: on a 7350 mm pad at K 0.1407 against a 0.126 limit it sized 951 dia16 at
+     * 7.7 mm centres and 17,323 kg of steel in one footing, and that quantity reached the page, the PDF, the BOQ row
+     * and the saved record as if it were designed. The area returned here is the code minimum the section carries
+     * anyway, and the caller reports the row as not assessed so no reader takes it for a designed quantity.
      */
     private data class FlexSteel(val area: Double, val depthTooSmall: Boolean)
 
@@ -146,8 +149,9 @@ object StrapFootingDesignEngine {
         if (hook != null) {
             val req = hook(mu, b, d, fcu, fy)
             if (req.isNaN()) {
+                // A non-number never reaches a bar count. The section's own minimum stands in its place, flagged.
                 fails?.add("$label: K > K_bal, increase the depth")
-                return FlexSteel(b * d * 0.04, true)
+                return FlexSteel(asMin, true)
             }
             return FlexSteel(max(req, asMin), false)
         }
@@ -157,7 +161,7 @@ object StrapFootingDesignEngine {
             // Above balanced the closed form has no root: the depth, not the steel, is the answer. This branch used to
             // return the 4% ceiling with no reason at all, so the row read as a steel failure and nothing said why.
             fails?.add("$label: K > K_bal, increase the depth")
-            return FlexSteel(b * d * 0.04, true)
+            return FlexSteel(asMin, true)
         }
         val rho = (0.85 * fcu / fy) * (1.0 - sqrt(1.0 - term))
         return FlexSteel(max(rho * b * d, asMin), false)
@@ -371,14 +375,18 @@ object StrapFootingDesignEngine {
         val bar2 = chooseBars(as2 * b2, b2 * 1000.0, 16.0, 100.0, 200.0, flexFails, "Footing 2")  // as2 is per metre, b2 is in metres
 
         // The step used to pair a per-metre area with a whole-width bar count and no width, which reads as if 59 D16 covered 6508 mm²/m.
-        fun barStep(name: String, asPerM: Double, widthMm: Double, bar: ReinforcementResult, minSpacing: Double): String {
+        fun barStep(name: String, asPerM: Double, widthMm: Double, bar: ReinforcementResult, minSpacing: Double, notAssessed: Boolean = false): String {
             val verdict = if (bar.spacing < minSpacing - 1e-9)
                 " — BELOW the ${"%.0f".format(minSpacing)} mm minimum: this steel does not fit at Ø${bar.barDiameter.toInt()}" else ""
+            // A section too shallow for its moment has no designed area, so the line says what the number is instead
+            // of presenting the section minimum as a flexure result.
+            val basis = if (notAssessed)
+                " — flexure NOT ASSESSED (K > K_bal, increase the depth): ${"%.0f".format(asPerM)} mm²/m is the code minimum, not a designed area" else ""
             return "As $name = ${"%.0f".format(asPerM)} mm²/m × ${"%.0f".format(widthMm)} mm = ${"%.0f".format(bar.areaRequired)} mm² " +
-                "→ ${bar.numberOfBars}Ø${bar.barDiameter.toInt()}@${"%.1f".format(bar.spacing)} mm$verdict"
+                "→ ${bar.numberOfBars}Ø${bar.barDiameter.toInt()}@${"%.1f".format(bar.spacing)} mm$verdict$basis"
         }
-        steps.add(barStep("footing 1", as1, a1 * 1000.0, bar1, 100.0))
-        steps.add(barStep("footing 2", as2, b2 * 1000.0, bar2, 100.0))
+        steps.add(barStep("footing 1", as1, a1 * 1000.0, bar1, 100.0, steel1.depthTooSmall))
+        steps.add(barStep("footing 2", as2, b2 * 1000.0, bar2, 100.0, steel2.depthTooSmall))
 
         // ── 7. تصميم الكاميرا الرابطة ──
         val e1 = abs(c1 - x1)
