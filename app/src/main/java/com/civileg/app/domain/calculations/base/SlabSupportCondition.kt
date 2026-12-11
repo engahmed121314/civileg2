@@ -10,6 +10,61 @@ enum class SlabSupportCondition {
     UNSPECIFIED, SIMPLY_SUPPORTED, ONE_END_CONTINUOUS, BOTH_ENDS_CONTINUOUS, CANTILEVER
 }
 
+/**
+ * The support condition the ANALYSIS used, as distinct from the condition the engineer declared ([SlabSupportCondition]).
+ * One variant per analysis shape the engine actually performs, because a one-way strip and a two-way panel are different
+ * members even when both are "simply supported": a single shared value would lose the distinction the reader needs.
+ * A null on a result means no basis was recorded - a branch that computed nothing, another member, or a design saved
+ * before this field existed. Null is not an assumption and must never print as one.
+ */
+enum class SlabAnalysisSupport(val labelEn: String) {
+    /** One-way strip, simply supported at both ends, carrying the load in the short direction. */
+    ONE_WAY_STRIP_SIMPLY_SUPPORTED("one-way strip, simply supported at both ends"),
+
+    /** Two-way panel with all four edges simply supported. */
+    TWO_WAY_PANEL_FOUR_EDGES_SIMPLY_SUPPORTED("two-way panel, all four edges simply supported");
+
+    /** The declared condition this shape is equivalent to. The basis is the engineer's exactly when he declared this one. */
+    val impliedDeclared: SlabSupportCondition
+        get() = when (this) {
+            ONE_WAY_STRIP_SIMPLY_SUPPORTED, TWO_WAY_PANEL_FOUR_EDGES_SIMPLY_SUPPORTED -> SlabSupportCondition.SIMPLY_SUPPORTED
+        }
+}
+
+/**
+ * The one sentence a sheet prints about the support basis of a slab result.
+ *
+ * Declared versus assumed is an equality test, not a null test: an engineer who declared simply supported and got a
+ * simply supported strip had his basis used, and telling him the app assumed it would be the same class of error as the
+ * constant sentence this replaces. Where the two differ, both are printed.
+ */
+object SlabSupportBasis {
+
+    fun sheetLine(analysis: SlabAnalysisSupport?, declared: SlabSupportCondition?): String {
+        if (analysis == null) {
+            // No recorded basis: an older saved design, or a branch that computed none. Never a guessed condition.
+            return "Support basis: not recorded in this design, so the sheet cannot state what the numbers were computed on"
+        }
+        val declaredUsable = declared != null && declared != SlabSupportCondition.UNSPECIFIED
+        return when {
+            declaredUsable && declared == analysis.impliedDeclared ->
+                "Support basis: ${analysis.labelEn} (as declared)"
+            declaredUsable ->
+                "Support basis: ${analysis.labelEn}, assumed by the app. The declared condition is ${declaredLabel(declared!!)} and the analysis does not use it"
+            else ->
+                "Support basis: ${analysis.labelEn}, assumed by the app because no support condition was declared"
+        }
+    }
+
+    private fun declaredLabel(condition: SlabSupportCondition): String = when (condition) {
+        SlabSupportCondition.SIMPLY_SUPPORTED -> "simply supported"
+        SlabSupportCondition.ONE_END_CONTINUOUS -> "continuous at one end"
+        SlabSupportCondition.BOTH_ENDS_CONTINUOUS -> "continuous at both ends"
+        SlabSupportCondition.CANTILEVER -> "cantilever"
+        SlabSupportCondition.UNSPECIFIED -> "not declared"
+    }
+}
+
 /** User-declared applicability of the deemed-to-satisfy tables with respect to
  * loading and supported elements:
  * ECP 203-2025 Table 4-10 notes ج/د exclude members carrying elements that

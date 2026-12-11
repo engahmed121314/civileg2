@@ -467,7 +467,20 @@ class CalculatorEngine @Inject constructor(
         /** The user answer used for the ECP deflection-exemption conditions (4-3-1-3-1); false = not confirmed. Kept so a saved result shows what it was computed with. */
         val deflectionConditionsConfirmed: Boolean = false,
         /** Structured assessed-failure flag from the hordi engine (see SlabDesignResult.assessedFailure). NULL = not reported. */
-        val assessedFailure: Boolean? = null
+        val assessedFailure: Boolean? = null,
+        /**
+         * The support condition the numbers were actually computed on. Null when the branch recorded none: a failure,
+         * another member type, or a design saved before this field existed (results are stored as JSON, so an older
+         * record deserialises null here). Null means "not recorded" and must never be rendered as a condition.
+         */
+        val analysisSupport: com.civileg.app.domain.calculations.base.SlabAnalysisSupport? = null,
+        /**
+         * The support condition the engineer declared when this result was computed, so a sheet can say whether the
+         * basis was his or the app's. Null when nothing was declared, and null on an older record; that is only
+         * ambiguous together with a null [analysisSupport], where the sheet already says "not recorded". Both fields
+         * are written by the same code, so a non-null basis always carries the declaration as it then stood.
+         */
+        val declaredSupportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition? = null
     ) : Parcelable {
         /** Engineering acceptance: numeric aggregate AND every qualification
          * dimension. Derived, never persisted — it cannot drift from its
@@ -2998,6 +3011,14 @@ class CalculatorEngine @Inject constructor(
             return SlabResult(
                 type = type,
                 thickness = ts,
+                // Set here, at the call site that makes the assumption, never defaulted: this is the shape the numbers
+                // were computed on. The one-way path is the simply supported strip for every code; the two-way path
+                // builds all four edges simply supported at :2802-2804 whichever code it is.
+                analysisSupport = if (isTwoWay)
+                    com.civileg.app.domain.calculations.base.SlabAnalysisSupport.TWO_WAY_PANEL_FOUR_EDGES_SIMPLY_SUPPORTED
+                else com.civileg.app.domain.calculations.base.SlabAnalysisSupport.ONE_WAY_STRIP_SIMPLY_SUPPORTED,
+                declaredSupportCondition = if (supportCondition == com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
+                    null else supportCondition,
                 // Strength (engine) + the code's own minimum-thickness/deflection limit, so a
                 // too-thin slab can never be reported as SAFE with all three codes.
                 isSafe = mainRes.isSafe && secondarySafe && flexureSafe && shearSafe && thicknessSafe && topMeshSafe,
