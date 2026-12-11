@@ -527,8 +527,14 @@ internal class FlatSlab318Core(
         val dirY = strips(m0Y, dPosY, dNegY, midWY, "Y")
 
         // ── punching shear ───────────────────────────────────
-        val dPunchSlab = dSlab - ASSUMED_BAR_DIA / 2.0                    // 22.6.2.1: average of the two directions
+        // 22.6.2.1 takes d as the average of the two directions, so each direction contributes the bar it actually
+        // got: the column-strip top bar, which is the bar that crosses the critical perimeter.
+        val dbPunchX = dirX.colTop.diameter.toDouble()
+        val dbPunchY = dirY.colTop.diameter.toDouble()
+        val dPunchSlab = h - input.clearCover - (dbPunchX + dbPunchY) / 2.0
         val dPunch = dPunchSlab + (if (dropOk) input.dropThickness else 0.0)
+        codeNotes.add(String.format(fsT("d (الثقب) = %.0f - %.0f - (phi%.0f + phi%.0f)/2 = %.1f mm: قطرا حديد شريط العمود العلوي في الاتجاهين كما اختارهما التصميم (22.6.2.1، متوسط الاتجاهين)", "d (punching) = %.0f - %.0f - (phi%.0f + phi%.0f)/2 = %.1f mm: the column-strip top bar of each direction as designed (22.6.2.1, average of the two directions)"),
+            h, input.clearCover, dbPunchX, dbPunchY, dPunchSlab))
         val share = tributaryShare(input.panelType)
         val q = wu * lxM * lyM * share
         val qLu = gammaLive * input.liveLoad
