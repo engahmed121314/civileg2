@@ -361,6 +361,14 @@ object FrameAnalysisPdfExporter {
             if (result.steelDesignResults.isNotEmpty()) {
                 document.add(AreaBreak())
                 document.add(styledEnglishParagraph("Steel Design Results", arabicBold, 14f, bold = true))
+                // The caveat belongs to the block, not to a passing row. SteelFrameDesign reports flexure, shear and
+                // combined utilisation on the member forces and cites no clause of the selected steel code, so the
+                // sheet says exactly that rather than qualifying a pass with a word that means "no verdict".
+                document.add(styledEnglishParagraph(
+                    "Steel checks on this sheet are flexure, shear and combined utilisation on the member forces above. " +
+                        "No clause of the selected steel code is cited here, so a pass means these utilisation checks " +
+                        "passed, not that the member is verified against that code.",
+                    arabicFont, 9f))
                 for (sr in result.steelDesignResults) {
                     document.add(styledEnglishParagraph("${sr.memberName} (#${sr.memberId}) - ${sr.memberType.displayNameEn}", arabicBold, 11f, bold = true).setMarginTop(8f))
                     document.add(styledEnglishParagraph("Selected: ${sr.selectedSection} | W = ${sr.sectionWeight} kg/m | Ix = ${sr.sectionIx} cm^4", arabicFont, 9f))
@@ -370,9 +378,7 @@ object FrameAnalysisPdfExporter {
                         if (sr.governingMomentCombination != sr.governingShearCombination)
                             document.add(styledEnglishParagraph("Moment and shear are governed by different load combinations.", arabicFont, 9f))
                     }
-                    // Steel section checks here are not verified against a supplied steel code
-                    // edition, so a pass reads PRELIMINARY with the basis stated, never SAFE.
-                    document.add(styledEnglishParagraph("Utilization - Flexure: ${String.format("%.0f", sr.flexuralUtilization * 100)}% | Shear: ${String.format("%.0f", sr.shearUtilization * 100)}% | Combined: ${String.format("%.0f", sr.combinedUtilization * 100)}% | ${if (sr.isSafe) "CHECKS PASS (PRELIMINARY - steel code edition unverified)" else "UNSAFE"}", arabicFont, 9f))
+                    document.add(styledEnglishParagraph("Utilization - Flexure: ${String.format("%.0f", sr.flexuralUtilization * 100)}% | Shear: ${String.format("%.0f", sr.shearUtilization * 100)}% | Combined: ${String.format("%.0f", sr.combinedUtilization * 100)}% | ${if (sr.isSafe) "CHECKS PASS" else "UNSAFE"}", arabicFont, 9f))
                 }
             }
         }
