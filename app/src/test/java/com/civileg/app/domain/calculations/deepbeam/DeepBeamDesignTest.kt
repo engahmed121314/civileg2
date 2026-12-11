@@ -241,9 +241,9 @@ class DeepBeamDesignTest {
 
     @Test
     fun `ECP takes its own ratio and its own spacing cap`() {
-        // ECP 203 4-2-4-6-7-1 item ك: 0.0030 at fy <= 240, 0.0025 above, spacing capped at 200 mm.
+        // ECP 203 4-2-2-7-1 item ك: 0.0030 at fy <= 240, 0.0025 above, spacing capped at 200 mm.
         val lowFy = design.design(input(code = DeepBeamCode.ECP, fy = 240.0))
-        assertTrue(lowFy.notes.any { it.contains("4-2-4-6-7-1") && it.contains("900") })
+        assertTrue(lowFy.notes.any { it.contains("4-2-2-7-1") && it.contains("900") })
         assertTrue(
             "the ECP card names the two spacings separately: ${lowFy.notes}",
             lowFy.notes.any { it.contains("s_v and s_h") && it.contains("200") }
