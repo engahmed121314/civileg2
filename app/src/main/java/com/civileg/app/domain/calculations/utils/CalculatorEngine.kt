@@ -1475,15 +1475,19 @@ class CalculatorEngine @Inject constructor(
             // direction with He from Eq 6-33 / 6-34 (see heBasis above). The code design moment is the largest of M2,
             // M1 + Madd, M1 + Madd/2 and Pu e_min (Eq 6-38). One entered moment per axis means M1 is unknown: M1 = M2
             // (single curvature) is used, which is the conservative branch of that rule (M2 + Madd), not the rule itself.
-            // M2 is never below Pu e_min, e_min = max(0.05 t, 20 mm) (Eq 4-11). Applied per entered moment axis; with no moment
-            // entered, to the axis across the smaller dimension (the larger lambda).
+            // M2 is never below Pu e_min, e_min = max(0.05 t, 20 mm) (Eq 4-11 / 6-4-3), taken about BOTH axes from each
+            // axis's own dimension. 6-4-3 floors the eccentricity of the loads "in the direction of that dimension" in all
+            // cases, so the floor does not depend on whether a moment was entered about that axis; 6-4-6-1 lets a moment
+            // below the minimum be neglected precisely because the minimum then governs that direction, which leaves the
+            // direction at its minimum and not at zero; and 6-4-5-2 item (b) designs a column bent about one axis as
+            // biaxially loaded with the other axis's INITIAL moment zero. The additional moment is per direction too (Eq
+            // 6-37 uses that direction's t and lambda), so an axis that is itself slender is magnified about it. Gating
+            // either on the entered moment of the OTHER axis made the weak-axis moment depend on what was typed for the
+            // strong axis: the no-moment case got Madd about the weaker axis only, and the one-moment case got none.
             val puN = puDesign * 1000.0
             val tx = if (isCircular) width else depth
             val ty = width
             val limitLambda = slendernessLimit   // Table 6-7, from the classifier: the same line for both axes
-            val noMoment = designMx <= 0.0 && designMy <= 0.0
-            val applyX = designMx > 0.0 || (noMoment && depth < width)
-            val applyY = designMy > 0.0 || (noMoment && !(depth < width))
             fun additional(m: Double, t: Double): Pair<Double, Double> {
                 val m2 = max(m, puN * com.civileg.app.domain.calculations.ecp.EcpColumnRules.minEccentricity(t) / 1e6)
                 val lambda = effectiveLengthMm / t
@@ -1491,17 +1495,14 @@ class CalculatorEngine @Inject constructor(
                 val deltaMm = lambda * lambda * t / 2000.0
                 return Pair(m2, m2 + puN * deltaMm / 1e6)
             }
-            var ratio = 1.0
-            if (applyX) {
-                val (m2, mt) = additional(designMx, tx)
-                designMx = mt; ratio = max(ratio, mt / m2)
-            }
-            if (applyY) {
-                val (m2, mt) = additional(designMy, ty)
-                designMy = mt; ratio = max(ratio, mt / m2)
-            }
-            // Equivalent factor (design moment / M2) for reporting only.
-            momentMagnifier = ratio
+            val (m2x, mxDesign) = additional(designMx, tx)
+            val (m2y, myDesign) = additional(designMy, ty)
+            designMx = mxDesign
+            designMy = myDesign
+            // Growth of each axis on its own floor (design moment / M2), guarded at Pu = 0 where both are zero.
+            fun growth(m2: Double, mt: Double): Double = if (m2 > 0.0) mt / m2 else 1.0
+            // Equivalent factor for reporting only: the larger of the two axes.
+            momentMagnifier = max(1.0, max(growth(m2x, mxDesign), growth(m2y, myDesign)))
             res = designSteel(designMx, designMy)
         } else if (isSlender) {
             // ACI 318M-14 / SBC 304-CR-18, nonsway (braced) frame, k = 1.0 (6.6.4.4.3). M1/M2 is not an input, so Cm = 1.0
@@ -1563,11 +1564,26 @@ class CalculatorEngine @Inject constructor(
         // equivalent depth that reproduces πD²/4 instead of D².
         val axialDepth = if (isCircular) width * PI / 4.0 else depth
         // ECP 203-2025 Eq 4-12-a only covers e <= max(0.05t, 20 mm): outside it no axial capacity is derived.
-        val ecpEccentricityMm = if (puDesign > 0) sqrt(designMx * designMx + designMy * designMy) * 1e3 / puDesign else 0.0
-        // ECP 203-2025 Eq 4-11: max(0.05 t, 20 mm), t = bending-side dimension. ASSUMPTION: mx across depth, my across width.
-        val ecpEccentricityLimitMm = com.civileg.app.domain.calculations.ecp.EcpColumnRules.minEccentricity(
-            if (isCircular) width else if (abs(designMx) >= abs(designMy)) depth else width)
-        val axialAssessed = !(domainCode == DesignCode.ECP && ecpEccentricityMm > ecpEccentricityLimitMm + 1e-9)
+        // ECP 203-2025 Eq 4-11 / 6-4-3: max(0.05 t, 20 mm), t the dimension in the direction of that dimension, so each
+        // axis has its own minimum. ASSUMPTION: mx across depth, my across width.
+        val ecpMinEccentricityX = com.civileg.app.domain.calculations.ecp.EcpColumnRules.minEccentricity(if (isCircular) width else depth)
+        val ecpMinEccentricityY = com.civileg.app.domain.calculations.ecp.EcpColumnRules.minEccentricity(width)
+        // 4-2-1-3 (ج) tests the APPLIED moment on the axis it acts about against Pu e_min for that axis: a moment below the
+        // minimum is designed for the minimum and its resistance taken from Eq 4-12-a. The second-order additional moment
+        // is not part of that test - it is the moment check's demand, not the axial route's. Each axis is compared with
+        // its OWN minimum: the resultant of the two axes against one axis's minimum refused the axial route to a column
+        // sitting exactly on the minimum about both, and accepted a width-direction eccentricity above the width's
+        // minimum because the depth's minimum is larger.
+        val ecpEccentricityXMm = if (puDesign > 0) max(abs(mx), puDesign * ecpMinEccentricityX / 1e3) * 1e3 / puDesign else 0.0
+        val ecpEccentricityYMm = if (puDesign > 0) max(abs(my), puDesign * ecpMinEccentricityY / 1e3) * 1e3 / puDesign else 0.0
+        val ecpRatioX = if (ecpMinEccentricityX > 0) ecpEccentricityXMm / ecpMinEccentricityX else 0.0
+        val ecpRatioY = if (ecpMinEccentricityY > 0) ecpEccentricityYMm / ecpMinEccentricityY else 0.0
+        // The reported pair is the axis with the larger ratio, so the eccentricity and the limit printed beside it belong
+        // to the same direction; the other axis's pair is named in the note added to the code notes below.
+        val ecpEccentricityMm = if (ecpRatioX >= ecpRatioY) ecpEccentricityXMm else ecpEccentricityYMm
+        val ecpEccentricityLimitMm = if (ecpRatioX >= ecpRatioY) ecpMinEccentricityX else ecpMinEccentricityY
+        val axialAssessed = domainCode != DesignCode.ECP ||
+            (ecpEccentricityXMm <= ecpMinEccentricityX + 1e-9 && ecpEccentricityYMm <= ecpMinEccentricityY + 1e-9)
         val axialCapacity = if (!axialAssessed) 0.0 else engine.calculateAxialCapacity(
             fcu = fcu, fy = fy, width = width, depth = axialDepth,
             reinforcementArea = res.astProvided, loadCombination = LoadCombination.DEAD_LIVE
@@ -1920,6 +1936,10 @@ class CalculatorEngine @Inject constructor(
             momentBasisNote = momentBasisNote,
             astRequiredMm2 = res.astRequired,
             codeNotes = res.codeNotes + listOfNotNull(
+                if (domainCode == DesignCode.ECP) "ECP 203-2025 4-2-1-3 (ج) with Eq 4-11 / 6-4-3, each axis against its own minimum: about the depth, e = ${
+                    "%.1f".format(ecpEccentricityXMm)} mm against e_min = ${"%.1f".format(ecpMinEccentricityX)} mm; about the width, e = ${
+                    "%.1f".format(ecpEccentricityYMm)} mm against e_min = ${"%.1f".format(ecpMinEccentricityY)} mm. " +
+                    "The Eq 4-12-a axial route is taken only when neither axis is above its own minimum." else null,
                 momentReview.basis.takeIf { it.isNotBlank() },
                 if (placement.placed)
                     "Limitation: the moment capacity is a strain-compatibility screening check on the bars at their layout positions, not a full interaction-diagram check. Treat the safe/unsafe label as a screening result."
