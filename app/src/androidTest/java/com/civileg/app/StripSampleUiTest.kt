@@ -43,7 +43,7 @@ class StripSampleUiTest {
 
     @Test fun stripOwnerCases() {
         k.open("strip_title")
-        k.step("0-setup-hand-case") {
+        k.step("0-strip-setup-hand-case") {
             k.setField("Width B (mm, across)", "1000")
             k.setField("Thickness (mm)", "700")
             k.setField("Allowable soil (kPa)", "250")
@@ -59,31 +59,31 @@ class StripSampleUiTest {
             setFieldAt("Ps (kN)", 0, "600"); setFieldAt("Ps (kN)", 1, "600")
             k.toTop()
         }
-        k.step("1-ecp-rigid") {
+        k.step("1-strip-ecp-rigid") {
             k.tapClickable(k.L("Egyptian Code"))
             k.setField("Soil modulus Esoil (MPa, optional)", "20")
             k.setField("Subgrade modulus K (kN/m3, optional)", "20000")
             design("1")
             k.expect("1", "Rigid", "Design is safe", "Kr = 5.740", "beta = 0.2919", "mean column spacing 4000 mm",
                 "M+ 90 / M- 420 kN.m", "414 / 458 kN", "200.0 / 200.0 kPa")
-            k.export("1-ecp-rigid", k.R_("export_pdf"))
+            k.export("1-strip-ecp-rigid", k.R_("export_pdf"))
         }
-        k.step("2-ecp-not-rigid") {
+        k.step("2-strip-ecp-not-rigid") {
             k.setField("Soil modulus Esoil (MPa, optional)", "2000")
             k.setField("Subgrade modulus K (kN/m3, optional)", "200000")
             design("2")
             k.expect("2", "NEITHER 6-7-3-2 condition is met", "Kr = 0.057")
             k.expectAbsent("2", "Design is safe")
         }
-        k.step("3-ecp-blank-prompt") {
+        k.step("3-strip-blank-prompt") {
             k.clearField("Soil modulus Esoil (MPa, optional)")
             k.clearField("Subgrade modulus K (kN/m3, optional)")
             design("3")
             k.expect("3", "Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check")
             k.expectAbsent("3", "Design is safe"); k.expectAbsent("3", "INCOMPLETE")
-            k.export("3-ecp-prompt", k.R_("export_pdf"))
+            k.export("3-strip-blank-prompt", k.R_("export_pdf"))
         }
-        k.step("4-sbc") {
+        k.step("4-strip-sbc") {
             k.tapClickable(k.L("Saudi Code")); design("4")
             k.expect("4", "SBC 304-CR-2018: a one-way shallow foundation (13.3.2.1)", "M+ 90 / M- 420 kN.m")
             k.expectAbsent("4", "Rigid-method check (6-7-3-2)")

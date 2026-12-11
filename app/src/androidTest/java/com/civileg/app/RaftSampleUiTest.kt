@@ -47,7 +47,7 @@ class RaftSampleUiTest {
 
     @Test fun raftOwnerCases() {
         k.open("raft_title")
-        k.step("0-setup-hand-case") {
+        k.step("0-raft-setup-hand-case") {
             k.setField("Length L (mm, y)", "3000")
             k.setField("Cover (optional)", "50")
             // Drop the third and fourth default columns, then place the two hand-checked columns.
@@ -62,22 +62,22 @@ class RaftSampleUiTest {
             setFieldAt("Ps (kN)", 0, "800"); setFieldAt("Ps (kN)", 1, "800")
             k.toTop()
         }
-        k.step("1-ecp-rigid") {
+        k.step("1-raft-ecp-rigid") {
             k.tapClickable(k.L("Egyptian Code"))
             k.setField("Soil modulus Esoil (MPa, optional)", "5")
             design("1")
             k.expect("1", "Design is safe", "88.9 / 88.9 / 88.9 / 88.9 kPa", "135.0 kPa", "0.55 / 1.29 MPa",
                 "M+ 200 / M- 600 kN.m", "Kr = 1.467 along x / 0.733 along y")
-            k.export("1-ecp-rigid", k.R_("export_pdf"))
+            k.export("1-raft-ecp-rigid", k.R_("export_pdf"))
         }
-        k.step("2-ecp-not-rigid") {
+        k.step("2-raft-ecp-not-rigid") {
             k.setField("Soil modulus Esoil (MPa, optional)", "20")
             k.setField("Subgrade modulus K (kN/m3, optional)", "200000")
             design("2")
             k.expect("2", "Not rigid: 6-7-3-2 conditions are not met", "1.75/beta = 2936 mm")
             k.expectAbsent("2", "Design is safe")
         }
-        k.step("3-ecp-blank-prompt") {
+        k.step("3-raft-blank-prompt") {
             k.clearField("Soil modulus Esoil (MPa, optional)")
             k.clearField("Subgrade modulus K (kN/m3, optional)")
             design("3")
@@ -103,7 +103,7 @@ class RaftSampleUiTest {
             if (pdf == null) k.failures += "EXPORT 3b: no PDF from a completed design"
             else if (pdf.length() < 1000L) k.failures += "EXPORT 3b: the PDF is ${pdf.length()} bytes, too small to be a report"
         }
-        k.step("4-sbc") {
+        k.step("4-raft-sbc") {
             k.tapClickable(k.L("Saudi Code"))
             // Switching from ECP to SBC clears the strength field (cube vs cylinder, no conversion): enter f'c 25 again.
             k.setField("f'c (cylinder) (MPa)", "25"); design("4")

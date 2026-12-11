@@ -343,8 +343,10 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             }
             // The card is not on this screen. A frame here would be the form again, and a frame that
             // repeats another viewport reads as evidence for a card that was never drawn, so the note
-            // is the whole finding.
+            // is the whole finding. It is a failure too: a frame that was never taken is coverage
+            // reported as taken, and a page with no drawing frame has not met the fifth condition of done.
             noteOnly(name, "card not on this screen: " + anchor.description)
+            failures += "DRAWING: no " + name + " frame: " + anchor.description + " is not on this screen"
             return
         }
         var prevTop = Float.MAX_VALUE
@@ -369,6 +371,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         if (hash != null && hash == before) {
             File(out, "$name.png").delete()
             noteOnly(name, "the page did not move to the card: two frames after settling were the previous viewport")
+            failures += "DRAWING: no " + name + " frame: two frames after settling were the previous viewport"
         }
     }
 
