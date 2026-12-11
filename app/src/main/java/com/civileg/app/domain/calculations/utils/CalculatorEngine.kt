@@ -182,7 +182,12 @@ class CalculatorEngine @Inject constructor(
          */
         val reason: String? = null,
         /** Which way the row passes against [limit]: MINIMUM when the limit is a floor (provided >= required). */
-        val direction: CheckDirection = CheckDirection.CAPACITY
+        val direction: CheckDirection = CheckDirection.CAPACITY,
+        /**
+         * What the row's number is and what it leaves out, printed by the page directly under the row. Null when the
+         * check needs no such sentence: a figure with no sentence is a figure presented as more settled than it is.
+         */
+        val basis: String? = null
     ) : Parcelable
 
     @Parcelize
@@ -2141,6 +2146,31 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
+    companion object {
+
+    /** Moments and shear for one load intensity, from [beamActions]. */
+    data class BeamActions(val topMoment: Double, val bottomMoment: Double, val shear: Double)
+
+    /**
+     * The design actions for a load intensity [loadKnPerM] over a span [spanM] under [supportType]: the one place the
+     * support-condition geometry lives. The factored design moments and the service moment the crack-width check needs
+     * both come from here, so a change to one geometry cannot leave the other computing a moment for a shape the
+     * design no longer uses. BeamActionsTest proves the factored path did not move when this was extracted.
+     */
+    fun beamActions(loadKnPerM: Double, spanM: Double, supportType: SupportType): BeamActions = when (supportType) {
+        SupportType.CANTILEVER -> BeamActions(loadKnPerM * spanM.pow(2) / 2.0, 0.0, loadKnPerM * spanM)
+        SupportType.FIXED_FIXED -> BeamActions(
+            loadKnPerM * spanM.pow(2) / 12.0, loadKnPerM * spanM.pow(2) / 24.0, loadKnPerM * spanM / 2.0
+        )
+        SupportType.FIXED_HINGED -> BeamActions(
+            loadKnPerM * spanM.pow(2) / 8.0, 9.0 * loadKnPerM * spanM.pow(2) / 128.0, 5.0 * loadKnPerM * spanM / 8.0
+        )
+        SupportType.HINGED_HINGED -> BeamActions(0.0, loadKnPerM * spanM.pow(2) / 8.0, loadKnPerM * spanM / 2.0)
+        SupportType.ROLLER_HINGED -> BeamActions(0.0, loadKnPerM * spanM.pow(2) / 8.0, loadKnPerM * spanM / 2.0)
+    }
+
+    }
+
     fun designBeam(
         width: Double, height: Double, span: Double, fcu: Double, fy: Double,
         deadLoad: Double, liveLoad: Double, preferredDiameter: Int, code: DesignCode,
@@ -2185,43 +2215,24 @@ class CalculatorEngine @Inject constructor(
         if (customMoment != null || customShear != null) {
             topMoment = customMoment?.takeIf { it > 0.0 } ?: 0.0
             bottomMoment = if (topMoment > 0.0) 0.0 else customMoment ?: 0.0
-            vu = customShear ?: when (supportType) {
-                SupportType.CANTILEVER -> wu * lM
-                SupportType.FIXED_HINGED -> 5.0 * wu * lM / 8.0
-                SupportType.FIXED_FIXED -> wu * lM / 2.0
-                SupportType.HINGED_HINGED -> wu * lM / 2.0
-                SupportType.ROLLER_HINGED -> wu * lM / 2.0
-            }
+            vu = customShear ?: beamActions(wu, lM, supportType).shear
         } else {
-            when (supportType) {
-                SupportType.CANTILEVER -> {
-                    topMoment = wu * lM.pow(2) / 2.0
-                    bottomMoment = 0.0
-                    vu = wu * lM
-                }
-                SupportType.FIXED_FIXED -> {
-                    topMoment = wu * lM.pow(2) / 12.0
-                    bottomMoment = wu * lM.pow(2) / 24.0
-                    vu = wu * lM / 2.0
-                }
-                SupportType.FIXED_HINGED -> {
-                    topMoment = wu * lM.pow(2) / 8.0
-                    bottomMoment = 9.0 * wu * lM.pow(2) / 128.0
-                    vu = 5.0 * wu * lM / 8.0
-                }
-                SupportType.HINGED_HINGED -> {
-                    topMoment = 0.0
-                    bottomMoment = wu * lM.pow(2) / 8.0
-                    vu = wu * lM / 2.0
-                }
-                SupportType.ROLLER_HINGED -> {
-                    topMoment = 0.0
-                    bottomMoment = wu * lM.pow(2) / 8.0
-                    vu = wu * lM / 2.0
-                }
-            }
+            val actions = beamActions(wu, lM, supportType)
+            topMoment = actions.topMoment
+            bottomMoment = actions.bottomMoment
+            vu = actions.shear
         }
         val mu = maxOf(topMoment, bottomMoment)
+
+        // ── Service moment for the crack-width check ──
+        // The same support-condition geometry as the design moments above, on the unfactored load ws, through the same
+        // function: a service moment is not a proportion of a factored one, but it is the same shape. A custom design
+        // moment carries no unfactored load pair, so the check is not run for it.
+        val ws = wDl + wLl
+        val serviceMoment: Double? = if (customMoment != null || customShear != null) null else {
+            val serviceActions = beamActions(ws, lM, supportType)
+            maxOf(serviceActions.topMoment, serviceActions.bottomMoment)
+        }
 
         val cover = when (code) {
             DesignCode.ECP -> 40.0
@@ -2488,11 +2499,45 @@ class CalculatorEngine @Inject constructor(
         val totalSteelWeight = steelTakeoff.totalKg
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
+        // ── Crack width: a serviceability check on the service moment, or a named state when it cannot run ──
+        val esSteel = 200000.0
+        val ecConcrete = when (code) { DesignCode.ECP -> 4400.0 * sqrt(fcu) else -> 4700.0 * sqrt(fcu * 0.8) }
+        // The moment the check runs on, bound once: null is the not-run state, and every other case carries a value
+        // the call can use without inferring anything.
+        val crackCheck: DesignSafetyCheck = when (val m = serviceMoment) {
+            null -> DesignSafetyCheck(
+                "Crack Width", 0.0, 0.0, "mm", false, notAssessed = true,
+                reason = "Not computed: a custom design moment is entered, so there is no unfactored load pair to take a service moment from."
+            )
+            else -> if (bottomRes.astProvided <= 0.0) {
+                DesignSafetyCheck(
+                    "Crack Width", 0.0, 0.0, "mm", false, notAssessed = true,
+                    reason = "Not computed: the design provides no tension steel area, so there is no service steel stress to take a crack width from."
+                )
+            } else if (effectiveDepth <= 0.0) {
+                DesignSafetyCheck(
+                    "Crack Width", 0.0, 0.0, "mm", false, notAssessed = true,
+                    reason = "Not computed: the section has no positive effective depth, so the distance to the tension face cannot be measured."
+                )
+            } else {
+                val r = com.civileg.app.domain.calculations.BeamDesignEnginePart2.checkCrackWidth(
+                    b = width, d = effectiveDepth, span = span, serviceMoment = m,
+                    fcu = fcu, fy = fy, code = code,
+                    asProvided = bottomRes.astProvided, nADepth = bottomRes.neutralAxisDepth,
+                    es = esSteel, ec = ecConcrete
+                )
+                DesignSafetyCheck(
+                    "Crack Width", r.calculated, r.allowable, "mm", r.calculated <= r.allowable,
+                    basis = com.civileg.app.domain.calculations.beam.CrackWidthBasis.NOTE
+                )
+            }
+        }
         val safetyChecks = listOf(
             DesignSafetyCheck("Flexure - Top", topMoment, topCapacity, "kN·m", topMoment <= topCapacity + 1e-6),
             DesignSafetyCheck("Flexure - Bottom", bottomMoment, bottomCapacity, "kN·m", bottomMoment <= bottomCapacity + 1e-6),
             DesignSafetyCheck("Shear Capacity", vu, totalShearCapacity, "kN", shearSafe),
-            DesignSafetyCheck("Deflection Check", defCheck.calculatedDeflection, defCheck.allowableDeflection, "mm", defCheck.isSafe)
+            DesignSafetyCheck("Deflection Check", defCheck.calculatedDeflection, defCheck.allowableDeflection, "mm", defCheck.isSafe),
+            crackCheck
         )
 
         val warnings = (topRes.warnings + bottomRes.warnings + shearRes.warnings + defCheck.warnings +
@@ -2595,7 +2640,8 @@ class CalculatorEngine @Inject constructor(
                 condensationZoneLength = supportZoneMm
             ),
             safetyChecks = safetyChecks,
-            isSafe = flexureSafe && shearSafe && defCheck.isSafe,
+            // A check that did not run is not a pass: a beam whose crack width was not computed does not read safe.
+            isSafe = flexureSafe && shearSafe && defCheck.isSafe && !crackCheck.notAssessed && crackCheck.isSafe,
             concreteVolume = concreteVolume,
             steelWeight = totalSteelWeight,
             cost = cost,
