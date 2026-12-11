@@ -45,7 +45,7 @@ sealed class SlabType(val displayName: String, val codeReference: String) : Parc
         val blockHeight: Double,
         val span: Double,
         val supportConditions: @RawValue SlabSupportConditions
-    ) : SlabType("Hollow Block (Hordi) Slab", "ECP 203-6.4 / SBC 304-8.4")
+    ) : SlabType("Hollow Block (Hordi) Slab", "ECP 203-6.4 / SBC 304-9.8")
     
     @Parcelize
     data class Waffle(

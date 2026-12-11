@@ -2065,7 +2065,7 @@ class CalculatorEngine @Inject constructor(
         val ref = when (code) {   // edition text follows the selected code (DesignCode.version), not a hardcoded year
             DesignCode.ECP -> "${code.version} §4-2"
             DesignCode.ACI -> "${code.version} §22.4"
-            DesignCode.SBC -> "${code.version} §4"
+            DesignCode.SBC -> "${code.version} §6.6.4"
         }
         val mResultant = sqrt(mx * mx + my * my)
         val eMm = if (puDesign > 0) mResultant / puDesign * 1000.0 else 0.0

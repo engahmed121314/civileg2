@@ -106,14 +106,12 @@ class StrapFootingBarSelectionRegressionTest {
     }
 
     @Test
-    fun theMediumCaseVerdictFlipIsPinned() {
-        // 600 and 900 kN over 4.0 m, columns 350x450 and 400x500, soil 180, fcu 28, fy 420 - the case whose verdict this change flips
-        // from unsafe to safe. It is not a quiet reduction of steel: the old footing was 300 deep, under-depth for punching at
-        // f'c = 22.4 with phi 0.75, and failed on the spacing of the 30 bars that depth demanded; the depth search now needs 450,
-        // and at d = 375 the moment needs rn = 179.30e6/(0.90*1000*375^2) = 1.417 MPa, rho = 0.003509, As = 1315.8 mm2/m, 3421 mm2
-        // over 2600 mm -> 18 bars at 144.4 mm, which fits. Footing 2 goes 350 -> 425 (d = 340 fails at 1294.2 against 1258.5, d = 350
-        // holds at 1290.5 against 1311.9) and is the thin check in this case: 21 kN of punching margin. If either depth, either hook or
-        // the perimeter model moves, this test says so instead of the verdict changing quietly.
+    fun theMediumCaseFootingDesignIsWhatThePhiAndUnitFixesProduce() {
+        // 600 and 900 kN over 4.0 m, columns 350x450 and 400x500, soil 180, fcu 28, fy 420.
+        // This pins the part of the case the two fixes earned, and only that part: punching at phi 0.75 needs footing 1
+        // 450 deep and footing 2 425 (d = 340 fails at 1294.2 against 1258.5, d = 350 holds at 1290.5 against 1311.9),
+        // and with the strap beam's steel counted over its whole width footing 1 is 18 bars at 144.4 mm rather than the
+        // 30 bars at 86.7 mm the unit error demanded. Values are the engine's own output for this fixture.
         val medium = StrapFootingDesignEngine.Inputs(600.0, 900.0, 4000.0, 350.0, 450.0, 400.0, 500.0, 180.0, 28.0, 420.0, 400.0)
         val r = ACIStrapFooting().design(medium)
         assertEquals(450.0, r.footing1.thickness, 1e-9)
@@ -123,8 +121,35 @@ class StrapFootingBarSelectionRegressionTest {
         assertEquals(144.4, r.footing1.reinforcement.spacing, 0.1)
         assertEquals(1290.5, r.punchingShear2, 5.0)
         assertEquals(1311.9, r.punchingCapacity2, 5.0)
+        assertEquals(177.1, r.soilPressure1, 0.5)
+        assertEquals(146.6, r.soilPressure2, 0.5)
         assertTrue(r.footing1.reinforcement.isSafe)
-        assertTrue("the medium case passes every check after the correction: ${r.warnings}", r.isSafe)
+        assertTrue(r.footing2.reinforcement.isSafe)
+        // Neither footing may carry a sub-minimum spacing warning any more: that was the reported defect.
+        assertTrue(
+            "no footing spacing warning on this case: ${r.warningsEn}",
+            r.warningsEn.none { it.startsWith("Footing 1") || it.startsWith("Footing 2") }
+        )
+    }
+
+    @Test
+    fun theMediumCaseOverallVerdictStaysUnsafeOnTheStrapBeamTopSpacing() {
+        // The same case is NOT safe, and this test exists so nobody reads the footing improvement as a safe verdict.
+        // The strap beam top mat needs 3607 mm2 over a 400 mm wide beam; the engine selects 12 dia20 at 33.3 mm against
+        // its own 60 mm minimum, so the bar selection fails and isSafe is false. That the mat also cannot be placed in
+        // the usable width once cover and stirrups are deducted is a separate defect and is not what this test claims:
+        // this one asserts only that the engine reports the failure rather than passing the design.
+        val medium = StrapFootingDesignEngine.Inputs(600.0, 900.0, 4000.0, 350.0, 450.0, 400.0, 500.0, 180.0, 28.0, 420.0, 400.0)
+        val r = ACIStrapFooting().design(medium)
+        assertFalse("the medium case is not a safe design: ${r.warningsEn}", r.isSafe)
+        assertFalse(r.strapBeam.topReinforcement.isSafe)
+        assertEquals(12, r.strapBeam.topReinforcement.numberOfBars)
+        assertEquals(20.0, r.strapBeam.topReinforcement.barDiameter, 1e-9)
+        assertEquals(33.3, r.strapBeam.topReinforcement.spacing, 0.1)
+        assertTrue(
+            "the failure is the strap beam top spacing and it is named: ${r.warningsEn}",
+            r.warningsEn.any { it.startsWith("Strap beam top") && it.contains("below the 60 mm minimum") }
+        )
     }
 
     @Test

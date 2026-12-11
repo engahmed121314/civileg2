@@ -125,7 +125,7 @@ class SBCAdvancedBeam {
         // === تحديد الغطاء الخرساني حسب البيئة ===
         // البيئة التآكلية (كما السواحل) معلمة مستقلة عن نوع مجموعة التحميل
         val cover = if (isCorrosiveEnvironment) SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 else SBC_COVER_NORMAL
-        codeNotes.add("Concrete cover: ${cover.toInt()}mm ${if (isCorrosiveEnvironment) "(SBC 304 §7.7 - exposed to weather, Dia 18 to Dia 50)" else "(SBC 304 §7.7 - not exposed to weather)"}")
+        codeNotes.add("Concrete cover: ${cover.toInt()}mm ${if (isCorrosiveEnvironment) "(SBC 304 §20.6.1.3.1 - exposed to weather, Dia 18 to Dia 50)" else "(SBC 304 §20.6.1.3.1 - not exposed to weather)"}")
 
         // === حساب معاملات التحميل حسب SBC 304 (يتبع ACI 5.3) ===
         val totalFactor = loadCombination.getFactorForCode(DesignCode.SBC)
@@ -258,8 +258,8 @@ class SBCAdvancedBeam {
         // === تجميع مراجع الكود ===
         codeNotes.add(CodeReference.SBC.BEAM_FLEXURE)
         codeNotes.add(CodeReference.SBC.BEAM_SHEAR)
-        codeNotes.add("SBC 304 §9.5: Deflection Control")
-        codeNotes.add("SBC 304 §24.5: Crack Width Control (Hot/Arid Climate)")
+        codeNotes.add("SBC 304 §24.2: Deflection Control")
+        codeNotes.add("SBC 304 §24.3.2: Crack Width Control (Hot/Arid Climate)")
         codeNotes.add(CodeReference.SBC.BEAM_DEVELOPMENT_LENGTH)
         codeNotes.add("Beam Type: ${beamType.displayName}")
 
@@ -702,7 +702,7 @@ class SBCAdvancedBeam {
         val thetaDesign = thetaDeg.coerceIn(25.0, 65.0)
         val thetaDesignRad = thetaDesign * PI / 180.0
 
-        codeNotes.add("SBC 304 §18.10.2: Strut angle θ = ${"%.1f".format(thetaDesign)}° (atan(2d/Ln))")
+        codeNotes.add("SBC 304 §9.9.1.3: Strut angle θ = ${"%.1f".format(thetaDesign)}° (atan(2d/Ln))")
 
         // حساب قوة الشد في العارضة (Tie Force):
         // T = Vu / tan(θ)
@@ -788,7 +788,7 @@ class SBCAdvancedBeam {
             allowableDeflection = allowableDeflection,
             ratio = deflectionRatio,
             isSafe = deflectionRatio <= 1.0,
-            message = "SBC 304 §18.10 (Deep Beam): δi=%.1fmm, δLT=%.1fmm".format(immediateDeflection, longTermDeflection),
+            message = "SBC 304 §24.2 (Deep Beam): δi=%.1fmm, δLT=%.1fmm".format(immediateDeflection, longTermDeflection),
             recommendation = when {
                 deflectionRatio > 1.0 -> "زِد عمق الكمرة العميقة أو قلل البحر"
                 else -> "الانحراف مقبول للكمرة العميقة"
@@ -819,7 +819,7 @@ class SBCAdvancedBeam {
             isSafe = Vu <= PHI_SHEAR * (VcDeep + VsMax),
             utilizationRatio = if ((VcDeep + VsMax) > 0) Vu / (PHI_SHEAR * (VcDeep + VsMax)) else 2.0,
             warnings = listOf(),
-            codeNotes = listOf("SBC 304 §18.10: Deep Beam Shear Provisions")
+            codeNotes = listOf("SBC 304 §9.9: Deep Beam Shear Provisions")
         )
 
         return AdvancedBeamResult(
@@ -840,7 +840,7 @@ class SBCAdvancedBeam {
             ),
             developmentLengthCheck = null,
             warnings = warnings,
-            codeNotes = codeNotes + "SBC 304 §18.10 (Deep Beam Design)"
+            codeNotes = codeNotes + "SBC 304 §9.9 (Deep Beam Design)"
         )
     }
 
@@ -1464,14 +1464,14 @@ class SBCAdvancedBeam {
         val ratio = longTermDeflection / allowableTotal
 
         val recommendation = when {
-            ratio > 1.2 -> "زِد عمق الكمرة أو قلل نسبة التسليح - SBC 304 §9.5"
-            ratio > 1.0 -> "الانحراف يتجاوز الحد المسموح - راجع SBC 304 §9.5"
-            ratio > 0.8 -> "الانحراف قريب من الحد - SBC 304 §9.5"
-            else -> "الانحراف مقبول حسب SBC 304 §9.5"
+            ratio > 1.2 -> "زِد عمق الكمرة أو قلل نسبة التسليح - SBC 304 §24.2"
+            ratio > 1.0 -> "الانحراف يتجاوز الحد المسموح - راجع SBC 304 §24.2"
+            ratio > 0.8 -> "الانحراف قريب من الحد - SBC 304 §24.2"
+            else -> "الانحراف مقبول حسب SBC 304 §24.2"
         }
 
         if (ratio > 1.0) {
-            deflectionWarnings.add("⚠️ الانحراف يتجاوز حدود SBC 304 §9.5 (δ/δ_allow = ${"%.2f".format(ratio)})")
+            deflectionWarnings.add("⚠️ الانحراف يتجاوز حدود SBC 304 §24.2 (δ/δ_allow = ${"%.2f".format(ratio)})")
         }
 
         deflectionWarnings.add("SBC: معامل طويل المدى ξ = ${SBC_LONG_TERM_MULTIPLIER} (مناخ حار) بدلاً من 2.0 (ACI)")
@@ -1483,7 +1483,7 @@ class SBCAdvancedBeam {
             allowableDeflection = allowableTotal,
             ratio = ratio,
             isSafe = ratio <= 1.0,
-            message = "SBC 304 §9.5: δi=%.2fmm, δLT=%.2fmm (ξ=%.1f), δ_allow=%.2fmm".format(
+            message = "SBC 304 §24.2: δi=%.2fmm, δLT=%.2fmm (ξ=%.1f), δ_allow=%.2fmm".format(
                 immediateDeflection, longTermDeflection, SBC_LONG_TERM_MULTIPLIER, allowableTotal
             ),
             recommendation = recommendation,
@@ -1737,7 +1737,7 @@ class SBCAdvancedBeam {
         val Ln = span * 1000.0  // mm
         val ldRatio = Ln / effectiveDepth
 
-        notes.add("SBC 304 §18.10.1: Deep Beam Criteria")
+        notes.add("SBC 304 §9.9.1.1: Deep Beam Criteria")
         notes.add("Clear span Ln = ${"%.0f".format(Ln)}mm")
         notes.add("Effective depth d = ${"%.0f".format(effectiveDepth)}mm")
         notes.add("Total depth h = ${"%.0f".format(totalDepth)}mm")
@@ -1748,14 +1748,14 @@ class SBCAdvancedBeam {
 
         // معلومات إضافية
         if (isDeepBeam) {
-            notes.add("SBC 304 §18.10: Strut-and-tie model required")
+            notes.add("SBC 304 §9.9.1.3: Strut-and-tie model required")
             notes.add("SBC 304 §18.10.3: Min horizontal reinforcement = 0.001 × bw × s (per face)")
             notes.add("SBC 304 §18.10.4: Min vertical reinforcement = 0.0025 × bw × sv (per face)")
 
             // فحص إضافي: h/Ln
             val hlRatio = totalDepth / Ln
             if (hlRatio > 0.4) {
-                notes.add("SBC 304 §18.10: h/Ln = ${"%.2f".format(hlRatio)} > 0.4 - Consider as deep corbel")
+                notes.add("SBC 304 §9.9: h/Ln = ${"%.2f".format(hlRatio)} > 0.4 - Consider as deep corbel")
             }
         }
 
