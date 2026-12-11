@@ -1255,6 +1255,9 @@
     <string name="pdf_report">تقرير PDF</string>
     <string name="beam_drawing_subtitle">تفاصيل التسليح</string>
     <string name="view_all">عرض الكل</string>
+    <string name="footing_view_column">قطاع العمود</string>
+    <string name="footing_view_dowel">سيخ الربط</string>
+    <string name="footing_view_excavation">الحفر</string>
     <string name="drawing_view_all">الكل</string>
     <string name="drawing_view_longitudinal">قطاع طولي</string>
     <string name="drawing_view_cross_section">قطاع عرضي</string>

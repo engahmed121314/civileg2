@@ -1259,6 +1259,9 @@
     <string name="pdf_report">PDF Report</string>
     <string name="beam_drawing_subtitle">Reinforcement Detail</string>
     <string name="view_all">View All</string>
+    <string name="footing_view_column">Column section</string>
+    <string name="footing_view_dowel">Dowel</string>
+    <string name="footing_view_excavation">Excavation</string>
     <string name="drawing_view_all">All</string>
     <string name="drawing_view_longitudinal">Longitudinal</string>
     <string name="drawing_view_cross_section">Cross Section</string>

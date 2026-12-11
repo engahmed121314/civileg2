@@ -47,6 +47,15 @@ fun ProfessionalFootingDrawing(
     column: com.civileg.app.utils.ColumnStarterData? = null,
     /** Steel yield (MPa) for the dowel lap; 0 = lap not defined. */
     fyMpa: Double = 0.0,
+    /** The form's excavation depth, working space and blinding thickness, in metres. 0 = not entered, and the
+     *  panel prints NOT DEFINED rather than a plausible default. */
+    excavationDepthM: Double = 0.0,
+    workingSpaceM: Double = 0.0,
+    blindingThicknessM: Double = 0.0,
+    /** Compression bond length of the dowels, mm, and the clause that governs it. Null = no length was formed
+     *  (the code has no compression equation, or the dowel is undefined), and the panel says so. */
+    dowelLengthMm: Double? = null,
+    dowelClause: String? = null,
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
     resultSummary: DrawingResultSummary? = null,
@@ -775,6 +784,138 @@ fun ProfessionalFootingDrawing(
             textColor, cfg.annotationTextSmall
         )
         } // end reinforcement table
+
+        // ══════════════════════════════════════════════════════════
+        //  DETAIL PANELS — COLUMN SECTION, DOWEL, EXCAVATION
+        //  One panel per chip so a phone reads it at size. Every number is the footing's own or a value
+        //  typed on the form; anything the app does not have prints NOT DEFINED with the reason beside it
+        //  rather than a plausible substitute. The column is not designed by this app, so its cage is the
+        //  typed input and its clear cover has no source here at all.
+        // ══════════════════════════════════════════════════════════
+        if (viewMode in 4..6) {
+            val pTop = hdrH + cfg.annotationTextSmall * 3.6f
+            val pBottom = h - cfg.margin - cfg.annotationTextSmall * 4.0f
+            val pLeft = margin + 26f
+            val pRight = w - margin
+            val pW = pRight - pLeft
+            val pH = pBottom - pTop
+            val cd = column
+            val noteSize = cfg.annotationTextSmall
+            val dimSize = cfg.dimTextSize
+            val frame = C.ExtensionGray
+
+            if (viewMode == 4) {
+                // ── Column section: bars and ties as entered, cover stated as not defined.
+                val side = minOf(pW * 0.50f, pH * 0.52f)
+                val cx0 = pLeft + (pW - side) / 2f
+                val cy0 = pTop + pH * 0.04f
+                drawRect(color = columnFill, topLeft = Offset(cx0, cy0), size = Size(side, side))
+                drawLine(frame, Offset(cx0, cy0), Offset(cx0 + side, cy0), cfg.strokeDefault * 1.4f)
+                drawLine(frame, Offset(cx0 + side, cy0), Offset(cx0 + side, cy0 + side), cfg.strokeDefault * 1.4f)
+                drawLine(frame, Offset(cx0 + side, cy0 + side), Offset(cx0, cy0 + side), cfg.strokeDefault * 1.4f)
+                drawLine(frame, Offset(cx0, cy0 + side), Offset(cx0, cy0), cfg.strokeDefault * 1.4f)
+
+                val tieInset = side * 0.11f
+                val tLeft = cx0 + tieInset
+                val tTop = cy0 + tieInset
+                val tSide = side - 2f * tieInset
+                drawLine(barYColor, Offset(tLeft, tTop), Offset(tLeft + tSide, tTop), cfg.strokeDefault * 0.9f)
+                drawLine(barYColor, Offset(tLeft + tSide, tTop), Offset(tLeft + tSide, tTop + tSide), cfg.strokeDefault * 0.9f)
+                drawLine(barYColor, Offset(tLeft + tSide, tTop + tSide), Offset(tLeft, tTop + tSide), cfg.strokeDefault * 0.9f)
+                drawLine(barYColor, Offset(tLeft, tTop + tSide), Offset(tLeft, tTop), cfg.strokeDefault * 0.9f)
+
+                val barN = cd?.barCount ?: 0
+                val barR = maxOf(2.5f, side * 0.013f)
+                if (barN >= 4) {
+                    for (i in 0 until barN) {
+                        val pos = (i.toFloat() / barN.toFloat()) * 4f
+                        val seg = pos.toInt().coerceIn(0, 3)
+                        val f = pos - seg
+                        val bx: Float
+                        val by: Float
+                        when (seg) {
+                            0 -> { bx = tLeft + tSide * f; by = tTop }
+                            1 -> { bx = tLeft + tSide; by = tTop + tSide * f }
+                            2 -> { bx = tLeft + tSide * (1f - f); by = tTop + tSide }
+                            else -> { bx = tLeft; by = tTop + tSide * (1f - f) }
+                        }
+                        drawCircle(color = barXColor, radius = barR, center = Offset(bx, by))
+                    }
+                }
+
+                drawTextAnnotated("COLUMN SECTION (TYP.)", pLeft, pBottom - noteSize * 4.6f, frame, cfg.sectionLabelTextSize, bold = true)
+                val barsLine = if (cd != null && cd.dowelsDefined) "MAIN BARS: ${cd.barCount} phi ${cd.barDiaMm.toInt()}" else "MAIN BARS: NOT DEFINED"
+                drawTextAnnotated(barsLine, pLeft, pBottom - noteSize * 3.2f, textColor, noteSize)
+                val tiesLine = if (cd != null && cd.tiesDefined) "TIES: phi ${cd.tieDiaMm.toInt()} @ ${cd.tieSpacingMm.toInt()} mm" else "TIES: NOT DEFINED"
+                drawTextAnnotated(tiesLine, pLeft, pBottom - noteSize * 2.2f, textColor, noteSize)
+                drawTextAnnotated("CLEAR COVER: NOT DEFINED - the footing engine does not design the column", pLeft, pBottom - noteSize * 1.1f, C.WarningOrange, noteSize)
+            }
+
+            if (viewMode == 5) {
+                // ── Starter bar (dowel): the bar, and its bond length when one was formed.
+                val barX = pLeft + pW * 0.32f
+                val topY = pTop + pH * 0.10f
+                val footY = pTop + pH * 0.66f
+                drawLine(frame, Offset(pLeft + pW * 0.06f, footY), Offset(pLeft + pW * 0.62f, footY), cfg.strokeDefault * 1.6f)
+                drawTextAnnotated("FOOTING TOP", pLeft + pW * 0.06f, footY + noteSize * 1.4f, frame, noteSize)
+                val diaPx = maxOf(3.5f, pW * 0.022f)
+                drawLine(barXColor, Offset(barX, footY), Offset(barX, topY), diaPx)
+
+                if (dowelLengthMm != null) {
+                    drawLine(C.SafeGreen, Offset(barX - diaPx * 4f, topY), Offset(barX - diaPx * 4f, footY), cfg.strokeDefault * 0.9f)
+                    drawTextAnnotated("Ld = ${dowelLengthMm.roundToInt()} mm", barX + diaPx * 5f, (topY + footY) / 2f, C.SafeGreen, dimSize, bold = true)
+                    drawTextAnnotated(dowelClause ?: "", barX + diaPx * 5f, (topY + footY) / 2f + dimSize * 1.5f, frame, noteSize)
+                } else {
+                    drawTextAnnotated("Ld = NOT COMPUTED", barX + diaPx * 5f, (topY + footY) / 2f, C.WarningOrange, dimSize, bold = true)
+                    drawTextAnnotated("no bond length is formed for this code and dowel", barX + diaPx * 5f, (topY + footY) / 2f + dimSize * 1.5f, frame, noteSize)
+                }
+
+                drawTextAnnotated("STARTER BAR (DOWEL) DETAIL", pLeft, pBottom - noteSize * 3.0f, frame, cfg.sectionLabelTextSize, bold = true)
+                val dowelLine = if (cd != null && cd.dowelsDefined) "DOWEL: ${cd.barCount} phi ${cd.barDiaMm.toInt()}, same size as the column bars" else "DOWEL: NOT DEFINED"
+                drawTextAnnotated(dowelLine, pLeft, pBottom - noteSize * 1.7f, textColor, noteSize)
+            }
+
+            if (viewMode == 6) {
+                // ── Excavation, formwork and blinding: the three values exactly as typed on the form.
+                //    The sheet does not derive one from another, because none of them is computed.
+                val wsMm = workingSpaceM * 1000.0
+                val exMm = excavationDepthM * 1000.0
+                val blMm = blindingThicknessM * 1000.0
+                val pitWmm = lxMm.toDouble() + 2.0 * wsMm
+                val pitHmm = exMm + blMm + footingThickness
+                val scl = minOf(pW / pitWmm.toFloat().coerceAtLeast(1f), (pH * 0.62f) / pitHmm.toFloat().coerceAtLeast(1f))
+                val groundY = pTop + pH * 0.12f
+                val pitW = pitWmm.toFloat() * scl
+                val pitLeftX = pLeft + (pW - pitW) / 2f
+                val pitRightX = pitLeftX + pitW
+                val pitBottomY = groundY + pitHmm.toFloat() * scl
+                val blH = blMm.toFloat() * scl
+                val footH = footingThickness.toFloat() * scl
+                val footW = lxMm.toFloat() * scl
+                val footLeftX = pitLeftX + wsMm.toFloat() * scl
+                val footTopY = pitBottomY - blH - footH
+
+                drawRect(color = soilColor, topLeft = Offset(pitLeftX, groundY), size = Size(pitW, pitBottomY - groundY))
+                drawRect(color = concreteFill, topLeft = Offset(footLeftX, footTopY), size = Size(footW, footH))
+                if (blH > 0f) {
+                    drawRect(color = C.ExtensionGray, topLeft = Offset(footLeftX, footTopY + footH), size = Size(footW, blH))
+                }
+                // ground line and formwork faces
+                drawLine(frame, Offset(pLeft, groundY), Offset(pRight, groundY), cfg.strokeDefault * 1.2f)
+                drawLine(barYColor, Offset(footLeftX, footTopY), Offset(footLeftX, groundY), cfg.strokeDefault * 0.9f)
+                drawLine(barYColor, Offset(footLeftX + footW, footTopY), Offset(footLeftX + footW, groundY), cfg.strokeDefault * 0.9f)
+                drawTextAnnotated("GROUND", pLeft, groundY - noteSize * 0.6f, frame, noteSize)
+                drawTextAnnotated("FORMWORK", footLeftX + footW + noteSize * 0.5f, (footTopY + groundY) / 2f, barYColor, noteSize)
+
+                drawTextAnnotated("EXCAVATION, FORMWORK AND BLINDING", pLeft, pBottom - noteSize * 4.4f, frame, cfg.sectionLabelTextSize, bold = true)
+                val exLine = if (exMm > 0.0) "EXCAVATION DEPTH: ${exMm.roundToInt()} mm" else "EXCAVATION DEPTH: NOT DEFINED"
+                val wsLine = if (wsMm > 0.0) "WORKING SPACE: ${wsMm.roundToInt()} mm each side" else "WORKING SPACE: NOT DEFINED"
+                val blLine = if (blMm > 0.0) "BLINDING: ${blMm.roundToInt()} mm" else "BLINDING: NOT DEFINED"
+                drawTextAnnotated(exLine, pLeft, pBottom - noteSize * 3.1f, textColor, noteSize)
+                drawTextAnnotated(wsLine, pLeft, pBottom - noteSize * 2.1f, textColor, noteSize)
+                drawTextAnnotated(blLine, pLeft, pBottom - noteSize * 1.1f, textColor, noteSize)
+            }
+        }
 
         // ── Result strip and title block (measured, Footing sheet only) ─────────────────────────────
         val blockTopLeft = drawMeasuredSheetBlock(
