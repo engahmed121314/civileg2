@@ -170,7 +170,7 @@ object ECP203Engine {
         val quMaxMpa: Double,       // الحد الأقصى المسموح به لإجهاد القص (MPa)
         val isConcreteSafeAlone: Boolean, // هل الخرسانة تكفي بمفردها؟
         val isSafe: Boolean,
-        val codeReference: String = "ECP 203 Cl. 4-2-3"
+        val codeReference: String = "ECP 203 Cl. 4-2-2-1"
     )
 
     /**
@@ -196,7 +196,7 @@ object ECP203Engine {
             throw SectionUnsafeShearException(
                 quActualMpa = quMpa,
                 quMaxMpa = quMaxMpa,
-                codeReference = "ECP 203 Cl. 4-2-3-2",
+                codeReference = "ECP 203 Cl. 4-2-2-1-2",
                 message = String.format(
                     Locale.US,
                     "Nominal shear stress qu = %.2f MPa exceeds maximum limit qu_max = %.2f MPa for section %dx%d mm (fcu=%.1f MPa). Web crushing hazard, increase cross-section.",

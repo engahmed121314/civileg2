@@ -38,6 +38,6 @@ class RebarCongestionException(
 class SectionUnsafeShearException(
     val quActualMpa: Double,
     val quMaxMpa: Double,
-    codeReference: String = "ECP 203 Cl. 4-2-3-2",
+    codeReference: String = "ECP 203 Cl. 4-2-2-1-2",
     message: String = "Shear stress qu = ${String.format("%.2f", quActualMpa)} MPa exceeds maximum permissible limit qu_max = ${String.format("%.2f", quMaxMpa)} MPa. Increasing stirrups cannot help — web crushing hazard, cross-section (b×d) or f_cu must be increased."
 ) : StructuralEngineeringException(message, codeReference)
