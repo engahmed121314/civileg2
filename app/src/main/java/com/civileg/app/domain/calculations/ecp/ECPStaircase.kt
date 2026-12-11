@@ -721,17 +721,11 @@ class ECPStaircase : StaircaseDesign {
 
     /**
      * جدول (4-1) — بدون إعادة توزيع العزوم:
-     * the ductility cap Rmax by steel grade, with Mumax = Rmax·fcu·b·d²/γc (Eq. 4-4).
-     * A grade between tabulated rows takes the next HIGHER grade, whose Rmax is the lower one. The printed table has no
-     * note on grades between rows (printed 4-6), so interpolation is not prescribed; a grade above 700 takes the 700 row.
+     * the ductility cap Rmax by steel grade, with Mumax = Rmax·fcu·b·d²/γc (Eq. 4-4), read from
+     * [ECP2025FlexureLimits], which holds the printed rows. A grade the table does not print is refused there rather
+     * than stepped to the next higher row: this file used to carry its own copy of the table and the step.
      */
-    private fun rMaxNoRedistribution(fy: Double): Double {
-        val table = listOf(
-            240.0 to 0.214, 350.0 to 0.196, 400.0 to 0.189, 420.0 to 0.186,
-            500.0 to 0.176, 600.0 to 0.165, 700.0 to 0.155
-        )
-        return (table.firstOrNull { fy <= it.first } ?: table.last()).second
-    }
+    private fun rMaxNoRedistribution(fy: Double): Double = ECP2025FlexureLimits.rMax(fy)
 
     /**
      * Clause 6-2-1-2-3 item 1: one-way slab main steel ratio not less

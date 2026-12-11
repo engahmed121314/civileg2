@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 /**
@@ -17,11 +18,20 @@ class ECPBeam2025FlexureTest {
         for ((fy, r) in rmax) assertEquals("fy $fy", r / 1.5, ECPBeam.kMax(fy), 1e-12)   // read from the printed Rmax column
     }
 
-    @Test fun `fy 360 interpolates between the 350 and 400 rows`() {
-        assertEquals(0.42, ECPBeam.cMaxOverD(360.0), 1e-9)   // 0.45 - 0.03 x 10/50
-        // fy 360 takes the next higher grade's row (400, Rmax 0.189): no interpolation is prescribed = 0.1946, over gamma_c = 1.5
-        // (the old app limit for fy 360 was 0.186, about 43% higher than this)
-        assertEquals(0.189 / 1.5, ECPBeam.kMax(360.0), 1e-12)
+    @Test fun `the 400 row is read as printed`() {
+        assertEquals(0.42, ECPBeam.cMaxOverD(400.0), 1e-9)
+        assertEquals(0.189 / 1.5, ECPBeam.kMax(400.0), 1e-12)
+    }
+
+    @Test fun `fy 360 is refused at the beam delegate instead of stepped to the 400 row`() {
+        // 360 is not a printed grade. Stepping it up to the 400 row gave the section the capacity of a 400 steel,
+        // which is the unsafe direction on the default input; the delegate now refuses and names the printed grades.
+        try {
+            ECPBeam.kMax(360.0)
+            fail("fy 360 is not a printed grade and must not return a limit")
+        } catch (e: SteelGradeNotPrintedException) {
+            assertTrue(e.message!!.contains("420"))
+        }
     }
 
     @Test fun `mu_max matches the tabulated coefficient times fcu`() {
@@ -29,8 +39,7 @@ class ECPBeam2025FlexureTest {
         assertEquals(8.56e-4 * 25.0, ECPBeam.muMax(25.0, 240.0), 1e-12)
         assertEquals(4.08e-4 * 25.0, ECPBeam.muMax(25.0, 420.0), 1e-12)
         assertEquals(3.19e-4 * 25.0, ECPBeam.muMax(25.0, 500.0), 1e-12)
-        // fy 360 takes the 400 row (4.36e-4): no interpolation is prescribed
-        assertEquals(4.36e-4 * 25.0, ECPBeam.muMax(25.0, 360.0), 1e-12)
+        assertEquals(4.36e-4 * 25.0, ECPBeam.muMax(25.0, 400.0), 1e-12)
     }
 
     @Test fun `stress block rebuild stays within 2 percent of the printed columns`() {
@@ -56,6 +65,6 @@ class ECPBeam2025FlexureTest {
     }
 
     @Test fun `old limit is no longer the single reinforcement limit`() {
-        assertTrue(ECPBeam.kMax(360.0) < 0.15)
+        assertTrue(ECPBeam.kMax(420.0) < 0.15)
     }
 }
