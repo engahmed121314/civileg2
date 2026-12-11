@@ -41,7 +41,10 @@ object BeamShearCodeReview {
             val vmax=minOf(0.7*sqrt(fcu/1.5),4.4)*width*effectiveDepth/1000
             capacity=minOf(vc+vs,vmax)
             maximum("Maximum section shear",demandKn,vmax,"kN","4-27","Increase web width/effective depth or concrete strength; closer links alone cannot fix this limit")
-            minimum("Web steel per unit length",avPerMm,maxOf(0.4/minOf(fy,420.0),0.0015)*width,"mm2/mm","4-40","Increase link area/legs or reduce spacing")
+            // ECP 4-2-2-1-6 item أ: mu,min = 0.4/fy (Eq 4-40) and not less than 0.15% of the section for mild steel,
+            // 0.10% for high-strength ribbed steel. The print draws that line at fy 240, which is the app's grade input.
+            val minimumRatio = maxOf(0.4 / minOf(fy, 420.0), if (fy <= 240.0) 0.0015 else 0.0010)
+            minimum("Web steel per unit length",avPerMm,minimumRatio*width,"mm2/mm","4-40","Increase link area/legs or reduce spacing")
             minimum("Link diameter",diameterMm,8.0,"mm","4-2-2-1-6","Adopt links at least8mm in diameter")
             minimum("Number of link legs",legs.toDouble(),if(width>=400 || width>depth)4.0 else 2.0,"legs","4-2-2-1-6","Provide at least4legs and verify transverse leg spacing at most250mm")
             maximum("Vertical-link longitudinal spacing",spacingMm,200.0,"mm","4-2-2-1-6","Reduce longitudinal link spacing to at most200mm")
@@ -62,7 +65,6 @@ object BeamShearCodeReview {
         maximum("Adopted-link shear resistance",linkDemandKn,capacity,"kN",if(code==DesignCode.ECP)"4-30/4-34" else "22.5.10.5.3","Increase links or section within maximum-shear limit, then recalculate")
         val unresolved=buildList {
             if(code!=DesignCode.ECP) add("Explicit cylinder concrete strength required; existing0.8cube conversion is not verified project material data")
-            if(code==DesignCode.ECP) add("Link steel type not entered; minimum ratio conservatively uses plain-steel floor0.0015, not high-grade deformed-steel relaxation")
             add("Confirm ordinary nonprestressed gravity beam applicability, no torsion/seismic design requirement")
             add("Actual effective depth, link anchorage/closure, transverse leg arrangement and critical-section/load position require case data")
         }
