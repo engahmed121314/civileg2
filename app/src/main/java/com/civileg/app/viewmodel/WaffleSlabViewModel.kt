@@ -180,7 +180,8 @@ class WaffleSlabViewModel @Inject constructor(
                 val resultsMap = mutableMapOf("Status" to res.verdict)
                 res.ribDesign?.let { rib ->
                     resultsMap["Internal rib X, calculated flexure only"] = WaffleSlabDesign.ribBarText(rib)
-                    resultsMap["Rib X utilization"] = "${(rib.utilizationRatio * 100).toInt()}%" + if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " (flexure only; the shear gate failure is on its own row)"
+                    resultsMap["Rib X utilization"] = if (!rib.utilizationRatio.isFinite()) "not calculated" + (rib.utilizationMarkerCheck?.let { ": $it" } ?: "")
+                        else "${(rib.utilizationRatio * 100).toInt()}%" + if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " (flexure only; the shear gate failure is on its own row)"
                     resultsMap["Rib X As provided / required, mm2"] = "${"%.0f".format(rib.flexureReinforcement.providedArea)} / ${"%.0f".format(rib.flexureReinforcement.requiredArea)}"
                     resultsMap["Rib X effective depth d, mm"] = "%.1f".format(rib.ribEffectiveDepthMm)
                     if (rib.shearDemandKn.isFinite()) resultsMap["Rib X shear demand Vu, kN"] = "%.1f".format(rib.shearDemandKn)
@@ -193,7 +194,8 @@ class WaffleSlabViewModel @Inject constructor(
                 }
                 res.ribDesignY?.let { rib ->
                     resultsMap["Internal rib Y, calculated flexure only"] = WaffleSlabDesign.ribBarText(rib)
-                    resultsMap["Rib Y utilization"] = "${(rib.utilizationRatio * 100).toInt()}%" + if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " (flexure only; the shear gate failure is on its own row)"
+                    resultsMap["Rib Y utilization"] = if (!rib.utilizationRatio.isFinite()) "not calculated" + (rib.utilizationMarkerCheck?.let { ": $it" } ?: "")
+                        else "${(rib.utilizationRatio * 100).toInt()}%" + if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " (flexure only; the shear gate failure is on its own row)"
                     resultsMap["Rib Y As provided / required, mm2"] = "${"%.0f".format(rib.flexureReinforcement.providedArea)} / ${"%.0f".format(rib.flexureReinforcement.requiredArea)}"
                     resultsMap["Rib Y effective depth d, mm"] = "%.1f".format(rib.ribEffectiveDepthMm)
                     if (rib.shearDemandKn.isFinite()) resultsMap["Rib Y shear demand Vu, kN"] = "%.1f".format(rib.shearDemandKn)

@@ -44,8 +44,22 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
 
     override fun designRib(fcu: Double, fy: Double, ribWidth: Double, ribHeight: Double, ribSpacing: Double, clearSpan: Double, totalLoad: Double, loadCombination: LoadCombination, clearCover: Double, toppingThickness: Double): WaffleSlabDesign.RibDesignResult {
         com.civileg.app.domain.calculations.InputGuard.positive("ribSpacing", ribSpacing)
-        return WaffleSlabDesign.RibDesignResult(RebarResult(0,0,0,0.0,0.0,0.0), ShearReinforcementResult(isSafe = false), false, 0.0,
-            warnings = listOf("Rib flexure check needs the optional advanced waffle moment/d/As group: an area load is not an established two-way rib demand."))
+        // Nothing is calculated on this path, so nothing is printed as a number: the areas stay zero because
+        // the page has no flexure result to show, but the ratio is NaN and the marker says why, so the card and
+        // the sheet print "not calculated" with the reason instead of a 0.0% that reads as a pass.
+        return WaffleSlabDesign.RibDesignResult(
+            RebarResult(0, 0, 0, 0.0, 0.0, 0.0),
+            ShearReinforcementResult(isSafe = false, concreteShearCapacity = Double.NaN),
+            isSafe = false,
+            utilizationRatio = Double.NaN,
+            warnings = listOf(
+                "Rib flexure and shear are not calculated on this path: a rib demand only exists once the panel has " +
+                    "been analysed as a two-way ribbed slab, and the panel analysis (SBC 304 8.10.2, direct design for a " +
+                    "column-supported panel) is not run on this page."
+            ),
+            utilizationIsFailureMarker = true,
+            utilizationMarkerCheck = "SBC 304 8.10.2 panel analysis"
+        )
     }
 
     override fun designSolidHead(fcu: Double, fy: Double, solidHeadSize: Double, ribWidth: Double, columnSize: Double, axialLoad: Double, moment: Double, totalDepth: Double): WaffleSlabDesign.SolidHeadDesignResult =

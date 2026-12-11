@@ -38,13 +38,17 @@ class SBCWaffleSlabDesignTest {
         assertEquals(0, r.flexureReinforcement.bars)
         assertEquals(0.0, r.flexureReinforcement.requiredArea, 0.0)
         assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.contains("Rib flexure check needs the optional advanced") })
+        assertTrue("the warning names the missing panel analysis by clause: ${r.warnings}",
+            r.warnings.any { it.contains("8.10.2") && it.contains("not calculated") })
+        assertTrue("a ratio that was never computed is marked, not left at 0.0", r.utilizationIsFailureMarker)
+        assertTrue("and the ratio itself is not a number: ${r.utilizationRatio}", r.utilizationRatio.isNaN())
     }
 
     @Test
     fun `rib shear is not computed, no capacity and no pass`() {
         val r = rib()
-        assertEquals(0.0, r.shearReinforcement.concreteShearCapacity, 0.0)
+        assertTrue("no shear capacity was formed, so none is printed: ${r.shearReinforcement.concreteShearCapacity}",
+            r.shearReinforcement.concreteShearCapacity.isNaN())
         assertFalse(r.shearReinforcement.isSafe)
     }
 

@@ -21,7 +21,9 @@ class SBCWaffleSlabDesignTest {
         val r = engine.designRib(30.0,420.0,150.0,300.0,600.0,6000.0,10.0,LoadCombination.DEAD_LIVE)
         assertFalse(r.isSafe)
         assertEquals(0, r.flexureReinforcement.bars)
-        assertTrue(r.warnings.any { it.contains("Rib flexure check needs the optional advanced") })
+        assertTrue("the warning names the missing panel analysis by clause: ${r.warnings}",
+            r.warnings.any { it.contains("8.10.2") && it.contains("not calculated") })
+        assertTrue("a ratio that was never computed is marked, not left at 0.0", r.utilizationIsFailureMarker)
     }
 
     @Test fun `legacy head punching is computed and deflection still is not`() {

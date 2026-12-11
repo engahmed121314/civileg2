@@ -13,6 +13,8 @@
     <string name="wfs_util_flexure_only">(للانحناء فقط)</string>
     <string name="wfs_shear">قص العصب، خرسانة فقط</string>
     <string name="wfs_vu">قوة القص التصميمية Vu</string>
+    <string name="wfs_shear_not_computed">غير محسوب: لم تتكون مقاومة قص للعصب على هذا المسار</string>
+    <string name="wfs_check_not_calculated">غير محسوب: %1$s</string>
     <string name="wfs_shear_not_assessed">القص بالخرسانة وحدها غير مسموح عند هذا العمق: يلزم تسليح قص للعصب</string>
     <string name="wfs_as">مساحة الحديد المتاح / المطلوب</string>
     <string name="wfs_d">العمق الفعال d</string>
