@@ -10,7 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ECP 203-2025 6-2-1-2-1 item 3, printed 6-4: the slab thickness is floored at 80 mm cast in place under static loads
+ * ECP 203-2025 6-2-1-2-1 item 3: the slab thickness is floored at 80 mm cast in place under static loads
  * and at 120 mm under dynamic or moving loads. The 120 mm floor is selected by the engineer's declaration and by
  * nothing else: not by a load magnitude, not by a default, and it is never silently replaced by the 80 mm one.
  *
