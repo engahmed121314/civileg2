@@ -512,8 +512,23 @@ class PageArtifactTest {
      * rather than as a page that cannot produce the drawing its contract asks for. Run 48076371437 is the
      * case this is written for: seismic had a button that wrote nothing, and once that button came off the
      * same absence would have been reported as a matcher error inside the tap.
+     *
+     * The page is walked to the control before its absence is decided. The control sits on the drawing card,
+     * which is a lazy item, and the step before this one taps the PDF export control, which sits above that
+     * card, so the card is not composed at the moment this is asked. Reading the tree where the previous step
+     * left the page reported a control that exists as a control that is not there on run 48534849969: the beam
+     * job wrote its 08-drawing frame from this same matcher, and then recorded "file=none, reason=the page
+     * offers no export button" while the page was carrying the control.
+     *
+     * The absent case stays reachable: [SampleKit.scrollTo] walks the page and throws when the walk ends
+     * without the control, and that throw is caught here, so a page with no export control records this
+     * failure exactly as before. waffle_slab, hordi_slab, post_tensioned and steel carry no DXF control on the
+     * page at all, and one of them is the negative case for this check.
      */
     private fun dxfButtonMissing(k: SampleKit, name: String, button: SemanticsMatcher): Boolean {
+        if (rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) return false
+        // The walk, not a look: scrollTo throws when it reaches the end of the page without finding the control.
+        runCatching { k.scrollTo(button) }
         rule.waitForIdle()
         if (rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) return false
         k.write(name + ".txt",
