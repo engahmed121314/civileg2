@@ -805,7 +805,7 @@ class ECPAdvancedBeam {
         val as_h_per_meter = 0.0025 * width * 1000  // mm²/m (لكل وجه)
         val stirrupDia_h = if (as_h_per_meter < 100) 8.0 else if (as_h_per_meter < 200) 10.0 else 12.0
         val stirrupArea_h = PI * stirrupDia_h * stirrupDia_h / 4
-        val spacing_h = (stirrupArea_h * 1000 / as_h_per_meter).coerceIn(50.0, maxSpacingH)
+        val spacing_h = (stirrupArea_h * 1000 / as_h_per_meter).coerceIn(StirrupSpacingFloor.MM, maxSpacingH)
 
         codeNotes.add("Horizontal reinforcement (each face): ρ_h = 0.0025, s_max = d/2 = ${"%.0f".format(maxSpacingH)} mm")
         codeNotes.add("Horizontal: Ø${stirrupDia_h.toInt()} @ ${"%.0f".format(spacing_h)} mm (As_h = ${"%.0f".format(as_h_per_meter)} mm²/m per face)")
@@ -816,7 +816,7 @@ class ECPAdvancedBeam {
         val as_v_per_meter = 0.0015 * width * 1000  // mm²/m (لكل وجه)
         val stirrupDia_v = if (as_v_per_meter < 80) 8.0 else 10.0
         val stirrupArea_v = PI * stirrupDia_v * stirrupDia_v / 4
-        val spacing_v = (stirrupArea_v * 1000 / as_v_per_meter).coerceIn(50.0, maxSpacingV)
+        val spacing_v = (stirrupArea_v * 1000 / as_v_per_meter).coerceIn(StirrupSpacingFloor.MM, maxSpacingV)
 
         codeNotes.add("Vertical reinforcement (each face): ρ_v = 0.0015, s_max = d/3 = ${"%.0f".format(maxSpacingV)} mm")
         codeNotes.add("Vertical: Ø${stirrupDia_v.toInt()} @ ${"%.0f".format(spacing_v)} mm (As_v = ${"%.0f".format(as_v_per_meter)} mm²/m per face)")

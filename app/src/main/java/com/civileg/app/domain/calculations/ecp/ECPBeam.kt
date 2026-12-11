@@ -296,7 +296,8 @@ class ECPBeam : BeamDesign {
         
         // حساب التباعد
         var stirrupSpacing = if (requiredStirrups > 0) stirrupArea * 1000 / requiredStirrups else getMaxShearSpacing()
-        stirrupSpacing = stirrupSpacing.coerceIn(50.0, getMaxShearSpacing())
+        // The floor is this app's own, not a clause: StirrupSpacingFloor says what it is, and the page prints it.
+        stirrupSpacing = stirrupSpacing.coerceIn(StirrupSpacingFloor.MM, getMaxShearSpacing())
         
         // الحد الأقصى لإجهاد القص: q_umax = 0.70√(fcu/γc) وبحد أقصى 4.4 ن/مم² — معادلة (٤-٢٧) وجدول (٤-٣)، ص ٤-١٨
         val maxShearStress = minOf(0.7 * sqrt(fcu / GAMMA_C), 4.4)  // MPa (includes γc)

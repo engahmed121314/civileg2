@@ -85,3 +85,36 @@ object BeamSteelBasis {
         "max(6db, 75 mm) (SBC 304-CR Table 25.3.2), not a take-off from the bar schedule (no beam bar schedule is " +
         "issued; no anchorage, laps or bends; full-span top steel)"
 }
+
+/**
+ * The 50 mm floor the engine puts under stirrup spacing: this app's own, and kept on purpose.
+ *
+ * No code this app holds sets a minimum stirrup spacing. The number predates any read of one, and it is kept rather
+ * than deleted because a floor on spacing is a ceiling on steel: it puts more stirrups into a member than the demand
+ * asks for, never fewer. Deleting it would trade a safety margin for a quantity.
+ *
+ * What was wrong with it was never the number - it was that nothing said where the number came from, so the floor read
+ * as a provision the code had produced. [NOTE] says otherwise on the page, and this comment exists so that a reader
+ * who finds a 50 mm floor with no clause does not delete it in a tidy-up: keeping it is a choice.
+ */
+object StirrupSpacingFloor {
+    /** mm. This app's buildability floor, not a code requirement. */
+    const val MM: Double = 50.0
+
+    /**
+     * The sentence the beam page and the advanced page print beside the spacing: what is not checked, what the floor
+     * is, and the check the code does imply but this app cannot perform.
+     */
+    val NOTE: String = "not checked against a code minimum spacing: no code this app holds sets one. The 50 mm floor " +
+        "applied here is this app's own buildability floor, not a code requirement, and the check the code does " +
+        "imply - the clear distance between bars (ECP 203-2025 7-3-3-1), which turns on the largest nominal " +
+        "aggregate size this app does not ask for - is not performed"
+
+    /**
+     * The same statement for a drawing, where the reader is a builder: one line in the notes block, no clause and no
+     * aggregate discussion. A paragraph on a sheet is the kind of note that gets skipped whole.
+     */
+    val SHEET_NOTE: List<String> = listOf(
+        "Stirrup spacing: the 50 mm floor is this app's own, not a code minimum; buildability and vibration were not checked"
+    )
+}
