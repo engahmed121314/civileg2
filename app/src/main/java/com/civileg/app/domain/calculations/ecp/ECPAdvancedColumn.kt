@@ -7,6 +7,7 @@ import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
 import kotlin.math.*
+import com.civileg.app.utils.LocaleHelper
 
 // ──────────────────────────────────────────────────────────────────────────────
 // بيانات إضافية للدوال الجديدة (New Data Classes)
@@ -1029,13 +1030,17 @@ class ECPAdvancedColumn : ColumnDesign {
         )
 
         if (isShortColumn) {
-            notes.add("✅ العمود قصير (Short Column) — لا حاجة للعزمة الإضافية / Short column: the additional moment of 6-4-5-2 does not apply")
+            // Screen-only: the advanced page has no export, so one language per locale is enough here and the
+            // report never reads these notes.
+            notes.add(LocaleHelper.text("✅ العمود قصير (Short Column) — لا حاجة للعزمة الإضافية", "✅ Short column: the additional moment of 6-4-5-2 does not apply"))
         } else {
             notes.add(
-                "⚠️ العمود طويل (Long Column): نسبة النحافة أعلى من حد الجدول 6-7، فتُطبق طريقة العزمة الإضافية في البند " +
-                    "6-4-5-2 (الجدول 6-8 هو حدها الأعلى). " +
+                LocaleHelper.text(
+                    "⚠️ العمود طويل (Long Column): نسبة النحافة أعلى من حد الجدول 6-7، فتُطبق طريقة العزمة الإضافية في البند " +
+                        "6-4-5-2 (الجدول 6-8 هو حدها الأعلى).",
                     "⚠️ Long column: lambda is above the Table 6-7 short-column limit, so the additional-moment method of " +
-                    "ECP 203-2025 6-4-5-2 applies, with Table 6-8 as its upper limit."
+                        "ECP 203-2025 6-4-5-2 applies, with Table 6-8 as its upper limit."
+                )
             )
         }
 
