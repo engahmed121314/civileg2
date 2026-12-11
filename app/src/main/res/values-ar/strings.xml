@@ -2653,7 +2653,7 @@
     <string name="seismic_stability_title">استقرار المبنى والإزاحة الطابقية</string>
     <string name="seismic_stability_roof_only_title">الإزاحة النسبية بين الأدوار والاستقرار</string>
     <string name="seismic_roof_displacement_estimate">إزاحة القمة (تقدير بنموذج المذبذب المكافئ)</string>
-    <string name="seismic_drift_needs_analysis">فحص الإزاحة النسبية بين الأدوار (ECP 201 المعادلتان 8-30 و8-31؛ SBC 301 البند 12.8.6 والمعادلة 12-26 والجدول 12-8) وتأثير P-delta (البند 12.8.7) يحتاجان إزاحتي أعلى الدور وأسفله من تحليل إنشائي. لا يُعرض هنا حد للإزاحة ولا حكم عليها.</string>
+    <string name="seismic_drift_needs_analysis">فحص الإزاحة النسبية بين الأدوار (ECP 201 المعادلات 8-30 و8-31 و8-32؛ SBC 301 البند 12.8.6 والمعادلة 12-26 والجدول 12-8) وتأثير P-delta (البند 12.8.7) يحتاجان إزاحتي أعلى الدور وأسفله من تحليل إنشائي. لا يُعرض هنا حد للإزاحة ولا حكم عليها.</string>
     <string name="seismic_max_story_drift">تقدير إرشادي للإزاحة الطابقية (Δ)</string>
     <string name="seismic_allowable_drift">الحد المرجعي (غير موثّق)</string>
     <string name="seismic_drift_passed">تحقق شرط الإزاحة</string>

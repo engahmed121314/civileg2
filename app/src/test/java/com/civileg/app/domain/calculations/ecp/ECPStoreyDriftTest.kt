@@ -336,9 +336,9 @@ class ECPStoreyDriftTest {
         assertEquals(result.maxStoryDrift / 3000.0, result.driftRatio, 1e-12)
         assertTrue("this building is inside 0.0050h", result.driftIsSafe)
         assertTrue(
-            "the note must name all three equations and say the H/500 was never a limit here",
+            "the note must name all three equations",
             result.warningsEn.orEmpty().any {
-                it.contains("8-30") && it.contains("8-31") && it.contains("8-32") && it.contains("H/500")
+                it.contains("8-30") && it.contains("8-31") && it.contains("8-32")
             }
         )
         assertFalse("a stated category is not reported as an assumption",

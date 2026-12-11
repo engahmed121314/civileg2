@@ -2650,7 +2650,7 @@
     <string name="seismic_stability_title">Building Stability &amp; Story Drift</string>
     <string name="seismic_stability_roof_only_title">Story drift and stability</string>
     <string name="seismic_roof_displacement_estimate">Roof displacement (equivalent-SDOF estimate)</string>
-    <string name="seismic_drift_needs_analysis">An interstorey drift check (ECP 201 Eqs 8-30 and 8-31; SBC 301 12.8.6, Eq 12-26, Table 12-8) and P-delta (12.8.7) need the storey-top and storey-bottom displacements from a structural analysis. No drift limit and no drift verdict is shown here.</string>
+    <string name="seismic_drift_needs_analysis">An interstorey drift check (ECP 201 Eqs 8-30, 8-31 and 8-32; SBC 301 12.8.6, Eq 12-26, Table 12-8) and P-delta (12.8.7) need the storey-top and storey-bottom displacements from a structural analysis. No drift limit and no drift verdict is shown here.</string>
     <string name="seismic_max_story_drift">Indicative drift estimate (Δ)</string>
     <string name="seismic_allowable_drift">Reference limit (unverified)</string>
     <string name="seismic_drift_passed">Drift requirement passed</string>
