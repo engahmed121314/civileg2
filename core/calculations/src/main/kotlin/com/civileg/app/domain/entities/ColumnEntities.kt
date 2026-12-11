@@ -115,7 +115,13 @@ data class AdvancedColumnResult(
     val secondOrderOk: Boolean = true,
     val secondOrderStable: Boolean = true,
     val designMomentX: Double? = null,
-    val designMomentY: Double? = null
+    val designMomentY: Double? = null,
+    /**
+     * The longitudinal steel ratio against its limit: 10.6.1.1 in an ordinary column, 18.7.4.1 in a special moment
+     * frame column. Null on the unstable-section return, where no design is formed and a ratio would be a number about
+     * a section that was never designed.
+     */
+    val longitudinalRatioCheck: LongitudinalRatioCheck? = null
 ) : Parcelable
 
 /**
@@ -138,6 +144,61 @@ data class ColumnShearDesignResult(
     val utilizationRatio: Double = 0.0,
     val codeNotes: List<String> = emptyList()
 ) : Parcelable
+
+/**
+ * Longitudinal steel ratio against the limit that governs it, as a comparison with a failure state.
+ *
+ * SBC 304-CR-2018 10.6.1.1: "area of longitudinal reinforcement shall be at least 0.01Ag but shall not exceed 0.08Ag".
+ * 18.7.4.1, under 18.7 Columns of special moment frames: "Area of longitudinal reinforcement, Ast, shall be at least
+ * 0.01Ag and shall not exceed 0.06Ag." Neither clause is a table, so no table is named.
+ *
+ * This is the ratio the section is built at against the limit for the mode it is in, not a restatement of the 0.08 the
+ * capacity helper applies on its own: that cap silently lowered the area it was given and reported nothing, so a column
+ * at any ratio read as passing.
+ */
+@Parcelize
+data class LongitudinalRatioCheck(
+    val ratioPercent: Double,
+    val minPercent: Double,
+    val maxPercent: Double,
+    val isSafe: Boolean,
+    /** The clause that gives the limit for this mode, in the words of the print. */
+    val clause: String
+) : Parcelable {
+
+    companion object {
+        /** 10.6.1.1 and 18.7.4.1: at least 0.01Ag. */
+        const val MIN_PERCENT = 1.0
+
+        /** 10.6.1.1: not more than 0.08Ag. */
+        const val MAX_PERCENT = 8.0
+
+        /** 18.7.4.1: not more than 0.06Ag in a column of a special moment frame. */
+        const val MAX_PERCENT_SPECIAL_MOMENT_FRAME = 6.0
+
+        fun clauseFor(specialMomentFrame: Boolean): String = if (specialMomentFrame)
+            "SBC 304-CR-2018 18.7.4.1 (column of a special moment frame): at least 0.01Ag and not more than 0.06Ag"
+        else "SBC 304-CR-2018 10.6.1.1: at least 0.01Ag and not more than 0.08Ag"
+
+        /**
+         * The rule in one place: the ratio the section is built at, against the limit that governs it. A pure function of
+         * the provided area, the gross area and the mode, so the comparison can be exercised at its boundary without a
+         * section the engine can select - which is the band between 0.06 and 0.08, where seismic mode fails and ordinary
+         * mode passes on the same ratio.
+         */
+        fun of(providedMm2: Double, grossAreaMm2: Double, specialMomentFrame: Boolean): LongitudinalRatioCheck {
+            val ratioPercent = if (grossAreaMm2 > 0.0) providedMm2 / grossAreaMm2 * 100.0 else 0.0
+            val maxPercent = if (specialMomentFrame) MAX_PERCENT_SPECIAL_MOMENT_FRAME else MAX_PERCENT
+            return LongitudinalRatioCheck(
+                ratioPercent = ratioPercent,
+                minPercent = MIN_PERCENT,
+                maxPercent = maxPercent,
+                isSafe = ratioPercent >= MIN_PERCENT - 1e-9 && ratioPercent <= maxPercent + 1e-9,
+                clause = clauseFor(specialMomentFrame)
+            )
+        }
+    }
+}
 
 @Parcelize
 data class BiaxialCheckResult(
