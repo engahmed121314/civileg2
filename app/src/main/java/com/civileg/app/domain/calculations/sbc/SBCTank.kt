@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.warnEn
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.ReinforcementResult
 import kotlin.math.*
 import com.civileg.app.domain.entities.CheckDirection
@@ -28,7 +29,6 @@ class SBCTank : TankDesign {
         private const val CONCRETE_DENSITY = 25.0
         private const val MIN_COVER = 50.0
         private const val MIN_WALL_THICKNESS = 200.0
-        private const val MIN_BASE_THICKNESS = 250.0
         // Table 11.6.1 cast-in-place walls, deformed bars <=16mm, fy>=420:
         // transverse (horizontal) 0.0020, longitudinal (vertical) 0.0012 of GROSS area;
         // fy<420 or bars >16mm: 0.0025 / 0.0015
@@ -73,17 +73,21 @@ class SBCTank : TankDesign {
         // 1. السعة
         val capacityM3 = L * B * hW
 
-        // 2. سمك الجدران والقاعدة
-        val wallThickness = max(H / 12.0 * 1000, MIN_WALL_THICKNESS).let { ceil(it / 25.0) * 25.0 }
-        val baseThickness = max(B / 10.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
-
-        // 3. الضغط الهيدروستاتيكي
-        val maxPressure = GAMMA_W * hW
-
-        // 4. نوع الخزان
+        // 2. نوع الخزان
         val isCircular = type in listOf(TankType.CIRCULAR, TankType.CIRCULAR_GROUND,
             TankType.CIRCULAR_ELEVATED, TankType.CIRCULAR_UNDERGROUND)
         val isUnderground = type in listOf(TankType.RECTANGULAR_UNDERGROUND, TankType.CIRCULAR_UNDERGROUND)
+
+        // 3. سمك الجدران والقاعدة
+        val wallThickness = max(H / 12.0 * 1000, MIN_WALL_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+        // The base thickness is the app's proportion of the plan: no printed rule gives a tank base thickness on this
+        // page either. TankBaseThickness is the one home of the proportion and of the sentence that says who chose the
+        // number, so this page and the ECP one cannot state it differently.
+        val baseProportion = TankBaseThickness.proportionFor(DesignCode.SBC, isCircular)
+        val baseThickness = TankBaseThickness.appProportionMm(baseProportion, B * 1000.0)
+
+        // 4. الضغط الهيدروستاتيكي
+        val maxPressure = GAMMA_W * hW
 
         // 5. تصميم الجدران
         val wallDesignResult = if (isCircular) {
@@ -131,7 +135,7 @@ class SBCTank : TankDesign {
 
         // What this run applied. SBC 304 1.4.8 excludes tanks and reservoirs, so the list says that first and then
         // names the general member rules the numbers come from; it never claims a tank rule that does not exist.
-        val codeRefs = listOf(
+        val codeRefs = mutableListOf(
             "SBC 304 1.4.8 EXCLUDES TANKS AND RESERVOIRS: THE CHECKS BELOW ARE GENERAL MEMBER CHECKS, NOT A TANK DESIGN.",
             "FLUID LOAD FACTOR 1.40: SBC 304 5.3.7(a).",
             "WALL MINIMUM STEEL: SBC 304 TABLE 11.6.1 (LONGITUDINAL ON GROSS AREA).",
@@ -142,6 +146,10 @@ class SBCTank : TankDesign {
             "COVER: THE 50 mm DRAWN IS THE COVER THE DESIGN USED FOR THE WATER FACE, AND THE DRAWING SHOWS IT ON EVERY " +
                 "FACE. THE ENGINE RECORDS NO SEPARATE EXTERIOR COVER, AND NO TANK CLAUSE IS VERIFIED FOR IT."
         )
+
+        // Who chose the base thickness, from the one home of the sentence. No entered value reaches this page yet, so
+        // the app's proportion is what the checks ran on and the line says so.
+        codeRefs.add(TankBaseThickness.note(null, baseThickness, baseProportion, baseThickness, "SBC 304 1.4.8 EXCLUDES TANKS AND RESERVOIRS AND PRINTS NO TANK BASE THICKNESS"))
 
         return TankResult(
             wallThickness = wallThickness,

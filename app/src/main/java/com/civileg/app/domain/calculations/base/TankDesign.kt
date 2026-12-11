@@ -1,9 +1,13 @@
 package com.civileg.app.domain.calculations.base
 
 import android.os.Parcelable
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.ReinforcementResult
 import kotlinx.parcelize.Parcelize
 import com.civileg.app.domain.entities.CheckDirection
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.max
 
 interface TankDesign {
     fun calculateTank(
@@ -43,8 +47,72 @@ data class TankSiteInputs(
     /** Allowable soil bearing, kN/m2. */
     val allowableBearingKpa: Double? = null,
     /** Groundwater level, metres below the top of the tank. */
-    val groundwaterLevelM: Double? = null
+    val groundwaterLevelM: Double? = null,
+    /**
+     * Base slab thickness the engineer entered, mm. Null means the app uses its own proportion, and the sheet then says
+     * the app chose it: no printed rule gives a tank base thickness, so a derived value is the app's, not a code value,
+     * and a sheet may not show a thickness without saying which of the two it is.
+     */
+    val baseThicknessMm: Double? = null
 )
+
+/**
+ * The tank base thickness, and the one sentence that says who chose it.
+ *
+ * No printed rule gives a tank base thickness: ECP 203 has no tank chapter, SBC 304-CR-18 1.4.8 excludes tanks and
+ * reservoirs, and no ACI 350 reference is verified. The app therefore derives one from a proportion of the plan, which
+ * makes the number the app's and not a code value; an engineer who enters a thickness overrides it. Either way the sheet
+ * must say which of the two reached the checks. This object is the only place that sentence is written, so no code path
+ * can print a base thickness without it and no two codes can word it differently.
+ */
+object TankBaseThickness {
+    /** The floor the app applies to its own proportion, mm. The app's value: no code rule sets a tank base minimum. */
+    const val MIN_MM = 250.0
+
+    /** A proportion of the plan the app uses when the engineer enters no thickness. */
+    enum class Proportion(val label: String) {
+        /** B/10, the circular page's own rule and the one the SBC and ACI pages use. */
+        B_OVER_10("B/10"),
+
+        /** min(L, B)/16, the tank design notes' floor-slab rule, used on the rectangular ECP page. */
+        SHORT_SIDE_OVER_16("min(L, B)/16")
+    }
+
+    /**
+     * Which proportion a code's tank page uses. ECP's rectangular page takes the floor slab's Ls/16; every other page
+     * takes B/10. The page reads this too, so the value it shows beside the field is the value the engine would use.
+     */
+    fun proportionFor(code: DesignCode, isCircular: Boolean): Proportion =
+        if (code == DesignCode.ECP && !isCircular) Proportion.SHORT_SIDE_OVER_16 else Proportion.B_OVER_10
+
+    /**
+     * The app's own thickness, mm, rounded up to 25: what the engine uses when the engineer enters none. [sideMm] is the
+     * plan side the proportion is taken of, B for B/10 and the short side for min(L, B)/16.
+     */
+    fun appProportionMm(proportion: Proportion, sideMm: Double): Double {
+        val raw = when (proportion) {
+            Proportion.B_OVER_10 -> sideMm / 10.0
+            Proportion.SHORT_SIDE_OVER_16 -> sideMm / 16.0
+        }
+        return max(raw, MIN_MM).let { ceil(it / 25.0) * 25.0 }
+    }
+
+    /**
+     * The line the sheet prints. [enteredMm] is what the engineer entered, null when he entered nothing; [usedMm] is
+     * what reached the checks; [appMm] is what the app's proportion would have given. An entered thickness that differs
+     * from the app's proportion states both numbers, because a sheet showing a base thinner than the app's own rule
+     * without saying so hides the decision that produced it. [codeScope] is why the number is the app's at all.
+     */
+    fun note(enteredMm: Double?, usedMm: Double, proportion: Proportion, appMm: Double, codeScope: String): String {
+        val used = "%.0f".format(usedMm)
+        if (enteredMm != null) {
+            val deviation = if (abs(usedMm - appMm) > 1e-6)
+                " (THE APP'S PROPORTION ${proportion.label} WOULD GIVE ${"%.0f".format(appMm)} mm)" else ""
+            return "BASE THICKNESS: $used mm, ENTERED BY THE ENGINEER$deviation."
+        }
+        return "BASE THICKNESS: $used mm, CHOSEN BY THE APP (${proportion.label}, THE APP'S PROPORTION; $codeScope)."
+    }
+}
 
 enum class TankType {
     RECTANGULAR_GROUND, CIRCULAR_GROUND,

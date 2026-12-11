@@ -376,4 +376,35 @@ class ECPTankHandCheckTest {
         val deep = ECPTank().calculateTank(10000.0, 10000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
         assertEquals(32.18, deep.maxMomentBase, 0.05)
     }
+
+    @Test fun baseThicknessIsEnteredOrChosenAndTheSheetSaysWhich() {
+        // No printed rule gives a tank base thickness, so the app's proportion is the app's number and an entered one is
+        // the engineer's. The line that says which of the two reached the checks is written once, outside the shape
+        // branches, because the rectangle - whose 325 mm is the smaller of the two app proportions - is the sheet that
+        // most needs it, and it was the shape that said nothing.
+        val derived = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 400.0, TankType.RECTANGULAR_GROUND)
+        assertEquals(325.0, derived.baseThickness, 1e-9)
+        assertTrue(
+            "a rectangular sheet must say the app chose its base: ${derived.codeRefs}",
+            derived.codeRefs.any { it.startsWith("BASE THICKNESS: 325 mm, CHOSEN BY THE APP (min(L, B)/16") }
+        )
+        val circular = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 400.0, TankType.CIRCULAR_GROUND)
+        assertEquals(500.0, circular.baseThickness, 1e-9)
+        assertTrue(circular.codeRefs.any { it.startsWith("BASE THICKNESS: 500 mm, CHOSEN BY THE APP (B/10") })
+
+        // Entered wins, is used as entered (400 mm is not a 25 mm multiple and is not rounded), and the line states both
+        // numbers so a base thinner than the app's own proportion cannot look like the app's choice.
+        val entered = ECPTank().calculateTank(
+            5000.0, 5000.0, 3000.0, 2700.0, 30.0, 400.0, TankType.RECTANGULAR_GROUND,
+            com.civileg.app.domain.calculations.base.TankSiteInputs(baseThicknessMm = 400.0)
+        )
+        assertEquals(400.0, entered.baseThickness, 1e-9)
+        assertTrue(
+            "an entered base must name the engineer and the proportion it departs from: ${entered.codeRefs}",
+            entered.codeRefs.any {
+                it.startsWith("BASE THICKNESS: 400 mm, ENTERED BY THE ENGINEER") &&
+                    it.contains("min(L, B)/16 WOULD GIVE 325 mm")
+            }
+        )
+    }
 }

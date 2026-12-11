@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.warnEn
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.ReinforcementResult
 import kotlin.math.*
 import com.civileg.app.domain.entities.CheckDirection
@@ -33,7 +34,6 @@ class ACITank : TankDesign {
         private const val CONCRETE_DENSITY = 25.0
         private const val MIN_COVER = 50.0
         private const val MIN_WALL_THICKNESS = 200.0
-        private const val MIN_BASE_THICKNESS = 250.0
         // ACI 350 could not be obtained from a free/legal source (paid, $205 at concrete.org).
         // Its unverifiable values (phi=0.65, 0.25mm crack limit, 0.20% environmental min) are REMOVED
         // per the no-unsourced-values rule; this page is rebased on ACI 318 = SBC 304 (on hand).
@@ -78,17 +78,21 @@ class ACITank : TankDesign {
         // 1. السعة
         val capacityM3 = L * B * hW
 
-        // 2. سمك الجدران والقاعدة
-        val wallThickness = max(H / 12.0 * 1000, MIN_WALL_THICKNESS).let { ceil(it / 25.0) * 25.0 }
-        val baseThickness = max(B / 10.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
-
-        // 3. الضغط الهيدروستاتيكي الأقصى
-        val maxPressure = GAMMA_W * hW
-
-        // 4. نوع الخزان
+        // 2. نوع الخزان
         val isCircular = type in listOf(TankType.CIRCULAR, TankType.CIRCULAR_GROUND,
             TankType.CIRCULAR_ELEVATED, TankType.CIRCULAR_UNDERGROUND)
         val isUnderground = type in listOf(TankType.RECTANGULAR_UNDERGROUND, TankType.CIRCULAR_UNDERGROUND)
+
+        // 3. سمك الجدران والقاعدة
+        val wallThickness = max(H / 12.0 * 1000, MIN_WALL_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+        // The base thickness is the app's proportion of the plan: no printed rule gives a tank base thickness on this
+        // page either. TankBaseThickness is the one home of the proportion and of the sentence that says who chose the
+        // number, so this page and the ECP one cannot state it differently.
+        val baseProportion = TankBaseThickness.proportionFor(DesignCode.ACI, isCircular)
+        val baseThickness = TankBaseThickness.appProportionMm(baseProportion, B * 1000.0)
+
+        // 4. الضغط الهيدروستاتيكي
+        val maxPressure = GAMMA_W * hW
 
         // 5. تصميم الجدران
         val wallDesignResult = if (isCircular) {
@@ -138,7 +142,7 @@ class ACITank : TankDesign {
 
         // What this run applied. No ACI 350 reference is verified, so the list says that and then names the ACI 318
         // member rules the numbers come from.
-        val codeRefs = listOf(
+        val codeRefs = mutableListOf(
             "NO ACI 350 REFERENCE VERIFIED: THE TANK-SPECIFIC PROVISIONS (ENVIRONMENTAL MINIMUM STEEL, CRACK WIDTH, fs LIMIT) ARE NOT APPLIED.",
             "FLUID LOAD FACTOR 1.40: ACI 318 5.3.7(a).",
             "WALL MINIMUM STEEL: ACI 318 TABLE 11.6.1 (LONGITUDINAL ON GROSS AREA).",
@@ -150,6 +154,10 @@ class ACITank : TankDesign {
                 "FACE; THE EXTERIOR FACE TAKES 40 mm. NEITHER VALUE NAMES A VERIFIED TANK CLAUSE: ACI 350 IS NOT " +
                 "VERIFIED HERE, SO THIS IS THE ENGINE'S OWN COVER."
         )
+
+        // Who chose the base thickness, from the one home of the sentence. No entered value reaches this page yet, so
+        // the app's proportion is what the checks ran on and the line says so.
+        codeRefs.add(TankBaseThickness.note(null, baseThickness, baseProportion, baseThickness, "NO ACI 350 REFERENCE IS VERIFIED AND THE PRINT GIVES NO TANK BASE THICKNESS"))
 
         return TankResult(
             wallThickness = wallThickness,

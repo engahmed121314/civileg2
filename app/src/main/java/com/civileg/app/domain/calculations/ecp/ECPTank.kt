@@ -4,12 +4,14 @@ import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warnEn
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.base.TankBaseThickness
 import com.civileg.app.domain.calculations.base.TankDesign
 import com.civileg.app.domain.calculations.base.TankSteelBasis
 import com.civileg.app.domain.calculations.base.TankResult
 import com.civileg.app.domain.calculations.base.TankSafetyCheck
 import com.civileg.app.domain.calculations.base.TankSiteInputs
 import com.civileg.app.domain.calculations.base.TankType
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.ReinforcementResult
 import kotlin.math.*
 import kotlin.collections.mutableListOf
@@ -37,7 +39,6 @@ class ECPTank : TankDesign {
          */
         internal const val BASE_BOTTOM_RHO_MIN = 0.0015
         private const val MIN_WALL_THICKNESS = 250.0 // the tank design notes: tw not less than 250 mm (rectangular)
-        private const val MIN_BASE_THICKNESS = 250.0 // سمك أدنى للقاعدة mm
         // Rectangular tanks: ECP 203 Eq 3-3: lateral liquid pressure in tanks, 1.60E is replaced by 1.40E.
         // (the tank design notes use 1.5; the 2025 code governs.)
         private const val LOAD_FACTOR_RECT = 1.4
@@ -141,17 +142,31 @@ class ECPTank : TankDesign {
         val isCircular = type == TankType.CIRCULAR || type == TankType.CIRCULAR_GROUND ||
                 type == TankType.CIRCULAR_ELEVATED || type == TankType.CIRCULAR_UNDERGROUND
         val wallThickness: Double
-        val baseThickness: Double
+        var baseThickness: Double
+        // The proportion the base thickness is taken of: B/10 on the circular page, the design notes' floor-slab Ls/16
+        // on the rectangular one. Neither is an ECP rule - the print has no tank chapter - so TankBaseThickness holds
+        // both proportions and the one sentence that says who chose the number that reached the checks.
+        val baseProportion = TankBaseThickness.proportionFor(DesignCode.ECP, isCircular)
+        val baseThicknessApp = TankBaseThickness.appProportionMm(
+            baseProportion,
+            if (isCircular) B * 1000.0 else min(L, B) * 1000.0
+        )
         if (isCircular) {
             // circular: unchanged app rule (the design reference cover rectangular tanks only)
             wallThickness = max(H / 12.0 * 1000, 200.0).let { ceil(it / 25.0) * 25.0 }
-            baseThickness = max(B / 10.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+            baseThickness = baseThicknessApp
         } else {
             // the tank design notes, printed: cantilever wall tw = H/10, not less than 250 mm (h <= 3.0 m);
             // printed: floor slab tf = Ls/16, not less than 250 mm (Ls = shorter span).
             wallThickness = max(H / 10.0 * 1000, MIN_WALL_THICKNESS).let { ceil(it / 25.0) * 25.0 }
-            baseThickness = max(min(L, B) / 16.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+            baseThickness = baseThicknessApp
         }
+
+        // An entered base thickness wins over the app's proportion. codeRefs carries which of the two reached the checks
+        // on both shapes, so no sheet can show a base thickness without saying who chose it - the rectangle included,
+        // which is the shape whose app proportion is the smaller of the two and therefore the one that most needs it.
+        val baseThicknessEntered = site?.baseThicknessMm?.takeIf { it > 0.0 }
+        if (baseThicknessEntered != null) baseThickness = baseThicknessEntered
 
         // Neither thickness is an ECP requirement: the print has no tank chapter and no wall-thickness rule for a tank,
         // which is why the sheet states the rule with the model it belongs to rather than as a clause.
@@ -308,6 +323,14 @@ class ECPTank : TankDesign {
             "CRACK CONTROL: ECP 203 TABLES 4-14 / 4-15 (SERVICE STEEL STRESS), NOT A CRACK-WIDTH CALCULATION.",
             "SHEAR: ECP 203 EQ 4-29.",
             "BASE MINIMUM STEEL: ECP 203 CLAUSE 4-3-2-7 ITEM 1 (TOP FACE) AND ITEM 2 (BOTTOM FACE, 0.15%), WITH THE TANK DESIGN NOTES' 5 BARS OF 12 mm PER METRE AS A FLOOR ON TOP OF IT."
+        )
+        // Written once, outside the shape branches: who chose the base thickness is part of the result on every shape,
+        // and the sentence has one home so the three codes cannot word it differently.
+        codeRefs.add(
+            TankBaseThickness.note(
+                baseThicknessEntered, baseThickness, baseProportion, baseThicknessApp,
+                "ECP 203 PRINTS NO TANK BASE THICKNESS"
+            )
         )
         if (isCircular) {
             codeRefs.add("CIRCULAR WALL AND BASE MODEL (HOOP TENSION, t = H/12, tf = B/10, M = gw h^3/15) IS THE APP'S OWN MODEL, NOT A CODE RULE.")

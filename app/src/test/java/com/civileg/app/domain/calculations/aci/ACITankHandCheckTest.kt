@@ -50,4 +50,14 @@ class ACITankHandCheckTest {
         assertFalse(r.hasFailedCheck)
         assertTrue(r.isSafe)
     }
+
+    @Test fun baseThicknessLineIsPrintedFromTheOneHome() {
+        // The 5 x 5 m page takes B/10 = 500 mm, and the sheet says the app chose it. Same sentence as the ECP page,
+        // from TankBaseThickness, so the three codes cannot state a base thickness differently.
+        assertTrue(
+            "the base thickness line must name the app and the proportion: ${r.codeRefs}",
+            r.codeRefs.any { it.startsWith("BASE THICKNESS: 500 mm, CHOSEN BY THE APP (B/10, THE APP'S PROPORTION;") }
+        )
+        assertEquals(500.0, r.baseThickness, 1e-9)
+    }
 }
