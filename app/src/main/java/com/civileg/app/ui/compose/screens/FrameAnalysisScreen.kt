@@ -1608,18 +1608,11 @@ private fun ResultsTab(
     val nodes by viewModel.nodes.observeAsState(emptyList())
     val members by viewModel.members.observeAsState(emptyList())
     val settings by viewModel.settings.observeAsState(FrameAnalysisSettings())
-    val selectedCombination by viewModel.selectedCombination.observeAsState()
     Column(modifier = Modifier.fillMaxSize()) {
-        // One chip per solved combination, plus the base solve. Nothing here is offered that the solver did not solve.
-        val solved = result?.combinationSolves?.map { it.combination }.orEmpty()
-        if (solved.isNotEmpty()) {
-            CombinationSelector(
-                combinations = solved,
-                settings = settings.loadCombinations,
-                selected = selectedCombination,
-                onSelect = { viewModel.selectCombination(it) }
-            )
-        }
+        // The combination chip row stood here: one chip per solved combination plus the base solve. It is withdrawn -
+        // the page shows the base solve, as it did before the chips. What it showed is untouched: the engine still
+        // solves every combination and the design still takes the envelope of all of them, so the utilisations below
+        // are the envelope's and not any single combination's.
         Box(modifier = Modifier.weight(1f)) {
             ResultsTab(
                 result = result,
@@ -1634,43 +1627,6 @@ private fun ResultsTab(
                 onBracingChange = { viewModel.setColumnBracing(it) },
                 onBracingChangeMinor = { viewModel.setColumnBracingMinor(it) },
                 onOutOfPlaneHeChange = { id, he -> viewModel.setMemberOutOfPlaneHe(id, he) }
-            )
-        }
-    }
-}
-
-/**
- * The combinations the analysis solved, with the base solve first. Selecting one shows that combination's own results;
- * the base solve is the unfactored model solve that the page has always shown.
- */
-@Composable
-private fun CombinationSelector(
-    combinations: List<String>,
-    settings: List<LoadCombinationFrame>,
-    selected: String?,
-    onSelect: (String?) -> Unit
-) {
-    // The chip prints the name in the page's language; the stored name stays the identity, so selection and the
-    // per-combination results still match on the value the engine recorded.
-    val arabic = com.civileg.app.utils.LocaleHelper.isArabic()
-    fun label(name: String): String = settings.firstOrNull { it.name == name }?.displayName(arabic) ?: name
-    WrappingChipRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp)
-    ) {
-        FilterChip(
-            selected = selected == null,
-            onClick = { onSelect(null) },
-            label = { AppText(stringResource(R.string.frame_combination_base), fontSize = 11.sp) },
-            modifier = Modifier.padding(end = 4.dp)
-        )
-        for (name in combinations) {
-            FilterChip(
-                selected = selected == name,
-                onClick = { onSelect(name) },
-                label = { AppText(label(name), fontSize = 11.sp) },
-                modifier = Modifier.padding(end = 4.dp)
             )
         }
     }
@@ -1724,6 +1680,16 @@ private fun ResultsTab(
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
+        // The two halves of this page read two different sets of forces, and until now nothing on the page said so: the
+        // displacement and reaction views are the unfactored base solve, while the design tabs read the factored
+        // envelope of the load combinations. A reader who takes one for the other is reading a factored card beside an
+        // unfactored diagram with no line between them.
+        AppText(
+            stringResource(R.string.frame_result_forces_basis),
+            fontSize = 10.sp,
+            color = Color.Gray,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+        )
         LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 8.dp)) {
         // Chapter 18 hangs off the solve, not off the concrete design subtab: a solved frame with no concrete member
         // still gets the block, and the block says why it checked nothing.
@@ -1796,6 +1762,17 @@ private fun ResultsTab(
                 MemberTypeCard(result, nodes, members, settings)
                 SlendernessCard(result, nodes, members, settings, onBracingChange, onBracingChangeMinor, onOutOfPlaneHeChange)
                 JointsCard(result, concreteResults, nodes, members, settings, onJointTypeChange)
+            }
+            // He asked whether the bottom of the page holds all the frame results: it does, one card per member, and
+            // the page never said so. The diagram and reaction tabs follow the member selected in the model, so the
+            // two halves of the page answer different questions and the line above the cards is what joins them.
+            item {
+                AppText(
+                    stringResource(R.string.frame_result_design_covers_all),
+                    fontSize = 10.sp,
+                    color = Color.Gray,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                )
             }
             items(concreteResults) { cr ->
                 val column = cr.column

@@ -1183,6 +1183,8 @@
     <string name="frame_result_not_drawn">Not drawn: members %1$s have no %2$s points in this solve.</string>
     <string name="frame_result_span_format">%1$s x %2$s m</string>
     <string name="frame_result_check_title">CHECK — engine verdict per member</string>
+    <string name="frame_result_forces_basis">Displacements and reactions are the unfactored base solve; the design tabs read the factored load envelope.</string>
+    <string name="frame_result_design_covers_all">This tab lists every member of the frame, one card each. The diagrams and reactions follow the member selected in the model.</string>
     <string name="frame_result_check_source_envelope">Read from the load envelope. Each row names the combination that governed it.</string>
     <string name="frame_result_check_source_base">Read from the base solve: no load combination was applied to these forces.</string>
     <string name="frame_result_check_source_mixed">Mixed: some rows read the load envelope, some the base solve. Each row says which.</string>
@@ -2758,6 +2760,7 @@
     <string name="check_one_way_shear">One-Way Shear</string>
     <string name="check_punching_shear">Punching Shear</string>
     <string name="check_flexure_steel">Flexure Steel</string>
+    <string name="check_max_bar_spacing">Max Bar Spacing</string>
     <string name="check_strap_beam_shear">Strap Beam Shear</string>
     <string name="check_hoop_tension">Hoop Tension Stress</string>
     <string name="check_uplift">Uplift Safety Factor</string>

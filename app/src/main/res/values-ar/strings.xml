@@ -1173,6 +1173,8 @@
     <string name="frame_result_not_drawn">غير مرسومة: الأعضاء %1$s ليس لها نقاط %2$s في هذا الحل.</string>
     <string name="frame_result_span_format">%1$s × %2$s م</string>
     <string name="frame_result_check_title">التحقق — حكم المحرك لكل عضو</string>
+    <string name="frame_result_forces_basis">الإزاحات وردود الأفعال من الحل الأساسي غير المُعامَل؛ وصفحات التصميم من مغلف توافيق الأحمال المُعامَلة.</string>
+    <string name="frame_result_design_covers_all">هذه الصفحة تعرض كل أعضاء الفريم، كارت لكل عضو. أما الرسومات وردود الأفعال فتابعة للعضو المحدد في الموديل.</string>
     <string name="frame_result_check_source_envelope">مقروءة من مغلف الأحمال. كل سطر يذكر التوفيق الحاكم له.</string>
     <string name="frame_result_check_source_base">مقروءة من الحل الأساسي: لم يُطبَّق توفيق أحمال على هذه القوى.</string>
     <string name="frame_result_check_source_mixed">مختلطة: بعض السطور من مغلف الأحمال وبعضها من الحل الأساسي، وكل سطر يوضح ذلك.</string>
@@ -2759,6 +2761,7 @@
     <string name="check_one_way_shear">القص باتجاه واحد</string>
     <string name="check_punching_shear">القص الثاقب</string>
     <string name="check_flexure_steel">حديد الانحناء</string>
+    <string name="check_max_bar_spacing">أقصى مسافة بين الأسياخ</string>
     <string name="check_strap_beam_shear">قص كمرة الشد</string>
     <string name="check_hoop_tension">إجهاد الشد الحلقي</string>
     <string name="check_uplift">عامل أمان الطفو</string>
