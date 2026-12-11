@@ -20,19 +20,21 @@ object SeismicSheetFixtures {
         ecp(storeys = 5, storeyHeightM = 3.0, weightKn = 5000.0, spectrumType = spectrumType)
 
     fun ecp(storeys: Int, storeyHeightM: Double, weightKn: Double,
-            spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1): SeismicSheetData =
-        ecpVariedHeights(List(storeys) { storeyHeightM }, weightKn, spectrumType)
+            spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1,
+            nonStructural: com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.NonStructuralElements? = null): SeismicSheetData =
+        ecpVariedHeights(List(storeys) { storeyHeightM }, weightKn, spectrumType, nonStructural)
 
     /** A building whose storeys are not all the same height, for the case where the sheet must say they vary. */
     fun ecpVariedHeights(storeyHeightsM: List<Double>, weightKn: Double,
-                         spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1): SeismicSheetData {
+                         spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1,
+                         nonStructural: com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.NonStructuralElements? = null): SeismicSheetData {
         val storeys = storeyHeightsM.size
         val engine = ECPSeismic(ct = 0.075, storeys = storeys, meetsLimitedDuctilityDetailing = false,
             spectrumType = spectrumType)
         // The engine takes each level's height above the base, so the heights accumulate.
         val levelHeights = storeyHeightsM.runningReduce { acc, h -> acc + h }
         val height = levelHeights.last()
-        val result = engine.calculateBaseShear(
+        val raw = engine.calculateBaseShear(
             totalWeight = weightKn,
             seismicZone = SeismicZone.ZONE_3,
             soilType = SoilType.C,
@@ -40,6 +42,9 @@ object SeismicSheetFixtures {
             responseModificationFactor = 5.0,
             buildingHeight = height
         )
+        // سلسلة الإزاحات في البند 8-7-4 على الشكل الخطي الذي يسمح به البند 8-7-2-3-3: الإزاحة النسبية تحتاج
+        // مناسيب الأدوار، فتُطلب من المحرك هنا كما تطلبها الشاشة، لا أن تُخترع من ارتفاع المبنى.
+        val result = engine.assessStoreyDrift(raw, List(storeys) { weightKn / storeys }, levelHeights, nonStructural)
         // The R the base shear was computed with (0.85 of the typed 5.00 while 6-8-2-2 is unconfirmed), which is
         // also the R the plotted spectrum is drawn with: the page plots the curve the base shear came from.
         val r = result.responseModification
@@ -60,7 +65,7 @@ object SeismicSheetFixtures {
         )
         return SeismicSheetData(
             code = DesignCode.ECP,
-            codeLabel = "ECP 201-2012",
+            codeLabel = "ECP 201",
             // Taken from the result the engine returned, not from the argument: the sheet cannot name a spectrum
             // type the numbers were not computed on.
             spectrumLabel = result.spectrumType?.let { "SPECTRUM ${it.displayName.uppercase(Locale.US)}" } ?: "",

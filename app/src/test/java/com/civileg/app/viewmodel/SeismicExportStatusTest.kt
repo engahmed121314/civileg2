@@ -69,6 +69,34 @@ class SeismicExportStatusTest {
         assertFalse(SeismicExportStatus.archivedIsSafe(x))
     }
 
+    @Test fun savedStoryDrift_ecpKeepsItsLegacyZero_everyOtherCodeKeepsTheResultsOwnValue() {
+        val withDrift = r(12.5, 20.0, true)
+        assertEquals("ECP lane stored 0.0 before the comparison existed", 0.0, SeismicExportStatus.archivedStoryDrift(withDrift, DesignCode.ECP), 0.0)
+        assertEquals(12.5, SeismicExportStatus.archivedStoryDrift(withDrift, DesignCode.ACI), 0.0)
+        assertEquals(12.5, SeismicExportStatus.archivedStoryDrift(withDrift, DesignCode.SBC), 0.0)
+        val none = r(0.0, 0.0, false)
+        for (code in DesignCode.values()) {
+            assertEquals("a result with no drift stores 0.0 under $code, as before", 0.0, SeismicExportStatus.archivedStoryDrift(none, code), 0.0)
+        }
+    }
+
+    @Test fun savedStoryDrift_realEcpAssessmentDoesNotLeakIntoTheColumn() {
+        val engine = ECPSeismic(ct = 0.075, storeys = 5)
+        val raw = engine.calculateBaseShear(5000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 15.0)
+        val res = engine.assessStoreyDrift(raw, List(5) { 1000.0 }, List(5) { (it + 1) * 3.0 },
+            com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY)
+        assertTrue("the engine now reports a drift", res.maxStoryDrift > 0.0)
+        assertEquals(0.0, SeismicExportStatus.archivedStoryDrift(res, DesignCode.ECP), 0.0)
+    }
+
+    @Test fun printedCodeNameCarriesNoEditionYear() {
+        for (code in DesignCode.values()) {
+            val name = SeismicExportStatus.codeName(code)
+            assertFalse("$code: $name", Regex("(19|20)\\d\\d").containsMatchIn(name))
+        }
+        assertEquals("ECP 201", SeismicExportStatus.codeName(DesignCode.ECP))
+    }
+
     @Test fun estimatedDriftIsNeverAPassOrAFailure() {
         for (x in listOf(r(12.0, 20.0, true), r(30.0, 20.0, false))) {
             assertTrue(x.driftAssessed)

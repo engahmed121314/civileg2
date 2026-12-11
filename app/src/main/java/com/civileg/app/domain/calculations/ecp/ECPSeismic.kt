@@ -20,7 +20,9 @@ import kotlin.math.*
  *    2026-12-10): الكود نفسه
  *  - معامل التصحيح λ = 0.85 عند T1 ≤ 2TC وعدد الأدوار > 2 وإلا 1.00 (ECP 201 Eq. 8-16 وشرط λ)
  *  - توزيع القوى Fi = Fb × wiHi / ΣwiHi: المذكرة
- *  - حد الإزاحة الكلية المسموح H/500 إلى H/600 (اشتراطات الاستعمالية): المذكرة
+ *  - الإزاحة النسبية بين الأدوار وحدودها: drv = dr·ν ≤ 0.0050h / 0.0075h / 0.01h حسب فئة العناصر غير
+ *    الإنشائية (بند 8-8-3-2، المعادلات 8-30 و8-31 و8-32، وν من الجدول 8-10، قُرئت 2026-12-10): الكود
+ *    نفسه. ولا يوجد في الكود حد كلي H/500؛ كان ذلك من المذكرة ولا تطبقه هذه الصفحة
  *  - المثال المحلول (أسوان، 8 أدوار، Fb = 960.85 kN): المذكرة — متجه اختبار ذهبي
  *
  * ملاحظات النطاق:
@@ -31,12 +33,14 @@ import kotlin.math.*
  *    مقررة للمنشآت حتى ارتفاع 60.0 م، وما فوق ذلك يُذكر في النتيجة ولا تُخترع فترة بديلة.
  *  - الإزاحة المقدرة هي إزاحة القمة من الطيف التصميمي بنموذج المذبذب المكافئ (تقدير إرشادي فقط، وليس تحققاً من الانحراف الطابقي لإطار متعدد الأدوار) (نفس نموذج
  *    الطريقة الاستاتيكية المكافئة): Δ = Sd(T1) × g × (T1/2π)². لا يوجد ضرب إضافي في R لأن
- *    الطيف التصميمي Sd يتضمن الاختزال بـ R أصلاً. الحد هو H/500 (الطرف المحافظ من H/500→H/600).
+ *    الطيف التصميمي Sd يتضمن الاختزال بـ R أصلاً. ومنها تُشتق الإزاحة التصميمية ds = 0.7 R dc (بند 8-7-4،
+ *    معادلة 8-25) بحد أعلى هو الإزاحة من الطيف المرن (بند 8-4-2-2).
  */
 class ECPSeismic(
     /**
      * Ct of T1 = Ct H^0.75 by structural system (ECP 201 Annex 8-B, Eq. B-1): 0.085 steel moment-resisting
-     * frames, 0.075 reinforced concrete moment-resisting frames, 0.050 all other structures. Default: RC frames.
+     * frames, 0.075 reinforced concrete frames and braced steel frames, 0.050 all other structures.
+     * Default: RC frames.
      * Method B-1 is stated for structures up to 60.0 m in height; above that the result carries a note.
      */
     private val ct: Double = 0.075,
@@ -106,7 +110,6 @@ class ECPSeismic(
             SoilType.E to SoilParameters(1.4, 0.15, 0.50, 2.0)
         )
 
-        /** حد الإزاحة الكلية المسموح = H/500 (الطرف المحافظ من H/500→H/600) — المذكرة */
     }
 
     /**
@@ -152,7 +155,7 @@ class ECPSeismic(
         val ag = ZONE_FACTORS[seismicZone] ?: 0.15
         val params = soilParams(soilType)
 
-        // T1 = Ct × H^0.75 — المذكرة (Ct حسب النظام الإنشائي الممرر من الشاشة)
+        // T1 = Ct × H^0.75 (ECP 201 Annex 8-B, Eq. B-1); Ct is the structural system chosen on the screen.
         val period = ct * h.pow(0.75)
 
         // ECP 203-2025 clause 6-8-2-1: where the limited-ductility detailing of 6-8-2-2 is not met, the
@@ -189,18 +192,24 @@ class ECPSeismic(
         val g = 9.81
         val omega = 2.0 * PI / period
         val deltaRoof = sdValue * g / (omega * omega)                                  // m
-        // No drift limit is stated here. No held clause gives a total roof displacement limit (H/500 was never in
-        // the ECP 201 text this app has), and Eqs 8-30/8-31 limit the DESIGN RELATIVE STOREY DRIFT d = delta x nu against
-        // 0.0050h / 0.0075h / 0.01h, which is a different quantity and needs storey-top and storey-bottom
-        // displacements from an analysis this page does not run. So the estimate is reported as an estimate, with no
-        // limit, no ratio and no verdict.
+        // الإزاحة من الطيف المرن (بند 8-4-2-2): الحد الأعلى الذي لا يجوز أن تتجاوزه ds في البند 8-7-4
+        val selAtT1 = getResponseSpectrum(period, 0.05, soilType, ag, importanceFactor).spectralAcceleration
+        val deltaElasticRoof = if (sdValue > 0.0) deltaRoof * (selAtT1 / sdValue) else 0.0             // m
+        // ds = 0.7 R dc (معادلة 8-25): R من الجدول 8-1 وهو القيمة المُدخلة نفسها، لا 85% التي حُسب بها القص
+        val dsRoofUncapped = 0.7 * responseModificationFactor * deltaRoof                              // m
+        val dsRoof = minOf(dsRoofUncapped, deltaElasticRoof)                                          // m
         notes += Warn(
-            "الإزاحة المقدرة للقمة Δ = ${"%.1f".format(deltaRoof * 1000.0)} مم تقدير بنموذج المذبذب المكافئ. وفحص " +
-                "الإزاحة النسبية بين الأدوار (ECP 201 معادلتا 8-30 و8-31) يحتاج إزاحات قمة الدور وقاعه من تحليل إنشائي؛ وهو غير " +
-                "مُقيَّم هنا ولا يُطبَّق أي حد للإزاحة.",
-            "Roof displacement Δ = ${"%.1f".format(deltaRoof * 1000.0)} mm is an equivalent-SDOF estimate. An interstorey " +
-                "drift check (ECP 201 Eqs. 8-30 and 8-31) needs storey-top and storey-bottom displacements from a structural " +
-                "analysis; it is not assessed here and no drift limit is applied."
+            "الإزاحة المقدرة للقمة من الطيف التصميمي dc = ${"%.1f".format(deltaRoof * 1000.0)} مم، تقدير بنموذج " +
+                "المذبذب المكافئ وليس تحليلاً إنشائياً. والإزاحة التصميمية ds = 0.7 R dc (بند 8-7-4، معادلة 8-25) " +
+                "بـ R = ${"%.2f".format(responseModificationFactor)} من الجدول 8-1 (القيمة المُدخلة، لا الـ 85% التي " +
+                "حُسب بها القص) = ${"%.1f".format(dsRoofUncapped * 1000.0)} مم، وحدُّها الأعلى الإزاحة من الطيف المرن " +
+                "${"%.1f".format(deltaElasticRoof * 1000.0)} مم (بند 8-4-2-2)، فـ ds = ${"%.1f".format(dsRoof * 1000.0)} مم",
+            "Roof displacement dc = ${"%.1f".format(deltaRoof * 1000.0)} mm from the design spectrum, an " +
+                "equivalent-SDOF estimate and not a structural analysis. The design displacement ds = 0.7 R dc " +
+                "(8-7-4, Eq. 8-25) with R = ${"%.2f".format(responseModificationFactor)} from Table 8-1 (the typed " +
+                "value, not the 85% the base shear was computed with) = ${"%.1f".format(dsRoofUncapped * 1000.0)} mm, " +
+                "and its upper bound is the elastic-spectrum displacement ${"%.1f".format(deltaElasticRoof * 1000.0)} mm " +
+                "(8-4-2-2), so ds = ${"%.1f".format(dsRoof * 1000.0)} mm"
         )
 
         // Annex (8-B) method B-1, T1 = Ct H^0.75, is stated for structures up to 60.0 m. Above that height the code
@@ -247,13 +256,188 @@ class ECPSeismic(
             governingWarnings = governing.map { it.display }, governingWarningsEn = governing.map { it.en },
             fundamentalPeriod = period,
             roofDisplacement = deltaRoof * 1000.0,
-            // No storey drift is computed on this page, so none is reported and no pass flag is set from the roof
-            // estimate. [driftIsSafe] keeps its "no verdict" default.
+            roofElasticDisplacementMm = deltaElasticRoof * 1000.0,
+            designRoofDisplacementMm = dsRoofUncapped * 1000.0,
+            // The base shear itself computes no storey drift: the drifts need the storey levels, so they come from
+            // assessStoreyDrift. [driftIsSafe] keeps its "no verdict" value (false), never a pass nothing earned.
             maxStoryDrift = 0.0,
             allowableDrift = 0.0,
             driftRatio = 0.0,
-            driftIsSafe = true,
-            spectrumType = spectrumType
+            driftIsSafe = false,
+            spectrumType = spectrumType,
+            controlPeriodTcS = params.tc
+        )
+    }
+
+    /**
+     * سلسلة الإزاحات في البند 8-7-4 والإزاحة النسبية بين الأدوار، على الشكل الخطي الذي يسمح به البند 8-7-2-3-3.
+     *
+     * يفصلها عن [calculateBaseShear] أن الإزاحة النسبية تحتاج مناسيب الأدوار، والقص القاعدي لا يحتاجها. ولذلك
+     * تُعاد النتيجة منسوخةً مع الإزاحات مملوءة، بدل أن تُخترع مناسيب من ارتفاع المبنى.
+     *
+     * وتُطبَّق على النتيجة حدود البند 8-8-3-2 (المعادلات 8-30 و8-31 و8-32) على drv = dr·ν، ومعامل حساسية
+     * الإزاحة النسبية θ من البند 8-8-2-2 (معادلة 8-29). وفئة العناصر غير الإنشائية تُمرَّر من الشاشة؛ وإن لم
+     * تُمرَّر فالإزاحة النسبية تُعرض بلا حد وبلا حكم، مع الحدود الثلاثة كأرقام، لأن الحكم على فئة لم يخترها
+     * المهندس حكم على شيء لم يقله.
+     */
+    fun assessStoreyDrift(
+        base: SeismicBaseShearResult,
+        floorWeightsKn: List<Double>,
+        levelHeightsM: List<Double>,
+        nonStructural: ECPStoreyDrift.NonStructuralElements? = null
+    ): SeismicBaseShearResult {
+        // R في معادلة 8-25 هو قيمة الجدول 8-1 المُدخلة، والنتيجة تحمل R بعد تخفيض 85% عند عدم إثبات المطاوعة
+        val tableR = if (meetsLimitedDuctilityDetailing) base.responseModification else base.responseModification / 0.85
+        val chain = ECPStoreyDrift.chain(
+            roofDcMm = base.roofDisplacement,
+            roofDsUncappedMm = base.designRoofDisplacementMm,
+            roofElasticMm = base.roofElasticDisplacementMm,
+            levelHeightsM = levelHeightsM
+        )
+        if (chain == null) {
+            val ar = "لم تُحسب الإزاحة النسبية بين الأدوار: مناسيب الأدوار الممررة لا تصلح لهذه السلسلة " +
+                "(لازم مناسيب موجبة متزايدة عددها عدد الأدوار، وإزاحة قمة موجبة). فلا إزاحة نسبية ولا حكم عليها هنا."
+            val en = "The storey drifts were not computed: the storey levels passed in cannot carry the chain " +
+                "(positive ascending levels, one per storey, and a positive roof displacement are required). " +
+                "No drift and no drift verdict is reported here."
+            return base.copy(
+                driftIsSafe = false,
+                driftWarnings = base.driftWarnings + ar,
+                driftWarningsEn = (base.driftWarningsEn ?: emptyList()) + en,
+                warnings = base.warnings + ar,
+                warningsEn = (base.warningsEn ?: emptyList()) + en
+            )
+        }
+
+        val notesAr = mutableListOf<String>()
+        val notesEn = mutableListOf<String>()
+        val driftAr = mutableListOf<String>()
+        val driftEn = mutableListOf<String>()
+        val governingAr = mutableListOf<String>()
+        val governingEn = mutableListOf<String>()
+
+        val (basisAr, basisEn) = ECPStoreyDrift.basis(chain, tableR)
+        notesAr += basisAr
+        notesEn += basisEn
+
+        // Vtot من نفس التوزيع الذي تعرضه الصفحة، ثم معامل θ من معادلة 8-29 (بند 8-8-2-2)
+        val shears = distributeSeismicForces(
+            baseShear = base.baseShear,
+            floorWeights = floorWeightsKn,
+            floorHeights = levelHeightsM,
+            fundamentalPeriod = base.fundamentalPeriod.takeIf { it > 0.0 }
+        ).map { it.storyShear }
+        val scopeReasons = ECPStoreyDrift.scopeReasons(levelHeightsM.last(), base.fundamentalPeriod, base.controlPeriodTcS)
+        val withTheta = ECPStoreyDrift.stability(chain, floorWeightsKn, shears)
+        if (withTheta == null) {
+            notesAr += "لم يُحسب معامل حساسية الإزاحة النسبية θ (بند 8-8-2-2): أوزان الأدوار أو قصها الممررة لا تصلح " +
+                "لتكوين Ptot وVtot، فلا θ ولا حكم على التأثيرات الثانوية هنا."
+            notesEn += "The P-Delta sensitivity coefficient theta (8-8-2-2) was not computed: the storey weights or " +
+                "shears passed in cannot form Ptot and Vtot, so there is no theta and no second-order verdict here."
+        } else {
+            val (thetaAr, thetaEn) = ECPStoreyDrift.thetaNote(withTheta, inScope = scopeReasons.isEmpty())
+            notesAr += thetaAr
+            notesEn += thetaEn
+            val thetaRow = ECPStoreyDrift.governingTheta(withTheta)
+            val thetaValue = thetaRow?.theta
+            if (thetaRow != null && thetaValue != null) {
+                when (ECPStoreyDrift.band(thetaValue)) {
+                    ECPStoreyDrift.ThetaBand.PDELTA_ANALYSIS, ECPStoreyDrift.ThetaBand.NOT_PERMITTED -> {
+                        driftAr += thetaAr
+                        driftEn += thetaEn
+                    }
+                    else -> Unit
+                }
+                if (ECPStoreyDrift.band(thetaValue) == ECPStoreyDrift.ThetaBand.NOT_PERMITTED) {
+                    governingAr += String.format(
+                        java.util.Locale.US,
+                        "معامل حساسية الإزاحة النسبية θ = %.3f في الدور %d يزيد على 0.30، وهو غير مسموح بالبند " +
+                            "8-8-2-2 فقرة 5، فالنظام لا يجتاز شرط الاستقرار الجانبي بهذا الحساب",
+                        thetaValue, thetaRow.storey
+                    )
+                    governingEn += String.format(
+                        java.util.Locale.US,
+                        "The P-Delta sensitivity coefficient theta = %.3f at storey %d is above the 0.30 that " +
+                            "8-8-2-2 item 5 does not permit, so the system does not pass the lateral-stability " +
+                            "condition on this calculation",
+                        thetaValue, thetaRow.storey
+                    )
+                }
+            }
+        }
+
+        // حد البند 8-8-3-2 على drv = dr·ν. ولا حد ولا حكم إن لم تُذكر الفئة أو تعذّر قراءة ν: الحكم على فئة لم
+        // يخترها المهندس حكم على شيء لم يقله، حتى لو كانت أشد الفئات.
+        val nuValue = ECPStoreyDrift.nu(base.importanceFactor)
+        val limited = if (nonStructural != null && nuValue != null && scopeReasons.isEmpty())
+            ECPStoreyDrift.applyLimit(withTheta ?: chain, nonStructural, nuValue) else null
+        var driftIsSafe = false
+        var maxDriftMm = 0.0
+        var allowableMm = 0.0
+        var driftRatioValue = 0.0
+        if (nuValue == null) {
+            val ar = String.format(
+                java.util.Locale.US,
+                "لم يُطبَّق حد الإزاحة النسبية (بند 8-8-3-2): معامل الأهمية γI = %.2f ليس أحد قيم الجدول 8-9 " +
+                    "الأربع (1.40 و1.20 و1.00 و0.80)، فلا تُقرأ مجموعة الأهمية ولا معامل التخفيض ν من الجدول 8-10، " +
+                    "ولا يُخترع ν من خارج الجدول. فالإزاحة النسبية معروضة بلا حد وبلا حكم.",
+                base.importanceFactor
+            )
+            val en = String.format(
+                java.util.Locale.US,
+                "No interstorey drift limit is applied (8-8-3-2): the importance factor gamma_I = %.2f is not one of " +
+                    "Table 8-9's four values (1.40, 1.20, 1.00, 0.80), so the importance group and the displacement " +
+                    "reduction factor nu of Table 8-10 cannot be read, and no nu is invented from outside the table. " +
+                    "The drift is reported with no limit and no verdict.",
+                base.importanceFactor
+            )
+            notesAr += ar
+            notesEn += en
+            driftAr += ar
+            driftEn += en
+        } else if (scopeReasons.isNotEmpty()) {
+            val (scopeAr, scopeEn) = ECPStoreyDrift.scopeNote(scopeReasons)
+            notesAr += scopeAr
+            notesEn += scopeEn
+            driftAr += scopeAr
+            driftEn += scopeEn
+        } else if (nonStructural == null) {
+            val (unstatedAr, unstatedEn) = ECPStoreyDrift.categoryUnstatedNote(withTheta ?: chain)
+            notesAr += unstatedAr
+            notesEn += unstatedEn
+            driftAr += unstatedAr
+            driftEn += unstatedEn
+        } else if (limited != null) {
+            val (limitAr, limitEn) = ECPStoreyDrift.limitNote(
+                limited, nonStructural, nuValue, base.importanceFactor
+            )
+            notesAr += limitAr
+            notesEn += limitEn
+            val governing = ECPStoreyDrift.governingRatio(limited)
+            if (governing != null) {
+                val drv = governing.drvMm ?: 0.0
+                val limit = governing.limitMm ?: 0.0
+                maxDriftMm = drv
+                allowableMm = limit
+                driftRatioValue = if (governing.storeyHeightM > 0.0) drv / (governing.storeyHeightM * 1000.0) else 0.0
+                // An empty list would make all{} true: a pass over nothing is not a pass.
+                driftIsSafe = limited.rows.isNotEmpty() &&
+                    limited.rows.all { (it.ratio ?: Double.POSITIVE_INFINITY) <= 1.0 }
+            }
+        }
+
+        return base.copy(
+            storeyDrifts = limited?.rows ?: withTheta?.rows ?: chain.rows,
+            maxStoryDrift = maxDriftMm,
+            allowableDrift = allowableMm,
+            driftRatio = driftRatioValue,
+            driftIsSafe = driftIsSafe,
+            warnings = base.warnings + notesAr,
+            warningsEn = (base.warningsEn ?: emptyList()) + notesEn,
+            driftWarnings = base.driftWarnings + driftAr,
+            driftWarningsEn = (base.driftWarningsEn ?: emptyList()) + driftEn,
+            governingWarnings = base.governingWarnings + governingAr,
+            governingWarningsEn = (base.governingWarningsEn ?: emptyList()) + governingEn
         )
     }
 
@@ -312,12 +496,12 @@ class ECPSeismic(
         val usingDefaults = peakGroundAcceleration <= 0
         val desc = if (usingDefaults) {
             String.format(
-                "ECP 201-2012 elastic spectrum Se, Table 8-4 eta=%.2f (%s) [default ag=0.15, I=%.1f, %s]",
+                "ECP 201 elastic spectrum Se, Table 8-4 eta=%.2f (%s) [default ag=0.15, I=%.1f, %s]",
                 eta, structuralSystem.displayName, i, soilType.displayName
             )
         } else {
             String.format(
-                "ECP 201-2012 elastic spectrum Se, Table 8-4 eta=%.2f (%s) [ag=%.3f, I=%.1f, %s]",
+                "ECP 201 elastic spectrum Se, Table 8-4 eta=%.2f (%s) [ag=%.3f, I=%.1f, %s]",
                 eta, structuralSystem.displayName, ag, i, soilType.displayName
             )
         }
