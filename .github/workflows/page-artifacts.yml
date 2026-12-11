@@ -308,9 +308,21 @@ jobs:
         run: |
           set -uo pipefail
           OUT="app/build/page-artifacts/${{ matrix.page }}"
+          RESULT="$OUT/result.txt"
+          # Three different situations end up here, and they are not the same defect. Say which one it is
+          # so nobody reads "cannot say what it was built from" as "the page is broken".
+          if [ ! -d "$OUT" ]; then
+            echo "::warning::page ${{ matrix.page }} wrote no artifact directory at all: the page produced nothing in this job, so there is no provenance to judge. The page-completeness step owns that failure."
+            exit 0
+          fi
           mapfile -t HEADERS < <(grep -rh '^# sha=' "$OUT" 2>/dev/null | sort -u)
           if [ "${#HEADERS[@]}" -eq 0 ]; then
-            echo "::error::no '# sha=' header under $OUT: this artifact cannot be tied to the commit that produced it"
+            CODE=$(sed -n 's/^exit=//p' "$RESULT" 2>/dev/null | head -1)
+            if [ -z "$CODE" ] || [ "$CODE" != "0" ]; then
+              echo "::warning::page ${{ matrix.page }} wrote no dump header and did not complete (result exit=${CODE:-no result.txt}). That is a page-completeness failure, not a provenance one; the page-completeness step reports it."
+              exit 0
+            fi
+            echo "::error::page ${{ matrix.page }} completed but wrote no dump carrying '# sha=': the artifact cannot be tied to the commit that produced it"
             exit 1
           fi
           rc=0
