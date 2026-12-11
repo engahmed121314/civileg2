@@ -109,8 +109,9 @@ class ACIAdvancedSlabTest {
      * the moment and hand it to the base engine as millimetres, which designed a 6 mm slab: As = 328.9 mm2/m,
      * minimum thickness 0.30 mm, utilization 2.75e-06, and a green result on every row.
      *
-     * Executed against the engine, 6.0 now gives As = 956.7 mm2/m and a 300 mm minimum thickness (8.3.1.1 for a
-     * one-way slab), so a 200 mm section is below the minimum and the utilization is 2.909 - the honest answer
+     * Executed against the engine, 6.0 now gives As = 956.7 mm2/m and a minimum thickness from ACI 318 Table 7.3.1.1
+     * for a one-way slab: 6000 / 20 = 300 mm, times the printed fy modifier 0.4 + 400/700 = 0.9714285714, which is
+     * 291.43 mm at fy 400. So a 200 mm section is below the minimum and the utilization is 2.909 - the honest answer
      * for this thickness, not a pass.
      */
     @Test
@@ -118,7 +119,8 @@ class ACIAdvancedSlabTest {
         val slab = SlabType.OneWay(thickness = 200.0, span = 6.0, width = 4.0)
         val f = engine.designSlab(slab, 30.0, 400.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE).flexureResult
         assertEquals("steel for a 6 m span on a 200 mm slab", 956.7, f.requiredReinforcement, 1.0)
-        assertEquals("8.3.1.1 minimum thickness for a 6 m one-way span", 300.0, f.minThickness, 0.5)
+        // 6000 / 20 = 300 mm, x (0.4 + 400/700) = 0.9714285714 -> 291.43 mm at fy 400.
+        assertEquals("Table 7.3.1.1 minimum thickness for a 6 m one-way span at fy 400", 291.43, f.minThickness, 0.05)
         assertTrue("a 200 mm slab is below that minimum, so the design does not pass", f.utilizationRatio > 1.0)
     }
 

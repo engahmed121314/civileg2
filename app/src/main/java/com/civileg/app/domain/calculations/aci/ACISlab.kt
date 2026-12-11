@@ -32,6 +32,23 @@ class ACISlab : SlabDesign {
         designMoment: Double,
         designShear: Double,
         loadCombination: LoadCombination
+    ): SlabDesignResult = designSlabStrip(fcu, fy, slabThickness, clearSpan, designMoment, designShear, loadCombination, enforceTableThickness = true)
+
+    /**
+     * The one-way strip design. [enforceTableThickness] separates the two callers: a one-way slab is governed by
+     * Table 7.3.1.1 and must be compared against it, while the two-way path uses this only to design a strip of a panel
+     * whose thickness is not governed by that table - comparing a two-way panel against l/20 would fail panels that are
+     * adequate, which is a different defect from the one being fixed here.
+     */
+    private fun designSlabStrip(
+        fcu: Double,
+        fy: Double,
+        slabThickness: Double,
+        clearSpan: Double,
+        designMoment: Double,
+        designShear: Double,
+        loadCombination: LoadCombination,
+        enforceTableThickness: Boolean
     ): SlabDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -90,7 +107,20 @@ class ACISlab : SlabDesign {
             warnings.add("ACI: Shear exceeds concrete capacity - increase thickness")
         }
 
-        // 4. نسبة الاستغلال
+        // 4. سماكة البلاطة مقابل جدول ACI 318 (7.3.1.1)
+        // The design path compared nothing here: a slab thinner than the table requires returned isSafe = true as long
+        // as flexure and shear passed, and the minThickness row echoed the table value while nothing tested against it.
+        // The condition is the one this method designs for - simply supported, l/20, the strictest row of the table -
+        // because the signature carries no support condition to use instead.
+        val requiredThickness = requiredMinThickness(clearSpan, SupportCondition.SIMPLY_SUPPORTED, fy)
+        val isThicknessSafe = !enforceTableThickness || slabThickness >= requiredThickness - 1e-9
+        if (enforceTableThickness && !isThicknessSafe) {
+            warnings.add(String.format(
+                "ACI 318 Table 7.3.1.1: h=%.0f mm provided against %.0f mm required for a simply supported span of %.0f mm at fy=%.0f. The table minimum is not met: thicken the slab",
+                slabThickness, requiredThickness, clearSpan, fy))
+        }
+
+        // 5. نسبة الاستغلال
         val utilizationRatio = rhoFinal / rhoMin.coerceAtLeast(0.001)
 
         codeNotes.add(CodeReference.ACI.SLAB_ONE_WAY)
@@ -104,9 +134,9 @@ class ACISlab : SlabDesign {
             providedReinforcement = asProvided,
             barDiameter = barDiameter,
             barSpacing = finalSpacing,
-            minThickness = getMinSlabThickness(clearSpan, SupportCondition.SIMPLY_SUPPORTED),
+            minThickness = requiredThickness,
             shearCapacity = Vc,
-            isSafe = discriminant > 0 && isShearSafe,
+            isSafe = discriminant > 0 && isShearSafe && isThicknessSafe,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes
@@ -172,9 +202,9 @@ class ACISlab : SlabDesign {
         val Mu_short = max(Mu_short_pos, Mu_short_neg)
         val Mu_long = max(Mu_long_pos, Mu_long_neg)
 
-        val shortRes = designOneWaySlab(fcu, fy, slabThickness, shortSpan, Mu_short, q * lx / 2.0, loadCombination)
+        val shortRes = designSlabStrip(fcu, fy, slabThickness, shortSpan, Mu_short, q * lx / 2.0, loadCombination, enforceTableThickness = false)
             .let { it.copy(codeNotes = it.codeNotes + CodeReference.ACI.SLAB_TWO_WAY) }
-        val longRes = designOneWaySlab(fcu, fy, slabThickness, longSpan, Mu_long, q * lx / 3.0, loadCombination)
+        val longRes = designSlabStrip(fcu, fy, slabThickness, longSpan, Mu_long, q * lx / 3.0, loadCombination, enforceTableThickness = false)
             .let { it.copy(codeNotes = it.codeNotes + CodeReference.ACI.SLAB_TWO_WAY) }
 
         codeNotes.add("ACI 318: Two-Way Slab (Direct Design Method)")
@@ -204,12 +234,7 @@ class ACISlab : SlabDesign {
     ): ThicknessCheckResult {
         InputGuard.positive("span", span)
         InputGuard.positive("fy", fy)
-        val minT = getMinSlabThickness(span, supportCondition)
-        // SBC 304 §7.3.1.1.1: for fy other than 420 the Table 7.3.1.1 expressions are multiplied by (0.4 + fy/700).
-        // The previous min(1.0, 420/fy) was not the printed modifier and ran the wrong way above 420: at fy 500 on a 4 m
-        // simply supported slab the table gives 200 x 1.1143 = 222.9 mm where that expression gave 200 x 0.84 = 168.0 mm.
-        val fyFactor = 0.4 + fy.coerceAtLeast(200.0) / 700.0
-        val adjustedMin = minT * fyFactor
+        val adjustedMin = requiredMinThickness(span, supportCondition, fy)
 
         InputGuard.positive("providedThickness", providedThickness)
         val met = providedThickness >= adjustedMin - 1e-9
@@ -224,6 +249,20 @@ class ACISlab : SlabDesign {
             else
                 String.format("ACI 318 Table 7.3.1.1 minimum thickness (adjusted for fy=%.0f) is not met: %.0f mm provided against %.0f mm required. Deflection control is not satisfied; compute the deflection or thicken the slab", fy, providedThickness, adjustedMin)
         )
+    }
+
+    /**
+     * The thickness ACI 318 Table 7.3.1.1 requires for this span and support condition, with the modifier the table
+     * prints for fy other than 420: (0.4 + fy/700). One function, so the check path and the design path cannot drift
+     * apart - the design path compared nothing at all until this existed.
+     *
+     * SBC 304 §7.3.1.1.1: for fy other than 420 the Table 7.3.1.1 expressions are multiplied by (0.4 + fy/700). The
+     * previous min(1.0, 420/fy) was not the printed modifier and ran the wrong way above 420: at fy 500 on a 4 m
+     * simply supported slab the table gives 200 x 1.1143 = 222.9 mm where that expression gave 200 x 0.84 = 168.0 mm.
+     */
+    internal fun requiredMinThickness(span: Double, supportCondition: SupportCondition, fy: Double): Double {
+        val fyFactor = 0.4 + fy.coerceAtLeast(200.0) / 700.0
+        return getMinSlabThickness(span, supportCondition) * fyFactor
     }
 
     override fun getMinSlabThickness(span: Double, supportCondition: SupportCondition): Double {
