@@ -29,6 +29,19 @@ class ECPAdvancedBeam {
             "Serviceability: crack width and deflection are checked on the service load (dead + live, unfactored); " +
                 "the design moments and the reinforcement are the factored ones."
 
+        /**
+         * The second sentence the crack-width row carries, because the basis sentence above must not be read as the
+         * clause supplying these two numbers.
+         *
+         * 0.30 mm and acr = 40 + s/2 are constants of this engine. They were never read from the code, and this app
+         * does not hold the clause that would give them, so the row says which numbers came from where instead of
+         * leaving a reader to assume they are provisions.
+         */
+        private const val CRACK_WIDTH_CONSTANTS =
+            "Crack width: the 0.30 mm allowable and the distance acr = 40 + s/2 are constants of this engine, not " +
+                "values read from the code; the width is wk = 3.3 εm acr, with εm = fs/Es on the service moment and " +
+                "fs = M_service / (As × 0.85 × d)."
+
         private const val MIN_SLAB_ON_SHEAR = 80.0  // mm - ECP 203-2025 clause 6-3-1-8
         private const val E_S = 200000.0  // MPa - معامل مرونة الحديد
     }
@@ -172,6 +185,7 @@ class ECPAdvancedBeam {
         codeNotes.add(CodeReference.ECP.BEAM_SHEAR)
         codeNotes.add("Beam Type: ${beamType.displayName}")
         codeNotes.add(SERVICEABILITY_BASIS)
+        codeNotes.add(CRACK_WIDTH_CONSTANTS)
         
         return AdvancedBeamResult(
             beamType = beamType,
@@ -478,6 +492,7 @@ class ECPAdvancedBeam {
         codeNotes.add("As_total = ${"%.0f".format(finalAst)} mm² → ${numBars}Ø${selectedDia.toInt()} (${"%.0f".format(astProvided)} mm²)")
         codeNotes.add("T-Section: b_eff=${beff.toInt()}, bw=${webWidth.toInt()}, hf=${flangeThickness.toInt()}, h=${totalDepth.toInt()} mm")
         codeNotes.add(SERVICEABILITY_BASIS)
+        codeNotes.add(CRACK_WIDTH_CONSTANTS)
 
         return AdvancedBeamResult(
             beamType = beamType,
@@ -698,6 +713,7 @@ class ECPAdvancedBeam {
         codeNotes.add("As_total = ${"%.0f".format(finalAst)} mm² → ${numBars}Ø${selectedDia.toInt()} (${"%.0f".format(astProvided)} mm²)")
         codeNotes.add("L-Section: b_eff=${beff.toInt()}, bw=${webWidth.toInt()}, hf=${flangeThickness.toInt()}, h=${totalDepth.toInt()} mm")
         codeNotes.add(SERVICEABILITY_BASIS)
+        codeNotes.add(CRACK_WIDTH_CONSTANTS)
 
         return AdvancedBeamResult(
             beamType = beamType,
@@ -1053,10 +1069,14 @@ class ECPAdvancedBeam {
                 )
 
                 val redistributedMoment = absMoment * (1.0 - maxRedistribution)
-                // The service moment carries the same redistribution: the factor belongs to the section the design
-                // produced, not to the load level, so the service check reads the distribution the sheet shows.
+                // Redistribution is an ultimate-limit-state operation on the moment the section is designed for. It does
+                // not exist at service load, so the service moment is the un-redistributed one: scaling the
+                // redistributed moment by service/factored kept (1 - r) inside the crack width, which understated it on
+                // every redistributed continuous beam. The deflection reads this same moment through Eq 4-72, so its Ie
+                // and its total move with it, which is the same correction: a service inertia is not taken from a
+                // redistributed service moment.
                 val serviceMoment =
-                    if (totalLoad > 0.0) redistributedMoment * (serviceLoad / totalLoad) else 0.0
+                    if (totalLoad > 0.0) absMoment * (serviceLoad / totalLoad) else 0.0
                 // Rmax of Table 4-2 caps the moment the redistributed section is designed for (Eq [4-4]).
                 val momentCap42 = rMax42 * fcu * width * d * d / GAMMA_C / 1e6
 
@@ -1118,6 +1138,7 @@ class ECPAdvancedBeam {
 
                 codeNotes.add(cutoffInfo)
                 codeNotes.add(SERVICEABILITY_BASIS)
+                codeNotes.add(CRACK_WIDTH_CONSTANTS)
 
                 if (redistributedMoment > momentCap42) {
                     sectionWarnings.add(
