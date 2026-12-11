@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
+import com.civileg.app.domain.entities.CodeProvisions
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -383,7 +384,7 @@ class ECPWallOpening : WallOpeningDesign {
             ok = false
             warn(notes, "العزم Mu = ${"%.2f".format(mu)} ك.ن.م أكبر من Mu,max = ${"%.2f".format(muMax)} (Eq.4-4): زد ارتفاع العتب أو سماكة الحائط أو fcu.", "Moment Mu = ${fmt2(mu)} kN.m exceeds Mu,max = ${fmt2(muMax)} (Eq.4-4): increase the lintel depth, the wall thickness or fcu.")
         }
-        val muMin = max(0.225 * sqrt(fcu) / fy, 1.1 / fy)   // Eq.4-9
+        val muMin = CodeProvisions.ecpEquationRatio(fcu, fy)   // ECP 203-2025 Eq.4-9, the bare equation; the 1.3 As alternative below is the clause's own cap
         val asMin = muMin * b * d
         val asDesign = if (asReq.isInfinite()) asMin else max(asReq, min(asMin, 1.3 * asReq))
         val barArea = area(bd)

@@ -12,7 +12,7 @@ import kotlin.math.sqrt
  *
  * الصيغ مطابقة للمحركات المُدقّقة والمختبرة (ECPBeam / ACIBeam / SBCBeam):
  *  - ECP: طريقة المعاملات الجزئية (γc = 1.5، γs = 1.15) وإجهاد القص الخرساني
- *    qcu = 0.24·√(fcu/γc) وتسليح أدنى ρmin = max(0.26√fcu/fy, 0.0013).
+ *    qcu = 0.24·√(fcu/γc) وتسليح أدنى ρmin = max(0.225√fcu/fy, 1.1/fy) (مع. 4-9).
  *  - ACI/SBC: طريقة معامل الاختزال φ (انحناء 0.9، ق) مع كتلة إجهاد
  *    Whitney، وتسليح أدنى max(0.25√f'c/fy, 1.4/fy)، ومقاومة قص خرسانية
  *    Vc = 0.17·√f'c·b·d (f'c = 0.8·fcu تحويل مكعب→أسطوانة).
@@ -109,18 +109,50 @@ object CodeProvisions {
 
     /**
      * التسليح الأدنى للكمرات (نسبة من b·d):
-     *  - ECP 203 §4-2-2-1 (كما في ECPBeam المُدقّق): ρmin = max(0.26·√fcu/fy, 0.0013)
+     *  - ECP 203-2025 مع. 4-9 (البند 4-2-1-2-4): ρmin = max(0.225·√fcu/fy, 1.1/fy)
      *  - ACI 318 §9.6.1.2 / SBC 304 §9.6.1: ρmin = max(0.25·√f'c/fy, 1.4/fy)
      * @param fcu مقاومة المكعب (MPa) — تُحوَّل داخلياً للأسطوانة في ACI/SBC
      */
     fun beamRhoMin(code: DesignCode, fcu: Double, fy: Double): Double {
         return if (code == DesignCode.ECP) {
-            max(0.26 * sqrt(fcu) / fy, 0.0013)
+            ecpRhoMinEq49(fcu, fy)
         } else {
             val fc = 0.8 * fcu // مكعب → أسطوانة
             max(0.25 * sqrt(fc) / fy, 1.4 / fy)
         }
     }
+
+    /**
+     * The plain-bar grade of clause 2-5-2-1, 240 N/mm2: at or below it the 0.25 per cent floor applies.
+     * The app names it here because a screen that says "0.25% mild" has to agree with the ratio the engine used.
+     */
+    const val MILD_STEEL_MAX_FY = 240.0
+
+    /**
+     * Percentage floors of 4-2-1-2-4-ح item 1: 0.25% for ordinary mild steel; for high-grade ribbed steel 0.15% at
+     * fcu <= 30 and 0.18% at fcu >= 40, linearly between. The steel class is taken from fy, which is the app's
+     * convention: the code distinguishes the steel type, not the grade.
+     */
+    fun ecpFloorRatio(fcu: Double, fy: Double): Double =
+        if (fy <= MILD_STEEL_MAX_FY) 0.0025
+        else 0.0015 + (0.0018 - 0.0015) * ((fcu - 30.0).coerceIn(0.0, 10.0) / 10.0)
+
+    /**
+     * ECP 203-2025 Eq 4-9 on its own: mu_min = 0.225 sqrt(fcu)/fy, and not less than 1.1/fy.
+     *
+     * A caller that applies a percentage floor of its own reads this one and keeps that floor: the joist rule classes
+     * the bar as deformed, the wall-opening lintel carries the clause's 1.3 As alternative. Folding the floor in here
+     * would put a second floor beside those, decided by a different test.
+     */
+    fun ecpEquationRatio(fcu: Double, fy: Double): Double = max(0.225 * sqrt(fcu) / fy, 1.1 / fy)
+
+    /**
+     * Eq 4-9 with the percentage floors: the one definition of the ECP minimum flexural steel ratio in the app.
+     * EcpMinSteel in the app module delegates here rather than keeping a second copy, because core is the only
+     * module both sides can see.
+     */
+    fun ecpRhoMinEq49(fcu: Double, fy: Double): Double =
+        max(ecpEquationRatio(fcu, fy), ecpFloorRatio(fcu, fy))
 
     /**
      * إجهاد القص الخرساني للمتر المربع (MPa) — قبل معامل الكود:
