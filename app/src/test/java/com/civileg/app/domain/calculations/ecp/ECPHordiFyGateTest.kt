@@ -9,10 +9,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ECP 203-2025 clause 2-5-2-1 and Table 2-13: a rib given an fy that is not one of the listed bar
+ * ECP 203-2025 clause 2-2-5-1 and Tables 2-7 and 2-8: a rib given an fy that is not one of the listed bar
  * grades is refused at input, before any limit is computed. 300 N/mm2 lies in the unlisted band
  * between the plain 240 grade and the lowest ribbed grade, 350; 750 N/mm2 is above the highest
- * listed grade and above every concrete grade Table 2-13 pairs with a listed grade.
+ * listed grade and above every concrete grade in Table 2-13, the concrete-grade table.
  *
  * These tests assert the refusal and its clause, not a design value.
  */
@@ -31,7 +31,7 @@ class ECPHordiFyGateTest {
     @Test
     fun `fy in the unlisted band between 240 and 350 is refused`() {
         val e = assertThrows(IllegalArgumentException::class.java) { design(300.0) }
-        assertTrue(e.message!!.contains("2-5-2-1"))
+        assertTrue(e.message!!.contains("2-2-5-1"))
     }
 
     @Test

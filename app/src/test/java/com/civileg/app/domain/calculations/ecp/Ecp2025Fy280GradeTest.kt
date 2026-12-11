@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ECP 203-2025 clause 2-5-2-1 lists the reinforcement bar grades: plain bars at 240 N/mm2 and ribbed
+ * ECP 203-2025 clause 2-2-5-1 lists the reinforcement bar grades: plain bars at 240 N/mm2 and ribbed
  * bars at 350, 400, 420, 500, 600 and 700. No bar grade lies between 240 and 350, so a design value in
  * that band is refused instead of taking the ordinary mild steel floor of 0.25% that clause
  * 4-2-1-2-4-ح item 1 gives that class.
@@ -40,7 +40,7 @@ class Ecp2025Fy280GradeTest {
 
     @Test
     fun `flexure refuses a grade the code does not list`() {
-        assertTrue("fy 280 is not a bar grade of clause 2-5-2-1", refusesFlexure(30.0, 280.0))
+        assertTrue("fy 280 is not a bar grade of clause 2-2-5-1", refusesFlexure(30.0, 280.0))
     }
 
     @Test
