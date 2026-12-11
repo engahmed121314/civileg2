@@ -12,6 +12,10 @@ import com.civileg.app.domain.boq.ParameterKind
 import com.civileg.app.domain.boq.PriceChoice
 import com.civileg.app.domain.boq.PriceImportResult
 import com.civileg.app.domain.boq.PriceWaiting
+import com.civileg.app.domain.boq.RateOrigin
+import com.civileg.app.domain.boq.RateProblem
+import com.civileg.app.domain.boq.RateStamp
+import com.civileg.app.domain.boq.RateStampResult
 import com.civileg.app.domain.boq.RecipeImportResult
 import com.civileg.app.domain.boq.TradeSection
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -166,6 +170,30 @@ class BoqWorkspaceViewModel @Inject constructor(
 
     fun choosePrice(itemId: String, choice: PriceChoice) {
         update(itemId) { it.copy(choice = choice) }
+    }
+
+    /**
+     * The old BOQ rate, typed by the user. It is written only when all four values are there: the
+     * value and the day it was priced are typed, the region is the estimate's country and the
+     * currency is the estimate's currency. Anything missing comes back as the reason it was refused,
+     * and nothing is written.
+     */
+    fun setOldRate(itemId: String, value: Double?, date: String): RateProblem? {
+        val written = RateStamp.of(
+            value = value,
+            currency = state.value.currency,
+            region = state.value.country,
+            date = date,
+            origin = RateOrigin.MANUAL,
+            source = "old BOQ rate, review only"
+        )
+        return when (written) {
+            is RateStampResult.Refused -> written.problem
+            is RateStampResult.Accepted -> {
+                choosePrice(itemId, PriceChoice.OldRate(written.stamp))
+                null
+            }
+        }
     }
 
     /** A component that needs a number before it can price: a thickness, a width, a density. */
