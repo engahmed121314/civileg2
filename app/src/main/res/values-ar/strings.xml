@@ -1226,6 +1226,7 @@
     <!-- تصميم الكمرات -->
     <string name="beam_default_name">كمرة B1</string>
     <string name="beam_section_support">القطاع والدعم</string>
+    <string name="beam_scope_single_span">بحر واحد فقط: هذه الصفحة تصمم بحراً واحداً على العزم دون إعادة توزيع. تصميم الكمرات المستمرة متعددة البحور غير مُنفَّذ هنا.</string>
     <string name="beam_support_type">نوع الركيزة</string>
     <string name="beam_depth_h_mm">العمق (h) مم</string>
     <string name="beam_effective_length">الطول الفعال (L)</string>

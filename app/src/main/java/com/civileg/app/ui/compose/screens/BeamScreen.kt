@@ -171,6 +171,17 @@ fun BeamScreen(
             item { SectionHeader(stringResource(R.string.beam_section_support), R.drawable.ic_beam) }
 
             item {
+                // Scope, stated where a reader configures the beam rather than left to be assumed: the engine carries
+                // a continuous-beam design (designContinuousBeam and its SBC twin) but nothing reaches it, so this
+                // page designs one span and says so.
+                AppText(
+                    stringResource(R.string.beam_scope_single_span),
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            item {
                 ExposedDropdownMenuBox(
                     expanded = expandedSupport,
                     onExpandedChange = { expandedSupport = !expandedSupport },
