@@ -17,7 +17,15 @@ data class MaterialPrice(
     val unitAr: String,
     var price: Double,
     val category: MaterialCategory,
-    val lastUpdated: Long = System.currentTimeMillis()
+    val lastUpdated: Long = System.currentTimeMillis(),
+    /**
+     * The category text exactly as stored, kept only when this build's enum does not know it. [category] reads as
+     * OTHER for grouping; a save writes this text back verbatim, so a later build that knows the category reads what
+     * the user chose. The one place the in-memory value and the stored value are allowed to differ.
+     */
+    val storedCategory: String? = null,
+    /** True when the stored entry had no category key. [category] reads OTHER, and a save leaves the key absent. */
+    val categoryAbsent: Boolean = false
 )
 
 enum class MaterialCategory {
@@ -32,6 +40,7 @@ enum class Currency {
 object PriceManager {
     private const val PREFS_NAME = "price_prefs"
     private const val KEY_PRICES = "material_prices"
+    private const val KEY_PRICES_UNREADABLE = "material_prices_unreadable"
     private const val KEY_CURRENCY = "currency"
     private const val KEY_AUTO_UPDATE = "auto_update"
     private const val KEY_LAST_UPDATE = "last_update"
@@ -136,114 +145,113 @@ object PriceManager {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
     
-    fun getMaterialPrice(context: Context, materialId: String): MaterialPrice? {
-        val prefs = getPrefs(context)
-        val pricesJson = prefs.getString(KEY_PRICES, null)
-        
-        return if (pricesJson != null) {
-            try {
-                val json = JSONObject(pricesJson)
-                if (json.has(materialId)) {
-                    val obj = json.getJSONObject(materialId)
-                    MaterialPrice(
-                        id = materialId,
-                        name = obj.getString("name"),
-                        nameAr = obj.getString("nameAr"),
-                        unit = obj.getString("unit"),
-                        unitAr = obj.getString("unitAr"),
-                        price = obj.getDouble("price"),
-                        category = MaterialCategory.valueOf(obj.getString("category")),
-                        lastUpdated = obj.getLong("lastUpdated")
-                    )
-                } else {
-                    defaultPrices[materialId]?.copy()
-                }
-            } catch (e: Exception) {
-                defaultPrices[materialId]?.copy()
-            }
-        } else {
-            defaultPrices[materialId]?.copy()
-        }
+    /**
+     * One stored entry, read on its own. A category this build does not know (or a missing one) keeps the price and
+     * unit and reads as OTHER: nothing computes a price from the category, so no number is lost. Any other missing
+     * key or wrong type makes the entry unreadable (null), which callers handle per entry, never for the whole map.
+     */
+    private fun parseEntry(id: String, obj: JSONObject): MaterialPrice? = try {
+        MaterialPrice(
+            id = id,
+            name = obj.getString("name"),
+            nameAr = obj.getString("nameAr"),
+            unit = obj.getString("unit"),
+            unitAr = obj.getString("unitAr"),
+            price = obj.getDouble("price"),
+            category = runCatching { MaterialCategory.valueOf(obj.optString("category", "")) }
+                .getOrDefault(MaterialCategory.OTHER),
+            lastUpdated = obj.getLong("lastUpdated"),
+            storedCategory = obj.optString("category", "").takeIf { raw ->
+                raw.isNotEmpty() && runCatching { MaterialCategory.valueOf(raw) }.isFailure
+            },
+            categoryAbsent = !obj.has("category")
+        )
+    } catch (e: Exception) {
+        null
     }
-    
-    fun getAllPrices(context: Context): Map<String, MaterialPrice> {
-        val prefs = getPrefs(context)
-        val pricesJson = prefs.getString(KEY_PRICES, null)
+
+    /** The default prices with the user's stored entries applied, plus the ids whose stored entry was unreadable. */
+    internal class LoadedPrices(val prices: Map<String, MaterialPrice>, val unreadable: Set<String>)
+
+    private fun load(context: Context): LoadedPrices {
         val result = mutableMapOf<String, MaterialPrice>()
-        
-        if (pricesJson != null) {
-            try {
-                val json = JSONObject(pricesJson)
-                defaultPrices.keys.forEach { id ->
-                    if (json.has(id)) {
-                        val obj = json.getJSONObject(id)
-                        result[id] = MaterialPrice(
-                            id = id,
-                            name = obj.getString("name"),
-                            nameAr = obj.getString("nameAr"),
-                            unit = obj.getString("unit"),
-                            unitAr = obj.getString("unitAr"),
-                            price = obj.getDouble("price"),
-                            category = MaterialCategory.valueOf(obj.getString("category")),
-                            lastUpdated = obj.getLong("lastUpdated")
-                        )
-                    } else {
-                        result[id] = defaultPrices[id]!!.copy()
-                    }
-                }
-            } catch (e: Exception) {
-                defaultPrices.forEach { (id, price) ->
-                    result[id] = price.copy()
-                }
-            }
-        } else {
-            defaultPrices.forEach { (id, price) ->
-                result[id] = price.copy()
+        val unreadable = mutableSetOf<String>()
+        val stored = getPrefs(context).getString(KEY_PRICES, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+        defaultPrices.forEach { (id, default) ->
+            val obj = stored?.optJSONObject(id)
+            if (obj == null) {
+                // Not stored (or the whole blob is unreadable): the default. A stored value under this id that is
+                // not an object counts as unreadable so a save keeps it.
+                if (stored != null && stored.has(id)) unreadable += id
+                result[id] = default.copy()
+            } else {
+                val parsed = parseEntry(id, obj)
+                if (parsed == null) unreadable += id
+                result[id] = parsed ?: default.copy()
             }
         }
-        
-        return result
+        return LoadedPrices(result, unreadable)
     }
+
+    fun getMaterialPrice(context: Context, materialId: String): MaterialPrice? {
+        load(context).prices[materialId]?.let { return it }
+        // An id this build has no default for, stored by another version: read as before, null when unreadable.
+        val stored = getPrefs(context).getString(KEY_PRICES, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+        return stored?.optJSONObject(materialId)?.let { parseEntry(materialId, it) }
+    }
+
+    fun getAllPrices(context: Context): Map<String, MaterialPrice> = load(context).prices
 
     fun getPricesMap(context: Context): Map<String, Double> {
         return getAllPrices(context).mapValues { it.value.price }
     }
     
     fun updatePrice(context: Context, materialId: String, newPrice: Double) {
-        val prices = getAllPrices(context).toMutableMap()
-        prices[materialId]?.let {
-            prices[materialId] = it.copy(price = newPrice, lastUpdated = System.currentTimeMillis())
-        }
-        savePrices(context, prices)
+        updatePrices(context, mapOf(materialId to newPrice))
     }
-    
+
     fun updatePrices(context: Context, newPrices: Map<String, Double>) {
-        val prices = getAllPrices(context).toMutableMap()
+        val loaded = load(context)
+        val prices = loaded.prices.toMutableMap()
         newPrices.forEach { (id, price) ->
             prices[id]?.let {
                 prices[id] = it.copy(price = price, lastUpdated = System.currentTimeMillis())
             }
         }
-        savePrices(context, prices)
+        // An unreadable entry is kept as stored unless this call is the user replacing it.
+        savePrices(context, prices, keepAsStored = loaded.unreadable - newPrices.keys)
     }
-    
-    private fun savePrices(context: Context, prices: Map<String, MaterialPrice>) {
-        val json = JSONObject()
+
+    /**
+     * Writes [prices] over what is stored, entry by entry. Everything else already stored stays: an entry named in
+     * [keepAsStored] (read as unreadable, so [prices] holds only its default), and any id this build has no default
+     * for (written by another version). If the stored blob is not JSON at all it cannot be merged, so its text is
+     * moved to [KEY_PRICES_UNREADABLE] before it is replaced.
+     */
+    private fun savePrices(context: Context, prices: Map<String, MaterialPrice>, keepAsStored: Set<String>) {
+        val prefs = getPrefs(context)
+        val storedText = prefs.getString(KEY_PRICES, null)
+        val json = storedText?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
+        if (storedText != null && storedText.isNotBlank() && !runCatching { JSONObject(storedText) }.isSuccess) {
+            prefs.edit().putString(KEY_PRICES_UNREADABLE, storedText).apply()
+        }
         prices.forEach { (id, price) ->
+            if (id in keepAsStored) return@forEach
             val obj = JSONObject().apply {
                 put("name", price.name)
                 put("nameAr", price.nameAr)
                 put("unit", price.unit)
                 put("unitAr", price.unitAr)
                 put("price", price.price)
-                put("category", price.category.name)
+                // Absent stays absent: OTHER here would record a choice the user never made.
+                if (!price.categoryAbsent) put("category", price.storedCategory ?: price.category.name)
                 put("lastUpdated", price.lastUpdated)
             }
             json.put(id, obj)
         }
-        
-        getPrefs(context).edit().putString(KEY_PRICES, json.toString()).apply()
-        getPrefs(context).edit().putLong(KEY_LAST_UPDATE, System.currentTimeMillis()).apply()
+
+        prefs.edit().putString(KEY_PRICES, json.toString()).apply()
+        prefs.edit().putLong(KEY_LAST_UPDATE, System.currentTimeMillis()).apply()
     }
     
     fun resetToDefaults(context: Context) {
