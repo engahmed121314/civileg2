@@ -115,7 +115,13 @@ data class AdvancedColumnResult(
     val secondOrderOk: Boolean = true,
     val secondOrderStable: Boolean = true,
     val designMomentX: Double? = null,
-    val designMomentY: Double? = null
+    val designMomentY: Double? = null,
+    /**
+     * The longitudinal steel ratio against its limit: 10.6.1.1 in an ordinary column, 18.7.4.1 in a special moment
+     * frame column. Null on the unstable-section return, where no design is formed and a ratio would be a number about
+     * a section that was never designed.
+     */
+    val longitudinalRatioCheck: LongitudinalRatioCheck? = null
 ) : Parcelable
 
 /**
@@ -137,6 +143,27 @@ data class ColumnShearDesignResult(
     val isSafe: Boolean,
     val utilizationRatio: Double = 0.0,
     val codeNotes: List<String> = emptyList()
+) : Parcelable
+
+/**
+ * Longitudinal steel ratio against the limit that governs it, as a comparison with a failure state.
+ *
+ * SBC 304-CR-2018 10.6.1.1: "area of longitudinal reinforcement shall be at least 0.01Ag but shall not exceed 0.08Ag".
+ * 18.7.4.1, under 18.7 Columns of special moment frames: "Area of longitudinal reinforcement, Ast, shall be at least
+ * 0.01Ag and shall not exceed 0.06Ag." Neither clause is a table, so no table is named.
+ *
+ * This is the ratio the section is built at against the limit for the mode it is in, not a restatement of the 0.08 the
+ * capacity helper applies on its own: that cap silently lowered the area it was given and reported nothing, so a column
+ * at any ratio read as passing.
+ */
+@Parcelize
+data class LongitudinalRatioCheck(
+    val ratioPercent: Double,
+    val minPercent: Double,
+    val maxPercent: Double,
+    val isSafe: Boolean,
+    /** The clause that gives the limit for this mode, in the words of the print. */
+    val clause: String
 ) : Parcelable
 
 @Parcelize
