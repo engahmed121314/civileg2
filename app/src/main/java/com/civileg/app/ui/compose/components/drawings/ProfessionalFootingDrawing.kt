@@ -119,14 +119,17 @@ fun ProfessionalFootingDrawing(
         val margin = cfg.margin
         val hasPressure = footingType == "Combined" || footingType == "Raft"
 
+        // The sheet's bands are the shared config's plan/section/table fractions less the strip the three
+        // detail panels take (0.30 + 0.22 + 0.16 + 0.15 strip against the config's 0.35 + 0.28 + 0.22), so the
+        // strip fits without pushing the table off the sheet. The single-view chips keep the config values.
         val planH = when (viewMode) {
             1 -> h * 0.82f
-            0 -> h * cfg.planHeightFraction
+            0 -> h * 0.30f
             else -> h * 0.10f
         }
         val sectionH = when (viewMode) {
             2 -> h * 0.50f
-            0 -> h * cfg.sectionHeightFraction
+            0 -> h * 0.22f
             else -> h * 0.10f
         }
         val pressureH = if (hasPressure) when (viewMode) {
@@ -136,7 +139,7 @@ fun ProfessionalFootingDrawing(
         } else 0f
         val tableH = when (viewMode) {
             3 -> h * 0.88f
-            0 -> h * cfg.tableHeightFraction
+            0 -> h * 0.16f
             else -> h * 0.10f
         }
 
@@ -151,8 +154,13 @@ fun ProfessionalFootingDrawing(
         val secBottom = secTop + sectionH
         val pressureTop = secBottom + h * 0.01f
         val pressureBottom = pressureTop + pressureH
-        val tblTop = if (hasPressure && viewMode == 0) pressureBottom + h * 0.02f
+        var tblTop = if (hasPressure && viewMode == 0) pressureBottom + h * 0.02f
                      else secBottom + h * 0.02f
+
+        // The detail strip sits between the views and the table on the sheet, and the table moves down by it.
+        val stripH = if (viewMode == 0) h * 0.15f else 0f
+        val stripTop = tblTop + h * 0.01f
+        if (viewMode == 0) tblTop = stripTop + stripH + h * 0.01f
 
         val planLeft = margin + 50f
         val planRight = w - margin
@@ -792,19 +800,28 @@ fun ProfessionalFootingDrawing(
         //  rather than a plausible substitute. The column is not designed by this app, so its cage is the
         //  typed input and its clear cover has no source here at all.
         // ══════════════════════════════════════════════════════════
-        if (viewMode in 4..6) {
-            val pTop = hdrH + cfg.annotationTextSmall * 3.6f
-            val pBottom = h - cfg.margin - cfg.annotationTextSmall * 4.0f
-            val pLeft = margin + 26f
-            val pRight = w - margin
+        // One drawing of each panel, placed in a box: the chips give it the whole canvas, the sheet
+        // gives it a third of the strip. Same code both ways, so the sheet cannot drift from the chips.
+        fun DrawScope.drawFootingDetailPanel(
+            mode: Int,
+            left: Float,
+            top: Float,
+            right: Float,
+            bottom: Float,
+            textScale: Float
+        ) {
+            val pTop = top
+            val pBottom = bottom
+            val pLeft = left
+            val pRight = right
             val pW = pRight - pLeft
             val pH = pBottom - pTop
             val cd = column
-            val noteSize = cfg.annotationTextSmall
-            val dimSize = cfg.dimTextSize
+            val noteSize = cfg.annotationTextSmall * textScale
+            val dimSize = cfg.dimTextSize * textScale
             val frame = C.ExtensionGray
 
-            if (viewMode == 4) {
+            if (mode == 4) {
                 // ── Column section: bars and ties as entered, cover stated as not defined.
                 val side = minOf(pW * 0.50f, pH * 0.52f)
                 val cx0 = pLeft + (pW - side) / 2f
@@ -851,7 +868,7 @@ fun ProfessionalFootingDrawing(
                 drawTextAnnotated("CLEAR COVER: NOT DEFINED - the footing engine does not design the column", pLeft, pBottom - noteSize * 1.1f, C.WarningOrange, noteSize)
             }
 
-            if (viewMode == 5) {
+            if (mode == 5) {
                 // ── Starter bar (dowel): the bar, and its bond length when one was formed.
                 val barX = pLeft + pW * 0.32f
                 val topY = pTop + pH * 0.10f
@@ -875,7 +892,7 @@ fun ProfessionalFootingDrawing(
                 drawTextAnnotated(dowelLine, pLeft, pBottom - noteSize * 1.7f, textColor, noteSize)
             }
 
-            if (viewMode == 6) {
+            if (mode == 6) {
                 // ── Excavation, formwork and blinding: the three values exactly as typed on the form.
                 //    The sheet does not derive one from another, because none of them is computed.
                 val wsMm = workingSpaceM * 1000.0
@@ -914,6 +931,36 @@ fun ProfessionalFootingDrawing(
                 drawTextAnnotated(exLine, pLeft, pBottom - noteSize * 3.1f, textColor, noteSize)
                 drawTextAnnotated(wsLine, pLeft, pBottom - noteSize * 2.1f, textColor, noteSize)
                 drawTextAnnotated(blLine, pLeft, pBottom - noteSize * 1.1f, textColor, noteSize)
+            }
+        }
+
+        if (viewMode in 4..6) {
+            drawFootingDetailPanel(
+                mode = viewMode,
+                left = margin + 26f,
+                top = hdrH + cfg.annotationTextSmall * 3.6f,
+                right = w - margin,
+                bottom = h - cfg.margin - cfg.annotationTextSmall * 4.0f,
+                textScale = 1f
+            )
+        }
+
+        if (viewMode == 0) {
+            // The strip: three panels above the reinforcement table, a third of the width each. The text
+            // scales with the box, so at phone width it is small by construction and the frame says whether
+            // small is still legible; if it is not, the phone keeps the chips and the sheet keeps the strip.
+            val gap = w * 0.012f
+            val boxW = (w - 2f * margin - 2f * gap) / 3f
+            for (i in 0 until 3) {
+                val bx = margin + i * (boxW + gap)
+                drawFootingDetailPanel(
+                    mode = 4 + i,
+                    left = bx,
+                    top = stripTop,
+                    right = bx + boxW,
+                    bottom = stripTop + stripH,
+                    textScale = 0.62f
+                )
             }
         }
 
