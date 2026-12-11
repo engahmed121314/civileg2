@@ -48,7 +48,10 @@ object ShearWallNoteArabic {
         },
 
         // ── ECP ─────────────────────────────────────────────────────────────────────────
-        rule("""^ECP 203(-\d{4})? §6-8: Shear Wall Design$""") { "ECP 203 بند 6-8: تصميم حوائط القص" },
+        rule("""^ECP 203(-\d{4})? §6-5: Walls$""") { "ECP 203 بند 6-5: الحوائط" },
+        rule("""^ECP 203(-\d{4})? §6-8: special requirements for resisting earthquake loads$""") {
+            "ECP 203 بند 6-8: الاشتراطات الخاصة لمقاومة أحمال الزلازل"
+        },
         rule("""^Wall Type: (.+)$""") { "نوع الحائط: " + wallType(it.groupValues[1]) },
         rule("""^γc = (\S+), γs = (\S+)$""") { "γc = ${it.groupValues[1]}، γs = ${it.groupValues[2]}" },
         rule("""^Flange: (\S+) × (\S+) mm, effective bw = (\S+) mm$""") {
@@ -76,13 +79,13 @@ object ShearWallNoteArabic {
             "البند 6-5-2-2-1 يضع كذلك حداً أدنى 0.50 % من مساحة الخرسانة المطلوبة بالتصميم (Ac,req)؛ " +
                 "وهذه الصفحة لا تحسب Ac,req، فلا يُطبق ذلك الحد هنا."
         },
-        rule("""^Vertical steel minimum \(Table 6-14\): fy = (\S+) MPa takes the 240 column, (\S+) % tension-side steel in bending$""") {
-            "الحد الأدنى للتسليح الرأسي (جدول 6-14): fy = ${it.groupValues[1]} ميجاباسكال يأخذ عمود 240، " +
-                "بنسبة ${it.groupValues[2]} % تسليحاً على جانب الشد في الانحناء"
+        rule("""^Vertical steel minimum \(Table 6-14\): the entered grade takes the 240 column, (\S+) % tension-side steel in bending$""") {
+            "الحد الأدنى للتسليح الرأسي (جدول 6-14): الرتبة المُدخلة تأخذ عمود 240، " +
+                "بنسبة ${it.groupValues[1]} % تسليحاً على جانب الشد في الانحناء"
         },
-        rule("""^Horizontal steel minimum \(6-5-2-2-2\): fyv = (\S+) MPa takes the 240 column, (\S+) % of the section$""") {
-            "الحد الأدنى للتسليح الأفقي (6-5-2-2-2): fyv = ${it.groupValues[1]} ميجاباسكال يأخذ عمود 240، " +
-                "بنسبة ${it.groupValues[2]} % من المقطع"
+        rule("""^Horizontal steel minimum \(6-5-2-2-2\): the entered grade takes the 240 column, (\S+) % of the section$""") {
+            "الحد الأدنى للتسليح الأفقي (6-5-2-2-2): الرتبة المُدخلة تأخذ عمود 240، " +
+                "بنسبة ${it.groupValues[1]} % من المقطع"
         },
         rule("""^Table 6-14 row: section wholly in compression \(c >= Lw\), minimum 0\.40 % of the section, total of both faces\.$""") {
             "صف جدول 6-14: المقطع في ضغط كامل (c ≥ Lw)، الحد الأدنى 0.40 % من المقطع مجموع الوجهين."
@@ -99,13 +102,22 @@ object ShearWallNoteArabic {
             "جدول 6-14: لم تُثبت حالة انحناء (الحمل المحوري أعلى من القوة عند a = Lw = ${it.groupValues[1]} ك.ن، " +
                 "فلا يوجد عمق تعادل لنموذج الكتلة المستطيلة)، ولم يُختَر أي صف حالة. ويظل صف المجموع 0.40 % أعلاه قائماً."
         },
-        rule("""^Cross ties \((.+)\): required where the distributed vertical steel exceeds 1% of the section or the whole section is in compression \((\S+) % provided\); cross ties are not part of this page's output$""") {
-            "الكانات المتقاطعة (${it.groupValues[1]}): مطلوبة حيث يزيد التسليح الرأسي الموزع على 1 % من المقطع أو يكون المقطع في ضغط كامل " +
-                "(المُوفر ${it.groupValues[2]} %)؛ والكانات المتقاطعة ليست من مخرجات هذه الصفحة"
+        rule("""^Cross ties \((.+)\): the distributed vertical steel is (\S+) % of the section, above the 1\.00 % that requires closed hoops\.$""") {
+            "الكانات المتقاطعة (${it.groupValues[1]}): التسليح الرأسي الموزع ${it.groupValues[2]} % من مساحة المقطع، " +
+                "وهو أعلى من 1.00 % التي تُوجب الحبايات المغلقة."
         },
-        rule("""^Cross ties \((.+)\): required where the whole section is in compression \(c >= Lw\); flexure did not run, and cross ties are not part of this page's output$""") {
-            "الكانات المتقاطعة (${it.groupValues[1]}): مطلوبة حيث يكون المقطع في ضغط كامل (c ≥ Lw)؛ " +
-                "والانحناء لم يُشغَّل، والكانات المتقاطعة ليست من مخرجات هذه الصفحة"
+        rule("""^Cross ties \((.+)\): c = (\S+) mm against Lw = (\S+) mm, so the whole section is in compression, which requires closed hoops\.$""") {
+            "الكانات المتقاطعة (${it.groupValues[1]}): c = ${it.groupValues[2]} مم مقابل Lw = ${it.groupValues[3]} مم، " +
+                "فالمقطع في ضغط كامل، وهذا يُوجب الحبايات المغلقة."
+        },
+        rule("""^Cross ties \((.+)\): whether the whole section is in compression could not be determined, because flexure did not run, and closed hoops are required where it is\.$""") {
+            "الكانات المتقاطعة (${it.groupValues[1]}): لم يمكن تحديد ما إذا كان المقطع في ضغط كامل، لأن الانحناء لم يُشغَّل، " +
+                "والحبايات المغلقة مطلوبة حيث يكون المقطع كذلك."
+        },
+        rule("""^Closed hoops not less than (\d+) mm or 0\.25 x the vertical bar diameter, whichever is greater, tying the vertical and horizontal steel together on both faces through the wall thickness, at least four points per square metre; this page does not schedule them\.$""") {
+            "حبايات مغلقة لا يقل قطرها عن ${it.groupValues[1]} مم أو 0.25 من قطر التسليح الرأسي أيهما أكبر، " +
+                "تربط التسليح الرأسي والأفقي معاً على جانبي الحائط مخترقة سمك الحائط، بواقع أربع نقاط على الأقل في المتر المسطح؛ " +
+                "وهذه الصفحة لا تُدرجها في مخرجاتها."
         },
         rule("""^bw >= hu/10 \(ECP 203(-\d{4})? 6-8-3-2\): hu = (\S+) mm, hu/10 = (\S+) mm, bw = (\S+) mm$""") {
             "bw ≥ hu/10 (ECP 203 بند 6-8-3-2): hu = ${it.groupValues[2]} مم، hu/10 = ${it.groupValues[3]} مم، bw = ${it.groupValues[4]} مم"
@@ -246,6 +258,35 @@ object ShearWallNoteArabic {
         },
         rule("""^Axial Pu <= phi Pn,max \((ACI 318-14 via SBC 304|SBC) 22\.4\.2\.1\)$""") {
             "المحوري: Pu ≤ phi Pn,max (${it.groupValues[1]} بند 22.4.2.1)"
+        },
+
+        // ── the vertical-steel demand search (6-5-2-1-1 (أ)) ─────────────────────────────
+        rule("""^Vertical steel basis \(6-5-2-1-1 \(a\)\): the wall section is designed as a column section under """ +
+            """bending moment accompanied by axial compression, and the distributed vertical bars are sized from the """ +
+            """entered moment by the strain-compatibility section design this page applies\.$""") {
+            "أساس التسليح الرأسي (6-5-2-1-1 (أ)): يُصمم قطاع الحائط كقطاع عمود معرض لعزوم انحناء مصحوبة بقوى " +
+                "ضغط محورية، ويُحدد التسليح الرأسي الموزع من العزم المُدخل بطريقة تصميم القطاع بالانفعالات التي " +
+                "تطبقها هذه الصفحة."
+        },
+        rule("""^Vertical steel search: the least layout covering Mu = (\S+) kN\.m, widest spacing and smallest bar """ +
+            """first, over Φ(\d+) to Φ(\d+) mm at (\S+) mm spacing steps from (\S+) mm down to (\S+) mm; """ +
+            """(\d+)Φ(\d+) @ (\d+) mm gives Mn = (\S+) kN\.m\. The searched range and the order are this app's choice """ +
+            """\(no clause read here sets a maximum distributed bar diameter\), and the flexure row above is """ +
+            """this layout's own capacity rather than a second opinion\.$""") {
+            val g = it.groupValues
+            "بحث التسليح الرأسي: أقل توزيع يغطي Mu = ${g[1]} ك.ن.م، بالأولوية للتباعد الأوسع ثم أقل قطر، " +
+                "على الأقطار Φ${g[2]} إلى Φ${g[3]} مم بخطوات تباعد ${g[4]} مم من ${g[5]} مم حتى ${g[6]} مم؛ " +
+                "${g[7]}Φ${g[8]} @ ${g[9]} مم يعطي Mn = ${g[10]} ك.ن.م. المدى المبحوث وترتيبه اختيار هذا التطبيق " +
+                "(ولا يضع أي بند مقروء هنا حداً أقصى لقطر التسليح الموزع)، وسطر الانحناء أعلاه هو مقاومة هذا " +
+                "التوزيع نفسه وليس رأياً ثانياً."
+        },
+        rule("""^Vertical steel search: no layout in the searched range covers Mu = (\S+) kN\.m\. The largest this """ +
+            """page can place, (\d+)Φ(\d+) @ (\d+) mm, gives Mn = (\S+) kN\.m; the section or the load has to change, """ +
+            """or the vertical steel has to be given outside this page\.$""") {
+            val g = it.groupValues
+            "بحث التسليح الرأسي: لا يوجد توزيع في المدى المبحوث يغطي Mu = ${g[1]} ك.ن.م. أكبر توزيع تستطيع " +
+                "هذه الصفحة وضعه، ${g[2]}Φ${g[3]} @ ${g[4]} مم، يعطي Mn = ${g[5]} ك.ن.م؛ يجب تغيير القطاع أو " +
+                "الحمل، أو إعطاء التسليح الرأسي خارج هذه الصفحة."
         }
     )
 

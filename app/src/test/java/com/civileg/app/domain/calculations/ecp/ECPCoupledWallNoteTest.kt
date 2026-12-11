@@ -11,13 +11,13 @@ class ECPCoupledWallNoteTest {
 
     @Test
     fun thePageSaysTheCouplingBeamIsNotDesignedHere() {
-        val r = engine.designWall(ShearWallInput(wallType = WallType.COUPLED))
+        val r = engine.designWall(ShearWallInput(wallType = WallType.COUPLED, numberOfStories = 10))
         assertTrue(r.codeNotes.any { it.startsWith("Coupling beam: not designed on this page") })
     }
 
     @Test
     fun aWallThatIsNotCoupledCarriesNoSuchNote() {
-        assertTrue(engine.designWall(ShearWallInput(wallType = WallType.SPECIAL)).codeNotes.none { it.startsWith("Coupling beam:") })
-        assertTrue(engine.designWall(ShearWallInput(wallType = WallType.ORDINARY)).codeNotes.none { it.startsWith("Coupling beam:") })
+        assertTrue(engine.designWall(ShearWallInput(wallType = WallType.SPECIAL, numberOfStories = 10)).codeNotes.none { it.startsWith("Coupling beam:") })
+        assertTrue(engine.designWall(ShearWallInput(wallType = WallType.ORDINARY, numberOfStories = 10)).codeNotes.none { it.startsWith("Coupling beam:") })
     }
 }

@@ -48,6 +48,7 @@ import com.civileg.app.viewmodel.ShearWallUiState
 import com.civileg.app.viewmodel.inputsChanged
 import com.civileg.app.viewmodel.ShearWallViewModel
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
+import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.utils.captureToAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
@@ -426,7 +427,7 @@ fun ShearWallScreen(
                     item {
                         ResultCard(isSafe = be.ratio >= 1.0) {
                             DesignResultRow("End bars (each end)", "${be.bars}Φ${be.diameter}")
-                            DesignResultRow("Ties spacing s0 (upper bound - tie dia not clause-defined)", "${be.spacing} mm")
+                            DesignResultRow("Ties spacing s0 (6-8-2-3-2 (ي)): upper bound, tie diameter not entered", "${be.spacing} mm")
                             DesignResultRow("As Provided", "${"%.0f".format(be.providedArea)} mm²")
                             DesignResultRow("As min (0.2% Ac)", "${"%.0f".format(be.requiredArea)} mm²")
                         }
@@ -458,12 +459,38 @@ fun ShearWallScreen(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
+                            // The labels read "Total ...", so the figure is the whole wall over every storey.
                             DesignResultRow(stringResource(R.string.concrete_vol),
-                                "${"%.3f".format(result.concreteVolumePerStory)} m³")
+                                "${"%.3f".format(result.concreteVolumeTotal)} m³")
                             DesignResultRow(stringResource(R.string.steel_weight),
-                                "${"%.1f".format(result.steelWeightPerStory)} kg")
-                            if (result.unassessed.isNotEmpty()) {
-                                Text("Indicative bar layout, not designed bars",
+                                "${"%.1f".format(result.steelWeightTotal)} kg")
+                            // A fact about the bars, not about whether a check ran. The bars are stated as what they
+                            // are, in both languages, whichever checks are missing: the vertical distributed bars are
+                            // the code's minimum with the app choosing the bar, and the horizontal bars say whether the
+                            // shear demand sized them. Neither is called indicative (the checks run on them) nor
+                            // designed to a demand (the vertical ones are not).
+                            val arabicUi = LocaleHelper.isArabic()
+                            if (result.verticalBarsSizedFromDemand == false) {
+                                AppText(
+                                    if (arabicUi) "التسليح الرأسي الموزع على الوجهين عند الحد الأدنى الذي يحدده الكود، والتطبيق يختار القطر والتباعد، وليس مقطعاً محسوباً من حمل. الفحوص في هذه الصفحة تُجرى على هذه الأسياخ كما هي."
+                                    else "The distributed vertical bars on the two faces are at the code's minimum ratio, with the app choosing the bar and the spacing; they are not sized from a required area. The checks on this page run on these bars as they stand.",
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (result.verticalBarsSizedFromDemand == true) {
+                                AppText(
+                                    if (arabicUi) "التسليح الرأسي الموزع على الوجهين هو أقل توزيع في المدى المبحوث (أقطار Φ10 إلى Φ20 مم بخطوات تباعد 5 مم من 250 مم حتى 50 مم) يغطي عزم الانحناء المُدخل، بالأولوية للتباعد الأوسع ثم أقل قطر. المدى وترتيبه اختيار التطبيق، والفحوص في هذه الصفحة تُجرى على هذه الأسياخ."
+                                    else "The distributed vertical bars on the two faces are the least layout in the searched range (Φ10 to Φ20 mm, spacing in 5 mm steps from 250 mm down to 50 mm) that covers the entered bending moment, taking the widest spacing and then the smallest bar. The range and the order are the app's choice, and the checks on this page run on these bars.",
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (result.horizontalBarsSizedFromDemand == true) {
+                                AppText(
+                                    if (arabicUi) "التسليح الأفقي مقاس على طلب القص."
+                                    else "The horizontal bars are sized from the shear demand.",
+                                    style = MaterialTheme.typography.bodySmall)
+                            } else if (result.horizontalBarsSizedFromDemand == false) {
+                                AppText(
+                                    if (arabicUi) "التسليح الأفقي عند الحد الأدنى الذي يحدده الكود، والتطبيق يختار القطر والتباعد، ولم يحدده طلب قص. الفحوص في هذه الصفحة تُجرى على هذه الأسياخ كما هي."
+                                    else "The horizontal bars are at the code's minimum ratio, with the app choosing the bar and the spacing; a shear demand did not set them. The checks on this page run on these bars as they stand.",
                                     style = MaterialTheme.typography.bodySmall)
                             }
                         }

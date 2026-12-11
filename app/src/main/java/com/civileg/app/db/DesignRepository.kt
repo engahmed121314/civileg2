@@ -438,8 +438,10 @@ class DesignRepository @Inject constructor(
             name = name,
             isSafe = result.isSafe,
             utilizationRatio = result.utilizationRatio,
-            concreteVolume = result.concreteVolumePerStory,
-            steelWeight = result.steelWeightPerStory,
+            // The whole wall, not one storey: every other member saves its whole-member figure and the project
+            // totals add them together (ProjectViewModel, BOQScreen). See ShearWallResult.concreteVolumeTotal.
+            concreteVolume = result.concreteVolumeTotal,
+            steelWeight = result.steelWeightTotal,
             totalCost = 0.0,
             result = result,
             codeUsed = "ECP/ACI",

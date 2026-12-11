@@ -311,4 +311,91 @@ class ECPShearWallTest {
         val result = wall.designWall(defaultInput())
         assertTrue("Compression depth >= 0", result.compressionDepth >= 0)
     }
+
+    // ═══════════════════════════════════════════════════════════════
+    // Quantities: the saved figure is the whole wall, not one storey
+    // ═══════════════════════════════════════════════════════════════
+
+    /** kg per metre of one bar of this diameter: area (m²) x 7850 kg/m³. */
+    private fun kgPerM(diameter: Double): Double =
+        Math.PI * (diameter / 2.0) * (diameter / 2.0) / 1e6 * 7850.0
+
+    @Test
+    fun `quantities_sixStoreys_totalIsTheWholeWallAndTheHorizontalLayersAreCountedAtHw`() {
+        val stories = 6
+        val storyHeight = 3000.0
+        val wallLength = 4000.0
+        val hw = storyHeight * stories
+        val r = wall.designWall(defaultInput(numberOfStories = stories, wallHeight = storyHeight, wallLength = wallLength))
+
+        val v = r.verticalReinforcement
+        val h = r.horizontalReinforcement
+        assertTrue("a vertical bar and a horizontal bar are placed", v.bars > 0 && h.spacing > 0.0)
+
+        // One storey, as the engine defines it: the bars crossing one storey height, and the layers over one
+        // storey height on both faces.
+        val layersPerStory = 2.0 * ((storyHeight / h.spacing) + 1)
+        val vPerStory = v.bars * storyHeight / 1000.0 * kgPerM(v.diameter.toDouble())
+        val hPerStory = layersPerStory * wallLength / 1000.0 * kgPerM(h.diameter.toDouble())
+        assertEquals("per-storey steel is the storey's own bars", vPerStory + hPerStory, r.steelWeightPerStory, 1e-6)
+
+        // The whole wall: the same bars over Hw, and the layers at Hw - not the per-storey count times the
+        // storeys. The per-storey count carries a layer at the top of every storey, so multiplying it would count
+        // the layer at each floor level twice: (stories - 1) x 2 faces too many.
+        val layersAtHw = 2.0 * ((hw / h.spacing) + 1)
+        val vTotal = v.bars * hw / 1000.0 * kgPerM(v.diameter.toDouble())
+        val hTotal = layersAtHw * wallLength / 1000.0 * kgPerM(h.diameter.toDouble())
+        assertEquals("total steel is the whole wall", vTotal + hTotal, r.steelWeightTotal, 1e-6)
+
+        val boundaryLayers = (stories - 1) * 2.0
+        assertEquals(
+            "multiplying the per-storey figure would over-count by (stories - 1) x 2 layers",
+            stories * r.steelWeightPerStory - boundaryLayers * wallLength / 1000.0 * kgPerM(h.diameter.toDouble()),
+            r.steelWeightTotal, 1e-6)
+        assertTrue("the total is not the per-storey figure", r.steelWeightTotal > r.steelWeightPerStory)
+
+        // Concrete: one storey against the whole wall.
+        assertEquals("total concrete is the whole wall",
+            stories * r.concreteVolumePerStory, r.concreteVolumeTotal, 1e-9)
+    }
+
+    // 10. Were the bars sized, or are they the code's minimum?
+    // ═══════════════════════════════════════════════════════════════
+
+    // The page states this beside the quantities, so it has to be a fact the engine sets where the bars are chosen,
+    // not a reading of whether some check ran. The two directions differ, which is why one flag cannot carry both.
+
+    @Test
+    fun `bars_ordinaryWall_areTheCodeMinimumInBothDirections`() {
+        val result = wall.designWall(defaultInput(wallType = WallType.ORDINARY))
+        // Not null: the engine states both, so the page can print them instead of guessing.
+        assertEquals("vertical bars are the minimum layout", false, result.verticalBarsSizedFromDemand)
+        assertEquals("horizontal bars are the minimum layout", false, result.horizontalBarsSizedFromDemand)
+        // 6-5-2-2-2: fyv = 250 takes the 0.30 % column, 0.003 x 300 x 1000 = 900 mm2/m on both faces.
+        assertEquals(900.0, result.horizontalReinforcement.requiredArea, 1e-6)
+    }
+
+    @Test
+    fun `bars_ductileWallAtTheMinimum_areStillTheMinimum`() {
+        val input = defaultInput(wallType = WallType.SPECIAL, numberOfStories = 1, shearForce = 400.0)
+            .copy(shearDepth = 3600.0)
+        val result = wall.designWall(input)
+        assertEquals("a demand below the minimum does not size the bars", false, result.horizontalBarsSizedFromDemand)
+        // Ductile walls: 0.25 % of 300 x 1000 = 750 mm2/m on both faces (6-8-3-3-1/2).
+        assertEquals(750.0, result.horizontalReinforcement.requiredArea, 1e-6)
+    }
+
+    @Test
+    fun `bars_ductileWallSizedByShear_keepsTheVerticalFlagFalse`() {
+        // The pair a single "bars are designed" boolean could not express, and the case that catches anyone who
+        // collapses the two flags later: the horizontal bars are sized from the Eq 6-65 demand while the distributed
+        // vertical bars are still the code's minimum, which no function on this page sizes from a required area.
+        val input = defaultInput(wallType = WallType.SPECIAL, numberOfStories = 1, shearForce = 800.0)
+            .copy(shearDepth = 3600.0)
+        val result = wall.designWall(input)
+        assertEquals("the shear demand set the horizontal required area", true, result.horizontalBarsSizedFromDemand)
+        assertTrue("the demand put the required area above the 750 mm2/m minimum",
+            result.horizontalReinforcement.requiredArea > 750.0)
+        assertEquals("the vertical distributed bars are still the minimum", false, result.verticalBarsSizedFromDemand)
+    }
 }
