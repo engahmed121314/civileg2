@@ -412,3 +412,126 @@ jobs:
             fi
           done
           echo "CI Gate: all required jobs succeeded"
+
+  # ─── Job: equation/table/figure guard (NOT a CI Gate input) ───────────
+  # tools/guards/eqref_citations.py existed and nothing invoked it, so a green suite read as print
+  # coverage it did not have. This job invokes it.
+  #
+  # What it covers: equation numbers, table numbers and figure numbers written in the code, checked
+  # against the ECP print's extracted text. What it does NOT cover: clause numbers. The book prints
+  # clause numbers in Arabic-Indic digits in the body, the OCR of the scan turns them into noise and a
+  # text search cannot see them; covering them needs a rendered-and-read index of all 445 pages, which
+  # does not exist yet. A green run of this job says nothing about a clause number.
+  #
+  # It is deliberately NOT in the CI Gate's needs list: the print is a copyrighted book that is not in
+  # the repo, so this job can be unable to run for a reason no lane can fix, and a red master would
+  # block the press queue.
+  #
+  # One red is allowed to become a green, and only one: the print was not supplied to this machine.
+  # That case reports "checked 0 of N references - print not supplied" so the zero cannot be missed and
+  # can only go down. If ECP_TEXT_DIR IS set and the guard still exits 2, the text is unreadable - a
+  # broken build input, not a missing one - and the job fails. The missing-print case must not become a
+  # general green that swallows a guard which could not run for any other reason.
+  eqref-guard:
+    name: Equation/Table/Figure Guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Self-test the guard
+        run: python3 tools/guards/eqref_citations.py --self-test
+
+      - name: Run the guard against the print
+        env:
+          ECP_TEXT_DIR: ${{ vars.ECP_TEXT_DIR }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -uo pipefail
+          if [ -z "${BASE_SHA:-}" ] || [ "${BASE_SHA}" = "0000000000000000000000000000000000000000" ]; then
+            echo "::error::no base commit to diff against; refusing to report a green that checked nothing"
+            exit 2
+          fi
+          if [ -z "${ECP_TEXT_DIR:-}" ]; then
+            checked=$(python3 tools/guards/eqref_citations.py --count-only --since "$BASE_SHA")
+            rc=$?
+            if [ "$rc" != "0" ]; then
+              echo "::error::could not count the references on this diff (exit $rc); that is a broken run, not a missing print"
+              exit "$rc"
+            fi
+            {
+              echo "### Equation/Table/Figure Guard: checked 0 of ${checked} references - print not supplied"
+              echo ""
+              echo "ECP_TEXT_DIR is unset on this build machine, so no citation was examined. This is the one case where a missing input is reported as a pass: the zero is written here so it cannot be mistaken for coverage, and it can only go down."
+              echo ""
+              echo "When the print IS supplied this job checks equation, table and figure numbers written in the code."
+              echo "It never checks clause numbers: the book prints them in Arabic-Indic digits, the OCR cannot read them reliably, and covering them needs a rendered-and-read index of all 445 pages."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "checked 0 of ${checked} references - print not supplied"
+            exit 0
+          fi
+          set +e
+          python3 tools/guards/eqref_citations.py --since "$BASE_SHA"
+          rc=$?
+          set -e
+          if [ "$rc" = "2" ]; then
+            echo "::error::ECP_TEXT_DIR is set but the guard still could not run: the text is unreadable. That is a broken build input, not a missing print, and it fails here."
+          fi
+          exit "$rc"
+
+  # ─── Job: the library module's unit tests (NOT a CI Gate input) ───────
+  # :core:calculations holds the engine's own test methods, and the Unit Tests job above runs :app's
+  # flavour task names (testFreeDebugUnitTest and testPlayDebugUnitTest), which never match a library
+  # module. So the module's tests were built by nothing and reported by nothing, and a green Unit
+  # Tests check said nothing about them. This job runs them and prints how many ran.
+  core-unit-tests:
+    name: core:calculations Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v6
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Run the library module's unit tests
+        run: ./gradlew :core:calculations:testDebugUnitTest --no-daemon
+
+      - name: Report how many tests actually ran
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, os, sys, xml.etree.ElementTree as ET
+          files = glob.glob("core/calculations/build/test-results/testDebugUnitTest/*.xml")
+          tests = failures = errors = skipped = 0
+          for f in files:
+              r = ET.parse(f).getroot()
+              tests += int(r.get("tests", 0)); failures += int(r.get("failures", 0))
+              errors += int(r.get("errors", 0)); skipped += int(r.get("skipped", 0))
+          print("core:calculations unit tests: %d executed, %d failed, %d errored, %d skipped, %d classes"
+                % (tests, failures, errors, skipped, len(files)))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as s:
+              s.write("| core:calculations unit tests | %d executed | %d failed | %d skipped |\n" % (tests, failures, skipped))
+          if tests == 0:
+              print("::error::the module's tests reported zero executions; a green here would be a statement about the build list, not the tests")
+              sys.exit(1)
+          PY
+
+      - name: Upload core test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: core-calculations-test-report
+          path: core/calculations/build/reports/tests/
+          retention-days: 14
+          if-no-files-found: ignore
