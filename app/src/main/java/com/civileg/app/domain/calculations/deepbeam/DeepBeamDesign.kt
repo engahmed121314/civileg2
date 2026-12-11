@@ -171,15 +171,23 @@ class DeepBeamDesign {
             tieForce * 1000.0 / (phiTie * input.fy)
         } else 0.0
         // The main tension steel takes the flexural minimum on bw*d, the greater of 0.25 sqrt(fc')/fy and 1.4/fy.
-        // Its SBC and ACI home is 9.9.3.2, which sends to 9.6.1.2. ECP's own minimum main-steel clause is not read
-        // here, so the card note states the expression and the value and claims no clause on any code's path: an SBC
-        // number must not appear on an ECP card. The previous 0.0025*b*h took 9.9.3.1's side-face web coefficient and
+        // Its SBC home is 9.9.3.2, which takes the value from 9.6.1.2. ECP's own minimum main-steel clause is not read
+        // here, and 6-3-2-4 sends to a clause that governs web steel rather than longitudinal steel, so no ECP clause
+        // is claimed for this row. The note names the SBC home on every code's path, because an unlabelled expression
+        // on an ECP card reads as ECP's rule. The previous 0.0025*b*h took 9.9.3.1's side-face web coefficient and
         // put the member depth where that clause puts the spacing of the web reinforcement, then applied the result
         // to the main tension tie, which is a different reinforcement. fc' here is fcRef, the same reference strength
         // the shear capacity uses below.
         val minTieRatioByStrength = if (input.fy > 0.0) 0.25 * sqrt(fcRef) / input.fy else 0.0
         val minTieRatio = if (input.fy > 0.0) maxOf(minTieRatioByStrength, 1.4 / input.fy) else 0.0
         val minimumReinforcement = minTieRatio * input.width * effectiveDepth
+        // The basis travels with the value: the expression is the SBC flexural minimum, and on the ECP path ECP has no
+        // clause to claim for it, so the note says which code the numbers come from instead of leaving them unattributed.
+        val minimumBasis = when (input.code) {
+            DeepBeamCode.SBC -> "SBC 304-CR-18 9.9.3.2, which takes the greater of 0.25 sqrt(f'c)/fy and 1.4/fy from 9.6.1.2"
+            DeepBeamCode.ACI -> "the ACI 318 flexural minimum, named by subject because the app cites no ACI clause for it"
+            else -> "the SBC 304-CR-18 flexural minimum of 9.9.3.2 and 9.6.1.2, not an ECP 203 requirement"
+        }
         val tieAreaProvided = input.providedTieArea
 
         // ── Distributed web reinforcement ────────────────────────────────
@@ -308,7 +316,10 @@ class DeepBeamDesign {
         notes.add("Strut width = ${"%.1f".format(strutWidth)} mm, area = ${"%.0f".format(strutArea)} mm²")
         notes.add("fce = ${"%.2f".format(fce)} MPa, φ_strut = ${"%.2f".format(phiStrut)}")
         notes.add("Tie force = ${"%.1f".format(tieForce)} kN, As,req = ${"%.0f".format(tieAreaRequired)} mm²")
-        notes.add("Minimum tie reinforcement = max(0.25·sqrt(f)/fy, 1.4/fy)·bw·d = ${"%.0f".format(minimumReinforcement)} mm²")
+        notes.add(
+            "Minimum tie reinforcement = max(0.25·sqrt(f)/fy, 1.4/fy)·bw·d = ${"%.0f".format(minimumReinforcement)} mm² " +
+                "($minimumBasis)"
+        )
         notes.add(
             "Distributed web steel ($webClause): Av >= ${"%.0f".format(webAreaPerMetre)} mm²/m and Avh >= ${"%.0f".format(webAreaPerMetre)} mm²/m, " +
                 "each a section total for its direction, not per face; spacing $webSpacingSymbols <= ${"%.0f".format(maxWebSpacing)} mm ($webSpacingClause)"
