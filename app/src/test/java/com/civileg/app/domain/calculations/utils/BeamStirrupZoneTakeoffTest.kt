@@ -46,6 +46,23 @@ class BeamStirrupZoneTakeoffTest {
         assertEquals(4850.0, at50.last(), 1e-9)
     }
 
+    /**
+     * The transition draws one stirrup at the boundary, not two a few millimetres apart. At cover 25 the step lands on
+     * 3725 and the boundary is 3750, so the station before the boundary is re-spaced to the midpoint of 3525 and 3750,
+     * which is 3637.5: the pair is gone, the boundary keeps its own station so the 100 mm zone still opens where it
+     * starts, and the count does not move - 39 stations either way.
+     */
+    @Test fun theStationBeforeABoundaryIsRespacedSoTheTransitionIsNotATightPair() {
+        val zones = BeamSteelTakeoff.zones(5000.0, 100.0, 200.0, 1250.0, 2, 10.0)
+        val stations = BeamSteelTakeoff.stirrupStations(5000.0, zones, 25.0)
+        assertEquals(39, stations.size)
+        assertTrue("the boundary carries its own station", stations.contains(3750.0))
+        assertTrue("the station before it is the midpoint of 3525 and 3750", stations.contains(3637.5))
+        assertTrue("no station sits 25 mm before the boundary", !stations.contains(3725.0))
+        val gaps = stations.zipWithNext { a, b -> b - a }
+        assertEquals("the tightest gap is a design spacing, not a leftover", 100.0, gaps.min(), 1e-9)
+    }
+
     @Test fun noGapInsideAZoneIsWiderThanThatZonesSpacing() {
         // The assertion the count follows from, so it holds for any span and any set of spacings: between two
         // consecutive stations, every zone the gap crosses allows at least that gap. A step taken inside the wider

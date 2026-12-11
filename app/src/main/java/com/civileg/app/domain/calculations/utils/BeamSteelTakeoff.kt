@@ -248,10 +248,19 @@ object BeamSteelTakeoff {
             // would leave a gap wider than the tighter zone's spacing. A boundary into the same or a wider spacing is
             // left alone, so three lengths at one spacing still cost exactly what one length costs.
             val boundary = zones.firstOrNull { it.startLocation > xMm }
-            xMm = if (boundary != null && nextMm > boundary.startLocation && boundary.spacing < spacingMm) {
-                boundary.startLocation
+            val clamps = boundary != null && nextMm > boundary.startLocation && boundary.spacing < spacingMm
+            if (clamps) {
+                // The station just placed sits within one spacing of the boundary it was about to overshoot, which draws
+                // two stirrups a few millimetres apart. Re-space it to the midpoint of the gap from the station before it
+                // to the boundary: the boundary keeps its own station, so the tighter zone still opens where the design
+                // says it does, and the gap either side is half a span that was already inside the wider zone's spacing.
+                if (out.size >= 2) {
+                    val prev = out[out.size - 2]
+                    out[out.size - 1] = prev + (boundary.startLocation - prev) / 2.0
+                }
+                xMm = boundary.startLocation
             } else {
-                nextMm
+                xMm = nextMm
             }
         }
         return out
