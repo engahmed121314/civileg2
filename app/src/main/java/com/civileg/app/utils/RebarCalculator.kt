@@ -510,11 +510,15 @@ object RebarCalculator {
         )
         items.add(topItem)
 
-        // Stirrups
-        val stirrupWidth = beamWidth - 2 * cover + 2 * stirrupDia
-        val stirrupHeight = beamDepth - 2 * cover + 2 * stirrupDia
-        val stirrupPerimeter = 2 * (stirrupWidth + stirrupHeight) + 2 * 10 * stirrupDia // 10d hook
-        val stirrupLengthMm = stirrupPerimeter
+        // Stirrups. The cut is the schedule's own rule, not a second formula: Detailing.stirrupCut is what the
+        // BBS and the sheets cut from, and it carries the four 90 degree bend deductions and the 135 degree
+        // hook (arc + the greater of 6 db and 75 mm). The formula this replaces - 2(w - 2c + 2d) + 2(h - 2c + 2d)
+        // + 20d, no bend deduction - read 1460 mm on a 250 x 500 beam at 40 cover with a 10 mm stirrup where the
+        // schedule cuts 1370, so the tool a user reaches for a fast check and the schedule disagreed on every
+        // stirrup by about 90 mm.
+        val stirrupLengthMm = ElementDxfDrawings.Detailing.stirrupCut(
+            beamWidth - 2 * cover, beamDepth - 2 * cover, stirrupDia.toDouble()
+        )
         val totalBeamLengthMm = beamLength * spanCount
         val numberOfStirrups = ceil(totalBeamLengthMm / stirrupSpacing).toInt() + 1
 
