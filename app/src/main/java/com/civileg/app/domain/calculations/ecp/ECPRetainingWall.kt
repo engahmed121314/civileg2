@@ -15,8 +15,6 @@ class ECPRetainingWall : RetainingWallDesign {
         private const val LOAD_FACTOR_DEAD = 1.4
         private const val LOAD_FACTOR_LIVE = 1.6
         private const val COVER_EARTH = 50.0
-        // Lower bound only; actual minimum includes 0.26√fcu/fy term (applied at usage sites)
-        private const val MIN_STEEL_RATIO = 0.0013
         // رملي: 1.5/1.5 - طيني (متماسك): 2.0/2.0
         // (قيم ممارسة جيوتقنية، ليست بند كود)
         private const val OT_FS_GRANULAR = 1.5
@@ -177,7 +175,7 @@ class ECPRetainingWall : RetainingWallDesign {
         val K = Mu * 1e6 / (fcu * b * d * d)
         val z = d * (0.5 + sqrt(max(0.0, 0.25 - K / 0.893)))
         val As = Mu * 1e6 / (fy / GAMMA_S * z)
-        val AsMin = max(0.26 * sqrt(fcu) / fy, MIN_STEEL_RATIO) * b * d
+        val AsMin = EcpMinSteel.ratioEq49(fcu, fy) * b * d
         val AsReq = max(As, AsMin)
 
         val (numBars, barDia) = RetainingWallDesign.selectBars(AsReq)
@@ -208,7 +206,7 @@ class ECPRetainingWall : RetainingWallDesign {
         val toeK = toeMomentU * 1e6 / (fcu * b * toeD * toeD)
         val toeZ = toeD * (0.5 + sqrt(max(0.0, 0.25 - toeK / 0.893)))
         val toeAs = toeMomentU * 1e6 / (fy / GAMMA_S * toeZ)
-        val toeAsFinal = max(toeAs, max(0.26 * sqrt(fcu) / fy, MIN_STEEL_RATIO) * b * toeD)
+        val toeAsFinal = max(toeAs, EcpMinSteel.ratioEq49(fcu, fy) * b * toeD)
         val toeBars = RetainingWallDesign.selectBars(toeAsFinal)
         val toeRebarStr = "${toeBars.first}\u03A6${toeBars.second}"
 
@@ -224,7 +222,7 @@ class ECPRetainingWall : RetainingWallDesign {
         val heelK = heelMoment * 1e6 / (fcu * b * heelD * heelD)
         val heelZ = heelD * (0.5 + sqrt(max(0.0, 0.25 - heelK / 0.893)))
         val heelAs = heelMoment * 1e6 / (fy / GAMMA_S * heelZ)
-        val heelAsFinal = max(heelAs, max(0.26 * sqrt(fcu) / fy, MIN_STEEL_RATIO) * b * heelD)
+        val heelAsFinal = max(heelAs, EcpMinSteel.ratioEq49(fcu, fy) * b * heelD)
         val heelBars = RetainingWallDesign.selectBars(heelAsFinal)
         val heelRebarStr = "${heelBars.first}\u03A6${heelBars.second}"
 
@@ -246,7 +244,8 @@ class ECPRetainingWall : RetainingWallDesign {
             "ECP 203: \u03B3c=${GAMMA_C}, \u03B3s=${GAMMA_S}",
             "Ka = ${"%.3f".format(Ka)} (Rankine)",
             "Cover = ${COVER_EARTH}mm (earth contact)",
-            "Min steel = ${"%.4f".format(MIN_STEEL_RATIO)} (${MIN_STEEL_RATIO * 100}%)"
+            // The minimum the code prints, not a constant: Eq 4-9, max(0.225 sqrt(fcu)/fy, 1.1/fy).
+            "Min steel = ${"%.4f".format(EcpMinSteel.ratioEq49(fcu, fy))} (${"%.2f".format(EcpMinSteel.ratioEq49(fcu, fy) * 100)}%)"
         )
         if (hWater > 0) notes.add("Water table at ${"%.1f".format(zwt)}m - hydrostatic pressure included")
         notes.add(CodeReference.ECP.RW_LATERAL_EARTH)

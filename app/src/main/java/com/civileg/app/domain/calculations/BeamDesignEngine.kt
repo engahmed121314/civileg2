@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.ecp.EcpMinSteel
 import kotlin.math.*
 import com.civileg.app.domain.entities.CheckDirection
 
@@ -454,7 +455,9 @@ object BeamDesignEngine {
 
         // Min/Max reinforcement
         val asMinVal = when(code) {
-            DesignCode.ECP -> max(0.26 * sqrt(fcu) / fy, 0.0013) * b * d
+            // ECP 203-2025 Eq 4-9: mu_min = max(0.225 sqrt(fcu)/fy, 1.1/fy). The 0.26 that stood here had no basis
+            // in the code, and EcpMinSteel holds the expression for the whole app.
+            DesignCode.ECP -> EcpMinSteel.ratioEq49(fcu, fy) * b * d
             else -> max(0.25 * sqrt(fcu * 0.8) / fy, 1.4 / fy) * b * d
         }
         val asMaxVal = 0.04 * b * d // 4% max (ECP), ACI similar
@@ -632,7 +635,7 @@ object BeamDesignEngine {
         // Empirical method check - minimum steel from empirical rules
         if (asProvided < asMinVal) {
             warnings.add("Provided As (${String.format("%.0f", asProvided)} mm²) < As min (${String.format("%.0f", asMinVal)} mm²) - using min")
-            codeNotes.add("Empirical method - As min = max(0.26√f'cu/fy, 0.0013)×b×d")
+            codeNotes.add("Empirical method - As min = max(0.225√f'cu/fy, 1.1/fy)×b×d (ECP 203-2025 Eq 4-9)")
         }
         if (rhoActual > 0.04) {
             warnings.add("ρ = ${String.format("%.3f", rhoActual)} > 4% - section too small")

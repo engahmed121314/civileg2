@@ -12,6 +12,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
+ *
+ * Every minimum-steel number here comes from ECP 203-2025 Eq 4-9, 0.225*sqrt(fcu)/fy; the coefficient
+ * before the correction was 0.26, so at fcu 25 and fy 400 the ratio is 0.0028125 against 0.00325, a factor
+ * of 0.225/0.26 = 0.86538. That single factor is why several expectations in this file are 0.86538 of
+ * their former value, with the bar picks following the smaller required area.
  * P4-4 (§9.38) — تصميم أعضاء الإطار ثلاثي الأكواد: هذه الاختبارات تُثبت أن
  * اختيار المستخدم للكود يغيّر نتائج التصميم (كمية الحديد، الكانات، القدرات)
  * وأن كل نتيجة تستشهد ببنود كودها الصحيح — قبل هذا التعديل كان SBC يُصمَّم
@@ -169,8 +174,8 @@ class ConcreteFrameDesignTest {
         assertNotEquals(ecp.asRequired, aci.asRequired, 1e-9)
 
         // التسليح المنفَّذ يحكمه الحد الأدنى لكل كود:
-        // ECP: ρmin=0.00325·250·440=357.5 | ACI: 0.0035·250·440=385.0
-        assertTrue("ECP provided steel must cover ρmin = 357.5 mm²", ecp.asProvided >= 357.5)
+        // ECP (Eq 4-9): 0.225·√25/400·250·440 = 309.4 (was 0.00325·250·440 = 357.5 on the old 0.26 coefficient) | ACI: 0.0035·250·440=385.0
+        assertTrue("ECP provided steel must cover ρmin = 309.4 mm² (was 357.5)", ecp.asProvided >= 309.375)
         assertTrue("ACI provided steel must cover ρmin = 385.0 mm²", aci.asProvided >= 385.0)
 
         // الملاحظة تذكر أن الحد الأدنى حكم التصميم
