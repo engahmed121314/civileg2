@@ -42,11 +42,18 @@ REF = re.compile(
     r'|\bEquation\s+[\w.\-]+'
 )
 INTERP = re.compile(r'\$\{[^}]*\}')
+INTERP_STR = re.compile(r'"[^"]*"')
 NAME_SIDE = re.compile(r'displayName(?:Ar|En)|description(?:Ar|En)?')
 
 
 def tokens(text):
     text = re.sub(r'per ?cent', '%', text, flags=re.IGNORECASE)
+    text = text.replace('\u0645\u0645', 'mm')
+    # An interpolation may carry a word that is itself being translated
+    # (${if (isDoubleShear) " x 2 (double shear)" else ""}); the expression must match and so must any
+    # format specifier, but the word inside is the translation. Quoted literals that carry a % are
+    # format strings and are kept; the rest are folded.
+    text = INTERP_STR.sub(lambda m: m.group(0) if '%' in m.group(0) else '"STR"', text)
     return {
         'numbers': collections.Counter(NUM.findall(text)),
         'units': collections.Counter(m.group(0) for m in UNIT.finditer(text)),
@@ -133,6 +140,7 @@ SELF_TEST = [
     ('"تصنيف المقطع: ${c.displayNameAr} (${c.codeRef})"',
      '"Section classification: ${c.displayNameEn} (${c.codeRef})"', True),
     ('"الحد ${String.format("%.0f", a)} mm"', '"Limit ${String.format("%.1f", a)} mm"', False),
+    ('"المسافة (${d} مم) أقل من ${m} مم"', '"Spacing (${d} mm) is below ${m} mm"', True),
 ]
 
 
