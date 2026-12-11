@@ -28,8 +28,9 @@ class ACIStaircase : StaircaseDesign {
     companion object {
         private const val PHI_FLEXURE = 0.9
         private const val PHI_SHEAR = 0.75
-        private const val GAMMA_D = 1.2       // معامل حمل الميت
-        private const val GAMMA_L = 1.6       // معامل حمل الحي
+        // من CodeProvisions لا من نسخة محلية: ACI 318 البند 5.3.1 هو 1.2D + 1.6L
+        private val GAMMA_D = CodeProvisions.forCode(DesignCode.ACI).loadFactorDead
+        private val GAMMA_L = CodeProvisions.forCode(DesignCode.ACI).loadFactorLive
         private const val COVER_INTERIOR = 38.0  // mm
         private const val COVER_EXTERIOR = 50.0  // mm
         const val MIN_WAIST = 125.0     // mm (5" minimum practical)
@@ -151,7 +152,9 @@ class ACIStaircase : StaircaseDesign {
 
         // ========== 3. الأحمال ==========
         // ACI: w = 1.2×dead/cos(θ) + 1.6×live (projected horizontally)
-        val horizontalLoad = GAMMA_D * input.deadLoad / cosTheta.coerceAtLeast(0.1) + GAMMA_L * input.liveLoad
+        // Dead load is per square metre in plan, as the page asks for it; dividing by cos(theta) again
+        // counted the slope twice. See the ECP engine for the full note.
+        val horizontalLoad = GAMMA_D * input.deadLoad + GAMMA_L * input.liveLoad
         val factoredOnSlope = horizontalLoad * cosTheta
 
         codeNotes.add("Factored horizontal load = ${String.format("%.2f", horizontalLoad)} kN/m²")
@@ -291,7 +294,7 @@ class ACIStaircase : StaircaseDesign {
         }
 
         // Distribution bars are shrinkage and temperature steel only: ACI 318-14 7.6.4.1 (one-way slabs) sends to
-        // 24.4, ratio per Table 24.4.3.2. The earlier "20% of main" is the ECP 203 rule (6-2-1-3-2 item 7); no ACI
+        // 24.4, ratio per Table 24.4.3.2. The earlier "20% of main" is the ECP 203 rule (6-2-1-2-3 item 7); no ACI
         // clause supplies it, so it is not used.
         // ACI 318-14 Table 24.4.3.2: same ratios as Table 7.6.1.1,
         // 0.0020 for fy < 420, else greater of 0.0018x420/fy and 0.0014. A flat 0.0018 under-provided for fy < 420.
@@ -515,7 +518,7 @@ class ACIStaircase : StaircaseDesign {
      * the bars run across the stair width and the stated spacing is along the flight (same convention as
      * ECP and as the quantity review). Spacing may not exceed the lesser of 5h and 450 mm,
      * ACI 318-14 24.4.3.3 (printed 636 of the supplied translation). The earlier "at least 4 bars" floor was
-     * an ECP rule (6-2-1-3-2 item 7), not ACI, and the earlier spacing of width/count was across the width.
+     * an ECP rule (6-2-1-2-3 item 7), not ACI, and the earlier spacing of width/count was across the width.
      */
     internal fun selectDistBars(requiredAreaPerM: Double, hMm: Double): String {
         val maxSpacing = min(5.0 * hMm, 450.0)

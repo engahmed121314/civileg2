@@ -30,7 +30,12 @@ data class ReinforcementResult(
     /** With the marker: the real ratio when the engine could still form one, else null. */
     override val utilizationMeasuredRatio: Double? = null,
     /** With the marker: the failed or not-formed check by name with its clause, so an n/a is never anonymous. */
-    override val utilizationMarkerCheck: String? = null
+    override val utilizationMarkerCheck: String? = null,
+    /**
+     * TRUE when no singly reinforced area carries the demand, or the area that would does not fit the width:
+     * the section needs compression steel or a larger section, and [astRequired] carries the capped area, not a minimum.
+     */
+    val compressionSteelRequired: Boolean = false
 ) : Parcelable, UtilizationBearing {
     val barString: String get() = if (numberOfBars > 0) "${numberOfBars}Ø${barDiameter.toInt()}" else if (spacing > 0) "${(1000/spacing).toInt()}Ø${barDiameter.toInt()}/m" else description
 

@@ -24,6 +24,12 @@ data class SeismicSheetData(
     val code: DesignCode,
     /** The code as the page names it, e.g. "ECP 201-2012". */
     val codeLabel: String,
+    /**
+     * Which spectrum of that code the numbers were computed on, e.g. "SPECTRUM TYPE 2"; empty where the code has no
+     * such choice. It is printed in the subtitle beside the code and the zone, so a reader never has to guess which
+     * of the two curves produced the base shear.
+     */
+    val spectrumLabel: String = "",
     /** The zone or hazard label the page shows, e.g. "Zone 3 - High  (ag = 0.15g)". */
     val zoneLabel: String,
     /** The engine's own code reference for the base shear. */
@@ -145,10 +151,11 @@ object SeismicDxfSheet {
         val uniformStorey = storeyHeights.isNotEmpty() && storeyHeights.all { abs(it - storeyHeights.first()) < 1e-6 }
 
         // ── Sheet title ──────────────────────────────────────────────────────
-        ex.addText(0.0, SHEET_TITLE_Y, "SEISMIC ANALYSIS - EQUIVALENT LATERAL FORCE", TITLE_H, LAYER_TEXT)
+        ex.addViewTitle(0.0, SHEET_TITLE_Y, "SEISMIC ANALYSIS - EQUIVALENT LATERAL FORCE", TITLE_H, LAYER_TEXT)
         ex.addText(
             0.0, SHEET_SUBTITLE_Y,
-            "${data.codeLabel}  |  ${data.zoneLabel}  |  T1 = ${n(data.fundamentalPeriodS, 3)} s  |  V = ${n(data.baseShearKn, 2)} kN",
+            "${data.codeLabel}  |  " + (if (data.spectrumLabel.isBlank()) "" else "${data.spectrumLabel}  |  ") +
+                "${data.zoneLabel}  |  T1 = ${n(data.fundamentalPeriodS, 3)} s  |  V = ${n(data.baseShearKn, 2)} kN",
             SUB_H, LAYER_TEXT
         )
 
@@ -189,7 +196,7 @@ object SeismicDxfSheet {
         scale: Int,
         uniformStorey: Boolean
     ) {
-        ex.addText(
+        ex.addViewTitle(
             0.0, ELEV_TITLE_Y,
             "ELEVATION 1:$scale" + if (levels.isEmpty()) " - NO STOREY FORCES IN THIS RESULT" else "",
             PANEL_H, LAYER_TEXT

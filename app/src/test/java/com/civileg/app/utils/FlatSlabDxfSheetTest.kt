@@ -77,8 +77,9 @@ class FlatSlabDxfSheetTest {
             )
         )
         // The concrete line, verbatim: the verdict word, then what did not run in the clause's own words. The sheet
-        // never prints the phrase that used to label these rows, and never a verdict word on its own.
-        assertTrue("missing verdict line", dxf.contains("VERDICT: INCOMPLETE - " + reason))
+        // never prints the phrase that used to label these rows, and never a verdict word on its own. The word
+        // is NOT CALCULATED because it says what the reader is holding; INCOMPLETE described the app, not the sheet.
+        assertTrue("missing verdict line", dxf.contains("VERDICT: NOT CALCULATED - " + reason))
         assertFalse("the retired label must not appear on a sheet", dxf.contains("NOT ASSESSED"))
     }
 
@@ -104,5 +105,40 @@ class FlatSlabDxfSheetTest {
         assertTrue("missing schedule banner", dxf.contains("BAR BENDING SCHEDULE (BBS)"))
         assertTrue("missing schedule total", dxf.contains("TOTAL STEEL WEIGHT = $total kg"))
         assertEquals("schedule must be drawn once, on the sheet", 1, dxf.split("BAR BENDING SCHEDULE (BBS)").size - 1)
+    }
+
+    @Test
+    fun ecpSheetNamesTheEmpiricalAnalysisAndTheAciSheetIsUnchanged() {
+        // The method label is per code. ECP 203 has no "Direct Design Method": its empirical analysis is
+        // 6-2-5-5, and that is what the ECP sheet names. The ACI and SBC surfaces keep the enum's own name,
+        // character for character, which the assertions on their strings below pin down.
+        val input = defaultInput()
+        assertEquals("Direct Design Method", DesignMethod.DDM.displayNameFor(DesignCode.ACI))
+        assertEquals("Direct Design Method", DesignMethod.DDM.displayNameFor(DesignCode.SBC))
+        assertEquals("Equivalent Frame Method", DesignMethod.EFM.displayNameFor(DesignCode.SBC))
+
+        val ecpRes = CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input)
+        val ecpDxf = DxfExporter().renderToString(
+            FlatSlabDxfSheet.typicalPanelSheet(
+                input, ecpRes, "ECP 203-2025", "fcu = 30.0 MPa (cube)",
+                methodLabel = input.designMethod.displayNameFor(DesignCode.ECP)
+            )
+        )
+        assertTrue(
+            "the ECP sheet must name 6-2-5-5",
+            ecpDxf.contains("METHOD: Assumed (empirical) analysis (6-2-5-5); PANEL: Interior Panel")
+        )
+        assertFalse("the ECP sheet must not print the ACI label", ecpDxf.contains("Direct Design Method"))
+
+        // The ACI path is untouched: the engine note and the sheet line read exactly as they did before.
+        val aciRes = CalculationFactory.getFlatSlabDesign(DesignCode.ACI).design(input)
+        assertTrue(aciRes.codeNotes.any { it == "Method: Direct Design Method" })
+        val aciDxf = DxfExporter().renderToString(
+            FlatSlabDxfSheet.typicalPanelSheet(
+                input, aciRes, "ACI 318-14 from SBC 304-CR-18 text", "f'c = 30.0 MPa (cylinder)",
+                methodLabel = input.designMethod.displayNameFor(DesignCode.ACI)
+            )
+        )
+        assertTrue(aciDxf.contains("METHOD: Direct Design Method; PANEL: Interior Panel"))
     }
 }

@@ -182,7 +182,7 @@ class ECPSlabTest {
 
     @Test
     fun `checkSlabThickness_returnsValidResult`() {
-        val result = slab.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 360.0, false)
+        val result = slab.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 360.0, 500.0, false)
         assertTrue("Required thickness > 0", result.requiredThickness > 0)
         assertTrue("Provided thickness > 0", result.providedThickness > 0)
     }
@@ -191,7 +191,7 @@ class ECPSlabTest {
     // it has no cantilever row. The old L/10 was unsourced and now throws (patch 1) instead of returning an invented thickness.
     @Test(expected = IllegalArgumentException::class)
     fun `checkSlabThickness_cantileverHasNoSourcedRule_throws`() {
-        slab.checkSlabThickness(4000.0, SupportCondition.CANTILEVER, 360.0, false)
+        slab.checkSlabThickness(4000.0, SupportCondition.CANTILEVER, 360.0, 500.0, false)
     }
 
     @Test
@@ -289,12 +289,12 @@ class ECPSlabTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun `checkSlabThickness_throwsForZeroSpan`() {
-        slab.checkSlabThickness(0.0, SupportCondition.SIMPLY_SUPPORTED, 360.0, false)
+        slab.checkSlabThickness(0.0, SupportCondition.SIMPLY_SUPPORTED, 360.0, 500.0, false)
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun `checkSlabThickness_throwsForZeroFy`() {
-        slab.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 0.0, false)
+        slab.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 0.0, 500.0, false)
     }
 
     // ═══════════════════════════════════════════════════════════════

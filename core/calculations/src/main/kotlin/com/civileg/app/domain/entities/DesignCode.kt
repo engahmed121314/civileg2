@@ -11,18 +11,13 @@ enum class DesignCode(val displayName: String, val version: String) : Parcelable
     ACI("American Code", "ACI 318 (edition not verified)"),
     SBC("Saudi Code", "SBC 304 (edition not verified)");
 
-    // SBC 304-CR-18 Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L. The reduced 1.2D + 1.6L is footnote [1] of that table and
-    // needs a special inspection professional approved by the authority having jurisdiction, which no page here can
-    // establish, so SBC does not share ACI's pair.
-    fun getDeadLoadFactor(): Double = when(this) {
-        ECP, SBC -> 1.4
-        ACI -> 1.2
-    }
+    // These are the app's oldest entry points to the gravity pair, and they now read CodeProvisions instead of
+    // holding a second copy of the numbers. SBC 304-CR-18 Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L; the reduced
+    // 1.2D + 1.6L is footnote [1] of that table and needs a special inspection professional approved by the authority
+    // having jurisdiction, which no page here can establish, so SBC does not share ACI's pair.
+    fun getDeadLoadFactor(): Double = CodeProvisions.forCode(this).loadFactorDead
 
-    fun getLiveLoadFactor(): Double = when(this) {
-        SBC -> 1.7
-        ECP, ACI -> 1.6
-    }
+    fun getLiveLoadFactor(): Double = CodeProvisions.forCode(this).loadFactorLive
 
     companion object {
         fun fromDisplayName(name: String): DesignCode {

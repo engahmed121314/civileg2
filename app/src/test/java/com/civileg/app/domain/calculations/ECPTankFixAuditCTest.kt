@@ -85,13 +85,29 @@ class ECPTankFixAuditCTest {
 
     @Test
     fun allowableServiceStress_matchesTable415() {
-        // Table 4-15 (HG), exposure 3&4: db=10->220, db=32->120; db=16 interpolates to 186.67
-        assertEquals(220.0, ECPTank.allowableServiceStress(10.0, 400.0), 0.01)
-        assertEquals(120.0, ECPTank.allowableServiceStress(32.0, 400.0), 0.01)
-        assertEquals(186.67, ECPTank.allowableServiceStress(16.0, 400.0), 0.01)
-        // Table 4-14 (mild), exposure 3&4: db=16->140, db=32->100
-        assertEquals(140.0, ECPTank.allowableServiceStress(16.0, 240.0), 0.01)
-        assertEquals(100.0, ECPTank.allowableServiceStress(32.0, 240.0), 0.01)
+        // Table 4-15 (HG) is printed for fy 350 and 420, exposure 3&4, as steps on a maximum bar diameter per stress row:
+        // db 10->220, 12->200, 18->180, 22->160, 25->140, 32->120. A bar takes the highest stress whose maximum diameter
+        // still covers it, so 16 mm sits on the 18 mm row at 180 and not on an interpolated 186.67.
+        assertEquals(220.0, ECPTank.allowableServiceStress(10.0, 420.0)!!, 0.01)
+        assertEquals(120.0, ECPTank.allowableServiceStress(32.0, 420.0)!!, 0.01)
+        assertEquals(180.0, ECPTank.allowableServiceStress(16.0, 420.0)!!, 0.01)
+        assertEquals(180.0, ECPTank.allowableServiceStress(14.0, 350.0)!!, 0.01)
+        // Table 4-14 (mild), exposure 3&4: db 16->140, 20->120, 32->100; 18 mm takes the 20 mm row at 120.
+        assertEquals(140.0, ECPTank.allowableServiceStress(16.0, 240.0)!!, 0.01)
+        assertEquals(100.0, ECPTank.allowableServiceStress(32.0, 240.0)!!, 0.01)
+        assertEquals(120.0, ECPTank.allowableServiceStress(18.0, 240.0)!!, 0.01)
+    }
+
+    @Test
+    fun allowableServiceStress_refusesGradesAndBarsThePrintHasNoRowFor() {
+        // fy 400 is the page's default and neither table prints a row for it. The old fallback lent it the high-strength
+        // column and returned 220 at 10 mm - a limit the code never printed.
+        assertNull(ECPTank.allowableServiceStress(10.0, 400.0))
+        assertNull(ECPTank.allowableServiceStress(16.0, 300.0))
+        assertNull(ECPTank.allowableServiceStress(10.0, 500.0))
+        // Above the largest tabulated diameter (32 mm in both tables) there is no row: refused, not given the last row.
+        assertNull(ECPTank.allowableServiceStress(36.0, 420.0))
+        assertNull(ECPTank.allowableServiceStress(40.0, 240.0))
     }
 
     @Test

@@ -105,4 +105,56 @@ data class PlanState(
     }
 
     fun remove(id: Int): PlanState = copy(elements = elements.filterNot { it.id == id })
+
+    /** True when a footing is placed on the node (i, j). */
+    fun hasFootingAt(i: Int, j: Int): Boolean =
+        elements.any { it.kind == PlanElementKind.FOOTING && it.gridI == i && it.gridJ == j }
+
+    /** True when a column is placed on the node (i, j). */
+    fun hasColumnAt(i: Int, j: Int): Boolean =
+        elements.any { it.kind == PlanElementKind.COLUMN && it.gridI == i && it.gridJ == j }
+
+    /**
+     * The columns whose node carries no footing: the ones the drawing has to name instead of
+     * quietly showing a column standing alone.
+     */
+    fun columnsWithoutFooting(): List<PlacedElement> =
+        elements.filter { it.kind == PlanElementKind.COLUMN && !hasFootingAt(it.gridI, it.gridJ) }
+
+    /**
+     * Places [footingTypeId] under every column that has no footing yet, and changes nothing else.
+     *
+     * A footing on the same node as a column is a footing under that column. Nothing is placed on a
+     * node without a column, an existing footing keeps its own type, and a node is never given a
+     * second footing. Returns this unchanged when the type is not one the user defined, so a call
+     * can never place a type that was never entered. Sizes are not decided here: they come from the
+     * design result, as they do for every other element.
+     */
+    fun distributeFootings(footingTypeId: String): PlanState {
+        if (footingType(footingTypeId) == null) return this
+        var out = this
+        for (c in elements.filter { it.kind == PlanElementKind.COLUMN }) {
+            if (out.hasFootingAt(c.gridI, c.gridJ)) continue
+            out = out.place(PlanElementKind.FOOTING, footingTypeId, c.gridI, c.gridJ)
+        }
+        return out
+    }
+
+    /**
+     * Places [columnTypeId] on every grid intersection that has no column yet, and changes nothing else.
+     *
+     * Returns this unchanged when the type is not one the user defined. Existing columns and footings
+     * are left exactly as they are, so this can be used on a partly placed layout.
+     */
+    fun fillColumns(columnTypeId: String): PlanState {
+        if (columnType(columnTypeId) == null) return this
+        var out = this
+        for (i in grid.xLines.indices) {
+            for (j in grid.yLines.indices) {
+                if (out.hasColumnAt(i, j)) continue
+                out = out.place(PlanElementKind.COLUMN, columnTypeId, i, j)
+            }
+        }
+        return out
+    }
 }

@@ -255,7 +255,7 @@ class StairViewModel @Inject constructor(
                 currentResult.documentaryBasisLabel,
                 "Detailing layout after the design reference (practice, not a code requirement)",
                 "Top bars: size from ECP 203-2025 Eq. 6-2, extension = larger of L/4 and the ECP 4-2-5-1 development length",
-                "Landing bars: one-way strip per ECP 4-2-1-2 and 6-2-1-3-2. Step bars and stirrup cage: diameter and spacing are user inputs", "Hooks, bends, cut lengths: SBC 304 Table 25.3.1 (ECP 203 pages pending); weights PRELIMINARY, steel cost NOT ISSUED",
+                "Landing bars: one-way strip per ECP 4-2-1-2 and 6-2-1-2-3. Step bars and stirrup cage: diameter and spacing are user inputs", "Hooks, bends, cut lengths: SBC 304 Table 25.3.1 (ECP 203 pages pending); weights PRELIMINARY, steel cost NOT ISSUED",
                 "Overall height dimension = total rise + waist thickness",
                 beamSupport?.let { "Supporting beam: stirrup size and spacing are user inputs, not designed; stirrup hook per SBC 304-CR-2018 Table 25.3.2; shape after the design reference" },
                 currentResult.barMaterialClassification
@@ -385,6 +385,12 @@ class StairViewModel @Inject constructor(
                         )
                     }
 
+                    // One schedule, used twice: the report prints these entries and the BOQ row names
+                    // their total, so the two cannot disagree about what the schedule weighs.
+                    val stairBbs = BbsGenerator.generateStairBbs("ST1", currentResult, currentResult.stairWidthMm,
+                        stepBarDiaMm = stepBarDiaMm ?: 0.0, stepBarSpacingMm = stepBarSpacingMm ?: 0.0, cageDiaMm = cageDiaMm ?: 0.0,
+                        cageSpacingMm = cageSpacingMm ?: 0.0, cageHeightMm = cageHeightMm ?: 0.0, cageLengthMm = cageLengthMm ?: 0.0)
+
                     // Professional English PDF Report — English only, no Arabic encoding issues
                     val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                         titleAr = "تقرير تصميم سلم - ${currentResult.type.displayNameEn}",
@@ -403,10 +409,11 @@ class StairViewModel @Inject constructor(
                         // The stair engine writes its own steps with this run's numbers. There is no
                         // canned stair derivation to fall back to: a run that wrote none prints none.
                         defaultCalculationSteps = false,
-                        bbsEntries = BbsGenerator.generateStairBbs("ST1", currentResult, currentResult.stairWidthMm,
-                            stepBarDiaMm = stepBarDiaMm ?: 0.0, stepBarSpacingMm = stepBarSpacingMm ?: 0.0, cageDiaMm = cageDiaMm ?: 0.0,
-                            cageSpacingMm = cageSpacingMm ?: 0.0, cageHeightMm = cageHeightMm ?: 0.0, cageLengthMm = cageLengthMm ?: 0.0),
-                        boqRows = BoqEstimator.stairRows(currentResult, currentResult.stairWidthMm / 1000.0, "ST1"),
+                        bbsEntries = stairBbs,
+                        boqRows = BoqEstimator.stairRows(
+                            currentResult, currentResult.stairWidthMm / 1000.0, "ST1",
+                            scheduleSteelKg = stairBbs.sumOf { it.totalWeightKg }
+                        ),
                         drawingBitmap = drawingBitmap,
                         outputPath = file.absolutePath
                     ).pdfFile

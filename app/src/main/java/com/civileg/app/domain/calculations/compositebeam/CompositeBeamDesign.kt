@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.compositebeam
 
+import com.civileg.app.domain.entities.CodeProvisions
+import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.min
@@ -10,6 +12,13 @@ enum class CompositeDesignCode(val code: String, val label: String) {
     ECP("ECP 203", "Egyptian Code ECP 203"),
     ACI("ACI 318", "American Concrete Institute ACI 318"),
     SBC("SBC 304", "Saudi Building Code SBC 304")
+}
+
+/** This page's code enum, as the app's design code, so the gravity pair can come from the one object that holds it. */
+private fun designCodeOf(code: CompositeDesignCode): DesignCode = when (code) {
+    CompositeDesignCode.ECP -> DesignCode.ECP
+    CompositeDesignCode.ACI -> DesignCode.ACI
+    CompositeDesignCode.SBC -> DesignCode.SBC
 }
 
 data class CompositeBeamInput(
@@ -179,10 +188,13 @@ object CompositeBeamDesign {
     fun factoredLoadKNPerM(input: CompositeBeamInput): Double {
         val dead = deadLoadKNPerM(input)
         val live = liveLoadKNPerM(input)
-        return when (input.code) {
-            CompositeDesignCode.ECP -> 1.4 * dead + 1.6 * live
-            CompositeDesignCode.ACI, CompositeDesignCode.SBC -> 1.2 * dead + 1.6 * live
-        }
+        // The pair comes from CodeProvisions, never from a local copy. SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b is
+        // 1.4D + 1.7L; the reduced 1.2D + 1.6L of footnote [1] needs a special inspection professional approved by the
+        // authority having jurisdiction, which this app records nothing about, so SBC does not share ACI's pair.
+        // This line held its own copy with SBC on ACI's pair, so an SBC composite beam was designed light.
+        // The reduced factors of footnote [1] are deliberately not offered: the app cannot establish the approval that footnote requires.
+        val gravity = CodeProvisions.forCode(designCodeOf(input.code))
+        return gravity.loadFactorDead * dead + gravity.loadFactorLive * live
     }
 
     fun serviceLoadKNPerM(input: CompositeBeamInput): Double =

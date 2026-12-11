@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.base.TankType
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType as EngTankType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -170,10 +171,61 @@ class ECPTankHandCheckTest {
         assertEquals(0.75, e.betaCr(16.0, 420.0), 1e-9)   // 16 mm takes the 18 mm row
         assertEquals(0.93, e.betaCr(12.0, 350.0), 1e-9)
         assertEquals(1.00, e.betaCr(16.0, 240.0), 1e-9)
+        // The largest tabulated row still answers for a bar that fits it; above it there is no row and the call refuses
+        // instead of returning the last row's beta.
+        assertEquals(0.50, e.betaCr(32.0, 420.0), 1e-9)
+        assertEquals(0.69, e.betaCr(32.0, 240.0), 1e-9)
+        for ((dia, grade) in listOf(36.0 to 420.0, 40.0 to 240.0)) {
+            var refused = false
+            try {
+                e.betaCr(dia, grade)
+            } catch (ex: IllegalArgumentException) {
+                refused = true
+            }
+            assertTrue("betaCr($dia, $grade) must refuse a bar above the largest row", refused)
+        }
         assertFalse(e.betaCrTabulated(400.0))
         assertEquals(0.0015, e.rhoMinSection3(150.0), 1e-12)
         assertEquals(0.001875, e.rhoMinSection3(300.0), 1e-12)
         assertEquals(0.003, e.rhoMinSection3(700.0), 1e-12)
         assertEquals(30.0, e.coverSection3(25.0), 1e-9)
+    }
+
+    @Test fun rhoMinSection3IsThePrintedCurve() {
+        // Clause 4-3-2-7 item هـ-1 prints the curve with both of its ends and states that the relation between them is
+        // linear, per face of the section and per direction of steel: 0.15% up to 200 mm, 0.30% from 600 mm, a straight
+        // line between. The expected numbers below are the printed percentages, not this function's expression - a test
+        // that recomputes the formula only proves the formula equals itself. The cases above pin the flat sides far from
+        // the ends; these pin the two ends of the ramp and its middle, which is where an off-by-one, a clamp or a
+        // reversed slope would hide.
+        val e = ECPTank()
+        assertEquals("200 mm is the bottom of the ramp: 0.15%", 0.0015, e.rhoMinSection3(200.0), 1e-12)
+        assertEquals("600 mm is the top of the ramp: 0.30%", 0.0030, e.rhoMinSection3(600.0), 1e-12)
+        assertEquals("halfway up the ramp, 400 mm: 0.225%", 0.00225, e.rhoMinSection3(400.0), 1e-12)
+        assertTrue(
+            "the ramp rises with thickness, and 400 mm sits between the two ends",
+            e.rhoMinSection3(200.0) < e.rhoMinSection3(400.0) &&
+                e.rhoMinSection3(400.0) < e.rhoMinSection3(600.0)
+        )
+    }
+
+    @Test fun baseBottomMinimumIsItem2s015AtEveryThickness() {
+        // Clause 4-3-2-7 item هـ-2 gives the bottom face of a base cast on the ground 0.15 per cent of b.t at every
+        // thickness, while item هـ-1's ramp gives the face that carries the support moment its thickness-dependent
+        // minimum. Two rules, not one. The dashed 0.25 per cent line the same chart draws is for the top steel of a slab
+        // on the ground, so it does not govern this bottom face; the top face is a separate question and is answered
+        // where that face is designed.
+        val e = ECPTank()
+        assertEquals("0.15% of b.t, the same at every thickness", 0.0015, ECPTank.BASE_BOTTOM_RHO_MIN, 1e-12)
+
+        // A base deep enough that the ramp would read 0.30% still takes 0.15% on its bottom face.
+        val deep = e.calculateTank(10000.0, 10000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
+        val note = deep.baseReinforcement.codeNotes.firstOrNull { it.startsWith("Base minimum steel:") }
+        assertNotNull("the base must say which face governs and at what ratio", note)
+        assertTrue(
+            "at 625 mm the bottom face still reads item هـ-2's 0.15%, not the ramp's 0.30%: $note",
+            note!!.contains("bottom face") && note.contains("item 2") && note.contains("0.15%")
+        )
+        assertFalse("the ramp's value must not reach the bottom face: $note", note.contains("0.300%"))
     }
 }

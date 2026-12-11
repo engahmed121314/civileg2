@@ -103,6 +103,8 @@ class BeamValidationUiTest {
   rule.onNodeWithText(ar(R.string.pdf_report)).assertDoesNotExist()
   assertTrue("Invalid Beam input issued a PDF",documents.listFiles().orEmpty().none{it.extension=="pdf" && it.name.startsWith("Beam_Report_") && it.name !in beforeAll})
   rule.onNodeWithTag("field_width").performTextReplacement("٢٥٠")
+  // The beam page opens with no steel grade chosen, so the design refuses until one is picked.
+  BeamGradePicker.select(rule)
   reveal(hasText(ar(R.string.beam_design_now)));rule.onNodeWithText(ar(R.string.beam_design_now)).performClick()
   rule.waitUntil(20000){
    runCatching {rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(ar(R.string.beam_results_economy)))}
@@ -122,7 +124,7 @@ class BeamValidationUiTest {
   assertTrue("Actual Beam screenshot absent",bitmap!=null)
   File(out,"design-page.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
   // Selected-code acceptance is incomplete here. BeamViewModel.exportToPdf still writes the report, on an IO
-  // coroutine, stamped as not fully checked; it must never read as compliant. Wait for the file instead of
+  // coroutine, stamped PRELIMINARY; it must never read as compliant. Wait for the file instead of
   // asserting absence: waitForIdle does not wait for that coroutine, so absence was a race against it.
   val before=documents.listFiles().orEmpty().filter {it.extension=="pdf"}.map{it.name}.toSet()
   // The app opens the finished PDF in a viewer; swallow that intent so the app stays in front for the steps below.
@@ -136,9 +138,14 @@ class BeamValidationUiTest {
    throw AssertionError("Incomplete-acceptance Beam issued no completed PDF within 60s\n"+d.take(2500)+"\n...\n"+d.takeLast(4000))
   }
   val text=pdfText(issued)
-  assertTrue("Beam PDF has no not-fully-checked status banner",text.contains("NOT FULLY CHECKED")||text.contains("also not assessed"))
+  // The band now splits the pending case in two. This beam report is the second sentence: every check ran, and the
+  // standing basis hedge is what keeps the result unconfirmed. BeamViewModel builds its check list with no
+  // not-assessed row, so "some checks did not run" cannot print here. The warning still has to be present, so
+  // assert the sentence that now carries it instead of the words it replaced.
+  val banner="STATUS: PRELIMINARY - EVERY CHECK RAN; THE BASIS IS NOT YET AUDITED"
+  assertTrue("Beam PDF has no preliminary status banner",text.contains(banner))
   assertTrue("Beam PDF claims compliance while acceptance is incomplete",!text.contains("Design Complies with Code"))
-  File(out,"pdf-status.txt").writeText("Actual Beam PDF button invoked. PDF issued (${issued.name}) with a not-fully-checked status banner; no compliance claim. Not engineering acceptance.\n")
+  File(out,"pdf-status.txt").writeText("Actual Beam PDF button invoked. PDF issued (${issued.name}) with the status band reading \"$banner\"; no compliance claim. Not engineering acceptance.\n")
   // The last step reads the compose tree through the activity's window, so the activity has to be the resumed one when it
   // runs. Waiting on the activity names that precondition instead of failing later with a missing hierarchy.
   rule.waitUntil(20_000) {rule.activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)}

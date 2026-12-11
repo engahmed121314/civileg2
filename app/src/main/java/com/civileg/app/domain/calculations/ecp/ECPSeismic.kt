@@ -10,27 +10,35 @@ import kotlin.math.*
 /**
  * التصميم الزلزالي حسب الكود المصري للأحمال ECP 201-2012 — طريقة الحمل الاستاتيكي المكافئ.
  *
- * المصدر: مذكرات المحاضرة التي تعرض جداول ومعادلات
- * ECP 201-2012 (الكود نفسه غير متوفر بصيغة PDF؛ الجداول في المذكرة منقولة عن الكود بأرقامها):
- *  - المناطق الزلزالية وعجلة الأرض ag (Table 8-1): المذكرة
- *  - فئات التربة A-D ومعاملات طيف النوع (1) S, TB, TC, TD (Table 8-3): المذكرة
- *  - معامل الأهمية γI (فئات I..IV = 1.40/1.20/1.00/0.80): المذكرة
- *  - Fb = Sd(T1) × λ × W/g والدور T1 = Ct H^(3/4) وجدول Ct: المذكرة
- *  - معامل التصحيح λ = 0.85 عند T1 < 2TC وعدد الأدوار > 2 وإلا 1.00 (شرط الأدوار من مصدر ثانوي: 17WCEE 2b-0064 §4.2؛ المذكرة تذكر شرط الدور فقط)
+ * المصدر: مسح الكود نفسه (ECP 201-2012) للجداول 8-2(أ) و8-3 و8-9 والملحق (8-ب)، ومذكرات المحاضرة لما تبقى:
+ *  - المناطق الزلزالية وعجلة الأرض ag (ECP 201 Table 8-2(أ)، قُرئت 2026-12-10): الكود نفسه
+ *  - فئات التربة A-E ومعاملات طيف النوع (1) S, TB, TC, TD (Table 8-3 من مسح الكود، قُرئت 2026-12-10):
+ *    الكود نفسه
+ *  - معامل الأهمية γI (فئات I..IV = 1.40/1.20/1.00/0.80، ECP 201 Table 8-9 في البند 8-7-6، قُرئت 2026-12-10):
+ *    الكود نفسه
+ *  - Fb = Sd(T1) × λ × W/g والدور T1 = Ct H^(3/4) ومعاملات Ct (ECP 201 Annex 8-B، Eq. B-1، قُرئت
+ *    2026-12-10): الكود نفسه
+ *  - معامل التصحيح λ = 0.85 عند T1 ≤ 2TC وعدد الأدوار > 2 وإلا 1.00 (ECP 201 Eq. 8-16 وشرط λ)
  *  - توزيع القوى Fi = Fb × wiHi / ΣwiHi: المذكرة
  *  - حد الإزاحة الكلية المسموح H/500 إلى H/600 (اشتراطات الاستعمالية): المذكرة
  *  - المثال المحلول (أسوان، 8 أدوار، Fb = 960.85 kN): المذكرة — متجه اختبار ذهبي
  *
  * ملاحظات النطاق:
- *  - فئات التربة في ECP 201 هي A..D فقط؛ لا توجد فئة E (رفض الإدخال بدل اختراع معاملات).
- *  - Ct يُمرَّر من الشاشة حسب النظام الإنشائي (0.075 إطارات خرسانية، 0.050 حوائط قص وأنظمة أخرى،
- *    0.085 إطارات فولاذية) — المذكرة.
+ *  - فئات التربة في ECP 201 هي A إلى E: الجدول 8-3 يسرد الفئة E بمعاملاتها (S = 1.60، TB = 0.05،
+ *    TC = 0.25، TD = 1.20 في طيف النوع 1). النوع (1) لكل مناطق الجمهورية والنوع (2) للساحل (بند 8-4-2-1).
+ *  - Ct يُمرَّر من الشاشة حسب النظام الإنشائي بثلاث قيم الكود نفسها (الملحق 8-ب، Eq. B-1): 0.085 إطارات
+ *    فولاذية مقاومة للعزوم، 0.075 إطارات خرسانية مقاومة للعزوم، 0.050 لكل المنشآت الأخرى. والمعادلة B-1
+ *    مقررة للمنشآت حتى ارتفاع 60.0 م، وما فوق ذلك يُذكر في النتيجة ولا تُخترع فترة بديلة.
  *  - الإزاحة المقدرة هي إزاحة القمة من الطيف التصميمي بنموذج المذبذب المكافئ (تقدير إرشادي فقط، وليس تحققاً من الانحراف الطابقي لإطار متعدد الأدوار) (نفس نموذج
  *    الطريقة الاستاتيكية المكافئة): Δ = Sd(T1) × g × (T1/2π)². لا يوجد ضرب إضافي في R لأن
  *    الطيف التصميمي Sd يتضمن الاختزال بـ R أصلاً. الحد هو H/500 (الطرف المحافظ من H/500→H/600).
  */
 class ECPSeismic(
-    /** Ct of T1 = Ct × H^0.75 by structural system (ECP 201-2012). Default: RC moment frames. */
+    /**
+     * Ct of T1 = Ct H^0.75 by structural system (ECP 201 Annex 8-B, Eq. B-1): 0.085 steel moment-resisting
+     * frames, 0.075 reinforced concrete moment-resisting frames, 0.050 all other structures. Default: RC frames.
+     * Method B-1 is stated for structures up to 60.0 m in height; above that the result carries a note.
+     */
     private val ct: Double = 0.075,
     /**
      * Number of storeys above foundation. lambda = 0.85 applies only for T1 < 2TC AND more than
@@ -45,11 +53,24 @@ class ECPSeismic(
      * chapters 3, 4, 6 and 7 for columns and beams. false is the conservative default: the reduction applies
      * unless the detailing is confirmed.
      */
-    private val meetsLimitedDuctilityDetailing: Boolean = false
+    private val meetsLimitedDuctilityDetailing: Boolean = false,
+    /**
+     * Which spectrum of ECP 201 Figure 8-2 this run is computed on (Table 8-3 column): Type (1) for every zone of
+     * the Republic, Type (2) for the coastal strip within 40 km of the Mediterranean (8-4-2-1). The engineer states
+     * it for the site; nothing here infers it from a zone or a city. Type (1) is the default, so every result that
+     * existed before this parameter is the same result.
+     */
+    val spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1,
+    /**
+     * Structural system whose Table 8-4 row supplies eta, the damping correction factor of the ELASTIC horizontal
+     * spectrum (8-4-2-2, Eqs 8-2 to 8-5). It does not enter the design spectrum the base shear is computed from
+     * (Eqs 8-11 to 8-14), which carries no damping factor. Reinforced concrete is eta = 1.00, the default.
+     */
+    val structuralSystem: SeismicStructuralSystem = SeismicStructuralSystem.REINFORCED_CONCRETE
 ) : SeismicDesign {
 
     /**
-     * معاملات التربة حسب ECP 201 — طيف النوع (1)، فئات A..D فقط
+     * معاملات التربة حسب ECP 201 — طيف النوع (1)، فئات A إلى E (الجدول 8-3، قُرئ 2026-12-10)
      * s: Soil Factor, tb: بداية مرحلة الثبات، tc: نهاية مرحلة الثبات، td: بداية مرحلة الإزاحة
      */
     private data class SoilParameters(val s: Double, val tb: Double, val tc: Double, val td: Double)
@@ -65,27 +86,44 @@ class ECPSeismic(
             SeismicZone.ZONE_5B to 0.30
         )
 
-        // معاملات التربة — طيف النوع (1) Table 8-3 (المذكرة)
-        private val SOIL_PARAMS = mapOf(
+        // معاملات التربة — الجدول 8-3 من مسح الكود (قُرئت 2026-12-10).
+        // النوع (1): العمود المستخدم لكل مناطق الجمهورية. كل صفوف A إلى D مطابقة لما كان في المذكرة، والفئة E
+        // (التربة اللينة) مأخوذة من الصف نفسه في الجدول.
+        private val SOIL_PARAMS_TYPE_1 = mapOf(
             SoilType.A to SoilParameters(1.0, 0.05, 0.25, 1.2),
             SoilType.B to SoilParameters(1.35, 0.05, 0.25, 1.2),
             SoilType.C to SoilParameters(1.5, 0.10, 0.25, 1.2),
-            SoilType.D to SoilParameters(1.8, 0.10, 0.30, 1.2)
+            SoilType.D to SoilParameters(1.8, 0.10, 0.30, 1.2),
+            SoilType.E to SoilParameters(1.6, 0.05, 0.25, 1.2)
+        )
+
+        // النوع (2): الشريط الساحلي على البحر المتوسط حتى 40 كم (بند 8-4-2-1) — نفس الجدول، العمود الثاني.
+        private val SOIL_PARAMS_TYPE_2 = mapOf(
+            SoilType.A to SoilParameters(1.0, 0.15, 0.40, 2.0),
+            SoilType.B to SoilParameters(1.2, 0.15, 0.50, 2.0),
+            SoilType.C to SoilParameters(1.15, 0.20, 0.60, 2.0),
+            SoilType.D to SoilParameters(1.35, 0.20, 0.80, 2.0),
+            SoilType.E to SoilParameters(1.4, 0.15, 0.50, 2.0)
         )
 
         /** حد الإزاحة الكلية المسموح = H/500 (الطرف المحافظ من H/500→H/600) — المذكرة */
     }
 
+    /**
+     * Parameters of a subsoil class from Table 8-3. Every class the enum carries has a row on that table, so a
+     * missing key is a programming error in this file, not a statement about the code: it throws an
+     * [IllegalStateException] and names the class, instead of telling the engineer the code has no such class.
+     */
+    /** The Table 8-3 column the chosen spectrum type selects. */
+    private fun soilTable(): Map<SoilType, SoilParameters> =
+        if (spectrumType == SeismicSpectrumType.TYPE_2) SOIL_PARAMS_TYPE_2 else SOIL_PARAMS_TYPE_1
+
     private fun soilParams(soilType: SoilType): SoilParameters =
-        SOIL_PARAMS[soilType]
-            ?: throw IllegalArgumentException(
-                "ECP 201 defines subsoil classes A to D only (Type 1 spectrum, ECP 201-2012); " +
-                    "class E has no ECP parameters / الكود المصري يعرف فئات التربة A إلى D فقط"
-            )
+        soilTable()[soilType] ?: error("no ECP 201 Table 8-3 row is held for subsoil class $soilType")
 
     /**
      * حساب القص القاعدي (Base Shear) وفقاً لطيف الاستجابة التصميمي Sd(T)
-     * Fb = Sd(T1) × λ × W/g مع Sd بوحدات g (ECP 201 Eq. 8-13)
+     * Fb = Sd(T1) × λ × W/g مع Sd بوحدات g (ECP 201 Eq. 8-16)
      */
     override fun calculateBaseShear(
         totalWeight: Double,
@@ -123,18 +161,18 @@ class ECPSeismic(
         if (!meetsLimitedDuctilityDetailing) {
             governing += Warn(
                 "خُفِّض معامل التصرف R إلى 85% من القيمة المدخلة (${"%.2f".format(responseModificationFactor)} -> " +
-                    "${"%.2f".format(rDesign)}): لم تُثبت اشتراطات المطاوعة المحدودة بالبند 6-8-2-2 من الكود المصري 203-2025، ويشترط البند 6-8-2-1 للسماح بهذا التخفيض أن يكون المنشأ محللاً ومصمماً ومفصلاً وفق الأبواب الثالث والرابع والسادس والسابع (الأعمدة والكمرات)",
+                    "${"%.2f".format(rDesign)}): لم تُثبت اشتراطات المطاوعة المحدودة. ولا يُسمح بهذا التخفيض إلا إذا كان المنشأ محللاً ومصمماً ومفصلاً وفق اشتراطات المطاوعة للأعمدة والكمرات، وهذه الصفحة لا تتحقق من هذا التفصيل؛ لذلك طُبِّق التخفيض وحُسب القص القاعدي بهذا المعامل",
                 "R reduced to 85% of the typed value (${"%.2f".format(responseModificationFactor)} -> " +
-                    "${"%.2f".format(rDesign)}): the limited-ductility detailing of ECP 203-2025 clause 6-8-2-2 is not confirmed; clause 6-8-2-1 allows this reduction only where the structure is analysed, designed and detailed to chapters 3, 4, 6 and 7 for columns and beams"
+                    "${"%.2f".format(rDesign)}): the limited-ductility detailing is not confirmed. The reduction is permitted only where the structure is analysed, designed and detailed to those provisions, and this page cannot confirm that detailing, so the reduction is applied and this R is the one the base shear was computed with"
             )
         }
 
-        // Sd(T1) بوحدات g — Eq. 8-13
+        // Sd(T1) بوحدات g — 8-4-2-5 (Eqs 8-11 to 8-14)
         val sdValue = calculateSd(period, ag, importanceFactor, params, rDesign)
 
-        // معامل التصحيح λ — المذكرة: T1 < 2TC → 0.85، وإلا 1.00
-        val lambda = if (period < 2.0 * params.tc && (storeys ?: 0) > 2) 0.85 else 1.00
-        if (storeys == null && period < 2.0 * params.tc) {
+        // معامل التصحيح λ — T1 ≤ 2TC وأكثر من دورين → 0.85، وإلا 1.00 (مع Eq. 8-16)
+        val lambda = if (period <= 2.0 * params.tc && (storeys ?: 0) > 2) 0.85 else 1.00
+        if (storeys == null && period <= 2.0 * params.tc) {
             governing += Warn(
                 "لم يُدخل عدد الأدوار: λ = 1.00 قيمة احتياطية غير مخفَّضة، وليست إثباتًا لانطباق الشرط (تخفيض 0.85 يشترط T1 < 2TC وأكثر من دورين)",
                 "Number of storeys not supplied: lambda = 1.00 is an unreduced fallback, not a verified applicability finding (0.85 needs T1 < 2TC and more than 2 storeys)"
@@ -143,7 +181,7 @@ class ECPSeismic(
 
         // lambda 1.00 with T1 < 2TC means the 0.85 reduction was NOT applied because the storey count
         // is unknown or <= 2: an unreduced fallback, not a verified applicability finding.
-        val lambdaNote = if (lambda == 1.00 && period < 2.0 * params.tc) " unreduced fallback, storeys unknown or <= 2; applicability not verified" else ""
+        val lambdaNote = if (lambda == 1.00 && period <= 2.0 * params.tc) " unreduced fallback, storeys unknown or <= 2; applicability not verified" else ""
         val baseShear = sdValue * lambda * totalWeight
 
         // ── الإزاحة الكلية المقدرة (نموذج المذبذب المكافئ من الطيف التصميمي) ──
@@ -152,17 +190,49 @@ class ECPSeismic(
         val omega = 2.0 * PI / period
         val deltaRoof = sdValue * g / (omega * omega)                                  // m
         // No drift limit is stated here. No held clause gives a total roof displacement limit (H/500 was never in
-        // the ECP 201 text this app has), and 8-8-3-2 limits the DESIGN RELATIVE STOREY DRIFT d_rv = d_r x nu against
+        // the ECP 201 text this app has), and Eqs 8-30/8-31 limit the DESIGN RELATIVE STOREY DRIFT d = delta x nu against
         // 0.0050h / 0.0075h / 0.01h, which is a different quantity and needs storey-top and storey-bottom
         // displacements from an analysis this page does not run. So the estimate is reported as an estimate, with no
         // limit, no ratio and no verdict.
         notes += Warn(
             "الإزاحة المقدرة للقمة Δ = ${"%.1f".format(deltaRoof * 1000.0)} مم تقدير بنموذج المذبذب المكافئ. وفحص " +
-                "الإزاحة النسبية بين الأدوار (ECP 201 8-8-3-2) يحتاج إزاحات قمة الدور وقاعه من تحليل إنشائي؛ وهو غير " +
+                "الإزاحة النسبية بين الأدوار (ECP 201 معادلتا 8-30 و8-31) يحتاج إزاحات قمة الدور وقاعه من تحليل إنشائي؛ وهو غير " +
                 "مُقيَّم هنا ولا يُطبَّق أي حد للإزاحة.",
             "Roof displacement Δ = ${"%.1f".format(deltaRoof * 1000.0)} mm is an equivalent-SDOF estimate. An interstorey " +
-                "drift check (ECP 201 8-8-3-2) needs storey-top and storey-bottom displacements from a structural " +
+                "drift check (ECP 201 Eqs. 8-30 and 8-31) needs storey-top and storey-bottom displacements from a structural " +
                 "analysis; it is not assessed here and no drift limit is applied."
+        )
+
+        // Annex (8-B) method B-1, T1 = Ct H^0.75, is stated for structures up to 60.0 m. Above that height the code
+        // offers Rayleigh (Eq. B-2) or an analysis, and this page applies B-1 at any height. The limit is stated
+        // rather than left silent, and no replacement period is invented here.
+        if (h > 60.0) {
+            governing += Warn(
+                "طريقة الملحق (8-ب) B-1 (T1 = Ct H^(3/4)) مقررة للمنشآت حتى ارتفاع 60.0 متر؛ وهذا المنشأ ارتفاعه " +
+                    "H = ${"%.1f".format(h)} متر، أي أن T1 هنا مأخوذ من طريقة خارج نطاقها المقرر. والملحق يعطي بديلين: " +
+                    "معادلة Rayleigh (B-2) بشرط ألا تزيد على 1.2 مرة قيمة B-1، أو التحليل الإنشائي.",
+                "Annex 8-B method B-1 is stated for structures up to 60.0 m; this building is H = " +
+                    "${"%.1f".format(h)} m, so T1 here comes from a method outside its stated range. The annex gives " +
+                    "two other routes: the Rayleigh formula (Eq. B-2), which must not exceed 1.2 times the B-1 value, " +
+                    "or a structural analysis."
+            )
+        }
+
+        // ECP 201 Table 8-4 holds the damping correction factors η and ηv by structural system, and neither of them
+        // belongs to any number on this page: η corrects the horizontal ELASTIC spectrum Se (Eqs 8-2 to 8-5, where η
+        // is defined against that table) and ηv the elastic VERTICAL spectrum Sve (Eqs 8-6 to 8-9), while the base
+        // shear, the storey forces and the plotted curve come from the DESIGN spectrum Sd (Eqs 8-11 to 8-14), which
+        // carries no damping factor at all. This page computes neither elastic spectrum, so the table is stated here
+        // instead of being left out - the same silence the soil-class message had.
+        notes += Warn(
+            "لا يدخل أي معامل من الجدول 8-4 في أي رقم على هذه الصفحة: القص القاعدي وقوى الأدوار والمنحنى محسوبة من " +
+                "الطيف التصميمي Sd (ECP 201 معادلات 8-11 إلى 8-14) وهو لا يحمل معامل إضمحلال. ومعامل η في الجدول 8-4 " +
+                "يصحح الطيف المرن الأفقي Se (المعادلات 8-2 إلى 8-5)، ومعامل ηv يصحح الطيف المرن الرأسي Sve (المعادلات " +
+                "8-6 إلى 8-9)، وهذه الصفحة لا تحسب أي طيف مرن.",
+            "No Table 8-4 factor enters any number on this page: the base shear, the storey forces and the curve are " +
+                "computed from the design spectrum Sd (ECP 201 Eqs. 8-11 to 8-14), which carries no damping factor. " +
+                "Table 8-4's eta corrects the elastic horizontal spectrum Se (Eqs. 8-2 to 8-5) and eta_v the elastic " +
+                "vertical spectrum Sve (Eqs. 8-6 to 8-9), and this page computes neither elastic spectrum."
         )
 
         return SeismicBaseShearResult(
@@ -171,7 +241,7 @@ class ECPSeismic(
             soilFactor = params.s,
             importanceFactor = importanceFactor,
             responseModification = rDesign,
-            calculationFormula = "V = Sd(T1) × λ × W  (λ = ${"%.2f".format(lambda)}${lambdaNote}, T1 = ${"%.3f".format(period)} s, Ct = ${"%.3f".format(ct)})",
+            calculationFormula = "Fb = Sd(T1) × λ × W / g  (λ = ${"%.2f".format(lambda)}${lambdaNote}, T1 = ${"%.3f".format(period)} s, Ct = ${"%.3f".format(ct)})",
             codeReference = CodeReference.ECP.SEISMIC_BASE_SHEAR,
             warnings = notes.map { it.display }, warningsEn = notes.map { it.en },
             governingWarnings = governing.map { it.display }, governingWarningsEn = governing.map { it.en },
@@ -182,7 +252,8 @@ class ECPSeismic(
             maxStoryDrift = 0.0,
             allowableDrift = 0.0,
             driftRatio = 0.0,
-            driftIsSafe = true
+            driftIsSafe = true,
+            spectrumType = spectrumType
         )
     }
 
@@ -225,7 +296,11 @@ class ECPSeismic(
         val ag = if (peakGroundAcceleration > 0) peakGroundAcceleration else 0.15
         val i = importanceFactor
         val p = soilParams(soilType)
-        val eta = sqrt(10.0 / (5.0 + dampingRatio * 100.0)).coerceAtLeast(0.55)
+        // ECP 201 Table 8-4 gives eta by structural system, not as a function of the damping ratio. The expression
+        // that stood here, sqrt(10 / (5 + 100 zeta)), is Eurocode 8's damping correction and appears nowhere in the
+        // Egyptian code; at 5 per cent it evaluates to 1.00, which is why it looked right on a reinforced-concrete
+        // frame. The damping ratio is still reported on the value, it just does not choose the factor.
+        val eta = structuralSystem.eta
 
         val spectralAcceleration = when {
             period <= p.tb -> ag * i * p.s * (1.0 + (period / p.tb) * (2.5 * eta - 1.0))
@@ -236,9 +311,15 @@ class ECPSeismic(
 
         val usingDefaults = peakGroundAcceleration <= 0
         val desc = if (usingDefaults) {
-            String.format("ECP 201-2012 elastic spectrum [default ag=0.15, I=%.1f, %s]", i, soilType.displayName)
+            String.format(
+                "ECP 201-2012 elastic spectrum Se, Table 8-4 eta=%.2f (%s) [default ag=0.15, I=%.1f, %s]",
+                eta, structuralSystem.displayName, i, soilType.displayName
+            )
         } else {
-            String.format("ECP 201-2012 elastic spectrum [ag=%.3f, I=%.1f, %s]", ag, i, soilType.displayName)
+            String.format(
+                "ECP 201-2012 elastic spectrum Se, Table 8-4 eta=%.2f (%s) [ag=%.3f, I=%.1f, %s]",
+                eta, structuralSystem.displayName, ag, i, soilType.displayName
+            )
         }
 
         return SpectrumValue(
@@ -300,5 +381,5 @@ class ECPSeismic(
 
     override fun getZoneFactors(): Map<SeismicZone, Double> = ZONE_FACTORS
 
-    override fun getSoilFactors(): Map<SoilType, Double> = SOIL_PARAMS.mapValues { it.value.s }
+    override fun getSoilFactors(): Map<SoilType, Double> = soilTable().mapValues { it.value.s }
 }

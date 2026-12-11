@@ -26,7 +26,7 @@ class SBCFootingPunchingNetStaticsTest {
     fun punchingDemandIsColumnLoadMinusSoilReactionInsidePerimeter() {
         val r = footing.designIsolatedFooting(
             25.0, 400.0, 400.0, 400.0, 1984.0, 0.0, 0.0, 562.5, 500.0,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints(), null
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(), 1984.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC)
         )
         assertEquals(1.0860, r.punchingShearCheck.appliedShear, 0.001)
     }

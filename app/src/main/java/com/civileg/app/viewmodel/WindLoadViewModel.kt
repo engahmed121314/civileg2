@@ -9,7 +9,6 @@ import com.civileg.app.db.DesignRepository
 import com.civileg.app.utils.WindLoadCalculator
 import com.civileg.app.utils.WindLoadInput
 import com.civileg.app.utils.WindLoadResult
-import com.civileg.app.utils.BuildingShape
 import com.civileg.app.utils.RoofType
 import com.civileg.app.utils.TerrainCategory
 
@@ -46,82 +45,80 @@ class WindLoadViewModel @Inject constructor(
         }
     }
 
-    private val _k2Table = MutableLiveData<List<Pair<Double, Double>>>(emptyList())
-    val k2Table: LiveData<List<Pair<Double, Double>>> = _k2Table
-
     // ------------------------------------------------------------------
     // Input fields
     // ------------------------------------------------------------------
 
-    val basicWindSpeed = MutableLiveData("30.0")
-    val terrainCategory = MutableLiveData(TerrainCategory.SUBURBAN)
+    val basicWindSpeed = MutableLiveData("")
+    val terrainCategory = MutableLiveData<TerrainCategory?>(null)
     val buildingHeight = MutableLiveData("20.0")
     val buildingWidth = MutableLiveData("15.0")
     val buildingDepth = MutableLiveData("10.0")
-    val buildingShape = MutableLiveData(BuildingShape.RECTANGULAR)
     val roofType = MutableLiveData(RoofType.FLAT)
     val roofSlope = MutableLiveData("0.0")
     val importanceFactor = MutableLiveData("1.0")
-    val topographyFactor = MutableLiveData("1.0")
+    // Topography, the opening state, the basic speed and the flexible-structure mode are site facts: they open
+    // empty so the page cannot run on an assumed flat site, an assumed enclosed box or an assumed map speed.
+    val topographyFactor = MutableLiveData("")
     val numberOfFloors = MutableLiveData("5")
-    val openingsInWindward = MutableLiveData(false)
+    val openingsInWindward = MutableLiveData<Boolean?>(null)
     val isFlexibleStructure = MutableLiveData(false)
-    val naturalFrequency = MutableLiveData("1.0")
-    val dampingRatio = MutableLiveData("0.02")
-
-    // ------------------------------------------------------------------
-    // Helpers
-    // ------------------------------------------------------------------
-
-    private fun MutableLiveData<String>.doubleValue(default: Double = 0.0): Double {
-        return try {
-            value?.toDoubleOrNull() ?: default
-        } catch (_: NumberFormatException) {
-            default
-        }
-    }
-
-    private fun MutableLiveData<String>.intValue(default: Int = 1): Int {
-        return try {
-            value?.toIntOrNull() ?: default
-        } catch (_: NumberFormatException) {
-            default
-        }
-    }
+    val naturalFrequency = MutableLiveData("")
+    val dampingRatio = MutableLiveData("")
 
     // ------------------------------------------------------------------
     // Build input
     // ------------------------------------------------------------------
 
     private fun buildInput(): WindLoadInput {
+        // Rule 1.4: loud failures — validate before any maths (ADR-010). The values that set the pressure level
+        // have no default (see WindLoadInput): an exposure, a topography factor or an opening state nobody
+        // entered is an assumption, and Kzt = 1.0 on a hill site is wrong by 1.3 to 1.5. Every missing field is
+        // named so the message points at the input, and the whole set is reported at once.
+        val flexible = isFlexibleStructure.value == true
+        val missing = buildList {
+            if (basicWindSpeed.value?.toDoubleOrNull() == null) add("basic wind speed V (m/s)")
+            if (terrainCategory.value == null) add("terrain category (exposure)")
+            if (topographyFactor.value?.toDoubleOrNull() == null) add("topography factor Kzt")
+            if (openingsInWindward.value == null) add("windward openings: enclosed or partially enclosed")
+            if (flexible && naturalFrequency.value?.toDoubleOrNull() == null) add("natural frequency n1 (Hz)")
+            if (flexible && dampingRatio.value?.toDoubleOrNull() == null) add("damping ratio")
+        }
+        require(missing.isEmpty()) {
+            "Not calculated. Enter: " + missing.joinToString(", ") +
+                " / لم يتم الحساب. أدخل: " + missing.joinToString(", ")
+        }
+
         // Rule 1.4: loud failures — validate before any maths (ADR-010)
-        InputGuard.positive("basicWindSpeed", basicWindSpeed.value?.toDoubleOrNull() ?: 30.0)
+        InputGuard.positive("basicWindSpeed", basicWindSpeed.value?.toDoubleOrNull() ?: 0.0)
         InputGuard.positive("buildingHeight", buildingHeight.value?.toDoubleOrNull() ?: 20.0)
         InputGuard.positive("buildingWidth", buildingWidth.value?.toDoubleOrNull() ?: 15.0)
         InputGuard.positive("buildingDepth", buildingDepth.value?.toDoubleOrNull() ?: 10.0)
         InputGuard.positive("importanceFactor", importanceFactor.value?.toDoubleOrNull() ?: 1.0)
-        InputGuard.positive("topographyFactor", topographyFactor.value?.toDoubleOrNull() ?: 1.0)
+        InputGuard.positive("topographyFactor", topographyFactor.value?.toDoubleOrNull() ?: 0.0)
         InputGuard.positive("numberOfFloors", numberOfFloors.value?.toIntOrNull() ?: 5)
-        InputGuard.positive("naturalFrequency", naturalFrequency.value?.toDoubleOrNull() ?: 1.0)
-        InputGuard.positive("dampingRatio", dampingRatio.value?.toDoubleOrNull() ?: 0.02)
-        InputGuard.inRange("dampingRatio", dampingRatio.value?.toDoubleOrNull() ?: 0.02, 0.001, 0.1)
+        if (flexible) {
+            InputGuard.positive("naturalFrequency", naturalFrequency.value?.toDoubleOrNull() ?: 0.0)
+            InputGuard.positive("dampingRatio", dampingRatio.value?.toDoubleOrNull() ?: 0.0)
+            InputGuard.inRange("dampingRatio", dampingRatio.value?.toDoubleOrNull() ?: 0.0, 0.001, 0.1)
+        }
 
         return WindLoadInput(
-            basicWindSpeed      = basicWindSpeed.value?.toDoubleOrNull() ?: 30.0,
-            terrainCategory    = terrainCategory.value ?: TerrainCategory.SUBURBAN,
+            basicWindSpeed      = basicWindSpeed.value!!.toDouble(),
+            terrainCategory    = terrainCategory.value!!,
             buildingHeight     = buildingHeight.value?.toDoubleOrNull() ?: 20.0,
             buildingWidth      = buildingWidth.value?.toDoubleOrNull() ?: 15.0,
             buildingDepth      = buildingDepth.value?.toDoubleOrNull() ?: 10.0,
-            buildingShape      = buildingShape.value ?: BuildingShape.RECTANGULAR,
             roofType           = roofType.value ?: RoofType.FLAT,
             roofSlope          = roofSlope.value?.toDoubleOrNull() ?: 0.0,
             importanceFactor   = importanceFactor.value?.toDoubleOrNull() ?: 1.0,
-            topographyFactor   = topographyFactor.value?.toDoubleOrNull() ?: 1.0,
+            topographyFactor   = topographyFactor.value!!.toDouble(),
             numberOfFloors     = numberOfFloors.value?.toIntOrNull() ?: 5,
-            openingsInWindward = openingsInWindward.value ?: false,
-            isFlexibleStructure = isFlexibleStructure.value ?: false,
-            naturalFrequency   = naturalFrequency.value?.toDoubleOrNull() ?: 1.0,
-            dampingRatio       = dampingRatio.value?.toDoubleOrNull() ?: 0.02
+            openingsInWindward = openingsInWindward.value!!,
+            isFlexibleStructure = flexible,
+            // Not read when the structure is rigid; the engine refuses a flexible structure without them.
+            naturalFrequency   = naturalFrequency.value?.toDoubleOrNull() ?: 0.0,
+            dampingRatio       = dampingRatio.value?.toDoubleOrNull() ?: 0.0
         )
     }
 
@@ -158,56 +155,25 @@ class WindLoadViewModel @Inject constructor(
     }
 
     // ------------------------------------------------------------------
-    // Generate k2 table for current terrain and height
-    // ------------------------------------------------------------------
-
-    fun updateK2Table() {
-        _error.value = null
-        viewModelScope.launch(Dispatchers.Default) {
-            try {
-                val terrain = terrainCategory.value ?: TerrainCategory.SUBURBAN
-                val height = buildingHeight.doubleValue(20.0)
-                val calculator = WindLoadCalculator()
-                _k2Table.postValue(calculator.getK2Table(terrain, height))
-            } catch (e: IllegalArgumentException) {
-                _k2Table.postValue(emptyList())
-                _error.postValue("مدخلات غير صالحة: ${e.message}")
-                _errorMessage.postValue("Invalid input / مدخلات غير صالحة: ${e.message}")
-            } catch (e: ArithmeticException) {
-                _k2Table.postValue(emptyList())
-                _error.postValue("خطأ حسابي: ${e.message}")
-                _errorMessage.postValue("Arithmetic error / خطأ حسابي: ${e.message}")
-            } catch (e: Exception) {
-                _k2Table.postValue(emptyList())
-                _error.postValue("خطأ غير متوقع: ${e.message}")
-                _errorMessage.postValue("Unexpected error / خطأ غير متوقع: ${e.message}")
-                android.util.Log.e("WindLoadVM", "updateK2Table crash", e)
-            }
-        }
-    }
-
-    // ------------------------------------------------------------------
     // Reset
     // ------------------------------------------------------------------
 
     fun resetToDefaults() {
-        basicWindSpeed.postValue("30.0")
-        terrainCategory.postValue(TerrainCategory.SUBURBAN)
+        basicWindSpeed.postValue("")
+        terrainCategory.postValue(null)
         buildingHeight.postValue("20.0")
         buildingWidth.postValue("15.0")
         buildingDepth.postValue("10.0")
-        buildingShape.postValue(BuildingShape.RECTANGULAR)
         roofType.postValue(RoofType.FLAT)
         roofSlope.postValue("0.0")
         importanceFactor.postValue("1.0")
-        topographyFactor.postValue("1.0")
+        topographyFactor.postValue("")
         numberOfFloors.postValue("5")
-        openingsInWindward.postValue(false)
+        openingsInWindward.postValue(null)
         isFlexibleStructure.postValue(false)
-        naturalFrequency.postValue("1.0")
-        dampingRatio.postValue("0.02")
+        naturalFrequency.postValue("")
+        dampingRatio.postValue("")
         _result.postValue(null)
-        _k2Table.postValue(emptyList())
     }
 
     // ------------------------------------------------------------------
@@ -216,11 +182,6 @@ class WindLoadViewModel @Inject constructor(
 
     fun onTerrainSelected(terrain: TerrainCategory) {
         terrainCategory.postValue(terrain)
-        updateK2Table()
-    }
-
-    fun onShapeSelected(shape: BuildingShape) {
-        buildingShape.postValue(shape)
     }
 
     fun onRoofTypeSelected(type: RoofType) {
@@ -239,6 +200,8 @@ class WindLoadViewModel @Inject constructor(
 
     /** Apply a quick preset for common building types. */
     fun applyPreset(preset: WindPreset) {
+        // A preset carries the building type and geometry only. Topography Kzt and the opening state are site
+        // facts the preset cannot know, so it leaves them empty and the calculation asks for them.
         when (preset) {
             WindPreset.LOW_RISE_RESIDENTIAL -> {
                 basicWindSpeed.postValue("33.0")
@@ -246,13 +209,10 @@ class WindLoadViewModel @Inject constructor(
                 buildingHeight.postValue("10.0")
                 buildingWidth.postValue("12.0")
                 buildingDepth.postValue("10.0")
-                buildingShape.postValue(BuildingShape.RECTANGULAR)
                 roofType.postValue(RoofType.GABLED)
                 roofSlope.postValue("15.0")
                 importanceFactor.postValue("1.0")
-                topographyFactor.postValue("1.0")
                 numberOfFloors.postValue("3")
-                openingsInWindward.postValue(false)
                 isFlexibleStructure.postValue(false)
             }
             WindPreset.HIGH_RISE_OFFICE -> {
@@ -261,13 +221,10 @@ class WindLoadViewModel @Inject constructor(
                 buildingHeight.postValue("60.0")
                 buildingWidth.postValue("25.0")
                 buildingDepth.postValue("20.0")
-                buildingShape.postValue(BuildingShape.RECTANGULAR)
                 roofType.postValue(RoofType.FLAT)
                 roofSlope.postValue("0.0")
                 importanceFactor.postValue("1.0")
-                topographyFactor.postValue("1.0")
                 numberOfFloors.postValue("15")
-                openingsInWindward.postValue(false)
                 isFlexibleStructure.postValue(true)
                 naturalFrequency.postValue("0.5")
                 dampingRatio.postValue("0.02")
@@ -278,13 +235,10 @@ class WindLoadViewModel @Inject constructor(
                 buildingHeight.postValue("8.0")
                 buildingWidth.postValue("30.0")
                 buildingDepth.postValue("50.0")
-                buildingShape.postValue(BuildingShape.RECTANGULAR)
                 roofType.postValue(RoofType.GABLED)
                 roofSlope.postValue("10.0")
                 importanceFactor.postValue("0.9")
-                topographyFactor.postValue("1.0")
                 numberOfFloors.postValue("1")
-                openingsInWindward.postValue(true)
                 isFlexibleStructure.postValue(false)
             }
             WindPreset.COASTAL_TOWER -> {
@@ -293,19 +247,15 @@ class WindLoadViewModel @Inject constructor(
                 buildingHeight.postValue("100.0")
                 buildingWidth.postValue("20.0")
                 buildingDepth.postValue("15.0")
-                buildingShape.postValue(BuildingShape.CIRCULAR)
                 roofType.postValue(RoofType.FLAT)
                 roofSlope.postValue("0.0")
                 importanceFactor.postValue("1.15")
-                topographyFactor.postValue("1.1")
                 numberOfFloors.postValue("25")
-                openingsInWindward.postValue(false)
                 isFlexibleStructure.postValue(true)
                 naturalFrequency.postValue("0.3")
                 dampingRatio.postValue("0.015")
             }
         }
-        updateK2Table()
         _result.postValue(null)
     }
 
@@ -321,8 +271,7 @@ class WindLoadViewModel @Inject constructor(
                     width = input.buildingWidth,
                     depth = input.buildingDepth,
                     qzMax = res.designWindPressure,
-                    baseShear = res.totalBaseShear,
-                    buildingShape = input.buildingShape.name
+                    baseShear = res.totalBaseShear
                 )
 
                 val inputsMap = mapOf(
@@ -331,6 +280,8 @@ class WindLoadViewModel @Inject constructor(
                     "Building Width (B)" to "${input.buildingWidth} m",
                     "Building Depth (L)" to "${input.buildingDepth} m",
                     "Terrain Category" to input.terrainCategory.name,
+                    "Topography Factor (Kzt)" to "${input.topographyFactor}",
+                    "Windward Openings" to if (input.openingsInWindward) "Partially enclosed (GCpi 0.55)" else "Enclosed (GCpi 0.18)",
                     "Importance Factor (I)" to "${input.importanceFactor}"
                 )
 
@@ -338,7 +289,12 @@ class WindLoadViewModel @Inject constructor(
                     "Top Wind Pressure (p_z)" to "${"%.2f".format(res.designWindPressure)} kN/m²",
                     "Total Base Shear (F_base)" to "${"%.1f".format(res.totalBaseShear)} kN",
                     "Overturning Moment" to "${"%.1f".format(res.overturningMoment)} kN.m",
-                    "Gust Factor (G)" to "${"%.3f".format(res.gustFactor)}"
+                    "Gust Factor (G)" to "${"%.3f".format(res.gustFactor)}",
+                    "Gust Factor Basis" to res.gustFactorBasis,
+                    "Exposure" to res.exposureLabel,
+                    "Kz at Roof (Table 27-2)" to "${"%.2f".format(res.kzAtTop)}",
+                    "Kz Basis" to res.kzBasis,
+                    "Roof Cp Basis" to res.roofCpBasis
                 )
 
                 val directory = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir

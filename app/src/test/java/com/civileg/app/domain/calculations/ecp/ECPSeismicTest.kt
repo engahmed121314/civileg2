@@ -142,10 +142,42 @@ class ECPSeismicTest {
     }
 
     @Test
-    fun `getResponseSpectrum_dampingRatioAffectsResult`() {
+    fun `elasticSpectrum_takesEtaFromTable84ByStructuralSystem`() {
+        // ECP 201 Table 8-4 gives eta by structural system: reinforced concrete 1.00, welded steel 1.20,
+        // reinforced masonry walls 0.95. T = 0.20 s is between TB (0.10) and TC (0.25) on soil C, so
+        // Se = 2.5 ag I S eta (Eq. 8-3).
+        fun se(system: SeismicStructuralSystem) =
+            ECPSeismic(structuralSystem = system)
+                .getResponseSpectrum(0.2, 0.05, SoilType.C, 0.15, 1.0).spectralAcceleration
+        assertEquals(2.5 * 0.15 * 1.0 * 1.5 * 1.00, se(SeismicStructuralSystem.REINFORCED_CONCRETE), 1e-9)
+        assertEquals(2.5 * 0.15 * 1.0 * 1.5 * 1.20, se(SeismicStructuralSystem.WELDED_STEEL), 1e-9)
+        assertEquals(2.5 * 0.15 * 1.0 * 1.5 * 0.95, se(SeismicStructuralSystem.REINFORCED_MASONRY_WALLS), 1e-9)
+    }
+
+    @Test
+    fun `elasticSpectrum_dampingRatioNoLongerChoosesTheFactor`() {
+        // The Eurocode 8 damping expression sqrt(10/(5+100 zeta)) that used to sit in this function is not in
+        // ECP 201. The damping ratio is reported on the value; it does not scale the spectrum.
         val lowDamp = seismic.getResponseSpectrum(0.2, 0.02, SoilType.C, 0.15, 1.0)
         val highDamp = seismic.getResponseSpectrum(0.2, 0.20, SoilType.C, 0.15, 1.0)
-        assertTrue("Higher damping → lower acceleration", highDamp.spectralAcceleration <= lowDamp.spectralAcceleration)
+        assertEquals(lowDamp.spectralAcceleration, highDamp.spectralAcceleration, 1e-12)
+        assertEquals(0.05, seismic.getResponseSpectrum(0.2, 0.05, SoilType.C, 0.15, 1.0).dampingRatio, 1e-12)
+    }
+
+    @Test
+    fun `table84_holdsTheFiveRowsOfTheCode`() {
+        // ECP 201 Table 8-4, read 2026-12-10: eta for the horizontal elastic spectrum, eta_v for the vertical one.
+        assertEquals(5, SeismicStructuralSystem.entries.size)
+        assertEquals(1.20, SeismicStructuralSystem.WELDED_STEEL.eta, 1e-9)
+        assertEquals(1.00, SeismicStructuralSystem.WELDED_STEEL.etaV, 1e-9)
+        assertEquals(1.05, SeismicStructuralSystem.RIVETED_BOLTED_STEEL.eta, 1e-9)
+        assertEquals(0.75, SeismicStructuralSystem.RIVETED_BOLTED_STEEL.etaV, 1e-9)
+        assertEquals(1.00, SeismicStructuralSystem.REINFORCED_CONCRETE.eta, 1e-9)
+        assertEquals(0.70, SeismicStructuralSystem.REINFORCED_CONCRETE.etaV, 1e-9)
+        assertEquals(1.05, SeismicStructuralSystem.PRESTRESSED_CONCRETE.eta, 1e-9)
+        assertEquals(0.75, SeismicStructuralSystem.PRESTRESSED_CONCRETE.etaV, 1e-9)
+        assertEquals(0.95, SeismicStructuralSystem.REINFORCED_MASONRY_WALLS.eta, 1e-9)
+        assertEquals(0.65, SeismicStructuralSystem.REINFORCED_MASONRY_WALLS.etaV, 1e-9)
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -236,19 +268,108 @@ class ECPSeismicTest {
 
     @Test
     fun `getSoilFactors_returnsAllTypes`() {
-        // ECP 201 Type (1) spectrum: subsoil classes A to D only (ECP 201-2012)
+        // ECP 201 Table 8-3, Type (1) spectrum: subsoil classes A to E (read 2026-12-10)
         val factors = seismic.getSoilFactors()
-        assertEquals(4, factors.size)
+        assertEquals(5, factors.size)
         assertEquals(1.00, factors[SoilType.A]!!, 1e-9)
         assertEquals(1.35, factors[SoilType.B]!!, 1e-9)
         assertEquals(1.50, factors[SoilType.C]!!, 1e-9)
         assertEquals(1.80, factors[SoilType.D]!!, 1e-9)
+        assertEquals(1.60, factors[SoilType.E]!!, 1e-9)
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun `calculateBaseShear_rejectsSoilClassE`() {
-        // Class E has no ECP 201 parameters; inventing them is worse than rejecting.
-        seismic.calculateBaseShear(10000.0, SeismicZone.ZONE_3, SoilType.E, 1.0, 5.0, 30.0)
+    @Test
+    fun `table84_dampingFactorsEnterNoNumberAndTheResultSaysSo`() {
+        // ECP 201 Table 8-4 (eta and eta_v by structural system) is attached to the ELASTIC spectra: eta to the
+        // horizontal Se (Eqs. 8-2 to 8-5) and eta_v to the vertical Sve (Eqs. 8-6 to 8-9). The base shear comes from
+        // the design spectrum Sd (Eqs. 8-11 to 8-14), which carries no damping factor, so the result must say that
+        // rather than leave the table out silently.
+        val result = ECPSeismic(ct = 0.075, storeys = 5, meetsLimitedDuctilityDetailing = false)
+            .calculateBaseShear(5000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 15.0)
+        val note = result.warningsEn.orEmpty().joinToString(" ")
+        assertTrue("names the table", note.contains("Table 8-4"))
+        assertTrue("names the design-spectrum equations", note.contains("8-11 to 8-14"))
+        assertTrue("says the design spectrum carries no damping factor", note.contains("no damping factor"))
+        assertTrue("names the elastic horizontal equations", note.contains("8-2 to 8-5"))
+        assertTrue("names the vertical equations", note.contains("8-6 to 8-9"))
+        assertTrue("says neither elastic spectrum is computed", note.contains("neither elastic spectrum"))
+        assertFalse("no verdict word", note.contains("safe") || note.contains("allowed"))
+        // Nothing about the numbers changes: the same building on the design spectrum gives the same V.
+        assertEquals(289.410246, result.baseShear, 0.001)
+    }
+
+    @Test
+    fun `annexB1_heightLimit_isStatedAbove60mAndNoReplacementPeriodIsInvented`() {
+        // ECP 201 Annex 8-B Eq. B-1 is stated for structures up to 60.0 m. Above that the page says so; it does
+        // not substitute another period.
+        val tall = ECPSeismic(ct = 0.075, storeys = 25, meetsLimitedDuctilityDetailing = false)
+            .calculateBaseShear(25000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 75.0)
+        val tallNote = tall.governingWarningsEn.orEmpty().joinToString(" ")
+        assertTrue("names the limit", tallNote.contains("up to 60.0 m"))
+        assertTrue("names the height", tallNote.contains("H = 75.0 m"))
+        assertTrue("names the alternative routes", tallNote.contains("Rayleigh"))
+        assertFalse("no verdict", tallNote.contains("safe") || tallNote.contains("not allowed"))
+        // The period is still B-1 itself: no replacement was invented.
+        assertEquals(0.075 * Math.pow(75.0, 0.75), tall.fundamentalPeriod, 1e-9)
+
+        // At 60.0 m the note is absent: the limit is inclusive.
+        val atLimit = ECPSeismic(ct = 0.075, storeys = 20, meetsLimitedDuctilityDetailing = false)
+            .calculateBaseShear(20000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 60.0)
+        assertFalse(atLimit.governingWarningsEn.orEmpty().joinToString(" ").contains("up to 60.0 m"))
+    }
+
+    @Test
+    fun `type2_usesItsOwnTableColumnAndCarriesTheType`() {
+        // Table 8-3 Type (2), soil C: S = 1.15, TB = 0.20, TC = 0.60, TD = 2.00.
+        // Same building as the Type (1) vector: T1 = 0.5716 s, between TB and TC, so
+        //   Sd(T1) = 0.15 x 1.0 x 1.15 x (2.5/4.25) = 0.10147 g
+        //   lambda = 0.85 because T1 <= 2 TC = 1.20 s and the building has more than two storeys
+        //   V = 0.10147 x 0.85 x 5000 = 431.25 kN
+        val type2 = ECPSeismic(ct = 0.075, storeys = 5, meetsLimitedDuctilityDetailing = false,
+            spectrumType = SeismicSpectrumType.TYPE_2)
+            .calculateBaseShear(5000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 15.0)
+        assertEquals(SeismicSpectrumType.TYPE_2, type2.spectrumType)
+        assertEquals(1.15, type2.soilFactor, 1e-9)
+        assertEquals(431.25, type2.baseShear, 0.5)
+
+        // The same building on Type (1) is a different structure, not a rounding difference.
+        val type1 = ECPSeismic(ct = 0.075, storeys = 5, meetsLimitedDuctilityDetailing = false)
+            .calculateBaseShear(5000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 15.0)
+        assertEquals(SeismicSpectrumType.TYPE_1, type1.spectrumType)
+        assertEquals(1.50, type1.soilFactor, 1e-9)
+        assertEquals(289.41, type1.baseShear, 0.5)
+    }
+
+    @Test
+    fun `everySoilClass_thePageOffersHasAnEcp201TableRow`() {
+        // The page offers all five classes on the ECP lane, so the engine must hold a Table 8-3 row for each one:
+        // a class with no row would come back as a refusal built on a table this code does not have.
+        assertEquals(SoilType.entries.toSet(), seismic.getSoilFactors().keys)
+    }
+
+    @Test
+    fun `classE_computesFromTheTableRowInsteadOfRefusing`() {
+        // Class E (soft soil), Table 8-3 Type (1): S = 1.60, TB = 0.05, TC = 0.25, TD = 1.20.
+        // Hand calculation, 5 storeys x 3.0 m (H = 15.0 m), W = 5000 kN, Zone 3 (ag = 0.15 g), I = 1.0,
+        // R typed 5.00 with the limited-ductility detailing unconfirmed (6-8-2-1 -> R = 4.25), Ct = 0.075:
+        //   T1 = 0.075 x 15^0.75                        = 0.5716 s
+        //   Sd(T1) = 0.15 x 1.0 x 1.60 x (2.5/4.25) x (0.25/0.5716) = 0.06174 g   (TC < T1 <= TD)
+        //   lambda = 1.00 because T1 > 2 TC = 0.50 s
+        //   V = 0.06174 x 1.00 x 5000                  = 308.70 kN
+        val engine = ECPSeismic(ct = 0.075, storeys = 5, meetsLimitedDuctilityDetailing = false)
+        val result = engine.calculateBaseShear(
+            totalWeight = 5000.0,
+            seismicZone = SeismicZone.ZONE_3,
+            soilType = SoilType.E,
+            importanceFactor = 1.0,
+            responseModificationFactor = 5.0,
+            buildingHeight = 15.0
+        )
+        assertEquals(1.60, result.soilFactor, 1e-9)
+        assertEquals(4.25, result.responseModification, 1e-9)
+        assertEquals(0.5716, result.fundamentalPeriod, 1e-3)
+        assertEquals(0.06174, engine.designSpectrumSd(0.571649, SeismicZone.ZONE_3, SoilType.E, 1.0, 4.25), 1e-5)
+        assertEquals(308.70, result.baseShear, 0.5)
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -372,8 +493,8 @@ class ECPSeismicTest {
         assertEquals(0.0, result.driftRatio, 0.0)
         assertFalse("no drift is assessed on this page", result.driftAssessed)
         assertTrue(
-            "the note must name the clause a real interstorey check follows",
-            result.warnings.any { it.contains("8-8-3-2") }
+            "the note must name the equations a real interstorey check follows",
+            result.warnings.any { it.contains("8-30") && it.contains("8-31") }
         )
     }
 }

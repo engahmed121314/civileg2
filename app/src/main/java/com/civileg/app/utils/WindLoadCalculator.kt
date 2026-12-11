@@ -6,17 +6,11 @@ import kotlin.math.*
 // Enumerations
 // ============================================================
 
-enum class TerrainCategory(val label: String, val powerExponent: Double, val description: String) {
-    SEA_COAST("Sea Coast", 0.10, "Open sea coast with no obstructions"),
-    OPEN_TERRAIN("Open Terrain", 0.14, "Open terrain with few obstructions"),
-    SUBURBAN("Suburban", 0.22, "Suburban and industrial areas"),
-    URBAN("Urban", 0.33, "Urban areas with closely spaced obstructions")
-}
-
-enum class BuildingShape(val label: String) {
-    RECTANGULAR("Rectangular"),
-    CIRCULAR("Circular"),
-    L_SHAPED("L-Shaped")
+enum class TerrainCategory(val label: String, val description: String) {
+    SEA_COAST("Sea Coast", "Open sea coast with no obstructions"),
+    OPEN_TERRAIN("Open Terrain", "Open terrain with few obstructions"),
+    SUBURBAN("Suburban", "Suburban and industrial areas"),
+    URBAN("Urban", "Urban areas with closely spaced obstructions")
 }
 
 enum class RoofType(val label: String) {
@@ -30,27 +24,42 @@ enum class RoofType(val label: String) {
 // ============================================================
 
 data class WindLoadInput(
-    val basicWindSpeed: Double = 30.0,       // m/s (Vb)
-    val terrainCategory: TerrainCategory = TerrainCategory.SUBURBAN,
+    // V (m/s): read off the Figure 26-2 map for the building's risk category. Deliberately no default -
+    // a prefilled speed is a map value the user never read, and this app does not carry the map.
+    val basicWindSpeed: Double,
+    // Exposure: no default. Suburban is exposure B, the lowest Kz of the three, so a prefilled value
+    // designed every untouched coastal or open site on the weakest exposure.
+    val terrainCategory: TerrainCategory,
     val buildingHeight: Double = 20.0,       // m (h)
     val buildingWidth: Double = 15.0,        // m (b) – along wind
     val buildingDepth: Double = 10.0,        // m (d) – across wind
-    val buildingShape: BuildingShape = BuildingShape.RECTANGULAR,
     val roofType: RoofType = RoofType.FLAT,
     val roofSlope: Double = 0.0,             // degrees (for pitched roofs)
     val importanceFactor: Double = 1.0,      // k1
-    val topographyFactor: Double = 1.0,      // k3
+    // Kzt from the topographic map (SBC 301 Figure 26-8). No default: 1.0 is the flat-ground value, and
+    // a site on a hill or escarpment carries 1.3 to 1.5. Assuming flat ground is the user's call, not ours.
+    val topographyFactor: Double,
     val numberOfFloors: Int = 5,
-    val openingsInWindward: Boolean = false,
+    // true = partially enclosed (GCpi 0.55), false = enclosed (GCpi 0.18). No default: the two differ by
+    // a factor of three in the internal pressure term.
+    val openingsInWindward: Boolean,
     val isFlexibleStructure: Boolean = false,
-    val naturalFrequency: Double = 1.0,      // Hz (for flexible)
-    val dampingRatio: Double = 0.02          // for flexible
+    // First mode and damping only mean something for a flexible structure, but they are not defaulted: a
+    // prefilled 1.0 Hz understates the gust factor of a tall building whose first mode is well below 1 Hz.
+    val naturalFrequency: Double,            // Hz (for flexible)
+    val dampingRatio: Double                 // for flexible
 )
 
 data class WindLoadResult(
     val designWindSpeed: Double,             // Vz at top (m/s)
     val designWindPressure: Double,          // pz at top (kN/m²)
+    val exposureLabel: String,               // SBC 301 exposure the Kz values come from, e.g. "Exposure B"
+    val kzAtTop: Double,                     // Kz used at the building height (Table 27-2 note 1)
+    val kzBasis: String,                     // the Kz with its substitution filled in, so a reader can check it
     val gustFactor: Double,                  // Gf
+    val gustFactorBasis: String,             // which basis produced Gf: rigid G = 0.85 or flexible Eq 26-12..26-18
+    val cpBasis: String,                     // the shape basis the Cp values assume (rectangular enclosed building)
+    val roofCpBasis: String,                 // the roof Cp with the angle and h/L row it was read at
     val externalPressureWindward: Double,    // kN/m²
     val externalPressureLeeward: Double,     // kN/m²
     val externalPressureSide: Double,        // kN/m²
@@ -70,7 +79,8 @@ data class WindPressureAtHeight(
     val dynamicPressure: Double,             // kN/m²
     val externalPressure: Double,            // kN/m²
     val internalPressure: Double,            // kN/m²
-    val netPressure: Double                  // kN/m²
+    val netPressure: Double,                 // kN/m²
+    val kzUsed: Double                       // the Kz that produced velocity and dynamicPressure here
 )
 
 // ============================================================
@@ -83,16 +93,6 @@ data class WindPressureAtHeight(
  */
 private const val AIR_DENSITY = 1.2            // kg/m³
 private const val DYNAMIC_PRESSURE_COEFF = 0.5 // 0.5 * ρ
-private const val REFERENCE_HEIGHT = 10.0       // m (for terrain multipliers)
-private const val MIN_CALCULATION_HEIGHT = 1.0  // m (minimum z for k2)
-
-// Terrain roughness parameters: (power exponent, gradient height in m)
-private val TERRAIN_PARAMS = mapOf(
-    TerrainCategory.SEA_COAST to Pair(0.10, 250.0),
-    TerrainCategory.OPEN_TERRAIN to Pair(0.14, 300.0),
-    TerrainCategory.SUBURBAN to Pair(0.22, 350.0),
-    TerrainCategory.URBAN to Pair(0.33, 400.0)
-)
 
 // ============================================================
 // WindLoadCalculator
@@ -103,6 +103,17 @@ class WindLoadCalculator {
     // ----------------------------------------------------------
     // Public API
     // ----------------------------------------------------------
+
+    /**
+     * Terrain selection -> SBC 301 exposure. The mapping is the user's selection approximated: sea coast -> D,
+     * open -> C, suburban and urban -> B (two selections share one exposure). This is the only place the
+     * mapping lives, so the Kz a result reports is the Kz the result was computed from.
+     */
+    fun exposureFor(terrain: TerrainCategory): SbcExposure = when (terrain) {
+        TerrainCategory.SEA_COAST -> SbcExposure.D
+        TerrainCategory.OPEN_TERRAIN -> SbcExposure.C
+        TerrainCategory.SUBURBAN, TerrainCategory.URBAN -> SbcExposure.B
+    }
 
     /**
      * Full wind load calculation per standard provisions.
@@ -119,15 +130,17 @@ class WindLoadCalculator {
         com.civileg.app.domain.calculations.InputGuard.positive("buildingDepth", input.buildingDepth)
         com.civileg.app.domain.calculations.InputGuard.positive("topographyFactor", input.topographyFactor)
         require(input.numberOfFloors >= 1) { "A wind pressure profile needs at least one storey; numberOfFloors was ${input.numberOfFloors}" }
+        // A flexible structure with no first mode used to fall through to the rigid G = 0.85 below, which
+        // understates the gust factor. Refuse instead of returning a rigid number for a flexible building.
+        if (input.isFlexibleStructure) {
+            com.civileg.app.domain.calculations.InputGuard.positive("naturalFrequency", input.naturalFrequency)
+            com.civileg.app.domain.calculations.InputGuard.inRange("dampingRatio", input.dampingRatio, 0.001, 0.1)
+        }
         // SBC 301-CR-2018, MWFRS Directional Procedure, enclosed / partially enclosed rigid or flexible building (see SbcWind301 for page cites).
         // Interpretation (labelled): building width = dimension normal to the wind (B), building depth = dimension parallel to the wind (L).
-        // Terrain mapping to the code exposure is the user's selection approximated: sea coast -> D, open -> C, suburban and urban -> B.
+        // Terrain mapping to the code exposure is in exposureFor().
         // The importance factor k1 is not applied: SBC 301 takes the risk category into account through the ultimate wind speed V (26.5).
-        val exposure = when (input.terrainCategory) {
-            TerrainCategory.SEA_COAST -> SbcExposure.D
-            TerrainCategory.OPEN_TERRAIN -> SbcExposure.C
-            TerrainCategory.SUBURBAN, TerrainCategory.URBAN -> SbcExposure.B
-        }
+        val exposure = exposureFor(input.terrainCategory)
         val v = input.basicWindSpeed
         val kzt = input.topographyFactor
         val h = input.buildingHeight
@@ -135,17 +148,56 @@ class WindLoadCalculator {
         val lAlong = input.buildingDepth
         val floorHeight = h / input.numberOfFloors
 
-        val zVsHeightProfile = (1..input.numberOfFloors).map { i ->
-            val z = i * floorHeight
-            z to v * sqrt(SbcWind301.kz(exposure, z) * kzt * SbcWind301.KD_BUILDING_MWFRS)
+        // One terrain model: Kz is computed once per level from the SBC 301 exposure and drives both Vz and qz,
+        // so the factor printed beside a pressure is the factor that produced it.
+        val kzPerFloor = (1..input.numberOfFloors).map { i -> SbcWind301.kz(exposure, i * floorHeight) }
+        val zVsHeightProfile = kzPerFloor.mapIndexed { idx, kz ->
+            val z = (idx + 1) * floorHeight
+            z to v * sqrt(kz * kzt * SbcWind301.KD_BUILDING_MWFRS)
         }
-        val gustFactor = if (input.isFlexibleStructure && input.naturalFrequency > 0.0)
+        val gustFactor = if (input.isFlexibleStructure)
             SbcWind301.gustFlexible(exposure, v, h, bAcross, lAlong, input.naturalFrequency, input.dampingRatio)
         else SbcWind301.G_RIGID
+        // The sheet states which basis produced the gust factor. G = 0.85 is the rigid value (26.9.1) and holds
+        // only while the building is rigid; Gf (26.9.5) is the flexible value that depends on n1 and damping.
+        val gustFactorBasis = if (input.isFlexibleStructure)
+            java.lang.String.format(
+                java.util.Locale.US,
+                "Flexible: Gf = %.3f from SBC 301 Eq. 26-12 to 26-18 (n1 = %.2f Hz, damping = %.3f)",
+                gustFactor, input.naturalFrequency, input.dampingRatio
+            )
+        else "Rigid: G = 0.85 (SBC 301 26.9.1)"
 
-        val qh = SbcWind301.qz(exposure, h, v, kzt)
+        val kzAtTop = SbcWind301.kz(exposure, h)
+        // Printed with the substitution filled in: a stated number with nothing beside it cannot be checked,
+        // and the numbers come from the exposure constants the enum already carries (Table 26-2). The line ends
+        // at the precision the Kz column and the PDF row print, so the sheet never shows two unexplained values
+        // for the same Kz.
+        val kzBasis = java.lang.String.format(
+            java.util.Locale.US,
+            "Kz = 2.01 (%.1f/%.0f)^(2/%.1f) = %.4f, %.2f to two places, exposure %s (SBC 301 Table 26-2; Table 27-2 note 1)",
+            SbcWind301.kzHeight(exposure, h), exposure.zg, exposure.alpha, kzAtTop, kzAtTop, exposure.label
+        )
+        val qh = SbcWind301.qzFromKz(kzAtTop, v, kzt)
         val cpLee = SbcWind301.cpLeeward(lAlong / bAcross)
-        val cpRoof = SbcWind301.cpRoofMostNegative(if (input.roofType == RoofType.FLAT) 0.0 else input.roofSlope, h / lAlong)
+        val roofTheta = if (input.roofType == RoofType.FLAT) 0.0 else input.roofSlope
+        val roofCp = SbcWind301.cpRoofMostNegative(roofTheta, h / lAlong)
+        val cpRoof = roofCp.value
+        // Printed with the angle and the h/L row the figure was read at, because the figure's rows stop at 0.25 and
+        // 1.0 and a building outside them is read at the end row. Stating it lets a reader see that the number sits
+        // at the limit of what the figure covers instead of having to work it out from a row that is not there.
+        val roofCpLine = java.lang.String.format(
+            java.util.Locale.US,
+            "Roof Cp = %.4f, SBC 301 Figure 27-2 most negative at theta = %.1f deg, h/L = %.2f",
+            cpRoof, roofTheta, roofCp.hOverLUsed
+        )
+        val roofCpBasis = if (roofCp.hOverLAtLimit)
+            java.lang.String.format(
+                java.util.Locale.US,
+                "%s (%.2f as entered: h/L is at the limit of the figure's 0.25 to 1.0 rows). Area reduction not applied",
+                roofCpLine, roofCp.hOverLEntered
+            )
+        else "$roofCpLine. Area reduction not applied"
         val gcpi = if (input.openingsInWindward) SbcWind301.GCPI_PARTIALLY_ENCLOSED else SbcWind301.GCPI_ENCLOSED
         val internalPressure = qh * gcpi
 
@@ -154,10 +206,11 @@ class WindLoadCalculator {
         val extSide = qh * gustFactor * SbcWind301.CP_SIDE
         val extRoof = qh * gustFactor * cpRoof
 
-        val pressureDistribution = zVsHeightProfile.map { (z, vz) ->
-            val qzz = SbcWind301.qz(exposure, z, v, kzt)
+        val pressureDistribution = zVsHeightProfile.mapIndexed { idx, (z, vz) ->
+            val kz = kzPerFloor[idx]
+            val qzz = SbcWind301.qzFromKz(kz, v, kzt)
             val ext = qzz * gustFactor * SbcWind301.CP_WINDWARD
-            WindPressureAtHeight(z, vz, qzz, ext, internalPressure, ext - internalPressure)
+            WindPressureAtHeight(z, vz, qzz, ext, internalPressure, ext - internalPressure, kz)
         }
         // Whole-building force: windward (qz G Cp) minus leeward (qh G Cp), internal pressure cancels. Tributary height = floor height, z = top of floor.
         var baseShear = 0.0
@@ -176,7 +229,13 @@ class WindLoadCalculator {
         return WindLoadResult(
             designWindSpeed = zVsHeightProfile.lastOrNull()?.second ?: 0.0,
             designWindPressure = qh,
+            exposureLabel = "Exposure ${exposure.label} (SBC 301 Table 26-2)",
+            kzAtTop = kzAtTop,
+            kzBasis = kzBasis,
             gustFactor = gustFactor,
+            gustFactorBasis = gustFactorBasis,
+            cpBasis = SbcWind301.CP_BASIS,
+            roofCpBasis = roofCpBasis,
             externalPressureWindward = extWindTop,
             externalPressureLeeward = extLee,
             externalPressureSide = extSide,
@@ -192,83 +251,13 @@ class WindLoadCalculator {
     }
 
     // ----------------------------------------------------------
-    // Terrain height multiplier k2
-    // ----------------------------------------------------------
-
-    /**
-     * Power-law terrain multiplier: k2 = (z / z_ref) ^ alpha
-     * where alpha is the terrain roughness exponent.
-     * For z < z_ref, linear interpolation from ground level.
-     * For z <= 0, returns a small positive value.
-     */
-    fun getTerrainHeightMultiplier(terrain: TerrainCategory, height: Double): Double {
-        val params = TERRAIN_PARAMS[terrain] ?: TERRAIN_PARAMS[TerrainCategory.SUBURBAN]!!
-        val alpha = params.first
-        val gradientHeight = params.second
-
-        val z = height.coerceAtLeast(0.0)
-
-        return when {
-            z <= MIN_CALCULATION_HEIGHT -> {
-                // Linear ramp from 0 at ground to k2 at MIN_CALCULATION_HEIGHT
-                val k2AtMin = (MIN_CALCULATION_HEIGHT / REFERENCE_HEIGHT).pow(alpha)
-                k2AtMin * (z / MIN_CALCULATION_HEIGHT)
-            }
-            z <= REFERENCE_HEIGHT -> {
-                (z / REFERENCE_HEIGHT).pow(alpha)
-            }
-            z <= gradientHeight -> {
-                (z / REFERENCE_HEIGHT).pow(alpha)
-            }
-            else -> {
-                // Above gradient height → use gradient height value (constant)
-                (gradientHeight / REFERENCE_HEIGHT).pow(alpha)
-            }
-        }
-    }
-
-    // ----------------------------------------------------------
     // External pressure coefficient Cp
     // ----------------------------------------------------------
-
-    /**
-     * Returns the external pressure coefficient Cp for the given surface.
-     *
-     * Surface options: "windward", "leeward", "side", "roof"
-     *
-     * Rectangular buildings (IS 875-3 / ASCE 7 style):
-     *   Windward: +0.8 (h/w <= 1), +0.7 (h/w > 1)
-     *   Leeward: -0.5 base, varies with h/d
-     *   Side: -0.7
-     *   Roof flat: -0.7 to -1.2 by zone
-     *   Roof pitched < 10°: -0.7 (windward slope), -0.5 (leeward slope)
-     *   Roof pitched 10-30°: varies
-     *
-     * Circular: reduced coefficients per codes
-     * L-shaped: conservative rectangular values with shape factor
-     */
-    fun getExternalPressureCoefficient(
-        surface: String,
-        shape: BuildingShape,
-        hwdRatio: Double,
-        roofSlope: Double
-    ): Double {
-        val shapeFactor = when (shape) {
-            BuildingShape.RECTANGULAR -> 1.0
-            BuildingShape.CIRCULAR -> 0.8   // reduced drag
-            BuildingShape.L_SHAPED -> 1.1   // increased turbulence
-        }
-
-        val cp = when (surface.lowercase()) {
-            "windward" -> getWindwardCp(hwdRatio)
-            "leeward" -> getLeewardBaseCp(hwdRatio)
-            "side" -> getSideCp(hwdRatio)
-            "roof" -> getRoofCp(roofSlope, hwdRatio)
-            else -> 0.8
-        }
-
-        return cp * shapeFactor
-    }
+    // The MWFRS Cp values are the rectangular enclosed-building values of SBC 301 Figure 27-2, applied in
+    // calculate(): windward +0.8 (CP_WINDWARD), side -0.7 (CP_SIDE), leeward by L/B (cpLeeward) and the most
+    // negative roof value (cpRoofMostNegative). There is no circular or L-shaped coefficient path. The page used
+    // to offer a building-shape selector that reached no arithmetic; it was removed rather than left inert, and
+    // the result sheet now states the rectangular basis (SbcWind301.CP_BASIS).
 
     // ----------------------------------------------------------
     // Internal pressure coefficient Cpi
@@ -281,64 +270,6 @@ class WindLoadCalculator {
      */
     fun getInternalPressureCoefficient(openings: Boolean): Double {
         return if (openings) 0.5 else 0.2
-    }
-
-    // ----------------------------------------------------------
-    // Gust factor Gf
-    // ----------------------------------------------------------
-
-    /**
-     * Calculates the gust factor for the design.
-     *
-     * For rigid structures: Gf = 1 + g_f * r * sqrt(B(1 + β_f²))
-     * Simplified approach based on IS 875-3 / ASCE 7:
-     *   - Rigid: Gf = 1 + 0.25 * sqrt(B)   (simplified)
-     *   - Flexible: accounts for dynamic amplification near natural frequency
-     *
-     * Where:
-     *   B = background turbulence factor (depends on terrain and building size)
-     *   g_f = peak factor ≈ 3.5
-     *   r = roughness factor
-     *   β_f = damping ratio
-     */
-    fun calculateGustFactor(input: WindLoadInput): Double {
-        val terrain = input.terrainCategory
-        val h = input.buildingHeight
-        val b = input.buildingWidth
-
-        // Background turbulence factor
-        val backgroundFactor = calculateBackgroundFactor(terrain, h, b)
-
-        return if (input.isFlexibleStructure) {
-            // Dynamic gust factor for flexible structures
-            val gf = 3.5   // peak factor
-            val beta = input.dampingRatio
-            val fn = input.naturalFrequency
-
-            // Size reduction factor
-            val Lz = calculateIntegralLengthScale(terrain, h)
-            val bOverLz = b / Lz
-            val sizeReduction = (1.0 / (1.0 + 18.0 * bOverLz)).coerceIn(0.2, 1.0)
-
-            // Resonant response factor
-            val resonanceFactor = if (fn > 0) {
-                val n0Lz = fn * Lz / h
-                val E = 1.0 / (1.0 + 0.833 * n0Lz.pow(2))
-                val Rn = (7.47 * n0Lz * sqrt(E) / (1.0 + 10.0 * beta)).coerceAtLeast(0.0)
-                sizeReduction + Rn * gf
-            } else {
-                sizeReduction + gf * sqrt(backgroundFactor)
-            }
-
-            1.0 + gf * sqrt(backgroundFactor) * sizeReduction
-        } else {
-            // Simplified gust factor for rigid structures
-            // Gf ≈ 1 + g * r * sqrt(B)
-            val peakFactor = 3.5
-            val turbulenceIntensity = getTurbulenceIntensity(terrain, h)
-            val gfRigid = 1.0 + peakFactor * turbulenceIntensity * sqrt(backgroundFactor)
-            gfRigid.coerceIn(1.5, 3.0)
-        }
     }
 
     // ----------------------------------------------------------
@@ -382,166 +313,6 @@ class WindLoadCalculator {
             moment += abs(shear) * height
         }
         return moment
-    }
-
-    // ============================================================
-    // Private helpers – External pressure coefficients
-    // ============================================================
-
-    private fun getWindwardCp(hOverW: Double): Double {
-        // Windward wall Cp: +0.8 for h/w <= 1, +0.7 for h/w > 1
-        // Linear interpolation for intermediate ratios
-        return if (hOverW <= 1.0) {
-            0.8
-        } else if (hOverW <= 2.0) {
-            // Linear interpolation from 0.8 to 0.7
-            0.8 - 0.1 * (hOverW - 1.0)
-        } else {
-            0.7
-        }
-    }
-
-    private fun getLeewardBaseCp(hOverW: Double): Double {
-        // Leeward base Cp: -0.5 for typical h/w ratios
-        return if (hOverW <= 0.5) {
-            -0.3
-        } else if (hOverW <= 1.0) {
-            -0.3 - 0.4 * (hOverW - 0.5) // -0.3 to -0.5
-        } else if (hOverW <= 2.0) {
-            -0.5
-        } else {
-            -0.6
-        }
-    }
-
-    /**
-     * Interpolates leeward Cp based on h/d ratio.
-     * h/d <= 0.5: -0.3
-     * h/d = 1.0:  -0.5
-     * h/d = 2.0:  -0.6
-     * h/d >= 4.0: -0.75
-     */
-    private fun interpolateLeewardCp(hOverD: Double, baseCp: Double): Double {
-        return when {
-            hOverD <= 0.5 -> -0.3
-            hOverD <= 1.0 -> -0.3 - 0.4 * (hOverD - 0.5)   // -0.3 to -0.5
-            hOverD <= 2.0 -> -0.5 - 0.1 * (hOverD - 1.0)   // -0.5 to -0.6
-            hOverD <= 4.0 -> -0.6 - 0.075 * (hOverD - 2.0) // -0.6 to -0.75
-            else -> -0.75
-        }
-    }
-
-    private fun getSideCp(hOverW: Double): Double {
-        // Side wall: -0.7 uniformly for rectangular buildings
-        // For tall slender buildings, slightly more suction at top
-        return if (hOverW <= 2.0) {
-            -0.7
-        } else {
-            -0.7 - 0.05 * (hOverW - 2.0).coerceAtMost(1.0) // up to -0.75
-        }
-    }
-
-    /**
-     * Roof Cp depends on roof type and slope:
-     * - Flat: zone-dependent, here we use the most critical zone (-1.2 at corners, -0.7 mid)
-     *   Average: -0.8 for general design
-     * - Gabled/Hip < 10°: -0.7 windward slope, -0.5 leeward slope → average -0.6
-     * - Gabled/Hip 10-30°: linearly varying from -0.5 to +0.2 windward, -0.5 leeward
-     */
-    private fun getRoofCp(roofSlope: Double, hOverW: Double): Double {
-        // Normalize slope to 0-90 range
-        val slope = roofSlope.coerceIn(0.0, 90.0)
-
-        return if (slope < 10.0) {
-            // Nearly flat to low slope: -0.7 to -0.8
-            // More suction at very low slopes
-            if (slope < 5.0) {
-                -0.8 - 0.04 * (5.0 - slope)  // -0.8 to -1.0
-            } else {
-                -0.7 - 0.02 * (10.0 - slope)  // -0.7 to -0.8
-            }
-        } else if (slope <= 30.0) {
-            // Medium slope: transition zone
-            // Windward slope goes from -0.7 toward +0.2, leeward stays around -0.5
-            // Net average effect
-            val fraction = (slope - 10.0) / 20.0
-            -0.7 + 0.9 * fraction  // -0.7 to +0.2
-        } else {
-            // Steep slope > 30°: pressure on windward, suction on leeward
-            val fraction = ((slope - 30.0) / 60.0).coerceAtMost(1.0)
-            0.2 + 0.3 * fraction  // +0.2 to +0.5
-        }
-    }
-
-    // ============================================================
-    // Private helpers – Gust factor components
-    // ============================================================
-
-    /**
-     * Background turbulence factor B.
-     * Depends on terrain category, building height, and width.
-     * B ≈ 1 / (1 + 18 * (b + h) / (2 * Lz))
-     */
-    private fun calculateBackgroundFactor(
-        terrain: TerrainCategory,
-        height: Double,
-        width: Double
-    ): Double {
-        val Lz = calculateIntegralLengthScale(terrain, height)
-        val bPlusH = width + height
-        val ratio = bPlusH / (2.0 * Lz)
-        return (1.0 / (1.0 + 18.0 * ratio)).coerceIn(0.1, 1.0)
-    }
-
-    /**
-     * Integral length scale of turbulence Lz.
-     * Lz ≈ 100 * (z / 10)^0.25 for suburban terrain, varies by category.
-     */
-    private fun calculateIntegralLengthScale(terrain: TerrainCategory, height: Double): Double {
-        val z = height.coerceAtLeast(10.0)
-        val baseFactor = when (terrain) {
-            TerrainCategory.SEA_COAST -> 180.0
-            TerrainCategory.OPEN_TERRAIN -> 150.0
-            TerrainCategory.SUBURBAN -> 100.0
-            TerrainCategory.URBAN -> 70.0
-        }
-        return baseFactor * (z / 10.0).pow(0.25)
-    }
-
-    /**
-     * Turbulence intensity I(z) at height z.
-     * I(z) = k_rough / ln(z / z0)
-     * Simplified per terrain category:
-     */
-    private fun getTurbulenceIntensity(terrain: TerrainCategory, height: Double): Double {
-        val z = height.coerceAtLeast(MIN_CALCULATION_HEIGHT)
-        val (z0, kRough) = when (terrain) {
-            TerrainCategory.SEA_COAST -> 0.002 to 0.14
-            TerrainCategory.OPEN_TERRAIN -> 0.03 to 0.17
-            TerrainCategory.SUBURBAN -> 0.3 to 0.22
-            TerrainCategory.URBAN -> 1.0 to 0.30
-        }
-        val lnZz0 = ln(z / z0).coerceAtLeast(0.5)
-        return (kRough / lnZz0).coerceIn(0.05, 0.40)
-    }
-
-    // ============================================================
-    // Utility: generate k2 table for a given terrain
-    // ============================================================
-
-    /**
-     * Returns a list of (height, k2) pairs at standard heights.
-     * Useful for displaying the terrain profile.
-     */
-    fun getK2Table(terrain: TerrainCategory, maxHeight: Double): List<Pair<Double, Double>> {
-        val step = if (maxHeight <= 20) 2.0 else if (maxHeight <= 100) 5.0 else 10.0
-        val table = mutableListOf<Pair<Double, Double>>()
-        var z = step
-        while (z <= maxHeight + 0.001) {
-            table.add(Pair(z, getTerrainHeightMultiplier(terrain, z)))
-            z += step
-        }
-        return table
     }
 
     // ============================================================

@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.calculations.base.WallOpeningDesign
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -124,7 +125,8 @@ class WallOpeningValidationTest {
         openingHeightMm = "2000", openingFromBaseMm = "800", wallLengthMm = "5000",
         fcu = "25", fy = "360", loadAboveOpeningKNm = "20",
         openingOffsetLeftMm = "", coverMm = "25",
-        codeName = "ECP", loadBasisConfirmed = true
+        codeName = "ECP", loadBasisConfirmed = true,
+        stressState = WallOpeningDesign.WallStressState.UNSTATED
     )
 
     @Test
@@ -147,7 +149,8 @@ class WallOpeningValidationTest {
             snapshot.copy(openingOffsetLeftMm = "100"),
             snapshot.copy(coverMm = "30"),
             snapshot.copy(codeName = "ACI"),
-            snapshot.copy(loadBasisConfirmed = false)
+            snapshot.copy(loadBasisConfirmed = false),
+            snapshot.copy(stressState = WallOpeningDesign.WallStressState.WHOLLY_IN_TENSION)
         )
         edits.forEach { edited ->
             assertTrue("edit must invalidate: $edited",
@@ -163,5 +166,16 @@ class WallOpeningValidationTest {
     @Test
     fun `result without a recorded snapshot is left alone`() {
         assertFalse(shouldInvalidateWallOpeningResult(true, null, snapshot.copy(fcu = "30")))
+    }
+
+    @Test
+    fun `every table 6-14 stress row change invalidates the result`() {
+        // The stress row picks the vertical mesh ratio, and the screen, the drawing and the PDF all print
+        // that ratio. A result calculated for one row must not stay on screen after the row is changed.
+        WallOpeningDesign.WallStressState.values().forEach { state ->
+            if (state == snapshot.stressState) return@forEach
+            assertTrue("stress state must invalidate: $state",
+                shouldInvalidateWallOpeningResult(true, snapshot, snapshot.copy(stressState = state)))
+        }
     }
 }

@@ -31,13 +31,21 @@ class ColumnLapWiringTest {
     )
 
     @Test
-    fun `an ECP column reports the 1_3 lb tension lap of the bar it chose`() {
+    fun `an ECP column reports the compression lap of the bar it chose`() {
         val r = design()
         val lap = requireNotNull(r.columnLap) { "the ECP column result carries no lap row" }
         assertTrue(lap.assessed)
+        assertEquals(
+            com.civileg.app.domain.calculations.column.ColumnLap.Branch.COMPRESSION, lap.branch
+        )
         val ld = com.civileg.app.domain.calculations.beam.RcDevelopmentLength
+            .ecpCompression(30.0, 400.0, r.reinforcement.diameter.toDouble()).length
+        assertEquals(ld, lap.lengthMm, 0.1)
+        // The compression lap is shorter than the tension lap of the same bar, which is the way round 4-2-5-4-1 has it.
+        val tensionLap = 1.3 * com.civileg.app.domain.calculations.beam.RcDevelopmentLength
             .ecpTension(30.0, 400.0, r.reinforcement.diameter.toDouble()).length
-        assertEquals(1.3 * ld, lap.lengthMm, 0.1)
+        assertTrue("the compression lap ${lap.lengthMm} mm is not shorter than the tension lap $tensionLap mm",
+            lap.lengthMm < tensionLap)
         assertTrue(lap.clause.contains("4-2-5-4-1"))
     }
 
@@ -54,14 +62,14 @@ class ColumnLapWiringTest {
     }
 
     @Test
-    fun `the ECP compression lap is refused, not filled from the tension rule`() {
+    fun `the ECP compression lap is the bond length, not the tension rule`() {
         val lap = com.civileg.app.domain.calculations.column.ColumnLap.design(
             code = DesignCode.ECP,
             branch = com.civileg.app.domain.calculations.column.ColumnLap.Branch.COMPRESSION,
             barDiameterMm = 20.0, fyMpa = 400.0, fcuMpa = 30.0, ldMm = 800.0
         )
-        assertFalse("a compression lap is not reported for ECP", lap.assessed)
-        assertEquals(0.0, lap.lengthMm, 0.0)
-        assertTrue(lap.notAssessedReason.contains("ECP 203-2025"))
+        assertTrue("a compression lap is reported for ECP", lap.assessed)
+        assertEquals(800.0, lap.lengthMm, 0.1)
+        assertNotEquals("the 1.3 lb tension factor is not applied to a compression lap", 1040.0, lap.lengthMm, 0.5)
     }
 }

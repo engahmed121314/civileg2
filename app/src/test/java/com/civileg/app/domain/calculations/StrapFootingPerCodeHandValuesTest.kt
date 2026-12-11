@@ -16,15 +16,20 @@ import org.junit.Test
  *   qu1 = 571.43*1.6/(1.5*2.55) = 239.03 kPa, qu2 = 228.57*1.6/1.96 = 186.59 kPa, Mu1 = max(239.03*1.0^2/2, 239.03*(2.55-0.3)^2/8) = 151.26 kN.m/m, Mu2 = 18.89.
  * Footing 1 (edge column, 3-sided perimeter): the thickness is the smallest d (10 mm steps) with phi*vc*bo*d >= Pu - qu*A_in, rounded up to 25 mm after +75.
  *  ECP (Eq 4-46, alpha 3, interior 4): d = 300, bo = 2(500+150) + 600 = 1900, vu = 800 - 239.03*0.39 = 706.8 kN, qcup = min(2.20, 2.80, 0.316*sqrt(25/1.5) = 1.29) -> 735 kN. h = 375.
- *  ACI (engine legacy: 0.33*sqrt(fcu), no phi, full perimeter): d = 225 holds (928 >= 709 kN); h = 300 (floor 300).
+ *  ACI (f'c = 0.8 fcu = 20, phi 0.75, 3-sided edge perimeter as the ECP and SBC lanes already use, alpha_s 30, beta 1.67):
+ *   qcup = 0.75 * min(0.33, 0.17*(1+2/beta), 0.083*(2+30d/bo)) * sqrt(20) = 1.107 MPa; d = 330 holds (vu 699.9 against vc 715.9 kN),
+ *   d = 320 fails (702.2 against 687.1); h = 330 + 75 = 405 -> 425. The 3-sided perimeter is not new with this lane: it is the
+ *   model both other lanes already used, and the ACI lane's full perimeter was the outlier.
  *  SBC (Table 22.6.5.2, f'c = 20, phi 0.75, alpha_s 30 edge): h = 425.
  * Footing 2: all three give the 300 mm floor.
  * Bars on footing 1 (phi 16): ECP K = 151.26e6/(25*1000*300^2) = 0.0672, z = 275.4, As = 151.26e6/(360/1.15*275.4) = 1754.5 mm2/m x 2.55 m = 4474 mm2 -> 23 bars (110.9 mm);
- *  ACI 2268.7 mm2/m x 2.55 m = 5785 mm2 -> 29 bars, which is 87.9 mm centre spacing, BELOW the 100 mm minimum: the selection keeps the 29 bars it
- *  needs and reports the spacing instead of dropping to the 26 bars that fit (26 x 201 = 5228 mm2 was 557 mm2 short of its own requirement);
+ *  ACI (f'c = 20, phi 0.90) at d = 350: rn = 151.26e6/(0.90*1000*350^2) = 1.372 MPa, rho = 0.003979, As = 1392.5 mm2/m x 2.55 m = 3551 mm2
+ *  -> 18 bars at 141.7 mm, above the 100 mm minimum: the footing is now deep enough that its steel fits, where at 300 deep the same
+ *  requirement was 2268.7 mm2/m and 29 bars at 87.9 mm;
  *  SBC (factor 1.7: qu1 = 253.97, Mu1 = 160.71) 1483.8 mm2/m -> 19 bars (134.2 mm); the thickness is unchanged at 425. Footing 2 (1.40 m): minimum steel governs, 8 bars in all three
  *  (ECP 565.49 mm2/m = 5 phi 12 per metre, ACI 450, SBC 600).
- * The ACI lane keeps the legacy hooks (no phi, f'c = fcu) because no ACI source for them has been verified; this test pins today's values, not a verdict on them.
+ * The ACI lane now injects phi and f'c as the other two lanes do; f'c = 0.8 fcu stays the app's assumption rather than a rule read in the
+ * print. This test pins today's values, not a verdict on them.
  */
 class StrapFootingPerCodeHandValuesTest {
     private val inputs = StrapFootingDesignEngine.Inputs(
@@ -44,9 +49,9 @@ class StrapFootingPerCodeHandValuesTest {
 
     @Test fun aci() {
         val r = ACIStrapFooting().design(inputs)
-        assertEquals(300.0, r.footing1.thickness, 1e-9)
+        assertEquals(425.0, r.footing1.thickness, 1e-9)
         assertEquals(300.0, r.footing2.thickness, 1e-9)
-        assertEquals(29, r.footing1.reinforcement.numberOfBars)  // was 26: the count the minimum spacing allowed, 557 mm2 short of the requirement
+        assertEquals(18, r.footing1.reinforcement.numberOfBars)  // d = 350: 1392.5 mm2/m x 2.55 m = 3551 mm2 -> 18 at 141.7 mm, above the 100 mm minimum
         assertEquals(8, r.footing2.reinforcement.numberOfBars)
     }
 

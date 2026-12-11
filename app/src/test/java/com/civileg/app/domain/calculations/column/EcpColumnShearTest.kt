@@ -79,10 +79,44 @@ class EcpColumnShearTest {
         assertEquals(0.4 / 240.0 * 300.0, r.minimumSteelPerSpacingMm2PerMm, 1e-9)
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun `a tension axial force is refused rather than designed as compression`() {
-        EcpColumnShear.design(
-            shearKn = 100.0, axialKn = -10.0, widthMm = b, effectiveDepthMm = d, grossAreaMm2 = ag, fcuMpa = fcu, fyMpa = fy
+    // Eq 4-32, read on the print (clause 4-2-2-1-3 item ج): delta_t = 1 - 0.3 (Pu/Ac), multiplying the concrete shear
+    // stress of Eq 4-30. Pu is the tensile force and Ac the concrete area, so the ratio is a stress in N/mm2, and the
+    // factor has no cap and no floor in the clause: at a tensile stress of 3.33 N/mm2 it reaches zero and is held there.
+    @Test
+    fun `tension lowers the concrete contribution through Eq 4-32`() {
+        val r = EcpColumnShear.design(
+            shearKn = 400.0, axialKn = -300.0, widthMm = b, effectiveDepthMm = d, grossAreaMm2 = ag, fcuMpa = fcu, fyMpa = fy
         )
+        // P_u/A_c = -300000/180000 = -1.6667 -> delta_t = 1 - 0.3*1.6667 = 0.5; delta_c does not apply in tension.
+        assertEquals(0.5, r.deltaT, 1e-9)
+        assertEquals(1.0, r.deltaC, 1e-9)
+        // q_cu = 0.5367 * 0.5 = 0.2683; q_u = 2.4242; q_su = 2.1559
+        assertEquals(0.2683, r.qCu, 1e-3)
+        assertEquals(2.1559, r.qSu, 1e-3)
+        // A_st/s = 2.1559 * 300 / (420/1.15) = 1.7711, above the 0.3 minimum, so the computed value governs.
+        assertEquals(1.7711, r.requiredSteelPerSpacingMm2PerMm, 1e-3)
+        assertEquals(EcpColumnShear.Verdict.REINFORCEMENT_REQUIRED, r.verdict)
+    }
+
+    @Test
+    fun `a tensile stress above 3_33 N per mm2 takes the concrete contribution to zero and holds it there`() {
+        val r = EcpColumnShear.design(
+            shearKn = 400.0, axialKn = -700.0, widthMm = b, effectiveDepthMm = d, grossAreaMm2 = ag, fcuMpa = fcu, fyMpa = fy
+        )
+        // P_u/A_c = -3.8889 -> 1 - 0.3*3.8889 = -0.1667, clamped at zero rather than taken negative.
+        assertEquals(0.0, r.deltaT, 1e-12)
+        assertEquals(0.0, r.qCu, 1e-12)
+        // With no concrete contribution the whole shear is carried by steel: q_su = q_u = 2.4242.
+        assertEquals(2.4242, r.qSu, 1e-3)
+        assertEquals(1.9911, r.requiredSteelPerSpacingMm2PerMm, 1e-3)
+    }
+
+    @Test
+    fun `the compression path is untouched by the tension factor`() {
+        val r = EcpColumnShear.design(
+            shearKn = 100.0, axialKn = 2000.0, widthMm = b, effectiveDepthMm = d, grossAreaMm2 = ag, fcuMpa = fcu, fyMpa = fy
+        )
+        assertEquals(1.0, r.deltaT, 1e-12)
+        assertEquals(1.5, r.deltaC, 1e-9)
     }
 }

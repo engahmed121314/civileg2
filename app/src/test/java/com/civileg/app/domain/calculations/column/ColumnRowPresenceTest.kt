@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.column
 
 import com.civileg.app.domain.calculations.testCalculatorEngine
+import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,11 +10,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Two rows that must be present for the inputs a caller passes when it enters no bracing condition and no end condition,
- * which is what the engine's older callers and tests do.
+ * The rows a column carries when the bracing condition and the end condition were not entered, and the same rows when
+ * they were.
  *
  * Both were reported by master tests after the slenderness inputs were added: one row vanished, and one warning carried a
- * phrase that must not appear in a user-visible string.
+ * phrase that must not appear in a user-visible string. The refusal that came later dropped the ceiling row again, which
+ * is the same defect in a new place: a check that was not made has to say so, not disappear.
  */
 class ColumnRowPresenceTest {
 
@@ -30,12 +32,40 @@ class ColumnRowPresenceTest {
         )
         val row = r.safetyChecks.firstOrNull { it.name.contains("Table 6-8") }
         assertNotNull("the Table 6-8 row must be printed, not dropped", row)
-        assertEquals(31.67, row!!.value, 0.01)
+        assertTrue("and it must say the check did not run", row!!.notAssessed)
+        assertTrue(
+            "naming the input that is missing, in the words the engineer reads",
+            row.reason.orEmpty().contains("bracing condition")
+        )
+        assertFalse("a check that did not run is never a pass", row.isSafe)
+        assertFalse(r.isSafe)
+        val slenderness = r.safetyChecks.firstOrNull { it.name == "Slenderness" }
+        assertNotNull("and the Slenderness row is printed too", slenderness)
+        assertTrue("also as a check that did not run", slenderness!!.notAssessed)
+        assertFalse("never a pass on a length that was not formed", slenderness.isSafe)
+        assertTrue(
+            "the warning says the column was not designed",
+            r.warnings.any { it.startsWith("Not designed:") }
+        )
+    }
+
+    @Test
+    fun theCeilingRowCarriesItsNumbersOnceTheInputsAreEntered() {
+        // The same column with the bracing condition and the end condition entered: He = Ho = 9500 mm, lambda = 31.67,
+        // above the braced Table 6-8 ceiling of 30. The row carries the numbers, and the basis is stated in words.
+        val r = engine.designColumn(
+            width = 300.0, depth = 400.0, pu = 800.0, mx = 50.0, my = 0.0,
+            fcu = 30.0, fy = 400.0, code = DesignCode.ECP,
+            clearHeight = 9500.0, autoOptimize = false, manualNumBars = 8, preferredDiameter = 16,
+            autoIncludeSelfWeight = false,
+            bracing = ColumnBracing.Braced, alpha1 = 10.0, alpha2 = 10.0
+        )
+        val row = r.safetyChecks.first { it.name.contains("Table 6-8") }
+        assertFalse("a check that ran is not marked as one that did not", row.notAssessed)
+        assertEquals(31.67, row.value, 0.01)
         assertEquals(30.0, row.limit, 1e-9)
         assertFalse(row.isSafe)
         assertFalse(r.isSafe)
-        assertNotNull("and the Slenderness row is printed too", r.safetyChecks.firstOrNull { it.name == "Slenderness" })
-        assertTrue("the failure is stated in the warnings", r.warnings.any { it.contains("Table 6-8") })
         // A slender column above the ceiling must read as a FAIL at the top of the list, in the same shape as every other
         // FAIL on the page, not only as a row further down.
         assertTrue(
@@ -43,8 +73,8 @@ class ColumnRowPresenceTest {
             r.warnings.any { it.startsWith("FAIL: slenderness") }
         )
         assertTrue(
-            "and the basis it was checked on is stated in the same list",
-            r.warnings.any { it.contains("checked as braced") }
+            "and the basis it was checked on is stated in words, not only by clause number",
+            r.warnings.any { it.contains("(braced)") }
         )
     }
 

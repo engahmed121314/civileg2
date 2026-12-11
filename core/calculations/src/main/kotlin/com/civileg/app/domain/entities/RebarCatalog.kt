@@ -3,8 +3,11 @@ package com.civileg.app.domain.entities
 import kotlin.math.PI
 
 /**
- * Commercial Rebar Catalog providing standard metric diameters, exact cross-sectional areas,
- * unit weights, and bend/mandrel multipliers.
+ * Commercial Rebar Catalog providing standard metric diameters, exact cross-sectional areas and unit weights.
+ *
+ * The bend diameter table is not here: it lives with the drawing code that uses it
+ * ([com.civileg.app.utils.ElementDxfDrawings.Detailing.mainBendDia]), which is the only place a bar's bend is
+ * sized, so there is one table and not two that can disagree.
  */
 object RebarCatalog {
     val COMMERCIAL_DIAMETERS_MM = listOf(8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32)
@@ -44,19 +47,5 @@ object RebarCatalog {
      */
     fun closestCatalogDiameter(targetDiameterMm: Double): Int {
         return COMMERCIAL_DIAMETERS_MM.minByOrNull { kotlin.math.abs(it - targetDiameterMm) } ?: 12
-    }
-
-    /**
-     * Recommended minimum pin/mandrel diameter multiplier (d_m / d) per code:
-     * - stirrups/ties (d <= 16mm): 4d
-     * - main bars (d <= 25mm): 6d
-     * - large bars (d > 25mm): 8d
-     */
-    fun minMandrelMultiplier(diameterMm: Int, isStirrup: Boolean = false): Double {
-        return when {
-            isStirrup && diameterMm <= 16 -> 4.0
-            diameterMm <= 25 -> 6.0
-            else -> 8.0
-        }
     }
 }

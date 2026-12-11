@@ -58,18 +58,25 @@ class ECPTank : TankDesign {
             doubleArrayOf(16.0, 140.0), doubleArrayOf(20.0, 120.0), doubleArrayOf(32.0, 100.0)
         )
 
-        /** إجهاد التشغيل المسموح (Tables 4-14/4-15, printed 4-74) مع استيفاء خطي بين أقطار الجدول */
-        internal fun allowableServiceStress(barDiameter: Double, fy: Double): Double {
-            val table = if (fy <= 300.0) CRACK_STRESS_MILD else CRACK_STRESS_HG
-            if (barDiameter <= table.first()[0]) return table.first()[1]
-            for (i in 1 until table.size) {
-                if (barDiameter <= table[i][0]) {
-                    val d1 = table[i - 1][0]; val s1 = table[i - 1][1]
-                    val d2 = table[i][0]; val s2 = table[i][1]
-                    return s1 + (s2 - s1) * (barDiameter - d1) / (d2 - d1)
-                }
+        /**
+         * إجهاد التشغيل المسموح من Tables 4-14/4-15، للأقطار والدرجات المجدولة فقط.
+         *
+         * The tables are printed for fy 240 (Table 4-14) and for fy 350 and 420 (Table 4-15). Any other grade has no
+         * printed table and returns null: the old code lent the high-strength column to every grade above 300, which gave
+         * fy 400 - the page's default - a limit the code never printed.
+         *
+         * The tables are steps on a maximum bar diameter per stress row, not a curve between them. A bar therefore takes
+         * the highest stress whose maximum diameter still covers it: 16 mm sits on the 18 mm row at 180, not on an
+         * interpolated 186.67. A bar above the largest tabulated diameter has no row at all and returns null rather than
+         * taking the last row's value.
+         */
+        internal fun allowableServiceStress(barDiameter: Double, fy: Double): Double? {
+            val table = when (fy) {
+                240.0 -> CRACK_STRESS_MILD
+                350.0, 420.0 -> CRACK_STRESS_HG
+                else -> return null
             }
-            return table.last()[1]
+            return table.firstOrNull { barDiameter <= it[0] }?.get(1)
         }
 
         private const val GAMMA_Q_WATER = 1.4 // ECP 203-2025 §3-2-1-1 Eq 3-3 note (printed 3-3): للسوائل المحصورة داخل عناصر محددة الأبعاد مثل الخزانات تُستبدل 1.60E بالقيمة 1.40E
@@ -302,18 +309,21 @@ class ECPTank : TankDesign {
             shearCheck, "ECP 203-2025 Eq 4-29 (printed 4-19): Vu = 1.4·γw·h²/2 vs Vc = 0.16·√(fcu/γc)·b·d"
         ))
 
-        // Crack control by service steel stress limit, ECP 203-2025 Tables 4-14/4-15 (printed 4-74), unfactored moment
+        // Crack control by service steel stress limit, ECP 203-2025 Tables 4-14/4-15, unfactored moment
         val fsService = maxMoment * 1e6 / (asProvided * des.lever)
         val fsAllowable = allowableServiceStress(barDiameter, fy)
-        // Assessed only inside the stack's sourced scope: tabulated grade (fy 240/350/420) and wall height <= 3.0 m;
-        // outside it the row is shown but NOT ASSESSED (not a strength failure).
-        val crackAssessed = betaCrTabulated(fy) && max(H, hW) <= MAX_CANTILEVER_WALL_H + 1e-9
-        val crackSafe = fsService <= fsAllowable || !crackAssessed
-        safetyChecks.add(TankSafetyCheck(
-            "Service Steel Stress (Crack)", fsService, fsAllowable, "MPa",
-            fsService <= fsAllowable, "ECP 203-2025 Tables 4-14/4-15 (printed 4-74): service fs limit by bar diameter, exposure 3&4",
-            notAssessed = !crackAssessed
-        ))
+        // Assessed only where the print gives a row to assess against: a tabulated grade (fy 240/350/420), a bar the
+        // table covers, and a wall height inside the stack's sourced scope of 3.0 m. Outside it the row is not written at
+        // all - a row needs a limit, and the fy warning above already says crack control is indicative at this grade.
+        val crackAssessed = fsAllowable != null && max(H, hW) <= MAX_CANTILEVER_WALL_H + 1e-9
+        val crackSafe = !crackAssessed || fsService <= fsAllowable!!
+        if (fsAllowable != null) {
+            safetyChecks.add(TankSafetyCheck(
+                "Service Steel Stress (Crack)", fsService, fsAllowable, "MPa",
+                fsService <= fsAllowable, "ECP 203-2025 Tables 4-14/4-15: service fs limit by bar diameter, exposure 3&4; the tables print a row for fy 240, 350 and 420 only",
+                notAssessed = !crackAssessed
+            ))
+        }
 
         val rho = asProvided / (b * wallThickness)
         safetyChecks.add(TankSafetyCheck(
@@ -401,10 +411,19 @@ class ECPTank : TankDesign {
         val vertBarArea = PI * vertBarDia * vertBarDia / 4
         val vertBarsPerMeter = ceil(1000.0 / vertSpacing).toInt()
 
-        // إجهاد تشغيل الحديد الحلقي (شد خدمة غير مضروب في معاملات) — التحكم في التشرخ Table 4-15 (printed 4-74)
+        // إجهاد تشغيل الحديد الحلقي (شد خدمة غير مضروب في معاملات) - التحكم في التشرخ Table 4-15
         val steelStress = maxHoopTension * 1000.0 / asHoopProvided // (kN/m -> N/m) / (mm²/m) = MPa
+        // Tables 4-14/4-15 print a limit for fy 240, 350 and 420, up to a 32 mm bar. At another grade, or above that
+        // diameter, the print has no row for this bar: the stress is reported as a value, no crack-control row and no
+        // crack-control verdict is written, and the hoop verdict rests on the area check. The circular repair row gives
+        // that state its own row, which is why no second row is added here.
         val fsAllowable = allowableServiceStress(hoopBarDia, fy)
-        val isCrackSafe = steelStress <= fsAllowable
+        val hoopAreaOk = asHoopProvided >= asHoopRequired - 1e-9
+        val isCrackSafe = fsAllowable?.let { steelStress <= it } ?: hoopAreaOk
+        if (fsAllowable == null) {
+            codeNotes.add("Hoop bar ${hoopBarDia.toInt()} mm at fy = ${fy.toInt()}: ECP 203-2025 Tables 4-14/4-15 print service-stress rows for fy 240, 350 and 420, up to a 32 mm bar; hoop steel stress ${"%.1f".format(steelStress)} MPa (service, unfactored).")
+            codeNotes.add("حديد الحلقات ${hoopBarDia.toInt()} مم عند fy = ${fy.toInt()}: جداول ECP 203-2025 4-14/4-15 تعطي إجهاد التشغيل للدرجات 240 و350 و420 حتى قطر 32 مم؛ إجهاد تشغيل الحديد الحلقي ${"%.1f".format(steelStress)} ن/مم² (غير مضروب).")
+        }
 
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
         codeNotes.add("ECP 203-2025: hoop tension, loads per §3-2-1-1 Eq 3-3 note (printed 3-3); min steel clause 4-3-2-7 item 1; crack per Table 4-15 (printed 4-74)")
@@ -571,6 +590,14 @@ class ECPTank : TankDesign {
     internal fun betaCrTabulated(fy: Double): Boolean = fy == 240.0 || fy == 350.0 || fy == 420.0
 
     /** betaCr for a tabulated fy only. Any other fy returns 1.0 (no crack-control reduction, indicative: the fy applicability check fails). */
+    /**
+     * betaCr for a tabulated fy only. Any other fy returns 1.0 (no crack-control reduction, indicative: the fy applicability check fails).
+     *
+     * The rows are steps on a maximum bar diameter, so a bar takes the first row whose diameter covers it. A bar above the
+     * largest row (32 mm in both tables) has no row at all and is refused rather than given the last row's value: the print
+     * gives no beta there, and a borrowed one would lower the steel. Latent today - the flexure loop only tries 12 to 25 mm -
+     * and refused anyway so it cannot become a silent value later.
+     */
     internal fun betaCr(dia: Double, fy: Double): Double {
         val rows: List<Pair<Double, Double>> = when (fy) {
             240.0 -> listOf(16.0 to 1.00, 20.0 to 0.84, 32.0 to 0.69)
@@ -578,7 +605,12 @@ class ECPTank : TankDesign {
             420.0 -> listOf(10.0 to 0.92, 12.0 to 0.83, 18.0 to 0.75, 22.0 to 0.67, 25.0 to 0.58, 32.0 to 0.50)
             else -> return 1.0
         }
-        return (rows.firstOrNull { it.first >= dia } ?: rows.last()).second
+        val row = rows.firstOrNull { it.first >= dia }
+            ?: throw IllegalArgumentException(
+                "beta_cr has no row for a ${dia.toInt()} mm bar: the tables stop at ${rows.last().first.toInt()} mm, " +
+                    "and a value from the last row would be a beta the print does not give"
+            )
+        return row.second
     }
 
     internal class FlexureDesign(

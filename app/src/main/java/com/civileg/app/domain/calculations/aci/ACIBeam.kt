@@ -45,8 +45,12 @@ class ACIBeam : BeamDesign {
         
         // Calculate reinforcement ratio ρ
         val m = if (fc > 0) fy / (0.85 * fc) else 0.0
-        val rho = if (m > 0 && (1 - 2 * m * Rn / fy) >= 0) {
-            (1 - sqrt(1 - 2 * m * Rn / fy)) / m
+        // 1 - 2 m Rn / fy < 0 means no singly reinforced area carries the demand at all: the moment is past the
+        // peak of the section's M-As curve, so the answer is compression steel or a bigger section, never the minimum.
+        val singlyReinforcedDiscriminant = if (m > 0) 1 - 2 * m * Rn / fy else -1.0
+        val hasSinglyReinforcedSolution = singlyReinforcedDiscriminant >= 0
+        val rho = if (hasSinglyReinforcedSolution) {
+            (1 - sqrt(singlyReinforcedDiscriminant)) / m
         } else {
             0.0
         }
@@ -69,7 +73,9 @@ class ACIBeam : BeamDesign {
         val minSteel2 = 1.4 / fy * width * effectiveDepth
         val minSteel = max(minSteel1, minSteel2)
         
-        if (astRequired < minSteel) {
+        // The minimum is a floor on a design that exists. On a section with no singly reinforced solution it is not
+        // a design at all, and printing it beside a utilization above 1 read as one, so it is not applied there.
+        if (hasSinglyReinforcedSolution && astRequired < minSteel) {
             astRequired = minSteel
             warnings.add("Minimum reinforcement applied per ${CodeReference.ACI.BEAM_REINFORCEMENT_MIN}")
         }
@@ -111,6 +117,20 @@ class ACIBeam : BeamDesign {
         val capacity = PHI_FLEXURE * Mn / 1e6  // kN.m
         val utilizationRatio = if (capacity > 0) designMoment / capacity else 2.0
         
+        // No singly reinforced solution, or the area it needs does not fit the width: the result reports the demand
+        // against the best capacity found and says the section cannot be designed, and it carries the capped area
+        // instead of the minimum.
+        val cannotBeDesigned = !hasSinglyReinforcedSolution || !chosen.layout.ok
+        if (cannotBeDesigned) {
+            astRequired = rhoMaxTc * width * effectiveDepth
+            warnings.add(
+                "The section cannot be designed as singly reinforced: the demand of ${"%.1f".format(designMoment)} kN.m is beyond the " +
+                    "${"%.1f".format(chosen.cap)} kN.m this section carries with ${chosen.n} bars of ${chosen.dia.toInt()} mm, and more bars " +
+                    "lower the effective depth. Compression steel or a larger section is required. / لا يمكن تصميم المقطع بتسليح شد فقط: " +
+                    "العزم المطلوب ${"%.1f".format(designMoment)} كن.م أكبر من السعة ${"%.1f".format(chosen.cap)} كن.م، ويلزم تسليح ضغط أو مقطع أكبر."
+            )
+        }
+
         codeNotes.add(CodeReference.ACI.BEAM_FLEXURE)
         codeNotes.add("φ = $PHI_FLEXURE for tension-controlled sections")
         
@@ -125,7 +145,8 @@ class ACIBeam : BeamDesign {
             numberOfBars = numberOfBars,
             tiesDiameter = 0.0,
             tiesSpacing = 0.0,
-            isSafe = utilizationRatio <= 1.0 && rho <= rhoMaxTc && chosen.layout.ok,
+            isSafe = utilizationRatio <= 1.0 && hasSinglyReinforcedSolution && rho <= rhoMaxTc && chosen.layout.ok,
+            compressionSteelRequired = cannotBeDesigned,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes,
@@ -223,7 +244,10 @@ class ACIBeam : BeamDesign {
             isSafe = isSafe,
             utilizationRatio = if (maxShearCapacity > 0) (Vu / 1000) / maxShearCapacity else 2.0,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            // Below phi*Vc no stirrup is sized for shear: the spacing above is the code maximum or the minimum
+            // detailing spacing. The number is unchanged; the page says so instead of printing it as designed.
+            spacingIsNominal = !(Vu / 1000 > phiVc)
         )
     }
 

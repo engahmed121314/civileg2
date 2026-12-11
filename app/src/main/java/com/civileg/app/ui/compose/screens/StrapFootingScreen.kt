@@ -175,8 +175,8 @@ fun StrapFootingScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StrapInputField(fcu, "fcu (MPa)", { fcu = it }, Modifier.weight(1f))
-                    StrapInputField(fy, "fy (MPa)", { fy = it }, Modifier.weight(1f))
+                    StrapInputField(fcu, stringResource(R.string.steel_fcu_mpa), { fcu = it }, Modifier.weight(1f))
+                    StrapInputField(fy, stringResource(R.string.steel_fy_mpa), { fy = it }, Modifier.weight(1f))
                 }
             }
 
@@ -271,7 +271,8 @@ fun StrapFootingScreen(
                                 strapDia = res.strapBottomReinforcement.diameter.toDouble(),
                                 strapCount = res.strapBottomReinforcement.numBars,
                                 strapTopDia = res.strapTopReinforcement.diameter.toDouble(),
-                                strapTopCount = res.strapTopReinforcement.numBars,
+                                strapTopCount = if (res.strapTopReinforcement.placeable) res.strapTopReinforcement.numBars else 0,
+                                strapTopRefused = !res.strapTopReinforcement.placeable,
                                 cover = cover.toDoubleOrNull() ?: 75.0,
                                 viewMode = selectedViewMode,
                                 resultSummary = strapFootingDrawingSummary(res),
@@ -309,7 +310,8 @@ fun StrapFootingScreen(
                                 strapDia = res.strapBottomReinforcement.diameter.toDouble(),
                                 strapCount = res.strapBottomReinforcement.numBars,
                                 strapTopDia = res.strapTopReinforcement.diameter.toDouble(),
-                                strapTopCount = res.strapTopReinforcement.numBars,
+                                strapTopCount = if (res.strapTopReinforcement.placeable) res.strapTopReinforcement.numBars else 0,
+                                strapTopRefused = !res.strapTopReinforcement.placeable,
                                 cover = 75.0,
                                 viewMode = selectedViewMode,
                                 resultSummary = strapFootingDrawingSummary(res),

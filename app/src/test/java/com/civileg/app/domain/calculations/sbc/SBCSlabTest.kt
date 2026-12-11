@@ -221,7 +221,7 @@ class SBCSlabTest {
     fun `thickness check - simply supported produces valid result`() {
         val result = engine.checkSlabThickness(
             span = 6000.0, supportCondition = SupportCondition.SIMPLY_SUPPORTED,
-            fy = TYPICAL_FY, isTwoWay = false
+            fy = TYPICAL_FY, providedThickness = 500.0, isTwoWay = false
         )
         assertTrue("Required thickness should be positive", result.requiredThickness > 0)
     }
@@ -230,11 +230,11 @@ class SBCSlabTest {
     fun `thickness check - cantilever requires thicker slab`() {
         val ssResult = engine.checkSlabThickness(
             span = 3000.0, supportCondition = SupportCondition.SIMPLY_SUPPORTED,
-            fy = TYPICAL_FY, isTwoWay = false
+            fy = TYPICAL_FY, providedThickness = 500.0, isTwoWay = false
         )
         val cantResult = engine.checkSlabThickness(
             span = 3000.0, supportCondition = SupportCondition.CANTILEVER,
-            fy = TYPICAL_FY, isTwoWay = false
+            fy = TYPICAL_FY, providedThickness = 500.0, isTwoWay = false
         )
         assertTrue("Cantilever should require thicker slab",
             cantResult.requiredThickness > ssResult.requiredThickness)
@@ -245,7 +245,7 @@ class SBCSlabTest {
         try {
             engine.checkSlabThickness(
                 span = 0.0, supportCondition = SupportCondition.SIMPLY_SUPPORTED,
-                fy = TYPICAL_FY, isTwoWay = false
+                fy = TYPICAL_FY, providedThickness = 500.0, isTwoWay = false
             )
             fail("Should have thrown IllegalArgumentException")
         } catch (e: IllegalArgumentException) {

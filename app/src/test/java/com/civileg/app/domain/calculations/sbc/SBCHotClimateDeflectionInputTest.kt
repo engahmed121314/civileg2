@@ -14,7 +14,7 @@ class SBCHotClimateDeflectionInputTest {
     )
 
     private fun run(type: SlabType, factor: Double) = engine.designSlab(
-        type, 30.0, 420.0, 6.0, 4.0, null, LoadCombination.DEAD_LIVE, false, factor
+        type, 30.0, 420.0, 6.0, 4.0, null, LoadCombination.DEAD_LIVE, SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER, factor
     )
 
     @Test
@@ -56,7 +56,7 @@ class SBCHotClimateDeflectionInputTest {
         // factor is the same design as a call that names DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR, and the note
         // prints that number either way.
         val plate = SlabType.FlatPlate(thickness = 250.0, panelLength = 6.0, panelWidth = 6.0, columnSize = 400.0)
-        val implicit = engine.designSlab(plate, 30.0, 420.0, 6.0, 4.0, null, LoadCombination.DEAD_LIVE, false)
+        val implicit = engine.designSlab(plate, 30.0, 420.0, 6.0, 4.0, null, LoadCombination.DEAD_LIVE, SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER)
         val named = run(plate, SBCAdvancedSlab.DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR)
         val namedCheck = requireNotNull(named.deflectionCheck) {
             "the named-factor design of a flat plate 250 mm was expected to produce a deflection check"

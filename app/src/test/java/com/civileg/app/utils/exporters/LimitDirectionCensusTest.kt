@@ -41,13 +41,20 @@ class LimitDirectionCensusTest {
         "domain/calculations/base/WaffleBeamDesign.kt" to 3,
         "domain/calculations/ecp/ECPFlatSlab.kt" to 2,
         "domain/calculations/ecp/ECPRetainingWall.kt" to 3,
-        "domain/calculations/ecp/ECPShearWall.kt" to 2,
+        // ECPShearWall.kt marks four floors, each a provided >= required comparison: wall thickness 120 mm (6-5-1-1),
+        // vertical steel total of both faces >= 0.40 % (Table 6-14), the bending row's tension-side ratio (Table 6-14),
+        // and the end-zone As,prov >= As,req. The middle two arrived with the stress-state row, and the value in both is
+        // the provided steel, so both are floors: two rows joined the file and the census follows them.
+        "domain/calculations/ecp/ECPShearWall.kt" to 4,
         "domain/calculations/ecp/ECPStaircase.kt" to 6,
         "domain/calculations/ecp/ECPTank.kt" to 2,
         "domain/calculations/sbc/SBCRetainingWall.kt" to 2,
         "domain/calculations/sbc/SBCStaircase.kt" to 2,
         "domain/calculations/sbc/SBCTank.kt" to 3,
-        "domain/calculations/utils/CalculatorEngine.kt" to 11,
+        // The strap beam's two bar-placement rows joined this file with the report fix that made a refused row
+        // fail the verdict. Both are floors - the value is the clear gap the chosen bars leave, the limit the
+        // minimum the code requires - and no existing row in this file changed direction.
+        "domain/calculations/utils/CalculatorEngine.kt" to 13,
         "utils/QualityControlEngine.kt" to 14,
         "utils/QualityControlEngineNew.kt" to 53,
         "viewmodel/RaftFoundationViewModel.kt" to 2,

@@ -88,8 +88,8 @@ data class CombinedFootingResult(
 class ECPCombinedFooting {
 
     companion object {
-        /** ECP 203-2025 printed: 6-7-5-1 forbids slab/beam-analysis of combined footings (the strip statics used here is a rigid-footing, linear-pressure model); 6-7-5-2 allows linear pressure only if Kr = Ec*Ib/(Esoil*b^3) >= 0.5 or the average column spacing < 1.75/beta (Eq 6-60a, 6-60b); otherwise 6-7-5-3 requires an elastic-foundation analysis. Both tests need the soil modulus, which is not an input. */
-        const val RIGIDITY_NOT_ASSESSED = "Rigid-footing condition not verified (ECP 203-2025 6-7-5-2, printed: relative rigidity Kr >= 0.5 or column spacing < 1.75/beta needs the soil modulus, not entered). Moments and shears assume linear soil pressure; if the footing is flexible, 6-7-5-3 needs an elastic-foundation analysis."
+        /** ECP 203-2025 printed: 6-7-3-1 forbids slab/beam-analysis of combined footings (the strip statics used here is a rigid-footing, linear-pressure model); 6-7-3-2 allows linear pressure only if Kr = Ec*Ib/(Esoil*b^3) >= 0.5 or the average column spacing < 1.75/beta (Eq 6-60a, 6-60b); otherwise 6-7-3-3 requires an elastic-foundation analysis. Both tests need the soil modulus, which is not an input. */
+        const val RIGIDITY_NOT_ASSESSED = "Rigid-footing condition not verified (ECP 203 6-7-3-2: relative rigidity Kr >= 0.5 or column spacing < 1.75/beta needs the soil modulus, not entered). Moments and shears assume linear soil pressure; if the footing is flexible, 6-7-3-3 needs an elastic-foundation analysis."
         const val GAMMA_C = 1.5       // ECP 203 concrete safety factor
         const val GAMMA_S = 1.15      // ECP 203 steel safety factor
         const val GAMMA_CONCRETE = 25.0  // kN/m^3 - unit weight of concrete
@@ -97,7 +97,7 @@ class ECPCombinedFooting {
         const val GAMMA_Q = 1.6       // Live load factor
         private const val MIN_THICKNESS = 300.0  // mm
         const val MIN_COVER = 75.0       // mm - app value: SBC 304-CR-18 Table 20.6.1.3.1 cast against ground; ECP 203-2025 footing-cover clause not located
-        // Footing min steel: ECP 203-2025 §4-2-1-2-ج Eq 4-9 (printed 4-10) via ECPFooting.minFootingSteelRatio
+        // Footing min steel: ECP 203-2025 §4-2-1-2-4-ح Eq 4-9 via ECPFooting.minFootingSteelRatio
         private const val STEEL_DENSITY = 7850.0  // kg/m^3
     }
 
@@ -161,7 +161,7 @@ class ECPCombinedFooting {
         @Suppress("NAME_SHADOWING")
         val footingThickness = ECP2025FootingRules.sizedThickness(requestedThickness, min(min(col1Width, col1Depth), min(col2Width, col2Depth)))
         if (footingThickness > requestedThickness) {
-            warnings.add("Thickness raised from ${String.format("%.0f", requestedThickness)} to ${String.format("%.0f", footingThickness)} mm: ECP 203-2025 6-7-1 item 5")
+            warnings.add("Thickness raised from ${String.format("%.0f", requestedThickness)} to ${String.format("%.0f", footingThickness)} mm: ECP 203 6-7-1 item 5")
         }
 
         // ==================== 3. Footing Area ====================
@@ -257,7 +257,6 @@ class ECPCombinedFooting {
             d = d,
             fcu = fcu,
             fy = fy,
-            isFooting = true,
             sectionH = footingThickness
         )
 
@@ -283,7 +282,6 @@ class ECPCombinedFooting {
                 d = d,
                 fcu = fcu,
                 fy = fy,
-                isFooting = true,
                 sectionH = footingThickness
             )
         } else {
@@ -313,7 +311,6 @@ class ECPCombinedFooting {
             d = d,
             fcu = fcu,
             fy = fy,
-            isFooting = true,
             sectionH = footingThickness
         )
 
@@ -354,6 +351,7 @@ class ECPCombinedFooting {
         // (edge / corner columns), net of the soil reaction inside the perimeter.
         val widthMm = width * 1000.0
         val punchingCol1 = checkPunchingShear(
+            columnLabel = "Column 1",
             columnWidth = col1Width,
             columnDepth = col1Depth,
             d = d,
@@ -364,12 +362,13 @@ class ECPCombinedFooting {
             marginSideMm = (widthMm - col1Width) / 2.0,
             qSoil = qSoilUlt
         )
-        val punchingCol1Safe = punchingCol1.first
+        val punchingCol1Safe = punchingCol1.isSafe
         if (!punchingCol1Safe) {
             warnings.add("Punching shear at Column 1 not satisfied - increase thickness")
         }
 
         val punchingCol2 = checkPunchingShear(
+            columnLabel = "Column 2",
             columnWidth = col2Width,
             columnDepth = col2Depth,
             d = d,
@@ -380,10 +379,16 @@ class ECPCombinedFooting {
             marginSideMm = (widthMm - col2Width) / 2.0,
             qSoil = qSoilUlt
         )
-        val punchingCol2Safe = punchingCol2.first
+        val punchingCol2Safe = punchingCol2.isSafe
         if (!punchingCol2Safe) {
             warnings.add("Punching shear at Column 2 not satisfied - increase thickness")
         }
+
+        // A footing whose critical section does not close at one of its columns has no punching check to report, so the
+        // design stops here instead of issuing a footing that reads as checked. The refusal carries the numbers and the
+        // inputs that move them; a thicker section does not close a section the width cuts.
+        InputGuard.require(punchingCol1.assessed, punchingCol1.refusal ?: "Punching shear at Column 1 is not checked")
+        InputGuard.require(punchingCol2.assessed, punchingCol2.refusal ?: "Punching shear at Column 2 is not checked")
 
         // ==================== 12. Select Reinforcement ====================
         // Longitudinal bottom steel - bars distributed across footing width
@@ -422,7 +427,7 @@ class ECPCombinedFooting {
         val steelWeight = longBottomWeight + longTopWeight + transWeight
 
         // ==================== 14. Final Safety Assessment ====================
-        if (overReinforced) warnings.add("Flexure: K exceeds Rmax/gamma_c (ECP 203-2025 Eq 4-4, Table 4-1) in at least one section; increase the thickness")
+        if (overReinforced) warnings.add("Flexure: K exceeds Rmax/gamma_c (ECP 203 Eq 4-4, Table 4-1) in at least one section; increase the thickness")
         // Bearing at service level: the ultimate qMax divided by the same factor that made the ultimate loads, against the net
         // allowable SBC (allowable minus footing weight) that sized the plan area. Ultimate pressure is never compared with the allowable.
         val qMaxService = qMax / avgFactor
@@ -457,10 +462,10 @@ class ECPCombinedFooting {
             oneWayShearSafe = oneWayShearSafe,
             punchingCol1Safe = punchingCol1Safe,
             punchingCol2Safe = punchingCol2Safe,
-            punchingCol1Applied = punchingCol1.second,
-            punchingCol1Capacity = punchingCol1.third,
-            punchingCol2Applied = punchingCol2.second,
-            punchingCol2Capacity = punchingCol2.third,
+            punchingCol1Applied = punchingCol1.applied,
+            punchingCol1Capacity = punchingCol1.capacity,
+            punchingCol2Applied = punchingCol2.applied,
+            punchingCol2Capacity = punchingCol2.capacity,
             punchingCol1Perimeter = punchingPerimeter(col1Width, col1Depth, d, (col1X - col1Depth / 2000.0) * 1000.0, Double.MAX_VALUE, (widthMm - col1Width) / 2.0),
             punchingCol2Perimeter = punchingPerimeter(col2Width, col2Depth, d, Double.MAX_VALUE, (length - col2X - col2Depth / 2000.0) * 1000.0, (widthMm - col2Width) / 2.0),
             concreteVolume = concreteVolume,
@@ -486,7 +491,6 @@ class ECPCombinedFooting {
      * @param d Effective depth (mm)
      * @param fcu Concrete strength (MPa)
      * @param fy Steel yield strength (MPa)
-     * @param isFooting If true, uses footing-specific min steel ratio (0.15%)
      * @return Required steel area (mm^2)
      */
     // Set by designFlexuralSteel when K exceeds Rmax/gamma_c (ECP 203-2025 Eq 4-4); read once per design() call.
@@ -498,7 +502,6 @@ class ECPCombinedFooting {
         d: Double,
         fcu: Double,
         fy: Double,
-        isFooting: Boolean = false,
         sectionH: Double = 0.0
     ): Double {
         if (mu <= 0 || b <= 0 || d <= 0) return 0.0
@@ -519,14 +522,11 @@ class ECPCombinedFooting {
         // Required steel
         var asRequired = Mu / (fs * z)
 
-        // Footing minimum steel: ECP 203-2025 Eq 4-9 with the clause floors, via ECPFooting.minFootingSteelRatio.
-        // Footing-specific minimum, ECP 203-2025 6-7-1 item 2: section-area ratio on b*t and 5 phi 12 per metre, in addition to the rule above.
-        val asMin = if (isFooting) {
-            val eqMin = ECPFooting.minFootingSteelRatio(fcu, fy) * b * d
-            if (sectionH > 0.0) max(eqMin, ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionH)) else eqMin
-        } else {
-            max(0.26 * sqrt(fcu) / fy, 0.0013) * b * d  // ECP 203 §4-2-1-2 (fixed: added missing sqrt)
-        }
+        // Minimum steel: ECP 203 Eq 4-9 with the clause floors, via ECPFooting.minFootingSteelRatio, plus the
+        // 6-7-1 item 2 minimum on the section area. This function has one kind of caller, a footing, so there is no
+        // second minimum to fall back to; the branch that used to sit here could never be taken.
+        val eqMin = ECPFooting.minFootingSteelRatio(fcu, fy) * b * d
+        val asMin = if (sectionH > 0.0) max(eqMin, ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionH)) else eqMin
 
         asRequired = max(asRequired, asMin)
 
@@ -541,15 +541,20 @@ class ECPCombinedFooting {
     private fun calculateKBalForFooting(fcu: Double, fy: Double): Double = ECP2025Flexure.kLimit(fy)
 
     /**
-     * Check punching shear at a column per ECP 203 Clause 4-2-2-3.
+     * One column's punching result.
      *
-     * Critical perimeter at d/2 from column face.
-     * Perimeter bo = 2 * (col_w + col_d) + 4 * d (for rectangular column)
-     * Applied stress: qp_applied = (P - q * area inside perimeter) / (bo * d), perimeter cut at the footing edge
-     * Capacity: ECP 203-2025 Eq 4-46 a/b/c via ECP2025ConcreteShear (alpha 4/3/2 interior/edge/corner)
-     *
-     * @return Triple(safe, applied stress MPa, capacity MPa)
+     * [assessed] false means the footing leaves no closed critical section at that column, so the check carries no
+     * verdict at all: it is neither a pass nor a failure.
      */
+    private data class PunchingCheck(
+        val assessed: Boolean,
+        val isSafe: Boolean,
+        val applied: Double,
+        val capacity: Double,
+        val perimeter: Double,
+        val refusal: String?
+    )
+
     /** Critical perimeter bo (mm) at d/2 from the column faces, truncated at the footing edge; the same value checkPunchingShear uses. */
     private fun punchingPerimeter(
         columnWidth: Double, columnDepth: Double, d: Double,
@@ -568,7 +573,20 @@ class ECPCombinedFooting {
         return bo
     }
 
+    /**
+     * Check punching shear at a column per ECP 203-2025 4-2-2-3.
+     *
+     * The critical section is taken at d/2 from the column faces and b0 is its length (Eq 4-44, qup = Qup / (b0 d)).
+     * The capacity is the smallest of Eq 4-46-a/b/c through ECP2025ConcreteShear.
+     *
+     * 4-2-2-3 draws a critical section, and gives an alpha, for an interior, an edge and a corner column, and for
+     * nothing else. A section that runs off two opposite free edges is not one of those three: what is left of it
+     * inside the concrete is two disconnected lines, so there is no b0 and no capacity to compare against. That
+     * geometry is refused here rather than labelled a corner, because the corner figure is a section cut on two
+     * adjacent sides and its alpha of 2 would be applied to a shape the print never drew.
+     */
     private fun checkPunchingShear(
+        columnLabel: String,   // "Column 1" / "Column 2" - the refusal names the column it is about
         columnWidth: Double,   // mm, across the footing width
         columnDepth: Double,   // mm, along the footing length
         d: Double,
@@ -578,30 +596,61 @@ class ECPCombinedFooting {
         marginRightMm: Double, // same, right
         marginSideMm: Double,  // column face to footing edge, across the width (each side)
         qSoil: Double          // kPa factored soil reaction
-    ): Triple<Boolean, Double, Double> {
+    ): PunchingCheck {
         val half = d / 2.0
+        // The section closes only where the concrete reaches d/2 past the column face on every side it crosses. Two
+        // opposite edges cut by the same section leave nothing to measure, and 4-2-2-3 has no figure for that shape.
+        val sidesCut = marginSideMm < half
+        val endsCut = marginLeftMm < half && marginRightMm < half
+        if (sidesCut || endsCut) {
+            // The width the footing has, read back from the side margin: columnWidth + 2 x margin, which goes negative
+            // when the footing is narrower than the column and must still be reported as the width it has.
+            val widthMm = columnWidth + 2.0 * marginSideMm
+            val neededWidthMm = columnWidth + d
+            val endText = if (endsCut) String.format(
+                " and the column faces are %.0f mm and %.0f mm from the footing ends, where the section needs %.0f mm each side",
+                marginLeftMm, marginRightMm, half
+            ) else ""
+            return PunchingCheck(
+                assessed = false,
+                isSafe = false,
+                applied = 0.0,
+                capacity = 0.0,
+                perimeter = 0.0,
+                refusal = String.format(
+                    "Punching shear at %s has no critical section: the footing is %.0f mm wide and the section closes only at %.0f mm (column %.0f mm + d %.0f mm), so it runs off two opposite free edges%s. ECP 203 4-2-2-3 draws a section for an interior, an edge and a corner column only, so no verified section covers this column. The design stops rather than issuing a footing whose punching was not checked: widen the footing, reduce the column, or raise the bearing capacity so the plan can be wider. Widening the footing is what closes it: the width the section needs is the column plus d, so increasing the thickness needs more width, not less.",
+                    columnLabel, widthMm, neededWidthMm, columnWidth, d, endText
+                )
+            )
+        }
         val eL = min(marginLeftMm.coerceAtLeast(0.0), half)
         val eR = min(marginRightMm.coerceAtLeast(0.0), half)
         val eS = min(marginSideMm.coerceAtLeast(0.0), half)
         val along = columnDepth + eL + eR
         val across = columnWidth + 2.0 * eS
         val bo = punchingPerimeter(columnWidth, columnDepth, d, marginLeftMm, marginRightMm, marginSideMm)
-        var cut = 0
-        if (marginLeftMm < half) cut++
-        if (marginRightMm < half) cut++
-        if (marginSideMm < half) cut += 2
-        val position = when {
-            cut <= 0 -> ColumnPosition.INTERIOR
-            cut == 1 -> ColumnPosition.EDGE
-            else -> ColumnPosition.CORNER
-        }
+        // One end cut is the print's edge figure: the legs run d/2 past the far face and stop at the free edge. A column
+        // set back by less than d/2 is not drawn in the print, and stopping the legs at the edge is the app's reading
+        // of the d/2 rule for it. The corner figure is not reachable from these margins - the side margin is symmetric
+        // and the inner end margin is never cut - so no branch here claims it.
+        val position = if (marginLeftMm < half || marginRightMm < half) ColumnPosition.EDGE else ColumnPosition.INTERIOR
         // Net force: column load minus the factored soil reaction inside the critical perimeter (statics; replaces the flat 0.9).
         val areaM2 = along * across / 1e6
         val net = (load - qSoil * areaM2).coerceAtLeast(0.0)
-        if (bo <= 0.0) return Triple(false, 0.0, 0.0)
+        if (bo <= 0.0) return PunchingCheck(
+            assessed = false,
+            isSafe = false,
+            applied = 0.0,
+            capacity = 0.0,
+            perimeter = 0.0,
+            refusal = String.format(
+                "Punching shear at %s has no critical section: the perimeter came out as %.0f mm. Check the column and footing dimensions.",
+                columnLabel, bo
+            )
+        )
         val qpApplied = net * 1000.0 / (bo * d)  // MPa
         val qpCapacity = ECP2025ConcreteShear.punchingQcup(fcu, d, bo, columnWidth, columnDepth, position)
-        return Triple(qpApplied <= qpCapacity, qpApplied, qpCapacity)
+        return PunchingCheck(true, qpApplied <= qpCapacity, qpApplied, qpCapacity, bo, null)
     }
 
     /** What the selector placed: the count, the designation string, the diameter, and the spacing that count implies. */
@@ -678,32 +727,6 @@ class ECPCombinedFooting {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
         return 0.316 * sqrt(fcu / GAMMA_C)
-    }
-
-    /**
-     * Calculate minimum reinforcement area per ECP 203.
-     * For footings: As_min = max(0.225√fcu/fy, 1.1/fy, 0.15%/0.18% floor) * b * d (§4-2-1-2-ج Eq 4-9, printed 4-10)
-     * For beams: As_min = max(0.26 * fcu/fy, 0.0013) * b * d
-     *
-     * @param b Width (mm)
-     * @param d Effective depth (mm)
-     * @param fcu Concrete strength (MPa)
-     * @param fy Steel yield strength (MPa)
-     * @param isFooting True for footing elements
-     * @return Minimum steel area (mm^2)
-     */
-    fun calculateMinSteel(
-        b: Double,
-        d: Double,
-        fcu: Double,
-        fy: Double,
-        isFooting: Boolean = true
-    ): Double {
-        return if (isFooting) {
-            ECPFooting.minFootingSteelRatio(fcu, fy) * b * d
-        } else {
-            max(0.26 * (fcu / fy), 0.0013) * b * d
-        }
     }
 
     /**

@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.base.FootingDirection
+import com.civileg.app.domain.entities.ReinforcementResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -47,7 +48,8 @@ class ECPFootingMinSteelTest {
     @Test fun thicknessIsRaisedToTheSmallerColumnDimension() {
         val iso = ECPFooting().designIsolatedFooting(
             25.0, 360.0, 700.0, 700.0, 1500.0, 0.0, 0.0, 200.0, 500.0,
-            com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, com.civileg.app.domain.calculations.base.BoundaryConstraints()
+            com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, com.civileg.app.domain.calculations.base.BoundaryConstraints(),
+            1500.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
         )
         assertEquals(700.0, iso.requiredThickness, 1e-9)
         assertTrue(iso.warnings.any { it.contains("raised from 500 to 700") })
@@ -56,8 +58,11 @@ class ECPFootingMinSteelTest {
         assertEquals(700.0 - 75.0 - 10.0, comb.effectiveDepth, 1e-9)
     }
 
-    // Footing minimum steel ratio per ECP 203-2025 clause 4-2-1-2-ج, Eq 4-9 (printed page 4-10), with the absolute floors:
-    // 0.25% mild steel (fy <= 280); high grade 0.15% for fcu <= 30, 0.18% for fcu >= 40, linear between.
+    // Footing minimum steel ratio per ECP 203-2025 clause 4-2-1-2-4-ح, Eq 4-9, with the absolute floors:
+    // 0.25% for ordinary mild steel; high grade 0.15% for fcu <= 30, 0.18% for fcu >= 40, linear between.
+    // The floor switches at fy <= 240, the plain-bar grade of clause 2-5-2-1. The print distinguishes the steel
+    // type rather than fy, so the app approximates steel type by grade: a ribbed 280 MPa bar takes the high-grade
+    // floor, which is the one place this comment and the function could be read as disagreeing.
     //   fcu=25, fy=360: max(0.225*5/360 = 0.003125, 1.1/360 = 0.0030556, floor 0.0015) = 0.003125
     //   fcu=25, fy=400: max(0.0028125, 0.00275, 0.0015) = 0.0028125
     //   fcu=40, fy=400: max(0.225*6.32456/400 = 0.00355756, 0.00275, 0.0018) = 0.00355756
@@ -78,5 +83,42 @@ class ECPFootingMinSteelTest {
         assertEquals(0.0015, ECPFooting.minFootingSteelRatio(25.0, 1000.0), 1e-12)
         // fcu=45 (floor capped at 0.18%), fy=1000: max(0.001509, 0.0011, 0.0018) = 0.0018
         assertEquals(0.0018, ECPFooting.minFootingSteelRatio(45.0, 1000.0), 1e-12)
+    }
+
+    // The requirement the card prints and the verdict compares is the governing one, As = max(As,flexure, As,min).
+    // It used to be the raw flexural demand: on this section the row printed a fraction of a mm2/m while the 900 mm2/m
+    // section floor is what sized the bars.
+    @Test fun reportedRequirementIsTheGoverningMinimum() {
+        val r = e.calculateFootingReinforcement(25.0, 360.0, 2000.0, 2000.0, 216.0, 0.001, FootingDirection.SHORT, 600.0)
+        assertEquals(900.0, r.astRequired, 1.0)
+        assertTrue(r.astProvided >= r.astRequired - 1e-6)
+        assertTrue(r.isSafe)
+    }
+
+    // Flexure still governs when it is the larger of the two: 80 kN.m/m on the same section needs over 1000 mm2/m
+    // (Mu / (fy/1.15 * z) with z < d = 216 gives at least 1183), so the row must report the flexural demand there.
+    @Test fun flexuralDemandStillGovernsWhenItIsLarger() {
+        val r = e.calculateFootingReinforcement(25.0, 360.0, 2000.0, 2000.0, 216.0, 80.0, FootingDirection.SHORT, 600.0)
+        assertTrue("flexure ${r.astRequired} mm2/m must exceed the 900 mm2/m minimum", r.astRequired > 1000.0)
+    }
+
+    // The one drawn layout serves both directions, so it must come from the direction whose governing requirement is
+    // larger. Literals from the ECP footing capture, whose inputs are fcu 37, fy 360, t 600, cover 50: the short
+    // direction, the lower bar layer at d = 600 - 50 - 8 = 542, requires 0.003801728 * 1000 * 542 = 2060.5 mm2/m; the
+    // long direction, the upper layer at d = 600 - 50 - 24 = 526, requires 1999.7. The mesh drawn there was 16 mm at
+    // 100 mm, 2010.6 mm2/m, the long direction's own selection applied to both.
+    @Test fun theDrawnLayoutComesFromTheDirectionWithTheGoverningRequirement() {
+        val short = ReinforcementResult(
+            astRequired = 2060.5, astProvided = 2544.7, barDiameter = 18.0, numberOfBars = 10,
+            tiesDiameter = 0.0, tiesSpacing = 0.0, isSafe = true, utilizationRatio = 0.81
+        )
+        val long = ReinforcementResult(
+            astRequired = 1999.7, astProvided = 2010.62, barDiameter = 16.0, numberOfBars = 10,
+            tiesDiameter = 0.0, tiesSpacing = 0.0, isSafe = true, utilizationRatio = 0.51
+        )
+        val chosen = ECPFooting.governingReinforcement(short, long)
+        assertEquals(18.0, chosen.barDiameter, 1e-9)
+        assertTrue("the drawn mesh must meet the short direction's 2060.5 mm2/m", chosen.astProvided >= 2060.5)
+        assertEquals(18.0, ECPFooting.governingReinforcement(long, short).barDiameter, 1e-9)
     }
 }

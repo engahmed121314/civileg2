@@ -77,22 +77,24 @@ fun WindLoadScreen(
 ) {
     val result by viewModel.result.observeAsState()
     val isCalculating by viewModel.isCalculating.observeAsState(false)
-    val selectedTerrain by viewModel.terrainCategory.observeAsState(TerrainCategory.SUBURBAN)
-    val selectedShape by viewModel.buildingShape.observeAsState(BuildingShape.RECTANGULAR)
+    val errorText by viewModel.error.observeAsState()
+    // No initial value: the exposure opens unselected, so the page cannot run on the lowest Kz by default.
+    val selectedTerrain by viewModel.terrainCategory.observeAsState()
+    val selectedOpenings by viewModel.openingsInWindward.observeAsState()
     val selectedRoofType by viewModel.roofType.observeAsState(RoofType.FLAT)
 
     // Local text-field state
-    var basicWindSpeed by remember { mutableStateOf(viewModel.basicWindSpeed.value ?: "30.0") }
+    var basicWindSpeed by remember { mutableStateOf(viewModel.basicWindSpeed.value ?: "") }
     var buildingHeight by remember { mutableStateOf(viewModel.buildingHeight.value ?: "20.0") }
     var buildingWidth by remember { mutableStateOf(viewModel.buildingWidth.value ?: "15.0") }
     var buildingDepth by remember { mutableStateOf(viewModel.buildingDepth.value ?: "10.0") }
     var roofSlope by remember { mutableStateOf(viewModel.roofSlope.value ?: "0.0") }
     var importanceFactor by remember { mutableStateOf(viewModel.importanceFactor.value ?: "1.0") }
-    var topographyFactor by remember { mutableStateOf(viewModel.topographyFactor.value ?: "1.0") }
+    var topographyFactor by remember { mutableStateOf(viewModel.topographyFactor.value ?: "") }
     var numberOfFloors by remember { mutableStateOf(viewModel.numberOfFloors.value ?: "5") }
-    var naturalFrequency by remember { mutableStateOf(viewModel.naturalFrequency.value ?: "1.0") }
-    var dampingRatio by remember { mutableStateOf(viewModel.dampingRatio.value ?: "0.02") }
-    var hasOpenings by remember { mutableStateOf(viewModel.openingsInWindward.value ?: false) }
+    var naturalFrequency by remember { mutableStateOf(viewModel.naturalFrequency.value ?: "") }
+    var dampingRatio by remember { mutableStateOf(viewModel.dampingRatio.value ?: "") }
+    var hasOpenings by remember { mutableStateOf<Boolean?>(viewModel.openingsInWindward.value) }
     var isFlexible by remember { mutableStateOf(viewModel.isFlexibleStructure.value ?: false) }
 
     val syncToVm = {
@@ -125,10 +127,10 @@ fun WindLoadScreen(
                 actions = {
                     IconButton(onClick = {
                         viewModel.resetToDefaults()
-                        basicWindSpeed = "30.0"; buildingHeight = "20.0"; buildingWidth = "15.0"
+                        basicWindSpeed = ""; buildingHeight = "20.0"; buildingWidth = "15.0"
                         buildingDepth = "10.0"; roofSlope = "0.0"; importanceFactor = "1.0"
-                        topographyFactor = "1.0"; numberOfFloors = "5"; naturalFrequency = "1.0"
-                        dampingRatio = "0.02"; hasOpenings = false; isFlexible = false
+                        topographyFactor = ""; numberOfFloors = "5"; naturalFrequency = ""
+                        dampingRatio = ""; hasOpenings = null; isFlexible = false
                     }) {
                         Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.reset))
                     }
@@ -169,21 +171,6 @@ fun WindLoadScreen(
 
             // ---- Building geometry ----
             SectionCard(title = stringResource(R.string.wind_geometry_section)) {
-                AppText(stringResource(R.string.wind_shape), style = MaterialTheme.typography.labelMedium)
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    BuildingShape.entries.forEach { bs ->
-                        FilterChip(
-                            selected = selectedShape == bs,
-                            onClick = { viewModel.onShapeSelected(bs) },
-                            label = { AppText(windShapeLabel(bs), fontSize = 11.sp) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = buildingHeight, onValueChange = { buildingHeight = it; syncToVm() },
@@ -244,27 +231,35 @@ fun WindLoadScreen(
                     textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp)
                 )
                 Spacer(Modifier.height(8.dp))
+                AppText(stringResource(R.string.wind_windward_openings), style = MaterialTheme.typography.labelMedium)
+                Spacer(Modifier.height(4.dp))
                 Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    // The two GCpi values of SBC 301 Table 26-3. Neither opens selected: the enclosed value is a
+                    // factor of three below the partially enclosed one in the internal pressure term.
+                    FilterChip(
+                        selected = selectedOpenings == false,
+                        onClick = { hasOpenings = false; syncToVm() },
+                        label = { AppText(stringResource(R.string.wind_openings_enclosed), fontSize = 11.sp) }
+                    )
+                    FilterChip(
+                        selected = selectedOpenings == true,
+                        onClick = { hasOpenings = true; syncToVm() },
+                        label = { AppText(stringResource(R.string.wind_openings_partial), fontSize = 11.sp) }
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                // Off is the safe direction for a rigid building and the unsafe one for a flexible building, so the
+                // switch stays but the result sheet states which gust factor basis it produced.
+                Row(
+                    modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = isFlexible, role = Role.Switch, onValueChange = { isFlexible = it; syncToVm() }),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = hasOpenings, role = Role.Switch, onValueChange = { hasOpenings = it; syncToVm() }),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Switch(checked = hasOpenings, onCheckedChange = null)
-                        Spacer(Modifier.width(6.dp))
-                        AppText(stringResource(R.string.wind_windward_openings), style = MaterialTheme.typography.bodySmall)
-                    }
-                    Row(
-                        modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = isFlexible, role = Role.Switch, onValueChange = { isFlexible = it; syncToVm() }),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Switch(checked = isFlexible, onCheckedChange = null)
-                        Spacer(Modifier.width(6.dp))
-                        AppText(stringResource(R.string.wind_flexible), style = MaterialTheme.typography.bodySmall)
-                    }
+                    Switch(checked = isFlexible, onCheckedChange = null)
+                    Spacer(Modifier.width(6.dp))
+                    AppText(stringResource(R.string.wind_flexible), style = MaterialTheme.typography.bodySmall)
                 }
                 if (isFlexible) {
                     Spacer(Modifier.height(6.dp))
@@ -294,6 +289,21 @@ fun WindLoadScreen(
                 icon = Icons.Default.Calculate
             )
 
+            // ---- Refusal message: names the fields the calculation still needs ----
+            errorText?.let { message ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+                ) {
+                    AppText(
+                        message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+            }
+
             // ---- Results ----
             result?.let { res ->
                 val context = androidx.compose.ui.platform.LocalContext.current
@@ -310,6 +320,9 @@ fun WindLoadScreen(
 
                 // Summary cards
                 SummaryCards(result = res)
+
+                // Which basis produced the numbers above
+                BasisCard(result = res)
 
                 // Pressure distribution table
                 PressureTable(pressures = res.pressureDistribution)
@@ -422,6 +435,26 @@ private fun SummaryCards(result: WindLoadResult) {
 }
 
 // ============================================================
+// Basis card: the code basis behind the numbers above
+// ============================================================
+
+@Composable
+private fun BasisCard(result: WindLoadResult) {
+    Spacer(Modifier.height(6.dp))
+    AppText(stringResource(R.string.wind_basis_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+    Spacer(Modifier.height(4.dp))
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            AppText(result.gustFactorBasis, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))
+            AppText(result.exposureLabel, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))
+            AppText(result.kzBasis, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))
+            AppText(result.cpBasis, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))
+            AppText(result.roofCpBasis, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))
+        }
+    }
+}
+
+// ============================================================
 // Pressure distribution table
 // ============================================================
 
@@ -437,11 +470,12 @@ private fun PressureTable(pressures: List<WindPressureAtHeight>) {
                 modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                AppText(stringResource(R.string.seismic_floor), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
-                AppText(stringResource(R.string.wind_tbl_z), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1.2f))
-                AppText(stringResource(R.string.wind_tbl_vz), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1.2f))
-                AppText(stringResource(R.string.dynamic_pressure_pz), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1.3f))
-                AppText(stringResource(R.string.net_pressure_pnet), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1.2f))
+                AppText(stringResource(R.string.seismic_floor), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(0.8f))
+                AppText(stringResource(R.string.wind_tbl_z), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
+                AppText(stringResource(R.string.wind_tbl_kz), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(0.9f))
+                AppText(stringResource(R.string.wind_tbl_vz), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
+                AppText(stringResource(R.string.dynamic_pressure_pz), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1.1f))
+                AppText(stringResource(R.string.net_pressure_pnet), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
             }
             HorizontalDivider()
             pressures.forEachIndexed { idx, p ->
@@ -449,12 +483,13 @@ private fun PressureTable(pressures: List<WindPressureAtHeight>) {
                     modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    AppText("${idx + 1}", style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace), modifier = Modifier.weight(1f))
-                    AppText("%.1f".format(p.height), style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace), modifier = Modifier.weight(1.2f))
-                    AppText("%.1f".format(p.velocity), style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace), modifier = Modifier.weight(1.2f))
-                    AppText("%.3f".format(p.dynamicPressure), style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace), modifier = Modifier.weight(1.3f))
+                    AppText("${idx + 1}", style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace), modifier = Modifier.weight(0.8f))
+                    AppText("%.1f".format(p.height), style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace), modifier = Modifier.weight(1f))
+                    AppText("%.2f".format(p.kzUsed), style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace), modifier = Modifier.weight(0.9f))
+                    AppText("%.1f".format(p.velocity), style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace), modifier = Modifier.weight(1f))
+                    AppText("%.3f".format(p.dynamicPressure), style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace), modifier = Modifier.weight(1.1f))
                     val netColor = if (p.netPressure >= 0) PressurePositive else PressureNegative
-                    AppText("%.3f".format(p.netPressure), style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = netColor, fontWeight = FontWeight.Medium), modifier = Modifier.weight(1.2f))
+                    AppText("%.3f".format(p.netPressure), style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = netColor, fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
                 }
                 if (idx < pressures.lastIndex) HorizontalDivider(thickness = 0.5.dp, color = Color.LightGray)
             }
@@ -682,15 +717,6 @@ private fun windTerrainLabel(tc: TerrainCategory): String = stringResource(
         TerrainCategory.OPEN_TERRAIN -> R.string.wind_terrain_open
         TerrainCategory.SUBURBAN -> R.string.wind_terrain_suburban
         TerrainCategory.URBAN -> R.string.wind_terrain_urban
-    }
-)
-
-@Composable
-private fun windShapeLabel(bs: BuildingShape): String = stringResource(
-    when (bs) {
-        BuildingShape.RECTANGULAR -> R.string.wind_shape_rect
-        BuildingShape.CIRCULAR -> R.string.wind_shape_circ
-        BuildingShape.L_SHAPED -> R.string.wind_shape_l
     }
 )
 

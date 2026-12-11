@@ -16,7 +16,13 @@ data class DeflectionCheckResult(
     val isSafe: Boolean = true,
     val message: String = "",
     val recommendation: String = "",
-    val warnings: List<String> = emptyList()
+    val warnings: List<String> = emptyList(),
+    /** The immediate deflection of the live-load share alone, delta(D + L) - delta(D), ECP 203 Eq 4-77. */
+    val liveLoadDeflection: Double = 0.0,
+    /** The L/360 limit that share is checked against, Eq 4-76. Zero when the check did not run. */
+    val liveLoadAllowable: Double = 0.0,
+    /** The live-load share against its own limit: a verdict of its own, not the total-deflection verdict. */
+    val liveLoadOk: Boolean = true
 ) : Parcelable
 
 /**
@@ -72,7 +78,14 @@ data class ShearReinforcementResult(
     val isSafe: Boolean = true,
     val utilizationRatio: Double = 0.0,
     val warnings: List<String> = emptyList(),
-    val codeNotes: List<String> = emptyList()
+    val codeNotes: List<String> = emptyList(),
+    /**
+     * True when the shear design did not set [stirrupSpacing]: the demand did not exceed the concrete capacity the
+     * code allows without stirrups, so the spacing that stands is the code maximum (or the spacing the minimum
+     * detailing requires), not a spacing a stirrup was sized for. The number is unchanged either way; this only
+     * lets a page say the spacing is nominal minimum detailing instead of printing it as a designed spacing.
+     */
+    val spacingIsNominal: Boolean = false
 ) : Parcelable
 
 /**

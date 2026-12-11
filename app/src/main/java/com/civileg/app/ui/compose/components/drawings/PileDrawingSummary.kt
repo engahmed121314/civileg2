@@ -108,6 +108,10 @@ fun pileDrawingSummary(result: PileDesignResult): DrawingResultSummary {
         utilizationRatio = result.utilizationRatio,
         concreteVolume = cap.concreteVolume,
         steelWeight = cap.steelWeight,
+        // The cap mesh only: PileSteelBasis.CAP_NOTE is the sentence for this figure, and the group figure with the
+        // pile shafts is the BOQ row's (PileSteelBasis.NOTE).
+        steelBasis = com.civileg.app.domain.calculations.base.PileSteelBasis.CAP_NOTE,
+        steelIsQuantity = true,
         safetyChecks = checks,
         codeNotes = result.warnings + result.codeNotes,
         designCodeLabel = ""

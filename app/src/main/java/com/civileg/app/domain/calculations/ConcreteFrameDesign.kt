@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
@@ -11,7 +12,7 @@ import kotlin.math.*
  * يدعم ECP 203 و ACI 318 و SBC 304:
  *  - ECP: معاملات جزئية (γc=1.5، γs=1.15) وطريقة K بذراع العزم — §4-2-1/§4-2-2
  *  - ACI: معامل اختزال φ (0.9 انحناء / 0.75 قص) مع كتلة إجهاد Whitney — Ch.9/Ch.22
- *  - SBC: منهجية ACI (SBC 304 يتبع ACI 318-14) مع الأغطية السعودية §20.5.1
+ *  - SBC: منهجية ACI (SBC 304 يتبع ACI 318-14) مع الأغطية السعودية §20.6.1.3.1
  * كل ملاحظة كود تُستخرج من CodeReference حسب الكود المختار — لم يعد SBC
  * يُعرض بملاحظات ACI.
  */
@@ -86,7 +87,7 @@ object ConcreteFrameDesign {
         val section = member.concreteSection ?: ConcreteSectionProps(0.0, 0.0, cover = 0.0)
         return ConcreteMemberDesignResult(
             memberId = member.id,
-            memberName = member.name.ifEmpty { "عضو ${member.id}" },
+            memberName = member.name.ifEmpty { memberLabel(member.id) },
             memberType = member.memberType,
             section = section,
             maxMoment = column.designMomentKnM,
@@ -195,7 +196,7 @@ object ConcreteFrameDesign {
 
         return ConcreteMemberDesignResult(
             memberId = member.id,
-            memberName = member.name.ifEmpty { "عضو ${member.id}" },
+            memberName = member.name.ifEmpty { memberLabel(member.id) },
             memberType = member.memberType,
             section = section,
             maxMoment = maxM,
@@ -430,3 +431,7 @@ private data class ShearDesign(val dia: Double, val spacing: Double, val capacit
 
 /** Helper data class for returning multiple values */
 private data class Tuple4<A, B, C, D, E>(val a: A, val b: B, val c: C, val d: D, val e: E)
+
+/** The label for a member the modeler did not name, in the language the page is in. */
+private fun memberLabel(id: Int): String =
+    if (LocaleHelper.isArabic()) "عضو $id" else "Member $id"

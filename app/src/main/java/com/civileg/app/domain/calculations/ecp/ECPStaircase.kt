@@ -15,7 +15,7 @@ import com.civileg.app.domain.entities.CheckDirection
  *   والبند 4-2-2-2: البلاطات والقواعد تقاوم القص بالخرسانة فقط
  * - الترخيم: البند 4-3 وجدول 4-10 ومعادلة 4-81
  * - السمك الأدنى للبلاطات: معادلة 6-6a: tmin = a/35 بسيطة الارتكاز
- * - تسليح البلاطات ذات الاتجاه الواحد: البند 6-2-1-3-2
+ * - تسليح البلاطات ذات الاتجاه الواحد: البند 6-2-1-2-3
  * - الغطاء الخرساني: جدول 2-21 كربنة: 25 مم عناصر داخلية محمية
  * - الأحمال: حمل حي للسلالم 4 kN/m²
  *
@@ -176,7 +176,11 @@ class ECPStaircase : StaircaseDesign {
         // w_horiz = 1.4×dead/cos(θ) + 1.6×live (مُسقط أفقياً)
         // §2-3-1: Load combination factors γg=1.4, γq=1.6
         val cosThetaSafe = cosTheta.coerceAtLeast(0.1)  // Prevent division by near-zero cos(θ)
-        val horizontalLoad = GAMMA_G * input.deadLoad / cosThetaSafe + GAMMA_Q * input.liveLoad
+        // The dead load is per square metre of stair in plan, not per metre along the slope: the page asks
+        // for "Dead Load (kN/m²)" and the engine's own landing line reads it that way, subtracting the waist
+        // self-weight as 25 x t / cos(theta) to recover the finishes. Dividing it by cos again counted the
+        // slope twice on the self-weight and applied a slope factor to finishes that have none.
+        val horizontalLoad = GAMMA_G * input.deadLoad + GAMMA_Q * input.liveLoad
         val factoredOnSlope = horizontalLoad * cosTheta  // kN/m² on slope
 
         codeNotes.add("Factored horizontal load = ${String.format("%.2f", horizontalLoad)} kN/m²")
@@ -363,7 +367,7 @@ class ECPStaircase : StaircaseDesign {
         }
         val dEffective = d
         if (astRequired == minSteelArea) {
-            codeNotes.add("Minimum steel governs: ${String.format("%.0f", minSteelArea)} mm²/m (§6-2-1-3-2 item 1: ratio ≥ max(0.6/fy, class floor) of b×d)")
+            codeNotes.add("Minimum steel governs: ${String.format("%.0f", minSteelArea)} mm²/m (§6-2-1-2-3 item 1: ratio ≥ max(0.6/fy, class floor) of b×d)")
         }
 
         codeNotes.add("K = ${String.format("%.4f", K)}, K_max = Rmax/γc = ${String.format("%.4f", kMax)} (Rmax = ${String.format("%.3f", rMax)} for fy = ${"%.0f".format(input.fy)}, Table 4-1, no redistribution)")
@@ -380,19 +384,21 @@ class ECPStaircase : StaircaseDesign {
             }
         ))
 
-        // Minimum main steel — §6-2-1-3-2 item 1:
+        // Minimum main steel — §6-2-1-2-3 item 1:
         // ratio ≥ 0.6/fy of the effective concrete area (b×d), and ≥ 0.25% for mild steel
         // or 0.15% (fcu ≤ 30) / 0.18% (fcu ≥ 40) for high-strength steel, linear between.
-        // Steel class follows the grade implied by fy (≤ 280 mild, higher = high-strength).
+        // Steel class follows the grade implied by fy: at or below EcpMinSteel.MILD_STEEL_MAX_FY (240, the plain-bar
+        // grade) the 0.25 per cent floor applies; above it the high-strength floor by fcu. The sentence below reads
+        // the same constant, so the sheet cannot name a floor the design did not use.
         safetyChecks.add(StairSafetyCheck(
-            name = "Minimum main steel (§6-2-1-3-2)",
+            name = "Minimum main steel (§6-2-1-2-3)",
             value = mainRebarArea, limit = minSteelArea, unit = "mm²/m",
             isSafe = mainRebarArea >= minSteelArea,
-            description = "§6-2-1-3-2 item 1: ratio ≥ max(0.6/fy = ${"%.3f".format(0.6 / input.fy * 100)}%, ${if (input.fy <= 280.0) "0.25% mild" else "0.15/0.18% high-strength by fcu"} floor) of b×d; required ${"%.0f".format(minSteelArea)} mm²/m, provided ${"%.0f".format(mainRebarArea)} mm²/m. Steel class taken from fy = ${"%.0f".format(input.fy)} MPa", direction = CheckDirection.MINIMUM
+            description = "§6-2-1-2-3 item 1: ratio ≥ max(0.6/fy = ${"%.3f".format(0.6 / input.fy * 100)}%, floor ${"%.2f".format(EcpMinSteel.floorRatio(input.fcu, input.fy) * 100)}% (${if (input.fy <= EcpMinSteel.MILD_STEEL_MAX_FY) "mild steel" else "high-strength steel, by fcu"})) of b×d; required ${"%.0f".format(minSteelArea)} mm²/m, provided ${"%.0f".format(mainRebarArea)} mm²/m. Steel class taken from fy = ${"%.0f".format(input.fy)} MPa", direction = CheckDirection.MINIMUM
         ))
         val rho = mainRebarArea / (b * d)
 
-        // حديد التوزيع — §6-2-1-3-2 item 7: distribution bars
+        // حديد التوزيع — §6-2-1-2-3 item 7: distribution bars
         // perpendicular to the main steel: area ≥ 1/5 of the main steel, and at least
         // 4 bars per metre (spacing ≤ 250 mm). The bars run across the stair width and are
         // spaced along the flight length; the issued spec is a per-metre spacing spec.
@@ -401,9 +407,9 @@ class ECPStaircase : StaircaseDesign {
         val distributionRebarArea = parseDistBarArea(distributionRebar)
 
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
-        codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m) — ≥ 20% of main and ≥ 4 bars/m (§6-2-1-3-2 item 7)")
+        codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m) — ≥ 20% of main and ≥ 4 bars/m (§6-2-1-2-3 item 7)")
         codeNotes.add("Deflection is not computed")
-        codeNotes.add("Detailing per §6-2-1-3-2: bottom bars extended into the supports ≥ 1/3 of the midspan bottom steel (item 5); max main-bar spacing in moment zones 200 mm (item 4) — extension lengths not computed")
+        codeNotes.add("Detailing per §6-2-1-2-3: bottom bars extended into the supports ≥ 1/3 of the midspan bottom steel (item 5); max main-bar spacing in moment zones 200 mm (item 4) — extension lengths not computed")
 
         // ========== 5ب. حديد علوي عند الركائز ==========
         // Support top steel — two grounded code minimums:
@@ -412,7 +418,7 @@ class ECPStaircase : StaircaseDesign {
         //      support moment taken into account is at least M = −w·L²/16. Stair flights
         //      are cast monolithic with the landing and floor beams, so this minimum top
         //      steel is required even with the simply supported positive-moment model.
-        //  (b) §6-2-1-3-2 item 9: slabs thicker than 160 mm need a top mesh
+        //  (b) §6-2-1-2-3 item 9: slabs thicker than 160 mm need a top mesh
         //      in each direction ≥ 20% of the main steel and not less than 5Ø8/m.
         // Extension/anchorage lengths are not computed — no clause for them was located.
         val muNeg = horizontalLoad * span * span / 16.0 * 1e6
@@ -443,11 +449,11 @@ class ECPStaircase : StaircaseDesign {
         }
 
         safetyChecks.add(StairSafetyCheck(
-            name = "Support top steel (Eq. 6-2 / §6-2-1-3-2-9)",
+            name = "Support top steel (Eq. 6-2 / §6-2-1-2-3 item 9)",
             value = topRebarArea, limit = topRequired, unit = "mm²/m",
             isSafe = topRebarArea >= topRequired,
             description = "Negative support moment −w·L²/16 (Eq. 6-2, partial fixity at monolithic supports)" +
-                (if (topMeshFloor > 0.0) "; waist > 160 mm → mandatory top mesh ≥ max(20% of main, 5Ø8/m) (§6-2-1-3-2 item 9)" else "") +
+                (if (topMeshFloor > 0.0) "; waist > 160 mm → mandatory top mesh ≥ max(20% of main, 5Ø8/m) (§6-2-1-2-3 item 9)" else "") +
                 ". Required ${"%.0f".format(topRequired)} mm²/m, provided ${"%.0f".format(topRebarArea)} mm²/m; anchorage/extension not computed (no clause located)", direction = CheckDirection.MINIMUM
         ))
         codeNotes.add("Top steel at supports: $topRebar (${"%.0f".format(topRebarArea)} mm²/m) per Eq. 6-2" + (if (topMeshFloor > 0.0) " and the t>160 mm top-mesh rule" else "") + "; extension into the span not computed (no clause located)")
@@ -659,9 +665,9 @@ class ECPStaircase : StaircaseDesign {
      *    width, from the flight design) taken as a point load at mid span. That position is a
      *    conservative assumption: the real bearing position is not an input.
      *  - M = w·Ls²/8 + R·Ls/4 ; V = w·Ls/2 + R/2
-     *  - flexure K-method of §4-2-1-2 with the Table 4-1 cap; minimum steel §6-2-1-3-2;
+     *  - flexure K-method of §4-2-1-2 with the Table 4-1 cap; minimum steel §6-2-1-2-3;
      *    concrete-only shear Eq. 4-29 (slab, §4-2-2-1-6). Deflection is not computed.
-     *  - distribution steel 1/5 of the main steel (§6-2-1-3-2 item 7) is reported in the notes.
+     *  - distribution steel 1/5 of the main steel (§6-2-1-2-3 item 7) is reported in the notes.
      */
     internal fun designLanding(
         lengthMm: Double, widthMm: Double, thicknessMm: Double, fcu: Double, fy: Double,
@@ -698,7 +704,7 @@ class ECPStaircase : StaircaseDesign {
         val notes = listOf(
             "Landing slab (1 m strip): Ls = ${"%.2f".format(ls)} m, wu = ${"%.2f".format(wu)} kN/m², flight reaction ${"%.2f".format(flightReactionKnM)} kN/m at mid span (conservative)",
             "Landing M = ${"%.2f".format(mKnM)} kN.m/m, V = ${"%.2f".format(vKn)} kN/m, K = ${"%.4f".format(k)}, As,req = ${"%.0f".format(ast)} mm²/m",
-            "Landing bottom steel: $bars (${"%.0f".format(provided)} mm²/m), distribution $dist (≥ 1/5 of main, §6-2-1-3-2 item 7)"
+            "Landing bottom steel: $bars (${"%.0f".format(provided)} mm²/m), distribution $dist (≥ 1/5 of main, §6-2-1-2-3 item 7)"
         )
         val checks = listOf(
             StairSafetyCheck(
@@ -728,7 +734,7 @@ class ECPStaircase : StaircaseDesign {
     }
 
     /**
-     * Clause 6-2-1-3-2 item 1: one-way slab main steel ratio not less
+     * Clause 6-2-1-2-3 item 1: one-way slab main steel ratio not less
      * than 0.6/fy of the actual concrete area, and not less than 0.25% for mild steel, or
      * 0.15% (fcu <= 30 N/mm2) / 0.18% (fcu >= 40 N/mm2) for high-grade ribbed steel, with
      * linear interpolation between. Steel class follows the grade implied by fy: <= 280 MPa
@@ -739,7 +745,7 @@ class ECPStaircase : StaircaseDesign {
 
     /**
      * اختيار أسياخ رئيسية (مقاسات مترية)
-     * Spacing kept within 100–200 mm: the 200 mm cap is §6-2-1-3-2 item 4
+     * Spacing kept within 100–200 mm: the 200 mm cap is §6-2-1-2-3 item 4
      * (max main-bar spacing in moment zones); 100 mm is a practical floor.
      * النتيجة بصيغة: "Ø12 @ 150 mm c/c"
      */
@@ -759,7 +765,7 @@ class ECPStaircase : StaircaseDesign {
     }
 
     /**
-     * اختيار أسياخ التوزيع — §6-2-1-3-2 item 7:
+     * اختيار أسياخ التوزيع — §6-2-1-2-3 item 7:
      * area ≥ 1/5 of the main steel and at least 4 bars per metre (spacing ≤ 250 mm).
      * The spec is per metre of flight length; bars run across the stair width.
      */

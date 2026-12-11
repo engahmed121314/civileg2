@@ -11,6 +11,7 @@ import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.ui.DesignCodeStore
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -86,7 +87,7 @@ class WaffleSlabViewModel @Inject constructor(
                 InputGuard.positive("clearCover", clearCover)
                 InputGuard.nonNegative("supportWidthMm", supportWidthMm)
 
-                val code = DesignCode.valueOf(designCode)
+                val code = runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCodeStore.current())
                 val input = WaffleSlabDesign.WaffleSlabInput(
                     lx = lx,
                     ly = ly,
@@ -185,6 +186,11 @@ class WaffleSlabViewModel @Inject constructor(
                     if (rib.shearDemandKn.isFinite()) resultsMap["Rib X shear demand Vu, kN"] = "%.1f".format(rib.shearDemandKn)
                     if (rib.shearReinforcement.concreteShearCapacity.isFinite()) resultsMap["Rib X concrete shear capacity Vc, kN"] = "%.1f".format(rib.shearReinforcement.concreteShearCapacity)
                 }
+                // No rib design means the row is stated, not omitted: an omitted row reads as a page with nothing to say.
+                if (res.ribDesign == null) {
+                    resultsMap["Rib X reinforcement"] = res.ribDesignNotComputedReason
+                        ?: "not calculated: the engine produced no rib design for this case"
+                }
                 res.ribDesignY?.let { rib ->
                     resultsMap["Internal rib Y, calculated flexure only"] = WaffleSlabDesign.ribBarText(rib)
                     resultsMap["Rib Y utilization"] = "${(rib.utilizationRatio * 100).toInt()}%" + if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " (flexure only; the shear gate failure is on its own row)"
@@ -192,6 +198,10 @@ class WaffleSlabViewModel @Inject constructor(
                     resultsMap["Rib Y effective depth d, mm"] = "%.1f".format(rib.ribEffectiveDepthMm)
                     if (rib.shearDemandKn.isFinite()) resultsMap["Rib Y shear demand Vu, kN"] = "%.1f".format(rib.shearDemandKn)
                     if (rib.shearReinforcement.concreteShearCapacity.isFinite()) resultsMap["Rib Y concrete shear capacity Vc, kN"] = "%.1f".format(rib.shearReinforcement.concreteShearCapacity)
+                }
+                if (res.ribDesignY == null) {
+                    resultsMap["Rib Y reinforcement"] = res.ribDesignNotComputedReason
+                        ?: "not calculated: the engine produced no rib design for this case"
                 }
                 if (res.concreteVolume > 0.0) resultsMap["Actual geometry concrete volume, not a complete BOQ"] = "${"%.3f".format(res.concreteVolume)} m3"
                 res.safetyChecks.forEach { resultsMap[it.name] = "${it.calculated} / ${it.limit} ${it.unit}: ${if (it.passed) "PASS" else "FAIL"}" }

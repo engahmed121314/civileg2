@@ -31,6 +31,10 @@ MUST_CATCH = {
     "printed dotted page range": "// (Table B4.1b case 10, printed 16.1-18)",
     "printed page of a translation": "// 24.4.3.3 (printed 636 of the supplied translation).",
     "printed page over a slash": "// (printed 197/194): per metre of flight",
+    # Dec 10: the Arabic word order the guard was blind to.
+    "Arabic page word before printed word": "// (\u0627\u0644\u062c\u062f\u0648\u0644 8-3، \u0635\u0641\u062d\u0629 \u0645\u0637\u0628\u0648\u0639\u0629 123)",
+    "Arabic page word with the article": "// \u0627\u0644\u062c\u062f\u0648\u0644 8-3، \u0627\u0644\u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0637\u0628\u0648\u0639\u0629 123",
+    "Arabic page word, Arabic-Indic digits": "// \u0627\u0644\u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0637\u0628\u0648\u0639\u0629 \u0661\u0662\u0663",
 }
 MUST_NOT = {
     "bare clause number": "ECP 6-8-1-3 (W)",
@@ -51,6 +55,9 @@ MUST_NOT = {
     "plate girder section name": "plateGirder(\"PG 600x250x12x8\", 600.0, 250.0, 12.0, 8.0),",
     "a load called P": " * Case A: P 600, D 600, 3.5 D, embedment 15 m",
     "PDF layout comment": "// === Page 1: Frame Geometry + Drawing ===",
+    # Dec 10: the new pattern must leave the app's own page alone.
+    "Arabic, this page": "// \u0648\u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u0644\u0627 \u062a\u062a\u062d\u0642\u0642 \u0645\u0646 \u0647\u0630\u0627 \u0627\u0644\u062a\u0641\u0635\u064a\u0644",
+    "Arabic, the same row in the table": "// \u0645\u0623\u062e\u0648\u0630\u0629 \u0645\u0646 \u0627\u0644\u0635\u0641 \u0646\u0641\u0633\u0647 \u0641\u064a \u0627\u0644\u062c\u062f\u0648\u0644.",
 }
 bad = []
 for name, s in MUST_CATCH.items():

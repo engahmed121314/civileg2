@@ -17,12 +17,12 @@ import kotlin.math.*
  * - نسبة التسليح الأدنى: ρ_min = max(0.25√f'c/fy, 1.4/fy) وفق 9.6.1.2، ومطلوبة في أي مقطع
  *   من كمرات الإطارات الخاصة (18.6.3.1)
  * - أطوال التثبيت مع اعتبارات البيئة المالحة السعودية
- * - الغطاء الخرساني (SBC 304-CR-18 البند 20.6.1.3.1 وجدوله، مطبوع ص.165): 75 مم للصب على التربة وملامستها
+ * - الغطاء الخرساني (SBC 304-CR-18 البند 20.6.1.3.1 وجدوله): 75 مم للصب على التربة وملامستها
  *   الدائمة لكل العناصر، و50 مم للمكشوف للجو أو الملامس للتربة بسيخ Dia 18 حتى Dia 50، و40 مم بسيخ Dia 16
  *   والأسلاك الأصغر، و40 مم لعناصر غير المكشوفة (الكمرات والأعمدة والقواعد وروابط الشد)، و20 مم للبلاطات
  *   والجوائز والحيطان غير المكشوفة بسيخ Dia 36 وأصغر. الجدول لا يحمل بيئات «مالحة» أو «شديدة التآكل» أو
  *   «ساحلية» ولا قيمة 65 مم.
- * - تصنيف البيئة في SBC 304 في الجدولين 19.3.1.1 (مطبوع ص.155) و19.3.2.1 (مطبوع ص.156)، ويضبطان نسبة
+ * - تصنيف البيئة في SBC 304 في الجدولين 19.3.1.1 و19.3.2.1، ويضبطان نسبة
  *   الماء/الأسمنت والمقاومة الدنيا ونوع الأسمنت، ولا يضبطان الغطاء الخرساني.
  * - تباعد الكانات الزلزالية: 18.6.4.4 يطلب الأقل من d/4 و6db لأصغر سيخ انحناء رئيسي و150 mm؛
  *   التطبيق يستخدم 100 mm مكان الـ150 (أشد منها)، ويطبّق حد 6db كلما وصل قطر السيخ، ولا يُخمَّن القطر
@@ -34,7 +34,7 @@ import kotlin.math.*
  * - SBC 304 البند 9.3.1.1 (عمق الكمرات الأدنى بدلاً من حساب الانحراف)
  * - SBC 304 البند 25 (أطوال التثبيت)
  * - SBC 304 البند 18 (المناطق الزلزالية)
- * - SBC 304 البند 4 (متطلبات عامة)
+ * - SBC 304 البند 1 (متطلبات عامة)
  */
 class SBCBeam : BeamDesign {
 
@@ -153,14 +153,18 @@ class SBCBeam : BeamDesign {
 
         // ── حساب نسبة التسليح ρ بطريقة Rn-ρ ──
         val m = if (fc > 0) fy / (0.85 * fc) else 0.0
-        val rho = if (m > 0 && (1 - 2 * m * Rn / fy) >= 0) {
-            (1 - sqrt(1 - 2 * m * Rn / fy)) / m
+        // 1 - 2 m Rn / fy < 0 means no singly reinforced area carries the demand at all: the moment is past the
+        // peak of the section's M-As curve, so the answer is compression steel or a bigger section, never the minimum.
+        val singlyReinforcedDiscriminant = if (m > 0) 1 - 2 * m * Rn / fy else -1.0
+        val hasSinglyReinforcedSolution = singlyReinforcedDiscriminant >= 0
+        val rho = if (hasSinglyReinforcedSolution) {
+            (1 - sqrt(singlyReinforcedDiscriminant)) / m
         } else {
             0.0
         }
 
-        // ── فحص أقصى تسليح: المقاطع المحكومة بالشد εt ≥ 0.005، φ = 0.90 طبقاً للبند 21.2.2 وجدول 21.2.2 (مطبوع ص.169)،
-        // وعندها c/dt = 0.375. الحد الأدنى للانفعال في الكمرات هو εt ≥ 0.004 طبقاً للبند 9.3.3.1 (مطبوع ص.67) ──
+        // ── فحص أقصى تسليح: المقاطع المحكومة بالشد εt ≥ 0.005، φ = 0.90 طبقاً للبند 21.2.2 وجدول 21.2.2
+        // وعندها c/dt = 0.375. الحد الأدنى للانفعال في الكمرات هو εt ≥ 0.004 طبقاً للبند 9.3.3.1 ──
         val beta1 = calculateBeta1(fc)
         val rhoMaxTc = 0.85 * beta1 * (fc / fy) * 0.375
         if (rho > rhoMaxTc) {
@@ -175,13 +179,18 @@ class SBCBeam : BeamDesign {
         // ρ_min = max(0.25√(f'c)/fy, 1.4/fy), the same function the 18.6.3.1 check reads
         val minSteel = rhoMinFcPrime(fc, fy) * width * effectiveDepth
 
-        if (astRequired < minSteel) {
+        // The minimum is a floor on a design that exists. On a section with no singly reinforced solution it is not
+        // a design at all, and printing it beside a utilization above 1 read as one, so it is not applied there.
+        if (hasSinglyReinforcedSolution && astRequired < minSteel) {
             astRequired = minSteel
             codeNotes.add("SBC 304 §9.6.1.2: التسليح الأدنى مطبق — ρ_min = max(0.25√f'c/fy, 1.4/fy)")
         }
 
-        // ── اختيار الأسياخ (مقاسات السوق السعودي) ──
-        val availableBars = listOf(12.0, 16.0, 19.0, 22.0, 25.0, 29.0, 32.0)
+        // ── اختيار الأسياخ ──
+        // Candidates are ES 262-2/2021 Table 2 diameters: 12, 16, 20, 25, 28, 32, plus 22, which
+        // clause 5 permits by agreement between producer and purchaser. 19 and 29 were ASTM No. 6 and No. 9
+        // carried over in millimetres; ES 262 prints neither and no Saudi producer rolls them.
+        val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0, 28.0, 32.0)
         // Bar choice and layout by width: SBC 304-CR 2018 25.2.1 and 25.2.2 via BeamBarLayout; d moves to the steel centroid.
         val BL = com.civileg.app.domain.calculations.beam.BeamBarLayout
         fun candidate(dia: Double) = BL.candidate(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, width, dia, astRequired, effectiveDepth, getMinCover(), 10.0, designMoment) { d, ast ->
@@ -219,6 +228,20 @@ class SBCBeam : BeamDesign {
 
         // ── عمق المحور المحايد ──
         val neutralAxisDepth = if (beta1 > 0) a / beta1 else 0.0
+
+        // No singly reinforced solution, or the area it needs does not fit the width: the result reports the demand
+        // against the best capacity found and says the section cannot be designed, and it carries the capped area
+        // instead of the minimum.
+        val cannotBeDesigned = !hasSinglyReinforcedSolution || !chosen.layout.ok
+        if (cannotBeDesigned) {
+            astRequired = rhoMaxTc * width * effectiveDepth
+            warnings.add(
+                "The section cannot be designed as singly reinforced: the demand of ${"%.1f".format(designMoment)} kN.m is beyond the " +
+                    "${"%.1f".format(chosen.cap)} kN.m this section carries with ${chosen.n} bars of ${chosen.dia.toInt()} mm, and more bars " +
+                    "lower the effective depth. Compression steel or a larger section is required. / لا يمكن تصميم المقطع بتسليح شد فقط: " +
+                    "العزم المطلوب ${"%.1f".format(designMoment)} كن.م أكبر من السعة ${"%.1f".format(chosen.cap)} كن.م، ويلزم تسليح ضغط أو مقطع أكبر."
+            )
+        }
 
         codeNotes.add(CodeReference.SBC.BEAM_FLEXURE)
         codeNotes.add("SBC 304 §21.2.2 / Table 21.2.2: φ = $PHI_FLEXURE (tension-controlled, εt ≥ 0.005)")
@@ -265,7 +288,8 @@ class SBCBeam : BeamDesign {
             numberOfBars = numberOfBars,
             tiesDiameter = 0.0,
             tiesSpacing = 0.0,
-            isSafe = utilizationRatio <= 1.0 && rho <= rhoMaxTc && chosen.layout.ok,
+            isSafe = utilizationRatio <= 1.0 && hasSinglyReinforcedSolution && rho <= rhoMaxTc && chosen.layout.ok,
+            compressionSteelRequired = cannotBeDesigned,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes,
@@ -411,6 +435,9 @@ class SBCBeam : BeamDesign {
         }
 
         // ── متطلبات القص الزلزالية — SBC 304 18.6.4 (الكانات) و9.6.3.3 (Av,min) ──
+        // True only when the seismic cap below set the spacing: that is a clause's detailing rule, not a
+        // nominal minimum, so the page must not label it as one.
+        var seismicCapSetSpacing = false
         if (loadCombination == LoadCombination.DEAD_LIVE_EARTHQUAKE ||
             loadCombination == LoadCombination.DEAD_EARTHQUAKE) {
 
@@ -420,6 +447,7 @@ class SBCBeam : BeamDesign {
             val seismicMaxSpacing = hoopSpacingLimit(effectiveDepth, smallestFlexuralBarDiaMm)
             if (stirrupSpacing > seismicMaxSpacing) {
                 stirrupSpacing = seismicMaxSpacing
+                seismicCapSetSpacing = true
                 warnings.add("SBC 304-CR-18 18.6.4.4: تباعد الكانات خُفِّض لـ ${String.format("%.0f", seismicMaxSpacing)}mm (زلزالي)")
             }
 
@@ -446,7 +474,10 @@ class SBCBeam : BeamDesign {
             isSafe = isSafe,
             utilizationRatio = if (maxShearCapacity > 0) (Vu / 1000) / maxShearCapacity else 2.0,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            // Below phi*Vc no stirrup is sized for shear: the spacing above is the code maximum or the minimum
+            // detailing spacing. The number is unchanged; the page says so instead of printing it as designed.
+            spacingIsNominal = !(Vu / 1000 > phiVc) && !seismicCapSetSpacing
         )
     }
 
@@ -503,7 +534,7 @@ class SBCBeam : BeamDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════════
-    // 4. أطوال التثبيت — SBC 304 §12
+    // 4. أطوال التثبيت — SBC 304 §25.4
     // ══════════════════════════════════════════════════════════════════════
     override fun calculateDevelopmentLength(
         barDiameter: Double,
@@ -512,7 +543,7 @@ class SBCBeam : BeamDesign {
         barLocation: BarLocation,
         coating: CoatingType
     ): Double {
-        // ── InputGuard — SBC 304 §12 ──
+        // ── InputGuard — SBC 304 §25.4 ──
         InputGuard.positive("barDiameter", barDiameter)
         InputGuard.positive("fy", fy)
         InputGuard.positive("fcu", fcu)
@@ -539,14 +570,14 @@ class SBCBeam : BeamDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════════
-    // 5. تصميم كمرة مضاعفة التسليح — SBC 304 جدول 21.2.2 (مطبوع ص.169) و22.2.2.4 (مطبوع ص.172)
+    // 5. تصميم كمرة مضاعفة التسليح — SBC 304 جدول 21.2.2 و22.2.2.4
     // ══════════════════════════════════════════════════════════════════════
     /**
      * تصميم كمرة مضاعفة التسليح (Doubly-Reinforced Beam) حسب SBC 304
      *
      * طريقة Rn-ρ مع فروقات SBC عن ACI:
      * - f'c = 0.8 × fcu (تحويل مكعب → أسطوانة)
-     * - ρ_min = max(0.25√(f'c)/fy, 1.4/fy) — SBC 304 §9.6.1.2 (مطبوع ص.68)
+     * - ρ_min = max(0.25√(f'c)/fy, 1.4/fy) — SBC 304 §9.6.1.2
      * - متطلبات زلزالية إضافية §18
      */
     fun calculateDoublyReinforcedBeam(

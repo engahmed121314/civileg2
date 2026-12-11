@@ -39,7 +39,9 @@ import kotlin.math.sqrt
  *  - Deep-beam dimensional limit Vu <= phi*0.83*sqrt(fc')*bw*d: 9.9.2.1  ACI / SBC
  *  - Deep-beam distributed reinforcement 0.0025 each way: 9.9.3.1 ...... ACI / SBC
  *  - Deep-beam spacing <= min(d/5, 300): 9.9.4.3 ....................... ACI / SBC
- *  - Opening trim bars (2 Dia16 two-layer, 1 Dia16 single-layer): 11.7.5.1 ACI / SBC
+ *  - Opening trim bars: drawn on the sheet as a detailing note only. No clause in the print
+ *    requires reinforcement around an opening in a wall that this page can point at, so the
+ *    page carries no trim check, no clause number and no verdict for them.
  *  - Two layers required for walls thicker than 250 mm: 11.7.2.3 ....... ACI / SBC
  *  - Wall minimum ratios: Table 11.6.1 (condition: 11.6.1) ............. ACI / SBC
  *  - Wall bar spacing <= min(3h, 450): 11.7.2.1 / 11.7.3.1 ............. ACI / SBC
@@ -84,7 +86,6 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         val pDeepLimit: String,         // 9.9.2.1
         val pDeepReinf: String,         // 9.9.3.1
         val pDeepSpacing: String,       // 9.9.4.3
-        val pTrim: String,              // 11.7.5.1
         val pTwoLayers: String,         // 11.7.2.3
         val pWallMin: String,           // Table 11.6.1
         val pWallSpacing: String,       // 11.7.2.1 / 11.7.3.1
@@ -267,17 +268,22 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         val hSpacing = min(meshCap, floorTo5(area(hDia) * 1000.0 / asHFace))
         steps.add("Wall mesh ($meshRef): vertical ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} mm2/m per face -> T${vDia.toInt()}@${fmt(vSpacing)}; horizontal ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} mm2/m per face -> T${hDia.toInt()}@${fmt(hSpacing)}")
 
-        // ── opening trim bars: 11.7.5.1 ───────────────────────────────────
-        val trimBars = if (twoLayers) 2 else 1
+        // ── opening trim bars: a detailing note, not a check ──────────────────────────────────────────
+        // Nothing in the print requires reinforcement around an opening in a wall that this page can
+        // point at: ECP 203 has no openings clause for walls, and the only openings clause it
+        // prints, 6-2-5-10, covers flat slabs and governs position and moment redistribution, not trim
+        // bars. The bars stay because the drawing shows what a detailer draws; nothing here checks
+        // them, nothing is required of them, and no verdict depends on them.
+        val trimBars = 2
         val trim = WallOpeningDesign.ReinforcementResult(
             barDiameterMm = 16.0,
             numberOfBars = trimBars,
             spacingMm = 0.0,
             areaProvidedMm2 = trimBars * area(16.0),
-            areaRequiredMm2 = trimBars * area(16.0),
+            areaRequiredMm2 = 0.0,          // no clause requires a bar here, so no required area is claimed
             isSafe = true
         )
-        steps.add("Opening trim (${lane.pTrim}): ${trimBars}T16 around the opening on each side, anchored to develop fy at the corners")
+        codeNotes.add("Opening trim: ${trimBars}T16 each side are drawn on the sheet as a detailing note. No clause checked them and no verdict depends on them.")
 
         codeNotes.add("${lane.codeName}: the strength input on this screen is the cylinder strength fc' (MPa); no cube-to-cylinder conversion is applied on this lane.")
         codeNotes.add("Analysis model (not a code provision): simply supported lintel strip over the opening, span L = min(pier c/c, Ln + d), uniform factored load; the user confirms the factored load basis on screen.")

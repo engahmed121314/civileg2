@@ -41,21 +41,29 @@ internal object SBCSlabCommon {
      * parameter nothing can set is the same switch with better manners. The condition is printed with the row
      * instead, in both languages, as information. Other combinations are refused, never averaged.
      */
-    fun loads(dead: Double, live: Double, combo: LoadCombination): Loads = when (combo) {
-        LoadCombination.DEAD_LIVE -> Loads(
-            1.4 * dead + 1.7 * live, dead + live,
-            "wu = 1.4D + 1.7L = ${f(1.4 * dead + 1.7 * live, 2)} kN/m2 (SBC 304 Table 5.3.1, Eq 5.3.1b; no Lr or R on this page). " +
-                "The reduced 1.2D + 1.6L of note 1 to Eq 5.3.1b is allowed only when a special inspection professional " +
-                "is employed and approved by the authority having jurisdiction, and the app records nothing about that " +
-                "condition, so the table's own factors are used / " +
-                "التركيبة المخفضة 1.2D + 1.6L من ملاحظة 1 على المعادلة 5.3.1ب مسموحة فقط عند وجود مهندس فحص خاص معتمد " +
-                "من الجهة المختصة، والتطبيق لا يسجل شيئاً عن هذا الشرط، لذلك تُستخدم معاملات الجدول كما هي"
-        )
-        LoadCombination.DEAD_ONLY -> Loads(1.4 * dead, dead, "wu = 1.4D = ${f(1.4 * dead, 2)} kN/m2 (SBC 304 Table 5.3.1, Eq 5.3.1a)")
-        else -> throw IllegalArgumentException(
-            "Load combination ${combo.name} is not implemented for this slab kind: use Dead + Live or Dead only / " +
-                "تركيبة الأحمال غير مدعومة لهذا النوع من البلاطات: استخدم حمل ميت + حي أو حمل ميت فقط"
-        )
+    fun loads(dead: Double, live: Double, combo: LoadCombination): Loads {
+        // The pair is read from CodeProvisions, the one object that holds it: 1.4D + 1.7L for SBC, and the reduced
+        // 1.2D + 1.6L of footnote [1] to (5.3.1b) is not reachable from this function at all.
+        val gravity = CodeProvisions.forCode(DesignCode.SBC)
+        return when (combo) {
+            LoadCombination.DEAD_LIVE -> Loads(
+                gravity.loadFactorDead * dead + gravity.loadFactorLive * live, dead + live,
+                "wu = ${f(gravity.loadFactorDead, 1)}D + ${f(gravity.loadFactorLive, 1)}L = " +
+                    "${f(gravity.loadFactorDead * dead + gravity.loadFactorLive * live, 2)} kN/m2 " +
+                    "(SBC 304 Table 5.3.1, Eq 5.3.1b; no Lr or R on this page). " +
+                    "The reduced 1.2D + 1.6L of note 1 to Eq 5.3.1b is allowed only when a special inspection professional " +
+                    "is employed and approved by the authority having jurisdiction, and the app records nothing about that " +
+                    "condition, so the table's own factors are used / " +
+                    "التركيبة المخفضة 1.2D + 1.6L من ملاحظة 1 على المعادلة 5.3.1ب مسموحة فقط عند وجود مهندس فحص خاص معتمد " +
+                    "من الجهة المختصة، والتطبيق لا يسجل شيئاً عن هذا الشرط، لذلك تُستخدم معاملات الجدول كما هي"
+            )
+            LoadCombination.DEAD_ONLY -> Loads(gravity.loadFactorDead * dead, dead,
+                "wu = ${f(gravity.loadFactorDead, 1)}D = ${f(gravity.loadFactorDead * dead, 2)} kN/m2 (SBC 304 Table 5.3.1, Eq 5.3.1a)")
+            else -> throw IllegalArgumentException(
+                "Load combination ${combo.name} is not implemented for this slab kind: use Dead + Live or Dead only / " +
+                    "تركيبة الأحمال غير مدعومة لهذا النوع من البلاطات: استخدم حمل ميت + حي أو حمل ميت فقط"
+            )
+        }
     }
 
     /** Self-weight floor warning: entered dead load below the slab's own weight is almost always a missing term.

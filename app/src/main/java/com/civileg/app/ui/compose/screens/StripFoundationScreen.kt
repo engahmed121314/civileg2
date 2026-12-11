@@ -183,7 +183,7 @@ fun StripFoundationScreen(
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             // Verdict: SAFE or NOT SAFE only. Checks pass but the rigid method is not shown to apply:
-                            // blank soil values get a plain input prompt (user-input state), a failed 6-7-5-2 gets its own line.
+                            // blank soil values get a plain input prompt (user-input state), a failed 6-7-3-2 gets its own line.
                             val rigidityPrompt = stringResource(
                                 when {
                                     res.rigidity.kr == null && res.rigidity.needsK && res.rigidity.beta == null -> R.string.strip_rigidity_enter_esoil_k

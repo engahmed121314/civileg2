@@ -249,81 +249,7 @@ class PileFoundationViewModel @Inject constructor(
                     "Warnings" to (if (res.warnings.isEmpty()) "none" else res.warnings.joinToString("; "))
                 )
 
-                // PILE-CHK-1: engine warnings (spacing, diameter, dragload) are notes, not failed checks with 0/0 values.
-                // The rows below are the real demand/capacity checks the engine uses for its verdict.
-                val safetyChecks = mutableListOf<GenericSafetyCheck>()
-                val loadPerPileKn = res.axialLoad / res.numberOfPiles
-                val axialDemandKn = loadPerPileKn + res.negativeSkinFriction
-                // PILE-02: same allowable the verdict uses: group capacity (block failure included) per pile.
-                val axialCapKn = res.groupResult.groupCapacity / res.numberOfPiles
-                safetyChecks.add(
-                    GenericSafetyCheck(
-                        name = "Axial capacity per pile (load + dragload)",
-                        passed = axialDemandKn <= axialCapKn,
-                        calculated = axialDemandKn,
-                        limit = axialCapKn,
-                        unit = "kN"
-                    )
-                )
-                // PILE-C2 (pile-02 form): no lateral row for a rock socket (capacity 0, not computed).
-                if (res.lateralCapacity > 0.0) {
-                    val lateralDemandPerPileKn = res.lateralLoad / res.numberOfPiles
-                    safetyChecks.add(
-                        GenericSafetyCheck(
-                            name = "Lateral load per pile",
-                            passed = lateralDemandPerPileKn <= res.lateralCapacity,
-                            calculated = lateralDemandPerPileKn,
-                            limit = res.lateralCapacity,
-                            unit = "kN"
-                        )
-                    )
-                }
-                safetyChecks.add(
-                    GenericSafetyCheck(
-                        name = "Pile longitudinal steel",
-                        passed = res.pileReinforcement.isSafe,
-                        calculated = 0.0,
-                        limit = 0.0,
-                        unit = ""
-                    )
-                )
-                // PILE-C2 (pile-02 form): the app's own rule, with no code cite - at or below 3D spacing
-                // this page treats the cap as a stocky element and its shear rows are left out (the plain
-                // strut-and-tie note rides in the warnings).
-                val capModelNA = res.groupResult.spacing <= 3.0 * res.pileDiameterMm
-                if (!capModelNA) {
-                    safetyChecks.add(
-                        GenericSafetyCheck(
-                            name = "Punching Shear",
-                            passed = cap.punchingShearOk,
-                            calculated = cap.punchingShearStress,
-                            limit = cap.punchingShearCapacity,
-                            unit = "MPa"
-                        )
-                    )
-                    safetyChecks.add(
-                        GenericSafetyCheck(
-                            name = "Beam Shear",
-                            passed = cap.beamShearOk,
-                            calculated = cap.beamShearStress,
-                            limit = cap.beamShearCapacity,
-                            unit = "MPa"
-                        )
-                    )
-                }
-                // PILE-02: a settlement row appears only when the inputs it needs were entered;
-                // the missing-input prompt rides in the warnings.
-                if (settlement.computed) {
-                    safetyChecks.add(
-                        GenericSafetyCheck(
-                            name = "Settlement",
-                            passed = settlement.isOk,
-                            calculated = settlement.totalSettlement,
-                            limit = settlement.allowableSettlement,
-                            unit = "mm"
-                        )
-                    )
-                }
+                val safetyChecks = pileSafetyChecks(res)
 
                 val composeBitmap = pendingDrawingBitmap
                 pendingDrawingBitmap = null
@@ -398,4 +324,107 @@ class PileFoundationViewModel @Inject constructor(
             repository.savePileFoundationDesign(projectId, name, res)
         }
     }
+}
+
+/**
+ * The demand/capacity rows of a pile design, in the order the page and the report have always drawn them: axial, lateral when
+ * a lateral capacity exists, pile steel, the cap rows when the cap model applies, and settlement when it was computed.
+ *
+ * Pure: everything it reads comes off [res], so the list can be built without a ViewModel, a Context or a database, and a test
+ * can hand it a hand-built result. exportToPdf calls it and hands the same list to the reporter, unchanged in content and in
+ * order; this is a move out of that function, not a rewrite of what it says.
+ */
+internal fun pileSafetyChecks(res: PileDesignResult): List<GenericSafetyCheck> {
+    val cap = res.capResult
+    val settlement = res.settlementResult
+    // PILE-CHK-1: engine warnings (spacing, diameter, dragload) are notes, not failed checks with 0/0 values.
+    // The rows below are the real demand/capacity checks the engine uses for its verdict.
+    val safetyChecks = mutableListOf<GenericSafetyCheck>()
+    val loadPerPileKn = res.axialLoad / res.numberOfPiles
+    val axialDemandKn = loadPerPileKn + res.negativeSkinFriction
+    // PILE-02: same allowable the verdict uses: group capacity (block failure included) per pile.
+    val axialCapKn = res.groupResult.groupCapacity / res.numberOfPiles
+    safetyChecks.add(
+        GenericSafetyCheck(
+            name = "Axial capacity per pile (load + dragload)",
+            passed = axialDemandKn <= axialCapKn,
+            calculated = axialDemandKn,
+            limit = axialCapKn,
+            unit = "kN"
+        )
+    )
+    // PILE-C2 (pile-02 form): no lateral row for a rock socket (capacity 0, not computed).
+    if (res.lateralCapacity > 0.0) {
+        val lateralDemandPerPileKn = res.lateralLoad / res.numberOfPiles
+        safetyChecks.add(
+            GenericSafetyCheck(
+                name = "Lateral load per pile",
+                passed = lateralDemandPerPileKn <= res.lateralCapacity,
+                calculated = lateralDemandPerPileKn,
+                limit = res.lateralCapacity,
+                unit = "kN"
+            )
+        )
+    }
+    safetyChecks.add(
+        GenericSafetyCheck(
+            name = "Pile longitudinal steel",
+            passed = res.pileReinforcement.isSafe,
+            calculated = 0.0,
+            limit = 0.0,
+            unit = ""
+        )
+    )
+    // PILE-C2 (pile-02 form): the app's own rule, with no code cite - at or below 3D spacing
+    // this page treats the cap as a stocky element and its shear rows are left out (the plain
+    // strut-and-tie note rides in the warnings).
+    val capModelNA = res.groupResult.spacing <= 3.0 * res.pileDiameterMm
+    if (!capModelNA) {
+        safetyChecks.add(
+            GenericSafetyCheck(
+                name = "Punching Shear",
+                passed = cap.punchingShearOk,
+                calculated = cap.punchingShearStress,
+                limit = cap.punchingShearCapacity,
+                unit = "MPa"
+            )
+        )
+        safetyChecks.add(
+            GenericSafetyCheck(
+                name = "Beam Shear",
+                passed = cap.beamShearOk,
+                calculated = cap.beamShearStress,
+                limit = cap.beamShearCapacity,
+                unit = "MPa"
+            )
+        )
+        // PILE-CHK-3: the pile punching row belongs in the check list, so a NOT SAFE verdict has a row accounting
+        // for it here and in the report's check table, not only in the cap row above. Drawn only when the check
+        // ran: no pile in compression leaves capacity 0 and no row to explain.
+        if (cap.pilePunchingCapacity > 0.0) {
+            safetyChecks.add(
+                GenericSafetyCheck(
+                    name = "Pile Punching Shear",
+                    passed = cap.pilePunchingOk,
+                    calculated = cap.pilePunchingStress,
+                    limit = cap.pilePunchingCapacity,
+                    unit = "MPa"
+                )
+            )
+        }
+    }
+    // PILE-02: a settlement row appears only when the inputs it needs were entered;
+    // the missing-input prompt rides in the warnings.
+    if (settlement.computed) {
+        safetyChecks.add(
+            GenericSafetyCheck(
+                name = "Settlement",
+                passed = settlement.isOk,
+                calculated = settlement.totalSettlement,
+                limit = settlement.allowableSettlement,
+                unit = "mm"
+            )
+        )
+    }
+    return safetyChecks
 }

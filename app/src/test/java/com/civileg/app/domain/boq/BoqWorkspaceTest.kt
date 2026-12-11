@@ -11,10 +11,22 @@ class BoqWorkspaceTest {
     private val egypt = Country.EGYPT
 
     private fun table(vararg rows: PriceRow) =
-        PriceTable(name = "t", basis = "نوفمبر 2026", rows = rows.toList())
+        PriceTable(
+            name = "t",
+            basis = "نوفمبر 2026",
+            currencies = mapOf(Country.EGYPT to "EGP", Country.SAUDI to "SAR"),
+            rows = rows.toList()
+        )
+
+    private fun stamp(
+        value: Double,
+        date: String = "2026-10-01",
+        country: Country = Country.EGYPT,
+        currency: String = "EGP"
+    ) = RateStamp(value = value, currency = currency, region = country, date = date, origin = RateOrigin.MANUAL)
 
     private fun row(no: Int, price: Double, unit: BoqUnit = BoqUnit.M3) =
-        PriceRow(country = egypt, no = no, description = "row $no", unit = unit, price = price)
+        PriceRow(country = egypt, no = no, description = "row $no", unit = unit, price = price, date = "2026-11-01")
 
     @Test
     fun everyCatalogueItemIsARowEvenWithNothingEntered() {
@@ -24,7 +36,7 @@ class BoqWorkspaceTest {
         assertEquals(77, out.unpriced)
         assertEquals(77, out.notMeasured)
         assertEquals(0, out.totals.pricedCount)
-        assertEquals(0.0, out.totals.pricedSubtotal, 1e-9)
+        assertNull(out.totals.combined)
     }
 
     @Test
@@ -40,7 +52,7 @@ class BoqWorkspaceTest {
         assertNull(b002.amount)
         assertEquals(1, out.pricedNotMeasured)
         assertEquals(0, out.totals.pricedCount)
-        assertEquals(0.0, out.totals.pricedSubtotal, 1e-9)
+        assertNull(out.totals.combined)
     }
 
     @Test
@@ -54,7 +66,7 @@ class BoqWorkspaceTest {
         val b002 = out.rows.first { it.item.id == "b002" }
         assertEquals(2405.5, b002.amount!!, 1e-9)
         assertEquals(1, out.totals.pricedCount)
-        assertEquals(2405.5, out.totals.pricedSubtotal, 1e-9)
+        assertEquals(2405.5, out.totals.combined!!, 1e-9)
     }
 
     @Test
@@ -73,7 +85,7 @@ class BoqWorkspaceTest {
     fun aSuppliedParameterTurnsAWaitingRowIntoAPricedOne() {
         // Item 46 Egypt: granite by area inside a stair measured by run. The width is the only
         // number missing, and supplying it prices the row.
-        val granite = PriceRow(egypt, 154, "احمر اسوان", BoqUnit.M2, 679.79)
+        val granite = PriceRow(egypt, 154, "احمر اسوان", BoqUnit.M2, 679.79, "2026-11-01")
         val recipes = RecipeSet(
             "نوفمبر 2026",
             listOf(
@@ -110,11 +122,38 @@ class BoqWorkspaceTest {
     }
 
     @Test
+    fun twoCurrenciesGiveTwoSubtotalsAndNoCombinedTotal() {
+        val theTable = PriceTable(
+            name = "t",
+            basis = "نوفمبر 2026",
+            currencies = mapOf(Country.EGYPT to "EGP", Country.SAUDI to "SAR"),
+            rows = listOf(
+                PriceRow(Country.EGYPT, 483, "رمال", BoqUnit.M3, 240.55, "2026-11-01")
+            )
+        )
+        val out = BoqWorkspace.build(
+            egypt, theTable, null,
+            listOf(
+                BoqLineInput("b002", quantity = 10.0, choice = PriceChoice.DirectRow(483)),
+                // A rate priced in Egypt and quoted in riyals: its region is this project's, so it
+                // prices, and its currency is its own, so it is subtotalled on its own.
+                BoqLineInput("b001", quantity = 4.0, choice = PriceChoice.OldRate(stamp(50.0, currency = "SAR")))
+            )
+        )
+        assertEquals(listOf("EGP", "SAR"), out.totals.subtotals.map { it.currency })
+        assertEquals(2405.5, out.totals.subtotals.first { it.currency == "EGP" }.amount, 1e-9)
+        assertEquals(200.0, out.totals.subtotals.first { it.currency == "SAR" }.amount, 1e-9)
+        assertNull(out.totals.combined)
+        assertEquals(TotalBlock.MIXED_CURRENCY, out.totals.block)
+        assertFalse(out.totals.complete)
+    }
+
+    @Test
     fun anOldRateOnlyCountsWhenTheUserPickedIt() {
         val out = BoqWorkspace.build(
             egypt, null, null,
             listOf(
-                BoqLineInput("b001", quantity = 10.0, choice = PriceChoice.OldRate(50.0)),
+                BoqLineInput("b001", quantity = 10.0, choice = PriceChoice.OldRate(stamp(50.0))),
                 BoqLineInput("b002", quantity = 10.0)
             )
         )

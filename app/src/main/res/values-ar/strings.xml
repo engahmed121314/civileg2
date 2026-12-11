@@ -455,6 +455,24 @@
     <!-- BOQ -->
     <string name="boq_title">حصر كميات التصميم</string>
     <string name="boq_subtitle">المقدر الذكي Pro</string>
+    <string name="takeoff_title">حصر الكميات</string>
+    <string name="takeoff_add_row">إضافة صف</string>
+    <string name="takeoff_add_sheet">إضافة شيت</string>
+    <string name="takeoff_item_no">رقم البند</string>
+    <string name="takeoff_description">البند</string>
+    <string name="takeoff_note">ملاحظات</string>
+    <string name="takeoff_addition">إضافة</string>
+    <string name="takeoff_deduction">خصم</string>
+    <string name="takeoff_additions_total">إجمالي الإضافة</string>
+    <string name="takeoff_deductions_total">إجمالي الخصم</string>
+    <string name="takeoff_net_total">الصافي</string>
+    <string name="takeoff_unit_m3">م³</string>
+    <string name="takeoff_deductions_exceed">الخصم أكبر من الإضافة، فالشيت لا يعطي صافيا.</string>
+    <string name="takeoff_refused_rows">%1$d صف غير محسوب</string>
+    <string name="takeoff_missing">ناقص: %1$s</string>
+    <string name="takeoff_no_rows">لا توجد صفوف بعد. أضف صفا للبدء.</string>
+    <string name="takeoff_nothing_measured">لا يوجد محسوب على هذا الشيت بعد.</string>
+    <string name="takeoff_delete_row">حذف الصف</string>
     <string name="boq_what_to_calculate">ماذا تريد أن تحسب اليوم؟</string>
     <string name="boq_currency">العملة</string>
     <string name="boq_full_project">مشروع كامل</string>
@@ -642,13 +660,16 @@
     <string name="wind_wind_terrain">الرياح والتربة</string>
     <string name="wind_speed">السرعة الأساسية</string>
     <string name="wind_terrain_cat">فئة المنطقة</string>
-    <string name="wind_shape">شكل المنشأ</string>
     <string name="wind_floors">عدد الأدوار</string>
     <string name="wind_tbl_z">z (م)</string>
+    <string name="wind_tbl_kz">Kz</string>
     <string name="wind_tbl_vz">Vz (م/ث)</string>
-    <string name="wind_topo">الطبوغرافيا</string>
+    <string name="wind_topo">معامل الطبوغرافية Kzt (1.0 = أرض مستوية)</string>
     <string name="wind_roof_openings">السقف والفتحات</string>
     <string name="wind_windward_openings">فتحات في جهة الرياح</string>
+    <string name="wind_openings_enclosed">مغلق، GCpi ±0.18</string>
+    <string name="wind_openings_partial">مغلق جزئياً، GCpi ±0.55</string>
+    <string name="wind_basis_title">الأساس المستخدم</string>
     <string name="wind_flexible">منشأ مرن (Flexible)</string>
     <string name="wind_freq">التردد الطبيعي (Hz)</string>
     <string name="wind_damping">نسبة التخميد</string>
@@ -861,7 +882,7 @@
     <string name="sw_shear_force">قوة القص Vu (kN)</string>
     <string name="sw_bending_moment">عزم الانحناء Mu (kN.m)</string>
     <string name="sw_materials_section">خصائص المواد</string>
-    <string name="sw_fcu">f\'cu (ميجاباسكال)</string>
+    <string name="sw_fcu">fcu (ميجاباسكال)</string>
     <string name="sw_fc_cyl">f\'c (أسطوانة) (ميجاباسكال)</string>
     <string name="wo_fc_cylinder">f\'c (أسطوانة) (ميجاباسكال)</string>
     <string name="sw_fy">fy (ميجاباسكال)</string>
@@ -898,7 +919,7 @@
     <string name="seismic_est_height">ارتفاع المبنى التقديري ≈ %.1f م</string>
     <string name="seismic_calc_button">تحليل القص عند القاعدة</string>
     <string name="seismic_results">نتائج التحليل الزلزالي</string>
-    <string name="seismic_base_shear_v">القص عند القاعدة (V)</string>
+    <string name="seismic_base_shear_v">القص عند القاعدة (Fb)</string>
     <string name="seismic_fundamental_period">الزمن الدوري الأساسي (T)</string>
     <string name="seismic_spectral_accel">العجلة الطيفية (Sd)</string>
     <string name="seismic_zone_factor">معامل المنطقة (ag)</string>
@@ -911,7 +932,7 @@
     <string name="seismic_floor">الدور</string>
     <string name="seismic_force_kn">القوة Fi (kN)</string>
     <string name="seismic_shear_kn">القص Vi (kN)</string>
-    <string name="seismic_moment_knm">العزم Mi (kNm)</string>
+    <string name="seismic_moment_knm">العزم Mo (kNm)</string>
     <string name="seismic_floor_n">دور %d</string>
     <string name="seismic_total">الإجمالي</string>
     <string name="seismic_response_spectrum">طيف الاستجابة التصميمي</string>
@@ -923,8 +944,10 @@
     <string name="seismic_pdf_title">تقرير التحليل الزلزالي</string>
     <string name="seismic_reference_equations">المعادلات المرجعية</string>
     <string name="seismic_formula_period">الزمن الدوري: T = Ct * H^0.75</string>
-    <string name="seismic_formula_v">القص القاعدي: V = (Sd(T1) * W * λ) / g</string>
-    <string name="seismic_formula_mot">عزم الانقلاب: Mo = Σ (Fi * hi)</string>
+    <string name="seismic_formula_v">القص القاعدي: Fb = Sd(T1) * λ * W / g  (معادلة 8-16)</string>
+    <string name="seismic_formula_mot">عزم الانقلاب (مشتق من Fi): Mo = Σ (Fi * hi)</string>
+    <string name="seismic_derived_columns_note">عمود Fi هو نصيب الدور من القص القاعدي بنسبة ارتفاعه (معادلة 8-18)؛ وعمودا القص والعزم مجموعان تراكميان لـ Fi داخل التطبيق.</string>
+    <string name="seismic_vw_ratio_label">نسبة V/W (نسبة حسابية داخل التطبيق، وليست مقداراً من الكود)</string>
     <string name="seismic_save_dialog_title">حفظ التحليل الزلزالي</string>
     <string name="seismic_design_name_hint">اسم المشروع/التحليل</string>
 
@@ -1145,6 +1168,7 @@
     <string name="frame_moment_load_format">M=%.1f ك.ن.م</string>
     <string name="frame_scale_bar_format">%d م</string>
     <string name="frame_result_base_solve">الحل الأساسي</string>
+    <string name="frame_result_tension_side">عزم الانحناء مرسوم على جانب الشد</string>
     <string name="frame_result_no_scale">لا يوجد مدى محسوب لهذا العرض</string>
     <string name="frame_result_not_drawn">غير مرسومة: الأعضاء %1$s ليس لها نقاط %2$s في هذا الحل.</string>
     <string name="frame_result_span_format">%1$s × %2$s م</string>
@@ -1210,6 +1234,8 @@
     <string name="beam_material_props">خصائص المواد</string>
     <string name="beam_fcu_mpa">مقاومة الخرسانة fcu (MPa)</string>
     <string name="beam_fy_mpa">مقاومة الحديد fy (MPa)</string>
+    <string name="beam_fy_grade">رتبة صلب التسليح fy (MPa)</string>
+    <string name="beam_fy_choose_grade">اختر رتبة الصلب</string>
     <string name="beam_rebar_selection">اختيار حديد التسليح</string>
     <string name="beam_design_now">تصميم الكمرة الآن</string>
     <string name="beam_results_economy">تحقق الاقتصاد</string>
@@ -1401,11 +1427,13 @@
     <string name="footing_rebar_options">خيارات الحديد</string>
     <string name="footing_bar_diameter">القطر (مم)</string>
     <string name="footing_bar_spacing">المسافة (مم)</string>
+    <string name="footing_rebar_selected">التسليح</string>
     <string name="footing_design_now">تصميم القاعدة الآن</string>
     <string name="slab_results">نتائج التصميم</string>
     <string name="footing_safe_economical">آمن واقتصادي</string>
     <string name="footing_safe_review">اجتازت الفحوصات المدرجة</string>
     <string name="footing_unsafe_review">غير آمن - فشل فحص أو أكثر، راجع التصميم</string>
+    <string name="footing_incomplete_review">التقييم غير مكتمل - فحص لم يُنفَّذ، راجع التصميم</string>
     <string name="footing_dims">أبعاد الأساس</string>
     <string name="footing_thickness_label2">السمك (t) مم</string>
     <string name="footing_drawing_title">مسقط التسليح</string>
@@ -1537,6 +1565,7 @@
     <string name="slab_equations_title">معادلات التصميم</string>
     <string name="slab_reinforcement_subtitle">تفاصيل التسليح</string>
     <string name="slab_name_hint">اسم البلاطة</string>
+    <string name="slab_save_as_new">حفظ كسجل جديد</string>
     <string name="slab_safe">البلاطة آمنة</string>
     <string name="slab_unsafe">البلاطة غير آمنة</string>
     <string name="slab_thickness_label2">السمك (t) مم</string>
@@ -2640,7 +2669,7 @@
     <string name="column_seismic_confinement_title">التقييد الزلزالي للكانات</string>
     <string name="column_seismic_confinement_sub">تفعيل تفاصيل تسليح خاصة لمناطق الزلازل</string>
     <string name="column_slenderness_title">الانبعاج (ECP 203-2025 6-4-5)</string>
-    <string name="column_slenderness_required">مطلوب: بدون هذين الاختيارين لا تُحسب خانة الانبعاج، وباقي التصميم يعمل</string>
+    <string name="column_slenderness_required">مطلوب: بدون هذين الاختيارين لا يتم تصميم العمود. البند 6-4-5 من الكود المصري 203-2025 يحتاج الاثنين لتكوين الطول الفعّال He، وهو الذي يحدد وجود عزم من الرتبة الثانية.</string>
     <string name="column_bracing">تقيد الإطار</string>
     <string name="column_bracing_braced">مقيد جانبيًا</string>
     <string name="column_bracing_unbraced">غير مقيد جانبيًا</string>
@@ -2649,7 +2678,13 @@
     <string name="column_end_fixed_pinned">مثبت - مفصلي</string>
     <string name="column_end_pinned_pinned">مفصلي - مفصلي</string>
     <string name="column_slenderness_alpha_note">α من معادلة 6-35: 1 للطرف المثبت، 10 للمفصلي. الطول الفعال من معادلات 6-33 / 6-34 في EcpColumnRules.</string>
+    <string name="column_cover_title">الغطاء الخرساني</string>
+    <string name="column_cover_sub">الغطاء هو الأكبر من جدول 4-13 مقروءاً بقسم تعرض سطح الشد وfcu، وقطر أكبر سيخ، والحد الأدنى للديمومة من الجداول 2-21 إلى 2-23 طبقاً للبند 2-4-3-2-7. اختر قسم تعرض سطح الشد وبيئة العنصر، وتطبع النتيجة الجدول والصف المقروء.</string>
+    <string name="column_cover_class">قسم تعرض سطح الشد (جدول 4-11)</string>
+    <string name="column_cover_environment">بيئة العنصر (الجداول 2-21 إلى 2-23)</string>
+    <string name="column_cover_answer">الغطاء من</string>
     <string name="column_slenderness_not_assessed">غير محسوب</string>
+    <string name="common_not_assessed">غير محسوب</string>
     <string name="column_slenderness_missing_prefix">غير محسوب: </string>
     <string name="column_slenderness_missing_suffix"> لم يُدخل.</string>
     <string name="column_slenderness_missing_join"> و</string>
@@ -2710,6 +2745,7 @@
     <string name="column_applied_mxmy">العزمان المطبقان Mx / My</string>
     <string name="column_cost_unavailable">غير متاح (لا يوجد أساس سعر)</string>
     <string name="column_check_biaxial">العزم ثنائي الاتجاه</string>
+    <string name="column_check_biaxial_ecp">العزم ثنائي الاتجاه (كنتور الحمل 6-4-6)</string>
     <string name="column_check_reinf_ratio">نسبة التسليح</string>
     <string name="column_load_combo_dead_live_wind">ميت + حي + رياح</string>
     <string name="column_load_combo_dead_live_eq">ميت + حي + زلزال</string>
@@ -2777,25 +2813,23 @@
     <string name="lbl_fos_overturning">عامل أمان الانقلاب</string>
     <string name="lbl_fos_sliding">عامل أمان الانزلاق</string>
     <string name="lbl_cost">التكلفة</string>
-    <string name="note_col_use_emin">‏‎ECP 203‎ §4-2-3: الانحراف الفعلي e=%1$s مم أقل من e_min=%2$s مم، يُستخدم e_min في التصميم</string>
-    <string name="note_col_section_exceeds">‏قدرة المقطع تزيد عن المطلوب، طُبق الحد الأدنى للتسليح</string>
-    <string name="note_col_pm_design">‏‎ECP 203‎: تصميم التفاعل ‎P-M‎ عند e=%1$s مم، معامل العزم %2$s</string>
+    <string name="note_col_use_emin">‏‎ECP 203‎ §4-2-1-3 (ج)، معادلة 4-11: الانحراف الفعلي e=%1$s مم أقل من e_min=%2$s مم، يُستخدم e_min في التصميم</string>
+    <string name="note_col_section_exceeds">‏الحد الأدنى للتسليح هو الحاكم</string>
     <string name="note_cover_min">الغطاء الخرساني: %1$s مم كحد أدنى</string>
     <string name="note_col_pm_within">‏فحص التوافق في الانفعالات ‎P-M‎ عند e=%1$s مم: داخل المنحنى</string>
     <string name="note_col_pm_outside">‏فحص التوافق في الانفعالات ‎P-M‎ عند e=%1$s مم: خارج المنحنى</string>
     <string name="note_col_pm_limitation">‏تنبيه: قدرة العزم فحص تقريبي بالتوافق في الانفعالات يضع نصف الحديد على كل وجه. لا يستخدم مواضع الأسياخ الفعلية، فقد يبالغ في القدرة عند وجود أسياخ وسطية كثيرة. اعتبر علامة آمن/غير آمن نتيجة أولية وليست فحص تفاعل نهائي.</string>
     <string name="note_col_pm_limitation_placed">‏تنبيه: قدرة العزم فحص تقريبي بالتوافق في الانفعالات على مواضع الأسياخ الفعلية، وليس فحص مخطط تفاعل كامل. اعتبر علامة آمن/غير آمن نتيجة أولية.</string>
     <string name="note_col_short">‏عمود قصير (λ=%1$s ≤ %2$s): لا حاجة لتكبير العزم</string>
-    <string name="note_col_long">‏عمود طويل (λ=%1$s > %2$s): يلزم تكبير العزم حسب ‎ECP 203‎ §4-2-3</string>
-    <string name="note_col_shear_title">‏‎ECP 203‎ §4-2-5: تصميم القص في العمود</string>
-    <string name="note_col_vc">‏‎Vc = 0.24√fcu·b·d / γc = %1$s kN‎ (قدرة التصميم، γc=%2$s)</string>
+    <string name="note_col_long">‏عمود طويل (λ=%1$s > %2$s): يلزم تكبير العزم حسب ‎ECP 203-2025‎ جدول 6-7</string>
+    <string name="note_col_shear_title">%1$s: تصميم القص في العمود</string>
+    <string name="note_col_vc">%1$s: ‏‎Vc = 0.17√f\'c·b·d = %2$s kN‎</string>
     <string name="note_col_stirrups_required">‏‎Vu (%1$s kN)‎ أكبر من Vc: الكانات مطلوبة</string>
     <string name="note_col_asv_s">‏‎Asv/s‎ = %1$s مم²/مم</string>
     <string name="note_col_ties">‏كانات قطر %1$s مم كل %2$s مم</string>
     <string name="note_col_concrete_alone">‏‎Vu (%1$s kN)‎ أقل من أو يساوي Vc: الخرسانة وحدها كافية</string>
     <string name="note_min_reinf_applied">طُبق الحد الأدنى للتسليح</string>
-    <string name="note_reinf_exceeds_max">تحذير: التسليح يتجاوز الحد الأقصى. فكّر في زيادة أبعاد المقطع.</string>
-    <string name="note_col_outside_domain">‏خارج نطاق المعادلة: e=%1$s مم تتجاوز ‎max(0.05t, 20 mm)‎=%2$s مم. المعادلة ‎4-12-a‎ من ‎ECP 203-2025‎ لا تنطبق؛ يظهر الحد الأدنى للتسليح. صمم بفحص ‎P-M‎ كامل.</string>
+    <string name="note_reinf_exceeds_max">‏التسليح المُوفَّر %1$s مم2 يتجاوز حد %2$s%%: زد أبعاد المقطع</string>
     <string name="note_col_axial_ref">‏‎ECP 203-2025‎ البند ‎4-2-1-3‎ (ج)، المعادلة ‎4-12-a‎ (صالحة عندما ‎e &lt;= max(0.05t, 20 mm)‎)</string>
     <string name="note_col_rho_min_ref" formatted="false">‏‎ECP 203-2025‎ البند ‎6-4-7‎ (أ)، ص ‎6-55‎: ‎ρmin‎ = ‎0.80%‎ من المساحة المطلوبة وليس أقل من ‎0.60%‎ من المساحة الفعلية (تُطبَّق على المساحة الكلية)</string>
     <string name="note_col_rho_max_ref" formatted="false">‏‎ECP 203-2025‎ البند ‎6-4-7‎ (ب)، ص ‎6-55‎: ‎ρmax‎ = ‎4%‎ للأعمدة الوسطية و‎5%‎ للطرفية و‎6%‎ للركنية (‎8%‎ عند الوصلات فقط)</string>
@@ -2807,7 +2841,7 @@
     <string name="agg_steel_beam" formatted="false">حديد الكمرة من محرك التصميم: أوزان حديد الأعلى والأسفل والكانات من الأسياخ المصممة على بحر الكمرة، دون وصلات تراكب أو خطاطيف أو تثبيت؛ ولا يُصدَر جدول تفريد حديد للكمرات.</string>
     <string name="agg_steel_slab" formatted="false">حديد البلاطة من محرك التصميم: الحديد المتوفر لكل متر مربع × مساحة البلاطة للحديد الرئيسي والثانوي وشبكة الأعلى، دون وصلات تراكب أو تكسيح أو خطاطيف.</string>
     <string name="agg_steel_other" formatted="false">الحديد كما خزّنه محرك التصميم لهذا العنصر: أسياخ مصممة على أبعاد العنصر نفسه، دون إضافة وصلات تراكب أو خطاطيف هنا، وليس حصرًا من جدول تفريد. صفحة العنصر نفسها تذكر أساسه.</string>
-    <string name="stair_steel_basis" formatted="false">حديد الدرجة الصافي فقط (الأساسي بطول الميل والتوزيع بعرض الدرجة)، وليس حصرًا من جدول التسليح (لا يصدر جدول تسليح للسلم)</string>
+    <string name="stair_steel_basis" formatted="false">حديد الدرجة الصافي بطول الميل الصافي: بدون خطافات أو انحناءات أو أوصال أو حديد علوي أو حديد البسطة. جدول مراجعة التسليح في هذا التقرير يحسب الأطوال المقطوعة لذا يكون أكبر لهذا السبب</string>
     <string name="rw_steel_basis_schedule" formatted="false">إجمالي جدول التسليح للحائط بالكامل (أسياخ مصممة من ذلك الجدول)، وليس حاصل ضرب مساحة أسياخ مصممة</string>
     <string name="rw_steel_basis_estimate" formatted="false">أسياخ الحائط الرئيسية لكل متر طول × طول الحائط، وليست إجمالي جدول التسليح (تعذر إنشاء جدول لهذا الحائط)</string>
     <string name="tank_steel_basis" formatted="false">نسبة تقريبية 120 كجم/م3 من حجم الخرسانة، وليست أسياخًا مصممة وليست حصرًا من جدول تسليح</string>
@@ -3071,6 +3105,10 @@
     <string name="plan2d_pick_create">إنشاء وفتح</string>
     <string name="plan2d_load_failed">تعذر قراءة المخطط المحفوظ لهذا المشروع. لن يُحفظ شيء فوقه.</string>
     <string name="plan2d_save_failed">تعذر حفظ هذا التغيير. المخطط المحفوظ الأخير لم يتغير.</string>
+    <string name="plan2d_canvas_fit">ملاءمة</string>
+    <string name="plan2d_legend_row">%1$s (%2$s): %3$s، %4$d عدد</string>
+    <string name="plan2d_missing_footing_note">أعمدة بدون قاعدة: %1$s</string>
+    <string name="plan2d_unconfirmed_note">* تصميم غير مؤكد: %1$s</string>
     <string name="plan2d_chip_column">%1$s %2$sx%3$s</string>
     <string name="plan2d_chip_footing">%1$s P=%2$s</string>
     <string name="plan2d_f_b">b مم</string>
@@ -3580,9 +3618,6 @@
     <string name="wind_terrain_open">أرض مفتوحة</string>
     <string name="wind_terrain_suburban">ضواحي</string>
     <string name="wind_terrain_urban">حضري</string>
-    <string name="wind_shape_rect">مستطيل</string>
-    <string name="wind_shape_circ">دائري</string>
-    <string name="wind_shape_l">شكل L</string>
     <string name="wind_roof_flat">مسطح</string>
     <string name="wind_roof_gabled">جملوني</string>
     <string name="wind_roof_hip">رباعي الميول</string>
@@ -3599,7 +3634,8 @@
     <string name="raft_cover_optional">الغطاء (اختياري)</string>
     <string name="raft_esoil_optional">معامل مرونة التربة Esoil (MPa، اختياري)</string>
     <string name="raft_subgrade_optional">معامل رد فعل التربة K (kN/m3، اختياري)</string>
-    <string name="raft_rigidity_not_rigid">غير جاسئة: شرطا 6-7-5-2 غير متحققين</string>
+    <string name="raft_stock_required">طول سيخ التوريد (مم) - يحدد أطوال الأسياخ وعدد وصلات التراكب ووزن الحديد</string>
+    <string name="raft_rigidity_not_rigid">غير جاسئة: شرطا 6-7-3-2 غير متحققين</string>
     <string name="raft_rigidity_enter_esoil">أدخل معامل التربة Esoil لاستكمال فحص الجساءة</string>
     <string name="raft_rigidity_enter_k">أدخل معامل الرد K لاستكمال فحص الجساءة</string>
     <string name="raft_rigidity_enter_esoil_k">أدخل معامل التربة Esoil ومعامل الرد K لاستكمال فحص الجساءة</string>
@@ -3632,9 +3668,9 @@
     <string name="strip_wall_hint">حائط على كامل الطول (اترك الثلاثة فارغة إن لم يوجد): أحمال خطية kN/م</string>
     <string name="strip_esoil">معامل مرونة التربة Esoil (MPa، اختياري)</string>
     <string name="strip_k_subgrade">معامل رد فعل التربة K (kN/m3، اختياري)</string>
-    <string name="strip_rigidity">فحص الجساءة (6-7-5-2)</string>
+    <string name="strip_rigidity">فحص الجساءة (6-7-3-2)</string>
     <string name="strip_rigidity_rigid">جاسئة</string>
-    <string name="strip_rigidity_not_rigid">غير جاسئة: اشتراطات 6-7-5-2 غير متحققة؛ القاعدة مرنة وتحتاج تحليلًا على أساس مرن (6-7-5-3)</string>
+    <string name="strip_rigidity_not_rigid">غير جاسئة: اشتراطات 6-7-3-2 غير متحققة؛ القاعدة مرنة وتحتاج تحليلًا على أساس مرن (6-7-3-3)</string>
     <string name="strip_rigidity_enter_esoil">أدخل معامل التربة Esoil لاستكمال فحص الجساءة</string>
     <string name="strip_rigidity_enter_k">أدخل معامل الرد K لاستكمال فحص الجساءة</string>
     <string name="strip_rigidity_enter_esoil_k">أدخل معامل التربة Esoil ومعامل الرد K لاستكمال فحص الجساءة</string>
@@ -3838,7 +3874,7 @@
     <!-- بطاقة الأمان: الفحص الذي لم يُحسب يذكر سببه (ما ينقص أو أي بند لم يُقرأ)، ولا يُطبع حكم مجرد. -->
     <string name="check_did_not_run">لم يُحسب:</string>
     <string name="seismic_not_assessed">لم تُقيَّم في هذه الصفحة</string>
-    <string name="check_not_assessed">غير مُقيَّم</string>
+    <string name="check_not_assessed">غير محسوب</string>
     <string name="check_no_reason">لم يُسجَّل سبب لهذا الفحص، ولا يُذكر له بند من الكود المختار</string>
     <!-- Quantities page: the imported price table and the priced estimate -->
     <string name="boqws_import_price">استيراد جدول الأسعار</string>
@@ -3894,4 +3930,51 @@
     <string name="beam_stirrup_branches">%1$d فرع</string>
     <string name="steel_anchor_bolt_dia">قطر البرغي (mm)</string>
     <string name="steel_anchor_hole_dia">قطر الخرم (mm)</string>
+    <string name="slab_no_design_produced">لم يُنتج تصميم</string>
+    <string name="frame_ch18_title">SBC 304 البند 18 - حدود إطارات العزم الخاصة</string>
+    <string name="frame_ch18_sfrs">جزء من نظام مقاومة الأحمال الزلزالية</string>
+    <string name="frame_ch18_not_checked">لا يتم فحص البند 18: %1$s</string>
+    <string name="frame_ch18_not_formed">غير مكتمل: %1$s</string>
+    <string name="frame_ch18_still_missing">لم ينفذ بعد هنا: نسبة العمود القوي إلى الكمرة الضعيفة (18.7.3.2)، وقص العقدة (18.8)، والتحزيز والتفاصيل، وأثر 18.14 عند عدم تحقق النسبة.</string>
+    <string name="frame_ch18_scope_label">نطاق البند 18</string>
+    <string name="frame_ch18_scope_readout">جزء من نظام مقاومة الأحمال الزلزالية: %1$s · النظام الزلزالي: %2$s</string>
+    <string name="frame_ch18_yes">نعم</string>
+    <string name="frame_ch18_no">لا</string>
+    <string name="frame_ch18_no_system">بدون</string>
+    <string name="frame_ch18_scope_note">مدخل، ولا يُستنتج: لا يُفحص البند 18 إلا إذا كان هذا الإطار جزءًا من نظام مقاومة الأحمال الزلزالية وكان نظامه الزلزالي إطار عزم خرساني مسلح خاص (C4).</string>
+    <string name="boqbu_tab">المقايسة</string>
+    <string name="boqbu_region">منطقة المشروع</string>
+    <string name="boqbu_region_hint">الدولة والعملة مرة واحدة للمشروع كله. السعر المسعّر في دولة أخرى لا يسعّر سطره.</string>
+    <string name="boqbu_structure">الهيكل</string>
+    <string name="boqbu_import_hint">الأسعار تيجي من ملف إكسيل موجود عندك، أو تُكتب على السطر نفسه. أي صف مينفعش يتحدد له سعر وعملة ودولة وتاريخ بيترفض، وبيتقال السبب.</string>
+    <string name="boqbu_import_rates">استيراد الأسعار (xlsx)</string>
+    <string name="boqbu_import_structure">استيراد هيكل المقايسة</string>
+    <string name="boqbu_imported">تم استيراد %1$s: %2$d صف مقبول، %3$d مرفوض</string>
+    <string name="boqbu_unreadable">الملف مقروءش</string>
+    <string name="boqbu_empty">مفيش حاجة متسعّرة لسه</string>
+    <string name="boqbu_empty_sheet">الشيت ده مفيهوش سطور</string>
+    <string name="boqbu_sheet_counts">%1$d من %2$d مسعّر · %3$d مفتوح</string>
+    <string name="boqbu_quantity">الكمية</string>
+    <string name="boqbu_amount">القيمة</string>
+    <string name="boqbu_rate_dialog">سعر الوحدة</string>
+    <string name="boqbu_rate_basis">للوحدة %1$s، بعملة %2$s</string>
+    <string name="boqbu_rate_value">السعر</string>
+    <string name="boqbu_rate_date">تاريخ السعر (سنة-شهر-يوم)</string>
+    <string name="boqbu_rate_advanced">خيارات إضافية</string>
+    <string name="boqbu_rate_note">مصدر السعر</string>
+    <string name="boqbu_rate_origin">مُدخل %1$s</string>
+    <string name="boqbu_rate_save">حفظ السعر</string>
+    <string name="boqbu_rate_clear">مسح</string>
+    <string name="boqbu_cancel">إلغاء</string>
+    <string name="boqbu_subtotal">المجموع</string>
+    <string name="boqbu_total">الإجمالي</string>
+    <string name="boqbu_total_none">مفيش إجمالي: الصفوف المسعّرة مش كلها بعملة واحدة</string>
+    <string name="boqbu_unpriced_count">%1$d صف بدون سعر</string>
+    <string name="boqbu_priced_not_measured_count">%1$d صف مسعّر بدون كمية</string>
+    <string name="boqbu_gaps">الفجوات</string>
+    <string name="boqbu_price_row">من جدول الأسعار</string>
+    <string name="boqbu_price_row_title">صف السعر</string>
+    <string name="boqbu_price_row_label">رقم الصف في الجدول المستورد</string>
+    <string name="boqws_price_value">السعر</string>
+    <string name="boqws_price_old_date">تاريخ السعر (سنة-شهر-يوم)</string>
 </resources>

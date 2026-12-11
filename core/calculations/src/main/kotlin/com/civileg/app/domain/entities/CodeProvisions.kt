@@ -12,12 +12,12 @@ import kotlin.math.sqrt
  *
  * الصيغ مطابقة للمحركات المُدقّقة والمختبرة (ECPBeam / ACIBeam / SBCBeam):
  *  - ECP: طريقة المعاملات الجزئية (γc = 1.5، γs = 1.15) وإجهاد القص الخرساني
- *    qcu = 0.24·√(fcu/γc) وتسليح أدنى ρmin = max(0.26√fcu/fy, 0.0013).
+ *    qcu = 0.24·√(fcu/γc) وتسليح أدنى ρmin = max(0.225√fcu/fy, 1.1/fy) (مع. 4-9).
  *  - ACI/SBC: طريقة معامل الاختزال φ (انحناء 0.9، ق) مع كتلة إجهاد
  *    Whitney، وتسليح أدنى max(0.25√f'c/fy, 1.4/fy)، ومقاومة قص خرسانية
  *    Vc = 0.17·√f'c·b·d (f'c = 0.8·fcu تحويل مكعب→أسطوانة).
  *  - SBC يشارك ACI المنهجية لكن بأغطية خرسانية أكبر (50mm خارجياً) لبيئة
- *    المملكة الحارة/المالحة — SBC 304 §20.5.1.
+ *    المملكة الحارة/المالحة — SBC 304 §20.6.1.3.1.
  *
  * Developer: Eng. Ahmed Magdy | engahmed121314@gmail.com
  */
@@ -91,7 +91,7 @@ object CodeProvisions {
             flexureApproach = FlexureApproach.PHI_STRENGTH,
             gammaC = 1.0, gammaS = 1.0,
             phiFlexure = 0.9, phiShear = 0.75,
-            // SBC 304 §20.5.1: أغطية أكبر للبيئة السعودية (خارجي افتراضي — 50 للكمرات)
+            // SBC 304 §20.6.1.3.1: أغطية أكبر للبيئة السعودية (خارجي افتراضي — 50 للكمرات)
             coverBeam = 50.0, coverSlab = 40.0, coverColumn = 50.0,
             columnRhoMin = 0.01, columnRhoMax = 0.08,
             refLoadCombination = CodeReference.SBC.LOAD_COMBINATION,
@@ -109,13 +109,15 @@ object CodeProvisions {
 
     /**
      * التسليح الأدنى للكمرات (نسبة من b·d):
-     *  - ECP 203 §4-2-2-1 (كما في ECPBeam المُدقّق): ρmin = max(0.26·√fcu/fy, 0.0013)
+     *  - ECP 203-2025 Eq 4-9: ρmin = max(0.225·√fcu/fy, 1.1/fy)
      *  - ACI 318 §9.6.1.2 / SBC 304 §9.6.1: ρmin = max(0.25·√f'c/fy, 1.4/fy)
      * @param fcu مقاومة المكعب (MPa) — تُحوَّل داخلياً للأسطوانة في ACI/SBC
      */
     fun beamRhoMin(code: DesignCode, fcu: Double, fy: Double): Double {
         return if (code == DesignCode.ECP) {
-            max(0.26 * sqrt(fcu) / fy, 0.0013)
+            // Eq 4-9 of ECP 203-2025, the same two terms EcpMinSteel applies in the app module. This module cannot
+            // see that object, so the expression is written out here; the two must not be allowed to drift.
+            max(0.225 * sqrt(fcu) / fy, 1.1 / fy)
         } else {
             val fc = 0.8 * fcu // مكعب → أسطوانة
             max(0.25 * sqrt(fc) / fy, 1.4 / fy)

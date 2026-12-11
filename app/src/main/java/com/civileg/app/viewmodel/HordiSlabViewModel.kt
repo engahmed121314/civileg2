@@ -12,6 +12,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.HordiSlabDesign
 import com.civileg.app.domain.entities.SlabDesignResult
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.ui.DesignCodeStore
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.entities.LoadCombination
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -101,7 +102,7 @@ class HordiSlabViewModel @Inject constructor(
                 val bindingConflicts = com.civileg.app.domain.calculations.utils.HordiCaseBinding.conflicts(
                     detailCase, span, designMoment, designShear, coverMm)
                 require(bindingConflicts.isEmpty()) { bindingConflicts.joinToString("; ") }
-                val code = DesignCode.valueOf(designCode)
+                val code = runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCodeStore.current())
                 val input = HordiSlabInputParams(
                     fcu = fcu, fy = fy, ribWidth = ribWidth, ribSpacing = ribSpacing,
                     totalThickness = totalThickness, toppingThickness = toppingThickness,

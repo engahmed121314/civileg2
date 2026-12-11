@@ -176,7 +176,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         // As = Mu / (fy/γs × z) حسب ECP 203
         var astRequired = if (fs > 0 && leverArm > 0) Mu / (fs * leverArm) else 0.0 // mm²/m
         
-        // Min. steel on the actual concrete area b x h: ECP 203-2025 6-2-1-3-2 item 1,
+        // Min. steel on the actual concrete area b x h: ECP 203-2025 6-2-1-2-3 item 1,
         // max(0.6/fy, 0.25% mild | 0.15-0.18% high grade), in the shared [EcpMinSteel] rule.
         val minSteel = EcpMinSteel.slabArea(fcu, fy, width, slabThickness)
         if (astRequired < minSteel) {
@@ -381,24 +381,26 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         span: Double,
         supportCondition: SupportCondition,
         fy: Double,
+        providedThickness: Double,
         isTwoWay: Boolean
     ): ThicknessCheckResult {
         InputGuard.positive("span", span)
         InputGuard.positive("fy", fy)
 
+        InputGuard.positive("providedThickness", providedThickness)
         val minThickness = getMinSlabThickness(span, supportCondition)
-        val providedThickness = max(120.0, ceil(minThickness / 10) * 10) // افتراض سمك مبدئي
-        
-        val deflectionRatio = if (providedThickness > 0) minThickness / providedThickness else 2.0
-        
+
         return ThicknessCheckResult(
             requiredThickness = minThickness,
             providedThickness = providedThickness,
             isSafe = providedThickness >= minThickness,
-            deflectionRatio = deflectionRatio,
-            recommendation = if (providedThickness < minThickness) 
-                "Increase thickness to ${minThickness.toInt()} mm" 
-                else "Thickness adequate"
+            // minThickness / providedThickness is a thickness ratio, not a deflection ratio, and no deflection is
+            // computed here; the field carries no value rather than a number under the wrong name.
+            deflectionRatio = Double.NaN,
+            recommendation = if (providedThickness < minThickness)
+                String.format("ECP 203-2025 6-2-1-2-1 minimum thickness is not met: %.0f mm provided against %.0f mm required. Deflection control is not satisfied; compute the deflection or thicken the slab", providedThickness, minThickness)
+            else
+                String.format("ECP 203-2025 6-2-1-2-1 minimum thickness: %.0f mm provided against %.0f mm required", providedThickness, minThickness)
         )
     }
 

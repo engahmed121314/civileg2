@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.R
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
@@ -121,6 +122,73 @@ fun DesignCodeSelectorRow(
                     modifier = Modifier.weight(1f)
                 )
             }
+        }
+    }
+}
+
+// ============================================================================
+// STEEL GRADE PICKER (Table 4-1 grades)
+// ============================================================================
+
+/**
+ * Steel-grade picker for the grades Table 4-1 of ECP 203-2025 is printed for.
+ *
+ * The table carries no value for a yield stress between two printed rows, so this offers exactly the printed grades
+ * and nothing else. No chip starts selected: [selectedGrade] is null until the engineer chooses one, and a page that
+ * is asked to design without a choice shows [errorText] instead of designing with a grade nobody entered.
+ * [grades] is passed in from the object that holds the printed rows, so the chips cannot drift from the table.
+ */
+@Composable
+fun SteelGradeSelectorRow(
+    grades: List<Double>,
+    selectedGrade: Double?,
+    onGradeSelected: (Double) -> Unit,
+    modifier: Modifier = Modifier,
+    errorText: String? = null
+) {
+    Column(modifier = modifier) {
+        AppText(
+            stringResource(R.string.beam_fy_grade),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        // Seven chips do not fit one row on a phone at a readable width, so they wrap in printed order.
+        grades.chunked(4).forEach { rowGrades ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                rowGrades.forEach { grade ->
+                    FilterChip(
+                        selected = grade == selectedGrade,
+                        onClick = { onGradeSelected(grade) },
+                        label = {
+                            AppText(
+                                grade.toInt().toString(),
+                                fontWeight = if (grade == selectedGrade) FontWeight.Bold else FontWeight.Normal
+                            )
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                            selectedLabelColor = MaterialTheme.colorScheme.primary
+                        ),
+                        modifier = Modifier.weight(1f).testTag("chip_fy_" + grade.toInt())
+                    )
+                }
+                // Keep the last row's chips the same width as the first row's.
+                repeat(4 - rowGrades.size) { Spacer(modifier = Modifier.weight(1f)) }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+        if (errorText != null) {
+            AppText(
+                errorText,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 }

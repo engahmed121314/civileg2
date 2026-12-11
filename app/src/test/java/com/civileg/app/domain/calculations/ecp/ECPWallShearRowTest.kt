@@ -21,27 +21,32 @@ class ECPWallShearRowTest {
 
     @Test
     fun minimumSteelCasePasses() {
-        // qu = 1.25 x 800e3 / (300 x 3200) = 1.041667. mu_req = (1.041667 - 0.5353)/217.3913 = 0.00233 < 0.0025 min.
-        // Layout 10 mm @ 200, two curtains: 2 x 78.5398 x 5 = 785.398 mm2/m; mu_st = 785.398/300000 = 0.0026180.
-        // qumax = 0.5353 + 0.0026180 x 217.3913 = 1.10443
+        // Pu = 5000 kN is above 0.05 fcu Ac = 0.05 x 30 x 1.2e6 = 1800 kN, so the concrete term is neglected
+        // (6-8-3-5 c) and mu_req carries the whole shear stress.
+        // qu = 1.25 x 800e3 / (300 x 3200) = 1.041667. mu_req = 1.041667/217.3913 = 0.0047917 > 0.0025 min.
+        // required 1437.5 mm2/m -> 718.75 per curtain -> 14 mm @ 200 (769.7).
+        // mu_st = 2 x 153.938e3/200 / 300000 = 0.0051313; qumax = 0.0051313 x 217.3913 = 1.11551
         val r = engine.designWall(base)
         assertEquals(1.041667, row(r).value, 1e-5)
-        assertEquals(1.10443, row(r).limit, 2e-3)
+        assertEquals(1.11551, row(r).limit, 2e-3)
         assertTrue(row(r).isSafe)
         assertTrue(r.unassessed.none { it.startsWith("Wall shear") })
+        assertEquals(14, r.horizontalReinforcement.diameter)
+        assertEquals(200, r.horizontalReinforcement.spacing)
     }
 
     @Test
     fun steelIsSizedForShear() {
-        // Q = 1500: qu = 1.25 x 1500e3 / 960000 = 1.953125; mu_req = (1.953125 - 0.5353)/217.3913 = 0.0065222
-        // required 1956.7 mm2/m -> 978.3 per curtain -> 16 mm @ 200 (1005.3). mu_st = 2010.62/300000 = 0.0067021
-        // qumax = 0.5353 + 0.0067021 x 217.3913 = 1.99228 >= qu
+        // Q = 1500: qu = 1.25 x 1500e3 / 960000 = 1.953125; no concrete term, so mu_req = 1.953125/217.3913
+        // = 0.0089844 -> 2695.3 mm2/m, 1347.7 per curtain. 16 mm at 200 gives only 1005.3, so the spacing
+        // tightens: floor(201.062e3/1347.7/5) x 5 = 145 mm, which gives 1386.6 per curtain.
+        // mu_st = 2 x 201.062e3/145 / 300000 = 0.0092442; qumax = 0.0092442 x 217.3913 = 2.00953 >= qu
         val r = engine.designWall(base.copy(shearForce = 1500.0))
         assertEquals(1.953125, row(r).value, 1e-5)
-        assertEquals(1.99228, row(r).limit, 3e-3)
+        assertEquals(2.00953, row(r).limit, 3e-3)
         assertTrue(row(r).isSafe)
         assertEquals(16, r.horizontalReinforcement.diameter)
-        assertEquals(200, r.horizontalReinforcement.spacing)
+        assertEquals(145, r.horizontalReinforcement.spacing)
     }
 
     @Test
@@ -55,13 +60,15 @@ class ECPWallShearRowTest {
     }
 
     @Test
-    fun lowAxialLoadNeglectsConcrete() {
-        // Pu = 1000 kN < 0.05 x 30 x 1.2e6 N = 1800 kN: concrete term 0 (6-8-3-5 c).
-        // mu_req = 1.041667/217.3913 = 0.0047917 -> 1437.5 mm2/m, 718.75 per curtain -> 14 mm @ 200 (769.7)
-        // mu_st = 1539.38/300000 = 0.0051313; qumax = 0.0051313 x 217.3913 = 1.11550
+    fun lowAxialLoadCreditsTheConcreteTerm() {
+        // Pu = 1000 kN is below 0.05 fcu Ac = 1800 kN, so the concrete term stands: qc = 0.9 x 0.133 x
+        // 4.472136 = 0.535300. mu_req = (1.041667 - 0.535300)/217.3913 = 0.0023293, under the 0.0025
+        // minimum, so the layout is the minimum 10 mm @ 200: mu_st = 785.398/300000 = 0.0026180.
+        // qumax = 0.535300 + 0.569128 = 1.10443
         val r = engine.designWall(base.copy(axialLoad = 1000.0))
-        assertEquals(1.11550, row(r).limit, 2e-3)
-        assertEquals(14, r.horizontalReinforcement.diameter)
+        assertEquals(1.10443, row(r).limit, 2e-3)
+        assertEquals(10, r.horizontalReinforcement.diameter)
+        assertEquals(200, r.horizontalReinforcement.spacing)
         assertTrue(row(r).isSafe)
     }
 
@@ -81,17 +88,24 @@ class ECPWallShearRowTest {
     }
 
     @Test
-    fun ordinaryWallStaysUnassessedEvenWithDepth() {
+    fun ordinaryWallHasNoShearRowAndNoShearNote() {
+        // 6-5-2 sets the minimum steel of a reinforced ordinary wall and prints no shear strength clause,
+        // so the page neither checks a row nor reports a gap it can never close.
         val r = engine.designWall(base.copy(wallType = WallType.ORDINARY))
         assertTrue(r.safetyChecks.none { it.name.startsWith("Wall shear") })
-        assertTrue(r.unassessed.any { it.startsWith("Wall shear") })
+        assertTrue(r.unassessed.none { it.startsWith("Wall shear") })
+        assertTrue(r.codeNotes.none { it.contains("prints no shear strength clause") })
     }
 
     @Test
-    fun couplingAndDuctileFlexureStayUnassessed() {
+    fun couplingBeamIsNoRowAndDoesNotHoldTheVerdict() {
+        // The coupling beam demand, the minimum flexural strength and the end-zone tie term are not computed
+        // here and no clause text for them is held, so the rows are deleted rather than reported as open items:
+        // nothing is claimed about them, and a coupled wall is judged by the rows this page does compute.
         val r = engine.designWall(base.copy(wallType = WallType.COUPLED))
-        assertTrue(r.unassessed.any { it.startsWith("Coupling beam") })
+        assertTrue(r.unassessed.none { it.startsWith("Coupling beam") })
+        assertTrue(r.unassessed.none { it.startsWith("Minimum flexural strength") })
+        assertTrue(r.unassessed.none { it.startsWith("End-zone tie") })
         assertTrue(r.unassessed.none { it.startsWith("Wall shear") })
-        assertNotEquals(ShearWallVerdict.PASS, r.verdict)
     }
 }

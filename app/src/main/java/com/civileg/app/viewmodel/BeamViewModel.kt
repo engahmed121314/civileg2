@@ -218,6 +218,7 @@ class BeamViewModel @Inject constructor(
             stirrupLegs = res.stirrups.numLegs,
             code = res.code.name,
             bentUp = res.bentUp,
+            stirrupSpacingNominal = res.stirrups.spacingIsNominal,
             reviewNotes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 *(if (res.isSafe) emptyArray<String>() else arrayOf(
@@ -243,6 +244,9 @@ class BeamViewModel @Inject constructor(
                     "Mark 4 bent-up bars: positions from code rules (flexural cut-off, spacing not above d, 45-degree rule); no hook or bend allowance; not in the cut lengths or weights; stirrups not reduced for them"
                 ) else emptyArray<String>()),
                 "Support zone length from the calc when given, else L/4 (derived)",
+                *(if (res.stirrups.spacingIsNominal) arrayOf(
+                    "Stirrup spacing is NOMINAL MINIMUM DETAILING: the shear demand does not exceed the concrete capacity the code allows without stirrups, so no stirrup was sized for shear and the spacing is the code maximum, not a designed spacing"
+                ) else emptyArray<String>()),
                 "Cut lengths are PRELIMINARY: bend allowances to be confirmed by the fabricator. Steel cost NOT ISSUED"
             ) + res.warnings   // the engine's warnings change how a reader uses this sheet; the code notes stay in the report
         )
@@ -334,7 +338,7 @@ class BeamViewModel @Inject constructor(
                     "Width" to "${res.width} mm",
                     "Depth" to "${res.depth} mm",
                     "Support" to lastSupportType.displayNameEn,
-                    "f'cu" to "${lastFcu} MPa",
+                    "fcu" to "${lastFcu} MPa",
                     "fy" to "${lastFy} MPa",
                     "Dead Load" to "${lastDeadLoad} kN/m",
                     "Live Load" to "${lastLiveLoad} kN/m",

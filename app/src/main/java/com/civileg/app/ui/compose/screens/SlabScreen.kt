@@ -110,12 +110,8 @@ fun SlabScreen(
     // User confirmation of the ECP 4-3-1-3-1 conditions for skipping the deflection check; unconfirmed leaves the deflection check out of the verdict.
     var deflectionConditionsConfirmed by remember { mutableStateOf(false) }
 
-    var prestressForce by remember { mutableStateOf("0.0") }
-    var dropPanelThickness by remember { mutableStateOf("0.0") }
     var columnSize by remember { mutableStateOf("400") }
     
-    var openingWidth by remember { mutableStateOf("0.0") }
-    var openingLength by remember { mutableStateOf("0.0") }
 
     var ribWidth by remember { mutableStateOf("100") }
     var ribSpacing by remember { mutableStateOf("500") }
@@ -285,29 +281,6 @@ fun SlabScreen(
                 )
             }
 
-            // --- Advanced Inputs Section ---
-            if (selectedType == CalculatorEngine.SlabType.FLAT || selectedType == CalculatorEngine.SlabType.POST_TENSION) {
-                reg("openingWidth", "openingLength")
-                item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            AppText(stringResource(R.string.slab_advanced_detailing_pro), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                            // Drop panel, column size and prestress are entered once, in the main inputs below.
-
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                            AppText(stringResource(R.string.slab_openings_shafts), style = MaterialTheme.typography.labelSmall)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                ValidatedNumberField(form, "openingWidth", openingWidth, stringResource(R.string.slab_open_width_mm), { openingWidth = it; touch("openingWidth") }, Modifier.weight(1f))
-                                ValidatedNumberField(form, "openingLength", openingLength, stringResource(R.string.slab_open_length_mm), { openingLength = it; touch("openingLength") }, Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
-            }
-
             reg()
             item { SectionHeader(stringResource(R.string.slab_dimensions_loading), R.drawable.ic_slab) }
 
@@ -428,23 +401,6 @@ fun SlabScreen(
                 }
             }
 
-            if (selectedType == CalculatorEngine.SlabType.FLAT) {
-                reg("columnSize", "dropPanelThickness")
-                item {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ValidatedNumberField(form, "columnSize", columnSize, stringResource(R.string.slab_column_width_mm), { columnSize = it; touch("columnSize") }, Modifier.weight(1f))
-                        ValidatedNumberField(form, "dropPanelThickness", dropPanelThickness, stringResource(R.string.slab_drop_thickness_mm), { dropPanelThickness = it; touch("dropPanelThickness") }, Modifier.weight(1f))
-                    }
-                }
-            }
-
-            if (selectedType == CalculatorEngine.SlabType.POST_TENSION) {
-                reg("prestressForce")
-                item {
-                    ValidatedNumberField(form, "prestressForce", prestressForce, stringResource(R.string.slab_compressive_force), { prestressForce = it; touch("prestressForce") }, Modifier.fillMaxWidth())
-                }
-            }
-
             if (selectedType == CalculatorEngine.SlabType.HOLLOW_BLOCK) {
                 reg()
                 item {
@@ -502,8 +458,6 @@ fun SlabScreen(
                         // and thickness 50-500 cut-offs had no recorded code source and are not enforced.
                         val checked = FormValidator.validate(
                             listOf(
-                                FieldSpec("openingWidth", openingWidth, FieldKind.NON_NEGATIVE, group = "openings"),
-                                FieldSpec("openingLength", openingLength, FieldKind.NON_NEGATIVE, group = "openings"),
                                 FieldSpec("shortSpan", shortSpan, FieldKind.POSITIVE),
                                 FieldSpec("longSpan", longSpan, FieldKind.POSITIVE),
                                 FieldSpec("deadLoad", deadLoad, FieldKind.NON_NEGATIVE),
@@ -512,9 +466,6 @@ fun SlabScreen(
                                 FieldSpec("fy", fy, FieldKind.POSITIVE),
                                 FieldSpec("thickness", thickness, FieldKind.POSITIVE),
                                 FieldSpec("preferredDiameter", preferredDiameter, FieldKind.POSITIVE_INT),
-                                FieldSpec("columnSize", columnSize, FieldKind.POSITIVE, group = "flat"),
-                                FieldSpec("dropPanelThickness", dropPanelThickness, FieldKind.NON_NEGATIVE, group = "flat"),
-                                FieldSpec("prestressForce", prestressForce, FieldKind.NON_NEGATIVE, group = "pt"),
                                 FieldSpec("ribWidth", ribWidth, FieldKind.POSITIVE, group = "rib"),
                                 FieldSpec("ribSpacing", ribSpacing, FieldKind.POSITIVE, group = "rib"),
                                 FieldSpec("ribSpacingY", ribSpacingY, FieldKind.POSITIVE, group = "waffle"),
@@ -1046,16 +997,31 @@ fun SlabScreen(
                 }
             },
             confirmButton = {
-                AppButton(
-                    label = stringResource(R.string.save),
-                    fillMaxWidth = false,
-                    enabled = projects.any { it.id == selectedProjectId },
-                    onClick = {
-                        val pId = selectedProjectId
-                        result?.let { viewModel.saveSlab(pId, designName, it) }
-                        showSaveDialog = false
-                    }
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // The only way to keep the saved slab and add a second one: a plain Save replaces the row this
+                    // page wrote last, so without this button a variant is unreachable.
+                    AppButton(
+                        label = stringResource(R.string.slab_save_as_new),
+                        fillMaxWidth = false,
+                        style = AppButtonStyle.Text,
+                        enabled = projects.any { it.id == selectedProjectId },
+                        onClick = {
+                            val pId = selectedProjectId
+                            result?.let { viewModel.saveSlabAsNew(pId, designName, it) }
+                            showSaveDialog = false
+                        }
+                    )
+                    AppButton(
+                        label = stringResource(R.string.save),
+                        fillMaxWidth = false,
+                        enabled = projects.any { it.id == selectedProjectId },
+                        onClick = {
+                            val pId = selectedProjectId
+                            result?.let { viewModel.saveSlab(pId, designName, it) }
+                            showSaveDialog = false
+                        }
+                    )
+                }
             },
             dismissButton = {
                 AppButton(
@@ -1097,20 +1063,27 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                     // One verdict, and only where the result supports one: a failing check is FAIL; SAFE only when the
                     // deflection check has run too. A hollow-block result carries no verdict word at all.
                     val hollow = res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK
+                    // A design nobody produced says so. It is not a failed design and it is not a pass: the state is
+                    // read from the result's assessment, so no engine that produces nothing can reach the failure
+                    // word or the failure colour by leaving isSafe at false.
+                    val notAttempted = res.assessment == CalculatorEngine.SlabAssessment.NOT_ATTEMPTED
                     val verdictText: String? = when {
                         hollow -> null
+                        notAttempted -> stringResource(R.string.slab_no_design_produced)
                         !res.isSafe -> stringResource(R.string.slab_unsafe)
                         !res.serviceabilityAssessed -> null
                         else -> stringResource(R.string.slab_verdict_safe)
                     }
                     val verdictDetail: String? = when {
                         hollow -> null
+                        notAttempted -> null
                         !res.isSafe -> null
                         !res.serviceabilityAssessed -> null
                         else -> "SAFE - all checks pass (simply supported edges)"
                     }
                     val verdictColor = when {
                         hollow -> if (res.engineeringAcceptance) Color(0xFFE65100) else Color.Red
+                        notAttempted -> Color(0xFF757575)
                         !res.isSafe -> Color.Red
                         !res.serviceabilityAssessed -> Color(0xFFE65100)
                         else -> Color(0xFF2E7D32)
@@ -1147,7 +1120,9 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                         progress = { animatedRatio },
                         modifier = Modifier.size(54.dp),
                         strokeWidth = 5.dp,
-                        color = if (res.isSafe && (!res.serviceabilityAssessed || (res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance))) Color(0xFF757575) else utilizationColor,
+                        // The ring reads the assessment, not the raw flag: an unproduced design has isSafe = false and
+                        // would otherwise be painted in the failure colour for a design that does not exist.
+                        color = if (res.assessment == CalculatorEngine.SlabAssessment.NOT_ATTEMPTED || (res.isSafe && (!res.serviceabilityAssessed || (res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance)))) Color(0xFF757575) else utilizationColor,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     )
                     AppText(

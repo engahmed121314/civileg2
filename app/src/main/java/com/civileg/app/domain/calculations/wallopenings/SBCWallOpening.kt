@@ -37,7 +37,6 @@ class SBCWallOpening : WallOpeningDesign {
                 pDeepLimit = "9.9.2.1, SBC 304-CR-18",
                 pDeepReinf = "9.9.3.1, SBC 304-CR-18",
                 pDeepSpacing = "9.9.4.3, SBC 304-CR-18",
-                pTrim = "11.7.5.1, SBC 304-CR-18",
                 pTwoLayers = "11.7.2.3, SBC 304-CR-18",
                 pWallMin = "Table 11.6.1, SBC 304-CR-18",
                 pWallSpacing = "11.7.2.1 / 11.7.3.1, SBC 304-CR-18",

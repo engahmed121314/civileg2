@@ -61,8 +61,13 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      # The androidTest Kotlin task is named explicitly rather than left to the assemble task's own
+      # dependencies. It is the task that broke a lane at 19:26 with one unresolved reference, and a job
+      # whose log never shows its name makes "did this gate compile the tests" a question someone has to
+      # answer from a job title. Naming it costs nothing: assembleFreeDebugAndroidTest already depends on
+      # it, so the graph is the same and the log now proves what ran.
       - name: Compile debug variant and androidTest sources
-        run: ./gradlew assembleFreeDebug assembleFreeDebugAndroidTest --no-daemon
+        run: ./gradlew assembleFreeDebug assembleFreeDebugAndroidTest :app:compileFreeDebugAndroidTestKotlin --no-daemon
 
   # ─── Job 2: Lint Check ────────────────────────────────────────────────
   lint:
@@ -321,6 +326,13 @@ jobs:
 
       - name: Run instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # The commit the sweep's work is measured against, which is not GITHUB_SHA: on a
+          # pull_request GITHUB_SHA is the merge commit, and the base is the branch it is being
+          # compared against; on a push it is the head master had before the push. Any other event
+          # leaves it empty, and the suite records it as not supplied rather than substituting a
+          # value that means something else.
+          SWEEP_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || (github.event_name == 'push' && github.event.before || '') }}
         with:
           api-level: 33
           target: google_apis
@@ -332,22 +344,22 @@ jobs:
           script: bash tools/ci/run-instrumentation-samples.sh
 
       - name: Upload actual design-page and PDF samples
-        if: always()
+        if: always() && (github.event_name != 'workflow_dispatch' || inputs.shard == 'all' || inputs.shard == '')
         uses: actions/upload-artifact@v7
         with:
           name: actual-drawing-samples
           path: app/build/drawing-samples/
           retention-days: 14
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: Upload actual toolbox portrait and rotation samples
-        if: always()
+        if: always() && (github.event_name != 'workflow_dispatch' || inputs.shard == 'all' || inputs.shard == '')
         uses: actions/upload-artifact@v7
         with:
           name: actual-toolbox-samples
           path: app/build/toolbox-samples/
           retention-days: 14
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: Upload instrumentation results
         if: always()

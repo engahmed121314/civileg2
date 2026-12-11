@@ -63,12 +63,30 @@ class StairCheckSemanticsTest {
     fun `non code rows carry their kind and never count as code checks`() {
         for ((name, lane) in lanes) {
             val checks = lane.designStaircase(input(StairSupportCondition.SIMPLY_SUPPORTED)).safetyChecks
-            for (c in checks.filter { it.name.startsWith("2R + G") || it.name.startsWith("Riser") || it.name.startsWith("Going") })
-                assertEquals("$name ${c.name}", StairCheckKind.GEOMETRY, c.kind)
-            for (c in checks.filter { it.name.startsWith("Waist Thickness") || it.name.startsWith("Case model support") || it.name.startsWith("Waist >=") })
-                assertEquals("$name ${c.name}", StairCheckKind.ASSUMPTION, c.kind)
+            // Counts below were counted from the engine source (each lane adds the comfort, riser and going rows
+            // unconditionally; only ECPStaircase adds the waist-minimum analogy row). They have NOT been executed:
+            // CI is their first test, and a disagreement there is a finding about the engine, not a flaky test.
+            val expectedGeometry = 3
+            val expectedAssumption = if (name == "ECP") 3 else 2
+            // The filters below are the subject of the assertions, so each one is proven to match something
+            // before it is asserted about: a rename that leaves the filter matching nothing used to turn this
+            // test green, because a loop over an empty list makes no assertion at all.
+            val geometryRows = checks.filter { it.name.startsWith("2R + G") || it.name.startsWith("Riser") || it.name.startsWith("Going") }
+            assertTrue("$name: the geometry filter matched no row, so its kind assertion checks nothing", geometryRows.isNotEmpty())
+            assertEquals("$name: geometry rows by name filter", expectedGeometry, geometryRows.size)
+            // Relational: the filter and the engine's own kind tag must select the same rows, so a row renamed out of
+            // the filter (still tagged GEOMETRY) or a row tagged wrongly shows up as a count mismatch.
+            assertEquals("$name: rows the engine tags GEOMETRY", geometryRows.size, checks.count { it.kind == StairCheckKind.GEOMETRY })
+            for (c in geometryRows) assertEquals("$name ${c.name}", StairCheckKind.GEOMETRY, c.kind)
+            val assumptionRows = checks.filter { it.name.startsWith("Waist Thickness") || it.name.startsWith("Case model support") || it.name.startsWith("Waist >=") }
+            assertTrue("$name: the assumption filter matched no row, so its kind assertion checks nothing", assumptionRows.isNotEmpty())
+            assertEquals("$name: assumption rows by name filter", expectedAssumption, assumptionRows.size)
+            assertEquals("$name: rows the engine tags ASSUMPTION", assumptionRows.size, checks.count { it.kind == StairCheckKind.ASSUMPTION })
+            for (c in assumptionRows) assertEquals("$name ${c.name}", StairCheckKind.ASSUMPTION, c.kind)
             assertTrue("$name ${checks.map { it.name }}", checks.any { it.kind == StairCheckKind.CODE && it.name.startsWith("Flexure") })
-            assertTrue(name, checks.filter { it.kind != StairCheckKind.CODE }.all { it.displayName != it.name })
+            val nonCodeRows = checks.filter { it.kind != StairCheckKind.CODE }
+            assertEquals("$name: non-code rows are exactly the geometry and assumption rows", expectedGeometry + expectedAssumption, nonCodeRows.size)
+            assertTrue(name, nonCodeRows.all { it.displayName != it.name })
         }
     }
 

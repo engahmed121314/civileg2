@@ -33,7 +33,7 @@ import kotlin.math.sqrt
  * the selected code's footing engine. ACI and SBC: SBC 304-CR-2018 22.6.5.2 (punching, phi 0.75, f'c used as entered),
  * 22.5.5.1 (one-way), moments at the column face (9.4.2.1; a mat is designed per 13.3.4.1 and Chapter 8).
  * ECP strip moments are taken at the column centre line: no ECP raft clause for the moment section is read, and the
- * centre line is the larger moment, so it is the safe side. ECP 203-2025 6-7-5 covers combined footings and rafts.
+ * centre line is the larger moment, so it is the safe side. ECP 203-2025 6-7-3 covers combined footings and rafts.
  */
 object RaftFoundationEngine {
     private const val CONCRETE_UNIT_WEIGHT = 25.0 // kN/m3
@@ -53,10 +53,14 @@ object RaftFoundationEngine {
         val fcu: Double, val fy: Double,
         val code: DesignCode,
         val coverMm: Double? = null,
-        /** Soil modulus of elasticity, MPa. Needed for the ECP 203-2025 6-7-5-2 rigidity check, condition (a). Null = not entered. */
+        /** Soil modulus of elasticity, MPa. Needed for the ECP 203-2025 6-7-3-2 rigidity check, condition (a). Null = not entered. */
         val esoilMpa: Double? = null,
-        /** Subgrade modulus K, kN/m3. Needed for the 6-7-5-2 spacing condition (b). Null = not entered. */
-        val subgradeKnM3: Double? = null
+        /** Subgrade modulus K, kN/m3. Needed for the 6-7-3-2 spacing condition (b). Null = not entered. */
+        val subgradeKnM3: Double? = null,
+        /** Stock length the bars are cut from, mm. The schedule is cut into laps at the code lap length, so the tonnage
+         *  depends on it. Null = not entered: the bar schedule and the quantities are withheld, never cut to a length
+         *  nobody gave. */
+        val stockLengthMm: Double? = null
     )
 
     enum class RigidStatus { NOT_REQUIRED, RIGID, NOT_RIGID, NOT_ASSESSED }
@@ -110,7 +114,10 @@ object RaftFoundationEngine {
         val isSafe: Boolean,
         val notes: List<String>,
         val rigidity: Rigidity,
-        val checksOk: Boolean
+        val checksOk: Boolean,
+        /** Set when the strip design was not produced. 6-7-3-2 selects the method, so until it is settled there are no
+         *  moments, no steel and no quantities to report; the geometry, the pressure, the punching and the verdict are. */
+        val stripRefusal: String? = null
     )
 
     private class Plane(loads: List<Triple<Double, Double, Double>>, val b: Double, val l: Double) {
@@ -195,10 +202,25 @@ object RaftFoundationEngine {
             PunchingResult(i + 1, missing, bo, net, applied, cap, applied <= cap)
         }
 
-        // 3 and 5. Strips in both directions
+        // 6-7-3-2 is not a caveat on the method, it is what chooses the method: while it cannot run, the strip design is not
+        // produced at all. Geometry, contact pressure, punching, the rigidity check and the lifting verdict are.
+        val rigidity = rigidityCheck(input)
+        val stripRefusal: String? = if (input.code == DesignCode.ECP && rigidity.status == RigidStatus.NOT_ASSESSED)
+            "Strip design withheld: ECP 203 6-7-3-2 decides whether the rigid method applies, and it cannot run until " +
+                when {
+                    rigidity.krX == null && rigidity.needsK && rigidity.beta == null -> "Esoil and K are entered."
+                    rigidity.krX == null -> "Esoil is entered."
+                    else -> "K is entered."
+                } + " Moments, steel, the bar schedule and the quantities are not issued from a method the code has not selected yet."
+        else null
+        if (stripRefusal != null) notes += stripRefusal
+        if (input.stockLengthMm == null) notes +=
+            "Bar schedule and quantities withheld: enter the stock length the bars are cut from. Bar lengths, lap count and the tonnage all follow it."
+
+        // 3 and 5. Strips in both directions, only when the method that produces them is settled.
         val strips = ArrayList<StripResult>()
         var steelKg = 0.0
-        for (axis in Axis.entries) {
+        if (stripRefusal == null) for (axis in Axis.entries) {
             val coord = { c: Column -> if (axis == Axis.X) c.yMm else c.xMm }       // position across the band
             val along = { c: Column -> if (axis == Axis.X) c.xMm else c.yMm }       // position along the band
             val alongSize = { c: Column -> if (axis == Axis.X) c.widthMm else c.depthMm }
@@ -271,7 +293,7 @@ object RaftFoundationEngine {
 
         notes += "Conventional (rigid) method, statics only; the raft is taken as stiff compared with the soil, so the contact pressure under it is linear. Punching is checked without shear reinforcement; edge strips and cantilevers are not part of this model."
         when (input.code) {
-            DesignCode.ECP -> notes += "ECP 203-2025 6-7-5: combined footings and rafts follow the relative stiffness of the foundation and the soil (6-7-5-1); the rigid method applies when a 6-7-5-2 condition is met (Kr >= 0.5, Eq 6-60a, or mean column spacing below 1.75/beta, Eq 6-60b), otherwise the raft is flexible and 6-7-5-3 requires an elastic-foundation analysis."
+            DesignCode.ECP -> notes += "ECP 203-2025 6-7-3: combined footings and rafts follow the relative stiffness of the foundation and the soil (6-7-3-1); the rigid method applies when a 6-7-3-2 condition is met (Kr >= 0.5, Eq 6-60a, or mean column spacing below 1.75/beta, Eq 6-60b), otherwise the raft is flexible and 6-7-3-3 requires an elastic-foundation analysis."
             DesignCode.SBC -> notes += "SBC 304-CR-2018: a mat foundation is designed per 13.3.4 and Chapter 8 (13.3.4.1); the direct design method is not used (13.3.4.2); the bearing-pressure distribution is consistent with the soil and the structure (13.3.4.3, linear here); minimum reinforcement per 8.6.1.1 (13.3.4.4)."
             else -> {}
         }
@@ -279,18 +301,17 @@ object RaftFoundationEngine {
         val thicknessOk = h >= minT
         val volume = b * l * h / 1e9
         val checksOk = bearingOk && contactOk && thicknessOk && punching.all { it.ok } && strips.all { it.oneWayOk && it.bottom.isSafe && it.top.isSafe }
-        val rigidity = rigidityCheck(input)
         if (rigidity.note.isNotBlank()) notes += rigidity.note
-        // A known numeric failure is a failure whatever the rigidity status says; the rigid method only gives SAFE when 6-7-5-2 is met (ECP).
+        // A known numeric failure is a failure whatever the rigidity status says; the rigid method only gives SAFE when 6-7-3-2 is met (ECP).
         val safe = checksOk && (rigidity.status == RigidStatus.RIGID || rigidity.status == RigidStatus.NOT_REQUIRED)
         return Result(
             input.code, h, cover, dPunch, sc, fc, netAllow, bearingOk, contactOk,
-            strips, punching, thicknessOk, minT, volume, steelKg, safe, notes, rigidity, checksOk
+            strips, punching, thicknessOk, minT, volume, steelKg, safe, notes, rigidity, checksOk, stripRefusal
         )
     }
 
     /**
-     * ECP 203-2025 6-7-5-2 applied to the raft per direction, mirroring the strip reading: condition (a) Kr >= 0.5 in BOTH
+     * ECP 203-2025 6-7-3-2 applied to the raft per direction, mirroring the strip reading: condition (a) Kr >= 0.5 in BOTH
      * directions (Eq 6-60a; along x the strip length is B and the width is L, so I_B(x) = (L h^3/12) / B and Kr(x) uses b = L;
      * along y mirrored), condition (b) mean column spacing over the directions that have at least two lines below the smaller
      * directional 1.75/beta (Eq 6-60b). The raft is rigid when EITHER condition is met; each condition runs only when its own
@@ -340,11 +361,11 @@ object RaftFoundationEngine {
         val spPart = if (needK && beta != null) String.format(java.util.Locale.US, "; beta = %.4f 1/m, mean column spacing %.0f mm vs 1.75/beta = %.0f mm (Eq 6-60b)", beta, mean, limit)
             else if (needK) "; the spacing check needs the subgrade modulus K" else "; no column spacing to check (fewer than two column lines)"
         val concl = when (status) {
-            RigidStatus.RIGID -> ": a 6-7-5-2 condition is met, the rigid method applies."
-            RigidStatus.NOT_RIGID -> ": NEITHER 6-7-5-2 condition is met; the raft is flexible and 6-7-5-3 requires an elastic-foundation analysis; the verdict cannot be SAFE."
-            else -> ": the met condition is not enough yet; enter the missing soil value to complete the check (the rigid method applies when EITHER 6-7-5-2 condition is met)."
+            RigidStatus.RIGID -> ": a 6-7-3-2 condition is met, the rigid method applies."
+            RigidStatus.NOT_RIGID -> ": NEITHER 6-7-3-2 condition is met; the raft is flexible and 6-7-3-3 requires an elastic-foundation analysis; the verdict cannot be SAFE."
+            else -> ": the met condition is not enough yet; enter the missing soil value to complete the check (the rigid method applies when EITHER 6-7-3-2 condition is met)."
         }
-        val msg = String.format(java.util.Locale.US, "Rigidity (ECP 203-2025 6-7-5-2): %s%s%s", krPart, spPart, concl)
+        val msg = String.format(java.util.Locale.US, "Rigidity (ECP 203-2025 6-7-3-2): %s%s%s", krPart, spPart, concl)
         return Rigidity(status, krX, krY, krOk, beta, mean, limit, spOk, needK, msg)
     }
 

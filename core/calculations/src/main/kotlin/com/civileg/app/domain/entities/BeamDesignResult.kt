@@ -18,7 +18,7 @@ data class BeamDesignResult(
     val span: Double,               // m - L
     val clearSpan: Double,          // m - Ln (clear span)
     val effectiveDepth: Double,     // mm - d = h - cover - stirrup - bar/2
-    val fcu: Double,                // MPa - f'cu (cube) or f'c (cylinder for ACI)
+    val fcu: Double,                // MPa - fcu (cube) or f'c (cylinder for ACI)
     val fy: Double,                 // MPa - yield strength
     val deadLoad: Double,           // kN/m - service dead load
     val liveLoad: Double,           // kN/m - service live load
@@ -219,9 +219,16 @@ enum class StepStatus : Parcelable {
     CALCULATION,    // Normal calculation step
     CHECK_PASS,     // Safety check passed
     CHECK_FAIL,     // Safety check failed
-    WARNING,        // Warning
+    WARNING,        // Warning about a number that was computed
     INFO,           // Informational note
-    SECTION_HEADER  // Section divider
+    SECTION_HEADER, // Section divider
+
+    /**
+     * A required check the engine could not make. The step prints the sentence saying which check and why, and it is
+     * listed like any other step: a row the report prints must not be missing from the screen. WARNING used to stand
+     * in for this, which made "computed, with a caveat" and "not computed" the same state.
+     */
+    NOT_RUN
 }
 
 /**

@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.calculations.column.SecondOrderLimit
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.PunchingPerimeter
@@ -17,7 +18,7 @@ import kotlin.math.*
  * - متطلبات الأعمدة الزلزالية (SBC 304-CR-18 الباب 18)
  * - منحنى التفاعل (P-M Interaction Diagram)
  * - الانحناء الثنائي المحور (Biaxial Bending)
- * - الاعتبارات البيئية (غطاء corrosive للمناطق الساحلية)
+ * - الاعتبارات البيئية (غطاء السطح المعرض للجو، أسياخ 18 إلى 50 مم)
  * - فحص القص الاختراقي (Punching Shear)
  */
 class SBCAdvancedColumn : ColumnDesign {
@@ -29,14 +30,15 @@ class SBCAdvancedColumn : ColumnDesign {
         private const val PHI_TIED = 0.65
         private const val PHI_SPIRAL = 0.75
         private const val SBC_COVER_NORMAL = 40.0       // mm - البيئة العادية
-        private const val SBC_COVER_CORROSIVE = 50.0    // mm - المناطق الساحلية (جدة، الدمام)
+        // SBC 304-CR-18 20.6.1.3.1: the printed row is "exposed to weather, Dia 18 to Dia 50" = 50 mm.
+        // The code keys cover on exposure and bar size; it has no coastal row.
+        private const val SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 = 50.0   // mm
         private const val SBC_MIN_DIM_SEISMIC = 300.0   // mm - SBC 304-CR-18 18.7.2.1(a)
         private const val SBC_MAX_AXIAL_RATIO_SEISMIC = 0.30  // من Ag×fc'
         private const val BETA_1_DEFAULT = 0.85
         private const val EPSILON_CU = 0.003
         private const val NS_LIMIT = 22.0              // حد النحافة - non-sway, tied
         private const val NS_LIMIT_SPIRAL = 28.0       // حد النحافة - non-sway, spiral
-        private const val SECOND_ORDER_LIMIT = 1.4     // SBC 304-CR-18 6.2.6: Mu with second-order effects <= 1.4 Mu
         private const val ES = 200000.0                // معامل مرونة الحديد (MPa)
 
         // أقطار الحديد المتاحة في السوق السعودي
@@ -119,7 +121,7 @@ class SBCAdvancedColumn : ColumnDesign {
         // member exposed to weather carrying Dia 18 through Dia 50 bars, 75 mm cast against and permanently in contact
         // with ground. This app applies the 50 mm of the exposed row to a column in a seismic zone and the 40 mm
         // otherwise; that is the app's choice, because the code keys cover on exposure and not on the seismic category.
-        val cover = if (isSeismicZone) SBC_COVER_CORROSIVE else SBC_COVER_NORMAL
+        val cover = if (isSeismicZone) SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 else SBC_COVER_NORMAL
 
         val kFactor = getSBCEffectiveLengthFactor(endConditions)
         val effectiveLength = kFactor * unsupportedLength * 1000.0 // mm
@@ -201,9 +203,11 @@ class SBCAdvancedColumn : ColumnDesign {
             }
             magnifiedMomentX = axisX.designMoment
             magnifiedMomentY = axisY.designMoment
-            secondOrderDelta = max(axisX.delta, axisY.delta)
-            // SBC 304-CR-18 6.2.6: Mu with second-order effects shall not exceed 1.4 Mu from first-order effects.
-            secondOrderOk = secondOrderDelta <= SECOND_ORDER_LIMIT + 1e-9
+            val governingDelta = max(axisX.delta, axisY.delta)
+            secondOrderDelta = governingDelta
+            // SBC 304-CR-18 6.2.6: Mu with second-order effects shall not exceed 1.4 Mu from first-order effects. The
+            // limit itself lives in SecondOrderLimit so this page and the other two cannot drift apart.
+            secondOrderOk = SecondOrderLimit.within(governingDelta)
             codeNotes.add(String.format(
                 "SBC 304-CR-18 6.6.4.5: delta = %.3f about X and %.3f about Y (6.6.4.5.2 with Cm = 1.0 of " +
                     "6.6.4.5.3b, beta_dns = 1.0 in 6.6.4.4.4b); M2 is not taken below Pu(15 + 0.03h) (6.6.4.5.4), so " +
@@ -446,7 +450,7 @@ class SBCAdvancedColumn : ColumnDesign {
 
         val (b, h) = getColumnDimensions(columnType)
         val Ag = columnType.getGrossArea()
-        val cover = SBC_COVER_CORROSIVE // clear cover to the outside of the transverse steel, the app's seismic cover
+        val cover = SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 // clear cover to the outside of the transverse steel, the app's seismic cover
         val db = mainBarDiameter
         val minDim = getMinimumDimension(columnType)
 
@@ -607,7 +611,7 @@ class SBCAdvancedColumn : ColumnDesign {
         val ec = 4700.0 * sqrt(fcPrime)
 
         // Es Ise: the provided steel about the section centroid, bars split equally between the two faces.
-        val dPrime = SBC_COVER_CORROSIVE + 10.0
+        val dPrime = SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 + 10.0
         val d = depthMm - dPrime
         val steelInertia = reinforcementAreaMm2 / 2.0 * ((d - dPrime) / 2.0).pow(2) * 2.0
 
@@ -895,8 +899,8 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     /**
-     * حساب طول التطوير المُعدل للبيئة المسببة للتآكل
-     * أسياخ مطلية بالإيبوكسي في المناطق الساحلية تحتاج طول تطوير أكبر
+     * حساب طول التطوير المُعدل للأسياخ المطلية بالإيبوكسي
+     * الأسياخ المطلية بالإيبوكسي تحتاج طول تطوير أكبر (ACI 318 25.4.2.3)
      *
      * SBC 304 Section 12 / ACI 318 25.4.2.3:
      * ld_e = 1.5 × ld (للأسياخ المطلية بالإيبوكسي مع غطاء < 3db أو تباعد < 6db)

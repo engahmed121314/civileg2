@@ -617,7 +617,15 @@ data class FrameAnalysisSettings(
     // The two directions are declared separately. A plane frame braces the in-plane direction and says nothing about the
     // other one, so a minor axis that was never declared used to read as if it had been checked. Unbraced is the
     // conservative declaration and the page states which one it used.
-    val columnBracingMinor: ColumnBracing = ColumnBracing.Unbraced
+    val columnBracingMinor: ColumnBracing = ColumnBracing.Unbraced,
+    /**
+     * Is this frame part of the seismic-force-resisting system? SBC 304 chapter 18 applies to members of special moment
+     * frames that form part of it (18.7.1.1, 18.8.1.1), so this is an input and is never inferred from the member types.
+     * False, the default, means the chapter is not checked and the page says so.
+     */
+    val isPartOfSfrs: Boolean = false,
+    /** The seismic system row of the governing load code (e.g. SBC 301 Table 12-1 "C4"). Blank = not selected. */
+    val seismicSystemCode: String = ""
 ) : Parcelable {
     companion object {
         /**
@@ -668,4 +676,11 @@ data class LoadCombinationFrame(
     val wlFactor: Double,
     val nameEn: String = "",                    // English name for the PDF and English UI; empty = use [name]
     val requiresSpecialCheck: Boolean = false   // true: allowed only with an approved special check; the UI must say so
-) : Parcelable
+) : Parcelable {
+    /**
+     * The name to print on a page in [arabic]. The stored [name] carries the citation in the language it was written in -
+     * the ECP defaults cite "مع.3-1" there and "Eq 3-1" in [nameEn] - so an English page that prints [name] shows an
+     * Arabic citation inside an English label. A name the modeler typed has no [nameEn] and prints as typed.
+     */
+    fun displayName(arabic: Boolean): String = if (!arabic && nameEn.isNotBlank()) nameEn else name
+}

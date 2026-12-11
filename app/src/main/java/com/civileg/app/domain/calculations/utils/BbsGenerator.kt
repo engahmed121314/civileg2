@@ -633,12 +633,18 @@ object BbsGenerator {
      *
      * Wall steel is counted per wall face for all four walls (two faces), with a
      * 40d anchorage into the base; base steel is provided in both directions.
+     *
+     * The cover is the one the tank was designed with, read off the result the same way the wall
+     * schedule reads it, so the cut lengths cannot disagree with the calc that sized the bars.
      */
     fun generateTankBbs(
         mark: String,
         result: TankResult,
-        coverMm: Double = 40.0
+        // 0 = use the cover the tank was designed with (result.coverMm: ECP 35, the larger of the Table 4-13
+        // crack-control cover and the Table 2-21 water-contact cover; 50 for the ACI and SBC tank engines).
+        coverMmOverride: Double = 0.0
     ): List<BbsEntry> {
+        val coverMm = if (coverMmOverride > 0.0) coverMmOverride else result.coverMm.takeIf { it > 0.0 } ?: 50.0
         InputGuard.notBlank("memberMark", mark)
         require(!result.type.name.contains("CIRCULAR")) {
             "Bar schedule for circular tanks is not implemented (hoop and radial layouts are not modelled); no schedule is issued."
@@ -659,12 +665,14 @@ object BbsGenerator {
         val wallPerimeterMm = 2 * (result.length + result.width) * 1000.0
         val wallBarsPerFace = ((wallPerimeterMm / wallSpacing).toInt() + 1).coerceAtLeast(1)
         val wallBarCount = wallBarsPerFace * 2 // inner + outer face
-        val wallBarLength = result.height * 1000.0 + 40 * wallDia
+        // The bar starts one cover below the top face and is anchored 40d into the base. Cut to the
+        // full height it would stand in the top cover zone, which is the cover the design relies on.
+        val wallBarLength = (result.height * 1000.0 - coverMm) + 40 * wallDia
         entries.add(
             BbsEntry(
                 memberMark = mark, barMark = "01",
                 diameter = wallDia, shapeCode = 0, count = wallBarCount,
-                lengthA = result.height * 1000.0,
+                lengthA = result.height * 1000.0 - coverMm,
                 lengthB = 40.0 * wallDia,
                 totalLengthPerBar = wallBarLength,
                 totalWeightKg = wallBarCount * wallBarLength / 1000.0 * (wallDia.toDouble().pow(2) / 162.0)
@@ -1021,7 +1029,10 @@ object BbsGenerator {
         }
         val top = result.strapTopReinforcement
         val topLength = distanceMm
-        if (top.numBars > 0) {
+        // A refused row is not scheduled: the engine holds that the bars do not fit the section, so there is no bar to
+        // bend, no length to cut and no weight to price. The refusal itself is printed by the page and the report; the
+        // schedule simply does not carry a mark for a row that is not a design.
+        if (top.numBars > 0 && top.placeable) {
             entries.add(
                 BbsEntry(
                     memberMark = mark, barMark = "02",

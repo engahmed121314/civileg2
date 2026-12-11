@@ -165,7 +165,9 @@ class FlatSlabViewModel @Inject constructor(
             // The schedule is part of the sheet, so the DXF file, the PDF drawing page and the
             // app's DXF view all show it. DxfExporter's appended block is not used here.
             bbsEntries = bbsEntries,
-            warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
+            warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),
+            // The method under the governing code's own name; the ACI and SBC strings are unchanged.
+            methodLabel = input.designMethod.displayNameFor(lastCode)
         )
     }
 
@@ -221,7 +223,7 @@ class FlatSlabViewModel @Inject constructor(
 
                 val inputsMap = mapOf(
                     "Panel Type" to input.panelType.displayName,
-                    "Method" to input.designMethod.displayName,
+                    "Method" to input.designMethod.displayNameFor(lastCode),
                     "Lx" to "${input.lx / 1000.0} m",
                     "Ly" to "${input.ly / 1000.0} m",
                     "Thickness" to "${input.slabThickness} mm",
@@ -298,7 +300,7 @@ class FlatSlabViewModel @Inject constructor(
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم البلاطة المسطحة",
                     titleEn = "Flat Slab Design Report",
-                    subtitle = "${input.panelType.displayName} - ${input.designMethod.displayName}",
+                    subtitle = "${input.panelType.displayName} - ${input.designMethod.displayNameFor(lastCode)}",
                     designType = input.panelType.displayName,
                     inputs = inputsMap, results = resultsMap,
                     safetyChecks = safetyChecks, isSafe = res.isSafe,

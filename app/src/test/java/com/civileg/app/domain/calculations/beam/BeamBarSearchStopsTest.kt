@@ -39,6 +39,23 @@ class BeamBarSearchStopsTest {
         assertFalse(r.warnings.any { it.contains("cannot be placed in this section") })
     }
 
+    @Test fun aSectionAtTheHardStopRefusesInsteadOfReturningTheCount() {
+        // 300 x 400 at 330 kN.m: on master this returned 40 bars of 12 mm, capacity still rising at the hard stop.
+        val r = SBCBeam().calculateFlexureReinforcement(30.0, 420.0, 300.0, 350.0, 400.0, 330.0, LoadCombination.DEAD_LIVE)
+        assertFalse(r.isSafe)
+        assertTrue("bars ${r.numberOfBars}", r.numberOfBars < BeamBarLayout.MAX_BARS)
+        assertTrue(r.warnings.any { it.contains("cannot be placed in this section") })
+    }
+
+    @Test fun theHardStopItselfIsARefusal() {
+        // A capacity that only rises with the area: the search can stop nowhere but the hard stop.
+        val rising = { _: Double, area: Double -> area }
+        val c = BeamBarLayout.candidate(BeamBarLayout.Code.SBC_ACI, 300.0, 12.0, 1000.0, 350.0, 40.0, 10.0, 1e9, rising)
+        assertEquals(BeamBarLayout.MAX_BARS, c.n)
+        assertFalse(c.layout.ok)
+        assertTrue(c.layout.problem!!.contains("limit of ${BeamBarLayout.MAX_BARS} bars"))
+    }
+
     @Test fun layoutSearchStopsWhereCapacityPeaks() {
         // capacity(d, area) = 100 * area / 100 - 0.1 * (area / 10) ^ 2 style toy: rises, peaks, falls.
         val cap = { d: Double, area: Double -> d * area / 1000.0 - 0.00002 * area * area }

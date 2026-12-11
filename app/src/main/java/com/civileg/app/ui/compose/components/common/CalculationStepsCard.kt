@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.R
 import com.civileg.app.domain.entities.CalculationStep
+import com.civileg.app.domain.entities.CalculationStepList
 import com.civileg.app.domain.entities.StepStatus
 
 /**
@@ -50,9 +51,9 @@ fun CalculationStepsCard(
     title: String = "Calculation Steps"
 ) {
     if (steps.isEmpty()) return
-    // Every step is listed, including one whose check did not run: dropping that row hid the one thing the reader
-    // needs, because the PDF prints it and the screen did not.
-    val sorted = steps.sortedBy { it.stepNumber }
+    // Every step is listed, including one that reports a check the engine did not make: the report prints that row,
+    // so the screen shows it too. Nothing is decided by what a row's text happens to say.
+    val sorted = CalculationStepList.shown(steps)
     if (sorted.isEmpty()) return
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -178,13 +179,12 @@ private fun rememberStepLocalizer(): (String) -> String {
 @Composable
 private fun StepRow(step: CalculationStep) {
     val loc = rememberStepLocalizer()
-    val notRun = step.isNotRun
-    // A did-not-run row is neutral: it is not a pass, not a failure and not a warning about a result.
-    val statusColor = when {
-        step.status == StepStatus.CHECK_FAIL -> MaterialTheme.colorScheme.error
-        notRun -> MaterialTheme.colorScheme.onSurfaceVariant
-        step.status == StepStatus.CHECK_PASS -> Color(0xFF2E7D32)
-        step.status == StepStatus.WARNING -> Color(0xFFE67E22)
+    val statusColor = when (step.status) {
+        StepStatus.CHECK_PASS -> Color(0xFF2E7D32)
+        StepStatus.CHECK_FAIL -> MaterialTheme.colorScheme.error
+        StepStatus.WARNING -> Color(0xFFE67E22)
+        // Not run is neither a pass nor a warning about a number: it is a row that says a check was not made.
+        StepStatus.NOT_RUN -> MaterialTheme.colorScheme.onSurfaceVariant
         else -> MaterialTheme.colorScheme.primary
     }
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {

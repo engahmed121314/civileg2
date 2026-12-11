@@ -91,13 +91,13 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                 // The calc is the rigid (linear pressure) method for every code; the sheet must not claim the ECP applicability
                 // conditions when they are unmet, still waiting for an input, or do not apply to the selected code.
                 "Longitudinal bars over the whole strip width, from the calc result." + when (res.rigidity.status) {
-                    StripFootingEngine.RigidStatus.RIGID -> " Rigid method: ECP 203-2025 6-7-5-2 conditions met."
-                    StripFootingEngine.RigidStatus.NOT_RIGID -> " Neither ECP 203-2025 6-7-5-2 condition is met: the strip is flexible and 6-7-5-3 requires an elastic-foundation analysis."
+                    StripFootingEngine.RigidStatus.RIGID -> " Rigid method: ECP 203-2025 6-7-3-2 conditions met."
+                    StripFootingEngine.RigidStatus.NOT_RIGID -> " Neither ECP 203-2025 6-7-3-2 condition is met: the strip is flexible and 6-7-3-3 requires an elastic-foundation analysis."
                     StripFootingEngine.RigidStatus.NOT_ASSESSED -> " Enter " + when {
                         res.rigidity.kr == null && res.rigidity.needsK && res.rigidity.beta == null -> "Esoil and K"
                         res.rigidity.kr == null -> "Esoil"
                         else -> "K"
-                    } + " to complete the ECP 203-2025 6-7-5-2 rigidity check (the rigid method applies when either condition is met)."
+                    } + " to complete the ECP 203-2025 6-7-3-2 rigidity check (the rigid method applies when either condition is met)."
                     StripFootingEngine.RigidStatus.NOT_REQUIRED -> ""
                 }
             ) + res.notes
@@ -139,7 +139,7 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                     "Concrete Volume" to "%.2f m3".format(res.concreteVolumeM3),
                     "Steel Weight (estimate)" to "%.0f kg".format(res.steelWeightKg)
                 // A verdict is rendered only when one exists: SAFE, or NOT SAFE on a known numeric failure. Checks passing
-                // with the rigid method not shown to apply (blank soil values or 6-7-5-2 unmet) is carried by the notes instead.
+                // with the rigid method not shown to apply (blank soil values or 6-7-3-2 unmet) is carried by the notes instead.
                 ) + (if (res.isSafe || !res.checksOk) mapOf("Verdict" to (if (res.isSafe) "SAFE" else "NOT SAFE")) else emptyMap<String, String>()
                 ) + res.notes.mapIndexed { i, n -> "Note ${i + 1}" to n }
                 val checks = ArrayList<GenericSafetyCheck>()

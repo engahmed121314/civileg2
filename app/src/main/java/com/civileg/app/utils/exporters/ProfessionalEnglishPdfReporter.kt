@@ -1,5 +1,6 @@
 package com.civileg.app.utils.exporters
 
+import com.civileg.app.domain.entities.CodeProvisions
 import com.civileg.app.domain.entities.DesignCode
 
 import android.content.Context
@@ -112,8 +113,9 @@ object ProfessionalEnglishPdfReporter {
     )
 
     data class ReportConfig(
-        val projectName: String = "Civil EG Project",
-        val engineerName: String = "Structural Engineer",
+        /** Empty when nobody supplied one. The app never signs its own name into a client-facing field. */
+        val projectName: String = "",
+        val engineerName: String = "",
         val companyName: String = "Civil EG",
         val projectNumber: String = "",
         val date: String = SimpleDateFormat("dd MMM yyyy", Locale.US).format(Date()),
@@ -277,8 +279,8 @@ object ProfessionalEnglishPdfReporter {
 
         // Project Info Table
         val infoTable = Table(UnitValue.createPercentArray(floatArrayOf(40f, 60f))).useAllAvailableWidth()
-        infoTable.addCell(labelCell("Project Name:")).addCell(valueCell(config.projectName))
-        infoTable.addCell(labelCell("Engineer:")).addCell(valueCell(config.engineerName))
+        infoTable.addCell(labelCell("Project Name:")).addCell(valueCell(config.projectName.ifBlank { "Not entered" }))
+        infoTable.addCell(labelCell("Engineer:")).addCell(valueCell(config.engineerName.ifBlank { "Not entered" }))
         infoTable.addCell(labelCell("Date:")).addCell(valueCell(config.date))
         infoTable.addCell(labelCell("Revision:")).addCell(valueCell(config.revision))
         if (config.projectNumber.isNotEmpty()) {
@@ -388,11 +390,30 @@ object ProfessionalEnglishPdfReporter {
         document.add(Paragraph(" "))  // spacing
     }
 
+    /**
+     * The gravity pair the report's code label names, from CodeProvisions, or null when the label names no code.
+     *
+     * These default steps used to print "Wu = 1.4*DL + 1.6*LL" under a design-code Load Factors label for every
+     * report type and every code, so an ACI or an SBC sheet stated a combination nothing in the design applied.
+     * A row that cannot resolve the code names the pair symbolically rather than inventing numbers for it.
+     */
+    private fun gravityPairFor(designCode: String): Pair<Double, Double>? =
+        DesignCode.entries.firstOrNull { designCode.contains(it.name, ignoreCase = true) }
+            ?.let { CodeProvisions.forCode(it) }
+            ?.let { it.loadFactorDead to it.loadFactorLive }
+
+    private fun gravityFormula(designCode: String, suffix: String = "", lead: String = "Wu"): String {
+        val pair = gravityPairFor(designCode)
+            ?: return lead + " = gamma_D*DL + gamma_L*LL" + suffix
+        return lead + " = " + String.format(Locale.US, "%.1f", pair.first) + "*DL + " +
+            String.format(Locale.US, "%.1f", pair.second) + "*LL" + suffix
+    }
+
     private fun getDefaultCalculationSteps(reportType: ReportType, designCode: String): List<CalculationStep> {
         return when (reportType) {
             ReportType.BEAM -> listOf(
                 CalculationStep(1, "Load Combination",
-                    "Wu = 1.4*DL + 1.6*LL", "$designCode Load Factors",
+                    gravityFormula(designCode), "$designCode Load Factors",
                     "Factored load per unit length"),
                 CalculationStep(2, "Design Moment",
                     "Mu = wu * L^2 / 8 (simply supported)", "$designCode Flexure Design",
@@ -450,7 +471,7 @@ object ProfessionalEnglishPdfReporter {
             )
             ReportType.SLAB -> listOf(
                 CalculationStep(1, "Load Combination",
-                    "Wu = 1.4*DL + 1.6*LL (kN/m^2)", "$designCode Load Factors",
+                    gravityFormula(designCode, " (kN/m^2)"), "$designCode Load Factors",
                     "Factored load per unit area"),
                 CalculationStep(2, "Span Ratio & Direction",
                     "Lx/Ly = ratio ; One-Way if < 0.5, Two-Way otherwise",
@@ -703,8 +724,32 @@ object ProfessionalEnglishPdfReporter {
 
     internal fun statusBannerText(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean): String =
         when (statusBannerKind(safetyChecks, isSafe, assessmentPending)) {
-            "FAIL" -> if (assessmentPending) "STATUS: FAIL - a checked limit is not met. Other required checks did not run; each one gives its reason below." else "STATUS: UNSAFE - Design Review Required"
-            "PENDING" -> "STATUS: PRELIMINARY - NOT FULLY CHECKED. The overall result is not confirmed; individual checks below are shown as calculated."
+            // A verdict that says only "UNSAFE" makes the reader hunt the table for which row failed, and a reader who
+            // does not hunt reads the pass lines above it. The band names every failed row and, where the check carries
+            // one, the engine's sentence for it, so the verdict itself is the finding.
+            "FAIL" -> {
+                val failed = safetyChecks.filter { !it.passed && !it.notAssessed && !it.informational }
+                val named = failed.joinToString("; ") { c ->
+                    val why = checkReasonText(c.reason.orEmpty())
+                    if (why.isBlank()) c.name else c.name + " - " + why
+                }
+                val lead = "STATUS: " + (if (assessmentPending) "FAIL" else "UNSAFE") + " - " +
+                    (if (failed.size == 1) "1 check failed: " else failed.size.toString() + " checks failed: ") +
+                    named + "."
+                if (assessmentPending) lead + " Other required checks did not run; each one gives its reason below."
+                else lead + " Design Review Required."
+            }
+            // Two different situations shared one sentence, so the band read the same whether a check never ran or every
+            // check ran and only the standing basis hedge kept the result unconfirmed - which taught a reader to skip the
+            // one case that matters. The band now says which of the two it is, and names the checks that did not run.
+            "PENDING" -> {
+                val didNotRun = safetyChecks.filter { it.notAssessed }.map { it.name }
+                if (didNotRun.isNotEmpty())
+                    "STATUS: PRELIMINARY - SOME CHECKS DID NOT RUN (" + didNotRun.joinToString(", ") +
+                        "). The overall result is not confirmed; each of those checks gives its reason below."
+                else
+                    "STATUS: PRELIMINARY - EVERY CHECK RAN; THE BASIS IS NOT YET AUDITED. The overall result is not confirmed: the constants and demand model behind these checks are not yet audited, and the checks below are shown as calculated."
+            }
             "SAFE" -> "STATUS: SAFE - Design Complies with Code"
             else -> "STATUS: UNSAFE - Design Review Required"
         }
@@ -716,9 +761,15 @@ object ProfessionalEnglishPdfReporter {
     internal fun safetyStatusLabel(check: SafetyCheck): String =
         if (check.informational) "INFO" else if (check.notAssessed) "DID NOT RUN" else if (check.passed) "PASS" else "FAIL"
 
-    /** The Reason cell's text: the engine's sentence for a check that did not run; an assessed row claims nothing. */
+    /**
+     * The Reason cell's text. A check that did not run must say why; an assessed row prints the engine's sentence when
+     * it has one (a failed row's own explanation, such as the refusal that decides a bar placement row) and "---" when
+     * it has none, so an assessed row never invents a reason it was not given.
+     */
     internal fun safetyReasonLabel(check: SafetyCheck): String =
-        if (check.notAssessed) checkReasonText(check.reason.orEmpty()).ifBlank { NO_REASON_RECORDED } else "---"
+        checkReasonText(check.reason.orEmpty()).ifBlank {
+            if (check.notAssessed) NO_REASON_RECORDED else "---"
+        }
 
     /**
      * The limit cell as printed. A minimum-type row carries its direction in the cell, so the number cannot

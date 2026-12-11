@@ -3,7 +3,8 @@ package com.civileg.app.domain.calculations.sbc
 import com.civileg.app.domain.calculations.base.BoundaryConstraints
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
-import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -23,12 +24,18 @@ import org.junit.Test
 class SBCFootingBiaxialCornerPressureTest {
     private val footing = SBCFooting()
 
+    // The biaxial arithmetic above is the record of what this design computes once it has a service moment. Today the
+    // engine holds one moment and cannot say which load case it came from, so the moment is refused rather than divided by
+    // a load factor - the same reason the axial stopped being divided. The assertion returns to 252.02 kPa when the page
+    // takes the service moment as its own input.
     @Test
-    fun biaxialCornerPressureSumsBothEccentricities() {
-        val r = footing.designIsolatedFooting(
-            25.0, 400.0, 400.0, 400.0, 1500.0, 150.0, 150.0, 200.0, 500.0,
-            LoadCombination.DEAD_LIVE, BoundaryConstraints(), null
-        )
-        assertEquals(252.02, r.maxSoilPressure, 0.05)
+    fun aBiaxialMomentIsRefusedUntilAServiceMomentIsAnInput() {
+        val e = assertThrows(IllegalArgumentException::class.java) {
+            footing.designIsolatedFooting(
+                25.0, 400.0, 400.0, 400.0, 1500.0, 150.0, 150.0, 200.0, 500.0,
+                LoadCombination.DEAD_LIVE, BoundaryConstraints(), 1500.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.SBC)
+            )
+        }
+        assertTrue("${e.message}", e.message!!.contains("Moments are not supported"))
     }
 }

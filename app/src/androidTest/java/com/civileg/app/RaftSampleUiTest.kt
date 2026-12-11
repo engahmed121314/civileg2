@@ -11,11 +11,12 @@ import org.junit.Test
  * Hand values: service pressure 1600 / 18 = 88.9 kPa at every corner, allowable net 150 - 25 x 0.6 = 135.0 kPa,
  * factored pressure 133.3 kPa, punching 0.55 / 1.29 MPa (ECP Eq 4-46-c), strip X1 M+ 200 / M- 600 kN.m (centre line, ECP)
  * and M+ 128 / M- 600 kN.m (column face, SBC 9.4.2.1).
- * Rigidity (ECP 203-2025 6-7-5-2): Kr 7.333 / Esoil along x and 3.667 / Esoil along y; beta 0.3352 and limit 5221 mm at K 20000,
+ * Rigidity (ECP 203-2025 6-7-3-2): Kr 7.333 / Esoil along x and 3.667 / Esoil along y; beta 0.3352 and limit 5221 mm at K 20000,
  * beta 0.5961 and limit 2936 mm at K 200000, against the 4000 mm mean column spacing.
  * CASE1 ECP rigid (Esoil 5: Kr 1.467 / 0.733), CASE2 ECP not rigid (Esoil 20, K 200000: both conditions fail),
- * CASE3 ECP blank soil values (input prompt, no verdict), CASE4 SBC (face moment), CASE5 input change (soil 150 -> 100:
- * net 85 kPa < 88.9 kPa, a known bearing failure) and back. Frames and dumps per case; PDFs for CASE1 and CASE3.
+ * CASE3 ECP blank soil values (input prompt, no verdict), CASE3B the same page completed (Esoil 5, K 20000, stock
+ * 12000) with its export asserted, CASE4 SBC (face moment), CASE5 input change (soil 150 -> 100: net 85 kPa < 88.9 kPa,
+ * a known bearing failure) and back. Frames and dumps per case; PDFs for CASE1 and CASE3B.
  */
 class RaftSampleUiTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
@@ -73,7 +74,7 @@ class RaftSampleUiTest {
             k.setField("Soil modulus Esoil (MPa, optional)", "20")
             k.setField("Subgrade modulus K (kN/m3, optional)", "200000")
             design("2")
-            k.expect("2", "Not rigid: 6-7-5-2 conditions are not met", "1.75/beta = 2936 mm")
+            k.expect("2", "Not rigid: 6-7-3-2 conditions are not met", "1.75/beta = 2936 mm")
             k.expectAbsent("2", "Design is safe")
         }
         k.step("3-ecp-blank-prompt") {
@@ -82,14 +83,32 @@ class RaftSampleUiTest {
             design("3")
             k.expect("3", "Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check")
             k.expectAbsent("3", "Design is safe"); k.expectAbsent("3", "Design is not safe"); k.expectAbsent("3", "INCOMPLETE")
-            k.export("3-ecp-prompt", k.R_("export_pdf"))
+            // No export in this case. The page has withheld the design, so there is nothing behind the export button to
+            // export, and a file asserted from here would test the press rather than the export. This case's contract is
+            // the prompt above; the export is asserted in 3b, from a design the page completed.
+        }
+        k.step("3b-ecp-export") {
+            // The export case runs on a page a user would export from: Esoil and K, so 6-7-5-2 can decide the method,
+            // and the stock length the bars are cut from. "withheld" is the page's own word for a design it has not
+            // issued, so both withhold notes have to be gone before the export button has anything behind it.
+            k.setField("Soil modulus Esoil (MPa, optional)", "5")
+            k.setField("Subgrade modulus K (kN/m3, optional)", "20000")
+            k.setField("Stock bar length (mm) - sets the bar lengths, the lap count and the tonnage", "12000")
+            design("3b")
+            k.expect("3b", "Design is safe")
+            k.expectAbsent("3b", "withheld")
+            val pdf = k.export("3b-ecp-export", k.R_("export_pdf"))
+            // export() waits for the file and copies it, and records its own failure when none appears. This says the same
+            // thing in the case's words, so a green run cannot be read as "the button was pressed" when no report was written.
+            if (pdf == null) k.failures += "EXPORT 3b: no PDF from a completed design"
+            else if (pdf.length() < 1000L) k.failures += "EXPORT 3b: the PDF is ${pdf.length()} bytes, too small to be a report"
         }
         k.step("4-sbc") {
             k.tapClickable(k.L("Saudi Code"))
             // Switching from ECP to SBC clears the strength field (cube vs cylinder, no conversion): enter f'c 25 again.
             k.setField("f'c (cylinder) (MPa)", "25"); design("4")
             k.expect("4", "M+ 128 / M- 600 kN.m", "SBC 304-CR-2018: a mat foundation is designed per 13.3.4")
-            k.expectAbsent("4", "Rigidity (ECP 203-2025 6-7-5-2)")
+            k.expectAbsent("4", "Rigidity (ECP 203-2025 6-7-3-2)")
         }
         k.step("5-input-change-pair") {
             k.setField("Allowable soil (kPa)", "100"); design("5a")

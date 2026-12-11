@@ -33,7 +33,7 @@ object DxfQuickExport {
             "DXF"
         ).apply { mkdirs() }
         val file = File(directory, "${safeName(baseName)}_${System.currentTimeMillis()}.dxf")
-        return DxfExporter().exportDxf(drawing, file.absolutePath, bbsEntries)
+        return DxfExporter.forExport(context).exportDxf(drawing, file.absolutePath, bbsEntries)
     }
 
     private fun share(context: Context, file: File, baseName: String) {

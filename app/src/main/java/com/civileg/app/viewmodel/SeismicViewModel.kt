@@ -11,6 +11,7 @@ import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.ui.DesignCodeStore
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -156,8 +157,8 @@ class SeismicViewModel @Inject constructor(
                     "Design Code" to state.designCode
                 )
                 val resultsMap = mapOf(
-                    "Base Shear V" to "${"%.1f".format(res.baseShear)} kN",
-                    "Zone Factor Z" to "${"%.3f".format(res.zoneFactor)}",
+                    "Base Shear Fb" to "${"%.1f".format(res.baseShear)} kN",
+                    "Zone Factor ag" to "${"%.3f".format(res.zoneFactor)}",
                     "Soil Factor S" to "${"%.3f".format(res.soilFactor)}",
                     "Importance Factor I" to "${"%.2f".format(res.importanceFactor)}",
                     "Response Modification R" to "${"%.1f".format(res.responseModification)}",
@@ -183,7 +184,7 @@ class SeismicViewModel @Inject constructor(
                 } catch (_: Exception) { null }
                 pendingDrawingBitmap = null  // consume after use
 
-                val codeName = when (DesignCode.valueOf(state.designCode)) {
+                val codeName = when (runCatching { DesignCode.valueOf(state.designCode) }.getOrDefault(DesignCodeStore.current())) {
                     DesignCode.ECP -> "ECP 201-2012"
                     DesignCode.ACI -> "ASCE 7 / IBC"
                     DesignCode.SBC -> "SBC 301"
@@ -227,7 +228,7 @@ class SeismicViewModel @Inject constructor(
     fun saveDesign(projectId: Long, name: String) {
         val res = _uiState.value.result ?: return
         viewModelScope.launch {
-            val engineCode = DesignCode.valueOf(_uiState.value.designCode)
+            val engineCode = runCatching { DesignCode.valueOf(_uiState.value.designCode) }.getOrDefault(DesignCodeStore.current())
             repository.saveSeismicDesign(projectId, name, com.civileg.app.domain.calculations.utils.CalculatorEngine.SeismicResult(
                 baseShear = res.baseShear,
                 storyDrift = res.maxStoryDrift,  // mm — equivalent-SDOF drift estimate

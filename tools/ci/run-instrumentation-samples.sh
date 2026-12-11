@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Preserve instrumentation status and extract debug-app-owned files directly.
+# With set +e, each guard must exit on failure so a later success cannot mask it.
 set +e
 # SWEEP_CLASS limits the run to one sweep shard class; SWEEP_SHARD is what the shard classes gate on.
 # With neither set, every sweep shard class skips itself (ShardGate in SweepSupport.kt).
@@ -20,6 +21,18 @@ fi
 if [ -n "${SWEEP_SHARD:-}" ]; then
   RUNNER_ARGS="$RUNNER_ARGS -Pandroid.testInstrumentationRunnerArguments.sweepShard=${SWEEP_SHARD}"
   echo "sweep shard ${SWEEP_SHARD}"
+fi
+# Every sample this run writes names the commit it came from. Without this the suite's header
+# records sha=unknown and sha_source "not supplied", and a page proof quoted from the artifact
+# cannot be tied to the tree that produced it - which is the one thing the artifact exists for.
+# The retry below reuses RUNNER_ARGS, so both attempts carry it.
+RUNNER_ARGS="$RUNNER_ARGS -Pandroid.testInstrumentationRunnerArguments.pageArtifactSha=${GITHUB_SHA:-unknown}"
+# The sweep index states the base its work is measured against. The workflow fills SWEEP_BASE_SHA
+# from the event - the pull request's base on a pull_request run, the previous master head on a
+# push - and passes nothing on any other event, where the suite records "NOT SUPPLIED" rather than
+# a value that means something else.
+if [ -n "${SWEEP_BASE_SHA:-}" ]; then
+  RUNNER_ARGS="$RUNNER_ARGS -Pandroid.testInstrumentationRunnerArguments.sweepBaseSha=${SWEEP_BASE_SHA}"
 fi
 ./gradlew connectedFreeDebugAndroidTest $RUNNER_ARGS -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon
 TEST_EXIT=$?
@@ -50,6 +63,9 @@ TOOLBOX_UNPACK_EXIT=$?
 if [ "$TEST_EXIT" -ne 0 ]; then exit "$TEST_EXIT"; fi
 if [ "$DRAWING_PULL_EXIT" -ne 0 ] || [ "$DRAWING_UNPACK_EXIT" -ne 0 ]; then exit 1; fi
 if [ "$TOOLBOX_PULL_EXIT" -ne 0 ] || [ "$TOOLBOX_UNPACK_EXIT" -ne 0 ]; then exit 1; fi
+# An artifact that says sha=unknown cannot be tied to the tree it came from, and it looks exactly like
+# one written before the runner passed pageArtifactSha. Reject it here rather than record it quietly.
+python3 tools/ci/check-sample-sha.py app/build/drawing-samples || exit 1
 # The full sample set only exists on a full run; a single shard writes its own folder and is judged on its index.
 if [ -z "${SWEEP_SHARD:-}" ]; then
   for tool in calculator converter level ruler; do
@@ -57,5 +73,23 @@ if [ -z "${SWEEP_SHARD:-}" ]; then
       test -s "app/build/toolbox-samples/$tool-$orientation.png" || exit 1
     done
   done
-  test -s app/build/drawing-samples/stair/design-page.png && test -s app/build/drawing-samples/stair/exported-report.pdf
+  bash tools/ci/check-drawing-samples.sh app/build/drawing-samples tools/ci/drawing-samples-manifest.txt || exit 1
+  python3 tools/ci/check-drawing-sample-manifest.py || exit 1
+else
+  SHARD_DIR="app/build/drawing-samples/sweep/$SWEEP_SHARD"
+  if [ ! -d "$SHARD_DIR" ] || [ -z "$(find "$SHARD_DIR" -type f -size +0c -print -quit)" ]; then
+    echo "FAIL: selected sweep shard '$SWEEP_SHARD' produced no non-empty drawing-samples files under $SHARD_DIR"
+    exit 1
+  fi
+  INDEX="$SHARD_DIR/index.csv"
+  if [ ! -s "$INDEX" ]; then
+    echo "FAIL: selected sweep shard '$SWEEP_SHARD' has no non-empty index.csv under $SHARD_DIR"
+    exit 1
+  fi
+  CASE_COUNT=$(awk 'END { print NR - 1 }' "$INDEX")
+  if [ "$CASE_COUNT" -le 0 ]; then
+    echo "FAIL: selected sweep shard '$SWEEP_SHARD' index.csv has no registered cases: $INDEX"
+    exit 1
+  fi
+  echo "OK: selected sweep shard '$SWEEP_SHARD' wrote $CASE_COUNT indexed cases under $SHARD_DIR"
 fi

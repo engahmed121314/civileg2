@@ -114,11 +114,19 @@ class PileCapStaticsTest {
         assertEquals(8 * 593.368, p.perimeterMm, 0.01)  // 8 x (265.87 + 327.5)
     }
 
-    @Test fun pilePunchingFailsWhenThreeSidesAreCutAndSkipsUpliftPiles() {
+    @Test fun pilePunchingRefusesASectionWithNoClosedPerimeterAndSkipsUpliftPiles() {
         val l = PileCapStatics.layout(1, s, null)
         val tight = PileCapStatics.pilePunching(l, listOf(500.0), 600.0, 655.0, 700.0, 700.0) { _, _ -> 1.0 }!!
         assertEquals(4, tight.sidesCut)
         assertFalse(tight.ok)
+        // Three or four cut sides have no closed perimeter, so the check is refused by name with the geometry it would need:
+        // no stress, no capacity and no ratio, because a number here would be one nobody computed.
+        assertFalse(tight.assessed)
+        assertNotNull("the refusal is named", tight.refusal)
+        assertTrue(tight.refusal!!.contains("not assessed"))
+        assertEquals(0.0, tight.stressMpa, 0.0)
+        assertEquals(0.0, tight.capacityMpa, 0.0)
+        assertEquals(0.0, tight.ratio, 0.0)
         assertEquals(null, PileCapStatics.pilePunching(l, listOf(-50.0), 600.0, 655.0, 2000.0, 2000.0) { _, _ -> 1.0 })
     }
 }

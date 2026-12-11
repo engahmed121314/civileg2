@@ -170,8 +170,46 @@ class DeepBeamDesign {
         val tieAreaRequired = if (input.fy > 0.0) {
             tieForce * 1000.0 / (phiTie * input.fy)
         } else 0.0
-        val minimumReinforcement = 0.0025 * input.width * input.depth
+        // The main tension steel takes the flexural minimum on bw*d, the greater of 0.25 sqrt(fc')/fy and 1.4/fy.
+        // Its SBC and ACI home is 9.9.3.2, which sends to 9.6.1.2. ECP's own minimum main-steel clause is not read
+        // here, so the card note states the expression and the value and claims no clause on any code's path: an SBC
+        // number must not appear on an ECP card. The previous 0.0025*b*h took 9.9.3.1's side-face web coefficient and
+        // put the member depth where that clause puts the spacing of the web reinforcement, then applied the result
+        // to the main tension tie, which is a different reinforcement. fc' here is fcRef, the same reference strength
+        // the shear capacity uses below.
+        val minTieRatioByStrength = if (input.fy > 0.0) 0.25 * sqrt(fcRef) / input.fy else 0.0
+        val minTieRatio = if (input.fy > 0.0) maxOf(minTieRatioByStrength, 1.4 / input.fy) else 0.0
+        val minimumReinforcement = minTieRatio * input.width * effectiveDepth
         val tieAreaProvided = input.providedTieArea
+
+        // ── Distributed web reinforcement ────────────────────────────────
+        // SBC 304-CR-18 9.9.3.1(a) and (b): Av at least 0.0025 bw s, perpendicular to the axis, and Avh at least
+        // 0.0025 bw s2, parallel to it, with s and s2 capped by 9.9.4.3 at the lesser of d/5 and 300 mm. Both are
+        // section totals for the direction: the print puts the requirement on the area of distributed reinforcement
+        // in the section at a given spacing and never says per face, so this engine does not halve or double them.
+        // ECP 203 carries the same steel in 4-2-4-6-7-1 item ك, which branches on the STEEL TYPE: mild steel takes
+        // 0.0030 and high-bond takes 0.0025, with the spacing capped at 200 mm. This page collects no steel type, so
+        // the ratio is chosen by grade instead, which lands on the print's number only because mild steel is 240 MPa:
+        // a 240-grade high-bond bar is given 0.0030 where the print's rule is 0.0025. That is conservative, and the
+        // card says which basis it used. Each code states its own basis on the sheet.
+        val aciBase = input.code.usesAciBaseProvisions
+        val webRatio = when {
+            aciBase -> 0.0025
+            input.fy <= 240.0 -> 0.0030   // mild steel's grade; the print branches on the steel type, see above
+            else -> 0.0025
+        }
+        val webAreaPerMetre = webRatio * input.width * 1000.0 // mm2/m, the same requirement in both directions
+        val maxWebSpacing = if (aciBase) minOf(effectiveDepth / 5.0, 300.0) else 200.0
+        val avProvidedPerMetre = input.providedStirrupArea * 1000.0 / input.stirrupSpacing
+        val webClause = when {
+            input.code == DeepBeamCode.SBC -> "SBC 304-CR-18 9.9.3.1"
+            input.code == DeepBeamCode.ACI -> "ACI 318 9.9.3.1"
+            else -> "ECP 203 4-2-4-6-7-1 item ك"
+        }
+        val webSpacingClause = if (aciBase) "SBC 304-CR-18 9.9.4.3" else "ECP 203 4-2-4-6-7-1 item ك"
+        // ECP ties the cap to each direction's own symbol, s_v for the transverse side steel and s_h for the
+        // longitudinal; both are 200 mm in the print, so the number is shared and only the names differ.
+        val webSpacingSymbols = if (aciBase) "s and s2" else "s_v and s_h"
 
         // ── Shear capacity ──────────────────────────────────────────────
         val vcN = if (input.code.usesAciBaseProvisions) {
@@ -208,6 +246,14 @@ class DeepBeamDesign {
             DeepBeamCheck("Strut force", strutForce, strutCapacity, "kN", strutForce <= strutCapacity),
             DeepBeamCheck("Tie reinforcement", tieAreaRequired, tieAreaProvided, "mm²", tieAreaProvided >= tieAreaRequired),
             DeepBeamCheck("Minimum reinforcement", minimumReinforcement, tieAreaProvided, "mm²", tieAreaProvided >= minimumReinforcement),
+            DeepBeamCheck(
+                "Distributed transverse steel Av",
+                webAreaPerMetre,
+                avProvidedPerMetre,
+                "mm²/m",
+                avProvidedPerMetre >= webAreaPerMetre
+            ),
+            DeepBeamCheck("Distributed steel spacing s", input.stirrupSpacing, maxWebSpacing, "mm", input.stirrupSpacing <= maxWebSpacing),
             DeepBeamCheck("Shear capacity", factoredShear, shearCapacity, "kN", factoredShear <= shearCapacity),
             DeepBeamCheck("Node bearing stress", bearingStress, bearingCapacity, "MPa", bearingStress <= bearingCapacity)
         )
@@ -221,6 +267,12 @@ class DeepBeamDesign {
         if (strutForce > strutCapacity) warnings.add("Strut capacity exceeded — increase section or concrete strength")
         if (tieAreaProvided < tieAreaRequired) warnings.add("Tie reinforcement is insufficient")
         if (tieAreaProvided < minimumReinforcement) warnings.add("Minimum deep-beam reinforcement is not satisfied")
+        if (avProvidedPerMetre < webAreaPerMetre) warnings.add(
+            "Distributed transverse steel Av is below $webClause: ${"%.0f".format(avProvidedPerMetre)} mm²/m provided against ${"%.0f".format(webAreaPerMetre)} mm²/m required"
+        )
+        if (input.stirrupSpacing > maxWebSpacing) warnings.add(
+            "Distributed steel spacing ${"%.0f".format(input.stirrupSpacing)} mm exceeds the ${"%.0f".format(maxWebSpacing)} mm cap of $webSpacingClause"
+        )
         if (factoredShear > shearCapacity) warnings.add("Shear capacity is insufficient")
         if (bearingStress > bearingCapacity) warnings.add("Node bearing stress exceeds the limit")
 
@@ -256,13 +308,29 @@ class DeepBeamDesign {
         notes.add("Strut width = ${"%.1f".format(strutWidth)} mm, area = ${"%.0f".format(strutArea)} mm²")
         notes.add("fce = ${"%.2f".format(fce)} MPa, φ_strut = ${"%.2f".format(phiStrut)}")
         notes.add("Tie force = ${"%.1f".format(tieForce)} kN, As,req = ${"%.0f".format(tieAreaRequired)} mm²")
-        notes.add("Minimum reinforcement = 0.0025·b·h = ${"%.0f".format(minimumReinforcement)} mm²")
-        notes.add("Provide orthogonal reinforcement with spacing ≤ min(d/5, 300 mm)")
+        notes.add("Minimum tie reinforcement = max(0.25·sqrt(f)/fy, 1.4/fy)·bw·d = ${"%.0f".format(minimumReinforcement)} mm²")
+        notes.add(
+            "Distributed web steel ($webClause): Av >= ${"%.0f".format(webAreaPerMetre)} mm²/m and Avh >= ${"%.0f".format(webAreaPerMetre)} mm²/m, " +
+                "each a section total for its direction, not per face; spacing $webSpacingSymbols <= ${"%.0f".format(maxWebSpacing)} mm ($webSpacingClause)"
+        )
+        notes.add(
+            "The tie area ${"%.0f".format(minimumReinforcement)} mm² is the main longitudinal steel; Avh is the distributed steel on the side faces, " +
+                "and neither counts toward the other"
+        )
+        if (!aciBase) {
+            notes.add(
+                "The ECP ratio above is chosen by grade, not by steel type: this page does not collect the steel type, and " +
+                    "240 MPa is the mild-steel grade, so fy at or below 240 takes 0.0030 and a higher grade takes 0.0025. " +
+                    "A high-bond bar of 240 MPa is therefore given the mild-steel ratio, which is conservative."
+            )
+        }
 
         val isSafe = deep &&
             strutForce <= strutCapacity &&
             tieAreaProvided >= tieAreaRequired &&
             tieAreaProvided >= minimumReinforcement &&
+            avProvidedPerMetre >= webAreaPerMetre &&
+            input.stirrupSpacing <= maxWebSpacing &&
             factoredShear <= shearCapacity &&
             bearingStress <= bearingCapacity
 

@@ -21,20 +21,23 @@ data class ShearWallUiState(
     val wallType: WallType = WallType.ORDINARY,
     val wallShape: String = "Rectangular",  // Rectangular, L-shaped, T-shaped
     val designCode: String = "ECP",
-    // Geometry
-    val wallLength: String = "4000",
-    val wallThickness: String = "300",
-    val storyHeight: String = "3.0",
-    val numberOfStories: String = "10",
+    // Geometry. Required inputs start blank: a prefilled field is a number the user did not enter, and
+    // calculate() designs from whatever the field holds. The old prefilled set (4000/300/3.0/10/5000/800/
+    // 3000/30/400/250/25) designed a wall nobody asked for, and its fyv of 250 MPa is not even a grade in
+    // ECP 6-5-2-2-2 (240 or >= 350). A blank field is named by calculate() and produces no design.
+    val wallLength: String = "",
+    val wallThickness: String = "",
+    val storyHeight: String = "",
+    val numberOfStories: String = "",
     // Loads
-    val axialLoad: String = "5000",
-    val shearForce: String = "800",
-    val bendingMoment: String = "3000",
+    val axialLoad: String = "",
+    val shearForce: String = "",
+    val bendingMoment: String = "",
     // Materials
-    val fcu: String = "30",
-    val fy: String = "400",
-    val fyv: String = "250",
-    val clearCover: String = "25",
+    val fcu: String = "",
+    val fy: String = "",
+    val fyv: String = "",
+    val clearCover: String = "",
     // Flange (L/T walls)
     val flangeWidth: String = "0",
     val flangeThickness: String = "0",
@@ -48,6 +51,11 @@ data class ShearWallUiState(
     /** Effective depth d in mm for the Eq 6-65 wall shear check (ductile walls). Blank = not entered, so the shear check does not run. */
     val shearDepth: String = "",
     val shearDepthError: Boolean = false,
+    /** ECP ductile walls: bars per end, their diameter and the zone length they are spread over. Blank = not entered, so the flexure does not run. */
+    val endBarCount: String = "",
+    val endBarDiameter: String = "",
+    val endZoneLength: String = "",
+    val endZoneError: Boolean = false,
     // Results
     val result: ShearWallResult? = null,
     /** The exact input the shown result was calculated from. Drawings and exports use this, never the live text fields. */
@@ -68,7 +76,7 @@ internal fun shearWallPdfInputs(state: ShearWallUiState): Map<String, String> {
         "Wall Thickness" to "${state.wallThickness} mm",
         "Story Height" to "${state.storyHeight} m",
         "Number of Stories" to state.numberOfStories,
-        (if (state.designCode != "ECP") "f'c (cylinder)" else "f'cu") to "${state.fcu} MPa",
+        (if (state.designCode != "ECP") "f'c (cylinder)" else "fcu") to "${state.fcu} MPa",
         "fy" to "${state.fy} MPa",
         "fyv" to "${state.fyv} MPa",
         "Pu" to "${state.axialLoad} kN",
@@ -79,6 +87,10 @@ internal fun shearWallPdfInputs(state: ShearWallUiState): Map<String, String> {
         if (state.designCode == "ECP") {
             m["Effective depth d (Eq 6-65)"] = if (state.shearDepth.isBlank()) "not entered" else "${state.shearDepth} mm"
             m["Clear storey height hu"] = if (state.clearHeight.isBlank()) "not entered" else "${state.clearHeight} mm"
+            if (state.wallType != WallType.ORDINARY) {
+                m["End-zone bars per end"] = if (state.endBarCount.isBlank() || state.endBarDiameter.isBlank()) "not entered" else "${state.endBarCount} T${state.endBarDiameter}"
+                m["End-zone length"] = if (state.endZoneLength.isBlank()) "not entered" else "${state.endZoneLength} mm"
+            }
         }
     }
     return inputsMap
@@ -118,7 +130,8 @@ internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult):
 private fun ShearWallUiState.inputKey(): List<Any?> = listOf(
     wallType, wallShape, designCode, wallLength, wallThickness, storyHeight, numberOfStories,
     axialLoad, shearForce, bendingMoment, fcu, fy, fyv, clearCover, flangeWidth, flangeThickness,
-    couplingBeamLength, couplingBeamHeight, couplingBeamClearSpan, clearHeight, shearDepth)
+    couplingBeamLength, couplingBeamHeight, couplingBeamClearSpan, clearHeight, shearDepth,
+    endBarCount, endBarDiameter, endZoneLength)
 
 /** True when a result is shown and any input (or the code) was edited since it was calculated. */
 fun ShearWallUiState.inputsChanged(): Boolean = calcSnapshot?.let { it.inputKey() != inputKey() } ?: false
@@ -216,6 +229,17 @@ class ShearWallViewModel @Inject constructor(
         _uiState.update { it.copy(shearDepth = value, shearDepthError = false) }
     }
 
+    fun updateEndZone(count: String? = null, diameter: String? = null, length: String? = null) {
+        _uiState.update {
+            it.copy(
+                endBarCount = count ?: it.endBarCount,
+                endBarDiameter = diameter ?: it.endBarDiameter,
+                endZoneLength = length ?: it.endZoneLength,
+                endZoneError = false
+            )
+        }
+    }
+
     fun updateClearHeight(value: String) {
         _uiState.update { it.copy(clearHeight = value, clearHeightError = false) }
     }
@@ -278,6 +302,26 @@ class ShearWallViewModel @Inject constructor(
             return
         }
 
+        // Pu is entered as compression. A wall in net tension is outside this page, so it says so here instead of failing in a guard.
+        if (axial < 0.0) {
+            _uiState.update { it.copy(errors = listOf("Pu is entered as a compression force (zero or more). A wall in net tension is outside this page and is not calculated. / القوة المحورية تدخل كضغط (صفر أو أكثر)، والحائط المعرض لشد صافٍ خارج نطاق هذه الصفحة ولم يتم حسابه")) }
+            return
+        }
+
+        // The end-zone bars of a ductile ECP wall are all or none: a part-entered arrangement cannot run the flexure.
+        var endCount: Int? = null; var endDia: Double? = null; var endLen = 0.0
+        if (state.designCode == "ECP" && state.wallType != WallType.ORDINARY) {
+            val nT = state.endBarCount.trim(); val dT = state.endBarDiameter.trim(); val lT = state.endZoneLength.trim()
+            if (nT.isNotEmpty() || dT.isNotEmpty() || lT.isNotEmpty()) {
+                val n = nT.toIntOrNull(); val dd = dT.toDoubleOrNull(); val ll = lT.toDoubleOrNull()
+                if (n == null || n < 2 || dd == null || dd <= 0.0 || ll == null || ll <= 2 * cover || ll > wallLen / 2.0) {
+                    _uiState.update { it.copy(endZoneError = true, errors = listOf("End-zone bars: enter the number per end (2 or more), the diameter and a zone length longer than twice the cover and not more than half the wall length, or leave all three blank")) }
+                    return
+                }
+                endCount = n; endDia = dd; endLen = ll
+            }
+        }
+
         InputGuard.positive("wallLength", wallLen)
         InputGuard.positive("wallThickness", wallThk)
         InputGuard.positive("storyHeight", storyH)
@@ -313,7 +357,10 @@ class ShearWallViewModel @Inject constructor(
                     couplingBeamHeight = cbH,
                     couplingBeamClearSpan = cbSpan,
                     clearHeight = clearH,
-                    shearDepth = shearD
+                    shearDepth = shearD,
+                    endZoneLength = endLen,
+                    endBarCount = endCount,
+                    endBarDiameter = endDia
                 )
 
                 val domainCode = when (state.designCode) {

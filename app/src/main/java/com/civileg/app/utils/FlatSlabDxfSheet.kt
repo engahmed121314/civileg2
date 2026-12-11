@@ -50,7 +50,13 @@ object FlatSlabDxfSheet {
         concreteLabel: String,
         bbsEntries: List<BbsEntry> = emptyList(),
         /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). */
-        warnings: List<String> = emptyList()
+        warnings: List<String> = emptyList(),
+        /**
+         * The analysis named on the sheet. The caller resolves it per code: ECP 203 has no "Direct Design
+         * Method", so its engine passes the empirical analysis' own name. Defaults to the enum name, which is
+         * what the ACI and SBC sheets have always printed.
+         */
+        methodLabel: String = input.designMethod.displayName
     ): DxfDrawable = DxfDrawable { ex ->
         val lx = input.lx
         val ly = input.ly
@@ -77,7 +83,7 @@ object FlatSlabDxfSheet {
         }
 
         // ── Sheet title ──────────────────────────────────────────────────────
-        ex.addText(planX0, planTop + 1200.0, "FLAT SLAB - TYPICAL DESIGNED PANEL (${input.panelType.displayName.uppercase()})", titleH, LAYER_TEXT)
+        ex.addViewTitle(planX0, planTop + 1200.0, "FLAT SLAB - TYPICAL DESIGNED PANEL (${input.panelType.displayName.uppercase()})", titleH, LAYER_TEXT)
 
         // ── Panel outline ────────────────────────────────────────────────────
         ex.addPolyline(
@@ -264,7 +270,7 @@ object FlatSlabDxfSheet {
 
         fun section(baseY: Double, tag: String, bot: RebarResult?, top: RebarResult?, withDrop: Boolean, extFactor: Double) {
             val y0 = baseY + stubH // slab soffit
-            ex.addText(secX0, y0 + t + 700.0, tag, viewH, LAYER_TEXT)
+            ex.addViewTitle(secX0, y0 + t + 700.0, tag, viewH, LAYER_TEXT)
             ex.addPolyline(listOf(secX0 to y0, secX0 + lx to y0, secX0 + lx to y0 + t, secX0 to y0 + t), LAYER_SLAB, closed = true)
             val colX = secX0 + (cx - planX0)
             if (withDrop && hasDrop) {
@@ -323,7 +329,7 @@ object FlatSlabDxfSheet {
         notes.add("CODE: $codeLabel")
         notes.add("CONCRETE: $concreteLabel; STEEL: fy = %.0f MPa; COVER: %.0f mm".format(input.fy, cover))
         notes.add("SLAB: %.0f mm".format(t) + if (hasDrop) "; DROP PANEL: %.0f mm".format(input.dropThickness) else "")
-        notes.add("METHOD: ${input.designMethod.displayName}; PANEL: ${input.panelType.displayName}; STRIP WIDTHS PER CALC")
+        notes.add("METHOD: $methodLabel; PANEL: ${input.panelType.displayName}; STRIP WIDTHS PER CALC")
         if (res.punchingReinforcement != null && res.punchingReinforcement.bars > 0) {
             notes.add("STUD RING SCHEMATIC - COUNT AND SPACING FROM THE PUNCHING CALC; LAYOUT PER DESIGNER")
         } else if (!res.punchingShearOk) {
@@ -335,7 +341,7 @@ object FlatSlabDxfSheet {
             // A check that did not run is stated in the clause's own words, never as a label: the reader has to learn
             // what is missing and where it is written. The verdict word is never left standing alone.
             val reason = res.notAssessedReason
-            notes.add("VERDICT: INCOMPLETE - " + if (reason.all { it.code < 128 }) reason else "SEE PDF REPORT")
+            notes.add("VERDICT: NOT CALCULATED - " + if (reason.all { it.code < 128 }) reason else "SEE PDF REPORT")
         } else {
             notes.add(if (res.isSafe) "VERDICT: SAFE" else "VERDICT: FAIL - SEE PDF REPORT")
         }

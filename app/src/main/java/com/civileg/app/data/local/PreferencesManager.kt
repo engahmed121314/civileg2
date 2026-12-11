@@ -54,10 +54,10 @@ class PreferencesManager(private val context: Context) {
         .map { it[REPORT_LANGUAGE] ?: "ar" }
     
     val projectName: Flow<String> = context.dataStore.data
-        .map { it[PROJECT_NAME] ?: "Civil EG Project" }
+        .map { it[PROJECT_NAME] ?: "" }
     
     val engineerName: Flow<String> = context.dataStore.data
-        .map { it[ENGINEER_NAME] ?: "Structural Engineer" }
+        .map { it[ENGINEER_NAME] ?: "" }
     
     val companyName: Flow<String> = context.dataStore.data
         .map { it[COMPANY_NAME] ?: "Civil EG" }

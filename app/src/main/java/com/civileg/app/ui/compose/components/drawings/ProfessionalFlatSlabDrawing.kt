@@ -108,6 +108,13 @@ fun ProfessionalFlatSlabDrawing(
         DesignCode.ACI -> "ACI 318 §8.10 (evaluated from the SBC concrete code text)"
         else -> "ECP 203 §6-2-5"
     }
+    // The analysis the numbers on this drawing come from, under the governing code's own name. ECP 203 has
+    // no "Direct Design Method": 6-2-5-5 is the assumed (empirical) analysis this engine computes, and 6-2-5-4 is
+    // the flat slab analysed as continuous frames. The ACI and SBC headers are unchanged.
+    val methodName = when (designCode) {
+        DesignCode.ECP -> "Assumed (empirical) analysis"
+        else -> "Direct Design Method"
+    }
     val cfg = drawingDimensionsConfig()
 
     Canvas(modifier = modifier.fillMaxSize()) {
@@ -142,7 +149,7 @@ fun ProfessionalFlatSlabDrawing(
         val headerH = cfg.headerHeight + 10f
 
         // ── Header band ────────────────────────────────────────────────────
-        drawFlatSlabHeader(W, cfg, codeLabel, clauseRef, panelType, isSafe, notAssessed, textColor, safeColor, unsafeColor)
+        drawFlatSlabHeader(W, cfg, codeLabel, methodName, clauseRef, panelType, isSafe, notAssessed, textColor, safeColor, unsafeColor)
 
         // ── Routing by viewMode ────────────────────────────────────────────
         when (viewMode) {
@@ -283,7 +290,7 @@ fun ProfessionalFlatSlabDrawing(
 
 private fun DrawScope.drawFlatSlabHeader(
     W: Float, cfg: DrawingDimensionsConfig,
-    codeLabel: String, clauseRef: String, panelType: PanelType, isSafe: Boolean, notAssessed: Boolean,
+    codeLabel: String, methodName: String, clauseRef: String, panelType: PanelType, isSafe: Boolean, notAssessed: Boolean,
     textColor: Color, safeColor: Color, unsafeColor: Color
 ) {
     val hBg = Color(0xFF263238)
@@ -296,10 +303,12 @@ private fun DrawScope.drawFlatSlabHeader(
     }
     drawTextAnnotated(title, W / 2f, cfg.headerHeight * 0.45f, textColor, titleSize, center = true, bold = true)
     // Subtitle
-    val statusTxt = if (notAssessed) "STATUS: NOT ASSESSED" else if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗"
+    // A state label that can be scanned as a verdict says nothing the reader can act on: the header says what
+    // was not calculated, and the reason itself is printed with the checks on the page and in the report.
+    val statusTxt = if (notAssessed) "STATUS: NOT CALCULATED" else if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗"
     val statusClr = if (notAssessed) Color(0xFFF57C00) else if (isSafe) safeColor else unsafeColor
     drawTextAnnotated(
-        "Direct Design Method per $clauseRef  •  $statusTxt",
+        "$methodName per $clauseRef  •  $statusTxt",
         W / 2f, cfg.headerHeight * 0.94f,
         statusClr, cfg.annotationTextSmall * 0.85f, center = true, bold = true
     )

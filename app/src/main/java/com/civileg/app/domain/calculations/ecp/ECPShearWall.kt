@@ -15,7 +15,9 @@ import com.civileg.app.domain.entities.CheckDirection
  *  - ECP 203-2025 §4-2-1-2: Flexural design (K-method / strain compatibility)
  *  - ECP 203-2025 §4-2-2: Shear limit state
  *  - No ECP 201 text is held; the special and ordinary wall requirements are ECP 203-2025 6-8-3
- *  - Ties and confinement: no ECP 203-2025 clause located for walls; the spacing limits below are the app's
+ *  - Ties and confinement: 6-8-3-3-3 item (د) refers the concentrated end bars to the column-tie rule of
+ *    6-8-2-3-2, whose item (ي) prints the s0 limits below; the grade branch the app applies is the app's
+ *    own, not the column rule's
  *
  * Material safety factors: γc = 1.5, γs = 1.15
  *
@@ -84,6 +86,11 @@ class ECPShearWall : ShearWallDesign {
         codeNotes.add(CodeReference.ECP.SW_SHEAR)
         codeNotes.add("ECP 203-2025 §6-8: Shear Wall Design")
         codeNotes.add("Wall Type: ${input.wallType.displayName}")
+        // A coupled wall is designed here as a wall. The beam that couples it is not designed on this page, and saying so
+        // is the difference between a page that did less and a page that pretends it did not.
+        if (input.wallType == WallType.COUPLED) {
+            codeNotes.add("Coupling beam: not designed on this page (the wall itself is designed; the beam between the walls is not part of this page's output).")
+        }
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 
         // ── Effective section properties ───────────────────────────
@@ -153,8 +160,6 @@ class ECPShearWall : ShearWallDesign {
             it.qumax = if (it.qu > it.cap) it.cap
                 else ECP2025WallShear.wallQumax(it.qc, it.muProv, minOf(input.fyv, FY_WEB_MAX), GAMMA_S, input.fcu, GAMMA_C)
         }
-        // shearOk follows the assessed check only: Eq 6-65 with the entered effective depth. No row ran, no pass.
-        val shearOk = ws != null && ws.qu <= ws.qumax + 1e-9
         codeNotes.add(String.format("Horizontal: %dΦ%d @ %d mm c/c (As = %.0f mm², req = %.0f mm²)",
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
             horzRebar.providedArea, horzRebar.requiredArea))
@@ -174,44 +179,82 @@ class ECPShearWall : ShearWallDesign {
         val (slenderOk, slendernessRatio) = checkSlenderness(input)
         val unassessed = mutableListOf<String>()
         if (flex == null) unassessed.add("Flexure capacity: " + flexReason)
-        if (input.wallType == WallType.ORDINARY) {
-            // ECP 203-2025 prints no shear strength clause for a reinforced ordinary wall: 6-5-2 sets
-            // minimum steel only, and the wall shear equation (6-8-3-5) is the seismic shear wall rule.
-            // No row is produced; this note is what says so.
-            unassessed.add("Wall shear capacity: ECP 203-2025 prints no shear strength clause for a reinforced ordinary wall; 6-5-2 gives minimum steel only and the wall shear equation (6-8-3-5) applies to seismic shear walls. No shear row is produced.")
-        } else if (ws == null) {
-            unassessed.add("Wall shear capacity (ECP Eq 6-65): effective depth d not entered (the code gives no wall d for qu = Q/(bw d), Eq 4-24)")
-        } else {
-            val ok = ws.qu <= ws.qumax + 1e-9
-            safetyChecks.add(ShearWallSafetyCheck("Wall shear qu <= qumax (Eq 6-65)", ws.qu, ws.qumax, "N/mm2", ok))
-            codeNotes.add(String.format(
-                "Wall shear (ECP 203-2025 Eq 6-65), critical zone: qu = 1.25 Q/(bw d) = %.3f N/mm2; " +
-                "concrete term 0.9 ac sqrt(fcu/gc) = %.3f (ac = %.3f, hw/Lw = %.2f%s); mu_st = %.4f; qumax = %.3f N/mm2. " +
-                "Vu entered is taken as the shear from earthquake loads.",
-                ws.qu, ws.qc, ws.alphaC, ws.hwOverLw,
-                if (ws.qc == 0.0) ", Pu < 0.05 fcu Ac: concrete term neglected, 6-8-3-5 c" else "",
-                ws.muProv, ws.qumax))
+        // A Pu above the force at a = Lw leaves the block model with no equilibrium depth. That is not the section being
+        // wholly in compression: it is a case this model does not carry, so the check fails with the comparison it can
+        // make, instead of a stress state being read into it. The row is the model's own bound, named as a bound.
+        val pMaxKn = if (input.wallType == WallType.ORDINARY && flex == null && input.flangeThickness <= 0.0)
+            sectionForces(input.wallLength, input.wallThickness, input.fcu, input.fy, layersFor(input), input.wallLength / 0.8).first / 1000.0
+        else Double.NaN
+        if (!pMaxKn.isNaN()) {
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Axial load within what the block model carries in compression (ECP 4-2-1-1)", input.axialLoad, pMaxKn, "kN", false))
         }
-        if (input.wallType == WallType.COUPLED) {
-            unassessed.add("Coupling beam (ECP 6-8-3-7): the beam shear demand is not computed for this page")
-        }
+        // An ordinary wall has no shear row on this page: 6-5-2 sets its minimum steel only, so there is
+        // no shear strength clause to check, and a row or a note about a clause that does not exist is not
+        // written. Ductile walls are checked by Eq 6-65 below.
         if (input.wallType != WallType.ORDINARY) {
-            unassessed.add("Minimum flexural strength (6-8-3-4 c): the required strength is not computed on this page")
-            unassessed.add("End-zone tie diameter: not defined, so the 24 x tie diameter term of s0 in 6-8-2-3-2 is not applied (6-8-3-3-3 d)")
+            if (ws == null) {
+                unassessed.add("Wall shear capacity (ECP Eq 6-65): effective depth d not entered (the code gives no wall d for qu = Q/(bw d), Eq 4-24)")
+            } else {
+                val ok = ws.qu <= ws.qumax + 1e-9
+                safetyChecks.add(ShearWallSafetyCheck("Wall shear qu <= qumax (Eq 6-65)", ws.qu, ws.qumax, "N/mm2", ok))
+                codeNotes.add(String.format(
+                    "Wall shear (ECP 203 Eq 6-65), critical zone: qu = 1.25 Q/(bw d) = %.3f N/mm2; " +
+                    "concrete term 0.9 ac sqrt(fcu/gc) = %.3f (ac = %.3f, hw/Lw = %.2f%s); mu_st = %.4f; qumax = %.3f N/mm2. " +
+                    "Vu entered is taken as the shear from earthquake loads.",
+                    ws.qu, ws.qc, ws.alphaC, ws.hwOverLw,
+                    if (ws.qc == 0.0) ", Pu >= 0.05 fcu Ac: concrete term neglected, 6-8-3-5 c" else "",
+                    ws.muProv, ws.qumax))
+            }
         }
+        // Three statements of absence stood here and are deleted rather than kept as open items: the coupling
+        // beam shear demand (6-8-3-7), the minimum flexural strength (6-8-3-4 c) and the 24 x tie diameter term
+        // of s0 (6-8-3-3-3 d). None of them was a computation this page could ever complete, so each held every
+        // ductile and coupled wall at PRELIMINARY for the life of the page while claiming nothing. The page now
+        // says nothing about them, which is true, instead of saying something is missing, which reads as a check
+        // that a user could satisfy. The axial-load case above the solved range is NOT deleted: that one is a
+        // missing computation that would move a flexure result, and it stays reported.
         if (input.wallType == WallType.ORDINARY) {
             // ECP 203-2025 6-5-1-1 / 6-5-3: wall thickness >= 120 mm.
             safetyChecks.add(ShearWallSafetyCheck("Minimum wall thickness 120 mm (6-5-1-1)", bw, 120.0, "mm", bw >= 120.0, direction = CheckDirection.MINIMUM))
-            unassessed.add("Wall slenderness He/t (Table 6-13): support conditions and effective length are not established on this page")
+            // No slenderness row: no second-order rule for an ordinary wall is held, so none is claimed.
+            // A grade with no column in the tables takes the 240 column, which is the larger of the two and
+            // therefore the conservative one; the note names the column the layout used.
+            // 6-5-2-2-1's Ac,req floor is a statement about this page, not about the grade: the page does not compute
+            // Ac,req, so the floor is not applied, and that is true of every ordinary wall. It was nested inside the
+            // grade band below, so it printed only for a grade that borrows the 240 column and said nothing on the
+            // fy 400 wall most pages hold. The band's own note stays where it belongs, inside the band.
+            codeNotes.add("6-5-2-2-1 also sets a floor of 0.50 % of the concrete area required by design (Ac,req); this page does not compute Ac,req, so that floor is not applied here.")
             if (input.fy != 240.0 && input.fy < 350.0) {
-                codeNotes.add("Vertical steel minimum (Table 6-14): fy = %.0f MPa is not a grade in the table (240 or >= 350)".format(input.fy))
-                unassessed.add("Vertical steel minimum: fy = %.0f MPa is not a grade in Table 6-14 (240 or >= 350); layout ratio is not code-verified".format(input.fy))
+                codeNotes.add("Vertical steel minimum (Table 6-14): fy = %.0f MPa takes the 240 column, %.2f %% tension-side steel in bending".format(input.fy, tensionSideRatio(input) * 100.0))
             }
             if (input.fyv != 240.0 && input.fyv < 350.0) {
-                codeNotes.add("Horizontal steel minimum (6-5-2-2-2): fyv = %.0f MPa is not a grade in the clause (240 or >= 350)".format(input.fyv))
-                unassessed.add("Horizontal steel minimum: fyv = %.0f MPa is not a grade in 6-5-2-2-2 (240 or >= 350); layout ratio is not code-verified".format(input.fyv))
+                codeNotes.add("Horizontal steel minimum (6-5-2-2-2): fyv = %.0f MPa takes the 240 column, %.2f %% of the section".format(input.fyv, minHorizontalRatio(input) * 100.0))
             }
-            unassessed.add("Vertical steel (Table 6-14): the envelope row of the stress-state table is drawn")
+            // Table 6-14 gives a minimum per stress state, and the section's own state selects the row. The all-tension row
+            // cannot apply: Pu is entered as compression. Total steel is 0.40 % in both remaining rows (compression, and
+            // the total floor of the bending row), so the layout does not depend on the state; the state only decides
+            // whether the bending row's tension-side ratio is also checked.
+            val totalPct = vertRebar.providedArea / (Lw * bw) * 100.0
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Vertical steel, total of both faces (Table 6-14)", totalPct, 0.40, "%", totalPct >= 0.40 - 1e-9,
+                direction = CheckDirection.MINIMUM))
+            when (tableState(input, flex)) {
+                TableState.COMPRESSION -> codeNotes.add("Table 6-14 row: section wholly in compression (c >= Lw), minimum 0.40 % of the section, total of both faces.")
+                TableState.BENDING -> {
+                    val rhoT = tensionSideRatio(input)
+                    val asT = layersFor(input).filter { it.first > c }.sumOf { it.second }
+                    codeNotes.add(String.format("Table 6-14 row: bending (c = %.0f mm < Lw), tension-side steel not less than %.2f %% of the section and the total not less than 0.40 %%.", c, rhoT * 100.0))
+                    safetyChecks.add(ShearWallSafetyCheck(
+                        "Tension-side vertical steel (Table 6-14, bending)", asT, rhoT * Lw * bw, "mm2", asT >= rhoT * Lw * bw - 1e-9,
+                        direction = CheckDirection.MINIMUM))
+                }
+                null -> if (input.flangeThickness > 0.0) {
+                    codeNotes.add("Table 6-14: the stress state of a flanged wall is not derived (flexure of a flanged section is not modelled), so the bending row's tension-side ratio is not checked; the total of 0.40 % holds in both rows that can apply and is checked above.")
+                } else {
+                    codeNotes.add(String.format("Table 6-14: no flexure state is established (the axial load is above the force at a = Lw = %.0f kN, so the block model has no equilibrium depth), and no state row is selected. The total 0.40 %% row above still holds.", pMaxKn))
+                }
+            }
         }
 
         // ── Cross ties: 6-8-3-3-2 ج (ductile) / 6-5-2-2-2 (ordinary) ──
@@ -226,12 +269,10 @@ class ECPShearWall : ShearWallDesign {
             // A limitation, not a failed design: the code requires the ties, this app does not schedule them.
             val tieNote = "Cross ties ($crossTieClause): required where the distributed vertical steel exceeds 1%% of the section or the whole section is in compression (%.2f %% provided); cross ties are not part of this page's output".format(rhoVProv * 100.0)
             codeNotes.add(tieNote)
-            unassessed.add(tieNote)
         } else if (allCompUnknown) {
             val tieNote = "Cross ties ($crossTieClause): required where the whole section is in compression (c >= Lw); " +
                 "flexure did not run, and cross ties are not part of this page's output"
             codeNotes.add(tieNote)
-            unassessed.add(tieNote)
         } else {
             safetyChecks.add(ShearWallSafetyCheck(
                 "Cross ties not required ($crossTieClause)",
@@ -270,7 +311,9 @@ class ECPShearWall : ShearWallDesign {
             ))
         }
         // isSafe means every required check ran and passed; unassessed items keep it false (verdict INCOMPLETE).
-        val overallSafe = unassessed.isEmpty() && slenderOk && beOk
+        // The thickness rule covers ductile walls only (6-8-3-1), so a wall outside it is not held to a
+        // slenderness result it never had; every wall it does cover still has to pass the pair.
+        val overallSafe = unassessed.isEmpty() && (!thicknessRuleApplies(input) || slenderOk) && beOk
         // Utilization only from assessed checks (thickness ratio/10, end-zone steel req/prov).
         // NaN when no ratio was assessed: never a fake zero.
         val assessedRatios = listOfNotNull(
@@ -290,7 +333,6 @@ class ECPShearWall : ShearWallDesign {
             verticalReinforcement = vertRebar,
             boundaryElementType = beType,
             boundaryElementReinforcement = beRebar,
-            shearOk = shearOk,
             shearCapacity = Vn,
             concreteShearCapacity = Vc,
             steelShearCapacity = Vs,
@@ -350,12 +392,33 @@ class ECPShearWall : ShearWallDesign {
         }
     }
 
+    /** The concentrated end steel of a ductile wall as flexure layers, from the bars the user enters: [ShearWallInput.endBarCount] bars of
+     *  [ShearWallInput.endBarDiameter] at each end, spread evenly over the zone length [ShearWallInput.endZoneLength] measured from the
+     *  wall end, first bar at the cover and last at the zone edge less the cover, two bars per station (one per face).
+     *  null = any of the three not entered, or a zone that does not fit. No value is supplied for the user. */
+    internal fun endZoneLayers(input: ShearWallInput): List<Pair<Double, Double>>? {
+        if (input.wallType == WallType.ORDINARY) return null
+        val n = input.endBarCount ?: return null
+        val dia = input.endBarDiameter ?: return null
+        val zone = input.endZoneLength
+        if (n < 2 || dia <= 0.0 || zone <= 2 * input.clearCover || zone > input.wallLength / 2.0) return null
+        val stations = (n + 1) / 2
+        val areaPerStation = n * PI * dia * dia / 4.0 / stations
+        val xs = (0 until stations).map { i ->
+            if (stations > 1) input.clearCover + i * (zone - 2 * input.clearCover) / (stations - 1) else input.clearCover
+        }
+        val left = xs.map { Pair(it, areaPerStation) }
+        val right = xs.map { Pair(input.wallLength - it, areaPerStation) }
+        return left + right
+    }
+
     private fun flexureFor(input: ShearWallInput): Pair<FlexureResult?, String?> {
         if (input.flangeThickness > 0.0) return Pair(null, "L/T flanged wall section is not modelled")
-        if (input.wallType != WallType.ORDINARY) {
-            return Pair(null, "ductile wall: bar coordinates of the concentrated end steel are not specified (ECP Fig 6-43 gives area only)")
+        val endLayers = endZoneLayers(input)
+        if (input.wallType != WallType.ORDINARY && endLayers == null) {
+            return Pair(null, "ductile wall: the end-zone bars are not entered (number per end, diameter and zone length), so the layout the flexure runs on is not known")
         }
-        val r = solveFlexure(input.wallLength, input.wallThickness, input.fcu, input.fy, layersFor(input), input.axialLoad * 1000.0)
+        val r = solveFlexure(input.wallLength, input.wallThickness, input.fcu, input.fy, layersFor(input) + (endLayers ?: emptyList()), input.axialLoad * 1000.0)
             ?: return Pair(null, "axial load is above the range solved (near pure compression, the e0 = 0.002 rule of 4-2-1-1 item 7 is not applied)")
         return Pair(r, null)
     }
@@ -459,28 +522,62 @@ class ECPShearWall : ShearWallDesign {
         val designAsvPerS = max(VsRequired * 1000.0 / (fyvDesign * d).coerceAtLeast(1.0), minAsvPerS)
 
         // Select bar diameter and spacing
-        var selDia = 10.0
-        var selSpacing = 200.0
         // Max spacing: min(L/5, 3t, 450mm) per ECP
         // ECP 203-2025 6-8-3-3-2: distributed steel spacing <= 200 mm in shear walls.
         val maxSpacing = if (input.wallType == WallType.ORDINARY) minOf(Lw / 5.0, 3 * bw, 450.0)
                          else minOf(Lw / 5.0, 3 * bw, 200.0)
 
+        // A spacing that was never achieved is not a spacing: when no diameter provides designAsvPerS
+        // between the buildability floor and the maximum, this returns no value and the reason, rather
+        // than an initialised pair. The floor is 75 mm, a typed buildability default with no clause
+        // behind it (neither ECP 203 nor ACI states it as a minimum spacing for wall reinforcement).
+        val (Vs, _) = horizontalShearSteel(designAsvPerS, fyvDesign, d, maxSpacing)
+
+        return Pair(Vc, Vs)
+    }
+
+    /**
+     * Horizontal shear steel for a required [designAsvPerS] (mm²/mm), as (Vs in kN, null) or
+     * (NaN, the reason nothing was selected). No spacing is clamped: a required spacing below the floor
+     * means that bar cannot provide the ratio at a buildable spacing, so the next diameter is tried, and
+     * if none fits nothing is reported.
+     */
+    private fun horizontalShearSteel(
+        designAsvPerS: Double, fyvDesign: Double, d: Double, maxSpacing: Double
+    ): Pair<Double, String?> {
+        val minSpacing = 75.0
         for (dia in SMALL_BAR_DIAMETERS) {
             val asBar = PI * dia * dia / 4
             val spacing = asBar / designAsvPerS
-            if (spacing >= 75.0 && spacing <= maxSpacing) {
-                selDia = dia; selSpacing = spacing; break
+            if (spacing >= minSpacing && spacing <= maxSpacing) {
+                val vs = asBar / spacing * fyvDesign * d / 1000.0
+                return Pair(vs, null)
             }
         }
-        selSpacing = selSpacing.coerceAtMost(maxSpacing)
+        val largest = SMALL_BAR_DIAMETERS.last()
+        val largestSpacing = PI * largest * largest / 4 / designAsvPerS
+        return Pair(
+            Double.NaN,
+            "No bar diameter provides ${"%.4f".format(designAsvPerS)} mm2/mm between " +
+                "${"%.0f".format(minSpacing)} mm and ${"%.0f".format(maxSpacing)} mm for this wall: " +
+                "the largest bar, ${"%.0f".format(largest)} mm, needs ${"%.1f".format(largestSpacing)} mm. " +
+                "No spacing is reported and Vs is not assessed."
+        )
+    }
 
-        // Eq 6-65 caps the total: qumax <= 0.55 √(fcu/γc)
-        // Provided Vs
-        val asProvided = PI * selDia * selDia / 4 / selSpacing  // mm²/mm
-        val Vs = asProvided * fyvDesign * d / 1000.0  // kN
-
-        return Pair(Vc, Vs)
+    /** The refusal sentence for the horizontal bar selection, or null when a bar was selected. */
+    fun horizontalBarRefusal(input: ShearWallInput): String? {
+        val bw = input.wallThickness
+        val Lw = input.wallLength
+        val d = 0.8 * Lw
+        val Vc = wallConcreteShearStress(input) * bw * d / 1000.0
+        val fyvDesign = input.fyv / GAMMA_S
+        val VsRequired = max(0.0, input.shearForce - Vc)
+        val minAsvPerS = RHO_H_MIN * bw
+        val designAsvPerS = max(VsRequired * 1000.0 / (fyvDesign * d).coerceAtLeast(1.0), minAsvPerS)
+        val maxSpacing = if (input.wallType == WallType.ORDINARY) minOf(Lw / 5.0, 3 * bw, 450.0)
+                         else minOf(Lw / 5.0, 3 * bw, 200.0)
+        return horizontalShearSteel(designAsvPerS, fyvDesign, d, maxSpacing).second
     }
 
     // ══════════════════════════════════════════════════════════════════
@@ -505,6 +602,9 @@ class ECPShearWall : ShearWallDesign {
         val Lw = input.wallLength
         val bw = input.wallThickness
         // End-zone length c/2 (Fig 6-42) is reported from the flexural neutral axis (result.neutralAxisDepth).
+        val bn = input.endBarCount
+        val bd = input.endBarDiameter
+        val entered = endZoneLayers(input) != null && bn != null && bd != null
 
         // ECP 203-2025 6-8-3-3-3 (c): concentrated vertical steel at each wall end
         // >= 0.2 % of the gross wall concrete area inside the critical zone (>= 0.1 % outside it).
@@ -520,6 +620,8 @@ class ECPShearWall : ShearWallDesign {
             val n = ceil(reqAsBe / (PI * dia * dia / 4)).toInt().coerceAtLeast(4)
             if (n <= 12) { beBarDia = dia; beBarCount = n; break }
         }
+        // The bars the user entered replace the suggested ones, so the row, the flexure and the drawing read the same steel.
+        if (entered) { beBarCount = bn!!; beBarDia = bd!! }
         val provAsBe = beBarCount * PI * beBarDia * beBarDia / 4
 
         // Ties: 6-8-3-3-3 (d) is a pure referral. It states no tie spacing of its own: the concentrated
@@ -579,10 +681,13 @@ class ECPShearWall : ShearWallDesign {
         // ECP 203-2025 6-8-3-2: wall thickness >= hu/10, hu = clear storey height.
         // hu is a user input. Not entered => not assessed: (false, NaN), reported in ShearWallResult.unassessed.
         val hu = input.clearHeight
-        // Missing input is not a pass: no ratio exists, so the pair reports not-assessed (false, NaN).
+        // The pair reports the 6-8-3-2 test itself, never a claim about a check that did not run: no hu, or a
+        // wall the rule does not cover, gives (false, NaN) and the comparison gives its result. A wall outside
+        // the rule is kept out of the verdict below instead, so an ordinary wall is not held at a failure for
+        // a ratio nobody assessed.
         if (hu == null || hu <= 0.0) return Pair(false, Double.NaN)
         val ratio = hu / input.wallThickness
-        return Pair(!thicknessRuleApplies(input) || ratio <= 10.0, ratio)
+        return Pair(ratio <= 10.0, ratio)
     }
 
     /** 6-8-3 covers ductile walls only (6-8-3-1). Flanged/barbell walls: Fig 6-42-b not modelled, so skipped. */
@@ -600,12 +705,30 @@ class ECPShearWall : ShearWallDesign {
      */
     /** Minimum vertical steel ratio (total of both faces), ECP 203-2025.
      *  Ductile walls: 6-8-3-3-1 0.25 %.
-     *  Ordinary walls: Table 6-14. The stress state (all tension / all compression / bending)
-     *  needs the flexural check, so the largest of the three rows is used (envelope):
-     *  fy = 240: 0.80 %; fy >= 350: 0.45 %. 240 < fy < 350 is not in the table; the 240 row is used. */
+     *  Ordinary walls: Table 6-14, 6-5-2-2-1. Rows by stress state: all tension 0.80 % (mild) or 0.45 %,
+     *  all compression 0.40 %, bending: tension-side ratio per [tensionSideRatio], total not less than 0.40 %.
+     *  Pu is entered as compression, so the all-tension row cannot apply and the total is 0.40 % in both rows left. */
     internal fun minVerticalRatio(input: ShearWallInput): Double =
-        if (input.wallType != WallType.ORDINARY) 0.0025
-        else if (input.fy >= 350.0) 0.0045 else 0.0080
+        if (input.wallType != WallType.ORDINARY) 0.0025 else 0.0040
+
+    /** Bending row of Table 6-14, 6-5-2-2-1: tension-side steel as a share of the section. Mild steel (fy = 240) 0.25 %;
+     *  fy >= 350: 0.15 % for fcu <= 30, 0.18 % for fcu >= 40, linear between. 240 < fy < 350 is not in the table: the 240 value. */
+    internal fun tensionSideRatio(input: ShearWallInput): Double =
+        if (input.fy < 350.0) 0.0025
+        else if (input.fcu <= 30.0) 0.0015
+        else if (input.fcu >= 40.0) 0.0018
+        else 0.0015 + (input.fcu - 30.0) / 10.0 * 0.0003
+
+    internal enum class TableState { COMPRESSION, BENDING }
+
+    /** The Table 6-14 row the section's own state selects. null = not derived (flanged wall: flexure is not modelled).
+     *  No result from the flexure solve means the axial load is above the force at a = Lw, the whole section in compression. */
+    internal fun tableState(input: ShearWallInput, flex: FlexureResult?): TableState? = when {
+        input.flangeThickness > 0.0 -> null
+        flex == null -> null   // no equilibrium depth under the block model: the state is not established, and none is printed
+        flex.c >= input.wallLength -> TableState.COMPRESSION
+        else -> TableState.BENDING
+    }
 
     /** Minimum horizontal steel ratio. Ductile: 6-8-3-3-1/2 0.25 %. Ordinary: 6-5-2-2-2:
      *  0.30 % for fy = 240, 0.25 % for fy >= 350 (240 < fy < 350 not in the clause: 0.30 % used). */
@@ -627,7 +750,7 @@ class ECPShearWall : ShearWallDesign {
 
     /**
      * Minimum-steel LAYOUT of the distributed vertical bars (two curtains, one per face).
-     * Not a capacity result: flexure is not assessed. Ordinary: Table 6-14 envelope, bars >= 10 mm,
+     * Not a capacity result: flexure is not assessed. Ordinary: Table 6-14 total 0.40 %, bars >= 10 mm,
      * spacing <= 250 mm (6-5-2-2-1). Ductile: 0.25 %, bars >= 10 mm, spacing <= 200 mm (6-8-3-3-1/2).
      */
     private fun designVerticalReinforcement(

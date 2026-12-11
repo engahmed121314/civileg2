@@ -86,18 +86,21 @@ fun WallOpeningScreen(
     val error by viewModel.error.observeAsState()
     val context = LocalContext.current
 
-    var wallHeightMm by rememberSaveable { mutableStateOf("3000") }
-    var wallThicknessMm by rememberSaveable { mutableStateOf("250") }
-    var openingWidthMm by rememberSaveable { mutableStateOf("1000") }
-    var openingHeightMm by rememberSaveable { mutableStateOf("2000") }
-    var openingFromBaseMm by rememberSaveable { mutableStateOf("800") }
-    var wallLengthMm by rememberSaveable { mutableStateOf("5000") }
-    var fcu by rememberSaveable { mutableStateOf("25") }
-    var fy by rememberSaveable { mutableStateOf("360") }
-    var loadAboveOpeningKNm by rememberSaveable { mutableStateOf("20") }
+    // Required inputs start blank: a prefilled field is a number the user did not enter, and the design
+    // would run on it. The old prefilled set (3000/250/1000/2000/800/5000/25/360/20/25) designed an opening
+    // nobody asked for. Blank leaves the Calculate button disabled and names the field (validateWallOpeningInputs).
+    var wallHeightMm by rememberSaveable { mutableStateOf("") }
+    var wallThicknessMm by rememberSaveable { mutableStateOf("") }
+    var openingWidthMm by rememberSaveable { mutableStateOf("") }
+    var openingHeightMm by rememberSaveable { mutableStateOf("") }
+    var openingFromBaseMm by rememberSaveable { mutableStateOf("") }
+    var wallLengthMm by rememberSaveable { mutableStateOf("") }
+    var fcu by rememberSaveable { mutableStateOf("") }
+    var fy by rememberSaveable { mutableStateOf("") }
+    var loadAboveOpeningKNm by rememberSaveable { mutableStateOf("") }
     // Blank = opening centered along the wall. Cover per ECP 203-2025 Table 2-21.
     var openingOffsetLeftMm by rememberSaveable { mutableStateOf("") }
-    var coverMm by rememberSaveable { mutableStateOf("25") }
+    var coverMm by rememberSaveable { mutableStateOf("") }
     // Explicit basis confirmation: no PASS verdict until the user ticks this.
     var loadBasisConfirmed by rememberSaveable { mutableStateOf(false) }
     var selectedCode by rememberSaveable { mutableStateOf(defaultDesignCode()) }
@@ -113,7 +116,8 @@ fun WallOpeningScreen(
         openingFromBaseMm = openingFromBaseMm, wallLengthMm = wallLengthMm,
         fcu = fcu, fy = fy, loadAboveOpeningKNm = loadAboveOpeningKNm,
         openingOffsetLeftMm = openingOffsetLeftMm, coverMm = coverMm,
-        codeName = selectedCode.name, loadBasisConfirmed = loadBasisConfirmed
+        codeName = selectedCode.name, loadBasisConfirmed = loadBasisConfirmed,
+        stressState = wallStressState
     )
     LaunchedEffect(currentInputs) {
         if (shouldInvalidateWallOpeningResult(viewModel.result.value != null, calculatedInputs, currentInputs)) {
@@ -173,6 +177,23 @@ fun WallOpeningScreen(
                     selectedCode = selectedCode,
                     onCodeSelected = { selectedCode = it }
                 )
+            }
+
+            // ECP only: the print has no clause for an opening in a wall. One banner on the page, so a clean pass
+            // carries no warning card and the cards that do appear are about the design.
+            if (selectedCode == DesignCode.ECP) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        AppText(
+                            text = com.civileg.app.domain.calculations.wallopenings.ECPWallOpening.COVERAGE_STATEMENT_AR,
+                            modifier = Modifier.padding(12.dp),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
             }
 
             // حالة إجهاد الحائط تختار صف جدول 6-14. الافتراضي "حاكم": يُؤخذ الصف الحاكم ويُسمّى على اللوحة.
@@ -258,7 +279,7 @@ fun WallOpeningScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     DesignInputField(
                         value = fcu,
-                        // The strength field is labeled per code family: ECP designs on f'cu (cube),
+                        // The strength field is labeled per code family: ECP designs on fcu (cube, no prime),
                         // ACI/SBC design on f'c (cylinder). Same variable, honest label - no invented conversion.
                         label = stringResource(if (selectedCode == DesignCode.ECP) R.string.sw_fcu else R.string.wo_fc_cylinder),
                         onValueChange = { fcu = it },
@@ -498,6 +519,8 @@ fun WallOpeningScreen(
                             stirrupDia = res.lintel?.stirrupDiaMm ?: 0.0,
                             stirrupLegs = res.lintel?.stirrupLegs ?: 0,
                             stirrupSpacing = res.lintel?.stirrupSpacingMm ?: 0.0,
+                            openingTrimDia = res.openingReinforcement.barDiameterMm,
+                            openingTrimCount = res.openingReinforcement.numberOfBars,
                             verticalMeshSpacing = res.lintel?.verticalMeshSpacingMm ?: 0.0,
                             verticalRowEn = res.lintel?.verticalRowEn ?: "",
                             horizontalMeshDia = res.lintel?.horizontalMeshDiaMm ?: 0.0,
@@ -724,8 +747,9 @@ internal fun validateWallOpeningInputs(
 private fun WallOpeningDesign.Result.steelUtilization(): Double {
     // ECP engine: worst of flexure, shear and steel demand/capacity (WallOpeningDesign.LintelDetail.utilization).
     lintel?.let { return it.utilization }
+    // The opening trim bars are a detailing note with no clause behind them, so they are not part of
+    // the utilization the status banner reads: nothing was required of them to be satisfied.
     val groups = listOf(
-        openingReinforcement,
         headerBeamReinforcement,
         sillReinforcement,
         verticalReinforcementEachSide
@@ -752,13 +776,16 @@ internal data class WallOpeningInputSnapshot(
     val openingOffsetLeftMm: String,
     val coverMm: String,
     val codeName: String,
-    val loadBasisConfirmed: Boolean
+    val loadBasisConfirmed: Boolean,
+    /** Row of the wall stress-state table the design ran for: it sets the vertical mesh ratio. */
+    val stressState: WallOpeningDesign.WallStressState
 )
 
 /**
  * A displayed result is valid only for the exact inputs it was calculated from.
  * Any later edit (dimensions, materials, load, offset, cover, code, load-basis
- * confirmation) must clear it so a stale verdict never survives an input change.
+ * confirmation, wall stress state) must clear it so a stale verdict never survives
+ * an input change.
  */
 internal fun shouldInvalidateWallOpeningResult(
     hasResult: Boolean,

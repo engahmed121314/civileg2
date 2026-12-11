@@ -1,0 +1,9 @@
+# Full-run drawing-samples page artifacts: <page-id> <folder> <required non-empty file extensions>
+# This is intentionally the pages whose active normal-suite UI cases publish page captures.
+# Add an entry when a page gets a normal-run sample; never let a listed page drop a file type silently.
+stairs stair png,pdf,txt
+beam beam png,txt
+column column png,pdf,txt
+raft raft png,pdf,txt
+strip strip png,pdf,txt
+flat_slab flatslab png,pdf,txt

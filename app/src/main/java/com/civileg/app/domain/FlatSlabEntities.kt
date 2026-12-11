@@ -1,6 +1,7 @@
 package com.civileg.app.domain
 
 import com.civileg.app.domain.entities.CheckDirection
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.UtilizationBearing
 
 // ══════════════════════════════════════════════════════════════════
@@ -15,7 +16,32 @@ enum class PanelType(val displayName: String) {
 
 enum class DesignMethod(val displayName: String) {
     DDM("Direct Design Method"),
-    EFM("Equivalent Frame Method")
+    EFM("Equivalent Frame Method");
+
+    /**
+     * The analysis under the name the governing code itself gives it.
+     *
+     * ECP 203 has no "Direct Design Method": 6-2-5-4 is the flat slab analysed as continuous frames, and
+     * 6-2-5-5 is the assumed (empirical) analysis, which is what the ECP engine computes. The ACI and SBC
+     * surfaces keep [displayName] unchanged, character for character. No string here names an edition: the code
+     * family is named on every surface already, and the clause number is the part a reader needs.
+     */
+    fun displayNameFor(code: DesignCode): String = when (code) {
+        DesignCode.ECP -> when (this) {
+            DDM -> "Assumed (empirical) analysis (6-2-5-5)"
+            EFM -> "Equivalent-frame analysis (6-2-5-4; not implemented, empirical 6-2-5-5 computed)"
+        }
+        else -> displayName
+    }
+
+    /** Arabic twin of [displayNameFor], for the bilingual ECP notes. */
+    fun displayNameArFor(code: DesignCode): String = when (code) {
+        DesignCode.ECP -> when (this) {
+            DDM -> "التحليل الفرضي (6-2-5-5)"
+            EFM -> "تحليل البلاطات المسطحة كإطارات مستمرة (6-2-5-4)؛ غير مُنفَّذ، والمحسوب هو التحليل الفرضي 6-2-5-5"
+        }
+        else -> displayName
+    }
 }
 
 // ══════════════════════════════════════════════════════════════════

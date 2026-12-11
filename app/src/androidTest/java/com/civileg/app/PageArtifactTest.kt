@@ -53,7 +53,7 @@ class PageArtifactTest {
                 "stairs" -> stairs(k)
                 "footing" -> footing(k)
                 "seismic" -> seismic(k)
-                else -> pageCase(k, specFor(page))
+                else -> pageCase(k, page, specFor(page))
             }
         }
         k.step("manifest") { manifest(k) }
@@ -82,7 +82,7 @@ class PageArtifactTest {
             if (pdf != null) {
                 val pages = pdfPageCount(pdf)
                 val readable = pdf.length() > 1000 && pages > 0
-                File(k.out, "02-report.txt").writeText(
+                k.write("02-report.txt",
                     "file=" + pdf.name + "\nbytes=" + pdf.length() + "\npdf_pages=" + pages +
                         "\nreadable=" + readable + "\n"
                 )
@@ -97,7 +97,7 @@ class PageArtifactTest {
                 k.failures += "DXF: no .dxf file appeared in the app documents folder"
             } else {
                 val s = DxfSummary.parse(dxf)
-                File(k.out, "03-drawing.txt").writeText(
+                k.write("03-drawing.txt",
                     "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + s.entities +
                         "\ntypes=" + s.types.entries.joinToString("|") { it.key + "=" + it.value } +
                         "\nlayers=" + s.layers.joinToString("|") +
@@ -118,7 +118,7 @@ class PageArtifactTest {
             k.waitVisible(k.R_("stair_drawing_title"))
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
-            File(k.out, "06-input-change.txt").writeText(
+            k.write("06-input-change.txt",
                 "field=span\nfrom=4.0\nto=5.0\nlines_before=" + beforeLines.size +
                     "\nlines_changed=" + changed.size + "\nresponded=" + changed.isNotEmpty() +
                     "\n\n" + changed.joinToString("\n")
@@ -140,7 +140,7 @@ class PageArtifactTest {
             k.waitTextChanged(beforeRecalc, 90000)
             k.dump("08-continuous")
             k.shot("08-continuous")
-            File(k.out, "08-continuity.txt").writeText(
+            k.write("08-continuity.txt",
                 "chip=st_sup_cont (continuous over landing)\n" +
                     "step=the support-condition chip was set to continuous over landing and the page recalculated\n"
             )
@@ -188,7 +188,7 @@ class PageArtifactTest {
             val text = StringBuilder()
             text.appendLine("# id typed shows_after_design_tap")
             for ((id, value) in typed) text.appendLine(id + " " + value + " " + fieldShows(id))
-            File(k.out, "08-fields.txt").writeText(text.toString())
+            k.write("08-fields.txt", text.toString())
         }
 
         k.step("pdf") {
@@ -196,7 +196,7 @@ class PageArtifactTest {
             if (pdf != null) {
                 val pages = pdfPageCount(pdf)
                 val readable = pdf.length() > 1000 && pages > 0
-                File(k.out, "02-report.txt").writeText(
+                k.write("02-report.txt",
                     "file=" + pdf.name + "\nbytes=" + pdf.length() + "\npdf_pages=" + pages +
                         "\nreadable=" + readable + "\n"
                 )
@@ -211,7 +211,7 @@ class PageArtifactTest {
                 k.failures += "DXF: no .dxf file appeared in the app documents folder"
             } else {
                 val s = DxfSummary.parse(dxf)
-                File(k.out, "03-drawing.txt").writeText(
+                k.write("03-drawing.txt",
                     "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + s.entities +
                         "\ntypes=" + s.types.entries.joinToString("|") { it.key + "=" + it.value } +
                         "\nlayers=" + s.layers.joinToString("|") +
@@ -220,7 +220,7 @@ class PageArtifactTest {
                 if (s.parseError != null || s.entities <= 0) {
                     k.failures += "DXF: the drawing has no readable entities (" + (s.parseError ?: "0 entities") + ")"
                 }
-                File(k.out, "08-direction.txt").writeText(directionStatement(dxf, typed))
+                k.write("08-direction.txt", directionStatement(dxf, typed))
             }
         }
 
@@ -234,7 +234,7 @@ class PageArtifactTest {
             k.waitTextChanged(beforeDesign, 60000)
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
-            File(k.out, "06-input-change.txt").writeText(
+            k.write("06-input-change.txt",
                 "field=axialLoad\nfrom=1500\nto=1800\nlines_before=" + beforeLines.size +
                     "\nlines_changed=" + changed.size + "\nresponded=" + changed.isNotEmpty() +
                     "\n\n" + changed.joinToString("\n")
@@ -284,7 +284,7 @@ class PageArtifactTest {
             val before = fieldShows(field)
             val v = before.trim().toDoubleOrNull()
             if (v == null) {
-                File(k.out, "06-input-change.txt").writeText(
+                k.write("06-input-change.txt",
                     "field=field_" + field + "\nshows=" + before + "\nresult=the field does not hold a number\n"
                 )
                 k.failures += "input change: field_" + field + " shows \"" + before + "\", which is not a number"
@@ -295,7 +295,7 @@ class PageArtifactTest {
                 k.hideKeyboard()
                 val shows = fieldShows(field)
                 if (!typed || shows.trim() != stepped) {
-                    File(k.out, "06-input-change.txt").writeText(
+                    k.write("06-input-change.txt",
                         "field=field_" + field + "\nfrom=" + before + "\nto=" + stepped +
                             "\nshows_after_typing=" + shows + "\nresult=the field did not take the value\n"
                     )
@@ -307,7 +307,7 @@ class PageArtifactTest {
                     k.waitTextChanged(beforeRecalc, 90000)
                     val after = k.dump("05-after-input-change")
                     val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
-                    File(k.out, "06-input-change.txt").writeText(
+                    k.write("06-input-change.txt",
                         "field=field_" + field + " (tagged, typed by tag)\n" +
                             "from=" + before + "\nto=" + stepped + "\nlines_before=" + beforeLines.size +
                             "\nlines_changed=" + changed.size + "\nresponded=" + changed.isNotEmpty() +
@@ -326,12 +326,17 @@ class PageArtifactTest {
     }
 
     /** The page's exported PDF: taps the shared report button and records whether the file is readable. */
-    private fun pdfStep(k: SampleKit, name: String = "02-report") {
-        val pdf = k.export(name, k.R_("pdf_report"))
+    private fun pdfStep(
+        k: SampleKit,
+        name: String = "02-report",
+        label: String = "pdf_report",
+        literal: String? = null
+    ) {
+        val pdf = k.export(name, if (literal != null) k.L(literal) else k.R_(label))
         if (pdf != null) {
             val pages = pdfPageCount(pdf)
             val readable = pdf.length() > 1000 && pages > 0
-            File(k.out, name + ".txt").writeText(
+            k.write(name + ".txt",
                 "file=" + pdf.name + "\nbytes=" + pdf.length() + "\npdf_pages=" + pages +
                     "\nreadable=" + readable + "\n"
             )
@@ -351,7 +356,7 @@ class PageArtifactTest {
     private fun dxfButtonMissing(k: SampleKit, name: String, button: SemanticsMatcher): Boolean {
         rule.waitForIdle()
         if (rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) return false
-        File(k.out, name + ".txt").writeText(
+        k.write(name + ".txt",
             "file=none\nreason=the page offers no export button, and its contract still asks for " + name + "\n"
         )
         k.failures += "DXF: the page offers no export button, and its contract still asks for " + name
@@ -366,7 +371,7 @@ class PageArtifactTest {
             k.failures += "DXF: no .dxf file appeared in the app documents folder"
         } else {
             val s = DxfSummary.parse(dxf)
-            File(k.out, "03-drawing.txt").writeText(
+            k.write("03-drawing.txt",
                 "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + s.entities +
                     "\ntypes=" + s.types.entries.joinToString("|") { it.key + "=" + it.value } +
                     "\nlayers=" + s.layers.joinToString("|") +
@@ -455,7 +460,7 @@ class PageArtifactTest {
         text.appendLine("# 4. the pre-registration this image is checked against, quoted with the commit that holds it")
         text.appendLine("prediction_commit=475870b66, in this base. Its body carries the superseded numbers: fcu 39.5, 26 bars of dia 18 at 125 mm, 21 of dia 16 at 100 mm, and the 38.13 to 40.90 window. Read the amendment below before reading that body")
         text.appendLine("prediction_engine_commit=93e003818, footing sheet: each mark carries the direction it belongs to, and the three frames are named. It introduces barDiaMmMark2 and yb2 = cover + dia1 + dia2 / 2.0, and it is an ancestor of the base a96fcd398")
-        text.appendLine("prediction_inputs=colWidth 300, colLength 600, fcu 37, fy 360, soilCapacity 150, axialLoad 1260, axialServiceLoad 840, barDiameter and barSpacing at the page defaults")
+        text.appendLine("prediction_inputs=colWidth 300, colLength 600, fcu 37, fy 360, soilCapacity 150, axialLoad 1260, axialServiceLoad 840, rebar diameter and spacing chosen by the engine, which the page takes as no input and prints on the result card")
         text.appendLine("prediction_plan=2050 by 3150 mm at a net 135 kPa")
         text.appendLine("prediction_mark1=29 bars of dia 18 at 111 mm: the short direction, running along the width and spaced across the length")
         text.appendLine("prediction_mark2=21 bars of dia 16 at 100 mm: the long direction, running along the length and spaced across the width")
@@ -495,7 +500,7 @@ class PageArtifactTest {
         text.appendLine("timestamp_ms=" + System.currentTimeMillis())
         text.appendLine("files=" + files.size)
         for (f in files) text.appendLine("  " + f.name + " " + f.length() + " bytes")
-        File(k.out, "manifest.txt").writeText(text.toString())
+        k.write("manifest.txt", text.toString())
     }
 
     /** Types into a form field by its test tag, the way the page's own sample test does. */
@@ -529,7 +534,20 @@ class PageArtifactTest {
         val changeLabel: String? = null,
         val changeSub: Boolean = false,
         val changeFrom: String = "",
-        val changeTo: String = ""
+        val changeTo: String = "",
+        /** The steel grade to pick when the page's grade is a picker rather than a typed field. */
+        val grade: Int? = null,
+        /**
+         * The DXF control, by the text it shows, for a page that exports from an ordinary button. Null means the
+         * shared drawing toolbar icon, whose content description is drawing_export_dxf_desc.
+         */
+        val dxfText: String? = null,
+        /**
+         * What the drawing frame is captured around. Null anchors it on the DXF control, which sits on the
+         * drawing card of the interactive pages. A page whose drawing is a card in the result list names a text
+         * that sits on that card instead.
+         */
+        val drawingAnchor: String? = null
     )
 
     /** The page ids of this batch, each with the recipe its case runs. */
@@ -539,9 +557,10 @@ class PageArtifactTest {
             open = "home_beam", design = "beam_design_now",
             tagged = listOf(
                 "span" to "6.0", "width" to "300", "height" to "500", "deadLoad" to "15",
-                "liveLoad" to "10", "fcu" to "30", "fy" to "420", "barDiameter" to "16"
+                "liveLoad" to "10", "fcu" to "30", "barDiameter" to "16"
             ),
-            changeTag = "span", changeFrom = "6.0", changeTo = "6.5"
+            changeTag = "span", changeFrom = "6.0", changeTo = "6.5",
+            grade = 420
         )
         "column" -> PageSpec(
             open = "home_column_biaxial", design = "column_design_now",
@@ -608,10 +627,31 @@ class PageArtifactTest {
             labels = listOf("Lx (mm)" to "5000", "Ly (mm)" to "6000"),
             changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500"
         )
+        // The strap page labels its fields through lbl_p1_edge, lbl_p2_int, lbl_distance_cc, lbl_width_b1 and its
+        // siblings, steel_fcu_mpa and steel_fy_mpa. The "fcu (MPa)" this case used to ask for is another resource's
+        // text and matched nothing on this page in either locale, which is why the first strap run timed out on the
+        // first field it tried.
+        //
+        // Every input is set here rather than left to the page's defaults. The defaults (1200 and 1800 kN over 5 m
+        // at 150 kPa on 300 mm columns) are a footing that cannot carry the load: the engine reports "Footing 1:
+        // K > K_bal, increase the depth" and then prints 587 dia16 at 10.1 mm, so an artifact run on them would be
+        // a sheet of numbers no one can read, and the refusal this case exists to show would be lost among them.
+        // These are the pinned medium-case inputs, the same ones StrapFootingBarSelectionRegressionTest uses: on
+        // them the footings design and exactly one row is refused, the strap beam top mat.
+        //
+        // Its exports are ordinary buttons on the result list, not the interactive drawing toolbar whose icon
+        // carries drawing_export_dxf_desc: the report button is export_pdf (PageLabels already records that), the
+        // DXF button is the literal "DXF", and the drawing the case frames is the card the view-mode chips sit on.
         "strap_footing" -> PageSpec(
             open = "home_strap_footing", design = "calculate",
-            labels = listOf("fcu (MPa)" to "30", "fy (MPa)" to "420"),
-            changeLabel = "fcu (MPa)", changeFrom = "30", changeTo = "35"
+            labels = listOf(
+                "P1 (Edge) kN" to "600", "P2 (Int) kN" to "900", "Distance C/C (m)" to "4.0",
+                "Width (b1)" to "350", "Depth (a1)" to "450", "Width (b2)" to "400", "Depth (a2)" to "500",
+                "Soil Capacity (kPa)" to "180", "Concrete fcu (MPa)" to "28", "Steel fy (MPa)" to "420",
+                "Strap Beam Width (mm)" to "400", "Main Bar Diameter (mm)" to "18", "Cover (mm)" to "75"
+            ),
+            changeLabel = "Concrete fcu (MPa)", changeFrom = "28", changeTo = "30",
+            dxfText = "DXF", drawingAnchor = "Plan"
         )
         "shear_wall" -> PageSpec(
             open = "home_shear_wall", design = "sw_design_button",
@@ -650,13 +690,15 @@ class PageArtifactTest {
     }
 
     /** One page, one artifact set, in the shape the stairs and footing cases established. */
-    private fun pageCase(k: SampleKit, s: PageSpec) {
+    private fun pageCase(k: SampleKit, id: String, s: PageSpec) {
         k.open(s.open)
-        for ((id, value) in s.tagged) setTaggedField(id, value)
+        for ((tag, value) in s.tagged) setTaggedField(tag, value)
         for ((label, value) in s.labels) k.setField(label, value)
         for ((label, value) in s.labelsSub) setFieldSub(k, label, value)
         for ((label, index, value) in s.rows) setFieldAt(k, label, index, value)
         k.hideKeyboard()
+        // A page whose steel grade is a picker needs one chosen before Design, or the page refuses to design.
+        s.grade?.let { BeamGradePicker.select(rule, it) }
 
         val design = designMatcher(k, s)
         val beforeDesign = k.screenTexts()
@@ -673,22 +715,36 @@ class PageArtifactTest {
         k.dump("01-page")
         k.shot("01-page")
 
+        // Where this page puts its export controls, named by the page rather than assumed from the drawing pages:
+        // the interactive ones carry drawing_export_dxf_desc on a toolbar icon, the label-driven ones export from
+        // buttons of their own, and a page whose drawing is a card in the result list anchors the frame on it.
+        val dxfButton = s.dxfText?.let { hasText(it) and hasClickAction() } ?: k.RD("drawing_export_dxf_desc")
+        val drawingAnchor = s.drawingAnchor?.let { k.L(it) } ?: dxfButton
+
         k.step("drawing frame") {
-            // The drawing card sits below the form on every one of these pages, and its own export
-            // control is the one text on the card rather than on the form above it.
-            k.shotCard("08-drawing", k.RD("drawing_export_dxf_desc"))
+            k.shotCard("08-drawing", drawingAnchor)
         }
 
-        k.step("pdf") { pdfStep(k, "02-report") }
+        // The PDF control comes from PageLabels, the table the sweep already drives every page with: the strap,
+        // strip and raft pages export through export_pdf rather than the drawing pages' pdf_report, and a few
+        // pages label the button with a literal instead of a resource. Reading the table here is what keeps this
+        // case and the sweep from disagreeing about where a page's report button is.
+        k.step("pdf") {
+            pdfStep(
+                k, "02-report",
+                label = PageLabels.pdfRes[id]?.firstOrNull() ?: "pdf_report",
+                literal = PageLabels.pdfLiteral[id]?.firstOrNull()
+            )
+        }
 
         k.step("dxf") {
-            if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
-            val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
+            if (dxfButtonMissing(k, "03-drawing", dxfButton)) return@step
+            val dxf = exportDxf(k, "03-drawing", dxfButton)
             if (dxf == null) {
                 k.failures += "DXF: no .dxf file appeared in the app documents folder"
             } else {
                 val st = DxfSummary.parse(dxf)
-                File(k.out, "03-drawing.txt").writeText(
+                k.write("03-drawing.txt",
                     "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + st.entities +
                         "\ntypes=" + st.types.entries.joinToString("|") { it.key + "=" + it.value } +
                         "\nlayers=" + st.layers.joinToString("|") +
@@ -725,7 +781,7 @@ class PageArtifactTest {
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
             val field = tag ?: label ?: pick ?: ""
-            File(k.out, "06-input-change.txt").writeText(
+            k.write("06-input-change.txt",
                 "field=" + field + "\nfrom=" + s.changeFrom + "\nto=" + s.changeTo +
                     "\nlines_before=" + beforeLines.size + "\nlines_changed=" + changed.size +
                     "\nresponded=" + changed.isNotEmpty() + "\n\n" + changed.joinToString("\n")
@@ -844,6 +900,6 @@ class PageArtifactTest {
 
     companion object {
         const val PAGE_ARG = "pageArtifact"
-        const val SHA_ARG = "pageArtifactSha"
+        const val SHA_ARG = SampleKit.SHA_ARG
     }
 }

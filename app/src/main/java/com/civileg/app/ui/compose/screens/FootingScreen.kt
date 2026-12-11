@@ -72,6 +72,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 
+
+// The engine selects the bar diameter and the spacing from its own layout, and the result card prints them. The page
+// takes neither as an input: a typed spacing it may override was a control that mostly did nothing (16 mm at 150 mm
+// typed, 16 mm at 100 mm designed, nothing on the page saying why). These two only fill the engine's zero-return
+// fallback, which its own selection never produces, and they are the engine's declared defaults.
+private const val ENGINE_BAR_FALLBACK_DIAMETER = 16
+private const val ENGINE_BAR_FALLBACK_SPACING = 150.0
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FootingScreen(
@@ -116,8 +124,6 @@ fun FootingScreen(
 
     var selectedType by remember { mutableStateOf(CalculatorEngine.FootingType.ISOLATED) }
     var expandedType by remember { mutableStateOf(false) }
-    var barDiameter by remember { mutableStateOf("16") }
-    var barSpacing by remember { mutableStateOf("150") }
     
     var axialLoad by remember { mutableStateOf("1200") }
     var axialServiceLoad by remember { mutableStateOf("") } // required project input, no assumed value
@@ -302,14 +308,6 @@ fun FootingScreen(
             }
 
             item {
-                AppText(stringResource(R.string.footing_rebar_options), fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "barDiameter", barDiameter, stringResource(R.string.footing_bar_diameter), { barDiameter = it; touch("barDiameter") }, Modifier.weight(1f))
-                    ValidatedNumberField(form, "barSpacing", barSpacing, stringResource(R.string.footing_bar_spacing), { barSpacing = it; touch("barSpacing") }, Modifier.weight(1f))
-                }
-            }
-
-            item {
                 DesignCodeSelectorRow(
                     selectedCode = selectedCode,
                     onCodeSelected = { if (selectedCode != it) viewModel.clearResult(); selectedCode = it }
@@ -356,9 +354,8 @@ fun FootingScreen(
                     "colLength" to 2, "colWidth" to 2, "fcu" to 3, "fy" to 3,
                     "axialLoad" to 4, "soilCapacity" to 4, "axialServiceLoad" to 5, "axialLoad2" to 5, "colDistance" to 5, "combinedThickness" to 5,
                     "maxLeft" to 5 + shift, "maxRight" to 5 + shift,
-                    "barDiameter" to 6 + shift, "barSpacing" to 6 + shift,
-                    "excavationDepth" to 8 + shift, "workingSpace" to 8 + shift, "blindingThickness" to 8 + shift,
-                    "colBarDia" to 10, "colBarCount" to 10, "colTieDia" to 10, "colTieSpacing" to 10, "colHeight" to 10
+                    "excavationDepth" to 7 + shift, "workingSpace" to 7 + shift, "blindingThickness" to 7 + shift,
+                    "colBarDia" to 9, "colBarCount" to 9, "colTieDia" to 9, "colTieSpacing" to 9, "colHeight" to 9
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FormErrorSummary(form)
@@ -397,8 +394,6 @@ fun FootingScreen(
                                 FieldSpec("combinedThickness", combinedThickness, FieldKind.POSITIVE, group = "combined"),
                                 FieldSpec("maxLeft", maxLeft, FieldKind.POSITIVE, group = "left"),
                                 FieldSpec("maxRight", maxRight, FieldKind.POSITIVE, group = "right"),
-                                FieldSpec("barDiameter", barDiameter, FieldKind.POSITIVE_INT),
-                                FieldSpec("barSpacing", barSpacing, FieldKind.POSITIVE),
                                 FieldSpec("excavationDepth", excavationDepth, FieldKind.NON_NEGATIVE),
                                 FieldSpec("workingSpace", workingSpace, FieldKind.NON_NEGATIVE),
                                 FieldSpec("blindingThickness", blindingThickness, FieldKind.NON_NEGATIVE),
@@ -429,8 +424,8 @@ fun FootingScreen(
                             colB = checked.value("colWidth"),
                             colT = checked.value("colLength"),
                             code = selectedCode,
-                            preferredDiameter = checked.value("barDiameter").toInt(),
-                            preferredSpacing = checked.value("barSpacing"),
+                            preferredDiameter = ENGINE_BAR_FALLBACK_DIAMETER,
+                            preferredSpacing = ENGINE_BAR_FALLBACK_SPACING,
                             // Not applicable (type != COMBINED): engine ignores them; 0.0 = "not used".
                             p2 = checked.valueOrNull("axialLoad2") ?: 0.0,
                             distance = (checked.valueOrNull("colDistance") ?: 0.0) * 1000.0,
@@ -470,8 +465,11 @@ fun FootingScreen(
                 
                 item {
                     // isOptimal is an unassessed default, never a verdict; the header follows the real safety checks only.
-                    // same rule as the drawing status box: a failing listed check outranks the engine's overall flag
+                    // same rule as the drawing status box: a failing listed check outranks the engine's overall flag, and a check that
+                    // was not performed is its own state - it is neither "passed" nor "unsafe", so the header says the assessment is incomplete.
                     val footingFailed = com.civileg.app.ui.compose.components.drawings.footingListedChecksFailed(res)
+                    val footingIncomplete = !footingFailed &&
+                        com.civileg.app.ui.compose.components.drawings.footingAssessmentIncomplete(res)
                     val ecoColor = if (!footingFailed) Color(0xFFF57C00) else Color(0xFFC62828)
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
@@ -489,8 +487,9 @@ fun FootingScreen(
                                             contentDescription = null, tint = ecoColor)
                                         Spacer(Modifier.width(8.dp))
                                         AppText(
-                                            if (!footingFailed) stringResource(R.string.footing_safe_review)
-                                            else stringResource(R.string.footing_unsafe_review),
+                                            if (footingFailed) stringResource(R.string.footing_unsafe_review)
+                                            else if (footingIncomplete) stringResource(R.string.footing_incomplete_review)
+                                            else stringResource(R.string.footing_safe_review),
                                             fontWeight = FontWeight.Bold,
                                             color = ecoColor
                                         )
@@ -528,6 +527,13 @@ fun FootingScreen(
 
                             ResultRow(stringResource(R.string.footing_dims), "${res.width.toInt()} x ${res.length.toInt()} mm")
                             ResultRow(stringResource(R.string.footing_thickness_label2), "${res.thickness.toInt()} mm")
+                            // The engine's own selection. A record with no spacing recorded prints the diameter alone: a
+                            // zero here would read as a 0 mm spacing rather than as a value nobody recorded.
+                            ResultRow(
+                                stringResource(R.string.footing_rebar_selected),
+                                "${res.reinforcementBottom.diameter} mm" +
+                                    (if (res.reinforcementBottom.spacing > 0.0) " @ ${res.reinforcementBottom.spacing.toInt()} mm" else "")
+                            )
                             ResultRow(stringResource(R.string.column_concrete_vol), "${"%.2f".format(res.concreteVolume)} m³")
                             ResultRow(stringResource(R.string.column_steel_weight), "${"%.2f".format(res.steelWeight)} kg")
                             SteelBasisNote(FootingSteelBasis.NOTE, R.string.footing_steel_basis)

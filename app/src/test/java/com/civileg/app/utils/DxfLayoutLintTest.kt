@@ -106,7 +106,13 @@ class DxfLayoutLintTest {
         val block = rect(0.0, 0.0, 1000.0, 200.0, "TITLE")
         val divider = line(550.0, 0.0, 550.0, 200.0, "TITLE")
         val subtitle = text(300.0, 100.0, "LONG SUBTITLE", 40.0, "TITLE")  // box x 300..300+13*24.8=622
-        val issues = DxfLayoutLint.lint(dxf(block, divider, subtitle))
+        val sheet = dxf(block, divider, subtitle)
+        // The lint finds a crossing only through a closed four-point TITLE polygon and a TITLE line. If the parse stops
+        // seeing either one the loop has nothing to visit; the fixture holds exactly one of each, so say so first.
+        val parsed = DxfLayoutLint.parse(sheet)
+        assertEquals("title blocks the lint can see", 1, parsed.polys.count { it.layer.equals("TITLE", true) && it.closed && it.pts.size == 4 })
+        assertEquals("title-layer lines the lint can see", 1, parsed.lines.count { it.layer.equals("TITLE", true) })
+        val issues = DxfLayoutLint.lint(sheet)
         assertEquals(1, issues.size)
         assertTrue(issues[0].message.contains("line 550.0,0.0 -> 550.0,200.0"))
     }

@@ -2,8 +2,10 @@ package com.civileg.app.domain.calculations.aci
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.StrapFootingDesign
+import com.civileg.app.domain.calculations.beam.BeamBarLayout
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.core.engineering.StrapFootingDesignEngine
+import kotlin.math.sqrt
 
 /**
  * تصميم القاعدة الشريطية حسب ACI 318
@@ -29,19 +31,46 @@ class ACIStrapFooting : StrapFootingDesign {
         InputGuard.nonNegative("column1Width", inputs.column1Width)
         InputGuard.nonNegative("column2Width", inputs.column2Width)
 
-        // ── حقن معاملات تحميل ACI §9.2 ──
+        // ── حقن معاملات تحميل ACI §9.2 ومعاملات الاختزال ──
+        // ACI's capacities need both the strength conversion and phi. This file used to inject neither: punching ran
+        // 0.33 sqrt(fcu) and one-way shear 0.17 sqrt(fcu) with no phi, which overstates each of them by 1.49 against
+        // 0.75 x 0.33 x sqrt(0.8 fcu). The strap beam depth was already sized on f'c = 0.8 fcu, so one design carried
+        // two concretes at once. f'c = 0.8 fcu stays the app's assumption, exactly as it already is in ACIFooting; it
+        // is not a rule we have read in the print.
+        val fcPrime = 0.8 * inputs.fcu
+        val phiShear = 0.75
+        val phiFlex = 0.90
+        val beta1 = if (fcPrime <= 28.0) 0.85 else maxOf(0.65, 0.85 - 0.05 * (fcPrime - 28.0) / 7.0)
+        val rhoBal = 0.85 * beta1 * (fcPrime / inputs.fy) * (0.003 / (0.003 + inputs.fy / 200000.0))
+        val rnBal = phiFlex * rhoBal * inputs.fy * (1.0 - 0.5 * rhoBal * inputs.fy / (0.85 * fcPrime))
         val codeInputs = inputs.copy(
             deadLoadFactor = LF_DEAD,
             liveLoadFactor = LF_LIVE,
-            // phi*Mn/(b d^2) of the balanced section: rho_bal = 0.85*beta1*(f'c/fy)*0.003/(0.003+fy/Es), Rn = phi*rho*fy*(1 - 0.5*rho*fy/(0.85 f'c)), phi = 0.90,
-            // f'c = 0.8 fcu as in ACIFooting (that conversion is not verified from the printed text). The earlier expression left out the /fy of rho_bal,
-            // giving a NEGATIVE Rn for fcu = 25, fy = 360 and a NaN strap depth.
-            beamRnMax = run {
-                val fc = 0.8 * inputs.fcu
-                val beta1 = if (fc <= 28.0) 0.85 else maxOf(0.65, 0.85 - 0.05 * (fc - 28.0) / 7.0)
-                val rhoBal = 0.85 * beta1 * (fc / inputs.fy) * (0.003 / (0.003 + inputs.fy / 200000.0))
-                0.90 * rhoBal * inputs.fy * (1.0 - 0.5 * rhoBal * inputs.fy / (0.85 * fc))
-            }
+            // Two-way shear, ACI 22.6.5.2: vc = least of 0.33, 0.17(1+2/beta), 0.083(2+alpha_s d/b0), times sqrt(f'c);
+            // alpha_s = 40 interior, 30 edge (22.6.5.3). Returned as phi*vc with phi = 0.75.
+            punchingQcup = { _, d, b0, colB, colT, edge ->
+                val beta = maxOf(colB, colT) / minOf(colB, colT).coerceAtLeast(1.0)
+                val alphaS = if (edge) 30.0 else 40.0
+                val r = sqrt(fcPrime)
+                phiShear * minOf(0.33 * r, 0.17 * (1.0 + 2.0 / beta) * r, 0.083 * (2.0 + alphaS * d / b0) * r)
+            },
+            // Rn-rho method with phi = 0.90 on f'c; NaN above the balanced section, which the engine reports as a depth problem.
+            flexureAs = { mu, b, d, _, fy ->
+                val rn = mu * 1e6 / (phiFlex * b * d * d)
+                val term = 1.0 - 2.0 * rn / (0.85 * fcPrime)
+                if (term <= 0.0 || rn > rnBal / phiFlex) Double.NaN
+                else (0.85 * fcPrime / fy) * (1.0 - sqrt(term)) * b * d
+            },
+            // One-way shear, ACI 22.5.5.1: phi*0.17*sqrt(f'c)
+            beamQcu = phiShear * 0.17 * sqrt(fcPrime),
+            // phi*Mn/(b d^2) of the balanced section. This was the only term that used 0.8 fcu. The earlier expression
+            // left out the /fy of rho_bal, giving a NEGATIVE Rn for fcu = 25, fy = 360 and a NaN strap depth.
+            beamRnMax = rnBal,
+            // SBC 304-CR 2018 25.2.1 (ACI 318M-14 25.2.1): clear spacing in a row at least the greatest of 25 mm, the bar
+            // diameter and 4/3 of the maximum aggregate. BeamBarLayout holds the same rule for this code with the app's
+            // 20 mm aggregate, so the row is held to one value here and in the beam paths.
+            clearSpacingMm = { dia -> BeamBarLayout.clearSpacing(BeamBarLayout.Code.SBC_ACI, dia.toInt()) },
+            clearSpacingBasis = "SBC 304-CR 2018 25.2.1 / ACI 318M-14 25.2.1, 20 mm nominal maximum aggregate assumed"
         )
 
         val result = StrapFootingDesignEngine.design(codeInputs)

@@ -213,6 +213,40 @@ class FrameColumnDesignTest {
     }
 
     @Test
+    fun `a column above the Table 6-8 limit is told the 6-4-5-ب relaxation exists and was not taken`() {
+        val member = columnMember()
+        val env = envelope(pair("1.4DL + 1.6LL", m = 40.0, compression = 800.0))
+        val r = FrameColumnDesigner.design(
+            member, nodes(), env, slenderness(SlendernessClass.NotPermitted, lambda = 34.0), DesignCode.ECP, ColumnBracing.Braced
+        )!!
+        // The limit itself is still the reason the member has no pass.
+        assertTrue(r.warnings.any { it.contains("Table 6-8") })
+        // The route the code offers past the limit is named, with what it requires, and no number is offered for it:
+        // this page computes no relief, so a number here would be a relief presented as taken.
+        val relaxation = r.warnings.single { it.contains("6-4-5-ب") }
+        assertTrue(relaxation.contains("Table 6-9-أ"))
+        assertTrue(relaxation.contains("primary moments from external loads"))
+        assertTrue(relaxation.contains("e/t not above 0.05"))
+        assertTrue(relaxation.contains("Pu,applied/Pu"))
+        assertTrue("the sentence says the relief was not applied", relaxation.contains("Not applied here"))
+        assertFalse(
+            "no computed relief is printed for a relief not taken: $relaxation",
+            relaxation.contains("=") || relaxation.contains("kN")
+        )
+        assertFalse(r.isSafe)
+    }
+
+    @Test
+    fun `the ECP relaxation is not offered on a code that has no such clause`() {
+        val member = columnMember()
+        val env = envelope(pair("1.4DL + 1.6LL", m = 40.0, compression = 800.0))
+        val r = FrameColumnDesigner.design(
+            member, nodes(), env, slenderness(SlendernessClass.NotPermitted, lambda = 34.0), DesignCode.ACI, ColumnBracing.Braced
+        )!!
+        assertTrue(r.warnings.none { it.contains("6-4-5-ب") })
+    }
+
+    @Test
     fun `slenderness above the Table 6-8 limit fails the member`() {
         val member = columnMember()
         val env = envelope(pair("1.4DL + 1.6LL", m = 40.0, compression = 800.0))
@@ -548,5 +582,28 @@ class FrameColumnDesignTest {
         assertTrue(col.reason.contains("22"))
         assertEquals(0.0, col.asProvidedMm2, 1e-9)
         assertEquals(0.0, col.maddOutOfPlaneKnM, 1e-9)
+    }
+
+    // ── fy above the ECP cap ──────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun `a frame column section of 500 grade is refused with the clause that caps it`() {
+        val member = columnMember(section = ConcreteSectionProps(300.0, 300.0, 30.0, 500.0, 50.0))
+        val env = envelope(pair("1.4DL + 1.6LL", m = 10.0, compression = 1200.0))
+        val col = designAll(member, env).column
+        assertNotNull("the refusal is a column row, not a missing one", col)
+        assertFalse("a 500 grade is above the ECP cap of 420", col!!.assessed)
+        assertTrue("the reason must name the clause, was: ${col.reason}", col.reason.contains("4-2-1-5"))
+        assertTrue("the reason must carry the limit, was: ${col.reason}", col.reason.contains("420"))
+        assertTrue("the reason must carry the grade entered, was: ${col.reason}", col.reason.contains("500"))
+    }
+
+    @Test
+    fun `the same frame column at 420 grade still designs`() {
+        val member = columnMember(section = ConcreteSectionProps(300.0, 300.0, 30.0, 420.0, 50.0))
+        val env = envelope(pair("1.4DL + 1.6LL", m = 10.0, compression = 1200.0))
+        val col = designAll(member, env).column
+        assertNotNull(col)
+        assertTrue("a grade at the limit is still designed", col!!.assessed)
     }
 }

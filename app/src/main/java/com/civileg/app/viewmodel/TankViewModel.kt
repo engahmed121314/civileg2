@@ -139,13 +139,33 @@ class TankViewModel @Inject constructor(
         }
     }
 
+    /**
+     * The sheet title in words, not the type's display label read as two nouns: "TANK Rectangular Ground" reads as
+     * a label assembled from enum values, which is what it was.
+     */
+    private fun tankSheetTitle(type: com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType): String =
+        when (type) {
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_GROUND ->
+                "RECTANGULAR GROUND WATER TANK"
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.CIRCULAR_GROUND ->
+                "CIRCULAR GROUND WATER TANK"
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_ELEVATED ->
+                "RECTANGULAR ELEVATED WATER TANK"
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.CIRCULAR_ELEVATED ->
+                "CIRCULAR ELEVATED WATER TANK"
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.UNDERGROUND ->
+                "RECTANGULAR UNDERGROUND WATER TANK"
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.CIRCULAR_UNDERGROUND ->
+                "CIRCULAR UNDERGROUND WATER TANK"
+        }
+
     fun buildDxfDrawing(view: com.civileg.app.utils.ElementDxfDrawings.SheetView = com.civileg.app.utils.ElementDxfDrawings.SheetView.ALL): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         if (res.coverMm <= 0.0) return null  // cover not recorded: no sheet, the screen keeps its fallback
         val base = res.baseReinforcement
         val baseCount = if (base.spacing > 0.0) Math.round(1000.0 / base.spacing).toInt() else base.numBars
         return com.civileg.app.utils.ElementDxfDrawings.tankSection(
-            title = "TANK ${res.type.displayNameEn}",
+            title = tankSheetTitle(res.type),
             widthMm = res.width * 1000.0,
             heightMm = res.height * 1000.0,
             wallThicknessMm = res.wallThickness,

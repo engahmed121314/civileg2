@@ -12,7 +12,6 @@ import com.civileg.app.domain.calculations.aci.ACIStrapFooting
 import com.civileg.app.domain.calculations.sbc.SBCStrapFooting
 import com.civileg.app.domain.FlatSlabInput
 import com.civileg.app.domain.PileInput
-import com.civileg.app.domain.ShearWallInput
 import com.civileg.app.domain.calculations.base.SoilType
 import com.civileg.app.domain.calculations.base.SeismicZone
 import com.civileg.app.domain.entities.DesignCode
@@ -110,9 +109,16 @@ class EngineeringDetailExpansionTest {
             "ECP flat slab must expose flexure checks",
             r.safetyChecks.any { it.name.contains("Mid-strip bottom") }
         )
-        val flexureOk = r.safetyChecks
+        // all {} on an empty list is true, so the strip rows are proven to exist before the verdict is read off them.
+        val flexureRows = r.safetyChecks
             .filter { it.name.contains("Col-strip") || it.name.contains("Mid-strip") }
-            .all { it.passed }
+        // Counted from ECPFlatSlab's flexGroups list (X and Y, column and middle strip, top and bottom = 8), never
+        // executed: CI is the first test of the number. 8 and not "non-empty": a filter that quietly loses seven of
+        // the eight rows would still leave a verdict that looks checked.
+        assertEquals("the strip filter must match all eight flexure rows: ${r.safetyChecks.map { it.name }}", 8, flexureRows.size)
+        assertEquals("rows by prefix, column strip", 4, flexureRows.count { it.name.contains("Col-strip") })
+        assertEquals("rows by prefix, middle strip", 4, flexureRows.count { it.name.contains("Mid-strip") })
+        val flexureOk = flexureRows.all { it.passed }
         assertTrue("if any flexure check fails, overall must be unsafe", flexureOk || !r.isSafe)
     }
 
@@ -189,15 +195,6 @@ class EngineeringDetailExpansionTest {
     // ─── Beam / column traceability ──────────────────────────────────────
 
     private val engine = CalculatorEngine(io.mockk.mockk(relaxed = true))
-
-    @Test
-    fun `ACI shear-wall sheet states boundary-element design limitation without a verdict`() {
-        val r = engine.designShearWall(ShearWallInput(wallType = com.civileg.app.domain.WallType.SPECIAL), DesignCode.ACI)
-        val step = r.calculationSteps.first { it.title == "Boundary Element" }
-        assertEquals("The boundary element was not designed: the special boundary element provisions of ACI 318 18.10.6.3 are not implemented in this version.", step.formulaWithValues)
-        assertEquals("", step.result)
-        assertEquals(com.civileg.app.domain.entities.StepStatus.INFO, step.status)
-    }
 
     @Test
     fun `beam result exposes calculation steps, warnings and code notes`() {
@@ -500,7 +497,8 @@ class EngineeringDetailExpansionTest {
             fcu = 25.0, fy = 360.0, columnWidth = 300.0, columnDepth = 600.0, axialLoad = 1200.0, momentX = 0.0, momentY = 0.0,
             soilBearingCapacity = 150.0, footingDepth = 600.0,
             loadCombination = com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE,
-            constraints = com.civileg.app.domain.calculations.base.BoundaryConstraints()
+            constraints = com.civileg.app.domain.calculations.base.BoundaryConstraints(),
+            serviceAxialLoad = 1200.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
         )
         val d = Regex("d=([0-9]+) mm").find(res.codeNotes.first { it.contains("d=") && it.startsWith("B=") })!!.groupValues[1].toDouble()
         val dia = res.reinforcement.barDiameter
@@ -614,14 +612,6 @@ class EngineeringDetailExpansionTest {
             assertTrue("$code tank checks must carry the scope row",
                 r.safetyChecks.any { it.name == "Code Scope" && it.notAssessed })
         }
-    }
-
-    @Test
-    fun `shear wall result exposes calculation steps`() {
-        val r = engine.designShearWall(ShearWallInput(), DesignCode.ECP)
-        assertEquals("six traceable steps expected", 6, r.calculationSteps.size)
-        assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
-        assertTrue("shear demand step must exist", r.calculationSteps.any { it.title == "Shear Demand" })
     }
 
     @Test

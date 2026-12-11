@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.warnEn
 import com.civileg.app.domain.calculations.warnFmt
+import com.civileg.app.domain.entities.CodeProvisions
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.fsT
@@ -31,7 +32,7 @@ import com.civileg.app.domain.entities.CheckDirection
  *  - Punching reinforcement: Eq 4-47-a/b/c, fy <= 350, h >= 250 mm (p.4-27 to 4-29)
  *  - Moment-transfer shear (simplified): Eq 6-25, beta = 1.15 / 1.30 / 1.50 (6-2-5-7-3); the 6-2-5-7-2 waiver is
  *    evaluated in EcpMomentTransferWaiver and stated on the page
- *  - Min. steel: 6-2-1-3-2 item 1: 0.6/fy and 0.25 % (mild) or 0.15-0.18 % (high grade) of Ac,
+ *  - Min. steel: 6-2-1-2-3 item 1: 0.6/fy and 0.25 % (mild) or 0.15-0.18 % (high grade) of Ac,
  *    through EcpMinSteel.ratioSlab
  *  - Max. bar spacing 200 mm: 6-2-1-3-4-a (p.6-9)
  *  - Flexure: K-method with Kmax from Table 4-1 (via ECPBeam.kMax), z <= 0.95 d (4-2-1-2-4-أ)
@@ -135,7 +136,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val safetyChecks = mutableListOf<SafetyCheckItem>()
 
         codeNotes.add(fsT("ECP 203-2025 §6-5: تصميم البلاطة المسطحة", "ECP 203-2025 §6-5: Flat Slab Design"))
-        codeNotes.add(fsT("الطريقة: ${input.designMethod.displayName}", "Method: ${input.designMethod.displayName}"))
+        codeNotes.add(fsT("الطريقة: ${input.designMethod.displayNameArFor(DesignCode.ECP)}", "Method: ${input.designMethod.displayNameFor(DesignCode.ECP)}"))
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 
         // ── 1. Material checks ─────────────────────────────────────
@@ -260,10 +261,61 @@ class ECPFlatSlab : FlatSlabDesign {
         val midStripWidthY = input.lx - colStripWidthY
         codeNotes.add(String.format(fsT("شريط العمود X = %.0f mm وY = %.0f mm؛ الشريط الأوسط في اتجاه X = %.0f mm، في اتجاه Y = %.0f mm (%s)", "Column strip X = %.0f mm, Y = %.0f mm; middle strip X-dir = %.0f mm, Y-dir = %.0f mm (%s)"), colStripWidthX, colStripWidthY, midStripWidthX, midStripWidthY, if (dropOk) "Fig 6-7-b, drop width" else "Fig 6-7-a"))
 
+        // ── 7b. Eq 6-19a/b: floor on the interior-bay midspan negative moment when p > 1.5g ───
+        // [6-19a] column strip in the direction of L1: M = [g - 2p/3] (L2/40) [L1 - 2D/3]^2
+        // [6-19b] middle strip in the direction of L1: M = [g - 2p/3] (L2/100) [L1 - 2D/3]^2
+        // g and p are the unfactored dead and live load per unit area, so the bracket goes negative once
+        // p > 1.5g: that is the condition, and what 6-2-5-5-د states is a hogging moment at the middle of the
+        // interior bays. Its magnitude is a floor on the negative moment there, not a term added to the
+        // positive moment. Both expressions are totals for the strip: L2 carries the metres, and L2/40 against
+        // L2/100 is the only thing separating the column strip from the middle strip.
+        val heavyLive = input.liveLoad > 1.5 * totalDeadLoad
+        val floorApplies = heavyLive && input.panelType == PanelType.INTERIOR
+        val bracket619 = abs(totalDeadLoad - 2.0 * input.liveLoad / 3.0)
+        val dColXm = input.columnWidth / 1000.0
+        val dColYm = input.columnDepth / 1000.0
+        val floorColX = if (floorApplies) bracket619 * lyM / 40.0 * (lxM - 2.0 * dColXm / 3.0).pow(2) else 0.0
+        val floorMidX = if (floorApplies) bracket619 * lyM / 100.0 * (lxM - 2.0 * dColXm / 3.0).pow(2) else 0.0
+        val floorColY = if (floorApplies) bracket619 * lxM / 40.0 * (lyM - 2.0 * dColYm / 3.0).pow(2) else 0.0
+        val floorMidY = if (floorApplies) bracket619 * lxM / 100.0 * (lyM - 2.0 * dColYm / 3.0).pow(2) else 0.0
+        val anColX = m0X * t65.colNegInt; val anMidX = m0X * t65.midNegInt
+        val anColY = m0Y * t65.colNegInt; val anMidY = m0Y * t65.midNegInt
+        val floorGoverning = listOf(
+            "col-X" to (floorColX > anColX + 1e-9), "mid-X" to (floorMidX > anMidX + 1e-9),
+            "col-Y" to (floorColY > anColY + 1e-9), "mid-Y" to (floorMidY > anMidY + 1e-9)
+        ).filter { it.second }.map { it.first }
+        // One line, three states, so a reader can tell whether the negative moment they see came from the floor
+        // or from the analysis: not applicable, applied with the strip top steel already larger, applied and
+        // governing. The empirical method puts the midspan moment down as positive and computes no negative
+        // moment there, so at the section 6-19 addresses the floor is the negative moment, and what it can or
+        // cannot govern is the strip top steel that has to carry it.
+        codeNotes.add(when {
+            !heavyLive -> String.format(
+                fsT("6-2-5-5-د (Eq 6-19a/b): لا يُطبَّق — الحمل الحي p = %.2f kN/m² ليس أكبر من 1.5g = %.2f kN/m²",
+                    "6-2-5-5-د (Eq 6-19a/b): not applied - live load p = %.2f kN/m² is not greater than 1.5g = %.2f kN/m²"),
+                input.liveLoad, 1.5 * totalDeadLoad)
+            !floorApplies -> fsT(
+                "6-2-5-5-د (Eq 6-19a/b): لا يُطبَّق — البند مكتوب لعزوم منتصف البحور الداخلية، ولوح التصميم ${input.panelType.displayName}",
+                "6-2-5-5-د (Eq 6-19a/b): not applied - the clause is written for the middle of interior bays, and this panel is ${input.panelType.displayName}")
+            floorGoverning.isEmpty() -> String.format(
+                fsT("6-2-5-5-د (Eq 6-19a/b): طُبِّق (p = %.2f > 1.5g = %.2f) — الحد هو عزم منتصف البحر الداخلي: شريط العمود %.1f / %.1f والشريط الأوسط %.1f / %.1f kN.m (X / Y)؛ عزم السند المحسوب أكبر (%.1f / %.1f و%.1f / %.1f)، فتسليح السطح العلوي المطلوب للسند يغطيه ولا يتغير",
+                    "6-2-5-5-د (Eq 6-19a/b): applied (p = %.2f > 1.5g = %.2f) - the floor is the interior-bay midspan negative moment: column strip %.1f / %.1f, middle strip %.1f / %.1f kN.m (X / Y); the computed support moment is larger (%.1f / %.1f and %.1f / %.1f), so the top steel required at the support covers it and does not change"),
+                input.liveLoad, 1.5 * totalDeadLoad, floorColX, floorColY, floorMidX, floorMidY,
+                anColX, anColY, anMidX, anMidY)
+            else -> String.format(
+                fsT("6-2-5-5-د (Eq 6-19a/b): طُبِّق ويتحكم في التسليح العلوي عند %s — الحد %.1f / %.1f (شريط العمود) و%.1f / %.1f (الشريط الأوسط) مقابل عزم السند المحسوب %.1f / %.1f و%.1f / %.1f kN.m (X / Y)",
+                    "6-2-5-5-د (Eq 6-19a/b): applied and governing the top steel in %s - floor %.1f / %.1f (column strip) and %.1f / %.1f (middle strip) against the computed support moment %.1f / %.1f and %.1f / %.1f kN.m (X / Y)"),
+                floorGoverning.joinToString(", "), floorColX, floorColY, floorMidX, floorMidY,
+                anColX, anColY, anMidX, anMidY)
+        })
+
         val overReinf = mutableListOf<String>()
-        fun strips(m0: Double, dp: Double, dn: Double, colW: Double, midW: Double, tag: String): DirResult {
-            val cNE = m0 * t65.colNegExt; val cP = m0 * t65.colPos; val cNI = m0 * t65.colNegInt
-            val mNE = m0 * t65.midNegExt; val mP = m0 * t65.midPos; val mNI = m0 * t65.midNegInt
+        fun strips(m0: Double, dp: Double, dn: Double, colW: Double, midW: Double,
+                   floorCol: Double, floorMid: Double, tag: String): DirResult {
+            val cNE = m0 * t65.colNegExt; val cP = m0 * t65.colPos
+            val cNI = max(m0 * t65.colNegInt, floorCol)
+            val mNE = m0 * t65.midNegExt; val mP = m0 * t65.midPos
+            val mNI = max(m0 * t65.midNegInt, floorMid)
             codeNotes.add(String.format(fsT("%s شريط العمود: سالب خارجي=%.1f، موجب=%.1f، سالب داخلي=%.1f؛ الشريط الأوسط: سالب خارجي=%.1f، موجب=%.1f، سالب داخلي=%.1f kN.m", "%s Col strip: -ext=%.1f, +=%.1f, -int=%.1f; Mid strip: -ext=%.1f, +=%.1f, -int=%.1f kN.m"), tag, cNE, cP, cNI, mNE, mP, mNI))
             val h = input.slabThickness
             return DirResult(
@@ -275,8 +327,8 @@ class ECPFlatSlab : FlatSlabDesign {
             )
         }
         // X bars lie in the outer layer; Y bars sit one bar diameter deeper.
-        val dirX = strips(m0X, dPos, dNeg, colStripWidthX, midStripWidthX, "X")
-        val dirY = strips(m0Y, dPos - ASSUMED_BAR_DIA, dNeg - ASSUMED_BAR_DIA, colStripWidthY, midStripWidthY, "Y")
+        val dirX = strips(m0X, dPos, dNeg, colStripWidthX, midStripWidthX, floorColX, floorMidX, "X")
+        val dirY = strips(m0Y, dPos - ASSUMED_BAR_DIA, dNeg - ASSUMED_BAR_DIA, colStripWidthY, midStripWidthY, floorColY, floorMidY, "Y")
         // Y mid-strip top uses slab depth minus one bar layer (no drop in the middle strip)
         val colPosX = dirX.cP; val colNegExtX = dirX.cNE; val colNegIntX = dirX.cNI
         val midPosX = dirX.mP; val midNegExtX = dirX.mNE; val midNegIntX = dirX.mNI
@@ -327,9 +379,19 @@ class ECPFlatSlab : FlatSlabDesign {
             punchingResult.studRows, punchingResult.studSpacing,
             input.columnWidth, input.columnDepth, input.lx, input.ly
         )
-        val studZonePastCeiling = studsDesigned && studZoneCeiling.pastCap
+        val boundsUnsatisfiable = studZoneBoundsUnsatisfiable(input.lx, input.ly)
+        // The refusal is only for a zone that breaks a bound the clause could have met. Where the printed pair is
+        // unsatisfiable the minimum governs and the extent is disclosed, not refused (see the note below).
+        val studZonePastCeiling = studsDesigned && studZoneCeiling.pastCap && !boundsUnsatisfiable
         // Printed here and not only on the outer-section row, because the cap can stop the rows on a panel whose
         // outer section is never formed, and there the reader would otherwise be told the 60-row cap did it.
+        if (studsDesigned && studZoneCeiling.pastCap && boundsUnsatisfiable) {
+            codeNotes.add(String.format(
+                fsT("امتداد منطقة المسامير (ECP 203-2025 البند 4-2-2-3/6): الحد الأدنى المطبوع L_larger/6 = %.0f mm من محاور الأعمدة هو الحاكم، والمنطقة تمتد %.0f mm منه؛ الحد الأقصى المطبوع L_shorter/4 = %.0f mm لا يمكن تحقيقه عند نسبة الأبعاد L_larger/L_shorter = %.2f، فيُطبَّق الحد الأدنى كما هو مطبوع ويُبيَّن عدم تحقيق الحد الأقصى، ولا تُرفض اللوحة بسبب الامتداد",
+                    "Stud-zone extent (ECP 203-2025 4-2-2-3 item 6): the printed minimum L_larger/6 = %.0f mm from the column axes governs and the zone reaches %.0f mm from them; the printed maximum L_shorter/4 = %.0f mm cannot be met at the aspect ratio L_larger/L_shorter = %.2f, so the minimum is applied as printed, the maximum is reported as unmet, and the panel is not refused on the extent"),
+                max(input.lx, input.ly) / 6.0, studZoneCeiling.neededMm,
+                studZoneCeiling.capMm, max(input.lx, input.ly) / min(input.lx, input.ly)))
+        }
         if (studZonePastCeiling) {
             codeNotes.add(String.format(
                 fsT("حد امتداد منطقة المسامير (ECP 203-2025 البند 4-2-2-3/6): الامتداد المطلوب %.0f mm من محور العمود يتجاوز ربع البحر الأقصر، %.0f mm من %.0f mm، والعدد لا يُقصّ إلى الحد: زِد سماكة البلاطة أو أبعاد العمود أو أضف لوحة سقوط",
@@ -343,7 +405,9 @@ class ECPFlatSlab : FlatSlabDesign {
             if (outerBo != null && outerVc != null) {
                 // The same column load at the outer section, which is how the interior hand calculation has always
                 // taken it; no part of the load inside that outline is deducted.
-                safetyChecks.add(SafetyCheckItem("Punching d/2 beyond the studs (Eq 4-46)", punchingResult.vu, outerVc, "kN", outerSectionPassed))
+                // A row whose text says REFUSED may not carry passed = true: the cap refuses the arrangement even
+                // when the outer section itself would resist on the zone that was formed.
+                safetyChecks.add(SafetyCheckItem("Punching d/2 beyond the studs (Eq 4-46)", punchingResult.vu, outerVc, "kN", outerSectionPassed && !studZonePastCeiling))
                 val outerStatus = when {
                     studZonePastCeiling -> fsT(
                         "مرفوض (حد الربع في البند 4-2-2-3/6، والأرقام في الملاحظة أعلاه)",
@@ -530,10 +594,19 @@ class ECPFlatSlab : FlatSlabDesign {
             if (minThk > 0) minThk / input.slabThickness else 0.0
         ).maxOrNull() ?: 0.0
         val punchMarkerGoverns = punchingResult.utilizationIsFailureMarker && governingUtil.first == "punching shear"
-        // Failures that do not depend on the empirical method (punching, minimum thickness) are always known failures.
-        // Strip moments, flexure and deflection are only meaningful when the empirical method applies.
-        val knownFail = !punchingResult.isSafe || !outerOk || !minThkOk || (applicable && (!flexureOk || !deflOk))
-        // Item 3-b (section d/2 beyond the reinforced zone, Fig 4-14) is not implemented: with studs the verdict stays INCOMPLETE, never SAFE.
+        // Failures that do not depend on the empirical method (punching, minimum thickness, the stud-zone extent cap)
+        // are always known failures. Strip moments, flexure and deflection are only meaningful when the empirical
+        // method applies.
+        // The cap is in this list and not only in the note beside it: the with-studs check above examined a zone the
+        // clause does not allow, so its pass cannot carry the panel to SAFE. A zone past the cap is a refused
+        // arrangement and reads as a failure, not as "not assessed", which would say the check could not be formed.
+        // studZonePastCeiling already excludes the case where the clause's own two bounds are unsatisfiable, so this
+        // refusal only covers a zone that breaks a bound the clause could have met.
+        val knownFail = !punchingResult.isSafe || !outerOk || !minThkOk || studZonePastCeiling ||
+            (applicable && (!flexureOk || !deflOk))
+        // Item 3-b (the section d/2 beyond the reinforced zone, Fig 4-14) IS implemented - that is the outer-section
+        // check above. This flag covers only the case where that section cannot be formed at all, and keeps such a
+        // panel from reading SAFE.
         val item3bOpen = studsDesigned && !outerSectionPassed
         val overallSafe = !knownFail && applicable && !item3bOpen
         val naParts = mutableListOf<String>()
@@ -794,13 +867,25 @@ class ECPFlatSlab : FlatSlabDesign {
      * distance was not entered is built with the outline on the column face, which is the smallest outline and so
      * the most rows.
      */
-    /** 4-2-2-3 item 6, the cap above the floor: the extent may not pass L_shorter/4 from the column axis. */
+    /** 4-2-2-3 item 6, the cap above the floor: the extent may not pass L_shorter/4 from the column axis.
+     *  ECP 203-2025 print (see [outerSectionRows]). */
     internal data class StudZoneCeiling(
         val pastCap: Boolean,
         val neededMm: Double,   // c/2 + rows x s, measured from the column axis
         val capMm: Double,      // L_shorter / 4, on the same datum
         val shortSpanMm: Double
     )
+
+    /**
+     * 4-2-2-3 item 6 (ECP 203-2025 print) puts both bounds on the column axes: at least L_larger/6 in the
+     * same direction and at most L_shorter/4. On one datum the pair cannot both be met once
+     * L_larger / L_shorter > 1.5, because L_larger/6 > L_shorter/4 there. The clause prints no precedence, so the
+     * engine does not invent one: it applies the printed minimum, which is the structural requirement, and reports
+     * the maximum as unmet with the ratio printed. Refusing on the extent there would refuse every studded panel
+     * above a ratio of 1.5, an ordinary plan, for a pair the clause itself cannot satisfy.
+     */
+    internal fun studZoneBoundsUnsatisfiable(lx: Double, ly: Double): Boolean =
+        max(lx, ly) / 6.0 > min(lx, ly) / 4.0
 
     internal fun studZoneQuarterSpan(
         studRows: Int, studSpacing: Double,
@@ -823,6 +908,12 @@ class ECPFlatSlab : FlatSlabDesign {
         val edge = max(offsetMm ?: 0.0, 0.0)
         // 4-2-2-3 item 6 on the datum the clause prints: the extension of the shear reinforcement is
         // measured from the COLUMN AXES, at least L_larger/6 and at most L_shorter/4.
+        // Read from the ECP 203-2025 print: "على ألا تقل مسافة الامتداد عن سدس طول الباكية الأكبر في نفس
+        // الاتجاه مقاساً من محاور الأعمدة، وبحيث لا يتعدى ربع طول الباكية ذات البعد الأصغر". The datum is the COLUMN
+        // AXES, the minimum is L_larger/6 in the same direction and the maximum is L_shorter/4. The 2017 print
+        // numbered this item 5 and the 2025 print numbers it 6, which is the number the app already prints.
+        // Because both bounds sit on one datum they cannot both be met once L_larger / L_shorter > 1.5; design()
+        // applies the printed minimum there and reports the maximum as unmet - see studZoneBoundsUnsatisfiable.
         val minReach = longSpanMm?.let { it / 6.0 }
         val maxReach = shortSpanMm?.let { it / 4.0 }
 
@@ -857,7 +948,7 @@ class ECPFlatSlab : FlatSlabDesign {
         }
 
         // Rows the concrete needs at the section d/2 beyond the last one.
-        var n = 2                       // item 6: the shear reinforcement is never fewer than two rows
+        var n = 2                       // item 6: "على الأقل الكانات عن صفين" - never fewer than two rows
         var rows = MAX_STUD_ROWS
         while (n <= MAX_STUD_ROWS) {
             val row = at(n)
@@ -983,7 +1074,7 @@ class ECPFlatSlab : FlatSlabDesign {
     ): FlatSlabDesign.ReinforcementDesign =
         designReinforcementH(moment, fcu, fy, effectiveDepth, stripWidth, effectiveDepth + cover + ASSUMED_BAR_DIA / 2.0)
 
-    /** Min. steel ratio on the actual concrete area b x h: 6-2-1-3-2 item 1, taken from the shared
+    /** Min. steel ratio on the actual concrete area b x h: 6-2-1-2-3 item 1, taken from the shared
      *  [EcpMinSteel] rule: max(0.6/fy, 0.25 % mild | 0.15-0.18 % high grade). The clause is written for solid slabs
      *  and is applied to the flat slab exactly as before; the value is unchanged. */
     fun minSteelRatio(fcu: Double, fy: Double): Double = EcpMinSteel.ratioSlab(fcu, fy)
@@ -1131,7 +1222,8 @@ class ECPFlatSlab : FlatSlabDesign {
     override fun getCodeName(): String = "ECP 203-2025"
 
     override fun getFactoredLoad(deadLoad: Double, liveLoad: Double): Double {
-        // ECP 203 §2-3: Wu = 1.4 × DL + 1.6 × LL
-        return 1.4 * deadLoad + 1.6 * liveLoad
+        // ECP 203 3-2-1-1 Eq [3-1]: Wu = 1.40 DL + 1.60 LL, read from CodeProvisions, the one object that holds it.
+        val gravity = CodeProvisions.forCode(DesignCode.ECP)
+        return gravity.loadFactorDead * deadLoad + gravity.loadFactorLive * liveLoad
     }
 }

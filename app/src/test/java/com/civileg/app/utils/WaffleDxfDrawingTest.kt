@@ -2,7 +2,10 @@ package com.civileg.app.utils
 
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.SupportCase
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabInput
+import com.civileg.app.domain.calculations.aci.ACIWaffleSlabDesign
 import com.civileg.app.domain.calculations.ecp.ECPWaffleSlabDesign
+import com.civileg.app.domain.calculations.sbc.SBCWaffleSlabDesign
+import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -65,5 +68,45 @@ class WaffleDxfDrawingTest {
     @Test fun `no rib result means no sheet`() {
         assertNull(WaffleDxfDrawing.build(WaffleSlabInput(), engine.design(WaffleSlabInput())))
         assertNull(WaffleDxfDrawing.build(base.copy(supportCase = SupportCase.ON_COLUMNS), engine.design(base.copy(supportCase = SupportCase.ON_COLUMNS))))
+    }
+
+    @Test fun `a page that designs no rib still gets a sheet, and the sheet says the rib steel is not calculated`() {
+        val sbcInput = base.copy(designCode = DesignCode.SBC)
+        val sbc = SBCWaffleSlabDesign().design(sbcInput)
+        val reason = sbc.ribDesignNotComputedReason
+        assertNotNull("the SBC result must carry the reason its page designs no rib, got null", reason)
+        assertTrue("the reason must name SBC 304, got: $reason", reason!!.contains("SBC 304"))
+        assertNull("an SBC result designs no rib, so ribDesign must stay null, got ${sbc.ribDesign}", sbc.ribDesign)
+
+        val sheet = WaffleDxfDrawing.build(sbcInput, sbc)
+        assertNotNull("an SBC result must still produce a sheet that states the rib steel is not calculated, got null", sheet)
+        val s = DxfExporter().renderToString(sheet!!)
+        assertTrue("the rib section must say the rib steel is not calculated, got no such line on the sheet", s.contains("RIB STEEL NOT CALCULATED"))
+        assertTrue("the schedule must carry the same statement, got no 'RIB X: not calculated' line", s.contains("RIB X: not calculated"))
+        assertTrue("the notes must carry the reason, got no 'not calculated - ' line", s.contains("not calculated - "))
+        assertFalse("the sheet must not fall back to the old NOT ASSESSED wording", s.contains("NOT ASSESSED"))
+        assertFalse("the sheet must not print NaN", s.contains("NaN"))
+
+        val aciReason = ACIWaffleSlabDesign().design(base.copy(designCode = DesignCode.ACI)).ribDesignNotComputedReason
+        assertTrue("the ACI reason must name ACI 318, got: $aciReason", aciReason!!.contains("ACI 318"))
+        assertNull("a refused ECP case must still produce no sheet", WaffleDxfDrawing.build(WaffleSlabInput(), engine.design(WaffleSlabInput())))
+    }
+
+    @Test fun `the rib sentence names the analysis that is missing, not only the absence`() {
+        val sbc = SBCWaffleSlabDesign().design(base.copy(designCode = DesignCode.SBC))
+        val reason = sbc.ribDesignNotComputedReason ?: ""
+        assertTrue("the reason must name 8.10, got: $reason", reason.contains("8.10"))
+        assertTrue("the reason must name 8.11, got: $reason", reason.contains("8.11"))
+        assertFalse("the reason must not promise the design is coming, got: $reason", reason.contains("will"))
+        assertTrue("the notes must name the clauses that would govern the rib, 6.3.2.1 and 8.8.1.5, got: ${sbc.codeNotes}",
+            sbc.codeNotes.any { it.contains("6.3.2.1") && it.contains("8.8.1.5") })
+
+        // 8.8.1.8: outside the geometry limits the code requires slabs and beams, and the page says so rather than only failing a check.
+        val narrow = SBCWaffleSlabDesign().design(base.copy(designCode = DesignCode.SBC, ribWidth = 90.0))
+        assertTrue("a rib narrower than the 8.8.1.2 minimum must add the 8.8.1.8 sentence, got: ${narrow.warnings}",
+            narrow.warnings.any { it.contains("8.8.1.8") })
+        val inside = SBCWaffleSlabDesign().design(base.copy(designCode = DesignCode.SBC))
+        assertFalse("a section inside the limits must not carry the 8.8.1.8 sentence, got: ${inside.warnings}",
+            inside.warnings.any { it.contains("8.8.1.8") })
     }
 }

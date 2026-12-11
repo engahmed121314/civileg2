@@ -199,6 +199,7 @@ class ACISlab : SlabDesign {
         span: Double,
         supportCondition: SupportCondition,
         fy: Double,
+        providedThickness: Double,
         isTwoWay: Boolean
     ): ThicknessCheckResult {
         InputGuard.positive("span", span)
@@ -210,12 +211,18 @@ class ACISlab : SlabDesign {
         val fyFactor = 0.4 + fy.coerceAtLeast(200.0) / 700.0
         val adjustedMin = minT * fyFactor
 
+        InputGuard.positive("providedThickness", providedThickness)
+        val met = providedThickness >= adjustedMin - 1e-9
         return ThicknessCheckResult(
             requiredThickness = adjustedMin,
-            providedThickness = adjustedMin,
-            isSafe = true,
-            deflectionRatio = 0.8,
-            recommendation = String.format("ACI 318 Table 7.3.1.1 minimum thickness (adjusted for fy=%.0f)", fy)
+            providedThickness = providedThickness,
+            isSafe = met,
+            // No deflection is computed here, so the field carries no value rather than a plausible one.
+            deflectionRatio = Double.NaN,
+            recommendation = if (met)
+                String.format("ACI 318 Table 7.3.1.1 minimum thickness (adjusted for fy=%.0f): %.0f mm provided against %.0f mm required", fy, providedThickness, adjustedMin)
+            else
+                String.format("ACI 318 Table 7.3.1.1 minimum thickness (adjusted for fy=%.0f) is not met: %.0f mm provided against %.0f mm required. Deflection control is not satisfied; compute the deflection or thicken the slab", fy, providedThickness, adjustedMin)
         )
     }
 

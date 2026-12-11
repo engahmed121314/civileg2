@@ -24,7 +24,9 @@ class ECPCombinedFootingTest {
             col2Width = 300.0,
             col2Depth = 300.0,
             distanceBetweenColumns = 4000.0, // mm
-            soilBearingCapacity = 200.0,     // kN/m^2
+            // 150, not 200: at 200 the plan was 900 mm wide on a 300 mm column, narrower than the column plus the
+            // 715 mm effective depth, so the d/2 punching section ran off both side edges and the design was refused.
+            soilBearingCapacity = 150.0,     // kN/m^2
             footingThickness = 800.0,        // mm
             fcu = 30.0,                      // MPa
             fy = 400.0                       // MPa
