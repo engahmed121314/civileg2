@@ -27,6 +27,20 @@ object DxfQuickExport {
             .trim('_')
             .ifBlank { "Drawing" }
 
+    private const val TAG = "DxfQuickExport"
+
+    /**
+     * The last request this entry point received, as one line: the base name and whether a drawing came with it.
+     *
+     * A press that produces no file is two different defects - a press that never reached here, and a press that
+     * arrived with nothing to draw - and nothing in the artifacts separated them: the failure wrote no file, the page
+     * showed nothing, and a logcat tail read a minute later cannot be trusted either way. Set before any branch, so
+     * "arrived with no drawing" is recorded as clearly as "arrived with one".
+     */
+    @Volatile
+    var lastRequest: String? = null
+        private set
+
     private fun write(context: Context, drawing: DxfDrawable, baseName: String, bbsEntries: List<BbsEntry> = emptyList()): File? {
         val directory = File(
             context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir,
@@ -69,7 +83,12 @@ object DxfQuickExport {
         bbsEntries: List<BbsEntry> = emptyList(),
         onComplete: (File?) -> Unit = {}
     ) {
+        lastRequest = baseName + " drawing=" + (drawing != null) + " at=" + System.currentTimeMillis()
+        lastRequest = baseName + " drawing=" + (drawing != null) + " at=" + System.currentTimeMillis()
         if (drawing == null) {
+            // Silent until now: the caller was expected to report it, and on this page nothing did. One line here
+            // means a press that arrived without a drawing is never invisible again.
+            android.util.Log.w(TAG, "no dxf written for $baseName: the page passed no drawing")
             onComplete(null)
             return
         }

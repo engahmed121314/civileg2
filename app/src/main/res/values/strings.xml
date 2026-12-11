@@ -1677,6 +1677,9 @@
     <!-- Stage 4: Shop Drawings -->
     <string name="steel_shop_drawing">Shop Drawing Preview</string>
     <string name="steel_export_dxf">Export DXF</string>
+    <string name="steel_dxf_no_result">No drawing to export: design a section first, then export the drawing.</string>
+    <string name="steel_dxf_refused">No drawing to export: the member is refused, so there is no sheet. Change the section or the loads until the member passes, then design it again.</string>
+    <string name="steel_dxf_no_inputs">No drawing to export: the design inputs were not kept, so the sheet cannot be rebuilt. Design the section again, then export the drawing.</string>
     <string name="steel_export_cnc">Export CNC</string>
     
     <!-- Steel Tables -->

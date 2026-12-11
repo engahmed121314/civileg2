@@ -864,6 +864,11 @@ class PageArtifactTest {
      */
     private fun exportDxf(k: SampleKit, name: String, button: SemanticsMatcher, waitMs: Long = 60000): File? {
         val before = dxfFiles().keys
+        // What the export entry point looked like before the press. A missing file is two different defects - a
+        // press that never reached DxfQuickExport.export and a press that reached it with nothing to draw - and a
+        // logcat tail cannot separate them a minute later. This records the entry point itself, so the case says
+        // which one it saw instead of reporting "no file" for both.
+        val entryBefore = com.civileg.app.utils.DxfQuickExport.lastRequest
         val chooser = instrumentation.addMonitor(IntentFilter(Intent.ACTION_CHOOSER), null, true)
         val send = instrumentation.addMonitor(IntentFilter(Intent.ACTION_SEND), null, true)
         fun newest(): File? = dxfFiles().filterKeys { it !in before }.values
@@ -884,6 +889,25 @@ class PageArtifactTest {
                     }
                     android.os.SystemClock.sleep(1000)
                 }
+            }
+            // No file after both attempts. Say whether the press reached the export entry point: a missing file is
+            // two different defects - a press that never got there, and one that got there with nothing to draw - and
+            // nothing else in the artifacts separates them. The record is read before and after, so the file carries
+            // the answer whatever the app logged.
+            val entryAfter = com.civileg.app.utils.DxfQuickExport.lastRequest
+            k.write(name + ".txt",
+                "file=none\nstep=" + name + "\nreason=no .dxf file appeared in the app documents folder\n" +
+                    "export_entry_before=" + (entryBefore ?: "never called") + "\n" +
+                    "export_entry_after=" + (entryAfter ?: "never called") + "\n" +
+                    "export_entry_reached=" + (entryAfter != entryBefore) + "\n"
+            )
+            k.failures += if (entryAfter == entryBefore) {
+                "DXF: no file appeared and the press never reached DxfQuickExport.export (the entry point still " +
+                    "reads " + (entryAfter ?: "never called") + "), so the wiring between the control and the " +
+                    "export is what is broken, not the drawing"
+            } else {
+                "DXF: no file appeared, and the press did reach DxfQuickExport.export (" + entryAfter +
+                    "), so the export ran and produced nothing"
             }
             return null
         } finally {

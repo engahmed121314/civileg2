@@ -1679,6 +1679,9 @@
     <!-- Stage 4: Shop Drawings -->
     <string name="steel_shop_drawing">رسم ورشة العمل</string>
     <string name="steel_export_dxf">تصدير DXF</string>
+    <string name="steel_dxf_no_result">لا يوجد رسم للتصدير: صمّم قطاعًا أولًا ثم صدّر الرسم.</string>
+    <string name="steel_dxf_refused">لا يوجد رسم للتصدير: العضو مرفوض، فلا يوجد لوح. غيّر القطاع أو الأحمال حتى يجتاز العضو، ثم صمّمه مرة أخرى.</string>
+    <string name="steel_dxf_no_inputs">لا يوجد رسم للتصدير: لم تُحفظ مدخلات التصميم، فلا يمكن إعادة بناء اللوح. صمّم القطاع مرة أخرى ثم صدّر الرسم.</string>
     <string name="steel_export_cnc">تصدير CNC</string>
     
     <!-- جداول الحديد -->

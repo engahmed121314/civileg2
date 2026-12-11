@@ -259,9 +259,22 @@ class SteelViewModel @Inject constructor(
 
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
+        val drawing = buildDxfDrawing()
+        // A press that writes nothing says why, in the words the page uses for a refusal: what is missing and what to
+        // do about it. Until this the sheet was built inline and a null went straight into DxfQuickExport.export,
+        // which returned: the user got silence and nothing said which of the three states he was in.
+        if (drawing == null) {
+            _errorMessage.value = context.getString(
+                when {
+                    _result.value == null -> com.civileg.app.R.string.steel_dxf_no_result
+                    _result.value?.refusal != null -> com.civileg.app.R.string.steel_dxf_refused
+                    else -> com.civileg.app.R.string.steel_dxf_no_inputs
+                }
+            )
+        }
         com.civileg.app.utils.DxfQuickExport.export(
             context = context,
-            drawing = buildDxfDrawing(),
+            drawing = drawing,
             baseName = "SteelMember",
             scope = viewModelScope,
             onComplete = onComplete
