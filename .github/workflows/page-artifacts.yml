@@ -299,6 +299,43 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+      # A harness that cannot say what it built is not evidence. This reads the header the run actually
+      # wrote rather than checking that the argument was passed: a run where pageArtifactSha arrives
+      # empty writes sha=unknown and would sail through an argument check. An artifact whose provenance
+      # cannot be established fails here too, because that is the state this check exists to prevent.
+      - name: Fail when the artifact cannot say what it was built from
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          mapfile -t HEADERS < <(grep -rh '^# sha=' "$OUT" 2>/dev/null | sort -u)
+          if [ "${#HEADERS[@]}" -eq 0 ]; then
+            echo "::error::no '# sha=' header under $OUT: this artifact cannot be tied to the commit that produced it"
+            exit 1
+          fi
+          rc=0
+          for h in "${HEADERS[@]}"; do
+            sha="${h#\# sha=}"
+            echo "header: $h"
+            if [ -z "$sha" ] || [ "$sha" = "unknown" ]; then
+              echo "::error::a dump header records sha='$sha': the run did not record the commit it built"
+              rc=1
+            elif [ "$sha" != "$GITHUB_SHA" ]; then
+              echo "::error::a dump header records sha=$sha but this run built $GITHUB_SHA"
+              rc=1
+            fi
+          done
+          while IFS= read -r src; do
+            echo "source: $src"
+            case "$src" in
+              *"not supplied"*)
+                echo "::error::a dump header records sha_source=not supplied: the commit was never passed to the harness"
+                rc=1
+                ;;
+            esac
+          done < <(grep -rh '^# sha_source=' "$OUT" 2>/dev/null | sort -u)
+          exit "$rc"
+
       - name: Fail when the page is not complete
         if: always()
         run: |
