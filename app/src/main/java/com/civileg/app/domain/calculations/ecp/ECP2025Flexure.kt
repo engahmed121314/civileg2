@@ -15,15 +15,19 @@ import kotlin.math.sqrt
  */
 object ECP2025Flexure {
     const val GAMMA_C = 1.5
-    private val table = listOf(
-        240.0 to 0.214, 350.0 to 0.196, 400.0 to 0.189, 420.0 to 0.186, 500.0 to 0.176, 600.0 to 0.165, 700.0 to 0.155
-    )
 
-    /** Rmax of Table 4-1; grades above 700 MPa are outside the table and use the 700 row (flag at the call site if needed). */
-    fun rMax(fy: Double): Double = (table.firstOrNull { fy <= it.first } ?: table.last()).second
+    /**
+     * Rmax of Table 4-1, read from the one copy of the table that exists: [ECP2025FlexureLimits].
+     *
+     * This object used to carry its own list of the same seven grades and the same seven Rmax values. Two copies of a
+     * printed table drift, and a design that reads the stale one is wrong in a way no test looks for, so the table now
+     * lives in one place and this delegates to it. Grades above 700 MPa take the 700 row, as the table's own convention
+     * says; the step to the next higher grade is unchanged.
+     */
+    fun rMax(fy: Double): Double = ECP2025FlexureLimits.rMax(fy)
 
     /** The tabulated grade that governs [fy]: the next higher row, or 700 above the last row. */
-    fun rowGrade(fy: Double): Double = (table.firstOrNull { fy <= it.first } ?: table.last()).first
+    fun rowGrade(fy: Double): Double = ECP2025FlexureLimits.rowGrade(fy)
 
     /** Largest allowed Mu/(fcu b d^2) for single reinforcement: Rmax / gamma_c (Eq 4-4). */
     fun kLimit(fy: Double): Double = rMax(fy) / GAMMA_C
