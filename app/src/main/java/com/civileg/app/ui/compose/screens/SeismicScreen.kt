@@ -322,10 +322,11 @@ fun SeismicScreen(
                     ?: throw IllegalArgumentException("Enter S1 (g) from SBC 301 Figure 22-2 / أدخل S1 من الشكل 22-2")
                 val tl = tlText.toDoubleOrNull()?.takeIf { it > 0.0 }
                     ?: throw IllegalArgumentException("Enter TL (s) from SBC 301 Figure 22-4 / أدخل TL من الشكل 22-4")
+                val sbcModel = SeismicStoreyModel.derive(w, nFloors, floorH)
                 val sbcInput = SbcElfInput(
                     ss = ss, s1 = s1, tl = tl, siteClass = sbcSite, riskCategory = risk,
-                    system = SbcSeismicSystems.byCode(sbcSystemCode), hn = nFloors * floorH,
-                    storyWeights = List(nFloors) { w / nFloors }, storyHeights = List(nFloors) { (it + 1) * floorH }
+                    system = SbcSeismicSystems.byCode(sbcSystemCode), hn = sbcModel.buildingHeightM,
+                    storyWeights = sbcModel.storeyWeightsKn, storyHeights = sbcModel.levelHeightsM
                 )
                 val elf = SbcSeismic301.compute(sbcInput)
                 val sbcResult = SeismicUiResult(
@@ -345,7 +346,7 @@ fun SeismicScreen(
                         // Locale.US by name: this label reaches the DXF subtitle, and the sheet is ASCII only (ADR-009).
                         zoneLabel = "Ss = ${String.format(java.util.Locale.US, "%.3f", ss)} g, S1 = " +
                             "${String.format(java.util.Locale.US, "%.3f", s1)} g, SDC ${elf.sdc}",
-                        buildingHeightM = nFloors * floorH,
+                        buildingHeightM = sbcModel.buildingHeightM,
                         totalWeightKn = w
                     )
                 )
@@ -361,9 +362,11 @@ fun SeismicScreen(
             val R = reductionFactor.toDoubleOrNull()?.takeIf { it >= 1.0 }
                 ?: throw IllegalArgumentException("Response modification factor must be a number of at least 1 / معامل تعديل الاستجابة 1 أو أكبر")
 
-            // Floor weights distributed equally
-            val floorWeights = List(nFloors) { w / nFloors }
-            val floorHeights = List(nFloors) { (it + 1) * floorH }
+            // Floor weights distributed equally. The three derived values come from one function that the SBC
+            // branch calls too, so the two codes cannot drift apart on the divisor, the level count or the height.
+            val storeyModel = SeismicStoreyModel.derive(w, nFloors, floorH)
+            val floorWeights = storeyModel.storeyWeightsKn
+            val floorHeights = storeyModel.levelHeightsM
 
             // ECP: engine carries the selected Ct; the plotted curve is the SAME design
             // spectrum Sd(T) the base shear comes from (ECP 201 Eq. 8-13), so the plot,
@@ -385,7 +388,7 @@ fun SeismicScreen(
                 soilType = soil,
                 importanceFactor = I,
                 responseModificationFactor = R,
-                buildingHeight = totalHeight
+                buildingHeight = storeyModel.buildingHeightM
             )
 
             // سلسلة الإزاحات في البند 8-7-4 على الشكل الخطي الذي يسمح به البند 8-7-2-3-3، وهي تحتاج مناسيب الأدوار
