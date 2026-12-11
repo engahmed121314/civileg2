@@ -37,6 +37,7 @@ import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.domain.calculations.base.PileSteelBasis
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
+import com.civileg.app.ui.compose.components.drawings.DxfSheetView
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalPileDrawing
 import com.civileg.app.ui.compose.components.drawings.pileDrawingSummary
@@ -978,7 +979,12 @@ fun PileFoundationScreen(
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
                         drawingContent = {
-                            ProfessionalPileDrawing(
+                            // One sheet in two places, the way the beam, column and isolated footing pages
+                            // already do it: the screen draws the same DXF sheet the export writes, so what
+                            // the user checks here is what leaves the office. The Compose drawing below is the
+                            // fallback for a result that has no sheet, not a second drawing of the page.
+                            val sheet = remember(res) { viewModel.buildDxfDrawing() }
+                            if (sheet != null) DxfSheetView(sheet, Modifier.fillMaxSize()) else ProfessionalPileDrawing(
                                 pileDiameter = res.pileDiameterMm,
                                 pileLength = res.pileLengthM,
                                 numberOfPiles = res.numberOfPiles,
