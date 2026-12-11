@@ -51,8 +51,10 @@ class SteelWarehouseFootingTest {
     @Test fun planSizeFollowsHandFormula() {
         val r = engine.designSteelWarehouse(inp(200.0))
         val f = r.footingPreliminary!!
-        // hand: (0.25+0.5)*6*10 = 45 kN gravity + steel share (tons*9.80665/11)/2
-        val p = 45.0 + r.totalWeight * 9.80665 / 11 / 2
+        // hand: (D.L 0.25 + cladding 0.15 + L.L 0.5) * 6 * 10 = 54 kN gravity + steel share (tons*9.80665/11)/2
+        // The cladding layer now enters the dead load the frame and the footing are designed on, so the 45 kN
+        // this line used to carry was the same formula on a dead load that left the cladding out.
+        val p = 54.0 + r.totalWeight * 9.80665 / 11 / 2
         assertEquals(p, f.serviceLoadPerColumnKn, 1e-9)
         val side = Math.ceil(Math.sqrt(p / 200.0) * 1000 / 50) * 50
         assertEquals(side, f.squareSideMm, 1e-9)

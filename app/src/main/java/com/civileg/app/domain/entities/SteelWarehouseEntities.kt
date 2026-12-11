@@ -14,13 +14,15 @@ data class SteelWarehouseInputs(
     val numberOfStories: Int = 1,
     val slope: Double = 0.1,       // tan(theta)
     val code: DesignCode = DesignCode.ECP,
-    val deadLoad: Double = 0.2,    // kN/m2
-    val liveLoad: Double = 0.5,    // kN/m2
+    val deadLoad: Double = DEFAULT_DEAD_LOAD_KN_M2,    // kN/m2, roof dead load EXCLUDING the cladding
+    val liveLoad: Double = DEFAULT_LIVE_LOAD_KN_M2,    // kN/m2
     // Entered basic wind speed, km/h. NOT used by any calculation: wind is not designed (SBC 301-CR-2018 Ch.26-28 not implemented).
     // Never store a speed in a pressure field.
     val windSpeedKmh: Double? = null,
     val snowLoad: Double = 0.0,    // kN/m2
-    val claddingWeight: Double = 0.15, // kN/m2
+    // Roof cladding weight, kN/m2. Added to the roof dead load the frame is designed on (CalculatorEngine.designSteelWarehouse);
+    // wall cladding hangs on the columns and is not in this number.
+    val claddingWeight: Double = DEFAULT_CLADDING_WEIGHT_KN_M2, // kN/m2
     val usePurlins: Boolean = true,
     val purlinSpacing: Double = 1.5, // m
     val useBracing: Boolean = true,
@@ -48,7 +50,19 @@ data class SteelWarehouseInputs(
     val braceFyMpa: Double? = null,
     val braceFuMpa: Double? = null,
     val braceNetAreaMm2: Double? = null
-) : Parcelable
+) : Parcelable {
+    companion object {
+        // One definition each, and the only literals for these three numbers in the app: the data class defaults
+        // above and the hangar screen both read them. Before this the screen opened at 0.25 and 0.60 while the
+        // entity defaulted to 0.2 and 0.5, so the same "default hangar" was two different structures depending
+        // on which path built it. 0.25 and 0.60 are kept because they are the values the page has always opened
+        // with, so no user sees a different starting number; whether 0.25 is the right roof dead load is a
+        // print question (ECP 201 unit weights) and is not settled here.
+        const val DEFAULT_DEAD_LOAD_KN_M2 = 0.25
+        const val DEFAULT_LIVE_LOAD_KN_M2 = 0.60
+        const val DEFAULT_CLADDING_WEIGHT_KN_M2 = 0.15
+    }
+}
 
 @Parcelize
 data class SteelWarehouseAnalysisResult(
