@@ -282,6 +282,12 @@ class ECPFooting : FootingDesign {
         }
         codeNotes.add(String.format("One-way shear capacity: %.2f MPa", qcu))
 
+        val oneWay = governingOneWayShear(
+            vuX = Vu_x, vcX = Vc_x, vuY = Vu_y, vcY = Vc_y,
+            criticalSectionMm = dSafe / 2.0,
+            failureNote = "ECP 203 6-7-2-3-2: one-way shear at d/2 from the column face"
+        )
+
         return FootingDesignResult(
             code = DesignCode.ECP,
             requiredWidth = B,
@@ -291,6 +297,11 @@ class ECPFooting : FootingDesign {
             maxSoilPressure = q_max,
             reinforcement = mainReinf,
             punchingShearCheck = punchingCheck,
+            // One-way shear (ECP 203 6-7-2-3-2 through 4-2-2-1: the section at d/2 from the column face). It was folded
+            // into isSafe and into a warning string, and nothing else: a footing that failed it showed a red warning line
+            // under a card of green rows, and no row said which check failed. The row carries the governing direction.
+            oneWayShearCheck = oneWay.check,
+            oneWayShearDirection = oneWay.direction,
             isSafe = q_max <= soilBearingCapacity
                 && q_min >= 0
                 && Vu_x <= Vc_x

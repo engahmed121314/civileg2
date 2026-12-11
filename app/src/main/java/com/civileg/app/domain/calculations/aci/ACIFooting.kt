@@ -182,6 +182,12 @@ class ACIFooting : FootingDesign {
             ))
         }
 
+        val oneWay = governingOneWayShear(
+            vuX = Vu_x, vcX = Vc_x, vuY = Vu_y, vcY = Vc_y,
+            criticalSectionMm = d,
+            failureNote = "ACI 318 one-way shear at d from the column face"
+        )
+
         return FootingDesignResult(
             code = DesignCode.ACI,
             requiredWidth = B,
@@ -191,6 +197,10 @@ class ACIFooting : FootingDesign {
             maxSoilPressure = q_max,
             reinforcement = mainReinf,
             punchingShearCheck = punchingCheck,
+            // One-way shear, as a row: it was folded into isSafe and into a warning string only, so a footing that
+            // failed it showed a red warning line under a card of green rows. The row carries the governing direction.
+            oneWayShearCheck = oneWay.check,
+            oneWayShearDirection = oneWay.direction,
             isSafe = q_max <= soilBearingCapacity
                 && q_min >= 0
                 && Vu_x <= Vc_x && Vu_y <= Vc_y

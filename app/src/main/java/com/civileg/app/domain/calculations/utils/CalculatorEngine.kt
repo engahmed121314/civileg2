@@ -3250,7 +3250,27 @@ class CalculatorEngine @Inject constructor(
             DesignSafetyCheck("Punching Shear", res.punchingShearCheck.appliedShear, res.punchingShearCheck.shearCapacity, if (code == DesignCode.ACI) "kN" else "MPa",
                 isSafe = res.punchingShearCheck.isSafe && res.punchingShearCheck.assessed,
                 notAssessed = !res.punchingShearCheck.assessed,
-                reason = res.punchingShearCheck.notAssessedReason.orEmpty()),
+                reason = res.punchingShearCheck.notAssessedReason.orEmpty())
+        ) + listOfNotNull(
+            // One-way shear, next to punching because that is where a reader looks for it. The engine computed it all
+            // along and folded it into isSafe with a warning string and no row, so a footing that failed it read as a
+            // card of green rows plus a red line. The row carries the governing direction's numbers.
+            res.oneWayShearCheck?.let { check ->
+                DesignSafetyCheck(
+                    // The direction rides beside the mapped name as a bare letter: X and Y are the same letters in both
+                    // languages, and a failing check that does not say which direction failed leaves the reader to work
+                    // it out from a warning line.
+                    if (res.oneWayShearDirection.isBlank()) "One-Way Shear"
+                    else "One-Way Shear (${res.oneWayShearDirection})",
+                    check.appliedShear,
+                    check.shearCapacity,
+                    "kN",
+                    check.isSafe && check.assessed,
+                    notAssessed = !check.assessed,
+                    reason = check.notAssessedReason
+                )
+            }
+        ) + listOf(
             DesignSafetyCheck("Flexure Steel", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM),
             // The ceiling itself, as its own row: the value is the spacing applied and the limit is the ceiling, so the
             // row states what the mesh was held under. It is a MAXIMUM row, not a capacity row: the two numbers are a
