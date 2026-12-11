@@ -4014,4 +4014,23 @@
     <string name="boqws_price_value">The rate</string>
     <string name="boqws_price_old_date">The day it was priced (yyyy-mm-dd)</string>
     <string name="beam_crack_width_not_run">Crack width: not run. The page does not ask for the exposure class, and the Table 4-12 limit is set by exposure (0.30, 0.20, 0.15, 0.10 mm), so there is no limit to compare a width against here.</string>
+    <string name="rebar_crack_form">wk = beta x s_rm x eps_sm, ECP 203 Table 4-12 limit by exposure class</string>
+    <string name="rebar_section_width">Section width b (mm)</string>
+    <string name="rebar_section_depth">Section depth h (mm)</string>
+    <string name="rebar_effective_depth">Effective depth d (mm)</string>
+    <string name="rebar_steel_area">Tension steel As (mm2)</string>
+    <string name="rebar_service_moment">Service moment (kN.m)</string>
+    <string name="rebar_exposure_class">Exposure class (Table 4-11)</string>
+    <string name="rebar_crack_result_row">Crack width w_k = %1$s mm, limit %2$s mm: %3$s</string>
+    <string name="rebar_crack_not_run_row">Crack width: not run - %1$s</string>
+    <string name="rebar_crack_reason_no_steel">no tension steel entered, so there is no bar to stress</string>
+    <string name="rebar_crack_reason_no_depth">the effective depth is missing or deeper than the section</string>
+    <string name="rebar_crack_reason_zero_moment">the service moment is zero, so the section has no crack to measure</string>
+    <string name="rebar_crack_reason_no_class">the exposure class is not entered, so the Table 4-12 limit is unknown</string>
+    <string name="rebar_crack_reason_out_of_scope">this tool does not apply the ECP crack-width clause to this code</string>
+    <string name="rebar_crack_reason_not_recorded">no result yet</string>
+    <string name="rebar_exposure_first">First - protected</string>
+    <string name="rebar_exposure_second">Second - unprotected</string>
+    <string name="rebar_exposure_third">Third - harmful factors</string>
+    <string name="rebar_exposure_fourth">Fourth - damage to steel</string>
 </resources>
