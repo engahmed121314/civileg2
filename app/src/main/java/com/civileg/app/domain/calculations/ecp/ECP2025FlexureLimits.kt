@@ -14,7 +14,7 @@ package com.civileg.app.domain.calculations.ecp
 object ECP2025FlexureLimits {
     const val GAMMA_C = 1.5
     private const val GAMMA_S = 1.15
-    private const val BLOCK_DEPTH_FACTOR = 0.8   // 4-1-2-1 item 9: equivalent rectangular block a = 0.8 c
+    private const val BLOCK_DEPTH_FACTOR = 0.8   // 4-2-1-1 item 9: equivalent rectangular block a = 0.8 c
 
     /** One printed row of Table 4-1. muMaxPerFcu is the printed mu_max divided by fcu. */
     private data class Row(val fy: Double, val cMaxOverD: Double, val rMax: Double, val muMaxPerFcu: Double)

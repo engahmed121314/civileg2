@@ -333,7 +333,7 @@ class ECPAdvancedColumn : ColumnDesign {
         
         val steelWeight = (inventoryAnalysis?.totalWeight ?: (Ag * 0.01 * 7850 / 1e6)) * unsupportedLength
         
-        // حساب قدرة العزم الحقيقية حسب ECP 203-2025 البند 4-2-1-2-4 (مطبوع ص.4-4 إلى 4-6)
+        // حساب قدرة العزم الحقيقية حسب ECP 203-2025 البند 4-2-1-2-أ (مطبوع ص.4-4 إلى 4-6)
         val h_eff = when(columnType) {
             is ColumnType.Rectangular -> columnType.depth
             is ColumnType.Circular -> columnType.diameter
@@ -520,7 +520,8 @@ class ECPAdvancedColumn : ColumnDesign {
 
     // ──────────────────────────────────────────────────────────────────────────────
     // 1) منحنى التفاعل P-M — app method (strain compatibility); the stress block and steel stresses are
-    //    ECP 203-2025 4-2-1-2-4 (printed pp.4-4 to 4-6) with fy/γs per Eq 4-1
+    //    ECP 203-2025 4-2-1-1 item 9 for the stress block and 4-2-1-2-أ for the capacity
+    //    (printed pp.4-4 to 4-6), with fy/γs per Eq 4-1
     //    Interaction Diagram Generation
     // ──────────────────────────────────────────────────────────────────────────────
 
@@ -757,12 +758,12 @@ class ECPAdvancedColumn : ColumnDesign {
     }
 
     // ──────────────────────────────────────────────────────────────────────────────
-    // 3) تصميم عمود حلزوني (Spiral Column)  —  ECP 203 4-1-2-4 (columns), Eqs 4-12-b and 4-12-c
+    // 3) تصميم عمود حلزوني (Spiral Column)  —  ECP 203 4-2-1-3 (spiral columns), Eqs 4-12-b and 4-12-c
     //    Spiral Reinforcement Design for Circular Columns
     // ──────────────────────────────────────────────────────────────────────────────
 
     /**
-     * تصميم عمود دائري حلزوني حسب الكود المصري ECP 203 4-1-2-4، بالمعادلتين 4-12-ب و4-12-ج
+     * تصميم عمود دائري حلزوني حسب الكود المصري ECP 203 4-2-1-3، بالمعادلتين 4-12-ب و4-12-ج
      *
      * لا تحمل المعادلة أي معامل تخفيض للمقاومة: Pu هي الأصغر من 4-12-ب و4-12-ج،
      * والتخفيضات الوحيدة هي معاملات المواد داخل 0.35/0.40 fcu و0.67/0.76 fy.
@@ -803,10 +804,10 @@ class ECPAdvancedColumn : ColumnDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        // ECP 203 4-1-2-4 with Eqs 4-12-b and 4-12-c: the axial strength of a spiral column is
+        // ECP 203 4-2-1-3 with Eqs 4-12-b and 4-12-c: the axial strength of a spiral column is
         // the LESSER of the two, and neither equation carries a strength-reduction factor. The only reductions are the
         // material ones already inside the coefficients: 0.35 / 0.40 fcu and 0.67 / 0.76 fy.
-        codeNotes.add("ECP 203 4-1-2-4 with Eq 4-12-b and Eq 4-12-c: spiral column")
+        codeNotes.add("ECP 203 4-2-1-3 with Eq 4-12-b and Eq 4-12-c: spiral column")
 
         val Ag = PI * diameter * diameter / 4.0
         val cover = COVER

@@ -179,7 +179,7 @@ class ECPAdvancedBeam {
     }
 
     // ═══════════════════════════════════════════════════════════════════
-    //  1. تصميم كمرة T - T-Section Beam Design per ECP 203-2025 4-2-1-2-4 (printed pp.4-4 to 4-8)
+    //  1. تصميم كمرة T - T-Section Beam Design per ECP 203-2025 4-2-1-2-هـ (printed pp.4-4 to 4-9)
     // ═══════════════════════════════════════════════════════════════════
 
     /** ECP 203-2025 clause 6-3-1-8: which of the two printed equations applies to the section. */
@@ -247,7 +247,7 @@ class ECPAdvancedBeam {
     }
 
     /**
-     * تصميم كمرة بمقطع T حسب الكود المصري ECP 203-2025 البند 4-2-1-2-4
+     * تصميم كمرة بمقطع T حسب الكود المصري ECP 203-2025 البند 4-2-1-2-هـ
      * 
      * @param beamType نوع الكمرة
      * @param flangeWidth mm - عرض الشفة (b)
@@ -774,7 +774,7 @@ class ECPAdvancedBeam {
         val leverArm = d * 0.5
         var astFlexure = Mu / (fsDesign * leverArm)
 
-        // حد أدنى للتسليح الطولي (ECP 203-2025 6-2-6-4-أ: نسبة التسليح الرئيسي لا تقل عما ورد في 4-2-1-2-4-ح)
+        // حد أدنى للتسليح الطولي (ECP 203-2025 6-2-6-4-أ: نسبة التسليح الرئيسي لا تقل عما ورد في 4-2-1-2-ح)
         val Ag = width * d
         val minLongSteel = 0.0025 * Ag
         astFlexure = max(astFlexure, minLongSteel)
