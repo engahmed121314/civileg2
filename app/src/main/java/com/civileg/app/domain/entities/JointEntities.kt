@@ -112,5 +112,12 @@ data class SlendernessCheck(
     val lambda: Double = 0.0,
     val shortLimit: Double = 0.0,               // Table 6-7
     val maxLimit: Double = 0.0,                 // Table 6-8
-    val slendernessClass: SlendernessClass? = null
+    val slendernessClass: SlendernessClass? = null,
+    // ECP 203-2025 6-4-4 checks the ratio in EACH direction of a rectangular section, lambda_t = He/t and
+    // lambda_b = He/b, each with the effective length in its own direction. [lambda] above is the governing one of
+    // these two, and the class is taken from it; these carry both so a page can print the pair instead of one number
+    // that looks as if it were the only direction. Zero on a check that was given one direction only.
+    val lambdaInPlane: Double = 0.0,
+    val lambdaOutOfPlane: Double = 0.0,
+    val outOfPlaneGoverns: Boolean = false
 )
