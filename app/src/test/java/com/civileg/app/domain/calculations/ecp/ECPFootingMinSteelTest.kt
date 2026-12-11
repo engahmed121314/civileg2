@@ -60,7 +60,7 @@ class ECPFootingMinSteelTest {
 
     // Footing minimum steel ratio per ECP 203-2025 clause 4-2-1-2-4-ح, Eq 4-9, with the absolute floors:
     // 0.25% for ordinary mild steel; high grade 0.15% for fcu <= 30, 0.18% for fcu >= 40, linear between.
-    // The floor switches at fy <= 240, the plain-bar grade of clause 2-5-2-1. The print distinguishes the steel
+    // The floor switches at fy <= 240, the plain-bar grade of clause 2-2-5-1. The print distinguishes the steel
     // type rather than fy, so the app approximates steel type by grade: a ribbed 280 MPa bar takes the high-grade
     // floor, which is the one place this comment and the function could be read as disagreeing.
     //   fcu=25, fy=360: max(0.225*5/360 = 0.003125, 1.1/360 = 0.0030556, floor 0.0015) = 0.003125
