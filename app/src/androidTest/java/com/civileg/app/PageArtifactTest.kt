@@ -53,6 +53,7 @@ class PageArtifactTest {
                 "stairs" -> stairs(k)
                 "footing" -> footing(k)
                 "seismic" -> seismic(k)
+                "frame" -> frame(k)
                 else -> pageCase(k, page, specFor(page))
             }
         }
@@ -323,6 +324,165 @@ class PageArtifactTest {
                 }
             }
         }
+    }
+
+    /**
+     * The frames canvas (route "frame_analysis", Screen.kt; page id "frame", the name the contract and the
+     * matrix already use for it).
+     *
+     * The screen this case exists for is the canvas before a model exists: the design-code chips and the two
+     * template cards are the only things on it, and that is what a first-time user meets. It is opened at zero
+     * nodes on purpose - a case that loaded a template first would photograph a drawing and never show the start
+     * panel at all.
+     *
+     * The code selector and the panel sit on the page's "View & results" editor mode. The page opens in "Draw
+     * model", which draws the modeler and shows neither, so the mode chip is the first tap. The page has no tagged
+     * form field, so the input change is the template card: at zero nodes the card is the only input there is, and
+     * what it changes is an empty canvas into a model.
+     *
+     * Both of this page's exporters (FrameAnalysisPdfExporter, FrameDxfExporter) write to
+     * getExternalFilesDir(null), one folder above the Documents folder the other pages' exporters use, which is why
+     * the PDF and DXF searches name that folder as well.
+     */
+    private fun frame(k: SampleKit) {
+        k.open("home_frame")
+        k.hideKeyboard()
+        k.tap(k.RN("frame_modeler_view_tab"))
+        // The panel scrolls, so its second card is reachable; a capture of the top of it shows the first card's
+        // Create and not the second's, and a capture that does not show a control is not proof the control is
+        // there. The end of the panel is what 01-page.png has to show, so it is scrolled there first, and the top
+        // of the screen is kept as its own frame.
+        k.shot("09-start-panel-top")
+        scrollStartPanel(k, toEnd = true)
+        k.shot("01-page")
+        k.dump("01-page")
+
+        k.step("start panel") {
+            // Presence, not layout: both card titles are in the tree. Whether the cards are on the glass with the
+            // hint above them is what 01-page.png answers, and no assertion over the semantics tree can answer it.
+            for (name in listOf("frame_start_portal", "frame_start_two_story")) {
+                if (!k.exists(k.RN(name))) k.failures += "START PANEL: " + name + " is not on the canvas"
+            }
+        }
+
+        k.step("input change") {
+            // Back to the top of the panel first: the first card's Create is the control at the top of it, and a
+            // press on a control the panel has scrolled past lands at coordinates the panel no longer shows.
+            scrollStartPanel(k, toEnd = false)
+            val beforeDump = k.dump("04-before-input-change")
+            val beforeLines = beforeDump.lines().filter { it.isNotBlank() }.toSet()
+            val before = k.screenTexts()
+            k.tap(k.RN("frame_start_use") and hasClickAction() and hasAnyAncestor(startPanel(k)))
+            val responded = runCatching { k.waitTextChanged(before, 60000) }.isSuccess
+            val after = k.dump("05-after-input-change")
+            val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
+            k.write("06-input-change.txt",
+                "field=the start panel's single-storey portal card, Create\n" +
+                    "from=no model: the canvas holds the start panel\n" +
+                    "to=the single-storey portal that card creates\n" +
+                    "lines_before=" + beforeLines.size + "\nlines_changed=" + changed.size +
+                    "\nresponded=" + responded + "\n\n" + changed.joinToString("\n")
+            )
+            k.shot("07-input-change")
+            if (!responded || changed.isEmpty()) {
+                k.failures += "INPUT CHANGE: the single-storey portal card left every visible line of the page unchanged"
+            }
+        }
+
+        k.step("dxf") {
+            k.settleForeground()
+            dismissStrayDialog(k)
+            // The modeler is where this page exports its drawing, and it is the editor mode the page opens in.
+            k.tap(k.RN("frame_modeler_tab"))
+            bringIntoView(k.RD("frame_export_dxf"))
+            dxfStep(k, k.RD("frame_export_dxf"))
+        }
+
+        k.step("pdf") {
+            k.settleForeground()
+            dismissStrayDialog(k)
+            k.tap(k.RN("frame_modeler_view_tab"))
+            // Solve is a chip in the toolbar row, and that row scrolls horizontally: a chip scrolled out of view is
+            // still in the tree, and a press on it lands at coordinates the window does not have. The press is
+            // anchored on the row - the label the page prints for Solve, a click action, and a scrollable ancestor
+            // - and the row is scrolled to it first.
+            val solve = k.RN("frame_solve") and hasClickAction() and hasAnyAncestor(hasScrollAction())
+            bringIntoView(solve)
+            k.tap(solve)
+            // The page offers Export PDF only once it has results. A wait that ends in a timeout and writes nothing
+            // sends the next reader into the code, so what the toolbar held at that moment is recorded.
+            val exportPdf = k.RN("frame_export_pdf") and hasAnyAncestor(hasScrollAction())
+            if (!runCatching { k.waitVisible(exportPdf, 120000) }.isSuccess) {
+                k.write("08-toolbar.txt",
+                    "Export PDF did not appear on the toolbar after Solve. The page's text at that moment:\n\n" +
+                        k.screenTexts().joinToString("\n")
+                )
+                k.failures += "PDF: the toolbar offered no Export PDF after Solve; its text at that moment is in 08-toolbar.txt"
+                return@step
+            }
+            bringIntoView(exportPdf)
+            pdfStep(k, "02-report", label = "frame_export_pdf")
+        }
+    }
+
+    /**
+     * Closes a page dialog left open over the toolbar, and records that it did.
+     *
+     * Run 149588793210 failed a step on a two-minute wait for a control a dialog was covering: a dialog is a window
+     * of its own, and the toolbar behind it is not what the case is pressing. Back closes it, and the file says the
+     * case did that, so the artifact never reads as a run where no dialog was there.
+     */
+    private fun dismissStrayDialog(k: SampleKit) {
+        if (!k.exists(k.RN("frame_open_design"))) return
+        runCatching { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
+        rule.waitForIdle()
+        k.write("08-dialog.txt",
+            "the saved-model dialog was open over the page at the start of this step and was closed with Back\n"
+        )
+    }
+
+    /**
+     * The frames start panel's scroll container, found by its own title.
+     *
+     * Not by being the tallest scrollable: the toolbar pill row and the view-mode tab row scroll too, and a swipe on
+     * one of those leaves the panel where it was.
+     */
+    private fun startPanel(k: SampleKit): SemanticsMatcher =
+        hasScrollAction() and hasAnyDescendant(k.RN("frame_start_title"))
+
+    /**
+     * Scrolls the frames start panel to its end, or back to its top.
+     *
+     * It stops when the page's text stops changing, so a panel whose content already fits costs one swipe and moves
+     * nothing, and a panel that scrolls ends where a reader would end it.
+     */
+    private fun scrollStartPanel(k: SampleKit, toEnd: Boolean) {
+        val panel = startPanel(k)
+        var last: Set<String>? = null
+        for (i in 0 until 12) {
+            val moved = runCatching {
+                rule.onAllNodes(panel)[0].performTouchInput { if (toEnd) swipeUp() else swipeDown() }
+            }.isSuccess
+            if (!moved) return
+            rule.waitForIdle()
+            val now = k.screenTexts()
+            if (now == last) return
+            last = now
+        }
+    }
+
+    /**
+     * Brings a control that is composed but outside the viewport into view.
+     *
+     * The frames page's action bar is a horizontal scroll row, so Export PDF is composed and past the right edge:
+     * a click on it lands outside the window and the export never starts. scrollTo only reaches for a scrollable
+     * node when the matcher finds nothing at all, so a node that exists off-screen is left where it is; this asks
+     * every scrollable on the page to scroll to it, and the one that carries it is the one that moves.
+     */
+    private fun bringIntoView(m: SemanticsMatcher) {
+        val n = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(0)
+        for (i in 0 until n) runCatching { rule.onAllNodes(hasScrollAction())[i].performScrollToNode(m) }
+        rule.waitForIdle()
     }
 
     /** The page's exported PDF: taps the shared report button and records whether the file is readable. */
@@ -849,7 +1009,9 @@ class PageArtifactTest {
     /** Every .dxf the app has written, by absolute path, in the folders its exporters use. */
     private fun dxfFiles(): Map<String, File> {
         val documents = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
-        return listOf(documents, File(documents, "DXF"), context.cacheDir)
+        // The frames page's exporter writes to getExternalFilesDir(null), one folder above Documents, so that
+        // folder is searched as well: without it the DXF is written and reported as a page that wrote none.
+        return listOf(documents, File(documents, "DXF"), context.getExternalFilesDir(null) ?: context.cacheDir, context.cacheDir)
             .flatMap { d -> d.listFiles().orEmpty().filter { it.extension.equals("dxf", true) } }
             .associateBy { it.absolutePath }
     }
