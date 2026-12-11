@@ -94,7 +94,7 @@ class FlatSlabViewModel @Inject constructor(
         InputGuard.positive("storyHeight", storyHeight)
         if (edgeOffsetMm != null) InputGuard.positive("edgeOffsetMm", edgeOffsetMm)
 
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             _error.value = null
