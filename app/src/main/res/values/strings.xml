@@ -897,6 +897,7 @@
     <string name="sw_flexural_design">Flexural Design</string>
     <string name="sw_shear_design">Shear Design</string>
     <string name="sw_boundary_element">Boundary Elements</string>
+    <string name="sw_ties_spacing_s0">Ties spacing s0 (upper bound - tie dia not clause-defined)</string>
     <string name="sw_stability">Stability</string>
     <string name="sw_h_t_ratio">H/t Ratio</string>
     <string name="sw_limit">Limit</string>
@@ -1246,8 +1247,45 @@
     <string name="boq_not_priced">Not priced</string>
     <string name="boq_partial_suffix">(partial — unpriced lines excluded)</string>
     <string name="mbbs_no_schedule_rows">None of the saved designs in this project produces a bar schedule.</string>
-    <string name="beam_bbs_unavailable_title">Bar bending schedule not issued</string>
-    <string name="beam_bbs_unavailable_body">Cutting lengths depend on hook, anchorage, lap and bend rules of the selected code edition. Those rules are not verified yet, so no cutting lengths or bar weights are shown, and the drawing and PDF omit the schedule. Bar counts, diameters and stirrup spacing above are unaffected.</string>
+    <string name="mbbs_skipped_title">Not in this schedule</string>
+    <string name="bbs_refused_title">Bar bending schedule not issued for %1$s</string>
+    <string name="input_refused_not_positive">Set %1$s: it must be greater than zero.</string>
+    <string name="input_refused_non_negative">Set %1$s: it must not be negative.</string>
+    <string name="input_refused_out_of_range">Set %1$s: it is outside the permitted range.</string>
+    <string name="input_refused_required">Set %1$s: it is required.</string>
+    <string name="field_pile_diameter">the pile diameter</string>
+    <string name="field_pile_length">the pile length</string>
+    <string name="field_pile_cover">the pile cover</string>
+    <string name="field_cap_cover">the cap cover</string>
+    <string name="field_longitudinal_bars">the number of longitudinal bars</string>
+    <string name="field_longitudinal_diameter">the longitudinal bar diameter</string>
+    <string name="field_ties_diameter">the tie diameter</string>
+    <string name="field_ties_spacing">the tie spacing</string>
+    <string name="field_cap_bars">the number of cap bars</string>
+    <string name="field_cap_diameter">the cap bar diameter</string>
+    <string name="field_cap_width">the cap width</string>
+    <string name="field_cap_length">the cap length</string>
+    <string name="field_wall_length">the wall length</string>
+    <string name="field_wall_height">the wall height</string>
+    <string name="field_stem_thickness">the stem thickness</string>
+    <string name="field_base_width">the base width</string>
+    <string name="field_stem_diameter">the stem bar diameter</string>
+    <string name="field_panel_length">the panel length</string>
+    <string name="field_panel_width">the panel width</string>
+    <string name="field_cover">the cover</string>
+    <string name="field_main_diameter">the main bar diameter</string>
+    <string name="field_main_spacing">the main bar spacing</string>
+    <string name="field_secondary_diameter">the secondary bar diameter</string>
+    <string name="field_secondary_spacing">the secondary bar spacing</string>
+    <string name="field_strap_distance">the distance between the two pads</string>
+    <string name="field_footing_length">the footing length</string>
+    <string name="bbs_tank_not_issued">No bar bending schedule is issued for the tank: the app has no verified takeoff for its horizontal wall bars or its top base layer, so no rows and no total are shown. The steel weight in the BOQ is the design estimate, not a schedule total.</string>
+    <string name="bbs_stair_withheld">No bar schedule is shown for this saved stair: it was issued without the sheet\'s own cut geometry, so its rows are not available. Design the stair again to issue a schedule.</string>
+    <string name="mbbs_skip_unreadable">its saved result could not be read, so it contributes no bars</string>
+    <string name="mbbs_skip_not_scheduled">this type is not scheduled on this page</string>
+    <string name="mbbs_skip_no_rows">its schedule produced no rows</string>
+    <string name="beam_bbs_allowances_title">How this schedule is cut</string>
+    <string name="beam_bbs_allowances_body">Cut length is the span less cover at each end; no end hook, no anchorage extension and no curtailment is added, so a bar is scheduled as the drawing draws it. A bar longer than the 12 m stock is split with one lap splice under ECP, of 1.3 x lb (ECP 203-2025 4-2-5-4-1 item (c), the multiplier the code gives when more than half the bars are spliced at one section, which every cut in this schedule is); under ACI 318 and SBC 304 no splice is added and the bar is scheduled in one piece. The 12 m stock length is the project\'s own commercial length, not a code value.</string>
     <string name="column_bbs_lap_not_issued_title">Column bars: no lap splice issued</string>
     <string name="column_bbs_lap_not_issued_body">A lap length is a function of the concrete and steel strengths, and a saved column design does not record the strengths it was designed with. The main bars in this schedule are one story height each, so the steel is short of one lap per bar. The bar count, diameters and ties are unaffected.</string>
     <string name="beam_section_unsafe">Section is Unsafe</string>
@@ -2752,6 +2790,7 @@
     <string name="check_ot_fs">Overturning FS</string>
     <string name="check_sliding_fs">Sliding FS</string>
     <string name="check_bearing">Bearing</string>
+    <string name="check_soil_bearing">Soil Bearing</string>
     <string name="check_stem_flexure">Stem Flexure</string>
     <string name="check_flexure">Flexure</string>
     <string name="check_shear">Shear</string>
@@ -2943,6 +2982,10 @@
     <string name="tk_boq_title" formatted="false">Tank bill of quantities</string>
     <string name="bx_indicative" formatted="false">indicative ratio, not designed bars</string>
     <string name="chk_st_geo_prefix" formatted="false">Geometry limit:</string>
+    <!-- The tail of a suffixed check name, after " - ": which footing, or which face of the section. -->
+    <string name="chk_suffix_footing">Footing</string>
+    <string name="chk_suffix_top">Top</string>
+    <string name="chk_suffix_bottom">Bottom</string>
     <string name="beam_eq_1" formatted="false">1. Mu = (w_ult * L²) / Factor (Structural Analysis)</string>
     <string name="beam_eq_2" formatted="false">2. d = h - Concrete Cover</string>
     <string name="beam_eq_3" formatted="false">3. R = Mu / (fcu/gamma_c * b * d²)</string>

@@ -10,17 +10,20 @@ import com.civileg.app.R
  *
  * The engines name checks in English and other code matches on those names, so the
  * name stays as the key and only the text shown on screen is translated. A name that
- * is not listed is shown unchanged. A trailing " - Footing 1" style suffix is kept.
+ * is not listed is shown unchanged. A trailing " - Footing 1" style suffix is translated
+ * by the suffix rule below, in the same pass as the base name: a suffix left in English
+ * on an Arabic sheet is the same defect as a whole name left in English.
  */
 private val checkNameResources: Map<String, Int> = mapOf(
     "OT FS" to R.string.check_ot_fs,
     "Sliding FS" to R.string.check_sliding_fs,
     "Bearing" to R.string.check_bearing,
-    "Soil Bearing" to R.string.check_bearing,
+    "Soil Bearing" to R.string.check_soil_bearing,
     "Stem Flexure" to R.string.check_stem_flexure,
     "Shear" to R.string.check_shear,
     "One-Way Shear" to R.string.check_one_way_shear,
     "Punching Shear" to R.string.check_punching_shear,
+    "Flexure" to R.string.check_flexure,
     "Flexure Steel" to R.string.check_flexure_steel,
     "Strap Beam Shear" to R.string.check_strap_beam_shear,
     "Hoop Tension Stress" to R.string.check_hoop_tension,
@@ -99,27 +102,102 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Topping over removable forms >= max(clear/12, 50 mm) (8.8.3.1)" to R.string.wfc_sbc_topping
 )
 
+/**
+ * One piece of a check name as the reader sees it: engine text shown unchanged, or a string resource.
+ *
+ * The engine name stays the key. A name the map cannot read comes back as null, which means show the engine name
+ * unchanged, the same rule the map already follows for a name it does not list.
+ */
+internal sealed interface CheckNameToken {
+    data class Literal(val text: String) : CheckNameToken
+    data class Resource(@StringRes val id: Int) : CheckNameToken
+}
+
+private const val FLAG_PREFIX = "Assumption/model flag: "
+private const val GEO_PREFIX = "Geometry limit: "
+private const val SUFFIX_SEPARATOR = " - "
+
+/**
+ * The tail of a suffixed check name: which footing, or which face of the section. The engine writes it in English
+ * after " - ", and the reader sees it in their own language.
+ */
+private val checkNameSuffixResources: Map<String, Int> = mapOf(
+    "Top" to R.string.chk_suffix_top,
+    "Bottom" to R.string.chk_suffix_bottom
+)
+
+/**
+ * "Footing 1", "Footing 2", and any other number a footing engine may write. The number itself is kept exactly as
+ * the engine wrote it, so it still matches the number on the drawing and in the schedule.
+ */
+private val footingSuffix = Regex("^Footing (\\d+)$")
+
+/**
+ * How a check name reads, piece by piece, or null when the map does not know it.
+ *
+ * One rule for the screen and for the export: the base name and its suffix are translated in the same pass, so an
+ * Arabic sheet cannot carry an English tail behind an Arabic name.
+ */
+internal fun checkNameTokens(name: String): List<CheckNameToken>? {
+    if (name.startsWith(FLAG_PREFIX)) {
+        val rest = name.removePrefix(FLAG_PREFIX)
+        return listOf(CheckNameToken.Resource(R.string.chk_st_flag_prefix), CheckNameToken.Literal(" ")) +
+            (checkNameTokens(rest) ?: listOf(CheckNameToken.Literal(rest)))
+    }
+    if (name.startsWith(GEO_PREFIX)) {
+        val rest = name.removePrefix(GEO_PREFIX)
+        return listOf(CheckNameToken.Resource(R.string.chk_st_geo_prefix), CheckNameToken.Literal(" ")) +
+            (checkNameTokens(rest) ?: listOf(CheckNameToken.Literal(rest)))
+    }
+    checkNameResources[name]?.let { return listOf(CheckNameToken.Resource(it)) }
+    val parts = name.split(SUFFIX_SEPARATOR, limit = 2)
+    val base = checkNameResources[parts[0]] ?: return null
+    if (parts.size == 1) return listOf(CheckNameToken.Resource(base))
+    return listOf(CheckNameToken.Resource(base), CheckNameToken.Literal(SUFFIX_SEPARATOR)) + suffixTokens(parts[1])
+}
+
+private fun suffixTokens(suffix: String): List<CheckNameToken> {
+    checkNameSuffixResources[suffix]?.let { return listOf(CheckNameToken.Resource(it)) }
+    footingSuffix.matchEntire(suffix)?.let { match ->
+        return listOf(CheckNameToken.Resource(R.string.chk_suffix_footing), CheckNameToken.Literal(" " + match.groupValues[1]))
+    }
+    return listOf(CheckNameToken.Literal(suffix))
+}
+
 @Composable
 fun localizedCheckName(name: String): String {
-    val flagPrefix = "Assumption/model flag: "
-    if (name.startsWith(flagPrefix)) return stringResource(R.string.chk_st_flag_prefix) + " " + localizedCheckName(name.removePrefix(flagPrefix))
-    val geoPrefix = "Geometry limit: "
-    if (name.startsWith(geoPrefix)) return stringResource(R.string.chk_st_geo_prefix) + " " + localizedCheckName(name.removePrefix(geoPrefix))
-    checkNameResources[name]?.let { return stringResource(it) }
-    val parts = name.split(" - ", limit = 2)
-    val base = checkNameResources[parts[0]] ?: return name
-    val head = stringResource(base)
-    return if (parts.size == 2) "$head - ${parts[1]}" else head
+    val tokens = checkNameTokens(name) ?: return name
+    val out = StringBuilder()
+    for (token in tokens) {
+        when (token) {
+            is CheckNameToken.Literal -> out.append(token.text)
+            is CheckNameToken.Resource -> out.append(stringResource(token.id))
+        }
+    }
+    return out.toString()
 }
 
 /**
- * Same names for non-composable callers (the PDF report). Arabic build: the Arabic string, read with an Arabic configuration so it does not
- * depend on which context the caller holds. English build, or a name that is not listed: the engine name unchanged.
+ * Same names for non-composable callers (the PDF report). Arabic build: the Arabic string, read with an Arabic
+ * configuration so it does not depend on which context the caller holds. English build, or a name that is not
+ * listed: the engine name unchanged.
+ *
+ * It carries the same suffix rule as the screen. It had none before, so a suffixed name was returned whole and in
+ * English on an Arabic export; nothing calls it today, and this is here so that wiring it up cannot reintroduce
+ * that.
  */
 fun localizedCheckNameText(context: android.content.Context, name: String): String {
     if (!com.civileg.app.utils.LocaleHelper.isArabic()) return name
-    val res = checkNameResources[name] ?: return name
+    val tokens = checkNameTokens(name) ?: return name
     val cfg = android.content.res.Configuration(context.resources.configuration)
     cfg.setLocale(java.util.Locale("ar"))
-    return context.createConfigurationContext(cfg).getString(res)
+    val arabic = context.createConfigurationContext(cfg)
+    val out = StringBuilder()
+    for (token in tokens) {
+        when (token) {
+            is CheckNameToken.Literal -> out.append(token.text)
+            is CheckNameToken.Resource -> out.append(arabic.getString(token.id))
+        }
+    }
+    return out.toString()
 }

@@ -44,6 +44,25 @@ class StairUnsupportedGateTest {
     }
 
     @Test
+    fun `the stair takeoff refuses an unusable case instead of returning no rows`() {
+        // The screen used to swallow this into an empty list and show nothing. It throws, and the page prints the
+        // reason, so an edit that goes back to returning empty fails here.
+        val unsupported = engine.designStaircase(
+            type = CalculatorEngine.StairType.CANTILEVER, span = 4.0, riser = 150.0, tread = 300.0,
+            deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0,
+            preferredDiameter = 12, code = DesignCode.ACI
+        )
+        try {
+            BbsGenerator.generateStairBbs(mark = "ST1", result = unsupported, stairWidthMm = unsupported.stairWidthMm)
+            throw AssertionError("expected the stair takeoff to refuse an unusable case")
+        } catch (e: IllegalArgumentException) {
+            // The refusal is the schedule's input guard, which is the type the other two tests of this same refusal
+            // already assert: IllegalArgumentException, as the slab, flat slab, pile and retaining wall refusals are.
+            assertTrue(e.message.orEmpty().contains("not an assessed design"))
+        }
+    }
+
+    @Test
     fun `the ECP lane designs the cantilever spiral and open well cases`() {
         for (t in listOf(CalculatorEngine.StairType.CANTILEVER, CalculatorEngine.StairType.SPIRAL,
             CalculatorEngine.StairType.TRIPLE_FLIGHT)) {

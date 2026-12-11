@@ -55,6 +55,7 @@ import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.SlabLapContext
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.ui.compose.components.common.BbsNotIssuedCard
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.domain.calculations.base.SlabSteelBasis
@@ -582,7 +583,10 @@ fun SlabScreen(
                             }
                         }
                     }
-                    val bbsEntries = runCatching {
+                    // A refused takeoff is a sentence on the page, not a table that quietly does not appear. The
+                    // takeoff is computed here and the table or the card is one item: this block is a LazyListScope,
+                    // so remember() and stringResource() are only in scope inside the item.
+                    val slabBbs = runCatching {
                         BbsGenerator.generateSlabBbs(
                             mark = "S1",
                             result = res,
@@ -593,10 +597,11 @@ fun SlabScreen(
                             lapContext = solLapContext,
                             crank = solCrank
                         )
-                    }.getOrDefault(emptyList())
-                    if (bbsEntries.isNotEmpty()) {
-                        item { BbsTableCard(bbsEntries, title = stringResource(R.string.slab_bbs_title)) }
-                        item {
+                    }
+                    val bbsEntries = slabBbs.getOrNull().orEmpty()
+                    item {
+                        if (bbsEntries.isNotEmpty()) {
+                            BbsTableCard(bbsEntries, title = stringResource(R.string.slab_bbs_title))
                             AppText(
                                 BbsGenerator.slabBbsWithheld(
                                     lapsApplied = solLapContext != null,
@@ -610,6 +615,8 @@ fun SlabScreen(
                                 ).joinToString("; "),
                                 fontSize = AppFontSize.Small, color = Color(0xFFF57C00)
                             )
+                        } else if (slabBbs.exceptionOrNull() != null) {
+                            BbsNotIssuedCard("S1", slabBbs.exceptionOrNull())
                         }
                     }
 

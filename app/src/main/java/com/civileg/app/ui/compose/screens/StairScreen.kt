@@ -49,6 +49,7 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.StairType
 import com.civileg.app.viewmodel.StairViewModel
 import com.civileg.app.viewmodel.ProjectViewModel
+import com.civileg.app.ui.compose.components.common.BbsNotIssuedCard
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.domain.calculations.base.StairSteelBasis
@@ -635,7 +636,13 @@ fun StairScreen(
                         else CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.st_calc_steps))
                     }
 
-                    val bbsEntries = runCatching {
+                    // A schedule that is not shown says why. Two states, and they are different: the takeoff refused
+                    // (it throws, and the card prints the reason), or the saved result carries no fabrication schedule
+                    // at all because it was issued before the sheet's cut geometry existed.
+                    // This block is a LazyListScope: remember() and stringResource() are only in scope inside the
+                    // item, so the takeoff is computed here and the three states are rendered in one item. The rows
+                    // are still read below by the BOQ.
+                    val stairBbs = runCatching {
                         BbsGenerator.generateStairBbs(
                             mark = "ST1",
                             result = res,
@@ -647,9 +654,16 @@ fun StairScreen(
                             cageHeightMm = cageH.toDoubleOrNull() ?: 0.0,
                             cageLengthMm = cageL.toDoubleOrNull() ?: 0.0
                         )
-                    }.getOrDefault(emptyList())
-                    if (bbsEntries.isNotEmpty() && res.analysisStatus != com.civileg.app.domain.calculations.base.StairAnalysisStatus.UNSUPPORTED_CASE) {
-                        item { BbsTableCard(bbsEntries, title = stringResource(R.string.st_bbs_title)) }
+                    }
+                    val bbsEntries = stairBbs.getOrNull().orEmpty()
+                    item {
+                        if (bbsEntries.isNotEmpty() && res.analysisStatus != com.civileg.app.domain.calculations.base.StairAnalysisStatus.UNSUPPORTED_CASE) {
+                            BbsTableCard(bbsEntries, title = stringResource(R.string.st_bbs_title))
+                        } else if (stairBbs.exceptionOrNull() != null) {
+                            BbsNotIssuedCard("ST1", stairBbs.exceptionOrNull())
+                        } else if (res.quantityReview?.fabricationScheduleAvailable == false) {
+                            BbsNotIssuedCard("ST1", stringResource(R.string.bbs_stair_withheld))
+                        }
                     }
 
                     val boqRows = runCatching {

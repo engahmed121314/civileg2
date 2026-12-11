@@ -894,6 +894,7 @@
     <string name="sw_flexural_design">تصميم الانحناء</string>
     <string name="sw_shear_design">تصميم القص</string>
     <string name="sw_boundary_element">العناصر الطرفية (Boundary)</string>
+    <string name="sw_ties_spacing_s0">تباعد الكانات s0 (حد أعلى - قطر الكانة غير محدد في الكود)</string>
     <string name="sw_stability">الاستقرار</string>
     <string name="sw_h_t_ratio">نسبة H/t</string>
     <string name="sw_limit">الحد</string>
@@ -1242,8 +1243,45 @@
     <string name="boq_not_priced">بدون تسعير</string>
     <string name="boq_partial_suffix">(جزئي — بنود غير مسعّرة غير مشمولة)</string>
     <string name="mbbs_no_schedule_rows">لا يوجد تصميم محفوظ في هذا المشروع يُنتج جدول تفريد حديد.</string>
-    <string name="beam_bbs_unavailable_title">جدول تفريد الحديد غير مُصدَر</string>
-    <string name="beam_bbs_unavailable_body">أطوال القطع تعتمد على اشتراطات الخطاطيف والتثبيت والوصلات والتكسيح في إصدار الكود المختار، وهذه الاشتراطات لم يتم التحقق منها بعد، لذلك لا تُعرض أطوال قطع ولا أوزان حديد، ويخلو الرسم وملف PDF من الجدول. أعداد الأسياخ وأقطارها وتباعد الكانات أعلاه لا تتأثر.</string>
+    <string name="mbbs_skipped_title">غير مدرج في هذا الجدول</string>
+    <string name="bbs_refused_title">جدول تفريد الحديد غير مُصدَر للعنصر %1$s</string>
+    <string name="input_refused_not_positive">اضبط %1$s: يجب أن يكون أكبر من صفر.</string>
+    <string name="input_refused_non_negative">اضبط %1$s: يجب ألا يكون سالباً.</string>
+    <string name="input_refused_out_of_range">اضبط %1$s: القيمة خارج المدى المسموح.</string>
+    <string name="input_refused_required">اضبط %1$s: هذا الإدخال مطلوب.</string>
+    <string name="field_pile_diameter">قطر الخازوق</string>
+    <string name="field_pile_length">طول الخازوق</string>
+    <string name="field_pile_cover">غطاء الخازوق</string>
+    <string name="field_cap_cover">غطاء القاعدة</string>
+    <string name="field_longitudinal_bars">عدد الأسياخ الطولية</string>
+    <string name="field_longitudinal_diameter">قطر السيخ الطولي</string>
+    <string name="field_ties_diameter">قطر الكانة</string>
+    <string name="field_ties_spacing">تباعد الكانات</string>
+    <string name="field_cap_bars">عدد أسياخ القاعدة</string>
+    <string name="field_cap_diameter">قطر سيخ القاعدة</string>
+    <string name="field_cap_width">عرض القاعدة</string>
+    <string name="field_cap_length">طول القاعدة</string>
+    <string name="field_wall_length">طول الحائط</string>
+    <string name="field_wall_height">ارتفاع الحائط</string>
+    <string name="field_stem_thickness">سُمك القائمة</string>
+    <string name="field_base_width">عرض القاعدة</string>
+    <string name="field_stem_diameter">قطر حديد القائمة</string>
+    <string name="field_panel_length">طول البلاطة</string>
+    <string name="field_panel_width">عرض البلاطة</string>
+    <string name="field_cover">الغطاء الخرساني</string>
+    <string name="field_main_diameter">قطر الحديد الرئيسي</string>
+    <string name="field_main_spacing">تباعد الحديد الرئيسي</string>
+    <string name="field_secondary_diameter">قطر الحديد الثانوي</string>
+    <string name="field_secondary_spacing">تباعد الحديد الثانوي</string>
+    <string name="field_strap_distance">المسافة بين القاعدتين</string>
+    <string name="field_footing_length">طول القاعدة</string>
+    <string name="bbs_tank_not_issued">لا يُصدر جدول تفريد حديد للخزان: لا يوجد في التطبيق حصر متحقق منه لأسياخ الحائط الأفقية ولا لطبقة القاعدة العليا، فلا تُعرض صفوف ولا إجمالي. وزن الحديد في المقايسة تقدير تصميم وليس إجمالي جدول.</string>
+    <string name="bbs_stair_withheld">لا يُعرض جدول تفريد لهذه السلم المحفوظة: صدرت بدون هندسة القطع الخاصة باللوحة، فصفوفها غير متاحة. أعد تصميم السلم لإصدار الجدول.</string>
+    <string name="mbbs_skip_unreadable">تعذّرت قراءة النتيجة المحفوظة، فلا يضيف أي حديد</string>
+    <string name="mbbs_skip_not_scheduled">هذا النوع لا يُدرج في هذا الجدول</string>
+    <string name="mbbs_skip_no_rows">جدوله لم يُنتج أي صفوف</string>
+    <string name="beam_bbs_allowances_title">كيف تُقطَع أسياخ هذا الجدول</string>
+    <string name="beam_bbs_allowances_body">طول القطع هو البحر بعد خصم الغطاء من الطرفين، ولا يُضاف خطاف طرف ولا امتداد تثبيت ولا تكريب، فيُدرَج السيخ كما يرسمه الرسم. السيخ الأطول من سيخ ١٢ متر يُوصَل بوصلة واحدة في الكود المصري بطول 1.3 × lb (ECP 203-2025 4-2-5-4-1 بند ج، وهو المعامل الذي يعطيه الكود عندما يُوصَل أكثر من نصف الأسياخ في مقطع واحد، وهو حال كل قطعة في هذا الجدول)؛ وفي ACI 318 و SBC 304 لا تُضاف أي وصلة ويُدرَج السيخ على قطعة واحدة. طول ١٢ متر هو الطول التجاري المعتاد في المشروع وليس قيمة من الكود.</string>
     <string name="column_bbs_lap_not_issued_title">حديد الأعمدة: لا يوجد وصلة تراكب</string>
     <string name="column_bbs_lap_not_issued_body">طول وصلة التراكب دالة في مقاومة الخرسانة والحديد، والتصميم المحفوظ للعمود لا يسجل المقاومة التي صُمم بها. الأسياخ الرئيسية في هذا الجدول بطول دور واحد لكل سيخ، أي أن الحديد أقل بمقدار وصلة تراكب واحدة لكل سيخ. عدد الأسياخ وأقطارها والكانات لا تتأثر.</string>
     <string name="beam_section_unsafe">القطاع غير آمن</string>
@@ -2753,6 +2791,7 @@
     <string name="check_ot_fs">عامل أمان الانقلاب</string>
     <string name="check_sliding_fs">عامل أمان الانزلاق</string>
     <string name="check_bearing">ضغط التربة</string>
+    <string name="check_soil_bearing">ضغط التربة</string>
     <string name="check_stem_flexure">انحناء الجذع</string>
     <string name="check_flexure">الانحناء</string>
     <string name="check_shear">القص</string>
@@ -2944,6 +2983,10 @@
     <string name="tk_boq_title" formatted="false">حصر كميات الخزان</string>
     <string name="bx_indicative" formatted="false">نسبة تقديرية وليست أسياخًا مصممة</string>
     <string name="chk_st_geo_prefix" formatted="false">حد هندسي:</string>
+    <!-- ذيل اسم الفحص بعد " - ": أي قاعدة، وأي وجه من المقطع. -->
+    <string name="chk_suffix_footing">القاعدة</string>
+    <string name="chk_suffix_top">علوي</string>
+    <string name="chk_suffix_bottom">سفلي</string>
     <string name="beam_eq_1" formatted="false">1. العزم ‎Mu = (w_ult × L²)‎ ÷ المعامل (التحليل الإنشائي)</string>
     <string name="beam_eq_2" formatted="false">2. العمق الفعال ‎d = h‎ - الغطاء الخرساني</string>
     <string name="beam_eq_3" formatted="false">‏3. ‎R = Mu / (fcu/γc × b × d²)‎</string>

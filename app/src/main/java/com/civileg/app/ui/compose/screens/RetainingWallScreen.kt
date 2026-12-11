@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import kotlinx.coroutines.launch
+import com.civileg.app.ui.compose.components.common.BbsNotIssuedCard
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
@@ -124,7 +125,8 @@ fun RetainingWallScreen(
     // invisible PDF capture area read these three, so a wall cannot print one number on the page and another in its PDF.
     // res.steelWeight is only the per-metre stem-main-bar estimate; it is shown with its own label when no schedule exists.
     val wallLengthM = wallLength.toDoubleOrNull() ?: 10.0
-    val bbsEntries = remember(result, wallLengthM) {
+    // A refused takeoff keeps its reason, so the page can print it where the table would have been.
+    val wallBbs = remember(result, wallLengthM) {
         result?.let { res ->
             runCatching {
                 BbsGenerator.generateRetainingWallBbs(
@@ -132,9 +134,10 @@ fun RetainingWallScreen(
                     result = res,
                     wallLengthM = wallLengthM
                 )
-            }.getOrDefault(emptyList())
-        }.orEmpty()
+            }
+        }
     }
+    val bbsEntries = wallBbs?.getOrNull().orEmpty()
     val scheduleSteelKg = bbsEntries.sumOf { it.totalWeightKg }.takeIf { bbsEntries.isNotEmpty() }
 
     Scaffold(
@@ -358,6 +361,9 @@ fun RetainingWallScreen(
                     item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.rw_steps_title)) }
                 }
 
+                if (bbsEntries.isEmpty() && wallBbs?.exceptionOrNull() != null) {
+                    item { BbsNotIssuedCard("RW1", wallBbs.exceptionOrNull()) }
+                }
                 if (bbsEntries.isNotEmpty()) {
                     item { BbsTableCard(bbsEntries, title = "Retaining Wall Bar Bending Schedule") }
                 }

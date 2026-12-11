@@ -26,9 +26,31 @@ class MasterBbsViewModel @Inject constructor(
     private val _bbsEntries = MutableLiveData<List<BbsEntry>>(emptyList())
     val bbsEntries: LiveData<List<BbsEntry>> = _bbsEntries
 
-    /** Saved beams in the project: their bar schedule is not issued, so they never add rows here. */
-    private val _beamsWithoutSchedule = MutableLiveData(0)
-    val beamsWithoutSchedule: LiveData<Int> = _beamsWithoutSchedule
+    /**
+     * Beams that carry no rows in this schedule, by name.
+     *
+     * Counted from the outcome of each beam, not from the fact that a beam exists: the old count answered "how many
+     * beams are saved", so it could not tell a scheduled beam from one whose schedule is missing, and it said nothing
+     * about which beam.
+     */
+    private val _beamsWithoutSchedule = MutableLiveData<List<String>>(emptyList())
+    val beamsWithoutSchedule: LiveData<List<String>> = _beamsWithoutSchedule
+
+    /**
+     * Every design that is not in this schedule, each with the reason it is not, beams included.
+     *
+     * Beams used to be left out of this list because they are already named under the beam banner. That banner is the
+     * sentence about what the beam cut covers, which is a reason for a beam whose schedule has no rows and no reason at
+     * all for a beam whose stored result could not be read: the one thing the reader needs for that record - that it
+     * could not be read, so it contributes no bars - was on no surface. Both questions are answered now: the banner
+     * names the beams, and this list says why each one is missing.
+     */
+    private val _skipped = MutableLiveData<List<MasterBbsPlan.Skipped>>(emptyList())
+    val skipped: LiveData<List<MasterBbsPlan.Skipped>> = _skipped
+
+    /** What the page shows when there is nothing to print, decided in one place instead of in the screen. */
+    private val _emptyState = MutableLiveData(MasterBbsPlan.EmptyState.NONE)
+    val emptyState: LiveData<MasterBbsPlan.EmptyState> = _emptyState
 
     /**
      * Saved column designs whose schedule is issued without a lap splice.
@@ -40,10 +62,6 @@ class MasterBbsViewModel @Inject constructor(
      */
     private val _columnsWithoutLap = MutableLiveData(0)
     val columnsWithoutLap: LiveData<Int> = _columnsWithoutLap
-
-    /** Saved designs of any kind in the project. */
-    private val _designCount = MutableLiveData(0)
-    val designCount: LiveData<Int> = _designCount
 
     private val _isLoading = MutableLiveData(false)
     val isLoading: LiveData<Boolean> = _isLoading
@@ -60,44 +78,47 @@ class MasterBbsViewModel @Inject constructor(
             withContext(Dispatchers.Main) { _isLoading.value = true }
             try {
                 val designs = designDao.getDesignsForProjectList(projectId)
-                withContext(Dispatchers.Main) {
-                    _designCount.value = designs.size
-                    _beamsWithoutSchedule.value = designs.count { it.type == DesignType.BEAM }
-                }
-                val allEntries = mutableListOf<List<BbsEntry>>()
                 var columnsWithoutLap = 0
-                
-                designs.forEach { design ->
-                    try {
-                        val entries = when (design.type) {
-                            DesignType.BEAM -> {
-                                val res = gson.fromJson(design.results, CalculatorEngine.BeamResult::class.java)
-                                BbsGenerator.generateBeamBbs(design.name, res)
-                            }
-                            DesignType.COLUMN -> {
-                                val res = gson.fromJson(design.results, CalculatorEngine.ColumnResult::class.java)
-                                // The strengths the column was designed with, so its lap is the app's lap length and
-                                // not a constant. A row that does not carry them issues no lap and is counted below.
-                                val (fcu, fy) = savedStrengths(design.inputData)
-                                if (!BbsGenerator.columnLapIssued(fcu, fy)) columnsWithoutLap++
-                                BbsGenerator.generateColumnBbs(design.name, res, fcuMpa = fcu, fyMpa = fy)
-                            }
-                            DesignType.FOOTING -> {
-                                val res = gson.fromJson(design.results, CalculatorEngine.FootingResult::class.java)
-                                BbsGenerator.generateFootingBbs(design.name, res)
-                            }
-                            else -> emptyList()
+
+                // Each design reports its own outcome. A stored result that cannot be read throws and is carried as
+                // UNREADABLE; a type this page does not schedule says so; a generator that runs and returns nothing is
+                // NO_ROWS. None of the three is swallowed, and none of them becomes a design with default bars.
+                val plan = MasterBbsPlan.plan(designs.map { it.name to it.type.name }) { index ->
+                    val design = designs[index]
+                    when (design.type) {
+                        DesignType.BEAM -> {
+                            val res = gson.fromJson(design.results, CalculatorEngine.BeamResult::class.java)
+                            // The strengths the beam was designed with reach the 12 m stock split and nothing else.
+                            val (fcu, fy) = savedStrengths(design.inputData)
+                            MasterBbsPlan.Outcome.Rows(
+                                BbsGenerator.generateBeamBbs(design.name, res, fcuMpa = fcu, fyMpa = fy)
+                            )
                         }
-                        if (entries.isNotEmpty()) allEntries.add(entries)
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                        // Track per-design errors but continue processing others
+                        DesignType.COLUMN -> {
+                            val res = gson.fromJson(design.results, CalculatorEngine.ColumnResult::class.java)
+                            // The strengths the column was designed with, so its lap is the app's lap length and
+                            // not a constant. A row that does not carry them issues no lap and is counted below.
+                            val (fcu, fy) = savedStrengths(design.inputData)
+                            if (!BbsGenerator.columnLapIssued(fcu, fy)) columnsWithoutLap++
+                            MasterBbsPlan.Outcome.Rows(
+                                BbsGenerator.generateColumnBbs(design.name, res, fcuMpa = fcu, fyMpa = fy)
+                            )
+                        }
+                        DesignType.FOOTING -> MasterBbsPlan.Outcome.Rows(
+                            BbsGenerator.generateFootingBbs(
+                                design.name,
+                                gson.fromJson(design.results, CalculatorEngine.FootingResult::class.java)
+                            )
+                        )
+                        else -> MasterBbsPlan.Outcome.NotScheduled
                     }
                 }
-                
-                val combined = BbsGenerator.combineProjectBbs(allEntries)
+
                 withContext(Dispatchers.Main) {
-                    _bbsEntries.value = combined
+                    _bbsEntries.value = plan.combined
+                    _beamsWithoutSchedule.value = plan.beamsWithoutRows
+                    _skipped.value = plan.skipped
+                    _emptyState.value = MasterBbsPlan.emptyState(plan)
                     _columnsWithoutLap.value = columnsWithoutLap
                 }
             } catch (e: Exception) {

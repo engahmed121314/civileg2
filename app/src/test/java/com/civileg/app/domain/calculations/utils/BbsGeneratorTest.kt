@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.entities.DesignCode
 
 import com.civileg.app.domain.entities.StirrupZone
@@ -40,6 +41,7 @@ class BbsGeneratorTest {
     private fun validBeamResult(): BeamResult = BeamResult(
         width = 300.0,
         depth = 600.0,
+        span = 5.0,
         mu = 200.0,
         vu = 150.0,
         reinforcementBottom = ReinforcementBar(
@@ -116,10 +118,13 @@ class BbsGeneratorTest {
     // ─── generateBeamBbs ─────────────────────────────────────────────────
 
     @Test
-    fun `generateBeamBbs issues no schedule because cutting lengths have no verified basis`() {
+    fun `generateBeamBbs issues the takeoff lines`() {
         val entries = BbsGenerator.generateBeamBbs("B1", validBeamResult())
-        assertTrue("No beam schedule may be issued without a verified hook/anchorage/lap basis", entries.isEmpty())
-        assertTrue(BbsGenerator.BEAM_BBS_UNAVAILABLE_REASON.contains("no verified code basis"))
+        assertTrue("A designed beam carries a schedule", entries.isNotEmpty())
+        assertEquals(entries.sumOf { it.totalWeightKg },
+            BbsGenerator.beamTakeoff(validBeamResult()).totalKg, 1e-9)
+        // What the schedule does not cover is said in words beside it, with the clause and the stock length named.
+        assertTrue(BbsGenerator.BEAM_BBS_ALLOWANCES.contains("ECP 203-2025 4-2-5-4-1 item (c)"))
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -140,7 +145,7 @@ class BbsGeneratorTest {
     }
 
     @Test
-    fun `generateBeamBbs still rejects invalid input before returning empty`() {
+    fun `generateBeamBbs rejects invalid input before any row is built`() {
         val bad = validBeamResult().copy(width = 0.0)
         try {
             BbsGenerator.generateBeamBbs("B1", bad)
@@ -192,6 +197,56 @@ class BbsGeneratorTest {
         assertFalse("No lap is issued", BbsGenerator.columnLapIssued(null, null))
         assertTrue("The withheld state names the missing inputs",
             BbsGenerator.columnBbsWithheld(false).single().contains("fcu"))
+    }
+
+    @Test
+    fun `retaining wall bbs refuses a missing wall length instead of returning an empty schedule`() {
+        val result = io.mockk.mockk<CalculatorEngine.RetainingWallResult>()
+        try {
+            BbsGenerator.generateRetainingWallBbs("RW1", result, 0.0)
+            fail("expected the retaining wall takeoff to refuse a missing wall length")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("wallLength"))
+        }
+    }
+
+    @Test
+    fun `flat slab bbs refuses a missing panel length and returns no rows for a code it does not cover`() {
+        val result = io.mockk.mockk<FlatSlabResult>()
+        try {
+            BbsGenerator.generateFlatSlabBbs("FS1", result, 0.0, 7500.0)
+            fail("expected the flat slab takeoff to refuse a missing panel length")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("panelLength"))
+        }
+        // A code the schedule does not cover is a state, not a refusal: no throw, no rows.
+        assertTrue(
+            BbsGenerator.generateFlatSlabBbs("FS1", result, 6000.0, 7500.0, sourceSupported = false).isEmpty()
+        )
+    }
+
+    @Test
+    fun `slab bbs refuses a missing panel length instead of returning an empty schedule`() {
+        val result = io.mockk.mockk<CalculatorEngine.SlabResult>()
+        try {
+            BbsGenerator.generateSlabBbs("S1", result, 0.0, 5000.0)
+            fail("expected the slab takeoff to refuse a missing panel length")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("panelLength"))
+        }
+    }
+
+    @Test
+    fun `strap footing bbs refuses a missing distance instead of returning an empty schedule`() {
+        // The screen used to swallow this into an empty list. The guard runs before the result is read, so a mock
+        // result is enough to prove the refusal and that it names the field.
+        val result = io.mockk.mockk<CalculatorEngine.StrapFootingResult>()
+        try {
+            BbsGenerator.generateStrapFootingBbs("SF1", result, 0.0)
+            fail("expected the strap takeoff to refuse a missing distance")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("distance"))
+        }
     }
 
     // ─── generateFootingBbs ──────────────────────────────────────────────
@@ -291,7 +346,7 @@ class BbsGeneratorTest {
     @Test
     fun `combineProjectBbs should combine multiple element lists`() {
         val beamEntries = BbsGenerator.generateBeamBbs("B1", validBeamResult())
-        assertTrue("Beam BBS is not issued", beamEntries.isEmpty())
+        assertTrue("The beam contributes its own rows", beamEntries.isNotEmpty())
         val colEntries = BbsGenerator.generateColumnBbs("C1", validColumnResult())
         val combined = BbsGenerator.combineProjectBbs(listOf(beamEntries, colEntries))
         assertTrue("Combined list should have the column entries", combined.isNotEmpty())
@@ -695,8 +750,21 @@ class BbsGeneratorTest {
     }
 
     @Test
-    fun `pile bbs covers group bars ties and cap mesh`() {
-        val result = com.civileg.app.domain.PileDesignResult(
+    fun `pile bbs refuses a missing tie spacing instead of returning an empty schedule`() {
+        // The page used to swallow this and show no table at all. The generator refuses, and the refusal names the
+        // field, which is what the screen now prints.
+        val base = validPileResult()
+        val noTies = base.copy(pileReinforcement = base.pileReinforcement.copy(tiesSpacing = 0))
+        try {
+            BbsGenerator.generatePileBbs("PG1", noTies)
+            fail("expected the pile takeoff to refuse a missing tie spacing")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("tiesSpacing"))
+        }
+    }
+
+    private fun validPileResult(): com.civileg.app.domain.PileDesignResult {
+        return com.civileg.app.domain.PileDesignResult(
             pileType = "BORED",
             soilType = "SAND",
             pileDiameterMm = 600.0,
@@ -739,6 +807,11 @@ class BbsGeneratorTest {
             isSafe = true,
             utilizationRatio = 0.8
         )
+    }
+
+    @Test
+    fun `pile bbs covers group bars ties and cap mesh`() {
+        val result = validPileResult()
 
         val entries = BbsGenerator.generatePileBbs("PG1", result)
 
