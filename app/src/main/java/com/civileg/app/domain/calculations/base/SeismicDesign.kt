@@ -124,13 +124,13 @@ data class SeismicForceDistribution(
     val exponentBasis: String = ""
 )
 
-enum class SeismicZone(val displayName: String) {
-    ZONE_1("Zone 1 - Low"),
-    ZONE_2("Zone 2 - Moderate"),
-    ZONE_3("Zone 3 - High"),
-    ZONE_4("Zone 4 - Very High"),
-    ZONE_5("Zone 5A - Very High"),
-    ZONE_5B("Zone 5B - Extreme")
+enum class SeismicZone(val displayName: String, val displayNameAr: String) {
+    ZONE_1("Zone 1 - Low", "المنطقة الأولى"),
+    ZONE_2("Zone 2 - Moderate", "المنطقة الثانية"),
+    ZONE_3("Zone 3 - High", "المنطقة الثالثة"),
+    ZONE_4("Zone 4 - Very High", "المنطقة الرابعة"),
+    ZONE_5("Zone 5A - Very High", "المنطقة الخامسة (أ)"),
+    ZONE_5B("Zone 5B - Extreme", "المنطقة الخامسة (ب)")
 }
 
 enum class SoilType(val displayName: String, val description: String) {
@@ -147,9 +147,9 @@ enum class SoilType(val displayName: String, val description: String) {
  * Mediterranean. The two carry different S, TB, TC and TD for the same subsoil class, so a base shear computed on
  * one is not the base shear of the other, and the type is never inferred from a city or a zone.
  */
-enum class SeismicSpectrumType(val displayName: String, val appliesTo: String) {
-    TYPE_1("Type 1", "All zones of the Republic"),
-    TYPE_2("Type 2", "Coastal strip within 40 km of the Mediterranean (8-4-2-1)")
+enum class SeismicSpectrumType(val displayName: String, val displayNameAr: String, val appliesTo: String) {
+    TYPE_1("Type 1", "النوع الأول من منحنى طيف التجاوب", "All zones of the Republic"),
+    TYPE_2("Type 2", "النوع الثانى من منحنى طيف التجاوب", "Coastal strip within 40 km of the Mediterranean (8-4-2-1)")
 }
 
 /**

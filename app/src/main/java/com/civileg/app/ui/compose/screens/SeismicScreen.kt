@@ -117,7 +117,9 @@ private fun ecpZoneAg(zone: SeismicZone): Double = when (zone) {
 }
 
 private fun zoneLabelForCode(code: SeismicCodeOption, zone: SeismicZone): String =
-    if (code == SeismicCodeOption.ECP_201) "${zone.displayName}  (ag = ${ecpZoneAg(zone)}g)"
+    // ECP 201-2012 Table 8-2-a names the zones المنطقة الأولى ... الخامسة (ب); that is the code's own wording,
+    // not a translation of "Zone 3 - High". The English name stays for the SBC lane and the printed sheet.
+    if (code == SeismicCodeOption.ECP_201) "${if (com.civileg.app.utils.LocaleHelper.isArabic()) zone.displayNameAr else zone.displayName}  (ag = ${ecpZoneAg(zone)}g)"
     else zone.displayName
 
 /**
@@ -580,7 +582,7 @@ fun SeismicScreen(
                             FilterChip(
                                 selected = type == selectedSpectrum,
                                 onClick = { selectedSpectrum = type },
-                                label = { AppText(type.displayName, style = MaterialTheme.typography.labelSmall) },
+                                label = { AppText(if (com.civileg.app.utils.LocaleHelper.isArabic()) type.displayNameAr else type.displayName, style = MaterialTheme.typography.labelSmall) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -916,7 +918,7 @@ fun SeismicScreen(
                             // The spectrum type the numbers were computed on, carried by the result itself, so the
                             // page cannot name a type the base shear was not computed on.
                             res.baseShearResult.spectrumType?.let { type ->
-                                ResultRow("Spectrum type", "${type.displayName} - ${type.appliesTo}")
+                                ResultRow("Spectrum type", "${if (com.civileg.app.utils.LocaleHelper.isArabic()) type.displayNameAr else type.displayName} - ${type.appliesTo}")
                             }
                             AppText(
                                 stringResource(R.string.seismic_reference, res.baseShearResult.codeReference),
