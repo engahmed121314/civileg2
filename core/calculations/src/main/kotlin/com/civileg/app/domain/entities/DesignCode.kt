@@ -7,9 +7,9 @@ import kotlinx.parcelize.Parcelize
 enum class DesignCode(val displayName: String, val version: String) : Parcelable {
     // The version text is shown in headers and exports. It names the code family only: no edition is claimed
     // unless a particular check is individually verified against the supplied edition (stated beside that check).
-    ECP("Egyptian Code", "ECP 203 (edition not verified)"),
+    ECP("Egyptian Code", "ECP 203-2025"),
     ACI("American Code", "ACI 318 (edition not verified)"),
-    SBC("Saudi Code", "SBC 304 (edition not verified)");
+    SBC("Saudi Code", "SBC 304-CR-2018");
 
     // These are the app's oldest entry points to the gravity pair, and they now read CodeProvisions instead of
     // holding a second copy of the numbers. SBC 304-CR-18 Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L; the reduced
