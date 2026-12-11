@@ -123,10 +123,9 @@ object ECP2020JoistRules {
         return depthMm <= concreteOnlyDepthLimitMm(toppingMm, stemWidthMm)
     }
 
-    /** ECP 203-2025 Table 4-13, printed (, verified against the
-     * page render), required by §4-3-6 ب on: general elements,
-     * including ribs, not the walls/solid-slab branch. Largest-bar floor also
-     * applies (table footnote). Tables2-21..23 durability exposure/mix requirements,
+    /** ECP 203-2025 Table 4-13, the concrete cover table for bars: general
+     * elements, including ribs, not the walls/solid-slab branch. Largest-bar floor
+     * also applies (table footnote). Tables2-21..23 durability exposure/mix requirements,
      * fire, execution tolerance and special exposure requirements remain separate.
      * Table4-13 is not the complete durability-cover chain.
      */
