@@ -135,6 +135,8 @@ def main():
     fixed = {f: c for f, c in baseline.items() if f not in found}
 
     if new or grown or shrunk or fixed:
+        print("Page citations: %d baselined file(s), %d line(s) before this check. Target: 0 in 0."
+              % (len(baseline), sum(baseline.values())))
         if new:
             print("Page citations in files with no baseline entry (rule: no page numbers in the app or the code):")
             for f, c in sorted(new.items()):
@@ -153,7 +155,8 @@ def main():
                 print("  %s" % f)
         return 1
 
-    print("Page citations: %d baselined file(s), %d line(s), none new."
+    print("Page citations: %d baselined file(s), %d line(s), none new. Target: 0 line(s) in 0 file(s) - "
+          "the baseline may only go down, and every green run states where it stands."
           % (len(baseline), sum(baseline.values())))
     return 0
 
