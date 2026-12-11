@@ -541,31 +541,11 @@ object ProfessionalEnglishPdfReporter {
                     "$designCode Development",
                     "Bar development in footing")
             )
-            ReportType.TANK -> listOf(
-                CalculationStep(1, "Hydrostatic Pressure",
-                    "p = gamma_w * H (at base of wall)", "$designCode Liquid Pressure",
-                    "Maximum water pressure at base"),
-                CalculationStep(2, "Wall Moment",
-                    "M = (1/6) * gamma_w * H^3 (cantilever wall)",
-                    "$designCode Wall Bending",
-                    "Design moment at wall base"),
-                CalculationStep(3, "Wall Reinforcement",
-                    "As = M / (phi * fy * (d - a/2)) per meter",
-                    "$designCode Wall Flexure",
-                    "Vertical reinforcement for bending"),
-                CalculationStep(4, "Crack Width Control",
-                    "wk = 3 * epsilon_s * (d - c) / (1 + 2*(d-c)/(h-d))",
-                    "$designCode Serviceability",
-                    "Max crack width = 0.2mm (water-retaining)"),
-                CalculationStep(5, "Base Slab Design",
-                    "M_base = wu * L^2 / 8 or cantilever moment",
-                    "$designCode Base Design",
-                    "Base slab bending from soil/water pressure"),
-                CalculationStep(6, "Waterproofing Requirements",
-                    "Min. cover = 40mm ; wk <= 0.2mm",
-                    "$designCode Durability",
-                    "Enhanced durability for water-retaining")
-            )
+            // A tank report prints the steps its engine ran, or no methodology section at all. There is no generic
+            // tank list: the one that used to sit here printed a crack width the tank engine never computes (it controls
+            // cracking by service steel stress, and the section 3 limit of Table 4-12 is 0.15 mm) and a 40 mm cover
+            // where the tank's own cover comes from Table 2-21. A list of numbers no engine applied is worse than none.
+            ReportType.TANK -> emptyList()
             ReportType.RETAINING_WALL -> listOf(
                 CalculationStep(1, "Active Earth Pressure Coefficient",
                     "Ka = (1 - sin(phi)) / (1 + sin(phi)) (Rankine)",
