@@ -1,5 +1,7 @@
 package com.civileg.app.viewmodel
 
+import kotlinx.coroutines.Dispatchers
+
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -460,7 +462,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         reinforcementResult: ReinforcementResult,
         prices: MaterialPrices = MaterialPrices()
     ) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             try {
                 val items = calculateElementBoq.calculateColumnBoq(
@@ -493,7 +495,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         midSpacingMm: Double = 0.0,
         supportZoneMm: Double = 0.0
     ) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             try {
                 val items = calculateElementBoq.calculateBeamBoq(
@@ -526,7 +528,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         cover: Double = 25.0,
         prices: MaterialPrices = MaterialPrices()
     ) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             try {
                 val items = calculateElementBoq.calculateSlabBoq(
@@ -556,7 +558,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         prices: MaterialPrices = MaterialPrices(),
         excavationDepth: Double = 0.0, concreteCover: Double = 75.0
     ) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             try {
                 val items = calculateElementBoq.calculateFootingBoq(
@@ -587,7 +589,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         stirrupDia: Double = 8.0, stirrupSpacing: Double = 200.0,
         prices: MaterialPrices = MaterialPrices()
     ) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             try {
                 val items = calculateElementBoq.calculateStairBoq(
@@ -618,7 +620,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         prices: MaterialPrices = MaterialPrices(),
         excavationDepth: Double = 0.5
     ) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             try {
                 val items = calculateElementBoq.calculateTankBoq(
@@ -649,7 +651,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         prices: MaterialPrices = MaterialPrices(),
         excavationDepth: Double = 0.0, backfillLength: Double = 0.0
     ) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             try {
                 val items = calculateElementBoq.calculateRetainingWallBoq(
@@ -683,7 +685,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         expectedSellingPrice: Double = 0.0,
         currency: String = "EGP"
     ) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             try {
                 val result = estimationEngine.estimateFullProject(
@@ -700,7 +702,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
     }
 
     fun estimateApartmentFinishingPro(area: Double, currency: String = "EGP") {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             try {
                 val result = estimationEngine.estimateApartmentFinishingPro(area, currency)
@@ -715,7 +717,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
     }
 
     fun estimateSpecificItem(name: String, qty: Double, price: Double, currency: String = "EGP") {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             _estimationResult.value = estimationEngine.estimateSpecificItem(name, qty, price, currency)
             _isLoading.value = false
