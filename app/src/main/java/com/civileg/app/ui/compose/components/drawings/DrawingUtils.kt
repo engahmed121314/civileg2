@@ -1006,11 +1006,26 @@ fun DrawScope.drawTextAnnotatedStyled(
 }
 
 /**
+ * The project name the drawing title blocks print: the one the user saved, empty where he has not filled it in.
+ *
+ * One source decides it - the same project_settings preferences the DXF and PDF title blocks read - so the on-screen
+ * sheet and the exported one cannot disagree. A sheet with no saved project prints the label and nothing after it, and
+ * never a name the user did not enter: a placeholder that reads as data is worse than an empty field, because the
+ * client reading the drawing cannot tell it was never filled in.
+ */
+internal fun savedProjectName(): String = runCatching {
+    com.civileg.app.CivilEGApplication.instance
+        .getSharedPreferences("project_settings", android.content.Context.MODE_PRIVATE)
+        .getString("project_name", "")
+        .orEmpty()
+}.getOrDefault("")
+
+/**
  * Draw a title block (drawing title box at bottom-right of engineering drawings).
  */
 fun DrawScope.drawTitleBlock(
     x: Float, y: Float, width: Float, height: Float,
-    projectName: String = "CivilEG",
+    projectName: String = savedProjectName(),
     drawingTitle: String = "Structural Drawing",
     scale: String = "NTS",
     drawingNo: String = "1",
@@ -1433,7 +1448,7 @@ fun DrawScope.drawAlignmentGrid(
 fun DrawScope.drawResponsiveTitleBlock(
     x: Float, y: Float,
     cfg: DrawingDimensionsConfig,
-    projectName: String = "CivilEG",
+    projectName: String = savedProjectName(),
     drawingTitle: String = "Structural Drawing",
     scale: String = "NTS",
     drawingNo: String = "1",
@@ -1638,7 +1653,9 @@ fun DrawScope.drawMeasuredSheetBlock(
         statusColor = if (summary.listedChecksFailed || !summary.codeAcceptanceComplete) DrawingColorDefaults.UnsafeRed
             else if (summary.isSafe) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
     }
-    val lines = sheetBlockLines(summary, drawingTitle, designCode)
+    // The helper builds every line of this block, project line included. The saved name is read here - the one place
+    // the block is drawn - and passed in, so no caller can forget it and none can pass a different name.
+    val lines = sheetBlockLines(summary, drawingTitle, designCode, savedProjectName())
 
     val paint = android.graphics.Paint().apply { textSize = small; isAntiAlias = true }
     val boldPaint = android.graphics.Paint().apply {
