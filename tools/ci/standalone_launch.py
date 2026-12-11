@@ -22,6 +22,28 @@ def nodes(x):
         m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds") or "")
         if m: res.append((t, [int(v) for v in m.groups()]))
     return res
+def screen_title(x):
+    """Best-effort name of the screen a dump shows: its first few distinct labels."""
+    labs = []
+    for t, _b in nodes(x):
+        for part in t.split("|"):
+            part = part.strip()
+            if part and part not in labs:
+                labs.append(part)
+        if len(labs) >= 4: break
+    return " / ".join(labs[:4]) if labs else "empty dump"
+
+def require_screen(anchors, name):
+    """Assert the current screen shows one of `anchors` before acting on it.
+
+    A dump of the wrong screen is an error that names the screen it found, never a silent False:
+    the walk had been reporting steps on pages it had already left.
+    """
+    x = dump(name)
+    if any(a in x for a in anchors): return True
+    log.append((name + "_screen", "NOT ON PAGE - found: " + screen_title(x)))
+    return False
+
 def tap_text(words, name, exact=False):
     for _ in range(3):
         x = dump(name)
@@ -332,6 +354,8 @@ def pile_block():
             if tap_text(["الخوازيق"], "pile-find"): ok = True; break
             scroll_up(2)
         log.append(("pile_open", ok)); time.sleep(2)
+        if ok and not require_screen(["الخوازيق"], "pile-open-screen"):
+            return
         shot("pile-open"); dump("pile-open")
         for _ in range(8):
             if tap_text(["تصميم الأساسات العميقة"], "pile-calc-find"): log.append(("pile_calc", True)); break
@@ -547,10 +571,12 @@ def find_tap(words, name, passes=2, steps=24, exact=False):
             scroll_up(1)
     return False
 def fill_hordi_cover():
+    if not require_screen(["بلاطة هوردي", "Actual cover", "الغطاء الفعلي"], "hordi-cover-screen"):
+        return False
     scroll_top(8)
     for _ in range(12):
         for t, b in nodes(dump("hordi-cover-find")):
-            if "Actual cover" in t and "Error" not in t and b[2] > b[0] and b[3] > b[1]:
+            if any(k in t for k in ("Actual cover", "الغطاء الفعلي")) and "Error" not in t and b[2] > b[0] and b[3] > b[1]:
                 adb("shell", "input", "tap", str((b[0]+b[2])//2), str((b[1]+b[3])//2)); time.sleep(1)
                 adb("shell", "input", "text", "25"); time.sleep(1)
                 if b"mInputShown=true" in adb("shell", "dumpsys", "input_method").stdout:
@@ -937,6 +963,8 @@ def open_from_design(label, prefix):
         if tap_text([label], f"{prefix}-find"): ok = True; break
         scroll_up(2)
     log.append((prefix + "_open", ok)); time.sleep(2)
+    if ok and not require_screen([label], prefix + "-open-screen"):
+        return
     sweep(prefix)
 open_from_design("المنشآت المعدنية", "steel")
 open_from_design("الزلازل", "seismic")
@@ -975,6 +1003,8 @@ def pdf_try(prefix):
     time.sleep(5); shot(prefix + "-pdf-after"); dump(prefix + "-pdf-after")
     adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(1.5); shot(prefix + "-pdf-back")
 def calc_hordi(prefix):
+    if not require_screen(["بلاطة هوردي", "الغطاء الفعلي", "Actual cover"], prefix + "-page"):
+        return
     scroll_top(8)
     log.append((prefix + "_cover", fill_hordi_cover()))
     ok = tap_text(["تصميم البلاطة"], prefix + "-calc-find"); log.append((prefix + "_calc", ok)); time.sleep(3)
@@ -984,10 +1014,10 @@ try:
     calc_hordi("hordi-ecp")
     pdf_try("hordi-ecp")
     scroll_top(8)
-    log.append(("hordi_saudi", tap_text(["Saudi Code", "الكود السعودي"], "hordi-saudi-find"))); time.sleep(1)
+    log.append(("hordi_saudi", tap_text(["SBC 304", "SBC 301", "SBC 306"], "hordi-saudi-find"))); time.sleep(1)
     calc_hordi("hordi-sbc")
     scroll_top(8)
-    log.append(("hordi_american", tap_text(["American Code", "الكود الأمريكي"], "hordi-aci-find"))); time.sleep(1)
+    log.append(("hordi_american", tap_text(["ACI 318"], "hordi-aci-find"))); time.sleep(1)
     calc_hordi("hordi-aci")
     adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(1.5)
     open_from_design("بلاطة هوردي", "hordi-reopen")
