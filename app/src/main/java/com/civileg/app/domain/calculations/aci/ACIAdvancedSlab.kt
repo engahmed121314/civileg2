@@ -1093,6 +1093,8 @@ class ACIAdvancedSlab {
             is SlabType.FlatPlate -> slab.panelLength * slab.panelWidth
             is SlabType.FlatSlab -> slab.panelLength * slab.panelWidth
         }
+        // A printed volume is the geometry the page collects. The fallback this replaces was 200 mm for every kind
+        // the when did not name, so a 400 mm flat plate printed half its concrete on the quantities card.
         val effectiveThickness = when (slab) {
             is SlabType.Solid -> slab.thickness
             is SlabType.OneWay -> slab.thickness
@@ -1100,7 +1102,9 @@ class ACIAdvancedSlab {
             is SlabType.Waffle -> slab.totalThickness * 0.55
             is SlabType.FlatSlab -> slab.thickness + slab.dropPanelThickness * 0.15
             is SlabType.Precast -> slab.thickness + slab.toppingThickness
-            else -> 200.0
+            is SlabType.FlatPlate -> slab.thickness
+            is SlabType.PostTensioned -> slab.thickness
+            is SlabType.Hordi -> throw IllegalStateException("Hordi is returned before this when")
         }
         // The page enters plan dimensions in metres and thickness in mm: m² x mm / 1000 = m³.
         return area * effectiveThickness / 1000.0  // m³
