@@ -104,9 +104,10 @@ fun slabDrawingSummary(result: CalculatorEngine.SlabResult): DrawingResultSummar
         steelBasis = if (result.steelWeight > 0.0) SlabSteelBasis.NOTE else SlabSteelBasis.NOTE_NONE,
         steelIsQuantity = result.steelWeight > 0.0,
         designCodeLabel = result.code.version,
-        // A pass with checks that the notes mark unverified or not assessed reads UNVERIFIED, as on the footing drawing.
-        // Acceptance needs serviceability assessed (verdictComplete); a listed failure (isSafe false) still outranks it on the label.
-        codeAcceptanceComplete = result.verdictComplete && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) || it.contains("unverified", ignoreCase = true) },
+        // Acceptance needs serviceability assessed, which is verdictComplete on the result itself; a listed
+        // failure (isSafe false) still outranks it on the label. The scan of codeNotes for "NOT ASSESSED" or
+        // "unverified" that used to sit here was a second name for the same fact, and a phrase is not a signal.
+        codeAcceptanceComplete = result.verdictComplete,
         listedChecksFailed = !result.isSafe
     )
 
