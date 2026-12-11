@@ -129,7 +129,7 @@ class SlabViewModel @Inject constructor(
                 )
 
                 val res = withContext(Dispatchers.Default) { calculatorEngine.designSlab(
-                    lx = lx, ly = ly, deadLoad = deadLoad, liveLoad = liveLoad,
+                    lxM = lx, lyM = ly, deadLoad = deadLoad, liveLoad = liveLoad,
                     fcu = fcu, fy = fy, ts = ts, preferredDiameter = preferredDiameter,
                     code = code, type = type, prestressForce = prestressForce,
                     dropPanelThickness = dropPanelThickness, columnSize = columnSize,

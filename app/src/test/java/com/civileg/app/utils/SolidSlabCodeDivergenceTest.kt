@@ -29,14 +29,14 @@ class SolidSlabCodeDivergenceTest {
 
     /** 4.0 x 5.0 m panel, two-way (ly/lx = 1.25 <= 2), 6+3 kN/m2, fy 420. */
     private fun twoWay(code: DesignCode, ts: Double = 150.0) = engine.designSlab(
-        lx = 4.0, ly = 5.0, deadLoad = 6.0, liveLoad = 3.0,
+        lxM = 4.0, lyM = 5.0, deadLoad = 6.0, liveLoad = 3.0,
         fcu = strength(code), fy = 420.0, ts = ts, preferredDiameter = 12,
         code = code, type = CalculatorEngine.SlabType.SOLID
     )
 
     /** 3.0 x 8.0 m strip, one-way (ly/lx = 2.67 > 2). */
     private fun oneWay(code: DesignCode) = engine.designSlab(
-        lx = 3.0, ly = 8.0, deadLoad = 6.0, liveLoad = 3.0,
+        lxM = 3.0, lyM = 8.0, deadLoad = 6.0, liveLoad = 3.0,
         fcu = strength(code), fy = 420.0, ts = 150.0, preferredDiameter = 12,
         code = code, type = CalculatorEngine.SlabType.SOLID
     )

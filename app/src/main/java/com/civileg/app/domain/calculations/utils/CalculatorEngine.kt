@@ -2634,9 +2634,9 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
-        InputGuard.positive("lx", lx)
-        InputGuard.positive("ly", ly)
+    fun designSlab(lxM: Double, lyM: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
+        InputGuard.positive("lx", lxM)
+        InputGuard.positive("ly", lyM)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("ts", ts)
@@ -2665,7 +2665,7 @@ class CalculatorEngine @Inject constructor(
                 val wu = (hordiProv.loadFactorDead * deadLoad + hordiProv.loadFactorLive * liveLoad)
                 val s = ribSpacing / 1000.0
                 val wuRib = wu * s
-                val span = max(lx, ly)
+                val span = max(lxM, lyM)
                 val muRib = wuRib * span.pow(2) / 8.0
                 val vuRib = wuRib * span / 2.0
                 
@@ -2683,8 +2683,8 @@ class CalculatorEngine @Inject constructor(
                 // voids as concrete, overstating both the volume and the cost on a page whose quantities are
                 // meant to be exact. The net section is the one HordiReviewTakeoff.concreteM3 uses for a
                 // 1 m strip; 50.0 is the topping thickness this branch passes to the engine above.
-                val concreteVol = HollowBlockSteel.concreteVolumeM3(lx, ly, ts, 50.0, ribWidth, ribSpacing)
-                    ?: (lx * ly * ts / 1000.0) // the engine above refuses a degenerate rib geometry, so this
+                val concreteVol = HollowBlockSteel.concreteVolumeM3(lxM, lyM, ts, 50.0, ribWidth, ribSpacing)
+                    ?: (lxM * lyM * ts / 1000.0) // the engine above refuses a degenerate rib geometry, so this
                     // is unreachable for a designed panel; it keeps the gross figure rather than a false zero.
                 // res.providedReinforcement is the steel of ONE rib: muRib above is wu per rib, so the engine's
                 // area is mm2 per rib. The weight needs mm2 per metre of width, which is that area times
@@ -2693,7 +2693,7 @@ class CalculatorEngine @Inject constructor(
                 // (SBC 9.8.1.7 -> Table 24.4.3.2), counted in both directions; where the engine designs none
                 // (ECP, ACI) it is absent and nothing is added for it.
                 val steelW = HollowBlockSteel.weightKg(
-                    res.providedReinforcement, ribSpacing, res.toppingMeshAreaPerMetre, lx, ly
+                    res.providedReinforcement, ribSpacing, res.toppingMeshAreaPerMetre, lxM, lyM
                 )
                 // Cost uses only the unit prices the user typed; with none, the design is unpriced (0.0), never a built-in rate.
                 val costVal = if (unitPriceConcrete != null && unitPriceSteel != null) concreteVol * unitPriceConcrete + steelW * unitPriceSteel else 0.0
@@ -2730,8 +2730,8 @@ class CalculatorEngine @Inject constructor(
                 val waffleDesign = CalculationFactory.getWaffleSlabDesign(domainCode)
 
                 val waffleInput = WaffleSlabDesign.WaffleSlabInput(
-                    lx = lx * 1000.0,
-                    ly = ly * 1000.0,
+                    lx = lxM * 1000.0,
+                    ly = lyM * 1000.0,
                     ribSpacing = ribSpacing,
                     ribWidth = ribWidth,
                     ribHeight = ts - 50.0,
@@ -2785,17 +2785,17 @@ class CalculatorEngine @Inject constructor(
             // The previous inline path applied ECP's 1.4D+1.6L load factors and an ECP-style
             // 0.87·fy lever arm to every code, so ACI and SBC silently returned ECP numbers.
             // The engine now owns the code-dependent design; this block only maps its result
-            // onto SlabResult. lx/ly are metres here, the engines work in mm.
+            // onto SlabResult. lxM/lyM are metres here, the engines work in mm.
             // ECP: cover from Table 4-13 for the chosen exposure class (never less than the bar diameter) and d from the real bar diameter.
             // SBC: SBC 304-CR-2018 Table 20.6.1.3.1, slab not exposed to weather or ground, 20 mm (exposure is not asked on this page; stated in the notes).
             val slabCover = if (domainCode == DesignCode.ECP) max(ECPSlab.slabCover(exposureClass, fcu), preferredDiameter.toDouble()) else com.civileg.app.domain.calculations.slab.SbcSolidSlab.COVER_NOT_EXPOSED
             val sbcAci = domainCode != DesignCode.ECP
             val fcCyl = fcu  // SBC: the input IS the cylinder strength f'c (the page labels it so); no cube conversion
             val slabEngine = if (domainCode == DesignCode.ECP) ECPSlab(slabCover, preferredDiameter.toDouble()) else CalculationFactory.getSlabDesign(domainCode)
-            val shortM = min(lx, ly)
-            val longM = max(lx, ly)
-            val shortSpan = shortM * 1000.0
-            val longSpan = longM * 1000.0
+            val shortM = min(lxM, lyM)
+            val longM = max(lxM, lyM)
+            val shortSpanMm = shortM * 1000.0
+            val longSpanMm = longM * 1000.0
             // kN/m² — D+L factored per code — P4-4: driven by CodeProvisions (§9.38)
             val prov = CodeProvisions.forCode(domainCode)
             val wu = prov.loadFactorDead * deadLoad + prov.loadFactorLive * liveLoad    // من CodeProvisions — ECP 203-2025 3-2-1-1 / ACI,SBC §5.3.1
@@ -2818,13 +2818,13 @@ class CalculatorEngine @Inject constructor(
                     // SBC 304-CR-2018 gives no coefficient table for a simply supported two-way panel (8.10 direct design needs column-supported continuous panels).
                     // 8.2.1 permits any procedure satisfying equilibrium: the short-direction strips carry the full load (wu lx^2/8), the long direction gets As,min (Table 8.6.1.1).
                     val sb = com.civileg.app.domain.calculations.slab.SbcSolidSlab
-                    mainRes = sb.strip(wu * shortM * shortM / 8.0, wu * shortM / 2.0, fcCyl, fy, ts, shortSpan, slabCover, preferredDiameter.toDouble(), "Short strip", "الشريط القصير")
-                    secondaryRes = sb.strip(0.0, 0.0, fcCyl, fy, ts, longSpan, slabCover, preferredDiameter.toDouble(), "Long strip (minimum steel)", "الشريط الطويل (حد أدنى للحديد)")
+                    mainRes = sb.strip(wu * shortM * shortM / 8.0, wu * shortM / 2.0, fcCyl, fy, ts, shortSpanMm, slabCover, preferredDiameter.toDouble(), "Short strip", "الشريط القصير")
+                    secondaryRes = sb.strip(0.0, 0.0, fcCyl, fy, ts, longSpanMm, slabCover, preferredDiameter.toDouble(), "Long strip (minimum steel)", "الشريط الطويل (حد أدنى للحديد)")
                     muX = wu * shortM * shortM / 8.0
                     muY = 0.0
                 } else {
                 val tw = slabEngine.designTwoWaySlab(
-                    fcu, fy, ts, shortSpan, longSpan, supports, wu, LoadCombination.DEAD_LIVE
+                    fcu, fy, ts, shortSpanMm, longSpanMm, supports, wu, LoadCombination.DEAD_LIVE
                 )
                 mainRes = tw.shortDirection
                 secondaryRes = tw.longDirection
@@ -2838,9 +2838,9 @@ class CalculatorEngine @Inject constructor(
                 }
             } else {
                 val mu = wu * shortM * shortM / 8.0
-                mainRes = if (sbcAci) com.civileg.app.domain.calculations.slab.SbcSolidSlab.strip(mu, wu * shortM / 2.0, fcCyl, fy, ts, shortSpan, slabCover, preferredDiameter.toDouble(), "Slab strip", "شريط البلاطة")
+                mainRes = if (sbcAci) com.civileg.app.domain.calculations.slab.SbcSolidSlab.strip(mu, wu * shortM / 2.0, fcCyl, fy, ts, shortSpanMm, slabCover, preferredDiameter.toDouble(), "Slab strip", "شريط البلاطة")
                 else slabEngine.designOneWaySlab(
-                    fcu, fy, ts, shortSpan, mu, wu * shortM / 2.0, LoadCombination.DEAD_LIVE
+                    fcu, fy, ts, shortSpanMm, mu, wu * shortM / 2.0, LoadCombination.DEAD_LIVE
                 )
                 secondaryRes = null
                 muX = mu
@@ -2886,8 +2886,8 @@ class CalculatorEngine @Inject constructor(
             val topMeshSafe = topMeshProv >= topMeshReq - 1e-6
             val topMeshBar = if (topMeshReq > 0.0) ReinforcementBar(spacing = topSpacing, diameter = topDia) else ReinforcementBar(spacing = 0.0)
 
-            val concreteVol = lx * ly * ts / 1000.0
-            val steelW = (mainProvided + secondaryProvided + topMeshProv * 2.0) * lx * ly * 7850.0 / 1e6
+            val concreteVol = lxM * lyM * ts / 1000.0
+            val steelW = (mainProvided + secondaryProvided + topMeshProv * 2.0) * lxM * lyM * 7850.0 / 1e6
             // Cost uses only the unit prices the user typed; with none, the design is unpriced (0.0), never a built-in rate.
             val costVal = if (unitPriceConcrete != null && unitPriceSteel != null) concreteVol * unitPriceConcrete + steelW * unitPriceSteel else 0.0
             val vu = wu * shortM / 2.0
@@ -2898,11 +2898,11 @@ class CalculatorEngine @Inject constructor(
             // (L/30 simply supported, L/35 continuous one end, L/40 continuous both ends, printed 6-4).
             // Undeclared keeps the engine's simply-supported value; nothing is presumed.
             val declaredMinT = if (isEcp && !isTwoWay && supportCondition != com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
-                ECPSlab.minSlabThickness(shortSpan, supportCondition) else mainRes.minThickness
+                ECPSlab.minSlabThickness(shortSpanMm, supportCondition) else mainRes.minThickness
             val thicknessSafe = sbcAci || ts >= declaredMinT
             // Serviceability: a check that is required but not implemented is NOT ASSESSED (incomplete), never a pass; a known numeric failure still outranks it.
-            val defl = if (isEcp) ECPSlab.deflectionExemption(!isTwoWay, shortSpan, longSpan, ts, fy, liveLoad, deflectionConditionsConfirmed, supportCondition)
-                else sbcSb.deflectionExemption(!isTwoWay, if (isTwoWay) shortSpan else shortSpan, ts, fy, deflectionConditionsConfirmed)
+            val defl = if (isEcp) ECPSlab.deflectionExemption(!isTwoWay, shortSpanMm, longSpanMm, ts, fy, liveLoad, deflectionConditionsConfirmed, supportCondition)
+                else sbcSb.deflectionExemption(!isTwoWay, if (isTwoWay) shortSpanMm else shortSpanMm, ts, fy, deflectionConditionsConfirmed)
             // SBC/ACI crack control is the spacing limit (checked below), so no separate exemption row.
             val crack = if (isEcp) ECPSlab.crackExemption(exposureClass, fy, liveLoad, ts) else null
             val serviceabilityDone = if (isEcp) (defl != null && crack != null && defl.exempt && crack.exempt) else defl.exempt
