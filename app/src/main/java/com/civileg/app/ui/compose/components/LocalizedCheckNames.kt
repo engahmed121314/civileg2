@@ -22,6 +22,7 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "One-Way Shear" to R.string.check_one_way_shear,
     "Punching Shear" to R.string.check_punching_shear,
     "Flexure Steel" to R.string.check_flexure_steel,
+    "Max Bar Spacing" to R.string.check_max_bar_spacing,
     "Strap Beam Shear" to R.string.check_strap_beam_shear,
     "Hoop Tension Stress" to R.string.check_hoop_tension,
     "Uplift Safety Factor" to R.string.check_uplift,

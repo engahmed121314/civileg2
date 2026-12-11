@@ -26,7 +26,13 @@ enum class CheckRowState { PASS, FAIL, DID_NOT_RUN }
 data class CheckCardRow(
     val name: String,
     val detail: String,
-    val state: CheckRowState
+    val state: CheckRowState,
+    /**
+     * The clause and the term behind the row, when the row's limit comes from a clause the reader cannot see from the
+     * numbers: the maximum-spacing row prints which term set the ceiling and where it is written. Null on a row whose
+     * limit needs no explanation, and the card prints nothing for it.
+     */
+    val basis: String? = null
 )
 
 /** The one place a check becomes a pass, a failure or a check that did not run. */

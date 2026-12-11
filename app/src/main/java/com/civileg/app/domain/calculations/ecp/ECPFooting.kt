@@ -441,9 +441,12 @@ class ECPFooting : FootingDesign {
         val nominalBars = ceil(asFinal / barArea).toInt()
         val nominalSpacing = floor(1000.0 / nominalBars)
 
-        // 6. المسافة بين القضبان — slab max spacing per ECP 203-2025 §7-3-2-7, which defers
-        // slabs to §6-2-1-2-4 (2018 cite §7-1-3-3 superseded)
-        val maxSpacing = min(250.0, min(3.0 * d, 750.0))
+        // 6. المسافة بين القضبان — the ceiling is the slab rule the footing clause sends a mat to. ECP 203 7-3-3-2
+        // defers to 4-2-1-2-6, which carries no slab spacing rule, so the number is read where the code prints it:
+        // 6-3-1-2-6-4 item (a) gives one flat 200 mm for main bars in moment regions with no thickness term, and the
+        // one-way slab clause 6-2-1-2-6 item 4 prints the same 200 mm. The 250 this used to apply was 25 % above that
+        // and traced to no clause; the 750 never governed for any footing. Nothing here is a lesser-of.
+        val maxSpacing = FootingBarSpacingCeiling.of(DesignCode.ECP).limitMm
         val finalSpacing = nominalSpacing.coerceIn(minSpacing, maxSpacing)
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
         val asProvided = actualBars * barArea
