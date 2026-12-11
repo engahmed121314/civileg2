@@ -42,6 +42,9 @@ class SBCShearWall : ShearWallDesign {
         private const val PHI_FLEXURE = 0.9
         private const val PHI_SHEAR = 0.75
         private const val PHI_AXIAL = 0.65
+        // A diagonally reinforced coupling beam is reduced by a shear phi, not the flexural
+        // one: SBC 304 21.2.4.3 puts these beams with beam-column joints at 0.85.
+        private const val PHI_DIAGONAL_COUPLING = 0.85
 
         // Stress block parameters
         private const val ALPHA = 0.85
@@ -757,12 +760,12 @@ class SBCShearWall : ShearWallDesign {
             return CouplingBeamResult(0, 0, 10, 150, true, 0.5)
         }
 
-        // Diagonal reinforcement design (SBC with φ = 0.9)
+        // Diagonal reinforcement design (SBC 304 21.2.4.3: φ = 0.85 for diagonally reinforced coupling beams)
         val theta = atan(hb / Lb)
         val sinT = sin(theta)
         val fsDesign = fy  // no gamma_s in SBC 304 (Table 21.2.1 phi factors only)
         val AsdPerLeg = if (sinT > 0.1) {
-            Vb * 1000.0 / (2.0 * PHI_FLEXURE * fsDesign * sinT)
+            Vb * 1000.0 / (2.0 * PHI_DIAGONAL_COUPLING * fsDesign * sinT)
         } else 0.0
 
         var diagDia = 20.0
@@ -781,7 +784,7 @@ class SBCShearWall : ShearWallDesign {
 
         // Utilization check
         val providedAs = diagCount / 2 * PI * diagDia * diagDia / 4
-        val capacityV = 2.0 * PHI_FLEXURE * providedAs * fsDesign * sinT / 1000.0
+        val capacityV = 2.0 * PHI_DIAGONAL_COUPLING * providedAs * fsDesign * sinT / 1000.0
         val utilRatio = if (capacityV > 0) Vb / capacityV else 2.0
 
         return CouplingBeamResult(
