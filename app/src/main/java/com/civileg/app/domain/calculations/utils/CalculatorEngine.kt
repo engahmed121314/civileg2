@@ -193,7 +193,14 @@ class CalculatorEngine @Inject constructor(
          */
         val reason: String? = null,
         /** Which way the row passes against [limit]: MINIMUM when the limit is a floor (provided >= required). */
-        val direction: CheckDirection = CheckDirection.CAPACITY
+        val direction: CheckDirection = CheckDirection.CAPACITY,
+        /**
+         * True when the row restates something the design already enforced instead of verifying it: a ceiling the
+         * engine clamps into, a minimum it raises the section to. Such a row can never fail, so it prints as a statement
+         * (INFO in the report, "i" on the card) and stays out of the PASS tally - a row that cannot fail is not a check,
+         * and counting it makes the tally mean less than it says.
+         */
+        val informational: Boolean = false
     ) : Parcelable
 
     @Parcelize
@@ -3205,13 +3212,38 @@ class CalculatorEngine @Inject constructor(
         val totalLengthY = numBarsY * widthM
         val steelWeight = (totalLengthX + totalLengthY) * barAreaSingle * 7850.0 / 1e6
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
+        // ECP 203-2025 6-7-1 item 5: an isolated footing is not less than 300 mm AND not less than the
+        // smaller column dimension. The engine has already raised the requested depth to that minimum
+        // (ECPFooting -> ECP2025FootingRules.sizedThickness), so this row is not where the rule is applied: it is where the
+        // page says WHICH of the two bounds set the thickness, so a 300 is never read as a chosen value, and the placed
+        // thickness is checked against that minimum here.
+        val minThicknessRow = if (code == DesignCode.ECP) {
+            val smallerColumn = min(colB, colT)
+            val minT = com.civileg.app.domain.calculations.ecp.ECP2025FootingRules.minThickness(smallerColumn)
+            listOf(
+                DesignSafetyCheck(
+                    if (smallerColumn > com.civileg.app.domain.calculations.ecp.ECP2025FootingRules.MIN_THICKNESS_MM)
+                        com.civileg.app.domain.calculations.base.FootingThicknessRow.COLUMN_NAME
+                    else com.civileg.app.domain.calculations.base.FootingThicknessRow.FLOOR_NAME,
+                    res.requiredThickness, minT, "mm",
+                    res.requiredThickness + 1e-9 >= minT,
+                    direction = CheckDirection.MINIMUM,
+                    // The engine sizes the thickness to this minimum before anything else is designed, so the comparison
+                    // cannot fail here: the row states which bound set the section, and it does not count as a check.
+                    informational = true
+                )
+            )
+        } else emptyList()
 
         // The ceiling the mesh is held under, read once for the row below and for nothing else: the spacing is capped
         // inside the engine, and the page used to print only the outcome ("Ø16 @ 111 mm"), so a reader could not see
         // that the spacing was held under a ceiling, which term set it, or that the ceiling is the code's slab number
         // and not a footing clause. h is the designed thickness, which is what the 3h term needs.
         val spacingCeiling = FootingBarSpacingCeiling.of(res.code, res.requiredThickness)
-        val safetyChecks = listOf(
+        // The thickness row leads the list: it is the geometry precondition every row below was computed at, and its
+        // label is the sentence that says which bound set the thickness. Appended at the end it read as an afterthought
+        // to a list the rest of the page also appends to; at the head it is the first thing a reader learns.
+        val safetyChecks = minThicknessRow + listOf(
             DesignSafetyCheck("Soil Bearing", res.soilPressure, soil, "kPa", res.soilPressure <= soil),
             // A punching geometry the engine could not assess is listed as a check that did not run, with the engine's
             // reason, so the card never shows a tick for a check nothing computed.
@@ -3229,7 +3261,10 @@ class CalculatorEngine @Inject constructor(
                 spacingCeiling.limitMm,
                 "mm",
                 spacing <= spacingCeiling.limitMm + 1e-9,
-                direction = CheckDirection.MAXIMUM
+                direction = CheckDirection.MAXIMUM,
+                // The engine clamps the spacing into the ceiling, so this row can never fail either: it states the
+                // ceiling, and it stays out of the tally.
+                informational = true
             )
         )
 

@@ -94,8 +94,13 @@ class FootingSpacingCeilingWiringTest {
         // for such a row rather than PASS, so the banner and the status column never read it as a verdict.
         val vm = File(mainRoot(), "viewmodel/FootingViewModel.kt").readText()
         assertTrue(
-            "the report's check list must mark the ceiling row informational",
-            vm.contains("informational = FootingBarSpacingCeiling.isCeilingRow(it.name)")
+            "the report's check list must carry the row's own informational flag",
+            vm.contains("informational = it.informational")
+        )
+        val engineRow = File(mainRoot(), "domain/calculations/utils/CalculatorEngine.kt").readText()
+        assertTrue(
+            "the ceiling row must be built with informational = true, or it counts as a check that passed",
+            engineRow.contains("informational = true")
         )
         val report = File(mainRoot(), "utils/exporters/ProfessionalEnglishPdfReporter.kt").readText()
         assertTrue(
@@ -105,10 +110,9 @@ class FootingSpacingCeilingWiringTest {
         // Sheet path: the footing summary marks it, and every tally subtracts informational rows. Three sites, so no
         // page can reintroduce "4/4 PASS" over three checks and one restatement.
         val factory = File(mainRoot(), "ui/compose/components/drawings/DrawingSummaryFactory.kt").readText()
-        assertTrue("the footing summary must use the footing mapping", factory.contains("asFootingDrawingChecks()"))
         assertTrue(
-            "the footing mapping must mark the ceiling row informational",
-            factory.contains("FootingBarSpacingCeiling.isCeilingRow(row.name)")
+            "the drawing mapping must carry the row's own informational flag, so the sheet tally cannot count a statement",
+            factory.contains("informational = informational")
         )
         val tally = "size - summary.notAssessedCheckCount - summary.informationalCheckCount"
         val summary = File(mainRoot(), "ui/compose/components/drawings/DrawingResultSummary.kt").readText()

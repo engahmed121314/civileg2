@@ -2758,6 +2758,8 @@
     <string name="check_flexure">الانحناء</string>
     <string name="check_shear">القص</string>
     <string name="check_one_way_shear">القص باتجاه واحد</string>
+    <string name="check_min_thickness_floor">السمك الأدنى (ECP 6-7-1 بند 5) - حد 300 مم</string>
+    <string name="check_min_thickness_column">السمك الأدنى (ECP 6-7-1 بند 5) - البُعد الأصغر للعمود</string>
     <string name="check_punching_shear">القص الثاقب</string>
     <string name="check_flexure_steel">حديد الانحناء</string>
     <string name="check_max_bar_spacing">أقصى مسافة بين الأسياخ</string>

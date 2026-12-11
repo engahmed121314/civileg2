@@ -13,8 +13,12 @@ import java.util.Locale
  * that matters was checked.
  */
 
-/** What a listed check did: it ran and passed, it ran and failed, or it did not run. There is no fourth state. */
-enum class CheckRowState { PASS, FAIL, DID_NOT_RUN }
+/**
+ * What a listed row is: it ran and passed, it ran and failed, it did not run, or it restates something the design
+ * already enforced and so cannot fail. The fourth state exists because a statement printed with a tick reads as a
+ * verdict; a row that can never fail is not a check and must not look like one.
+ */
+enum class CheckRowState { PASS, FAIL, DID_NOT_RUN, INFORMATIONAL }
 
 /**
  * One row of the safety card.
@@ -35,9 +39,10 @@ data class CheckCardRow(
     val basis: String? = null
 )
 
-/** The one place a check becomes a pass, a failure or a check that did not run. */
-fun checkRowState(isSafe: Boolean, notAssessed: Boolean): CheckRowState = when {
+/** The one place a check becomes a pass, a failure, a check that did not run, or a statement. */
+fun checkRowState(isSafe: Boolean, notAssessed: Boolean, informational: Boolean = false): CheckRowState = when {
     notAssessed -> CheckRowState.DID_NOT_RUN
+    informational -> CheckRowState.INFORMATIONAL
     isSafe -> CheckRowState.PASS
     else -> CheckRowState.FAIL
 }
@@ -52,5 +57,5 @@ fun checkNumbers(value: Double, limit: Double, unit: String): String =
 fun CalculatorEngine.DesignSafetyCheck.cardRow(): CheckCardRow = CheckCardRow(
     name = name,
     detail = if (notAssessed) checkReasonText(reason.orEmpty()) else checkNumbers(value, limit, unit),
-    state = checkRowState(isSafe, notAssessed)
+    state = checkRowState(isSafe, notAssessed, informational)
 )

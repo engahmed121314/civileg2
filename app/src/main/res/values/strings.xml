@@ -2757,6 +2757,9 @@
     <string name="check_flexure">Flexure</string>
     <string name="check_shear">Shear</string>
     <string name="check_one_way_shear">One-Way Shear</string>
+    <!-- Footing minimum thickness row: the two bounds of ECP 203-2025 6-7-1 item 5, so the page names which one set the thickness. -->
+    <string name="check_min_thickness_floor">Minimum Thickness (ECP 6-7-1 item 5) - 300 mm floor</string>
+    <string name="check_min_thickness_column">Minimum Thickness (ECP 6-7-1 item 5) - smaller column dimension</string>
     <string name="check_punching_shear">Punching Shear</string>
     <string name="check_flexure_steel">Flexure Steel</string>
     <string name="check_max_bar_spacing">Max Bar Spacing</string>

@@ -2,6 +2,7 @@ package com.civileg.app.viewmodel
 
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.base.FootingBarSpacingCeiling
+import com.civileg.app.domain.calculations.base.FootingThicknessRow
 import android.content.Context
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -323,6 +324,14 @@ class FootingViewModel @Inject constructor(
                     "Steel Weight (${com.civileg.app.domain.calculations.base.FootingSteelBasis.NOTE})" to "${String.format("%.1f", res.steelWeight)} kg",
                     // Efficiency and Optimal were unassessed defaults (100% / Yes) printed beside an UNSAFE verdict
                 ) + (if (res.assessmentIncomplete.orEmpty().isNotEmpty()) mapOf("Assessment notes" to res.assessmentIncomplete.orEmpty().joinToString("; ")) else emptyMap())
+                // The thickness row's two figures. This page collects no depth for a single footing (the engine starts
+                // every one at its own 600 mm), so the minimum is derived from the column and the sentence names the
+                // page's start rather than an entered value.
+                val smallerColumnMm = minOf(res.column1Size.first, res.column1Size.second)
+                val thicknessMinimumMm =
+                    com.civileg.app.domain.calculations.ecp.ECP2025FootingRules.minThickness(smallerColumnMm)
+                val columnSetsThickness = smallerColumnMm >
+                    com.civileg.app.domain.calculations.ecp.ECP2025FootingRules.MIN_THICKNESS_MM
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم قاعدة - ${res.type.displayName}",
@@ -337,13 +346,21 @@ class FootingViewModel @Inject constructor(
                     safetyChecks = res.safetyChecks.map {
                         GenericSafetyCheck(
                             it.name, it.value, it.limit, it.unit, it.isSafe,
-                            // The ceiling row carries the clause and the term that set it: the report prints the
-                            // reference under the check name, and the report is English whatever the app's language is.
-                            reference = if (it.name == FootingBarSpacingCeiling.ROW_NAME)
-                                FootingBarSpacingCeiling.basisTextEn(res.code, res.thickness) else null,
-                            // A statement, not a verdict: the engine clamps the spacing into the ceiling, so the row
-                            // can never fail. It prints, and the report's tally and banner leave it out.
-                            informational = FootingBarSpacingCeiling.isCeilingRow(it.name),
+                            // The statement rows carry their own sentence: the ceiling row its clause and the term
+                            // that set it, the thickness row the bound that set the minimum and, when the page's own
+                            // starting depth was below that minimum, what the design ran at instead. The report is
+                            // English whatever the app's language is.
+                            reference = when {
+                                it.name == FootingBarSpacingCeiling.ROW_NAME ->
+                                    FootingBarSpacingCeiling.basisTextEn(res.code, res.thickness)
+                                FootingThicknessRow.isThicknessRow(it.name) -> FootingThicknessRow.basisTextEn(
+                                    res.thickness, thicknessMinimumMm, columnSetsThickness
+                                )
+                                else -> null
+                            },
+                            // A statement, not a verdict: the row says what the design enforced and cannot fail, so
+                            // the report's tally and banner leave it out. The flag travels on the row.
+                            informational = it.informational,
                             notAssessed = it.notAssessed,
                             // The same sentence the card prints: the report is the copy that gets filed.
                             reason = it.reason,
