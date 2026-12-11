@@ -1,0 +1,42 @@
+name: Diagnostic unit tests
+
+# One job, for verification questions: run the app's unit tests on a branch without paying for
+# Compile, Lint, the APK build, the emulator suite and the gate that android.yml runs.
+#
+# A new workflow file cannot be dispatched until it exists on the default branch, so the first
+# merge is what makes this usable; after that it runs on any branch or ref.
+#
+# This is deliberately not an input on android.yml. Making the five real jobs skippable there
+# means the CI Gate and the Build Summary both have to distinguish "not requested" from "did not
+# succeed", and those two jobs decide whether master is green. The diagnostic does not go near them.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: diag-unit-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    name: Unit Tests (diagnostic)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "17"
+          distribution: temurin
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Unit tests (free debug)
+        run: ./gradlew testFreeDebugUnitTest --no-daemon
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: diag-unit-test-report
+          path: app/build/reports/tests/testFreeDebugUnitTest/
+          retention-days: 7
+          if-no-files-found: warn
