@@ -33,7 +33,7 @@ class RebarCongestionException(
 
 /**
  * Raised when the nominal shear stress exceeds maximum legal limit (diagonal compression failure of the web).
- * ECP 203 Cl. 4-2-3-2 / ACI 318 Cl. 22.5.1.2 / SBC 304 Cl. 22.5.1.2
+ * ECP 203 Cl. 4-2-2-1-2 / ACI 318 Cl. 22.5.1.2 / SBC 304 Cl. 22.5.1.2
  */
 class SectionUnsafeShearException(
     val quActualMpa: Double,
