@@ -54,6 +54,9 @@ class ECPSpiralColumnTest {
         endConditions = endConditions,
         inventory = null,
         loadCombination = LoadCombination.DEAD_LIVE,
+        // The cases below are the capacities of Eqs 4-12-b and 4-12-c and the 30 to 80 mm pitch, none of which depends on
+        // the building state; braced is named so the call says which of Table 6-7's two columns the slenderness line uses.
+        braced = true,
         spiralBarDiameterMm = barDiameter,
         spiralPitchMm = pitch
     )

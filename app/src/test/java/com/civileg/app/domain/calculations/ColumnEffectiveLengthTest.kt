@@ -33,7 +33,10 @@ class ColumnEffectiveLengthTest {
         axialLoad = 1200.0, momentX = 80.0, momentY = 40.0, unsupportedLength = 3.5,
         endConditions = ends(top, bottom), connectedSlab = ConnectedSlabType.SOLID,
         hasCap = false, inventory = null, loadCombination = LoadCombination.DEAD_LIVE,
-        columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR)
+        columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
+        // The pins here are effective length only: the ECP k is max(top, bottom) and does not read the building state,
+        // so braced changes no number this class asserts. It is named so the call does not lean on a default.
+        braced = true
     ).effectiveLength
 
     private fun aci(top: EndCondition, bottom: EndCondition) = ACIAdvancedColumn().designAdvancedColumn(

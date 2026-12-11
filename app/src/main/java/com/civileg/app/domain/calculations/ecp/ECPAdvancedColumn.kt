@@ -71,7 +71,10 @@ class ECPAdvancedColumn : ColumnDesign {
         hasCap: Boolean,
         inventory: RebarInventory?,
         loadCombination: LoadCombination,
-        columnPlacement: ColumnPlacement
+        columnPlacement: ColumnPlacement,
+        // Table 6-7 and Table 6-8 print a braced and an unbraced column for every section, so the building state is an
+        // input and not something this engine may assume. No default: a caller that cannot say must refuse to design.
+        braced: Boolean
     ): AdvancedColumnResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -113,17 +116,36 @@ class ECPAdvancedColumn : ColumnDesign {
             is ColumnType.Circular -> effectiveLength / columnType.diameter
             else -> effectiveLength / radiusOfGyration
         }
-        // Table 6-7, braced, each section type on its own definition (6-4-4): lambda_t / lambda_b 15, lambda_D 12, general lambda_i 50.
-        val limit = when (columnType) {
-            is ColumnType.Rectangular -> EcpColumnRules.shortLimitLambdaT(true)
-            is ColumnType.Circular -> EcpColumnRules.shortLimitLambdaD(true)
-            else -> EcpColumnRules.shortLimitLambdaI(true)
-        }
-        
+        // Table 6-7 classifies and Table 6-8 caps, for this section type on its own definition (6-4-4) and for the
+        // building state the caller gave: lambda_t / lambda_b 15 / 10 and 30 / 23, lambda_D 12 / 8 and 25 / 18,
+        // lambda_i 50 / 35 and 100 / 70.
+        val limits = EcpColumnRules.slendernessLimits(
+            braced,
+            circular = columnType is ColumnType.Circular,
+            generalSection = columnType !is ColumnType.Rectangular && columnType !is ColumnType.Circular
+        )
+        val limit = limits.shortLimit
+        val stateEn = if (braced) "braced" else "unbraced"
+
         val isSlender = slendernessRatio > limit
+        val aboveCeiling = slendernessRatio > limits.maxLimit
         if (isSlender) {
             warnings.add("⚠️ Slender column! Second-order effects (P-Delta) must be considered")
-            codeNotes.add("ECP 203-2025 6-4 / Table 6-7: Slenderness ratio λ=$slendernessRatio > $limit")
+            codeNotes.add(
+                String.format(
+                    "ECP 203-2025 6-4-4 / Table 6-7: slenderness ratio λ = %.1f > %.0f, %s column",
+                    slendernessRatio, limit, stateEn
+                )
+            )
+        }
+        if (aboveCeiling) {
+            // Table 6-8 is a ceiling on the method, not a failure of the member: above it the slender-column method of
+            // 6-4-5 (6-4-5-6 magnification included) is outside its stated range, and the page has to say that rather
+            // than print a magnification the table does not cover.
+            codeNotes.add(
+                "ECP 203-2025 6-4-5-6 / Table 6-8: slenderness ratio λ=$slendernessRatio exceeds the ceiling of " +
+                    "${limits.maxLimit} for an $stateEn column, so the slender-column method of 6-4-5 does not apply to this member"
+            )
         }
         
         // حساب القدرة المحورية القصوى
@@ -215,7 +237,7 @@ class ECPAdvancedColumn : ColumnDesign {
             val eY = if (axialLoad > 0.0) momentY * 1000.0 / axialLoad else Double.POSITIVE_INFINITY
             val eOverTX = eX / sectionDepth
             val eOverTY = eY / sectionWidth
-            val limit = if (circular) EcpColumnRules.maxLambdaD(true) else EcpColumnRules.maxLambdaT(true)
+            val limit = limits.maxLimit
             val lambdaX = effectiveLength / sectionDepth
             val lambdaY = effectiveLength / sectionWidth
             val tableName = if (circular) "6-9-ب" else "6-9-أ"
@@ -224,8 +246,8 @@ class ECPAdvancedColumn : ColumnDesign {
             val aboveX = lambdaX > limit + 1e-12
             val aboveY = lambdaY > limit + 1e-12
             val inside = !aboveX && !aboveY
-            val ratioRow = EcpColumnRules.lambdaExtension(circular, braced = true, loadRatio = loadRatio)
-            val topRow = EcpColumnRules.lambdaExtension(circular, braced = true, loadRatio = 0.0)
+            val ratioRow = EcpColumnRules.lambdaExtension(circular, braced = braced, loadRatio = loadRatio)
+            val topRow = EcpColumnRules.lambdaExtension(circular, braced = braced, loadRatio = 0.0)
             val topRatio = topRow?.maxLoadRatio ?: 0.50
             val eOverTOk = eOverTX <= EcpColumnRules.extensionEccentricityLimit &&
                 eOverTY <= EcpColumnRules.extensionEccentricityLimit
@@ -790,6 +812,7 @@ class ECPAdvancedColumn : ColumnDesign {
         endConditions: ColumnEndConditions,
         inventory: RebarInventory?,
         loadCombination: LoadCombination,
+        braced: Boolean,                     // Table 6-7 / 6-8: 12 and 25 braced, 8 and 18 unbraced on lambda_D
         spiralBarDiameterMm: Double = 8.0,   // Asp, the spiral bar
         spiralPitchMm: Double = 0.0          // p; 4-7-4 holds it to 30..80 mm. 0 = the pitch the steel requirement gives
     ): AdvancedColumnResult {
@@ -882,9 +905,19 @@ class ECPAdvancedColumn : ColumnDesign {
                    endConditions.bottomCondition.effectiveLengthFactor)
         val effectiveLength = k * unsupportedLength * 1000.0
         val slendernessRatio = effectiveLength / diameter  // lambda_D = He/D (6-4-4)
-        val isSlender = slendernessRatio > EcpColumnRules.shortLimitLambdaD(true)  // Table 6-7 lambda_D braced 12
+        val spiralLimits = EcpColumnRules.slendernessLimits(braced, circular = true)
+        val isSlender = slendernessRatio > spiralLimits.shortLimit  // Table 6-7 lambda_D: 12 braced, 8 unbraced
         if (isSlender) {
-            warnings.add(String.format("⚠️ عمود حلزوني نحيف! λ = %.1f > %.0f — يجب مراعاة تأثيرات الدرجة الثانية", slendernessRatio, EcpColumnRules.shortLimitLambdaD(true)))
+            warnings.add(String.format("⚠️ عمود حلزوني نحيف! λ = %.1f > %.0f — يجب مراعاة تأثيرات الدرجة الثانية", slendernessRatio, spiralLimits.shortLimit))
+        }
+        if (slendernessRatio > spiralLimits.maxLimit) {
+            codeNotes.add(
+                String.format(
+                    "ECP 203-2025 6-4-5-6 / Table 6-8: slenderness ratio λ = %.1f exceeds the ceiling of %.0f for a %s " +
+                        "circular column, so the slender-column method of 6-4-5 does not apply to this member",
+                    slendernessRatio, spiralLimits.maxLimit, if (braced) "braced" else "unbraced"
+                )
+            )
         }
 
         // ── Axial strength: the lesser of Eqs 4-12-b and 4-12-c, at the printed coefficients ──
@@ -958,7 +991,8 @@ class ECPAdvancedColumn : ColumnDesign {
         width: Double,
         depth: Double,
         endConditions: ColumnEndConditions,
-        columnType: ColumnType
+        columnType: ColumnType,
+        braced: Boolean
     ): ColumnSlendernessResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("unsupportedLength", unsupportedLength)
@@ -1003,12 +1037,13 @@ class ECPAdvancedColumn : ColumnDesign {
             else -> effectiveLength / radiusOfGyration
         }
 
-        // ── Short column limits per ECP 203 ──
-        val shortColumnLimit = when (columnType) {
-            is ColumnType.Rectangular -> EcpColumnRules.shortLimitLambdaT(true)
-            is ColumnType.Circular -> EcpColumnRules.shortLimitLambdaD(true)
-            else -> EcpColumnRules.shortLimitLambdaI(true)
-        }
+        // ── Short column limits per ECP 203, Table 6-7, with Table 6-8 as the ceiling ──
+        val limits = EcpColumnRules.slendernessLimits(
+            braced,
+            circular = columnType is ColumnType.Circular,
+            generalSection = columnType !is ColumnType.Rectangular && columnType !is ColumnType.Circular
+        )
+        val shortColumnLimit = limits.shortLimit
 
         val isShortColumn = slendernessRatio <= shortColumnLimit
         val isLongColumn = !isShortColumn
@@ -1019,14 +1054,19 @@ class ECPAdvancedColumn : ColumnDesign {
             shortColumnLimit,
             if (columnType is ColumnType.Circular) "دائري" else "مستطيل"
         ))
-        // The limit above is the braced-building one of Table 6-7 (lambda_t / lambda_b 15, lambda_D 12, lambda_i 50). This
-        // page takes no braced/unbraced input, so the braced limit is the app's assumption and not the clause's selection.
+        // The limits above come from the building state the caller supplied, so the note names that state instead of
+        // declaring an assumption: lambda_t / lambda_b 15 or 10, lambda_D 12 or 8, lambda_i 50 or 35 (Table 6-7).
         notes.add(
-            "حد العمود القصير المستخدم هو حد المبنى المقيد (الجدول 6-7): هذه الصفحة لا تأخذ مدخلاً للمبنى المقيد أو غير " +
-                "المقيد، فاختيار الحد المقيد افتراض من التطبيق وليس اختياراً من البند. " +
-                "The short-column limit used is the braced-building one of Table 6-7: this page takes no braced/unbraced " +
-                "input, so choosing the braced limit is the app's assumption, not the clause's selection."
+            if (braced) "حد العمود القصير المستخدم هو حد المبنى المقيد (الجدول 6-7). The short-column limit used is the braced one of Table 6-7."
+            else "حد العمود القصير المستخدم هو حد المبنى غير المقيد (الجدول 6-7). The short-column limit used is the unbraced one of Table 6-7."
         )
+        if (slendernessRatio > limits.maxLimit) {
+            notes.add(
+                "ECP 203-2025 6-4-5-6 / Table 6-8: slenderness ratio λ = %.1f exceeds the ceiling of %.0f for a %s column, so the "
+                    .format(slendernessRatio, limits.maxLimit, if (braced) "braced" else "unbraced") +
+                    "slender-column method of 6-4-5 does not apply to this member"
+            )
+        }
 
         if (isShortColumn) {
             notes.add("✅ العمود قصير (Short Column) — لا حاجة للعزمة الإضافية / Short column: the additional moment of 6-4-5-2 does not apply")
