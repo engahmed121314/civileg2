@@ -101,7 +101,8 @@ class SlabSupportBasisTest {
     @Test
     fun `each variant and the null survive a JSON round trip`() {
         val gson = Gson()
-        for (shape in SlabAnalysisSupport.values() + listOf(null)) {
+        val shapes: List<SlabAnalysisSupport?> = SlabAnalysisSupport.values().toList() + listOf(null)
+        for (shape in shapes) {
             val original = oneWay().copy(
                 analysisSupport = shape,
                 declaredSupportCondition = SlabSupportCondition.SIMPLY_SUPPORTED)
