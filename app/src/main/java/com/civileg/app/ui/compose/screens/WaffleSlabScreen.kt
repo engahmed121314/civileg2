@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
 
+import com.civileg.app.domain.calculations.utils.waffleEnvelopeSelfWeightKnM2
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -236,6 +237,29 @@ fun WaffleSlabScreen(
                     ) {
                         PremiumInputField(liveLoad, stringResource(R.string.wfs_live), { liveLoad = it }, modifier = Modifier.weight(1f))
                         PremiumInputField(deadLoad, stringResource(R.string.wfs_dead), { deadLoad = it }, modifier = Modifier.weight(1f))
+                    }
+                }
+                item {
+                    // What the engine adds on top of the entered dead load, and the total it designs with. Both
+                    // lines read the function the engine reads, so the page cannot print a different number.
+                    val topping = toppingThickness.toDoubleOrNull()
+                    val rib = ribHeight.toDoubleOrNull()
+                    val typedDead = deadLoad.toDoubleOrNull()
+                    val own = if (topping != null && rib != null && topping > 0.0 && rib > 0.0)
+                        waffleEnvelopeSelfWeightKnM2(topping, rib) else null
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        AppText(
+                            stringResource(R.string.wfs_own_weight) + ": " +
+                                (own?.let { String.format(java.util.Locale.US, "%.2f", it) } ?: "\u2014") +
+                                " " + stringResource(R.string.wfs_unit_kn_m2),
+                            fontSize = 12.sp
+                        )
+                        AppText(
+                            stringResource(R.string.wfs_total_dead) + ": " +
+                                (if (own != null && typedDead != null) String.format(java.util.Locale.US, "%.2f", typedDead + own) else "\u2014") +
+                                " " + stringResource(R.string.wfs_unit_kn_m2),
+                            fontSize = 12.sp
+                        )
                     }
                 }
                 item {
