@@ -1,5 +1,7 @@
 package com.civileg.app.viewmodel
 
+import kotlinx.coroutines.Dispatchers
+
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.lifecycle.LiveData
@@ -95,7 +97,7 @@ class StrapFootingViewModel @Inject constructor(
             "fy" to "$fy MPa",
             "Preferred Bar Diameter" to "$preferredDiameter mm"
         )
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             try {
                 val res = calculatorEngine.calculateStrapFooting(
