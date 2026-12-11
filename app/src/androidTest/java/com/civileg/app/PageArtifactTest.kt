@@ -792,7 +792,10 @@ class PageArtifactTest {
                 "Allowable soil (kPa)" to "250", "fcu (MPa)" to "30", "fy (MPa)" to "400",
                 "Cover (optional)" to "50"
             ),
-            changeLabel = "Thickness (mm)", changeFrom = "700", changeTo = "800"
+            changeLabel = "Thickness (mm)", changeFrom = "700", changeTo = "800",
+            // The strip page's DXF control is a plain "DXF" button with no content description, so it is named by the
+            // text the page prints rather than by the shared drawing icon.
+            dxfText = "DXF"
         )
         "raft" -> PageSpec(
             open = "raft_title", design = "calculate",

@@ -391,6 +391,11 @@ object PageLabels {
         "seismic" to listOf("pdf_report"),
         "pile_foundation" to listOf("pile_pdf_report"),
         "strip_foundation" to listOf("export_pdf"),
+        // The artifact cases are keyed "strip" and "pile", not by the sweep's page id, so the two entries above and
+        // below never matched them: the lookup missed, the case fell back to "pdf_report", and the step waited for a
+        // label those pages do not carry. Named here under the ids the cases actually use.
+        "strip" to listOf("export_pdf"),
+        "pile" to listOf("pile_pdf_report"),
         "raft_foundation" to listOf("export_pdf"),
         "strap_footing" to listOf("export_pdf"),
         "hordi_slab" to listOf("hordi_btn_export_pdf"),
