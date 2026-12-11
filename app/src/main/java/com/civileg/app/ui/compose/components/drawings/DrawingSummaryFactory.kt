@@ -189,7 +189,8 @@ fun retainingWallDrawingSummary(
 
 fun strapFootingDrawingSummary(result: CalculatorEngine.StrapFootingResult): DrawingResultSummary =
     DrawingResultSummary(
-        isSafe = result.isSafe,
+        isSafe = result.isSafe && result.safetyChecks.none { !it.isSafe && !it.notAssessed },
+        listedChecksFailed = result.safetyChecks.any { !it.isSafe && !it.notAssessed },
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,

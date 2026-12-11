@@ -48,6 +48,8 @@ fun ProfessionalStrapFootingDrawing(
     /** Strap beam top bars. 0 bars keeps the old single-diameter drawing. */
     strapTopDia: Double = 0.0,
     strapTopCount: Int = 0,
+    /** TRUE when the engine refused the top row: there is no layout to draw and the table must not claim one. */
+    strapTopRefused: Boolean = false,
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
     resultSummary: DrawingResultSummary? = null,
@@ -520,6 +522,7 @@ fun ProfessionalStrapFootingDrawing(
                 listOf("\u2460", "Ftg 1 bot", rebar1Dia.toInt().toString(), rebar1Count.toString(), f1LMm.toInt().toString(), "Long. dir."),
                 listOf("\u2461", "Ftg 2 bot", rebar2Dia.toInt().toString(), rebar2Count.toString(), f2LMm.toInt().toString(), "Long. dir."),
                 if (strapTopCount > 0) listOf("\u2462", "Strap bot", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(), "Bottom bars")
+                else if (strapTopRefused) listOf("\u2462", "Strap", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(), "Top mat refused")
                 else listOf("\u2462", "Strap", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(), "Bot + 2 top")
             ) + (if (strapTopCount > 0) listOf(listOf("\u2463", "Strap top", strapTopDia.toInt().toString(), strapTopCount.toString(), distMm.toInt().toString(), "Top bars")) else emptyList())
 

@@ -54,7 +54,16 @@ object StrapFootingDesignEngine {
         /** When true the footing thickness is also at least the smaller column dimension (ECP 203-2025 6-7-1 item 5, printed). Default false: no such rule is sourced for the other codes here. */
         val footingNotThinnerThanColumn: Boolean = false,
         /** Minimum steel area per metre width for the two FOOTING slabs, mm2/m, on top of the ratio (ECP 203-2025 6-7-1 item 2: 5 phi 12 per metre). Default 0. Not applied to the strap beam. */
-        val footingMinSteelAreaPerM: Double = 0.0
+        val footingMinSteelAreaPerM: Double = 0.0,
+        /** Code hook: the cited minimum CLEAR distance between adjacent bars of one row, mm, for a given bar diameter.
+         *  ECP: 25 mm (the design reference, the value BeamBarLayout.clearSpacing holds for ECP); SBC 304-CR 2018
+         *  25.2.1 and ACI 318M-14 25.2.1: the greatest of 25 mm, the bar diameter and 4/3 of the maximum aggregate.
+         *  When null no cited rule is available and only the physical fit is checked: the bars must not overlap. */
+        val clearSpacingMm: ((Double) -> Double)? = null,
+        /** What that rule rests on, in the words the refusal sentence prints - the clause, and the nominal maximum
+         *  aggregate it assumed. The aggregate is not a design input, so a verdict that depends on it has to name it
+         *  where the verdict prints, not only in a commit body. */
+        val clearSpacingBasis: String? = null
     )
 
     data class ReinforcementResult(
@@ -63,7 +72,18 @@ object StrapFootingDesignEngine {
         val isSafe: Boolean = true,
         val areaRequired: Double = 0.0,   // mm²
         val areaProvided: Double = 0.0,   // mm²
-        val spacing: Double = 0.0         // mm
+        val spacing: Double = 0.0,        // mm on centres over the GROSS width (the pitch a schedule prints)
+        /** The clear distance the bars actually leave, mm, measured inside cover and stirrup. */
+        val clearSpacingMm: Double = 0.0,
+        /** The width left for the bars: the section width less cover and stirrup on both faces, mm. */
+        val usableWidthMm: Double = 0.0,
+        /** The cited minimum clear spacing this diameter was held to, mm. 0 when no rule was available. */
+        val minClearSpacingMm: Double = 0.0,
+        /** FALSE when this row cannot be placed in the section. No surface may print a bar schedule for it; the
+         *  refusal text is [placementProblem] and the row is not a design. */
+        val placeable: Boolean = true,
+        /** Why the row cannot be placed, with the section width that would place it, or null when it fits. */
+        val placementProblem: String? = null
     )
 
     data class FootingDimension(
@@ -179,6 +199,7 @@ object StrapFootingDesignEngine {
     private fun chooseBars(
         asRequiredMm2: Double, widthMm: Double, dia: Double,
         minSpacing: Double, maxSpacing: Double,
+        sideMm: Double, minClear: (Double) -> Double, clearBasis: String?,
         fails: MutableList<String>? = null, label: String = ""
     ): ReinforcementResult {
         // As مطلوب على العرض الكامل: a TOTAL area for the whole width, never an area per metre. The two callers hold
@@ -192,7 +213,15 @@ object StrapFootingDesignEngine {
         n = max(n, ceil(widthMm / maxSpacing).toInt())
         n = max(n, 2)
         val spacing = widthMm / n
-        val spacingTooSmall = spacing < minSpacing - 1e-9
+        val spacingTooSmall = minSpacing > 0.0 && spacing < minSpacing - 1e-9
+        // The row is placed inside the USABLE width: the section width less cover and stirrup on both faces. The
+        // spacing above is a pitch over the gross width, which is not a distance any bar sits at; this clear distance
+        // is. On the medium strap case - 400 mm beam, 75 mm cover, Ø8 stirrup, usable 234 mm - 12Ø20 leave -0.5 mm,
+        // the bars overlapping, while the gross pitch reads 33.3 mm and looked placeable.
+        val usable = widthMm - 2.0 * sideMm
+        val clear = if (n <= 1) usable else (usable - n * dia) / (n - 1)
+        val minClearMm = minClear(dia)
+        val notPlaceable = if (minClearMm > 0.0) clear < minClearMm - 1e-9 else clear < 0.0
         if (spacingTooSmall) {
             // The remedy is computed, not guessed: the smallest standard diameter that carries the same steel at or above the minimum spacing.
             var remedy = "no diameter up to Ø32 fits this steel at ${"%.0f".format(minSpacing)} mm - increase the depth"
@@ -209,15 +238,54 @@ object StrapFootingDesignEngine {
                     "${"%.1f".format(spacing)} mm, below the ${"%.0f".format(minSpacing)} mm minimum; $remedy"
             )
         }
+        val problem = if (notPlaceable) placementProblem(total, widthMm, n, dia, sideMm, minClear, clearBasis) else null
+        if (problem != null) fails?.add("$label: $problem")
         val provided = n * barArea(dia)
         return ReinforcementResult(
             numberOfBars = n,
             barDiameter = dia,
-            isSafe = provided >= total && !spacingTooSmall,
+            isSafe = provided >= total && !spacingTooSmall && !notPlaceable,
             areaRequired = total,
             areaProvided = provided,
-            spacing = spacing
+            spacing = spacing,
+            clearSpacingMm = clear,
+            usableWidthMm = usable,
+            minClearSpacingMm = minClearMm,
+            placeable = !notPlaceable,
+            placementProblem = problem
         )
+    }
+
+    /** The diameters a placement remedy is computed over: the two this engine selects and the next one up. */
+    private val STANDARD_DIAMETERS = doubleArrayOf(20.0, 25.0, 32.0)
+
+    /**
+     * The row cannot be placed in [widthMm]. The sentence carries what a user can act on: the clear distance the bars
+     * actually leave, the minimum they were held to, and the section width each standard diameter would need. It never
+     * offers a diameter at a pitch computed on the gross width, because that diameter does not fit either.
+     */
+    private fun placementProblem(
+        total: Double, widthMm: Double, n: Int, dia: Double,
+        sideMm: Double, minClear: (Double) -> Double, clearBasis: String?
+    ): String {
+        val usable = widthMm - 2.0 * sideMm
+        val clear = if (n <= 1) usable else (usable - n * dia) / (n - 1)
+        fun barsFor(d2: Double) = max(ceil(total / barArea(d2)).toInt(), 2)
+        fun widthFor(d2: Double) = barsFor(d2) * d2 + (barsFor(d2) - 1) * minClear(d2) + 2.0 * sideMm
+        val fits = STANDARD_DIAMETERS.firstOrNull { widthFor(it) <= widthMm + 1e-9 }
+        val tail = if (fits != null)
+            "Ø${fits.toInt()} would place ${barsFor(fits)} bars in this width"
+        else
+            "no diameter up to Ø32 places this steel in ${"%.0f".format(widthMm)} mm: " +
+                STANDARD_DIAMETERS.joinToString("; ") { d2 ->
+                    "Ø${d2.toInt()} ${barsFor(d2)} bars need ${"%.0f".format(widthFor(d2))} mm"
+                }
+        val heldTo = if (minClear(dia) > 0.0)
+            "the ${"%.1f".format(minClear(dia))} mm minimum clear spacing" +
+                (clearBasis?.let { " ($it)" } ?: "")
+        else "the bars not overlapping"
+        return "cannot be placed in a ${"%.0f".format(widthMm)} mm section: ${n}Ø${dia.toInt()} leave " +
+            "${"%.1f".format(clear)} mm clear inside the ${"%.0f".format(usable)} mm usable width, against $heldTo; $tail"
     }
 
     /** Net punching force and concrete capacity (kN) at depth d. edge = column face on the footing edge (3-sided perimeter). */
@@ -365,14 +433,16 @@ object StrapFootingDesignEngine {
         val steel1 = flexureSteel(mu1, 1000.0, d1, h1, fy, fcu, inputs.flexureAs, flexFails, "Footing 1", inputs.footingMinSteelRatio ?: 0.0015, inputs.footingMinSteelAreaPerM)
         if (steel1.depthTooSmall) depthTooSmall.add("Footing 1")
         val as1 = steel1.area
-        val bar1 = chooseBars(as1 * a1, a1 * 1000.0, 16.0, 100.0, 200.0, flexFails, "Footing 1")  // as1 is per metre, a1 is in metres
+        // The cited clear-spacing rule the code lane injected; with none, only the physical fit is checked.
+        val clearRule: (Double) -> Double = inputs.clearSpacingMm ?: { 0.0 }
+        val bar1 = chooseBars(as1 * a1, a1 * 1000.0, 16.0, 100.0, 200.0, cover, clearRule, inputs.clearSpacingBasis, flexFails, "Footing 1")  // as1 is per metre, a1 is in metres
 
         val p2Proj = max((a2 - inputs.column2Depth / 1000.0) / 2.0, 0.05)
         val mu2 = qu2 * p2Proj.pow(2) / 2.0
         val steel2 = flexureSteel(mu2, 1000.0, d2, h2, fy, fcu, inputs.flexureAs, flexFails, "Footing 2", inputs.footingMinSteelRatio ?: 0.0015, inputs.footingMinSteelAreaPerM)
         if (steel2.depthTooSmall) depthTooSmall.add("Footing 2")
         val as2 = steel2.area
-        val bar2 = chooseBars(as2 * b2, b2 * 1000.0, 16.0, 100.0, 200.0, flexFails, "Footing 2")  // as2 is per metre, b2 is in metres
+        val bar2 = chooseBars(as2 * b2, b2 * 1000.0, 16.0, 100.0, 200.0, cover, clearRule, inputs.clearSpacingBasis, flexFails, "Footing 2")  // as2 is per metre, b2 is in metres
 
         // The step used to pair a per-metre area with a whole-width bar count and no width, which reads as if 59 D16 covered 6508 mm²/m.
         fun barStep(name: String, asPerM: Double, widthMm: Double, bar: ReinforcementResult, minSpacing: Double, notAssessed: Boolean = false): String {
@@ -401,12 +471,16 @@ object StrapFootingDesignEngine {
         val steelStrap = flexureSteel(ms, strapW, ds, strapDepth, fy, fcu, inputs.flexureAs, flexFails, "Strap beam")
         if (steelStrap.depthTooSmall) depthTooSmall.add("Strap beam")
         val asStrap = steelStrap.area
-        val strapTop = chooseBars(asStrap, strapW, 20.0, 60.0, 200.0, flexFails, "Strap beam top")
+        // The strap beam carries no pitch floor: the 60 mm that stood here was an app value with no source, and a pitch
+        // over the gross width is not the distance the bars sit at. What decides the row is the cited CLEAR spacing
+        // inside cover and stirrup, and the row is refused when it does not fit.
+        val stirrupDia = 8.0
+        val sideStrap = cover + stirrupDia
+        val strapTop = chooseBars(asStrap, strapW, 20.0, 0.0, 200.0, sideStrap, clearRule, inputs.clearSpacingBasis, flexFails, "Strap beam top")
         val asStrapBottom = max(0.2 * asStrap, 0.0015 * strapW * strapDepth)
-        val strapBottom = chooseBars(asStrapBottom, strapW, 16.0, 60.0, 200.0, flexFails, "Strap beam bottom")
+        val strapBottom = chooseBars(asStrapBottom, strapW, 16.0, 0.0, 200.0, sideStrap, clearRule, inputs.clearSpacingBasis, flexFails, "Strap beam bottom")
 
         val vcStrap = (inputs.beamQcu ?: (0.17 * sqrt(fcu))) * strapW * ds / 1000.0 // kN
-        val stirrupDia = 8.0
         val stirrupArea = 2.0 * barArea(stirrupDia)
         val stirrupSpacing: Double = if (vs > vcStrap) {
             val sReq = 0.87 * fy * stirrupArea * ds / ((vs - vcStrap) * 1000.0)
@@ -416,7 +490,9 @@ object StrapFootingDesignEngine {
         val totalStrapShearCapacity = vcStrap + stirrupShearCapacity
 
         steps.add("Strap: M = R1·|c1−x1|·γ = ${"%.1f".format(r1)}×${"%.2f".format(e1)}×${"%.1f".format(loadFactor)} = ${"%.1f".format(ms)} kN.m")
-        steps.add("Strap: V = |P1−R1|·γ = ${"%.1f".format(vs)} kN ; Asₜ = ${"%.0f".format(asStrap)} mm² → ${strapTop.numberOfBars}Ø${strapTop.barDiameter.toInt()}")
+        steps.add("Strap: V = |P1−R1|·γ = ${"%.1f".format(vs)} kN ; Asₜ = ${"%.0f".format(asStrap)} mm² → " +
+            if (strapTop.placeable) "${strapTop.numberOfBars}Ø${strapTop.barDiameter.toInt()}"
+            else "no bar layout: the required row does not fit the ${strapW.toInt()} mm beam")
         steps.add("Strap stirrups: Ø${stirrupDia.toInt()}@${"%.0f".format(stirrupSpacing)} mm; Vn = ${"%.1f".format(totalStrapShearCapacity)} kN")
 
         // ── 8. التقييم ──

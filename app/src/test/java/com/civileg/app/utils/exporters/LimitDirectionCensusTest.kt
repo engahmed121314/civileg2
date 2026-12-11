@@ -51,7 +51,10 @@ class LimitDirectionCensusTest {
         "domain/calculations/sbc/SBCRetainingWall.kt" to 2,
         "domain/calculations/sbc/SBCStaircase.kt" to 2,
         "domain/calculations/sbc/SBCTank.kt" to 3,
-        "domain/calculations/utils/CalculatorEngine.kt" to 11,
+        // The strap beam's two bar-placement rows joined this file with the report fix that made a refused row
+        // fail the verdict. Both are floors - the value is the clear gap the chosen bars leave, the limit the
+        // minimum the code requires - and no existing row in this file changed direction.
+        "domain/calculations/utils/CalculatorEngine.kt" to 13,
         "utils/QualityControlEngine.kt" to 14,
         "utils/QualityControlEngineNew.kt" to 53,
         "viewmodel/RaftFoundationViewModel.kt" to 2,

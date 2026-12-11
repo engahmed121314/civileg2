@@ -143,9 +143,19 @@ class CalculatorEngine @Inject constructor(
         val description: String = "",
         val weightKg: Double = 0.0,
         val barLength: Double = 0.0,
-        val shapeCode: Int = 0
+        val shapeCode: Int = 0,
+        /** FALSE when the engine refused this row: the bars do not fit the section, so there is no layout to print. */
+        val placeable: Boolean = true,
+        /** Why the row was refused, with the section width it would need. Printed in place of a bar count, so no sheet,
+         *  schedule or screen prints a bar schedule for a mat that cannot be built. */
+        val placementProblem: String? = null
     ) : Parcelable {
-        val barString: String get() = if (numBars > 0) "${numBars}Ø${diameter}" else if (spacing > 0) "${(1000/spacing).toInt()}Ø${diameter}/m'" else description
+        val barString: String get() = when {
+            !placeable -> placementProblem ?: description
+            numBars > 0 -> "${numBars}Ø${diameter}"
+            spacing > 0 -> "${(1000/spacing).toInt()}Ø${diameter}/m'"
+            else -> description
+        }
         val area: Double get() = if (numBars > 0) numBars * PI * (diameter.toDouble() / 2.0).pow(2.0) else if (spacing > 0) (1000.0/spacing) * PI * (diameter.toDouble() / 2.0).pow(2.0) else 0.0
     }
 
@@ -3320,7 +3330,9 @@ class CalculatorEngine @Inject constructor(
         val r2 = res.footing2.reinforcement
         val steel1 = padSteelKg(r1.numberOfBars, r1.barDiameter.toInt().toDouble(), res.footing1.length, res.footing1.width)
         val steel2 = padSteelKg(r2.numberOfBars, r2.barDiameter.toInt().toDouble(), res.footing2.length, res.footing2.width)
-        val steelStrap = strapBarsKg(res.strapBeam.topReinforcement.numberOfBars, res.strapBeam.topReinforcement.barDiameter.toInt().toDouble()) +
+        val steelStrap = (if (res.strapBeam.topReinforcement.placeable)
+            strapBarsKg(res.strapBeam.topReinforcement.numberOfBars, res.strapBeam.topReinforcement.barDiameter.toInt().toDouble())
+        else 0.0) + // a refused mat is not issued, so it is not priced: the engine's own rule, stated in the refusal
             strapBarsKg(res.strapBeam.bottomReinforcement.numberOfBars, res.strapBeam.bottomReinforcement.barDiameter.toInt().toDouble())
         val totalSteelW = steel1 + steel2 + steelStrap
 
@@ -3360,6 +3372,29 @@ class CalculatorEngine @Inject constructor(
             isSafe = !depthTooSmall("Strap beam") && res.strapAsRequired <= res.strapAsProvided,
             notAssessed = depthTooSmall("Strap beam"), reason = if (depthTooSmall("Strap beam")) depthReason else null)
         val strapShearCheck = DesignSafetyCheck("Strap Beam Shear", res.strapShear, res.strapShearCapacity, "kN", res.strapShear <= res.strapShearCapacity)
+        // Whether a row can be BUILT is its own check, not a note beside the flexure row: "2827 provided against 2768
+        // required" is correct arithmetic and says nothing about whether nine bars fit across a 400 mm beam. Without
+        // these rows the aggregate below read safe over a beam the engine had already refused, and the report printed
+        // "SAFE - Design Complies with Code" over a top mat that cannot be placed. The limit is the clear spacing the
+        // code requires with the aggregate it assumed; the value is the clear gap the chosen bars actually leave.
+        val strapTopPlacementCheck = DesignSafetyCheck(
+            "Strap Beam Top Bar Placement",
+            res.strapBeam.topReinforcement.clearSpacingMm,
+            res.strapBeam.topReinforcement.minClearSpacingMm,
+            "mm",
+            isSafe = res.strapBeam.topReinforcement.placeable,
+            reason = res.strapBeam.topReinforcement.placementProblem,
+            direction = CheckDirection.MINIMUM
+        )
+        val strapBottomPlacementCheck = DesignSafetyCheck(
+            "Strap Beam Bottom Bar Placement",
+            res.strapBeam.bottomReinforcement.clearSpacingMm,
+            res.strapBeam.bottomReinforcement.minClearSpacingMm,
+            "mm",
+            isSafe = res.strapBeam.bottomReinforcement.placeable,
+            reason = res.strapBeam.bottomReinforcement.placementProblem,
+            direction = CheckDirection.MINIMUM
+        )
         // Footing flexure steel is judged by the engine (reinforcement.isSafe); it was missing from this verdict.
         val flexure1 = DesignSafetyCheck("Flexure Steel - Footing 1", res.footing1.reinforcement.areaProvided, res.footing1.reinforcement.areaRequired, "mm²",
             isSafe = !depthTooSmall("Footing 1") && res.footing1.reinforcement.isSafe,
@@ -3374,7 +3409,7 @@ class CalculatorEngine @Inject constructor(
         // and punching alone while its own flexure row failed, and a row the engine could not assess reads false here.
         val footing1Checks = listOf(bearing1, punching1, flexure1)
         val footing2Checks = listOf(bearing2, punching2, flexure2)
-        val strapChecks = listOf(strapFlexureCheck, strapShearCheck)
+        val strapChecks = listOf(strapFlexureCheck, strapShearCheck, strapTopPlacementCheck, strapBottomPlacementCheck)
         val footing1Safe = footing1Checks.all { it.isSafe }
         val footing2Safe = footing2Checks.all { it.isSafe }
         val strapSafe = strapChecks.all { it.isSafe }
@@ -3435,7 +3470,9 @@ class CalculatorEngine @Inject constructor(
             strapTopReinforcement = ReinforcementBar(
                 numBars = res.strapBeam.topReinforcement.numberOfBars,
                 diameter = res.strapBeam.topReinforcement.barDiameter.toInt(),
-                spacing = res.strapBeam.topReinforcement.spacing
+                spacing = res.strapBeam.topReinforcement.spacing,
+                placeable = res.strapBeam.topReinforcement.placeable,
+                placementProblem = res.strapBeam.topReinforcement.placementProblem
             ),
             strapBottomReinforcement = ReinforcementBar(
                 numBars = res.strapBeam.bottomReinforcement.numberOfBars,
