@@ -203,6 +203,7 @@ object WaffleDxfDrawing {
         val notes = mutableListOf(
             "STATUS: ${result.verdict}",
             "REVIEW SHEET, NOT FOR CONSTRUCTION. Not designed on this page: shear links, bar anchorage and laps, support-strip steel, solid-zone steel.",
+            "Solid head reinforcement is not designed: no solid-head flexure calculation runs for this page, so no head bars are drawn or scheduled on this sheet.",
             "Section scale differs from the plan scale. Dimensions in mm. Bars drawn as calculated, one count per rib, rows per the rib layout.",
             "Effective depth d is measured from the top of the rib stem; the topping flange is not counted in the rib flexural capacity.",
             "Code: ${input.designCode.displayName}. Cover ${f0(input.clearCover)} mm. Rib spacing ${f0(sp)} mm, topping ${f0(ts)} mm, rib height ${f0(h)} mm."

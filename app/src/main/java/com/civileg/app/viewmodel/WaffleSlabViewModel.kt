@@ -204,6 +204,10 @@ class WaffleSlabViewModel @Inject constructor(
                     resultsMap["Rib Y reinforcement"] = res.ribDesignNotComputedReason
                         ?: "not calculated: the engine produced no rib design for this case"
                 }
+                // The solid head has no design on this page: WaffleSlabDesign.designSolidHead exists on the interface
+                // and in all three engines, and nothing calls it - the page path is design(), which does not mention it.
+                // So the page states the absence rather than leaving a reader to infer it from a missing row.
+                resultsMap["Solid head reinforcement"] = "not designed: no solid-head flexure calculation runs on this page, so no head bars are drawn or scheduled"
                 if (res.concreteVolume > 0.0) resultsMap["Actual geometry concrete volume, not a complete BOQ"] = "${"%.3f".format(res.concreteVolume)} m3"
                 res.safetyChecks.forEach { resultsMap[it.name] = "${it.calculated} / ${it.limit} ${it.unit}: ${if (it.passed) "PASS" else "FAIL"}" }
                 res.warnings.forEachIndexed { i, text -> resultsMap["Scope ${i + 1}"] = text }
