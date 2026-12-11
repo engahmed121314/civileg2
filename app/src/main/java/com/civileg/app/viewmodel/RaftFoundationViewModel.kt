@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.domain.calculations.fsT
 import com.civileg.app.domain.calculations.utils.RaftFoundationEngine
+import com.civileg.app.domain.calculations.utils.RaftMessages
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.entities.ReinforcementResult
@@ -56,6 +57,12 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
             solved = input
             _result.value = res
             _error.value = null
+        } catch (e: RaftFoundationEngine.RaftInputException) {
+            solved = null
+            _result.value = null
+            // The engine's sentence is English calc text; the page prints its own wording from what the engine named,
+            // so a refusal arrives in the build's language instead of as an English line in an Arabic screen.
+            _error.value = RaftMessages.forProblem(e.problem, e.columnIndex)
         } catch (e: IllegalArgumentException) {
             solved = null
             _result.value = null   // a failed attempt must not leave the previous design on screen
