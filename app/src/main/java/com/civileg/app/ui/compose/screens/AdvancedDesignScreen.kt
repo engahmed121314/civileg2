@@ -2006,7 +2006,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 // A strip page has a span and a section but no panel width, so its quantities are per metre of
                 // width: the label says so rather than letting a per-metre number sit under a bare m3.
                 val perM = if (r.perMetreOfWidth) "/m of width" else ""
-                ResultRow("Concrete", "%.2f m³%s".format(r.concreteVolume, perM))
+                // A zero here is not a quantity: the waffle path returns its result from SBCWaffleReview.advanced,
+                // which issues no take-off and says so in the notes. Printing 0.00 m3 states a computed zero, which
+                // reads as "this slab has no concrete". The formwork row below has had this guard; concrete has not.
+                if (r.concreteVolume > 0.0) ResultRow("Concrete", "%.2f m³%s".format(r.concreteVolume, perM))
+                else ResultRow("Concrete", "NOT COMPUTED, see the notes")
                 if (r.formworkArea > 0.0) ResultRow("Formwork", "%.1f m²%s".format(r.formworkArea, perM))
                 else ResultRow("Formwork", "NOT COMPUTED, see the notes")
             }
