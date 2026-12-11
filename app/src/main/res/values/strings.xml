@@ -3537,6 +3537,9 @@
     <string name="hordi_in_moment">Moment (kN.m/rib)</string>
     <string name="hordi_in_shear">Shear (kN/rib)</string>
     <string name="hordi_in_cover">Actual cover to outermost reinforcement (mm)</string>
+    <string name="hordi_in_panel_width">Panel width, across the ribs (m)</string>
+    <string name="hordi_in_panel_length">Panel length, along the ribs (m)</string>
+    <string name="hordi_takeoff_title">Slab take-off for the panel you dimensioned</string>
     <string name="hordi_jc_title">Joist review inputs</string>
     <string name="hordi_jc_note">Partial review, not construction detailing. Leave unknown values empty.</string>
     <string name="hordi_jc_ribCount">Actual rib count</string>

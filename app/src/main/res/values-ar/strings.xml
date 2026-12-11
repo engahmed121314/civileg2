@@ -3538,6 +3538,9 @@
     <string name="hordi_in_moment">العزم (kN.m/rib)</string>
     <string name="hordi_in_shear">القص (kN/rib)</string>
     <string name="hordi_in_cover">الغطاء الفعلي لأبعد تسليح (mm)</string>
+    <string name="hordi_in_panel_width">عرض البلاطة عمودياً على الأعصاب (م)</string>
+    <string name="hordi_in_panel_length">طول البلاطة في اتجاه الأعصاب (م)</string>
+    <string name="hordi_takeoff_title">حصر البلاطة للأبعاد المدخلة</string>
     <string name="hordi_jc_title">مدخلات مراجعة العصب</string>
     <string name="hordi_jc_note">هذه مراجعة جزئية وليست لوحة تنفيذ. اترك القيم المجهولة فارغة.</string>
     <string name="hordi_jc_ribCount">عدد الأعصاب الفعلي</string>

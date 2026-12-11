@@ -314,18 +314,72 @@ object BoqEstimator {
         add(item(size + 1, "Soffit plan area per 1 m strip; not a shuttering system takeoff", "m2", spanMm / 1000))
     }
 
+    /**
+     * Take-off for a hordi (hollow-block) slab panel, in quantities that total.
+     *
+     * What this replaces was a rate: per 1 m of width for one span, with the concrete taken as
+     * spanM x totalThicknessM, i.e. a SOLID section over a ribbed slab. On a 350 mm section with a
+     * 50 mm topping, 150 mm ribs at 500 mm pitch that is 0.35 m3 per m2 where the member has 0.14,
+     * so the old row overstated concrete by 2.5 times and could not total anything anyway.
+     *
+     * The concrete now comes from HordiReviewTakeoff.concreteM3, the net rib+topping section of the
+     * same periodic 1 m strip the review take-off uses, so there is one concrete basis on the page
+     * and not two. Steel is the one-rib schedule the review take-off issues, repeated at the rib
+     * pitch: steelWeightKgPerRib / ribSpacingM per metre of width (one rib per pitch).
+     *
+     * A panel is that strip repeated across its width and along its length, so every quantity is
+     * scaled by [widthM] and by [lengthM] / spanM.
+     *
+     * Both plan dimensions come from the page and neither carries a default. A dimension that is
+     * absent, not finite or not positive returns NO rows: a take-off computed from a width the user
+     * never entered is a number nothing backs, and it would total into the bill as though it had
+     * been measured. The same is true of a section the net-section formula cannot describe.
+     *
+     * A length that is not a whole number of spans is a multi-span member, and this engine designs
+     * ONE span: its steel is a single-span schedule with anchorage at each end. That case returns no
+     * rows rather than a quantity scaled by a ratio the engine never computed, so a 3.7-span panel
+     * cannot be presented as measured.
+     */
     fun hordiSlabRows(
         spanM: Double,
         totalThicknessM: Double,
-        steelWeightKgPerMetre: Double,
+        toppingThicknessM: Double,
+        ribWidthM: Double,
+        ribSpacingM: Double,
+        /** Main-bar bodies of ONE rib, from the review schedule: the only steel figure the engine issues. */
+        steelWeightKgPerRib: Double,
+        /** Panel width across the ribs, in metres, from the page. Null = not entered. */
+        widthM: Double?,
+        /** Panel length along the ribs, in metres, from the page. Null = not entered. */
+        lengthM: Double?,
         mark: String = "Hordi slab",
         /** The basis sentence for the figure, from HordiSlabSteelBasis: no default, so it cannot go unstated. */
         steelBasis: String
-    ): List<BoqRow> = listOf(
-        item(1, "Concrete - $mark (per 1 m width)", "m3", spanM * totalThicknessM),
-        item(2, "Reinforcement steel - $mark (per 1 m width; $steelBasis)", "kg", steelWeightKgPerMetre),
-        item(3, "Formwork - $mark soffit (per 1 m width)", "m2", spanM)
-    )
+    ): List<BoqRow> {
+        if (widthM == null || lengthM == null) return emptyList()
+        if (!widthM.isFinite() || !lengthM.isFinite()) return emptyList()
+        if (widthM <= 0.0 || lengthM <= 0.0) return emptyList()
+        if (!spanM.isFinite() || !totalThicknessM.isFinite() || !toppingThicknessM.isFinite()) return emptyList()
+        if (!ribWidthM.isFinite() || !ribSpacingM.isFinite()) return emptyList()
+        if (spanM <= 0.0 || totalThicknessM <= 0.0 || toppingThicknessM <= 0.0) return emptyList()
+        if (ribWidthM <= 0.0 || ribSpacingM <= 0.0 || ribWidthM > ribSpacingM) return emptyList()
+        if (toppingThicknessM >= totalThicknessM) return emptyList()
+        if (!steelWeightKgPerRib.isFinite() || steelWeightKgPerRib < 0.0) return emptyList()
+        val spansExact = lengthM / spanM
+        val spans = Math.round(spansExact).toDouble()
+        if (spans < 1.0 || Math.abs(spansExact - spans) > 0.02) return emptyList()
+        // 1 m wide strips of one span: across the width, and one per span along the length.
+        val strips = widthM * spans
+        val concretePerMetre = HordiReviewTakeoff.concreteM3(
+            spanM * 1000.0, totalThicknessM * 1000.0, toppingThicknessM * 1000.0, ribWidthM * 1000.0, ribSpacingM * 1000.0
+        )
+        val steelPerMetre = steelWeightKgPerRib / ribSpacingM   // one rib per ribSpacingM of width
+        return listOf(
+            item(1, "Concrete - $mark", "m3", concretePerMetre * strips),
+            item(2, "Reinforcement steel - $mark ($steelBasis)", "kg", steelPerMetre * strips),
+            item(3, "Formwork - $mark (soffit)", "m2", spanM * strips)
+        )
+    }
 
     /** Cost from the user's own unit prices only: concrete m3 x price + steel kg x price. Null unless both prices and the schedule steel exist. */
     fun flatSlabCost(concreteM3: Double, scheduleSteelKg: Double?, concretePricePerM3: Double?, steelPricePerKg: Double?): Double? {

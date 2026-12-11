@@ -66,6 +66,10 @@ fun HordiSlabScreen(
     var totalThickness by remember { mutableStateOf("250") }
     var toppingThickness by remember { mutableStateOf("50") }
     var span by remember { mutableStateOf("4000") }
+    // Blank by design: a pre-filled width is a dimension the user never entered, and the slab take-off is
+    // only issued when he has supplied both of these.
+    var panelWidth by remember { mutableStateOf("") }
+    var panelLength by remember { mutableStateOf("") }
     var designMoment by remember { mutableStateOf("10") }
     var designShear by remember { mutableStateOf("10") }
     var loadCombination by remember { mutableStateOf(LoadCombination.DEAD_LIVE) }
@@ -194,6 +198,30 @@ fun HordiSlabScreen(
                         span, "البحر الصافي mm / Clear span between support faces", { viewModel.clearResult(); span = it },
                         modifier = Modifier.fillMaxWidth()
                     )
+                }
+
+                item {
+                    // The two plan dimensions of the panel the take-off is issued for. Numbers stay LTR inside the
+                    // Arabic layout; both start blank and a blank is passed as null, never as a default.
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            PremiumInputField(
+                                panelWidth, stringResource(R.string.hordi_in_panel_width),
+                                { viewModel.clearResult(); panelWidth = it },
+                                modifier = Modifier.weight(1f)
+                            )
+                            PremiumInputField(
+                                panelLength, stringResource(R.string.hordi_in_panel_length),
+                                { viewModel.clearResult(); panelLength = it },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                 }
 
                 // ── Design Forces ─────────────────────────────────────
@@ -430,7 +458,11 @@ fun HordiSlabScreen(
                                     designMoment.toDoubleOrNull() ?: Double.NaN,
                                     designShear.toDoubleOrNull() ?: Double.NaN,
                                     cover.toDoubleOrNull() ?: Double.NaN
-                                )
+                                ),
+                                // Blank -> null -> no take-off. Anything typed that is not a number -> NaN, which
+                                // the view model refuses by name instead of treating it as an empty field.
+                                panelWidthM = panelWidth.trim().takeIf { it.isNotEmpty() }?.let { it.toDoubleOrNull() ?: Double.NaN },
+                                panelLengthM = panelLength.trim().takeIf { it.isNotEmpty() }?.let { it.toDoubleOrNull() ?: Double.NaN }
                             )
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -527,6 +559,11 @@ fun HordiSlabScreen(
                     val boqRows = runCatching { viewModel.reviewBoqRows() }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {
                         item { BoqTableCard(boqRows, title = "Partial review quantities, not total member takeoff") }
+                    }
+                    // The panel take-off: quantities that total, issued only when the user dimensioned the panel.
+                    val takeoffRows = runCatching { viewModel.slabTakeoffRows() }.getOrDefault(emptyList())
+                    if (takeoffRows.isNotEmpty()) {
+                        item { BoqTableCard(takeoffRows, title = stringResource(R.string.hordi_takeoff_title)) }
                     }
 
                     // Reinforcement Result

@@ -167,17 +167,58 @@ class BoqEstimatorTest {
     }
 
     @Test
-    fun `hordi slab boq is reported per metre width`() {
-        val rows = BoqEstimator.hordiSlabRows(6.0, 0.35, 42.5, "H1", com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.STRIP_NOTE)
+    fun `hordi slab boq is a panel quantity that totals`() {
+        // 6.0 m span, 350 mm overall, 50 mm topping, 150 mm ribs at 500 mm pitch, 12.0 kg of main-bar bodies per
+        // rib, panel 4.0 m across the ribs by 6.0 m along them.
+        val rows = BoqEstimator.hordiSlabRows(
+            6.0, 0.35, 0.05, 0.15, 0.5, 12.0, 4.0, 6.0, "H1",
+            com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.PANEL_NOTE
+        )
 
         assertEquals(3, rows.size)
         assertEquals(listOf("m3", "kg", "m2"), rows.map { it.unit })
-        assertEquals(2.1, rows[0].quantity, 1e-9)
-        assertEquals(42.5, rows[1].quantity, 1e-9)
-        assertEquals(6.0, rows[2].quantity, 1e-9)
+        // Net rib+topping section, per 1 m of width over one span:
+        //   6.0 * (0.05 + 0.15/0.5 * 0.30) = 0.84 m3, times 4.0 m of width = 3.36 m3.
+        assertEquals(0.84 * 4.0, rows[0].quantity, 1e-9)
+        // One rib's bodies at the rib pitch: 12.0 * 1000/500 = 24.0 kg per metre of width, times 4.0 = 96.0 kg.
+        assertEquals(24.0 * 4.0, rows[1].quantity, 1e-9)
+        // Soffit: the panel area, 4.0 * 6.0.
+        assertEquals(4.0 * 6.0, rows[2].quantity, 1e-9)
         assertTrue(rows.all { it.quantity > 0.0 })
+        // The solid section the old row used would have said 0.35 * 4.0 * 6.0 = 8.4 m3. A regression to
+        // span x thickness has to fail here, not slide past on a plausible number.
+        assertTrue("concrete is the net ribbed section, not a solid one", rows[0].quantity < 0.35 * 4.0 * 6.0)
     }
 
+    @Test
+    fun `hordi slab boq issues no row when a plan dimension was not entered`() {
+        val basis = com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.PANEL_NOTE
+        // No width, no length, a zero and a negative: none of them may produce a take-off.
+        assertTrue(BoqEstimator.hordiSlabRows(6.0, 0.35, 0.05, 0.15, 0.5, 12.0, null, 6.0, "H1", basis).isEmpty())
+        assertTrue(BoqEstimator.hordiSlabRows(6.0, 0.35, 0.05, 0.15, 0.5, 12.0, 4.0, null, "H1", basis).isEmpty())
+        assertTrue(BoqEstimator.hordiSlabRows(6.0, 0.35, 0.05, 0.15, 0.5, 12.0, null, null, "H1", basis).isEmpty())
+        assertTrue(BoqEstimator.hordiSlabRows(6.0, 0.35, 0.05, 0.15, 0.5, 12.0, 0.0, 6.0, "H1", basis).isEmpty())
+        assertTrue(BoqEstimator.hordiSlabRows(6.0, 0.35, 0.05, 0.15, 0.5, 12.0, 4.0, -6.0, "H1", basis).isEmpty())
+        assertTrue(BoqEstimator.hordiSlabRows(6.0, 0.35, 0.05, 0.15, 0.5, 12.0, Double.NaN, 6.0, "H1", basis).isEmpty())
+        // A section the net-section formula cannot describe: no topping, or ribs wider than their pitch.
+        assertTrue(BoqEstimator.hordiSlabRows(6.0, 0.35, 0.35, 0.15, 0.5, 12.0, 4.0, 6.0, "H1", basis).isEmpty())
+        assertTrue(BoqEstimator.hordiSlabRows(6.0, 0.35, 0.05, 0.6, 0.5, 12.0, 4.0, 6.0, "H1", basis).isEmpty())
+    }
+
+    @Test
+    fun `hordi slab boq scales by whole spans and refuses a part span`() {
+        val basis = com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.PANEL_NOTE
+        // 12.0 m along the ribs on a 6.0 m span is two spans: exactly double the one-span panel.
+        val two = BoqEstimator.hordiSlabRows(6.0, 0.35, 0.05, 0.15, 0.5, 12.0, 4.0, 12.0, "H1", basis)
+        assertEquals(3, two.size)
+        assertEquals(0.84 * 4.0 * 2, two[0].quantity, 1e-9)
+        assertEquals(24.0 * 4.0 * 2, two[1].quantity, 1e-9)
+        assertEquals(4.0 * 12.0, two[2].quantity, 1e-9)
+        // 7.0 m is 1.17 spans: a multi-span member this single-span engine never designed, so no row.
+        assertTrue(BoqEstimator.hordiSlabRows(6.0, 0.35, 0.05, 0.15, 0.5, 12.0, 4.0, 7.0, "H1", basis).isEmpty())
+        // A span of zero or less has no strips to count.
+        assertTrue(BoqEstimator.hordiSlabRows(0.0, 0.35, 0.05, 0.15, 0.5, 12.0, 4.0, 6.0, "H1", basis).isEmpty())
+    }
     @Test
     fun `combined footing boq derives perimeter formwork`() {
         val result = com.civileg.app.domain.calculations.ecp.CombinedFootingResult(

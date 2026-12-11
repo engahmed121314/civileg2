@@ -60,6 +60,10 @@ object HordiSlabSteelBasis {
     /** A per-metre strip figure supplied by the caller. */
     val STRIP_NOTE: String = "steel per 1 m width of the strip, not a panel or member total (the concrete row is the " +
         "same strip)"
+    /** The panel the user dimensioned, from the one-rib schedule repeated at the rib pitch. */
+    val PANEL_NOTE: String = "main straight bar bodies of the scheduled rib, repeated at the rib pitch across the " +
+        "panel width and once per span along its length; distribution, topping, stirrup, anchorage and cross-rib " +
+        "steel are NOT included, so this is a lower bound, not a complete member take-off"
     /** The sentence that matches the figure that is actually printed. */
     fun note(partialPanelKg: Double?, oneRibKg: Double?): String = when {
         partialPanelKg != null -> PARTIAL_PANEL_NOTE
