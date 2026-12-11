@@ -73,22 +73,22 @@ object BeamNoteArabic {
         // ── Bent-up bars (mark 4): why the card shows none ──
         // The card prints these reasons when the result is not DESIGNED, so each one has to read in Arabic here.
         if (text.startsWith("The concrete alone carries the shear at the support")) {
-            return "الخرسانة وحدها تحمل القص عند المسند، فلا حاجة لتكسية سيخ."
+            return "الخرسانة وحدها تحمل القص عند المسند، فلا حاجة لتكسيح سيخ."
         }
         if (text.startsWith("The stirrups alone carry the shear at the spacing the design adopts")) {
-            return "الكانات وحدها تحمل القص كاملاً بالتباعد المعتمد، فتكسية سيخ لا تضيف سعة يحتاجها المقطع؛ فلا تُوضع تكسية."
+            return "الكانات وحدها تحمل القص كاملاً بالتباعد المعتمد، فتكسيح سيخ لا تضيف سعة يحتاجها المقطع؛ فلا تُوضع تكسيح."
         }
         if (text.startsWith("Cantilever: the span is in hogging")) {
             return "بروز: البحر كله في منطقة عزم سالب، فلا يوجد عزم موجب يُحرَّر عنده سيخ سفلي؛ والحديد العلوي هو الذي يحمل عزم البروز."
         }
         if (text.startsWith("A moment or a shear entered by hand")) {
-            return "أُدخل عزم أو قص يدوياً فاستُبدل مخطط العزوم الخاص بحالة الارتكاز، ولا يوجد مخطط توضع عليه التكسية."
+            return "أُدخل عزم أو قص يدوياً فاستُبدل مخطط العزوم الخاص بحالة الارتكاز، ولا يوجد مخطط توضع عليه التكسيح."
         }
         if (text.startsWith("Bend angle must be 30 to 90 degrees")) {
-            return "زاوية التكسية يجب أن تكون بين 30° و90°."
+            return "زاوية التكسيح يجب أن تكون بين 30° و90°."
         }
         if (text.startsWith("No uniform load to place the bends against")) {
-            return "لا يوجد حمل منتظم تُوضع عليه التكسية."
+            return "لا يوجد حمل منتظم تُوضع عليه التكسيح."
         }
         // The causes a NONE_POSSIBLE result names: each says what to change, so the card prints it in place of the
         // generic rule line. The generic line stays as the fallback for a cause nobody has worded yet.
@@ -246,6 +246,81 @@ object BeamNoteArabic {
                 "(افتراض تطبيقي وليس اشتراطاً من الكود)"
         }
 
+        // ── The three lines the widened scan found in the assembled warnings ──
+        if (text == "Deflection exceeds allowable limit") return "الترخيم يتجاوز الحد المسموح"
+        if (text.startsWith("Crack width exceeds ")) {
+            return "عرض الشرخ يتجاوز " + text.removePrefix("Crack width exceeds ")
+        }
+        if (text.startsWith("Development and lap lengths are code-formula lengths only")) {
+            // A statement of what the page does not do, in the same class as the "Printed, not checked" lines:
+            // not shown, by the rule at the top of this file.
+            return null
+        }
+
+        // ── The doubly reinforced working values ──
+        // These lines are numbers, not prose. The symbol is what the reader matches against the code and the
+        // unit is what he reads the number in, so only the label is Arabic and the symbol and unit stay as the
+        // engine wrote them.
+        VAL_LINE.matchEntire(text)?.let { m ->
+            val label = when (m.groupValues[1]) {
+                "K" -> "قيمة K"
+                "K_bal" -> "قيمة K_bal"
+                "Rn" -> "قيمة Rn"
+                "Rn_bal" -> "قيمة Rn_bal"
+                "Rn_excess" -> "قيمة Rn الزائد"
+                "Mu_balanced" -> "قيمة Mu المتوازن"
+                "Mu_excess" -> "قيمة Mu الزائد"
+                "ρ_bal" -> "قيمة ρ_bal"
+                "β₁" -> "قيمة β₁"
+                "c" -> "عمق المحور المتعادل c"
+                "fs'" -> "إجهاد حديد الضغط fs′"
+                "As (balanced)" -> "As المتوازن"
+                "As₁ (balanced)" -> "As₁ المتوازن"
+                "As (excess)" -> "As الزائد"
+                "As₂ (excess)" -> "As₂ الزائد"
+                "As (total)" -> "As الكلي"
+                "As' (compression)" -> "As′ (حديد الضغط)"
+                else -> m.groupValues[1]
+            }
+            return "$label = ${m.groupValues[2]}"
+        }
+        if (text.startsWith("Neutral axis depth c = ")) {
+            return "عمق المحور المتعادل c = " + text.removePrefix("Neutral axis depth c = ")
+        }
+        if (text == "K \u2264 K_bal \u2192 Singly reinforced section is sufficient" ||
+            text == "Rn \u2264 Rn_bal \u2192 Singly reinforced section is sufficient"
+        ) {
+            return text.substringBefore(" \u2192") + " \u2190 المقطع يكفيه التسليح المفرد"
+        }
+        if (text == "K > K_bal \u2192 Compression steel required" ||
+            text == "Rn > Rn_bal \u2192 Compression steel required"
+        ) {
+            return text.substringBefore(" \u2192") + " \u2190 مطلوب حديد ضغط"
+        }
+        if (text == "Increase section depth or reduce d'") return "زد عمق المقطع أو قلّل d′"
+        if (text.startsWith("WARNING: d - d' = ")) {
+            return "تحذير: " + text.removePrefix("WARNING: ").replace(" is too small!", " صغيرة جدًا")
+        }
+        SECTION_TOO_SMALL.matchEntire(text)?.let { m ->
+            return "المقطع صغير جدًا وليس تصميمًا: إجهاد حديد الضغط ${m.groupValues[1]} MPa أقل من نصف " +
+                "${m.groupValues[2]} MPa عند c = ${m.groupValues[3]} mm (d′ = ${m.groupValues[4]} mm). " +
+                "زد عمق المقطع أو قلّل d′."
+        }
+        UTILIZATION.matchEntire(text)?.let { m ->
+            return "الاستغلال المعروض: Mu مقابل قدرة المقطع بدون حديد ضغط = " +
+                "${m.groupValues[1]} / ${m.groupValues[2]} kN.m"
+        }
+        if (text.startsWith("f'c = 0.8 \u00D7 fcu = ")) {
+            return text.replace(
+                "(app conversion to f'c; SBC 304 designs on f'c)",
+                "(تحويل التطبيق إلى f'c؛ SBC 304 يصمم على f'c)"
+            )
+        }
+        if (text == "Design per ECP 203" || text == "Design per ACI 318" || text == "Design per SBC 304") {
+            // A basis statement rather than a note, kept visible: the card says which code the design followed.
+            return "التصميم وفق " + text.removePrefix("Design per ")
+        }
+
         return text
     }
 
@@ -285,8 +360,8 @@ object BeamNoteArabic {
         else ""
         return "الحديد المكسح اختيار تفصيلي وليس اشتراطاً من الكود: يوضع للقص الذي لا تحمله الخرسانة (Vu ناقص Vc)، " +
             relax +
-            "التباعد بين مواضع التكسية لا يزيد على d (البند 4-2-2-1-6)، والحد المستخدم $limit مم$used؛ " +
-            "المواضع وقيمة القص من $clauses؛ والطرف الذي يأخذ التكسية ($ends) اختيار التطبيق."
+            "التباعد بين مواضع التكسيح لا يزيد على d (البند 4-2-2-1-6)، والحد المستخدم $limit مم$used؛ " +
+            "المواضع وقيمة القص من $clauses؛ والطرف الذي يأخذ التكسيح ($ends) اختيار التطبيق."
     }
 
     /** The safety-check row names the result card prints. */
@@ -382,6 +457,18 @@ object BeamNoteArabic {
     private val MIN_REINFORCEMENT = Regex("""^Minimum reinforcement applied per (.+) — ρ_min = max\(0\.25√f'c/fy, 1\.4/fy\)$""")
     private val CITATION = Regex("""^(ECP 203|ACI 318|SBC 304|ECP 205).*(Section|Sec\.|Chapter)\s[\d.\-]+.*""")
     private val REVIEW_ROW = Regex("""^(.+): ([\d.]+) (\S+); limit ([\d.]+)\. (.+) \[(.+)\]$""")
+    private val VAL_LINE = Regex("""^(K|K_bal|Rn|Rn_bal|Rn_excess|Mu_balanced|Mu_excess|ρ_bal|β₁|c|fs'|As \(balanced\)|As \(excess\)|As₁ \(balanced\)|As₂ \(excess\)|As \(total\)|As' \(compression\)) = (.+)$""")
+
+    private val SECTION_TOO_SMALL = Regex(
+        """^Section too small, not a design: compression steel stress ([\d.]+) MPa is under half of """ +
+            """([\d.]+) MPa at c = ([\d.]+) mm \(d' = ([\d.]+) mm\)\. Make the section deeper or d' smaller\.$"""
+    )
+
+    private val UTILIZATION = Regex(
+        """^Utilization shown is Mu against the capacity of the section without compression steel: """ +
+            """([\d.]+) / ([\d.]+) kN\.m$"""
+    )
+
     private val OVER_SINGLE = Regex("""^Section is over the single-reinforcement limit \(K=([\d.]+) > K_max=([\d.]+).*""")
     private val EFFECTIVE_DEPTH = Regex("""^Effective depth reduced from (\d+) to (\d+) mm because the bars need (\d+) rows.*""")
     private val QCU_UNCRACKED = Regex("""^q_cu\(uncracked\) = ([\d.]+) MPa.*""")
