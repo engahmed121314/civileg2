@@ -1303,7 +1303,7 @@
     <string name="column_moment_mx_live">العزم Mx من L (kN.m)</string>
     <string name="column_moment_my_dead">العزم My من D (kN.m)</string>
     <string name="column_moment_my_live">العزم My من L (kN.m)</string>
-    <string name="column_height_label">ارتفاع العمود (م)</string>
+    <string name="column_height_label">الارتفاع الصافي بين وجهي الكمرات (م)</string>
     <string name="column_design_now">تصميم العمود الآن</string>
     <string name="column_results_economy">حالة الاقتصاد</string>
     <string name="column_section_unsafe">القطاع غير آمن</string>

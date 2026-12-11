@@ -41,8 +41,6 @@ data class InclinedColumnElevationInput(
     /** +1 leaning with the horizontal direction, -1 against it. */
     val s: Double,
     val axisLengthMm: Double,
-    val beamDepthBottomMm: Double,
-    val beamDepthTopMm: Double,
     val barDiaMm: Double,
     /** One line naming the bars and ties as the design produced them; drawn when present. */
     val barsNote: String? = null,
@@ -167,8 +165,11 @@ object InclinedColumnElevation {
         primitives.add(Primitive.Line(p0, along(axisMm), DrawingLayer.CENTERLINE))
 
         // ── beam faces: the clear length is measured between them, along the axis ──
-        val zBottom = (r.beamDepthBottomMm / cosT).coerceAtMost(axisMm)
-        val zTop = (axisMm - r.beamDepthTopMm / cosT).coerceAtLeast(zBottom)
+        // The member ends ARE the beam faces. The height the page enters is the clear height between those faces, which
+        // is the number the engine takes as Ho and the number the slenderness row is computed from, so there is no depth
+        // to inset and both faces are drawn at the ends. ECP 6-8-1-3 (و) measures the critical length from this face.
+        val zBottom = 0.0
+        val zTop = axisMm
         for (z in listOf(zBottom, zTop)) {
             primitives.add(Primitive.Line(at(z, -halfT - 4.0), at(z, halfT + 4.0), DrawingLayer.HATCH))
         }
@@ -281,11 +282,6 @@ object InclinedColumnElevation {
             note("TIES: ${it.tieSpacingCriticalMm.toInt()} mm IN THE CRITICAL ZONES, ${it.tieSpacingElsewhereMm.toInt()} mm BETWEEN, FIRST AT ${it.firstTieFromFaceMm.toInt()} mm", 2.4)
             note("L0 = MAX(Ho/6, LARGER SECTION SIDE, 500), ECP 6-8-1-3 (W); SO = MIN(8 db OR 6 db, 24 dt, HALF THE SMALLER SIDE, 150), ECP 6-8-2-2-6 (A)", 2.2)
             note("NO LAP SPLICES: FULL-LENGTH BARS (PROJECT REQUIREMENT, NO CLAUSE NUMBER)", 2.2)
-        }
-        // A beam depth of zero means the page never entered one: the zones are then measured from the member ends, and the
-        // sheet says so instead of drawing a beam face it does not have.
-        if (r.beamDepthBottomMm <= 0.0 && r.beamDepthTopMm <= 0.0) {
-            note("BEAM DEPTHS NOT ENTERED: CRITICAL ZONES MEASURED FROM THE MEMBER ENDS", 2.2)
         }
         // The approved assumption block, in its own words and in full. Each line is wrapped by the one wrap rule the sheet
         // notes use, to the room between the note column and the frame, so a long line is continued instead of running off

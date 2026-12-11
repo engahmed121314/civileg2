@@ -530,10 +530,6 @@ class ColumnViewModel @Inject constructor(
                     thetaDeg = res.inclinationDeg,
                     s = if (snap.leanAgainstH) -1.0 else 1.0,
                     axisLengthMm = res.axisLengthMm,
-                    // The page does not enter a beam depth, so the zones are measured from the member ends and the sheet
-                    // says that in words.
-                    beamDepthBottomMm = 0.0,
-                    beamDepthTopMm = 0.0,
                     barDiaMm = res.reinforcement.diameter.toDouble(),
                     barsNote = "As = ${res.reinforcement.numBars} D${res.reinforcement.diameter} " +
                         "(${res.reinforcementArea.toInt()} mm2), TIES ${res.stirrups.diameter} mm @ ${res.stirrups.spacing.toInt()} mm",
