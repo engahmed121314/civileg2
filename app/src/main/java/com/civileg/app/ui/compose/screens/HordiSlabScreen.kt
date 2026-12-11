@@ -583,12 +583,19 @@ fun HordiSlabScreen(
                         }
                     }
 
-                    // No default mesh, stirrups or support bars are presented
-                    // as adopted design. The shared drawing awaits a real layout.
+                    // The card said "Reinforcement drawing not issued", which was false: the page's own DXF sheet
+                    // (HordiSlabViewModel.buildDxfDrawing -> ElementDxfDrawings.ribSheet) draws the panel, the rib
+                    // elevation and the T-section with the adopted main bars, and schedules them. What it does not
+                    // draw is the list below, and that is what the card says now: a user told "not issued" never
+                    // opens a drawing that exists, and a user told what is missing can read the one that does.
                     item {
-                        ResultDataCard(stringResource(R.string.hordi_card_drawing_not_issued),
-                            listOf(stringResource(R.string.hordi_row_reason) to "Anchorage, topping steel, stirrups, supports and cross ribs are not adopted by this engine"),
-                            icon = Icons.Default.Warning, accentColor = Color(0xFFE53935))
+                        ResultDataCard(stringResource(R.string.hordi_card_drawing_scope),
+                            listOf(
+                                stringResource(R.string.hordi_row_drawn) to stringResource(R.string.hordi_drawing_drawn_detail),
+                                stringResource(R.string.hordi_row_not_drawn) to stringResource(R.string.hordi_drawing_not_drawn_detail),
+                                stringResource(R.string.hordi_row_across_ribs) to stringResource(R.string.hordi_drawing_across_ribs_detail)
+                            ),
+                            icon = Icons.Default.Info, accentColor = Color(0xFF546E7A))
                     }
 
                     // Code Notes
