@@ -416,11 +416,22 @@ class ECPAdvancedSlab {
             "The drop panel is one square value on this page (%.0f mm), so the same plan size is used in both directions / لوحة السقوط هنا قيمة واحدة مربعة (%.0f mm)، وتُستخدم في الاتجاهين",
             slab.dropPanelSize, slab.dropPanelSize
         ))
-        val minExtent = min(slab.panelLength, slab.panelWidth) * 1000.0 / 3.0
+        // 6-2-5-2 item د, with one square extent for both directions: the field is checked against the
+        // governing direction, so the floor is a sixth of the larger of the two bays and the cap is a
+        // quarter of the smaller.
+        val minExtent = max(slab.panelLength, slab.panelWidth) * 1000.0 / 6.0
+        val maxExtent = min(slab.panelLength, slab.panelWidth) * 1000.0 / 4.0
+        if (slab.dropPanelSize > maxExtent) {
+            notes.add(String.format(
+                java.util.Locale.US,
+                "The drop panel does not meet ECP 203-2025 6-2-5-2-d: its extent %.0f mm is more than a quarter of the smaller bay = %.0f mm, so it is not a drop panel under the code / لوحة السقوط لا تحقق 6-2-5-2-d: الامتداد %.0f mm أكبر من رُبع البحر الأصغر = %.0f mm، فليست لوحة سقوط حسب الكود",
+                slab.dropPanelSize, maxExtent, slab.dropPanelSize, maxExtent
+            ))
+        }
         if (slab.dropPanelSize < minExtent) {
             notes.add(String.format(
                 java.util.Locale.US,
-                "The drop panel does not meet ECP 203-2025 6-2-5-2-d: its extent %.0f mm is less than L/3 = %.0f mm, so it is not a drop panel under the code; the section above is checked as entered / لوحة السقوط لا تحقق 6-2-5-2-d: الامتداد %.0f mm أقل من L/3 = %.0f mm، فليست لوحة سقوط حسب الكود؛ والمقطع أعلاه محسوب كما هو مُدخل",
+                "The drop panel does not meet ECP 203-2025 6-2-5-2-d: its extent %.0f mm is less than a sixth of the larger bay = %.0f mm, so it is not a drop panel under the code; the section above is checked as entered / لوحة السقوط لا تحقق 6-2-5-2-d: الامتداد %.0f mm أقل من سُدس البحر الأكبر = %.0f mm، فليست لوحة سقوط حسب الكود؛ والمقطع أعلاه محسوب كما هو مُدخل",
                 slab.dropPanelSize, minExtent, slab.dropPanelSize, minExtent
             ))
         }
