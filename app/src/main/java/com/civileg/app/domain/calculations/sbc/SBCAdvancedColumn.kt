@@ -462,8 +462,8 @@ class SBCAdvancedColumn : ColumnDesign {
         // is never above the so a known hx would give. All bars are of one diameter here, so the smallest bar is db.
         val s1 = minDim / 4.0
         val s2 = 6.0 * db
-        val s3 = 100.0
-        val hoopSpacingHingeZone = minOf(s1, s2, s3)
+        val s3 = SBCColumn.hoopSo(null)
+        val hoopSpacingHingeZone = SBCColumn.hoopSpacingLimit(minDim, db)
         codeNotes.add("SBC 304-CR-18 18.7.5.3: s = least of (a) minimum dimension / 4, (b) 6 x smallest longitudinal bar, (c) so; hx is not entered, so so is taken at its 100 mm floor")
         codeNotes.add("SBC 304-CR-18 18.7.5.3: s = least of ${String.format("%.0f", s1)}, ${String.format("%.0f", s2)}, ${String.format("%.0f", s3)} = ${String.format("%.0f", hoopSpacingHingeZone)} mm")
 
@@ -515,7 +515,7 @@ class SBCAdvancedColumn : ColumnDesign {
         // (c) 450 mm. Same form as the columns page (CalculatorEngine): the larger plan dimension stands for the depth,
         // so a column bent about either axis is covered. There is no development-length term in the clause.
         val columnLength = max(b, h)
-        val confinementZoneLength = maxOf(columnLength, clearHeightMm / 6.0, 450.0)
+        val confinementZoneLength = SBCColumn.confinedLengthLo(columnLength, clearHeightMm)
         codeNotes.add("SBC 304-CR-18 18.7.5.1: lo = greatest of the larger section dimension ${String.format("%.0f", columnLength)}, clear height / 6 = ${String.format("%.0f", clearHeightMm / 6.0)}, 450 = ${String.format("%.0f", confinementZoneLength)} mm")
 
         // development length is still reported on the result (it is part of the result type) but does not enter lo
@@ -1110,7 +1110,7 @@ class SBCAdvancedColumn : ColumnDesign {
         // 18.7.5.3: least of a quarter of the minimum dimension, 6 x the smallest longitudinal bar and so; so is taken
         // at its 100 mm floor because hx is not an input here
         val seismicSpacing = if (isSeismicZone) {
-            minOf(min(columnWidth, columnDepth) / 4.0, 6.0 * mainBarDiameter, 100.0)
+            SBCColumn.hoopSpacingLimit(min(columnWidth, columnDepth), mainBarDiameter)
         } else {
             normalSpacing
         }
