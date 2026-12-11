@@ -898,7 +898,7 @@ class ECPAdvancedBeam {
             isSafe = layoutOk,
             utilizationRatio = astFlexure / astProvided,
             codeNotes = listOf(
-                "Deep beam flexure per ECP 203 Section 4-2-8",
+                "Deep beam flexure per ECP 203 Section 4-2-2-7",
                 "Horizontal: Ø${stirrupDia_h.toInt()} @ ${spacing_h.toInt()} mm (both faces)",
                 "Vertical: Ø${stirrupDia_v.toInt()} @ ${spacing_v.toInt()} mm (both faces)"
             )
