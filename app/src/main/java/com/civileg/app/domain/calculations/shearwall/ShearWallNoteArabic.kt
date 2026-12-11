@@ -50,6 +50,11 @@ object ShearWallNoteArabic {
         // ── ECP ─────────────────────────────────────────────────────────────────────────
         rule("""^ECP 203(-\d{4})? §6-8: Shear Wall Design$""") { "ECP 203 بند 6-8: تصميم حوائط القص" },
         rule("""^Wall Type: (.+)$""") { "نوع الحائط: " + wallType(it.groupValues[1]) },
+        rule("""^This page does not design ordinary wall shear: ECP 203-2025's wall shear provision sits in 6-8-3, whose scope clause limits it to ductile structural walls forming part of the seismic-force-resisting system, and the print gives no wall shear clause outside that section, so the wall's shear capacity is not established here and the next step is the engineer's\.$""") {
+            "هذه الصفحة لا تصمم قص الحوائط العادية: فبند مقاومة القص للحوائط في الكود المصري 203-2025 يقع داخل البند 6-8-3، " +
+                "وبند نطاقه يحصره في حوائط القص المطيلية التي تشكل جزءاً من نظام مقاومة الزلازل، ولا يعطي المطبوع بند مقاومة قص للحوائط خارج هذا القسم، " +
+                "لذا لا تُثبت مقاومة قص الحائط هنا والخطوة التالية للمهندس."
+        },
         rule("""^γc = (\S+), γs = (\S+)$""") { "γc = ${it.groupValues[1]}، γs = ${it.groupValues[2]}" },
         rule("""^Flange: (\S+) × (\S+) mm, effective bw = (\S+) mm$""") {
             "شفة: ${it.groupValues[1]} × ${it.groupValues[2]} مم، العرض الفعال bw = ${it.groupValues[3]} مم"
@@ -271,8 +276,12 @@ object ShearWallNoteArabic {
     fun note(english: String): String? {
         val text = english.trim()
         if (text.isEmpty()) return null
-        if (text.any { it.code in 0x0600..0x06FF }) return text
         if (HIDDEN.any { it.matches(text) }) return null
+        // The rules are tried first, and the "already Arabic" early exit is gone with them. It tested for any Arabic
+        // character, and an English sentence that cites an Arabic item letter - "6-5-3-6 (أ)" - carries one, so the
+        // whole line was treated as translated and printed in English on the Arabic page. A rule that matches is now
+        // authoritative; a line no rule matches is returned as it stands, Arabic or not, which is what the early exit
+        // did for every other case anyway.
         for (r in RULES) {
             val m = r.re.matchEntire(text) ?: continue
             return r.ar(m)
