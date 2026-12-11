@@ -124,7 +124,7 @@ class PostTensionedViewModel @Inject constructor() : ViewModel() {
     }
 
     fun calculate(input: PostTensionedInput) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             _error.value = null
             try {
