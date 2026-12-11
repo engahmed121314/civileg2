@@ -334,7 +334,7 @@ class ShearWallViewModel @Inject constructor(
         InputGuard.positive("fyv", fyv)
         InputGuard.positive("clearCover", cover)
 
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             _uiState.update { it.copy(isLoading = true) }
             try {
