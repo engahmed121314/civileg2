@@ -2677,7 +2677,7 @@
     <string name="column_end_fixed_fixed">مثبت - مثبت</string>
     <string name="column_end_fixed_pinned">مثبت - مفصلي</string>
     <string name="column_end_pinned_pinned">مفصلي - مفصلي</string>
-    <string name="column_slenderness_alpha_note">α من معادلة 6-35: 1 للطرف المثبت، 10 للمفصلي. الطول الفعال من معادلات 6-33 / 6-34 في EcpColumnRules.</string>
+    <string name="column_slenderness_alpha_note">α من معادلة 6-35: 1 للطرف المثبت، 10 للمفصلي. والطول الفعال من معادلة 6-33 للعمود الممنوع جانبيًا، ومن معادلة 6-34 للعمود غير الممنوع.</string>
     <string name="column_cover_title">الغطاء الخرساني</string>
     <string name="column_cover_sub">الغطاء هو الأكبر من جدول 4-13 مقروءاً بقسم تعرض سطح الشد وfcu، وقطر أكبر سيخ، والحد الأدنى للديمومة من الجداول 2-21 إلى 2-23 طبقاً للبند 2-4-3-2-7. اختر قسم تعرض سطح الشد وبيئة العنصر، وتطبع النتيجة الجدول والصف المقروء.</string>
     <string name="column_cover_class">قسم تعرض سطح الشد (جدول 4-11)</string>
