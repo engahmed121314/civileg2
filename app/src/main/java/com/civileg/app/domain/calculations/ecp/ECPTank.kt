@@ -410,8 +410,7 @@ class ECPTank : TankDesign {
         L: Double, B: Double, H: Double, hW: Double,
         fcu: Double, fy: Double, wallThickness: Double,
         warnList: MutableList<Warn>,
-        safetyChecks: MutableList<TankSafetyCheck>,
-        gaps: MutableList<ServiceStressGap>
+        safetyChecks: MutableList<TankSafetyCheck>
     ): ReinforcementResult {
         val b = 1000.0
         val cover = tankCover(fcu)
@@ -527,7 +526,8 @@ class ECPTank : TankDesign {
         L: Double, B: Double, H: Double, hW: Double,
         fcu: Double, fy: Double, wallThickness: Double,
         warnList: MutableList<Warn>,
-        safetyChecks: MutableList<TankSafetyCheck>
+        safetyChecks: MutableList<TankSafetyCheck>,
+        gaps: MutableList<ServiceStressGap>
     ): ReinforcementResult {
         val radius = min(L, B) / 2.0
         val d = wallThickness - tankCover(fcu) - 8.0
