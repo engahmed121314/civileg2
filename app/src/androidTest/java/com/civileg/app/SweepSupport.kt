@@ -395,12 +395,27 @@ object PageLabels {
         "strap_footing" to listOf("export_pdf"),
         "hordi_slab" to listOf("hordi_btn_export_pdf"),
         "shear_wall" to listOf("sw_export_pdf"),
-        "wall_opening" to listOf("wo_export_pdf")
+        "wall_opening" to listOf("wo_export_pdf"),
+        "wind_load" to listOf("wind_calc_button"),
+        "concrete_mix" to listOf("mix_calc_button")
+    )
+
+    /**
+     * Pages whose export button cannot be identified by its label: SteelDesignScreen carries eight pdf_report buttons
+     * with no content description, so a text matcher matches all of them and tapClickable clicks index zero of whatever
+     * is composed at that scroll position. The tag names the control the case means, and the page sets it.
+     */
+    val pdfTag: Map<String, List<String>> = mapOf(
+        "steel" to listOf("steel_pdf_report_bolt")
     )
 
     val pdfLiteral: Map<String, List<String>> = mapOf(
         "flat_slab" to listOf("PDF Report"),          // PremiumActionButtons, ProfessionalComponents.kt
         "waffle_slab" to listOf("Export PDF"),
+        // Both pages label their report button with the same literal, so they are named by that literal rather than by
+        // a string resource. The text is the page's own and is not rewritten here.
+        "wind_load" to listOf("تصدير تقرير PDF برو (3 قطاعات)"),
+        "concrete_mix" to listOf("تصدير تقرير PDF برو (3 قطاعات)"),
         "post_tensioned" to listOf("PDF"),
         "soil_structure" to listOf("\u062a\u0635\u062f\u064a\u0631 \u062a\u0642\u0631\u064a\u0631 PDF")
     )
@@ -716,11 +731,23 @@ class SweepKit(
         idx.flush()
     }
 
+    /**
+     * The log the dump carries when a case is abandoned. A tail is not a filter: `logcat -d -t 200` is taken after the
+     * case has already spent its wait, and a line written at the tap can be thousands of lines upstream of that by
+     * then, so absence from it says nothing about the tap - which is how "the export logged nothing" was read off a
+     * capture that could not have shown it. The capture is scoped instead: this process, plus the export diagnostics
+     * tags by name, the same two captures BeamValidationUiTest already uses. A tag that was never logged costs nothing;
+     * a tag that was logged cannot fall out of the window.
+     */
     private fun logcatTail(lines: Int = 200): String {
         return runCatching {
-            val pfd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("logcat -d -t $lines")
-            android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
-                .lines().filter { it.contains("civileg") || it.contains("FATAL") || it.contains("Exception") || it.contains("AndroidRuntime") }
+            val ia = InstrumentationRegistry.getInstrumentation().uiAutomation
+            fun sh(cmd: String): String = android.os.ParcelFileDescriptor.AutoCloseInputStream(ia.executeShellCommand(cmd))
+                .bufferedReader().use { it.readText() }
+            val mine = sh("logcat -d --pid=" + android.os.Process.myPid() + " -t $lines")
+            val tags = sh("logcat -d -s BeamExportDiag:V DxfQuickExport:V DxfExporter:V ExportManager:V EnglishPdfReporter:V TrialQuota:V")
+            (mine.lines().filter { it.contains("civileg") || it.contains("FATAL") || it.contains("Exception") || it.contains("AndroidRuntime") } +
+                tags.lines().filter { it.isNotBlank() })
                 .takeLast(25).joinToString(" | ")
         }.getOrDefault("logcat unavailable")
     }
