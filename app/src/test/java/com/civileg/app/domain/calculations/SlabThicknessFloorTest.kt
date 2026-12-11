@@ -23,7 +23,7 @@ class SlabThicknessFloorTest {
 
     private fun page(dynamicOrMovingLoad: Boolean, ts: Double, liveLoad: Double = 3.0): CalculatorEngine.SlabResult =
         engine.designSlab(
-            lx = 2.0, ly = 6.0, deadLoad = 2.0, liveLoad = liveLoad,
+            lxM = 2.0, lyM = 6.0, deadLoad = 2.0, liveLoad = liveLoad,
             fcu = 30.0, fy = 400.0, ts = ts, preferredDiameter = 12,
             code = DesignCode.ECP,
             supportCondition = SlabSupportCondition.SIMPLY_SUPPORTED,
