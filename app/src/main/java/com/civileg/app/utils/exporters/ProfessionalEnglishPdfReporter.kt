@@ -279,8 +279,8 @@ object ProfessionalEnglishPdfReporter {
 
         // Project Info Table
         val infoTable = Table(UnitValue.createPercentArray(floatArrayOf(40f, 60f))).useAllAvailableWidth()
-        infoTable.addCell(labelCell("Project Name:")).addCell(valueCell(config.projectName.ifBlank { "Not entered" }))
-        infoTable.addCell(labelCell("Engineer:")).addCell(valueCell(config.engineerName.ifBlank { "Not entered" }))
+        infoTable.addCell(labelCell("Project Name:")).addCell(valueCell(config.projectName.ifBlank { "[ project not set ]" }))
+        infoTable.addCell(labelCell("Engineer:")).addCell(valueCell(config.engineerName.ifBlank { "[ engineer not set ]" }))
         infoTable.addCell(labelCell("Date:")).addCell(valueCell(config.date))
         infoTable.addCell(labelCell("Revision:")).addCell(valueCell(config.revision))
         if (config.projectNumber.isNotEmpty()) {
@@ -1027,7 +1027,8 @@ object ProfessionalEnglishPdfReporter {
         document.add(sectionTitle("Approval & Signature"))
         document.add(separator())
         val table = Table(UnitValue.createPercentArray(floatArrayOf(50f, 50f))).useAllAvailableWidth()
-        table.addCell(signatureCell("Prepared by (Inspector)", config.engineerName))
+        // A signature line with nothing under it is worse than a placeholder: there is nothing there to read at all.
+        table.addCell(signatureCell("Prepared by (Inspector)", config.engineerName.ifBlank { "[ engineer not set ]" }))
         table.addCell(signatureCell("Reviewed / Approved by (Engineer)", ""))
         document.add(table)
     }
