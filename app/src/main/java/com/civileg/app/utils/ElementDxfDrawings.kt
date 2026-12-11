@@ -1033,7 +1033,7 @@ object ElementDxfDrawings {
         // The three detail panels take a band across the top of the sheet. Everything below keeps its own
         // coordinates, so nothing already on the sheet moves: the band is added above, and the notes block stays
         // anchored where it was, below the band.
-        val bandH = 1800.0
+        val bandH = 2600.0
         val H = H0 + bandH
         val panelLeft = widthMm + 1600.0
         val panelW = maxOf(2400.0, widthMm * 1.1)
@@ -1313,25 +1313,51 @@ object ElementDxfDrawings {
         anchorNotes += if (cdat.heightDefined) "Column height Hc = ${fmt(cdat.columnHeightMm)} mm (stub on the sheet is drawn broken, not to scale)" else "Column height: NOT DEFINED"
         // ══════════════════════════════════════════════════════════
         //  DETAIL BAND: COLUMN SECTION, DOWEL, EXCAVATION
-        //  Three panels across the top of the sheet, at the sheet's own scale. Every number is the calc's or a
-        //  value typed on the form; anything the app does not have is printed NOT DEFINED with its reason, in
-        //  the voice the notes below already use.
+        //  Three panels across the top of the sheet, each with its own bounded text column: a line too long
+        //  wraps inside its panel instead of running into the neighbour, and the band takes the extra height
+        //  rather than crowding the type. Every number is the calc's or a value typed on the form; anything the
+        //  app does not have prints NOT DEFINED with its reason.
         // ══════════════════════════════════════════════════════════
         run {
             val sheetW = panelLeft + panelW
-            val gap = 300.0
+            val gap = 420.0
             val boxW = (sheetW - 4.0 * gap) / 3.0
+            val pad = 150.0
+            val colW = boxW - 2.0 * pad
             val y0 = H0 + 320.0
             val yTop = H - 260.0
-            val panelH = yTop - y0
+            val ts = r * 0.62
+
+            // A panel's text column: nothing may cross colW, so a long line wraps here rather than reaching
+            // the next panel. wrapToWidth is the same wrapper the notes block uses.
+            fun wrapFor(text: String, size: Double): List<String> {
+                val maxChars = ((colW - 60.0) / (size * 0.58)).toInt().coerceAtLeast(10)
+                return wrapToWidth(text, maxChars)
+            }
+
+            // Draws one wrapped block inside a panel's column and returns the y the next block starts at.
+            fun block(x: Double, yFrom: Double, text: String, size: Double = ts): Double {
+                var y = yFrom
+                for (line in wrapFor(text, size)) {
+                    ex.addText(x, y, line, size, "TEXT")
+                    y -= size * 2.0
+                }
+                return y
+            }
+
+            // Panel edges: a column line each, so three panels read as three columns and not as one run of text.
+            for (i in 1..2) {
+                val sx = gap + i * (boxW + gap) - gap / 2.0
+                ex.addLine2D(sx, y0, sx, yTop, "SHEET")
+            }
 
             // ── 1. Column section: the cage as entered, cover stated as not defined ──
             run {
-                val bx = gap
-                ex.addViewTitle(bx, yTop - 60.0, "COLUMN SECTION (TYP.)", r * 0.8, "TEXT")
-                val side = minOf(boxW * 0.50, panelH * 0.42)
-                val cx = bx + (boxW - side) / 2.0
-                val cy = y0 + panelH * 0.28
+                val bx = gap + pad
+                ex.addViewTitle(gap, yTop - 60.0, "COLUMN SECTION (TYP.)", r * 0.8, "TEXT")
+                val side = minOf(colW * 0.38, (yTop - y0) * 0.24)
+                val cx = bx + (colW - side) / 2.0
+                val cy = yTop - 260.0 - side
                 if (colW > 0.0 && colD > 0.0) {
                     ex.rect(cx, cy, side, side, "COLUMNS")
                     val tieIn = side * 0.10
@@ -1342,43 +1368,43 @@ object ElementDxfDrawings {
                         if (posS != null && side - 2.0 * insetS > 0.0) {
                             for ((px2, py2) in posS) ex.rebar(px2, py2, cdat.barDiaMm, "0_DOWEL")
                         } else {
-                            ex.addText(cx, cy - 220.0, "COLUMN BAR ARRANGEMENT: NOT DEFINED", r * 0.6, "TEXT")
+                            ex.addText(bx, cy - 160.0, "COLUMN BAR ARRANGEMENT: NOT DEFINED", ts * 0.9, "TEXT")
                         }
                     }
                 }
-                val ty = y0 + panelH * 0.20
-                ex.addText(bx, ty, if (dowelsOk) "MAIN BARS: ${cdat.barCount} Ø${fmt(cdat.barDiaMm)}" else "MAIN BARS: NOT DEFINED (NO COLUMN BAR DATA)", r * 0.6, "TEXT")
-                ex.addText(bx, ty - 160.0, if (tiesOk) "TIES: Ø${fmt(cdat.tieDiaMm)} @ ${fmt(cdat.tieSpacingMm)}" else "TIES: NOT DEFINED (NO COLUMN TIE DATA)", r * 0.6, "TEXT")
-                ex.addText(bx, ty - 320.0, "CLEAR COVER: NOT DEFINED (THE FOOTING CALC DOES NOT DESIGN THE COLUMN)", r * 0.6, "TEXT")
+                var ty = cy - 300.0
+                ty = block(bx, ty, if (dowelsOk) "MAIN BARS: ${cdat.barCount} Ø${fmt(cdat.barDiaMm)}" else "MAIN BARS: NOT DEFINED (NO COLUMN BAR DATA)")
+                ty = block(bx, ty - 80.0, if (tiesOk) "TIES: Ø${fmt(cdat.tieDiaMm)} @ ${fmt(cdat.tieSpacingMm)}" else "TIES: NOT DEFINED (NO COLUMN TIE DATA)")
+                block(bx, ty - 80.0, "CLEAR COVER: NOT DEFINED (THE FOOTING CALC DOES NOT DESIGN THE COLUMN)")
             }
 
             // ── 2. Dowel: the bar and its compression bond length, or why there is none ──
             run {
-                val bx = gap * 2.0 + boxW
-                ex.addViewTitle(bx, yTop - 60.0, "STARTER BAR (DOWEL) DETAIL", r * 0.8, "TEXT")
-                val xBar = bx + boxW * 0.30
-                val yFoot = y0 + panelH * 0.26
-                val yUp = yTop - panelH * 0.34
-                ex.addLine2D(bx + boxW * 0.06, yFoot, bx + boxW * 0.64, yFoot, "FOOTINGS")
-                ex.addText(bx + boxW * 0.06, yFoot - 170.0, "FOOTING TOP", r * 0.55, "TEXT")
+                val bx = gap * 2.0 + boxW + pad
+                ex.addViewTitle(gap * 2.0 + boxW, yTop - 60.0, "STARTER BAR (DOWEL) DETAIL", r * 0.8, "TEXT")
+                val xBar = bx + colW * 0.22
+                val yFoot = yTop - 260.0 - (yTop - y0) * 0.26
+                val yUp = yTop - 260.0
+                ex.addLine2D(bx, yFoot, bx + colW * 0.55, yFoot, "FOOTINGS")
+                ex.addText(bx, yFoot - 170.0, "FOOTING TOP", ts * 0.9, "TEXT")
                 if (dowelsOk) ex.addLine2D(xBar, yFoot, xBar, yUp, "0_DOWEL")
+                var ty = yFoot - 330.0
                 if (dowelLdMm != null && dowelsOk) {
                     ex.addDimensionV(yFoot, yUp, xBar - 170.0, "", offset = 90.0)
-                    ex.addText(xBar + 130.0, (yFoot + yUp) / 2.0, "Ld = ${fmt(dowelLdMm)} mm", r * 0.7, "TEXT")
-                    ex.addText(xBar + 130.0, (yFoot + yUp) / 2.0 - 170.0, dowelLdClause ?: "", r * 0.55, "TEXT")
+                    ty = block(bx, ty, "Ld = ${fmt(dowelLdMm)} mm")
+                    block(bx, ty - 60.0, dowelLdClause ?: "")
                 } else {
-                    ex.addText(xBar + 130.0, (yFoot + yUp) / 2.0, "Ld = NOT COMPUTED", r * 0.7, "TEXT")
-                    ex.addText(xBar + 130.0, (yFoot + yUp) / 2.0 - 170.0,
-                        if (!dowelsOk) "NO DOWEL ENTERED, SO NO BOND LENGTH IS FORMED"
-                        else "NO COMPRESSION BOND EQUATION FOR THIS CODE IN THE CALC", r * 0.55, "TEXT")
+                    ty = block(bx, ty, "Ld = NOT COMPUTED")
+                    block(bx, ty - 60.0, if (!dowelsOk) "NO DOWEL ENTERED, SO NO BOND LENGTH IS FORMED"
+                        else "NO COMPRESSION BOND EQUATION FOR THIS CODE IN THE CALC")
                 }
-                ex.addText(bx, y0 + panelH * 0.20, if (dowelsOk) "DOWEL: ${cdat.barCount} Ø${fmt(cdat.barDiaMm)}, SAME SIZE AS THE COLUMN BARS" else "DOWEL: NOT DEFINED", r * 0.6, "TEXT")
+                block(bx, y0 + 620.0, if (dowelsOk) "DOWEL: ${cdat.barCount} Ø${fmt(cdat.barDiaMm)}, SAME SIZE AS THE COLUMN BARS" else "DOWEL: NOT DEFINED")
             }
 
             // ── 3. Excavation, formwork and blinding: the form's own three values ──
             run {
-                val bx = gap * 3.0 + 2.0 * boxW
-                ex.addViewTitle(bx, yTop - 60.0, "EXCAVATION, FORMWORK AND BLINDING", r * 0.8, "TEXT")
+                val bx = gap * 3.0 + 2.0 * boxW + pad
+                ex.addViewTitle(gap * 3.0 + 2.0 * boxW, yTop - 60.0, "EXCAVATION, FORMWORK AND BLINDING", r * 0.8, "TEXT")
                 val wsMm = workingSpaceM * 1000.0
                 val exMm = excavationDepthM * 1000.0
                 val blMm = blindingThicknessM * 1000.0
@@ -1386,30 +1412,29 @@ object ElementDxfDrawings {
                 if (drawn) {
                     val pitW = widthMm + 2.0 * wsMm
                     val pitH = exMm + blMm + thicknessMm
-                    val kx = (boxW * 0.80) / pitW.coerceAtLeast(1.0)
-                    val ky = (panelH * 0.36) / pitH.coerceAtLeast(1.0)
+                    val kx = (colW * 0.72) / pitW.coerceAtLeast(1.0)
+                    val ky = ((yTop - y0) * 0.22) / pitH.coerceAtLeast(1.0)
                     val k = minOf(kx, ky)
-                    val px = bx + (boxW - pitW * k) / 2.0
-                    val groundY = y0 + panelH * 0.52
+                    val px = bx + (colW - pitW * k) / 2.0
+                    val groundY = yTop - 260.0 - (yTop - y0) * 0.06
                     val bottomY = groundY - pitH * k
-                    // soil to the pit sides, blinding, footing, formwork faces
-                    ex.addLine2D(px - 200.0, groundY, px, groundY, "SOIL")
-                    ex.addLine2D(px + pitW * k, groundY, px + pitW * k + 200.0, groundY, "SOIL")
                     val fw = widthMm * k
                     val fx = px + wsMm * k
+                    ex.addLine2D(px - 200.0, groundY, px, groundY, "SOIL")
+                    ex.addLine2D(px + pitW * k, groundY, px + pitW * k + 200.0, groundY, "SOIL")
                     if (blMm > 0.0) ex.rect(fx, bottomY, fw, blMm * k, "PC")
                     ex.rect(fx, bottomY + blMm * k, fw, thicknessMm * k, "FOOTINGS")
                     ex.addLine2D(fx, groundY, fx, bottomY + blMm * k + thicknessMm * k, "COLUMNS")
                     ex.addLine2D(fx + fw, groundY, fx + fw, bottomY + blMm * k + thicknessMm * k, "COLUMNS")
                     if (wsMm > 0.0) ex.addDimensionH(px, fx, groundY + 260.0, fmt(wsMm), offset = 80.0)
                     if (exMm > 0.0) ex.addDimensionV(groundY, bottomY + blMm * k + thicknessMm * k, fx + fw + 150.0, fmt(exMm), offset = 80.0)
-                    if (blMm > 0.0) ex.addText(fx + fw + 120.0, bottomY + blMm * k * 0.5, "PC ${fmt(blMm)}", r * 0.55, "TEXT")
+                    if (blMm > 0.0) ex.addText(fx + fw + 120.0, bottomY + blMm * k * 0.5, "PC ${fmt(blMm)}", ts * 0.85, "TEXT")
                 }
-                val ty3 = y0 + panelH * 0.20
-                ex.addText(bx, ty3, if (exMm > 0.0) "EXCAVATION DEPTH: ${fmt(exMm)} mm" else "EXCAVATION DEPTH: NOT DEFINED", r * 0.6, "TEXT")
-                ex.addText(bx, ty3 - 160.0, if (wsMm > 0.0) "WORKING SPACE: ${fmt(wsMm)} mm EACH SIDE" else "WORKING SPACE: NOT DEFINED", r * 0.6, "TEXT")
-                ex.addText(bx, ty3 - 320.0, if (blMm > 0.0) "BLINDING: ${fmt(blMm)} mm" else "BLINDING: NOT DEFINED", r * 0.6, "TEXT")
-                ex.addText(bx, ty3 - 480.0, "AS TYPED ON THE FORM; THE SHEET DOES NOT DERIVE ONE FROM ANOTHER", r * 0.5, "TEXT")
+                var ty = y0 + 900.0
+                ty = block(bx, ty, if (exMm > 0.0) "EXCAVATION DEPTH: ${fmt(exMm)} mm" else "EXCAVATION DEPTH: NOT DEFINED")
+                ty = block(bx, ty - 80.0, if (wsMm > 0.0) "WORKING SPACE: ${fmt(wsMm)} mm EACH SIDE" else "WORKING SPACE: NOT DEFINED")
+                ty = block(bx, ty - 80.0, if (blMm > 0.0) "BLINDING: ${fmt(blMm)} mm" else "BLINDING: NOT DEFINED")
+                block(bx, ty - 80.0, "AS TYPED ON THE FORM; THE SHEET DOES NOT DERIVE ONE FROM ANOTHER", ts * 0.9)
             }
         }
 
