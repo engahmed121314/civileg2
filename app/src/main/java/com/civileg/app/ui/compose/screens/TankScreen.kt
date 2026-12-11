@@ -507,7 +507,14 @@ fun TankScreen(
                     item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.tk_calc_steps)) }
 
                     // Not issued: generator omits horizontal wall bars and the top base layer (unverified, incomplete).
-                    val bbsEntries = emptyList<com.civileg.app.domain.calculations.utils.BbsEntry>()
+                    // The same take-off the report carries: this result, rectangular only. A circular tank has no
+                    // take-off yet and the engine says so in the notes, so nothing here is silently empty.
+                    // Computed here, not in a remember: this block sits in the lazy list's scope, where a composable
+                    // call is not allowed, and the take-off is a pure function of the result.
+                    val bbsEntries = if (res.type.name.contains("CIRCULAR")) emptyList()
+                    else runCatching {
+                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateTankBbs("T1", res)
+                    }.getOrDefault(emptyList())
                     if (bbsEntries.isNotEmpty()) {
                         item { BbsTableCard(bbsEntries, title = stringResource(R.string.tk_bbs_title)) }
                     }

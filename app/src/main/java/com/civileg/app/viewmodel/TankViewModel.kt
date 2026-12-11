@@ -289,9 +289,13 @@ class TankViewModel @Inject constructor(
                     // NOT ASSESSED prints as PRELIMINARY - NOT FULLY CHECKED; a real failed check still prints UNSAFE
                     assessmentPending = res.isSafe && !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,
-                    // Tank bar schedule not issued: the generator schedules only vertical wall bars and one base mat
-                    // (no horizontal wall bars, no top base layer), so it is not a designed-bar schedule.
-                    bbsEntries = emptyList(),
+                    // The schedule is a take-off from this result and nothing else. A circular tank has no take-off yet
+                    // (the hoop and radial layouts are not modelled); the engine puts that refusal in the notes, so the
+                    // page and the report say why instead of showing a card with no bars.
+                    bbsEntries = if (res.type.name.contains("CIRCULAR")) emptyList()
+                    else runCatching {
+                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateTankBbs("T1", res)
+                    }.getOrDefault(emptyList()),
                     boqRows = BoqEstimator.tankRows(
                         res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
                         "T1", excavationDepthM, blindingThicknessM,
