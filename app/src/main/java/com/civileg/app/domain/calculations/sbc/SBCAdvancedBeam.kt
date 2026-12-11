@@ -1284,7 +1284,10 @@ class SBCAdvancedBeam {
         codeNotes.add("Confinement zone length: 2h = ${"%.0f".format(2 * (effectiveDepth + SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50))}mm from support face")
         val barTermNote = if (smallestFlexuralBarDiaMm > 0.0) "6db=${"%.0f".format(6.0 * smallestFlexuralBarDiaMm)}" else "6db=n/a"
         codeNotes.add("Seismic stirrup: Ø${seismicStirrupDia.toInt()} @ ${finalSpacing.toInt()}mm c/c (limit ${"%.0f".format(seismicSpacing)}mm = least of d/4=${"%.0f".format(effectiveDepth / 4.0)} and $barTermNote; app cap 100 mm stands in for the 150 mm of 18.6.4.4(c))")
-        codeNotes.add("SBC 304 §21.5.3: Hooks = 135° with 10db extension")
+        // The code gives the hook as a 135° bend whose extension projects into the member interior. It states no
+        // 10db extension, and the 21.5.3 this note used to cite is the strength-reduction chapter, which carries no
+        // hook geometry. The requirement stays; the figure and the citation that were not the code's are gone.
+        codeNotes.add("Hooks: 135° bend with the extension projecting into the member interior")
 
         if (finalSpacing < shearResult.stirrupSpacing) {
             codeNotes.add("Seismic spacing ${finalSpacing.toInt()}mm < normal spacing ${shearResult.stirrupSpacing.toInt()}mm (governed by seismic)")
