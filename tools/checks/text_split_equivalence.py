@@ -106,6 +106,24 @@ def hunks(base: str, head: str, paths: list[str]) -> list[tuple[str, list[str], 
     return result
 
 
+def problems_for(old: str, new: str) -> list:
+    """What a single rewritten line got wrong, as (kind, detail) pairs. Empty when it is clean.
+
+    Two independent checks, because the case that started this fails only the second: a citation
+    cut in the wrong place keeps every token and loses no number.
+    """
+    problems = []
+    # A literal with a ${...} interpolation holds a nested literal, which this scanner cannot split
+    # reliably; its brackets are checked by the token comparison instead.
+    broken = [lit for lit in STRING_LITERAL.findall(new) if "${" not in lit and unbalanced(lit)]
+    if broken:
+        problems.append(("broken half", broken))
+    before, after = tokens(old), tokens(new)
+    if before != after:
+        problems.append(("tokens", (before - after, after - before)))
+    return problems
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--from", dest="base", required=True)
@@ -127,15 +145,7 @@ def main() -> int:
             if not STRING_LITERAL.search(old):
                 continue
             checked += 1
-            problems = []
-            # A literal with a ${...} interpolation holds a nested literal, which this scanner cannot
-            # split reliably; its brackets are checked by the token check instead.
-            broken = [lit for lit in STRING_LITERAL.findall(new) if "${" not in lit and unbalanced(lit)]
-            if broken:
-                problems.append(("broken half", broken))
-            before, after = tokens(old), tokens(new)
-            if before != after:
-                problems.append(("tokens", (before - after, after - before)))
+            problems = problems_for(old, new)
             if not problems:
                 continue
             bad += 1
