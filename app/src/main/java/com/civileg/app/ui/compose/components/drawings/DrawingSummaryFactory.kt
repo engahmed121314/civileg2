@@ -23,6 +23,17 @@ fun CalculatorEngine.DesignSafetyCheck.asDrawingCheck(): GenericSafetyCheck =
 private fun List<CalculatorEngine.DesignSafetyCheck>.asDrawingChecks(): List<GenericSafetyCheck> =
     map { it.asDrawingCheck() }
 
+/**
+ * The footing's own mapping: as above, plus the ceiling row marked informational. That row restates the ceiling the
+ * engine enforced, so it prints on the sheet and does not enter the PASS tally - a row that cannot fail is not a
+ * check, and a tally that counts one means less than it says.
+ */
+private fun List<CalculatorEngine.DesignSafetyCheck>.asFootingDrawingChecks(): List<GenericSafetyCheck> =
+    map { check ->
+        val row = check.asDrawingCheck()
+        if (FootingBarSpacingCeiling.isCeilingRow(row.name)) row.copy(informational = true) else row
+    }
+
 fun beamDrawingSummary(result: CalculatorEngine.BeamResult): DrawingResultSummary =
     DrawingResultSummary(
         isSafe = result.isSafe && result.codeAcceptanceComplete,
@@ -72,7 +83,7 @@ fun footingDrawingSummary(result: CalculatorEngine.FootingResult): DrawingResult
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
-        safetyChecks = result.safetyChecks.asDrawingChecks(),
+        safetyChecks = result.safetyChecks.asFootingDrawingChecks(),
         steelBasis = FootingSteelBasis.NOTE,
         steelIsQuantity = true,
         designCodeLabel = foundationCodeLabel(result.code),

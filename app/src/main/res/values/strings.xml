@@ -2759,6 +2759,7 @@
     <string name="check_one_way_shear">One-Way Shear</string>
     <string name="check_punching_shear">Punching Shear</string>
     <string name="check_flexure_steel">Flexure Steel</string>
+    <string name="check_max_bar_spacing">Max Bar Spacing</string>
     <string name="check_strap_beam_shear">Strap Beam Shear</string>
     <string name="check_hoop_tension">Hoop Tension Stress</string>
     <string name="check_uplift">Uplift Safety Factor</string>

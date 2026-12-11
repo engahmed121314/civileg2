@@ -82,6 +82,13 @@ data class DrawingResultSummary(
     val failedCheckCount: Int get() = safetyChecks.count { !it.passed && !it.notAssessed && !it.informational }
     val notAssessedCheckCount: Int get() = safetyChecks.count { it.notAssessed }
 
+    /**
+     * Rows that restate a fact the design already enforced instead of verifying one: an informational row can never
+     * fail, so it prints on the sheet and stays out of the PASS tally. Without this a footing read "4/4 PASS" over
+     * three checks and one restatement of the ceiling they were held under.
+     */
+    val informationalCheckCount: Int get() = safetyChecks.count { it.informational && !it.notAssessed }
+
     /** Formatted punching shear status */
     val punchingShearStatus: String get() = when {
         punchingShearRatio <= 0.0 -> "N/A"
@@ -135,7 +142,7 @@ fun sheetBlockLines(
     if (summary != null) {
         val status = if (summary.listedChecksFailed) "UNSAFE" else if (summary.acceptanceIncomplete) "UNVERIFIED" else if (summary.isSafe) "SAFE" else "UNSAFE"
         // Nov 29 rule: a check that is not computed is not counted or named on the sheet; the plain note carries it.
-        val total = summary.safetyChecks.size - summary.notAssessedCheckCount
+        val total = summary.safetyChecks.size - summary.notAssessedCheckCount - summary.informationalCheckCount
         val passed = total - summary.failedCheckCount
         lines += "STATUS: $status" to true
         lines += (if (total == 0) "CHECKS: N/A"

@@ -1,7 +1,7 @@
 package com.civileg.app.viewmodel
 
 import com.civileg.app.domain.entities.DesignCode
-
+import com.civileg.app.domain.calculations.base.FootingBarSpacingCeiling
 import android.content.Context
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -337,6 +337,13 @@ class FootingViewModel @Inject constructor(
                     safetyChecks = res.safetyChecks.map {
                         GenericSafetyCheck(
                             it.name, it.value, it.limit, it.unit, it.isSafe,
+                            // The ceiling row carries the clause and the term that set it: the report prints the
+                            // reference under the check name, and the report is English whatever the app's language is.
+                            reference = if (it.name == FootingBarSpacingCeiling.ROW_NAME)
+                                FootingBarSpacingCeiling.basisTextEn(res.code, res.thickness) else null,
+                            // A statement, not a verdict: the engine clamps the spacing into the ceiling, so the row
+                            // can never fail. It prints, and the report's tally and banner leave it out.
+                            informational = FootingBarSpacingCeiling.isCeilingRow(it.name),
                             notAssessed = it.notAssessed,
                             // The same sentence the card prints: the report is the copy that gets filed.
                             reason = it.reason,

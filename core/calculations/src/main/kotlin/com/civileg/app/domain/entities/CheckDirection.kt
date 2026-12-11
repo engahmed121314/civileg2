@@ -14,5 +14,13 @@ enum class CheckDirection(val symbol: String) {
     CAPACITY(""),
 
     /** The limit is a floor: the row passes when value >= limit. The cell prints the direction, then the number. */
-    MINIMUM("\u2265 ")
+    MINIMUM("\u2265 "),
+
+    /**
+     * The limit is a ceiling the design is held UNDER, and the row is about the ceiling itself rather than about a
+     * demand against a capacity: a bar spacing against a maximum. The row passes when value <= limit, like a capacity
+     * row, but the cell prints the direction, because "111 | 200 mm" under a bare number reads as a ratio of a demand
+     * to a capacity and not as a spacing held under a maximum.
+     */
+    MAXIMUM("\u2264 ")
 }

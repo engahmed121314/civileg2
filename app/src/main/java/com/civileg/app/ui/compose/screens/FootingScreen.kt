@@ -2,6 +2,7 @@ package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.layout.fillMaxSize
 import com.civileg.app.ui.compose.components.SafetyChecksCard
+import com.civileg.app.domain.calculations.base.FootingBarSpacingCeiling
 import com.civileg.app.ui.compose.components.cardRow
 import com.civileg.app.ui.responsive.dimens
 
@@ -607,7 +608,15 @@ fun FootingScreen(
                             title = stringResource(R.string.safety_checks),
                             // Every check the engine produced, in its order. A check that did not run keeps its row and states
                             // its reason; the filter that dropped those rows made the page read as if everything had been checked.
-                            rows = res.safetyChecks.map { it.cardRow() },
+                            rows = res.safetyChecks.map { check ->
+                                val row = check.cardRow()
+                                // The ceiling row says what capped the spacing and where that number is written, the
+                                // same sentence the report prints, so the page never shows a capped spacing without
+                                // naming the clause that capped it.
+                                if (check.name == FootingBarSpacingCeiling.ROW_NAME)
+                                    row.copy(basis = FootingBarSpacingCeiling.basisText(res.code, res.thickness))
+                                else row
+                            },
                             // The combined footing repeats each column's punching reason in assessmentIncomplete with a "Column 1:"
                             // tag. That reason is already on the Punching Shear row, so the tagged copy is not printed twice; a
                             // result-level reason no check carries (the ECP rigid-footing condition, 6-7-3-2) stays.

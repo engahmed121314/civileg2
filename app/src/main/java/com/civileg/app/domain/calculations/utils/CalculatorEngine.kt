@@ -38,6 +38,7 @@ import com.civileg.app.domain.calculations.sbc.SBCSteelDesignEngine
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.calculations.base.FootingDesignResult
+import com.civileg.app.domain.calculations.base.FootingBarSpacingCeiling
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.core.engineering.StrapFootingDesignEngine
 import kotlinx.parcelize.Parcelize
@@ -3205,6 +3206,11 @@ class CalculatorEngine @Inject constructor(
         val steelWeight = (totalLengthX + totalLengthY) * barAreaSingle * 7850.0 / 1e6
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
+        // The ceiling the mesh is held under, read once for the row below and for nothing else: the spacing is capped
+        // inside the engine, and the page used to print only the outcome ("Ø16 @ 111 mm"), so a reader could not see
+        // that the spacing was held under a ceiling, which term set it, or that the ceiling is the code's slab number
+        // and not a footing clause. h is the designed thickness, which is what the 3h term needs.
+        val spacingCeiling = FootingBarSpacingCeiling.of(res.code, res.requiredThickness)
         val safetyChecks = listOf(
             DesignSafetyCheck("Soil Bearing", res.soilPressure, soil, "kPa", res.soilPressure <= soil),
             // A punching geometry the engine could not assess is listed as a check that did not run, with the engine's
@@ -3213,7 +3219,18 @@ class CalculatorEngine @Inject constructor(
                 isSafe = res.punchingShearCheck.isSafe && res.punchingShearCheck.assessed,
                 notAssessed = !res.punchingShearCheck.assessed,
                 reason = res.punchingShearCheck.notAssessedReason.orEmpty()),
-            DesignSafetyCheck("Flexure Steel", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
+            DesignSafetyCheck("Flexure Steel", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM),
+            // The ceiling itself, as its own row: the value is the spacing applied and the limit is the ceiling, so the
+            // row states what the mesh was held under. It is a MAXIMUM row, not a capacity row: the two numbers are a
+            // design value and its ceiling, not a demand and a capacity.
+            DesignSafetyCheck(
+                FootingBarSpacingCeiling.ROW_NAME,
+                spacing,
+                spacingCeiling.limitMm,
+                "mm",
+                spacing <= spacingCeiling.limitMm + 1e-9,
+                direction = CheckDirection.MAXIMUM
+            )
         )
 
         val ref = if (domainCode == DesignCode.ECP) "ECP 203 Eq 4-29 (one-way shear), Eq 4-44/4-46 (punching on net force), Table 4-1 (K limit)" else codeNoteRef(domainCode)
