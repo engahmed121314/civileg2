@@ -313,7 +313,7 @@ object ProfessionalEnglishPdfReporter {
     private fun addCalculationMethodology(document: Document, designCode: String,
                                           reportType: ReportType,
                                           steps: List<CalculationStep>,
-                                          allowDefaultSteps: Boolean = true,
+                                          allowDefaultSteps: Boolean = false,
                                           /** Steps an engine wrote as text lines. Printed as text: splitting a line into a
                                            *  formula and a value would be a guess about which half is which. */
                                           notes: List<String> = emptyList(),
@@ -1069,9 +1069,9 @@ object ProfessionalEnglishPdfReporter {
         drawingBitmap: Bitmap? = null,
         photos: List<Bitmap> = emptyList(),
         calculationSteps: List<CalculationStep> = emptyList(),
-        /** FALSE for a review-only report whose engine runs none of the default slab steps, so the PDF
-         *  prints no calculation methodology rather than a generic list the engine never executed. */
-        defaultCalculationSteps: Boolean = true,
+        /** The fixed per-report-type derivation, OFF unless a caller asks for it: a report whose engine wrote no
+         *  steps prints no calculation methodology rather than a generic list the engine never executed. */
+        defaultCalculationSteps: Boolean = false,
         /** Steps the engine wrote as text lines, printed under the methodology heading as text. Distinct
          *  from [calculationSteps] on purpose: a text line has no formula/value split to fill a step row. */
         calculationNotes: List<String> = emptyList(),
@@ -1219,8 +1219,9 @@ object ProfessionalEnglishPdfReporter {
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
         assessmentPending: Boolean = false,
-        /** FALSE when the engine behind this report runs none of the default slab calculation steps. */
-        defaultCalculationSteps: Boolean = true,
+        /** The fixed per-report-type derivation, OFF unless a caller asks for it: a report whose engine wrote no
+         *  steps prints no methodology section rather than a canned list that belongs to no run. */
+        defaultCalculationSteps: Boolean = false,
         /** Steps the engine wrote as text lines, printed under the methodology heading as text. Distinct
          *  from [calculationSteps] on purpose: a text line has no formula/value split to fill a step row. */
         calculationNotes: List<String> = emptyList()
