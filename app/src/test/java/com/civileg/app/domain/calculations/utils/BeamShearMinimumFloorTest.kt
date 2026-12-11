@@ -21,6 +21,12 @@ class BeamShearMinimumFloorTest {
             demandKn = 126.75, diameterMm = 10.0, legs = 2, spacingMm = 200.0, declared = declared
         ).checks.first { it.name == "Web steel per unit length" }.limit
 
+    private fun floorAt(fy: Double, declared: BeamShearCodeReview.CaseDeclarations): Double =
+        BeamShearCodeReview.review(
+            DesignCode.ECP, fcu = 30.0, fy = fy, width = 300.0, depth = 500.0, effectiveDepth = 450.0,
+            demandKn = 126.75, diameterMm = 10.0, legs = 2, spacingMm = 200.0, declared = declared
+        ).checks.first { it.name == "Web steel per unit length" }.limit
+
     @Test
     fun `declared high-grade links take the 0_10 per cent floor`() {
         assertEquals(0.30, floor(BeamShearCodeReview.CaseDeclarations(linkSteelIsHighGradeDeformed = true)), 1e-6)
@@ -30,5 +36,13 @@ class BeamShearMinimumFloorTest {
     fun `undeclared or plain links keep the 0_15 per cent floor`() {
         assertEquals(0.45, floor(BeamShearCodeReview.CaseDeclarations()), 1e-6)
         assertEquals(0.45, floor(BeamShearCodeReview.CaseDeclarations(linkSteelIsHighGradeDeformed = false)), 1e-6)
+    }
+
+    @Test
+    fun `the low-grade 0_4 over fy term still governs over the table floor`() {
+        // fy 240: 0.4/240 = 0.001667, which is above both the 0.0010 and the 0.0015 table floors, so the
+        // table is a floor and not the rule. 0.001667 x 300 = 0.500 mm2/mm either way.
+        assertEquals(0.50, floorAt(fy = 240.0, BeamShearCodeReview.CaseDeclarations(linkSteelIsHighGradeDeformed = true)), 1e-6)
+        assertEquals(0.50, floorAt(fy = 240.0, BeamShearCodeReview.CaseDeclarations()), 1e-6)
     }
 }
