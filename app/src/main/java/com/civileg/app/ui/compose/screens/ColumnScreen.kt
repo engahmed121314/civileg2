@@ -1058,6 +1058,35 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                     )
                 }
             }
+            // The development length the lap was formed from, and the confined-length detailing a seismic SBC column
+            // already computes. Each row names the clause that gives it; no row computes anything here.
+            result.columnLap?.takeIf { it.ldMm > 0.0 }?.let { lap ->
+                ResultDataRow(
+                    stringResource(R.string.column_development_length),
+                    "${String.format(java.util.Locale.US, "%.1f", lap.ldMm)} mm"
+                )
+            }
+            result.confinement?.let { c ->
+                ResultDataRow(
+                    stringResource(R.string.column_confinement_lo),
+                    "${String.format(java.util.Locale.US, "%.1f", c.hingeZoneLengthMm)} mm"
+                )
+                ResultDataRow(
+                    stringResource(R.string.column_confinement_s0),
+                    "${String.format(java.util.Locale.US, "%.1f", c.hoopSpacingInHingeZoneMm)} mm"
+                )
+                ResultDataRow(
+                    stringResource(R.string.column_confinement_tie_count),
+                    "${c.hingeTieCount}"
+                )
+                ResultDataRow(
+                    stringResource(R.string.column_confinement_s_beyond),
+                    "${String.format(java.util.Locale.US, "%.1f", c.hoopSpacingBeyondHingeZoneMm)} mm"
+                )
+                c.crossTiesRequired?.let { n ->
+                    ResultDataRow(stringResource(R.string.column_confinement_cross_ties), "$n")
+                }
+            }
             // A slanted column's stirrups are the column rules' own; they are not the answer to the shear above them.
             val stirrupCaption = if (result.shearOnAxisKn > 0.0) {
                 stringResource(R.string.column_stirrups_not_shear_designed)

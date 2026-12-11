@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.components.drawings
 
+import com.civileg.app.domain.entities.AdvancedColumnResult
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
@@ -256,3 +257,46 @@ fun foundationCodeStatus(code: com.civileg.app.domain.entities.DesignCode): Stri
 private fun foundationCodeLabel(code: com.civileg.app.domain.entities.DesignCode): String =
     if (code == com.civileg.app.domain.entities.DesignCode.ECP || code == com.civileg.app.domain.entities.DesignCode.SBC)
         foundationCodeTitle(code) + " (partial: clauses on steps)" else code.version
+
+/**
+ * The advanced column's sheet summary.
+ *
+ * It carries the confinement design the engine formed - lo, the hoop spacing inside the critical region and beyond it, the
+ * tie count, the cross ties and the longitudinal bar's development length - and the longitudinal ratio row. Those numbers
+ * were already in the engine before this summary existed: the page printed them on a card and nothing reached the drawing,
+ * the bar schedule or the quantity. Nothing here computes a number the engine did not form.
+ *
+ * The advanced column result carries no single verdict, only its warnings, so the sheet reports FAIL when a warning says
+ * FAIL and no verdict is invented beyond that. [designCodeLabel] is passed in because the result does not carry its code,
+ * and a sheet that guessed it would be describing a different code's design.
+ */
+fun advancedColumnDrawingSummary(
+    result: AdvancedColumnResult,
+    designCodeLabel: String,
+    steelBasis: String? = null
+): DrawingResultSummary {
+    val notes = mutableListOf<String>()
+    result.confinement?.let { c ->
+        // The cross-tie count is printed only where the path that formed the detail counted one: a null means the
+        // count was never made, and printing it as 0 would read as "none required".
+        notes += ("Confinement (SBC 304-CR-18 18.7.5.1, 18.7.5.3, 18.7.5.5): lo = %.0f mm at each end, hoop spacing " +
+            "%.0f mm inside it (%d ties), %.0f mm beyond it").format(
+            java.util.Locale.US, c.hingeZoneLengthMm, c.hoopSpacingInHingeZoneMm, c.hingeTieCount,
+            c.hoopSpacingBeyondHingeZoneMm
+        ) + (c.crossTiesRequired?.let { ", $it cross ties." } ?: ".")
+        notes += "Development length of the longitudinal bar: %.0f mm.".format(java.util.Locale.US, c.developmentLengthMm)
+    }
+    result.longitudinalRatioCheck?.let { r ->
+        notes += "Longitudinal steel ratio %.2f%% against the %.0f%% limit (%s).".format(
+            java.util.Locale.US, r.ratioPercent, r.maxPercent, r.clause
+        )
+    }
+    return DrawingResultSummary(
+        isSafe = result.warnings.none { it.startsWith("FAIL") },
+        steelWeight = result.steelWeightPerMeter,
+        steelBasis = steelBasis,
+        steelIsQuantity = false,
+        codeNotes = notes + result.codeNotes + result.warnings,
+        designCodeLabel = designCodeLabel
+    )
+}

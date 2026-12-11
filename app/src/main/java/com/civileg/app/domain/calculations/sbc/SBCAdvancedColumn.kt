@@ -307,6 +307,30 @@ class SBCAdvancedColumn : ColumnDesign {
             momentCapacityX
         }
 
+        // Longitudinal steel ratio against the limit that governs it. SBC 304-CR-2018 10.6.1.1 gives 0.01 to 0.08 Ag
+        // for an ordinary column; 18.7.4.1 gives 0.01 to 0.06 Ag for a column of a special moment frame. Until now this
+        // page compared the ratio with nothing: 0.08 was applied as a silent cap inside the capacity helper at
+        // `As.coerceAtMost(Ag * 0.08)` and no row reported it, so a column at any ratio passed, and a special moment
+        // frame column was held to the ordinary cap. The comparison itself lives in LongitudinalRatioCheck.of, so the
+        // row and its boundary can be tested without a section the engine can select.
+        val ratioCheck = LongitudinalRatioCheck.of(
+            providedMm2 = reinforcementResult.astProvided,
+            grossAreaMm2 = Ag,
+            specialMomentFrame = isSeismicZone
+        )
+        if (!ratioCheck.isSafe) {
+            warnings.add(
+                "Longitudinal steel ratio ${"%.2f".format(ratioCheck.ratioPercent)}% is outside the " +
+                    "${"%.0f".format(ratioCheck.minPercent)}% to ${"%.0f".format(ratioCheck.maxPercent)}% of ${ratioCheck.clause}. " +
+                    "Change the bar count or the section: the ratio is not reported as a pass."
+            )
+        }
+        codeNotes.add(
+            "Longitudinal steel ratio ${"%.2f".format(ratioCheck.ratioPercent)}% against the " +
+                "${"%.0f".format(ratioCheck.maxPercent)}% limit (${ratioCheck.clause}), provided " +
+                "${"%.0f".format(reinforcementResult.astProvided)} mm2 of Ag = ${"%.0f".format(Ag)} mm2."
+        )
+
         return AdvancedColumnResult(
             columnType = columnType,
             axialCapacity = axialCapacity,
@@ -327,7 +351,21 @@ class SBCAdvancedColumn : ColumnDesign {
             secondOrderOk = secondOrderOk,
             secondOrderStable = secondOrderStable,
             designMomentX = if (isSlender) magnifiedMomentX else null,
-            designMomentY = if (isSlender) magnifiedMomentY else null
+            designMomentY = if (isSlender) magnifiedMomentY else null,
+            longitudinalRatioCheck = ratioCheck,
+            // The confinement design the drawing, the bar schedule and the quantity need. Until now this result carried
+            // its codeNotes and warnings only, so lo, the two spacings, the tie count and the development length were
+            // computed and then dropped.
+            confinement = seismicConfinement?.let {
+                ColumnConfinementDetail(
+                    hingeZoneLengthMm = it.confinementZoneLength,
+                    hoopSpacingInHingeZoneMm = it.hoopSpacingHingeZone,
+                    hingeTieCount = it.numHingeTies,
+                    hoopSpacingBeyondHingeZoneMm = it.spacingOutsideHinge,
+                    crossTiesRequired = it.requiredCrossTies,
+                    developmentLengthMm = it.developmentLength
+                )
+            }
         )
     }
 

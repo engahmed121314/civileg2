@@ -302,7 +302,13 @@ class CalculatorEngine @Inject constructor(
         val momentCapacity: Double = 0.0,
         val utilizationRatio: Double = 0.0,
         val isDuctile: Boolean = true,
-        val confinementLength: Double = 0.0,
+        /**
+         * The confined-length detailing a seismic SBC column's design forms: lo, the hoop spacing inside it, how many
+         * hoops that takes, the spacing beyond it, and the development length of the longitudinal bar. Null where the
+         * design formed none - every non-seismic column, and ACI and ECP, which this engine does not hold a value for.
+         * It replaces a bare `confinementLength` Double that carried lo alone and that nothing read.
+         */
+        val confinement: com.civileg.app.domain.entities.ColumnConfinementDetail? = null,
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         val warnings: List<String> = emptyList(),
         /** English twin of [warnings], one string per warning at the same position; every export reads this. */
@@ -1812,6 +1818,24 @@ class CalculatorEngine @Inject constructor(
 
         val isSafe = res.isSafe && axialSafe && momentSafe && ratioSafe && secondOrderWithinLimit && !slendernessRefused
 
+        // The confined-length detail a page, a bar schedule and a drawing need, formed from numbers this design already
+        // computed: lo is SBCColumn.confinedLengthLo's; the hoop spacing inside it is the same SBCColumn.hoopSpacingLimit
+        // the shear design reads, so the two cannot drift apart; the count is ceil(lo / s0); the spacing beyond it is
+        // 18.7.5.5's lesser of 6 db and 150 mm; the development length is the lap's own input. No number here is new - the
+        // result kept lo alone in a bare Double and nothing read it, and the spacing lived in a code note.
+        val confinementDetail = if (isSeismic && domainCode == DesignCode.SBC) {
+            val lo = SBCColumn.confinedLengthLo(max(width, depth), memberLengthMm)
+            val s0 = SBCColumn.hoopSpacingLimit(min(width, depth), res.barDiameter.toDouble(), null)
+            com.civileg.app.domain.entities.ColumnConfinementDetail(
+                hingeZoneLengthMm = lo,
+                hoopSpacingInHingeZoneMm = s0,
+                hingeTieCount = kotlin.math.ceil(lo / s0).toInt(),
+                hoopSpacingBeyondHingeZoneMm = min(6.0 * res.barDiameter.toDouble(), 150.0),
+                crossTiesRequired = null,
+                developmentLengthMm = columnLap.ldMm
+            )
+        } else null
+
         return ColumnResult(
             width = width, depth = depth, pu = puDesign, mx = designMx, my = designMy,
             reinforcement = ReinforcementBar(
@@ -1906,11 +1930,7 @@ class CalculatorEngine @Inject constructor(
                 else -> maxOf(biaxialUtilization, puDesign / axialCapacity)
             },
             isDuctile = isSafe && ratioSafe,
-            // Seismic: SBC 304-CR-18 18.7.5.1, the greatest of the depth, one-sixth of the clear span and 450 mm.
-            // No other code's value is held, so ACI and ECP leave it at 0.0 (not computed). Nothing reads this field.
-            confinementLength = if (isSeismic) {
-                if (domainCode == DesignCode.SBC) SBCColumn.confinedLengthLo(max(width, depth), memberLengthMm) else 0.0
-            } else max(6.0 * res.barDiameter, 300.0),
+            confinement = confinementDetail,
             warnings = warnings,
             warningsEn = warningsEn,
             axialAssessed = axialAssessed,
