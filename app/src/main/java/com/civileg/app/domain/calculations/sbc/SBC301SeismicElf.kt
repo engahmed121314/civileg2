@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.base.SeismicVerticalDistribution
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import com.civileg.app.utils.LocaleHelper
 
 /**
  * Equivalent lateral force procedure for buildings, SBC 301-CR-2018 (the Saudi Loading Code, 2018 edition, chapters 11 and 12).
@@ -142,13 +143,13 @@ object SbcSeismic301 {
 
     /** Table 11-1. Site class F: site-specific study required (11.4.7), so no value is returned. */
     fun fa(siteClass: SbcSiteClass, ss: Double): Double {
-        require(siteClass != SbcSiteClass.F) { "Site Class F needs a site-specific ground motion study (SBC 301 11.4.7); Fa is not given for Site Class F / الموقع F يحتاج دراسة خاصة" }
+        require(siteClass != SbcSiteClass.F) { LocaleHelper.text("الموقع F يحتاج دراسة خاصة", "Site Class F needs a site-specific ground motion study (SBC 301 11.4.7); Fa is not given for Site Class F") }
         return interp(SS_NODES, FA.getValue(siteClass), ss)
     }
 
     /** Table 11-2. */
     fun fv(siteClass: SbcSiteClass, s1: Double): Double {
-        require(siteClass != SbcSiteClass.F) { "Site Class F needs a site-specific ground motion study (SBC 301 11.4.7); Fv is not given for Site Class F / الموقع F يحتاج دراسة خاصة" }
+        require(siteClass != SbcSiteClass.F) { LocaleHelper.text("الموقع F يحتاج دراسة خاصة", "Site Class F needs a site-specific ground motion study (SBC 301 11.4.7); Fv is not given for Site Class F") }
         return interp(S1_NODES, FV.getValue(siteClass), s1)
     }
 
@@ -206,15 +207,15 @@ object SbcSeismic301 {
     fun thetaMax(beta: Double, cd: Double): Double = min(0.5 / (beta * cd), 0.25)
 
     fun compute(input: SbcElfInput): SbcElfResult {
-        require(input.ss.isFinite() && input.ss > 0.0) { "Ss (0.2 s mapped acceleration, g) must be positive / Ss يجب أن يكون موجباً" }
-        require(input.s1.isFinite() && input.s1 > 0.0) { "S1 (1 s mapped acceleration, g) must be positive / S1 يجب أن يكون موجباً" }
-        require(input.tl.isFinite() && input.tl > 0.0) { "TL (long-period transition, s) must be positive / TL يجب أن يكون موجباً" }
-        require(input.hn.isFinite() && input.hn > 0.0) { "Structural height hn (m) must be positive / ارتفاع المنشأ يجب أن يكون موجباً" }
-        require(input.storyWeights.isNotEmpty()) { "Story weights are required / أوزان الأدوار مطلوبة" }
-        require(input.storyWeights.size == input.storyHeights.size) { "One height per story weight is required / ارتفاع لكل وزن دور" }
-        require(input.storyWeights.all { it.isFinite() && it > 0.0 }) { "Each story weight must be positive / وزن كل دور موجب" }
-        require(input.storyHeights.all { it.isFinite() && it > 0.0 }) { "Each level height must be positive / ارتفاع كل منسوب موجب" }
-        require(input.storyHeights.zipWithNext().all { (a, b) -> b > a }) { "Level heights must increase from the base / المناسيب تزيد من الأساس" }
+        require(input.ss.isFinite() && input.ss > 0.0) { LocaleHelper.text("Ss يجب أن يكون موجباً", "Ss (0.2 s mapped acceleration, g) must be positive") }
+        require(input.s1.isFinite() && input.s1 > 0.0) { LocaleHelper.text("S1 يجب أن يكون موجباً", "S1 (1 s mapped acceleration, g) must be positive") }
+        require(input.tl.isFinite() && input.tl > 0.0) { LocaleHelper.text("TL يجب أن يكون موجباً", "TL (long-period transition, s) must be positive") }
+        require(input.hn.isFinite() && input.hn > 0.0) { LocaleHelper.text("ارتفاع المنشأ يجب أن يكون موجباً", "Structural height hn (m) must be positive") }
+        require(input.storyWeights.isNotEmpty()) { LocaleHelper.text("أوزان الأدوار مطلوبة", "Story weights are required") }
+        require(input.storyWeights.size == input.storyHeights.size) { LocaleHelper.text("ارتفاع لكل وزن دور", "One height per story weight is required") }
+        require(input.storyWeights.all { it.isFinite() && it > 0.0 }) { LocaleHelper.text("وزن كل دور موجب", "Each story weight must be positive") }
+        require(input.storyHeights.all { it.isFinite() && it > 0.0 }) { LocaleHelper.text("ارتفاع كل منسوب موجب", "Each level height must be positive") }
+        require(input.storyHeights.zipWithNext().all { (a, b) -> b > a }) { LocaleHelper.text("المناسيب تزيد من الأساس", "Level heights must increase from the base") }
 
         // A warning that changes V or forbids the system prints next to the base shear; a note that changes nothing
         // prints in the notes card. Each bucket keeps its English twin, index-parallel.
@@ -242,14 +243,14 @@ object SbcSeismic301 {
             require(ctx == SbcPeriodSystem.CONCRETE_MOMENT_FRAME || ctx == SbcPeriodSystem.STEEL_MOMENT_FRAME) {
                 "Ta = 0.1 N (12.8.2.4.2) applies only where the seismic force-resisting system is entirely concrete or steel moment frames / المعادلة 12-19 للإطارات فقط"
             }
-            require(input.storyWeights.size <= 12 && input.hn / input.storyWeights.size >= 3.0) { "Ta = 0.1 N needs N <= 12 and average story height >= 3 m (12.8.2.4.2) / شروط 12-19 غير متحققة" }
+            require(input.storyWeights.size <= 12 && input.hn / input.storyWeights.size >= 3.0) { LocaleHelper.text("شروط 12-19 غير متحققة", "Ta = 0.1 N needs N <= 12 and average story height >= 3 m (12.8.2.4.2)") }
             0.1 * input.storyWeights.size
         } else ctx.ct * input.hn.pow(ctx.x)
         val cu = cu(sd1)
         val t: Double
         val periodNote: String
         if (input.analysisPeriod != null) {
-            require(input.analysisPeriod.isFinite() && input.analysisPeriod > 0.0) { "Analysis period must be positive / الدور يجب أن يكون موجباً" }
+            require(input.analysisPeriod.isFinite() && input.analysisPeriod > 0.0) { LocaleHelper.text("الدور يجب أن يكون موجباً", "Analysis period must be positive") }
             t = min(input.analysisPeriod, cu * ta)
             periodNote = if (input.analysisPeriod > cu * ta) "12.8.2.2: analysis period ${"%.3f".format(input.analysisPeriod)} s exceeds Cu*Ta, T = Cu*Ta = ${"%.3f".format(cu * ta)} s used"
             else "12.8.2.1: period from analysis"
