@@ -15,7 +15,6 @@
   "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt": 2,
   "app/src/main/java/com/civileg/app/domain/calculations/wallopenings/ECPWallOpening.kt": 3,
   "app/src/main/java/com/civileg/app/domain/entities/FrameEntities.kt": 2,
-  "app/src/main/java/com/civileg/app/ui/compose/screens/AdvancedLocale.kt": 3,
   "app/src/main/java/com/civileg/app/utils/ElementDxfDrawings.kt": 1,
   "app/src/main/java/com/civileg/app/utils/Es262RebarTable.kt": 1,
   "app/src/main/java/com/civileg/app/utils/RebarCalculator.kt": 1,
