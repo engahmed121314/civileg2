@@ -205,6 +205,11 @@ class WaffleSlabViewModel @Inject constructor(
                         ?: "not calculated: the engine produced no rib design for this case"
                 }
                 if (res.concreteVolume > 0.0) resultsMap["Actual geometry concrete volume, not a complete BOQ"] = "${"%.3f".format(res.concreteVolume)} m3"
+                // The unfactored total dead load the design is built on: entered superimposed + the own weight the
+                // engine added. Read from the result, never re-derived here, so the report cannot disagree with the design.
+                res.totalDeadLoadKnM2?.let { total ->
+                    resultsMap["Total dead load, entered plus own weight"] = "${"%.2f".format(total)} kN/m2"
+                }
                 res.safetyChecks.forEach { resultsMap[it.name] = "${it.calculated} / ${it.limit} ${it.unit}: ${if (it.passed) "PASS" else "FAIL"}" }
                 res.warnings.forEachIndexed { i, text -> resultsMap["Scope ${i + 1}"] = text }
                 res.codeNotes.forEachIndexed { i, text -> resultsMap["Calculation ${i + 1}"] = text }

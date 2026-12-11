@@ -163,7 +163,11 @@ interface WaffleSlabDesign {
         /** Mu at the designed section, kN.m. NaN when the rib was not designed. */
         val momentKnM: Double = Double.NaN,
         /** Single-reinforcement ceiling of Eq 4-4 at the designed depth, kN.m. NaN when the code gives no ceiling. */
-        val momentLimitKnM: Double = Double.NaN
+        val momentLimitKnM: Double = Double.NaN,
+        /** Self weight the engine added per m2 of plan, kN/m2: the full solid depth at 25 kN/m3. Null when the panel was not designed. */
+        val ownWeightKnM2: Double? = null,
+        /** The unfactored total dead load the design is built on: the entered superimposed load plus [ownWeightKnM2], kN/m2. Null when the panel was not designed. */
+        val totalDeadLoadKnM2: Double? = null
     ) : UtilizationBearing
 
     data class SolidHeadDesignResult(
