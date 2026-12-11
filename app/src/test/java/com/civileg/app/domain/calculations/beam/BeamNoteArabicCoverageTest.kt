@@ -21,6 +21,17 @@ import java.io.File
  */
 class BeamNoteArabicCoverageTest {
 
+    /**
+     * Every list a note is added to in these engines. The engines do not all take the same receiver: two take
+     * [warnings] and [codeNotes] as parameters, and the rest build a local list first, which the old scan did not
+     * read at all, so a note added there reached the page in English with nothing to catch it.
+     */
+    private val noteLists = listOf("warnings", "codeNotes", "codeNotesList", "allWarnings", "notes")
+
+    private val addCall = Regex("""\b([A-Za-z_][A-Za-z0-9_]*)\.(add|addAll)\(""")
+
+    private val plusAssign = Regex("""\b([A-Za-z_][A-Za-z0-9_]*)\s*\+=""")
+
     private val engines = listOf(
         "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPBeam.kt",
         "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCBeam.kt",
@@ -60,6 +71,33 @@ class BeamNoteArabicCoverageTest {
     }
 
     @Test
+    fun `every note-producing call shape is one this scan reads`() {
+        val unknown = mutableListOf<String>()
+        for (path in engines) {
+            val src = File(root, path).readText()
+            fun lineOf(index: Int) = src.take(index).count { it == '\n' } + 1
+            for (m in addCall.findAll(src)) {
+                val recv = m.groupValues[1]
+                if (recv in noteLists) continue
+                if (!recv.contains("note", ignoreCase = true) && !recv.contains("warn", ignoreCase = true)) continue
+                unknown += "$path:${lineOf(m.range.first)} -> $recv.${m.groupValues[2]}("
+            }
+            for (m in plusAssign.findAll(src)) {
+                val recv = m.groupValues[1]
+                if (recv in noteLists) continue
+                if (!recv.contains("note", ignoreCase = true) && !recv.contains("warn", ignoreCase = true)) continue
+                unknown += "$path:${lineOf(m.range.first)} -> $recv +="
+            }
+        }
+        assertEquals(
+            "this scan does not read these note-producing call shapes, so a note added there would reach the " +
+                "page in English with nothing to catch it. Add the receiver to noteLists and word what it carries:\n" +
+                unknown.joinToString("\n"),
+            0, unknown.size
+        )
+    }
+
+    @Test
     fun `every safety-check name on the beam page is worded`() {
         val source = File(root, "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt").readText()
         val beam = source.substringAfter("fun designBeam(").substringBefore("\n    fun ")
@@ -75,7 +113,7 @@ class BeamNoteArabicCoverageTest {
      */
     private fun emissionSamples(src: String): List<String> {
         val out = mutableListOf<String>()
-        for (m in Regex("""(?:warnings|codeNotes)\.add\(""").findAll(src)) {
+        for (m in Regex("""(?:""" + noteLists.joinToString("|") + """)(?:\.add|\.addAll)\(""").findAll(src)) {
             var i = m.range.last + 1
             val sb = StringBuilder()
             var depth = 0
@@ -108,6 +146,28 @@ class BeamNoteArabicCoverageTest {
                     ')' -> { if (depth == 0) break else { depth--; i++ } }
                     else -> i++
                 }
+            }
+            out += sb.toString()
+        }
+        for (m in Regex("""(?:""" + noteLists.joinToString("|") + """)\s*\+=\s*\"""").findAll(src)) {
+            var i = m.range.last
+            val sb = StringBuilder()
+            var inString = false
+            var template = 0
+            while (i < src.length) {
+                val c = src[i]
+                if (template > 0) {
+                    if (c == '{') template++
+                    if (c == '}') { template--; if (template == 0) { sb.append("0"); i++; continue } }
+                    i++; continue
+                }
+                if (inString) {
+                    if (c == '\\') { i += 2; continue }
+                    if (c == '"') break
+                    if (c == '$' && i + 1 < src.length && src[i + 1] == '{') { template = 1; i += 2; continue }
+                    sb.append(c); i++; continue
+                }
+                if (c == '"') { inString = true; i++ } else i++
             }
             out += sb.toString()
         }
