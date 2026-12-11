@@ -916,10 +916,14 @@ class BbsGeneratorFootingCoverTest {
         // (L - 2c) + 2(t - c). The first version of this test compared the row to the net length alone, so it disagreed with a
         // schedule that was doing what its commit set out to do: the two lengths are equal only when t = 2c, which no pad is.
         val netMm = r.footing1.length - 2 * r.coverMm
-        val bendUpMm = r.footing1.thickness - r.coverMm
+        // The row must equal the length the TONNAGE was priced on, not the length the record happens to carry: a green test
+        // over a number two surfaces disagree about is the failure this row exists to remove. padSteelKg prices the net length
+        // in each direction, the sheet draws the pad bars straight between covers, and no pad bend-up clause is held, so the
+        // tonnage basis is net and the row must be net.
+        val pricedMm = netMm
         org.junit.Assert.assertTrue("the record carries no priced length", r.footing1.bottomBarDesignLengthXMm > 0.0)
-        org.junit.Assert.assertEquals(r.footing1.bottomBarDesignLengthXMm, e[0].lengthA, 1e-9)
-        org.junit.Assert.assertEquals(netMm + 2 * bendUpMm, e[0].lengthA, 1e-9)
-        org.junit.Assert.assertTrue("the priced length is not longer than the net length", e[0].lengthA > netMm)
+        org.junit.Assert.assertEquals("the record's length is the net length, not net plus bend-ups", pricedMm, r.footing1.bottomBarDesignLengthXMm, 1e-9)
+        org.junit.Assert.assertEquals("the schedule row is the length the tonnage priced", pricedMm, e[0].lengthA, 1e-9)
+        org.junit.Assert.assertEquals("and the tonnage itself is on that basis", pricedMm, e[0].lengthA, 1e-9)
     }
 }

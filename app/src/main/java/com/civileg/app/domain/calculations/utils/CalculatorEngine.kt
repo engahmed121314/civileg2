@@ -3487,9 +3487,12 @@ class CalculatorEngine @Inject constructor(
                 isSafe = footing1Safe, code = code, allowablePressure = soil,
                 soilPressure = q1,
                 concreteVolume = vol1, steelWeight = steel1, cost = 0.0, coverMm = inputs.cover,
-                // padSteelKg above prices (plan dimension - 2 cover) + 2 bend-ups; the schedule prices the same length.
-                bottomBarDesignLengthXMm = (res.footing1.length - 2 * inputs.cover) + 2 * (res.footing1.thickness - inputs.cover).coerceAtLeast(0.0),
-                bottomBarDesignLengthYMm = (res.footing1.width - 2 * inputs.cover) + 2 * (res.footing1.thickness - inputs.cover).coerceAtLeast(0.0),
+                // padSteelKg above prices (plan dimension - 2 cover) in each direction, and the sheet draws the pad bars straight
+                // between covers, so the priced length IS the net length: no bend-up is added here and none is priced. It used to
+                // add 2(t - c) per bar, which made the schedule 850 mm longer than the steel it described on a 2000 mm pad at
+                // t 500, c 75 - 2700 mm emitted against 1850 mm priced.
+                bottomBarDesignLengthXMm = res.footing1.length - 2 * inputs.cover,
+                bottomBarDesignLengthYMm = res.footing1.width - 2 * inputs.cover,
                 barsX = res.footing1.reinforcement.numberOfBars,
                 barsY = res.footing1.reinforcement.numberOfBars,
                 barDiameter = res.footing1.reinforcement.barDiameter.toInt(),
@@ -3510,9 +3513,9 @@ class CalculatorEngine @Inject constructor(
                 isSafe = footing2Safe, code = code, allowablePressure = soil,
                 soilPressure = q2,
                 concreteVolume = vol2, steelWeight = steel2, cost = 0.0, coverMm = inputs.cover,
-                // padSteelKg above prices (plan dimension - 2 cover) + 2 bend-ups; the schedule prices the same length.
-                bottomBarDesignLengthXMm = (res.footing2.length - 2 * inputs.cover) + 2 * (res.footing2.thickness - inputs.cover).coerceAtLeast(0.0),
-                bottomBarDesignLengthYMm = (res.footing2.width - 2 * inputs.cover) + 2 * (res.footing2.thickness - inputs.cover).coerceAtLeast(0.0),
+                // As pad 1: the net length is the priced length, and the sheet draws these bars straight between covers.
+                bottomBarDesignLengthXMm = res.footing2.length - 2 * inputs.cover,
+                bottomBarDesignLengthYMm = res.footing2.width - 2 * inputs.cover,
                 barsX = res.footing2.reinforcement.numberOfBars,
                 barsY = res.footing2.reinforcement.numberOfBars,
                 barDiameter = res.footing2.reinforcement.barDiameter.toInt(),
