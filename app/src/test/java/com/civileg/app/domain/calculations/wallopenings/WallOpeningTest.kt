@@ -52,6 +52,47 @@ class WallOpeningTest {
     }
 
 
+    // ── 6-5-3-7: the steel each side of the opening ────────────────────────────────────
+    // baseInputs: t = 200 (two faces), opening 1000 wide, fy 360 -> Table 6-14 governing row 0.45 %,
+    // so 450 mm2/m per face. The opening interrupts 450 x 2 x 1.0 = 900 mm2 of vertical steel; half of
+    // that is 450 mm2 per side, above the clause's 2T16 floor of 402. 3T16 = 603 mm2 satisfies it.
+    @Test
+    fun ecpOpeningTrimFollowsThe6537Requirement() {
+        val res = ECPWallOpening().design(baseInputs)
+        val trim = res.openingReinforcement
+        assertEquals(450.0, trim.areaRequiredMm2, 0.5)
+        assertEquals(603.0, trim.areaProvidedMm2, 0.5)
+        assertEquals(16.0, trim.barDiameterMm, 1e-9)
+        assertEquals(3, trim.numberOfBars)
+        assertTrue(trim.isSafe)
+        assertEquals(WallOpeningDesign.Status.PASS, res.status)
+        assertTrue("the step carries the clause",
+            res.calculationSteps.any { it.contains("6-5-3-7") })
+        assertTrue("the note carries the clause",
+            res.codeNotes.any { it.contains("6-5-3-7") })
+    }
+
+    // A 2500 mm opening in a 2900 mm wall leaves a 200 mm pier each side, so at most two bars fit at the
+    // app's 100 mm spacing. The interrupted vertical steel is 675 x 2 x 2.5 = 3375 mm2, so 1687.5 mm2 is
+    // required per side and two T25 provide 982 mm2: the row fails and says why.
+    @Test
+    fun ecpOpeningTrimFailsWhenThePierCannotHoldIt() {
+        val res = ECPWallOpening().design(baseInputs.copy(
+            wallThicknessMm = 300.0,
+            openingWidthMm = 2500.0,
+            openingHeightMm = 1000.0,
+            openingFromBaseMm = 900.0,
+            wallLengthMm = 2900.0,
+            openingOffsetFromLeftMm = 200.0
+        ))
+        val trim = res.openingReinforcement
+        assertEquals(1687.5, trim.areaRequiredMm2, 1.0)
+        assertFalse(trim.isSafe)
+        assertEquals(WallOpeningDesign.Status.FAIL, res.status)
+        assertTrue("the warning names the clause and the number",
+            res.warnings.any { it.contains("6-5-3-7") && it.contains("1687") })
+    }
+
     // ── Table 6-14 row selection (ECP 203/2025, printed 6-62) ──────────────────────────
     // baseInputs: t = 200, fy = 360 (>= 350), fcu = 25. Spacing = floorTo5(78.54 x 1000 / per-face area).
 
