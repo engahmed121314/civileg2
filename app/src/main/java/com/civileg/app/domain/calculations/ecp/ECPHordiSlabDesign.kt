@@ -223,6 +223,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         var shearSafe = true
         if (!concreteOnlyEligible) {
             shearSafe = false
+            codeNotes.add("Shear not calculated: the rib is outside the concrete-only exception of §4-2-2-1-6-د-2, and links design is outside this engine's scope, so no shear capacity is compared with the demand")
             warnH(warnList, "Rib depth ${totalThickness.toInt()} mm exceeds the concrete-only exception of §4-2-2-1-6-د-2 (max(250, 2.5×topping, bw/2)); the exception only waives links when eligible — the code does not prohibit them, but shear reinforcement design is outside this engine's scope, so the rib cannot be qualified here")
         } else if (designShear > vc) {
             shearSafe = false
@@ -230,6 +231,10 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         } else {
             codeNotes.add("Concrete-only shear basis (Eq. 4-29) under §4-2-2-1-6-د-2 shallow-rib exception")
         }
+
+        // Whether a shear check exists at all. Outside the concrete-only exception the engine has no capacity
+        // to compare against the demand: nothing is computed there, so nothing can pass or fail.
+        val shearComputed = concreteOnlyEligible
 
         val areaSufficient = com.civileg.app.domain.calculations.utils.HordiBarAdoption
             .areaIsSufficient(asRequired, asProvided)
@@ -264,7 +269,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         // The remaining failed checks, named from the same booleans that set assessedFailure. The
         // flexure name is the one this engine already builds for the utilisation display.
         if (!flexureSafe) failedCheckReasons.add(flexureFailedCheck ?: "Flexural check failed (ECP 203-2025 rib section)")
-        if (!shearSafe) failedCheckReasons.add("Concrete-only shear check failed, ECP 203-2025 §4-2-2-1-6-د-2 / Eq. 4-29")
+        if (shearComputed && !shearSafe) failedCheckReasons.add("Concrete-only shear check failed, ECP 203-2025 §4-2-2-1-6-د-2 / Eq. 4-29")
         if (!areaSufficient) failedCheckReasons.add("Adopted main bars provide less than the calculated required steel area")
 
         if (!areaSufficient) warnH(warnList, "Adopted main bars provide less than the calculated required steel area")
@@ -287,7 +292,9 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             barBondClass = barBondClass,
             serviceabilityAssessed = serv.evaluated, // the Ln/t ratio was computed
             serviceabilityCodeAcceptance = serv.assessed, // true here: ECP 203-2025 Table 4-10 has a ribbed-slab row
-            assessedFailure = !(flexureSafe && shearSafe && areaSufficient) || (serv.assessed && !serv.safe),
+            // A shear check that does not exist cannot fail: outside the concrete-only exception the shear demand
+            // stays unchecked, so the result is incomplete on it, not failed.
+            assessedFailure = !(flexureSafe && areaSufficient) || (shearComputed && !shearSafe) || (serv.assessed && !serv.safe),
             failedCheckReasons = failedCheckReasons,
             // the 2.0 at the utilizationRatio line is a marker only when it is the value actually chosen
             utilizationIsFailureMarker = !flexureSafe && maxOf(shearUtilization, areaUtilization) < 2.0,
