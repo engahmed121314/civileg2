@@ -67,7 +67,6 @@
   "app/src/test/java/com/civileg/app/domain/entities/FrameComboEcpTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/entities/FrameComboSbcAciTest.kt": 1,
   "core/calculations/src/main/kotlin/com/civileg/app/domain/entities/CodeReference.kt": 3,
-  "core/calculations/src/main/kotlin/com/civileg/app/domain/entities/LoadCombination.kt": 7,
   "core/calculations/src/main/kotlin/com/civileg/core/engine/rc/ecp/ECP203Engine.kt": 1,
   "core/calculations/src/main/kotlin/com/civileg/core/engineering/UnifiedRetainingWallDesign.kt": 1
 }
