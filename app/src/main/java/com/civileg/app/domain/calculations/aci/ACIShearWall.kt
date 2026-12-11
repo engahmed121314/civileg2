@@ -159,7 +159,11 @@ class ACIShearWall : ShearWallDesign {
 
         // Horizontal reinforcement
         // ACI 318-14 evaluated from the SBC 304-CR-18 text (11.5.4 / 18.10.4); the entered strength is f'c.
-        val aciShear = SBCShearWall().sbcWallShear(input, "ACI 318-14 via SBC 304")
+        // The wall shear row for this page is built in SBCShearWall.sbcWallShear, not here: this engine sets
+        // shearCapacity = NaN and hands the demand to the shared SBC 304 function, which owns the row, the note and
+        // the 21.2.4.1 phi condition. The nominal moment strength that condition needs is this engine's own, at the
+        // entered axial load, so it is passed in rather than recomputed there.
+        val aciShear = SBCShearWall().sbcWallShear(input, "ACI 318-14 via SBC 304", mnAtPu = Mn)
         val horzRebar = aciShear?.rebar ?: designHorizontalReinforcement(input, Vc, d)
         codeNotes.add(String.format("Horizontal: %dΦ%d @ %d mm (As = %.0f, req = %.0f mm²)",
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,

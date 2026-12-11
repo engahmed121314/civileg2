@@ -239,6 +239,29 @@ object ShearWallNoteArabic {
             val which = if (it.groupValues[1] == "Vertical") "رأسي" else "أفقي"
             "النسبة ρ ($which) = ${it.groupValues[2]} < الحد الأدنى ${it.groupValues[3]}"
         },
+        // 21.2.4.1: the factor is now chosen by a condition, so the note carries the clause, the factor it produced and
+        // the formation behind it. Two shapes, one per branch, and the branch that sized the steel says so.
+        rule("""^Wall shear, (SBC 304-CR-18 11\.5\.4|SBC 304-CR-18 18\.10\.4|ACI 318-14 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\((\S+)\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\..*SBC 304-CR-18 21\.2\.4\.1: Vn = (\S+) kN is below the shear at the nominal moment strength, Mn x Vu / Mu = (\S+) x (\S+) / (\S+) = (\S+) kN, so phi = 0\.60, and the steel was sized at 0\.60 because the condition held at the 0\.75 design\.$""") {
+            "قص الحائط، ${it.groupValues[1]}: d = 0.8 lw = ${it.groupValues[2]} مم، Vn = ${it.groupValues[3]} ك.ن (الحد ${it.groupValues[4]} ك.ن)، " +
+                "phi*Vn(${it.groupValues[5]}) = ${it.groupValues[6]} ك.ن مقابل Vu = ${it.groupValues[7]} ك.ن. المقاومة المُدخلة مستخدمة كـ f'c، lambda = 1. " +
+"البند SBC 304-CR-18 21.2.4.1: Vn = ${it.groupValues[8]} ك.ن أقل من القص عند مقاومة العزم الاسمية، " +
+                "Mn x Vu / Mu = ${it.groupValues[9]} × ${it.groupValues[10]} / ${it.groupValues[11]} = ${it.groupValues[12]} ك.ن، " +
+                "لذا phi = 0.60، وصُمم التسليح على 0.60 لأن الشرط تحقق عند تصميم 0.75."
+        },
+        rule("""^Wall shear, (SBC 304-CR-18 11\.5\.4|SBC 304-CR-18 18\.10\.4|ACI 318-14 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\((\S+)\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\..*SBC 304-CR-18 21\.2\.4\.1 evaluated: Vn = (\S+) kN is not below the shear at the nominal moment strength, Mn x Vu / Mu = (\S+) x (\S+) / (\S+) = (\S+) kN, so phi = 0\.75\.$""") {
+            "قص الحائط، ${it.groupValues[1]}: d = 0.8 lw = ${it.groupValues[2]} مم، Vn = ${it.groupValues[3]} ك.ن (الحد ${it.groupValues[4]} ك.ن)، " +
+                "phi*Vn(${it.groupValues[5]}) = ${it.groupValues[6]} ك.ن مقابل Vu = ${it.groupValues[7]} ك.ن. المقاومة المُدخلة مستخدمة كـ f'c، lambda = 1. " +
+"البند SBC 304-CR-18 21.2.4.1 مُقيَّم: Vn = ${it.groupValues[8]} ك.ن ليس أقل من القص عند مقاومة العزم الاسمية، " +
+                "Mn x Vu / Mu = ${it.groupValues[9]} × ${it.groupValues[10]} / ${it.groupValues[11]} = ${it.groupValues[12]} ك.ن، " +
+                "لذا phi = 0.75."
+        },
+        rule("""^Special/coupled wall shear \(SBC 304 18\.10\.4, phi per 21\.2\.4\.1\): phi could not be selected\. 21\.2\.4\.1 needs the shear at the nominal moment strength, and that needs a nominal moment strength at the entered axial load and a non-zero design moment: (this engine computes no nominal moment strength for this wall|the entered design moment is zero), so the 0\.60 case is not covered by this result and no row is reported\.$""") {
+            val why = if (it.groupValues[1].startsWith("this engine"))
+                "فهذا المحرك لا يحسب مقاومة عزم اسمية لهذا الحائط" else "فعزم التصميم المُدخل يساوي صفراً"
+            "قص الحائط الخاص/المزدوج (SBC 304 18.10.4، ومعامل phi وفق 21.2.4.1): تعذّر اختيار phi. " +
+                "البند 21.2.4.1 يحتاج القص عند مقاومة العزم الاسمية، وذلك يحتاج مقاومة عزم اسمية عند القوة المحورية المُدخلة وعزماً تصميماً لا يساوي صفراً: " +
+                why + "، لذا لا تغطي هذه النتيجة حالة 0.60 ولا يُعرض صف."
+        },
         rule("""^Wall shear, (SBC 304-CR-18 11\.5\.4|SBC 304-CR-18 18\.10\.4|ACI 318-14 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\(0\.75\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\.( .*)?$""") {
             val groupCap = if (it.groupValues[7].isNotEmpty()) {
                 " ويُؤخذ الحائط كأحد مقاطع رأسية تشترك في قوة أفقية واحدة، فيحكم حد المجموعة 0.66 Acv (18.10.4.4)؛ " +
