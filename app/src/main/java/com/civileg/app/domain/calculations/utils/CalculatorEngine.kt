@@ -3841,7 +3841,11 @@ class CalculatorEngine @Inject constructor(
         preferredDiameter: Int = 12,
         code: DesignCode = DesignCode.ECP,
         allowableBearingKpa: Double? = null,
-        groundwaterLevelM: Double? = null
+        groundwaterLevelM: Double? = null,
+        // The base thickness the engineer entered, mm. Null keeps the engine's own proportion, and the engine's notes say
+        // which of the two reached the checks. No printed rule gives a tank base thickness, so a derived value is the
+        // app's and an entered one is the engineer's, and a sheet may not show a thickness without saying which it is.
+        baseThicknessMm: Double? = null
     ): TankResult {
         InputGuard.positive("height", heightM)
         InputGuard.positive("capacity", capacity)
@@ -3850,6 +3854,10 @@ class CalculatorEngine @Inject constructor(
         require(freeboardMm >= 0.0) {
             "Freeboard cannot be negative ($freeboardMm mm): it is the depth from the top of the tank down to the water " +
                 "surface, and the water depth it leaves decides the pressure."
+        }
+        require(baseThicknessMm == null || baseThicknessMm > 0.0) {
+            "Base thickness must be greater than zero when it is entered ($baseThicknessMm mm). Leave it blank to use " +
+                "the app's own proportion."
         }
         val height = heightM * 1000.0 // mm for the base engine
 
@@ -3896,7 +3904,8 @@ class CalculatorEngine @Inject constructor(
             sideMm, sideMm, height, waterDepthMm, fcu, fy, baseType,
             com.civileg.app.domain.calculations.base.TankSiteInputs(
                 allowableBearingKpa = allowableBearingKpa.takeUnless { isElevated },
-                groundwaterLevelM = groundwaterLevelM.takeUnless { !isUnderground }
+                groundwaterLevelM = groundwaterLevelM.takeUnless { !isUnderground },
+                baseThicknessMm = baseThicknessMm
             )
         )
 

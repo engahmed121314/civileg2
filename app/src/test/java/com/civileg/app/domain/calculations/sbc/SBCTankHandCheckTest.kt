@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.calculations.base.TankSiteInputs
 import com.civileg.app.domain.calculations.base.TankType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,5 +61,35 @@ class SBCTankHandCheckTest {
             r.codeRefs.any { it.startsWith("BASE THICKNESS: 500 mm, CHOSEN BY THE APP (B/10, THE APP'S PROPORTION;") }
         )
         assertEquals(500.0, r.baseThickness, 1e-9)
+    }
+
+    @Test fun baseThicknessEnteredWinsAndIsSaidSo() {
+        // The 5 x 5 x 3 m case, hW 2.70, fcu 30, fy 400. The app's proportion is B/10 = 500 mm, and at that thickness the
+        // base steel is the Table 7.6.1.1 floor: 0.20% of b.t = 1000.0 mm2/m, 12 mm at 111, on 27.5 m3 of concrete.
+        val app = SBCTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 400.0, TankType.RECTANGULAR_GROUND)
+        assertEquals(500.0, app.baseThickness, 1e-9)
+        assertEquals(1000.0, app.baseReinforcement.astRequired, 0.5)
+        assertEquals(111.0, app.baseReinforcement.spacing, 1e-9)
+        assertEquals(27.5, app.concreteVolume, 1e-9)
+        assertTrue(app.codeRefs.any { it.startsWith("BASE THICKNESS: 500 mm, CHOSEN BY THE APP (B/10") })
+
+        // Entered 400 mm: used as entered, thinner than the app's own rule, so the moment grows and the floor no longer
+        // governs - 1121.1 mm2/m at 12 mm at 100 on 25.0 m3 - and the sheet states both numbers so the thinner base
+        // cannot read as the app's choice.
+        val entered = SBCTank().calculateTank(
+            5000.0, 5000.0, 3000.0, 2700.0, 30.0, 400.0, TankType.RECTANGULAR_GROUND,
+            TankSiteInputs(baseThicknessMm = 400.0)
+        )
+        assertEquals(400.0, entered.baseThickness, 1e-9)
+        assertEquals(1121.1, entered.baseReinforcement.astRequired, 0.5)
+        assertEquals(100.0, entered.baseReinforcement.spacing, 1e-9)
+        assertEquals(25.0, entered.concreteVolume, 1e-9)
+        assertTrue(
+            "an entered base must name the engineer and the proportion it departs from: ${entered.codeRefs}",
+            entered.codeRefs.any {
+                it.startsWith("BASE THICKNESS: 400 mm, ENTERED BY THE ENGINEER") &&
+                    it.contains("B/10 WOULD GIVE 500 mm")
+            }
+        )
     }
 }

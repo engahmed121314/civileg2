@@ -114,6 +114,9 @@ fun TankScreen(
     // putting a number in them. A blank one stops the design and says what it decides.
     var allowableBearing by remember { mutableStateOf("") }
     var groundwaterLevel by remember { mutableStateOf("") }
+    // The base thickness. Blank is the normal state: no printed rule gives a tank base thickness, so the app's own
+    // proportion is the app's number and an entered one is the engineer's. The sheet says which, either way.
+    var baseThickness by remember { mutableStateOf("") }
     val isUndergroundSelected = selectedType == CalculatorEngine.TankType.UNDERGROUND ||
         selectedType == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND
     var fcu by remember { mutableStateOf("30") }
@@ -124,7 +127,7 @@ fun TankScreen(
     var excavationDepth by remember { mutableStateOf("2.0") }
     var blindingThickness by remember { mutableStateOf("0.1") }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
-    LaunchedEffect(selectedType, capacity, height, freeboard, allowableBearing, groundwaterLevel, fcu, fy, selectedCode, excavationDepth, blindingThickness) { viewModel.clearResult() }
+    LaunchedEffect(selectedType, capacity, height, freeboard, allowableBearing, groundwaterLevel, baseThickness, fcu, fy, selectedCode, excavationDepth, blindingThickness) { viewModel.clearResult() }
 
     // Input validation states
     var capacityError by remember { mutableStateOf("") }
@@ -132,6 +135,7 @@ fun TankScreen(
     var freeboardError by remember { mutableStateOf("") }
     var bearingError by remember { mutableStateOf("") }
     var groundwaterError by remember { mutableStateOf("") }
+    var baseThicknessError by remember { mutableStateOf("") }
     var fcuError by remember { mutableStateOf("") }
     var fyError by remember { mutableStateOf("") }
 
@@ -192,6 +196,15 @@ fun TankScreen(
             else -> ""
         }
         if (groundwaterError.isNotEmpty()) valid = false
+        // Blank is not an error: it means the app's proportion, and the sheet says the app chose it. A typed zero or a
+        // number that is not one is refused, because a base of no thickness is not a design.
+        baseThicknessError = when {
+            baseThickness.isBlank() -> ""
+            baseThickness.toDoubleOrNull() == null -> tankErrInvalid
+            (baseThickness.toDoubleOrNull() ?: 0.0) <= 0.0 -> tankErrGtZero
+            else -> ""
+        }
+        if (baseThicknessError.isNotEmpty()) valid = false
         fcuError = when {
             f == null -> tankErrInvalid
             f < 20.0 -> tankErrMinFcu
@@ -315,6 +328,20 @@ fun TankScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TankInputField(baseThickness, stringResource(R.string.tank_base_thickness_input_mm), { baseThickness = it }, Modifier.weight(1f), baseThicknessError)
+                    Spacer(Modifier.weight(1f))
+                }
+                // The suggestion is the app's own proportion, named, not prefilled: the number that reaches the checks
+                // is the one the engineer entered, and a page that puts its own number in the field hides that choice.
+                AppText(
+                    stringResource(R.string.tank_base_thickness_app_value),
+                    fontSize = AppFontSize.Small,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TankInputField(allowableBearing, stringResource(R.string.tank_allowable_bearing_kpa), { allowableBearing = it }, Modifier.weight(1f), bearingError)
                     if (isUndergroundSelected) {
                         TankInputField(groundwaterLevel, stringResource(R.string.tank_groundwater_level_m), { groundwaterLevel = it }, Modifier.weight(1f), groundwaterError)
@@ -364,6 +391,9 @@ fun TankScreen(
                             // here would put a bearing capacity on the design that nobody measured.
                             allowableBearingKpa = allowableBearing.toDoubleOrNull() ?: return@AppButton,
                             groundwaterLevelM = if (isUndergroundSelected) (groundwaterLevel.toDoubleOrNull() ?: return@AppButton) else null,
+                            // Blank means the app's proportion, and validateInputs has already refused a non-number or a
+                            // zero, so nothing reaches the engine that the engineer did not either enter or leave blank.
+                            baseThicknessMm = baseThickness.toDoubleOrNull()?.takeIf { it > 0.0 },
                             fcu = fcu.toDoubleOrNull() ?: 30.0,
                             fy = fy.toDoubleOrNull() ?: 400.0,
                             preferredDiameter = 12,

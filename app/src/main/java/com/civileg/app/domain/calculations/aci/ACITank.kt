@@ -44,6 +44,22 @@ class ACITank : TankDesign {
     override fun calculateTank(
         length: Double, width: Double, height: Double,
         waterDepth: Double, fcu: Double, fy: Double, type: TankType
+    ): TankResult = design(length, width, height, waterDepth, fcu, fy, type, baseThicknessMm = null)
+
+    /**
+     * The same design with the site values, of which this page uses the base thickness: the engineer's number when he
+     * entered one, the app's proportion when he did not, and the sheet says which. Null keeps today's derivation.
+     */
+    override fun calculateTank(
+        length: Double, width: Double, height: Double,
+        waterDepth: Double, fcu: Double, fy: Double, type: TankType,
+        site: TankSiteInputs?
+    ): TankResult = design(length, width, height, waterDepth, fcu, fy, type, site?.baseThicknessMm)
+
+    private fun design(
+        length: Double, width: Double, height: Double,
+        waterDepth: Double, fcu: Double, fy: Double, type: TankType,
+        baseThicknessMm: Double?
     ): TankResult {
         InputGuard.positive("length", length)
         InputGuard.positive("width", width)
@@ -89,7 +105,10 @@ class ACITank : TankDesign {
         // page either. TankBaseThickness is the one home of the proportion and of the sentence that says who chose the
         // number, so this page and the ECP one cannot state it differently.
         val baseProportion = TankBaseThickness.proportionFor(DesignCode.ACI, isCircular)
-        val baseThickness = TankBaseThickness.appProportionMm(baseProportion, B * 1000.0)
+        val baseThicknessApp = TankBaseThickness.appProportionMm(baseProportion, B * 1000.0)
+        // An entered thickness wins, is used as entered, and the line below says which of the two reached the checks.
+        val baseThicknessEntered = baseThicknessMm?.takeIf { it > 0.0 }
+        val baseThickness = baseThicknessEntered ?: baseThicknessApp
 
         // 4. الضغط الهيدروستاتيكي
         val maxPressure = GAMMA_W * hW
@@ -155,9 +174,10 @@ class ACITank : TankDesign {
                 "VERIFIED HERE, SO THIS IS THE ENGINE'S OWN COVER."
         )
 
-        // Who chose the base thickness, from the one home of the sentence. No entered value reaches this page yet, so
-        // the app's proportion is what the checks ran on and the line says so.
-        codeRefs.add(TankBaseThickness.note(null, baseThickness, baseProportion, baseThickness, "NO ACI 350 REFERENCE IS VERIFIED AND THE PRINT GIVES NO TANK BASE THICKNESS"))
+        // Who chose the base thickness, from the one home of the sentence.
+        codeRefs.add(
+            TankBaseThickness.note(baseThicknessEntered, baseThickness, baseProportion, baseThicknessApp, "NO ACI 350 REFERENCE IS VERIFIED AND THE PRINT GIVES NO TANK BASE THICKNESS")
+        )
 
         return TankResult(
             wallThickness = wallThickness,

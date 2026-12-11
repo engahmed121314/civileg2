@@ -1716,6 +1716,8 @@
     <string name="tank_shape_circular">Circular</string>
     <string name="tank_capacity_m3">Capacity (m³)</string>
     <string name="tank_height_m">Height (m)</string>
+    <string name="tank_base_thickness_input_mm">Base thickness (mm)</string>
+    <string name="tank_base_thickness_app_value">Leave it blank to use the app\'s own proportion (B/10, or min(L, B)/16 on a rectangular ECP tank) and the sheet will say the app chose it. Enter a thickness and the sheet says you chose it. No printed rule gives a tank base thickness.</string>
     <string name="tank_freeboard_mm">Freeboard (mm)</string>
     <string name="tank_freeboard_app_value">App value: the print gives no freeboard rule for a tank, so this depth is the app\'s own. The water depth it leaves is what the design uses.</string>
     <string name="tank_allowable_bearing_kpa">Allowable soil bearing (kN/m2)</string>

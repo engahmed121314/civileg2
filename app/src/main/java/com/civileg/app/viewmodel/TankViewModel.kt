@@ -63,7 +63,10 @@ class TankViewModel @Inject constructor(
         fcu: Double,
         fy: Double,
         preferredDiameter: Int,
-        code: DesignCode
+        code: DesignCode,
+        // Last, so every existing call keeps its meaning. Null = the engine's own proportion; a value is the engineer's
+        // and the engine's notes say so. A blank field is null, never a default.
+        baseThicknessMm: Double? = null
     ) {
         InputGuard.positive("capacity", capacity)
         InputGuard.positive("height", height)
@@ -81,6 +84,10 @@ class TankViewModel @Inject constructor(
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("preferredDiameter", preferredDiameter)
+        require(baseThicknessMm == null || baseThicknessMm > 0.0) {
+            "Base thickness must be greater than zero when it is entered ($baseThicknessMm mm). Leave it blank to use " +
+                "the app's own proportion."
+        }
 
         viewModelScope.launch {
             _isLoading.value = true
@@ -89,7 +96,8 @@ class TankViewModel @Inject constructor(
                 val res = calculatorEngine.designTank(
                     type, capacity, height, freeboardMm, fcu, fy, preferredDiameter, code,
                     allowableBearingKpa = allowableBearingKpa,
-                    groundwaterLevelM = if (underground) groundwaterLevelM else null
+                    groundwaterLevelM = if (underground) groundwaterLevelM else null,
+                    baseThicknessMm = baseThicknessMm
                 )
                 
                 // Validate Tank Design

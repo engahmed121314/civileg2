@@ -1718,6 +1718,8 @@
     <string name="tank_shape_circular">دائري</string>
     <string name="tank_capacity_m3">السعة (م³)</string>
     <string name="tank_height_m">الارتفاع (م)</string>
+    <string name="tank_base_thickness_input_mm">سمك القاعدة (مم)</string>
+    <string name="tank_base_thickness_app_value">اتركه فارغاً لاستخدام نسبة التطبيق (B/10، أو min(L, B)/16 للخزان المستطيل على الكود المصري) وسيذكر التقرير أن التطبيق اختاره. أدخل سمكاً وسيذكر التقرير أنك اخترته. لا يوجد نص في الكود يحدد سمك قاعدة الخزان.</string>
     <string name="tank_freeboard_mm">الفراغ الهوائي (مم)</string>
     <string name="tank_freeboard_app_value">قيمة التطبيق: لا يوجد نص في الكود عن الفراغ الهوائي للخزانات، فهذا العمق اجتهاد التطبيق. وعمق الماء الناتج عنه هو ما يستخدمه التصميم.</string>
     <string name="tank_allowable_bearing_kpa">قدرة تحمل التربة المسموحة (ك.ن/م2)</string>
