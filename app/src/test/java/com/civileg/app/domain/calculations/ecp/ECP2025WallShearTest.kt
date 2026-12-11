@@ -50,8 +50,10 @@ class ECP2025WallShearTest {
         val w = ECPShearWall()
         val (vc, _) = w.calculateShearStrength(input(WallType.SPECIAL, 4000.0, 500.0))
         assertEquals(0.0, vc, 0.0)
-        // cap 2.459675*250*2400/1000 = 1475.8 kN, which the concrete term does not move
-        assertEquals(1475.81, w.maxWallShearKn(input(WallType.SPECIAL, 4000.0, 500.0)), 0.01)
+        // The cap is a stress, 0.55 sqrt(fcu/gc) = 0.55 x sqrt(30/1.5) = 2.459675 N/mm2 (Eq 6-65), and the
+        // concrete term does not move it. Asserted as the stress the page compares qu against: expressing it in kN
+        // needs a wall depth, and the print gives no d for a wall.
+        assertEquals(2.459675, ECP2025WallShear.maxShearStress(30.0, 1.5), 1e-6)
     }
 
     @Test fun engineSpecialWallSmallAxialCreditsConcrete() {
@@ -64,6 +66,9 @@ class ECP2025WallShearTest {
         // N=4000 kN, Ac=750000 mm2 -> 5.3333 N/mm2, dc=1.37333; q=0.12*4.472136*1.373333=0.737015; *250*2400/1000=442.21 kN
         val (vc, _) = ECPShearWall().calculateShearStrength(input(WallType.ORDINARY, 4000.0, 500.0))
         assertEquals(442.21, vc, 0.01)
-        assertTrue(ECPShearWall().maxWallShearKn(input(WallType.ORDINARY, 4000.0, 500.0)) > vc)
+        // The cap on this section (2.459675 x 250 x 2400 / 1000 = 1475.8 kN) is far above Vc = 442.21 kN, so the
+        // concrete term is never the governing limit here. The arithmetic is the test's own: a kN cap needs a depth
+        // the print does not give, and the engine no longer carries one.
+        assertTrue(2.459675 * 250.0 * 2400.0 / 1000.0 > vc)
     }
 }

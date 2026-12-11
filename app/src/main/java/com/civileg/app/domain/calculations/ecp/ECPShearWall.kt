@@ -51,6 +51,11 @@ class ECPShearWall : ShearWallDesign {
         // ECP 203-2025 4-2-2-1-6 item (هـ): "يجب ألا تؤخذ قيمة إجهاد الخضوع لصلب
         // التسليح الجذعي أكبر من ٤٢٠ ن/مم2" - the yield stress of web reinforcement steel shall not be taken
         // greater than 420 N/mm2. One value, with no bar-type condition in that item.
+        // Scope, read off printed 4-23: this is the print's GENERAL web-reinforcement limit, not a wall
+        // requirement. The item itself carries no beam qualifier, but its siblings أ, ب and ج are each written
+        // «في الكمرات», and the two clauses before it are 4-2-2-1-4 «مقاومة صلب التسليح الجذعي للقص في الكمرات»
+        // and 4-2-2-1-5 «التسليح الجذعي في الكمرات». The value the page applies is the print's; this comment is
+        // where the page says which limit it is applying, since a wall page has no wall-specific web limit to cite.
         private const val FY_WEB_MAX = 420.0
 
         // Available bar diameters (mm)
@@ -901,9 +906,6 @@ class ECPShearWall : ShearWallDesign {
     // 12. MAXIMUM SHEAR CAPACITY CHECK
     // ══════════════════════════════════════════════════════════════════
 
-    /** Eq 6-65 upper cap qumax <= 0.55 √(fcu/γc), as force in kN with d = 0.8 Lw (no source for d). */
-    fun maxWallShearKn(input: ShearWallInput): Double =
-        ECP2025WallShear.maxShearStress(input.fcu, GAMMA_C) * input.wallThickness * 0.8 * input.wallLength / 1000.0
 
     /** Concrete shear stress of the wall, N/mm2 (see calculateShearStrength for sources). */
     fun wallConcreteShearStress(input: ShearWallInput): Double {
