@@ -27,8 +27,18 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         return WaffleSlabDesign.WaffleSlabResult(
             isSafe = false, utilizationRatio = 0.0, assessed = false, utilizationIsFailureMarker = true,
             safetyChecks = r.geometryChecks.map { SafetyCheckItem(it.name + " (" + it.source + ")", it.actual, it.limit, it.unit, it.passed) },
-            warnings = listOf("Checks run: geometry limits and topping temperature steel. Support case " + input.supportCase.name + ": panel analysis, punching, serviceability and fabrication schedule are not produced on this path"),
-            codeNotes = listOf(r.referenceLabel) + r.notes + listOf("Topping temperature minimum only: ${r.toppingTemperatureMinimumMm2PerM} mm2/m; maximum spacing ${r.toppingTemperatureMaxSpacingMm} mm. No mesh selection or quantities.")
+            warnings = listOf("Checks run: geometry limits and topping temperature steel. Support case " + input.supportCase.name + ": panel analysis, punching, serviceability and fabrication schedule are not produced on this path") +
+                // 8.8.1.8: a system outside 8.8.1.1 to 8.8.1.4 is required to be designed as slabs and beams, which this page does not do either.
+                (if (r.geometryChecks.any { !it.passed })
+                    listOf("8.8.1.8: joist construction that does not satisfy 8.8.1.1 to 8.8.1.4 shall be designed as slabs and beams, and this page does not design that either")
+                else emptyList()),
+            codeNotes = listOf(r.referenceLabel) + r.notes + listOf(
+                "Rib steel is not designed here. The clauses that govern a joist rib once a demand exists: 22.2 flexure with the T-beam flange width of 6.3.2.1, 8.8.1.5 shear as 1.1 times the 22.5 value, 9.6.1.2 minimum steel, 8.8.1.6 continuity bar, 8.8.1.7 steel perpendicular to the ribs. None of them is applied on this page.",
+                "Topping temperature minimum only: ${r.toppingTemperatureMinimumMm2PerM} mm2/m; maximum spacing ${r.toppingTemperatureMaxSpacingMm} mm. No mesh selection or quantities."
+            ),
+            // No rib design is produced on this path. The page and the sheet read this field and say so, instead of
+            // dropping the rib rows and leaving a page that reads as if there were nothing to report.
+            ribDesignNotComputedReason = "no rib reinforcement is designed on this page: the rib demand needs a two-way panel analysis, 8.10 direct design within the limits of 8.10.2 or 8.11 equivalent frame, and this SBC 304 page performs neither"
         )
     }
 

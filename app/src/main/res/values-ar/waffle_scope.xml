@@ -33,6 +33,7 @@
     <string name="wfs_pass">ناجح، للفحص المحدد فقط</string>
     <string name="wfs_incomplete">اجتازت الفحوص المدرجة: الأعصاب الداخلية البسيطة الارتكاز وسمك البلاطة العلوية فقط</string>
     <string name="wfs_x">الأعصاب الداخلية في اتجاه X</string>
+    <string name="wfs_rib_not_calculated">تسليح الأعصاب</string>
     <string name="wfc_rib_x_flex">الأعصاب في اتجاه X: الانحناء</string>
     <string name="wfc_rib_y_flex">الأعصاب في اتجاه Y: الانحناء</string>
     <string name="wfc_rib_x_mumax">العصب X: Mu ≤ Mumax على الجذع وحده دون احتساب الشفة (ECP 203-2025 Eq 4-4, Table 4-1)</string>
