@@ -84,7 +84,7 @@ class HordiSlabViewModel @Inject constructor(
     ) {
         clearResult()
         val ticket = calculatedCase.begin()
-        activeCalculation = viewModelScope.launch {
+        activeCalculation = viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             _error.value = null
             try {
