@@ -255,7 +255,7 @@ class StairViewModel @Inject constructor(
                 supportBasisLine(currentResult),
                 currentResult.documentaryBasisLabel,
                 "Detailing layout after the design reference (practice, not a code requirement)",
-                "Top bars: size from ECP 203-2025 Eq. 6-2, extension = larger of L/4 and the ECP 4-2-5-1 development length",
+                "Top bars: size from ECP 203-2025 Eq. 6-2, extension = larger of L/4 and the ECP development length",
                 "Landing bars: one-way strip per ECP 4-2-1-2 and 6-2-1-2-3. Step bars and stirrup cage: diameter and spacing are user inputs", "Hooks, bends, cut lengths: SBC 304 Table 25.3.1 (ECP 203 pages pending); weights PRELIMINARY, steel cost NOT ISSUED",
                 "Overall height dimension = total rise + waist thickness",
                 beamSupport?.let { "Supporting beam: stirrup size and spacing are user inputs, not designed; stirrup hook per SBC 304-CR-2018 Table 25.3.2; shape after the design reference" },

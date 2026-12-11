@@ -349,9 +349,9 @@ class ECPDoublyReinforcedBeam {
         val utilizationRatio = if (capacity > 0) mu / capacity else 2.0
 
         // ===== Development Length Check =====
-        // ECP 4-2-5-1 is one rule and the app already implements it: RcDevelopmentLength.ecpTension gives Eq 4-66 with
+        // ECP development length is one rule and the app already implements it: RcDevelopmentLength.ecpTension gives Eq 4-66 with
         // Eq 4-67's fbu, Table 4-7 alpha, Table 4-8 beta, eta and the item (c) minimum. The private transcription that
-        // stood here (fbd = 0.6 sqrt(fcu), La = 0.5 (fy/gammaS) phi / fbd) was the pre-4-2-5-1 bond stress with no
+        // stood here (fbd = 0.6 sqrt(fcu), La = 0.5 (fy/gammaS) phi / fbd) was the bond stress of the previous edition with no
         // gamma_c, no alpha, beta or eta and no minimum, under a 5-2-2 cite.
         if (tensionBarDia > 0) {
             val laTension = RcDevelopmentLength.ecpTension(fcu, fy, tensionBarDia.toDouble()).length
@@ -360,7 +360,7 @@ class ECPDoublyReinforcedBeam {
             }
         }
         if (compBarDia > 0 && asCompressionValue > 0) {
-            // Compression steel is anchored by the compression length of 4-2-5-1 and 4-2-5-2: Eq 4-66 with the
+            // Compression steel is anchored by the compression length of development length and bent-bar anchorage: Eq 4-66 with the
             // compression coefficient of Table 4-8 (0.45 ribbed, 0.70 plain) and the item (ج) minimum.
             // Measuring it with the tension length over-stated it by the ratio of the two coefficients, 67 per cent
             // at fy 500 where the 40 phi minimum governs at 640 mm against the tension formula's 1065 mm.

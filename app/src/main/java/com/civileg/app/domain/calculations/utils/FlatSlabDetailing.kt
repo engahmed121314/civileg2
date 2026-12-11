@@ -20,7 +20,7 @@ import kotlin.math.floor
  *  - Top bars over the column, middle strip: all extend c (0.22 Ln) each side of the column face.
  * Cutting lengths, the 12 m stock limit, lap splices and weights come from the shared
  * [SlabBarDetailing] helper: a bar longer than one stock length is cut into pieces and spliced with
- * lap = 1.3 lb (ECP 203-2025 4-2-5-4-1). No field cranks are issued on a flat slab: cranking is the
+ * lap = 1.3 lb (ECP 203 lap splices). No field cranks are issued on a flat slab: cranking is the
  * farmat/ghata bottom-mesh rule of the solid slab and hordi/waffle families.
  * Hooks, exterior-edge anchorage and the bent-bar option stay out of the schedule.
  */

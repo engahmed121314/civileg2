@@ -12,7 +12,7 @@ import org.junit.Test
  * The lap splice the column sheet now carries, on the live path.
  *
  * The sheet printed 60 db, which no clause gives: not the compression lap of SBC 304-CR-18 25.5.5.1 and not the
- * 1.3 lb tension lap of ECP 203-2025 4-2-5-4-1. The row is ColumnLap's now, on the development length the app's
+ * 1.3 lb tension lap of ECP 203 lap splices. The row is ColumnLap's now, on the development length the app's
  * one helper gives for the bar the engine chose. These tests pin the wiring and the rule together: the number
  * follows the chosen bar, and the rule is each code's own.
  */
@@ -41,12 +41,12 @@ class ColumnLapWiringTest {
         val ld = com.civileg.app.domain.calculations.beam.RcDevelopmentLength
             .ecpCompression(30.0, 400.0, r.reinforcement.diameter.toDouble()).length
         assertEquals(ld, lap.lengthMm, 0.1)
-        // The compression lap is shorter than the tension lap of the same bar, which is the way round 4-2-5-4-1 has it.
+        // The compression lap is shorter than the tension lap of the same bar, which is the way round the lap-splice rule has it.
         val tensionLap = 1.3 * com.civileg.app.domain.calculations.beam.RcDevelopmentLength
             .ecpTension(30.0, 400.0, r.reinforcement.diameter.toDouble()).length
         assertTrue("the compression lap ${lap.lengthMm} mm is not shorter than the tension lap $tensionLap mm",
             lap.lengthMm < tensionLap)
-        assertTrue(lap.clause.contains("4-2-5-4-1"))
+        assertTrue(lap.clause.contains("lap splices"))
     }
 
     @Test

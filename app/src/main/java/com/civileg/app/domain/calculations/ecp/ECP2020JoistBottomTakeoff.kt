@@ -36,7 +36,7 @@ object ECP2020JoistBottomTakeoff {
             startExtensionMm = 0.0, endExtensionMm = 0.0,
             startStationMm = -development, endStationMm = span + development,
             code = "ECP", edition = ECP2020JoistRules.EDITION,
-            clause = "4-2-5-1, Eqs4-66/67, Tables4-7/8",
+            clause = "development length, Eqs 4-66/67, Tables 4-7/8",
             shapeDescription = "Straight, includes full development beyond both clear-span support faces. No lap. Other detailing checks incomplete.",
             verified = false
         ))), emptyList())

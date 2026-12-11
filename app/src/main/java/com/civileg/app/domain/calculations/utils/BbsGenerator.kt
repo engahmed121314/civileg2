@@ -29,7 +29,7 @@ data class BbsEntry(
     val totalWeightKg: Double
 ) : Parcelable
 
-/** Top-bar extension of a stair flight: the larger of L/4 of the flight length and the ECP 4-2-5-1 development length. */
+/** Top-bar extension of a stair flight: the larger of L/4 of the flight length and the ECP development length development length. */
 object StairTopBar {
     fun extensionMm(inclineMm: Double, diaMm: Double, fcu: Double, fy: Double): Double {
         val quarter = (inclineMm / 4.0).coerceAtMost(inclineMm / 2.0)
@@ -423,8 +423,8 @@ object BbsGenerator {
         ),
         if (lapsApplied)
             fsT(
-                "الوصلات بالتراكب محسوبة: القضيب الأطول من 12 م يُقص إلى أطوال المخزون ويُوصل بوصلة 1.3 lb حسب ECP 203-2025 بند 4-2-5-4-1؛ أماكن الوصلات متروكة للمفصِّل",
-                "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203-2025 4-2-5-4-1); splice positions are left to the detailer"
+                "الوصلات بالتراكب محسوبة: القضيب الأطول من 12 م يُقص إلى أطوال المخزون ويُوصل بوصلة 1.3 lb حسب ECP 203 بند وصلات التراكب؛ أماكن الوصلات متروكة للمفصِّل",
+                "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203 lap splices); splice positions are left to the detailer"
             )
         else
             fsT(
@@ -433,8 +433,8 @@ object BbsGenerator {
             ),
         if (oversizeEcpBarMm != null)
             fsT(
-                "لا يُسمح بوصلة تراكب في الأسياخ التي يزيد قطرها على 32 مم (هذه البلاطة: قطر $oversizeEcpBarMm مم) طبقاً للبند ECP 203-2025 4-2-5-4-1؛ تُوصل باللحام أو بوصلة ميكانيكية، ولا يحد طول السيخ 12 م هذا القضيب",
-                "A bar over 32 mm may not be lapped (this slab: $oversizeEcpBarMm mm) per ECP 203-2025 4-2-5-4-1; it is welded or mechanically coupled, and the 12 m stock length no longer bounds it"
+                "لا يُسمح بوصلة تراكب في الأسياخ التي يزيد قطرها على 32 مم (هذه البلاطة: قطر $oversizeEcpBarMm مم) طبقاً للبند ECP 203 الخاص بوصلات التراكب؛ تُوصل باللحام أو بوصلة ميكانيكية، ولا يحد طول السيخ 12 م هذا القضيب",
+                "A bar over 32 mm may not be lapped (this slab: $oversizeEcpBarMm mm) per ECP 203 lap splices; it is welded or mechanically coupled, and the 12 m stock length no longer bounds it"
             )
         else null,
         if (crank != null)
@@ -488,7 +488,7 @@ object BbsGenerator {
             else -> 25.0
         }
         // Cantilever stair: the main bars run across the stair width at the top face and are
-        // anchored into the wall or spine by the ECP 203-2025 4-2-5-1 development length; the
+        // anchored into the wall or spine by the ECP 203 development length development length; the
         // distribution bars run along the flight on top of them. The step-bar and cage inputs
         // belong to the flight cases and are not used here.
         if (result.type == StairType.CANTILEVER || result.type == StairType.SPIRAL) {
@@ -561,7 +561,7 @@ object BbsGenerator {
         val hook = hookMm
 
         // Mark 02: top bars at both supports, hooked down at the support (same shape as the drawing, mark 2).
-        // Extension = max(L/4 of the flight length, development length per ECP 4-2-5-1).
+        // Extension = max(L/4 of the flight length, development length per ECP development length).
         barOf(result.flightTopRebar)?.let { (dia, sp) ->
             val ext = StairTopBar.extensionMm(inclineMm, dia.toDouble(), result.fcu, result.fy).coerceAtMost(inclineMm / 2.0)
             val cut = com.civileg.app.utils.ElementDxfDrawings.Detailing.cutLength(
@@ -888,7 +888,7 @@ object BbsGenerator {
             fsT("تثبيت الحافة الخارجية (خطاطيف) غير مُدرج", "Exterior-edge anchorage (hooks) not included"),
             fsT("لا ترخيم في الفلات سلاب: كل القضبان مستقيمة بلا كسحات؛ قاعدة الترخيم للفرش والغطاء في البلاطات المصمتة والهوردي", "No field cranks in a flat slab: all bars are straight; cranking is the farmat/ghata rule of the solid and hordi/waffle families"),
             if (lapsApplied)
-                fsT("الوصلات بالتراكب محسوبة: قصيرة القضبان تُقصّر إلى طول المخزون 12 م وتُوصل بوصلة 1.3 lb حسب ECP 203-2025 بند 4-2-5-4-1؛ أماكن الوصلات وتوزيعها على مراحل متروكة للمفصِّل", "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203-2025 4-2-5-4-1); splice positions and staggering are left to the detailer")
+                fsT("الوصلات بالتراكب محسوبة: قصيرة القضبان تُقصّر إلى طول المخزون 12 م وتُوصل بوصلة 1.3 lb حسب ECP 203 بند وصلات التراكب؛ أماكن الوصلات وتوزيعها على مراحل متروكة للمفصِّل", "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203 lap splices); splice positions and staggering are left to the detailer")
             else
                 fsT("لا وصلات في الأوزان: حد طول السيخ 12 م وأطوال الوصلات غير مطبقين (مقاومة الخرسانة والحديد غير معروفة)", "No laps in the weights: the 12 m stock limit and the splice lengths are not applied (concrete and steel grades were not supplied)")
         )

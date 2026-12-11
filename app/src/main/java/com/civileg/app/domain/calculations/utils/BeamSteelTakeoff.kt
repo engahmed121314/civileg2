@@ -114,7 +114,7 @@ object BeamSteelTakeoff {
         if (!midResolved.isFinite() || midResolved <= 0.0) throw TakeoffInputException(Reason.STIRRUP_SPACING)
 
         val barLen = spanMm - 2.0 * coverMm
-        // ECP only: bars longer than the 12 m stock are split with 1.3 x lb laps (ECP 203-2025 4-2-5-4-1 clause ج),
+        // ECP only: bars longer than the 12 m stock are split with 1.3 x lb laps (ECP 203 lap splices clause ج),
         // the same rule the sheet's shapes use. Top bars take eta = 1.3 when the beam is deeper than 300 mm.
         val ecpLaps = code == "ECP" && fyMpa > 0.0 && fcuMpa > 0.0
         val topEta = depthMm > 300.0

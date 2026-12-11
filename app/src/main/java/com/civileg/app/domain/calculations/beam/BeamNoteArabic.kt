@@ -259,14 +259,14 @@ object BeamNoteArabic {
      * provide together), so the line says that in as many words, and where the engine relaxed the stirrups by the shear the
      * bars carry it says that with both spacings. Where the code does give the rule it is named with the limit used: the spacing of
      * the bent locations (ECP 203-2025 4-2-2-1-6), the flexural cut-off and the third of the bars that stays straight
-     * (4-2-5-3), and the shear value of the bar (Eq 4-35 to 4-38; ACI 318 / SBC 304 22.5.10.6, 9.7.6.2, 9.7.3.8.1).
+     * (bent-bar extension), and the shear value of the bar (Eq 4-35 to 4-38; ACI 318 / SBC 304 22.5.10.6, 9.7.6.2, 9.7.3.8.1).
      */
     fun bentBasis(bent: BeamBentUpBars.Result): String {
         val limit = String.format(java.util.Locale.US, "%.0f", bent.spacingLimitMm)
         val used = if (bent.bentBars.size > 1)
             "، والتباعد المستخدم " + String.format(java.util.Locale.US, "%.0f", bent.spacingUsedMm) + " مم" else ""
         val clauses = when {
-            bent.reference.startsWith("ECP") -> "ECP 203-2025 البنود 4-2-2-1-6 و4-2-5-3 ومعادلات 4-35 إلى 4-38"
+            bent.reference.startsWith("ECP") -> "ECP 203 البنود 4-2-2-1-6 ومعادلات 4-35 إلى 4-38"
             bent.reference.startsWith("SBC") -> "SBC 304-CR-2018 البنود 22.5.10.6 و9.7.6.2 و9.7.3.8.1"
             else -> "ACI 318 البنود 22.5.10.6 و9.7.6.2 و9.7.3.8.1"
         }

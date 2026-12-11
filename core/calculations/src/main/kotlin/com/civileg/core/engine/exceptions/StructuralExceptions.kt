@@ -22,12 +22,12 @@ class OverReinforcedException(
 
 /**
  * Raised when the clear spacing between rebar is less than code minimum, leading to concrete honeycombing.
- * ECP 203 Cl. 4-2-5-1 / ACI 318 Cl. 25.2.1 / SBC 304 Cl. 25.2.1
+ * ECP 203 development length / ACI 318 Cl. 25.2.1 / SBC 304 Cl. 25.2.1
  */
 class RebarCongestionException(
     val clearSpacingMm: Double,
     val minAllowedSpacingMm: Double,
-    codeReference: String = "ECP 203 Cl. 4-2-5-1",
+    codeReference: String = "ECP 203 development length",
     message: String = "Rebar congestion detected: clear spacing = ${String.format("%.1f", clearSpacingMm)} mm < minimum required = ${String.format("%.1f", minAllowedSpacingMm)} mm. Use larger diameter, bundled bars, or multiple layers."
 ) : StructuralEngineeringException(message, codeReference)
 

@@ -128,7 +128,7 @@ object ECP203Engine {
             throw RebarCongestionException(
                 clearSpacingMm = clearSpacing,
                 minAllowedSpacingMm = minAllowedSpacing,
-                codeReference = "ECP 203 Cl. 4-2-5-1",
+                codeReference = "ECP 203 development length",
                 message = String.format(
                     Locale.US,
                     "Rebar spacing too small (%.1f mm < %.1f mm required) for %dØ%.0f bars in width %.0f mm. Arrange in multiple layers.",
@@ -180,7 +180,7 @@ object ECP203Engine {
      * إذا qu > qu_max -> SectionUnsafeShearException
      */
     // NOT REACHABLE FROM ANY SCREEN (no caller in app or core main code). qcuMpa below is 0.24*sqrt(fcu/gamma_c),
-    // which is the q_sub cap of Eq 4-39, not a concrete shear resistance (Eq 4-29 is 0.16*sqrt(fcu/gamma_c), printed 4-19).
+    // which is the q_sub cap of Eq 4-39, not a concrete shear resistance (Eq 4-29 is 0.16*sqrt(fcu/gamma_c)).
     // It overstates capacity by 50 percent. Correct it before anyone calls this function.
     fun checkBeamShear(input: BeamShearInput): BeamShearResult {
         val b = input.widthMm

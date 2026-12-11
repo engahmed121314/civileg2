@@ -302,7 +302,7 @@ object ElementDxfDrawings {
         // Cut lengths are the drawn bar length: no lap splice is added. This sheet does not know the design code and fcu is a cube strength,
         // so no development or lap length is computed here (see the termination notes).
         val ecpLaps = code == "ECP" && fyMpa > 0.0 && fcuMpa > 0.0
-        // ECP only: bars longer than the 12 m stock are split with 1.3 x lb laps (ECP 203-2025 4-2-5-4-1). Top bars take eta = 1.3 when the beam is deeper than 300 mm.
+        // ECP only: bars longer than the 12 m stock are split with 1.3 x lb laps (ECP 203 lap splices). Top bars take eta = 1.3 when the beam is deeper than 300 mm.
         val topBarsEta = depthMm > 300.0
         val split1 = if (ecpLaps) Detailing.stockSplit(barLen, bottomDiaMm, fyMpa, fcuMpa, 0.0, false) else null
         val split2 = if (ecpLaps && topCount > 0 && topDiaMm > 0.0) Detailing.stockSplit(barLen, topDiaMm, fyMpa, fcuMpa, 0.0, topBarsEta) else null
@@ -379,7 +379,7 @@ object ElementDxfDrawings {
         termNotes += "Anchorage at the support face: required development length NOT COMPUTED on this sheet (the design code is not known here and the concrete input is cube strength fcu" + (if (fcuMpa > 0.0) " = ${fmt(fcuMpa)} MPa" else "") + "); the support must provide the code development length"
         if (ecpLaps) {
             val lap1 = Detailing.lapEcp(bottomDiaMm, fyMpa, fcuMpa, false)
-            termNotes += "Bar schedule (ECP 203-2025 4-2-5-4-1): lap = 1.3 x lb, bottom dia ${fmt(bottomDiaMm)} = ${fmt(lap1)} mm" +
+            termNotes += "Bar schedule (ECP 203 lap splices): lap = 1.3 x lb, bottom dia ${fmt(bottomDiaMm)} = ${fmt(lap1)} mm" +
                 (if (topCount > 0 && topDiaMm > 0.0) ", top dia ${fmt(topDiaMm)} = ${fmt(Detailing.lapEcp(topDiaMm, fyMpa, fcuMpa, topBarsEta))} mm" else "") +
                 (if (split1 == null && split2 == null) "; every bar fits the ${fmt(Detailing.STOCK_MM)} mm stock length, no splice added" else "; bars over ${fmt(Detailing.STOCK_MM)} mm are split with this lap and the cut length includes it")
             if (bottomDiaMm > 32.0 || (topCount > 0 && topDiaMm > 32.0)) termNotes += "ECP: bars over 32 mm may not be lap spliced; use couplers or welding (not drawn)"
@@ -2168,7 +2168,7 @@ object ElementDxfDrawings {
         val y1 = totalRise + off * ny
         ex.barWithBends(listOf(x0 to (y0 + hook), x0 to y0, x1 to y1, x1 to (y1 + hook)), barDiaMm, 1.0, "0_REBAR_BOTTOM")
         // Top bars at both supports (the design reference Sec 1-1: hooked top bar at the support and into the landing).
-        // Size from the calc (ECP 203-2025 Eq. 6-2); extension = max(L/4 of the flight length, development length per ECP 4-2-5-1).
+        // Size from the calc (ECP 203-2025 Eq. 6-2); extension = max(L/4 of the flight length, development length per ECP development length).
         if (topBarDiaMm > 0.0) {
             val ot = waistThicknessMm * ux - off
             val ext = if (topExtensionMm > 0.0) topExtensionMm.coerceAtMost(barLen / 2.0) else (barLen / 4.0).coerceAtMost(barLen / 2.0)
@@ -2958,15 +2958,15 @@ object ElementDxfDrawings {
     /**
      * Bar detailing values and cutting lengths. Bend and hook constants are SBC 304-CR-2018 (Chapter 25).
      * Lap splices: SBC path needs cylinder f'c; the ECP path works from cube fcu directly. ECP 203-2025:
-     * development length lb per clause 4-2-5-4-1 (Eq. 4-66/4-67 with Tables 4-7, 4-8 and 4-9), delegated to
-     * RcDevelopmentLength.ecpTension, the single ECP implementation; lap = 1.3 x lb per clause 4-2-5-4-1
+     * development length lb per clause lap-splice rule (Eq. 4-66/4-67 with Tables 4-7, 4-8 and 4-9), delegated to
+     * RcDevelopmentLength.ecpTension, the single ECP implementation; lap = 1.3 x lb per clause lap-splice rule
      * (verified on the code scan, printed eq. 4-57/4-58).
      * PRELIMINARY: the fabricator confirms bend allowances.
      */
     object Detailing {
         const val STOCK_MM = 12000.0 // 12 m commercial stock bar length, the project owner's rule (Dec 3); not a code value
         /**
-         * Minimum inside bend diameter for a main bar: D in ECP 203-2025 clause 4-2-5-1 and the footnote to its
+         * Minimum inside bend diameter for a main bar: D in ECP 203-2025 clause development length and the footnote to its
          * Table 4-7 - 4 db for plain steel 240, 6 db for 6 < db <= 25 and 8 db above 25. The office's workbook
          * states the same row from the other end, a centreline radius of 3.5 db below 25 mm and 4.5 db above, so a
          * centreline diameter of 7 db and 9 db; take the bar's own diameter out of the centreline and the two
@@ -3031,7 +3031,7 @@ object ElementDxfDrawings {
             return maxOf(base, 300.0)
         }
         /**
-         * Tension development length from cube strength, ECP 203-2025 clause 4-2-5-4-1 (Eq. 4-66/4-67 with
+         * Tension development length from cube strength, ECP 203-2025 clause lap-splice rule (Eq. 4-66/4-67 with
          * Tables 4-7, 4-8 and 4-9; minimum the greater of 40 db and 300 mm). One-line delegate to
          * [com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension], the canonical ECP
          * implementation - no second copy of the formula here.
@@ -3039,11 +3039,11 @@ object ElementDxfDrawings {
         fun ldEcp(db: Double, fyMpa: Double, fcuMpa: Double, top: Boolean): Double =
             com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcuMpa, fyMpa, db, top).length
 
-        /** Largest bar diameter that may be lap spliced, ECP 203-2025 4-2-5-4-1; larger bars take welded or mechanical splices. */
+        /** Largest bar diameter that may be lap spliced, ECP 203 lap splices; larger bars take welded or mechanical splices. */
         const val MAX_LAP_DIA_MM = 32.0
 
         /**
-         * ECP lap splice length = 1.3 x lb, ECP 203-2025 4-2-5-4-1 (verified on the code scan, printed
+         * ECP lap splice length = 1.3 x lb, ECP 203 lap splices (verified on the code scan, printed
          * eq. 4-57/4-58): every cut lands all splices of the bar at the same section, the case that takes
          * the 1.3 multiplier. Bars over [MAX_LAP_DIA_MM] may not be lap spliced at all (coupler or weld) -
          * [ecpStockWire] turns that case into a printed warning instead of a lapped schedule.
@@ -3054,13 +3054,13 @@ object ElementDxfDrawings {
          * ECP production wiring of one bar to the 12 m stock: the split to schedule, or the warning the sheet
          * prints instead. A null pair for any other code, missing strengths, or a bar that fits the stock, so
          * non-ECP sheets stay byte-identical. A bar over [MAX_LAP_DIA_MM] longer than the stock may not be lap
-         * spliced (ECP 203-2025 4-2-5-4-1): no split is computed and the warning sends the fabricator to
+         * spliced (ECP 203 lap splices): no split is computed and the warning sends the fabricator to
          * welded or mechanical splices.
          */
         fun ecpStockWire(code: String, mark: String, requiredMm: Double, db: Double, fyMpa: Double, fcuMpa: Double, top: Boolean): Pair<StockSplit?, String?> {
             if (code != "ECP" || fyMpa <= 0.0 || fcuMpa <= 0.0 || requiredMm <= STOCK_MM) return null to null
             if (db > MAX_LAP_DIA_MM) {
-                return null to ("MARK " + mark + " Ø" + Math.round(db) + ": BAR " + Math.round(requiredMm) + " mm LONGER THAN THE 12 m STOCK; LAP SPLICES NOT PERMITTED OVER Ø" + Math.round(MAX_LAP_DIA_MM) + " (ECP 203-2025 4-2-5-4-1): WELDED OR MECHANICAL SPLICES, SEGMENTATION NOT COMPUTED")
+                return null to ("MARK " + mark + " Ø" + Math.round(db) + ": BAR " + Math.round(requiredMm) + " mm LONGER THAN THE 12 m STOCK; LAP SPLICES NOT PERMITTED OVER Ø" + Math.round(MAX_LAP_DIA_MM) + " (ECP 203 lap splices): WELDED OR MECHANICAL SPLICES, SEGMENTATION NOT COMPUTED")
             }
             return stockSplit(requiredMm, db, fyMpa, fcuMpa, 0.0, top) to null
         }
@@ -3101,7 +3101,7 @@ object ElementDxfDrawings {
             return sp.totalCutMm to sp.laps
         }
         fun kgPerM(db: Double) = db * db * 0.006165
-        /** Compression development length ldc, SBC 304-CR-2018 25.4.9.1 and 25.4.9.2 (psi_r = 1.0 as 25.4.9.3 permits, lambda = 1.0), printed pp.203-204 and 214; sqrt(f'c) not above 8.3 MPa (25.4.1.4). */
+        /** Compression development length ldc, SBC 304-CR-2018 25.4.9.1 and 25.4.9.2 (psi_r = 1.0 as 25.4.9.3 permits, lambda = 1.0), and 214; sqrt(f'c) not above 8.3 MPa (25.4.1.4). */
         fun ldc(db: Double, fyMpa: Double, fcPrimeMpa: Double): Double =
             maxOf(0.24 * fyMpa * db / minOf(kotlin.math.sqrt(fcPrimeMpa), 8.3), 0.043 * fyMpa * db, 200.0)
         /** Compression lap splice ls, SBC 304-CR-2018 25.5.5.1(a), fy up to 420 MPa. */
@@ -3114,7 +3114,7 @@ object ElementDxfDrawings {
      * Bar shapes from the shared slab-detailing plan: one row per scheduled piece, the mark repeated exactly
      * as the screen schedule repeats it. Cranked pieces get the 45 degree side profile whose crank points are
      * SlabBarDetailing.crankPointFromFaceMm from each support face; stock-split pieces print the segment
-     * line. An ECP bar over [Detailing.MAX_LAP_DIA_MM] may not be lap spliced (ECP 203-2025 4-2-5-4-1): it
+     * line. An ECP bar over [Detailing.MAX_LAP_DIA_MM] may not be lap spliced (ECP 203 lap splices): it
      * keeps its geometric cut and prints the welded/mechanical warning instead of the helper's lapped pieces.
      * Row weights are the helper's (d^2/162), so the sheet equals the screen schedule.
      */

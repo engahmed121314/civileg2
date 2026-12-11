@@ -235,7 +235,7 @@ class BeamViewModel @Inject constructor(
                 *((res.shearCodeReview?.unresolved ?: emptyList()).map { "UNRESOLVED: $it" }.toTypedArray()),
                 "Cover 50 mm is the page default, not a verified exposure class",
                 *(if (res.code == DesignCode.ECP) arrayOf(
-                    "Bar values: hooks and bends SBC 304-CR-2018 Table 25.3.2 and 25.3.1 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm); laps ECP 203-2025 4-2-5-4-1 (1.3 x lb from cube fcu)",
+                    "Bar values: hooks and bends SBC 304-CR-2018 Table 25.3.2 and 25.3.1 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm); laps ECP 203 lap splices (1.3 x lb from cube fcu)",
                     "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed)"
                 ) else arrayOf(
                     "Bar values: SBC 304-CR-2018 Table 25.3.2 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm), Table 25.3.1, Table 25.5.2.1 (lap 1.3 ld)",

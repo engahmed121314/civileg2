@@ -11,7 +11,7 @@ import org.junit.Test
  * minimum max(40 phi, 300 mm) for deformed bars. With fcu = 30, fy = 400, phi 12:
  *   fbu = 0.30*sqrt(30/1.5) = 1.34164 MPa
  *   lb  = 1.0 * 0.75 * 1.0 * (400/1.15) / (4 * 1.34164) * 12 = 583.32 mm   (the 480 mm minimum does not govern)
- * 4-2-5-4-1 clause c: a splice at one section takes 1.3 lb = 758.32 mm.
+ * lap splices, clause c: a splice at one section takes 1.3 lb = 758.32 mm.
  * Table 4-9 (permitted alternative to the equation): 50 phi = 600 mm at fcu = 30, fy = 400,
  * so 1.3 x 600 = 780 mm. The equation value is the one used, and it is the shorter of the two.
  * Clause a: spliced bars at a section not more than 150 mm or 20% of the lap apart,
@@ -139,7 +139,7 @@ class SlabBarDetailingTest {
             listOf(SlabBarDetailing.Group("B1", 12, 10, SlabBarDetailing.Role.BOTTOM, 13000.0)),
             ecp
         )
-        assertTrue(plan.notes.any { it.contains("4-2-5-4-1") })
+        assertTrue(plan.notes.any { it.contains("lap splices") })
         // Printed page numbers belong in code comments, not in notes the user reads: the clause and
         // equation numbers are what a user-facing note cites.
         assertTrue(plan.notes.none { it.contains("printed") })

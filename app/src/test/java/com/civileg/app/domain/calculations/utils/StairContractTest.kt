@@ -170,7 +170,7 @@ class StairContractTest {
             4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, 1400.0)
         val rows = BbsGenerator.generateStairBbs("ST1", r, r.stairWidthMm)
         assertEquals(listOf("01", "02"), rows.map { it.barMark })
-        // Main bar: the cantilever length (width less cover) plus the 4-2-5-1 development length into the wall.
+        // Main bar: the cantilever length (width less cover) plus the development length development length into the wall.
         assertEquals(1400.0 - 25.0, rows[0].lengthA, 0.0)
         assertTrue(rows[0].lengthB > 0.0)
         assertEquals(rows[0].lengthA + rows[0].lengthB, rows[0].totalLengthPerBar, 0.01)

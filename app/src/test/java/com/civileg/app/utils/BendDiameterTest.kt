@@ -6,7 +6,7 @@ import org.junit.Test
 /**
  * The fabricated bend diameter, pinned to the rows the codes state.
  *
- * ECP 203-2025 clause 4-2-5-1 and the footnote to its Table 4-7: D = 4 db for plain steel 240, D = 6 db for
+ * ECP 203-2025 clause development length and the footnote to its Table 4-7: D = 4 db for plain steel 240, D = 6 db for
  * 6 < db <= 25, D = 8 db above 25. The app's band above 36 mm and its stirrup row come from SBC 304-CR-2018
  * Tables 25.3.1 and 25.3.2. Pinning all of them means a change to any row is a deliberate edit with a reason,
  * not a drift.

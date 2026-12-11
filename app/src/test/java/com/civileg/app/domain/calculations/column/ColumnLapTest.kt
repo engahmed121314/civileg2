@@ -96,13 +96,13 @@ class ColumnLapTest {
 
     @Test
     fun `an ECP compression lap is the compression bond length`() {
-        // 4-2-5-4-1 item د: at fy 420 or below the lap is lb in compression, the input itself.
+        // lap splices, item د: at fy 420 or below the lap is lb in compression, the input itself.
         val r = ColumnLap.design(DesignCode.ECP, ColumnLap.Branch.COMPRESSION, 25.0, 420.0, 30.0, 900.0)
         assertTrue(r.assessed)
         assertEquals(900.0, r.lengthMm, 0.1)
         assertEquals(ColumnLap.Branch.COMPRESSION, r.branch)
         assertEquals("", r.spliceClass)
-        assertTrue(r.clause.contains("4-2-5-4-1"))
+        assertTrue(r.clause.contains("lap splices"))
         // The 1.3 of the tension lap is not applied to a compression lap.
         assertTrue(r.lengthMm < 1.3 * 900.0)
     }
@@ -130,7 +130,7 @@ class ColumnLapTest {
         val r = ColumnLap.design(DesignCode.ECP, ColumnLap.Branch.TENSION, 25.0, 420.0, 30.0, 1000.0)
         assertTrue(r.assessed)
         assertEquals(1300.0, r.lengthMm, 0.1)
-        assertTrue(r.clause.contains("4-2-5-4-1"))
+        assertTrue(r.clause.contains("lap splices"))
     }
 
     @Test

@@ -9,7 +9,7 @@ import org.junit.Test
  * The rebar tool's development length against hand-worked values taken from the clauses.
  *
  * Each expected number is worked by hand from the code, not read back out of the code under test:
- *  - ECP 203 section 4-2-5-1, Eq 4-66: Ld = alpha beta eta (fy / gamma_s) / (4 fbu) db with
+ *  - ECP 203 section development length, Eq 4-66: Ld = alpha beta eta (fy / gamma_s) / (4 fbu) db with
  *    fbu = 0.30 sqrt(fcu / gamma_c). For fy 360, fcu 25, db 16: fbu = 0.30 sqrt(16.6667) =
  *    1.224745 MPa, so Ld = 0.75 (360 / 1.15) / (4 x 1.224745) x 16 = 766.8 mm, and the minimum
  *    max(40 x 16, 300) = 640 mm does not govern.

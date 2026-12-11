@@ -172,7 +172,7 @@ class RetainingWallReportConsistencyTest {
     @Test
     fun `stem anchorage into the base is computed for ECP and fails when the hooked bar is too short`() {
         val r = ecpReportCase()
-        // Hand (ECP 203-2025 4-2-5-1): fbu = 0.30*sqrt(25/1.5) = 1.2247 (Eq 4-67);
+        // Hand (ECP 203 development length): fbu = 0.30*sqrt(25/1.5) = 1.2247 (Eq 4-67);
         // Ld = 0.75*0.75*(400/1.15)/(4*1.2247)*16 = 639.0 mm (Eq 4-66: alpha 0.75 hook Table 4-7,
         // beta 0.75 ribbed tension Table 4-8, eta 1.0 vertical bar), flexure-reduced
         // x961.875/1005.3096 = 574.6 mm (item z); the floor max(40*16, 300) = 640 mm governs (item j).

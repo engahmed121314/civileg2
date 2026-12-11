@@ -1715,7 +1715,7 @@ class CalculatorEngine @Inject constructor(
         // the beam and slab engines call, with the app's own cube-to-cylinder conversion f'c = 0.8 fcu (SBCBeam/ACIBeam).
         // The lap itself is ColumnLap's: SBC 304-CR-18 Table 25.5.2.1 Class B where the code makes the lap a tension
         // splice (18.7.4.3 for a column of a special moment frame), 25.5.5.1 for a column designed as a compression
-        // member, and ECP 4-2-5-4-1 for both of its cases - 1.3 lb in tension, the bond length in compression.
+        // member, and ECP lap splices for both of its cases - 1.3 lb in tension, the bond length in compression.
         // The tie form and the tie effective area are not inputs on this page, so no 10.7.5.2.1 reduction is taken and
         // the note says so; that is the longer, safe side for a tied column and for a spiral one alike.
         val lapBranch = if (isSeismic)
@@ -2895,7 +2895,7 @@ class CalculatorEngine @Inject constructor(
             val shearSafe = vu <= mainRes.shearCapacity
             // SBC/ACI: Table 7.3.1.1 is an exemption from the deflection calculation (7.3.1.1), not a pass/fail limit; ECP keeps its 6-2-1-2-1 minimum.
             // ECP 203-2025 6-2-1-2-1: a DECLARED support condition carries its own span/thickness ratio
-            // (L/30 simply supported, L/35 continuous one end, L/40 continuous both ends, printed 6-4).
+            // (L/30 simply supported, L/35 continuous one end, L/40 continuous both ends).
             // Undeclared keeps the engine's simply-supported value; nothing is presumed.
             val declaredMinT = if (isEcp && !isTwoWay && supportCondition != com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
                 ECPSlab.minSlabThickness(shortSpan, supportCondition) else mainRes.minThickness
@@ -3560,7 +3560,7 @@ class CalculatorEngine @Inject constructor(
         )
 
         // The cantilever case is modelled on the ECP lane: its span/thickness row (Table 4-10,
-        // cantilever) and its development length (4-2-5-1) are the ECP ones. The other lanes keep
+        // cantilever) and its development length (development length) are the ECP ones. The other lanes keep
         // refusing it instead of designing it against a basis they do not carry.
         val stepCantilever = type == StairType.CANTILEVER || type == StairType.SPIRAL
         if (stepCantilever && code != DesignCode.ECP) return StairResult(
@@ -4056,11 +4056,11 @@ class CalculatorEngine @Inject constructor(
         // default to a pass on a row that was never built.
         val stemBarsOk = stemProvided + 1e-6 >= requiredStem
 
-        // ECP 203-2025 4-2-5-1: development length of the stem tension bars into the base, Eq 4-66 with
+        // ECP 203 development length: development length of the stem tension bars into the base, Eq 4-66 with
         // alpha = 0.75 (90-degree hook, Table 4-7), beta = 0.75 (ribbed bars in tension, Table 4-8), eta = 1.0
         // (vertical bar; the 1.3 case is a top horizontal tension bar with more than 300 mm of concrete below),
         // fbu = 0.30*sqrt(fcu/1.5) (Eq 4-67). The computed length is reduced by As-required/As-provided per
-        // 4-2-5-1(z) but never below the 4-2-5-1(j) floor max(40 phi, 300 mm). Available = the straight
+        // development length(z) but never below the development length(j) floor max(40 phi, 300 mm). Available = the straight
         // embedment the schedule draws (base thickness minus the 50 mm bottom cover) plus the 12 phi hook leg
         // of Table 4-7; the bend arc is not counted, matching the sheet bar-length rule. ACI/SBC keep step 7
         // NOT ASSESSED (those clauses are not computed on this page).
@@ -4158,7 +4158,7 @@ class CalculatorEngine @Inject constructor(
                 status = if (res.maxBearingPressure <= 200.0) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
             // The schedule draws each stem bar straight to the base bottom plus one 12 phi hook leg (ECP Table 4-7).
-            // ECP: step 7 is the computed development-length check of 4-2-5-1 against that drawn embedment.
+            // ECP: step 7 is the computed development-length check of development length against that drawn embedment.
             // ACI/SBC: those anchorage clauses are not computed on this page, so it stays a not-assessed warning
             // instead of being implied by the schedule.
             if (code == DesignCode.ECP) CalculationStep(
@@ -4166,7 +4166,7 @@ class CalculatorEngine @Inject constructor(
                 formula = "Ld = alpha x beta x eta x (fy / gamma_s) / (4 x fbu) x phi, fbu = 0.30 x sqrt(fcu / gamma_c)",
                 formulaWithValues = "Ld = ${"%.0f".format(anchorComputed)} mm after flexure reduction (floor ${"%.0f".format(anchorFloor)} mm); required ${"%.0f".format(anchorRequired)} mm; available ${"%.0f".format(anchorAvailable)} mm = base ${"%.0f".format(baseThick * 1000.0 - 50.0)} mm vertical + 12 phi hook leg",
                 result = if (stemAnchorOk) "OK" else "Anchorage insufficient", unit = "mm",
-                codeReference = "ECP 203-2025 4-2-5-1, Eq 4-66/4-67, Table 4-7, Table 4-9",
+                codeReference = "ECP 203 development length, Eq 4-66/4-67, Table 4-7, Table 4-9",
                 isPass = stemAnchorOk,
                 status = if (stemAnchorOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ) else CalculationStep(

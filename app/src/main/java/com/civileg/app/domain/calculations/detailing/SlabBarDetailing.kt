@@ -20,7 +20,7 @@ import kotlin.math.sqrt
  *    tabulates the same lb as a multiple of phi (50 phi at fcu = 30, fy = 400/420, deformed) and
  *    clause h permits taking lb from that table with the eta values; this helper uses the
  *    equation value, which is what the rest of the app uses, and states the table value beside it.
- *  - Lap: 4-2-5-4-1. lb when the splices are staggered, the provided area
+ *  - Lap: lap-splice rule. lb when the splices are staggered, the provided area
  *    is at least twice the required and not more than 50% of the bars are spliced at a section;
  *    1.3 lb otherwise (clause c). A straight run cut in two is spliced at one section, so this helper
  *    always takes 1.3 lb. Clause a: spliced bars at a section must be within 150 mm or 20% of the lap
@@ -51,10 +51,10 @@ object SlabBarDetailing {
     const val FIELD_CRANK_DIVISOR_EDGE = 7.0
     const val FIELD_CRANK_DIVISOR_INTERIOR = 5.0
 
-    /** ECP 203-2025 4-2-5-4-1 item ح: above this diameter a lapped splice is not permitted. */
+    /** ECP 203 lap splices item ح: above this diameter a lapped splice is not permitted. */
     const val MAX_LAP_DIAMETER_MM_ECP = 32.0
 
-    /** ECP 203-2025 4-2-5-4-1 clause c: 1.3 lb for the splice case this helper issues. */
+    /** ECP 203 lap splices clause c: 1.3 lb for the splice case this helper issues. */
     const val LAP_FACTOR = 1.3
 
     /** Which code the development and lap lengths come from. */
@@ -167,7 +167,7 @@ object SlabBarDetailing {
 
     /**
      * Largest centre distance allowed between two bars spliced at the same section, mm: 150 mm or 20%
-     * of the lap, whichever is less (ECP 203-2025 4-2-5-4-1 clause a).
+     * of the lap, whichever is less (ECP 203 lap splices clause a).
      */
     fun spliceSpacingLimitMm(lapLengthMm: Double): Double = min(150.0, 0.2 * lapLengthMm)
 
@@ -212,7 +212,7 @@ object SlabBarDetailing {
             // the one the slab was designed under, so a reader can check it against the code on the sheet.
             val lapSymbol = if (ctx.code == Code.ECP) "lb" else "ld"
             val lapCitation = when (ctx.code) {
-                Code.ECP -> "ECP 203 4-2-5-4-1 a"
+                Code.ECP -> "ECP 203 lap splices, item a"
                 Code.SBC -> "SBC 304 25.5.2.1 Class B"
                 Code.ACI -> "ACI 318M-14 25.5.2.1 Class B, evaluated from the SBC 304-CR-18 text"
             }
@@ -237,7 +237,7 @@ object SlabBarDetailing {
         require(g.straightLengthMm > 0.0) { "group ${g.mark}: length must be positive" }
         require(g.stockLengthMm > 0.0) { "group ${g.mark}: stock length must be positive" }
 
-        // ECP 203-2025 4-2-5-4-1 item ح: a bar over 32 mm may not be lap spliced; it is
+        // ECP 203 lap splices item ح: a bar over 32 mm may not be lap spliced; it is
         // welded or mechanically coupled. The sheet refuses it, so the schedule must too: an oversize bar
         // is issued as one piece and the withheld note says a welded or mechanical splice is required.
         val lapRefused = ctx.code == Code.ECP && g.diameterMm > MAX_LAP_DIAMETER_MM_ECP
@@ -290,7 +290,7 @@ object SlabBarDetailing {
         }
         if (lapRefused) {
             notes.add(
-                "Bar diameter ${g.diameterMm} mm exceeds 32 mm: NO lapped splice (ECP 203-2025 4-2-5-4-1 item ح); " +
+                "Bar diameter ${g.diameterMm} mm exceeds 32 mm: NO lapped splice (ECP 203 lap splices, item ح); " +
                     "weld or use a mechanical coupler, and the stock length no longer bounds this bar"
             )
         }
@@ -321,7 +321,7 @@ object SlabBarDetailing {
      */
     fun citationNote(ctx: CodeContext): String = when (ctx.code) {
         Code.ECP ->
-            "Lap lengths: ECP 203 4-2-5-4-1 (lap = 1.3 lb), lb from Eq. 4-66 and Eq. 4-67, " +
+            "Lap lengths: ECP 203 lap splices (lap = 1.3 lb), lb from Eq. 4-66 and Eq. 4-67, " +
                 "minimum max(40 phi, 300 mm); fcu = ${fmt(ctx.fcuMpa)} MPa, fy = ${fmt(ctx.fyMpa)} MPa"
         Code.SBC ->
             "Lap lengths: SBC 304 25.5.2.1 Class B (1.3 ld), ld from 25.4.2.1 with Table 25.4.2.2, " +

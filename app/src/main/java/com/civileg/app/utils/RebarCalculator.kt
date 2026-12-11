@@ -15,7 +15,7 @@ import kotlin.math.*
 object RebarCalculator {
 
     // ── Standard metric bar diameters (mm) ──
-    // 6, 8, 10, 12, 14, 16, 20, 25, 28, 32, 40 and 50 are ES 262-2/2021 Table 2 diameters (printed 8).
+    // 6, 8, 10, 12, 14, 16, 20, 25, 28, 32, 40 and 50 are ES 262-2/2021 Table 2 diameters.
     // 18, 22 and 36 are not in that table: clause 5 permits other nominal diameters by agreement between
     // producer and purchaser, so they are offered as app values and labelled as such wherever a row names
     // the standard. See Es262RebarTable.rowLabel.
@@ -218,7 +218,7 @@ object RebarCalculator {
     // ══════════════════════════════════════════════════════════════
 
     /**
-     * ECP 203 development length of a deformed bar in tension, section 4-2-5-1:
+     * ECP 203 development length of a deformed bar in tension, section development length:
      * Ld = alpha beta eta (fy / gamma_s) / (4 fbu) * db, with fbu = 0.30 sqrt(fcu / gamma_c),
      * gamma_s = 1.15, gamma_c = 1.5, beta = 0.75 for a deformed bar in tension, alpha = 1.0 for a
      * straight end, and eta = 1.30 for a horizontal bar with more than 300 mm of concrete cast
@@ -247,7 +247,7 @@ object RebarCalculator {
         val eta = if (isTopBar) 1.30 else 1.00
         val fbu = 0.30 * sqrt(fcuMpa / 1.5)
         val notes = mutableListOf<String>()
-        notes.add("ECP 203 section 4-2-5-1, Eq 4-66 with Eq 4-67: Ld = alpha beta eta (fy / gamma_s) / (4 fbu) * db, with fbu = 0.30 sqrt(fcu / gamma_c) = ${"%.3f".format(fbu)} MPa, gamma_s = 1.15, gamma_c = 1.5")
+        notes.add("ECP 203 development length, Eq 4-66 with Eq 4-67: Ld = alpha beta eta (fy / gamma_s) / (4 fbu) * db, with fbu = 0.30 sqrt(fcu / gamma_c) = ${"%.3f".format(fbu)} MPa, gamma_s = 1.15, gamma_c = 1.5")
         notes.add("alpha = 1.00 straight end, beta = 0.75 deformed bar, eta = ${"%.2f".format(eta)} (${if (isTopBar) "more than 300 mm of concrete cast below the bar" else "no concrete cast below the bar"})")
         notes.add("Minimum 40 db or 300 mm = ${"%.0f".format(ecp.minimum)} mm${if (ecp.formulaLength < ecp.minimum) "; the minimum governs" else ""}")
         if (excessReinforcementRatio > 1.0) {

@@ -410,7 +410,7 @@ private fun DrawScope.drawStairFlightSection(
     }
     if (topRebarDia > 0 && topRebarSpacing > 0) {
         // Extra (top) bars at the upper support: no extension length is drawn. The engine does not compute it
-        // (clause 4-2-5-3-2), so the former 22 percent stub was invented. Leader to the support only.
+        // (clause bent-bar extension), so the former 22 percent stub was invented. Leader to the support only.
         val offPx = max(t - (cover + topRebarDia / 2.0).toFloat() * scale, 4f)
         val p1 = along(offPx, 1.0f)
         drawLine(TopRebarBlue, p1, Offset(ex - 4f, ey - 12f), strokeWidth = 1.4f)
@@ -1198,7 +1198,7 @@ private fun DrawScope.drawPlanView(
         }
     }
 
-    // Top bars: extension beyond the inflection point is clause 4-2-5-3-2 and is not
+    // Top bars: extension beyond the inflection point is clause bent-bar extension and is not
     // computed by the engine, so no extension length is drawn (the former L/4 was invented). Top steel is in the schedule.
 
     // ── Arrow indicating direction of ascent ─────────────────────────
@@ -1379,7 +1379,7 @@ private fun DrawScope.drawReinforcementScheduleTable(
             topLeft = Offset(tableLeft, currentY),
             size = Size(tableW, rowH)
         )
-        // Extension length of top bars is not computed by the engine (clause 4-2-5 is not implemented): shown as "-", no invented L/4.
+        // Extension length of top bars is not computed by the engine (the top-bar extension rule is not implemented): shown as "-", no invented L/4.
         val topBarCount = (stairWidth / topRebarSpacing).toInt().coerceAtLeast(1)
         val topBarLength = 0.0
         val topBarWeight = topBarCount * topBarLength * (topRebarDia * topRebarDia * 0.006165 / 1000.0)

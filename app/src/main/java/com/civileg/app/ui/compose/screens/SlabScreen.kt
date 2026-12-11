@@ -601,7 +601,7 @@ fun SlabScreen(
                                 BbsGenerator.slabBbsWithheld(
                                     lapsApplied = solLapContext != null,
                                     crank = solCrank,
-                                    // ECP 4-2-5-4-1 item ح: a bar over 32 mm is welded or coupled, never lapped.
+                                    // ECP lap splices item ح: a bar over 32 mm is welded or coupled, never lapped.
                                     oversizeEcpBarMm = if (sol.code == DesignCode.ECP) listOf(
                                         res.reinforcementMain.diameter,
                                         res.reinforcementSecondary.diameter,
