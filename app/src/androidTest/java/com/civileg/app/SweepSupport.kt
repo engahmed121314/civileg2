@@ -6,6 +6,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.test.platform.app.InstrumentationRegistry
+import android.content.Context
+import com.civileg.app.db.AppDatabase
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 
@@ -536,6 +538,35 @@ class SweepKit(
     fun markHarness(reason: String) { mark("band0", reason) }
     fun markCheck(check: String, observed: String) { mark("check", check); mark("observed", observed) }
 
+    /**
+     * Preference files a sweep run can write, and therefore the ones a case can inherit.
+     *
+     * "frame_modeler_draft" is written by FrameAnalysisViewModel on every edit and restored on open;
+     * "quality_compliance_checklist" is written by the quality engineer compliance tab. "app_settings" is
+     * deliberately not here: it holds the default design code and the unit prices, no case in the sweep
+     * changes either, and clearing it would change the code every page opens on, which is not this reset's job.
+     */
+    private val storesTheRunWrites = listOf("frame_modeler_draft", "quality_compliance_checklist")
+
+    /**
+     * Clears the storage a case could inherit, so each case starts from a state it created itself.
+     *
+     * The database is cleared through AppDatabase.getDatabase, which opens the same database file the app
+     * uses but is a second Room instance: Hilt builds its own in AppModule, and neither builder enables
+     * multi-instance invalidation. The rows are gone from the file before the page opens, which is the whole
+     * requirement here. The app's own instance is not told about the delete, so a page that is already open
+     * would keep showing the old rows - nothing is open when this runs, and the reset runs before openPage.
+     *
+     * clearAllTables() refuses to run on the main thread. This is called from the case's worker thread.
+     */
+    private fun resetStoredState() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        AppDatabase.getDatabase(ctx).clearAllTables()
+        for (name in storesTheRunWrites) {
+            ctx.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
+        }
+    }
+
     /** Runs one case on its own thread with a bounded wait. A case that does not return is a HANG with its timeout. */
     fun runCase(c: SweepCase, body: (SweepCase) -> Unit) {
         idx.register(c)
@@ -546,6 +577,11 @@ class SweepKit(
         val worker = Thread {
             try {
                 current = c
+                // A frame that may have inherited another case's rows must not be read as clean, so a reset
+                // that fails is recorded against this case rather than swallowed.
+                runCatching { resetStoredState() }.onFailure { failure ->
+                    markHarness("stored-state reset failed: " + failure.javaClass.simpleName + ": " + (failure.message ?: "").take(200))
+                }
                 body(c)
                 idx.set(c.caseId, "status", "DONE")
             } catch (t: Throwable) {
