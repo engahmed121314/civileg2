@@ -95,15 +95,15 @@ object ECP2020JoistRules {
         require(listOf(fcu, fy, webWidth, depth, effectiveDepth).all { it.isFinite() && it > 0 })
         require(effectiveDepth < depth)
         require(calculatedArea.isFinite() && calculatedArea >= 0)
-        val equationArea = max(0.225 * sqrt(fcu) / fy, 1.1 / fy) * webWidth * effectiveDepth
-        // ECP 203-2025 (4-2-1-2-ح-1): plain/mild 0.25%; high-grade 0.15% (fcu <= 30), 0.18% (fcu >= 40), linear between.
+        // ECP 203-2025 4-2-1-2-4-ح item 1, the rule stated once in [EcpMinSteel.governingSteel]: 1.30 times the
+        // computed steel, capped by the Eq 4-9 value on b x d, and never below the percentage floor on Ac = b x h.
+        // The floor is this clause's own reading of the steel class (the rib's steel type, not fy), so it is passed in.
         val floorRatio = if (!deformed) 0.0025 else when {
             fcu <= 30.0 -> 0.0015
             fcu >= 40.0 -> 0.0018
             else -> 0.0015 + 0.0003 * (fcu - 30.0) / 10.0
         }
-        val demandAlternative = if (calculatedArea < equationArea) minOf(1.3 * calculatedArea, equationArea) else equationArea
-        return max(demandAlternative, floorRatio * webWidth * depth)
+        return EcpMinSteel.governingSteel(fcu, fy, webWidth, depth, effectiveDepth, calculatedArea, floorRatio)
     }
 
     /** §4-2-2-1-6(د)(2), ECP 203-2025 printed (, read at 300 dpi): concrete-only shear design per Eq (4-29) is

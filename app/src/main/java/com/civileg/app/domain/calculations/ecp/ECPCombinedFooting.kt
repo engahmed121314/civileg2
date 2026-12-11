@@ -522,11 +522,14 @@ class ECPCombinedFooting {
         // Required steel
         var asRequired = Mu / (fs * z)
 
-        // Minimum steel: ECP 203 Eq 4-9 with the clause floors, via ECPFooting.minFootingSteelRatio, plus the
-        // 6-7-1 item 2 minimum on the section area. This function has one kind of caller, a footing, so there is no
-        // second minimum to fall back to; the branch that used to sit here could never be taken.
-        val eqMin = ECPFooting.minFootingSteelRatio(fcu, fy) * b * d
-        val asMin = if (sectionH > 0.0) max(eqMin, ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionH)) else eqMin
+        // Minimum steel: ECP 203 4-2-1-2-4-ح item 1 through the rule stated once in [EcpMinSteel.governingSteel] -
+        // 1.30 times the computed steel, capped by the Eq 4-9 area on b x d, floored on the percentage of Ac = b x h -
+        // plus the 6-7-1 item 2 minimum on the section area. This function has one kind of caller, a footing, so there
+        // is no second minimum to fall back to; the branch that used to sit here could never be taken.
+        val governed = if (sectionH > 0.0)
+            EcpMinSteel.governingSteel(fcu, fy, b, sectionH, d, asRequired)
+        else max(asRequired, EcpMinSteel.beamArea(fcu, fy, b, d))
+        val asMin = if (sectionH > 0.0) max(governed, ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionH)) else governed
 
         asRequired = max(asRequired, asMin)
 

@@ -79,10 +79,19 @@ class ECPFootingMinSteelTest {
     }
 
     @Test fun floorGovernsForHighFyAndLowFcu() {
-        // fcu=25, fy=1000 (hypothetical): max(0.001125, 0.0011, 0.0015) = floor 0.0015
-        assertEquals(0.0015, ECPFooting.minFootingSteelRatio(25.0, 1000.0), 1e-12)
-        // fcu=45 (floor capped at 0.18%), fy=1000: max(0.001509, 0.0011, 0.0018) = 0.0018
-        assertEquals(0.0018, ECPFooting.minFootingSteelRatio(45.0, 1000.0), 1e-12)
+        // The floor still governs here, and now it governs where the print measures it, on Ac: 0.0015 x 1000 x 600 =
+        // 900 mm2/m, against the Eq 4-9 area 0.001125 x 1000 x 216 = 243. At fcu 45 the floor is 0.18 per cent:
+        // 0.0018 x 1000 x 600 = 1080.
+        assertEquals(900.0, EcpMinSteel.governingSteel(25.0, 1000.0, 1000.0, 600.0, 216.0, 0.0), 1e-9)
+        assertEquals(1080.0, EcpMinSteel.governingSteel(45.0, 1000.0, 1000.0, 600.0, 216.0, 0.0), 1e-9)
+    }
+
+    @Test fun theRatioCarriesNoFloor() {
+        // The ratio itself is the equation: fcu 25, fy 1000 gives max(0.001125, 0.0011) = 0.001125, and fcu 45 gives
+        // max(0.225*6.708204/1000 = 0.0015093, 0.0011) = 0.0015093. Neither carries the floor, which the caller no
+        // longer multiplies by b x d.
+        assertEquals(0.001125, ECPFooting.minFootingSteelRatio(25.0, 1000.0), 1e-12)
+        assertEquals(0.0015093, ECPFooting.minFootingSteelRatio(45.0, 1000.0), 1e-6)
     }
 
     // The requirement the card prints and the verdict compares is the governing one, As = max(As,flexure, As,min).

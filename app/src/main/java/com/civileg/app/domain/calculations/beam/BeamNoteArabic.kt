@@ -54,7 +54,8 @@ object BeamNoteArabic {
             return "مميز ذراع العزم ≤ 0 — يُستخدم z = 0.7d (ECP 203-2025 البند 4-2-1-2-4-د؛ مطلوب تسليح مزدوج)"
         }
         if (text.startsWith("Minimum reinforcement applied per ECP 203-2025")) {
-            return "طُبِّق أقل حديد وفق ECP 203-2025 البند 4-2-1-2-4-ح فقرة 1 ومعادلة 4-9 (النسب على b×d)"
+            return "طُبِّق أقل حديد وفق ECP 203-2025 البند 4-2-1-2-4-ح فقرة 1: الحديد = 1.3 × المحسوب، " +
+                "بحد أقصى قيمة المعادلة 4-9 على b×d، ولا يقل عن النسبة المئوية من مساحة القطاع الخرساني الفعلي Ac = b×h"
         }
 
         // ── Bar layout: an app rule, said as one ──
@@ -142,9 +143,13 @@ object BeamNoteArabic {
             return "طُبِّق أقل حديد وفق ${m.groupValues[1]} — ρ_min = max(0.25√f'c/fy, 1.4/fy)"
         }
         if (text.startsWith("Minimum reinforcement applied per ")) return null
-        if (text.startsWith("Empirical method - As min")) {
-            return "أقل حديد بطريقة تقريبية: max(0.26√f'cu/fy, 0.0013)×b×d " +
-                "(افتراض تطبيقي وليس اشتراطاً من الكود)"
+        MIN_FLOOR_GOVERNS.matchEntire(text)?.let { m ->
+            return "طُبِّق أقل حديد: النسبة المئوية الدنيا تحكم — ρ = ${m.groupValues[1]}% من مساحة القطاع الخرساني " +
+                "الفعلي Ac = b×h، أي As = ${m.groupValues[2]} مم²"
+        }
+        MIN_THIRTY_GOVERNS.matchEntire(text)?.let { m ->
+            return "طُبِّق أقل حديد: 1.3 × المحسوب بحد أقصى قيمة المعادلة 4-9، أي As = ${m.groupValues[1]} مم² " +
+                "(المحسوب ${m.groupValues[2]} مم²، والمعادلة 4-9 تساوي ${m.groupValues[3]} مم²)"
         }
         if (text.startsWith("Doubly reinforced section - compression steel required")) {
             return "مقطع بتسليح مزدوج — مطلوب حديد ضغط (ECP 203-2025 البند 4-2-1-1 (د))"
@@ -379,6 +384,8 @@ object BeamNoteArabic {
         return null
     }
 
+    private val MIN_FLOOR_GOVERNS = Regex("""^Minimum reinforcement applied: the percentage floor governs, rho = ([0-9.]+)% of Ac = b x h, As = ([0-9]+) mm²$""")
+    private val MIN_THIRTY_GOVERNS = Regex("""^Minimum reinforcement applied: 1.30 x the computed steel, capped by Eq 4-9, As = ([0-9]+) mm² \(computed ([0-9]+) mm², Eq 4-9 ([0-9]+) mm²\)$""")
     private val MIN_REINFORCEMENT = Regex("""^Minimum reinforcement applied per (.+) — ρ_min = max\(0\.25√f'c/fy, 1\.4/fy\)$""")
     private val CITATION = Regex("""^(ECP 203|ACI 318|SBC 304|ECP 205).*(Section|Sec\.|Chapter)\s[\d.\-]+.*""")
     private val REVIEW_ROW = Regex("""^(.+): ([\d.]+) (\S+); limit ([\d.]+)\. (.+) \[(.+)\]$""")
