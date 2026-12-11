@@ -142,7 +142,7 @@ class BoqEstimatorTest {
             strapTopReinforcement = ReinforcementBar(numBars = 4, diameter = 16, spacing = 150.0),
             strapBottomReinforcement = ReinforcementBar(numBars = 4, diameter = 16, spacing = 150.0),
             reactions = Pair(500.0, 600.0), isSafe = true,
-            concreteVolume = 3.0, steelWeight = 250.0, utilizationRatio = 0.7
+            concreteVolume = 3.0, steelWeightPreviewKg = 250.0, issuedSteelWeightKg = 250.0, utilizationRatio = 0.7
         )
 
         val rows = BoqEstimator.strapFootingRows(result, distanceM = 5.0, mark = "SF1")
@@ -150,6 +150,47 @@ class BoqEstimatorTest {
         assertEquals(3, rows.size)
         // pads: 2*(2+2)*0.5 + 2*(1.8+1.8)*0.5 = 7.6; strap sides: 2*0.8*5 = 8.0
         assertEquals(15.6, rows[2].quantity, 1e-6)
+    }
+
+    @Test
+    fun `a blocked strap footing prices no steel and says why`() {
+        fun pad(w: Double, l: Double) = FootingResult(
+            type = FootingType.ISOLATED, width = w, length = l, thickness = 500.0,
+            soilPressure = 150.0, allowablePressure = 200.0,
+            reinforcementBottom = ReinforcementBar(numBars = 12, diameter = 16, spacing = 150.0),
+            isSafe = true, code = DesignCode.ECP,
+            concreteVolume = 1.2, steelWeight = 90.0, cost = 0.0
+        )
+        val result = StrapFootingResult(
+            code = DesignCode.ECP,
+            footing1 = pad(2000.0, 2000.0), footing2 = pad(1800.0, 1800.0),
+            strapBeamWidth = 400.0, strapBeamDepth = 800.0,
+            strapTopReinforcement = ReinforcementBar(numBars = 4, diameter = 16, spacing = 150.0),
+            strapBottomReinforcement = ReinforcementBar(numBars = 4, diameter = 16, spacing = 150.0),
+            reactions = Pair(500.0, 600.0), isSafe = true,
+            issueBlocked = true,
+            issueReasonEn = "strap top mat cannot be placed",
+            issueReasonAr = "لا يمكن ترتيب حديد الشداد",
+            concreteVolume = 3.0, steelWeightPreviewKg = 250.0, issuedSteelWeightKg = null,
+            utilizationRatio = 0.7
+        )
+
+        val rows = BoqEstimator.strapFootingRows(result, distanceM = 5.0, mark = "SF1")
+
+        // The concrete outline is geometry and stays. The steel row is a refusal, not a zero kg measurement: the unit
+        // is n/a, the quantity is zero, and the reason travels in the description the way the basis sentence would.
+        assertEquals(3, rows.size)
+        assertEquals("n/a", rows[1].unit)
+        assertEquals(0.0, rows[1].quantity, 0.0)
+        assertTrue(rows[1].description.contains("not issued"))
+        assertTrue(rows[1].description.contains("strap top mat cannot be placed"))
+        assertEquals("no priced steel anywhere in the list", 0, rows.count { it.unit == "kg" })
+        assertFalse("the row has no quantity for a renderer to print", rows[1].hasQuantity)
+
+        // The screen passes the reason in the reader's language; the estimator prints what it is given.
+        val arabic = BoqEstimator.strapFootingRows(result, 5.0, "SF1", notIssuedReason = "لا يمكن ترتيب حديد الشداد")
+        assertTrue(arabic[1].description.contains("لا يمكن ترتيب حديد الشداد"))
+        assertFalse(arabic[1].hasQuantity)
     }
 
     @Test

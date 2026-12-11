@@ -3940,4 +3940,6 @@
     <string name="frame_ch18_no">لا</string>
     <string name="frame_ch18_no_system">بدون</string>
     <string name="frame_ch18_scope_note">مدخل، ولا يُستنتج: لا يُفحص البند 18 إلا إذا كان هذا الإطار جزءًا من نظام مقاومة الأحمال الزلزالية وكان نظامه الزلزالي إطار عزم خرساني مسلح خاص (C4).</string>
+    <string name="lbl_aggregate_mm">المقاس الأعظمي للركام (مم)</string>
+    <string name="lbl_not_issued">غير صادر</string>
 </resources>

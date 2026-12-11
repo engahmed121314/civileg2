@@ -66,7 +66,9 @@ class StrapFootingViewModel @Inject constructor(
         col1Load: Double, col2Load: Double, distance: Double,
         col1W: Double, col1D: Double, col2W: Double, col2D: Double,
         soil: Double, fcu: Double, fy: Double,
-        code: DesignCode, preferredDiameter: Int, strapWidth: Double
+        code: DesignCode, preferredDiameter: Int, strapWidth: Double,
+        /** Blank is allowed and stays blank: the clear-spacing check then reports itself as not run. */
+        maxAggregateMm: Double? = null
     ) {
         InputGuard.positive("col1Load", col1Load)
         InputGuard.positive("col2Load", col2Load)
@@ -100,7 +102,7 @@ class StrapFootingViewModel @Inject constructor(
             try {
                 val res = calculatorEngine.calculateStrapFooting(
                     col1Load, col2Load, distance, col1W, col1D, col2W, col2D,
-                    soil, fcu, fy, code, preferredDiameter, strapWidth
+                    soil, fcu, fy, code, preferredDiameter, strapWidth, maxAggregateMm
                 )
                 _result.value = res
                 _error.value = null
@@ -118,6 +120,8 @@ class StrapFootingViewModel @Inject constructor(
     /** Standalone DXF sheet for the current strap footing design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val r = _result.value ?: return null
+        // A blocked design does not leave the app as a DXF sheet: a sheet with bars on it looks construction-ready.
+        if (r.issueBlocked) return null
         if (r.coverMm <= 0.0 || r.distanceMm <= 0.0 || r.stirrupDiaMm <= 0.0 || r.stirrupSpacingMm <= 0.0) return null
         fun pad(f: com.civileg.app.domain.calculations.utils.CalculatorEngine.FootingResult) =
             com.civileg.app.utils.ElementDxfDrawings.StrapPad(f.length, f.width, f.thickness, f.barsX, f.barDiameter.toDouble(), f.reinforcementBottom.spacing)
@@ -177,7 +181,13 @@ class StrapFootingViewModel @Inject constructor(
                     "Strap Width" to String.format("%.0f", res.strapBeamWidth) + " mm",
                     "Strap Depth" to String.format("%.0f", res.strapBeamDepth) + " mm",
                     "Concrete Volume" to String.format("%.3f", res.concreteVolume) + " m³",
-                    "Steel Weight" to String.format("%.1f", res.steelWeight) + " kg - " + com.civileg.app.domain.calculations.base.StrapFootingSteelBasis.NOTE,
+                    // The report prints a quantity only when one was issued; otherwise the refusal and its reason, so the
+                    // reader is not left to notice an absence. The rule is a pure function, executed by its own test.
+                    "Steel Weight" to com.civileg.app.domain.calculations.base.StrapFootingReportLine.steelRowValue(
+                        res.issuedSteelWeightKg,
+                        com.civileg.app.domain.calculations.base.StrapFootingSteelBasis.NOTE,
+                        res.issueReasonEn
+                    ),
                     "Utilization" to String.format("%.0f", res.utilizationRatio * 100) + "%",
                     "Is Safe" to if (res.isSafe) "YES" else "NO"
                 )

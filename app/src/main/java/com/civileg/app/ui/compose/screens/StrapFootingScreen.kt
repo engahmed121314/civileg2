@@ -107,8 +107,11 @@ fun StrapFootingScreen(
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     var barDia by remember { mutableStateOf("18") }
     var cover by remember { mutableStateOf("75") }
+    // No default: blank means the clear-spacing check cannot run and the sheet says so. An aggregate typed here is the
+    // mix's, not ours.
+    var aggregate by remember { mutableStateOf("") }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
-    LaunchedEffect(col1Load, col2Load, distance, col1W, col1D, col2W, col2D, soil, fcu, fy, strapWidth, selectedCode, barDia, cover) { viewModel.clearResult() }
+    LaunchedEffect(col1Load, col2Load, distance, col1W, col1D, col2W, col2D, soil, fcu, fy, strapWidth, selectedCode, barDia, cover, aggregate) { viewModel.clearResult() }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -186,6 +189,8 @@ fun StrapFootingScreen(
 
             item {
                 StrapInputField(cover, stringResource(R.string.lbl_cover_mm), { cover = it }, Modifier.fillMaxWidth())
+                // Required for the clear-spacing check to run at all; blank is reported, not defaulted.
+                StrapInputField(aggregate, stringResource(R.string.lbl_aggregate_mm), { aggregate = it }, Modifier.fillMaxWidth())
             }
 
             item {
@@ -215,7 +220,8 @@ fun StrapFootingScreen(
                             nC1!!, nC2!!, nDist!! * 1000.0,
                             nW1!!, nD1!!, nW2!!, nD2!!,
                             nSoil!!, nFcu!!, nFy!!,
-                            selectedCode, nBar, nStrap!!
+                            selectedCode, nBar, nStrap!!,
+                            maxAggregateMm = aggregate.trim().toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -232,6 +238,17 @@ fun StrapFootingScreen(
             }
 
             result?.let { res ->
+                if (res.issueBlocked) {
+                    item {
+                        // Its own state, not a failed check row: the design is not issued, and the sentence says which
+                        // check failed or which input is missing.
+                        AppTextBlock(
+                            if (com.civileg.app.utils.LocaleHelper.isArabic()) res.issueReasonAr else res.issueReasonEn,
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
                 item {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -264,15 +281,15 @@ fun StrapFootingScreen(
                                 distanceBetweenColumns = (distance.toDoubleOrNull() ?: 5.0) * 1000.0,
                                 col1Width = col1W.toDoubleOrNull() ?: 300.0,
                                 col2Width = col2W.toDoubleOrNull() ?: 300.0,
-                                rebar1Dia = res.footing1.reinforcementBottom.diameter.toDouble(),
-                                rebar1Count = res.footing1.reinforcementBottom.numBars,
-                                rebar2Dia = res.footing2.reinforcementBottom.diameter.toDouble(),
-                                rebar2Count = res.footing2.reinforcementBottom.numBars,
+                                rebar1Dia = if (res.issueBlocked) 0.0 else res.footing1.reinforcementBottom.diameter.toDouble(),
+                                rebar1Count = if (res.issueBlocked) 0 else res.footing1.reinforcementBottom.numBars,
+                                rebar2Dia = if (res.issueBlocked) 0.0 else res.footing2.reinforcementBottom.diameter.toDouble(),
+                                rebar2Count = if (res.issueBlocked) 0 else res.footing2.reinforcementBottom.numBars,
                                 strapDia = res.strapBottomReinforcement.diameter.toDouble(),
                                 strapCount = res.strapBottomReinforcement.numBars,
                                 strapTopDia = res.strapTopReinforcement.diameter.toDouble(),
                                 strapTopCount = res.strapTopReinforcement.numBars,
-                                cover = cover.toDoubleOrNull() ?: 75.0,
+                                cover = res.coverMm,
                                 viewMode = selectedViewMode,
                                 resultSummary = strapFootingDrawingSummary(res),
                                 designCode = selectedCode,
@@ -302,15 +319,15 @@ fun StrapFootingScreen(
                                 distanceBetweenColumns = (distance.toDoubleOrNull() ?: 5.0) * 1000.0,
                                 col1Width = col1W.toDoubleOrNull() ?: 300.0,
                                 col2Width = col2W.toDoubleOrNull() ?: 300.0,
-                                rebar1Dia = res.footing1.reinforcementBottom.diameter.toDouble(),
-                                rebar1Count = res.footing1.reinforcementBottom.numBars,
-                                rebar2Dia = res.footing2.reinforcementBottom.diameter.toDouble(),
-                                rebar2Count = res.footing2.reinforcementBottom.numBars,
+                                rebar1Dia = if (res.issueBlocked) 0.0 else res.footing1.reinforcementBottom.diameter.toDouble(),
+                                rebar1Count = if (res.issueBlocked) 0 else res.footing1.reinforcementBottom.numBars,
+                                rebar2Dia = if (res.issueBlocked) 0.0 else res.footing2.reinforcementBottom.diameter.toDouble(),
+                                rebar2Count = if (res.issueBlocked) 0 else res.footing2.reinforcementBottom.numBars,
                                 strapDia = res.strapBottomReinforcement.diameter.toDouble(),
                                 strapCount = res.strapBottomReinforcement.numBars,
                                 strapTopDia = res.strapTopReinforcement.diameter.toDouble(),
                                 strapTopCount = res.strapTopReinforcement.numBars,
-                                cover = 75.0,
+                                cover = res.coverMm,
                                 viewMode = selectedViewMode,
                                 resultSummary = strapFootingDrawingSummary(res),
                                 designCode = selectedCode,
@@ -338,7 +355,9 @@ fun StrapFootingScreen(
 
                     val boqRows = runCatching {
                         BoqEstimator.strapFootingRows(
-                            res, distance.toDoubleOrNull() ?: 5.0, "SF1"
+                            res, distance.toDoubleOrNull() ?: 5.0, "SF1",
+                            // The reason a reader sees in the priced list is in the reader's own language.
+                            notIssuedReason = if (com.civileg.app.utils.LocaleHelper.isArabic()) res.issueReasonAr else res.issueReasonEn
                         )
                     }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {
@@ -475,8 +494,14 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
             
             ResultRow(stringResource(R.string.lbl_utilization), "${"%.1f".format(res.utilizationRatio * 100)}%")
             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
-            ResultRow(stringResource(R.string.lbl_steel_weight), "${"%.1f".format(res.steelWeight)} kg")
-            SteelBasisNote(StrapFootingSteelBasis.NOTE, R.string.strap_steel_basis)
+            ResultRow(
+                stringResource(R.string.lbl_steel_weight),
+                res.issuedSteelWeightKg?.let { "${"%.1f".format(it)} kg" } ?: stringResource(R.string.lbl_not_issued)
+            )
+            // The basis sentence says what the weight counts; with no issued weight there is nothing for it to describe.
+            if (res.issuedSteelWeightKg != null) {
+                SteelBasisNote(StrapFootingSteelBasis.NOTE, R.string.strap_steel_basis)
+            }
             
             if (!res.isSafe) {
                 AppText(stringResource(R.string.strap_design_unsafe), color = Color.Red, fontWeight = FontWeight.Bold)

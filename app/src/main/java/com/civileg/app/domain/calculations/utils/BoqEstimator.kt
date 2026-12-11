@@ -223,16 +223,25 @@ object BoqEstimator {
     fun strapFootingRows(
         result: StrapFootingResult,
         distanceM: Double,
-        mark: String = "Strap footing"
+        mark: String = "Strap footing",
+        /** Printed in place of the weight when nothing is issued, in the reader's language. The screen passes the
+         *  Arabic reason on an Arabic screen; the report passes the English one, since the report is English only. */
+        notIssuedReason: String = result.issueReasonEn
     ): List<BoqRow> {
         val f1 = result.footing1
         val f2 = result.footing2
         val padFormwork = 2 * (f1.width + f1.length) * f1.thickness / 1_000_000.0 +
             2 * (f2.width + f2.length) * f2.thickness / 1_000_000.0
         val strapFormwork = 2 * result.strapBeamDepth * distanceM / 1000.0
+        val issuedSteelKg = result.issuedSteelWeightKg
         return listOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.StrapFootingSteelBasis.NOTE})", "kg", result.steelWeight),
+            // No issued weight, no priced steel row: a blocked design carries a reason and an n/a unit, never a figure
+            // that could be read as a measurement. The computed weight is a preview and does not belong in a priced list.
+            if (issuedSteelKg != null)
+                item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.StrapFootingSteelBasis.NOTE})", "kg", issuedSteelKg)
+            else
+                item(2, "Reinforcement steel - $mark: not issued ($notIssuedReason)", "n/a", 0.0),
             item(3, "Formwork - pads + strap sides", "m2", padFormwork + strapFormwork)
         )
     }

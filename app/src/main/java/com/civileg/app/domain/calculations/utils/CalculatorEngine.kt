@@ -40,6 +40,8 @@ import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.calculations.base.FootingDesignResult
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.core.engineering.StrapFootingDesignEngine
+import com.civileg.core.engineering.StrapFootingIssueState
+import com.civileg.core.engineering.StrapFootingIssued
 import kotlinx.parcelize.Parcelize
 import kotlinx.parcelize.RawValue
 import javax.inject.Inject
@@ -395,8 +397,20 @@ class CalculatorEngine @Inject constructor(
         val strapBottomReinforcement: ReinforcementBar,
         val reactions: Pair<Double, Double>,
         val isSafe: Boolean,
+        /** True when the strap footing may not be drawn as construction-ready, scheduled or priced. A boolean, not a
+         *  nullable reason: a missing reason must never read as permission. */
+        val issueBlocked: Boolean = false,
+        /** The weight this design would issue if every mat could be built, kept so the screen can explain the design.
+         *  It is never a quantity: a schedule, a price or a report reads [issuedSteelWeightKg]. It is named for what it
+         *  is so no caller picks it up by accident. */
+        val steelWeightPreviewKg: Double = 0.0,
+        /** The issued steel quantity, or null when this design issues none. Null rather than 0.0: a numeric zero reads
+         *  as a measured weight, and a blocked design has no measured weight to report. */
+        val issuedSteelWeightKg: Double? = null,
+        /** Why it is blocked, in the reader's language. Empty when [issueBlocked] is false. */
+        val issueReasonEn: String = "",
+        val issueReasonAr: String = "",
         val concreteVolume: Double,
-        val steelWeight: Double,
         val utilizationRatio: Double,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(),
         /** The engine's own notes for this design: a substituted reaction, a thickness search that ran out, a flexure
@@ -3271,7 +3285,10 @@ class CalculatorEngine @Inject constructor(
         col1Load: Double, col2Load: Double, distance: Double,
         col1W: Double, col1D: Double, col2W: Double, col2D: Double,
         soil: Double, fcu: Double, fy: Double,
-        code: DesignCode, preferredDiameter: Int, strapWidth: Double = 400.0
+        code: DesignCode, preferredDiameter: Int, strapWidth: Double = 400.0,
+        /** Nominal maximum size of coarse aggregate, mm. No default: a missing aggregate makes the strap beam's clear
+         *  spacing an incomplete check, never an assumed value. */
+        maxAggregateMm: Double? = null
     ): StrapFootingResult {
         InputGuard.positive("col1Load", col1Load)
         InputGuard.positive("col2Load", col2Load)
@@ -3288,6 +3305,7 @@ class CalculatorEngine @Inject constructor(
 
         val design = CalculationFactory.getStrapFootingDesign(code)
         val inputs = StrapFootingDesignEngine.Inputs(
+            maxAggregateMm = maxAggregateMm,
             column1Load = col1Load, column2Load = col2Load,
             distanceBetweenColumns = distance,
             column1Width = col1W, column1Depth = col1D,
@@ -3316,13 +3334,26 @@ class CalculatorEngine @Inject constructor(
             return n * (lenX + lenY) / 1000.0 * (d * d / 162.0)
         }
         fun strapBarsKg(n: Int, d: Double): Double = n * distance / 1000.0 * (d * d / 162.0)
+
+        // The issue state is decided once, from the engine's own result, and carried on the result. Everything that
+        // draws, schedules or prices a strap bar reads it: an unbuildable mat or an unrun spacing check must not reach
+        // a sheet, a cutting list or a price.
+        val strapIssue = StrapFootingIssued.issueState(res)
+        val strapIssueBlocked = strapIssue is StrapFootingIssueState.Blocked
+        val strapIssueReasonEn = (strapIssue as? StrapFootingIssueState.Blocked)?.reasonEn ?: ""
+        val strapIssueReasonAr = (strapIssue as? StrapFootingIssueState.Blocked)?.reasonAr ?: ""
         val r1 = res.footing1.reinforcement
         val r2 = res.footing2.reinforcement
         val steel1 = padSteelKg(r1.numberOfBars, r1.barDiameter.toInt().toDouble(), res.footing1.length, res.footing1.width)
         val steel2 = padSteelKg(r2.numberOfBars, r2.barDiameter.toInt().toDouble(), res.footing2.length, res.footing2.width)
-        val steelStrap = strapBarsKg(res.strapBeam.topReinforcement.numberOfBars, res.strapBeam.topReinforcement.barDiameter.toInt().toDouble()) +
+        // The bars the design computed, whether or not the design may be built: this is the preview the screen explains.
+        val steelStrap =
+            strapBarsKg(res.strapBeam.topReinforcement.numberOfBars, res.strapBeam.topReinforcement.barDiameter.toInt().toDouble()) +
             strapBarsKg(res.strapBeam.bottomReinforcement.numberOfBars, res.strapBeam.bottomReinforcement.barDiameter.toInt().toDouble())
-        val totalSteelW = steel1 + steel2 + steelStrap
+        val totalSteelPreview = steel1 + steel2 + steelStrap
+        // The issued figure is a null, not a zero: a numeric 0.0 kg reads as a measured weight, and a blocked design has
+        // no measured weight at all. Every surface that prints a weight reads this field, never the preview.
+        val issuedSteelKg: Double? = if (strapIssueBlocked) null else totalSteelPreview
 
         val q1 = res.soilPressure1
         val q2 = res.soilPressure2
@@ -3432,22 +3463,29 @@ class CalculatorEngine @Inject constructor(
             ),
             strapBeamWidth = res.strapBeam.width,
             strapBeamDepth = res.strapBeam.depth,
+            // Zero bars when the mat may not be issued: every consumer below this point - the drawing, the PDF capture,
+            // the DXF sheet, the bar schedule and the project BBS - reads these counts, so the concrete outline survives
+            // and no bar geometry or quantity does. The reason is carried on the result for the sheet to print.
             strapTopReinforcement = ReinforcementBar(
-                numBars = res.strapBeam.topReinforcement.numberOfBars,
-                diameter = res.strapBeam.topReinforcement.barDiameter.toInt(),
-                spacing = res.strapBeam.topReinforcement.spacing
+                numBars = if (strapIssueBlocked) 0 else res.strapBeam.topReinforcement.numberOfBars,
+                diameter = if (strapIssueBlocked) 0 else res.strapBeam.topReinforcement.barDiameter.toInt(),
+                spacing = if (strapIssueBlocked) 0.0 else res.strapBeam.topReinforcement.spacing
             ),
             strapBottomReinforcement = ReinforcementBar(
-                numBars = res.strapBeam.bottomReinforcement.numberOfBars,
-                diameter = res.strapBeam.bottomReinforcement.barDiameter.toInt(),
-                spacing = res.strapBeam.bottomReinforcement.spacing
+                numBars = if (strapIssueBlocked) 0 else res.strapBeam.bottomReinforcement.numberOfBars,
+                diameter = if (strapIssueBlocked) 0 else res.strapBeam.bottomReinforcement.barDiameter.toInt(),
+                spacing = if (strapIssueBlocked) 0.0 else res.strapBeam.bottomReinforcement.spacing
             ),
             reactions = res.reactions,
             isSafe = isSafe,
+            issueBlocked = strapIssueBlocked,
+            steelWeightPreviewKg = totalSteelPreview,
+            issuedSteelWeightKg = issuedSteelKg,
+            issueReasonEn = strapIssueReasonEn,
+            issueReasonAr = strapIssueReasonAr,
             warnings = res.warnings,
             warningsEn = res.warningsEn,
             concreteVolume = totalConcreteVol,
-            steelWeight = totalSteelW,
             utilizationRatio = utilization,
             safetyChecks = safetyChecks,
             // The cover the design ran on, read from the inputs the engine received. The sheet draws bars and cut lengths from this record, so a
