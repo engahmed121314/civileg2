@@ -338,7 +338,6 @@ object ECPStoreyDrift {
                 "الجدول 8-10 لمجموعة الأهمية التي يقابلها γI = %.2f، والحد المطبق هو حد %s = %.4f·h. وفي الدور %d: " +
                 "dr = %.1f مم، drv = %.1f مم، h = %.0f مم، الحد = %.1f مم، والنسبة drv/الحد = %.2f، أي أنه إن تحققت تلك الشروط فإن drv %s. " +
                 "وعلى الشكل الخطي تكون نسبة dr/h واحدة في كل الأدوار، فهذه النسبة الواحدة هي الفحص. " +
-                "وحد H/500 الذي كانت تعنيه تعليقات قديمة في هذا الملف لم يكن حداً تطبقه الصفحة، ولا يوجد في ECP 201. " +
                 "والبند 8-8-3-2 احتياطي: يُطبَّق حيث لا تضع أكواد تصميم المواد حدوداً للإزاحة النسبية بين الأدوار، فهو " +
                 "الحد الذي تفحصه الصفحة عند غياب حد المواد، لا القاعدة الحاكمة للتصميم. وهو فحص واحد للإزاحة " +
                 "النسبية وليس اعتماداً للتصميم الزلزالي.",
@@ -354,8 +353,7 @@ object ECPStoreyDrift {
                 "the importance group that gamma_I = %.2f stands for, and the limit applied is the one for %s = " +
                 "%.4f h. At storey %d: dr = %.1f mm, drv = %.1f mm, h = %.0f mm, limit = %.1f mm, drv/limit = " +
                 "%.2f, so, if those conditions hold, drv %s. On the linear shape dr/h is the same at every storey, so this one ratio is the check. " +
-                "The H/500 that older comments in this file named was never a limit this page " +
-                "applied, and is not in ECP 201. And 8-8-3-2 is a fallback: it applies where the design codes of " +
+                "And 8-8-3-2 is a fallback: it applies where the design codes of " +
                 "the materials do not set interstorey drift limits, so it is not the governing rule of the design. " +
                 "This is one comparison and not an approval of the seismic design.",
             nu, importanceFactor, elements.displayName, elements.limitRatio,
