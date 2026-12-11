@@ -8,7 +8,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * ECP 203 4-1-2-4 — axial strength of a spiral column.
+ * ECP 203 4-2-1-3 — axial strength of a spiral column.
  *
  * The clause carries no strength-reduction multiplier. Pu is the lesser of Eq 4-12-b
  * (which adds the spiral contribution 1.38 fyp v_sp) and Eq 4-12-c. The engine used to

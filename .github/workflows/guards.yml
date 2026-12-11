@@ -51,6 +51,9 @@ jobs:
 
       - name: Run the page-citation guard's own test
         run: python tools/guards/test_no_page_citations_case.py
+
+      - name: Run transposed-clause guard (ECP chapter 4 is 4-2-1-x, never 4-1-2-x)
+        run: python tools/guards/no_transposed_ecp_clause.py
       - name: Run resource strings compile guard
         run: python tools/guards/resource_strings_compile.py
 
