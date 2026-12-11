@@ -232,5 +232,44 @@ object DxfLintCases {
         }
     )
 
-    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + plan + other + seismic
+    // ---- Rebar tool ----
+    // The page's sheet carries five blocks, any of which may be absent. One case per block, then the whole sheet.
+    private val rebar = listOf(
+        LintCase("rebar sheet development length D16 ECP") {
+            ElementDxfDrawings.rebarSheet(
+                "REBAR DETAILING",
+                dev = ElementDxfDrawings.RebarDevBlock(16.0, 500.0, 520.0, 1.3, 0.8, 1.0, "ECP 203"),
+                lap = null, weight = null, schedule = emptyList(),
+                scheduleElement = "", scheduleTotalBars = 0, scheduleTotalKg = 0.0, crack = null,
+                notes = listOf("note one")
+            )
+        },
+        LintCase("rebar sheet lap splice D16 ECP") {
+            ElementDxfDrawings.rebarSheet(
+                "REBAR DETAILING",
+                dev = null,
+                lap = ElementDxfDrawings.RebarLapBlock(16.0, 700.0, 500.0, 1.4, "TENSION", "ECP 203"),
+                weight = null, schedule = emptyList(),
+                scheduleElement = "", scheduleTotalBars = 0, scheduleTotalKg = 0.0, crack = null,
+                notes = listOf("note one")
+            )
+        },
+        LintCase("rebar sheet weight schedule crack 3 marks") {
+            ElementDxfDrawings.rebarSheet(
+                "REBAR DETAILING",
+                dev = null, lap = null,
+                weight = ElementDxfDrawings.RebarWeightBlock(16.0, 12.0, 40, 1.578, 480.0, 757.44),
+                schedule = listOf(
+                    ElementDxfDrawings.RebarScheduleRow("B1", 16, 2, 6.0, 12.0, 120.0, "STRAIGHT"),
+                    ElementDxfDrawings.RebarScheduleRow("B2", 12, 4, 6.0, 24.0, 240.0, "STRAIGHT"),
+                    ElementDxfDrawings.RebarScheduleRow("B3", 10, 8, 3.0, 24.0, 60.0, "STRAIGHT")
+                ),
+                scheduleElement = "BEAM", scheduleTotalBars = 14, scheduleTotalKg = 420.0,
+                crack = ElementDxfDrawings.RebarCrackBlock(0.25, 0.30, 180.0, 150.0, 40.0, true),
+                notes = listOf("note one")
+            )
+        }
+    )
+
+    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + plan + other + seismic + rebar
 }

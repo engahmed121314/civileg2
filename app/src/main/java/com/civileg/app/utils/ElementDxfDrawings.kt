@@ -3635,4 +3635,239 @@ object ElementDxfDrawings {
         ex.notes(title, panelLeft + panelW, sheetH, "RIB ${fmt(ribWidthMm)} x ${fmt(hTot)} @ ${fmt(ribSpacingMm)} c/c", "", reviewNotes + n +
             (if (warnings.isEmpty()) emptyList() else listOf("WARNINGS:") + warnings.map { "- $it" }))
     }
+
+    /** The development-length block of the sheet: the diameter it was computed for, the basic and the modified L_d,
+     *  the three modifiers the calc applied, and the code it was computed to. */
+    data class RebarDevBlock(
+        val diameterMm: Double,
+        val basicLdMm: Double,
+        val modifiedLdMm: Double,
+        val topBarModifier: Double,
+        val confinementModifier: Double,
+        val excessRebarModifier: Double,
+        val codeName: String
+    )
+
+    /** The lap block: the diameter, the lap length, the lap type and the basic length it came from. */
+    data class RebarLapBlock(
+        val diameterMm: Double,
+        val lapLengthMm: Double,
+        val basicLdMm: Double,
+        val modifier: Double,
+        val lapTypeName: String,
+        val codeName: String
+    )
+
+    /** The weight block: the diameter, the bar length in metres and the quantity the totals were taken over. */
+    data class RebarWeightBlock(
+        val diameterMm: Double,
+        val barLengthM: Double,
+        val quantity: Int,
+        val weightPerMeterKg: Double,
+        val totalLengthM: Double,
+        val totalWeightKg: Double
+    )
+
+    /** One row of the bar schedule: mark, diameter, count, bar length in metres, total length, weight and the shape the
+     *  calc named. The schedule computes in metres (barLength = beamLength * spans / 1000), so the sheet prints metres. */
+    data class RebarScheduleRow(
+        val mark: String,
+        val diameterMm: Int,
+        val count: Int,
+        val barLengthM: Double,
+        val totalLengthM: Double,
+        val totalWeightKg: Double,
+        val shape: String
+    )
+
+    /** The crack-width block: the width, its limit, and the stress and spacing it was computed at. */
+    data class RebarCrackBlock(
+        val crackWidthMm: Double,
+        val limitMm: Double,
+        val steelStressMpa: Double,
+        val barSpacingMm: Double,
+        val coverToCentreMm: Double,
+        val acceptable: Boolean
+    )
+
+    /**
+     * Rebar detailing sheet: the lengths this page computes, drawn and tabulated, so the page, the PDF and the DXF
+     * file are one drawing and every number on it has a textual twin.
+     *
+     * What it carries, and where each one lands:
+     *  1. the development length L_d, dimensioned along a bar in a concrete block, with the basic length, the three
+     *     modifiers the calc applied and the diameter it was computed for;
+     *  2. the lap splice L_s, dimensioned across the overlap of two bars, with the lap type, the basic length and the
+     *     diameter;
+     *  3. the weight takeoff, as a dimensioned bar plus the quantity, total length and total weight;
+     *  4. the bar schedule as a table - mark, diameter, count, bar length, total length, weight - with its totals,
+     *     when the page has one;
+     *  5. the crack width with its limit and the stress it was computed at, when the page has one.
+     *
+     * Nothing is invented here: a block that is null prints nothing, so a sheet never carries a length for a
+     * calculation that was not run. Bar shapes are not detailed - the sheet carries the lengths the calc computed,
+     * and the note says so rather than drawing a hook whose tail length this app does not compute.
+     */
+    fun rebarSheet(
+        title: String,
+        dev: RebarDevBlock?,
+        lap: RebarLapBlock?,
+        weight: RebarWeightBlock?,
+        schedule: List<RebarScheduleRow>,
+        scheduleElement: String,
+        scheduleTotalBars: Int,
+        scheduleTotalKg: Double,
+        crack: RebarCrackBlock?,
+        notes: List<String>
+    ): DxfDrawable = DxfDrawable { ex ->
+        val th = 55.0
+        val f0 = { v: Double -> String.format(java.util.Locale.US, "%.0f", v) }
+        val f1 = { v: Double -> String.format(java.util.Locale.US, "%.1f", v) }
+        val f2 = { v: Double -> String.format(java.util.Locale.US, "%.2f", v) }
+        val f3 = { v: Double -> String.format(java.util.Locale.US, "%.3f", v) }
+
+        // One column of blocks, each block as tall as its own content. y runs downward from the top of the sheet.
+        var y = 0.0
+        var widest = 4000.0
+        val gap = th * 1.2
+
+        fun heading(text: String) {
+            y -= th * 1.6
+            ex.addViewTitle(0.0, y, text, th * 1.05, "TEXT")
+            y -= th * 1.4
+        }
+
+        // 1. Development length: the bar in its concrete, dimensioned to the length the calc gives.
+        dev?.let { d ->
+            heading("DEVELOPMENT LENGTH (L_d) - " + d.codeName + ", D" + f0(d.diameterMm))
+            val blockW = maxOf(2400.0, d.modifiedLdMm * 1.35)
+            widest = maxOf(widest, blockW)
+            val blockH = th * 4.0
+            ex.rect(0.0, y - blockH, blockW, blockH, "COLUMNS")
+            val barY = y - blockH * 0.45
+            ex.hLine(th * 1.5, barY, th * 1.5 + d.modifiedLdMm, "REBAR")
+            ex.addText(th * 1.5, barY + th * 0.45, "D" + f0(d.diameterMm), th * 0.8, "TEXT")
+            ex.addText(blockW - th * 9.0, y - th * 0.9, "CONCRETE", th * 0.8, "TEXT")
+            ex.addDimensionH(th * 1.5, th * 1.5 + d.modifiedLdMm, barY - th * 0.6, "L_d = " + f0(d.modifiedLdMm) + " mm", offset = -th * 1.4)
+            y -= blockH + th * 1.0
+            listOf(
+                "Basic L_d = " + f0(d.basicLdMm) + " mm",
+                "Top bar x" + f3(d.topBarModifier) + ", confinement x" + f3(d.confinementModifier) + ", excess rebar x" + f3(d.excessRebarModifier),
+                "Modified L_d = " + f0(d.basicLdMm) + " x " + f3(d.topBarModifier) + " x " + f3(d.confinementModifier) + " x " + f3(d.excessRebarModifier) + " = " + f0(d.modifiedLdMm) + " mm"
+            ).forEach { line ->
+                y -= th * 1.25
+                ex.addText(0.0, y, line, th * 0.8, "TEXT")
+            }
+            y -= gap
+        }
+
+        // 2. Lap splice: two bars overlapped by L_s.
+        lap?.let { l ->
+            heading("LAP SPLICE (L_s) - " + l.codeName + ", D" + f0(l.diameterMm) + ", " + l.lapTypeName)
+            val tail = l.lapLengthMm * 0.75
+            val blockW = maxOf(2400.0, l.lapLengthMm + 2.0 * tail)
+            widest = maxOf(widest, blockW)
+            val blockH = th * 4.6
+            ex.rect(0.0, y - blockH, blockW, blockH, "COLUMNS")
+            val y1 = y - blockH * 0.34
+            val y2 = y - blockH * 0.52
+            ex.hLine(th * 1.5, y1, th * 1.5 + tail + l.lapLengthMm, "REBAR")
+            ex.hLine(th * 1.5 + tail, y2, th * 1.5 + tail + l.lapLengthMm + tail, "REBAR")
+            ex.addDimensionH(th * 1.5 + tail, th * 1.5 + tail + l.lapLengthMm, y2 - th * 0.4, "L_s = " + f0(l.lapLengthMm) + " mm", offset = -th * 1.2)
+            ex.addText(th * 1.5, y1 + th * 0.4, "D" + f0(l.diameterMm), th * 0.8, "TEXT")
+            ex.addText(th * 1.5, y2 + th * 0.4, "D" + f0(l.diameterMm), th * 0.8, "TEXT")
+            y -= blockH + th * 1.0
+            listOf(
+                "Basic L_d = " + f0(l.basicLdMm) + " mm, lap modifier x" + f3(l.modifier),
+                "L_s = " + f0(l.basicLdMm) + " x " + f3(l.modifier) + " = " + f0(l.lapLengthMm) + " mm"
+            ).forEach { line ->
+                y -= th * 1.25
+                ex.addText(0.0, y, line, th * 0.8, "TEXT")
+            }
+            y -= gap
+        }
+
+        // 3. Weight: the bar at its own length, and the takeoff the calc made of it.
+        weight?.let { w ->
+            heading("BAR WEIGHT - D" + f0(w.diameterMm))
+            val barLen = w.barLengthM * 1000.0
+            val blockW = maxOf(2400.0, barLen * 1.1)
+            widest = maxOf(widest, blockW)
+            val barY = y - th * 1.6
+            ex.hLine(th * 1.5, barY, th * 1.5 + barLen, "REBAR")
+            ex.addText(th * 1.5, barY + th * 0.45, "D" + f0(w.diameterMm), th * 0.8, "TEXT")
+            ex.addDimensionH(th * 1.5, th * 1.5 + barLen, barY - th * 0.6, f0(barLen) + " mm", offset = -th * 1.4)
+            y = barY - th * 2.6
+            listOf(
+                "Unit weight = " + f3(w.weightPerMeterKg) + " kg/m",
+                "Quantity = " + w.quantity + " bar(s), total length = " + f2(w.totalLengthM) + " m",
+                "Total weight = " + f2(w.totalWeightKg) + " kg"
+            ).forEach { line ->
+                y -= th * 1.25
+                ex.addText(0.0, y, line, th * 0.8, "TEXT")
+            }
+            y -= gap
+        }
+
+        // 4. Bar schedule: the rows the calc produced, with the totals it produced for them.
+        if (schedule.isNotEmpty()) {
+            heading("BAR SCHEDULE - " + scheduleElement)
+            val cols = doubleArrayOf(0.10, 0.11, 0.10, 0.16, 0.16, 0.15, 0.22)
+            val rowH = th * 1.6
+            val tableW = maxOf(3400.0, widest)
+            widest = tableW
+            val rows = schedule.size + 2
+            val top = y
+            ex.rect(0.0, top - rows * rowH, tableW, rows * rowH, "AXES")
+            for (r in 1 until rows) ex.hLine(0.0, top - r * rowH, tableW, "AXES")
+            var cx = 0.0
+            for (c in 0 until cols.size - 1) {
+                cx += tableW * cols[c]
+                ex.vLine(cx, top - rows * rowH, top, "AXES")
+            }
+            val cellH = th * 0.72
+            val cellX = { col: Int ->
+                var x = 0.0
+                for (k in 0 until col) x += tableW * cols[k]
+                x + th * 0.35
+            }
+            val cellY = { row: Int -> top - row * rowH - rowH * 0.5 - cellH * 0.5 }
+            listOf("MARK", "DIA", "COUNT", "BAR LENGTH (m)", "TOTAL LENGTH (m)", "WEIGHT (kg)", "SHAPE").forEachIndexed { c, s ->
+                ex.addText(cellX(c), cellY(0), s, cellH, "TEXT")
+            }
+            schedule.forEachIndexed { i, r ->
+                val row = i + 1
+                ex.addText(cellX(0), cellY(row), r.mark, cellH, "TEXT")
+                ex.addText(cellX(1), cellY(row), "D" + r.diameterMm, cellH, "TEXT")
+                ex.addText(cellX(2), cellY(row), r.count.toString(), cellH, "TEXT")
+                ex.addText(cellX(3), cellY(row), f2(r.barLengthM) + " m", cellH, "TEXT")
+                ex.addText(cellX(4), cellY(row), f2(r.totalLengthM) + " m", cellH, "TEXT")
+                ex.addText(cellX(5), cellY(row), f1(r.totalWeightKg) + " kg", cellH, "TEXT")
+                ex.addText(cellX(6), cellY(row), r.shape, cellH, "TEXT")
+            }
+            val totalRow = rows - 1
+            ex.addText(cellX(0), cellY(totalRow), "TOTAL", cellH, "TEXT")
+            ex.addText(cellX(2), cellY(totalRow), scheduleTotalBars.toString(), cellH, "TEXT")
+            ex.addText(cellX(5), cellY(totalRow), f1(scheduleTotalKg) + " kg", cellH, "TEXT")
+            y = top - rows * rowH - gap
+        }
+
+        // 5. Crack width: the numbers it was checked at, and the verdict it carries.
+        crack?.let { c ->
+            heading("CRACK WIDTH - SERVICE LOAD")
+            listOf(
+                "w_cr = " + f3(c.crackWidthMm) + " mm, limit = " + f3(c.limitMm) + " mm: " + (if (c.acceptable) "WITHIN THE LIMIT" else "EXCEEDS THE LIMIT"),
+                "Steel stress = " + f1(c.steelStressMpa) + " MPa, bar spacing = " + f0(c.barSpacingMm) + " mm, cover to bar centre = " + f0(c.coverToCentreMm) + " mm"
+            ).forEach { line ->
+                y -= th * 1.25
+                ex.addText(0.0, y, line, th * 0.8, "TEXT")
+            }
+            y -= gap
+        }
+
+        // Sheet extents: the widest block drawn. The blocks run downward from y = 0, so the content's top is y = 0 and
+        // the frame's top edge lands one pad above it while the notes band takes the space under the lowest block.
+        val sheetW = widest + th * 2.0
+        ex.notes(title, sheetW, 0.0, "LENGTHS FROM THIS PAGE'S RUN", "Development and lap lengths in mm, bar and total lengths in m, weights in kg, stresses in MPa.", notes)
+    }
 }
