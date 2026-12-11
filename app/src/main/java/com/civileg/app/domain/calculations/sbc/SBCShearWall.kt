@@ -36,7 +36,7 @@ import kotlin.math.*
 class SBCShearWall : ShearWallDesign {
 
     companion object {
-        // Material safety factors — SBC 304 §4
+        // Material safety factors — SBC 304 §4.2
 
         // Strength reduction factors — SBC 304
         private const val PHI_FLEXURE = 0.9
@@ -49,7 +49,7 @@ class SBCShearWall : ShearWallDesign {
         private const val EPSILON_CU = 0.003
         private const val ES = 200000.0
 
-        // Reinforcement limits — SBC 304 §6-7
+        // Reinforcement limits — SBC 304 §11.6
         private const val RHO_V_MIN = 0.0025
         private const val RHO_H_MIN = 0.0025
         private const val RHO_V_MAX = 0.06
