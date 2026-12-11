@@ -9,7 +9,6 @@
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECP2025ConcreteShear.kt": 3,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECP2025Flexure.kt": 2,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECP2025FlexureLimits.kt": 1,
-  "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPAdvancedBeam.kt": 4,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPAdvancedColumn.kt": 4,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPCombinedFooting.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPFooting.kt": 3,
