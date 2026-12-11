@@ -35,13 +35,13 @@ data class DeemedToSatisfy(val assessed: Boolean, val safe: Boolean, val summary
 /**
  * Code-grounded deemed-to-satisfy deflection limits for one-way ribbed (hordi) slabs.
  *
- * Citations, and one that is deliberately absent. Table 4-10 sits on printed page 4-65 of ECP 203-2025,
+ * Citations, and one that is deliberately absent. Table 4-10 of ECP 203-2025,
  * read from the page image: rows solid 25/28/31/10, ribbed and hidden beams 20/23/24/8, stiff beams
  * 12/14/16/5, notes ب to هـ, Eq 4-81 for fy above 420. The deemed-to-satisfy route itself is 4-3-1-2.
  *
- * This file used to cite "§4-4-9" for the detailed deflection calculation. That number is not on printed
- * 4-65 or 4-66, and 4-66 carries 4-3-1-1-2 and then opens the cracking section, so the deflection section
- * ends before it. The clause for the detailed method is therefore not cited anywhere in this file: an
+ * This file used to cite "§4-4-9" for the detailed deflection calculation. That number is not in the
+ * deflection section: 4-3-1-1-2 is its last item and the cracking section opens straight after it, so the
+ * deflection section ends before 4-4-9. The clause for the detailed method is therefore not cited anywhere in this file: an
  * unknown citation is stated as unknown rather than filled with a number nobody has seen.
  *
  * The edition is ECP 203-2025: the running header of the chapter-4 pages reads ٢٠٢٥ and the footer reads
@@ -165,14 +165,14 @@ object HordiDeemedToSatisfy {
 
 /** Code-grounded deemed-to-satisfy deflection and minimum-thickness values for ONE-WAY SOLID SLABS.
  *
- * Table 4-10 (ECP 203-2025, printed 4-60): clear span / TOTAL depth for solid slabs
+ * Table 4-10 (ECP 203-2025): clear span / TOTAL depth for solid slabs
  * (البلاطات المصمتة): simply supported 25, continuous one end 28, continuous both ends 31,
  * cantilever 10. Eq [4-81] on the same page: for a steel grade other than fy 420 with
  * fy <= 500 the table values are DIVIDED by (0.40 + fy/700); above fy 500 the table does not
  * apply and the deflection must be computed (note ب). Notes ج/د: no element damaged by
  * deflection, spans <= 6 m (cantilevers <= 2 m), no heavy or irregular loads.
  *
- * 6-2-1-2-1 (printed 6-4): t_min = L/30 simply supported, L/35 continuous one end,
+ * 6-2-1-2-1: t_min = L/30 simply supported, L/35 continuous one end,
  * L/40 continuous both ends, L the EFFECTIVE span, not less than 80 mm for static loads
  * (120 mm under dynamic or moving loads, which this object does not decide).
  *

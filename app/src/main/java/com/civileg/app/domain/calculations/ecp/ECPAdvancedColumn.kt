@@ -333,7 +333,7 @@ class ECPAdvancedColumn : ColumnDesign {
         
         val steelWeight = (inventoryAnalysis?.totalWeight ?: (Ag * 0.01 * 7850 / 1e6)) * unsupportedLength
         
-        // حساب قدرة العزم الحقيقية حسب ECP 203-2025 البند 4-2-1-2-4 (مطبوع ص.4-4 إلى 4-6)
+        // حساب قدرة العزم الحقيقية حسب ECP 203-2025 البند 4-2-1-2-4
         val h_eff = when(columnType) {
             is ColumnType.Rectangular -> columnType.depth
             is ColumnType.Circular -> columnType.diameter
@@ -379,7 +379,7 @@ class ECPAdvancedColumn : ColumnDesign {
         type: ColumnType, pu: Double, fcu: Double, hasCap: Boolean,
         columnPlacement: ColumnPlacement, footingDepth: Double = 200.0
     ): PunchingCheckResult {
-        // ECP 203-2025 4-2-2-3 (punching shear), Eq 4-45 and 4-46 (printed pp.4-27, 4-28; PDF 107, 108): concrete only.
+        // ECP 203-2025 4-2-2-3 (punching shear), Eq 4-45 and 4-46: concrete only.
         // Critical section at d/2 from the loaded area (Fig 4-13).
         val d = footingDepth - 20.0 - 10.0  // d = slab thickness - cover - bar/2
         val (aDim, bDim) = when (type) {
@@ -520,7 +520,7 @@ class ECPAdvancedColumn : ColumnDesign {
 
     // ──────────────────────────────────────────────────────────────────────────────
     // 1) منحنى التفاعل P-M — app method (strain compatibility); the stress block and steel stresses are
-    //    ECP 203-2025 4-2-1-2-4 (printed pp.4-4 to 4-6) with fy/γs per Eq 4-1
+    //    ECP 203-2025 4-2-1-2-4 with fy/γs per Eq 4-1
     //    Interaction Diagram Generation
     // ──────────────────────────────────────────────────────────────────────────────
 
@@ -708,7 +708,7 @@ class ECPAdvancedColumn : ColumnDesign {
      * The clause, equation by equation:
      *  - lambda = H0/t in the direction being designed (6-4-4-a).
      *  - delta = lambda^2 x t / 2000 for the t direction (6-37a), the same in b (6-37b), and lambda_D^2 x D / 2000
-     *    for a circular section (6-37c). The general case of 6-37d divides by 30000, as printed on page 6-46.
+     *    for a circular section (6-37c). The general case of 6-37d divides by 30000.
      *  - Madd = P x delta (6-36).
      *  - the design moment is the largest of M2, M1 + Madd, M1 + Madd/2 and P x e_min (6-38).
      *  - M1 is the first-order moment at the critical section near mid-height, from

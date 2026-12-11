@@ -134,14 +134,14 @@ class SlabBarDetailingTest {
     }
 
     @Test
-    fun plan_notesCiteTheClauseAndPage() {
+    fun plan_notesCiteTheClauseNotThePage() {
         val plan = SlabBarDetailing.plan(
             listOf(SlabBarDetailing.Group("B1", 12, 10, SlabBarDetailing.Role.BOTTOM, 13000.0)),
             ecp
         )
         assertTrue(plan.notes.any { it.contains("4-2-5-4-1") })
-        // Printed page numbers belong in code comments, not in notes the user reads: the clause and
-        // equation numbers are what a user-facing note cites.
+        // A user-facing note cites the clause and the equation numbers, and nothing else: a printed page
+        // number belongs in the commit that changed the note, not on a surface a user reads.
         assertTrue(plan.notes.none { it.contains("printed") })
         assertTrue(plan.notes.any { it.contains("12") && it.contains("stock") })
         assertTrue(plan.scheduled.single().notes.any { it.contains("758") })

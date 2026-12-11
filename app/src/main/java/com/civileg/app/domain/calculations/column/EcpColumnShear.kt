@@ -5,7 +5,7 @@ import kotlin.math.sqrt
 import kotlinx.parcelize.Parcelize
 
 /**
- * Shear design of a column section to ECP 203/2025 4-2-2-1, printed pages 4-17 to 4-21.
+ * Shear design of a column section to ECP 203/2025 4-2-2-1.
  *
  * The code has no column shear clause: chapter 6 (التحليل الإنشائي) covers axial force, minimum eccentricity, short
  * columns, slenderness (6-4-5) and biaxial bending (6-4-6) and never mentions shear. Shear at the ultimate limit state

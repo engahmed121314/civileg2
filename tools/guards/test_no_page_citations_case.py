@@ -35,6 +35,11 @@ MUST_CATCH = {
     "Arabic page word before printed word": "// (\u0627\u0644\u062c\u062f\u0648\u0644 8-3، \u0635\u0641\u062d\u0629 \u0645\u0637\u0628\u0648\u0639\u0629 123)",
     "Arabic page word with the article": "// \u0627\u0644\u062c\u062f\u0648\u0644 8-3، \u0627\u0644\u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0637\u0628\u0648\u0639\u0629 123",
     "Arabic page word, Arabic-Indic digits": "// \u0627\u0644\u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0637\u0628\u0648\u0639\u0629 \u0661\u0662\u0663",
+    # Dec 11: the plural, and the words between. Three files carried "printed pages <page>" and the
+    # pattern wanted "printed page <digit>", so one s took them out of the guard entirely.
+    "printed pages, plural with a range": "// Shear design of a column section to ECP 203/2025 4-2-2-1, printed pages 4-17 to 4-21.",
+    "printed pages joined by and": " * ECP 203/2025 6-8-1-3 (\u0648) and 6-8-2-2-6 (\u0623), printed pages 6-80 and 6-84.",
+    "printed pages listed": " * supplied edition (printed pages 4-18, 4-19, 4-43 to 4-47):",
 }
 MUST_NOT = {
     "bare clause number": "ECP 6-8-1-3 (W)",
@@ -58,6 +63,8 @@ MUST_NOT = {
     # Dec 10: the new pattern must leave the app's own page alone.
     "Arabic, this page": "// \u0648\u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u0644\u0627 \u062a\u062a\u062d\u0642\u0642 \u0645\u0646 \u0647\u0630\u0627 \u0627\u0644\u062a\u0641\u0635\u064a\u0644",
     "Arabic, the same row in the table": "// \u0645\u0623\u062e\u0648\u0630\u0629 \u0645\u0646 \u0627\u0644\u0635\u0641 \u0646\u0641\u0633\u0647 \u0641\u064a \u0627\u0644\u062c\u062f\u0648\u0644.",
+    # Dec 11: the wider printed-word pattern must still leave a clause alone.
+    "a clause after the printed word": "// the printed clause 4-2-2-1 governs here, not the table",
 }
 bad = []
 for name, s in MUST_CATCH.items():
