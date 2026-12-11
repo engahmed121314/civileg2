@@ -222,6 +222,58 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         }
         rule.waitForIdle()
     }
+    /**
+     * Presses a control, and puts on the record what the page did about the press.
+     *
+     * A click on a node that is composed but off the visible viewport can be dropped without throwing, so a case
+     * can report "no result" for a press that never landed. This asserts the control is on screen before the
+     * click, and writes the page's reaction beside the dump: how many texts the press added, and the supporting
+     * text of every field the page has marked invalid - the surface that says why a design did not run, which no
+     * dump could show before.
+     */
+    fun pressAndRecord(tag: String, m: SemanticsMatcher) {
+        scrollTo(m)
+        val target = (m and hasClickAction()).let { if (exists(it)) it else m }
+        rule.onAllNodes(target)[0].assertIsDisplayed()
+        // The keyboard is still up from the field typed before the press, and a click at coordinates the IME
+        // window covers is delivered to the IME, not to the page, without throwing anything. toTop() dismisses
+        // it before every dump and its own comment says why - a swipe with the keyboard up scrolls the keyboard
+        // rather than the page - and the press did not. So a press could be swallowed by the keyboard and the
+        // case would report a page that produced nothing. assertIsDisplayed would pass here: the button is
+        // displayed, the keyboard is on top of it.
+        hideKeyboard()
+        val before = screenTexts()
+        rule.onAllNodes(target)[0].performClick()
+        waitTextChanged(before)
+        val after = screenTexts()
+        val added = after - before
+        val errors = errorTexts()
+        write("press-" + tag + ".txt", buildString {
+            append(header("press-" + tag + ".txt"))
+            appendLine("press=" + tag + " on_screen_before_click=yes keyboard_dismissed_before_click=yes")
+            appendLine("before=" + before.size + " after=" + after.size)
+            appendLine("texts_added=" + added.joinToString(" | "))
+            appendLine("field_errors_after_press=" + errors.joinToString(" | ").ifEmpty { "none captured" })
+            // The verdict is written here rather than left to be reconstructed later: "nothing on the page
+            // changed" and "the page refused" are different findings, and only one of them is about the page.
+            appendLine(
+                when {
+                    added.isEmpty() && errors.isEmpty() ->
+                        "verdict=the press added nothing and no field is marked, so the press did not reach the page"
+                    errors.isNotEmpty() ->
+                        "verdict=the page refused the design and marked the fields named above"
+                    else ->
+                        "verdict=the page changed in response to the press; read the dump for what it now shows"
+                }
+            )
+        })
+    }
+
+    /** The supporting text of every field the page currently marks invalid. An empty list is not a pass. */
+    fun errorTexts(): List<String> =
+        rule.onAllNodes(SemanticsMatcher("any") { true }, useUnmergedTree = true).fetchSemanticsNodes()
+            .mapNotNull { it.config.getOrNull(SemanticsProperties.Error) }
+
     /** Waits until a node exists, scrolling down while waiting: LazyColumn only composes the visible items. */
     fun waitVisible(m: SemanticsMatcher, timeoutMs: Long = 30000) {
         val deadline = System.currentTimeMillis() + timeoutMs
@@ -372,10 +424,21 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         }
     }
 
+    /**
+     * Every text on the page, including the supporting text of a field the page has refused.
+     *
+     * The merged tree is what a matcher sees, and there a text field merges its label, its value and its
+     * supporting text into one node. Reading only Text and EditableText off that node dropped a field-level
+     * error, which is the one surface that says why a design did not run: a column dump was written seconds
+     * after waitVisible("Required: enter a value") passed and did not contain that sentence anywhere. The
+     * unmerged tree keeps the supporting text as its own node, and Error carries it where the field marks
+     * itself invalid.
+     */
     private fun allTexts(): List<String> =
-        rule.onAllNodes(SemanticsMatcher("any") { true }).fetchSemanticsNodes().flatMap { n ->
+        rule.onAllNodes(SemanticsMatcher("any") { true }, useUnmergedTree = true).fetchSemanticsNodes().flatMap { n ->
             (n.config.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList()) +
-                (n.config.getOrNull(SemanticsProperties.EditableText)?.let { listOf(it.text) } ?: emptyList())
+                (n.config.getOrNull(SemanticsProperties.EditableText)?.let { listOf(it.text) } ?: emptyList()) +
+                listOfNotNull(n.config.getOrNull(SemanticsProperties.Error))
         }
 
     /**
@@ -394,15 +457,17 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * read as a page that responded.
      */
     fun dump(name: String): String {
-        // text -> (top, left) in the page's own coordinates. A text seen at two scroll offsets - a sticky
-        // header, a column heading repeated down a table - keeps the topmost sighting, which is the one that
-        // orders the page.
-        val seen = LinkedHashMap<String, Pair<Float, Float>?>()
+        // text -> every position it was seen at, in the page's own coordinates. Keyed on the text alone, a
+        // value that appears twice on the page - a column 400 deep with a grade of 400, two moments that are
+        // both 10 - was written once, under whichever label the surviving sighting sat below, and the second
+        // field read as empty. One node seen at two scroll offsets reports the same page position, so an exact
+        // repeat is the walk, not the page; two nodes with the same text sit at different positions and both
+        // are kept.
+        val seen = LinkedHashMap<String, MutableList<Pair<Float, Float>?>>()
         fun sample() {
             for ((t, pos) in positioned()) {
-                val have = seen[t]
-                if (pos != null && (have == null || pos.first < have.first)) seen[t] = pos
-                else if (!seen.containsKey(t)) seen[t] = null
+                val list = seen.getOrPut(t) { ArrayList() }
+                if (list.none { it == pos }) list.add(pos)
             }
         }
         toTop()
@@ -411,9 +476,9 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         // reads, and its text then never enters the walk even though it is on the page.
         var quiet = 0
         for (pass in 0 until 220) {
-            val before = seen.size
+            val before = seen.values.sumOf { it.size }
             sample()
-            quiet = if (seen.size == before) quiet + 1 else 0
+            quiet = if (seen.values.sumOf { it.size } == before) quiet + 1 else 0
             if (quiet >= 8) break
             smallUp()
             rule.waitForIdle()
@@ -437,21 +502,22 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         // could not be cited at all - which is the shape of half the defects this ledger records.
         // A string whose node reported no bounds has no place in page order, so it is listed last, kept and
         // marked rather than dropped.
-        val ordered = seen.entries.sortedWith(
-            compareBy({ it.value?.first ?: Float.MAX_VALUE }, { it.value?.second ?: Float.MAX_VALUE })
-        )
-        lastDump = ordered.joinToString("\n") { it.key }
+        val ordered = seen.entries
+            .flatMap { (t, ps) -> ps.map { t to it } }
+            .sortedWith(compareBy({ it.second?.first ?: Float.MAX_VALUE }, { it.second?.second ?: Float.MAX_VALUE }))
+        lastDump = ordered.joinToString("\n") { it.first }
         write(
             "$name.txt",
-            "# one line per distinct string, in page order. top and left are the node's own coordinates in the\n" +
-                "# page, not in the viewport, so the line under a label is the value that label carries.\n" +
+            "# one line per text sighting, in page order, so a value that repeats appears once under each label.\n" +
+                "# top and left are the node's own coordinates in the page, not in the viewport, so the line\n" +
+                "# under a label is the value that label carries.\n" +
                 "# A string whose node reported no bounds is kept and marked bounds=missing, and is listed last:\n" +
                 "# a text that vanished because its node could not be measured makes a page read clean when it is not.\n" +
                 "# A string that contains a newline continues on the following line with no top= prefix.\n" +
                 ordered.joinToString("\n") {
-                    val at = it.value
-                    if (at == null) "bounds=missing " + it.key
-                    else "top=" + at.first.toInt() + " left=" + at.second.toInt() + " " + it.key
+                    val at = it.second
+                    if (at == null) "bounds=missing " + it.first
+                    else "top=" + at.first.toInt() + " left=" + at.second.toInt() + " " + it.first
                 }
         )
         return lastDump
@@ -466,15 +532,21 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * text from the dump, and a dump that is missing a text reads as a page that does not print it.
      */
     private fun positioned(): List<Pair<String, Pair<Float, Float>?>> {
+        // The offset has to come from the scroller the walk actually swipes. It used to read
+        // hasScrollAction()[0], which is whichever scrollable Compose lists first; on a page that also carries
+        // a horizontal chip row that is not the page, and every top below is then a viewport coordinate wearing
+        // the page's clothes. That is how one design button read 2926 in one dump and 5593 in another on the
+        // same layout, which is not a button that moved.
         val offset = runCatching {
-            rule.onAllNodes(hasScrollAction())[0].fetchSemanticsNode()
+            rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].fetchSemanticsNode()
                 .config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke() ?: 0f
         }.getOrDefault(0f)
         val rows = ArrayList<Pair<String, Pair<Float, Float>?>>()
-        for (n in rule.onAllNodes(SemanticsMatcher("any") { true }).fetchSemanticsNodes()) {
+        for (n in rule.onAllNodes(SemanticsMatcher("any") { true }, useUnmergedTree = true).fetchSemanticsNodes()) {
             val b = runCatching { n.boundsInRoot }.getOrNull()
             val texts = (n.config.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList()) +
-                (n.config.getOrNull(SemanticsProperties.EditableText)?.let { listOf(it.text) } ?: emptyList())
+                (n.config.getOrNull(SemanticsProperties.EditableText)?.let { listOf(it.text) } ?: emptyList()) +
+                listOfNotNull(n.config.getOrNull(SemanticsProperties.Error))
             for (t in texts) if (t.isNotBlank()) rows.add(t to b?.let { Pair(offset + it.top, it.left) })
         }
         return rows

@@ -33,9 +33,10 @@ class ColumnSampleUiTest {
     private fun design(case: String) {
         // Waiting on "PDF Report" is satisfied by the previous case's screen; wait for the
         // screen itself to move so the dump cannot read a pre-design state (same pattern as FlatSlab).
-        val before = k.screenTexts()
-        k.tapClickable(k.L("Design Column Now"))
-        k.waitTextChanged(before)
+        // pressAndRecord asserts the button is on screen before the click and writes the page's reaction beside
+        // the dump, so a press that was dropped and a field the page refused are both on the record instead of
+        // being inferred from what the dump cannot see.
+        k.pressAndRecord(case, k.L("Design Column Now"))
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
         k.shotCard("$case-results", k.R_("column_applied_pu"))
         k.shotCard("$case-boq", k.R_("column_boq_title"))
