@@ -41,7 +41,12 @@ object BeamShearCodeReview {
             val vmax=minOf(0.7*sqrt(fcu/1.5),4.4)*width*effectiveDepth/1000
             capacity=minOf(vc+vs,vmax)
             maximum("Maximum section shear",demandKn,vmax,"kN","4-27","Increase web width/effective depth or concrete strength; closer links alone cannot fix this limit")
-            minimum("Web steel per unit length",avPerMm,maxOf(0.4/minOf(fy,420.0),0.0015)*width,"mm2/mm","4-40","Increase link area/legs or reduce spacing")
+            // ECP 4-2-2-1-6 item أ: the minimum is 0.4/fy, and not less than 0.15 per cent for mild steel or
+            // 0.10 per cent for high-strength ribbed steel. The 0.4/fy term stays inside the maxOf because at
+            // low grades it governs over the table: at fy 240 it gives 0.001667 against a 0.0010 floor, so a
+            // plain table lookup would understate the minimum exactly where the code asks for more.
+            val tableFloor = if (declared.linkSteelIsHighGradeDeformed) 0.0010 else 0.0015
+            minimum("Web steel per unit length",avPerMm,maxOf(0.4/minOf(fy,420.0),tableFloor)*width,"mm2/mm","4-40","Increase link area/legs or reduce spacing")
             minimum("Link diameter",diameterMm,8.0,"mm","4-2-2-1-6","Adopt links at least8mm in diameter")
             minimum("Number of link legs",legs.toDouble(),if(width>=400 || width>depth)4.0 else 2.0,"legs","4-2-2-1-6","Provide at least4legs and verify transverse leg spacing at most250mm")
             maximum("Vertical-link longitudinal spacing",spacingMm,200.0,"mm","4-2-2-1-6","Reduce longitudinal link spacing to at most200mm")
@@ -62,7 +67,13 @@ object BeamShearCodeReview {
         maximum("Adopted-link shear resistance",linkDemandKn,capacity,"kN",if(code==DesignCode.ECP)"4-30/4-34" else "22.5.10.5.3","Increase links or section within maximum-shear limit, then recalculate")
         val unresolved=buildList {
             if(code!=DesignCode.ECP) add("Explicit cylinder concrete strength required; existing0.8cube conversion is not verified project material data")
-            if(code==DesignCode.ECP) add("Link steel type not entered; minimum ratio conservatively uses plain-steel floor0.0015, not high-grade deformed-steel relaxation")
+            // Two different statements, and a reader needs to know which one applies to his case: whether the
+            // floor he got is the high-grade one because he declared it, or the plain-steel one because the type
+            // was never entered. One sentence for both would be false for one of them.
+            if(code==DesignCode.ECP && !declared.linkSteelIsHighGradeDeformed)
+                add("Link steel type not entered; the minimum ratio uses the plain-steel floor 0.0015, not the 0.0010 high-grade deformed-steel floor")
+            if(code==DesignCode.ECP && declared.linkSteelIsHighGradeDeformed)
+                add("Links declared high-grade deformed steel; the minimum ratio uses the 0.0010 floor of ECP 4-2-2-1-6 item \u0623")
             add("Confirm ordinary nonprestressed gravity beam applicability, no torsion/seismic design requirement")
             add("Actual effective depth, link anchorage/closure, transverse leg arrangement and critical-section/load position require case data")
         }
