@@ -210,6 +210,15 @@ class CalculatorEngine @Inject constructor(
         val safetyChecks: List<DesignSafetyCheck>
     ) : Parcelable
 
+    /**
+     * A saved design, read back by Gson. Every parameter is defaulted on purpose.
+     *
+     * Kotlin emits a no-argument constructor only when every parameter has a default, and Gson uses that constructor to
+     * build a record read from the database. Add one required parameter and the constructor disappears: Gson allocates
+     * the object uninitialised, every field is null, and the first copy() on a record saved before that field existed
+     * throws - naming whichever field the copy touches first, never the one that was added. A field that cannot be
+     * defaulted needs the record path migrated with it.
+     */
     @Parcelize
     data class BeamResult(
         val width: Double = 0.0, val depth: Double = 0.0, val mu: Double = 0.0, val vu: Double = 0.0,
@@ -232,10 +241,29 @@ class CalculatorEngine @Inject constructor(
         val codeAcceptanceComplete: Boolean = false,
         /** Bent-up bars of a simply supported beam, placed by code rules; stirrups above are NOT reduced for them. */
         val bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null,
-        /** The grade the engine computed this with, stamped here so no caller has to restate it. */
-        val fcu: Double, val fy: Double
+        /**
+         * The grade the engine computed this with, stamped here so no caller has to restate it.
+         *
+         * Nullable, and defaulted to null, for two reasons. Null is the honest value for a result that does not
+         * state a grade - a record saved before these fields existed, or one built in a test fixture - and it is
+         * not a number that could be mistaken for one the engineer chose. It is also what keeps the class
+         * constructible with no arguments: with every parameter defaulted Kotlin emits a no-argument constructor,
+         * Gson uses it to read a saved record, and every field comes back as its default. Take the defaults away
+         * and Gson falls back to allocating the object uninitialised, so every field is null, and the first copy()
+         * on a record saved before the fields existed throws on a parameter that has nothing to do with grades.
+         */
+        val fcu: Double? = null, val fy: Double? = null
     ) : Parcelable
 
+    /**
+     * A saved design, read back by Gson. Every parameter is defaulted on purpose.
+     *
+     * Kotlin emits a no-argument constructor only when every parameter has a default, and Gson uses that constructor to
+     * build a record read from the database. Add one required parameter and the constructor disappears: Gson allocates
+     * the object uninitialised, every field is null, and the first copy() on a record saved before that field existed
+     * throws - naming whichever field the copy touches first, never the one that was added. A field that cannot be
+     * defaulted needs the record path migrated with it.
+     */
     @Parcelize
     data class ColumnResult(
         val width: Double = 0.0, val depth: Double = 0.0, val pu: Double = 0.0,
@@ -334,8 +362,18 @@ class CalculatorEngine @Inject constructor(
         val coverTable: String? = null,
         /** The row of that table: the printed condition, and the cover it gave. */
         val coverRow: String? = null,
-        /** The grade the engine computed this with, stamped here so no caller has to restate it. */
-        val fcu: Double, val fy: Double
+        /**
+         * The grade the engine computed this with, stamped here so no caller has to restate it.
+         *
+         * Nullable, and defaulted to null, for two reasons. Null is the honest value for a result that does not
+         * state a grade - a record saved before these fields existed, or one built in a test fixture - and it is
+         * not a number that could be mistaken for one the engineer chose. It is also what keeps the class
+         * constructible with no arguments: with every parameter defaulted Kotlin emits a no-argument constructor,
+         * Gson uses it to read a saved record, and every field comes back as its default. Take the defaults away
+         * and Gson falls back to allocating the object uninitialised, so every field is null, and the first copy()
+         * on a record saved before the fields existed throws on a parameter that has nothing to do with grades.
+         */
+        val fcu: Double? = null, val fy: Double? = null
     ) : Parcelable {
         /** Text for any consumer that prints the axial capacity. */
         // The doc above says a placeholder 0.0 "must be shown as not assessed"; this is that rule. The row keeps reading
@@ -362,6 +400,15 @@ class CalculatorEngine @Inject constructor(
             get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
     }
 
+    /**
+     * A saved design, read back by Gson. Every parameter is defaulted on purpose.
+     *
+     * Kotlin emits a no-argument constructor only when every parameter has a default, and Gson uses that constructor to
+     * build a record read from the database. Add one required parameter and the constructor disappears: Gson allocates
+     * the object uninitialised, every field is null, and the first copy() on a record saved before that field existed
+     * throws - naming whichever field the copy touches first, never the one that was added. A field that cannot be
+     * defaulted needs the record path migrated with it.
+     */
     @Parcelize
     data class FootingResult(
         val type: FootingType,
@@ -394,8 +441,18 @@ class CalculatorEngine @Inject constructor(
         val serviceLoadKn: Double? = null,
         /** Checks the engine could not compute (unsupported geometry). Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
         val assessmentIncomplete: List<String> = emptyList(),
-        /** The grade the engine computed this with, stamped here so no caller has to restate it. */
-        val fcu: Double, val fy: Double
+        /**
+         * The grade the engine computed this with, stamped here so no caller has to restate it.
+         *
+         * Nullable, and defaulted to null, for two reasons. Null is the honest value for a result that does not
+         * state a grade - a record saved before these fields existed, or one built in a test fixture - and it is
+         * not a number that could be mistaken for one the engineer chose. It is also what keeps the class
+         * constructible with no arguments: with every parameter defaulted Kotlin emits a no-argument constructor,
+         * Gson uses it to read a saved record, and every field comes back as its default. Take the defaults away
+         * and Gson falls back to allocating the object uninitialised, so every field is null, and the first copy()
+         * on a record saved before the fields existed throws on a parameter that has nothing to do with grades.
+         */
+        val fcu: Double? = null, val fy: Double? = null
     ) : Parcelable
 
     @Parcelize
@@ -430,6 +487,15 @@ class CalculatorEngine @Inject constructor(
         val distanceMm: Double = 0.0
     ) : Parcelable
 
+    /**
+     * A saved design, read back by Gson. Every parameter is defaulted on purpose.
+     *
+     * Kotlin emits a no-argument constructor only when every parameter has a default, and Gson uses that constructor to
+     * build a record read from the database. Add one required parameter and the constructor disappears: Gson allocates
+     * the object uninitialised, every field is null, and the first copy() on a record saved before that field existed
+     * throws - naming whichever field the copy touches first, never the one that was added. A field that cannot be
+     * defaulted needs the record path migrated with it.
+     */
     @Parcelize
     data class SlabResult(
         val type: SlabType = SlabType.SOLID, val thickness: Double = 0.0,
@@ -484,8 +550,18 @@ class CalculatorEngine @Inject constructor(
         val deflectionConditionsConfirmed: Boolean = false,
         /** Structured assessed-failure flag from the hordi engine (see SlabDesignResult.assessedFailure). NULL = not reported. */
         val assessedFailure: Boolean? = null,
-        /** The grade the engine computed this with, stamped here so no caller has to restate it. */
-        val fcu: Double, val fy: Double
+        /**
+         * The grade the engine computed this with, stamped here so no caller has to restate it.
+         *
+         * Nullable, and defaulted to null, for two reasons. Null is the honest value for a result that does not
+         * state a grade - a record saved before these fields existed, or one built in a test fixture - and it is
+         * not a number that could be mistaken for one the engineer chose. It is also what keeps the class
+         * constructible with no arguments: with every parameter defaulted Kotlin emits a no-argument constructor,
+         * Gson uses it to read a saved record, and every field comes back as its default. Take the defaults away
+         * and Gson falls back to allocating the object uninitialised, so every field is null, and the first copy()
+         * on a record saved before the fields existed throws on a parameter that has nothing to do with grades.
+         */
+        val fcu: Double? = null, val fy: Double? = null
     ) : Parcelable {
         /** Engineering acceptance: numeric aggregate AND every qualification
          * dimension. Derived, never persisted — it cannot drift from its
