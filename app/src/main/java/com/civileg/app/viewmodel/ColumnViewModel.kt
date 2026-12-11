@@ -566,6 +566,12 @@ class ColumnViewModel @Inject constructor(
                 tieDiaMm = res.stirrups.diameter.toDouble(),
                 tieSpacingMm = res.stirrups.spacing.toDouble(),
                 fyMpa = snap.fy,
+                // The drawing says what the screen said: the strength it was checked at, the cover it was drawn
+                // with, and the verdict. The column result carries a pass/fail, not a tri-state, so the sheet
+                // prints one of the two words and never a third it cannot support.
+                fcuMpa = snap.fcu,
+                code = snap.designCode.name,
+                verdict = if (res.isSafe) "VERDICT: SAFE" else "VERDICT: FAIL - SEE THE PDF REPORT",
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Bar values: SBC 304-CR-2018 Table 25.3.1 (foot hook 12 db), Table 25.3.2 (tie 135 deg hook), 25.5.5.1(a) (compression lap, greater of 0.071 fy db and 300 mm); ECP 203-2025 column detailing: printed (6-4-7)",
