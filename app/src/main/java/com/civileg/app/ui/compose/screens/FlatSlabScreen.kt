@@ -424,12 +424,34 @@ item {
                         // it is the same value and the same basis the report prints.
                         // The card reads the display rule, not the raw field: a marked result prints n/a and names the
                         // check that failed or could not be formed, and never the engine's 2.0 as a percentage.
-                        SafetyStatusCard(
-                            utilizationRatio = UtilizationDisplay.displayRatio(res), isSafe = res.isSafe,
-                            markerCheck = UtilizationDisplay.markerCheckName(res),
-                            basis = res.utilizationBasis,
-                            title = "${stringResource(R.string.home_flat_slab)} — ${panelType.displayName}"
-                        )
+                        if (res.panelRefused) {
+                            // No verdict word on a refused panel: nothing was checked and nothing was judged, so there
+                            // is no grade to print. The card holds the engine's own refusal sentence and the line that
+                            // says no design was produced; the warnings card below carries the same sentence as before.
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = Color(0x1AF57C00)),
+                                shape = PremiumDesignSystem.CardShape
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    AppText(
+                                        stringResource(R.string.slab_no_design_produced),
+                                        fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, color = Color(0xFFF57C00)
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    res.warnings.forEach { w ->
+                                        AppText(w, fontSize = AppFontSize.Medium, color = Color(0xFFF57C00))
+                                    }
+                                }
+                            }
+                        } else {
+                            SafetyStatusCard(
+                                utilizationRatio = UtilizationDisplay.displayRatio(res), isSafe = res.isSafe,
+                                markerCheck = UtilizationDisplay.markerCheckName(res),
+                                basis = res.utilizationBasis,
+                                title = "${stringResource(R.string.home_flat_slab)} — ${panelType.displayName}"
+                            )
+                        }
                     }
 
                     // Calculation Steps
@@ -478,7 +500,7 @@ item {
                     }
 
                     // Load Summary
-                    item {
+                    if (!res.panelRefused) item {
                         ResultDataCard(
                             stringResource(R.string.fs_load_summary),
                             listOf(
@@ -492,7 +514,7 @@ item {
                     }
 
                     // Column Strip
-                    item {
+                    if (!res.panelRefused) item {
                         ResultDataCard(
                             stringResource(R.string.fs_col_strip),
                             listOf(
@@ -509,7 +531,7 @@ item {
                     }
 
                     // Middle Strip
-                    item {
+                    if (!res.panelRefused) item {
                         ResultDataCard(
                             stringResource(R.string.fs_mid_strip),
                             listOf(
@@ -523,7 +545,7 @@ item {
                     }
 
                     // Punching Shear
-                    item {
+                    if (!res.panelRefused) item {
                         ResultDataCard(
                             stringResource(R.string.fs_punching_shear),
                             listOf(
@@ -560,7 +582,7 @@ item {
                     }
 
                     // Deflection
-                    if (res.deflectionAssessed) item {
+                    if (!res.panelRefused && res.deflectionAssessed) item {
                         ResultDataCard(
                             stringResource(R.string.fs_deflection),
                             listOf(
@@ -574,7 +596,7 @@ item {
                     }
 
                     // Drop Panel
-                    item {
+                    if (!res.panelRefused) item {
                         ResultDataCard(
                             stringResource(R.string.fs_drop_panel),
                             listOf(
@@ -587,7 +609,7 @@ item {
                     }
 
                     // Quantities
-                    item {
+                    if (!res.panelRefused) item {
                         // The schedule total, the same figure the BOQ row prints. The engine value is an upper bound that no
                         // report uses, so it is not shown here as a quantity either: without a schedule the row says so.
                         val scheduleSteelKg = remember(res, designCode, lx, ly, clearCover, columnWidth, columnDepth, slabLapContext) {
@@ -660,7 +682,7 @@ item {
                     }
 
                     // Drawing
-                    item {
+                    if (!res.panelRefused) item {
                         var selectedViewMode by remember { mutableStateOf(0) }
                         val drawingHeight = if (config.smallestScreenWidthDp >= 600) 580 else 480
                         val flatSlabBbsEntries = remember(res, designCode) {
@@ -718,7 +740,7 @@ item {
                     }
 
                     // Invisible capture layer for PDF export
-                    item {
+                    if (!res.panelRefused) item {
                         val flatSlabBbsEntries = remember(res, designCode) {
                             runCatching {
                                 BbsGenerator.generateFlatSlabBbs(

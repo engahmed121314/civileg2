@@ -153,6 +153,9 @@ class FlatSlabViewModel @Inject constructor(
     ): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         val input = lastInput ?: return null
+        // A refused panel draws nothing: no sheet, no note, no zero bar. The page prints the engine's own sentence,
+        // and a DXF taken to site can never show a panel the engine rejected.
+        if (res.panelRefused) return null
         return com.civileg.app.utils.FlatSlabDxfSheet.typicalPanelSheet(
             input = input,
             res = res,
@@ -244,7 +247,11 @@ class FlatSlabViewModel @Inject constructor(
                 // The schedule total, the same figure the BOQ row prints: the engine value is an upper bound and is not reported.
                 val scheduleSteelKg = if (lastCode == DesignCode.ECP)
                     com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth, lapContext(input)) else null
-                val resultsMap = mapOf(
+                // A refused panel has no results to report: the rows below are the absence of a design, so the report
+                // carries the engine's own sentence instead of a table of zeros that reads like a computed design.
+                val resultsMap = if (res.panelRefused) mapOf(
+                    "Design" to res.warnings.joinToString("; ")
+                ) else mapOf(
                     "MoX" to "${"%.1f".format(res.panelMomentX)} kN.m",
                     "MoY" to "${"%.1f".format(res.panelMomentY)} kN.m",
                     "Col Strip +M" to "${"%.1f".format(res.columnStripMomentPos)} kN.m",
@@ -282,8 +289,12 @@ class FlatSlabViewModel @Inject constructor(
                 })
 
                 // One detailing pass per export: the same rows feed the sheet and the report's BBS page.
-                val bbsEntries = flatSlabBbsEntries(res, input)
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(bbsEntries)) ?: pendingDrawingBitmap ?: runCatching {
+                // A refused panel issues no bar schedule: the rows would be built from the zero rebars.
+                val bbsEntries = if (res.panelRefused) emptyList() else flatSlabBbsEntries(res, input)
+                // No drawing page on a refused panel, and no fallback to the previous design's drawing or to the
+                // generic generated one: buildDxfDrawing already returns null, and both fallbacks would draw a panel
+                // the engine refused.
+                val drawingBitmap = if (res.panelRefused) null else com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(bbsEntries)) ?: pendingDrawingBitmap ?: runCatching {
                     com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSlabDrawingByType(
                         slabType = com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabType.FLAT,
                         spanX = input.lx, spanY = input.ly, spansInMm = true, thickness = input.slabThickness,
@@ -317,7 +328,8 @@ class FlatSlabViewModel @Inject constructor(
                     assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = bbsEntries,
-                    boqRows = boqRowsWithCost(res, input),
+                    // And no take-off: every quantity on it would be built from the same absent design.
+                    boqRows = if (res.panelRefused) emptyList() else boqRowsWithCost(res, input),
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath
                 ).pdfFile

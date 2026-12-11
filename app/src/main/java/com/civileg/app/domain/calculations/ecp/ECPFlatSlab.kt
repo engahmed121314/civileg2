@@ -168,6 +168,9 @@ class ECPFlatSlab : FlatSlabDesign {
                 deflectionOk = false, deflection = 0.0, allowableDeflection = 0.0,
                 concreteVolumePerPanel = 0.0, steelWeightPerPanel = 0.0,
                 warnings = listOf(fsT("بحور غير صالحة: عرض العمود أكبر من البحر", "Invalid spans — column wider than span")), warningsEn = listOf("Invalid spans — column wider than span"),
+                // The geometry gate above is where the refusal is decided, so the flag is set here and nowhere else:
+                // every zero in this result is the absence of a design, and the page and the drawing read this one flag.
+                panelRefused = true,
                 codeNotes = emptyList(), safetyChecks = emptyList()
             )
         }

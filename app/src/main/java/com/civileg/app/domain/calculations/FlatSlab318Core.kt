@@ -459,7 +459,10 @@ internal class FlatSlab318Core(
                 punchingReinforcement = null, dropRequired = false, dropThickness = 0.0,
                 deflectionOk = false, deflection = 0.0, allowableDeflection = 0.0,
                 concreteVolumePerPanel = 0.0, steelWeightPerPanel = 0.0,
-                warnings = listOf(fsT("بحور غير صالحة: عرض العمود أكبر من البحر", "Invalid spans: column wider than span")), warningsEn = listOf("Invalid spans: column wider than span"), codeNotes = emptyList(), safetyChecks = emptyList()
+                warnings = listOf(fsT("بحور غير صالحة: عرض العمود أكبر من البحر", "Invalid spans: column wider than span")), warningsEn = listOf("Invalid spans: column wider than span"),
+                // The geometry gate above is where the refusal is decided, so the flag is set here and nowhere else.
+                panelRefused = true,
+                codeNotes = emptyList(), safetyChecks = emptyList()
             )
         }
         val h = input.slabThickness

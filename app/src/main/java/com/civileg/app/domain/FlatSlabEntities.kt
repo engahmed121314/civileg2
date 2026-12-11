@@ -136,7 +136,15 @@ data class FlatSlabResult(
     /** With the marker: the real ratio when the engine could still form one, else null. */
     override val utilizationMeasuredRatio: Double? = null,
     /** With the marker: the failed or not-formed check by name with its clause, so an n/a is never anonymous. */
-    override val utilizationMarkerCheck: String? = null
+    override val utilizationMarkerCheck: String? = null,
+    /**
+     * TRUE when the panel was refused before any design was formed: the geometry gate (a column as wide as the
+     * span) rejected the input. The engine's own sentence is in [warnings]. Every field behind this flag is the
+     * absence of a design, not a design of zero, so the page withholds the load summary, the strip cards, the
+     * punching, deflection, drop and quantity cards and the drawing, and no sheet is built from this result.
+     * Declared last so existing positional callers keep their meaning.
+     */
+    val panelRefused: Boolean = false
 ) : UtilizationBearing
 
 data class SafetyCheckItem(
