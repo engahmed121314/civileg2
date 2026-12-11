@@ -3118,7 +3118,9 @@ object ElementDxfDrawings {
      * PRELIMINARY: the fabricator confirms bend allowances.
      */
     object Detailing {
-        const val STOCK_MM = 12000.0 // 12 m commercial stock bar length, the project owner's rule (Dec 3); not a code value
+        // 12 m commercial stock bar length, the project owner's rule (Dec 3); not a code value. One home:
+        // SlabBarDetailing's schedules cut at the same number, so the lap drawn here is the lap the schedule prices.
+        const val STOCK_MM = com.civileg.app.domain.calculations.detailing.StockLength.DEFAULT_MM
         /**
          * Minimum inside bend diameter for a main bar: D in ECP 203-2025 clause 4-2-5-1 and the footnote to its
          * Table 4-7 - 4 db for plain steel 240, 6 db for 6 < db <= 25 and 8 db above 25. The office's workbook
