@@ -74,6 +74,49 @@ object ElementDxfDrawings {
     }
 
     /**
+     * The stirrup stations the beam elevation draws, from the cover line to the far cover line.
+     *
+     * The step taken at a station is the spacing of the zone that station sits in, and a step that would cross a zone
+     * boundary lands on the boundary instead: the boundary station then opens the next zone and takes its spacing. The
+     * clamp is the point of the function. Without it the step taken just inside a boundary jumps by the wider spacing
+     * and no stirrup falls between the boundary and the landing point - on a 5000 mm beam with the boundary at 3750 the
+     * step from 3725 lands at 3925, leaving 175 mm with no stirrup inside a zone that requires 100.
+     */
+    internal fun stirrupStations(
+        spanMm: Double,
+        coverMm: Double,
+        supportSpacingMm: Double,
+        midSpacingMm: Double,
+        zoneMm: Double
+    ): List<Double> {
+        val sSup = supportSpacingMm.coerceAtLeast(50.0)
+        val sMid = (if (midSpacingMm > 0.0) midSpacingMm else supportSpacingMm).coerceAtLeast(50.0)
+        val zone = if (zoneMm > 0.0) zoneMm.coerceAtMost(spanMm / 2.0) else spanMm / 4.0
+        if (spanMm < 2.0 * coverMm) return emptyList()
+        val stations = ArrayList<Double>()
+        var x = coverMm
+        var forced: Double? = null
+        while (x <= spanMm - coverMm) {
+            stations.add(x)
+            val step = forced ?: if (x < zone || x >= spanMm - zone) sSup else sMid
+            forced = null
+            val next = x + step
+            val boundary = when {
+                x < zone && next > zone -> zone
+                x < spanMm - zone && next > spanMm - zone -> spanMm - zone
+                else -> null
+            }
+            if (boundary != null) {
+                forced = if (boundary == zone && zone < spanMm - zone) sMid else sSup
+                x = boundary
+            } else {
+                x = next
+            }
+        }
+        return stations
+    }
+
+    /**
      * Beam sheet driven by the calc result: elevation with bottom bars (mark 1), top bars (mark 2) and stirrups (mark 3)
      * in the support and mid-span zones, section A-A with the bars placed in layers and the closed stirrup, mark callouts,
      * bar shapes panel and schedule (the design reference beam detailing, same method as the stair sheet).
@@ -152,12 +195,10 @@ object ElementDxfDrawings {
                 ex.addPolyline(pts, "0_REBAR_BOTTOM", closed = false)
             }
         }
-        var x = coverMm
         var nSt = 0
-        while (x <= spanMm - coverMm) {
-            ex.addLine2D(x, elevY + coverMm, x, elevY + depthMm - coverMm, "0_REBAR_STIRRUP")
+        for (sx in stirrupStations(spanMm, coverMm, supportSpacingMm, midSpacingMm, supportZoneMm)) {
+            ex.addLine2D(sx, elevY + coverMm, sx, elevY + depthMm - coverMm, "0_REBAR_STIRRUP")
             nSt++
-            x += if (x < zone || x > spanMm - zone) sSup else sMid
         }
         ex.addLine2D(zone, elevY - 120.0, zone, elevY - 40.0, "TEXT")
         ex.addLine2D(spanMm - zone, elevY - 120.0, spanMm - zone, elevY - 40.0, "TEXT")
