@@ -1,5 +1,7 @@
 package com.civileg.app.viewmodel
 
+import kotlinx.coroutines.Dispatchers
+
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.lifecycle.LiveData
@@ -100,7 +102,7 @@ class StairViewModel @Inject constructor(
         InputGuard.positive("preferredDiameter", preferredDiameter)
         InputGuard.positive("stairWidthMm", stairWidthMm)
 
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
@@ -294,7 +296,7 @@ class StairViewModel @Inject constructor(
             onComplete(null)
             return
         }
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isExporting.value = true
             try {
                 val exportedFile = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
