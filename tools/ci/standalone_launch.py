@@ -639,7 +639,7 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
                 time.sleep(3)
             if prefix in SWEEP_ONLY:
                 sweep(prefix + "-res", 10); continue
-            for kind, words in (("pdf", ["تقرير PDF", "PDF Report", "Export PDF", "تصدير تقرير التصميم", "تصدير تقرير"]), ("dxf", ["DXF (AutoCAD)", "DXF"])):
+            for kind, words in (("pdf", ["تقرير PDF", "PDF Report", "Export PDF", "Export PDF Pro Report", "تصدير تقرير PDF برو", "تصدير تقرير التصميم", "تصدير تقرير"]), ("dxf", ["DXF (AutoCAD)", "DXF"])):
                 if kind == "dxf" and prefix in ("ex-fs", "ex-waffle", "ex-hordi"):
                     continue  # these three pages have no DXF button
                 hit = find_tap(words, prefix + "-" + kind + "-find", passes=2, steps=26)
