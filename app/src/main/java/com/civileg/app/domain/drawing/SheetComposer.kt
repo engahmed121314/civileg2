@@ -11,6 +11,22 @@ object SheetComposer {
     val STANDARD_SCALES = listOf(10.0, 20.0, 25.0, 50.0, 100.0, 200.0)
 
     /**
+     * The standard scales down to 1:1, for a sheet whose view is small enough that 1:10 would
+     * leave it a stamp on a mostly empty sheet. [STANDARD_SCALES] is untouched, so the beam and
+     * column sheets that pick from it keep the scales they have today.
+     */
+    val STANDARD_SCALES_FINE = listOf(1.0, 2.0, 2.5, 5.0) + STANDARD_SCALES
+
+    /**
+     * The largest standard scale at which the whole view fits the target area: the smallest
+     * denominator in [STANDARD_SCALES_FINE] that is not below what the view needs.
+     */
+    fun selectScaleFine(viewWidthMm: Double, viewHeightMm: Double, targetWidthMm: Double, targetHeightMm: Double): Double {
+        val needed = maxOf(viewWidthMm / targetWidthMm, viewHeightMm / targetHeightMm)
+        return STANDARD_SCALES_FINE.firstOrNull { it >= needed } ?: STANDARD_SCALES_FINE.last()
+    }
+
+    /**
      * Determines the optimal standard scale factor (1:N) for a view box to fit within a target rectangle.
      */
     fun selectScale(viewWidthMm: Double, viewHeightMm: Double, targetWidthMm: Double, targetHeightMm: Double): Double {

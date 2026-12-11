@@ -2206,6 +2206,12 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
     var anchorBoltCount by remember { mutableStateOf("") }
     var anchorBoltDia by remember { mutableStateOf("") }
     var anchorHoleDia by remember { mutableStateOf("") }
+    // ECP 205 LRFD 8.10.6 applies the 15 per cent reduction to anchor bolts fabricated from round steel
+    // bars. The default is that basis because every anchor on master is designed reduced today; defaulting
+    // to the other value would raise capacities on saved designs without anyone changing anything.
+    var anchorFabrication by remember {
+        mutableStateOf(SteelBasePlateDesign.Companion.AnchorFabrication.ROUND_STEEL_BAR)
+    }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     var bpResult by remember { mutableStateOf<Any?>(null) }
 
@@ -2314,6 +2320,21 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                         )
                     }
 
+                    AppText(stringResource(R.string.steel_anchor_fabrication), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
+                    FlowRow {
+                        listOf(
+                            SteelBasePlateDesign.Companion.AnchorFabrication.ROUND_STEEL_BAR to stringResource(R.string.steel_fab_round_bar),
+                            SteelBasePlateDesign.Companion.AnchorFabrication.NOT_ROUND_STEEL_BAR to stringResource(R.string.steel_fab_not_round_bar)
+                        ).forEach { (fab, name) ->
+                            FilterChip(
+                                selected = anchorFabrication == fab,
+                                onClick = { anchorFabrication = fab; bpResult = null },
+                                label = { AppText(name, fontSize = AppFontSize.Caption) },
+                                modifier = Modifier.padding(end = 4.dp, bottom = 4.dp)
+                            )
+                        }
+                    }
+
                     AppText(stringResource(R.string.steel_anchor_bolt_grade), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
                     ExposedDropdownMenuBox(
                         expanded = expandedBoltGrade,
@@ -2375,7 +2396,8 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
                             boltDiameter = boltDiav,
                             holeDiameter = holeDiav,
-                            boltGrade = boltGrade
+                            boltGrade = boltGrade,
+                            anchorFabrication = anchorFabrication
                         )
                         bpResult = designer.designConcentricBasePlate(input, selectedCode)
                     }
@@ -2394,7 +2416,8 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
                             boltDiameter = boltDiav,
                             holeDiameter = holeDiav,
-                            boltGrade = boltGrade
+                            boltGrade = boltGrade,
+                            anchorFabrication = anchorFabrication
                         )
                         bpResult = designer.designEccentricBasePlate(input, selectedCode)
                     }
@@ -2412,7 +2435,8 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             numAnchorBolts = anchorBoltCount.trim().toIntOrNull(),
                             boltDiameter = boltDiav,
                             holeDiameter = holeDiav,
-                            boltGrade = boltGrade
+                            boltGrade = boltGrade,
+                            anchorFabrication = anchorFabrication
                         )
                         bpResult = designer.designPocketBasePlate(input, selectedCode)
                     }

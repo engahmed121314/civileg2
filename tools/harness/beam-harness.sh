@@ -24,6 +24,10 @@
 #     touches such a file is refused, not compiled.
 #   - Resource XML. Nothing here compiles resources; `resources` parses them for the three
 #     mistakes that break mergeFreeDebugResources.
+#
+# A slice that compiles app/domain/entities/DesignCode.kt must also list
+# core/calculations/src/main/kotlin/com/civileg/app/domain/entities/CodeProvisions.kt. DesignCode reads it for the
+# gravity load factors, and a slice without it fails with an unresolved CodeProvisions before any test runs.
 set -uo pipefail
 
 KC="${KC:-/tmp/kc}"

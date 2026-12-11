@@ -29,4 +29,10 @@ object SheetText {
     /** How many characters of [textHeightMm] text fit in [roomMm], on the same advance the notes are wrapped to. */
     fun charsFor(roomMm: Double, textHeightMm: Double): Int =
         (roomMm / (textHeightMm * ADVANCE_PER_HEIGHT)).toInt().coerceAtLeast(8)
+
+    /**
+     * How wide [text] sets at [textHeightMm], mm, on the same advance the notes are wrapped to. A caller that has to
+     * centre a label on a point, or decide whether a label fits a gap, measures with this rather than its own guess.
+     */
+    fun widthMm(text: String, textHeightMm: Double): Double = text.length * textHeightMm * ADVANCE_PER_HEIGHT
 }
