@@ -493,10 +493,16 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
                 val spacingX = (width - 2 * dPrime) / (perFace + rem + 1)
                 val spacingY = (depth - 2 * dPrime) / (perFace + 1)
                 val spacingOk = min(spacingX, spacingY) - dia >= max(40.0, 1.5 * dia)
+                // Clear spacing is decided BEFORE the contour, not after. The accepted layout is identical either way -
+                // the condition is the same conjunction - but a count whose bars do not clear the minimum spacing is not
+                // a candidate whatever its contour says, and the contour is by far the most expensive thing here: a
+                // 360-direction scan with a 60-step bisection inside it, about 2e4 section evaluations per call. Screening
+                // first stops a section that cannot be satisfied from paying for every count it will reject.
+                if (!spacingOk) { n += 2; continue }
                 val barsCentered = layout.map { Triple(it.first - width / 2.0, it.second - depth / 2.0, barArea) }
                 val contourOk = (Mux <= 0.0 && Muy <= 0.0) ||
                     checkBiaxial(fcu, fy, width, depth, barsCentered, Pu, Mux, Muy)
-                if (contourOk && spacingOk) {
+                if (contourOk) {
                     barDiameter = dia
                     numberOfBars = n
                     interactionOk = true
