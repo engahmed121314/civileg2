@@ -71,7 +71,7 @@ class SBCAdvancedSlab {
         private const val RIB_MAX_SPACING = 900.0                 // mm center-to-center
         private const val TOPPING_MIN_THICKNESS = 50.0            // mm
 
-        // SBC 304-8.6: Punching shear
+        // SBC 304 22.6: Punching shear
         private const val BETA_1_DEFAULT = 0.85                   // for fc' <= 28 MPa
 
         // SBC Fire resistance — minimum thickness for 1hr/2hr fire rating
@@ -342,7 +342,7 @@ class SBCAdvancedSlab {
             codeRef = "SBC 304 §8.10"
         )
 
-        // Punching shear check — SBC 304 §8.6
+        // Punching shear check — SBC 304 §22.6
         val punchingCheck = checkPunchingShear(
             fcPrime = fcPrime,
             columnSize = columnSize,
@@ -440,12 +440,12 @@ class SBCAdvancedSlab {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // 2. FLAT SLAB WITH DROP PANELS — SBC 304 §8.10 + §8.6
+    // 2. FLAT SLAB WITH DROP PANELS — SBC 304 §8.10 + §22.6
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
      * تصميم البلاطة المسطحة مع أطباق الدعم (Flat Slab with Drop Panels)
-     * SBC 304 §8.10 (Direct Design) + §8.6 (Punching with enlarged perimeter)
+     * SBC 304 §8.10 (Direct Design) + §22.6 (Punching with enlarged perimeter)
      *
      * @param dropPanelThickness Drop panel thickness below slab soffit (mm)
      * @param dropPanelSize Drop panel plan dimension (mm), assumed square
@@ -522,7 +522,7 @@ class SBCAdvancedSlab {
             codeRef = "SBC 304 §8.10"
         )
 
-        // Punching shear — SBC 304 §8.6 with drop panel perimeter
+        // Punching shear — SBC 304 §22.6 with drop panel perimeter
         // Critical section at d/2 from face of drop panel (larger perimeter)
         val punchingCheck = checkPunchingShear(
             fcPrime = fcPrime,
@@ -1160,7 +1160,7 @@ class SBCAdvancedSlab {
     }
 
     /**
-     * Punching shear check — SBC 304 §8.6
+     * Punching shear check — SBC 304 §22.6
      * Critical section at d/2 from column face (or drop panel face)
      *
      * vc = 0.33 × √fc' × β (SBC modification — higher factor than ACI's 0.17)
@@ -1188,7 +1188,7 @@ class SBCAdvancedSlab {
         val Vu = totalLoad * tributaryArea  // kN (simplified — full panel load)
         val VuNet = max(Vu - 0.0, 0.0)  // No subtraction for simplicity (conservative)
 
-        // SBC 304 §8.6: vc = 0.33 × √fc' (SBC uses 0.33 vs ACI's 0.17 for punching)
+        // SBC 304 §22.6: vc = 0.33 × √fc' (SBC uses 0.33 vs ACI's 0.17 for punching)
         // Actually SBC uses same as ACI for two-way shear: vc = 0.33√fc' for β=1.0
         val vc = 0.33 * sqrt(fcPrime)  // MPa (N/mm²)
         val phiVc = PHI_SHEAR * vc * bo * d / 1000.0  // kN
