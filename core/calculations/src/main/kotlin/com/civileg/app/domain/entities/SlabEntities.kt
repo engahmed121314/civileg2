@@ -284,12 +284,27 @@ data class WaffleSectionReview(
 @Parcelize
 data class WaffleCodeReview(
     val referenceLabel: String,
-    val geometryChecks: List<WaffleReviewCheck>,
-    val toppingTemperatureMinimumMm2PerM: Double,
-    val toppingTemperatureMaxSpacingMm: Double,
+    val geometryChecks: List<WaffleReviewCheck> = emptyList(),
+    /** Topping temperature steel, mm2/m. NULL on a review that was refused: nothing was computed, so there is no number. */
+    val toppingTemperatureMinimumMm2PerM: Double? = null,
+    /** Largest spacing of that steel, mm. NULL on a review that was refused. */
+    val toppingTemperatureMaxSpacingMm: Double? = null,
     val section: WaffleSectionReview? = null,
-    val notes: List<String> = emptyList()
+    val notes: List<String> = emptyList(),
+    /** The sentence the refusing engine wrote at the point it refused, English. NULL when the review was computed. */
+    val refusalReason: String? = null,
+    /** The same sentence in Arabic. NULL when the review was computed. */
+    val refusalReasonAr: String? = null
 ) : Parcelable {
+    val refused: Boolean get() = refusalReason != null
     val hasFailure: Boolean get() = geometryChecks.any { !it.passed } || section?.passed == false
-    val assessment: String get() = if (hasFailure) "FAIL" else "INCOMPLETE"
+    val assessment: String get() = when { refused -> "Not designed"; hasFailure -> "FAIL"; else -> "INCOMPLETE" }
+
+    /** Topping temperature steel, read only on a review that was computed. A refused review reading this is a programming error, not a zero. */
+    val toppingMinMm2PerM: Double
+        get() = toppingTemperatureMinimumMm2PerM ?: error("topping temperature steel read from a refused waffle review: ${refusalReason ?: "no reason recorded"}")
+
+    /** Largest spacing of that steel, read only on a review that was computed. */
+    val toppingMaxSpacingMm: Double
+        get() = toppingTemperatureMaxSpacingMm ?: error("topping temperature spacing read from a refused waffle review: ${refusalReason ?: "no reason recorded"}")
 }
