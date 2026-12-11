@@ -1296,7 +1296,7 @@
     <string name="column_load_combo_dead_only">Dead Load Only</string>
     <string name="column_load_combo_dead_live">Dead + Live</string>
     <string name="column_section_props">Section Properties</string>
-    <string name="column_width_t_mm">Width (t) mm</string>
+    <string name="section_width_b_mm">Width (b) mm</string>
     <string name="column_depth_t_mm">Depth (t) mm</string>
     <string name="column_fcu_label">Concrete fcu (MPa)</string>
     <string name="column_fy_label">Steel fy (MPa)</string>

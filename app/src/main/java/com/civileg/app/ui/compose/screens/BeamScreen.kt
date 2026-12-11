@@ -202,7 +202,7 @@ fun BeamScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "width", width, stringResource(R.string.column_width_t_mm), { width = it; touch("width") }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "width", width, stringResource(R.string.section_width_b_mm), { width = it; touch("width") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "height", height, stringResource(R.string.beam_depth_h_mm), { height = it; touch("height") }, Modifier.weight(1f))
                 }
             }
