@@ -349,7 +349,13 @@ class ColumnViewModel @Inject constructor(
         // behalf without saying it.
         val slendernessBracing = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.bracingOf(state.bracing)
         val slendernessAlphas = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.alphas(state.endCondition)
-        viewModelScope.launch {
+        // Off the main thread. The design is a bounded computation, not a spinner: the ECP path walks at most 64 steel
+        // trials of a 49-point diagram, and the ACI and SBC path runs a biaxial contour search (a 360-direction scan with
+        // a 60-step bisection inside it) once per bar count it considers, which on a 300 x 300 is thousands of section
+        // evaluations. It ran on the main thread until now, so the page could not dispatch input while it worked and
+        // Android raised "isn't responding" on a code switch. State is written through _uiState, which is safe from any
+        // thread; the UI collects it on the main one.
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
             try {
                 val engineCode = mapDesignCode(state.designCode)
                 // The engine's own automatic design gives As required for the applied loads; the bar fit is checked against it.
