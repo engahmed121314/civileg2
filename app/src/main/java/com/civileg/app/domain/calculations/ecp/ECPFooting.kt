@@ -423,7 +423,7 @@ class ECPFooting : FootingDesign {
 
         // 5. اختيار القضبان
         // Engine layout floor, 100 mm on centres. This is the engine's own layout value and not the code's rule:
-        // ECP 203-2025 §7-3-2-7-1 asks a CLEAR distance between adjacent bars, the greater of the largest
+        // ECP 203-2025 asks a CLEAR distance between adjacent bars, the greater of the largest
         // bar diameter, the equivalent bundle diameter and 1.5 x the nominal maximum aggregate, so the code floor on
         // centres is that plus the bar diameter and it moves with the mix. Nothing on this path computes it yet: the
         // aggregate is not an input, so the clause is not applied here and the floor below is only a layout value.
@@ -441,7 +441,7 @@ class ECPFooting : FootingDesign {
         val nominalBars = ceil(asFinal / barArea).toInt()
         val nominalSpacing = floor(1000.0 / nominalBars)
 
-        // 6. المسافة بين القضبان — slab max spacing per ECP 203-2025 §7-3-2-7, which defers
+        // 6. المسافة بين القضبان — slab max spacing per ECP 203-2025, which defers
         // slabs to §6-2-1-2-4 (2018 cite §7-1-3-3 superseded)
         val maxSpacing = min(250.0, min(3.0 * d, 750.0))
         val finalSpacing = nominalSpacing.coerceIn(minSpacing, maxSpacing)
