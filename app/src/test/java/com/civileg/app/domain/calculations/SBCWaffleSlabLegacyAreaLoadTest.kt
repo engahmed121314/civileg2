@@ -14,7 +14,7 @@ import org.junit.Test
 import kotlin.math.sqrt
 
 /** Legacy direct helpers no longer invent panel demand or adopted reinforcement. */
-class SBCWaffleSlabDesignTest {
+class SBCWaffleSlabLegacyAreaLoadTest {
     private val engine = SBCWaffleSlabDesign()
 
     @Test fun `legacy area load API does not fabricate rib demand`() {
