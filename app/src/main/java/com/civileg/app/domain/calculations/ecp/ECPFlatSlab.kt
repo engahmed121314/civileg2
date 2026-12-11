@@ -217,6 +217,9 @@ class ECPFlatSlab : FlatSlabDesign {
             warn(warnList, "الطريقة التجريبية غير قابلة للتطبيق: الحمل الحي > 2 × الحمل الميت (6-2-5-5-a).", "Empirical method not applicable: live load > 2 x dead load (6-2-5-5-a).")
         }
         codeNotes.add(fsT("تتطلب قابلية التطبيق أيضًا ٣ صفوف من الألواح على الأقل وبحورًا متجاورة لا تختلف عن 10 % (6-2-5-5-a)؛ ليست مدخلًا، وتُفترض محققة من المستخدم", "Applicability also needs >= 3 rows of panels and adjacent spans within 10 % (6-2-5-5-a); not an input, assumed by the user"))
+        // What this page covers, in the basis notes rather than as a banner: the panel is the empirical 6-2-5-5 method,
+        // and the limited-ductility-frame case of 6-8-2-2-1 is outside it. Same sentence as the sheet prints.
+        codeNotes.add(fsT(com.civileg.app.domain.calculations.FlatSlabMethodScope.AR, com.civileg.app.domain.calculations.FlatSlabMethodScope.EN))
         if (input.designMethod == DesignMethod.EFM) {
             warn(warnList, "طريقة الإطار المكافئ (Table 6-4) غير مُنفَّذة: النتائج بالطريقة التجريبية (6-2-5-5).", "Equivalent-frame method (Table 6-4) is not implemented: results use the empirical method (6-2-5-5).")
         }

@@ -25,6 +25,23 @@ class FlatSlabDxfSheetTest {
     )
 
     @Test
+    fun theSheetStatesTheMethodItDesignsByAndTheCaseItDoesNotCover() {
+        val input = defaultInput()
+        val res = CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input)
+        val dxf = DxfExporter().renderToString(
+            FlatSlabDxfSheet.typicalPanelSheet(input, res, "ECP 203", "fcu = 30.0 MPa (cube)")
+        )
+        assertTrue("the sheet must name the method it designs by, 6-2-5-5", dxf.contains("6-2-5-5"))
+        assertTrue("the sheet must name the case it does not cover, 6-8-2-2-1", dxf.contains("6-8-2-2-1"))
+        assertTrue("the sheet must say the limited-ductility case is outside its scope, got no such word",
+            dxf.contains("limited-ductility"))
+        assertTrue("the scope note must stay on the sheet as ASCII", dxf.all { it.code < 128 })
+        // The same sentence reaches the page and the report through the basis notes, in the language the build resolves.
+        assertTrue("the basis notes must carry the same scope sentence, notes: ${res.codeNotes.filter { it.contains("6-8-2-2-1") }}",
+            res.codeNotes.any { it.contains("6-8-2-2-1") && it.contains("6-2-5-5") })
+    }
+
+    @Test
     fun ecpDefaultSheetContainsFixedCallouts() {
         val input = defaultInput()
         val res = CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input)
