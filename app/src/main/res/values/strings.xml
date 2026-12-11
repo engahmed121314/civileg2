@@ -1310,6 +1310,9 @@
     <string name="column_moment_my_dead">Moment My from D (kN.m)</string>
     <string name="column_moment_my_live">Moment My from L (kN.m)</string>
     <string name="column_height_label">Column Height (m)</string>
+    <string name="column_out_of_plane_height_label">Out-of-plane clear height (m)</string>
+    <string name="column_slenderness_out_of_plane">Slenderness, other direction</string>
+    <string name="column_slenderness_governs">(governs)</string>
     <string name="column_design_now">Design Column Now</string>
     <string name="column_results_economy">Economy Status</string>
     <string name="column_section_unsafe">Section Unsafe</string>

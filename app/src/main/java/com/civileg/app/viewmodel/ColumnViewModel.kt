@@ -48,6 +48,12 @@ data class ColumnUiState(
     val bracing: String = "",
     val endCondition: String = "",
     /**
+     * The clear length in the direction out of the entered bending, in metres. Blank is not a default: the engine then
+     * uses the in-plane length for both directions, which is the check the page made before this input existed, and the
+     * card prints one ratio rather than two.
+     */
+    val outOfPlaneHeight: String = "",
+    /**
      * ECP cover inputs: the exposure class of the tension surface (1 to 4, Table 4-11) and the durability row
      * (Tables 2-21 to 2-23). Blank means the page has not been told, and the engine keeps its constant 40 mm for
      * ECP, which is what the page did before the cover rule existed.
@@ -239,6 +245,10 @@ class ColumnViewModel @Inject constructor(
 
     private enum class RebarMode { CURRENT, ECONOMIC, SAFER }
 
+    fun updateOutOfPlaneHeight(value: String) {
+        _uiState.update { it.copy(outOfPlaneHeight = value) }
+    }
+
     fun updateBracing(bracing: String) {
         _uiState.update { it.copy(bracing = bracing) }
         calculate()
@@ -404,7 +414,8 @@ class ColumnViewModel @Inject constructor(
                 val auto = calculatorEngine.designColumn(
                     width = w, depth = d, pu = adjustedPu, mx = mxVal, my = myVal, fcu = fcuVal, fy = fyVal,
                     code = engineCode, isCircular = state.isCircular, connectedSlab = state.connectedSlab,
-                    hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = dia,
+                    hasCap = state.hasCap, clearHeight = h * 1000.0,
+                    clearHeightOutOfPlaneMm = state.outOfPlaneHeight.toDoubleOrNull()?.times(1000.0), preferredDiameter = dia,
                     autoOptimize = true, manualNumBars = null, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
                     inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
@@ -469,7 +480,8 @@ class ColumnViewModel @Inject constructor(
                 val res = if (useAuto) auto else calculatorEngine.designColumn(
                     width = w, depth = d, pu = adjustedPu, mx = mxVal, my = myVal, fcu = fcuVal, fy = fyVal,
                     code = engineCode, isCircular = state.isCircular, connectedSlab = state.connectedSlab,
-                    hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = useDia,
+                    hasCap = state.hasCap, clearHeight = h * 1000.0,
+                    clearHeightOutOfPlaneMm = state.outOfPlaneHeight.toDoubleOrNull()?.times(1000.0), preferredDiameter = useDia,
                     autoOptimize = false, manualNumBars = useBars, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
                     inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
