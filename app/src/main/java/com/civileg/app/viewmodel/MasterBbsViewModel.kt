@@ -42,6 +42,17 @@ class MasterBbsViewModel @Inject constructor(
     private val _columnsWithoutLap = MutableLiveData(0)
     val columnsWithoutLap: LiveData<Int> = _columnsWithoutLap
 
+    /**
+     * Saved designs the schedule could not read back.
+     *
+     * A record that does not deserialize, or that deserializes to an object the generator cannot walk, produces no
+     * bars. Before this list existed that design simply vanished from the Master BBS: the catch below swallowed it,
+     * and the schedule read as complete while a member's steel was missing from every total. The catch stays - one bad
+     * record must not lose the other designs - and the failure is now reported instead of only printed to logcat.
+     */
+    private val _readFailures = MutableLiveData<List<BbsReadFailure>>(emptyList())
+    val readFailures: LiveData<List<BbsReadFailure>> = _readFailures
+
     /** Saved designs of any kind in the project. */
     private val _designCount = MutableLiveData(0)
     val designCount: LiveData<Int> = _designCount
@@ -66,6 +77,7 @@ class MasterBbsViewModel @Inject constructor(
                     _beamsWithoutSchedule.value = designs.count { it.type == DesignType.BEAM }
                 }
                 val allEntries = mutableListOf<List<BbsEntry>>()
+                val readFailures = mutableListOf<BbsReadFailure>()
                 var columnsWithoutLap = 0
                 
                 designs.forEach { design ->
@@ -92,7 +104,9 @@ class MasterBbsViewModel @Inject constructor(
                         if (entries.isNotEmpty()) allEntries.add(entries)
                     } catch (e: Exception) {
                         e.printStackTrace()
-                        // Track per-design errors but continue processing others
+                        // This design has no bars in the schedule. Record it with the reason so the screen can name it;
+                        // the remaining designs are still processed and printed.
+                        readFailures.add(BbsReadFailure(design.name, design.type, reasonOf(e)))
                     }
                 }
                 
@@ -100,6 +114,7 @@ class MasterBbsViewModel @Inject constructor(
                 withContext(Dispatchers.Main) {
                     _bbsEntries.value = combined
                     _columnsWithoutLap.value = columnsWithoutLap
+                    _readFailures.value = readFailures
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
@@ -110,6 +125,10 @@ class MasterBbsViewModel @Inject constructor(
             }
         }
     }
+
+    /** What went wrong, in the terms the record fails in: the exception's own message when it has one. */
+    private fun reasonOf(e: Exception): String =
+        e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
 
     /**
      * The fcu and fy a saved column was designed with, read from Design.inputData, which
@@ -123,3 +142,15 @@ class MasterBbsViewModel @Inject constructor(
         fcu to fy
     }.getOrDefault(null to null)
 }
+
+/**
+ * A saved design that is missing from the Master BBS, and why.
+ *
+ * [member] is the name the engineer gave the design, which is what the schedule would have printed as the member mark;
+ * [reason] is the failure in the exception's own words.
+ */
+data class BbsReadFailure(
+    val member: String,
+    val type: DesignType,
+    val reason: String
+)

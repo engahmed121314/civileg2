@@ -26,6 +26,7 @@ import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.domain.calculations.utils.BbsEntry
 import com.civileg.app.domain.calculations.utils.BbsGenerator
+import com.civileg.app.viewmodel.BbsReadFailure
 import com.civileg.app.viewmodel.MasterBbsViewModel
 import java.util.Locale
 
@@ -41,6 +42,7 @@ fun MasterBbsScreen(
     val isLoading by viewModel.isLoading.observeAsState(false)
     val beamsWithoutSchedule by viewModel.beamsWithoutSchedule.observeAsState(0)
     val columnsWithoutLap by viewModel.columnsWithoutLap.observeAsState(0)
+    val readFailures by viewModel.readFailures.observeAsState(emptyList<BbsReadFailure>())
     val designCount by viewModel.designCount.observeAsState(0)
     val errorMessage by viewModel.errorMessage.observeAsState()
 
@@ -104,6 +106,24 @@ fun MasterBbsScreen(
                             Column(modifier = Modifier.padding(16.dp)) {
                                 AppText(stringResource(R.string.column_bbs_lap_not_issued_title), fontWeight = FontWeight.Bold)
                                 AppText(stringResource(R.string.column_bbs_lap_not_issued_body), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+
+                if (readFailures.isNotEmpty()) {
+                    item {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f))) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                AppText(stringResource(R.string.mbbs_read_failure_title), fontWeight = FontWeight.Bold)
+                                AppText(stringResource(R.string.mbbs_read_failure_body), style = MaterialTheme.typography.bodySmall)
+                                readFailures.forEach { failure ->
+                                    AppText(
+                                        "${failure.member} (${failure.type.name.lowercase(Locale.US)}): ${failure.reason}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.padding(top = 8.dp)
+                                    )
+                                }
                             }
                         }
                     }

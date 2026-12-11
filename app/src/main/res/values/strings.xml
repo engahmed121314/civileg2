@@ -1249,6 +1249,8 @@
     <string name="mbbs_no_schedule_rows">None of the saved designs in this project produces a bar schedule.</string>
     <string name="beam_bbs_unavailable_title">Bar bending schedule not issued</string>
     <string name="beam_bbs_unavailable_body">Cutting lengths depend on hook, anchorage, lap and bend rules of the selected code edition. Those rules are not verified yet, so no cutting lengths or bar weights are shown, and the drawing and PDF omit the schedule. Bar counts, diameters and stirrup spacing above are unaffected.</string>
+    <string name="mbbs_read_failure_title">Saved designs missing from this schedule</string>
+    <string name="mbbs_read_failure_body">Each member below is saved in this project, but its record could not be read, so it has no bars in this schedule and its steel is in none of the totals or weights shown. The other designs are unaffected. The reason is the error the read failed with.</string>
     <string name="column_bbs_lap_not_issued_title">Column bars: no lap splice issued</string>
     <string name="column_bbs_lap_not_issued_body">A lap length is a function of the concrete and steel strengths, and a saved column design does not record the strengths it was designed with. The main bars in this schedule are one story height each, so the steel is short of one lap per bar. The bar count, diameters and ties are unaffected.</string>
     <string name="beam_section_unsafe">Section is Unsafe</string>
