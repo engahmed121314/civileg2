@@ -138,12 +138,21 @@ object CodeProvisions {
         else 0.0015 + (0.0018 - 0.0015) * ((fcu - 30.0).coerceIn(0.0, 10.0) / 10.0)
 
     /**
-     * ECP 203-2025 Eq 4-9 with those floors: mu_min = 0.225 sqrt(fcu)/fy, not less than 1.1/fy, and not less than the
-     * percentage floor. This is the one definition in the app. EcpMinSteel in the app module delegates here rather
-     * than keeping a second copy, because core is the only module both sides can see.
+     * ECP 203-2025 Eq 4-9 on its own: mu_min = 0.225 sqrt(fcu)/fy, and not less than 1.1/fy.
+     *
+     * A caller that applies a percentage floor of its own reads this one and keeps that floor: the joist rule classes
+     * the bar as deformed, the wall-opening lintel carries the clause's 1.3 As alternative. Folding the floor in here
+     * would put a second floor beside those, decided by a different test.
+     */
+    fun ecpEquationRatio(fcu: Double, fy: Double): Double = max(0.225 * sqrt(fcu) / fy, 1.1 / fy)
+
+    /**
+     * Eq 4-9 with the percentage floors: the one definition of the ECP minimum flexural steel ratio in the app.
+     * EcpMinSteel in the app module delegates here rather than keeping a second copy, because core is the only
+     * module both sides can see.
      */
     fun ecpRhoMinEq49(fcu: Double, fy: Double): Double =
-        max(max(0.225 * sqrt(fcu) / fy, 1.1 / fy), ecpFloorRatio(fcu, fy))
+        max(ecpEquationRatio(fcu, fy), ecpFloorRatio(fcu, fy))
 
     /**
      * إجهاد القص الخرساني للمتر المربع (MPa) — قبل معامل الكود:
