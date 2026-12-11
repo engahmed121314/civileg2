@@ -910,9 +910,9 @@ class SBCAdvancedBeam {
      * فحص متطلبات المناطق الزلزالية حسب SBC 304 البند 21
      *
      * يشمل:
-     * - عرض الكمرة الأدنى (250 مم) - SBC 304 §21.4
-     * - نسبة التسليح الأدنى (0.25√fc'/fy) - SBC 304 §21.5
-     * - نسبة التسليح القصوى (0.025) - SBC 304 §21.5
+     * - عرض الكمرة الأدنى (250 مم) - SBC 304 18.6.2.1
+     * - نسبة التسليح الأدنى (0.25√fc'/fy) - SBC 304 18.6.3.1
+     * - نسبة التسليح القصوى (0.025) - SBC 304 18.6.3.1
      * - نسبة الضغط إلى الشد (As'/As ≥ 0.5 عند الدعامات)
      *
      * @param width عرض الكمرة (mm)
@@ -947,7 +947,7 @@ class SBCAdvancedBeam {
         }
         codeNotes.add("SBC 304-CR-18 18.6.2.1: the dimensional limits for beams of special moment frames are (a) clear span ln at least 4d, (b) width bw at least the lesser of 0.3h and 250 mm, (c) projection of the beam width beyond the supporting column on each side not more than the lesser of c2 and 0.75c1. The h/b line above is app guidance, no code limit cited.")
 
-        // SBC 304 §21.5.3: التسليح المضغوط الأدنى في مناطق العزم العالي
+        // SBC 304 18.6.3.1: التسليح المضغوط الأدنى في مناطق العزم العالي
         codeNotes.add("SBC 304 §21.5.3: Compression reinforcement required at plastic hinge zones")
 
         return warnings to codeNotes
@@ -1005,7 +1005,7 @@ class SBCAdvancedBeam {
      * متطلبات مناطق الحصر الزلزالية (Confinement Zones):
      * - تباعد الكانات: الأقل من d/4 و6db لأصغر سيخ انحناء رئيسي و100 مم - SBC 304 §18.6.4.4
      * - كانات 135° مع امتداد 10×db - SBC 304 §25.7.3
-     * - نسبة القص الأدنى: 0.062√fc'×bw/fy - SBC 304 §21.5.4
+     * - نسبة القص الأدنى: 0.062√fc'×bw/fy - SBC 304 9.6.3.4
      * - طول منطقة الحصر: 2×h من وجه الدعامة
      *
      * @param shearResult نتيجة القص العادية
@@ -1037,7 +1037,7 @@ class SBCAdvancedBeam {
         // معاً، فلا يخرج رقم الصفحة عن رقم التصميم.
         val seismicSpacing = SBCBeam.hoopSpacingLimit(effectiveDepth, smallestFlexuralBarDiaMm)
 
-        // SBC 304 §21.5.4: نسبة القص الأدنى في المناطق الزلزالية
+        // SBC 304 9.6.3.4: نسبة القص الأدنى في المناطق الزلزالية
         val Av_min_seismic = 0.062 * sqrt(fcPrime.coerceAtLeast(1.0)) * width / fy * 1000  // mm²/m
 
         // اختيار قطر الكانات الزلزالية (لا يقل عن 10 مم)
@@ -1053,7 +1053,7 @@ class SBCAdvancedBeam {
         val finalSpacing = minOf(requiredSpacing, seismicSpacing).coerceAtLeast(50.0)
 
         // تحقق من طول منطقة الحصر
-        // SBC 304 §21.5.3: منطقة الحصر تمتد 2h من وجه الدعامة
+        // SBC 304 18.6.4.1: منطقة الحصر تمتد 2h من وجه الدعامة
         codeNotes.add("Confinement zone length: 2h = ${"%.0f".format(2 * (effectiveDepth + SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50))}mm from support face")
         val barTermNote = if (smallestFlexuralBarDiaMm > 0.0) "6db=${"%.0f".format(6.0 * smallestFlexuralBarDiaMm)}" else "6db=n/a"
         codeNotes.add("Seismic stirrup: Ø${seismicStirrupDia.toInt()} @ ${finalSpacing.toInt()}mm c/c (limit ${"%.0f".format(seismicSpacing)}mm = least of d/4=${"%.0f".format(effectiveDepth / 4.0)} and $barTermNote; app cap 100 mm stands in for the 150 mm of 18.6.4.4(c))")
@@ -1112,7 +1112,7 @@ class SBCAdvancedBeam {
         val MnBottom = beamBottomReinforcement * fy * 0.9 * effectiveDepth / 1e6  // kN.m
         val sumMnb = MnTop + MnBottom  // kN.m
 
-        // شرط SBC 304 §21.6: ΣMnc ≥ (6/5) × ΣMnb
+        // شرط SBC 304 18.7.3.2: ΣMnc ≥ (6/5) × ΣMnb
         val requiredColumnMoment = 1.2 * sumMnb  // (6/5) = 1.2
         val ratio = if (sumMnb > 0) columnSumMoment / requiredColumnMoment else 999.0
         val isSafe = ratio >= 1.0
