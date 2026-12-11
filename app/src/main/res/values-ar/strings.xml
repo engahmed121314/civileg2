@@ -242,7 +242,7 @@
     <string name="landing_width">عرض الصدفة (م)</string>
 
     <string name="fcu_label">مقاومة الخرسانة (fcu)</string>
-    <string name="fy_label">مقاومة الحديد (fy)</string>
+    <string name="fy_label">مقاومة الحديد fy (MPa)</string>
     <string name="data_sheet_row">%1$s: %2$s</string>
     <string name="reinforcement_format">%1$dØ%2$d</string>
     <string name="waste_tons_format">نسبة الهالك المقدرة: %.3f طن</string>
@@ -1043,7 +1043,7 @@
     <string name="steel_axial_force_hint">حمل محوري Pu (kN)</string>
     <string name="steel_moment_hint">عزم Mu (kNm)</string>
     <string name="steel_fcu_mpa">fcu للخرسانة (MPa)</string>
-    <string name="steel_fy_mpa">fy للحديد (MPa)</string>
+    <string name="steel_fy_mpa">مقاومة الحديد fy (MPa)</string>
     <string name="steel_anchor_bolt_grade">رتبة الجوايط</string>
     <string name="steel_design_baseplate">تصميم القاعدة</string>
     <string name="steel_design_safe">القاعدة آمنة ✓</string>
@@ -1234,7 +1234,7 @@
     <string name="beam_material_props">خصائص المواد</string>
     <string name="beam_fcu_mpa">مقاومة الخرسانة fcu (MPa)</string>
     <string name="beam_fy_mpa">مقاومة الحديد fy (MPa)</string>
-    <string name="beam_fy_grade">رتبة صلب التسليح fy (MPa)</string>
+    <string name="beam_fy_grade">مقاومة الحديد fy (MPa)</string>
     <string name="beam_fy_choose_grade">اختر رتبة الصلب</string>
     <string name="beam_rebar_selection">اختيار حديد التسليح</string>
     <string name="beam_design_now">تصميم الكمرة الآن</string>
@@ -3530,7 +3530,7 @@
     <string name="slab_dwg_total_weight">إجمالي وزن الحديد</string>
     <string name="slab_dwg_title">تفاصيل البلاطة</string>
     <string name="hordi_in_fcu">مقاومة الخرسانة fcu (MPa)</string>
-    <string name="hordi_in_fy">إجهاد الخضوع fy (MPa)</string>
+    <string name="hordi_in_fy">مقاومة الحديد fy (MPa)</string>
     <string name="hordi_in_rib_width">عرض الضلع (mm)</string>
     <string name="hordi_in_rib_spacing">المسافة بين الأعصاب من المحور للمحور (mm)</string>
     <string name="hordi_in_total_thickness">السمك الكلي (mm)</string>

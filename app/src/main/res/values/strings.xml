@@ -245,7 +245,7 @@
     <string name="landing_width">Landing Width (m)</string>
 
     <string name="fcu_label">Concrete Strength (fcu)</string>
-    <string name="fy_label">Steel Strength (fy)</string>
+    <string name="fy_label">Steel fy (MPa)</string>
     <string name="data_sheet_row">%1$s: %2$s</string>
     <string name="reinforcement_format">%1$dØ%2$d</string>
     <string name="waste_tons_format">Estimated Steel Waste: %.3f Tons</string>
@@ -1238,7 +1238,7 @@
     <string name="beam_material_props">Material Properties</string>
     <string name="beam_fcu_mpa">Concrete fcu (MPa)</string>
     <string name="beam_fy_mpa">Steel fy (MPa)</string>
-    <string name="beam_fy_grade">Steel grade fy (MPa)</string>
+    <string name="beam_fy_grade">Steel fy (MPa)</string>
     <string name="beam_fy_choose_grade">Choose the steel grade</string>
     <string name="beam_rebar_selection">Rebar Selection</string>
     <string name="beam_design_now">Design Beam Now</string>
@@ -3529,7 +3529,7 @@
     <string name="slab_dwg_total_weight">Total Steel Weight</string>
     <string name="slab_dwg_title">Slab Detail</string>
     <string name="hordi_in_fcu">fcu (MPa)</string>
-    <string name="hordi_in_fy">fy (MPa)</string>
+    <string name="hordi_in_fy">Steel fy (MPa)</string>
     <string name="hordi_in_rib_width">Rib width (mm)</string>
     <string name="hordi_in_rib_spacing">Rib spacing, center to center (mm)</string>
     <string name="hordi_in_total_thickness">Total thickness (mm)</string>
