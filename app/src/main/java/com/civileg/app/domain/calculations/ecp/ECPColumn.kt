@@ -393,8 +393,8 @@ class ECPColumn : ColumnDesign {
 
     /**
      * Generate interaction diagram points by strain compatibility with the ECP 203-2025 stress block
-     * (4-2-1-2-4, printed pp.4-4 to 4-6) and steel design stress fy/γs (Eq 4-1);
-     * εy = fy/Es per Eq 4-3.
+     * (4-2-1-2-أ, printed pp.4-4 to 4-6) and steel design stress fy/γs (Eq 4-1);
+     * εy = fy/Es per Eq 4-3 (4-2-1-2-ب, balanced section).
      * Returns list of (Mu, Pu) points for the interaction curve
      *
      * @param fcu concrete cube strength (MPa)
