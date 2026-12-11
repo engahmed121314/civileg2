@@ -1933,7 +1933,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 ResultRow("As required", "%.0f mm²/m".format(r.flexureResult.requiredReinforcement), bold = true)
                 ResultRow("As provided", "%.0f mm²/m".format(r.flexureResult.providedReinforcement))
                 ResultRow("Bars", "Ø${r.flexureResult.barDiameter.toInt()} @ ${r.flexureResult.barSpacing.toInt()} mm")
-                ResultRow("Min thickness", "%.0f mm".format(r.flexureResult.minThickness))
+                // The number this row shows is the largest requirement, and on the hordi path that includes
+                // the application's hot-climate factor, which the code does not require. The label says so
+                // rather than leaving a reader to assume the code demanded the value printed.
+                ResultRow("Min thickness (requirement, app factors included)", "%.0f mm".format(r.flexureResult.minThickness))
                 ResultRow("Utilization", "%.2f".format(r.flexureResult.utilizationRatio))
             }
         }

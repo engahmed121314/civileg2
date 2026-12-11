@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.ecp.ECPSlab.Exemption
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.warnFmt
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.SlabDesignResult
 import kotlin.math.max
 import kotlin.math.min
@@ -56,10 +57,14 @@ object SbcSolidSlab {
      * the user must confirm that. Two-way: Table 8.3.1.2 needs the stiffness of the supporting beams and 8.3.2 needs a calculated deflection; neither is implemented, so the check stays not assessed.
      */
     fun deflectionExemption(oneWay: Boolean, spanMm: Double, h: Double, fy: Double, confirmed: Boolean): Exemption {
-        if (!confirmed) return Exemption(false, 0.0, 0.0, "", "exemption conditions not confirmed (7.3.1.1: no partitions or other construction likely to be damaged by large deflections)")
-        if (!oneWay) return Exemption(false, 0.0, 0.0, "", "two-way slab: Table 8.3.1.2 needs the beam stiffness (alpha_fm) and 8.3.2 a calculated deflection; neither is implemented")
+        val site = "SbcSolidSlab.deflectionExemption"
+        if (!confirmed) return Exemption(com.civileg.app.domain.calculations.base.DeflectionNote.missingInput(DesignCode.SBC, !oneWay, "exemption conditions not confirmed (7.3.1.1: no partitions or other construction likely to be damaged by large deflections)", site))
+        if (!oneWay) return Exemption(com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.SBC, true, "two-way slab: Table 8.3.1.2 needs the beam stiffness (alpha_fm) and 8.3.2 a calculated deflection; neither is implemented", site))
         val hMin = hMinOneWaySimple(spanMm, fy)
-        return Exemption(h >= hMin, h, hMin, "mm", "Table 7.3.1.1 simply supported l/20 x (0.4 + fy/700) (7.3.1.1.1): h = ${"%.0f".format(java.util.Locale.US, h)} mm vs ${"%.1f".format(java.util.Locale.US, hMin)} mm; below the limit means the deflections of 7.3.2 must be calculated per 24.2 and checked against 24.2.2, not a failure")
+        // The one-way member clause is 7.3.2, which sends the numbers to 24.2 and the limits to Table 24.2.2;
+        // below the Table 7.3.1.1 thickness the calculated deflection is required, which is not a failure.
+        return Exemption(com.civileg.app.domain.calculations.base.DeflectionNote.thickness(
+            DesignCode.SBC, false, h, hMin, "Table 7.3.1.1 simply supported l/20 x (0.4 + fy/700) (7.3.1.1.1)", site))
     }
 
     /** 22.5.6.1 with Nu = 0 (the 22.5.5.1 equation printed in SBC 304-CR-18 shows only the limit Vu <= phi(Vc + 0.66 sqrt(f'c) b d), lambda = 1 (normal weight), phi = 0.75 (Table 21.2.1 b), kN/m. */

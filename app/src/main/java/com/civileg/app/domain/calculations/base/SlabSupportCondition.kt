@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.base
 
+import com.civileg.app.domain.entities.DesignCode
+
 /** End-support/continuity condition of a one-way slab or beam span, as used by
  * deemed-to-satisfy deflection span/depth tables:
  * ECP 203-2025 Table 4-10 and SBC 304-CR-2018 Table 9.3.1.1.
@@ -27,10 +29,27 @@ enum class DeflectionLoadingApplicability {
 /** Result of a deemed-to-satisfy span/depth deflection check.
  * assessed=false means no check was performed (table inapplicable or inputs
  * undeclared); safe is meaningless unless assessed is true. */
-data class DeemedToSatisfy(val assessed: Boolean, val safe: Boolean, val summary: String, val computed: Boolean = assessed) {
+data class DeemedToSatisfy(val assessed: Boolean, val safe: Boolean, val summary: String, val computed: Boolean = assessed,
+    /** The same summary in Arabic, when the producer builds one. Empty until it does. */
+    val summaryAr: String = "") {
     /** A ratio was actually evaluated (code-grounded or approximate). Approximate results keep their honest pass/fail but are never "assessed". */
     val evaluated: Boolean get() = assessed || computed
 }
+
+/**
+ * The tail of every rejection sentence. One string, so the six places that send a reader to the
+ * calculated deflection cannot drift into six different promises.
+ *
+ * File level, not a member of [HordiDeemedToSatisfy]: the solid-slab object below builds the same
+ * sentence, and a private copy in each object is how six promises become two.
+ */
+private const val CALCULATION_REQUIRED = "detailed deflection calculation required"
+
+/** A rejection that sends the reader to the calculated deflection, with the reason in front of it. */
+private fun calculationRequired(reason: String): String = "$reason — $CALCULATION_REQUIRED"
+
+/** The Arabic twin of [calculationRequired]: the reason, then that a deflection calculation is required. */
+private fun calculationRequiredAr(reason: String): String = "$reason — حساب الترخيم مطلوب"
 
 /**
  * Code-grounded deemed-to-satisfy deflection limits for one-way ribbed (hordi) slabs.
@@ -53,6 +72,15 @@ data class DeemedToSatisfy(val assessed: Boolean, val safe: Boolean, val summary
  */
 object HordiDeemedToSatisfy {
 
+    /** The support condition in the words the slab screen prints (slab_sup_*), for the Arabic summary. */
+    fun labelAr(cond: SlabSupportCondition): String = when (cond) {
+        SlabSupportCondition.UNSPECIFIED -> "غير محدد"
+        SlabSupportCondition.SIMPLY_SUPPORTED -> "بسيط الارتكاز"
+        SlabSupportCondition.ONE_END_CONTINUOUS -> "مستمرة من ناحية واحدة"
+        SlabSupportCondition.BOTH_ENDS_CONTINUOUS -> "مستمرة من ناحيتين"
+        SlabSupportCondition.CANTILEVER -> "كابولي"
+    }
+
     fun label(cond: SlabSupportCondition): String = when (cond) {
         SlabSupportCondition.UNSPECIFIED -> "unspecified"
         SlabSupportCondition.SIMPLY_SUPPORTED -> "simply supported"
@@ -63,11 +91,11 @@ object HordiDeemedToSatisfy {
 
     private fun gate(cond: SlabSupportCondition, loading: DeflectionLoadingApplicability, codeLabel: String): String? = when {
         cond == SlabSupportCondition.UNSPECIFIED ->
-            "support condition not specified — deemed-to-satisfy NOT performed ($codeLabel); select the actual support system"
+            SupportConditionNote.undeclaredText(codeLabel)
         loading == DeflectionLoadingApplicability.UNDECLARED ->
             "ordinary-loading / no-damage-sensitive-elements applicability not declared ($codeLabel) — deemed-to-satisfy NOT performed"
         loading == DeflectionLoadingApplicability.SENSITIVE_OR_IRREGULAR ->
-            "deemed-to-satisfy table inapplicable to deflection-sensitive or irregular loading ($codeLabel) — detailed deflection calculation required"
+            calculationRequired("deemed-to-satisfy table inapplicable to deflection-sensitive or irregular loading ($codeLabel)")
         else -> null
     }
 
@@ -91,12 +119,14 @@ object HordiDeemedToSatisfy {
         val spanCapMm = if (cond == SlabSupportCondition.CANTILEVER) 2000.0 else 6000.0
         if (spanMm > spanCapMm) {
             return DeemedToSatisfy(false, true,
-                "span ${(spanMm / 1000).toInt()} m exceeds Table 4-10 applicability (${(spanCapMm / 1000).toInt()} m) — detailed deflection calculation required; this check does not perform it")
+                calculationRequired("span ${(spanMm / 1000).toInt()} m exceeds Table 4-10 applicability (${(spanCapMm / 1000).toInt()} m)"),
+                summaryAr = calculationRequiredAr("البحر ${(spanMm / 1000).toInt()} م يتجاوز حدود تطبيق جدول 4-10 (${(spanCapMm / 1000).toInt()} م)"))
         }
         if (fy > 500.0) {
             // ECP 203-2025 note (b): above fy 500 the table does not apply, deflection must be computed.
             return DeemedToSatisfy(false, true,
-                "fy ${fy.toInt()} N/mm² exceeds 500: Table 4-10 does not apply (ECP 203-2025, note ب); detailed deflection calculation required; serviceabilityAssessed=false")
+                calculationRequired("fy ${fy.toInt()} N/mm² exceeds 500: Table 4-10 does not apply (ECP 203-2025, note ب)"),
+                summaryAr = calculationRequiredAr("fy ${fy.toInt()} N/mm² يتجاوز 500: جدول 4-10 لا ينطبق (ECP 203-2025، البند ب)"))
         }
         val base = when (cond) {
             SlabSupportCondition.SIMPLY_SUPPORTED -> 20.0
@@ -113,8 +143,14 @@ object HordiDeemedToSatisfy {
         val limit = baseLimit * delta
         val ratio = spanMm / totalThicknessMm
         val deltaNote = if (tSection) "; T-section: base limit ${String.format("%.2f", baseLimit)} x delta ${String.format("%.3f", delta)} (Fig 4-32, b/B = ${String.format("%.3f", webWidthMm / flangeWidthMm)}, per Table 4-10 note هـ) = adjusted limit ${String.format("%.2f", limit)}" else ""
+        // The Arabic twin from the same numbers. Terms: البلاطة الهوردي (AdvancedLocale "تباعد الأعصاب",
+        // SBCHordiSlabDesign), مدخل المستخدم (st_beam_stir_dia) for who supplied the condition, خرسانة عادية
+        // الوزن (promoted here from the comments at SBCAdvancedColumn.kt:1329 and ACISlab.kt:231), الحد الأقصى
+        // (wo_shear_stress), and T-section kept Latin because no Arabic term for it exists in the app.
+        val deltaNoteAr = if (tSection) "; على شكل T: الحد الأساسي ${String.format("%.2f", baseLimit)} × معامل ${String.format("%.3f", delta)} (شكل 4-32، b/B = ${String.format("%.3f", webWidthMm / flangeWidthMm)}، وفق البند هـ من جدول 4-10) = الحد المعدّل ${String.format("%.2f", limit)}" else ""
         return DeemedToSatisfy(true, ratio <= limit,
-            "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.2f", limit)} (declared normalweight concrete; ECP 203-2025 Table 4-10 ribbed slabs, ${label(cond)}, values divided by Eq. 4-81 factor ${String.format("%.3f", factor)}$deltaNote)")
+            "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.2f", limit)} (declared normalweight concrete; ECP 203-2025 Table 4-10 ribbed slabs, ${label(cond)}, values divided by Eq. 4-81 factor ${String.format("%.3f", factor)}$deltaNote)",
+            summaryAr = "Ln/t = ${String.format("%.1f", ratio)} مقابل الحد الأقصى ${String.format("%.2f", limit)} (خرسانة عادية الوزن كما أدخلها المستخدم؛ ECP 203-2025 جدول 4-10، البلاطة الهوردي، ${labelAr(cond)}، القيم مقسومة على معامل معادلة 4-81 = ${String.format("%.3f", factor)}$deltaNoteAr)")
     }
 
     /** ACI 318M-14 §9.3.1.1 + Table 9.3.1.1 (minimum depth of nonprestressed
@@ -137,7 +173,11 @@ object HordiDeemedToSatisfy {
         val limit = base / factor
         val ratio = spanMm / totalThicknessMm
         return DeemedToSatisfy(false, ratio <= limit,
-            "APPROXIMATE (not a code acceptance: the beam table is applied to a joist; ACI 318M-14 9.8.1 does not state that): l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; ACI 318M-14 Table 9.3.1.1, ${label(cond)}, 9.3.1.1.1 factor ${String.format("%.3f", factor)})", computed = true)
+            "APPROXIMATE (not a code acceptance: the beam table is applied to a joist; ACI 318M-14 9.8.1 does not state that): l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; ACI 318M-14 Table 9.3.1.1, ${label(cond)}, 9.3.1.1.1 factor ${String.format("%.3f", factor)})", computed = true,
+            // The Arabic twin from the same ratio, limit and factor. تقريبي is note_col_pm_limitation's word
+            // for an approximate check and اعتماد is beam_result_not_acceptance's word for an acceptance, so
+            // the sentence does not coin either.
+            summaryAr = "تقريبي (ليس اعتماداً من الكود: جدول الكمرات مطبَّق على عصب؛ ACI 318M-14 9.8.1 لا يذكر ذلك): l/h = ${String.format("%.1f", ratio)} مقابل الحد الأقصى ${String.format("%.1f", limit)} (خرسانة عادية الوزن كما أدخلها المستخدم؛ ACI 318M-14 جدول 9.3.1.1، ${labelAr(cond)}، معامل 9.3.1.1.1 = ${String.format("%.3f", factor)})")
     }
 
     /** SBC 304-CR-2018 §9.3.1.1 + Table 9.3.1.1 (minimum depth of nonprestressed
@@ -205,27 +245,34 @@ object SolidSlabDeemedToSatisfy {
     fun ecp(clearSpanMm: Double, thicknessMm: Double, fy: Double, cond: SlabSupportCondition,
             loading: DeflectionLoadingApplicability): DeemedToSatisfy {
         if (cond == SlabSupportCondition.UNSPECIFIED) {
-            return DeemedToSatisfy(false, true, "support condition not declared — Table 4-10 row not presumed; select the actual support system (ECP 203-2025 4-3-1-3-4)")
+            return DeemedToSatisfy(false, true, SupportConditionNote.undeclared(DesignCode.ECP, SupportConditionNote.Member.SOLID_ONE_WAY, "SolidSlabDeemedToSatisfy.ecp").text)
         }
         if (loading == DeflectionLoadingApplicability.UNDECLARED) {
             return DeemedToSatisfy(false, true, "ordinary-loading / no-damage-sensitive-elements applicability not declared (Table 4-10 notes ج/د) — waiver not performed")
         }
         if (loading == DeflectionLoadingApplicability.SENSITIVE_OR_IRREGULAR) {
-            return DeemedToSatisfy(false, true, "Table 4-10 inapplicable to deflection-sensitive or irregular loading (notes ج/د) — detailed deflection calculation required")
+            return DeemedToSatisfy(false, true, calculationRequired("Table 4-10 inapplicable to deflection-sensitive or irregular loading (notes ج/د)"),
+                summaryAr = calculationRequiredAr("جدول 4-10 لا ينطبق على تحميل حساس للترخيم أو غير منتظم (البندان ج/د)"))
         }
         val spanCapMm = if (cond == SlabSupportCondition.CANTILEVER) 2000.0 else 6000.0
         if (clearSpanMm > spanCapMm) {
-            return DeemedToSatisfy(false, true, "clear span ${"%.0f".format(java.util.Locale.US, clearSpanMm)} mm exceeds Table 4-10 applicability (${"%.0f".format(java.util.Locale.US, spanCapMm)} mm, note د) — detailed deflection calculation required")
+            return DeemedToSatisfy(false, true, calculationRequired("clear span ${"%.0f".format(java.util.Locale.US, clearSpanMm)} mm exceeds Table 4-10 applicability (${"%.0f".format(java.util.Locale.US, spanCapMm)} mm, note د)"),
+                summaryAr = calculationRequiredAr("البحر الصافي ${"%.0f".format(java.util.Locale.US, clearSpanMm)} مم يتجاوز حدود تطبيق جدول 4-10 (${"%.0f".format(java.util.Locale.US, spanCapMm)} مم، البند د)"))
         }
         if (fy > 500.0) {
-            return DeemedToSatisfy(false, true, "fy ${"%.0f".format(java.util.Locale.US, fy)} N/mm² exceeds 500: Table 4-10 does not apply (note ب) — detailed deflection calculation required")
+            return DeemedToSatisfy(false, true, calculationRequired("fy ${"%.0f".format(java.util.Locale.US, fy)} N/mm² exceeds 500: Table 4-10 does not apply (note ب)"),
+                summaryAr = calculationRequiredAr("fy ${"%.0f".format(java.util.Locale.US, fy)} N/mm² يتجاوز 500: جدول 4-10 لا ينطبق (البند ب)"))
         }
         val base = table410Base(cond) ?: return DeemedToSatisfy(false, true, "unreachable: gated above")
         val factor = 0.40 + fy / 700.0
         val limit = base / factor
         val ratio = clearSpanMm / thicknessMm
+        // The Arabic twin from the same ratio, limit, base and factor; بلاطة مصمتة is solid_slab and the
+        // support labels are HordiDeemedToSatisfy.labelAr, so this row reads like the one beside it.
         return DeemedToSatisfy(true, ratio <= limit,
             "clear span/t = ${"%.2f".format(java.util.Locale.US, ratio)} vs limit ${"%.2f".format(java.util.Locale.US, limit)} " +
-                "(ECP 203-2025 Table 4-10 solid slabs, ${label(cond)}, ${"%.0f".format(java.util.Locale.US, base)} divided by Eq 4-81 factor ${"%.4f".format(java.util.Locale.US, factor)})")
+                "(ECP 203-2025 Table 4-10 solid slabs, ${label(cond)}, ${"%.0f".format(java.util.Locale.US, base)} divided by Eq 4-81 factor ${"%.4f".format(java.util.Locale.US, factor)})",
+            summaryAr = "البحر الصافي/السمك = ${"%.2f".format(java.util.Locale.US, ratio)} مقابل الحد الأقصى ${"%.2f".format(java.util.Locale.US, limit)} " +
+                "(ECP 203-2025 جدول 4-10 بلاطة مصمتة، ${HordiDeemedToSatisfy.labelAr(cond)}، القيم مقسومة على معامل معادلة 4-81 = ${"%.4f".format(java.util.Locale.US, factor)})")
     }
 }

@@ -72,7 +72,11 @@ class SBCSolidSlabKindTest {
     @Test
     fun deflectionStaysNotAssessed() {
         val r = design(h = 150.0, lx = 7.0, ly = 7.0)
-        assertTrue(r.deflectionCheck!!.message.contains("NOT ASSESSED"))
+        // The state, not the verdict word: the note says the calculated deflection is required and names
+        // the clause it is required under. "NOT ASSESSED" is the phrase Ahmed struck off the pages.
+        assertTrue(r.deflectionCheck!!.message.contains("check required"))
+        assertTrue(r.deflectionCheck!!.message.contains("24.2"))
+        assertFalse(r.deflectionCheck!!.message.contains("NOT ASSESSED"))
         assertFalse(r.flexureResult.serviceabilityAssessed)
         // The "Deflection: 24.2 is not implemented" pair is written to the result's own warningsEn, not to the
         // strip's flexure result, which carries only the strip's flexure and shear findings.

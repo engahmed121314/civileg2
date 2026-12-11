@@ -381,15 +381,19 @@ class SBCStaircase : StaircaseDesign {
         val calculatedDeflection = 0.0     // not computed in this version
         val allowableDeflection = 0.0      // not computed in this version
 
+        val stairDefl = DeflectionNote.thickness(
+            code = DesignCode.SBC,
+            twoWay = false,
+            providedMm = waistThickness,
+            requiredMm = minThicknessMm,
+            basis = "SBC 304-CR-18 Table 7.3.1.1 and 7.3.1.1.1, l/20 x (0.4 + fy/700) on the inclined waist as a solid one-way slab (analogy, PRELIMINARY)",
+            site = "SBCStaircase"
+        )
         safetyChecks.add(StairSafetyCheck(
             name = "Deflection (SBC Table 7.3.1.1 l/h limit)",
             value = actualRatio, limit = allowableRatio, unit = "",
-            isSafe = deflectionOk,
-            description = if (deflectionOk) {
-                "SBC 304-CR-18 Table 7.3.1.1 and 7.3.1.1.1: l/h = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid one-way slab, simply supported l/20 x (0.4+fy/700)); deflection computation may be omitted"
-            } else {
-                "SBC 304-CR-18 Table 7.3.1.1: l/h = ${"%.1f".format(actualRatio)} > ${"%.1f".format(allowableRatio)}; h of at least ${"%.0f".format(minThicknessMm)} mm meets the table, otherwise a computed deflection (7.3.2) is required"
-            }
+            isSafe = deflectionOk,   // the row keeps the test it always ran; only the sentence moved to the note
+            description = stairDefl.text
         ))
 
         // ========== 8. فحوصات هندسية ==========

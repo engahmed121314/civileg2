@@ -46,7 +46,7 @@ internal object SBCSolidSlabKind {
         val notes = mutableListOf<String>()
         notes.add("SBC 304-CR-2018 solid slab, ${if (twoWay) "two-way simply supported panel" else "one-way strip"}: short span ${f(lx, 2)} m, long span ${f(ly, 2)} m, h = ${f(h, 0)} mm")
         notes.add(ld.text)
-        notes.add(if (twoWay) "8.2.1 (no SBC coefficient table for a simply supported two-way panel): the short strip carries the whole load, Mu = wu lx^2/8 = ${f(mu, 2)} kN.m/m; the long direction gets the Table 7.6.1.1 minimum" else "One-way (ly/lx = ${f(ly / lx, 2)} > 2): Mu = wu lx^2/8 = ${f(mu, 2)} kN.m/m, Vu = wu lx/2 = ${f(vu, 2)} kN/m")
+        notes.add(if (twoWay) "8.2.1 (no SBC coefficient table for a simply supported two-way panel): " + com.civileg.app.domain.calculations.base.SupportConditionNote.Analysis.SIMPLY_SUPPORTED_TWO_WAY_STRIP.sentence + "; Mu = wu lx^2/8 = ${f(mu, 2)} kN.m/m; the long direction gets the Table 7.6.1.1 minimum" else "One-way (ly/lx = ${f(ly / lx, 2)} > 2): Mu = wu lx^2/8 = ${f(mu, 2)} kN.m/m, Vu = wu lx/2 = ${f(vu, 2)} kN/m")
         notes.add("Same engine as the main slab page for SBC (SbcSolidSlab): f'c = ${f(fc, 1)} MPa as entered, no cube conversion. Cover ${f(cover, 0)} mm")
 
         val mainLabel = if (twoWay) "Short strip" else "Slab strip"
@@ -68,9 +68,12 @@ internal object SBCSolidSlabKind {
             "Shear: Vu ${f(vu)} kN/m exceeds phi Vc ${f(main.shearCapacity)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
 
         val hMin = SbcSolidSlab.hMinOneWaySimple(lxMm, fy)
-        warn(warnings,
-            "الترخيم: 24.2 غير منفَّذ؛ يُذكر الحد الأدنى للسمك من جدول 7.3.1.1 (${f(hMin, 0)} مم) وليس ترخيمًا",
-            "Deflection: 24.2 is not implemented; the Table 7.3.1.1 minimum thickness ${f(hMin, 0)} mm is reported, not a deflection")
+        val deflNote = com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(
+            DesignCode.SBC, false,
+            "the Table 7.3.1.1 minimum thickness ${f(hMin, 0)} mm is reported for the ${f(h, 0)} mm provided, not a deflection: the calculated deflection of 7.3.2 per 24.2 is required and is not implemented here",
+            "SBCSolidSlabKind.design",
+            ar = "الترخيم: 24.2 غير منفَّذ؛ يُذكر الحد الأدنى للسمك من جدول 7.3.1.1 (${f(hMin, 0)} مم) وليس ترخيمًا")
+        warn(warnings, deflNote.textAr, deflNote.text)
         SBCSlabCommon.selfWeightWarning(dead, h)?.let { warnings.add(it) }
 
         val d = if (main.barDiameter > 0.0) h - cover - main.barDiameter / 2.0 else h - cover - 5.0
@@ -99,7 +102,7 @@ internal object SBCSolidSlabKind {
             ),
             deflectionCheck = DeflectionCheckResult(
                 isSafe = true,
-                message = "NOT ASSESSED, deflection calculation (24.2) required; Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm, provided ${f(h, 0)} mm",
+                message = deflNote.line(),
                 recommendation = "Calculate the deflection per 24.2 or increase the thickness to ${f(hMin, 0)} mm"
             ),
             punchingShearCheck = null,

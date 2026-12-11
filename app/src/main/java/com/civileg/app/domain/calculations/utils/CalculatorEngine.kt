@@ -2899,26 +2899,34 @@ class CalculatorEngine @Inject constructor(
                 // The name names the check. Whether the exemption was met is carried by isSafe/notAssessed
                 // and printed in the status column, never folded into the name. The reason is the exemption
                 // test's own sentence: it names the clause (4-3-1-3-1, 4-3-2-6, Table 4-10) or the input the test was missing.
-                if (defl != null) add(DesignSafetyCheck("Deflection", defl.value, defl.limit, defl.unit, defl.exempt, notAssessed = !defl.exempt, reason = if (defl.exempt) "" else defl.text))
-                if (crack != null) add(DesignSafetyCheck("Cracking", crack.value, crack.limit, crack.unit, crack.exempt, notAssessed = !crack.exempt, reason = if (crack.exempt) "" else crack.text))
+                // The row reads the note's own state, not the words in it: exempt and calculated-with-a-number are
+                // assessed, a check the clause requires and this page did not settle is not.
+                if (defl != null) add(DesignSafetyCheck("Deflection", defl.value, defl.limit, defl.unit, defl.exempt, notAssessed = !defl.note.assessed, reason = if (defl.note.assessed) "" else defl.text))
+                if (crack != null) add(DesignSafetyCheck("Cracking", crack.value, crack.limit, crack.unit, crack.exempt, notAssessed = !crack.note.assessed, reason = if (crack.note.assessed) "" else crack.text))
             }
             val serviceNotes = buildList {
-                add(
-                    if (supportCondition == com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
-                        "Support condition: not declared. The analysis is the simply-supported one-way strip (M+ = wl²/8, ECP 203-2025 Eq 6-4a); the Table 4-10 deflection waiver is off and the 6-2-1-2-1 minimum thickness keeps its simply-supported value. No support top steel is designed"
-                    else "Support condition (declared): ${com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.label(supportCondition)}. It drives the Table 4-10 deflection waiver (clear span/t 25/28/31, Eq 4-81, printed 4-60), the 6-2-1-2-1 minimum thickness (L/30, L/35, L/40, printed 6-4) and the crank ends. The ANALYSIS is still the simply-supported one-way strip: M+ = wl²/8 (Eq 6-4a) and NO support negative moment is designed (Eq 6-4b/6-4c are not implemented), so no support top steel follows from this selection"
-                )
+                // One sentence per support condition, from the family's table: the row the declared condition
+                // selects, and the analysis the page actually runs. Undeclared keeps no row and says so.
+                add("Support condition: " + com.civileg.app.domain.calculations.base.SupportConditionNote.note(
+                    if (domainCode == DesignCode.ECP) DesignCode.ECP else DesignCode.SBC,
+                    com.civileg.app.domain.calculations.base.SupportConditionNote.Member.SOLID_ONE_WAY,
+                    supportCondition, shortSpan, ts, 1.0,
+                    com.civileg.app.domain.calculations.base.SupportConditionNote.Analysis.SIMPLY_SUPPORTED_STRIP,
+                    "CalculatorEngine.designSlab"
+                ).text)
                 // Two whole sentences: what happened to the check, then the engine's own line with its
-                // clause and numbers. The verdict word is gone and the clause is not duplicated here.
-                if (defl != null) add("Deflection: " + (if (defl.exempt) "check exempt. " else "check required. ") +
-                    defl.text.trim().replaceFirstChar { it.uppercase() }.trimEnd('.') + ".")
-                if (crack != null) add("Cracking: " + crack.text)
+                // clause and numbers. Both come from the note, so the state and the words cannot disagree.
+                if (defl != null) add(defl.note.line())
+                if (crack != null) add(crack.note.line("Cracking"))
                 if (sbcAci) {
                     add("Code basis: SBC 304-CR-2018 clause numbers as printed" + (if (domainCode == DesignCode.ACI) ". ACI 318-14 evaluated from the SBC 304-CR-18 text, which adopts ACI 318-14 clause for clause" else ""))
                     add("Materials: f'c is the cylinder strength entered on the page, phi per Table 21.2.2 from the net tensile strain, strain limit 0.004 (7.3.3.1), shear phi = 0.75 (Table 21.2.1 b), Vc = 0.17 sqrt(f'c) b d (22.5.6.1 with Nu = 0; the printed 22.5.5.1 in this SBC copy shows only the Vu limit)")
                     add("Cover ${"%.0f".format(slabCover)} mm: Table 20.6.1.3.1 slab not exposed to weather or ground; exposure to weather (40 or 50 mm) is not asked on this page. d = h - cover - db/2 with db = $preferredDiameter mm")
                     if (isTwoWay) add("Two-way panel: SBC 304 gives no coefficients for a simply supported panel (direct design 8.10 needs continuous column-supported panels). Per 8.2.1 the short-direction strip carries the full load (wu lx^2/8) and the long direction has As,min (Table 8.6.1.1); conservative, bar spacing at most min(2h, 450) (8.7.2.2)")
-                    else add("One-way: bar spacing at most min(3h, 450) (7.7.2.3) and the Table 24.3.2 crack-control limit with fs = 2/3 fy (24.3.2.1); secondary steel As,min with spacing at most min(4h, 300) (24.4.3.3)")
+                    else add(com.civileg.app.domain.calculations.base.CrackingNote.spacing(
+                        DesignCode.SBC, false, maxSpacing, minOf(3.0 * ts, 450.0), "CalculatorEngine.designSlab",
+                        extraClauses = listOf("SBC 304-CR-2018 24.4.3.3")
+                    ).text + "; secondary steel As,min with spacing at most min(4h, 300) (24.4.3.3)")
                 }
                 if (isEcp) add("Effective depth d = t - cover - db/2 with cover ${"%.0f".format(slabCover)} mm (Table 4-13, exposure class $exposureClass) and db = $preferredDiameter mm; long-span layer d lower by one db (the design reference)")
                 if (topMeshReq > 0.0) add("Top mesh (t > 160 mm, ECP 203-2025 6-2-1-2-3 item 9): required ${"%.0f".format(topMeshReq)} mm2/m each way, provided ${topDia}@${"%.0f".format(topSpacing)} mm")
@@ -2944,7 +2952,10 @@ class CalculatorEngine @Inject constructor(
                     stepNumber = 3, title = if (sbcAci) "Deflection exemption (Table 7.3.1.1)" else "Minimum Thickness",
                     formula = if (sbcAci) "h ≥ l/20·(0.4 + fy/700) exempts the deflection calculation (7.3.1.1, 7.3.1.1.1)" else "ts ≥ hmin (code deflection limit)",
                     formulaWithValues = "ts = ${"%.0f".format(ts)} mm vs hmin = ${"%.0f".format(declaredMinT)} mm",
-                    result = if (sbcAci) (if (defl.exempt) "exempt" else "not exempt: the calculated deflection limits of 7.3.2 apply") else if (thicknessSafe) "OK" else "Thickness insufficient", unit = "mm",
+                    // The step prints the state the note reached; it does not decide the word itself. A step
+                    // that writes its own "exempt"/"not exempt" is a page stating a state the value does not
+                    // carry, which is the defect this family exists to remove, one level down the trail.
+                    result = if (sbcAci) (defl.note.stateWord + if (defl.note.state == com.civileg.app.domain.calculations.base.NoteState.EXEMPT) "" else ": the calculated deflection limits of 7.3.2 apply") else if (thicknessSafe) "OK" else "Thickness insufficient", unit = "mm",
                     codeReference = ref, isPass = thicknessSafe,
                     status = if (sbcAci && !defl.exempt) StepStatus.WARNING else if (thicknessSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
                 ),

@@ -13,9 +13,16 @@ object HordiVerdict {
     /** The reason a result carries when the bar surface/bond class is not declared. One wording, shared with the screen. */
     const val BOND_NOT_ASSESSED = "Declare the bar surface/bond class (plain or deformed)"
 
-    /** The reason a result carries when the deflection check has no declared support condition or no computed value. */
-    const val DEFLECTION_NOT_ASSESSED =
-        "Declare support condition and ordinary loading for the deflection check, or compute deflection"
+    /**
+     * The reason a result carries when the deflection check has no declared support condition or no computed
+     * value. The sentence comes from the deflection family, so the prompt and the note behind it cannot drift.
+     */
+    val DEFLECTION_NOT_ASSESSED: String =
+        com.civileg.app.domain.calculations.base.DeflectionNote.missingInput(
+            com.civileg.app.domain.entities.DesignCode.ECP, false,
+            "declare support condition and ordinary loading for the deflection check, or compute the deflection",
+            "HordiVerdict.DEFLECTION_NOT_ASSESSED"
+        ).text
 
     data class Verdict(val kind: Kind, val failReasons: List<String>, val inputsNeeded: List<String>)
 
@@ -48,9 +55,8 @@ object HordiVerdict {
             } else if (res.serviceabilityCodeAcceptance == false) {
                 // The ratio was computed, so telling the engineer to declare an input he already declared
                 // would send him to change something that is correct. What is open is the acceptance.
-                add("The deflection was approximated by applying the beam table to a joist, which is not a " +
-                    "code acceptance: neither SBC 304-CR 2018 nor ACI 318M-14 states a deemed-to-satisfy " +
-                    "deflection table for joists. Verify the deflection separately.")
+                add(com.civileg.app.domain.calculations.base.DeflectionNote
+                    .approximationNotAcceptance("a joist", "HordiVerdict").text)
             }
         }
         val kind = when {

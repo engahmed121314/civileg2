@@ -392,7 +392,7 @@ fun SlabScreen(
                             }
                         }
                         AppText(
-                            "Supports: all edges simply supported. Continuous or fixed edges are not supported on this page.",
+                            "Supports: " + com.civileg.app.domain.calculations.base.SupportConditionNote.EDGES_DECLARED + ".",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFE65100)
@@ -1079,7 +1079,7 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                         notAttempted -> null
                         !res.isSafe -> null
                         !res.serviceabilityAssessed -> null
-                        else -> "SAFE - all checks pass (simply supported edges)"
+                        else -> "SAFE - all checks pass (" + com.civileg.app.domain.calculations.base.SupportConditionNote.EDGES_SHORT + ")"
                     }
                     val verdictColor = when {
                         hollow -> if (res.engineeringAcceptance) Color(0xFFE65100) else Color.Red

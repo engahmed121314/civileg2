@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.Warn
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.BarBondClass
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.base.HordiSlabDesign
 import com.civileg.app.domain.calculations.base.HordiDeemedToSatisfy
 import com.civileg.app.domain.calculations.base.SlabSupportCondition
@@ -246,15 +247,26 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         }
         // ── Serviceability — Table 4-10 deemed-to-satisfy Ln/t (ribbed slabs) ──
         val serv = HordiDeemedToSatisfy.ecp(span, totalThickness, fy, supportCondition, loadingApplicability, ribWidth, ribSpacing)
+        // One note per outcome, from the deflection family: the state decides which sentence is printed, and
+        // the clause list decides what the reader can check. The former §4-4-9 citation is gone: that number
+        // is not on the printed chapter-4 pages, so the sentence names the requirement and no number.
+        val servSite = "ECPHordiSlabDesign.design"
+        val servNote = when {
+            !serv.assessed -> com.civileg.app.domain.calculations.base.DeflectionNote.missingInput(
+                DesignCode.ECP, false, "enter the support condition and the loading applicability to run the deemed-to-satisfy check: ${serv.summary}", servSite)
+            !serv.safe -> com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(
+                DesignCode.ECP, false, "${serv.summary}; the Table 4-10 ratio is not met, so a detailed deflection calculation is required and this page does not perform it", servSite)
+            else -> com.civileg.app.domain.calculations.base.DeflectionNote.exempt(DesignCode.ECP, false, serv.summary, serv.summaryAr, servSite)
+        }
         if (!serv.assessed) {
             // Unknown exemption conditions can never be SAFE: INCOMPLETE until declared/computed.
-            val w = "Enter the inputs for the deflection check: ${serv.summary}"
-            warnH(warnList, w)
-            missingInputWarnings.add(w)
+            val needed = "Enter the inputs for the deflection check: " + servNote.text
+            warnH(warnList, needed)
+            missingInputWarnings.add(needed)
         } else if (!serv.safe) {
-            val w = "Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or verify by detailed deflection calculation (§4-4-9)"
-            warnH(warnList, w)
-            failedCheckReasons.add(w)
+            val failed = "Deflection deemed-to-satisfy FAILED: " + servNote.text
+            warnH(warnList, failed)
+            failedCheckReasons.add(failed)
         } else {
             codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
         }
@@ -269,7 +281,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
 
         if (!areaSufficient) warnH(warnList, "Adopted main bars provide less than the calculated required steel area")
         codeNotes.add("Estimate scope: positive-moment rectangular-web rib section + concrete-only shear. Anchorage, T-flange credit, negative moment and adopted detailing are outside this estimate — see ECP2020JoistCaseReview for declared cases.")
-        if (!serv.assessed) codeNotes.add("Deflection: enter the support condition and loading to run the deemed-to-satisfy check; no deflection verdict is issued without them")
+        if (!serv.assessed) codeNotes.add(servNote.line())
 
         return SlabDesignResult(
             requiredReinforcement = if (asRequired.isFinite()) asRequired else Double.POSITIVE_INFINITY,

@@ -53,5 +53,12 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
     }
 
     override fun checkDeflection(span: Double, totalDepth: Double, ribWidth: Double, ribHeight: Double, fcu: Double, fy: Double, providedAs: Double, loadCombination: LoadCombination): FlatSlabDesign.DeflectionResult =
-        FlatSlabDesign.DeflectionResult(immediate = 0.0, longTerm = 0.0, allowable = 0.0, isSafe = false, ratio = 0.0)
+        FlatSlabDesign.DeflectionResult(
+            immediate = 0.0, longTerm = 0.0, allowable = 0.0, isSafe = false, ratio = 0.0,
+            // What runs instead, said plainly: the design() path on this class produces geometry limits and
+            // the topping temperature steel and no serviceability check at all (SBCWaffleSlabDesign.kt:30).
+            note = "the stand-alone waffle-slab deflection check did not run, and this path produces no " +
+                "serviceability check either: it produces the geometry limits and the topping temperature steel only",
+            notAssessed = true
+        )
 }

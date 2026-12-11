@@ -71,8 +71,13 @@ class SBCOneWaySlabTest {
     fun thinSlab_isNotAssessedForDeflectionAndNeverAcceptedAsExempt() {
         val r = run(h = 100.0, span = 5.0, dead = 3.0, live = 2.0)
         assertFalse(r.flexureResult.serviceabilityAssessed)
-        assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("Deflection") })
-        assertTrue(r.deflectionCheck!!.message.contains("NOT ASSESSED"))
+        val en = r.flexureResult.warningsEn.orEmpty()
+        assertTrue("English warnings were $en",
+            en.any { it.contains("7.3.2") && it.contains("24.2") && it.contains("is required") })
+        // The state, not the verdict word: required, under the one-way member clause 7.3.2 and its 24.2.
+        assertTrue(r.deflectionCheck!!.message.contains("check required"))
+        assertTrue(r.deflectionCheck!!.message.contains("7.3.2"))
+        assertFalse(r.deflectionCheck!!.message.contains("NOT ASSESSED"))
         assertEquals(false, r.flexureResult.serviceabilityCodeAcceptance)
     }
 
@@ -100,5 +105,23 @@ class SBCOneWaySlabTest {
     fun freeEnd_isRefusedAsCantilever() {
         val e = runCatching { run(end = EdgeCondition.FREE) }.exceptionOrNull()
         assertTrue(e is IllegalArgumentException)
+    }
+
+    @Test
+    fun deflectionNote_carriesTheSameTwoThicknessesInBothLanguages() {
+        // h = 120 mm is below Table 7.3.1.1 for a 3.0 m simple span: 3000/20 x (0.4 + 420/700) = 150 mm.
+        // The note is therefore the "calculation required" one, and the Arabic twin must quote the same
+        // two thicknesses the English does - one value behind both, not two sentences kept in step by hand.
+        val r = run(h = 120.0, span = 3.0)
+        val en = r.warningsEn.orEmpty()
+        val ar = r.warnings
+        val i = en.indexOfFirst { it.contains("Table 7.3.1.1 l/") }
+        assertTrue("no deflection note in ${en.size} English warnings: $en", i >= 0)
+        val enPair = Regex("""h = (\d+) mm < (\d+) mm""").find(en[i])
+        val arPair = Regex("""h (\d+) مم أقل من (\d+) مم""").find(ar[i])
+        assertTrue("English note: ${en[i]}", enPair != null)
+        assertTrue("Arabic note: ${ar[i]}", arPair != null)
+        assertEquals(listOf("120", "150"), enPair!!.groupValues.drop(1))
+        assertEquals(enPair.groupValues.drop(1), arPair!!.groupValues.drop(1))
     }
 }
