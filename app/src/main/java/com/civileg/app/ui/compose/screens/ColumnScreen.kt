@@ -193,7 +193,7 @@ fun ColumnScreen(
             
             item(key = "column_dimensions") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "width", uiState.width, stringResource(R.string.column_width_t_mm), { form.clear("width"); viewModel.updateInputs(width = it) }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "width", uiState.width, stringResource(R.string.section_width_b_mm), { form.clear("width"); viewModel.updateInputs(width = it) }, Modifier.weight(1f))
                     ValidatedNumberField(form, "depth", uiState.depth, stringResource(R.string.column_depth_t_mm), { form.clear("depth"); viewModel.updateInputs(depth = it) }, Modifier.weight(1f))
                 }
             }

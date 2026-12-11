@@ -245,7 +245,7 @@
     <string name="landing_width">Landing Width (m)</string>
 
     <string name="fcu_label">Concrete Strength (fcu)</string>
-    <string name="fy_label">Steel Strength (fy)</string>
+    <string name="fy_label">Steel fy (MPa)</string>
     <string name="data_sheet_row">%1$s: %2$s</string>
     <string name="reinforcement_format">%1$dØ%2$d</string>
     <string name="waste_tons_format">Estimated Steel Waste: %.3f Tons</string>
@@ -1239,7 +1239,7 @@
     <string name="beam_material_props">Material Properties</string>
     <string name="beam_fcu_mpa">Concrete fcu (MPa)</string>
     <string name="beam_fy_mpa">Steel fy (MPa)</string>
-    <string name="beam_fy_grade">Steel grade fy (MPa)</string>
+    <string name="beam_fy_grade">Steel fy (MPa)</string>
     <string name="beam_fy_choose_grade">Choose the steel grade</string>
     <string name="beam_rebar_selection">Rebar Selection</string>
     <string name="beam_design_now">Design Beam Now</string>
@@ -1297,7 +1297,7 @@
     <string name="column_load_combo_dead_only">Dead Load Only</string>
     <string name="column_load_combo_dead_live">Dead + Live</string>
     <string name="column_section_props">Section Properties</string>
-    <string name="column_width_t_mm">Width (t) mm</string>
+    <string name="section_width_b_mm">Width (b) mm</string>
     <string name="column_depth_t_mm">Depth (t) mm</string>
     <string name="column_fcu_label">Concrete fcu (MPa)</string>
     <string name="column_fy_label">Steel fy (MPa)</string>
@@ -2675,7 +2675,7 @@
     <string name="column_end_fixed_fixed">Fixed - Fixed</string>
     <string name="column_end_fixed_pinned">Fixed - Pinned</string>
     <string name="column_end_pinned_pinned">Pinned - Pinned</string>
-    <string name="column_slenderness_alpha_note">alpha from Eq 6-35: 1 at a fixed end, 10 at a pinned end. The effective length comes from Eq 6-33 / 6-34 in EcpColumnRules.</string>
+    <string name="column_slenderness_alpha_note">alpha from Eq 6-35: 1 at a fixed end, 10 at a pinned end. The effective length comes from Eq 6-33 for a braced column and Eq 6-34 for an unbraced one.</string>
     <string name="column_cover_title">Concrete cover</string>
     <string name="column_cover_sub">The cover is the largest of Table 4-13 read by exposure class and fcu, the largest bar diameter, and the durability floor of Tables 2-21 to 2-23 under clause 2-4-3-2-7. Choose the class of the tension surface and the environment of the element; the answer prints the table and the row it read.</string>
     <string name="column_cover_class">Exposure class of the tension surface (Table 4-11)</string>
@@ -3531,7 +3531,7 @@
     <string name="slab_dwg_total_weight">Total Steel Weight</string>
     <string name="slab_dwg_title">Slab Detail</string>
     <string name="hordi_in_fcu">fcu (MPa)</string>
-    <string name="hordi_in_fy">fy (MPa)</string>
+    <string name="hordi_in_fy">Steel fy (MPa)</string>
     <string name="hordi_in_rib_width">Rib width (mm)</string>
     <string name="hordi_in_rib_spacing">Rib spacing, center to center (mm)</string>
     <string name="hordi_in_total_thickness">Total thickness (mm)</string>

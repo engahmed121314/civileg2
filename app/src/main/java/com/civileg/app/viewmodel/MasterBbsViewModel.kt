@@ -17,6 +17,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.utils.BbsEntry
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.utils.LocaleHelper
 
 @HiltViewModel
 class MasterBbsViewModel @Inject constructor(
@@ -102,7 +103,7 @@ class MasterBbsViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
-                    _errorMessage.value = "BBS generation failed: ${e.message ?: "Unknown error"} / فشل إنشاء جدول التسليح"
+                    _errorMessage.value = LocaleHelper.text("فشل إنشاء جدول التسليح", "BBS generation failed: ${e.message ?: "Unknown error"}")
                 }
             } finally {
                 withContext(Dispatchers.Main) { _isLoading.value = false }

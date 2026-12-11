@@ -57,6 +57,7 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.utils.LocaleHelper
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -208,7 +209,7 @@ fun StrapFootingScreen(
                         val nStrap = num(strapWidth); val nCover = num(cover)
                         val nBar = barDia.trim().toIntOrNull()?.takeIf { it > 0 }
                         if (listOf(nC1, nC2, nDist, nW1, nD1, nW2, nD2, nSoil, nFcu, nFy, nStrap, nCover).any { it == null } || nBar == null) {
-                            viewModel.reportInputError("Check the inputs: every field must be a number greater than zero / تأكد من إدخال أرقام أكبر من الصفر في كل الحقول")
+                            viewModel.reportInputError(LocaleHelper.text("تأكد من إدخال أرقام أكبر من الصفر في كل الحقول", "Check the inputs: every field must be a number greater than zero"))
                             return@AppButton
                         }
                         viewModel.calculate(

@@ -117,6 +117,7 @@ import com.civileg.app.domain.calculations.pilegroup.PileGroupResult
 import com.civileg.app.domain.calculations.settlement.SettlementAnalysis
 import com.civileg.app.domain.calculations.settlement.SettlementInput
 import com.civileg.app.domain.calculations.settlement.SettlementResult
+import com.civileg.app.utils.LocaleHelper
 
 private enum class AdvancedModule(val title: String, val titleAr: String) {
     Beam("Beam", "كمرة"),
@@ -470,7 +471,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 compositeResult = it
                 compositeResultSignature = signature
             }
-            .onFailure { errorMessage = it.message ?: "Composite beam calculation failed" }
+            .onFailure { errorMessage = it.message?.let(LocaleHelper::pickLanguage) ?: "Composite beam calculation failed" }
     }
 
     fun calculateBeam() {
@@ -510,7 +511,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
         }.onSuccess {
             beamResult = it
             beamResultSignature = signature
-        }.onFailure { errorMessage = it.message ?: "Beam calculation failed" }
+        }.onFailure { errorMessage = it.message?.let(LocaleHelper::pickLanguage) ?: "Beam calculation failed" }
     }
 
     fun calculateColumn() {
@@ -553,7 +554,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
         }.onSuccess {
             columnResult = it
             columnResultSignature = signature
-        }.onFailure { errorMessage = it.message ?: "Column calculation failed" }
+        }.onFailure { errorMessage = it.message?.let(LocaleHelper::pickLanguage) ?: "Column calculation failed" }
     }
 
     fun calculateSlab() {
@@ -680,7 +681,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
         }.onSuccess {
             slabResult = it
             slabResultSignature = signature
-        }.onFailure { errorMessage = it.message ?: "Slab calculation failed" }
+        }.onFailure { errorMessage = it.message?.let(LocaleHelper::pickLanguage) ?: "Slab calculation failed" }
     }
 
     fun calculateFire() {
@@ -704,7 +705,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 fireResult = it
                 fireResultSignature = signature
             }
-            .onFailure { errorMessage = it.message ?: "Fire resistance calculation failed" }
+            .onFailure { errorMessage = it.message?.let(LocaleHelper::pickLanguage) ?: "Fire resistance calculation failed" }
     }
 
     fun calculateDeep() {
@@ -734,7 +735,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 deepResult = it
                 deepResultSignature = signature
             }
-            .onFailure { errorMessage = it.message ?: "Deep beam calculation failed" }
+            .onFailure { errorMessage = it.message?.let(LocaleHelper::pickLanguage) ?: "Deep beam calculation failed" }
     }
 
     fun calculatePile() {
@@ -764,7 +765,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 pileResult = it
                 pileResultSignature = signature
             }
-            .onFailure { errorMessage = it.message ?: "Pile group analysis failed" }
+            .onFailure { errorMessage = it.message?.let(LocaleHelper::pickLanguage) ?: "Pile group analysis failed" }
     }
 
     fun calculateSettlement() {
@@ -795,7 +796,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 settlementResult = it
                 settlementResultSignature = signature
             }
-            .onFailure { errorMessage = it.message ?: "Settlement analysis failed" }
+            .onFailure { errorMessage = it.message?.let(LocaleHelper::pickLanguage) ?: "Settlement analysis failed" }
     }
 
     Scaffold(

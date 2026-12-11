@@ -16,6 +16,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.civileg.app.utils.LocaleHelper
 
 @HiltViewModel
 class WindLoadViewModel @Inject constructor(
@@ -85,8 +86,10 @@ class WindLoadViewModel @Inject constructor(
             if (flexible && dampingRatio.value?.toDoubleOrNull() == null) add("damping ratio")
         }
         require(missing.isEmpty()) {
-            "Not calculated. Enter: " + missing.joinToString(", ") +
-                " / لم يتم الحساب. أدخل: " + missing.joinToString(", ")
+            LocaleHelper.text(
+                "لم يتم الحساب. أدخل: " + missing.joinToString(", "),
+                "Not calculated. Enter: " + missing.joinToString(", ")
+            )
         }
 
         // Rule 1.4: loud failures — validate before any maths (ADR-010)
@@ -138,15 +141,15 @@ class WindLoadViewModel @Inject constructor(
             } catch (e: IllegalArgumentException) {
                 _result.postValue(null)
                 _error.postValue("مدخلات غير صالحة: ${e.message}")
-                _errorMessage.postValue("Invalid input / مدخلات غير صالحة: ${e.message}")
+                _errorMessage.postValue(LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message))
             } catch (e: ArithmeticException) {
                 _result.postValue(null)
                 _error.postValue("خطأ حسابي: ${e.message}")
-                _errorMessage.postValue("Arithmetic error / خطأ حسابي: ${e.message}")
+                _errorMessage.postValue(LocaleHelper.errorText("خطأ حسابي: ", "Arithmetic error: ", e.message))
             } catch (e: Exception) {
                 _result.postValue(null)
                 _error.postValue("خطأ غير متوقع: ${e.message}")
-                _errorMessage.postValue("Unexpected error / خطأ غير متوقع: ${e.message}")
+                _errorMessage.postValue(LocaleHelper.errorText("خطأ غير متوقع: ", "Unexpected error: ", e.message))
                 android.util.Log.e("WindLoadVM", "calculate crash", e)
             } finally {
                 _isCalculating.postValue(false)

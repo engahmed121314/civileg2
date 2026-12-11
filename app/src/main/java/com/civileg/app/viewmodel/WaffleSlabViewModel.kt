@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
+import com.civileg.app.utils.LocaleHelper
 
 @HiltViewModel
 class WaffleSlabViewModel @Inject constructor(
@@ -114,7 +115,7 @@ class WaffleSlabViewModel @Inject constructor(
                 val result = designer.design(input)
                 _result.value = result
             } catch (e: Exception) {
-                _error.value = "Error: ${e.message}"
+                _error.value = LocaleHelper.pickLanguage(e.message.orEmpty())
             } finally {
                 _isLoading.value = false
             }

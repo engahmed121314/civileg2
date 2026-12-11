@@ -59,6 +59,7 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.utils.LocaleHelper
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -344,13 +345,13 @@ item {
                             // the column face and the row states it. A filled field must be a positive number.
                             val nEdge = if (panelType == PanelType.INTERIOR || edgeOffset.isBlank()) null else num(edgeOffset)
                             if (panelType != PanelType.INTERIOR && edgeOffset.isNotBlank() && (nEdge == null || nEdge <= 0.0)) {
-                                viewModel.reportInputError("Free edge: enter a number greater than zero, or leave it empty / المسافة إلى الحد الحر: أدخل رقماً أكبر من الصفر أو اتركها فارغة")
+                                viewModel.reportInputError(LocaleHelper.text("المسافة إلى الحد الحر: أدخل رقماً أكبر من الصفر أو اتركها فارغة", "Free edge: enter a number greater than zero, or leave it empty"))
                                 return@AppButton
                             }
                             val positives = listOf(nLx, nLy, nT, nCw, nCd, nFcu, nFy, nCover)
                             val nonNegatives = listOf(nLive, nFin, nDropT, nDropX, nDropY)
                             if (positives.any { it == null || it <= 0.0 } || nonNegatives.any { it == null || it < 0.0 }) {
-                                viewModel.reportInputError("Check the inputs: every field must be a number (dimensions, strengths and cover greater than zero) / تأكد من إدخال أرقام صحيحة في كل الحقول")
+                                viewModel.reportInputError(LocaleHelper.text("تأكد من إدخال أرقام صحيحة في كل الحقول: الأبعاد والمقاومات والغطاء أكبر من الصفر", "Check the inputs: every field must be a number (dimensions, strengths and cover greater than zero)"))
                                 return@AppButton
                             }
                             viewModel.calculateFlatSlab(

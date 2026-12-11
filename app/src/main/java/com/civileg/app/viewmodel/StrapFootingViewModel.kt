@@ -18,6 +18,7 @@ import java.io.File
 import android.content.Context
 import android.os.Environment
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.utils.LocaleHelper
 
 @HiltViewModel
 class StrapFootingViewModel @Inject constructor(
@@ -107,8 +108,8 @@ class StrapFootingViewModel @Inject constructor(
                 _errorMessage.value = null
             } catch (e: Exception) {
                 _result.value = null  // a failed attempt must not leave the previous design on screen
-                _error.value = "Error: ${e.message}"
-                _errorMessage.value = "Strap footing calculation error / خطأ في حساب القاعدة الشريطية: ${e.message}"
+                _error.value = LocaleHelper.pickLanguage(e.message.orEmpty())
+                _errorMessage.value = LocaleHelper.errorText("خطأ في حساب القاعدة الشريطية: ", "Strap footing calculation error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -211,7 +212,7 @@ class StrapFootingViewModel @Inject constructor(
                 onComplete(generated)
             } catch (e: Exception) {
                 onComplete(null)
-                _errorMessage.value = "PDF export failed / فشل تصدير PDF: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("فشل تصدير PDF: ", "PDF export failed: ", e.message)
             } finally {
                 _isExporting.value = false
             }

@@ -134,7 +134,7 @@ class DesignPagesUiTest {
         // Enter section width and moderate service loads (D 300, L 100 give Pu = 1.4 x 300 + 1.6 x 100 = 580 kN
         // for ECP, inside what 400x300 can carry, so a real result must appear).
         rule.onNode(
-            hasSetTextAction() and hasText(arString(R.string.column_width_t_mm))
+            hasSetTextAction() and hasText(arString(R.string.section_width_b_mm))
         ).performTextReplacement("400")
         rule.onNode(
             hasSetTextAction() and hasText(arString(R.string.column_dead_load_d))
@@ -166,7 +166,7 @@ class DesignPagesUiTest {
         // spacing (the design reference), so the page must SAY that
         // instead of failing silently.
         rule.onNode(
-            hasSetTextAction() and hasText(arString(R.string.column_width_t_mm))
+            hasSetTextAction() and hasText(arString(R.string.section_width_b_mm))
         ).performTextReplacement("400")
         rule.onNode(
             hasSetTextAction() and hasText(arString(R.string.column_dead_load_d))

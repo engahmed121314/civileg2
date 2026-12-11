@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
+import com.civileg.app.utils.LocaleHelper
 
 @HiltViewModel
 class HordiSlabViewModel @Inject constructor(
@@ -97,7 +98,7 @@ class HordiSlabViewModel @Inject constructor(
                 InputGuard.positive("span", span)
                 InputGuard.nonNegative("designMoment", designMoment)
                 InputGuard.nonNegative("designShear", designShear)
-                require(!coverMm.isNaN()) { "Enter the actual cover to the outermost reinforcement (mm), 10 to 75 / أدخل الغطاء الفعلي للتسليح الخارجي (مم) من 10 إلى 75" }
+                require(!coverMm.isNaN()) { LocaleHelper.text("أدخل الغطاء الفعلي لأبعد تسليح (مم)، من 10 إلى 75", "Enter the actual cover to the outermost reinforcement (mm), 10 to 75") }
                 InputGuard.inRange("cover", coverMm, 10.0, 75.0)
                 val bindingConflicts = com.civileg.app.domain.calculations.utils.HordiCaseBinding.conflicts(
                     detailCase, span, designMoment, designShear, coverMm)
@@ -161,7 +162,7 @@ class HordiSlabViewModel @Inject constructor(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (calculatedCase.isCurrent(ticket)) _error.value = "Error: ${e.message}"
+                if (calculatedCase.isCurrent(ticket)) _error.value = LocaleHelper.pickLanguage(e.message.orEmpty())
             } finally {
                 if (calculatedCase.isCurrent(ticket)) _isLoading.value = false
             }

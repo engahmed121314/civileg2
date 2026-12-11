@@ -99,6 +99,23 @@ PATTERNS = [
 # alone ("Printed page 4-58", "P. 6-80") must not take a citation out of the guard.
 PATTERNS = [re.compile(p.pattern, p.flags | re.IGNORECASE) for p in PATTERNS]
 
+# ── Dec 11: the invisible marks a citation was hiding behind ──────────────
+# Bidi control characters separate nothing a reader sees, but they did
+# separate a page number from this guard. The column page's three Arabic code
+# notes carried «البند 6-4-7 (أ)، ص ‎6-55‎» — a left-to-right mark between «ص» and
+# the number — so the «ص\s*\d» pattern never matched, the guard stayed green,
+# and three printed page numbers shipped inside the app's own visible notes.
+# Every line is stripped of these marks before it is matched, so each pattern
+# above sees the same line the reader sees. Stripping cannot invent a citation:
+# it only removes characters that occupy no width.
+BIDI = re.compile("[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
+
+
+def matches(line):
+    """True when the line carries a page citation, bidi marks or not."""
+    line = BIDI.sub("", line)
+    return any(p.search(line) for p in PATTERNS)
+
 
 def cites():
     found = {}
@@ -115,7 +132,7 @@ def cites():
                 continue
             n = 0
             for line in lines:
-                if any(p.search(line) for p in PATTERNS):
+                if matches(line):
                     n += 1
             if n:
                 found[str(path)] = n

@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import com.civileg.app.utils.LocaleHelper
 
 /**
  * ViewModel for the Rebar Tool module.
@@ -58,10 +59,10 @@ class RebarToolViewModel : ViewModel() {
             val result = RebarCalculator.totalWeight(diameter, length, quantity)
             _weightResult.value = result
         } catch (e: IllegalArgumentException) {
-            _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message)
             _weightResult.value = null
         } catch (e: Exception) {
-            _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
             _weightResult.value = null
         } finally {
             _isLoading.value = false
@@ -106,13 +107,13 @@ class RebarToolViewModel : ViewModel() {
             }
             _devLengthResult.value = result
         } catch (e: IllegalArgumentException) {
-            _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message)
             _devLengthResult.value = null
         } catch (e: ArithmeticException) {
-            _errorMessage.value = "Arithmetic error / خطأ حسابي: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ حسابي: ", "Arithmetic error: ", e.message)
             _devLengthResult.value = null
         } catch (e: Exception) {
-            _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
             _devLengthResult.value = null
         } finally {
             _isLoading.value = false
@@ -147,13 +148,13 @@ class RebarToolViewModel : ViewModel() {
             )
             _lapResult.value = result
         } catch (e: IllegalArgumentException) {
-            _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message)
             _lapResult.value = null
         } catch (e: ArithmeticException) {
-            _errorMessage.value = "Arithmetic error / خطأ حسابي: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ حسابي: ", "Arithmetic error: ", e.message)
             _lapResult.value = null
         } catch (e: Exception) {
-            _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
             _lapResult.value = null
         } finally {
             _isLoading.value = false
@@ -191,10 +192,10 @@ class RebarToolViewModel : ViewModel() {
                 stirrupDia, stirrupSpacing, cover
             )
         } catch (e: IllegalArgumentException) {
-            _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message)
             _scheduleResult.value = null
         } catch (e: Exception) {
-            _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
             _scheduleResult.value = null
         } finally {
             _isLoading.value = false
@@ -224,10 +225,10 @@ class RebarToolViewModel : ViewModel() {
                 botLongDia, botLongSp, topShortDia, topShortSp, cover
             )
         } catch (e: IllegalArgumentException) {
-            _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message)
             _scheduleResult.value = null
         } catch (e: Exception) {
-            _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
             _scheduleResult.value = null
         } finally {
             _isLoading.value = false
@@ -255,10 +256,10 @@ class RebarToolViewModel : ViewModel() {
                 colW, colD, height, mainDia, mainCount, tieDia, tieSp, cover
             )
         } catch (e: IllegalArgumentException) {
-            _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message)
             _scheduleResult.value = null
         } catch (e: Exception) {
-            _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
             _scheduleResult.value = null
         } finally {
             _isLoading.value = false
@@ -292,13 +293,13 @@ class RebarToolViewModel : ViewModel() {
                 limitingWidth = limitingWidth
             )
         } catch (e: IllegalArgumentException) {
-            _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message)
             _crackResult.value = null
         } catch (e: ArithmeticException) {
-            _errorMessage.value = "Arithmetic error / خطأ حسابي: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ حسابي: ", "Arithmetic error: ", e.message)
             _crackResult.value = null
         } catch (e: Exception) {
-            _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
             _crackResult.value = null
         } finally {
             _isLoading.value = false

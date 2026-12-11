@@ -11,6 +11,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.utils.LocaleHelper
 
 @HiltViewModel
 class ExecutionViewModel @Inject constructor(
@@ -32,7 +33,7 @@ class ExecutionViewModel @Inject constructor(
             try {
                 constructionDao.insertPourLog(log)
             } catch (e: Exception) {
-                _errorMessage.value = "Failed to add pour log / فشل إضافة سجل الصب: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("فشل إضافة سجل الصب: ", "Failed to add pour log: ", e.message)
             }
         }
     }
@@ -48,7 +49,7 @@ class ExecutionViewModel @Inject constructor(
             try {
                 constructionDao.insertSiteInspection(inspection)
             } catch (e: Exception) {
-                _errorMessage.value = "Failed to add inspection / فشل إضافة التفتيش: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("فشل إضافة التفتيش: ", "Failed to add inspection: ", e.message)
             }
         }
     }

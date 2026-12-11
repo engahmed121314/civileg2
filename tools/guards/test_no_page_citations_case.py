@@ -9,7 +9,7 @@ from pathlib import Path
 
 spec = importlib.util.spec_from_file_location("g", Path(__file__).with_name("no_page_citations.py"))
 g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
-hit = lambda s: any(p.search(s) for p in g.PATTERNS)
+hit = g.matches
 
 MUST_CATCH = {
     "capital P, page, range": "Printed page 4-58, clause c",
@@ -35,6 +35,13 @@ MUST_CATCH = {
     "Arabic page word before printed word": "// (\u0627\u0644\u062c\u062f\u0648\u0644 8-3، \u0635\u0641\u062d\u0629 \u0645\u0637\u0628\u0648\u0639\u0629 123)",
     "Arabic page word with the article": "// \u0627\u0644\u062c\u062f\u0648\u0644 8-3، \u0627\u0644\u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0637\u0628\u0648\u0639\u0629 123",
     "Arabic page word, Arabic-Indic digits": "// \u0627\u0644\u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0637\u0628\u0648\u0639\u0629 \u0661\u0662\u0663",
+    # Dec 11: the shapes that shipped inside values-ar because an invisible mark
+    # sat between the page word and the number. These are the three column notes
+    # as they were written before the fix, with their LRM / RLM characters intact.
+    "Arabic sad, LRM before the number": "    <string name=\"note_col_rho_min_ref\">\u200f\u200eECP 203-2025\u200e \u0627\u0644\u0628\u0646\u062f \u200e6-4-7\u200e (\u0623)\u060c \u0635 \u200e6-55\u200e: \u200e\u03c1min\u200e = \u200e0.80%\u200e</string>",
+    "Arabic sad, RLM before the number": "    <string name=\"x\">\u200f\u0635 \u200f47</string>",
+    "printed page, LRM before the number": "// printed \u200e4-58 in the code",
+    "bare p. with LRM": "// (P.\u200e 6-80)",
 }
 MUST_NOT = {
     "bare clause number": "ECP 6-8-1-3 (W)",
@@ -58,6 +65,9 @@ MUST_NOT = {
     # Dec 10: the new pattern must leave the app's own page alone.
     "Arabic, this page": "// \u0648\u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u0644\u0627 \u062a\u062a\u062d\u0642\u0642 \u0645\u0646 \u0647\u0630\u0627 \u0627\u0644\u062a\u0641\u0635\u064a\u0644",
     "Arabic, the same row in the table": "// \u0645\u0623\u062e\u0648\u0630\u0629 \u0645\u0646 \u0627\u0644\u0635\u0641 \u0646\u0641\u0633\u0647 \u0641\u064a \u0627\u0644\u062c\u062f\u0648\u0644.",
+    # Dec 11: stripping the bidi marks must not turn ordinary Arabic prose into a citation.
+    "Arabic note with marks, no page": "    <string name=\"note_col_ties\">\u200f\u0643\u0627\u0646\u0627\u062a \u0642\u0637\u0631 %1$s \u0645\u0645 \u0643\u0644 %2$s \u0645\u0645</string>",
+    "Arabic clause with marks, no page": "    <string name=\"n\">\u200f\u200eECP 203-2025\u200e \u0627\u0644\u0628\u0646\u062f \u200e6-4-7\u200e (\u0623): \u200e\u03c1min\u200e = \u200e0.80%\u200e</string>",
 }
 bad = []
 for name, s in MUST_CATCH.items():

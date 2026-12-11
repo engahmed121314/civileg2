@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.civileg.app.utils.LocaleHelper
 
 @HiltViewModel
 class ConcreteMixViewModel @Inject constructor(
@@ -90,11 +91,11 @@ class ConcreteMixViewModel @Inject constructor(
             )
             _mixResult.value = ConcreteMixDesigner.designMix(input)
         } catch (e: IllegalArgumentException) {
-            _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message)
         } catch (e: ArithmeticException) {
-            _errorMessage.value = "Arithmetic error / خطأ حسابي: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ حسابي: ", "Arithmetic error: ", e.message)
         } catch (e: Exception) {
-            _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
         }
     }
 
@@ -106,9 +107,9 @@ class ConcreteMixViewModel @Inject constructor(
             }
             _gradeResults.value = results
         } catch (e: IllegalArgumentException) {
-            _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message)
         } catch (e: Exception) {
-            _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
         }
     }
 
@@ -117,9 +118,9 @@ class ConcreteMixViewModel @Inject constructor(
         try {
             _mixResult.value = ConcreteMixDesigner.quickDesign(grade, exposure, cementType)
         } catch (e: IllegalArgumentException) {
-            _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message)
         } catch (e: Exception) {
-            _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
         }
     }
 
