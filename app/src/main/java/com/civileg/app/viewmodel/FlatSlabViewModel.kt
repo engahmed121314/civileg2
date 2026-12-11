@@ -68,7 +68,6 @@ class FlatSlabViewModel @Inject constructor(
         fy: Double,            // MPa
         liveLoad: Double,      // kN/m2
         floorFinish: Double,   // kN/m2
-        numberOfFloors: Int,
         clearCover: Double,    // mm
         storyHeight: Double,   // m
         designCode: String = "ECP",
@@ -89,7 +88,6 @@ class FlatSlabViewModel @Inject constructor(
         InputGuard.positive("fy", fy)
         InputGuard.nonNegative("liveLoad", liveLoad)
         InputGuard.nonNegative("floorFinish", floorFinish)
-        InputGuard.positive("numberOfFloors", numberOfFloors)
         InputGuard.positive("clearCover", clearCover)
         InputGuard.positive("storyHeight", storyHeight)
         if (edgeOffsetMm != null) InputGuard.positive("edgeOffsetMm", edgeOffsetMm)
@@ -110,7 +108,6 @@ class FlatSlabViewModel @Inject constructor(
                     columnWidth = columnWidth, columnDepth = columnDepth,
                     fcu = fcu, fy = fy,
                     liveLoad = liveLoad, floorFinish = floorFinish,
-                    numberOfFloors = numberOfFloors,
                     clearCover = clearCover, storyHeight = storyHeight,
                     edgeOffsetMm = edgeOffsetMm
                 )

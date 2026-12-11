@@ -37,7 +37,6 @@ class FlatSlabViewModelTest {
         fy = 400.0,
         liveLoad = 3.0,
         floorFinish = 2.0,
-        numberOfFloors = 10,
         clearCover = 25.0,
         storyHeight = 3.0
     )
