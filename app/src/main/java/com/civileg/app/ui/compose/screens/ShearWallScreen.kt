@@ -37,6 +37,7 @@ import com.civileg.app.ui.compose.components.DesignResultRow
 import com.civileg.app.ui.compose.components.DesignSectionHeader
 import com.civileg.app.ui.compose.components.DesignStatusBanner
 import com.civileg.app.ui.compose.components.UtilizationGauge
+import com.civileg.app.ui.compose.components.drawings.shearWallDrawingSummary
 import com.civileg.app.ui.components.drawings.ProfessionalShearWallDrawing
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
@@ -670,6 +671,12 @@ private fun ShearWallSheet(uiState: ShearWallUiState, result: ShearWallResult) {
             axialLoad = inp.axialLoad,
             shearForce = inp.shearForce,
             bendingMoment = inp.bendingMoment,
+            // The sheet's status, utilization, check count and quantities come from the result the page shows.
+            resultSummary = shearWallDrawingSummary(
+                result = result,
+                designCode = DesignCode.fromDisplayName(uiState.designCode),
+                stories = inp.numberOfStories
+            ),
             modifier = Modifier.fillMaxWidth()
         )
     }
