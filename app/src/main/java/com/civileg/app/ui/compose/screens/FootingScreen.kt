@@ -613,9 +613,21 @@ fun FootingScreen(
                                 // The ceiling row says what capped the spacing and where that number is written, the
                                 // same sentence the report prints, so the page never shows a capped spacing without
                                 // naming the clause that capped it.
-                                if (check.name == FootingBarSpacingCeiling.ROW_NAME)
-                                    row.copy(basis = FootingBarSpacingCeiling.basisText(res.code, res.thickness))
-                                else row
+                                when {
+                                    check.name == FootingBarSpacingCeiling.ROW_NAME ->
+                                        row.copy(basis = FootingBarSpacingCeiling.basisText(res.code, res.thickness))
+                                    com.civileg.app.domain.calculations.base.FootingThicknessRow.isThicknessRow(check.name) -> {
+                                        val smallerColumn = minOf(res.column1Size.first, res.column1Size.second)
+                                        row.copy(
+                                            basis = com.civileg.app.domain.calculations.base.FootingThicknessRow.basisText(
+                                                res.thickness,
+                                                com.civileg.app.domain.calculations.ecp.ECP2025FootingRules.minThickness(smallerColumn),
+                                                smallerColumn > com.civileg.app.domain.calculations.ecp.ECP2025FootingRules.MIN_THICKNESS_MM
+                                            )
+                                        )
+                                    }
+                                    else -> row
+                                }
                             },
                             // The combined footing repeats each column's punching reason in assessmentIncomplete with a "Column 1:"
                             // tag. That reason is already on the Punching Shear row, so the tagged copy is not printed twice; a

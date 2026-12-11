@@ -118,6 +118,13 @@ data class FootingDesignResult(
     /** One-way shear at d/2 from the column face, when the engine computes it (ECP combined today). Null = the engine does not expose it,
      *  and the screen must not invent a row for it. */
     val oneWayShearCheck: ShearCheckResult? = null,
+    /**
+     * Which direction [oneWayShearCheck] reports: "X" or "Y", the direction with the larger utilisation. Empty when the
+     * engine has no direction to give. It rides beside the row name as a bare letter - the letter is the same in both
+     * languages - because a failing check that does not say which direction failed leaves the reader to work it out
+     * from a warning line.
+     */
+    val oneWayShearDirection: String = "",
     val isSafe: Boolean,
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList(),

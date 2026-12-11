@@ -17,6 +17,8 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Sliding FS" to R.string.check_sliding_fs,
     "Bearing" to R.string.check_bearing,
     "Soil Bearing" to R.string.check_bearing,
+    "Minimum Thickness - 300 mm floor" to R.string.check_min_thickness_floor,
+    "Minimum Thickness - smaller column dimension" to R.string.check_min_thickness_column,
     "Stem Flexure" to R.string.check_stem_flexure,
     "Shear" to R.string.check_shear,
     "One-Way Shear" to R.string.check_one_way_shear,
@@ -106,6 +108,13 @@ fun localizedCheckName(name: String): String {
     if (name.startsWith(flagPrefix)) return stringResource(R.string.chk_st_flag_prefix) + " " + localizedCheckName(name.removePrefix(flagPrefix))
     val geoPrefix = "Geometry limit: "
     if (name.startsWith(geoPrefix)) return stringResource(R.string.chk_st_geo_prefix) + " " + localizedCheckName(name.removePrefix(geoPrefix))
+    // A direction rides beside the mapped name - "One-Way Shear (X)" - and the letter is the same in both languages, so
+    // only the base is looked up and the bracket is kept as written.
+    val directionSuffix = directionSuffixOf(name)
+    if (directionSuffix != null) {
+        checkNameResources[name.substring(0, directionSuffix.range.first)]
+            ?.let { return stringResource(it) + directionSuffix.value }
+    }
     checkNameResources[name]?.let { return stringResource(it) }
     val parts = name.split(" - ", limit = 2)
     val base = checkNameResources[parts[0]] ?: return name
@@ -113,14 +122,22 @@ fun localizedCheckName(name: String): String {
     return if (parts.size == 2) "$head - ${parts[1]}" else head
 }
 
+/** A trailing " (X)" or " (Y)" on a check name: the governing direction the row reports. Null when the name carries none. */
+private val directionSuffixPattern = Regex("\\s*\\((X|Y)\\)$")
+
+private fun directionSuffixOf(name: String): MatchResult? = directionSuffixPattern.find(name)
+
 /**
  * Same names for non-composable callers (the PDF report). Arabic build: the Arabic string, read with an Arabic configuration so it does not
  * depend on which context the caller holds. English build, or a name that is not listed: the engine name unchanged.
  */
 fun localizedCheckNameText(context: android.content.Context, name: String): String {
     if (!com.civileg.app.utils.LocaleHelper.isArabic()) return name
-    val res = checkNameResources[name] ?: return name
+    // A direction rides beside the mapped name - "One-Way Shear (X)" - and the letter is the same in both languages, so
+    // only the base is looked up and the bracket is kept as written.
+    val directionSuffix = directionSuffixOf(name)
+    val res = checkNameResources[name.substring(0, directionSuffix?.range?.first ?: name.length)] ?: return name
     val cfg = android.content.res.Configuration(context.resources.configuration)
     cfg.setLocale(java.util.Locale("ar"))
-    return context.createConfigurationContext(cfg).getString(res)
+    return context.createConfigurationContext(cfg).getString(res) + (directionSuffix?.value ?: "")
 }

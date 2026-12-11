@@ -176,6 +176,12 @@ class SBCFooting : FootingDesign {
         }
         codeNotes.add(String.format("One-way shear capacity: %.2f MPa", vc_oneWay))
 
+        val oneWay = governingOneWayShear(
+            vuX = Vu_x, vcX = Vc_x, vuY = Vu_y, vcY = Vc_y,
+            criticalSectionMm = d,
+            failureNote = "SBC 304 one-way shear at d from the column face (7.4.3.2)"
+        )
+
         return FootingDesignResult(
             code = DesignCode.SBC,
             requiredWidth = roundedWidth,
@@ -185,6 +191,9 @@ class SBCFooting : FootingDesign {
             maxSoilPressure = q_max,
             reinforcement = mainReinf,
             punchingShearCheck = punchingCheck,
+            // One-way shear, as a row: the numbers existed and reached the page only as a warning string.
+            oneWayShearCheck = oneWay.check,
+            oneWayShearDirection = oneWay.direction,
             isSafe = q_max <= soilBearingCapacity && q_min >= 0
                 && Vu_x <= Vc_x && Vu_y <= Vc_y
                 && punchingCheck.isSafe

@@ -25,6 +25,7 @@ import com.civileg.app.ui.components.AppText
 private val PASS_COLOR = Color(0xFF2E7D32)
 private val FAIL_COLOR = Color(0xFFC62828)
 private val DID_NOT_RUN_COLOR = Color(0xFFEF6C00)
+private val INFO_COLOR = Color(0xFF546E7A)
 
 /**
  * The safety card of the results pages, in one place, so every page states a check the same way.
@@ -65,6 +66,7 @@ fun SafetyChecksCard(
                     CheckRowState.PASS -> PASS_COLOR
                     CheckRowState.FAIL -> FAIL_COLOR
                     CheckRowState.DID_NOT_RUN -> DID_NOT_RUN_COLOR
+                    CheckRowState.INFORMATIONAL -> INFO_COLOR
                 }
                 Row(
                     modifier = Modifier
@@ -77,6 +79,7 @@ fun SafetyChecksCard(
                             CheckRowState.PASS -> "✓"
                             CheckRowState.FAIL -> "✗"
                             CheckRowState.DID_NOT_RUN -> "–"
+                            CheckRowState.INFORMATIONAL -> "i"
                         },
                         color = accent,
                         fontWeight = FontWeight.Bold,
