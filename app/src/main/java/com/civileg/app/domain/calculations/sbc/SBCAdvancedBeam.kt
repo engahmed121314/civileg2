@@ -26,7 +26,7 @@ import kotlin.math.*
  * - SBC 304 البند 11 (القص)
  * - SBC 304 البند 12 (أطوال التثبيت)
  * - SBC 304 البند 21 (متطلبات الزلازل)
- * - SBC 304 البند 18.10 (الكمرات العميقة)
+ * - SBC 304 البند 9.9 (الكمرات العميقة)
  * - SBC 304 البند 6.3.2.1 (الكمرات تي الشكل)
  */
 class SBCAdvancedBeam {
@@ -174,7 +174,7 @@ class SBCAdvancedBeam {
         // === تحديد العمق الفعال ===
         val effectiveDepth = depth - cover - 10.0 - 12.0  // mm (خصم الغطاء + الكانة + نصف السيخ)
 
-        // SBC 304 18.10 sends a beam whose span to effective depth is at or below 4.0 to the deep-beam provisions.
+        // SBC 304 9.9 sends a beam whose span to effective depth is at or below 4.0 to the deep-beam provisions.
         // This engine designs ordinary beams only, so it refuses rather than design one as ordinary; the Deep Beam
         // module does the strut-and-tie design.
         val deepRatio = BeamDeepClassification.ratio(BeamDeepClassification.spanMm(beamType), effectiveDepth)
@@ -618,13 +618,13 @@ class SBCAdvancedBeam {
     }
 
     // ========================================================================
-    //  تصميم الكمرات العميقة (Deep Beams) - SBC 304 البند 18.10
+    //  تصميم الكمرات العميقة (Deep Beams) - SBC 304 البند 9.9
     // ========================================================================
 
     /**
-     * تصميم الكمرات العميقة حسب SBC 304 البند 18.10
+     * تصميم الكمرات العميقة حسب SBC 304 البند 9.9
      *
-     * تعريف الكمرة العميقة: L/d < 4 (SBC 304 §18.10.1)
+     * تعريف الكمرة العميقة: L/d < 4 (SBC 304 9.9)
      *
      * متطلبات التصميم:
      * - استخدام نموذج العارضة والشد (Strut-and-Tie Model)
@@ -676,7 +676,7 @@ class SBCAdvancedBeam {
         val fcPrime = 0.8 * fcu
         val effectiveDepth = depth - SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 - 10.0 - 12.0 - dShiftMm   // dShiftMm: steel centroid shift when the bars need >1 row
 
-        // === فحص معايير الكمرة العميقة - SBC 304 §18.10.1 ===
+        // === فحص معايير الكمرة العميقة - SBC 304 9.9 ===
         val deepBeamCheck = checkDeepBeamCriteria(span, depth, effectiveDepth)
         codeNotes.addAll(deepBeamCheck.second)
 
@@ -693,7 +693,7 @@ class SBCAdvancedBeam {
         val Vu = totalLoad * span / 2.0  // kN - القوة القصية القصوى عند الدعامة (wL/2 لبسيطة الدعم)
 
         // === تصميم نموذج العارضة والشد (Strut-and-Tie Model) ===
-        // SBC 304 §18.10.2: تصرف القوى عبر العوارض المائلة
+        // SBC 304 9.9: تصرف القوى عبر العوارض المائلة
 
         // زاوية ميلان العارضة: θ = atan(2d/Ln)
         // θ لا تقل عن 25° ولا تزيد عن 65° حسب SBC 304
@@ -702,7 +702,7 @@ class SBCAdvancedBeam {
         val thetaDesign = thetaDeg.coerceIn(25.0, 65.0)
         val thetaDesignRad = thetaDesign * PI / 180.0
 
-        codeNotes.add("SBC 304 §18.10.2: Strut angle θ = ${"%.1f".format(thetaDesign)}° (atan(2d/Ln))")
+        codeNotes.add("Strut angle θ = ${"%.1f".format(thetaDesign)}° (atan(2d/Ln))")
 
         // حساب قوة الشد في العارضة (Tie Force):
         // T = Vu / tan(θ)
@@ -750,7 +750,7 @@ class SBCAdvancedBeam {
 
         // === تسليح القص للكمرة العميقة ===
         // Vc للكمرة العميقة = 2.5 × λ × √(fc') × bw × d (معزز)
-        // لكن SBC 304 §18.10 يحدد Vn ≤ 0.66 × √(fc') × bw × d
+        // لكن SBC 304 9.9 يحدد Vn ≤ 0.66 × √(fc') × bw × d
         val VcDeep = 2.5 * LAMBDA * sqrt(fcPrime.coerceAtLeast(1.0)) * width * effectiveDepth / 1000.0  // kN
         val VsMax = 0.66 * sqrt(fcPrime.coerceAtLeast(1.0)) * width * effectiveDepth / 1000.0  // kN
 
@@ -788,7 +788,7 @@ class SBCAdvancedBeam {
             allowableDeflection = allowableDeflection,
             ratio = deflectionRatio,
             isSafe = deflectionRatio <= 1.0,
-            message = "SBC 304 §18.10 (Deep Beam): δi=%.1fmm, δLT=%.1fmm".format(immediateDeflection, longTermDeflection),
+            message = "Deep beam: δi=%.1fmm, δLT=%.1fmm".format(immediateDeflection, longTermDeflection),
             recommendation = when {
                 deflectionRatio > 1.0 -> "زِد عمق الكمرة العميقة أو قلل البحر"
                 else -> "الانحراف مقبول للكمرة العميقة"
@@ -819,7 +819,7 @@ class SBCAdvancedBeam {
             isSafe = Vu <= PHI_SHEAR * (VcDeep + VsMax),
             utilizationRatio = if ((VcDeep + VsMax) > 0) Vu / (PHI_SHEAR * (VcDeep + VsMax)) else 2.0,
             warnings = listOf(),
-            codeNotes = listOf("SBC 304 §18.10: Deep Beam Shear Provisions")
+            codeNotes = listOf("Deep beam shear provisions")
         )
 
         return AdvancedBeamResult(
@@ -840,7 +840,7 @@ class SBCAdvancedBeam {
             ),
             developmentLengthCheck = null,
             warnings = warnings,
-            codeNotes = codeNotes + "SBC 304 §18.10 (Deep Beam Design)"
+            codeNotes = codeNotes + "Deep beam design"
         )
     }
 
@@ -1174,8 +1174,8 @@ class SBCAdvancedBeam {
         }
         codeNotes.add("SBC 304-CR-18 18.6.2.1: the dimensional limits for beams of special moment frames are (a) clear span ln at least 4d, (b) width bw at least the lesser of 0.3h and 250 mm, (c) projection of the beam width beyond the supporting column on each side not more than the lesser of c2 and 0.75c1. The h/b line above is app guidance, no code limit cited.")
 
-        // SBC 304 §21.5.3: التسليح المضغوط الأدنى في مناطق العزم العالي
-        codeNotes.add("SBC 304 §21.5.3: Compression reinforcement required at plastic hinge zones")
+        // التسليح المضغوط الأدنى في مناطق العزم العالي
+        codeNotes.add("Compression reinforcement required at plastic hinge zones")
 
         return warnings to codeNotes
     }
@@ -1257,7 +1257,7 @@ class SBCAdvancedBeam {
         val codeNotes = shearResult.codeNotes.toMutableList()
         val fcPrime = 0.8 * fcu
 
-        codeNotes.add("SBC 304 §21.5.3: Seismic Confinement Zone - Seismic Stirrup Design")
+        codeNotes.add("Seismic confinement zone: seismic stirrup design")
 
         // SBC 304 18.6.4.4: تباعد الكانات في منطقة الحصر هو الأقل من d/4 و6db لأصغر سيخ انحناء رئيسي
         // و150 mm، والتطبيق يستخدم 100 mm مكان الـ150. الحد في دالة واحدة تقرأها هذه الدالة ودالة القص
@@ -1280,11 +1280,11 @@ class SBCAdvancedBeam {
         val finalSpacing = minOf(requiredSpacing, seismicSpacing).coerceAtLeast(50.0)
 
         // تحقق من طول منطقة الحصر
-        // SBC 304 §21.5.3: منطقة الحصر تمتد 2h من وجه الدعامة
+        // منطقة الحصر تمتد 2h من وجه الدعامة
         codeNotes.add("Confinement zone length: 2h = ${"%.0f".format(2 * (effectiveDepth + SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50))}mm from support face")
         val barTermNote = if (smallestFlexuralBarDiaMm > 0.0) "6db=${"%.0f".format(6.0 * smallestFlexuralBarDiaMm)}" else "6db=n/a"
         codeNotes.add("Seismic stirrup: Ø${seismicStirrupDia.toInt()} @ ${finalSpacing.toInt()}mm c/c (limit ${"%.0f".format(seismicSpacing)}mm = least of d/4=${"%.0f".format(effectiveDepth / 4.0)} and $barTermNote; app cap 100 mm stands in for the 150 mm of 18.6.4.4(c))")
-        codeNotes.add("SBC 304 §21.5.3: Hooks = 135° with 10db extension")
+        codeNotes.add("Hooks: 135° bend with the extension projecting into the member interior (SBC 304 25.3.4)")
 
         if (finalSpacing < shearResult.stirrupSpacing) {
             codeNotes.add("Seismic spacing ${finalSpacing.toInt()}mm < normal spacing ${shearResult.stirrupSpacing.toInt()}mm (governed by seismic)")
@@ -1714,11 +1714,11 @@ class SBCAdvancedBeam {
     }
 
     // ========================================================================
-    //  فحص معايير الكمرة العميقة - SBC 304 البند 18.10.1
+    //  فحص معايير الكمرة العميقة - SBC 304 البند 9.9.1
     // ========================================================================
 
     /**
-     * فحص معايير الكمرة العميقة حسب SBC 304 البند 18.10.1
+     * فحص معايير الكمرة العميقة حسب SBC 304 البند 9.9.1
      *
      * الكمرة العميقة: Ln/d < 4
      * الكمرة العادية: Ln/d ≥ 4
@@ -1737,7 +1737,7 @@ class SBCAdvancedBeam {
         val Ln = span * 1000.0  // mm
         val ldRatio = Ln / effectiveDepth
 
-        notes.add("SBC 304 §18.10.1: Deep Beam Criteria")
+        notes.add("Deep beam criteria: span to effective depth below 4.0")
         notes.add("Clear span Ln = ${"%.0f".format(Ln)}mm")
         notes.add("Effective depth d = ${"%.0f".format(effectiveDepth)}mm")
         notes.add("Total depth h = ${"%.0f".format(totalDepth)}mm")
@@ -1748,14 +1748,14 @@ class SBCAdvancedBeam {
 
         // معلومات إضافية
         if (isDeepBeam) {
-            notes.add("SBC 304 §18.10: Strut-and-tie model required")
+            notes.add("Strut-and-tie model required for a deep beam")
             notes.add("SBC 304 9.9.3.1(b): Min horizontal reinforcement = 0.0025 × bw × s2 (per face)")
             notes.add("SBC 304 9.9.3.1(a): Min vertical reinforcement = 0.0025 × bw × s (per face)")
 
             // فحص إضافي: h/Ln
             val hlRatio = totalDepth / Ln
             if (hlRatio > 0.4) {
-                notes.add("SBC 304 §18.10: h/Ln = ${"%.2f".format(hlRatio)} > 0.4 - Consider as deep corbel")
+                notes.add("h/Ln = ${"%.2f".format(hlRatio)} > 0.4 - consider as a deep corbel")
             }
         }
 
