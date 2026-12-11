@@ -41,6 +41,48 @@ class TensionMemberDesignTest {
         assertNull(TensionMemberDesign.steelArea(-120.0, 400.0))
     }
 
+    // ── The concrete beside the steel ─────────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun `the concrete bracket is twenty to fifty times the steel`() {
+        val r = TensionMemberDesign.concreteAreaRange(862.5)!!
+        assertEquals(17250.0, r.minMm2, 1e-9)
+        assertEquals(43125.0, r.maxMm2, 1e-9)
+    }
+
+    @Test
+    fun `a section is placed against the bracket and not against a chosen value`() {
+        assertEquals(
+            TensionMemberDesign.ConcreteAreaVerdict.Below,
+            TensionMemberDesign.concreteAreaVerdict(acMm2 = 17000.0, asMm2 = 862.5)
+        )
+        assertEquals(
+            TensionMemberDesign.ConcreteAreaVerdict.InRange,
+            TensionMemberDesign.concreteAreaVerdict(acMm2 = 30000.0, asMm2 = 862.5)
+        )
+        assertEquals(
+            TensionMemberDesign.ConcreteAreaVerdict.Above,
+            TensionMemberDesign.concreteAreaVerdict(acMm2 = 50000.0, asMm2 = 862.5)
+        )
+        // The bounds themselves are inside the bracket, not outside it.
+        assertEquals(
+            TensionMemberDesign.ConcreteAreaVerdict.InRange,
+            TensionMemberDesign.concreteAreaVerdict(acMm2 = 17250.0, asMm2 = 862.5)
+        )
+        assertEquals(
+            TensionMemberDesign.ConcreteAreaVerdict.InRange,
+            TensionMemberDesign.concreteAreaVerdict(acMm2 = 43125.0, asMm2 = 862.5)
+        )
+    }
+
+    @Test
+    fun `a bracket needs steel to be built from`() {
+        assertNull(TensionMemberDesign.concreteAreaRange(0.0))
+        assertNull(TensionMemberDesign.concreteAreaRange(-5.0))
+        assertNull(TensionMemberDesign.concreteAreaVerdict(30000.0, 0.0))
+        assertNull(TensionMemberDesign.concreteAreaVerdict(0.0, 862.5))
+    }
+
     @Test
     fun `an input that cannot produce a stress is refused`() {
         assertNull(TensionMemberDesign.steelArea(300.0, 0.0))

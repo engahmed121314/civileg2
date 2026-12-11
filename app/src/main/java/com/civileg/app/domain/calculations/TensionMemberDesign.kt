@@ -46,4 +46,38 @@ object TensionMemberDesign {
         val fsMpa: Double,
         val asRequiredMm2: Double
     )
+
+    // ── The concrete beside the steel ───────────────────────────────────────────────────────────────────────────────
+    //
+    // The reference asks for a concrete area of 20 to 50 times the steel on a member in pure tension. It gives a range
+    // and not a value, and this app does not pick inside a range the reference hands the engineer: it reports the
+    // bracket, and the page says where the section the engineer entered sits in it. That is also why there is no
+    // concrete capacity computed here - the range is the reference's whole statement about the concrete.
+
+    /** The reference's lower bound: Ac = 20 As. */
+    const val MIN_CONCRETE_TO_STEEL = 20.0
+
+    /** The reference's upper bound: Ac = 50 As. */
+    const val MAX_CONCRETE_TO_STEEL = 50.0
+
+    data class ConcreteArea(val minMm2: Double, val maxMm2: Double)
+
+    /** The bracket the reference puts the concrete area in, from the steel this member needs. */
+    fun concreteAreaRange(asMm2: Double): ConcreteArea? {
+        if (!asMm2.isFinite() || asMm2 <= 0.0) return null
+        return ConcreteArea(asMm2 * MIN_CONCRETE_TO_STEEL, asMm2 * MAX_CONCRETE_TO_STEEL)
+    }
+
+    /** Where an entered section sits against that bracket. Null when either area is not a usable number. */
+    enum class ConcreteAreaVerdict { Below, InRange, Above }
+
+    fun concreteAreaVerdict(acMm2: Double, asMm2: Double): ConcreteAreaVerdict? {
+        val range = concreteAreaRange(asMm2) ?: return null
+        if (!acMm2.isFinite() || acMm2 <= 0.0) return null
+        return when {
+            acMm2 < range.minMm2 -> ConcreteAreaVerdict.Below
+            acMm2 > range.maxMm2 -> ConcreteAreaVerdict.Above
+            else -> ConcreteAreaVerdict.InRange
+        }
+    }
 }
