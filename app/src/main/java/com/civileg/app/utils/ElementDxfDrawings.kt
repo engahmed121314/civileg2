@@ -433,7 +433,7 @@ object ElementDxfDrawings {
         val r = (widthMm / 5.0).coerceIn(60.0, 120.0)
         val sT = tieSpacingMm.coerceAtLeast(50.0)
         val f = 3.0
-        val lap = if (fyMpa > 0.0) maxOf(if (fyMpa <= 420.0) 0.071 * fyMpa * barDiaMm else (0.13 * fyMpa - 24.0) * barDiaMm, 300.0) else 0.0
+        val lap = if (fyMpa > 0.0) Detailing.lsc(barDiaMm, fyMpa) else 0.0
         val hook = 12.0 * barDiaMm
         val elevX = 1400.0
         val secX = elevX + widthMm + 1800.0
@@ -1009,8 +1009,9 @@ object ElementDxfDrawings {
         val cdat = column ?: ColumnStarterData()
         val dowelsOk = cdat.dowelsDefined && colW > 0.0 && colD > 0.0
         val tiesOk = cdat.tiesDefined && colW > 0.0 && colD > 0.0
-        // Compression lap, SBC 304-CR-2018 25.5.5.1(a), valid for fy up to 420 MPa only; no lap value is invented otherwise.
-        val lapMm: Double? = if (dowelsOk && code != "ECP" && fyMpa > 0.0 && fyMpa <= 420.0) Detailing.lsc(cdat.barDiaMm, fyMpa) else null
+        // Compression lap, SBC 304-CR-2018 25.5.5.1(a). The clause covers every grade: the low expression up to
+        // 420 MPa and the (0.13 fy - 24) db row above it, so no grade is left without a lap value.
+        val lapMm: Double? = if (dowelsOk && code != "ECP" && fyMpa > 0.0) Detailing.lsc(cdat.barDiaMm, fyMpa) else null
         val stub = if (lapMm != null) maxOf(600.0, lapMm + 300.0) else 600.0
         val planY = thicknessMm + stub + 1900.0
         // Enlarged starter detail (same numbers, drawn at kd times the section scale) sits in a band above the plan.
@@ -3104,8 +3105,17 @@ object ElementDxfDrawings {
         /** Compression development length ldc, SBC 304-CR-2018 25.4.9.1 and 25.4.9.2 (psi_r = 1.0 as 25.4.9.3 permits, lambda = 1.0), printed pp.203-204 and 214; sqrt(f'c) not above 8.3 MPa (25.4.1.4). */
         fun ldc(db: Double, fyMpa: Double, fcPrimeMpa: Double): Double =
             maxOf(0.24 * fyMpa * db / minOf(kotlin.math.sqrt(fcPrimeMpa), 8.3), 0.043 * fyMpa * db, 200.0)
-        /** Compression lap splice ls, SBC 304-CR-2018 25.5.5.1(a), fy up to 420 MPa. */
-        fun lsc(db: Double, fyMpa: Double): Double = maxOf(0.071 * fyMpa * db, 300.0)
+        /**
+         * Compression lap splice ls, SBC 304-CR-2018 25.5.5.1(a). Two rows: 0.071 fy db for fy up to 420 MPa, and
+         * for fy above 420 the greater of (0.13 fy - 24) db and 300 mm. Both rows carry the 300 mm floor. The
+         * boundary belongs to the low expression: 420 takes 0.071 fy db, so a test at 420 pins the branch direction.
+         * The high row is not the low row continued - at 420 they differ (596 mm and 612 mm at db 20) - so an
+         * implementation that evaluates one expression at every grade is wrong on both sides of the boundary.
+         * Every caller that prints a compression lap prints this number: the footing sheet, the footing card and
+         * the column sheet.
+         */
+        fun lsc(db: Double, fyMpa: Double): Double =
+            maxOf(if (fyMpa <= 420.0) 0.071 * fyMpa * db else (0.13 * fyMpa - 24.0) * db, 300.0)
         /** Minimum flexural steel ratio, SBC 304-CR-2018 Table 8.6.1.1 (deformed bars). */
         fun minRatio(fyMpa: Double): Double = if (fyMpa < 420.0) 0.0020 else maxOf(0.0018 * 420.0 / fyMpa, 0.0014)
     }
