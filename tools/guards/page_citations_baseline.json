@@ -5,7 +5,6 @@
   "app/src/main/java/com/civileg/app/domain/calculations/base/WallOpeningDesign.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/base/posttensioned/PTDesignEngine.kt": 2,
   "app/src/main/java/com/civileg/app/domain/calculations/beam/BeamBarLayout.kt": 1,
-  "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECP2025ConcreteShear.kt": 3,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECP2025Flexure.kt": 2,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECP2025FlexureLimits.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPCombinedFooting.kt": 1,
