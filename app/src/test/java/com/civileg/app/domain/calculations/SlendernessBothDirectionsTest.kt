@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import com.civileg.app.domain.entities.SlendernessClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -77,5 +78,53 @@ class SlendernessBothDirectionsTest {
         )
         assertFalse(c.assessed)
         assertNotNull(c.reason)
+    }
+
+    /**
+     * Invariance: a caller with one length for both directions must get the single-direction entry's answer, which is
+     * what keeps every existing caller's numbers unchanged when the engine passes one length twice.
+     */
+    @Test
+    fun `one length for both directions agrees with the single-direction entry`() {
+        val one = SlendernessClassifier.classifyStandalone(hoMm = 3000.0, heMm = 3000.0, tMm = 300.0, braced = true)
+        val two = SlendernessClassifier.classifyStandaloneBothDirections(
+            hoMm = 3000.0, heInPlaneMm = 3000.0, tMm = 300.0,
+            heOutOfPlaneMm = 3000.0, bMm = 500.0, braced = true
+        )
+        assertEquals(one.lambda, two.lambda, 1e-9)
+        assertEquals(one.slendernessClass, two.slendernessClass)
+        assertEquals(one.shortLimit, two.shortLimit, 1e-9)
+        assertEquals(one.tMm, two.tMm, 1e-9)
+    }
+
+    /**
+     * Hand numbers, worked out on paper from the clause rather than read back from the code: Ho = 3000 mm, alpha1 = alpha2
+     * = 10 (fully hinged ends, the clamp of Eq 6-35), braced, so Eq 6-33 gives He = min(3000 x 1.70, 3000 x 1.35) capped at
+     * Ho = 3000 mm. On a 300 x 300 section lambda = 3000 / 300 = 10.0, under Table 6-7's braced limit of 15, so Short.
+     * A test that only compares the code with itself would pass if both sides were wrong; these numbers are not from it.
+     */
+    @Test
+    fun `a hand-computed column is lambda 10 and short`() {
+        assertEquals(3000.0, EcpColumnRules.effectiveLengthBraced(3000.0, 10.0, 10.0), 1e-9)
+        val c = SlendernessClassifier.classifyStandaloneBothDirections(
+            hoMm = 3000.0, heInPlaneMm = 3000.0, tMm = 300.0,
+            heOutOfPlaneMm = 3000.0, bMm = 300.0, braced = true
+        )
+        assertEquals(10.0, c.lambda, 1e-9)
+        assertEquals(15.0, c.shortLimit, 1e-9)
+        assertEquals(SlendernessClass.Short, c.slendernessClass)
+    }
+
+    /** The same column with a 6000 mm out-of-plane clear length: lambda = 6000 / 300 = 20.0, above 15, so Slender. */
+    @Test
+    fun `a hand-computed second direction raises the class`() {
+        assertEquals(6000.0, EcpColumnRules.effectiveLengthBraced(6000.0, 10.0, 10.0), 1e-9)
+        val c = SlendernessClassifier.classifyStandaloneBothDirections(
+            hoMm = 6000.0, heInPlaneMm = 3000.0, tMm = 300.0,
+            heOutOfPlaneMm = 6000.0, bMm = 300.0, braced = true
+        )
+        assertEquals(20.0, c.lambdaOutOfPlane, 1e-9)
+        assertTrue(c.outOfPlaneGoverns)
+        assertEquals(SlendernessClass.Slender, c.slendernessClass)
     }
 }

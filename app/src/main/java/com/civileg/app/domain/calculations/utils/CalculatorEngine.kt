@@ -246,6 +246,12 @@ class CalculatorEngine @Inject constructor(
         val mxCapacity: Double = 0.0, val myCapacity: Double = 0.0,
         val slenderness: Double = 0.0, val isSlender: Boolean = false,
         /**
+         * ECP 203-2025 6-4-4 checks the ratio in each direction of a rectangular section. [slenderness] is the governing
+         * one; this is the other direction's ratio, and [outOfPlaneGoverns] says which of the two the class came from.
+         * Zero on a circular section, which has one direction, and on a result saved before this field existed.
+         */
+        val slendernessOutOfPlane: Double = 0.0, val outOfPlaneGoverns: Boolean = false,
+        /**
          * ECP slenderness assessment state, shaped like the app's other verdict surfaces (SBCFooting's assessed /
          * notAssessedReason). False means the row was NOT assessed, and [slendernessNotAssessedInputs] carries the KEYS
          * of the missing inputs (ColumnSlendernessInputs.KEY_*) so the screen can name them in the user's language. A row
@@ -1276,7 +1282,7 @@ class CalculatorEngine @Inject constructor(
     fun designColumn(
         width: Double, depth: Double, pu: Double, mx: Double = 0.0, my: Double = 0.0,
         fcu: Double, fy: Double, code: DesignCode, isCircular: Boolean = false, connectedSlab: String = "SOLID",
-        hasCap: Boolean = false, clearHeight: Double = 3000.0, preferredDiameter: Int = 16,
+        hasCap: Boolean = false, clearHeight: Double = 3000.0, clearHeightOutOfPlaneMm: Double? = null, preferredDiameter: Int = 16,
         autoOptimize: Boolean = true, manualNumBars: Int? = null, autoIncludeSelfWeight: Boolean = true, isSeismic: Boolean = false,
         /**
          * ECP slenderness inputs (6-4-2, 6-4-5). A null bracing condition or a null end ratio refuses the column: the
@@ -1352,6 +1358,10 @@ class CalculatorEngine @Inject constructor(
         val inclined = inclinationDeg > 0.0
         // The member is longer than the storey it spans: the vertical clear height divided by cos(theta).
         val memberLengthMm = clearHeight / cosTheta
+        // The second direction of a rectangular section, ECP 203-2025 6-4-4: a column can be braced in the plane of its
+        // entered bending and free out of it, and the two directions carry their own clear length. A caller that supplies
+        // nothing here keeps one length for both directions, which is the check this engine made before the input existed.
+        val memberLengthOutOfPlaneMm = (clearHeightOutOfPlaneMm ?: clearHeight) / cosTheta
         // A horizontal force at the top acts in the same plane as the vertical load: it adds H cos(theta) to the section
         // shear and takes s H sin(theta) off the axial force. With H = 0 both reduce to the vertical-only expressions,
         // so a page that enters no horizontal force produces exactly the numbers it produced before the input existed.
@@ -1416,13 +1426,19 @@ class CalculatorEngine @Inject constructor(
             if (bracedAssumed) EcpColumnRules.effectiveLengthBraced(memberLengthMm, alpha1 ?: 10.0, alpha2 ?: 10.0)
             else EcpColumnRules.effectiveLengthUnbraced(memberLengthMm, alpha1 ?: 10.0, alpha2 ?: 10.0)
         } else memberLengthMm
+        val effectiveLengthOutOfPlaneMm = if (domainCode == DesignCode.ECP && slendernessAssessed) {
+            if (bracedAssumed) EcpColumnRules.effectiveLengthBraced(memberLengthOutOfPlaneMm, alpha1 ?: 10.0, alpha2 ?: 10.0)
+            else EcpColumnRules.effectiveLengthUnbraced(memberLengthOutOfPlaneMm, alpha1 ?: 10.0, alpha2 ?: 10.0)
+        } else memberLengthOutOfPlaneMm
         // The limits, the lambda comparison and the band come from the classifier's standalone entry, which asks
         // EcpColumnRules for the pair: the columns page and the frame page cannot drift apart on Table 6-7 or Table 6-8,
         // and no limit number is written in this engine.
         val ecpCheck = if (domainCode == DesignCode.ECP)
-            SlendernessClassifier.classifyStandalone(
-                hoMm = memberLengthMm, heMm = effectiveLengthMm,
+            SlendernessClassifier.classifyStandaloneBothDirections(
+                hoMm = memberLengthMm, heInPlaneMm = effectiveLengthMm,
                 tMm = if (isCircular) width else min(width, depth),
+                heOutOfPlaneMm = effectiveLengthOutOfPlaneMm,
+                bMm = if (isCircular) width else max(width, depth),
                 braced = bracedAssumed, exemptSmallAxial = ecpLowAxial, circular = isCircular
             ) else null
         val slenderness = if (ecpCheck != null) ecpCheck.lambda else effectiveLengthMm / radiusOfGyration.coerceAtLeast(1.0)
@@ -1438,7 +1454,8 @@ class CalculatorEngine @Inject constructor(
         // One statement of where He came from, used by the warnings and by the page's basis line.
         val heBasis = when {
             domainCode != DesignCode.ECP -> ""
-            slendernessAssessed -> "He = ${"%.0f".format(effectiveLengthMm)} mm from Eq ${if (bracedAssumed) "6-33 (braced)" else "6-34 (unbraced)"} with Ho = ${"%.0f".format(memberLengthMm)} mm the clear length (6-4-5-1) and alpha1 = ${"%.2f".format(alpha1 ?: 0.0)}, alpha2 = ${"%.2f".format(alpha2 ?: 0.0)} (Eq 6-35, clamped 1 to 10)"
+            slendernessAssessed -> "He = ${"%.0f".format(effectiveLengthMm)} mm from Eq ${if (bracedAssumed) "6-33 (braced)" else "6-34 (unbraced)"} with Ho = ${"%.0f".format(memberLengthMm)} mm the clear length (6-4-5-1) and alpha1 = ${"%.2f".format(alpha1 ?: 0.0)}, alpha2 = ${"%.2f".format(alpha2 ?: 0.0)} (Eq 6-35, clamped 1 to 10)" +
+                (if (effectiveLengthOutOfPlaneMm != effectiveLengthMm) "; the other direction: He = ${"%.0f".format(effectiveLengthOutOfPlaneMm)} mm from Ho = ${"%.0f".format(memberLengthOutOfPlaneMm)} mm" else "")
             else -> "He is taken as Ho = ${"%.0f".format(memberLengthMm)} mm, braced with alpha not applied: the length this engine used before the bracing condition and the end condition were inputs"
         }
 
@@ -1876,6 +1893,8 @@ class CalculatorEngine @Inject constructor(
             mxCapacity = mxCapacity,
             myCapacity = myCapacity,
             slenderness = slenderness,
+            slendernessOutOfPlane = ecpCheck?.lambdaOutOfPlane ?: 0.0,
+            outOfPlaneGoverns = ecpCheck?.outOfPlaneGoverns ?: false,
             isSlender = isSlender,
             slendernessAssessed = slendernessAssessed,
             slendernessNotAssessedInputs = ColumnSlendernessInputs.encode(slendernessMissingKeys),

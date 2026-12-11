@@ -217,6 +217,9 @@ fun ColumnScreen(
             item(key = "column_height") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "height", uiState.height, stringResource(R.string.column_height_label), { form.clear("height"); viewModel.updateInputs(height = it) }, Modifier.weight(1f))
+                    // The clear length out of the entered bending, ECP 203-2025 6-4-4. Blank uses the in-plane length for
+                    // both directions, so an engineer who does not know it gets exactly the check the page made before.
+                    ValidatedNumberField(form, "outOfPlaneHeight", uiState.outOfPlaneHeight, stringResource(R.string.column_out_of_plane_height_label), { form.clear("outOfPlaneHeight"); viewModel.updateOutOfPlaneHeight(it) }, Modifier.weight(1f))
                 }
             }
 
@@ -950,6 +953,13 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                     null -> if (result.isSlender) stringResource(R.string.column_slender_tag) else stringResource(R.string.column_short_tag)
                 }
                 ResultDataRow(stringResource(R.string.column_slenderness), "${String.format("%.1f", result.slenderness)} ($band)")
+                if (result.slendernessOutOfPlane > 0.0) {
+                    ResultDataRow(
+                        stringResource(R.string.column_slenderness_out_of_plane),
+                        String.format("%.1f", result.slendernessOutOfPlane) +
+                            (if (result.outOfPlaneGoverns) " " + stringResource(R.string.column_slenderness_governs) else "")
+                    )
+                }
             }
             if (result.inclinationDeg > 0.0) {
                 ResultDataRow(stringResource(R.string.column_inclination_row), "${String.format("%.2f", result.inclinationDeg)}\u00B0")
