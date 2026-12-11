@@ -525,6 +525,14 @@ class PageArtifactTest {
         val rows: List<Triple<String, Int, String>> = emptyList(),
         val pickLabel: String? = null,
         val pickOption: String? = null,
+        /**
+         * A string resource whose tab this case opens before it touches a field. A page whose outputs sit on
+         * more than one tab gets one page id per tab, so a case never has to reach across into another tab's
+         * screen and neither tab loses its artifact coverage.
+         */
+        val tab: String? = null,
+        /** Dropdowns to set before Design, as label (the control's own text) to option. */
+        val picks: List<Pair<String, String>> = emptyList(),
         val changeTag: String? = null,
         val changeLabel: String? = null,
         val changeSub: Boolean = false,
@@ -646,6 +654,18 @@ class PageArtifactTest {
         // dropdowns and its numbers in PileInputField. A read against a real 01-page dump beats a guess.
         "pile" -> PageSpec(open = "home_pile", design = "pile_design_button")
         "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse")
+        // The member sheet lives on the Member Design tab; the "steel" id above stays on the warehouse tab,
+        // which is where the page's PDF export sits. Neither tab is dropped to save a matrix entry.
+        "steel_member" -> PageSpec(
+            open = "home_steel", tab = "steel_sections_tab",
+            labels = listOf(
+                "Axial Pu (kN)" to "500", "Moment Mu (kN.m)" to "100",
+                "Shear Vu (kN)" to "50", "Length (m)" to "3.0"
+            ),
+            picks = listOf("SELECT SECTION" to "IPE 80"),
+            design = "steel_analyze_section",
+            changeLabel = "Moment Mu (kN.m)", changeFrom = "100", changeTo = "140"
+        )
         else -> throw AssertionError(
             "no artifact case is wired for page '" + id + "': add it to specFor() in PageArtifactTest " +
                 "and to the matrix in .github/workflows/page-artifacts.yml"
@@ -655,11 +675,14 @@ class PageArtifactTest {
     /** One page, one artifact set, in the shape the stairs and footing cases established. */
     private fun pageCase(k: SampleKit, s: PageSpec) {
         k.open(s.open)
+        s.tab?.let { k.tap(k.R_(it)) }
         for ((id, value) in s.tagged) setTaggedField(id, value)
         for ((label, value) in s.labels) k.setField(label, value)
         for ((label, value) in s.labelsSub) setFieldSub(k, label, value)
         for ((label, index, value) in s.rows) setFieldAt(k, label, index, value)
         k.hideKeyboard()
+        // Dropdowns the design needs set first: a section the page will not design without, for one.
+        for ((label, option) in s.picks) k.pick(label, option)
         // A page whose steel grade is a picker needs one chosen before Design, or the page refuses to design.
         s.grade?.let { BeamGradePicker.select(rule, it) }
 

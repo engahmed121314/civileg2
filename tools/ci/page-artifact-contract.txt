@@ -49,6 +49,7 @@ shear_wall       01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-
 stairs           01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 tank             01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 steel            01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+steel_member     01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 hordi_slab       01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 flat_slab        01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 waffle_slab      01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
