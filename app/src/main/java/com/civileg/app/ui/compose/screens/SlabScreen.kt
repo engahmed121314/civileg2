@@ -100,7 +100,7 @@ fun SlabScreen(
     var fcu by remember { mutableStateOf("25") }
     /** (previous code was ECP, the cleared number, new code): set when a code switch clears the strength field, dropped on the next edit of it. */
     var strengthNotice by remember { mutableStateOf<Triple<Boolean, String, DesignCode>?>(null) }
-    var fy by remember { mutableStateOf("360") }
+    var fy by remember { mutableStateOf("400") }
     // Optional unit prices typed by the user. Empty = unpriced; there is no built-in rate.
     var priceConcrete by remember { mutableStateOf("") }
     var priceSteel by remember { mutableStateOf("") }

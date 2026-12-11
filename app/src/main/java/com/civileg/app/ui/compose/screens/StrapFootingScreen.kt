@@ -102,7 +102,7 @@ fun StrapFootingScreen(
     var col2D by remember { mutableStateOf("700") }
     var soil by remember { mutableStateOf("150") }
     var fcu by remember { mutableStateOf("25") }
-    var fy by remember { mutableStateOf("360") }
+    var fy by remember { mutableStateOf("400") }
     var strapWidth by remember { mutableStateOf("400") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     var barDia by remember { mutableStateOf("18") }

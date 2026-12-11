@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.SteelGradeCaveat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -58,7 +59,7 @@ fun StripFoundationScreen(
     var thickness by remember { mutableStateOf("500") }
     var soil by remember { mutableStateOf("150") }
     var fcu by remember { mutableStateOf("25") }
-    var fy by remember { mutableStateOf("360") }
+    var fy by remember { mutableStateOf("400") }
     var cover by remember { mutableStateOf("") } // blank = the selected code's minimum cover
     var wallT by remember { mutableStateOf("") } // all three wall fields blank = no wall
     var wallPu by remember { mutableStateOf("") }
@@ -116,6 +117,7 @@ fun StripFoundationScreen(
                     StrapInputField(cover, stringResource(R.string.raft_cover_optional), { cover = it }, Modifier.weight(1f))
                 }
             }
+            item { SteelGradeCaveat(fy) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StrapInputField(esoil, stringResource(R.string.strip_esoil), { esoil = it }, Modifier.weight(1f))

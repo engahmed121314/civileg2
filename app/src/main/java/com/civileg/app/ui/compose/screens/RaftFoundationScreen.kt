@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.SteelGradeCaveat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -59,7 +60,7 @@ fun RaftFoundationScreen(
     var thickness by remember { mutableStateOf("600") }
     var soil by remember { mutableStateOf("150") }
     var fcu by remember { mutableStateOf("25") }
-    var fy by remember { mutableStateOf("360") }
+    var fy by remember { mutableStateOf("400") }
     var cover by remember { mutableStateOf("") } // blank = the selected code's minimum cover
     var esoil by remember { mutableStateOf("") } // blank = not entered; feeds only the ECP 6-7-3-2 rigidity check
     var subgrade by remember { mutableStateOf("") }
@@ -119,6 +120,7 @@ fun RaftFoundationScreen(
                     StrapInputField(cover, stringResource(R.string.raft_cover_optional), { cover = it }, Modifier.weight(1f))
                 }
             }
+            item { SteelGradeCaveat(fy) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StrapInputField(esoil, stringResource(R.string.raft_esoil_optional), { esoil = it }, Modifier.weight(1f))

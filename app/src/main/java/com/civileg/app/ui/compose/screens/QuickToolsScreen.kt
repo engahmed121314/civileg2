@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.SteelGradeCaveat
 import androidx.compose.foundation.background
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -217,7 +218,7 @@ private fun DevelopmentLengthTab() {
     var code by remember { mutableStateOf("ECP_203") }
     var d by remember { mutableStateOf("16") }
     var fc by remember { mutableStateOf("25") }
-    var fy by remember { mutableStateOf("360") }
+    var fy by remember { mutableStateOf("400") }
     var top by remember { mutableStateOf(false) }
     var res by remember { mutableStateOf<QuickToolsEngine.DevelopmentLengthResult?>(null) }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -230,6 +231,7 @@ private fun DevelopmentLengthTab() {
             QInput(stringResource(R.string.qt_diameter_mm), d, { d = it })
             QInput(stringResource(R.string.qt_fc_fcu_mpa), fc, { fc = it })
             QInput(stringResource(R.string.qt_fy_mpa), fy, { fy = it })
+            SteelGradeCaveat(fy)
             Row(
                 modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = top, role = Role.Checkbox, onValueChange = { top = it }),
                 verticalAlignment = Alignment.CenterVertically
