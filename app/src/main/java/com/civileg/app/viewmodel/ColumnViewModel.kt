@@ -24,6 +24,7 @@ import android.graphics.Bitmap
 import javax.inject.Inject
 import com.civileg.app.domain.validation.FieldKind
 import com.civileg.app.domain.validation.FieldSpec
+import com.civileg.app.domain.validation.parseUserInt
 
 data class ColumnUiState(
     val width: String = "300",
@@ -387,7 +388,7 @@ class ColumnViewModel @Inject constructor(
                 // keeps its constant, and the card prints the table and the row it read, so a constant is never shown
                 // as if a table produced it.
                 val ecpCoverInputs = if (engineCode == DesignCode.ECP) {
-                    val cls = state.ecpExposureClass.toIntOrNull()?.let {
+                    val cls = state.ecpExposureClass.parseUserInt()?.let {
                         runCatching {
                             com.civileg.app.domain.calculations.exposure.EcpExposureClass.of(it)
                         }.getOrNull()
