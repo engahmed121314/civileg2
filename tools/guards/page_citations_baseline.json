@@ -50,7 +50,6 @@
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPCombinedFootingHandCheckTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPCombinedRoutingHandCheckTest.kt": 2,
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPConnectionBoltStrengthTest.kt": 2,
-  "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPFlatSlabDeflectionTest.kt": 5,
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPPileCapThicknessIterationTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPRetainingWallStemShearTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPRetainingWallToeFactoredTest.kt": 2,
