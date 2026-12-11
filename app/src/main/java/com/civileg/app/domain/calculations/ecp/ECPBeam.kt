@@ -362,7 +362,8 @@ class ECPBeam : BeamDesign {
         val msg = if (!inScope) {
             "Table 4-10 applies to spans up to ${spanCap.toInt()} m and fy up to 500 N/mm2 (note b, p.4-65); beyond that a computed deflection per 4-3 is required"
         } else {
-            "Ln/t = ${"%.1f".format(actualRatio)} vs Table 4-10 limit ${"%.1f".format(allowableRatio)} (basic $basicRatio, Eq 4-81 factor ${"%.3f".format(eq481)})"
+            "Table 4-10 exemption, no deflection computed: Ln/t = ${"%.1f".format(actualRatio)} vs the limit " +
+                "${"%.1f".format(allowableRatio)} (basic $basicRatio, Eq 4-81 factor ${"%.3f".format(eq481)})"
         }
         return DeflectionCheckResult(
             calculatedDeflection = 0.0,   // no deflection is computed by the table method

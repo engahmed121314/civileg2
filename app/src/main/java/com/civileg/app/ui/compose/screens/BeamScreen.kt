@@ -719,8 +719,15 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             ResultRow(stringResource(R.string.beam_max_shear), "${"%.1f".format(result.appliedShear)} kN")
             ResultRow(stringResource(R.string.beam_moment_capacity), "${"%.1f".format(result.momentCapacity)} kN.m")
             ResultRow(stringResource(R.string.beam_shear_capacity), "${"%.1f".format(result.shearCapacity)} kN")
-            ResultRow(stringResource(R.string.beam_deflection), "${"%.2f".format(result.deflection)} mm")
-            ResultRow(stringResource(R.string.beam_allowable_deflection), "${"%.2f".format(result.allowableDeflection)} mm")
+            // ECP and SBC do not compute a deflection here: they check the span-to-depth exemption and report a ratio,
+            // so both millimetre fields are zero by design and printing them read "0.00 mm vs 0.00 mm PASS". The row
+            // now carries the comparison the engine actually made, which is a ratio against a tabulated limit.
+            if (result.deflectionBasis.isNotBlank()) {
+                ResultRow(stringResource(R.string.beam_deflection), result.deflectionBasis)
+            } else {
+                ResultRow(stringResource(R.string.beam_deflection), "${"%.2f".format(result.deflection)} mm")
+                ResultRow(stringResource(R.string.beam_allowable_deflection), "${"%.2f".format(result.allowableDeflection)} mm")
+            }
             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(result.concreteVolume)} m³")
             ResultRow(stringResource(R.string.beam_steel_weight), "${"%.1f".format(result.steelWeight)} kg")
             SteelBasisNote(BeamSteelBasis.NOTE, R.string.beam_steel_basis)

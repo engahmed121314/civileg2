@@ -221,7 +221,19 @@ class CalculatorEngine @Inject constructor(
         val supportType: SupportType = SupportType.HINGED_HINGED,
         val span: Double = 0.0,
         val momentCapacity: Double = 0.0, val shearCapacity: Double = 0.0, val steelRatio: Double = 0.0,
-        val deflection: Double = 0.0, val allowableDeflection: Double = 0.0,
+        val deflection: Double = 0.0,
+        val allowableDeflection: Double = 0.0,
+        /**
+         * The comparison the deflection check actually made, when it made one that is not a millimetre pair.
+         *
+         * ECP and SBC do not compute a deflection on this path: they check the span-to-depth exemption of Table 4-10
+         * and Table 9.3.1.1 and report a ratio, so both millimetre fields above are zero by design. Printing them gave
+         * "0.00 mm vs 0.00 mm PASS", a check that cannot fail and cannot be argued with. Blank means the engine did
+         * compute a deflection, and then the millimetre pair is the comparison.
+         *
+         * Defaulted, like every field on this class: see the class comment.
+         */
+        val deflectionBasis: String = "",
         val utilizationRatio: Double = 0.0,
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         val steelWasteTons: Double = 0.0,
@@ -2619,6 +2631,7 @@ class CalculatorEngine @Inject constructor(
             steelRatio = rho,
             deflection = defCheck.calculatedDeflection,
             allowableDeflection = defCheck.allowableDeflection,
+            deflectionBasis = defCheck.message,
             utilizationRatio = maxOf(
                 topMoment / max(topCapacity, 1e-9),
                 bottomMoment / max(bottomCapacity, 1e-9),
