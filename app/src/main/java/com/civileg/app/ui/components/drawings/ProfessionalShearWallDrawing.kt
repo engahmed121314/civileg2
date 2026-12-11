@@ -103,7 +103,8 @@ fun ProfessionalShearWallDrawing(
             wallLength = wallLength, totalHeight = totalHeight,
             storyHeight = storyHeight, wallThickness = wallThickness,
             axialLoad = axialLoad, shearForce = shearForce,
-            bendingMoment = bendingMoment, wallType = wallType
+            bendingMoment = bendingMoment, wallType = wallType,
+            boundaryElementType = boundaryElementType, boundaryRebar = boundaryRebar
         )
 
         drawWallSection(
@@ -118,6 +119,12 @@ fun ProfessionalShearWallDrawing(
         // Labels
         drawTextAnnotated("ELEVATION", elevationLeft + halfW / 2f, pad + 16f,
             C.White, 18f, center = true, bold = true)
+        // The elevation's vertical lines are a fixed count and its horizontal lines a fixed fraction of the storey,
+        // so it is a schematic, not a bar layout: a reader counting five bars against a card that says twelve would
+        // be reading geometry the sheet does not have. Until the elevation is drawn from the design, it says so, and
+        // points at the two places that do carry the bars.
+        drawTextAnnotated("SCHEMATIC - bar count and spacing: see SECTION A-A and the result card",
+            elevationLeft + halfW / 2f, pad + 30f, C.DimLine, 11f, center = true)
         drawTextAnnotated("SECTION A-A", sectionLeft + halfW / 2f, pad + 16f,
             C.White, 18f, center = true, bold = true)
     }
@@ -132,7 +139,8 @@ private fun DrawScope.drawWallElevation(
     wallLength: Double, totalHeight: Double,
     storyHeight: Double, wallThickness: Double,
     axialLoad: Double, shearForce: Double,
-    bendingMoment: Double, wallType: WallType
+    bendingMoment: Double, wallType: WallType,
+    boundaryElementType: BoundaryElementType?, boundaryRebar: RebarResult?
 ) {
     val wallW = width * 0.35f  // wall width in elevation (visual thickness)
     val wallH = height * 0.8f
@@ -179,6 +187,23 @@ private fun DrawScope.drawWallElevation(
             topLeft = Offset(wallLeft + wallW * 0.8f, wallBottom - beH),
             size = Size(wallW * 0.2f, beH)
         )
+
+        // The ties the page designs, drawn where it designs them: across each boundary element, at the spacing the
+        // result reports (boundaryRebar.spacing carries s0 from 6-8-2-3-2, the clause 6-8-3-3-3 item (د) refers the
+        // end bars to). The vertical scale is the same one the storey height is drawn at, so the spacing on the sheet
+        // is the spacing in the result, not a decorative texture. Nothing is drawn when the result carries no
+        // boundary element or no spacing: an absent tie spacing is not a tie at a guessed one.
+        val tieSpacingMm = boundaryRebar?.spacing?.toDouble() ?: 0.0
+        if (tieSpacingMm > 0.0 && totalHeight > 0.0) {
+            val pxPerMm = wallH / totalHeight.toFloat()
+            val tieStep = max(4f, (tieSpacingMm * pxPerMm).toFloat())
+            var ty = wallBottom - beH
+            while (ty <= wallBottom) {
+                drawLine(C.Tie, Offset(wallLeft + 2f, ty), Offset(wallLeft + wallW * 0.2f - 2f, ty), 1.2f)
+                drawLine(C.Tie, Offset(wallLeft + wallW * 0.8f + 2f, ty), Offset(wallLeft + wallW - 2f, ty), 1.2f)
+                ty += tieStep
+            }
+        }
     }
 
     // ── Vertical rebar lines ─────────────────────────────────────
@@ -440,8 +465,11 @@ private fun DrawScope.drawWallSection(
 
     if (boundaryElementType != null && boundaryElementType != BoundaryElementType.NONE) {
         drawCircle(C.Tie, radius = 3f, center = Offset(ox + drawLw - 110f, legY))
-        drawTextAnnotated("BE: ${boundaryElementType.name}",
-            ox + drawLw - 100f, legY - 5f, C.Tie, 14f)
+        // The same bar and spacing string the result card prints. The enum name told a reader which class of
+        // boundary element it was, which is on the sheet already, and said nothing about the steel in it.
+        val beText = boundaryRebar?.let { "BE: ${it.bars}Φ${it.diameter} @ ${it.spacing} mm" }
+            ?: "BE: ${boundaryElementType.name}"
+        drawTextAnnotated(beText, ox + drawLw - 100f, legY - 5f, C.Tie, 14f)
     }
 }
 
