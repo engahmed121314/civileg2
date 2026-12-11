@@ -623,7 +623,7 @@ fun ProfessionalFootingDrawing(
                     embedS = thickMm - footYmm
                 }
             }
-            val lapS: Double? = if (cdS.dowelsDefined && designCode != DesignCode.ECP && fyMpa > 0.0 && fyMpa <= 420.0)
+            val lapS: Double? = if (cdS.dowelsDefined && designCode != DesignCode.ECP && fyMpa > 0.0)
                 com.civileg.app.utils.ElementDxfDrawings.Detailing.lsc(cdS.barDiaMm, fyMpa) else null
             fun f0(v: Double) = v.roundToInt().toString()
             val noteLines = listOf(
