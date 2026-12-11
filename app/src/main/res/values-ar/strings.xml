@@ -3624,6 +3624,14 @@
     <string name="hordi_jc_e_CORROSIVE">مسبب للتآكل</string>
     <string name="hordi_btn_export_pdf">تصدير PDF</string>
     <string name="hordi_btn_save">حفظ</string>
+    <string name="hordi_in_dead">الحمل الميت الإضافي (kN/m²)</string>
+    <string name="hordi_in_live">الحمل الحي (kN/m²)</string>
+    <string name="hordi_computed_demand">المحسوب للعصب</string>
+    <string name="hordi_computed_unavailable">المحسوب للعصب: غير محسوب، لم يُدخل الحمل الميت والحمل الحي</string>
+    <string name="hordi_use_entered">استخدم العزم والقص المدخلين</string>
+    <string name="hordi_demand_disagrees">المدخل يخالف المحسوب</string>
+    <string name="hordi_card_demand_basis">أساس حمل التصميم</string>
+    <string name="hordi_row_demand_basis">التسليح مصمم من</string>
     <string name="home_topbar_subtitle">الحزمة الاحترافية</string>
     <string name="trend_chart_title">الاتجاه التاريخي (آخر 30 يوم)</string>
     <string name="trend_chart_subtitle">نسبة النجاح اليومية مقارنة بالفارق</string>

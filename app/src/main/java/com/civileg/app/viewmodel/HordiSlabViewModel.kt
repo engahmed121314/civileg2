@@ -81,7 +81,9 @@ class HordiSlabViewModel @Inject constructor(
             com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED,
         loadingApplicability: com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability =
             com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.UNDECLARED,
-        detailCase: com.civileg.app.domain.calculations.utils.JoistDetailCase = com.civileg.app.domain.calculations.utils.JoistDetailCase()
+        detailCase: com.civileg.app.domain.calculations.utils.JoistDetailCase = com.civileg.app.domain.calculations.utils.JoistDetailCase(),
+        /** Which pair the bars were designed from, in words, for the page and the report. Blank when the caller says nothing. */
+        demandBasis: String = ""
     ) {
         clearResult()
         val ticket = calculatedCase.begin()
@@ -108,7 +110,8 @@ class HordiSlabViewModel @Inject constructor(
                     fcu = fcu, fy = fy, ribWidth = ribWidth, ribSpacing = ribSpacing,
                     totalThickness = totalThickness, toppingThickness = toppingThickness,
                     span = span, designMoment = designMoment, designShear = designShear,
-                    loadCombination = loadCombination, designCode = designCode, coverMm = coverMm, barBondClass = barBondClass, supportCondition = supportCondition, loadingApplicability = loadingApplicability, detailCase = detailCase
+                    loadCombination = loadCombination, designCode = designCode, coverMm = coverMm, barBondClass = barBondClass, supportCondition = supportCondition, loadingApplicability = loadingApplicability, detailCase = detailCase,
+                    demandBasis = demandBasis
                 )
 
                 if (input.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025) {
@@ -157,7 +160,10 @@ class HordiSlabViewModel @Inject constructor(
                     supportCondition = supportCondition,
                     loadingApplicability = loadingApplicability
                 )
-                val frozenResult = result.copy(warnings = result.warnings.toList(), codeNotes = result.codeNotes.toList() + diaNote)
+                val frozenResult = result.copy(
+                    warnings = result.warnings.toList(),
+                    codeNotes = result.codeNotes.toList() + diaNote + listOfNotNull(demandBasis.takeIf { it.isNotBlank() })
+                )
                 if (calculatedCase.complete(ticket, input, frozenResult)) _result.value = frozenResult
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -317,6 +323,8 @@ class HordiSlabViewModel @Inject constructor(
                     "Load Combination" to params.loadCombination.description,
                     "Selected Reference Basis" to params.referenceBasis.edition
                 )
+                // Which pair the bars were designed from: computed from the entered loads, or entered by the engineer.
+                val inputsWithBasis = if (params.demandBasis.isBlank()) inputsMap else inputsMap + ("Demand basis" to params.demandBasis)
 
                 // Every basis now computes its own concrete shear capacity from its own code text, so the shear row
                 // and the utilization row print for every selection and no row stands in for a check that never ran.
@@ -401,7 +409,7 @@ class HordiSlabViewModel @Inject constructor(
                     titleEn = if (verdictFailReasons().isEmpty()) "Hordi Slab Calculation Review - Incomplete Detailing" else "Hordi Slab Calculation Review - FAILED CHECKS",
                     subtitle = "Code: $codeName | Span=${params.span/1000.0}m",
                     designType = "Hordi Slab",
-                    inputs = inputsMap + reviewInputRows,
+                    inputs = inputsWithBasis + reviewInputRows,
                     results = resultsMap + specificRows + mapOf(
                         "Partial Panel Bottom Steel Status" to (partialPanelBottom?.reasons?.joinToString("; ")?.ifBlank {
                             com.civileg.app.domain.calculations.ecp.ECP2020JoistBottomTakeoff.LIMITATION
@@ -481,6 +489,8 @@ class HordiSlabViewModel @Inject constructor(
             com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.UNDECLARED,
         val detailCase: com.civileg.app.domain.calculations.utils.JoistDetailCase = com.civileg.app.domain.calculations.utils.JoistDetailCase(),
         val referenceBasis: com.civileg.app.domain.calculations.utils.RcReferenceBasis =
-            com.civileg.app.domain.calculations.utils.RcReferenceBasis.forCode(designCode)
+            com.civileg.app.domain.calculations.utils.RcReferenceBasis.forCode(designCode),
+        /** Which pair the bars were designed from, in words. Blank when nothing said. */
+        val demandBasis: String = ""
     )
 }
