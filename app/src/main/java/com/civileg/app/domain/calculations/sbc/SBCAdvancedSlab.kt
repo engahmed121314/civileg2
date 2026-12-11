@@ -21,8 +21,8 @@ import kotlin.math.*
  * - SBC 304 البند 8 (البلاطات)
  * - SBC 304 البند 8.10 (طريقة التصميم المباشر)
  * - SBC 304 البند 8.4 (البلاطات المقلوبة/البردورية)
- * - SBC 304 البند 21 (متطلبات الزلازل)
- * - SBC 304 البند 8.6 (الثقب)
+ * - SBC 304 البند 18 (متطلبات الزلازل)
+ * - SBC 304 البند 22.6 (الثقب)
  * - SBC 304 الجدول 8.10.2.2 (توزيع العزوم)
  */
 class SBCAdvancedSlab {
@@ -71,7 +71,7 @@ class SBCAdvancedSlab {
         private const val RIB_MAX_SPACING = 900.0                 // mm center-to-center
         private const val TOPPING_MIN_THICKNESS = 50.0            // mm
 
-        // SBC 304-8.6: Punching shear
+        // SBC 304 22.6: Punching shear
         private const val BETA_1_DEFAULT = 0.85                   // for fc' <= 28 MPa
 
         // SBC Fire resistance — minimum thickness for 1hr/2hr fire rating
@@ -342,7 +342,7 @@ class SBCAdvancedSlab {
             codeRef = "SBC 304 §8.10"
         )
 
-        // Punching shear check — SBC 304 §8.6
+        // Punching shear check — SBC 304 §22.6
         val punchingCheck = checkPunchingShear(
             fcPrime = fcPrime,
             columnSize = columnSize,
@@ -351,11 +351,11 @@ class SBCAdvancedSlab {
             panelLength = panelLength,
             panelWidth = panelWidth,
             dropPanelWidth = 0.0,  // flat plate has no drop panel
-            codeRef = "SBC 304 §8.6"
+            codeRef = "SBC 304 §22.6"
         )
 
         if (!punchingCheck.isSafe) {
-            warnings.add("SBC §8.6: Punching shear NOT satisfied — consider drop panels or shear reinforcement")
+            warnings.add("SBC §22.6: Punching shear NOT satisfied — consider drop panels or shear reinforcement")
         }
 
         // One-way shear check (at face of column)
@@ -440,12 +440,12 @@ class SBCAdvancedSlab {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // 2. FLAT SLAB WITH DROP PANELS — SBC 304 §8.10 + §8.6
+    // 2. FLAT SLAB WITH DROP PANELS — SBC 304 §8.10 + §22.6
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
      * تصميم البلاطة المسطحة مع أطباق الدعم (Flat Slab with Drop Panels)
-     * SBC 304 §8.10 (Direct Design) + §8.6 (Punching with enlarged perimeter)
+     * SBC 304 §8.10 (Direct Design) + §22.6 (Punching with enlarged perimeter)
      *
      * @param dropPanelThickness Drop panel thickness below slab soffit (mm)
      * @param dropPanelSize Drop panel plan dimension (mm), assumed square
@@ -477,7 +477,7 @@ class SBCAdvancedSlab {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         codeNotes.add("SBC 304: Flat Slab with Drop Panels")
-        codeNotes.add("Reference: SBC 304 §8.10, §8.6")
+        codeNotes.add("Reference: SBC 304 §8.10, §22.6")
 
         val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
         codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC conversion)", fcu, fcPrime))
@@ -522,7 +522,7 @@ class SBCAdvancedSlab {
             codeRef = "SBC 304 §8.10"
         )
 
-        // Punching shear — SBC 304 §8.6 with drop panel perimeter
+        // Punching shear — SBC 304 §22.6 with drop panel perimeter
         // Critical section at d/2 from face of drop panel (larger perimeter)
         val punchingCheck = checkPunchingShear(
             fcPrime = fcPrime,
@@ -532,11 +532,11 @@ class SBCAdvancedSlab {
             panelLength = panelLength,
             panelWidth = panelWidth,
             dropPanelWidth = dropPanelSize,
-            codeRef = "SBC 304 §8.6 (with drop panel)"
+            codeRef = "SBC 304 §22.6 (with drop panel)"
         )
 
         if (!punchingCheck.isSafe) {
-            warnings.add("SBC §8.6: Punching shear critical — shear studs or enlarged drop panel required")
+            warnings.add("SBC §22.6: Punching shear critical — shear studs or enlarged drop panel required")
         }
 
         // Shear check
@@ -664,14 +664,14 @@ class SBCAdvancedSlab {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         codeNotes.add("SBC 304: One-Way Hordi/Ribbed Slab")
-        codeNotes.add("Reference: SBC 304 §8.12")
+        codeNotes.add("Reference: SBC 304 9.8")
 
         val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
         codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC conversion)", fcu, fcPrime))
 
         // SBC 304 §8.12: Validate rib dimensions
         if (ribWidth < RIB_MIN_WIDTH) {
-            warnings.add(String.format("SBC 304 §8.12.1: Rib width %.0f mm < minimum %.0f mm", ribWidth, RIB_MIN_WIDTH))
+            warnings.add(String.format("SBC 304 9.8.1.2: Rib width %.0f mm < minimum %.0f mm", ribWidth, RIB_MIN_WIDTH))
         }
         if (ribSpacing > RIB_MAX_SPACING) {
             warnings.add(String.format("SBC 304 §8.12.1: Rib spacing %.0f mm > maximum %.0f mm", ribSpacing, RIB_MAX_SPACING))
@@ -680,7 +680,7 @@ class SBCAdvancedSlab {
         val ribDepth = totalThickness - blockHeight
         val clearRibDepth = totalThickness - TOPPING_MIN_THICKNESS
         if (ribDepth > 3.5 * ribWidth) {
-            warnings.add(String.format("SBC 304 §8.12.2: Rib depth/h (%.1f) > 3.5 — design as beam", ribDepth / ribWidth))
+            warnings.add(String.format("SBC 304 9.8.1.3: Rib depth/h (%.1f) > 3.5 — design as beam", ribDepth / ribWidth))
         }
 
         val toppingThickness = totalThickness - blockHeight
@@ -1160,7 +1160,7 @@ class SBCAdvancedSlab {
     }
 
     /**
-     * Punching shear check — SBC 304 §8.6
+     * Punching shear check — SBC 304 §22.6
      * Critical section at d/2 from column face (or drop panel face)
      *
      * vc = 0.33 × √fc' × β (SBC modification — higher factor than ACI's 0.17)
@@ -1188,7 +1188,7 @@ class SBCAdvancedSlab {
         val Vu = totalLoad * tributaryArea  // kN (simplified — full panel load)
         val VuNet = max(Vu - 0.0, 0.0)  // No subtraction for simplicity (conservative)
 
-        // SBC 304 §8.6: vc = 0.33 × √fc' (SBC uses 0.33 vs ACI's 0.17 for punching)
+        // SBC 304 §22.6: vc = 0.33 × √fc' (SBC uses 0.33 vs ACI's 0.17 for punching)
         // Actually SBC uses same as ACI for two-way shear: vc = 0.33√fc' for β=1.0
         val vc = 0.33 * sqrt(fcPrime)  // MPa (N/mm²)
         val phiVc = PHI_SHEAR * vc * bo * d / 1000.0  // kN

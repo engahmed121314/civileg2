@@ -2606,7 +2606,13 @@ object ElementDxfDrawings {
         /** Cube strength fcu in MPa (ECP pages). */
         fcuMpa: Double = 0.0,
         /** Selected design code; "ECP" + [fyMpa] > 0 + [fcuMpa] > 0 engages the ECP stock-split laps. Any other value keeps the sheet unchanged. */
-        code: String = "SBC"
+        code: String = "SBC",
+        /**
+         * The engine's refusal for a top row it could not place, or null when the row is placed. A refused row is not
+         * drawn (no top line, no mark 5, no shape) and the sheet says so in its notes: a sheet that silently omits a
+         * bar reads as a beam that needs none, which is the opposite of what the engine decided.
+         */
+        topRefusalNote: String? = null
     ): DxfDrawable = DxfDrawable { ex ->
         val c = coverMm
         val x1 = col1DepthMm / 2.0
@@ -2652,7 +2658,8 @@ object ElementDxfDrawings {
         ex.rect(x1, 0.0, distanceMm, dBeam, "BEAMS")
         val yTop = dBeam - c - topDiaMm / 2.0
         val yBot = c + bottomDiaMm / 2.0
-        ex.addLine2D(x1 + c, yTop, x2 - c, yTop, "REBAR_TOP")
+        // No top line for a row that is not issued: a line here drew a bar the engine had refused to place.
+        if (topBars > 0) ex.addLine2D(x1 + c, yTop, x2 - c, yTop, "REBAR_TOP")
         ex.addLine2D(x1 + c, yBot, x2 - c, yBot, "REBAR")
         if (stirrupSpacingMm > 0.0) {
             var sx = x1 + c
@@ -2730,7 +2737,9 @@ object ElementDxfDrawings {
                 "COVER ${fmt(c)} mm AS USED IN THE CALC (CODE COVER NOT VERIFIED).",
                 "PAD BARS: ${pad1.bars} EACH WAY IN PAD 1, ${pad2.bars} EACH WAY IN PAD 2, STRAIGHT BETWEEN COVERS.",
                 "STRAP BARS RUN THE COLUMN SPACING, NO ANCHORAGE DRAWN: DETAILER. PRELIMINARY."
-            ),
+            ) + (if (topRefusalNote.isNullOrBlank()) emptyList() else listOf(
+                "TOP MAT NOT PLACED - REFUSED BY THE BAR PLACEMENT CHECK: " + topRefusalNote
+            )),
             topGap = th * 4.0
         )
     }

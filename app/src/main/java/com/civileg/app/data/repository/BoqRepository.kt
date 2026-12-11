@@ -4,6 +4,7 @@ import com.civileg.app.db.BoqDao
 import com.civileg.app.db.BoqImportEntity
 import com.civileg.app.db.BoqLineEntity
 import com.civileg.app.db.BoqProjectEntity
+import com.civileg.app.domain.boq.BoqBuildUpStore
 import com.civileg.app.domain.boq.BoqImport
 import com.civileg.app.domain.boq.BoqLineInput
 import com.civileg.app.domain.boq.BoqWorkspace
@@ -12,6 +13,9 @@ import com.civileg.app.domain.boq.Country
 import com.civileg.app.domain.boq.PriceChoice
 import com.civileg.app.domain.boq.PriceImportResult
 import com.civileg.app.domain.boq.PriceTable
+import com.civileg.app.domain.boq.RateOrigin
+import com.civileg.app.domain.boq.RateStamp
+import com.civileg.app.domain.boq.RateStampResult
 import com.civileg.app.domain.boq.RecipeImportResult
 import com.civileg.app.domain.boq.RecipeSet
 import com.google.gson.Gson
@@ -102,6 +106,28 @@ class BoqRepository @Inject constructor(private val dao: BoqDao) {
         cachedRecipes = null
     }
 
+    // ── the build-up sheet ──────────────────────────────────────────────────────────────────
+
+    /**
+     * Keeps the build-up sheet for [key] (one per project, or the standalone page). It is stored in
+     * the same table as the imported files because it is the same kind of record: a payload the page
+     * wrote and the page reads back, with no schema of its own to migrate.
+     */
+    suspend fun saveBuildUp(key: String, json: String) {
+        dao.saveImport(
+            BoqImportEntity(
+                kind = BoqBuildUpStore.KIND,
+                name = key,
+                basis = key,
+                importedAt = System.currentTimeMillis(),
+                payload = json
+            )
+        )
+    }
+
+    suspend fun buildUp(key: String): String? =
+        dao.importOf(BoqBuildUpStore.KIND, key)?.payload?.takeIf { BoqBuildUpStore.looksLikeBuildUp(it) }
+
     // ── estimates ────────────────────────────────────────────────────────────────────────────
 
     /**
@@ -151,7 +177,9 @@ class BoqRepository @Inject constructor(private val dao: BoqDao) {
                 quantity = input.quantity,
                 choice = choiceName(input.choice),
                 directRowNo = (input.choice as? PriceChoice.DirectRow)?.no,
-                oldRate = (input.choice as? PriceChoice.OldRate)?.rate,
+                // The bare oldRate column is no longer written: a rate without its currency,
+                // region and date is not a rate. The four values go in together, or not at all.
+                oldRateStamp = (input.choice as? PriceChoice.OldRate)?.let { encodeStamp(it.stamp) },
                 parametersJson = if (input.parameters.isEmpty()) "" else gson.toJson(input.parameters),
                 note = existing?.note ?: "",
                 updatedAt = System.currentTimeMillis()
@@ -174,7 +202,10 @@ class BoqRepository @Inject constructor(private val dao: BoqDao) {
     private fun BoqLineEntity.toInput(): BoqLineInput {
         val choice: PriceChoice = when (choice) {
             CHOICE_RECIPE -> PriceChoice.FromRecipe
-            CHOICE_OLD_RATE -> oldRate?.let { PriceChoice.OldRate(it) } ?: PriceChoice.None
+            // A line saved before the four values existed holds a bare number and reads back as no
+            // rate at all. It is not carried forward as decoration and it never prices anything.
+            CHOICE_OLD_RATE -> oldRateStamp?.let { decodeStamp(it) }?.let { PriceChoice.OldRate(it) }
+                ?: PriceChoice.None
             CHOICE_DIRECT_ROW -> directRowNo?.let { PriceChoice.DirectRow(it) } ?: PriceChoice.None
             else -> PriceChoice.None
         }
@@ -185,6 +216,33 @@ class BoqRepository @Inject constructor(private val dao: BoqDao) {
                 ?.filterValues { it.isFinite() && it > 0.0 }
                 .orEmpty()
         return BoqLineInput(itemId = itemId, quantity = quantity, choice = choice, parameters = parameters)
+    }
+
+    /**
+     * The four values of a rate the user typed, as they are stored.
+     *
+     * There is no composite range here because this column only ever holds a rate the user typed, and
+     * a typed rate has no components to range over. A composite is never stored at all: it is a sum of
+     * rows of the imported table, re-read from that table every time the page is built, so its value
+     * and its range always come from the same rows at the same moment.
+     */
+    private data class StampJson(
+        val value: Double = 0.0,
+        val currency: String = "",
+        val region: String = "",
+        val date: String = "",
+        val source: String = ""
+    )
+
+    private fun encodeStamp(stamp: RateStamp): String =
+        gson.toJson(StampJson(stamp.value, stamp.currency, stamp.region.name, stamp.date, stamp.source))
+
+    /** Null when the stored text is not a complete rate: it is read through the same rule that wrote it. */
+    private fun decodeStamp(json: String): RateStamp? {
+        val stored = runCatching { gson.fromJson(json, StampJson::class.java) }.getOrNull() ?: return null
+        val region = Country.entries.firstOrNull { it.name == stored.region } ?: return null
+        val accepted = RateStamp.of(stored.value, stored.currency, region, stored.date, RateOrigin.MANUAL, stored.source)
+        return (accepted as? RateStampResult.Accepted)?.stamp
     }
 
     companion object {

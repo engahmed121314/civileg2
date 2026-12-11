@@ -10,7 +10,12 @@ class BoqExportTest {
     private val egypt = Country.EGYPT
 
     private fun table(vararg rows: PriceRow) =
-        PriceTable(name = "t", basis = "نوفمبر 2026", rows = rows.toList())
+        PriceTable(
+            name = "t",
+            basis = "نوفمبر 2026",
+            currencies = mapOf(Country.EGYPT to "EGP"),
+            rows = rows.toList()
+        )
 
     private fun item(id: String, no: String, description: String, unit: BoqUnit = BoqUnit.M3) =
         CatalogueItem(
@@ -22,7 +27,7 @@ class BoqExportTest {
         val item = item("b002", "2", description)
         val result = BoqWorkspace.build(
             country = egypt,
-            table = table(PriceRow(egypt, 483, "توريد رمال", BoqUnit.M3, 240.55)),
+            table = table(PriceRow(egypt, 483, "توريد رمال", BoqUnit.M3, 240.55, "2026-11-01")),
             recipes = RecipeSet(
                 "نوفمبر 2026",
                 listOf(Recipe("b002", egypt, RecipeKind.DIRECT, listOf(RecipeComponent(483, BoqUnit.M3))))
@@ -107,7 +112,7 @@ class BoqExportTest {
         val unpriced = item("b003", "3", "بالمتر المكعب توريد سن")
         val result = BoqWorkspace.build(
             country = egypt,
-            table = table(PriceRow(egypt, 483, "توريد رمال", BoqUnit.M3, 240.55)),
+            table = table(PriceRow(egypt, 483, "توريد رمال", BoqUnit.M3, 240.55, "2026-11-01")),
             recipes = RecipeSet(
                 "نوفمبر 2026",
                 listOf(Recipe("b002", egypt, RecipeKind.DIRECT, listOf(RecipeComponent(483, BoqUnit.M3))))

@@ -126,7 +126,12 @@ class StrapFootingViewModel @Inject constructor(
             col1WidthMm = r.col1WidthMm, col1DepthMm = r.col1DepthMm, col2WidthMm = r.col2WidthMm, col2DepthMm = r.col2DepthMm,
             pad1 = pad(r.footing1), pad2 = pad(r.footing2),
             strapWidthMm = r.strapBeamWidth, strapDepthMm = r.strapBeamDepth, coverMm = r.coverMm,
-            topBars = r.strapTopReinforcement.numBars, topDiaMm = r.strapTopReinforcement.diameter.toDouble(),
+            // A refused top row draws nothing: every top-bar label in the sheet is guarded on topCount > 0, so the
+            // drawing cannot claim a bar the engine would not place.
+            topBars = if (r.strapTopReinforcement.placeable) r.strapTopReinforcement.numBars else 0,
+            // The sheet has to say why the top mat is missing, not just leave the space blank.
+            topRefusalNote = if (r.strapTopReinforcement.placeable) null else r.strapTopReinforcement.placementProblem,
+            topDiaMm = r.strapTopReinforcement.diameter.toDouble(),
             bottomBars = r.strapBottomReinforcement.numBars, bottomDiaMm = r.strapBottomReinforcement.diameter.toDouble(),
             stirrupDiaMm = r.stirrupDiaMm, stirrupSpacingMm = r.stirrupSpacingMm,
             fyMpa = lastFy, fcuMpa = lastFcu,

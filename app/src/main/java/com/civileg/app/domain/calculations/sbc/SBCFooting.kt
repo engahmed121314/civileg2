@@ -347,8 +347,8 @@ class SBCFooting : FootingDesign {
             0.025
         }
         
-        // الحد الأدنى للتسليح: SBC 304 البند 13.3.3.1 (ص 96) يحيل القواعد المعزولة إلى الفصلين 7 و8؛
-        // جدول 7.6.1.1 (ص 47) وجدول 8.6.1.1 (ص 61): fy<420 -> 0.0020Ag، وfy>=420 -> الأكبر من
+        // الحد الأدنى للتسليح: SBC 304 البند 13.3.3.1 يحيل القواعد المعزولة إلى الفصلين 7 و8؛
+        // جدول 7.6.1.1 وجدول 8.6.1.1: fy<420 -> 0.0020Ag، وfy>=420 -> الأكبر من
         // (0.0018x420/fy)Ag و0.0014Ag؛ Ag هي المساحة الإجمالية bxh. العلاقة السابقة
         // max(0.0018, 1.33√f'c/fy) ليست من الكود (عند fcu=25 تعطي 1.5%، أكثر من 8 أمثال المطلوب).
         val hGross = d + getMinCover() + 10.0  // mm: d + cover + half-bar allowance used by the caller
@@ -615,8 +615,7 @@ class SBCFooting : FootingDesign {
         // column loads and positions. The previous "max column load = 15% of total load",
         // "column size = sqrt(area)/20" and "moment = q.(sqrt(A)/3)^2/10" values are not from the
         // code and are removed, not replaced by other estimates. This result covers the bearing
-        // check and the minimum mat reinforcement of 13.3.4.4 (As,min of Table 7.6.1.1/8.6.1.1,
-        // printed pp.47/61) only.
+        // check and the minimum mat reinforcement of 13.3.4.4 (As,min of Table 7.6.1.1/8.6.1.1) only.
         val reinforcement = calculateFootingReinforcement(
             fcu, fy, sqrt(totalArea)*1000, sqrt(totalArea)*1000,
             effectiveDepth, 0.0, FootingDirection.LONG

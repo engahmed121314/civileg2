@@ -791,7 +791,21 @@ object ProfessionalEnglishPdfReporter {
 
     internal fun statusBannerText(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean): String =
         when (statusBannerKind(safetyChecks, isSafe, assessmentPending)) {
-            "FAIL" -> if (assessmentPending) "STATUS: FAIL - a checked limit is not met. Other required checks did not run; each one gives its reason below." else "STATUS: UNSAFE - Design Review Required"
+            // A verdict that says only "UNSAFE" makes the reader hunt the table for which row failed, and a reader who
+            // does not hunt reads the pass lines above it. The band names every failed row and, where the check carries
+            // one, the engine's sentence for it, so the verdict itself is the finding.
+            "FAIL" -> {
+                val failed = safetyChecks.filter { !it.passed && !it.notAssessed && !it.informational }
+                val named = failed.joinToString("; ") { c ->
+                    val why = checkReasonText(c.reason.orEmpty())
+                    if (why.isBlank()) c.name else c.name + " - " + why
+                }
+                val lead = "STATUS: " + (if (assessmentPending) "FAIL" else "UNSAFE") + " - " +
+                    (if (failed.size == 1) "1 check failed: " else failed.size.toString() + " checks failed: ") +
+                    named + "."
+                if (assessmentPending) lead + " Other required checks did not run; each one gives its reason below."
+                else lead + " Design Review Required."
+            }
             // Two different situations shared one sentence, so the band read the same whether a check never ran or every
             // check ran and only the standing basis hedge kept the result unconfirmed - which taught a reader to skip the
             // one case that matters. The band now says which of the two it is, and names the checks that did not run.
@@ -883,9 +897,15 @@ object ProfessionalEnglishPdfReporter {
     internal fun safetyStatusLabel(check: SafetyCheck): String =
         if (check.informational) "INFO" else if (check.notAssessed) "DID NOT RUN" else if (check.passed) "PASS" else "FAIL"
 
-    /** The Reason cell's text: the engine's sentence for a check that did not run; an assessed row claims nothing. */
+    /**
+     * The Reason cell's text. A check that did not run must say why; an assessed row prints the engine's sentence when
+     * it has one (a failed row's own explanation, such as the refusal that decides a bar placement row) and "---" when
+     * it has none, so an assessed row never invents a reason it was not given.
+     */
     internal fun safetyReasonLabel(check: SafetyCheck): String =
-        if (check.notAssessed) checkReasonText(check.reason.orEmpty()).ifBlank { NO_REASON_RECORDED } else "---"
+        checkReasonText(check.reason.orEmpty()).ifBlank {
+            if (check.notAssessed) NO_REASON_RECORDED else "---"
+        }
 
     /**
      * The limit cell as printed. A minimum-type row carries its direction in the cell, so the number cannot

@@ -53,7 +53,7 @@ class PageArtifactTest {
                 "stairs" -> stairs(k)
                 "footing" -> footing(k)
                 "seismic" -> seismic(k)
-                else -> pageCase(k, specFor(page))
+                else -> pageCase(k, page, specFor(page))
             }
         }
         k.step("manifest") { manifest(k) }
@@ -328,9 +328,13 @@ class PageArtifactTest {
     }
 
     /** The page's exported PDF: taps the shared report button and records whether the file is readable. */
-    private fun pdfStep(k: SampleKit, name: String = "02-report") {
-        if (!exportControl(k, name, "pdf", k.R_("pdf_report"))) return
-        val pdf = k.export(name, k.R_("pdf_report"))
+    private fun pdfStep(
+        k: SampleKit,
+        name: String = "02-report",
+        label: String = "pdf_report",
+        literal: String? = null
+    ) {
+        val pdf = k.export(name, if (literal != null) k.L(literal) else k.R_(label))
         if (pdf != null) {
             val pages = pdfPageCount(pdf)
             val readable = pdf.length() > 1000 && pages > 0
@@ -546,7 +550,18 @@ class PageArtifactTest {
         val changeFrom: String = "",
         val changeTo: String = "",
         /** The steel grade to pick when the page's grade is a picker rather than a typed field. */
-        val grade: Int? = null
+        val grade: Int? = null,
+        /**
+         * The DXF control, by the text it shows, for a page that exports from an ordinary button. Null means the
+         * shared drawing toolbar icon, whose content description is drawing_export_dxf_desc.
+         */
+        val dxfText: String? = null,
+        /**
+         * What the drawing frame is captured around. Null anchors it on the DXF control, which sits on the
+         * drawing card of the interactive pages. A page whose drawing is a card in the result list names a text
+         * that sits on that card instead.
+         */
+        val drawingAnchor: String? = null
     )
 
     /** The page ids of this batch, each with the recipe its case runs. */
@@ -626,10 +641,31 @@ class PageArtifactTest {
             labels = listOf("Lx (mm)" to "5000", "Ly (mm)" to "6000"),
             changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500"
         )
+        // The strap page labels its fields through lbl_p1_edge, lbl_p2_int, lbl_distance_cc, lbl_width_b1 and its
+        // siblings, steel_fcu_mpa and steel_fy_mpa. The "fcu (MPa)" this case used to ask for is another resource's
+        // text and matched nothing on this page in either locale, which is why the first strap run timed out on the
+        // first field it tried.
+        //
+        // Every input is set here rather than left to the page's defaults. The defaults (1200 and 1800 kN over 5 m
+        // at 150 kPa on 300 mm columns) are a footing that cannot carry the load: the engine reports "Footing 1:
+        // K > K_bal, increase the depth" and then prints 587 dia16 at 10.1 mm, so an artifact run on them would be
+        // a sheet of numbers no one can read, and the refusal this case exists to show would be lost among them.
+        // These are the pinned medium-case inputs, the same ones StrapFootingBarSelectionRegressionTest uses: on
+        // them the footings design and exactly one row is refused, the strap beam top mat.
+        //
+        // Its exports are ordinary buttons on the result list, not the interactive drawing toolbar whose icon
+        // carries drawing_export_dxf_desc: the report button is export_pdf (PageLabels already records that), the
+        // DXF button is the literal "DXF", and the drawing the case frames is the card the view-mode chips sit on.
         "strap_footing" -> PageSpec(
             open = "home_strap_footing", design = "calculate",
-            labels = listOf("fcu (MPa)" to "30", "fy (MPa)" to "420"),
-            changeLabel = "fcu (MPa)", changeFrom = "30", changeTo = "35"
+            labels = listOf(
+                "P1 (Edge) kN" to "600", "P2 (Int) kN" to "900", "Distance C/C (m)" to "4.0",
+                "Width (b1)" to "350", "Depth (a1)" to "450", "Width (b2)" to "400", "Depth (a2)" to "500",
+                "Soil Capacity (kPa)" to "180", "Concrete fcu (MPa)" to "28", "Steel fy (MPa)" to "420",
+                "Strap Beam Width (mm)" to "400", "Main Bar Diameter (mm)" to "18", "Cover (mm)" to "75"
+            ),
+            changeLabel = "Concrete fcu (MPa)", changeFrom = "28", changeTo = "30",
+            dxfText = "DXF", drawingAnchor = "Plan"
         )
         "shear_wall" -> PageSpec(
             open = "home_shear_wall", design = "sw_design_button",
@@ -668,9 +704,9 @@ class PageArtifactTest {
     }
 
     /** One page, one artifact set, in the shape the stairs and footing cases established. */
-    private fun pageCase(k: SampleKit, s: PageSpec) {
+    private fun pageCase(k: SampleKit, id: String, s: PageSpec) {
         k.open(s.open)
-        for ((id, value) in s.tagged) setTaggedField(id, value)
+        for ((tag, value) in s.tagged) setTaggedField(tag, value)
         for ((label, value) in s.labels) k.setField(label, value)
         for ((label, value) in s.labelsSub) setFieldSub(k, label, value)
         for ((label, index, value) in s.rows) setFieldAt(k, label, index, value)
@@ -693,17 +729,31 @@ class PageArtifactTest {
         k.dump("01-page")
         k.shot("01-page")
 
+        // Where this page puts its export controls, named by the page rather than assumed from the drawing pages:
+        // the interactive ones carry drawing_export_dxf_desc on a toolbar icon, the label-driven ones export from
+        // buttons of their own, and a page whose drawing is a card in the result list anchors the frame on it.
+        val dxfButton = s.dxfText?.let { hasText(it) and hasClickAction() } ?: k.RD("drawing_export_dxf_desc")
+        val drawingAnchor = s.drawingAnchor?.let { k.L(it) } ?: dxfButton
+
         k.step("drawing frame") {
-            // The drawing card sits below the form on every one of these pages, and its own export
-            // control is the one text on the card rather than on the form above it.
-            k.shotCard("08-drawing", k.RD("drawing_export_dxf_desc"))
+            k.shotCard("08-drawing", drawingAnchor)
         }
 
-        k.step("pdf") { pdfStep(k, "02-report") }
+        // The PDF control comes from PageLabels, the table the sweep already drives every page with: the strap,
+        // strip and raft pages export through export_pdf rather than the drawing pages' pdf_report, and a few
+        // pages label the button with a literal instead of a resource. Reading the table here is what keeps this
+        // case and the sweep from disagreeing about where a page's report button is.
+        k.step("pdf") {
+            pdfStep(
+                k, "02-report",
+                label = PageLabels.pdfRes[id]?.firstOrNull() ?: "pdf_report",
+                literal = PageLabels.pdfLiteral[id]?.firstOrNull()
+            )
+        }
 
         k.step("dxf") {
-            if (!exportControl(k, "03-drawing", "dxf", k.RD("drawing_export_dxf_desc"))) return@step
-            val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
+            if (dxfButtonMissing(k, "03-drawing", dxfButton)) return@step
+            val dxf = exportDxf(k, "03-drawing", dxfButton)
             if (dxf == null) {
                 k.failures += "DXF: no .dxf file appeared in the app documents folder"
             } else {

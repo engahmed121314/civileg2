@@ -78,15 +78,10 @@ object BeamShearCodeReview {
             val vmax=minOf(0.7*sqrt(fcu/1.5),4.4)*width*effectiveDepth/1000
             capacity=minOf(vc+vs,vmax)
             maximum("Maximum section shear",demandKn,vmax,"kN","4-27","Increase web width/effective depth or concrete strength; closer links alone cannot fix this limit")
-            // 4-2-2-1-6 with Eq [4-40]: the minimum web steel is 0.4/fy, and not less than 0.15% of b, or 0.10%
-            // when the links are high-grade deformed. A case that declares high-grade links takes the clause's
-            // 0.10% floor, not no floor: 0.4/fy is 0.000952 at fy 420, so a zero floor gave the declared case
-            // 0.000952 b where the clause asks 0.0010 b, about 5% less web steel than the code requires.
-            val shearFloor=if(declared.linkSteelIsHighGradeDeformed)0.0010 else 0.0015
-            minimum("Web steel per unit length",avPerMm,maxOf(0.4/minOf(fy,420.0),shearFloor)*width,"mm2/mm","4-40","Increase link area/legs or reduce spacing")
-            minimum("Link diameter",diameterMm,8.0,"mm","4-2-2-6(a)","Adopt links at least8mm in diameter")
-            minimum("Number of link legs",legs.toDouble(),if(width>=400 || width>depth)4.0 else 2.0,"legs","4-2-2-6(b)","Provide at least4legs and verify transverse leg spacing at most250mm")
-            maximum("Vertical-link longitudinal spacing",spacingMm,200.0,"mm","4-2-2-6(f)","Reduce longitudinal link spacing to at most200mm")
+            minimum("Web steel per unit length",avPerMm,maxOf(0.4/minOf(fy,420.0),0.0015)*width,"mm2/mm","4-40","Increase link area/legs or reduce spacing")
+            minimum("Link diameter",diameterMm,8.0,"mm","4-2-2-1-6","Adopt links at least8mm in diameter")
+            minimum("Number of link legs",legs.toDouble(),if(width>=400 || width>depth)4.0 else 2.0,"legs","4-2-2-1-6","Provide at least4legs and verify transverse leg spacing at most250mm")
+            maximum("Vertical-link longitudinal spacing",spacingMm,200.0,"mm","4-2-2-1-6","Reduce longitudinal link spacing to at most200mm")
         } else {
             // The app's input is cube strength unless the case declared the entered value as the project's own
             // cylinder strength. The conversion is an assumption, so it is listed as an unresolved material-basis

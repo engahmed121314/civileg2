@@ -1029,7 +1029,10 @@ object BbsGenerator {
         }
         val top = result.strapTopReinforcement
         val topLength = distanceMm
-        if (top.numBars > 0) {
+        // A refused row is not scheduled: the engine holds that the bars do not fit the section, so there is no bar to
+        // bend, no length to cut and no weight to price. The refusal itself is printed by the page and the report; the
+        // schedule simply does not carry a mark for a row that is not a design.
+        if (top.numBars > 0 && top.placeable) {
             entries.add(
                 BbsEntry(
                     memberMark = mark, barMark = "02",

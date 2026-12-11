@@ -3,6 +3,7 @@ package com.civileg.app.utils.exporters
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.SafetyCheck
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -117,5 +118,34 @@ class PdfSafetyRowLabelsTest {
     @Test fun assessedRowClaimsNoReason() {
         assertEquals("---", ProfessionalEnglishPdfReporter.safetyReasonLabel(check(true)))
         assertEquals("---", ProfessionalEnglishPdfReporter.safetyReasonLabel(check(false)))
+    }
+
+    @Test fun aFailedRowThatCarriesItsReasonPrintsIt() {
+        // A failed row's reason is the engine's own sentence for the failure (a bar placement refusal, for one).
+        // It is not a "did not run" explanation, but the reader needs it in the same cell.
+        val why = "cannot be placed in a 400 mm section: 9 dia20 leave 6.8 mm clear against the 30.0 mm minimum"
+        assertEquals(why, ProfessionalEnglishPdfReporter.safetyReasonLabel(check(false, reason = why)))
+    }
+
+    @Test fun theFailedVerdictNamesTheRowAndItsReason() {
+        val why = "cannot be placed in a 400 mm section: 9 dia20 leave 6.8 mm clear against the 30.0 mm minimum"
+        val checks = listOf(
+            check(true),
+            SafetyCheck("Strap Beam Top Bar Placement", 6.8, 30.0, "mm", false, reason = why, direction = com.civileg.app.domain.entities.CheckDirection.MINIMUM)
+        )
+        val text = ProfessionalEnglishPdfReporter.statusBannerText(checks, isSafe = false, assessmentPending = false)
+        assertTrue(text, text.startsWith("STATUS: UNSAFE"))
+        assertTrue(text, text.contains("1 check failed"))
+        assertTrue(text, text.contains("Strap Beam Top Bar Placement"))
+        assertTrue(text, text.contains(why))
+        assertFalse("a report with a failed row must not claim compliance: " + text, text.contains("Complies"))
+    }
+
+    @Test fun aReportWithNoFailedRowKeepsTheCompliesSentence() {
+        // The naming above changes nothing about a report whose checks all pass: the sentence is what it was.
+        assertEquals(
+            "STATUS: SAFE - Design Complies with Code",
+            ProfessionalEnglishPdfReporter.statusBannerText(listOf(check(true)), isSafe = true, assessmentPending = false)
+        )
     }
 }

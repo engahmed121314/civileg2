@@ -59,15 +59,24 @@ object CalculationValidator {
         }
 
         // 3. Reinforcement Limits (General)
-        // steelRatio is a fraction of the section (0.0115 is 1.15 %), and every limit below is stated in percent.
-        val rhoPercent = result.steelRatio * 100.0
-        val rho = n2(rhoPercent)
-        if (rhoPercent < 0.1) warn(warnings,
-            "نسبة حديد التسليح منخفضة جدًا ($rho%). تحقق من تحقيق الحد الأدنى لحديد الانكماش.",
-            "Steel ratio is very low ($rho%). Ensure the minimum shrinkage reinforcement is met.")
-        if (rhoPercent > 4.0) warn(warnings,
-            "نسبة حديد التسليح عالية ($rho%). قد يحدث تكدس أثناء الصب.",
-            "Steel ratio is high ($rho%). Congestion may occur during casting.")
+        // [BeamResult.steelRatio] is the ratio itself, As/(b d), not a percentage: a 0.74 percent beam carries 0.0074.
+        // The two sentences below talk in percentages, so the value is converted once and both the comparison and the
+        // printed number use that scale. Read as a ratio against a percentage threshold, every ordinary beam came out
+        // "very low", and the number printed beside it was the ratio with a percent sign on it, wrong by 100.
+        val rhoPct = result.steelRatio * 100.0
+        if (rhoPct < 0.1) warn(warnings,
+            "نسبة حديد التسليح منخفضة جدًا (${n2(rhoPct)}%). تحقق من تحقيق الحد الأدنى لحديد الانكماش.",
+            "Steel ratio is very low (${n2(rhoPct)}%). Ensure the minimum shrinkage reinforcement is met.")
+        if (rhoPct > 4.0) warn(warnings,
+            "نسبة حديد التسليح عالية (${n2(rhoPct)}%). قد يحدث تكدس أثناء الصب.",
+            "Steel ratio is high (${n2(rhoPct)}%). Congestion may occur during casting.")
+        
+        // 4. Professional Audit: Utilization > 90%
+        if (result.utilizationRatio > 0.90 && result.isSafe) {
+            warn(warnings,
+                "التصميم عالي الكفاءة (90%+). تحقق من تفاوتات التنفيذ بالموقع.",
+                "The design is highly efficient (90%+). Verify site execution tolerances.")
+        }
 
         return ValidationReport(errors.isEmpty(), errors, warnings)
     }

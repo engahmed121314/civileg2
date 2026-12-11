@@ -143,7 +143,7 @@ object BeamNoteArabic {
         }
         if (text.startsWith("Minimum reinforcement applied per ")) return null
         if (text.startsWith("Empirical method - As min")) {
-            return "أقل حديد بطريقة تقريبية: max(0.26√f'cu/fy, 0.0013)×b×d " +
+            return "أقل حديد بطريقة تقريبية: max(0.225√f'cu/fy, 1.1/fy)×b×d (ECP 203-2025 مع. 4-9) " +
                 "(افتراض تطبيقي وليس اشتراطاً من الكود)"
         }
         if (text.startsWith("Doubly reinforced section - compression steel required")) {

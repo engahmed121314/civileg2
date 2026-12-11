@@ -55,11 +55,15 @@ object WaffleDxfDrawing {
         return (n - 1) * (diameterMm + ROW_GAP_MM) + diameterMm <= ribWidthMm + 1e-6
     }
 
-    /** The sheet, or null when there is no result or the rib calculation produced no rib to draw. */
+    /**
+     * The sheet, or null for a refused case, where there is nothing to review. A case whose code page designs no rib
+     * still gets its sheet: the rib sections, the schedule and the notes then say the rib steel is not calculated and
+     * why, instead of the drawing not existing at all and saying nothing.
+     */
     fun build(input: WaffleSlabDesign.WaffleSlabInput, result: WaffleSlabDesign.WaffleSlabResult): DxfDrawable? {
         val ribX = result.ribDesign
         val ribY = result.ribDesignY
-        if (ribX == null && ribY == null) return null
+        if (ribX == null && ribY == null && result.refusalReason != null) return null
         return DxfDrawable { ex -> draw(ex, input, result, ribX, ribY) }
     }
 
@@ -116,11 +120,11 @@ object WaffleDxfDrawing {
             ex.addDimensionH(xx, xx + e, planTop + dimBand * 0.35, "e ${f0(e)}", "DIMENSIONS", dimBand * 0.25)
             ex.addDimensionH(xx + e, xx + e + bw, planTop + dimBand * 0.35, "${f0(bw)}", "DIMENSIONS", dimBand * 0.25)
         } else {
-            ex.addText(th, planY + ly / 2.0, "RIB AND VOID LAYOUT NOT ASSESSED FOR THIS CASE: NOT DRAWN", th, "TEXT")
+            ex.addText(th, planY + ly / 2.0, "RIB AND VOID LAYOUT NOT CALCULATED FOR THIS CASE: NOT DRAWN", th, "TEXT")
         }
         ex.addDimensionH(0.0, lx, planY - dimBand * 0.35, "Lx ${f0(lx)}", "DIMENSIONS", dimBand * 0.25)
         ex.addDimensionV(planY, planTop, lx + w * 0.02, "Ly ${f0(ly)}", "DIMENSIONS", w * 0.02)
-        ex.addViewTitle(0.0, planTop + dimBand * 0.75, "PLAN: ${if (layoutDrawn) "$nx x $ny voids of ${f0(e)} mm, ribs ${f0(bw)} mm wide" else "layout not assessed"}", th * 0.8, "TEXT")
+        ex.addViewTitle(0.0, planTop + dimBand * 0.75, "PLAN: ${if (layoutDrawn) "$nx x $ny voids of ${f0(e)} mm, ribs ${f0(bw)} mm wide" else "layout not calculated"}", th * 0.8, "TEXT")
 
         // ── Sections of the internal ribs ──
         val depth = h + ts
@@ -144,7 +148,7 @@ object WaffleDxfDrawing {
             ex.addText(ox, baseY - th * 2.2, s.title, th * 0.8, "TEXT")
             val rib = s.rib
             if (rib == null) {
-                ex.addText(ox, baseY + depth * k * 0.5, "NOT ASSESSED", th * 0.8, "TEXT")
+                ex.addText(ox, baseY + depth * k * 0.5, "RIB STEEL NOT CALCULATED", th * 0.8, "TEXT")
             } else {
                 val dia = rib.flexureReinforcement.diameter
                 val rows = rib.rowsPerRow
@@ -176,7 +180,10 @@ object WaffleDxfDrawing {
         secs.forEach { s ->
             val rib = s.rib
             if (rib == null) {
-                line("${s.title.substringBefore(" (")}: not assessed")
+                line("${s.title.substringBefore(" (")}: not calculated")
+                // The reason goes in the notes, which wrap, so the statement is never a bare absence.
+                rowNotes.add("${s.title.substringBefore(" (")}: not calculated - " +
+                    (result.ribDesignNotComputedReason ?: "the engine produced no rib design for this case"))
             } else {
                 val shearDone = rib.shearReinforcement.concreteShearCapacity.isFinite()
                 val ratio = if (rib.utilizationIsFailureMarker) "ratio n/a"

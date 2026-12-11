@@ -22,7 +22,13 @@ data class DeflectionCheckResult(
     val isSafe: Boolean = true,
     val message: String = "",
     val recommendation: String = "",
-    val warnings: List<String> = emptyList()
+    val warnings: List<String> = emptyList(),
+    /** The immediate deflection of the live-load share alone, delta(D + L) - delta(D), ECP 203 Eq 4-77. */
+    val liveLoadDeflection: Double = 0.0,
+    /** The L/360 limit that share is checked against, Eq 4-76. Zero when the check did not run. */
+    val liveLoadAllowable: Double = 0.0,
+    /** The live-load share against its own limit: a verdict of its own, not the total-deflection verdict. */
+    val liveLoadOk: Boolean = true
 ) : Parcelable
 
 /**

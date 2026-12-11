@@ -63,13 +63,21 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         return context.createConfigurationContext(c)
     }
     /** English string value to its Arabic value, from every string resource, so a label given in English also matches the Arabic UI. */
-    private val enToAr: Map<String, String> by lazy {
+    /**
+     * Every Arabic text that carries the same English text, because one English label can be translated several
+     * ways: "Concrete fcu (MPa)" is the English of nine resources and has three distinct Arabic renderings
+     * ("fcu للخرسانة (MPa)" on the strap page, "مقاومة الخرسانة fcu (MPa)" on the beam, column and rebar pages,
+     * and "fcu (ميجاباسكال)" on the pile page). A map that keeps one value keeps whichever resource the iteration
+     * reached last, so a matcher built from it looked for a translation the page under test does not show and
+     * timed out on a field that was on screen the whole time. Every variant is kept here and all of them match.
+     */
+    private val enToAr: Map<String, Set<String>> by lazy {
         val en = localized(Locale.ENGLISH); val ar = localized(Locale("ar"))
-        val m = HashMap<String, String>()
+        val m = HashMap<String, MutableSet<String>>()
         for (f in R.string::class.java.fields) {
             runCatching {
                 val id = f.getInt(null)
-                m[en.getString(id)] = ar.getString(id)
+                m.getOrPut(en.getString(id)) { LinkedHashSet() }.add(ar.getString(id))
             }
         }
         m
@@ -77,9 +85,11 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     fun res(name: String): Int = R.string::class.java.getField(name).getInt(null)
     /** Matcher for a visible label given in English, also matching its Arabic translation. */
     fun L(en: String, substring: Boolean = false): SemanticsMatcher {
-        val a = enToAr[en] ?: if (substring) enToAr.entries.firstOrNull { it.key.contains(en) }?.value else null
-        val base = hasText(en, substring = substring)
-        return if (a != null && a != en) base or hasText(a, substring = substring) else base
+        val variants = enToAr[en]
+            ?: if (substring) enToAr.entries.firstOrNull { it.key.contains(en) }?.value else null
+        var m = hasText(en, substring = substring)
+        variants?.filter { it != en }?.forEach { m = m or hasText(it, substring = substring) }
+        return m
     }
     fun R_(name: String): SemanticsMatcher = L(localized(Locale.ENGLISH).getString(res(name)))
 
@@ -87,9 +97,9 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      *  Icon content descriptions are localized too, so an English literal never matches the Arabic UI. */
     fun RD(name: String): SemanticsMatcher {
         val en = localized(Locale.ENGLISH).getString(res(name))
-        val a = enToAr[en]
-        val base = hasContentDescription(en)
-        return if (a != null && a != en) base or hasContentDescription(a) else base
+        var m = hasContentDescription(en)
+        enToAr[en]?.filter { it != en }?.forEach { m = m or hasContentDescription(it) }
+        return m
     }
 
     /**
@@ -536,7 +546,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     private fun norm(t: String) = t.replace(Regex("\\s+"), "")
     /** True when the dump holds the text, its Arabic resource translation, a known verdict alias, or the same text ignoring whitespace (T10@195 vs T10 @ 195 mm is a prefix match here). */
     fun dumpHas(p: String): Boolean {
-        val cands = listOfNotNull(p, enToAr[p]) + aliases.filter { p.startsWith(it.first) }.map { p.replace(it.first, it.second) }
+        val cands = listOf(p) + (enToAr[p] ?: emptySet()) +
+            aliases.filter { p.startsWith(it.first) }.map { p.replace(it.first, it.second) }
         val nd = norm(lastDump)
         return cands.any { lastDump.contains(it) || nd.contains(norm(it)) }
     }
