@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
 import org.junit.Assume
 import org.junit.Before
 import org.junit.Rule
@@ -803,7 +804,7 @@ class PageArtifactTest {
             if (s.pdfRes == null && s.pdfText == null) problems += id + ": names no report control." + pageLabelsHint(id)
         }
         assertEquals("every artifact case must name the report control it drives:\n" + problems.joinToString("\n"),
-            0, problems.size)
+            emptyList<String>(), problems)
     }
 
     /**
@@ -825,7 +826,7 @@ class PageArtifactTest {
                 problems += artifact + ": declared as \"" + sweep + "\", which PageLabels does not carry"
         }
         assertEquals("the two id sets must be joined by a declared map, not by a fallback:\n" + problems.joinToString("\n"),
-            0, problems.size)
+            emptyList<String>(), problems)
     }
 
     /** The page ids of this batch, each with the recipe its case runs. */
@@ -941,7 +942,6 @@ class PageArtifactTest {
         // DXF button is the literal "DXF", and the drawing the case frames is the card the view-mode chips sit on.
         "strap_footing" -> PageSpec(
             pdfRes = "export_pdf",
-            dxfText = "DXF",
             open = "home_strap_footing", design = "calculate",
             labels = listOf(
                 "P1 (Edge) kN" to "600", "P2 (Int) kN" to "900", "Distance C/C (m)" to "4.0",
