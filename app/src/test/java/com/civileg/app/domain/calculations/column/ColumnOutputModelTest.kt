@@ -21,7 +21,7 @@ class ColumnOutputModelTest {
         reinforcement = ReinforcementBar(numBars = 8, diameter = 16),
         stirrups = StirrupReinforcement(description = "Ø8@150"),
         concreteVolume = 0.27, steelWeight = 52.349,
-        safetyChecks = checks, isSafe = isSafe, assessmentComplete = complete, axialAssessed = axialAssessed
+        safetyChecks = checks, isSafe = isSafe, assessmentComplete = complete, axialAssessed = axialAssessed, fcu = 30.0, fy = 400.0
     )
 
     @Test fun coverIs50ForSbcAnd40ForEcpAndAci() {

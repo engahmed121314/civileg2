@@ -231,7 +231,9 @@ class CalculatorEngine @Inject constructor(
         val shearCodeReview: @RawValue BeamShearCodeReview.Review? = null,
         val codeAcceptanceComplete: Boolean = false,
         /** Bent-up bars of a simply supported beam, placed by code rules; stirrups above are NOT reduced for them. */
-        val bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null
+        val bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null,
+        /** The grade the engine computed this with, stamped here so no caller has to restate it. */
+        val fcu: Double, val fy: Double
     ) : Parcelable
 
     @Parcelize
@@ -331,7 +333,9 @@ class CalculatorEngine @Inject constructor(
         /** The table the cover came from, as the print names it: Table 4-13, or Table 2-21, 2-22 or 2-23. */
         val coverTable: String? = null,
         /** The row of that table: the printed condition, and the cover it gave. */
-        val coverRow: String? = null
+        val coverRow: String? = null,
+        /** The grade the engine computed this with, stamped here so no caller has to restate it. */
+        val fcu: Double, val fy: Double
     ) : Parcelable {
         /** Text for any consumer that prints the axial capacity. */
         // The doc above says a placeholder 0.0 "must be shown as not assessed"; this is that rule. The row keeps reading
@@ -389,7 +393,9 @@ class CalculatorEngine @Inject constructor(
         /** Entered unfactored column load (kN) the bearing check used. Null on a record saved before this input existed: the basis is unknown, not reinterpreted. */
         val serviceLoadKn: Double? = null,
         /** Checks the engine could not compute (unsupported geometry). Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
-        val assessmentIncomplete: List<String> = emptyList()
+        val assessmentIncomplete: List<String> = emptyList(),
+        /** The grade the engine computed this with, stamped here so no caller has to restate it. */
+        val fcu: Double, val fy: Double
     ) : Parcelable
 
     @Parcelize
@@ -477,7 +483,9 @@ class CalculatorEngine @Inject constructor(
         /** The user answer used for the ECP deflection-exemption conditions (4-3-1-3-1); false = not confirmed. Kept so a saved result shows what it was computed with. */
         val deflectionConditionsConfirmed: Boolean = false,
         /** Structured assessed-failure flag from the hordi engine (see SlabDesignResult.assessedFailure). NULL = not reported. */
-        val assessedFailure: Boolean? = null
+        val assessedFailure: Boolean? = null,
+        /** The grade the engine computed this with, stamped here so no caller has to restate it. */
+        val fcu: Double, val fy: Double
     ) : Parcelable {
         /** Engineering acceptance: numeric aggregate AND every qualification
          * dimension. Derived, never persisted — it cannot drift from its
@@ -1932,7 +1940,7 @@ class CalculatorEngine @Inject constructor(
                 slendernessAssessed, effectiveLengthMm, if (isCircular) width else min(width, depth),
                 ecpMaxSlenderness, slendernessClass,
                 slendernessRefused, slendernessRefusalReason
-            )
+            ), fcu = fcu, fy = fy
         )
     }
 
@@ -2629,7 +2637,7 @@ class CalculatorEngine @Inject constructor(
             warnings = warnings + "\u062a\u0631\u0643\u064a\u0628 \u0627\u0644\u0623\u062d\u0645\u0627\u0644 \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0641\u064a \u0627\u0644\u062a\u0635\u0645\u064a\u0645: " + loadCombination.description,
             codeNotes = codeNotes + "Design load combination applied: " + loadCombination.description + " (" + loadCombination.name + ")",
             calculationSteps = steps,
-            bentUp = bentUp
+            bentUp = bentUp, fcu = fcu, fy = fy
         )
     }
 
@@ -2721,7 +2729,7 @@ class CalculatorEngine @Inject constructor(
                     barBondClass = res.barBondClass,
                     // Topping is assumed, so no qualification can be complete on this path.
                     serviceabilityAssessed = false,
-                    assessedFailure = if (hordiGeometryFailed) true else res.assessedFailure
+                    assessedFailure = if (hordiGeometryFailed) true else res.assessedFailure, fcu = fcu, fy = fy
                 )
             }
 
@@ -2776,7 +2784,7 @@ class CalculatorEngine @Inject constructor(
                     warnings = waffleResult.warnings,
                     safetyChecks = waffleResult.safetyChecks.map {
                         DesignSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, direction = it.direction)
-                    }
+                    }, fcu = fcu, fy = fy
                 )
             }
 
@@ -3024,12 +3032,12 @@ class CalculatorEngine @Inject constructor(
                 topMeshRequired = topMeshReq,
                 longAsMinGoverns = sbcAci && isTwoWay,
                 deflectionConditionsConfirmed = deflectionConditionsConfirmed,
-                calculationSteps = steps
+                calculationSteps = steps, fcu = fcu, fy = fy
             )
         } catch (e: Exception) {
             // ADR-010: لا تُرجع isSafe=true عند الفشل — loud failure, no silent safe
             SlabResult(thickness = ts, isSafe = false, code = code, type = type,
-                suggestions = listOf("Calculation failed: ${e.message?.take(200) ?: "Unknown error"} / فشل الحساب"))
+                suggestions = listOf("Calculation failed: ${e.message?.take(200) ?: "Unknown error"} / فشل الحساب"), fcu = fcu, fy = fy)
         }
     }
 
@@ -3162,7 +3170,7 @@ class CalculatorEngine @Inject constructor(
                 topLengthSource = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.source(topDiaMm, combinedRes.requiredThickness, coverTopMm) else "",
                 topBarDiameter = topMat?.barDiameter?.toInt()?.takeIf { it > 0 } ?: 16,
                 coverMm = coverPlaced,
-                assessmentIncomplete = combinedRes.assessmentIncomplete
+                assessmentIncomplete = combinedRes.assessmentIncomplete, fcu = fcu, fy = fy
             )
         }
 
@@ -3273,7 +3281,7 @@ class CalculatorEngine @Inject constructor(
             column1Size = Pair(colB, colT),
             calculationSteps = steps,
             coverMm = footingEngine.getMinCover(),
-            serviceLoadKn = ps
+            serviceLoadKn = ps, fcu = fcu, fy = fy
         )
     }
 
@@ -3446,7 +3454,7 @@ class CalculatorEngine @Inject constructor(
                 // refuses anything past soil * 1.001, so a 0.0..1.5 clamp could only ever hide the one case
                 // it was written for - a footing the engine could not size down. Print the real ratio.
                 utilizationRatio = if (soil > 0) q1 / soil else 0.0,
-                safetyChecks = footing1Checks
+                safetyChecks = footing1Checks, fcu = fcu, fy = fy
             ),
             footing2 = FootingResult(
                 type = FootingType.ISOLATED, width = res.footing2.width, length = res.footing2.length, thickness = res.footing2.thickness,
@@ -3463,7 +3471,7 @@ class CalculatorEngine @Inject constructor(
                 barsY = res.footing2.reinforcement.numberOfBars,
                 barDiameter = res.footing2.reinforcement.barDiameter.toInt(),
                 utilizationRatio = if (soil > 0) q2 / soil else 0.0,
-                safetyChecks = footing2Checks
+                safetyChecks = footing2Checks, fcu = fcu, fy = fy
             ),
             strapBeamWidth = res.strapBeam.width,
             strapBeamDepth = res.strapBeam.depth,

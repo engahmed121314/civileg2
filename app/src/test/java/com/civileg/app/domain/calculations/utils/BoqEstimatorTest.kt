@@ -14,7 +14,7 @@ class BoqEstimatorTest {
         val result = BeamResult(
             width = 300.0, depth = 600.0, span = 6.0,
             concreteVolume = 1.08, steelWeight = 120.0,
-            isSafe = true, code = DesignCode.ECP
+            isSafe = true, code = DesignCode.ECP, fcu = 30.0, fy = 400.0
         )
 
         val rows = BoqEstimator.beamRows(result, "B1")
@@ -75,7 +75,7 @@ class BoqEstimatorTest {
             reinforcementMain = ReinforcementBar(diameter = 12, spacing = 150.0, numBars = 0),
             reinforcementSecondary = ReinforcementBar(diameter = 10, spacing = 200.0, numBars = 0),
             isSafe = true, concreteVolume = 4.0, steelWeight = 300.0, cost = 0.0,
-            code = DesignCode.ECP
+            code = DesignCode.ECP, fcu = 30.0, fy = 400.0
         )
 
         val rows = BoqEstimator.slabRows(result, 4.0, 5.0, "S1")
@@ -133,7 +133,7 @@ class BoqEstimatorTest {
             soilPressure = 150.0, allowablePressure = 200.0,
             reinforcementBottom = ReinforcementBar(numBars = 12, diameter = 16, spacing = 150.0),
             isSafe = true, code = DesignCode.ECP,
-            concreteVolume = 1.2, steelWeight = 90.0, cost = 0.0
+            concreteVolume = 1.2, steelWeight = 90.0, cost = 0.0, fcu = 30.0, fy = 400.0
         )
         val result = StrapFootingResult(
             code = com.civileg.app.domain.entities.DesignCode.ECP,
@@ -209,7 +209,7 @@ class BoqEstimatorTest {
             soilPressure = 150.0, allowablePressure = 200.0,
             reinforcementBottom = ReinforcementBar(numBars = 12, diameter = 16, spacing = 150.0),
             isSafe = true, code = DesignCode.ECP,
-            concreteVolume = 2.0, steelWeight = 80.0, cost = 0.0
+            concreteVolume = 2.0, steelWeight = 80.0, cost = 0.0, fcu = 30.0, fy = 400.0
         )
 
         val rows = BoqEstimator.footingRows(

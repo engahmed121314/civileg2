@@ -25,7 +25,7 @@ class DrawingSummaryFactoryTest {
                 check("Flexure", 90.0, 120.0, true),
                 check("Shear", 80.0, 60.0, false)
             ),
-            codeNotes = listOf("note")
+            codeNotes = listOf("note"), fcu = 30.0, fy = 400.0
         )
 
         val summary = beamDrawingSummary(result)
@@ -49,7 +49,7 @@ class DrawingSummaryFactoryTest {
         assertFalse(review.codeAcceptanceComplete)
         val result = CalculatorEngine.BeamResult(
             isSafe = true, code = DesignCode.ACI, shearCodeReview = review,
-            codeAcceptanceComplete = false, warnings = listOf("Anchorage not verified")
+            codeAcceptanceComplete = false, warnings = listOf("Anchorage not verified"), fcu = 30.0, fy = 400.0
         )
         val summary = beamDrawingSummary(result)
         assertEquals("ACI318M-14", summary.designCodeLabel)
@@ -66,7 +66,7 @@ class DrawingSummaryFactoryTest {
             isSafe = true,
             axialCapacity = 4000.0,
             appliedAxial = 2500.0,
-            safetyChecks = emptyList()
+            safetyChecks = emptyList(), fcu = 30.0, fy = 400.0
         )
 
         val summary = columnDrawingSummary(result)
@@ -92,7 +92,7 @@ class DrawingSummaryFactoryTest {
             steelWeight = 45.0,
             cost = 0.0,
             utilizationRatio = 0.8,
-            safetyChecks = listOf(check("Bearing", 120.0, 150.0, true))
+            safetyChecks = listOf(check("Bearing", 120.0, 150.0, true)), fcu = 30.0, fy = 400.0
         )
         val slab = CalculatorEngine.SlabResult(
             thickness = 0.2,
@@ -101,7 +101,7 @@ class DrawingSummaryFactoryTest {
             steelWeight = 60.0,
             code = DesignCode.SBC,
             utilizationRatio = 0.7,
-            safetyChecks = listOf(check("Punching", 40.0, 55.0, true))
+            safetyChecks = listOf(check("Punching", 40.0, 55.0, true)), fcu = 30.0, fy = 400.0
         )
 
         val footingSummary = footingDrawingSummary(footing)

@@ -36,7 +36,7 @@ class BeamSteelTakeoffTest {
     @Test fun boqSteelIsTheTakeoffTotal() {
         val result = CalculatorEngine.BeamResult(
             width = 250.0, depth = 600.0, span = 5.0,
-            steelWeight = takeoff.totalKg, isSafe = true, code = DesignCode.SBC
+            steelWeight = takeoff.totalKg, isSafe = true, code = DesignCode.SBC, fcu = 30.0, fy = 400.0
         )
         val steel = BoqEstimator.beamRows(result, "B1").first { it.unit == "kg" }
         assertEquals(takeoff.totalKg, steel.quantity, 1e-9)

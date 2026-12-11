@@ -53,7 +53,7 @@ class SlabRowInPlaceTest {
             totalLoad = 12.5,
             utilizationRatio = 0.82,
             coverMm = 25.0,
-            exposureClass = 1
+            exposureClass = 1, fcu = 30.0, fy = 400.0
         )
 
     /** The page's save: it holds the rows it wrote last and hands them back on the next save. */

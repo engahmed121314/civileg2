@@ -29,7 +29,7 @@ class HordiAssessmentPersistenceTest {
             type = CalculatorEngine.SlabType.HOLLOW_BLOCK, isSafe = isSafe, warnings = warnings,
             bondClassAssessed = bond, serviceabilityAssessed = serv,
             barBondClass = if (bond) BarBondClass.DEFORMED else BarBondClass.UNKNOWN,
-            assessedFailure = failed
+            assessedFailure = failed, fcu = 30.0, fy = 400.0
         )
 
     @Test fun `missing inputs with no assessed failure is INCOMPLETE whatever the warning wording`() {
@@ -72,7 +72,7 @@ class HordiAssessmentPersistenceTest {
 
     @Test fun `SOLID slab saves its own slab assessment, not the hordi verdict`() = runBlocking {
         val cap = slot<Design>()
-        val solid = CalculatorEngine.SlabResult(type = CalculatorEngine.SlabType.SOLID, isSafe = true)
+        val solid = CalculatorEngine.SlabResult(type = CalculatorEngine.SlabType.SOLID, isSafe = true, fcu = 30.0, fy = 400.0)
         repo(cap).saveSlabDesign(1L, "s", solid)
         // the hordi classifier is only applied to HOLLOW_BLOCK; SOLID keeps the slab contract value
         assertEquals(solid.assessment.name, JSONObject(cap.captured.inputData).getString("assessment"))
