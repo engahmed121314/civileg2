@@ -476,18 +476,25 @@ class SBCShearWall : ShearWallDesign {
                 vn, mnAtPu!!, vu, input.bendingMoment, vAtMn!!)
             else "")
         val fails = vu > phiVn + 1e-9
+        val reason = if (phi == null) {
+            "Special/coupled wall shear (SBC 304 18.10.4, phi per 21.2.4.1): phi could not be selected. 21.2.4.1 needs the shear at the nominal moment strength, and that needs a nominal moment strength at the entered axial load and a non-zero design moment: " +
+                (if (mnAtPu == null || mnAtPu.isNaN()) "this engine computes no nominal moment strength for this wall" else "the entered design moment is zero") +
+                ", so the 0.60 case is not covered by this result and no pass is reported."
+        } else null
+        // A wall that fails at the table's 0.75 fails at 0.60 as well, so the row is reported even when the factor
+        // could not be fixed: withholding it would leave a failing wall with no failing row, which is the one outcome
+        // worse than a red test. A wall that passes at 0.75 is not reported at all when the factor is unknown, because
+        // 0.60 could still fail it and the page must not imply a pass it cannot stand behind.
         return if (ordinary) {
             SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 11.5.4)", vu, phiVn, "kN", !fails), note, null)
-        } else if (phi == null) {
-            // The factor cannot be selected, so there is no check to report: the note names the case.
-            SbcShear(rebar, null, note,
-                "Special/coupled wall shear (SBC 304 18.10.4, phi per 21.2.4.1): phi could not be selected. 21.2.4.1 needs the shear at the nominal moment strength, and that needs a nominal moment strength at the entered axial load and a non-zero design moment: " +
-                    (if (mnAtPu == null || mnAtPu.isNaN()) "this engine computes no nominal moment strength for this wall" else "the entered design moment is zero") +
-                    ", so the 0.60 case is not covered by this result and no row is reported.")
+        } else if (phi == null && !fails) {
+            SbcShear(rebar, null, note, reason)
         } else {
-            SbcShear(rebar, ShearWallSafetyCheck(
-                "Wall shear Vu <= phi Vn ($label 18.10.4, phi " + String.format("%.2f", phiUsed) + " per 21.2.4.1)",
-                vu, phiVn, "kN", !fails), note, null)
+            val rowName = if (phi != null)
+                "Wall shear Vu <= phi Vn ($label 18.10.4, phi " + String.format("%.2f", phiUsed) + " per 21.2.4.1)"
+            else
+                "Wall shear Vu <= phi Vn ($label 18.10.4, phi 0.75; 21.2.4.1 not evaluated)"
+            SbcShear(rebar, ShearWallSafetyCheck(rowName, vu, phiVn, "kN", !fails), note, reason)
         }
     }
 

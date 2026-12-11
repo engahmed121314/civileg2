@@ -62,8 +62,13 @@ class SBCWallShearRowTest {
 
     @Test
     fun specialWallAboveCapFails() {
-        // Vu = 4000 kN: Vu/(0.75 Acv) = 4.444 > 0.66 sqrt(30) = 3.615 N/mm2 (18.10.4.4) -> FAIL even with phi 0.75
+        // Vu = 4000 kN: Vu/(0.75 Acv) = 4.444 > 0.66 sqrt(30) = 3.615 N/mm2 (18.10.4.4) -> FAIL at the table's 0.75,
+        // so it fails at 0.60 as well and the row is reported even though 21.2.4.1 could not be evaluated.
         val r = engine.designWall(base.copy(wallType = WallType.SPECIAL, shearForce = 4000.0))
+        assertTrue(
+            "the row says the conditional factor was not evaluated",
+            row(r).name.contains("21.2.4.1 not evaluated")
+        )
         assertFalse(row(r).isSafe)
         assertEquals(ShearWallVerdict.FAIL, r.verdict)
     }
