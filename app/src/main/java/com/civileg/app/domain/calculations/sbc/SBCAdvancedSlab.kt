@@ -664,14 +664,14 @@ class SBCAdvancedSlab {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         codeNotes.add("SBC 304: One-Way Hordi/Ribbed Slab")
-        codeNotes.add("Reference: SBC 304 §8.12")
+        codeNotes.add("Reference: SBC 304 9.8")
 
         val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
         codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC conversion)", fcu, fcPrime))
 
         // SBC 304 §8.12: Validate rib dimensions
         if (ribWidth < RIB_MIN_WIDTH) {
-            warnings.add(String.format("SBC 304 §8.12.1: Rib width %.0f mm < minimum %.0f mm", ribWidth, RIB_MIN_WIDTH))
+            warnings.add(String.format("SBC 304 9.8.1.2: Rib width %.0f mm < minimum %.0f mm", ribWidth, RIB_MIN_WIDTH))
         }
         if (ribSpacing > RIB_MAX_SPACING) {
             warnings.add(String.format("SBC 304 §8.12.1: Rib spacing %.0f mm > maximum %.0f mm", ribSpacing, RIB_MAX_SPACING))
@@ -680,7 +680,7 @@ class SBCAdvancedSlab {
         val ribDepth = totalThickness - blockHeight
         val clearRibDepth = totalThickness - TOPPING_MIN_THICKNESS
         if (ribDepth > 3.5 * ribWidth) {
-            warnings.add(String.format("SBC 304 §8.12.2: Rib depth/h (%.1f) > 3.5 — design as beam", ribDepth / ribWidth))
+            warnings.add(String.format("SBC 304 9.8.1.3: Rib depth/h (%.1f) > 3.5 — design as beam", ribDepth / ribWidth))
         }
 
         val toppingThickness = totalThickness - blockHeight
