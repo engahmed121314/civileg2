@@ -232,7 +232,12 @@ class CalculatorEngine @Inject constructor(
         val shearCodeReview: @RawValue BeamShearCodeReview.Review? = null,
         val codeAcceptanceComplete: Boolean = false,
         /** Bent-up bars of a simply supported beam, placed by code rules; stirrups above are NOT reduced for them. */
-        val bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null
+        val bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null,
+        /**
+         * The cover the design actually used, so a drawing reads it instead of a constant of its own. 40 mm on
+         * ECP and ACI, 50 mm on SBC. Null only on a record saved before this field existed.
+         */
+        val coverMm: Double? = null
     ) : Parcelable
 
     @Parcelize
@@ -2671,7 +2676,8 @@ class CalculatorEngine @Inject constructor(
             warnings = warnings + "\u062a\u0631\u0643\u064a\u0628 \u0627\u0644\u0623\u062d\u0645\u0627\u0644 \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0641\u064a \u0627\u0644\u062a\u0635\u0645\u064a\u0645: " + loadCombination.description,
             codeNotes = codeNotes + "Design load combination applied: " + loadCombination.description + " (" + loadCombination.name + ")",
             calculationSteps = steps,
-            bentUp = bentUp
+            bentUp = bentUp,
+            coverMm = cover
         )
     }
 
