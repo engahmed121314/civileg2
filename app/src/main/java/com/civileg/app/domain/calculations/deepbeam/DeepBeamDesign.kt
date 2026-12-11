@@ -187,7 +187,7 @@ class DeepBeamDesign {
         // 0.0025 bw s2, parallel to it, with s and s2 capped by 9.9.4.3 at the lesser of d/5 and 300 mm. Both are
         // section totals for the direction: the print puts the requirement on the area of distributed reinforcement
         // in the section at a given spacing and never says per face, so this engine does not halve or double them.
-        // ECP 203 carries the same steel in 4-2-4-6-7-1 item ك, which branches on the STEEL TYPE: mild steel takes
+        // ECP 203 carries the same steel in 4-2-2-7-1 item ك, which branches on the STEEL TYPE: mild steel takes
         // 0.0030 and high-bond takes 0.0025, with the spacing capped at 200 mm. This page collects no steel type, so
         // the ratio is chosen by grade instead, which lands on the print's number only because mild steel is 240 MPa:
         // a 240-grade high-bond bar is given 0.0030 where the print's rule is 0.0025. That is conservative, and the
@@ -204,9 +204,9 @@ class DeepBeamDesign {
         val webClause = when {
             input.code == DeepBeamCode.SBC -> "SBC 304-CR-18 9.9.3.1"
             input.code == DeepBeamCode.ACI -> "ACI 318 9.9.3.1"
-            else -> "ECP 203 4-2-4-6-7-1 item ك"
+            else -> "ECP 203 4-2-2-7-1 item ك"
         }
-        val webSpacingClause = if (aciBase) "SBC 304-CR-18 9.9.4.3" else "ECP 203 4-2-4-6-7-1 item ك"
+        val webSpacingClause = if (aciBase) "SBC 304-CR-18 9.9.4.3" else "ECP 203 4-2-2-7-1 item ك"
         // ECP ties the cap to each direction's own symbol, s_v for the transverse side steel and s_h for the
         // longitudinal; both are 200 mm in the print, so the number is shared and only the names differ.
         val webSpacingSymbols = if (aciBase) "s and s2" else "s_v and s_h"
