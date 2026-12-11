@@ -117,7 +117,7 @@ class SteelViewModel @Inject constructor(
         // Store actual inputs for PDF export
         lastMemberInputs = SteelMemberStoredInputs(section, memberType, inputs, code)
 
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             _errorMessage.value = null
@@ -150,7 +150,7 @@ class SteelViewModel @Inject constructor(
         InputGuard.positive("inputs.baySpacing", inputs.baySpacing)
 
         lastWarehouseInputs = inputs
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             _errorMessage.value = null
