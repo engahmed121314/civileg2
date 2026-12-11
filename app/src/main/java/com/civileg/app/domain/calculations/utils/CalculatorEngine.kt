@@ -2770,9 +2770,14 @@ class CalculatorEngine @Inject constructor(
                     steelWeight = steelW,
                     cost = costVal,
                     serviceabilityAssessed = false,
-                    // The ACI and SBC waffle engines produce no panel design; the ECP one does. Report that honestly
-                    // so the verdict reader can tell "nothing attempted" from "a check failed".
-                    assessedFailure = if (waffleResult.assessed) !waffleResult.isSafe else false,
+                    // A listed check that failed is a failure on every waffle engine, not only on the one that sets
+                    // assessed = true. The ECP engine (WaffleBeamDesign) hardcodes assessed = false and carries its
+                    // failures in safetyChecks, so keying on `assessed` alone stored a failed panel as NOT_ATTEMPTED:
+                    // the slabs page then printed "no design produced" where the waffle page printed FAIL for the same
+                    // panel. A scoped result with no failing check still reads NOT_ATTEMPTED, which `assessed` alone
+                    // cannot say either.
+                    assessedFailure = waffleResult.hasFailedChecks ||
+                        (waffleResult.assessed && !waffleResult.isSafe),
                     warnings = waffleResult.warnings,
                     safetyChecks = waffleResult.safetyChecks.map {
                         DesignSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, direction = it.direction)
