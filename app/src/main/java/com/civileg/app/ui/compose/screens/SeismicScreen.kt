@@ -63,6 +63,7 @@ import com.civileg.app.utils.PdfExportHelper
 import com.civileg.app.viewmodel.ProjectViewModel
 import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.ecp.ECPSeismic
+import com.civileg.app.domain.calculations.ecp.ECPStoreyDrift
 import com.civileg.app.viewmodel.SeismicViewModel
 import com.civileg.app.ui.compose.components.drawings.ProfessionalSeismicDrawing
 import com.civileg.app.ui.compose.components.drawings.FloorForce
@@ -120,14 +121,21 @@ private fun zoneLabelForCode(code: SeismicCodeOption, zone: SeismicZone): String
     else zone.displayName
 
 /**
- * Ct of T1 = Ct x H^0.75, the three values ECP 201 Annex 8-B Eq. B-1 gives, in the code's own words: steel
- * moment-resisting frames, reinforced concrete moment-resisting frames, and all other structures. A selector,
- * not a typed field: the code tabulates these three and offers no others.
+ * Ct of T1 = Ct x H^0.75, the three rows ECP 201 Annex 8-B Eq. B-1 gives: steel moment-resisting frames,
+ * reinforced concrete frames together with braced steel frames, and all other structures. A selector, not a
+ * typed field: the code tabulates these three and offers no others.
+ *
+ * The labels are string resources, not literals: as literals the Arabic screen showed this dropdown in English.
+ * The 0.075 row names both systems the print puts in it. Naming only reinforced concrete frames sent a braced
+ * steel user to 0.050, a row the code does not give that system; the direction is conservative (a lower Ct
+ * lowers T1) but the label has to describe the row it selects.
  */
+private data class EcpCtOption(val ct: Double, val labelRes: Int)
+
 private val ECP_CT_OPTIONS = listOf(
-    0.075 to "0.075 - Reinforced concrete moment-resisting frames",
-    0.050 to "0.050 - All other structures",
-    0.085 to "0.085 - Steel moment-resisting frames"
+    EcpCtOption(0.075, R.string.seismic_ct_rc_and_braced_steel),
+    EcpCtOption(0.050, R.string.seismic_ct_all_other),
+    EcpCtOption(0.085, R.string.seismic_ct_steel_moment)
 )
 
 // ─── Local result holder (bridges domain → UI) ─────────────────────────────
@@ -219,6 +227,10 @@ fun SeismicScreen(
     // every zone of the Republic, Type (2) for the coastal strip within 40 km of the Mediterranean. It is never
     // inferred from a zone or a city, and Type (1) is the default so an untouched page behaves as it always did.
     var selectedSpectrum by remember { mutableStateOf(SeismicSpectrumType.TYPE_1) }
+    // Non-structural elements, which choose which of ECP 201 8-8-3-2's three drift limits applies. No
+    // preselection: until the engineer states the case, the engine applies no limit and gives no verdict, and says so
+    // on the result with the three limits as numbers.
+    var selectedNonStructural by remember { mutableStateOf<ECPStoreyDrift.NonStructuralElements?>(null) }
     // ECP 203-2025 clause 6-8-2-2 detailing: when it is not confirmed, clause 6-8-2-1 computes the
     // seismic loads with 85% of the R value. Unconfirmed by default.
     var detailingMet by remember { mutableStateOf(false) }
@@ -317,10 +329,11 @@ fun SeismicScreen(
                     ?: throw IllegalArgumentException("Enter S1 (g) from SBC 301 Figure 22-2 / أدخل S1 من الشكل 22-2")
                 val tl = tlText.toDoubleOrNull()?.takeIf { it > 0.0 }
                     ?: throw IllegalArgumentException("Enter TL (s) from SBC 301 Figure 22-4 / أدخل TL من الشكل 22-4")
+                val sbcModel = SeismicStoreyModel.derive(w, nFloors, floorH)
                 val sbcInput = SbcElfInput(
                     ss = ss, s1 = s1, tl = tl, siteClass = sbcSite, riskCategory = risk,
-                    system = SbcSeismicSystems.byCode(sbcSystemCode), hn = nFloors * floorH,
-                    storyWeights = List(nFloors) { w / nFloors }, storyHeights = List(nFloors) { (it + 1) * floorH }
+                    system = SbcSeismicSystems.byCode(sbcSystemCode), hn = sbcModel.buildingHeightM,
+                    storyWeights = sbcModel.storeyWeightsKn, storyHeights = sbcModel.levelHeightsM
                 )
                 val elf = SbcSeismic301.compute(sbcInput)
                 val sbcResult = SeismicUiResult(
@@ -340,7 +353,7 @@ fun SeismicScreen(
                         // Locale.US by name: this label reaches the DXF subtitle, and the sheet is ASCII only (ADR-009).
                         zoneLabel = "Ss = ${String.format(java.util.Locale.US, "%.3f", ss)} g, S1 = " +
                             "${String.format(java.util.Locale.US, "%.3f", s1)} g, SDC ${elf.sdc}",
-                        buildingHeightM = nFloors * floorH,
+                        buildingHeightM = sbcModel.buildingHeightM,
                         totalWeightKn = w
                     )
                 )
@@ -356,9 +369,11 @@ fun SeismicScreen(
             val R = reductionFactor.toDoubleOrNull()?.takeIf { it >= 1.0 }
                 ?: throw IllegalArgumentException("Response modification factor must be a number of at least 1 / معامل تعديل الاستجابة 1 أو أكبر")
 
-            // Floor weights distributed equally
-            val floorWeights = List(nFloors) { w / nFloors }
-            val floorHeights = List(nFloors) { (it + 1) * floorH }
+            // Floor weights distributed equally. The three derived values come from one function that the SBC
+            // branch calls too, so the two codes cannot drift apart on the divisor, the level count or the height.
+            val storeyModel = SeismicStoreyModel.derive(w, nFloors, floorH)
+            val floorWeights = storeyModel.storeyWeightsKn
+            val floorHeights = storeyModel.levelHeightsM
 
             // ECP: engine carries the selected Ct; the plotted curve is the SAME design
             // spectrum Sd(T) the base shear comes from (ECP 201 Eq. 8-13), so the plot,
@@ -374,14 +389,20 @@ fun SeismicScreen(
             val ecpDesignR = if (detailingMet) R else 0.85 * R
             val activeDesigner: SeismicDesign = ecpEngine ?: designer
 
-            val baseShearResult = activeDesigner.calculateBaseShear(
+            val baseShearRaw = activeDesigner.calculateBaseShear(
                 totalWeight = w,
                 seismicZone = zone,
                 soilType = soil,
                 importanceFactor = I,
                 responseModificationFactor = R,
-                buildingHeight = totalHeight
+                buildingHeight = storeyModel.buildingHeightM
             )
+
+            // سلسلة الإزاحات في البند 8-7-4 على الشكل الخطي الذي يسمح به البند 8-7-2-3-3، وهي تحتاج مناسيب الأدوار
+            // التي لا يراها القص القاعدي. مسار SBC لا يمر بها: الإزاحة النسبية عنده تحتاج إزاحات مرنة من تحليل.
+            val baseShearResult = ecpEngine?.assessStoreyDrift(
+                baseShearRaw, floorWeights, floorHeights, selectedNonStructural
+            ) ?: baseShearRaw
 
             // Fundamental period from the engine (T1 = Ct x H^0.75 for ECP)
             val T = baseShearResult.fundamentalPeriod.takeIf { it > 0.0 && it.isFinite() } ?: 0.01
@@ -396,7 +417,7 @@ fun SeismicScreen(
                         ),
                         period = period,
                         dampingRatio = 0.05,
-                        description = "ECP 201-2012 design spectrum Sd(T)"
+                        description = "ECP 201 design spectrum Sd(T)"
                     )
                 } else {
                     designer.getResponseSpectrum(
@@ -645,12 +666,24 @@ fun SeismicScreen(
             }
 
             if (selectedCode == SeismicCodeOption.ECP_201) item {
+                val ctLabels = ECP_CT_OPTIONS.map { stringResource(it.labelRes) }
+                val selectedIndex = ECP_CT_OPTIONS.indexOfFirst { it.ct == selectedCt }
                 SbcSeismicDropdown(
                     stringResource(R.string.seismic_ecp_ct),
-                    selectedCt?.let { ct -> ECP_CT_OPTIONS.first { it.first == ct }.second }
+                    if (selectedIndex >= 0) ctLabels[selectedIndex] else stringResource(R.string.seismic_not_selected),
+                    ctLabels
+                ) { selectedCt = ECP_CT_OPTIONS[it].ct; result = null }
+            }
+
+            if (selectedCode == SeismicCodeOption.ECP_201) item {
+                val cases = ECPStoreyDrift.NonStructuralElements.entries
+                val caseLabels = cases.map { stringResource(nonStructuralLabel(it)) }
+                SbcSeismicDropdown(
+                    stringResource(R.string.seismic_ecp_non_structural),
+                    selectedNonStructural?.let { case -> caseLabels[cases.indexOf(case)] }
                         ?: stringResource(R.string.seismic_not_selected),
-                    ECP_CT_OPTIONS.map { it.second }
-                ) { selectedCt = ECP_CT_OPTIONS[it].first; result = null }
+                    caseLabels
+                ) { selectedNonStructural = cases[it]; result = null }
             }
 
             if (selectedCode == SeismicCodeOption.ECP_201) item {
@@ -1362,7 +1395,7 @@ fun SeismicScreen(
                         result?.let { res ->
                             val engineResult = CalculatorEngine.SeismicResult(
                                 baseShear = res.baseShearResult.baseShear,
-                                storyDrift = res.baseShearResult.maxStoryDrift,
+                                storyDrift = com.civileg.app.viewmodel.SeismicExportStatus.archivedStoryDrift(res.baseShearResult, res.code),
                                 timePeriod = res.fundamentalPeriod,
                                 spectralAcceleration = res.spectralAccel,
                                 isSafe = com.civileg.app.viewmodel.SeismicExportStatus.archivedIsSafe(res.baseShearResult),
@@ -1404,8 +1437,8 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
     // SBC 301 12.8.6 needs the elastic deflections of the structural model.
     // Drift is shown only when the engine produced one; no placeholder label is shown otherwise.
     // SBC 301 12.8.6 drift needs elastic deflections from a structural analysis this page does not build.
-    val hasEngineDrift = res.maxStoryDrift > 0.0
-    if (!hasEngineDrift) {
+    val checkState = res.driftCheckState
+    if (checkState == com.civileg.app.domain.calculations.base.DriftCheckState.ROOF_ONLY) {
         Card(
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.2f))
@@ -1428,15 +1461,23 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
                         "No drift limit and no drift verdict is shown here.",
                     style = MaterialTheme.typography.bodySmall
                 )
+                // Why no limit was applied (category not stated, method outside its stated scope, importance factor not
+                // in Table 8-9): the engine's own sentence, so the card never reads as silent about it.
+                res.driftWarnings.forEach { w ->
+                    AppTextBlock(
+                        "\u26A0 $w",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
             }
         }
         return
     }
     val drift = res.maxStoryDrift / 1000.0
     val limit = res.allowableDrift / 1000.0
-    val isSafe = res.driftIsSafe
-    val assessed = true  // the card above returns early when the engine gave no drift
-    val aboveReference = res.maxStoryDrift > res.allowableDrift
+    val assessed = true  // the card above returns early unless a limit was applied (driftAssessed)
 
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -1465,14 +1506,18 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
                     )
                     Spacer(Modifier.width(8.dp))
                     Column {
+                        // A computed comparison of drv = dr nu with the 8-8-3-2 limit for the elements the engineer
+                        // stated: within or exceeds, said as that one check and never as approval of the design.
                         AppText(
-                            stringResource(R.string.seismic_drift_unverified),
+                            stringResource(
+                                if (checkState == com.civileg.app.domain.calculations.base.DriftCheckState.WITHIN) R.string.seismic_drift_check_within
+                                else R.string.seismic_drift_check_exceeds
+                            ),
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         )
-                        if (aboveReference) {
-                            AppText(stringResource(R.string.seismic_drift_above_reference), fontSize = 12.sp)
-                        }
+                        AppText(stringResource(R.string.seismic_drift_check_basis), fontSize = 12.sp)
+                        AppText(stringResource(R.string.seismic_drift_check_fallback), fontSize = 12.sp)
                         res.driftWarnings.forEach { w ->
                             AppTextBlock(
                                 "⚠ $w",
@@ -1647,6 +1692,13 @@ private fun FormulaItem(formula: String) {
         color = MaterialTheme.colorScheme.secondary
     )
 }
+/** The print's own words for each of the three cases of 8-8-3-2. */
+private fun nonStructuralLabel(case: ECPStoreyDrift.NonStructuralElements): Int = when (case) {
+    ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY -> R.string.seismic_ecp_non_structural_brittle
+    ECPStoreyDrift.NonStructuralElements.DUCTILE -> R.string.seismic_ecp_non_structural_ductile
+    ECPStoreyDrift.NonStructuralElements.NON_INTERFERING -> R.string.seismic_ecp_non_structural_free
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SbcSeismicDropdown(label: String, value: String, options: List<String>, onSelect: (Int) -> Unit) {

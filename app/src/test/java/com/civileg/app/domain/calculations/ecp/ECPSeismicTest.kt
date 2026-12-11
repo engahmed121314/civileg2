@@ -484,6 +484,8 @@ class ECPSeismicTest {
         // Golden example: delta = 0.03345 x 9.81 x (1.0091/2pi)^2 = 8.46 mm.
         // The H/500 comparison that used to be asserted here is gone: no held clause states a total roof
         // displacement limit, so the estimate is reported alone, with no allowable drift, no ratio and no verdict.
+        // The chain of 8-7-4 (ds = 0.7 R dc and its elastic-spectrum upper bound) is reported from here on; the
+        // storey drifts need the storey levels and come from assessStoreyDrift, exercised in ECPStoreyDriftTest.
         val result = seismic.calculateBaseShear(
             28768.0, SeismicZone.ZONE_2, SoilType.D, 1.0, 5.0, 32.0
         )
@@ -492,9 +494,10 @@ class ECPSeismicTest {
         assertEquals(0.0, result.allowableDrift, 0.0)
         assertEquals(0.0, result.driftRatio, 0.0)
         assertFalse("no drift is assessed on this page", result.driftAssessed)
+        assertFalse("and the roof estimate carries no pass flag", result.driftIsSafe)
         assertTrue(
-            "the note must name the equations a real interstorey check follows",
-            result.warnings.any { it.contains("8-30") && it.contains("8-31") }
+            "the note must name the chain the displacement now follows and its upper bound",
+            result.warnings.any { it.contains("8-25") && it.contains("8-4-2-2") }
         )
     }
 }
