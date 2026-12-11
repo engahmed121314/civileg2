@@ -341,7 +341,7 @@ class StairViewModel @Inject constructor(
                         "Riser" to "${currentResult.riser} mm",
                         "Tread" to "${currentResult.tread} mm",
                         "Thickness" to "${currentResult.thickness} mm",
-                        "f'cu" to "${currentResult.fcu} MPa",
+                        "fcu" to "${currentResult.fcu} MPa",
                         "fy" to "${currentResult.fy} MPa",
                         "Bar material classification" to currentResult.barMaterialClassification,
                         "Factored Load wu" to "${String.format("%.2f", currentResult.wu)} kN/m²",

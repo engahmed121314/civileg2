@@ -23,7 +23,7 @@ object ItpTemplates {
 
     val TEMPLATES: List<ItpRow> = listOf(
         ItpRow("CONCRETE", "Ready mix delivery", "Slump test", "ACI 318 §26.12.1 / ECP 203 §6.3", "Slump within code range", "Each truck", "QC Engineer"),
-        ItpRow("CONCRETE", "Concrete placement", "28-day compressive strength", "ACI 318 Table 26.12.3.1", "≥ f'cu and ≥ f'cu - 3.5 MPa", "Per element", "QC Engineer"),
+        ItpRow("CONCRETE", "Concrete placement", "28-day compressive strength", "ACI 318 Table 26.12.3.1", "≥ fcu and ≥ fcu - 3.5 MPa", "Per element", "QC Engineer"),
         ItpRow("SOIL", "Soil bearing", "Allowable bearing capacity", "Terzaghi / Meyerhof", "q_allow ≥ applied pressure", "Per foundation", "Geotech"),
         ItpRow("SOIL", "Compaction", "Field density (sand cone)", "AASHTO T191", "≥ 95% MDD", "Per 250 m²", "QC Engineer"),
         ItpRow("REBAR", "Fixing", "Bar diameter & spacing", "ACI 318 §25", "Spacing ≥ 3db and ≤ max allowed", "Per element", "QC Engineer"),

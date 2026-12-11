@@ -311,7 +311,7 @@ class HordiSlabViewModel @Inject constructor(
                     "Clear Span Between Support Faces" to "${params.span / 1000.0} m",
                     "Design Moment" to "${"%.2f".format(params.designMoment)} kN.m/rib",
                     "Design Shear" to "${"%.2f".format(params.designShear)} kN/rib",
-                    "f'cu" to "${params.fcu} MPa",
+                    "fcu" to "${params.fcu} MPa",
                     "fy" to "${params.fy} MPa",
                     "Load Combination" to params.loadCombination.description,
                     "Selected Reference Basis" to params.referenceBasis.edition

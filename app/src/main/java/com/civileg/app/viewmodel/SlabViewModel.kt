@@ -319,7 +319,7 @@ class SlabViewModel @Inject constructor(
                     "Long Span Ly" to "${inputs.ly} m",
                     "Dead Load" to "${inputs.deadLoad} kN/m²",
                     "Live Load" to "${inputs.liveLoad} kN/m²",
-                    (if (res.code == DesignCode.ECP) "f'cu" else "f'c (cylinder)") to "${inputs.fcu} MPa",
+                    (if (res.code == DesignCode.ECP) "fcu" else "f'c (cylinder)") to "${inputs.fcu} MPa",
                     "fy" to "${inputs.fy} MPa",
                     "Thickness" to "${res.thickness} mm",
                     "Bar Diameter" to "${inputs.preferredDiameter} mm"
