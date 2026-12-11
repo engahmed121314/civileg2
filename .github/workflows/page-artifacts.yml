@@ -12,11 +12,12 @@ name: Page Device Artifacts
 #   5 someone read the exported PDF and says the content is that sheet's own. A checker answers "do
 #     boxes overlap"; it cannot see an empty Reason column or one canned Ref line under every step, and
 #     both of those shipped green. Three minutes per page, and it is the reader who closes it.
-#
-# Separate from android.yml on purpose. That workflow's jobs, gate and checks are untouched, so
-# nothing here can break a PR in the queue; this is not a required check and no pull_request
-# trigger is wired to it. A lane asks for one page with "Run workflow", and the nightly run covers
-# every page in the matrix.
+# The all-pages PR matrix is capped at eight concurrent emulator jobs, leaving runner capacity for
+# the merge-gating Android guards and other checks.
+# The workflow is a full, self-running PR check for app or evidence-harness changes. The nightly
+# schedule remains the broad sweep; dispatch is retained for focused investigation.
+# Separate from android.yml on purpose; this workflow adds the device evidence without changing
+# that workflow's existing jobs or gate.
 
 on:
   workflow_dispatch:
@@ -26,12 +27,23 @@ on:
         required: false
         default: 'all'
         type: string
+  pull_request:
+    paths:
+      - 'app/src/main/java/**'
+      - 'app/src/androidTest/java/**'
+      - 'tools/ci/page-artifact-contract.txt'
+      - 'tools/ci/run-page-artifacts.sh'
+      - 'tools/ci/check-sheet-overlaps.py'
+      - '.github/workflows/page-artifacts.yml'
   schedule:
     - cron: '20 1 * * *'
 
 concurrency:
+  # One matrix per ref. A second push to the same pull request cancels its predecessor instead of
+  # queueing beside it: on the first day this trigger ran, one pull request fired the matrix twice for
+  # two commits and only the second run could describe the code anyone would merge.
   group: page-artifacts-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -55,7 +67,9 @@ jobs:
           # One list, one place. A page id here must also have a branch in PageArtifactTest.page(),
           # and it must be the app's own route (Screen.kt) so the artifact, the sweep's pageId and the
           # row that closes all carry one name: stairs, footing, beam, column, slab, flat_slab, ...
-          PAGES="stairs footing seismic beam column slab strip raft strap_footing pile retaining_wall shear_wall tank steel hordi_slab flat_slab waffle_slab post_tensioned"
+          # The four newly reachable routes have no prior run; put them first, then other unproven
+          # pages. The two previously successful pages close the list.
+          PAGES="frame_analysis wall_opening quality_engineer advanced_design seismic beam column slab strip raft strap_footing pile retaining_wall shear_wall tank steel hordi_slab flat_slab waffle_slab post_tensioned stairs footing"
           REQ="${REQUESTED:-all}"
           if [ -z "$REQ" ] || [ "$REQ" = "all" ]; then
             LIST="$PAGES"
@@ -99,11 +113,12 @@ jobs:
   page:
     name: Page artifacts (${{ matrix.page }})
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    needs: [plan, compile]
     strategy:
+      max-parallel: 8
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    timeout-minutes: 60
+    needs: [plan, compile]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -310,3 +325,113 @@ jobs:
             echo "::error::page ${{ matrix.page }} is not complete (exit $CODE): 0 complete, 2 incomplete, 3 nothing came back, 4 text stacked on text on a tracked sheet, 5 the sheet questions were not answered (the checker was missing, could not read a file, or gave no verdict), 6 what this page owes was never declared in tools/ci/page-artifact-contract.txt. See result.txt and 04-overlaps.txt in the artifact."
             exit 1
           fi
+
+  # Runs even when compilation or a page fails, so the first broad run leaves a readable census
+  # rather than only a red check. The matrix is the sole source of page IDs; no page-to-file map.
+  census:
+    name: Page artifact census
+    if: always()
+    runs-on: ubuntu-latest
+    needs: [plan, compile, page]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Download page artifacts that were produced
+        uses: actions/download-artifact@v7
+        with:
+          pattern: page-*-artifacts
+          path: app/build/page-artifact-census
+          if-no-files-found: ignore
+
+      - name: Write the per-page census
+        env:
+          PAGE_MATRIX: ${{ needs.plan.outputs.matrix }}
+          COMPILE_RESULT: ${{ needs.compile.result }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          matrix = json.loads(os.environ.get("PAGE_MATRIX", "{}"))
+          pages = matrix.get("page", [])
+          root = Path("app/build/page-artifact-census")
+          contract = {}
+          for raw in Path("tools/ci/page-artifact-contract.txt").read_text().splitlines():
+              line = raw.strip()
+              if not line or line.startswith("#"):
+                  continue
+              fields = line.split()
+              if len(fields) > 1:
+                  contract[fields[0]] = fields[1:]
+
+          rows = [
+              "| Page | Prior evidence | Result | Missing or empty required files | Sheet verdict | Detail |",
+              "|---|---|---|---|---|---|",
+          ]
+          first_run = {"frame_analysis", "wall_opening", "quality_engineer", "advanced_design"}
+          for page in pages:
+              folder = root / f"page-{page}-artifacts"
+              required = contract.get(page, [])
+              missing = []
+              for name in required:
+                  artifact = folder / name
+                  if not artifact.is_file() or artifact.stat().st_size == 0:
+                      missing.append(name)
+              result_file = folder / "result.txt"
+              fields = {}
+              if result_file.is_file():
+                  for line in result_file.read_text(errors="replace").splitlines():
+                      if "=" in line:
+                          key, value = line.split("=", 1)
+                          fields[key] = value
+              exit_code = fields.get("exit")
+              runner_missing = fields.get("missing", "none")
+              overlaps = fields.get("overlaps_exit", "not-run")
+              test_exit = fields.get("test_exit", "unknown")
+              if exit_code == "0" and not missing:
+                  result = "PASS"
+              elif exit_code in ("2", "3") and runner_missing.strip() not in ("", "none"):
+                  missing = sorted(set(missing + runner_missing.split()))
+                  result = "FAIL"
+              else:
+                  result = "FAIL"
+              if overlaps == "0":
+                  sheet = "clean"
+              elif exit_code == "4":
+                  sheet = "failed: overlap"
+              elif exit_code == "5":
+                  sheet = "failed: checker gave no verdict"
+              elif overlaps == "1":
+                  sheet = "warning: overlap (allowed for this page)"
+              elif overlaps == "2":
+                  sheet = "failed: checker could not read"
+              else:
+                  sheet = "not run / no verdict"
+              if result_file.is_file():
+                  detail = f"runner exit={exit_code or 'unknown'}, test exit={test_exit}"
+              elif os.environ.get("COMPILE_RESULT") != "success":
+                  detail = f"no page job; compile result={os.environ.get('COMPILE_RESULT')}"
+              else:
+                  detail = "no page artifact/result.txt"
+              prior = "first run" if page in first_run else ("previously passed" if page in {"stairs", "footing"} else "no prior success known")
+              rows.append(
+                  f"| {page} | {prior} | {result} | {', '.join(missing) if missing else 'none'} | {sheet} | {detail} |"
+              )
+
+          summary = "## Page artifact census\n\n" + "\n".join(rows) + "\n"
+          Path("page-artifact-census.md").write_text(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              out.write(summary)
+          print(summary)
+          PY
+
+      - name: Upload the census
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: page-artifact-census
+          path: page-artifact-census.md
+          retention-days: 30
+          if-no-files-found: error
