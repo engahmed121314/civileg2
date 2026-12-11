@@ -1927,13 +1927,40 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         return
     }
     result?.let { r ->
-        item { StatusBanner(isSafe = r.flexureResult.isSafe) }
+        // The banner is not a pass while the minimum thickness is unmet: the table minimum is the
+        // deemed-to-satisfy route for deflection control, and a slab below it is a slab whose deflection must be
+        // calculated, which this app does not do. INCOMPLETE says that; a red failure would say the design failed,
+        // which it has not been shown to.
+        item { StatusBanner(isSafe = r.flexureResult.isSafe, incomplete = r.flexureResult.minThicknessMet == false) }
         item {
             ResultCard("\u2066Flexure / \u2067الانحناء\u2069\u2069") {
                 ResultRow("As required", "%.0f mm²/m".format(r.flexureResult.requiredReinforcement), bold = true)
                 ResultRow("As provided", "%.0f mm²/m".format(r.flexureResult.providedReinforcement))
                 ResultRow("Bars", "Ø${r.flexureResult.barDiameter.toInt()} @ ${r.flexureResult.barSpacing.toInt()} mm")
-                ResultRow("Min thickness", "%.0f mm".format(r.flexureResult.minThickness))
+                // The thickness row carries its own verdict, required against provided, because a bare number beside
+                // a pass banner is what let a slab 100 mm under the minimum read as checked.
+                r.flexureResult.minThicknessProvided?.let { provided ->
+                    val met = r.flexureResult.minThicknessMet
+                    ResultRow(
+                        "Min thickness",
+                        "\u2066required %.0f mm, provided %.0f mm -> %s / المطلوب %.0f mm، المتوفر %.0f mm -> %s\u2069\u2069".format(
+                            r.flexureResult.minThickness, provided,
+                            when (met) {
+                                true -> "met / محقق"
+                                false -> "NOT met, deflection must be calculated / غير محقق، يجب حساب الترخيم"
+                                null -> ""
+                            },
+                            r.flexureResult.minThickness, provided,
+                            when (met) {
+                                true -> "محقق"
+                                false -> "غير محقق، يجب حساب الترخيم"
+                                null -> ""
+                            }
+                        ),
+                        bold = true
+                    )
+                } ?: ResultRow("Min thickness", "%.0f mm".format(r.flexureResult.minThickness))
+                r.flexureResult.minThicknessBasis?.let { ResultRow("Table basis", "\u2066$it\u2069") }
                 ResultRow("Utilization", "%.2f".format(r.flexureResult.utilizationRatio))
             }
         }

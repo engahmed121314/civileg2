@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.calculations.FlatSlab318Core
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
@@ -182,9 +183,58 @@ class ACISlab : SlabDesign {
         codeNotes.add(String.format("Short: M+=%.1f, M-=%.1f kN.m/m", Mu_short_pos, Mu_short_neg))
         codeNotes.add(String.format("Long: M+=%.1f, M-=%.1f kN.m/m", Mu_long_pos, Mu_long_neg))
 
+        // ── Minimum thickness for a two-way panel: Table 8.3.1.1, not the strip table ──────────────
+        // The direction results carry Table 7.3.1.1's value because they come from designOneWaySlab, and that is a
+        // one-way requirement: at fy 420 a 6 m panel read 6000/20 = 300 mm where the two-way table asks for
+        // 6000/30 = 200 mm on an exterior panel without drop panels. The value is replaced here, once, and the
+        // comparison with the provided thickness is made here, once, so the row, the record and the verdict all
+        // read the same numbers. A panel below the table minimum is not a failed design: Table 8.3.1.1 is the
+        // deemed-to-satisfy route for deflection control, so the slab's deflection must be calculated instead,
+        // and this engine does not calculate it. That travels as an incomplete assessment, never as a pass.
+        val exteriorPanel = listOf(supportConditions.edgeA, supportConditions.edgeB,
+            supportConditions.edgeC, supportConditions.edgeD)
+            .any { it != EdgeCondition.FIXED && it != EdgeCondition.CONTINUOUS }
+        val thicknessCheck = checkSlabThickness(
+            span = max(shortSpan, longSpan),
+            supportCondition = if (exteriorPanel) SupportCondition.SIMPLY_SUPPORTED else SupportCondition.CONTINUOUS,
+            fy = fy,
+            isTwoWay = true,
+            providedThickness = slabThickness
+        )
+        val basis = if (exteriorPanel)
+            "Table 8.3.1.1, exterior panel (not all four edges continuous), no drop panels / جدول 8.3.1.1، بلاطة خارجية (ليست كل الأطراف الأربعة مستمرة)، بلا لوحات سقوط"
+        else
+            "Table 8.3.1.1, interior panel (all four edges continuous), no drop panels / جدول 8.3.1.1، بلاطة داخلية (الأطراف الأربعة مستمرة)، بلا لوحات سقوط"
+        val thicknessNote = if (thicknessCheck.isSafe) String.format(
+            java.util.Locale.US,
+            "Minimum thickness, %s: required %.0f mm, provided %.0f mm (the thickness entered on this form), met / أدنى سماكة، %s: المطلوب %.0f mm، المتوفر %.0f mm (السماكة المدخلة على النموذج)، محقق",
+            basis, thicknessCheck.requiredThickness, slabThickness,
+            basis, thicknessCheck.requiredThickness, slabThickness
+        ) else String.format(
+            java.util.Locale.US,
+            "Minimum thickness, %s: required %.0f mm, provided %.0f mm (the thickness entered on this form), NOT met. The table minimum is the deemed-to-satisfy route for deflection control, so the slab's deflection must be calculated and this app does not calculate a two-way slab deflection. The flexure and shear checks above are unaffected / أدنى سماكة، %s: المطلوب %.0f mm، المتوفر %.0f mm (السماكة المدخلة على النموذج)، غير محقق. الحد الأدنى في الجدول هو طريق التحقق من الترخيم، فيجب حساب ترخيم البلاطة وهذا التطبيق لا يحسب ترخيم البلاطة ثنائية الاتجاه. فحوص الانحناء والقص أعلاه غير متأثرة",
+            basis, thicknessCheck.requiredThickness, slabThickness,
+            basis, thicknessCheck.requiredThickness, slabThickness
+        )
+        fun withThickness(r: SlabDesignResult): SlabDesignResult = r.copy(
+            minThickness = thicknessCheck.requiredThickness,
+            minThicknessBasis = basis,
+            minThicknessProvided = slabThickness,
+            minThicknessMet = thicknessCheck.isSafe,
+            // A table comparison is not a calculated deflection, so this claims nothing about serviceability:
+            // serviceabilityAssessed and serviceabilityCodeAcceptance are both left as they were, and the
+            // table's own verdict travels in minThicknessMet with its basis. A function that only compares a
+            // table must not write a deflection acceptance in either direction. The ladder reads minThicknessMet
+            // as INCOMPLETE, never as a failure.
+            warnings = r.warnings + thicknessNote,
+            codeNotes = r.codeNotes + thicknessNote,
+            missingInputWarnings = if (thicknessCheck.isSafe) r.missingInputWarnings
+                else (r.missingInputWarnings ?: emptyList()) + thicknessNote
+        )
+
         return TwoWaySlabResult(
-            shortDirection = shortRes,
-            longDirection = longRes,
+            shortDirection = withThickness(shortRes),
+            longDirection = withThickness(longRes),
             momentCoefficients = MomentCoefficients(
                 negativeShort = cs,
                 positiveShort = shortMomentCoeff,
@@ -193,6 +243,30 @@ class ACISlab : SlabDesign {
             ),
             isSafe = shortRes.isSafe && longRes.isSafe
         )
+    }
+
+    /** Table 8.3.1.1 for a two-way panel, Table 7.3.1.1 for a strip: one place, so the two member types cannot
+     *  drift apart again. A two-way panel takes no drop-panel input on this path, so the no-drop row is used. */
+    private fun aciMinimumThickness(
+        spanMm: Double,
+        supportCondition: SupportCondition,
+        fy: Double,
+        isTwoWay: Boolean,
+        exterior: Boolean
+    ): Pair<Double, String> {
+        if (!isTwoWay) {
+            val fyFactor = 0.4 + fy.coerceAtLeast(200.0) / 700.0
+            return getMinSlabThickness(spanMm, supportCondition) * fyFactor to "Table 7.3.1.1"
+        }
+        val core = FlatSlab318Core(
+            code = "ACI 318", designCode = DesignCode.ACI,
+            codeRef = "ACI 318-14 evaluated from SBC 304-CR-18 text",
+            unitWeight = 25.0, gammaDead = 1.4, gammaLive = 1.7,
+            loadNote = ""
+        )
+        val row = if (exterior) "exterior panel" else "interior panel"
+        return core.minThickness(spanMm, drop = false, fy = fy, exterior = exterior) to
+            "Table 8.3.1.1, $row, no drop panels"
     }
 
     override fun checkSlabThickness(
@@ -204,25 +278,25 @@ class ACISlab : SlabDesign {
     ): ThicknessCheckResult {
         InputGuard.positive("span", span)
         InputGuard.positive("fy", fy)
-        val minT = getMinSlabThickness(span, supportCondition)
-        // SBC 304 §7.3.1.1.1: for fy other than 420 the Table 7.3.1.1 expressions are multiplied by (0.4 + fy/700).
-        // The previous min(1.0, 420/fy) was not the printed modifier and ran the wrong way above 420: at fy 500 on a 4 m
-        // simply supported slab the table gives 200 x 1.1143 = 222.9 mm where that expression gave 200 x 0.84 = 168.0 mm.
-        val fyFactor = 0.4 + fy.coerceAtLeast(200.0) / 700.0
-        val adjustedMin = minT * fyFactor
-
         InputGuard.positive("providedThickness", providedThickness)
-        val met = providedThickness >= adjustedMin - 1e-9
+        val exterior = supportCondition != SupportCondition.CONTINUOUS
+        val (required, basis) = aciMinimumThickness(span, supportCondition, fy, isTwoWay, exterior)
+        val met = providedThickness >= required - 1e-9
         return ThicknessCheckResult(
-            requiredThickness = adjustedMin,
+            requiredThickness = required,
             providedThickness = providedThickness,
             isSafe = met,
             // No deflection is computed here, so the field carries no value rather than a plausible one.
             deflectionRatio = Double.NaN,
-            recommendation = if (met)
-                String.format("ACI 318 Table 7.3.1.1 minimum thickness (adjusted for fy=%.0f): %.0f mm provided against %.0f mm required", fy, providedThickness, adjustedMin)
+            recommendation = if (isTwoWay)
+                String.format(
+                    java.util.Locale.US,
+                    "%s: required %.0f mm, provided %.0f mm", basis, required, providedThickness
+                )
+            else if (met)
+                String.format("ACI 318 Table 7.3.1.1 minimum thickness (adjusted for fy=%.0f): %.0f mm provided against %.0f mm required", fy, providedThickness, required)
             else
-                String.format("ACI 318 Table 7.3.1.1 minimum thickness (adjusted for fy=%.0f) is not met: %.0f mm provided against %.0f mm required. Deflection control is not satisfied; compute the deflection or thicken the slab", fy, providedThickness, adjustedMin)
+                String.format("ACI 318 Table 7.3.1.1 minimum thickness (adjusted for fy=%.0f) is not met: %.0f mm provided against %.0f mm required. Deflection control is not satisfied; compute the deflection or thicken the slab", fy, providedThickness, required)
         )
     }
 

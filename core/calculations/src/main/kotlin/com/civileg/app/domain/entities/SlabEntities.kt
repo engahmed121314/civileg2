@@ -208,13 +208,24 @@ data class SlabDesignResult(
      * designs no topping mesh - the ECP and ACI hordi engines do not - so a weight that needs it can
      * tell "no mesh designed" from "a mesh of zero area", and neither is a number invented here. */
     val toppingMeshAreaPerMetre: Double? = null,
+    /** The table row and the basis the minimum thickness came from, as the engine read it, for example
+     *  "Table 8.3.1.1, exterior panel (not all four edges continuous), no drop panels". NULL when the engine did
+     *  not report one: the row is then absent, never invented. */
+    val minThicknessBasis: String? = null,
+    /** The provided thickness the minimum was compared with, mm. NULL when the engine compared nothing. */
+    val minThicknessProvided: Double? = null,
+    /** TRUE when the provided thickness is not below the minimum, FALSE when it is, NULL when the engine did not
+     *  compare the two. A FALSE value is not a failed design: it is a slab whose deflection must be calculated
+     *  rather than taken from the table, and the verdict readers carry it as an incomplete assessment. */
+    val minThicknessMet: Boolean? = null,
 ) : Parcelable, UtilizationBearing {
     /** Engineering acceptance: the numeric aggregate AND every qualification
      * dimension. Derived, never stored — it cannot drift from its components
      * and legacy payloads can never carry it. FALSE for all current results
      * because serviceability is unassessed. */
     val engineeringAcceptance: Boolean
-        get() = isSafe && bondClassAssessed && serviceabilityAssessed && barBondClass != null && barBondClass != BarBondClass.UNKNOWN
+        get() = isSafe && assessedFailure != true && bondClassAssessed && serviceabilityAssessed &&
+            serviceabilityCodeAcceptance != false && barBondClass != null && barBondClass != BarBondClass.UNKNOWN
 }
 
 @Parcelize

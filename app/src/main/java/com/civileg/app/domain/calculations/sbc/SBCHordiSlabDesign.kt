@@ -332,7 +332,9 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             barSpacing = if (numBars > 1) ribWidth / (numBars - 1) else ribWidth,
             minThickness = totalThickness,
             shearCapacity = phiVc,
-            isSafe = isGeometrySafe && coverOk && toppingOk && isShearSafe && isFlexureSafe && ribLayoutOk && discriminant > 0 && rhoFinal <= rhoBal * 1.5 && serv.assessed && serv.safe && bondAssessed,
+            // isSafe answers one question: did every check that ran pass? The deflection is carried by
+            // serviceabilityAssessed/serviceabilityCodeAcceptance and by assessedFailure, which the verdict reads.
+            isSafe = isGeometrySafe && coverOk && toppingOk && isShearSafe && isFlexureSafe && ribLayoutOk && discriminant > 0 && rhoFinal <= rhoBal * 1.5 && bondAssessed && !(serv.assessed && !serv.safe),
             utilizationRatio = if (RnBal > 0) Rn / RnBal else 2.0,
             warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
             missingInputWarnings = missingInputWarnings,

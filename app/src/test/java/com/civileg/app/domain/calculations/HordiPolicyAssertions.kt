@@ -19,8 +19,10 @@ import org.junit.Assert.assertTrue
 object HordiPolicyAssertions {
 
     fun assertIncompleteNotCertified(r: SlabDesignResult, context: String) {
-        assertFalse("$context: the page does not certify a joist by the beam table, so the verdict must " +
-            "not read safe. Warnings: ${r.warnings}", r.isSafe)
+        // The flag answers "did every check that ran pass", not "is this certified": it no longer carries
+        // the deflection. What must stay false is acceptance, and the verdict below is what says so.
+        assertFalse("$context: the page does not certify a joist by the beam table, so the result must " +
+            "not be accepted. Warnings: ${r.warnings}", r.engineeringAcceptance)
         assertFalse("$context: no check failed, so assessedFailure must not be true. Warnings: ${r.warnings}",
             r.assessedFailure == true)
         val v = HordiVerdict.classify(r)

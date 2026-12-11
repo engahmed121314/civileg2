@@ -1120,9 +1120,13 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                         progress = { animatedRatio },
                         modifier = Modifier.size(54.dp),
                         strokeWidth = 5.dp,
-                        // The ring reads the assessment, not the raw flag: an unproduced design has isSafe = false and
-                        // would otherwise be painted in the failure colour for a design that does not exist.
-                        color = if (res.assessment == CalculatorEngine.SlabAssessment.NOT_ATTEMPTED || (res.isSafe && (!res.serviceabilityAssessed || (res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance)))) Color(0xFF757575) else utilizationColor,
+                        // Grey when the page has not reached a verdict: nothing was attempted, a check did not run or
+                        // is not a code acceptance for this member, and for a hollow-block result the bond class is part
+                        // of that verdict because it is not an input on this path. Colour follows acceptance, not the flag.
+                        color = if (res.assessment == CalculatorEngine.SlabAssessment.NOT_ATTEMPTED ||
+                            res.assessment == CalculatorEngine.SlabAssessment.INCOMPLETE ||
+                            (res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance)
+                        ) Color(0xFF757575) else utilizationColor,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     )
                     AppText(

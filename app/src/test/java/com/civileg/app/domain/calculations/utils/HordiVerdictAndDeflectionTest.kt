@@ -62,12 +62,12 @@ class HordiVerdictAndDeflectionTest {
 
     @Test fun `unknown deflection exemption is INCOMPLETE and never safe`() {
         val r = ecp(10.0, 5.0, 4000.0, SlabSupportCondition.UNSPECIFIED, ordinary, BarBondClass.DEFORMED)
-        assertFalse(r.isSafe)
+        assertFalse(r.engineeringAcceptance)
         val v = HordiVerdict.classify(r)
         assertEquals(HordiVerdict.Kind.INCOMPLETE, v.kind)
         assertTrue(v.inputsNeeded.isNotEmpty())
         val u = ecp(10.0, 5.0, 4000.0, ss, DeflectionLoadingApplicability.UNDECLARED, BarBondClass.DEFORMED)
-        assertFalse(u.isSafe)
+        assertFalse(u.engineeringAcceptance)
         assertEquals(HordiVerdict.Kind.INCOMPLETE, HordiVerdict.classify(u).kind)
     }
 
@@ -95,7 +95,7 @@ class HordiVerdictAndDeflectionTest {
             designMoment = 5.0, designShear = 5.0, loadCombination = LoadCombination.DEAD_LIVE,
             supportCondition = SlabSupportCondition.UNSPECIFIED, loadingApplicability = ordinary)
         assertFalse(r.serviceabilityAssessed)
-        assertFalse(r.isSafe)
+        assertFalse(r.engineeringAcceptance)
         assertTrue(r.warnings.any { it.contains("Enter the inputs for the deflection check") })
     }
 
