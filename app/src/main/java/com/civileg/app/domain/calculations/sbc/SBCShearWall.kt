@@ -350,7 +350,7 @@ class SBCShearWall : ShearWallDesign {
 
     /**
      * In-plane wall shear, SBC 304-CR-18. The entered strength is used as f'c (SBC 304 is cylinder based and gives
-     * no cube conversion); normal weight concrete, lambda = 1; fyt = fyv capped at 420 MPa (22.5.3.3 with Table 20.2.2.4a, printed 174 and 162), no gamma_s in SBC 304; d = 0.8 lw (11.5.4.2);
+     * no cube conversion); normal weight concrete, lambda = 1; fyt = fyv capped at 420 MPa (22.5.3.3 with Table 20.2.2.4a), no gamma_s in SBC 304; d = 0.8 lw (11.5.4.2);
      * phi = 0.75 (Table 21.2.1 b); h = wall thickness; Av = both curtains per spacing.
      *  ORDINARY: 11.5.4: Vn = Vc + Vs (11.5.4.4), Vc = 0.17 lambda sqrt(f'c) h d, compression (11.5.4.5, Table 11.5.4.6 a),
      *   Vs = Av fyt d / s (11.5.4.8), Vn <= 0.83 sqrt(f'c) h d (11.5.4.3), rho_t >= 0.0025 (11.6.2 b), s <= min(lw/5, 3h, 450) (11.7.3.1).

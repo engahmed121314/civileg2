@@ -44,7 +44,7 @@ class SBCStrapFooting : StrapFootingDesign {
         InputGuard.nonNegative("column1Width", inputs.column1Width)
         InputGuard.nonNegative("column2Width", inputs.column2Width)
 
-        // ── حقن معاملات تحميل SBC 304 جدول 5.3.1 (ص 31) ──
+        // ── حقن معاملات تحميل SBC 304 جدول 5.3.1 ──
         // SBC 304-CR-18 works on f'c = 0.8 fcu (same as SBCFooting); the engine's legacy paths use fcu directly with no phi,
         // which overstated every capacity. Hooks below put phi and f'c in.
         val fcPrime = 0.8 * inputs.fcu
