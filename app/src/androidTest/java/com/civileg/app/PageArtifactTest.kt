@@ -7,6 +7,7 @@ import android.os.Environment
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -490,9 +491,15 @@ class PageArtifactTest {
         k: SampleKit,
         name: String = "02-report",
         label: String = "pdf_report",
-        literal: String? = null
+        literal: String? = null,
+        tag: String? = null
     ) {
-        val pdf = k.export(name, if (literal != null) k.L(literal) else k.R_(label))
+        // A tag names one control; a label names every control that carries it. Steel has eight pdf_report buttons, so
+        // its case matches by tag and the rest keep matching by label.
+        val pdf = k.export(
+            name,
+            if (tag != null) hasTestTag(tag) else if (literal != null) k.L(literal) else k.R_(label)
+        )
         if (pdf != null) {
             val pages = pdfPageCount(pdf)
             val readable = pdf.length() > 1000 && pages > 0
@@ -876,6 +883,10 @@ class PageArtifactTest {
         // dropdowns and its numbers in PileInputField. A read against a real 01-page dump beats a guess.
         "pile" -> PageSpec(open = "home_pile", design = "pile_design_button")
         "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse")
+        // The two rows that closed on the ViewModel's own flag: their reports assert no verdict, and the question that
+        // remained was whether the rendered screen still paints a green one somewhere else. The capture is the check.
+        "wind_load" -> PageSpec(open = "home_wind_load", design = "wind_calc_button")
+        "concrete_mix" -> PageSpec(open = "home_concrete_mix", design = "mix_calc_button")
         else -> throw AssertionError(
             "no artifact case is wired for page '" + id + "': add it to specFor() in PageArtifactTest " +
                 "and to the matrix in .github/workflows/page-artifacts.yml"
@@ -932,7 +943,8 @@ class PageArtifactTest {
             pdfStep(
                 k, "02-report",
                 label = PageLabels.pdfRes[id]?.firstOrNull() ?: "pdf_report",
-                literal = PageLabels.pdfLiteral[id]?.firstOrNull()
+                literal = PageLabels.pdfLiteral[id]?.firstOrNull(),
+                tag = PageLabels.pdfTag[id]?.firstOrNull()
             )
         }
 

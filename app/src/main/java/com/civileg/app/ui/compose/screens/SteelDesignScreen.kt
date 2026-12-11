@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -2048,7 +2049,10 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                     designIsSafe = res.isSafe
                                 )
                             },
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                            // The export case matches this button by tag: eight pdf_report buttons on this screen share
+                            // the string and none carries a content description, so a text matcher clicks whichever card
+                            // is composed where the page happens to be scrolled.
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("steel_pdf_report_bolt"),
                             icon = Icons.Default.PictureAsPdf,
                             containerOverride = MaterialTheme.colorScheme.tertiary,
                             contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary)
@@ -2135,7 +2139,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                     else null
                                 )
                             },
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("steel_pdf_report_weld"),
                             icon = Icons.Default.PictureAsPdf
                         )
                     }
