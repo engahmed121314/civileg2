@@ -845,6 +845,8 @@ private fun NodesTab(
     var editingNode by remember { mutableStateOf<FrameNode?>(null) }
     var editX by remember { mutableStateOf("") }
     var editY by remember { mutableStateOf("") }
+    // Which coordinate refused the last Save, if any. A press always answers: it saves, or it names the field.
+    var nodeCoordError by remember { mutableStateOf<Int?>(null) }
     var editSupport by remember { mutableStateOf(SupportType.Free) }
     var editTransCount by remember { mutableIntStateOf(0) }
     var editTransWidth by remember { mutableStateOf("") }
@@ -996,6 +998,13 @@ private fun NodesTab(
                             )
                         }
                         AppText(stringResource(R.string.frame_joint_face_note), fontSize = 11.sp, color = Color.Gray)
+                        nodeCoordError?.let { res ->
+                            AppText(
+                                text = stringResource(res),
+                                color = MaterialTheme.colorScheme.error,
+                                fontSize = 11.sp
+                            )
+                        }
                     }
                 }
             },
@@ -1005,8 +1014,17 @@ private fun NodesTab(
                     fillMaxWidth = false,
                     style = AppButtonStyle.Text,
                     onClick = {
-                        val x = editX.toDoubleOrNull() ?: return@AppButton
-                        val y = editY.toDoubleOrNull() ?: return@AppButton
+                        val x = editX.trim().replace(',', '.').toDoubleOrNull()
+                        if (x == null) {
+                            nodeCoordError = R.string.frame_err_node_x
+                            return@AppButton
+                        }
+                        val y = editY.trim().replace(',', '.').toDoubleOrNull()
+                        if (y == null) {
+                            nodeCoordError = R.string.frame_err_node_y
+                            return@AppButton
+                        }
+                        nodeCoordError = null
                         if (editingNode != null) {
                             viewModel.updateNode(editingNode!!.id, x, y, editSupport)
                             viewModel.setJointTransverseBeams(
@@ -1044,6 +1062,8 @@ private fun MembersTab(
     var showAddDialog by remember { mutableStateOf(false) }
     var editNodeI by remember { mutableStateOf("") }
     var editNodeJ by remember { mutableStateOf("") }
+    // Which joint number refused the last Save, if any.
+    var memberJointError by remember { mutableStateOf<Int?>(null) }
     var editMaterial by remember { mutableStateOf(FrameMaterialType.Concrete) }
     var editMemberType by remember { mutableStateOf(FrameMemberType.Beam) }
     var editName by remember { mutableStateOf("") }
@@ -1312,6 +1332,15 @@ private fun MembersTab(
                                     .height(210.dp)
                             )
                         }
+                        if (memberJointError != null) {
+                            item {
+                                AppText(
+                                    text = stringResource(memberJointError!!),
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
                     }
                 }
             },
@@ -1321,8 +1350,17 @@ private fun MembersTab(
                     fillMaxWidth = false,
                     style = AppButtonStyle.Text,
                     onClick = {
-                        val nI = editNodeI.toIntOrNull() ?: return@AppButton
-                        val nJ = editNodeJ.toIntOrNull() ?: return@AppButton
+                        val nI = editNodeI.trim().toIntOrNull()
+                        if (nI == null) {
+                            memberJointError = R.string.frame_err_member_node_i
+                            return@AppButton
+                        }
+                        val nJ = editNodeJ.trim().toIntOrNull()
+                        if (nJ == null) {
+                            memberJointError = R.string.frame_err_member_node_j
+                            return@AppButton
+                        }
+                        memberJointError = null
                         val concreteSec = if (editMaterial == FrameMaterialType.Concrete)
                             ConcreteSectionProps(
                                 width = editWidth.toDoubleOrNull() ?: 250.0,
@@ -1386,6 +1424,8 @@ private fun LoadsTab(
 
     // Nodal load dialog state
     var nlNodeId by remember { mutableStateOf("") }
+    // Which load field refused the last Add, if any.
+    var loadTargetError by remember { mutableStateOf<Int?>(null) }
     var nlFx by remember { mutableStateOf("0") }
     var nlFy by remember { mutableStateOf("-10") }
     var nlMz by remember { mutableStateOf("0") }
@@ -1502,6 +1542,13 @@ private fun LoadsTab(
                                 label = { AppText(lc, fontSize = 11.sp) }, modifier = Modifier.padding(end = 4.dp))
                         }
                     }
+                    loadTargetError?.let { res ->
+                        AppText(
+                            text = stringResource(res),
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 11.sp
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -1510,7 +1557,12 @@ private fun LoadsTab(
                     fillMaxWidth = false,
                     style = AppButtonStyle.Text,
                     onClick = {
-                        val nid = nlNodeId.toIntOrNull() ?: return@AppButton
+                        val nid = nlNodeId.trim().toIntOrNull()
+                        if (nid == null) {
+                            loadTargetError = R.string.frame_err_load_node
+                            return@AppButton
+                        }
+                        loadTargetError = null
                         viewModel.addNodalLoad(nid, nlFx.toDoubleOrNull() ?: 0.0, nlFy.toDoubleOrNull() ?: 0.0, nlMz.toDoubleOrNull() ?: 0.0, nlCase)
                         showNodalDialog = false
                     }
@@ -1560,6 +1612,13 @@ private fun LoadsTab(
                                 label = { AppText(lc, fontSize = 11.sp) }, modifier = Modifier.padding(end = 4.dp))
                         }
                     }
+                    loadTargetError?.let { res ->
+                        AppText(
+                            text = stringResource(res),
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 11.sp
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -1568,7 +1627,12 @@ private fun LoadsTab(
                     fillMaxWidth = false,
                     style = AppButtonStyle.Text,
                     onClick = {
-                        val mid = mlMemberId.toIntOrNull() ?: return@AppButton
+                        val mid = mlMemberId.trim().toIntOrNull()
+                        if (mid == null) {
+                            loadTargetError = R.string.frame_err_load_member
+                            return@AppButton
+                        }
+                        loadTargetError = null
                         viewModel.addMemberLoad(mid, mlType, mlValue.toDoubleOrNull() ?: 0.0, mlPosition.toDoubleOrNull() ?: 0.0, mlCase)
                         showMemberDialog = false
                     }

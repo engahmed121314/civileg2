@@ -1136,6 +1136,8 @@ private fun NodeInspector(
 ) {
     var xText by remember(node.id, node.x) { mutableStateOf(formatCoord(node.x)) }
     var yText by remember(node.id, node.y) { mutableStateOf(formatCoord(node.y)) }
+    // A press of Apply always answers: it moves the joint, or it says why it did not.
+    var coordError by remember(node.id) { mutableStateOf<String?>(null) }
     Card(
         modifier = modifier.widthIn(max = 430.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.97f)),
@@ -1161,17 +1163,34 @@ private fun NodeInspector(
                 Spacer(Modifier.width(6.dp))
                 AppButton(
                     label = t("تطبيق", "Apply"),
-                    enabled = xText.toDoubleOrNull() != null &&
-                        yText.toDoubleOrNull() != null &&
-                        (xText.toDoubleOrNull() != node.x || yText.toDoubleOrNull() != node.y),
                     style = AppButtonStyle.Text,
                     fillMaxWidth = false,
                     fontSize = 12.sp,
                     onClick = {
-                        val x = xText.toDoubleOrNull() ?: return@AppButton
-                        val y = yText.toDoubleOrNull() ?: return@AppButton
+                        val x = xText.trim().replace(',', '.').toDoubleOrNull()
+                        if (x == null) {
+                            coordError = t("أدخل إحداثي X للعقدة (م) قبل التطبيق.", "Enter the joint X coordinate (m) before applying.")
+                            return@AppButton
+                        }
+                        val y = yText.trim().replace(',', '.').toDoubleOrNull()
+                        if (y == null) {
+                            coordError = t("أدخل إحداثي Y للعقدة (م) قبل التطبيق.", "Enter the joint Y coordinate (m) before applying.")
+                            return@AppButton
+                        }
+                        if (x == node.x && y == node.y) {
+                            coordError = t("العقدة على هذه الإحداثيات بالفعل.", "The joint is already at these coordinates.")
+                            return@AppButton
+                        }
+                        coordError = null
                         onUpdate(x, y)
                     }
+                )
+            }
+            coordError?.let { message ->
+                AppText(
+                    text = message,
+                    fontSize = 10.sp,
+                    color = Color(0xFFB3261E)
                 )
             }
             Spacer(Modifier.height(4.dp))
