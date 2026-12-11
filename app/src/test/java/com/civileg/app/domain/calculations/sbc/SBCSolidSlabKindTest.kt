@@ -72,7 +72,12 @@ class SBCSolidSlabKindTest {
     @Test
     fun deflectionStaysNotAssessed() {
         val r = design(h = 150.0, lx = 7.0, ly = 7.0)
-        assertTrue(r.deflectionCheck!!.message.contains("NOT ASSESSED"))
+        val check = r.deflectionCheck ?: throw AssertionError("deflectionCheck was null: the not-calculated row must exist so its reason can be read")
+        assertFalse("calculated was ${check.calculated}", check.calculated)
+        assertFalse("isSafe was ${check.isSafe} on a row whose message reads: ${check.message}", check.isSafe)
+        assertTrue("message was: ${check.message}", check.message.contains("not calculated"))
+        assertTrue("message was: ${check.message}", check.message.contains("7.3.1.1"))
+        assertTrue("message was: ${check.message}", check.message.contains("7.3.2.1"))
         assertFalse(r.flexureResult.serviceabilityAssessed)
         // The "Deflection: 24.2 is not implemented" pair is written to the result's own warningsEn, not to the
         // strip's flexure result, which carries only the strip's flexure and shear findings.

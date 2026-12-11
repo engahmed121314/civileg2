@@ -146,12 +146,39 @@ internal object SBCSlabCommon {
         return max(ld, 300.0)
     }
 
-    fun deflectionResult(assessed: Boolean, h: Double, hMin: Double, text: String): DeflectionCheckResult = DeflectionCheckResult(
-        ratio = if (hMin > 0.0) h / hMin else 0.0,
-        isSafe = true,
-        message = (if (assessed) "Deflection check exempt: " else "NOT ASSESSED, deflection calculation (24.2) required: ") + text,
-        recommendation = if (assessed) "" else "Increase the thickness to at least ${f(hMin, 0)} mm or calculate the deflection per 24.2"
-    )
+    /**
+     * The Table 7.3.1.1 minimum-thickness route, SBC 304-CR-2018 7.3.1.1 with the 7.3.1.1.1 steel modifier.
+     *
+     * The app compared the provided h with the table expression and the message prints both numbers. That is a
+     * check the app ran, and it is worded as one: the ECP page takes an exemption on the engineer's declaration,
+     * this one does not, and the two must not read as the same row on a sheet.
+     *
+     * Below the table value, 7.3.2.1 requires the deflection to be calculated. This page has no 24.2 calculation,
+     * so no deflection check is returned at all: a check that never ran carries no verdict, and the reason travels
+     * in the warning the caller writes.
+     */
+    fun deflectionResult(
+        satisfied: Boolean,
+        h: Double,
+        hMin: Double,
+        comparison: String,
+        notCalculatedTail: String = "so 7.3.2.1 requires the deflection to be calculated; this page has no 24.2 calculation"
+    ): DeflectionCheckResult =
+        if (satisfied) DeflectionCheckResult(
+            ratio = if (hMin > 0.0) h / hMin else 0.0,
+            isSafe = true,
+            message = "SBC 304-CR-2018 7.3.1.1 minimum-thickness route satisfied: $comparison",
+            recommendation = ""
+        ) else DeflectionCheckResult(
+            ratio = if (hMin > 0.0) h / hMin else 0.0,
+            // Not a failed check: the exemption was not granted. False is the direction that cannot be read as exempt.
+            isSafe = false,
+            message = "Deflection: not calculated. $comparison, $notCalculatedTail",
+            recommendation = if (hMin > 0.0)
+                "Increase the thickness to at least ${f(hMin, 0)} mm, or calculate the deflection (this page does not)"
+            else "Calculate the deflection (this page does not)",
+            calculated = false
+        )
 
     /** Builds the SlabDesignResult of the governing strip. [failures] decide isSafe.
      *  [warnings] and [failures] are pair lists: the page shows the Arabic side, the sheet and the PDF print [Warn.en],

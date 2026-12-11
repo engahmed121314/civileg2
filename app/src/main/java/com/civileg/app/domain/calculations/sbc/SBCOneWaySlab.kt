@@ -69,8 +69,8 @@ internal object SBCOneWaySlab {
         val hMin = SBCSlabCommon.hMin(spanMm, denom, fy)
         val serviceOk = h >= hMin
         if (!serviceOk) warn(warnings,
-            "الترخيم: h ${f(h, 0)} مم أقل من جدول 7.3.1.1 l/${f(denom, 0)} × (0.4 + fy/700) = ${f(hMin, 0)} مم، فحساب الترخيم 24.2 مطلوب وغير منفَّذ هنا",
-            "Deflection: h ${f(h, 0)} mm is below Table 7.3.1.1 l/${f(denom, 0)} x (0.4 + fy/700) = ${f(hMin, 0)} mm, so the 24.2 deflection calculation is required and is not implemented here")
+            "الترخيم: h ${f(h, 0)} مم أقل من الحد الأدنى بجدول 7.3.1.1 l/${f(denom, 0)} × (0.4 + fy/700) = ${f(hMin, 0)} مم، فالبند 7.3.2.1 يوجب حساب الترخيم؛ غير محسوب هنا لعدم وجود حساب 24.2 بهذه الصفحة",
+            "Deflection: h ${f(h, 0)} mm is below the SBC 304-CR-2018 Table 7.3.1.1 minimum l/${f(denom, 0)} x (0.4 + fy/700) = ${f(hMin, 0)} mm, so 7.3.2.1 requires the deflection to be calculated; not calculated here because this page has no 24.2 calculation")
         warn(warnings,
             "جدول 7.3.1.1 ينطبق فقط على بلاطة لا تحمل أو تتصل بحوائط أو إنشاءات يضرها الترخيم الكبير؛ الصفحة لا تسأل عن ذلك، فقبول الترخيم يبقى غير مؤكد",
             "Table 7.3.1.1 applies only to a slab that does not support or attach to partitions or other construction likely to be damaged by large deflections; this page does not ask, so the deflection acceptance stays unconfirmed")
@@ -87,7 +87,10 @@ internal object SBCOneWaySlab {
             add("Bar spacing at most min(3h, 450) (7.7.2.3) and the Table 24.3.2 crack-control limit with fs = 2/3 fy: ${f(maxSpacing, 0)} mm")
             add("Secondary steel As,min ${f(asSec, 0)} mm2/m, Ø${f(sec.first, 0)}@${f(sec.second, 0)} mm, spacing at most min(4h, 300) (24.4.3.2, 24.4.3.3)")
             add("Cover ${f(cover, 0)} mm. f'c = ${f(fc, 1)} MPa is the cylinder strength as entered; hot-climate multipliers are not applied (no SBC clause located)")
-            add("Deflection: Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm (l/${f(denom, 0)} x (0.4 + fy/700)), provided ${f(h, 0)} mm")
+            add(if (serviceOk)
+                "Deflection: SBC 304-CR-2018 7.3.1.1 minimum-thickness route satisfied: h = ${f(h, 0)} mm is not less than the Table 7.3.1.1 value l/${f(denom, 0)} x (0.4 + fy/700) = ${f(hMin, 0)} mm, so the deflection calculation is not required (the table applies only to a slab not supporting or attached to construction likely to be damaged by large deflections, which this page does not ask)"
+            else
+                "Deflection: h = ${f(h, 0)} mm is below the SBC 304-CR-2018 Table 7.3.1.1 value l/${f(denom, 0)} x (0.4 + fy/700) = ${f(hMin, 0)} mm, so 7.3.2.1 requires the deflection to be calculated; not calculated here (this page has no 24.2 calculation)")
         }
 
         val flexure = SBCSlabCommon.flexureResult(pos, phiVc, vu, hMin, serviceOk, false, failures, warnings, notes, sec, asSec)
@@ -95,7 +98,10 @@ internal object SBCOneWaySlab {
             slabType = slab,
             flexureResult = flexure,
             shearCheck = SBCSlabCommon.shearResult(vu, phiVc, dShear, shearFail),
-            deflectionCheck = SBCSlabCommon.deflectionResult(serviceOk, h, hMin, "h ${f(h, 0)} mm vs ${f(hMin, 0)} mm (Table 7.3.1.1 l/${f(denom, 0)} x (0.4 + fy/700))"),
+            deflectionCheck = SBCSlabCommon.deflectionResult(
+                serviceOk, h, hMin,
+                "h = ${f(h, 0)} mm against the Table 7.3.1.1 value l/${f(denom, 0)} x (0.4 + fy/700) = ${f(hMin, 0)} mm"
+            ),
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(
                 topBars = if (neg != null) SBCSlabCommon.bars(neg.bar, neg.spacing, BarDirection.SHORT, topLen, widthMm) else BarLayout(0.0, 0.0, BarDirection.SHORT, 0.0, 0),

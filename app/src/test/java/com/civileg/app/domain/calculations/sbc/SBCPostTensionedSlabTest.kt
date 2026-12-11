@@ -96,8 +96,12 @@ class SBCPostTensionedSlabTest {
         assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("20.3.2.3") })
         assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("NOT ASSESSED") })
         assertFalse(r.flexureResult.serviceabilityAssessed)
-        assertFalse(r.deflectionCheck!!.message.startsWith("Deflection check exempt"))
-        assertTrue(r.deflectionCheck!!.message.contains("NOT ASSESSED"))
+        val check = r.deflectionCheck ?: throw AssertionError("deflectionCheck was null: the not-calculated row must exist so its reason can be read")
+        assertFalse("message was: ${check.message}", check.message.startsWith("Deflection check exempt"))
+        assertFalse("calculated was ${check.calculated}", check.calculated)
+        assertFalse("isSafe was ${check.isSafe} on a row whose message reads: ${check.message}", check.isSafe)
+        assertTrue("message was: ${check.message}", check.message.contains("not calculated"))
+        assertTrue("message was: ${check.message}", check.message.contains("7.3.2.1"))
     }
 
     @Test
