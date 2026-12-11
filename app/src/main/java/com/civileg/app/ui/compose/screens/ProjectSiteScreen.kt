@@ -49,6 +49,16 @@ internal fun parseSiteNumber(raw: String): Double? {
     return if (v.isFinite()) v else null
 }
 
+/**
+ * A site dimension: a number greater than zero, or null.
+ *
+ * Length, width and the excavation depth all read this way, so the page has one rule for its three dimensions.
+ * A negative or zero length used to build a footprint with negative sides and an excavation volume that cannot
+ * exist, and the page drew it without complaint: depth alone refused a non-positive value, which made the rule
+ * look like it was about depth rather than about dimensions.
+ */
+internal fun siteDimension(raw: String): Double? = parseSiteNumber(raw)?.takeIf { it > 0.0 }
+
 private fun fmt(v: Double): String = String.format(Locale.US, "%.2f", v)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,23 +84,23 @@ fun ProjectSiteScreen(
     var saved by remember { mutableStateOf(false) }
 
     val land = remember(length, width) {
-        val l = parseSiteNumber(length); val w = parseSiteNumber(width)
+        val l = siteDimension(length); val w = siteDimension(width)
         if (l != null && w != null) LandModel.fromLengthWidth(l, w) else null
     }
 
     fun compute(persist: Boolean) {
         inputError = false; depthMissing = false; saved = false
         val lm = land
-        val d = parseSiteNumber(depth)
+        val d = siteDimension(depth)
         if (lm == null) { inputError = true; outcome = null; return }
-        if (d == null || d <= 0.0) { depthMissing = true; outcome = null; return }
+        if (d == null) { depthMissing = true; outcome = null; return }
         // Optional fields: blank means not entered; text that is not a number is an error, not a silent zero.
         fun optional(s: String): Pair<Boolean, Double?> =
             if (s.isBlank()) Pair(true, null) else parseSiteNumber(s).let { Pair(it != null, it) }
         val ws = optional(workingSpace); val sl = optional(slope); val sw = optional(swellPct)
         val ra = optional(ratio); val st = optional(structure)
         if (!ws.first || !sl.first || !sw.first || !ra.first || !st.first) { inputError = true; outcome = null; return }
-        val l = parseSiteNumber(length)!!; val w = parseSiteNumber(width)!!
+        val l = siteDimension(length)!!; val w = siteDimension(width)!!
         val wsv = ws.second ?: 0.0
         val cell = maxOf(l, w) + 2 * wsv + 1.0   // level ground: one cell is exact
         val result = EarthworksEngine.compute(

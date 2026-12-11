@@ -3730,7 +3730,7 @@
     <string name="site_structure">حجم الأعمال داخل الحفر (م٣)، اختياري</string>
     <string name="site_compute">احسب واحفظ</string>
     <string name="site_saved">تم الحفظ في المشروع</string>
-    <string name="site_invalid">راجع الأرقام المدخلة: الطول والعرض وأي حقل مملوء يجب أن تكون أرقامًا</string>
+    <string name="site_invalid">راجع الأرقام المدخلة: الطول والعرض يجب أن يكونا أرقامًا أكبر من صفر، وأي حقل مملوء يجب أن يكون رقمًا</string>
     <string name="site_depth_missing">أدخل عمق حفر أكبر من صفر</string>
     <string name="site_r_plan_area">مساحة قاع الحفر</string>
     <string name="site_r_cut">الحفر تحت القاع</string>
