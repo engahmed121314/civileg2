@@ -527,8 +527,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val concreteVolume = slabVol + dropVol
         val asX = colTopRebarX.providedArea + colBotRebarX.providedArea + midTopRebarX.providedArea + midBotRebarX.providedArea
         val asY = dirY.colTop.providedArea + dirY.colBot.providedArea + dirY.midTop.providedArea + dirY.midBot.providedArea
-        // mm2 x mm = mm3; 1e9 mm3 per m3
-        val steelWeight = (asX * input.lx + asY * input.ly) / 1e9 * STEEL_UNIT_WEIGHT
+        val steelWeight = steelWeightPerPanelKg(asX, asY, lxM, lyM)
         codeNotes.add(String.format(fsT("حجم الخرسانة = %.3f m3/لوح؛ الحديد (قيمة عليا) = %.1f kg/لوح", "Concrete volume = %.3f m3/panel; steel (upper bound) = %.1f kg/panel"), concreteVolume, steelWeight))
 
         // ── 13. Flexure checks, both directions ───────────────────
@@ -729,6 +728,22 @@ class ECPFlatSlab : FlatSlabDesign {
         val dir: String, val width: Double, val dD: Double, val dDL: Double, val alpha: Double,
         val total: Double, val live: Double, val limitTotal: Double, val limitLive: Double
     )
+
+    /**
+     * وزن حديد اللوح: مساحة لكل متر عرض × الطول الذي تجريه الأسياخ × العرض الذي تنتشر عليه، لكل اتجاه.
+     *
+     * asX and asY are square millimetres of steel per metre of width, summed over the mats in that
+     * direction. The X bars run the panel length lx and are distributed across ly, so the X volume is
+     * asX x ly x lx; the Y volume is asY x lx x ly. The old line multiplied asX by lx alone — an area
+     * per metre times a length, which is not a volume — and never used the second span, so the weight
+     * came out low by the panel dimension in metres: 94 kg instead of 565 kg on a 6 x 6 m panel at
+     * 1000 mm2/m each way.
+     */
+    internal fun steelWeightPerPanelKg(asX: Double, asY: Double, lxM: Double, lyM: Double): Double {
+        if (lxM <= 0.0 || lyM <= 0.0) return 0.0
+        val volumeMm3 = (asX + asY) * lxM * lyM * 1000.0
+        return volumeMm3 / 1e9 * STEEL_UNIT_WEIGHT
+    }
 
     /** Cracked inertia of a rectangular section b x d with tension steel As (compression steel neglected). */
     private fun icr(b: Double, d: Double, asT: Double, n: Double): Double {
