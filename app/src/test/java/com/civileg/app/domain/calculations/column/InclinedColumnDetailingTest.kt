@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ECP 203/2025 6-8-1-3 (و) and 6-8-2-2-6 (أ), printed pages 6-80 and 6-84. Expected values are worked by hand from the
+ * ECP 203/2025 6-8-1-3 (و) and 6-8-2-2-6 (أ). Expected values are worked by hand from the
  * printed terms: L0 = max(Ho/6, larger side, 500) and so = min(8 db or 6 db, 24 dt, half the smaller side, 150).
  */
 class InclinedColumnDetailingTest {

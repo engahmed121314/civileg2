@@ -93,6 +93,17 @@ PATTERNS = [
     # the problem. Arabic-Indic digits included; "وهذه الصفحة" (this page, the app page)
     # stays out because the printed word does not follow it.
     re.compile("(?:\u0627\u0644)?\u0635\u0641\u062d\u0629\\s*(?:\u0627\u0644)?\u0645\u0637\u0628\u0648\u0639\u0629\\s*[\\d\u0660-\u0669]"),
+    # ── Dec 11: the plural ──
+    # "printed pages 4-18" put an s between the word and the number, so "printed page <digit>"
+    # never saw it, and three files carried it: ECPTorsion, EcpColumnShear and
+    # InclinedColumnDetailingTest. The pattern was one letter short of the rule, not blind to a
+    # family, so the fix is the plural and nothing wider.
+    # A wider version was tried first - a page-shaped number after the printed word, a few words
+    # allowed in between - and it flagged twelve lines in twelve files, every one of them a table
+    # number: "one printed row of Table 4-1", "the design reference printed table 4-6". A table
+    # number is a citation the rule keeps, so that pattern would have taught people to ignore the
+    # guard, which is the failure the "page numbers" phrase already showed.
+    re.compile(r"printed\s+pages\s*[\d\u0660-\u0669]"),
 ]
 
 # Case-insensitive, for every pattern above and any added later: a capital letter
