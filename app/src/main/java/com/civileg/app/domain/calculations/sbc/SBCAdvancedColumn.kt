@@ -352,7 +352,20 @@ class SBCAdvancedColumn : ColumnDesign {
             secondOrderStable = secondOrderStable,
             designMomentX = if (isSlender) magnifiedMomentX else null,
             designMomentY = if (isSlender) magnifiedMomentY else null,
-            longitudinalRatioCheck = ratioCheck
+            longitudinalRatioCheck = ratioCheck,
+            // The confinement design the drawing, the bar schedule and the quantity need. Until now this result carried
+            // its codeNotes and warnings only, so lo, the two spacings, the tie count and the development length were
+            // computed and then dropped.
+            confinement = seismicConfinement?.let {
+                ColumnConfinementDetail(
+                    hingeZoneLengthMm = it.confinementZoneLength,
+                    hoopSpacingInHingeZoneMm = it.hoopSpacingHingeZone,
+                    hingeTieCount = it.numHingeTies,
+                    hoopSpacingBeyondHingeZoneMm = it.spacingOutsideHinge,
+                    crossTiesRequired = it.requiredCrossTies,
+                    developmentLengthMm = it.developmentLength
+                )
+            }
         )
     }
 

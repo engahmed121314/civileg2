@@ -89,6 +89,25 @@ enum class EndCondition(val displayName: String, val effectiveLengthFactor: Doub
 /**
  * نتيجة تصميم متقدمة للأعمدة
  */
+/**
+ * The confinement detail a column drawing and its bar schedule need, carried on the result so a drawing is not built from
+ * a design it cannot see.
+ *
+ * SBC 304-CR-18: 18.7.5.1 gives lo, the length of the critical region at each end; 18.7.5.3 gives the hoop spacing inside
+ * it; 18.7.5.5 gives the spacing beyond it; the development length is the longitudinal bar's, from the engine's own
+ * clause. The engine computed all of these before this type existed and printed them on one card; the drawing, the bar
+ * schedule and the quantity had no way to reach them.
+ */
+@Parcelize
+data class ColumnConfinementDetail(
+    val hingeZoneLengthMm: Double,
+    val hoopSpacingInHingeZoneMm: Double,
+    val hingeTieCount: Int,
+    val hoopSpacingBeyondHingeZoneMm: Double,
+    val crossTiesRequired: Int,
+    val developmentLengthMm: Double
+) : Parcelable
+
 @Parcelize
 data class AdvancedColumnResult(
     val columnType: ColumnType,
@@ -121,7 +140,13 @@ data class AdvancedColumnResult(
      * frame column. Null on the unstable-section return, where no design is formed and a ratio would be a number about
      * a section that was never designed.
      */
-    val longitudinalRatioCheck: LongitudinalRatioCheck? = null
+    val longitudinalRatioCheck: LongitudinalRatioCheck? = null,
+    /**
+     * The confinement design, when the design formed one: lo, the hoop spacing inside the critical region and beyond it,
+     * the tie count, the cross ties and the longitudinal bar's development length. Null on a non-seismic design, which
+     * computes no confinement, and on the unstable-section return.
+     */
+    val confinement: ColumnConfinementDetail? = null
 ) : Parcelable
 
 /**
