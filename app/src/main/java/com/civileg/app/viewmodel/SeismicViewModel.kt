@@ -6,7 +6,6 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.civileg.app.db.DesignRepository
 import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
@@ -45,9 +44,7 @@ data class SeismicUiState(
 )
 
 @HiltViewModel
-class SeismicViewModel @Inject constructor(
-    private val repository: DesignRepository
-) : ViewModel() {
+class SeismicViewModel @Inject constructor() : ViewModel() {
 
     private val _uiState = MutableStateFlow(SeismicUiState())
     val uiState: StateFlow<SeismicUiState> = _uiState.asStateFlow()
@@ -223,21 +220,5 @@ class SeismicViewModel @Inject constructor(
     fun reset() {
         dxfSheet = null
         _uiState.value = SeismicUiState()
-    }
-
-    fun saveDesign(projectId: Long, name: String) {
-        val res = _uiState.value.result ?: return
-        viewModelScope.launch {
-            val engineCode = runCatching { DesignCode.valueOf(_uiState.value.designCode) }.getOrDefault(DesignCodeStore.current())
-            repository.saveSeismicDesign(projectId, name, com.civileg.app.domain.calculations.utils.CalculatorEngine.SeismicResult(
-                baseShear = res.baseShear,
-                storyDrift = res.maxStoryDrift,  // mm — equivalent-SDOF drift estimate
-                isSafe = SeismicExportStatus.archivedIsSafe(res),
-                code = engineCode,
-                zone = res.zoneFactor,
-                importance = res.importanceFactor,
-                reductionFactor = res.responseModification
-            ))
-        }
     }
 }

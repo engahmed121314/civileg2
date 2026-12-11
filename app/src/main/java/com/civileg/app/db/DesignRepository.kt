@@ -402,8 +402,9 @@ class DesignRepository @Inject constructor(
         val inputData = JSONObject().apply {
             put("panelMomentX", result.panelMomentX)
             put("panelMomentY", result.panelMomentY)
-            // COMPLETE / INCOMPLETE / FAIL, same key as the slab rows: isSafe=false alone cannot tell incomplete from failed
-            put("assessment", if (result.isSafe) "COMPLETE" else if (result.notAssessedReason != null) "INCOMPLETE" else "FAIL")
+            // COMPLETE / INCOMPLETE / FAIL, same key as the slab rows: isSafe=false alone cannot tell incomplete from failed.
+            // The result carries the three states as one value, so the store cannot derive a state the engine did not reach.
+            put("assessment", result.assessment.key)
             // user-typed unit prices only; a saved row is priced only when both keys are present
             if (unitPriceConcrete != null && unitPriceSteel != null) { put("unitPriceConcrete", unitPriceConcrete); put("unitPriceSteel", unitPriceSteel) }
         }.toString()

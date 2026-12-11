@@ -144,7 +144,7 @@ class ECPFlatSlab : FlatSlabDesign {
         if (input.fy < 240 || input.fy > 500) warn(warnList, "ECP 203: يجب أن تكون fy بين 240 و500 MPa", "ECP 203: fy should be 240–500 MPa")
         if (input.lx <= input.columnWidth || input.ly <= input.columnDepth) {
             return FlatSlabResult(
-                isSafe = false, utilizationRatio = 2.0,
+                assessment = FlatSlabAssessment.Failed, utilizationRatio = 2.0,
                 // The geometry gate: nothing was compared to a limit, so the 2.0 is not a calculation. The check name
                 // repeats the words the warning below already prints on this page.
                 utilizationIsFailureMarker = true,
@@ -608,7 +608,6 @@ class ECPFlatSlab : FlatSlabDesign {
         // check above. This flag covers only the case where that section cannot be formed at all, and keeps such a
         // panel from reading SAFE.
         val item3bOpen = studsDesigned && !outerSectionPassed
-        val overallSafe = !knownFail && applicable && !item3bOpen
         val naParts = mutableListOf<String>()
         if (!applicable) naParts.add(fsT("الطريقة التجريبية (ECP 203-2025 6-2-5-5-a) غير قابلة للتطبيق (", "the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (") + notApplicableReasons.joinToString(", ") + fsT("); لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "); strip moments, flexure and deflection are not computed"))
         if (item3bOpen) naParts.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14) غير مُقيَّم (البند 3-ب)", "the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed"))
@@ -653,7 +652,7 @@ class ECPFlatSlab : FlatSlabDesign {
         } else null
 
         return FlatSlabResult(
-            isSafe = overallSafe,
+            assessment = FlatSlabAssessment.of(knownFail, notAssessedReason, notAssessedReasonEn),
             utilizationRatio = maxUtil,
             utilizationBasis = utilizationBasis,
             utilizationIsFailureMarker = punchMarkerGoverns,
@@ -707,9 +706,7 @@ class ECPFlatSlab : FlatSlabDesign {
             columnStripBotRebarY = dirY.colBot,
             middleStripTopRebarY = dirY.midTop,
             middleStripBotRebarY = dirY.midBot,
-            deflectionAssessed = true,
-            notAssessedReason = notAssessedReason,
-            notAssessedReasonEn = notAssessedReasonEn
+            deflectionAssessed = true
         )
     }
 

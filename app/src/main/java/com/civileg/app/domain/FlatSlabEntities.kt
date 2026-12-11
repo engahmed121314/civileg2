@@ -77,8 +77,60 @@ data class FlatSlabInput(
 // COMPLETE FLAT SLAB RESULT
 // ══════════════════════════════════════════════════════════════════
 
+/**
+ * The flat slab panel's verdict, as one value.
+ *
+ * [Complete] and [Failed] carry no reason and [NotAssessed] is never a failure, so a result that both fails and
+ * carries a reason cannot be built. That matters because the saved status is derived from this value
+ * ([com.civileg.app.db.DesignRepository.saveFlatSlabDesign] stores [key]) and a stored INCOMPLETE is the one status
+ * a user reads as "the app did not check this": a failure that carried a reason used to be stored INCOMPLETE, and
+ * the project list then printed no verdict at all for it.
+ *
+ * Persistence: [key] is the only part stored (inputData.assessment, read back by
+ * com.civileg.app.db.DesignAssessment), so rows already in a user's database keep their meaning. The result itself
+ * is Gson-serialized into Design.results and nothing reads a FlatSlabResult back today; a reopen path would need a
+ * type adapter for this sealed field, or would read [key] and rebuild through [of].
+ */
+sealed interface FlatSlabAssessment {
+    /** Stored verbatim: COMPLETE / FAIL / INCOMPLETE, the three values DesignAssessment already reads. */
+    val key: String
+
+    /** Every required check ran and passed. */
+    data object Complete : FlatSlabAssessment {
+        override val key: String get() = "COMPLETE"
+    }
+
+    /** A computed check failed. Never carries a reason: a failure is not an unassessed panel. */
+    data object Failed : FlatSlabAssessment {
+        override val key: String get() = "FAIL"
+    }
+
+    /**
+     * The method does not apply, or a section cannot be formed, and no check failed. Never a failure.
+     * [reasonEn] is the English mirror for the English-only PDF report; null when the engine has none, which keeps
+     * the ACI/SBC engine's current behaviour (it prints no English reason).
+     */
+    data class NotAssessed(val reason: String, val reasonEn: String? = null) : FlatSlabAssessment {
+        override val key: String get() = "INCOMPLETE"
+    }
+
+    companion object {
+        /**
+         * The one derivation every producer uses: a known failure outranks an unassessed panel, so [reason] is
+         * ignored when [knownFail] is true. Failure first is the order the other status writers in the repository
+         * already use.
+         */
+        fun of(knownFail: Boolean, reason: String?, reasonEn: String?): FlatSlabAssessment = when {
+            knownFail -> Failed
+            reason != null -> NotAssessed(reason, reasonEn)
+            else -> Complete
+        }
+    }
+}
+
 data class FlatSlabResult(
-    val isSafe: Boolean,
+    /** The panel's verdict. [isSafe], [notAssessedReason] and [notAssessedReasonEn] are read from it. */
+    val assessment: FlatSlabAssessment,
     override val utilizationRatio: Double,
     val totalDeadLoad: Double,
     val totalFactoredLoad: Double,
@@ -119,10 +171,6 @@ data class FlatSlabResult(
     val middleStripBotRebarY: RebarResult? = null,
     /** false = deflection was NOT ASSESSED; deflectionOk/deflection/allowableDeflection are then meaningless. */
     val deflectionAssessed: Boolean = true,
-    /** Non-null = verdict is NOT ASSESSED (method not applicable and no known failure). isSafe is false then; show this text instead of PASS/FAIL. */
-    val notAssessedReason: String? = null,
-    /** English mirror of [notAssessedReason] for the English-only PDF report; null whenever the reason is null. */
-    val notAssessedReasonEn: String? = null,
     /**
      * The engine's own phrase for what [utilizationRatio] belongs to: "Governing: <check>" when every check in the
      * design was assessed, "Largest assessed: <check>" when at least one check was not (e.g. "Governing: flexure,
@@ -137,7 +185,16 @@ data class FlatSlabResult(
     override val utilizationMeasuredRatio: Double? = null,
     /** With the marker: the failed or not-formed check by name with its clause, so an n/a is never anonymous. */
     override val utilizationMarkerCheck: String? = null
-) : UtilizationBearing
+) : UtilizationBearing {
+    /** True only when every required check ran and passed. Derived from [assessment], so it cannot disagree with it. */
+    val isSafe: Boolean get() = assessment is FlatSlabAssessment.Complete
+
+    /** Non-null = verdict is NOT ASSESSED (method not applicable and no known failure). Never a failure. */
+    val notAssessedReason: String? get() = (assessment as? FlatSlabAssessment.NotAssessed)?.reason
+
+    /** English mirror of [notAssessedReason] for the English-only PDF report; null whenever the reason is null. */
+    val notAssessedReasonEn: String? get() = (assessment as? FlatSlabAssessment.NotAssessed)?.reasonEn
+}
 
 data class SafetyCheckItem(
     val name: String,

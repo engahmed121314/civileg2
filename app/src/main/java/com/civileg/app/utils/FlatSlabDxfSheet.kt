@@ -1,5 +1,6 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.FlatSlabAssessment
 import com.civileg.app.domain.FlatSlabInput
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PanelType
@@ -337,13 +338,16 @@ object FlatSlabDxfSheet {
         } else {
             notes.add("PUNCHING: CONCRETE ALONE CARRIES Vu - NO SHEAR REINFORCEMENT REQUIRED")
         }
-        if (res.notAssessedReason != null) {
+        // The verdict is one sealed value: the sheet prints the state it carries instead of testing a nullable
+        // field beside it, and the when is exhaustive, so a fourth state cannot be added without deciding what the
+        // sheet prints for it.
+        when (val verdict = res.assessment) {
             // A check that did not run is stated in the clause's own words, never as a label: the reader has to learn
             // what is missing and where it is written. The verdict word is never left standing alone.
-            val reason = res.notAssessedReason
-            notes.add("VERDICT: NOT CALCULATED - " + if (reason.all { it.code < 128 }) reason else "SEE PDF REPORT")
-        } else {
-            notes.add(if (res.isSafe) "VERDICT: SAFE" else "VERDICT: FAIL - SEE PDF REPORT")
+            is FlatSlabAssessment.NotAssessed ->
+                notes.add("VERDICT: NOT CALCULATED - " + if (verdict.reason.all { it.code < 128 }) verdict.reason else "SEE PDF REPORT")
+            is FlatSlabAssessment.Complete -> notes.add("VERDICT: SAFE")
+            is FlatSlabAssessment.Failed -> notes.add("VERDICT: FAIL - SEE PDF REPORT")
         }
         if (res.dropRequired && !hasDrop) notes.add("CALC CALLS FOR A DROP PANEL - NOT DIMENSIONED IN THE INPUTS")
         notes.add("NO OPENINGS IN THIS DESIGN. OPENINGS NEAR COLUMNS REQUIRE A PUNCHING RECHECK.")

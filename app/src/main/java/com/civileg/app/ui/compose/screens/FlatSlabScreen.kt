@@ -407,13 +407,17 @@ item {
                         // The notice stays although the check list below now carries the same sentence: removing a
                         // card is a layout change nobody has seen on a device, and a sentence printed twice is
                         // explainable where a missing card is not. The removal is its own change, with a render.
-                        if (res.notAssessedReason != null) {
+                        // The verdict is one sealed value, so the reason is read from the state that carries it
+                        // rather than from a nullable field beside it: NotAssessed is the branch, and it is the only
+                        // state that has a reason to print.
+                        val notAssessed = res.assessment as? FlatSlabAssessment.NotAssessed
+                        if (notAssessed != null) {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = CardDefaults.cardColors(containerColor = Color(0x1AF57C00)),
                                 shape = PremiumDesignSystem.CardShape
                             ) {
-                                AppText(res.notAssessedReason, fontSize = AppFontSize.Medium, color = Color(0xFFF57C00),
+                                AppText(notAssessed.reason, fontSize = AppFontSize.Medium, color = Color(0xFFF57C00),
                                     modifier = Modifier.padding(14.dp))
                             }
                             Spacer(modifier = Modifier.height(10.dp))
