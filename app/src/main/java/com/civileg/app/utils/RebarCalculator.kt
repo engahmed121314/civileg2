@@ -510,11 +510,14 @@ object RebarCalculator {
         )
         items.add(topItem)
 
-        // Stirrups
-        val stirrupWidth = beamWidth - 2 * cover + 2 * stirrupDia
-        val stirrupHeight = beamDepth - 2 * cover + 2 * stirrupDia
-        val stirrupPerimeter = 2 * (stirrupWidth + stirrupHeight) + 2 * 10 * stirrupDia // 10d hook
-        val stirrupLengthMm = stirrupPerimeter
+        // Stirrups: one length for one stirrup in this app. The cut comes from Detailing.stirrupCut - centreline
+        // perimeter, less the four 90 degree bends, plus two 135 degree hooks with the greater of 6 db and 75 mm -
+        // on the outside dimensions the bar schedule uses, section less cover on each side. The formula this
+        // replaces carried a flat 10 d hook and no bend deduction, so the tool ran about 90 mm long per stirrup
+        // against the schedule for the same bar, and the schedule is the one that gets cut.
+        val stirrupLengthMm = ElementDxfDrawings.Detailing.stirrupCut(
+            beamWidth - 2.0 * cover, beamDepth - 2.0 * cover, stirrupDia.toDouble()
+        )
         val totalBeamLengthMm = beamLength * spanCount
         val numberOfStirrups = ceil(totalBeamLengthMm / stirrupSpacing).toInt() + 1
 
