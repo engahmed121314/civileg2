@@ -9,12 +9,6 @@ import kotlin.math.*
 /**
  * SBC 304 Shear Wall Design Implementation
  *
- * References:
- *  - SBC 304 §6-7: Structural walls (general provisions)
- *  - SBC 304 §4-2: Flexural design (K-method with fcu directly)
- *  - SBC 304 §4-3: Shear design
- *  - SBC 304 §4-2-6: Ties and confinement
- *
  * Key SBC differences from ACI 318:
  *  - Uses fcu directly (cube strength), not f'c = 0.8×fcu
  *  - Material safety factors: γc = 1.5, γs = 1.15
@@ -195,6 +189,15 @@ class SBCShearWall : ShearWallDesign {
         val horzWeight = horzLength * PI * (horzRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
         val totalWeight = vertWeight + horzWeight
 
+        // The whole wall over every storey, the member the checks above are made on. See the same block in
+        // ECPShearWall: the horizontal layers are counted at Hw, not as the per-storey count times the storeys.
+        val concreteVolTotal = Lw * bw * Hw / 1e9
+        val vertBarsTotal = (Lw / vertRebar.spacing) + 1
+        val vertWeightTotal = vertBarsTotal * Hw / 1000.0 * PI * (vertRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
+        val horzBarsTotal = (Hw / horzRebar.spacing) + 1
+        val horzWeightTotal = horzBarsTotal * Lw / 1000.0 * PI * (horzRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
+        val totalWeightAll = vertWeightTotal + horzWeightTotal
+
         // ── 9. Overall safety ──────────────────────────────────────
         // Derived from the rows that render and the gaps that remain, never set by hand: a failing row is a
         // failure, an open gap keeps the wall short of safe, and only a clean list with no gaps is safe.
@@ -212,6 +215,7 @@ class SBCShearWall : ShearWallDesign {
             slendernessOk = slenderOk, slendernessRatio = slendernessRatio,
             couplingBeamResult = couplingResult,
             concreteVolumePerStory = concreteVolPerStory, steelWeightPerStory = totalWeight,
+            concreteVolumeTotal = concreteVolTotal, steelWeightTotal = totalWeightAll,
             warnings = warnings, codeNotes = codeNotes, safetyChecks = safetyChecks,
             unassessed = unassessed
         )
