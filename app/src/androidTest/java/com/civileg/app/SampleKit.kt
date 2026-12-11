@@ -528,6 +528,26 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         }
     }
 
+    /**
+     * Waits until a design the page computes off the main thread has finished.
+     *
+     * waitForIdle covers composition, not a coroutine on Dispatchers.IO, and a page that shows a progress overlay
+     * changes the composed text the moment it starts thinking. So a wait on "the text changed" is satisfied before the
+     * result exists, and a dump taken then reports every text of the result card as missing. This waits for the overlay
+     * to be absent AND the composed text to differ from [before], a pair that can only hold once the new result is on
+     * the page. It throws rather than returning quietly, because a silent timeout would restore the same false negative
+     * it is here to remove.
+     */
+    fun waitDesignDone(before: Set<String>, overlay: SemanticsMatcher, timeoutMs: Long = 30000) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            rule.waitForIdle()
+            if (!exists(overlay) && screenTexts() != before) return
+            android.os.SystemClock.sleep(120)
+        }
+        throw AssertionError("waitDesignDone timeout (${timeoutMs}ms): the overlay never cleared with a changed page")
+    }
+
     private val aliases = listOf(
         "Not computed: this case cannot be verified here" to "لم يُحسب: لا يمكن التحقق من هذه الحالة هنا",
         "Not computed" to "لم يُحسب",

@@ -667,7 +667,7 @@ class PageArtifactTest {
         val beforeDesign = k.screenTexts()
         if (design != null) {
             k.tap(design)
-            val moved = runCatching { k.waitTextChanged(beforeDesign, 120000) }.isSuccess
+            val moved = runCatching { k.waitDesignDone(beforeDesign, progressOverlay(k), 120000) }.isSuccess
             if (!moved) {
                 k.failures += "DESIGN " + (s.design ?: s.designText) +
                     ": the page showed the same text after the design tap within 120s"
@@ -726,7 +726,7 @@ class PageArtifactTest {
             }
             k.hideKeyboard()
             k.tap(design)
-            runCatching { k.waitTextChanged(beforeLines, 120000) }
+            runCatching { k.waitDesignDone(beforeLines, progressOverlay(k), 120000) }
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
             val field = tag ?: label ?: pick ?: ""
@@ -749,6 +749,17 @@ class PageArtifactTest {
         val text = s.designText ?: return null
         return hasText(text, substring = true) and hasClickAction()
     }
+
+    /**
+     * A page's progress overlay, for the pages that draw one.
+     *
+     * The column page composes "Calculating..." the moment a design starts and computes on Dispatchers.IO, so a wait
+     * on "the text changed" is satisfied by that overlay before any result exists, and the dump that follows walks a
+     * page with no result on it. Every other page in this sweep computes inline on the main dispatcher: its loading
+     * flag flips and clears inside the click handler, no frame is drawn with the overlay up, and this matcher never
+     * matches there, so the wait keeps the meaning it had.
+     */
+    private fun progressOverlay(k: SampleKit): SemanticsMatcher = k.L("Calculating", substring = true)
 
     /** The field whose label merely contains [label], for a label that carries more than the English text. */
     private fun setFieldSub(k: SampleKit, label: String, value: String) {
