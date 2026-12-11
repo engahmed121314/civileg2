@@ -364,7 +364,7 @@ object BeamDesignEnginePart2 {
 
         steps.add(CalculationStep(
             1, "Deflection Check (Enhanced Ie Method)",
-            codeReference = when(code) { DesignCode.ECP -> "ECP 203 §4-2-3" else -> "ACI 318 §24.2" },
+            codeReference = when(code) { DesignCode.ECP -> "ECP 203 §4-3-1" else -> "ACI 318 §24.2" },
             formula = "Ig = b×h³/12, Icr (transformed section), Ie = (Mcr/Ma)³×Ig + [1-(Mcr/Ma)³]×Icr\nΔ = 5×wu×L⁴/(384×Ec×Ie)",
             formulaWithValues = "Ig = ${String.format("%.0e", Ig)} mm⁴\nIcr = ${String.format("%.0e", Icr)} mm⁴\nIe = ${String.format("%.0e", Ie)} mm⁴\nMcr = ${String.format("%.2f", Mcr)} kN.m\nΔ(immediate) = ${String.format("%.2f", immediate)} mm\nΔ(long-term) = ${String.format("%.2f", longTerm)} mm\nΔ(allowable) = L/250 = ${String.format("%.2f", allowable)} mm",
             result = "${if (longTerm <= allowable) "PASS" else "FAIL"}: Δ = ${String.format("%.2f", longTerm)} mm ≤ ${String.format("%.2f", allowable)} mm",
