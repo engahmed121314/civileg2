@@ -223,10 +223,10 @@ class PileGroupAnalysis {
 
     private fun validate(input: PileGroupInput) {
         require(input.pilesX > 0 && input.pilesY > 0) {
-            "pilesX and pilesY must be positive / عدد الخوازيق يجب أن يكون موجباً"
+            LocaleHelper.text("عدد الخوازيق يجب أن يكون موجباً", "pilesX and pilesY must be positive")
         }
         require(input.spacingX > 0.0 && input.spacingY > 0.0) {
-            "spacing must be positive / التباعد يجب أن يكون موجباً"
+            LocaleHelper.text("التباعد يجب أن يكون موجباً", "spacing must be positive")
         }
         require(input.pileDiameter > 0.0) { LocaleHelper.text("قطر الخازوق موجب", "pileDiameter must be positive") }
         require(input.pileLength > 0.0) { LocaleHelper.text("طول الخازوق موجب", "pileLength must be positive") }
@@ -234,10 +234,10 @@ class PileGroupAnalysis {
         require(input.verticalLoad >= 0.0) { LocaleHelper.text("الحمل الرأسي غير سالب", "verticalLoad must be non-negative") }
         require(input.pileModulus > 0.0) { LocaleHelper.text("معامل مرونة الخازوق موجب", "pileModulus must be positive") }
         require(input.columnWidth >= 0.0 && input.columnDepth >= 0.0) {
-            "column dimensions must be non-negative / أبعاد العمود غير سالبة"
+            LocaleHelper.text("أبعاد العمود غير سالبة", "column dimensions must be non-negative")
         }
         require(input.allowableSettlement > 0.0) {
-            "allowableSettlement must be positive / الترخيم المسموح موجب"
+            LocaleHelper.text("الترخيم المسموح موجب", "allowableSettlement must be positive")
         }
         listOf(
             input.spacingX, input.spacingY, input.pileDiameter, input.pileLength,

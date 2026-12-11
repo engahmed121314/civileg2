@@ -8,6 +8,7 @@ import com.civileg.app.domain.calculations.slab.SbcSolidSlab
 import com.civileg.app.domain.entities.*
 import kotlin.math.min
 import kotlin.math.sqrt
+import com.civileg.app.utils.LocaleHelper
 
 /**
  * Post-tensioned slab, SBC 304-CR-2018 (which adopts ACI 318-14 clause for clause; the numbers below are ACI 318-14 numbering).
@@ -45,10 +46,10 @@ internal object SBCPostTensionedSlab {
         InputGuard.nonNegative("liveLoad", live)
         val edges = listOf(slab.supportConditions.edgeA, slab.supportConditions.edgeB, slab.supportConditions.edgeC, slab.supportConditions.edgeD)
         require(edges.all { it == EdgeCondition.SIMPLY_SUPPORTED }) {
-            "Post-tensioned slab: only simply supported edges are implemented; continuous or fixed ends need the secondary moments of the tendon profile (8.6.2.4) / الأطراف المستمرة تحتاج عزوم ثانوية غير مطبقة"
+            LocaleHelper.text("الأطراف المستمرة تحتاج عزوم ثانوية غير مطبقة", "Post-tensioned slab: only simply supported edges are implemented; continuous or fixed ends need the secondary moments of the tendon profile (8.6.2.4)")
         }
         require(slab.tendonType != TendonType.EXTERNAL) {
-            "Post-tensioned slab: external tendons are not implemented (no deviator geometry, no second-order effects) / الشد الخارجي غير مطبق"
+            LocaleHelper.text("الشد الخارجي غير مطبق", "Post-tensioned slab: external tendons are not implemented (no deviator geometry, no second-order effects)")
         }
 
         val h = slab.thickness

@@ -380,14 +380,14 @@ class DeepBeamDesign {
         require(input.fcu > 0.0) { LocaleHelper.text("مقاومة الخرسانة يجب أن تكون موجبة", "fcu must be positive") }
         require(input.fy > 0.0) { LocaleHelper.text("مقاومة الحديد يجب أن تكون موجبة", "fy must be positive") }
         require(input.clearCover >= 0.0 && input.clearCover < input.depth) {
-            "clearCover must be non-negative and less than depth / الغطاء غير صالح"
+            LocaleHelper.text("الغطاء غير صالح", "clearCover must be non-negative and less than depth")
         }
         require(input.bearingPlateWidth > 0.0) { LocaleHelper.text("عرض لوح الاستناد موجب", "bearingPlateWidth must be positive") }
         require(input.deadLoad >= 0.0 && input.liveLoad >= 0.0 && input.pointLoad >= 0.0) {
-            "loads must be non-negative / الأحمال يجب أن تكون غير سالبة"
+            LocaleHelper.text("الأحمال يجب أن تكون غير سالبة", "loads must be non-negative")
         }
         require(input.providedTieArea >= 0.0 && input.providedStirrupArea >= 0.0) {
-            "reinforcement areas must be non-negative / مساحات التسليح غير سالبة"
+            LocaleHelper.text("مساحات التسليح غير سالبة", "reinforcement areas must be non-negative")
         }
         require(input.stirrupSpacing > 0.0) { LocaleHelper.text("تباعد الكانات موجب", "stirrupSpacing must be positive") }
         listOf(

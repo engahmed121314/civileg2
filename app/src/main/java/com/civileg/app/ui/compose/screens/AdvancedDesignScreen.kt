@@ -653,7 +653,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
             val dead = form.slDead.num("dead load")
             val live = form.slLive.num("live load")
             require(form.slabKind != SlabKind.CANTILEVER || form.slabCode == DesignCode.SBC) {
-                "Cantilever slab is implemented for SBC only on this page; choose SBC / الكابولي متاح لكود SBC فقط في هذه الصفحة"
+                LocaleHelper.text("الكابولي متاح لكود SBC فقط في هذه الصفحة", "Cantilever slab is implemented for SBC only on this page; choose SBC")
             }
             when (form.slabCode) {
                 DesignCode.ECP -> ECPAdvancedSlab().designSlab(

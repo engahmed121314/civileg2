@@ -35,11 +35,11 @@ internal object SBCTwoWaySlab {
         val edge = slab.supportConditions.edgeA
         val edges = listOf(slab.supportConditions.edgeA, slab.supportConditions.edgeB, slab.supportConditions.edgeC, slab.supportConditions.edgeD)
         require(edges.none { it == EdgeCondition.FREE }) {
-            "Two-way slab: a FREE edge is not a supported edge, use the Cantilever kind or the One-Way kind / حافة حرة: استخدم الكابولي أو بلاطة اتجاه واحد"
+            LocaleHelper.text("حافة حرة: استخدم الكابولي أو بلاطة اتجاه واحد", "Two-way slab: a FREE edge is not a supported edge, use the Cantilever kind or the One-Way kind")
         }
         require(edges.all { it == edge }) { LocaleHelper.text("الأطراف الأربعة بنفس الحالة", "Two-way slab: the four edges must share one condition on this page") }
         require(!slab.dropPanel && !slab.columnCapital) {
-            "Two-way slab on line supports has no drop panel or column capital: use the Flat Slab page / لا إسقاط ولا تاج: استخدم صفحة الفلات سلاب"
+            LocaleHelper.text("لا إسقاط ولا تاج: استخدم صفحة الفلات سلاب", "Two-way slab on line supports has no drop panel or column capital: use the Flat Slab page")
         }
 
         val lx = min(slab.shortSpan, slab.longSpan)
